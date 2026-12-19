@@ -1215,7 +1215,7 @@ function ws_events_start($event_id, $event, $payload)
 
         $flow_column = (function_exists('ws_flows_ready') && ws_flows_ready()) ? ', flow_id' : '';
 
-        foreach ((array) db_items("SELECT id, rules, created_by" . $flow_column . " FROM ws_scheduled_actions WHERE status = 'active'" . ws_scheduled_actions_only() . ws_scheduled_running_only() . " AND rules LIKE '%\"event\"%'") as $row) {
+        foreach ((array) db_items("SELECT id, rules, created_by" . $flow_column . " FROM ws_scheduled_actions WHERE status = 'active'" . ws_scheduled_actions_only() . ws_scheduled_running_only() . ws_scheduled_creator_enabled_only() . " AND rules LIKE '%\"event\"%'") as $row) {
             foreach ((array) json_decode((string) $row['rules'], true) as $rule) {
                 if (is_array($rule) && in_array(($rule['type'] ?? ''), array('event', 'row', 'mention'), true)) {
                     $waiting[(int) $row['id']] = array('rule' => $rule, 'created_by' => (int) $row['created_by'], 'flow_id' => (int) ($row['flow_id'] ?? 0));

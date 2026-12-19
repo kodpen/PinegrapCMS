@@ -19,8 +19,9 @@ module: auth
 - Provider sign-in: `pg_signin_match_user()` and `pg_signin_address_user()` skip it; `pg_signin_reaches_disabled()` makes `signin.php` refuse an identity or address of a disabled account (no link, no second user).
 - Passkey lookup (`includes/fn/passkeys.php`), `pg_mfa_screen_complete()` (`mfa.php`), `login_as_user.php`, `includes/api/auth.php` (key owner, `api_load_owner()`), `includes/api/devices.php` (bearer and OAuth tokens).
 - Manager tools that sign nobody in read the session's account again: `pg_user_row_runs_manager_tools($row)` (pure, `includes/fn/auth.php`) on `pg_session_manager_row($id)`. Asked by `audit_run.php` (the audit buttons), `update_search_index.php` and the Search and audits JSON gate (`pg_search_audits_gate_allows()`). Before #13429 they checked the role only. Tests: `tests/user_manager_tools_test.php`.
-- Workspace flows: no start path, an open run's next box fails (`ws_flow_owner_disabled()`, `workspace/flow-disabled-owner-hunt.md`).
-- The Workspace calendar subscription address (`workspace_ical.php`, `ws_calendar_feed_holder_state()` in `includes/workspace/calendar_feed.php`): a disabled holder gets the same 404 as an unknown token; its `ws_calendar_feeds` row is kept, so turning the account back on brings the address back. Before, their calendar service kept reading their tasks (#7214).
+- Workspace flows: no start path, an open run's next box fails, Try on one box refused (`ws_flow_owner_disabled()`, `workspace/flow-disabled-owner-hunt.md`).
+- A disabled creator's own scheduled actions and messages wait, the row kept (`workspace/scheduled-disabled-creator.md`).
+- The Workspace calendar address (`workspace_ical.php`, `ws_calendar_feed_holder_state()`): a disabled holder gets the 404 of an unknown token; the `ws_calendar_feeds` row is kept, so enabling the account brings it back (#7214).
 
 ## What does the user screen do?
 - `edit_user.php`: "Account enabled" switch, drawn and saved only with the column. `pg_user_form_may_disable()` (`includes/forms/user_form.php`) refuses one's own account and the last enabled administrator; off revokes remember-me tokens. The last-administrator checks of the screen count enabled administrators only. "Login as User" is hidden for a disabled account.

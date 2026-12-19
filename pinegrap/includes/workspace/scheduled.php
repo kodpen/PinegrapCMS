@@ -218,6 +218,69 @@ function ws_scheduled_running_only($alias = '')
 }
 
 /**
+ * The condition that leaves out the scheduled actions and messages of a
+ * creator whose account is disabled (user.user_disabled_at): nothing runs
+ * in such an account's name, and the row is left as it is, so enabling the
+ * account brings it back at its next pass. A flow's anchor is asked by
+ * ws_flow_anchor_start(), whose failed start the flow's runs show. Pure.
+ *
+ * @param bool   $disabled_column pg_user_has_disabled_at()
+ * @param bool   $flows_ready     ws_flows_ready(): the flow_id column is there
+ * @param string $alias           the table's alias in the query
+ * @return string " AND ..." or ""
+ */
+function ws_scheduled_creator_enabled_where($disabled_column, $flows_ready, $alias = '')
+{
+    if (!$disabled_column) {
+        return '';
+    }
+
+    $prefix = ($alias !== '') ? $alias . '.' : '';
+    $creator = $prefix . "created_by NOT IN (SELECT user_id FROM user WHERE user_disabled_at > 0)";
+
+    return $flows_ready ? " AND (" . $prefix . "flow_id > 0 OR " . $creator . ")" : " AND " . $creator;
+}
+
+/**
+ * ws_scheduled_creator_enabled_where() for this site.
+ *
+ * @param string $alias
+ * @return string
+ */
+function ws_scheduled_creator_enabled_only($alias = '')
+{
+    return ws_scheduled_creator_enabled_where(function_exists('pg_user_has_disabled_at') && pg_user_has_disabled_at(),
+        function_exists('ws_flows_ready') && ws_flows_ready(), $alias);
+}
+
+/**
+ * Is the action, not a flow's anchor, one whose creator's account is
+ * disabled?
+ *
+ * @param array $row
+ * @return bool
+ */
+function ws_scheduled_creator_disabled($row)
+{
+    return ((int) ($row['flow_id'] ?? 0) <= 0) && function_exists('pg_user_id_is_disabled')
+        && pg_user_id_is_disabled((int) ($row['created_by'] ?? 0));
+}
+
+/**
+ * The status and next time a run held back by a disabled creator leaves on
+ * the action: those it had, so enabling the account carries it on. Pure.
+ *
+ * @param array $row status, next_run_at
+ * @return array array(status, next_run_at)
+ */
+function ws_scheduled_held_finish($row)
+{
+    $status = (string) ($row['status'] ?? '');
+
+    return array(in_array($status, array('active', 'paused', 'done', 'failed', 'cancelled'), true) ? $status : 'active', max(0, (int) ($row['next_run_at'] ?? 0)));
+}
+
+/**
  * The same for a start waiting in ws_scheduled_queue: with the Workspace
  * off, only a start of a flow's anchor is taken. Pure.
  *
@@ -3583,7 +3646,7 @@ function ws_scheduled_due()
 
     if (db_value("SELECT id FROM ws_scheduled_actions
         WHERE status = 'active' AND next_run_at > 0 AND next_run_at <= '" . $now . "'
-        AND running_at < '" . ($now - WS_SCHEDULED_LOCK) . "'" . ws_scheduled_running_only() . " LIMIT 1")) {
+        AND running_at < '" . ($now - WS_SCHEDULED_LOCK) . "'" . ws_scheduled_running_only() . ws_scheduled_creator_enabled_only() . " LIMIT 1")) {
         return true;
     }
 
@@ -3654,7 +3717,7 @@ function ws_scheduled_run($limit = WS_SCHEDULED_BATCH, $flow_budget = 0)
 
     foreach ((array) db_values("SELECT id FROM ws_scheduled_actions
         WHERE status = 'active' AND next_run_at > 0 AND next_run_at <= '" . $now . "'
-        AND running_at < '" . ($now - WS_SCHEDULED_LOCK) . "'" . ws_scheduled_running_only() . "
+        AND running_at < '" . ($now - WS_SCHEDULED_LOCK) . "'" . ws_scheduled_running_only() . ws_scheduled_creator_enabled_only() . "
         ORDER BY next_run_at LIMIT " . $left) as $id) {
 
         $status = ws_scheduled_execute((int) $id, false);
@@ -3882,7 +3945,14 @@ function ws_scheduled_execute($id, $by_hand = false, $context = array())
     // (flow_member.php); a scheduled action is staff's alone.
     $anchor = ((int) ($row['flow_id'] ?? 0) > 0) && function_exists('ws_flow_builder');
 
-    if (!is_array($viewer) || !($anchor ? ws_flow_builder($viewer) : ws_can_schedule($viewer))) {
+    // Nothing runs in a disabled account's name: skipped, its status and
+    // time kept, so enabling the account carries it on.
+    $held = ws_scheduled_creator_disabled($row);
+
+    if ($held) {
+        $status = 'skipped';
+        $steps[] = array('step' => 'rules', 'ok' => false, 'text' => lang('The one who wrote it is no longer on the staff.'));
+    } elseif (!is_array($viewer) || !($anchor ? ws_flow_builder($viewer) : ws_can_schedule($viewer))) {
         $status = 'failed';
         $steps[] = array('step' => 'rules', 'ok' => false, 'text' => lang('The one who wrote it is no longer on the staff.'));
     } else {
@@ -3951,7 +4021,9 @@ function ws_scheduled_execute($id, $by_hand = false, $context = array())
     $next = $rule ? ws_scheduled_next_run($rule, $finished) : 0;
     $repeats = $rule && (($rule['repeat'] ?? 'none') !== 'none');
 
-    if ($triggered || ws_scheduled_trigger_only($row)) {
+    if ($held) {
+        list($new_status, $next) = ws_scheduled_held_finish($row);
+    } elseif ($triggered || ws_scheduled_trigger_only($row)) {
         // A start from a chain leaves the action's own time as it was; one
         // with no time of its own waits for the next start.
         $new_status = ((string) $row['status'] === 'failed') ? 'active' : (string) $row['status'];
