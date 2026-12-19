@@ -339,10 +339,12 @@ function pg_problem_report_fold_message($message, array $roots = array(), array 
         // An address's name and domain may hold letters outside ASCII.
         '#[A-Z0-9._%+\-\x80-\xFF]+@[A-Z0-9.\-\x80-\xFF]+\.[A-Z]{2,}#i' => '<email>',
         // Windows and UNC paths, then Unix paths not part of a word; a
-        // folder's name may hold letters outside ASCII (bytes 0x80-0xFF).
-        '#\b[A-Z]:[\\\\/][^\s\'"<>(),;]*#i' => '<path>',
-        '#\\\\\\\\[^\s\'"<>(),;]+#' => '<path>',
-        '#(?<![\w./<>-])(?<!::)/[\w.~@+\-\x80-\xFF]+(?:/[\w.~@+\-\x80-\xFF]*)*#' => '<path>',
+        // folder's name may hold letters outside ASCII (bytes 0x80-0xFF)
+        // and spaces ("C:\Users\Ada Lovelace\..."): words after a space
+        // belong to the path when another separator follows them.
+        '#\b[A-Z]:[\\\\/][^\s\'"<>(),;]*(?:(?: [^\s\'"<>(),;\\\\/]+)+[\\\\/][^\s\'"<>(),;]*)*#i' => '<path>',
+        '#\\\\\\\\[^\s\'"<>(),;]+(?:(?: [^\s\'"<>(),;\\\\/]+)+[\\\\/][^\s\'"<>(),;]*)*#' => '<path>',
+        '#(?<![\w./<>-])(?<!::)/[\w.~@+\-\x80-\xFF]+(?:/[\w.~@+\-\x80-\xFF]*)*(?:(?: [\w.~@+\-\x80-\xFF]+)+/[\w.~@+\-\x80-\xFF]*(?:/[\w.~@+\-\x80-\xFF]*)*)*#' => '<path>',
         // IPv4, then IPv6 in full or compressed form, holding a digit, so
         // a static call such as Feed::add() stays.
         '#(?<![\w.])\d{1,3}(?:\.\d{1,3}){3}(?![\w.])#' => '<ip>',
@@ -356,11 +358,14 @@ function pg_problem_report_fold_message($message, array $roots = array(), array 
         // A licence key, with its dashes or as saved without them.
         '#\b[0-9A-HJKMNP-TV-Z]{4}(?:-[0-9A-HJKMNP-TV-Z]{4}){3}\b#i' => '<key>',
         '#\b[0-9A-HJKMNP-TV-Z]{16}\b#' => '<key>',
-        // Long hexadecimal runs (tokens, hashes) holding a digit.
-        '#\b(?=[0-9a-f]*\d)[0-9a-f]{12,}\b#i' => 'X',
+        // Long hexadecimal runs (tokens, hashes) holding a digit. These and
+        // the two rules below end at any character that is not a letter or
+        // a digit, "_" too, so a prefixed token ("tok_9f86d0...") and a
+        // number in a name ("upload_1712345678.tmp") are folded.
+        '#(?<![A-Za-z0-9])(?=[0-9a-f]*\d)[0-9a-f]{12,}(?![A-Za-z0-9])#i' => 'X',
         // Other tokens: a run of 16 or more letters and digits holding both.
-        '#\b(?=[A-Za-z0-9]*\d)(?=[A-Za-z0-9]*[A-Za-z])[A-Za-z0-9]{16,}\b#' => 'X',
-        '#\b\d+(?:[.,]\d+)*\b#' => 'N',
+        '#(?<![A-Za-z0-9])(?=[A-Za-z0-9]*\d)(?=[A-Za-z0-9]*[A-Za-z])[A-Za-z0-9]{16,}(?![A-Za-z0-9])#' => 'X',
+        '#(?<![A-Za-z0-9])\d+(?:[.,]\d+)*(?![A-Za-z0-9])#' => 'N',
     );
 
     foreach ($rules as $pattern => $replacement) {
@@ -709,6 +714,22 @@ function pg_problem_report_screens(array $rows, $limit = 20)
 }
 
 /**
+ * The slow_screens section: the screens kept (pg_problem_report_screens())
+ * and how many slow screens were left out. Pure.
+ *
+ * @param array $rows  label, hits, slow_hits, total_ms, max_ms
+ * @param int   $limit screens kept
+ * @return array screens, more
+ */
+function pg_problem_report_slow_screens(array $rows, $limit = 20)
+{
+    $all = pg_problem_report_screens($rows, PHP_INT_MAX);
+    $kept = array_slice($all, 0, max(0, (int) $limit));
+
+    return array('screens' => $kept, 'more' => count($all) - count($kept));
+}
+
+/**
  * Source: panel screens that answered slowly in the period.
  *
  * @param int $since
@@ -717,16 +738,16 @@ function pg_problem_report_screens(array $rows, $limit = 20)
  */
 function pg_problem_report_source_slow_screens($since, $now)
 {
+    // No LIMIT: one row a panel script, so "more" counts every slow screen.
     $rows = db_items(
         "SELECT label, SUM(hits) AS hits, SUM(slow_hits) AS slow_hits, SUM(total_ms) AS total_ms, MAX(max_ms) AS max_ms
         FROM perf_stats
         WHERE (area = 'backend') AND (hour_start >= '" . (int) ($since - ((int) $since % 3600)) . "')
         GROUP BY label
         HAVING SUM(slow_hits) > 0
-        ORDER BY SUM(slow_hits) DESC
-        LIMIT 200");
+        ORDER BY SUM(slow_hits) DESC");
 
-    return array('screens' => pg_problem_report_screens(is_array($rows) ? $rows : array()));
+    return pg_problem_report_slow_screens(is_array($rows) ? $rows : array());
 }
 
 // ── The other records ────────────────────────────────────────────────────────
@@ -1006,7 +1027,7 @@ function pg_problem_report_rows(array $report)
     } elseif (empty($slow['screens'])) {
         $line = lang('No panel screen answered slowly');
     } else {
-        $line = lang(array('string' => '{var:1} screens; the most often slow: {var:2}', 'vars' => array(count($slow['screens']), $slow['screens'][0]['script'])));
+        $line = lang(array('string' => '{var:1} screens; the most often slow: {var:2}', 'vars' => array(count($slow['screens']) + (isset($slow['more']) ? (int) $slow['more'] : 0), $slow['screens'][0]['script'])));
     }
 
     $rows[] = array('tone' => 'amber', 'icon' => 'bi-hourglass-split', 'name' => lang('Slow panel screens'), 'line' => $line);
