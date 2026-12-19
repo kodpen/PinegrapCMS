@@ -121,6 +121,26 @@ function pg_ai_connection_key_shape_ok($key)
 }
 
 /**
+ * A pasted key without what a copy brings around it: spaces and line
+ * breaks, and the invisible ones a web page or a document adds (a
+ * non-breaking space, zero-width characters, a byte order mark), which
+ * trim() keeps and the shape check then refuses as spaces nobody sees.
+ * A space inside the key stays. Pure.
+ *
+ * @param string $key
+ * @return string
+ */
+function pg_ai_connection_key_clean($key)
+{
+    $key = (string) $key;
+    $edge = '[\s\x{00A0}\x{1680}\x{2000}-\x{200D}\x{2028}\x{2029}\x{202F}\x{205F}\x{2060}\x{3000}\x{FEFF}]+';
+    $clean = preg_replace('/^' . $edge . '|' . $edge . '$/u', '', $key);
+
+    // Bytes that are not UTF-8 fail the pattern: only trimmed then.
+    return is_string($clean) ? $clean : trim($key);
+}
+
+/**
  * Stores a provider's key as its connection.
  *
  * @param string $provider a model provider key
@@ -265,7 +285,21 @@ function pg_ai_connection_users($provider, $agents)
 }
 
 /**
- * Asks the provider whether a key works, with its model list: an address of
+ * The path Save and try asks the provider for. The model list refuses a
+ * wrong key everywhere but at OpenRouter, which lists its models to anyone:
+ * there the key's own record (/key) is asked, answering 401 to a wrong
+ * one. Pure.
+ *
+ * @param string $provider a model provider key
+ * @return string
+ */
+function pg_ai_connection_try_path($provider)
+{
+    return ((string) $provider === 'openrouter') ? '/key' : '/models';
+}
+
+/**
+ * Asks the provider whether a key works (pg_ai_connection_try_path()): an address of
  * the provider's own, so Azure OpenAI, whose address each assistant gives,
  * is tried through its assistants instead. Needs the Workspace's model
  * functions.
@@ -287,7 +321,7 @@ function pg_ai_connection_try($provider, $key)
     }
 
     $name = (string) $providers[$provider]['name'];
-    $response = ws_model_http(array('provider' => $provider, 'door_url' => '', 'model' => '', 'name' => $name, 'key_plain' => (string) $key), 'GET', '/models', null, 20);
+    $response = ws_model_http(array('provider' => $provider, 'door_url' => '', 'model' => '', 'name' => $name, 'key_plain' => (string) $key), 'GET', pg_ai_connection_try_path($provider), null, 20);
 
     if ($response['http'] === 200) {
         return array('ok' => true, 'message' => lang(array('string' => '{var:1} accepted the key.', 'vars' => $name)));

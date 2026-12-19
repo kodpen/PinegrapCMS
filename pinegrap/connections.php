@@ -504,7 +504,7 @@ if ($_POST) {
 
 			if ($action === 'ai_save') {
 
-				$ai_key = (isset($_POST['ai_key']) && is_string($_POST['ai_key'])) ? trim($_POST['ai_key']) : '';
+				$ai_key = (isset($_POST['ai_key']) && is_string($_POST['ai_key'])) ? pg_ai_connection_key_clean($_POST['ai_key']) : '';
 				$ai_saved = false;
 
 				if (($ai_key === '') && !pg_ai_connection_ready($ai_provider)) {
@@ -2485,7 +2485,7 @@ function connections_ai_page($page, $id, $name, $provider, $may_manage, $can_sea
 			$page['status_extra'] = '
 			<div class="mt-4">
 				<button type="button" class="pg-button pg-button-sm pg-button-danger connections-action" data-action="ai_remove" data-id="0"
-					data-confirm="' . h(lang(array('string' => 'The {var:1} key is removed: the assistants without a key of their own stop until it is typed again.', 'vars' => $name))) . '">
+					data-confirm="' . h(lang(array('string' => 'The {var:1} key is removed: the assistants and features without a key of their own stop until it is typed again.', 'vars' => $name))) . '">
 					<i class="bi bi-x-circle me-1" aria-hidden="true"></i>' . h(lang('Disconnect')) . '</button>
 			</div>';
 		}

@@ -20,7 +20,7 @@ module: ai_connections
 - What a running site calls with does not change: an emptied assistant now reads the same key from the connection.
 
 ## What does the provider's page show? (`connections.php?service=<key>`)
-- "Connection details" ("Bağlantı bilgileri"): the API key (password field, the provider's data terms under it), "Save" filled, "Save and try" quiet (`pg_ai_connection_try()`: GET /models; Azure OpenAI is tried with Test on an assistant). Status has "Disconnect" (removes the key) when one is stored.
+- "Connection details" ("Bağlantı bilgileri"): the API key (password field, the provider's data terms under it), "Save" filled, "Save and try" quiet (`pg_ai_connection_try()`: GET /models, at OpenRouter GET /key, `pg_ai_connection_try_path()`; Azure OpenAI is tried with Test on an assistant). Status has "Disconnect" (removes the key) when one is stored; its warning names "the assistants and features" (`ai-connections-hunt.md`).
 - "Where it is used": each model assistant of the provider, linked to Site Settings › Assistants and agents › Workspace agents, reading "Uses the connection's key" or "Uses its own key" ("Kendi anahtarını kullanıyor") with "Use the connection's key" ("Bağlantıdaki anahtarı kullan"), which sets its key to NULL. With none: "No assistant uses it yet."
 - No settings place block: the key is on the page itself.
 
