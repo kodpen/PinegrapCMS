@@ -35,7 +35,9 @@ define('PG_PPTX_WRITE_MAX_TEXT', 20000);
 /**
  * A slide's size in EMU for a picture of width x height pixels: a pixel is
  * 9525 EMU, scaled as a whole when a side would leave PowerPoint's limits,
- * so the slide keeps the picture's shape. Pure.
+ * so the slide keeps the picture's shape. A board longer than 56:1 cannot
+ * keep it: each side is then held inside the limits on its own
+ * (pg_pptx_write_size_kept() tells). Pure.
  *
  * @param int $width
  * @param int $height
@@ -56,10 +58,23 @@ function pg_pptx_write_size($width, $height)
         $scale = min(PG_PPTX_WRITE_SIDE_MIN / $short, PG_PPTX_WRITE_SIDE_MAX / $long);
     }
 
+    // ST_SlideSizeCoordinate: PowerPoint repairs a file with a side
+    // outside it.
     return array(
-        'cx' => max(1, (int) round($width * PG_PPTX_WRITE_EMU_PX * $scale)),
-        'cy' => max(1, (int) round($height * PG_PPTX_WRITE_EMU_PX * $scale)),
+        'cx' => (int) min(PG_PPTX_WRITE_SIDE_MAX, max(PG_PPTX_WRITE_SIDE_MIN, round($width * PG_PPTX_WRITE_EMU_PX * $scale))),
+        'cy' => (int) min(PG_PPTX_WRITE_SIDE_MAX, max(PG_PPTX_WRITE_SIDE_MIN, round($height * PG_PPTX_WRITE_EMU_PX * $scale))),
     );
+}
+
+// Whether a slide of pg_pptx_write_size() keeps the board's shape (within
+// a hundredth), so boxes placed by the board's pixels land where they were
+// drawn. Pure.
+function pg_pptx_write_size_kept($size, $width, $height)
+{
+    $width = max(1, (int) $width);
+    $height = max(1, (int) $height);
+
+    return abs(($size['cx'] / $width) / ($size['cy'] / $height) - 1) < 0.01;
 }
 
 // Text for an XML attribute or element. Pure.
@@ -252,6 +267,11 @@ function pg_pptx_write_slides($path, $width, $height, $slides, $title = '')
 
     $parts = array();
     $media = array();
+    $size = pg_pptx_write_size($width, $height);
+    // A slide that could not keep the board's shape takes each scene as its
+    // picture, stretched to it: boxes would sit away from where they were
+    // drawn.
+    $kept = pg_pptx_write_size_kept($size, $width, $height);
 
     foreach (array_values($slides) as $index => $slide) {
         if (!is_array($slide)) {
@@ -259,7 +279,7 @@ function pg_pptx_write_slides($path, $width, $height, $slides, $title = '')
         }
 
         $name = isset($slide['name']) ? (string) $slide['name'] : '';
-        $boxes = pg_pptx_write_boxes_on_disk(isset($slide['boxes']) ? $slide['boxes'] : null);
+        $boxes = $kept ? pg_pptx_write_boxes_on_disk(isset($slide['boxes']) ? $slide['boxes'] : null) : null;
 
         if ($boxes) {
             $parts[] = array('name' => $name, 'boxes' => $boxes);
@@ -288,7 +308,7 @@ function pg_pptx_write_slides($path, $width, $height, $slides, $title = '')
         return false;
     }
 
-    foreach (pg_pptx_write_parts(pg_pptx_write_size($width, $height), $parts, $title, $width) as $part => $xml) {
+    foreach (pg_pptx_write_parts($size, $parts, $title, $width) as $part => $xml) {
         $zip->addFromString($part, $xml);
     }
 
