@@ -486,3 +486,94 @@ function test_image_editor_text_curve_left_to_a_browser()
 	pg_assert_same('text', $plan(array('arc' => -360) + $text), 'bent downward too');
 	pg_assert_true($plan(array('arc' => 0) + $text) !== 'text', 'an arc of 0 is straight and drawn');
 }
+
+// A text's fill in place of its colour: hollow first, then a usable
+// gradient, then a picture from Files; anything else is the colour.
+function test_image_editor_text_fill_kinds()
+{
+	$result = image_editor_text_node('
+		var grad = { kind: "linear", angle: 90, stops: [{ at: 0, color: "#ff0000" }, { at: 1, color: "#0000ff" }] };
+		var pic = { fileId: "12", src: "/files/a.png", name: "a.png" };
+		var kind = function (l) { return M.textFill(l).kind; };
+		console.log(JSON.stringify({
+			plain: M.textFill({ color: "#123456" }), none: M.textFill({}),
+			grad: kind({ color: "#123456", grad: grad }), badGrad: kind({ color: "#123456", grad: { stops: [{ at: 0, color: "red" }] } }),
+			pic: M.textFill({ pic: pic }), noId: kind({ pic: { src: "/files/a.png" } }), inline: kind({ pic: { fileId: 3, src: "data:image/png;base64,AA" } }),
+			hollow: kind({ hollow: true, grad: grad, pic: pic }), notHollow: kind({ hollow: "yes", color: "#123456" }),
+			both: kind({ grad: grad, pic: pic })
+		}));');
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(array('kind' => 'color', 'color' => '#123456'), $result['plain'], 'no fill field: the colour');
+	pg_assert_same('#000000', $result['none']['color'], 'no colour: black');
+	pg_assert_same('grad', $result['grad'], 'a gradient in place of the colour');
+	pg_assert_same('color', $result['badGrad'], 'a gradient with no stops to draw falls back to the colour');
+	pg_assert_same(array('kind' => 'pic', 'pic' => array('fileId' => 12, 'src' => '/files/a.png', 'name' => 'a.png')), $result['pic'], 'a picture by its file id');
+	pg_assert_same('color', $result['noId'], 'a picture without a file id is no fill');
+	pg_assert_same('color', $result['inline'], 'pixels in the document are no picture fill');
+	pg_assert_same('hollow', $result['hollow'], 'hollow wins over a gradient and a picture');
+	pg_assert_same('color', $result['notHollow'], 'only true is hollow');
+	pg_assert_same('grad', $result['both'], 'a gradient before a picture');
+}
+
+// A hollow text always has an outline: an outline of 0 becomes 0.04 em,
+// in the outline's colour, else the text's.
+function test_image_editor_text_hollow_outline()
+{
+	$result = image_editor_text_node('
+		var base = { size: 50, color: "#00ff00", hollow: true };
+		console.log(JSON.stringify([
+			M.textEffects(base).outline,
+			M.textEffects(Object.assign({}, base, { outline: { color: "#ff0000", width: 0 } })).outline,
+			M.textEffects(Object.assign({}, base, { outline: { color: "#ff0000", width: 0.1 } })).outline,
+			M.textEffects(Object.assign({}, base, { hollow: false, outline: { color: "#ff0000", width: 0 } })).outline
+		]));');
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(array('color' => '#00ff00', 'width' => 2), $result[0], 'no outline: 0.04 em in the text\'s colour');
+	pg_assert_same(array('color' => '#ff0000', 'width' => 2), $result[1], 'an outline of 0 becomes 0.04 em');
+	pg_assert_same(array('color' => '#ff0000', 'width' => 5), $result[2], 'an outline\'s own width is kept');
+	pg_assert_same(null, $result[3], 'a filled text with an outline of 0 has none');
+}
+
+// The picture covers the text's box: centred, in proportion, cut by it.
+function test_image_editor_text_picture_covers_the_box()
+{
+	$result = image_editor_text_node('
+		console.log(JSON.stringify([
+			M.textPicCover({ w: 200, h: 50 }, 100, 100),
+			M.textPicCover({ w: 100, h: 100 }, 400, 200),
+			M.textPicCover({ w: 80, h: 40 }, 0, 0)
+		]));');
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(array('x' => 0, 'y' => -75, 'w' => 200, 'h' => 200), $result[0], 'a square picture over a wide box: its width, cut top and bottom');
+	pg_assert_same(array('x' => -50, 'y' => 0, 'w' => 200, 'h' => 100), $result[1], 'a wide picture over a square box: its height, cut at the sides');
+	pg_assert_same(array('x' => 0, 'y' => 0, 'w' => 80, 'h' => 40), $result[2], 'no size yet: the box');
+}
+
+// The server's drawing knows no text fill: a gradient, a picture or a
+// hollow text is left to a browser.
+function test_image_editor_text_fill_left_to_a_browser()
+{
+	$can = array('shapes' => true, 'text' => true, 'icons' => true, 'svg' => true, 'pictures' => array('png'), 'paused' => 0, 'engine' => 'test');
+	$text = array('type' => 'text', 'text' => 'Merhaba', 'font' => 'sans', 'weight' => 400, 'size' => 20, 'color' => '#000000', 'x' => 1, 'y' => 1, 'w' => 1, 'h' => 1);
+	$plan = function ($layer) use ($can) {
+		$out = pg_image_draw_plan(array('artboard' => array('width' => 100, 'height' => 60, 'background' => '#ffffff'), 'layers' => array($layer)), $can);
+
+		return isset($out['error']) ? $out['error'] : '';
+	};
+
+	pg_assert_same('text', $plan(array('grad' => array('kind' => 'linear', 'angle' => 90, 'stops' => array(array('at' => 0, 'color' => '#ff0000'), array('at' => 1, 'color' => '#0000ff')))) + $text), 'a gradient fill');
+	pg_assert_same('text', $plan(array('pic' => array('fileId' => 4, 'src' => '/files/a.png', 'name' => 'a.png')) + $text), 'a picture fill');
+	pg_assert_same('text', $plan(array('hollow' => true) + $text), 'a hollow text');
+}

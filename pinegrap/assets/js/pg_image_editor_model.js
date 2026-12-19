@@ -2139,12 +2139,67 @@
         return { x: textRound(cx - w1 / 2), y: textRound(cy - h1 / 2), w: textRound(w1), h: textRound(h1), size: textRound(size) };
     }
 
-    // A shadow or an outline of a layer in px of the rotated space.
+    // A text's picture fill: a file from Files by its id, drawn from its
+    // address (src) and named in the panel; null for anything else (no id,
+    // no address, or pixels kept in the document).
+    function textPic(pic) {
+        var id = (pic && (typeof pic === 'object')) ? Math.floor(Number(pic.fileId)) : 0, src = (id > 0) ? String(pic.src || '').trim() : '';
+
+        if (!(id > 0) || !src || /^(data|javascript|blob):/i.test(src)) {
+            return null;
+        }
+
+        return { fileId: id, src: src, name: String(pic.name || '').slice(0, 200) };
+    }
+
+    // How a text's letters are filled, in place of its colour: hollow (the
+    // outline alone), a gradient (grad, the Fill part's value), a picture
+    // cut to the letters (pic, textPic()), else the colour. An unusable
+    // gradient or picture falls back to the colour.
+    function textFill(l) {
+        var grad = gradNorm(l.grad), pic = textPic(l.pic);
+
+        if (l.hollow === true) {
+            return { kind: 'hollow' };
+        }
+
+        if (grad) {
+            return { kind: 'grad', grad: grad };
+        }
+
+        if (pic) {
+            return { kind: 'pic', pic: pic };
+        }
+
+        return { kind: 'color', color: l.color || '#000000' };
+    }
+
+    // A picture of pw x ph covering a box { w, h } from its top left,
+    // centred, its sides kept in proportion and cut by the box.
+    function textPicCover(box, pw, ph) {
+        var w = Math.max(0, Number(box.w) || 0), h = Math.max(0, Number(box.h) || 0), k;
+
+        pw = Number(pw) || 0;
+        ph = Number(ph) || 0;
+
+        if (!(pw > 0) || !(ph > 0)) {
+            return { x: 0, y: 0, w: w, h: h };
+        }
+
+        k = Math.max(w / pw, h / ph);
+
+        return { x: textRound((w - pw * k) / 2), y: textRound((h - ph * k) / 2), w: textRound(pw * k), h: textRound(ph * k) };
+    }
+
+    // A shadow or an outline of a layer in px of the rotated space. A
+    // hollow text always has an outline: its own colour, else the text's,
+    // and a width of 0 drawn as 0.04 em.
     function textEffects(l) {
         var size = Math.max(0.5, Number(l.size) || 1), o = l.outline, s = l.shadow;
+        var hollow = (l.hollow === true) ? { color: (o && o.color) || l.color || '#000000', width: textRound(((o && (Number(o.width) > 0)) ? Number(o.width) : 0.04) * size) } : null;
 
         return {
-            outline: (o && o.color && (Number(o.width) > 0)) ? { color: o.color, width: textRound(Number(o.width) * size) } : null,
+            outline: hollow || ((o && o.color && (Number(o.width) > 0)) ? { color: o.color, width: textRound(Number(o.width) * size) } : null),
             shadow: (s && s.color) ? { color: s.color, blur: textRound(Math.max(0, Number(s.blur) || 0) * size), dx: textRound((Number(s.dx) || 0) * size), dy: textRound((Number(s.dy) || 0) * size) } : null,
             radius: l.bg ? textRound(Math.max(0, Number(l.radius) || 0) * size) : 0
         };
@@ -2153,7 +2208,7 @@
     var TEXT = {
         TEXT_FONTS: TEXT_FONTS, TEXT_WEIGHTS: TEXT_WEIGHTS, textDefaults: textDefaults, textFamilyName: textFamilyName,
         textFamily: textFamily, textFont: textFont, textFontLetters: textFontLetters, textLayout: textLayout, textTyped: textTyped, textFit: textFit, textShown: textShown, textMiddleX: textMiddleX, textResize: textResize,
-        textEffects: textEffects, textArc: textArc, textCurve: textCurve
+        textEffects: textEffects, textArc: textArc, textCurve: textCurve, textPic: textPic, textFill: textFill, textPicCover: textPicCover
     };
 
     // -- stickers and frames (pg_image_editor_sticker.js) --
@@ -8990,7 +9045,7 @@
             font = String(l.font || 'sans');
             font = (font.slice(0, 2) === 'g:') ? textFamilyName(font.slice(2)) : SLIDE_FONTS[font];
 
-            if (fx.outline || fx.shadow || slideSet(l.bg) || !font || !slideNumber(l.size) || (l.size <= 0) || !/^#[0-9a-f]{6}$/i.test(l.color || '')
+            if (fx.outline || fx.shadow || slideSet(l.bg) || (textFill(l).kind !== 'color') || !font || !slideNumber(l.size) || (l.size <= 0) || !/^#[0-9a-f]{6}$/i.test(l.color || '')
                     || (typeof l.text !== 'string') || !l.text.trim()) {
                 return null;
             }
