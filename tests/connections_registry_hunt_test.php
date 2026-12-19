@@ -85,3 +85,25 @@ function test_connections_registry_hunt_page_leads_back_to_the_list_as_left()
 	pg_assert_same('connections.php?service=iyzico', pg_connections_screen_row_url('iyzico', '', ''), 'a row of the plain list');
 	pg_assert_same('connections.php?service=iyzico&q=iyz&state=not_connected', pg_connections_screen_row_url('iyzico', 'iyz', 'not_connected'), 'a row of a searched and filtered list carries both');
 }
+
+function test_connections_registry_hunt_a_product_name_is_never_translated()
+{
+	pg_assert_true(pg_connections_screen_name_translated('signin_google'), 'a descriptive name is source text');
+	pg_assert_false(pg_connections_screen_name_translated('sage'), 'Sage is a product, never the herb');
+	pg_assert_false(pg_connections_screen_name_translated('mcp_linear'), 'Linear is a product, never "linear"');
+
+	// Every name the Turkish file translates is one of the descriptive
+	// names: a product's name that meets a common word stays as it is.
+	$turkish = array();
+
+	foreach (glob(PG_FUNCTIONS_DIR . '/includes/local/tr/*.json') as $file) {
+		$shard = json_decode((string) file_get_contents($file), true);
+		$turkish += is_array($shard) ? $shard : array();
+	}
+
+	foreach (pg_connections_registry() as $id => $row) {
+		if (isset($turkish[$row['name']]) && ($turkish[$row['name']] !== $row['name'])) {
+			pg_assert_true(pg_connections_screen_name_translated($id), $id . ': "' . $row['name'] . '" would read "' . $turkish[$row['name']] . '"');
+		}
+	}
+}
