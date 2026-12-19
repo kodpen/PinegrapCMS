@@ -147,3 +147,37 @@ function test_lte_plan_reads_layout_file_drops()
 	$plan = substr($module, strpos($module, 'function pg_lte_plan('), 2000);
 	pg_assert_true(strpos($plan, 'pg_ltd_type_file_dropped(') !== false && strpos($plan, 'pg_ltd_type_file_dropped(') < strpos($plan, 'pg_ltd_type_target('), 'the dry run reads a layout file\'s drops before its target');
 }
+
+function test_lte_running_ids_leave_out_a_design_being_made()
+{
+	// Between its design and frame steps a style moving alone is already a
+	// Legacy design whose page content sits in one shared part: the card
+	// must not offer it as moved before the frame split.
+	pg_assert_same(array(), pg_lte_running_ids(null), 'no run');
+	$state = pg_ltd_state_new(array(4, 6), array('id' => 2, 'username' => 'erdal'), 1764000000,
+		array(array('key' => 'abcdef0123456789', 'name' => 'Home set', 'styles' => array(7, 8))));
+	pg_assert_same(array(7, 8, 4, 6), pg_lte_running_ids($state), 'the styles it moves, the set design not made yet');
+	$state['sets'][0]['design'] = 31;
+	pg_assert_same(array(7, 8, 4, 6, 31), pg_lte_running_ids($state), 'and the set design once made');
+	$earlier = pg_lte_state_new(array('id' => 9, 'name' => 'home set'), array('id' => 2, 'username' => 'erdal'), 1764000000);
+	pg_assert_same(array(), pg_lte_running_ids($earlier), 'a design converted as an earlier design stays listed');
+	$module = (string)file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/legacy_earlier_designs.php');
+	$designs = substr($module, strpos($module, 'function pg_lte_designs('), 900);
+	pg_assert_true(strpos($designs, 'pg_lte_running_ids(pg_ltd_state_read())') !== false, 'the card leaves them out');
+}
+
+function test_lte_convert_is_pressed_once()
+{
+	// A dry run with no page type to convert posted the form without the
+	// script: a second press posted again and came back with "A move is
+	// already under way." although the run had started.
+	$row = array('id' => 3, 'name' => 'Main', 'pages' => 2, 'editable' => 1, 'left' => 1, 'before_split' => false, 'back' => false);
+	$entry = pg_lte_plan_entry($row, array(array('page_id' => 10, 'page_name' => 'Home', 'tree' => _lte_root(array(_lte_region('designer', 'nav'))), 'holder' => null)), array(), array());
+	$html = pg_lte_drawer_html($row, $entry, false);
+	pg_assert_true(strpos($html, 'id="ltd_earlier_convert"') !== false, 'Convert is offered');
+	pg_assert_true(strpos($html, '"form":"ltd_earlier_convert"') !== false, 'the form gets its script with no page type to convert');
+	pg_assert_true(strpos(pg_lte_drawer_html($row, $entry, true), '"form":"ltd_earlier_convert"') === false, 'no script while a move runs');
+	$script = pg_ltd_convert_script('ltd_earlier_convert');
+	$send = substr($script, strpos($script, 'var send = function'), 300);
+	pg_assert_true(strpos($send, 'button.disabled = true;') !== false && strpos($send, 'button.disabled = true;') < strpos($send, 'form.submit();'), 'the button is disabled before the form is sent');
+}
