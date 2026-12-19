@@ -30,7 +30,7 @@ description: "Use by person" in Site Settings › Assistants and agents: who see
 ## What is the largest context field?
 - "Largest context a person may set" under the table, saved with the pane's Save (hidden `ws_use_card`, field `ws_talk_max_tokens`, `workspace_assistants.save.php`), Administrators only, written only when it changed, with a Site Log line.
 - Kept in `config_text` as `ws_talk_max_tokens` (`pg_config_text()`; '' = each assistant's own ceiling), as the `config` row takes no new column (`data/config-table-no-varchar.md`), so no migration step. A `config` column (schema decision 73) is refused by `tests/innodb_test.php`.
-- Empty or 0 clears it; otherwise 1,000 (`WS_TALK_LIMIT_MIN`) to 10,000,000 tokens (`ws_assistant_use_cap_input()`). Separators only between groups of three digits (`assistant-use-hunt.md`).
+- Empty or 0 clears it; otherwise 1,000 (`WS_TALK_LIMIT_MIN`) to 10,000,000 tokens (`ws_assistant_use_cap_input()`). Separators: `pg_whole_number_digits()` (`agent-token-limit.md`, #16866).
 - `ws_talk_site_cap()` (`assistant_talk_told.php`) reads it; `ws_talk_limit_of()` and `ws_talk_limit_set()` pass it to `ws_talk_limit_view()` as `$site_cap`, so a person's "/autocompact" is cut to it.
 
 Test: `tests/assistant_use_by_person_test.php`.

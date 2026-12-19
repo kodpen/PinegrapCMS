@@ -270,6 +270,15 @@ function test_workspace_agent_token_limit_separators_group_thousands()
 	}
 }
 
+function test_workspace_agent_token_limit_field_takes_separators()
+{
+	// A number field posts "50,00" or "1 000 000" as empty in a form that
+	// skips browser validation, and empty is saved as no limit.
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/agents_settings.php');
+
+	pg_assert_contains("\$input('token_limit', (string) \$limit, ' inputmode=\"numeric\"", $source, 'a text field with a number keyboard');
+}
+
 function test_whole_number_digits_reader()
 {
 	pg_assert_same('', pg_whole_number_digits('  '), 'blank is empty');
