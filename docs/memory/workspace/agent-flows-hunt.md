@@ -16,6 +16,9 @@ description: Bug hunt of the Ask an agent box and agent-started runs (flow_agent
 - The prompt's filled values keep `<` and `{` as text (no tags); a value naming another agent wakes nobody, as the box wakes only its own agent. Answers cut with `mb_substr()`; an empty answer is done with ''.
 - An agent asking itself through a flow it starts: each round is a person's (the owner's) message, so the depth brake restarts, but the agent's hourly brake and the flow's hourly and open-run limits hold.
 
-## What is left open?
-- A filled value with a typed `@username` still becomes a person's mention in the box's message, as in every flow message (`ws_step_fill_value()` in steps.php neutralises `<`, not `@`). Whether flow values may mention people is a product question for all message boxes.
-- An assistant box with "May publish" on or MCP reading tools stays tier 1 unless it applies; whether publishing a page needs a tier is a product question.
+## How were the two open questions decided?
+- Architect (2026-12-19, agent channel note 39): a run value filled into any message box mentions nobody: `ws_step_fill_value()` (target `message`) puts a word joiner after a typed `@name`, so `ws_mentions_typed()` and `ws_message_everyone()` miss it; the box's own typed text keeps its mentions; an e-mail address is untouched.
+- Architect (2026-12-19, agent channel note 39): an assistant box with "May publish" on or an MCP server's reading tools is tier 2 (`ws_flow_assist_box_tier()`); applying stays 2, with `tier3` 3; the highest counts.
+- Architect (2026-12-19, agent channel note 39): a paused or off agent's key is refused 403 with the start route's words on every flow route it can reach (`ws_api_flow_agent_stopped_gate()`): start, cancel, retry and skip, box try, trial, Run now, share set and delete.
+- The deadline's own second is in time for an answer and for the hourly look alike (`ws_step_agent_past_deadline()`); before, the look timed out at the deadline while an answer then was taken.
+- Tests: `tests/workspace_flow_agent_box_decisions_test.php`.

@@ -21,9 +21,9 @@ description: Values a flow box gives later boxes (data-passing D1-D3): outputs p
 
 ## How is a value escaped for where it lands?
 - D3 (PR #2293): `ws_step_fill_target($kind, $action)` names the destination, `ws_step_fill_value()` fills by it. Tests `tests/workspace_flow_fill_test.php`.
-- message (post, task_open, the waiting task's try, report, checkin, approval): a `<` gets a word joiner, so `<@user:N>`/`<#order:N>` in a value is text; before it mentioned people and tagged records. The builder's own tags stay. `ws_render_body()` escapes the HTML.
+- message (post, task_open, the waiting task's try, report, checkin, approval): a `<` gets a word joiner, so `<@user:N>`/`<#order:N>` in a value is text; before it mentioned people and tagged records. So is a typed `@name` (`agent-flows-hunt.md`). The builder's own tags and mentions stay. `ws_render_body()` escapes the HTML.
 - chat (webhook format text: Slack, Teams, Google Chat): `<` too (`<!channel>`, `<url|label>`); discord: `<` and `@everyone`/`@here`.
-- text (e-mail box, plain text; task e-mail; notify; generic webhook): as given. The task e-mail escapes subject and intro where it writes its HTML (`h()`, `nl2br(h())`); `json_encode()` makes the text one JSON string (values come from `json_decode()`, valid UTF-8). Escaping in the fill would show `&amp;lt;`.
+- text (e-mail box, plain text; task e-mail; notify; generic webhook): as given. The task e-mail escapes subject and intro where it writes its HTML (`h()`, `nl2br(h())`); `json_encode()` makes the text one JSON string. Escaping in the fill would show `&amp;lt;`.
 - json (MCP arguments, a table box's cells and row): the inside of a JSON string, nothing added.
 - Line fields (`lines` of `ws_step_kinds()`): control characters and line breaks become a space after the fill. Addresses are never filled, but for one exception (#3410, PR #3471): a number in a webhook URL's path or query, `workspace-flows-webhook-url.md`.
 - Not covered: `ws_scheduled_fill()` values (`{{form_fields}}`, `{{result}}`) and Markdown marks in a message.

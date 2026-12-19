@@ -246,7 +246,20 @@ function ws_step_agent_late($request, $deadline)
     $closed = (int) ($request['answered_at'] ?? 0);
 
     return in_array((string) ($request['status'] ?? ''), array('answered', 'failed', 'cancelled'), true)
-        && ($closed > 0) && ($closed > (int) $deadline);
+        && ($closed > 0) && ws_step_agent_past_deadline($closed, $deadline);
+}
+
+/**
+ * Is a moment past the box's deadline? The deadline's own second is still
+ * in time, for an answer and for the hourly look alike. Pure.
+ *
+ * @param int $moment   Unix seconds
+ * @param int $deadline ws_step_agent_deadline()
+ * @return bool
+ */
+function ws_step_agent_past_deadline($moment, $deadline)
+{
+    return (int) $moment > (int) $deadline;
 }
 
 /**
@@ -543,11 +556,12 @@ function ws_step_agent_recheck($step)
     $deadline = ws_step_agent_deadline($config, (int) $step['claimed_at']);
     $now = time();
 
-    if ($now >= $deadline) {
+    if (ws_step_agent_past_deadline($now, $deadline)) {
         return ws_step_agent_timeout($step, $graph, $config);
     }
 
-    db("UPDATE ws_flow_run_steps SET wake_at = '" . min($now + WS_FLOW_RECHECK, $deadline) . "'
+    // The last look comes the second after the deadline, when it has passed.
+    db("UPDATE ws_flow_run_steps SET wake_at = '" . min($now + WS_FLOW_RECHECK, $deadline + 1) . "'
         WHERE id = '" . (int) $step['id'] . "' AND status = 'waiting'");
 
     return false;
@@ -680,26 +694,32 @@ function ws_flow_box_tier($node, $types = null)
  * The tier of a "Complete with an assistant" box (flow_assist_box.php): a
  * record change when its job writes with nobody deciding (an area at
  * Applies, or proposals applied when the decision time ends), tier 3 when
- * its "Changes that cannot be undone" is on as well; reading and proposals a
- * person decides are 1. Read from the settings as saved, so a level the box
- * no longer knows still counts. Pure.
+ * its "Changes that cannot be undone" is on as well; tier 2 as well when
+ * "May publish" is on or MCP servers' reading tools are given; reading and
+ * proposals a person decides are 1. The highest counts. Read from the
+ * settings as saved, so a level the box no longer knows still counts. Pure.
  *
  * @param array $config the box's settings
  * @return int
  */
 function ws_flow_assist_box_tier($config)
 {
+    $on = function ($value) {
+        return ($value === true) || ($value === 1) || ($value === '1');
+    };
     $levels = array_filter(is_array($config['areas'] ?? null) ? $config['areas'] : array(), 'is_string');
     $applies = in_array('apply', $levels, true)
         || ((($config['on_close'] ?? '') === 'apply') && in_array('propose', $levels, true));
 
-    if (!$applies) {
-        return WS_TIER_READ;
+    if ($applies) {
+        return $on($config['tier3'] ?? false) ? WS_TIER_IRREVERSIBLE : WS_TIER_REVERSIBLE;
     }
 
-    $tier3 = $config['tier3'] ?? false;
+    // A page published goes out to the site's visitors with nobody
+    // deciding, and an MCP server's tools reach outside the site.
+    $mcp = function_exists('ws_assist_outside_mcp_normalize') ? ws_assist_outside_mcp_normalize($config['mcp'] ?? null) : array();
 
-    return (($tier3 === true) || ($tier3 === 1) || ($tier3 === '1')) ? WS_TIER_IRREVERSIBLE : WS_TIER_REVERSIBLE;
+    return ($on($config['publish'] ?? false) || ($mcp !== array())) ? WS_TIER_REVERSIBLE : WS_TIER_READ;
 }
 
 /**

@@ -1563,9 +1563,10 @@ function ws_step_fill_target($kind, $action)
  * ws_scheduled_fill(), not even with a brace of the text around it. In a
  * message or a chat service so is every "<", so the value's tags, mentions
  * and links (<@user:5>, <!channel>, <url|label>) stay text; Discord's
- * @everyone and @here as well. The HTML is escaped where it is written (the
- * message renderer, the task e-mail) and a webhook's body by json_encode(),
- * so the value is not escaped here: it would show twice escaped. Pure.
+ * @everyone and @here as well, and in a Workspace message every typed
+ * @name. The HTML is escaped where it is written (the message renderer,
+ * the task e-mail) and a webhook's body by json_encode(), so the value is
+ * not escaped here: it would show twice escaped. Pure.
  *
  * @param string $value
  * @param string $target ws_step_fill_target()
@@ -1585,6 +1586,15 @@ function ws_step_fill_value($value, $target)
 
     if (in_array($target, array('message', 'chat', 'discord'), true)) {
         $value = str_replace('<', "<\u{2060}", $value);
+    }
+
+    // A typed @name (a person's username, an agent's handle, @everyone) in
+    // a value stays text in a Workspace message: only the box's own words,
+    // written by the flow's author, mention people. The joiner after the @
+    // breaks ws_mentions_typed() and ws_message_everyone(); an e-mail
+    // address does not match their boundary and is left as it is.
+    if ($target === 'message') {
+        $value = (string) preg_replace('/(?<![\w@.<-])@(?=[\p{L}\p{N}_])/u', "@\u{2060}", $value);
     }
 
     if ($target === 'discord') {
