@@ -710,6 +710,14 @@ if (!$_POST) {
         $currency = ($currency !== '') ? $currency : $base;
 
         if ($currency !== $base) {
+            // erp_fx_rate_in() keeps only digits and separators: 1e3 was read
+            // as 13, -35 as 35, and a word as no rate, so the recorded one
+            // was taken in place of what was typed.
+            if (!erp_typed_number_ok($liveform->get_field_value('exchange_rate'))) {
+                $liveform->mark_error('exchange_rate', lang('Enter the exchange rate as a number.'));
+                go($back);
+            }
+
             // An expense opened again shows the rate it took; that figure
             // follows a changed date unless it was entered by hand.
             $kept = (is_array($existing) && (strtoupper((string) $existing['currency']) === $currency))
