@@ -2437,6 +2437,19 @@ function ws_handle_action($action, $request)
                 return ws_action_error(lang('The file is empty.'));
             }
 
+            // Written back in the encoding it was read in, byte order mark
+            // and all, so the program it came from opens it as before.
+            $bytes = ws_file_text_encode($text, ws_file_text_source_encoding((int) $message['file_id']));
+
+            if ($bytes === null) {
+                return ws_action_error(lang('Some of the characters you wrote cannot be saved in this file\'s encoding. Remove them and save again.'));
+            }
+
+            // UTF-16 takes two bytes a letter: the file must still open.
+            if (strlen($bytes) > WS_FILE_TEXT_MAX) {
+                return ws_action_error(lang(array('string' => 'The file is larger than {var:1} MB.', 'vars' => round(WS_FILE_TEXT_MAX / 1048576, 1))));
+            }
+
             if (($request['as'] ?? '') === 'replace') {
                 // Saved over a newer version than the window was opened on
                 // (another tab, a second save), the outdated words would
@@ -2445,7 +2458,7 @@ function ws_handle_action($action, $request)
                     return ws_action_error(lang('This file was changed meanwhile. Open it again to see its newest version.'));
                 }
 
-                $result = ws_message_file_replace($viewer, $message, $channel, (string) $message['file_name'], base64_encode($text));
+                $result = ws_message_file_replace($viewer, $message, $channel, (string) $message['file_name'], base64_encode($bytes));
 
                 if (!$result['ok']) {
                     return ws_action_error($result['error']);
@@ -2456,7 +2469,7 @@ function ws_handle_action($action, $request)
                 return ws_action_ok(array('message' => $payload[0]));
             }
 
-            $result = ws_message_file_send($viewer, $message, $channel, (string) $message['file_name'], base64_encode($text));
+            $result = ws_message_file_send($viewer, $message, $channel, (string) $message['file_name'], base64_encode($bytes));
 
             return $result['ok'] ? ws_action_ok(array('message_id' => $result['message_id'])) : ws_action_error($result['error']);
 

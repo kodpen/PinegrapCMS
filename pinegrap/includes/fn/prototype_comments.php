@@ -1464,7 +1464,7 @@ function pg_proto_comment_task_words($text)
 
     // Every block start at a line's head is taken, so a doubled one
     // ("::::::", a fence of six) leaves none behind.
-    return trim(preg_replace('/^[ \t]*(?:(?::::|```)[ \t]*)+/mu', '', $text));
+    return trim(preg_replace('/^[ \t]*(?:(?::::|```|~~~)[ \t]*)+/mu', '', $text));
 }
 
 /**

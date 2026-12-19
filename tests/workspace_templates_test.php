@@ -131,8 +131,9 @@ function test_workspace_templates_checklist_round_trip()
 
 // Only a line the message renderer opens a block of code with
 // (ws_code_fence_open()) hides the items below it: a line that starts with
-// inline code, or a fence with words after a language that is no hesap
-// block, is text, and the task counts the items under it as its checklist.
+// inline code is text, and the task counts the items under it as its
+// checklist; a fence with words after its language opens a block, as
+// CommonMark reads it.
 function test_workspace_templates_checklist_fences_as_the_task_reads_them()
 {
 	$description = "```npm ci``` before the build.\n- [ ] Build\n- [ ] Deploy";
@@ -142,10 +143,11 @@ function test_workspace_templates_checklist_fences_as_the_task_reads_them()
 	pg_assert_same('```npm ci``` before the build.', $split['text']);
 	pg_assert_same(array('Build', 'Deploy'), array_column(ws_checklist_items($description), 'text'), 'the task counts the same items');
 
-	$split = ws_template_split_checklist("```js setup steps\n- [ ] Install");
+	$split = ws_template_split_checklist("```js setup steps\n- [ ] in the code\n```\n- [ ] Install");
 
 	pg_assert_same(array('Install'), $split['items']);
-	pg_assert_same('```js setup steps', $split['text']);
+	pg_assert_same("```js setup steps\n- [ ] in the code\n```", $split['text']);
+	pg_assert_same(array('Install'), array_column(ws_checklist_items("```js setup steps\n- [ ] in the code\n```\n- [ ] Install"), 'text'), 'the task counts the same items');
 
 	$split = ws_template_split_checklist("```js\n- [ ] not an item\n```\n- [ ] Ship");
 

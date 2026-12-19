@@ -18,8 +18,8 @@ description: "I am away" in My e-mail settings (IB12): ws_profiles.mail_away (11
 - Sent to the mail's sender by `ws_mail_auto_reply_send()` (mail_status.php, shared with the box's automatic answer): the box's route, queued, `Auto-Submitted`, kept as an "Automatic answer" item under the card. Not a first answer; the status stays open. A demonstration site sends nothing.
 
 ## Who holds a conversation given to an away person?
-- `ws_mail_away_stand_in($user_id, $channel)` gives the stand-in while the person is away today and the stand-in is on the team (`ws_is_team_member()`) and may answer there (`ws_mail_can_answer()`), else the person.
-- A stand-in away too passes it on (`ws_mail_away_chain()`, `mail-away-hunt.md`). `ws_mail_conversation_check()` asks it when somebody gives a conversation to another person (panel and API); taking it oneself stays. The stand-in is told (`mail_assigned`).
+- `ws_mail_away_stand_in($user_id, $channel)` gives the first stand-in in the chain not away today, on the team (`ws_is_team_member()`), may answer (`ws_mail_can_answer()`); else the person.
+- A stand-in away too passes it on (`ws_mail_away_chain()`, `mail-away-hunt.md`); reaching nobody, the person keeps it (#16902). `ws_mail_conversation_check()` asks it when somebody gives a conversation to another person (panel and API); taking it oneself stays. The stand-in is told (`mail_assigned`).
 - IB11's "Give it to" rule (`ws_mail_rules_run()`) calls the same function after its team and answer check and writes and tells the holder it gives (#9669).
 - At ingest nothing moves: the holder keeps an ongoing conversation and its `mail_customer` notice.
 

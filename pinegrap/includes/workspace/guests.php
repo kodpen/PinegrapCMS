@@ -1219,7 +1219,7 @@ function ws_guest_clean_text($text)
     // until none is left: one pass left "```" of "``````" behind.
     do {
         $before = $text;
-        $text = preg_replace('/^\s*(:::|```|\/)/mu', '', $text);
+        $text = preg_replace('/^\s*(:::|```|~~~|\/)/mu', '', $text);
     } while (is_string($text) && ($text !== $before));
 
     $text = (string) $text;

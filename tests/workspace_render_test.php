@@ -29,6 +29,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/calc.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/guests.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/approvals.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/approval_guests.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/file_edits.php');
 
 // A text drawn with no tags resolved (none of these texts has one).
 function workspace_render_test_html($body)
@@ -317,4 +318,42 @@ function test_workspace_render_plain_table_rows_read_apart()
 	pg_assert_same('x / y after', ws_plain_text($viewer, "| x |\n|---|\n| y |\n\nafter", array()), 'running text after the table on the same line');
 	pg_assert_same('| a | b | | c | d |', ws_plain_line($viewer, "| a | b |\n| c | d |", array()), 'no row of dashes: no table, kept as written');
 	pg_assert_same('| A | B | | 1 | 2 |', ws_plain_line($viewer, "```\n| A | B |\n|---|---|\n| 1 | 2 |\n```", array()), 'in code: as before');
+}
+
+// A fence is read as CommonMark reads it: three or more backticks or tildes,
+// the first word after them the language, words after it allowed; only the
+// opening fence's own sign, at least as long, closes it.
+function test_workspace_render_code_fences()
+{
+	pg_assert_same('python', ws_code_fence_open('```python title=x'), 'words after the language');
+	pg_assert_same('title=x', ws_code_fence_info('```python title=x'), 'are the info string');
+	pg_assert_same('js', ws_code_fence_open('```js'), 'a language');
+	pg_assert_same('', ws_code_fence_open('```'), 'no language');
+	pg_assert_same('', ws_code_fence_open('~~~'), 'tildes');
+	pg_assert_same('python', ws_code_fence_open('~~~python title=x'), 'tildes with words after the language');
+	pg_assert_same('md', ws_code_fence_open('````md'), 'four backticks');
+	pg_assert_same(null, ws_code_fence_open('```x``` text'), 'inline code at the start of a line opens nothing');
+	pg_assert_same(null, ws_code_fence_open('``js'), 'two backticks open nothing');
+	pg_assert_same(true, ws_code_fence_close('```', '```python title=x'), 'a bare fence closes');
+	pg_assert_same(false, ws_code_fence_close('```js', '```'), 'a fence with a language closes nothing');
+	pg_assert_same(false, ws_code_fence_close('```', '~~~'), 'backticks never close tildes');
+	pg_assert_same(true, ws_code_fence_close('~~~~', '~~~'), 'a longer run closes');
+	pg_assert_same(false, ws_code_fence_close('```', '````md'), 'a shorter run does not');
+	pg_assert_same(true, ws_code_fence_close('````', '````md'), 'its own length closes');
+
+	$titled = workspace_render_test_html("```python title=x\n# comment\n```\nafter");
+	pg_assert_true(strpos($titled, '<pre><code># comment</code></pre>') !== false, 'a fence with words after the language is a block of code');
+	pg_assert_true(strpos($titled, '<span>python</span>') !== false, 'named by its first word');
+	pg_assert_true(strpos($titled, 'after') > strpos($titled, '</pre>'), 'and the closing fence ends it');
+	pg_assert_true(strpos(workspace_render_test_html("```js\nlet a;\n```"), '<pre><code>let a;</code></pre>') !== false, 'a language');
+	pg_assert_true(strpos(workspace_render_test_html("```\nplain\n```"), '<pre><code>plain</code></pre>') !== false, 'no language');
+	pg_assert_true(strpos(workspace_render_test_html("~~~\n# t\n~~~\nout"), '<pre><code># t</code></pre>') !== false, 'tildes');
+
+	$long = workspace_render_test_html("````md\n```js\nx\n```\n````\nout");
+	pg_assert_true(strpos($long, "<pre><code>```js\nx\n```</code></pre>") !== false, 'four backticks keep a three-backtick block inside as written');
+	pg_assert_true(strpos($long, 'out') > strpos($long, '</pre>'), 'and close at their own length');
+
+	pg_assert_same(array(0 => true, 1 => true, 2 => true), ws_code_fence_lines(array('```python title=x', '# comment', '```', '# heading')), 'the lines of the block, the heading after it outside');
+	pg_assert_same("```python title=x\n# comment\n```\n**heading**", ws_markdown_headings("```python title=x\n# comment\n```\n# heading"), 'the As read tab follows the same rule');
+	pg_assert_same("~~~\n# comment\n~~~\n**heading**", ws_markdown_headings("~~~\n# comment\n~~~\n# heading"), 'tildes too');
 }

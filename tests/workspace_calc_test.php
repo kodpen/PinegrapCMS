@@ -168,7 +168,8 @@ function test_workspace_calc_fence_with_settings()
 {
 	pg_assert_same('hesap', ws_code_fence_open('```hesap ondalık=2 birim=₺'), 'hesap with settings');
 	pg_assert_same('ondalık=2 birim=₺', ws_code_fence_info('```hesap ondalık=2 birim=₺'), 'its settings');
-	pg_assert_same(null, ws_code_fence_open('```php some words'), 'other languages take no words');
+	pg_assert_same('php', ws_code_fence_open('```php some words'), 'any language takes words after it, as CommonMark reads them');
+	pg_assert_same('some words', ws_code_fence_info('```php some words'), 'its words');
 	pg_assert_same('php', ws_code_fence_open('```php'), 'plain language');
 	pg_assert_same('', ws_code_fence_open('```'), 'bare fence');
 	pg_assert_same('', ws_code_fence_info('```hesap'), 'no settings');

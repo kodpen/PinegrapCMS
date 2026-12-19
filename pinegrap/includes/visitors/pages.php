@@ -104,9 +104,11 @@ function pg_visitors_pages_figure($value, $text)
  * @param bool   $linked    with the Google columns
  * @param bool   $ecommerce with the orders column
  * @param string $base      the site's address, ending in '/'
+ * @param string $google    pg_visitor_pages_google_heading(): a heading row
+ *                          over the Google columns, '' for none
  * @return string HTML
  */
-function pg_visitors_pages_table(array $rows, $linked, $ecommerce, $base)
+function pg_visitors_pages_table(array $rows, $linked, $ecommerce, $base, $google = '')
 {
     $headings = array(lang('Page'));
 
@@ -167,11 +169,22 @@ function pg_visitors_pages_table(array $rows, $linked, $ecommerce, $base)
         $body[] = $cells;
     }
 
-    return pg_visitors_table($headings, $body, array('caption' => lang('Pages and Google'), 'id' => 'pages_table', 'limit' => PG_VISITORS_PAGES_ROWS));
+    $opts = array('caption' => lang('Pages and Google'), 'id' => 'pages_table', 'limit' => PG_VISITORS_PAGES_ROWS);
+
+    if ($linked && ((string) $google !== '')) {
+        $opts['groups'] = array(
+            array('label' => '', 'span' => 1),
+            array('label' => (string) $google, 'span' => 4),
+            array('label' => '', 'span' => count($headings) - 5),
+        );
+    }
+
+    return pg_visitors_table($headings, $body, $opts);
 }
 
 /**
- * The sort switch: links that keep the period and change the column.
+ * The sort switch: a segmented control of links that keep the period and
+ * change the column.
  *
  * @param array  $period pg_visitor_period()
  * @param string $by     the column now
@@ -195,12 +208,12 @@ function pg_visitors_pages_sort_links(array $period, $by, $linked)
         $href = 'visitors.php?' . pg_visitor_period_query($period) . '&pages_sort=' . rawurlencode($value) . '#pages';
         $active = ($value === $by);
 
-        $links .= '<a class="btn btn-sm ' . ($active ? 'btn-solid theme-primary' : 'btn-outline theme-secondary') . '" href="' . h($href) . '"'
-            . ($active ? ' aria-current="true"' : '') . '>' . h($label) . '</a>';
+        $links .= '<a class="pg-seg-item' . ($active ? ' is-active" aria-current="true"' : '"') . ' href="' . h($href) . '">' . h($label) . '</a>';
     }
 
-    return '<div class="pg-visitors-pages-sort" role="group" aria-label="' . h(lang('Sort by')) . '">'
-        . '<span class="pg-visitors-pages-sort-label">' . h(lang('Sort by')) . '</span>' . $links . '</div>';
+    return '<div class="pg-visitors-pages-sort">'
+        . '<span class="pg-visitors-pages-sort-label" aria-hidden="true">' . h(lang('Sort by')) . '</span>'
+        . '<div class="pg-seg" role="group" aria-label="' . h(lang('Sort by')) . '">' . $links . '</div></div>';
 }
 
 /**
@@ -252,7 +265,13 @@ function pg_visitors_section_pages(array $period, array $user)
     $range = prepare_form_data_for_output($from, 'date', false)
         . (($from === $to) ? '' : ' – ' . prepare_form_data_for_output($to, 'date', false));
 
-    if ($google) {
+    // A clipped window names its days over the Google columns; the note
+    // then only says the site's columns count the same days.
+    $heading = $google ? pg_visitor_pages_google_heading($window) : '';
+
+    if ($heading !== '') {
+        $note = lang('Visits, views, forms and orders count the same days.');
+    } elseif ($google) {
         $note = lang(array('string' => 'Every figure covers {var:1}, the days Google has published.', 'vars' => array($range)));
     } elseif ($linked) {
         $note = lang(array('string' => 'Google has no figures for {var:1}, so the Google columns are left out.', 'vars' => array($range)));
@@ -263,7 +282,7 @@ function pg_visitors_section_pages(array $period, array $user)
     $base = rtrim($site_url !== '' ? $site_url : ((defined('URL_SCHEME') ? URL_SCHEME : '') . (defined('HOSTNAME_SETTING') ? HOSTNAME_SETTING : '') . (defined('PATH') ? PATH : '/')), '/') . '/';
 
     $body = pg_visitors_pages_sort_links($period, $by, $google)
-        . pg_visitors_pages_table($top, $google, $ecommerce, $base)
+        . pg_visitors_pages_table($top, $google, $ecommerce, $base, $heading)
         . '<p class="pg-visitors-pages-note">' . h($note)
         . (!$linked ? ' <a href="search_console.php">' . h(lang('Set up Search Console')) . '</a>' : '')
         . '</p>';

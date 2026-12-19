@@ -68,7 +68,7 @@ function test_workspace_editor_media_line_twin()
 // Only a note's box given the reader makes the line a card.
 function test_workspace_editor_media_parse_blocks()
 {
-	$names = array('fenceOpen', 'fenceInfo', 'fenceClose', 'tableRow', 'tableAlignments', 'tableCells', 'startsBlock', 'listLine', 'textBlocks', 'parseBlocks', 'headingLine', 'ruleLine', 'fileKind', 'mediaLine');
+	$names = array('fenceParts', 'fenceOpen', 'fenceInfo', 'fenceClose', 'tableRow', 'tableAlignments', 'tableCells', 'startsBlock', 'listLine', 'textBlocks', 'parseBlocks', 'headingLine', 'ruleLine', 'fileKind', 'mediaLine');
 	$text = "Intro\n[Cat](https://example.com/cat.jpg)\nSee [Cat](https://example.com/cat.jpg)\n[Away](https://other.com/a.jpg)";
 	$vars = '';
 

@@ -30,7 +30,8 @@ function workspace_mail_away_hunt_test_function($name)
 
 function test_workspace_mail_away_hunt_chain_passes_an_away_stand_in()
 {
-	// Each person's usable stand-in today, 0 when they are not away or have none.
+	// One step for each person: 0 when they are not away (they hold it),
+	// their usable stand-in when away, -1 when away with nobody usable.
 	$next = function ($map) {
 		return function ($id) use ($map) {
 			return (int) ($map[(int) $id] ?? 0);
@@ -38,10 +39,12 @@ function test_workspace_mail_away_hunt_chain_passes_an_away_stand_in()
 	};
 
 	pg_assert_same(5, ws_mail_away_chain(5, $next(array())), 'not away: the person');
-	pg_assert_same(8, ws_mail_away_chain(5, $next(array(5 => 8))), 'away: the stand-in');
-	pg_assert_same(9, ws_mail_away_chain(5, $next(array(5 => 8, 8 => 9))), 'a stand-in away too: their stand-in');
-	pg_assert_same(8, ws_mail_away_chain(5, $next(array(5 => 8, 8 => 5))), 'A and B stand in for each other, both away: no loop, the first stand-in');
-	pg_assert_same(9, ws_mail_away_chain(5, $next(array(5 => 8, 8 => 9, 9 => 8))), 'a loop further on stops where it closes');
+	pg_assert_same(8, ws_mail_away_chain(5, $next(array(5 => 8))), 'A away, B present: B');
+	pg_assert_same(9, ws_mail_away_chain(5, $next(array(5 => 8, 8 => 9))), 'A away, B away, C present: C');
+	pg_assert_same(5, ws_mail_away_chain(5, $next(array(5 => 8, 8 => -1))), 'A away, B away, C disabled: nobody reached, A keeps it');
+	pg_assert_same(5, ws_mail_away_chain(5, $next(array(5 => -1))), 'A away, stand-in disabled or none: A');
+	pg_assert_same(5, ws_mail_away_chain(5, $next(array(5 => 8, 8 => 5))), 'A and B stand in for each other, both away: nobody reached, A');
+	pg_assert_same(5, ws_mail_away_chain(5, $next(array(5 => 8, 8 => 9, 9 => 8))), 'a loop further on: nobody reached, A');
 	pg_assert_same(5, ws_mail_away_chain(5, $next(array(5 => 5))), 'never their own stand-in');
 
 	$long = array();
@@ -50,7 +53,7 @@ function test_workspace_mail_away_hunt_chain_passes_an_away_stand_in()
 		$long[$id] = $id + 1;
 	}
 
-	pg_assert_true(ws_mail_away_chain(1, $next($long)) <= 1 + WS_MAIL_AWAY_CHAIN, 'a long chain is cut');
+	pg_assert_same(1, ws_mail_away_chain(1, $next($long)), 'a chain cut before anybody present: the person it was given to');
 
 	$body = workspace_mail_away_hunt_test_function('ws_mail_away_stand_in');
 	pg_assert_contains('ws_mail_away_chain(', $body, 'a conversation given by hand, the API or a rule follows the chain');

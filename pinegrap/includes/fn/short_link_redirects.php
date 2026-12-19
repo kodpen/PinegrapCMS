@@ -1868,11 +1868,18 @@ function pg_short_link_page_renamed_messages($result, $base = '/')
  * its own line instead of taking the lines after it into its cell, and a
  * line's number is its line in the file.
  *
- * @param string $bytes
- * @return array[] array('line' => int, 'from' => string, 'to' => string, 'code' => string)
+ * The columns are from, to, code, a note (not read), mode and expiry
+ * (pg_short_link_csv()); a file without the last two reads as permanent links.
+ *
+ * @param string      $bytes
+ * @param string|null $heading Set to 'own' when the first line skipped as a heading carries the
+ *                             list's own column names (pg_short_link_csv_heading_is_own()),
+ *                             'other' when another first line was skipped, '' when none was
+ * @return array[] array('line' => int, 'from' => string, 'to' => string, 'code' => string, 'mode' => string, 'expiry' => string)
  */
-function pg_short_link_csv_rows($bytes)
+function pg_short_link_csv_rows($bytes, &$heading = null)
 {
+    $heading = '';
     $bytes = str_replace(array("\r\n", "\r"), "\n", pg_short_link_csv_text($bytes));
     $delimiter = pg_short_link_csv_separator($bytes);
 
@@ -1901,12 +1908,14 @@ function pg_short_link_csv_rows($bytes)
             continue;
         }
 
-        $row = array('line' => $line, 'from' => $cell($cells, 0), 'to' => $cell($cells, 1), 'code' => $cell($cells, 2));
+        $row = array('line' => $line, 'from' => $cell($cells, 0), 'to' => $cell($cells, 1), 'code' => $cell($cells, 2),
+            'mode' => $cell($cells, 4), 'expiry' => $cell($cells, 5));
 
         if ($first) {
             $first = false;
 
             if (strpos($row['to'], '/') === false) {
+                $heading = pg_short_link_csv_heading_is_own($row) ? 'own' : 'other';
                 continue;
             }
         }
@@ -1915,6 +1924,95 @@ function pg_short_link_csv_rows($bytes)
     }
 
     return $rows;
+}
+
+/**
+ * Whether a first line skipped as a heading carries the list's own column
+ * names (from, to and, when there, code, note, mode, expiry in any case), as
+ * pg_short_link_csv() writes them: such a line is no data, so its skip is not
+ * reported.
+ *
+ * @param array $row A pg_short_link_csv_rows() row
+ * @return bool
+ */
+function pg_short_link_csv_heading_is_own($row)
+{
+    $names = array('from' => 'from', 'to' => 'to', 'code' => 'code', 'mode' => 'mode', 'expiry' => 'expiry');
+
+    foreach ($names as $key => $name) {
+        $value = strtolower((string) ($row[$key] ?? ''));
+
+        if (($value !== $name) && (($value !== '') || in_array($key, array('from', 'to'), true))) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/**
+ * The expiry cell of a timed link in the CSV file: the site clock with
+ * seconds and its UTC offset ('2026-12-31 18:00:00 +03:00'), which
+ * pg_short_link_csv_expiry_read() reads back to the same second on any site.
+ * Not pg_csv_export_time(): its day/month order and zone abbreviation follow
+ * the exporting site's settings, which the importing site cannot know.
+ *
+ * @param int $timestamp
+ * @return string
+ */
+function pg_short_link_csv_expiry_cell($timestamp)
+{
+    return date('Y-m-d H:i:s P', (int) $timestamp);
+}
+
+/**
+ * The time an expiry cell names: a year-month-day date and a time with or
+ * without seconds, then optionally a UTC offset (+03:00, +0300, +03, Z);
+ * without one the time is read on the site clock. False when the cell cannot
+ * be read as such a time.
+ *
+ * @param string $text
+ * @return int|false
+ */
+function pg_short_link_csv_expiry_read($text)
+{
+    $pattern = '/^(\d{4})-(\d{1,2})-(\d{1,2})[ T](\d{1,2}):(\d{2})(?::(\d{2}))?\s*(Z|[+-]\d{2}(?::?\d{2})?)?$/i';
+
+    if (preg_match($pattern, trim((string) $text), $match) !== 1) {
+        return false;
+    }
+
+    $hour = (int) $match[4];
+    $minute = (int) $match[5];
+    $second = (int) ($match[6] ?? 0);
+
+    if (!checkdate((int) $match[2], (int) $match[3], (int) $match[1]) || ($hour > 23) || ($minute > 59) || ($second > 59)) {
+        return false;
+    }
+
+    $zone = (string) ($match[7] ?? '');
+
+    if ($zone === '') {
+        $time = mktime($hour, $minute, $second, (int) $match[2], (int) $match[3], (int) $match[1]);
+
+        return ($time === false) ? false : (int) $time;
+    }
+
+    $offset = 0;
+
+    if (strtoupper($zone) !== 'Z') {
+        $digits = str_replace(':', '', substr($zone, 1));
+        $offset_hours = (int) substr($digits, 0, 2);
+        $offset_minutes = (strlen($digits) > 2) ? (int) substr($digits, 2, 2) : 0;
+
+        if (($offset_hours > 14) || ($offset_minutes > 59)) {
+            return false;
+        }
+
+        $offset = (($offset_hours * 3600) + ($offset_minutes * 60)) * (($zone[0] === '-') ? -1 : 1);
+    }
+
+    return (int) gmmktime($hour, $minute, $second, (int) $match[2], (int) $match[3], (int) $match[1]) - $offset;
 }
 
 /**
@@ -2121,12 +2219,14 @@ function pg_short_link_csv_links($condition = '')
 }
 
 /**
- * Links as a CSV file: a heading line (from,to,code), then one line per open
- * link (an expired or used one is left out), the address as a path from the
- * site's root. Every cell is quoted, a cell
- * that starts with a formula character gets an apostrophe in front
- * (csv_cell()), and the byte order mark lets a spreadsheet read the file as
- * UTF-8.
+ * Links as a CSV file: a heading line (from,to,code,note,mode,expiry), then
+ * one line per open link (an expired or used one is left out), the address as
+ * a path from the site's root, an empty note, the mode (permanent or timed)
+ * and a timed link's expiry (pg_short_link_csv_expiry_cell()). A one-time link
+ * has no name (its address is a token kept only as a hash), so it is never
+ * among the rows. Every cell but the code is quoted, a cell that starts with
+ * a formula character gets an apostrophe in front (csv_cell()), and the byte
+ * order mark lets a spreadsheet read the file as UTF-8.
  *
  * @param array[] $links Rows for pg_short_link_csv_target(), with name, redirect_code and, when the columns exist, link_mode, expires_at and used_at
  * @param string  $base  The site's base path (PATH)
@@ -2135,13 +2235,12 @@ function pg_short_link_csv_links($condition = '')
 function pg_short_link_csv($links, $base = '/')
 {
     $base = '/' . ltrim((string) $base, '/');
-    $lines = array('from,to,code');
+    $lines = array('from,to,code,note,mode,expiry');
     $now = time();
 
     foreach ((array) $links as $link) {
         // A closed link (an expired timed one, a used one-time one) is left
-        // out: the file has no column for its time, so an import would bring
-        // it back as a permanent link.
+        // out: it no longer leads anywhere, and an import skips a past expiry.
         if (((int) ($link['expires_at'] ?? 0) > 0) && ((int) $link['expires_at'] <= $now)) {
             continue;
         }
@@ -2150,32 +2249,86 @@ function pg_short_link_csv($links, $base = '/')
             continue;
         }
 
-        $lines[] = '"' . csv_cell($base . $link['name']) . '","' . csv_cell(pg_short_link_csv_target($link, $base)) . '",' . (isset($link['redirect_code']) ? (int) $link['redirect_code'] : 0);
+        $expires = (int) ($link['expires_at'] ?? 0);
+        $mode = ($expires > 0) ? 'timed' : 'permanent';
+
+        $lines[] = '"' . csv_cell($base . $link['name']) . '","' . csv_cell(pg_short_link_csv_target($link, $base)) . '",' . (isset($link['redirect_code']) ? (int) $link['redirect_code'] : 0)
+            . ',"","' . csv_cell($mode) . '","' . csv_cell(($expires > 0) ? pg_short_link_csv_expiry_cell($expires) : '') . '"';
     }
 
     return "\xEF\xBB\xBF" . implode("\r\n", $lines) . "\r\n";
 }
 
 /**
+ * The mode and expiry cells of an import line, read: the time the link
+ * closes (0 for a permanent link) or the line rule they break. An empty mode
+ * is permanent, or timed when the line has an expiry. A one-time link is
+ * refused: its address is a token made when it is saved, which no file can
+ * name.
+ *
+ * @param string $mode
+ * @param string $expiry
+ * @return array array('expires' => int, 'problem' => string)
+ */
+function pg_short_link_import_mode($mode, $expiry)
+{
+    $mode = strtolower(trim((string) $mode));
+    $expiry = trim((string) $expiry);
+    $read = array('expires' => 0, 'problem' => '');
+
+    if ($mode === '') {
+        $mode = ($expiry === '') ? 'permanent' : 'timed';
+    }
+
+    if ($mode === 'once') {
+        $read['problem'] = lang('A one-time link gets a generated address that a file cannot carry, so it cannot be imported.');
+    } elseif (!in_array($mode, array('permanent', 'timed'), true)) {
+        $read['problem'] = lang('The mode must be permanent or timed; an empty mode is permanent.');
+    } elseif (($mode === 'permanent') && ($expiry !== '')) {
+        $read['problem'] = lang('A permanent link has no expiry; leave the expiry empty or write timed as the mode.');
+    } elseif (($mode === 'timed') && ($expiry === '')) {
+        $read['problem'] = lang('A timed link needs an expiry.');
+    } elseif ($mode === 'timed') {
+        $expires = pg_short_link_csv_expiry_read($expiry);
+
+        if (($expires === false) || ($expires <= 0)) {
+            $read['problem'] = lang('The expiry cannot be read; write it as 2026-12-31 18:00 (the site clock) or 2026-12-31 18:00:00 +03:00.');
+        } else {
+            $read['expires'] = $expires;
+        }
+    }
+
+    return $read;
+}
+
+/**
  * What one line of an import does, by the checks that need no database: the
- * name rule, the address a link can send visitors to, the code, a name an
- * earlier line of the file used, and the stored link that has the name.
- * 'add' still has the name availability and the loop checks before it is
- * saved, 'update' the loop checks.
+ * name rule, the address a link can send visitors to, the code, the mode and
+ * expiry, a name an earlier line of the file used, and the stored link that
+ * has the name. A line whose expiry has passed is 'expired': skipped, and
+ * counted apart. 'add' still has the name availability and the loop checks
+ * before it is saved, 'update' the loop checks.
  *
  * @param array      $row          pg_short_link_csv_rows()
- * @param array|null $existing     The live link with the line's name (pg_short_link_key()), with url and redirect_code;
- *                                 a link to a page, product or file with csv_target, its pg_short_link_csv_target()
+ * @param array|null $existing     The live link with the line's name (pg_short_link_key()), with url, redirect_code
+ *                                 and, when known, expires_at; a link to a page, product or file with csv_target,
+ *                                 its pg_short_link_csv_target()
  * @param int        $earlier_line The line of the file that already used the name, 0 when none did
  * @param bool       $replace
- * @return array array('action' => 'add'|'update'|'skip'|'error', 'name' => string, 'url' => string, 'code' => int, 'message' => string)
+ * @param int|null   $now          The time a past expiry is told by (tests); null for now
+ * @return array array('action' => 'add'|'update'|'skip'|'expired'|'error', 'name' => string, 'url' => string, 'code' => int,
+ *               'expires' => int (0 for a permanent link), 'mode_given' => bool, 'message' => string)
  */
-function pg_short_link_import_line($row, $existing, $earlier_line, $replace)
+function pg_short_link_import_line($row, $existing, $earlier_line, $replace, $now = null)
 {
     $name = pg_short_link_name_from_address($row['from']);
     $url = trim((string) $row['to']);
     $code = ((string) $row['code'] === '') ? '301' : (string) $row['code'];
-    $plan = array('action' => 'error', 'name' => $name, 'url' => $url, 'code' => (int) $code, 'message' => '');
+    $mode = pg_short_link_import_mode((string) ($row['mode'] ?? ''), (string) ($row['expiry'] ?? ''));
+    // A line with neither cell (a file written before the columns) adds a
+    // permanent link and leaves the mode of a link it changes as it is.
+    $mode_given = ((trim((string) ($row['mode'] ?? '')) !== '') || (trim((string) ($row['expiry'] ?? '')) !== ''));
+    $plan = array('action' => 'error', 'name' => $name, 'url' => $url, 'code' => (int) $code, 'expires' => $mode['expires'], 'mode_given' => $mode_given, 'message' => '');
 
     $problem = pg_short_link_name_problem($name);
 
@@ -2185,6 +2338,18 @@ function pg_short_link_import_line($row, $existing, $earlier_line, $replace)
 
     if (($problem === '') && ((preg_match('/^\d+$/', $code) !== 1) || !in_array((int) $code, pg_short_link_answer_codes(), true))) {
         $problem = lang('The code must be 301, 302 or 0; an empty code is 301.');
+    }
+
+    if ($problem === '') {
+        $problem = $mode['problem'];
+    }
+
+    // A link that would be closed already is not brought back; it takes no
+    // name, so a later line of the file may use it.
+    if (($problem === '') && ($mode['expires'] > 0) && ($mode['expires'] <= (($now === null) ? time() : (int) $now))) {
+        $plan['action'] = 'expired';
+
+        return $plan;
     }
 
     // Two lines with one name (an old address with two query strings is
@@ -2211,10 +2376,14 @@ function pg_short_link_import_line($row, $existing, $earlier_line, $replace)
         return $plan;
     }
 
+    // The expiry the link has; one not read from the database, or a line
+    // without the mode columns, changes nothing by its mode.
+    $same_expiry = !$mode_given || ($mode['expires'] === (int) ($existing['expires_at'] ?? $mode['expires']));
+
     if ((string) $existing['destination_type'] !== 'url') {
         // The line the list's export wrote for the link (csv_target, filled
         // by pg_short_link_import()) changes nothing, so it is no error.
-        if (isset($existing['csv_target']) && ($url === (string) $existing['csv_target'])
+        if (isset($existing['csv_target']) && ($url === (string) $existing['csv_target']) && $same_expiry
             && (pg_short_link_answer_for((int) $code, $name) === (int) ($existing['redirect_code'] ?? -1))) {
             $plan['action'] = 'skip';
 
@@ -2226,9 +2395,9 @@ function pg_short_link_import_line($row, $existing, $earlier_line, $replace)
         return $plan;
     }
 
-    // The address and answer the link has: nothing to write, and no "changed"
-    // for a file imported again.
-    if (($url === (string) $existing['url'])
+    // The address, answer and expiry the link has: nothing to write, and no
+    // "changed" for a file imported again.
+    if (($url === (string) $existing['url']) && $same_expiry
         && (pg_short_link_answer_for((int) $code, $name) === (int) ($existing['redirect_code'] ?? -1))) {
         $plan['action'] = 'skip';
 
@@ -2249,19 +2418,22 @@ function pg_short_link_import_line($row, $existing, $earlier_line, $replace)
  * and the ones added by the lines before it, so a file may chain its own
  * addresses but cannot close a loop. A line whose name a short link already
  * has is skipped, or, with $replace, gives that link its new address and code
- * when it is a link to an address (one that has them already is skipped); a
- * link that shows a page, product or file is never turned into one. A name
- * an earlier line of the file used is a line error, so no line is saved over
- * another (pg_short_link_import_line()).
+ * (and its mode and expiry when the line has them) when it is a link to an
+ * address (one that has them already is skipped); a link that shows a page,
+ * product or file is never turned into one. A name an earlier line of the
+ * file used is a line error, so no line is saved over another
+ * (pg_short_link_import_line()). A line whose expiry has passed is skipped
+ * and counted as expired.
  *
  * @param array[] $rows    pg_short_link_csv_rows()
  * @param bool    $replace
  * @param int     $user_id
- * @return array array('added' => int, 'updated' => int, 'skipped' => int, 'errors' => array of array('line' => int, 'message' => string))
+ * @return array array('added' => int, 'updated' => int, 'skipped' => int, 'expired' => int (lines whose expiry has passed),
+ *               'errors' => array of array('line' => int, 'message' => string))
  */
 function pg_short_link_import($rows, $replace, $user_id = 0)
 {
-    $summary = array('added' => 0, 'updated' => 0, 'skipped' => 0, 'errors' => array());
+    $summary = array('added' => 0, 'updated' => 0, 'skipped' => 0, 'expired' => 0, 'errors' => array());
 
     // The answer and the pattern flag have no column before 11.0.12; the
     // import screen does not open then.
@@ -2283,9 +2455,12 @@ function pg_short_link_import($rows, $replace, $user_id = 0)
         return pg_short_link_name_from_address($row['from']);
     }, array_values((array) $rows)));
 
+    $modes = pg_short_link_modes_ready();
+
     // With Replace, a line the list's export wrote for a link to a page,
     // product or file is told from one that would change it by the address
-    // the export writes for that link.
+    // the export writes for that link, and any line by the expiry the link
+    // has.
     if ($replace) {
         $row_keys = array();
 
@@ -2296,7 +2471,7 @@ function pg_short_link_import($rows, $replace, $user_id = 0)
         $target_ids = array();
 
         foreach ($by_key as $key => $link) {
-            if (isset($row_keys[$key]) && ((string) $link['destination_type'] !== 'url')) {
+            if (isset($row_keys[$key]) && ($modes || ((string) $link['destination_type'] !== 'url'))) {
                 $target_ids[(int) $link['id']] = $key;
             }
         }
@@ -2304,13 +2479,19 @@ function pg_short_link_import($rows, $replace, $user_id = 0)
         if ($target_ids) {
             foreach (pg_short_link_csv_links("short_links.id IN ('" . implode("','", array_keys($target_ids)) . "')") as $link) {
                 if (isset($target_ids[(int) $link['id']])) {
-                    $by_key[$target_ids[(int) $link['id']]]['csv_target'] = pg_short_link_csv_target($link, defined('PATH') ? PATH : '/');
+                    $key = $target_ids[(int) $link['id']];
+
+                    if ((string) $link['destination_type'] !== 'url') {
+                        $by_key[$key]['csv_target'] = pg_short_link_csv_target($link, defined('PATH') ? PATH : '/');
+                    }
+
+                    if ($modes) {
+                        $by_key[$key]['expires_at'] = (int) $link['expires_at'];
+                    }
                 }
             }
         }
     }
-
-    $modes = pg_short_link_modes_ready();
 
     // The line that saved or kept each name, by its key.
     $used_by = array();
@@ -2326,6 +2507,11 @@ function pg_short_link_import($rows, $replace, $user_id = 0)
 
         if ($plan['action'] === 'skip') {
             $summary['skipped']++;
+            continue;
+        }
+
+        if ($plan['action'] === 'expired') {
+            $summary['expired']++;
             continue;
         }
 
@@ -2354,6 +2540,14 @@ function pg_short_link_import($rows, $replace, $user_id = 0)
             last_modified_user_id = '" . (int) $user_id . "',
             last_modified_timestamp = UNIX_TIMESTAMP()";
 
+        // The mode columns come with 2026.4.5, before the answer columns
+        // this import needs (11.0.12), so a site that imports has them.
+        if ($modes && (($existing === null) || $plan['mode_given'])) {
+            $columns .= ",
+            link_mode = '" . (($plan['expires'] > 0) ? 'timed' : 'permanent') . "',
+            expires_at = '" . (int) $plan['expires'] . "'";
+        }
+
         if ($existing !== null) {
             db("UPDATE short_links SET " . $columns . " WHERE id = '" . (int) $existing['id'] . "'");
             $summary['updated']++;
@@ -2361,7 +2555,6 @@ function pg_short_link_import($rows, $replace, $user_id = 0)
             db("INSERT INTO short_links SET
                 name = '" . escape($name) . "',
                 destination_type = 'url',
-                " . ($modes ? "link_mode = 'permanent'," : "") . "
                 created_user_id = '" . (int) $user_id . "',
                 created_timestamp = UNIX_TIMESTAMP(),
                 " . $columns);
@@ -2371,6 +2564,7 @@ function pg_short_link_import($rows, $replace, $user_id = 0)
         }
 
         $link['redirect_code'] = (int) $answer['columns']['redirect_code'];
+        $link['expires_at'] = ($plan['mode_given'] || ($existing === null)) ? (int) $plan['expires'] : (int) ($existing['expires_at'] ?? 0);
         pg_short_link_prepared_put($prepared, $link);
         $by_key[$key] = $link;
         $used_by[$key] = $line;

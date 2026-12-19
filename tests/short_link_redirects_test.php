@@ -603,16 +603,16 @@ function test_short_link_redirects_csv_reader()
 	$rows = pg_short_link_csv_rows("\xEF\xBB\xBF" . "from,to,code\r\n/eski,/yeni,301\r\n\r\n\"/a,b\",\"/c \"\"d\"\"\",\r\n'=eski,'+yeni,302\r\n");
 
 	pg_assert_same(3, count($rows), 'heading and empty line skipped');
-	pg_assert_same(array('line' => 2, 'from' => '/eski', 'to' => '/yeni', 'code' => '301'), $rows[0], 'plain line');
-	pg_assert_same(array('line' => 4, 'from' => '/a,b', 'to' => '/c "d"', 'code' => ''), $rows[1], 'quoted cells');
-	pg_assert_same(array('line' => 5, 'from' => '=eski', 'to' => '+yeni', 'code' => '302'), $rows[2], 'the apostrophe before a formula character comes off');
+	pg_assert_same(array('line' => 2, 'from' => '/eski', 'to' => '/yeni', 'code' => '301', 'mode' => '', 'expiry' => ''), $rows[0], 'plain line');
+	pg_assert_same(array('line' => 4, 'from' => '/a,b', 'to' => '/c "d"', 'code' => '', 'mode' => '', 'expiry' => ''), $rows[1], 'quoted cells');
+	pg_assert_same(array('line' => 5, 'from' => '=eski', 'to' => '+yeni', 'code' => '302', 'mode' => '', 'expiry' => ''), $rows[2], 'the apostrophe before a formula character comes off');
 
 	$semicolon = pg_short_link_csv_rows("Eski adres;Yeni adres\n/a;/b\n");
 	pg_assert_same(1, count($semicolon), 'semicolons, Turkish heading');
 	pg_assert_same('/b', $semicolon[0]['to'], 'semicolon cell');
 
 	$tab = pg_short_link_csv_rows("/a\t/b\t302\n");
-	pg_assert_same(array('line' => 1, 'from' => '/a', 'to' => '/b', 'code' => '302'), $tab[0], 'tabs, no heading');
+	pg_assert_same(array('line' => 1, 'from' => '/a', 'to' => '/b', 'code' => '302', 'mode' => '', 'expiry' => ''), $tab[0], 'tabs, no heading');
 
 	$windows = pg_short_link_csv_rows("/\xFCr\xFCn,/\xE7anta\n");
 	pg_assert_same('/ürün', $windows[0]['from'], 'Windows-1254 bytes read as Turkish');
@@ -628,8 +628,8 @@ function test_short_link_redirects_csv_reader_reads_excel_unicode_text()
 	$rows = pg_short_link_csv_rows($little);
 
 	pg_assert_same(2, count($rows), 'UTF-16LE with its mark: heading skipped, two lines');
-	pg_assert_same(array('line' => 2, 'from' => '/gtest-sl/utf16-a', 'to' => '/about-us', 'code' => ''), $rows[0], 'line numbers as the file counts them');
-	pg_assert_same(array('line' => 3, 'from' => '/gtest-sl/ürün', 'to' => '/contact-us', 'code' => ''), $rows[1], 'a Turkish letter');
+	pg_assert_same(array('line' => 2, 'from' => '/gtest-sl/utf16-a', 'to' => '/about-us', 'code' => '', 'mode' => '', 'expiry' => ''), $rows[0], 'line numbers as the file counts them');
+	pg_assert_same(array('line' => 3, 'from' => '/gtest-sl/ürün', 'to' => '/contact-us', 'code' => '', 'mode' => '', 'expiry' => ''), $rows[1], 'a Turkish letter');
 
 	pg_assert_same($rows, pg_short_link_csv_rows("\xFE\xFF" . mb_convert_encoding($text, 'UTF-16BE', 'UTF-8')), 'UTF-16BE with its mark');
 	pg_assert_same($rows, pg_short_link_csv_rows(mb_convert_encoding($text, 'UTF-16LE', 'UTF-8')), 'UTF-16LE without a mark');
@@ -641,7 +641,7 @@ function test_short_link_redirects_csv_separator_is_the_one_most_lines_split_by(
 	$rows = pg_short_link_csv_rows("/gtest-csv/kalem,defter;/about-us;301\n/gtest-csv/eski-sayfa;/contact-us;301\n/gtest-csv/eski-iki;/contact-us;302\n");
 
 	pg_assert_same(3, count($rows), 'semicolons, a comma inside the first address');
-	pg_assert_same(array('line' => 1, 'from' => '/gtest-csv/kalem,defter', 'to' => '/about-us', 'code' => '301'), $rows[0], 'the comma stays in the address');
+	pg_assert_same(array('line' => 1, 'from' => '/gtest-csv/kalem,defter', 'to' => '/about-us', 'code' => '301', 'mode' => '', 'expiry' => ''), $rows[0], 'the comma stays in the address');
 
 	pg_assert_same(',', pg_short_link_csv_separator("from,to,code\n/a,/b?x=1;y=2,301\n"), 'a semicolon in a query string');
 	pg_assert_same(',', pg_short_link_csv_separator("/a,/b\n"), 'one line, commas');
@@ -662,12 +662,12 @@ function test_short_link_redirects_csv_writer()
 
 	$csv = pg_short_link_csv($links, '/site/');
 
-	pg_assert_same("\xEF\xBB\xBF" . "from,to,code\r\n"
-		. "\"/site/ürün/eski\",\"https://example.com/a,b\",301\r\n"
-		. "\"/site/kampanya\",\"/site/yaz?t=tw%201\",0\r\n"
-		. "\"/site/urun\",\"/site/magaza/canta\",0\r\n"
-		. "\"/site/belge\",\"/site/belge.pdf\",302\r\n"
-		. "\"/site/formul\",\"'=1+1\",301\r\n", $csv, 'file');
+	pg_assert_same("\xEF\xBB\xBF" . "from,to,code,note,mode,expiry\r\n"
+		. "\"/site/ürün/eski\",\"https://example.com/a,b\",301,\"\",\"permanent\",\"\"\r\n"
+		. "\"/site/kampanya\",\"/site/yaz?t=tw%201\",0,\"\",\"permanent\",\"\"\r\n"
+		. "\"/site/urun\",\"/site/magaza/canta\",0,\"\",\"permanent\",\"\"\r\n"
+		. "\"/site/belge\",\"/site/belge.pdf\",302,\"\",\"permanent\",\"\"\r\n"
+		. "\"/site/formul\",\"'=1+1\",301,\"\",\"permanent\",\"\"\r\n", $csv, 'file');
 
 	// What the writer wrote, the reader reads back.
 	$rows = pg_short_link_csv_rows($csv);

@@ -356,8 +356,9 @@ function pg_visitor_pages_window($to, $days)
  * @param int    $days   the period's length
  * @param string $latest Y-m-d, the latest day with Google figures, '' for none
  * @param string $oldest Y-m-d, the first day with Google figures, '' for none
- * @return array from, to (Y-m-d), the rest of pg_gsc_period() and google:
- *               false when the period ends before the first downloaded day
+ * @return array from, to (Y-m-d), the rest of pg_gsc_period(), google:
+ *               false when the period ends before the first downloaded day,
+ *               and clipped: true when from was moved up to that day
  */
 function pg_visitor_pages_window_of($to, $days, $latest, $oldest)
 {
@@ -371,11 +372,46 @@ function pg_visitor_pages_window_of($to, $days, $latest, $oldest)
     // the Google columns.
     $window['google'] = !(($oldest !== '') && ($oldest > $window['to']));
 
-    if ($window['google'] && ($oldest !== '') && ($oldest > $window['from'])) {
+    $window['clipped'] = $window['google'] && ($oldest !== '') && ($oldest > $window['from']);
+
+    if ($window['clipped']) {
         $window['from'] = $oldest;
     }
 
     return $window;
+}
+
+/**
+ * The heading over the Google columns of a clipped window: "Google · 3 Mar
+ * – 18 Dec 2026", the days its figures count, in the panel's date order and
+ * language. The period picker still names the period asked, so without it
+ * the columns would seem to count days Google never sent. '' when the
+ * window is not clipped or has no Google day: the columns need no heading.
+ * Not escaped.
+ *
+ * @param array       $window      pg_visitor_pages_window_of()
+ * @param string|null $date_format 'day_month' or 'month_day'; DATE_FORMAT when null
+ * @return string
+ */
+function pg_visitor_pages_google_heading(array $window, $date_format = null)
+{
+    if (empty($window['google']) || empty($window['clipped'])) {
+        return '';
+    }
+
+    $from = strtotime($window['from'] . ' 12:00:00');
+    $to = strtotime($window['to'] . ' 12:00:00');
+
+    $range = pg_list_period_heading(array(
+        'start_month' => (int) date('n', $from),
+        'start_day'   => (int) date('j', $from),
+        'start_year'  => (int) date('Y', $from),
+        'stop_month'  => (int) date('n', $to),
+        'stop_day'    => (int) date('j', $to),
+        'stop_year'   => (int) date('Y', $to),
+    ), $date_format, true);
+
+    return lang(array('string' => 'Google · {var:1}', 'vars' => array($range)));
 }
 
 /**

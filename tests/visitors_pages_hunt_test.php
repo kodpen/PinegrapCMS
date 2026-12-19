@@ -5,7 +5,8 @@
  * Tests for faults found in the pages section of the Visitors overview
  * (includes/fn/visitor_pages.php): an address of the other scheme under a
  * domain property, the Google window before the first downloaded day, a
- * period with no Google day in it, and an unknown sort column.
+ * period with no Google day in it, an unknown sort column, and the Google
+ * columns' heading of a window clipped to the first downloaded day.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -17,7 +18,13 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+if (!defined('PG_VISITORS_SCREEN')) {
+	define('PG_VISITORS_SCREEN', true);
+}
+
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/visitor_pages.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/visitors/shell.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/visitors/pages.php');
 
 function test_visitors_pages_hunt_other_scheme_is_one_page()
 {
@@ -104,4 +111,80 @@ function test_visitors_pages_hunt_sort_by_an_unknown_column()
 	);
 
 	pg_assert_same(array('b', 'a'), array_keys(pg_visitor_pages_sort($rows, 'nonsense')), 'visits first');
+}
+
+function test_visitors_pages_hunt_window_says_when_it_is_clipped()
+{
+	$window = pg_visitor_pages_window_of('2026-12-19', 365, '2026-12-18', '2026-03-03');
+
+	pg_assert_same(true, $window['clipped'], 'a year asked, figures from March');
+
+	$window = pg_visitor_pages_window_of('2026-12-19', 7, '2026-12-18', '2026-03-03');
+
+	pg_assert_same(false, $window['clipped'], 'a week inside the download');
+
+	// Ending on the latest published day is Google's usual lag, not a clip.
+	pg_assert_same('2026-12-18', $window['to']);
+
+	$window = pg_visitor_pages_window_of('2025-11-30', 30, '2026-12-18', '2026-03-03');
+
+	pg_assert_same(false, $window['clipped'], 'no Google day: nothing to clip');
+}
+
+function test_visitors_pages_hunt_clipped_heading_names_its_days()
+{
+	$window = pg_visitor_pages_window_of('2026-12-19', 365, '2026-12-18', '2026-03-03');
+
+	pg_assert_same('Google · 3 Mar – 18 Dec 2026', pg_visitor_pages_google_heading($window, 'day_month'), 'day before month');
+	pg_assert_same('Google · Mar 3 – Dec 18, 2026', pg_visitor_pages_google_heading($window, 'month_day'), 'month before day');
+
+	$window = pg_visitor_pages_window_of('2026-02-10', 365, '2026-12-18', '2025-03-03');
+
+	pg_assert_same('Google · 3 Mar 2025 – 10 Feb 2026', pg_visitor_pages_google_heading($window, 'day_month'), 'across a year');
+}
+
+function test_visitors_pages_hunt_unclipped_heading_stays_as_it_is()
+{
+	$window = pg_visitor_pages_window_of('2026-12-19', 7, '2026-12-18', '2026-03-03');
+
+	pg_assert_same('', pg_visitor_pages_google_heading($window, 'day_month'), 'no heading over the columns');
+
+	$window = pg_visitor_pages_window_of('2025-11-30', 30, '2026-12-18', '2026-03-03');
+
+	pg_assert_same('', pg_visitor_pages_google_heading($window, 'day_month'), 'no Google columns at all');
+
+	$row = array('key' => 'about', 'impressions' => 10, 'clicks' => 2, 'ctr' => 0.2, 'position' => 3.0, 'visits' => 4, 'page_views' => 6, 'forms' => 0, 'orders' => 0, 'score' => null, 'page_id' => 0);
+	$html = pg_visitors_pages_table(array('about' => $row), true, false, 'https://example.com/');
+
+	pg_assert_same(1, substr_count($html, '<tr><th'), 'one heading row, as before');
+	pg_assert_same(false, strpos($html, 'colgroup'), 'no group heading');
+}
+
+function test_visitors_pages_hunt_clipped_heading_in_turkish()
+{
+	$window = pg_visitor_pages_window_of('2026-12-19', 365, '2026-12-18', '2026-03-03');
+
+	$heading = pg_tr_hold_language('tr', function () use ($window) {
+		return pg_visitor_pages_google_heading($window, 'day_month');
+	});
+
+	pg_assert_same('Google · 3 Mar – 18 Ara 2026', $heading, 'Turkish month names');
+}
+
+function test_visitors_pages_hunt_table_carries_the_heading()
+{
+	$row = array('key' => 'about', 'impressions' => 10, 'clicks' => 2, 'ctr' => 0.2, 'position' => 3.0, 'visits' => 4, 'page_views' => 6, 'forms' => 0, 'orders' => 0, 'score' => null, 'page_id' => 0);
+	$html = pg_visitors_pages_table(array('about' => $row), true, true, 'https://example.com/', 'Google · 3 Mar – 18 Dec 2026');
+
+	pg_assert_contains('<th scope="colgroup" colspan="4"', $html, 'over the four Google columns');
+	pg_assert_contains('>Google · 3 Mar – 18 Dec 2026</th>', $html, 'the heading as text, as a copy of the table takes it');
+
+	// The Page column before it and the six site columns after it.
+	pg_assert_contains('<td colspan="1"></td>', $html);
+	pg_assert_contains('<td colspan="5"></td>', $html);
+
+	$html = pg_visitors_pages_table(array('about' => $row), true, false, 'https://example.com/', '<b>');
+
+	pg_assert_contains('&lt;b&gt;', $html, 'escaped');
+	pg_assert_contains('<td colspan="4"></td>', $html, 'without the orders column');
 }

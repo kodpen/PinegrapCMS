@@ -10,6 +10,7 @@ module: visitor_pages
 ## What was fixed?
 - A domain property downloads both http and https addresses of the site's host (`pg_gsc_page_filter()` is `^https?://host/path`), but the label cut only the site's own scheme: `http://www.example.com/about` became the key `www.example.com/about`, a second row beside `about`, linked to a wrong address. `pg_visitor_pages_google_path()` cuts against the address's own scheme.
 - A period longer than the download (a year asked, 97 days read after linking) counted the visits of days without any Google figure, and the note said every figure covers days Google published. The window now starts no earlier than `pg_gsc_oldest_day()` (`pg_visitor_pages_window_of()`). A period that ends before that day has no Google day: `pg_visitor_pages_window_of()` returns it unclipped with `google => false`, and the section draws it as not linked, with its own note (#16807).
+- The period picker named the unclipped period while the Google columns counted from the first downloaded day: a clipped window now names its days over the Google columns (#16898, `visitors-pages.md`).
 - `pg_visitor_pages_sort()` with an unknown column raised a warning and left the order to chance; it sorts by visits.
 
 ## What read clean?

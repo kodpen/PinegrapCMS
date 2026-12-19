@@ -765,7 +765,7 @@ function pg_note_docx_body(&$doc, $text)
             $code = array();
             $j = $i + 1;
 
-            while (($j < $count) && !ws_code_fence_close($lines[$j])) {
+            while (($j < $count) && !ws_code_fence_close($lines[$j], $line)) {
                 $code[] = $lines[$j];
                 $j++;
             }

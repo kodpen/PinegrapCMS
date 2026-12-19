@@ -1870,7 +1870,7 @@ function ws_calc_body_scope($lines, $seed = array())
         $code = array();
         $j = $i + 1;
 
-        while (($j < $count) && !ws_code_fence_close($lines[$j])) {
+        while (($j < $count) && !ws_code_fence_close($lines[$j], $lines[$i])) {
             $code[] = $lines[$j];
             $j++;
         }
@@ -2102,7 +2102,7 @@ function ws_calc_plain($body)
             $block = array();
             $j = $i + 1;
 
-            while (($j < $count) && !ws_code_fence_close($lines[$j])) {
+            while (($j < $count) && !ws_code_fence_close($lines[$j], $lines[$i])) {
                 $block[] = $lines[$j];
                 $j++;
             }
@@ -2135,7 +2135,7 @@ function ws_calc_plain($body)
         if ($language !== null) {
             $j = $i + 1;
 
-            while (($j < $count) && !ws_code_fence_close($lines[$j])) {
+            while (($j < $count) && !ws_code_fence_close($lines[$j], $lines[$i])) {
                 $j++;
             }
 

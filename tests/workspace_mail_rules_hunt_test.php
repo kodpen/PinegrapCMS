@@ -130,3 +130,26 @@ function test_workspace_mail_rules_hunt_kept_rule_survives_clean()
 	pg_assert_same('shop.test:25', workspace_mail_rules_hunt_rule('domain', 'shop.test:25')['value'] ?? '');
 	pg_assert_same(null, workspace_mail_rules_hunt_rule('domain', 'shop'), 'still no domain at all');
 }
+
+function test_workspace_mail_rules_hunt_same_when_read_count_once()
+{
+	$kept = array(
+		array('id' => 'aaaaaaa1', 'field' => 'address', 'value' => "\u{0130}NFO@SHOP.TEST", 'action' => 'close', 'user_id' => 0),
+		array('id' => 'aaaaaaa2', 'field' => 'address', 'value' => 'info@shop.test', 'action' => 'assign', 'user_id' => 7),
+		array('id' => 'aaaaaaa3', 'field' => 'subject', 'value' => 'IŞIK', 'action' => 'close', 'user_id' => 0),
+		array('id' => 'aaaaaaa4', 'field' => 'subject', 'value' => 'ışık', 'action' => 'close', 'user_id' => 0),
+		array('id' => 'aaaaaaa5', 'field' => 'domain', 'value' => 'shop.test', 'action' => 'close', 'user_id' => 0),
+	);
+	$rules = ws_mail_rules_read($kept);
+	pg_assert_same(array('aaaaaaa1', 'aaaaaaa3', 'aaaaaaa5'), array_column($rules, 'id'), 'the earlier of two rules the same when read stays; the later is not listed');
+	pg_assert_same('close', $rules[0]['action'], 'the first keeps its own action');
+
+	$many = array($kept[0], $kept[1]);
+
+	for ($i = 0; $i < WS_MAIL_RULES_MAX; $i++) {
+		$many[] = array('id' => sprintf('b%07x', $i), 'field' => 'domain', 'value' => 'd' . $i . '.test', 'action' => 'close', 'user_id' => 0);
+	}
+
+	pg_assert_same(WS_MAIL_RULES_MAX, count(ws_mail_rules_read($many)), 'a merged rule does not count against the limit');
+	pg_assert_same('b0000012', ws_mail_rules_read($many)[WS_MAIL_RULES_MAX - 1]['id'], 'so one more distinct rule is listed');
+}
