@@ -27,7 +27,7 @@ description: Conditions over workflow table rows (wtable_where.php, PR #8400): c
 
 ## How are rows sorted?
 - `ws_wtable_rows_sorted()`: by a column asc or desc, empty cells last either way, rows alike in table order (stable on any PHP). No column (0, or one the table lacks) is the table order, reversed when descending (the latest rows first).
-- Text by its folded form without marks (`pg_transliterate_to_ascii()`: Şeker among the S), a status by the order of its choices, a checkbox unticked first.
+- Text by its folded form without marks (`pg_transliterate_to_ascii()`: Şeker among the S), compared with `strnatcmp()` (Item 2 before Item 10); a run of spaces is one `\x02` in the key, so a space sorts before any letter (Ali Zeki before Alican; `strnatcmp()` skips spaces, which put Alican first until the hunt PR, `workflow-table-where-hunt.md`). A status by the order of its choices, a checkbox unticked first.
 
 ## What are the totals?
 - `ws_wtable_rows_totals()`: per number, money and formula column (`ws_wtable_total_type()`), sum, avg, min, max and the count of values. Empty cells (a formula error) are left out.

@@ -580,9 +580,9 @@ function ws_wtable_rows_where($columns, $rows, $conditions, $join = 'all')
  * rows alike in the order given; by no column (0, or one the table does
  * not have), the order given, the last row first when descending. A number
  * by size, a date by its ISO text, a text without case and marks
- * (Şeker by S), a status in the order of its choices, a checkbox unticked
- * first, a person or a record by its number, a list by how many items it
- * holds. Pure.
+ * (Şeker by S, a space before any letter), a status in the order of its
+ * choices, a checkbox unticked first, a person or a record by its number,
+ * a list by how many items it holds. Pure.
  *
  * @param array   $columns   column id => column
  * @param array[] $rows      as read, in the table's order
@@ -648,9 +648,11 @@ function ws_wtable_sort_key($column, $cell)
     }
 
     // Without marks first, so Şeker sorts among the S; the folded text then
-    // keeps Şeker and Seker apart.
+    // keeps Şeker and Seker apart. A run of spaces becomes one \x02, which
+    // sorts before any letter or figure: strnatcmp() skips whitespace, so
+    // "Ali Zeki" would come after "Alican".
     if ($type === 'text') {
-        return pg_transliterate_to_ascii((string) $key) . "\x01" . $key;
+        return preg_replace('/\s+/u', "\x02", pg_transliterate_to_ascii((string) $key) . "\x01" . $key);
     }
 
     if ($type === 'list') {
