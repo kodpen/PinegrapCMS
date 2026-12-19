@@ -14,7 +14,8 @@ description: The bin of workflow tables (11.0.178, #8412): a deleted row goes to
 - Nobody. `ws_wtable()`, `ws_wtables_own()`, `ws_wtable_home_count()` (the 500 limit) and `ws_wtables_reached()` add `ws_wtable_live_sql()`; every screen, flow box and API call goes through `ws_wtable()`. Only `ws_wtable_binned()` / `ws_wtables_binned()` (owner's, and channel managers', with `expires_at`) read them.
 
 ## How does a restore behave?
-- Row (`ws_wtable_row_restore()`, write access): a full table refuses (`too_many_rows`). The bin entry is deleted first (claim), so two requests never both restore; the row comes back at the end with its id, cells, `revision + 1` and its `ws_refs`. An id taken meanwhile (an old database hands a deleted last id out again after a restart) gives a new id and `id_changed` true; the screen says its links were not restored. A failed write puts the entry back.
+- Row (`ws_wtable_row_restore()`, write access): a full table refuses (`too_many_rows`). The bin entry is deleted first (claim), so two requests never both restore; the row comes back at the end with its id, cells, `revision + 1` and `via_message_id`.
+- Its `ws_refs` tags come from its cells (`ws_wtable_bin_restore_refs()`), not `links` (a contact merge or erasure misses those). An id taken meanwhile (an old database may reuse a deleted last id) gives a new id and `id_changed` true; the screen says its links were not restored. A failed write puts the entry back.
 - Table (`ws_wtable_restore()`, owner only; a channel's table its managers): refused at the table limit; it comes back whole.
 - A binned row is deleted for good by whoever may edit the table (`ws_wtable_bin_row_delete()`).
 
@@ -28,9 +29,8 @@ description: The bin of workflow tables (11.0.178, #8412): a deleted row goes to
 - Yes, the bin is data the site holds. `pg_privacy_wtable_rows(..., $store = 'bin')` reads `ws_wtable_row_bin` (its `id` the bin entry's, `row_id` the row's). Erasure entry `ws_wtable_bin_cells` (scope `wtable_bin_ids`) empties the same cells there. The export adds the bin's rows and gives each row `deleted_at`: the row's or its binned table's, 0 for neither.
 - The contact merge holder `ws_wtable_bin_cells` re-points contact links in the bin too (`pg_contact_holders_move_wtable_cells(..., $table)`).
 
-## Where do people see the bin?
-- `workflow-tables-bin-screens.md`: the screen's cards and the API routes.
-
 ## How does the bin meet row numbers and row links?
 - A binned row keeps its stable `number` and gets it back on restore; the counter never hands it out again (`workflow-table-row-numbers.md`).
 - Row links (PR #8557, `workflow-tables-row-links.md`): a row delete clears the cells that link to it (`ws_wtable_links_clear()`); the bin's `links` keeps only the row's own ws_refs tags, so a restore does not bring those cells back (owner 2026-11-09).
+
+Related: docs/memory/workspace/workflow-tables-bin-screens.md

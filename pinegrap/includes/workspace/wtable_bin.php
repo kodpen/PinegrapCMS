@@ -82,6 +82,24 @@ function ws_wtable_bin_links_decode($json)
 }
 
 /**
+ * The record tags a restored row gets: those its cells link to under the
+ * table's columns now (ws_wtable_row_ref_tokens()), as a row write tags it.
+ * The links stored at the delete are not used: a contact merged or erased
+ * meanwhile re-points or empties the bin's cells but not them, and a column
+ * removed since leaves its value in the cells. Pure.
+ *
+ * @param array $columns  ws_wtable_columns()
+ * @param mixed $cells    the bin entry's cells as stored (JSON)
+ * @return array refs (each type, id)
+ */
+function ws_wtable_bin_restore_refs($columns, $cells)
+{
+    $decoded = is_string($cells) ? json_decode($cells, true) : null;
+
+    return ws_wtable_row_ref_tokens($columns, is_array($decoded) ? $decoded : array());
+}
+
+/**
  * When a binned row or table is deleted for good. Pure.
  *
  * @param int $deleted_at
@@ -274,15 +292,32 @@ function ws_wtable_bin_rows($viewer, $table, $limit = 200)
 
     foreach ((array) db_items("SELECT * FROM ws_wtable_row_bin WHERE table_id = '" . (int) $table['id'] . "'
         ORDER BY deleted_at DESC, id DESC LIMIT " . max(1, min(1000, (int) $limit))) as $record) {
-        $row = ws_wtable_row_out(array('id' => (int) $record['row_id']) + $record, $columns, $bound);
-        $row['bin_id'] = (int) $record['id'];
-        $row['deleted_by'] = (int) $record['deleted_by'];
-        $row['deleted_at'] = (int) $record['deleted_at'];
-        $row['expires_at'] = ws_wtable_bin_expires_at((int) $record['deleted_at'], $days);
-        $out[] = $row;
+        $out[] = ws_wtable_bin_row_view($record, $columns, $bound, $days);
     }
 
     return $out;
+}
+
+/**
+ * One bin entry as the bin lists it: the row as a row is read, under its own
+ * id, with its bin id, who deleted it and when, and when it goes for good.
+ * Pure but for the formulas' reads.
+ *
+ * @param array      $record  the ws_wtable_row_bin row as stored
+ * @param array      $columns ws_wtable_columns()
+ * @param array|null $bound   ws_wtable_formulas_bound()
+ * @param int        $days    ws_wtable_bin_days()
+ * @return array
+ */
+function ws_wtable_bin_row_view($record, $columns, $bound, $days)
+{
+    $row = ws_wtable_row_out(array('id' => (int) $record['row_id']) + $record, $columns, $bound);
+    $row['bin_id'] = (int) $record['id'];
+    $row['deleted_by'] = (int) $record['deleted_by'];
+    $row['deleted_at'] = (int) $record['deleted_at'];
+    $row['expires_at'] = ws_wtable_bin_expires_at((int) $record['deleted_at'], $days);
+
+    return $row;
 }
 
 /**
@@ -382,8 +417,10 @@ function ws_wtable_row_restore_write($viewer, $table, $bin)
     // there (0) takes the table's next one.
     $number = ((int) ($bin['number'] ?? 0) > 0) ? (int) $bin['number'] : ws_wtable_number_take($table_id);
     $values = "'" . $table_id . "', '" . $position . "', '" . e((string) ($bin['cells'] ?? '{}')) . "', '" . $revision . "',
-        '" . (int) $bin['created_by'] . "', '" . (int) $bin['created_at'] . "', '" . (int) $viewer['id'] . "', '" . $now . "'" . ws_wtable_number_value($number);
-    $columns = "table_id, position, cells, revision, created_by, created_at, updated_by, updated_at" . ws_wtable_number_field($number);
+        '" . (int) $bin['created_by'] . "', '" . (int) $bin['created_at'] . "', '" . (int) $viewer['id'] . "', '" . $now . "'" . ws_wtable_number_value($number)
+        . ws_wtable_via_value((int) ($bin['via_message_id'] ?? 0));
+    // The canvas the row was last written through comes back with it.
+    $columns = "table_id, position, cells, revision, created_by, created_at, updated_by, updated_at" . ws_wtable_number_field($number) . ws_wtable_via_field();
     $restored = 0;
 
     if (($row_id > 0) && !db_value("SELECT id FROM ws_wtable_rows WHERE id = '" . $row_id . "'")) {
@@ -408,8 +445,7 @@ function ws_wtable_row_restore_write($viewer, $table, $bin)
         return ws_wtable_refusal('not_saved', '', 500) + $none;
     }
 
-    $links = ws_wtable_bin_links_decode($bin['links'] ?? null);
-    ws_ref_source_write('wtable_row', array($restored => $links['refs']));
+    ws_ref_source_write('wtable_row', array($restored => ws_wtable_bin_restore_refs(ws_wtable_columns($table_id), $bin['cells'] ?? null)));
     // Its card in the channel draws it again (wtable_card.php).
     if (function_exists('ws_wtable_card_touch')) {
         ws_wtable_card_touch($table_id);
