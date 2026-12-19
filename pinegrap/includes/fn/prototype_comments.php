@@ -1084,7 +1084,9 @@ function pg_proto_comment_list_pages($threads, $pages, $hints = array())
         foreach ($list as $i => $thread) {
             $link = (int) $thread['link_id'];
             $count[$link] = isset($count[$link]) ? $count[$link] + 1 : 1;
-            $list[$i]['n'] = $count[$link];
+            // A number given (pg_proto_comment_list_pick(): threads left out
+            // of the list counted) is kept.
+            $list[$i]['n'] = (isset($thread['n']) && ((int) $thread['n'] > 0)) ? (int) $thread['n'] : $count[$link];
             $list[$i]['link_hint'] = isset($hints[$link]) ? (string) $hints[$link] : '';
         }
 
@@ -1119,6 +1121,69 @@ function pg_proto_comment_list_pages($threads, $pages, $hints = array())
 }
 
 /**
+ * How many threads the designer's list holds at most.
+ *
+ * @return int
+ */
+function pg_proto_comment_list_cap()
+{
+    return 1000;
+}
+
+/**
+ * Which threads the designer's list reads, pure: every open one and then the
+ * newest resolved ones, $cap at most, ids oldest first; and each one's
+ * number as the customer sees it on its pin (the viewer numbers a page's
+ * threads of one link by their first comment, oldest first, resolved ones
+ * counted), counted over every first comment given, picked or not.
+ *
+ * @param array[] $roots first comments: id, page_id, link_id, resolved_at, in any order
+ * @param int     $cap
+ * @return array ids (int[]), numbers (id => n)
+ */
+function pg_proto_comment_list_pick($roots, $cap)
+{
+    $all = array();
+
+    foreach ((array) $roots as $root) {
+        if (is_array($root) && ((int) $root['id'] > 0)) {
+            $all[(int) $root['id']] = $root;
+        }
+    }
+
+    ksort($all);
+    $count = array();
+    $number = array();
+
+    foreach ($all as $id => $root) {
+        $key = (int) $root['page_id'] . ':' . (int) $root['link_id'];
+        $count[$key] = isset($count[$key]) ? $count[$key] + 1 : 1;
+        $number[$id] = $count[$key];
+    }
+
+    $open = array();
+    $resolved = array();
+
+    foreach (array_reverse(array_keys($all)) as $id) {
+        if ((int) $all[$id]['resolved_at'] === 0) {
+            $open[] = $id;
+        } else {
+            $resolved[] = $id;
+        }
+    }
+
+    $ids = array_slice(array_merge($open, $resolved), 0, max(0, (int) $cap));
+    sort($ids);
+    $numbers = array();
+
+    foreach ($ids as $id) {
+        $numbers[$id] = $number[$id];
+    }
+
+    return array('ids' => $ids, 'numbers' => $numbers);
+}
+
+/**
  * The designer's list of a design: every comment of its draft pages, over
  * all its links, as pg_proto_comment_list_pages() gives it. The page names
  * are read from the page table; a deleted page's comments stay and are
@@ -1133,8 +1198,18 @@ function pg_proto_comments_list_of_style($style_id)
         return array();
     }
 
-    $rows = db_items("SELECT * FROM prototype_comments WHERE style_id = '" . (int) $style_id . "' ORDER BY id LIMIT 2000");
-    $rows = is_array($rows) ? $rows : array();
+    // The threads to list are picked from the design's first comments (a
+    // light read): every open one and the newest resolved ones, never the
+    // oldest rows, so a new comment always reaches the list and its badge.
+    $roots = db_items("SELECT id, page_id, link_id, resolved_at FROM prototype_comments WHERE style_id = '" . (int) $style_id . "' AND parent_id = 0 ORDER BY id DESC LIMIT 50000");
+    $pick = pg_proto_comment_list_pick(is_array($roots) ? $roots : array(), pg_proto_comment_list_cap());
+    $rows = array();
+
+    if ($pick['ids']) {
+        $in = implode(',', $pick['ids']);
+        $rows = db_items("SELECT * FROM prototype_comments WHERE style_id = '" . (int) $style_id . "' AND (id IN (" . $in . ") OR parent_id IN (" . $in . ")) ORDER BY id LIMIT 20000");
+        $rows = is_array($rows) ? $rows : array();
+    }
     // A link asking approval adds its verdicts to the page groups.
     $verdicts = pg_proto_verdicts_of_style($style_id);
     $ids = array();
@@ -1165,7 +1240,13 @@ function pg_proto_comments_list_of_style($style_id)
         }
     }
 
-    $groups = pg_proto_comment_list_pages(pg_proto_comment_threads($rows), $pages, $hints);
+    $threads = pg_proto_comment_threads($rows);
+
+    foreach ($threads as $i => $thread) {
+        $threads[$i]['n'] = isset($pick['numbers'][(int) $thread['id']]) ? $pick['numbers'][(int) $thread['id']] : 0;
+    }
+
+    $groups = pg_proto_comment_list_pages($threads, $pages, $hints);
 
     if (!$verdicts) {
         return $groups;

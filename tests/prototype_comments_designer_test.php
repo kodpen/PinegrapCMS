@@ -108,6 +108,52 @@ function test_proto_comment_list_pages_numbers_threads_per_link_as_the_viewer_do
 	pg_assert_same(array(4, 2, 1, 3), array_column($pages[0]['threads'], 'id'), 'still open first, newest first');
 }
 
+// A design past the list's cap keeps its open threads and its newest
+// resolved ones, so a new comment always reaches the list and the badge; the
+// numbers count every first comment of the page and link, read or not.
+function test_proto_comment_list_pick_keeps_the_open_and_newest_threads()
+{
+	$roots = array(
+		array('id' => 1, 'page_id' => 120, 'link_id' => 7, 'resolved_at' => 0),
+		array('id' => 2, 'page_id' => 120, 'link_id' => 7, 'resolved_at' => 50),
+		array('id' => 3, 'page_id' => 120, 'link_id' => 8, 'resolved_at' => 50),
+		array('id' => 4, 'page_id' => 130, 'link_id' => 7, 'resolved_at' => 50),
+		array('id' => 5, 'page_id' => 120, 'link_id' => 7, 'resolved_at' => 50),
+		array('id' => 6, 'page_id' => 120, 'link_id' => 7, 'resolved_at' => 0),
+	);
+
+	$pick = pg_proto_comment_list_pick($roots, 4);
+
+	pg_assert_same(array(1, 4, 5, 6), $pick['ids'], 'every open thread, then the newest resolved ones, oldest first');
+	pg_assert_same(array(1 => 1, 4 => 1, 5 => 3, 6 => 4), $pick['numbers'], 'numbers count the threads left out too');
+	pg_assert_same(array(1, 2, 3, 4, 5, 6), pg_proto_comment_list_pick(array_reverse($roots), 10)['ids'], 'under the cap every thread');
+	pg_assert_same(array('ids' => array(), 'numbers' => array()), pg_proto_comment_list_pick(array(), 10), 'none');
+
+	$threads = pg_proto_comment_threads(array(
+		prototype_comments_designer_test_row(array('id' => 5)),
+		prototype_comments_designer_test_row(array('id' => 6)),
+	));
+
+	foreach ($threads as $i => $thread) {
+		$threads[$i]['n'] = $pick['numbers'][$thread['id']];
+	}
+
+	$pages = pg_proto_comment_list_pages($threads, array(120 => 'Home'));
+
+	pg_assert_same(array(4, 3), array_column($pages[0]['threads'], 'n'), 'the list keeps a number it is given');
+}
+
+// The list is read by the threads picked, never by the oldest rows of the
+// design: past 2,000 rows the newest comments were left out of the list and
+// its badge.
+function test_proto_comment_list_of_style_reads_the_threads_picked()
+{
+	$body = pg_test_function_source('pg_proto_comments_list_of_style');
+
+	pg_assert_true(strpos($body, 'pg_proto_comment_list_pick(') !== false, 'the threads are picked');
+	pg_assert_true(strpos($body, '(int) $style_id . "\' ORDER BY id') === false, 'not the oldest rows of the design');
+}
+
 function test_proto_comment_bell_words_and_address()
 {
 	$words = pg_proto_comment_bell_words('Home & more', 'Ayşe');
