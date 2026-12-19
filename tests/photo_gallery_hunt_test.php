@@ -55,3 +55,17 @@ function test_photo_gallery_cached_size_needs_no_file()
 {
 	pg_assert_same(array(800, 600), pg_file_image_dimensions(array('id' => 0, 'name' => 'gone.jpg', 'image_width' => '800', 'image_height' => '600')), 'the cached size');
 }
+
+// An opened album with nothing in it keeps its Back link on the system
+// layout: the empty notice was returned without it, and the visitor had no
+// way back but the browser.
+function test_photo_gallery_classic_empty_album_keeps_back_link()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_photo_gallery.php');
+	$from = strpos($source, "lang('There are no albums or photos in this photo gallery.')");
+	pg_assert_true($from !== false, 'the empty notice');
+	$to = strpos($source, '</div>;', (int) $from);
+	$to = ($to === false) ? strpos($source, "</div>';", (int) $from) : $to;
+	pg_assert_true($to !== false, 'the end of the empty notice');
+	pg_assert_contains('$output_back_button', substr($source, (int) $from, (int) $to - (int) $from), 'the Back link under the notice');
+}

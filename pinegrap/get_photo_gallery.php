@@ -495,13 +495,15 @@ function get_photo_gallery($properties) {
             
             $output_javascript = '';
             
-            // if there are not any albums or photos then output a notice to the user
+            // if there are not any albums or photos then output a notice to the user,
+            // with the Back link of an opened album
             if ((empty($albums) == TRUE) && (empty($photos) == TRUE)) {
                return 
                     '<div class="software_photo_gallery">
                         <div class="software_photo_gallery_album">
                             <div class="heading" style="border: none"><h4>' . h($folder_name) . '</h4></div>
                             <p>' . lang('There are no albums or photos in this photo gallery.') . '</p>
+                            ' . $output_back_button . '
                         </div>
                     </div>';
                
