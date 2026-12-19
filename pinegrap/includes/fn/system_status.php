@@ -5418,22 +5418,32 @@ function pg_changelog_tag_class($tag)
 }
 
 /**
- * Function: check_database_tables
- * ------------------------------------------
- * This function checks the health of database tables without repairing them.
- * It uses the db() function to execute SQL queries (CHECK TABLE).
- * Results are collected in a report array and log entries are created for each
- * detected issue (corrupt or error).
+ * Check the database tables and repair a broken MyISAM-family one.
  *
- * Compatibility: PHP 7.1 - 8.6
- * Returns: array containing check messages for each table
+ * The routine sweep (no arguments) runs CHECK TABLE FAST QUICK on the MyISAM
+ * family and is cached for an hour; $deep runs the full CHECK TABLE on every
+ * table; a list in $only runs the full check on those tables alone and
+ * updates their states in the cached report.
+ *
+ * @param bool       $deep
+ * @param array|null $only table names
+ * @return array table => list of 'healthy' | 'error' | 'repaired' | 'check_failed'
  */
 
-function check_and_repair_database_tables($deep = false)
+function check_and_repair_database_tables($deep = false, $only = null)
 {
     // Cached for an hour. The routine sweep is cheap now, but it is still a
     // query per table and the dashboard asks for it on every load.
     $cache_file = PG_FUNCTIONS_DIR . '/data/temp/db_health_cache.json';
+
+    // A list of tables narrows the sweep to them (the Maintenance scan's
+    // Database Health fix): CHECK TABLE on a MyISAM or Aria table holds every
+    // write to it for the whole read, so a healthy table is left alone. Their
+    // states replace theirs in the cached report; the rest is kept.
+    if (is_array($only)) {
+        $only = array_values(array_map('strval', $only));
+        $deep = true;
+    }
 
     if (!$deep && file_exists($cache_file)) {
         $cache = json_decode(file_get_contents($cache_file), true);
@@ -5526,6 +5536,10 @@ function check_and_repair_database_tables($deep = false)
         }
     }
 
+    if (is_array($only)) {
+        $tables = array_intersect_key($tables, array_flip($only));
+    }
+
     // Engines whose CHECK TABLE understands the cheap flags and whose REPAIR
     // TABLE actually repairs. Everything else is left to the deep sweep:
     // InnoDB ignores the flags and reads every row and every index, which on a
@@ -5568,53 +5582,79 @@ function check_and_repair_database_tables($deep = false)
             // associative row rather than as a list of them.
             $check_rows = isset($check['Msg_text']) ? array($check) : $check;
 
+            // CHECK TABLE answers a broken table with several rows (the
+            // error, then "Corrupt"): each is logged, and the table is
+            // repaired once and gets one state.
+            $broken = false;
+
             foreach ($check_rows as $row) {
 
                 $status = (is_array($row) && isset($row['Msg_text'])) ? $row['Msg_text'] : '';
 
                 if (stripos($status, 'error') !== false || stripos($status, 'corrupt') !== false) {
-                    // log issue
                     log_activity(lang([
                         'string' => 'Database table issue detected: {var:1} ({var:2})',
                         'vars' => [$table, $status]
                     ]), $_SESSION['sessionusername'] ?? 'SYSTEM');
 
-                    // try repair, where the engine has one
-                    $fixed = false;
-
-                    if ($supports_repair) {
-
-                        $repair = db("REPAIR TABLE `$table`");
-
-                        if ($repair && is_array($repair)) {
-
-                            $repair_rows = isset($repair['Msg_text']) ? array($repair) : $repair;
-
-                            foreach ($repair_rows as $r) {
-                                $repair_status = (is_array($r) && isset($r['Msg_text'])) ? $r['Msg_text'] : '';
-                                if (stripos($repair_status, 'OK') !== false) {
-                                    $fixed = true;
-                                }
-                                log_activity(lang([
-                                    'string' => 'Repair attempted on table {var:1}: {var:2}',
-                                    'vars' => [$table, $repair_status]
-                                ]), $_SESSION['sessionusername'] ?? 'SYSTEM');
-                            }
-                        }
-                    }
-
-                    $report[$table][] = $fixed ? "repaired" : "error";
-                } else {
-                    $report[$table][] = "healthy";
+                    $broken = true;
                 }
             }
+
+            if (!$broken) {
+                $report[$table][] = "healthy";
+                continue;
+            }
+
+            // Repair, where the engine has one.
+            $fixed = false;
+
+            if ($supports_repair) {
+
+                $repair = db("REPAIR TABLE `$table`");
+
+                if ($repair && is_array($repair)) {
+
+                    $repair_rows = isset($repair['Msg_text']) ? array($repair) : $repair;
+
+                    foreach ($repair_rows as $r) {
+                        $repair_status = (is_array($r) && isset($r['Msg_text'])) ? $r['Msg_text'] : '';
+                        if (stripos($repair_status, 'OK') !== false) {
+                            $fixed = true;
+                        }
+                        log_activity(lang([
+                            'string' => 'Repair attempted on table {var:1}: {var:2}',
+                            'vars' => [$table, $repair_status]
+                        ]), $_SESSION['sessionusername'] ?? 'SYSTEM');
+                    }
+                }
+            }
+
+            $report[$table][] = $fixed ? "repaired" : "error";
         } else {
             $report[$table][] = "check_failed";
         }
     }
 
     // Cache the result so subsequent loads within the hour skip the sweep.
-    file_put_contents($cache_file, json_encode(['last_check' => time(), 'report' => $report]));
+    // A narrowed sweep updates its tables in the last full report.
+    if (is_array($only)) {
+        $merged = $previous;
+
+        foreach ($only as $table) {
+            unset($merged[$table]);
+        }
+
+        // Assigned one by one: array_merge() would renumber a table whose
+        // name is all digits.
+        foreach ($report as $table => $states) {
+            $merged[$table] = $states;
+        }
+
+        file_put_contents($cache_file, json_encode(['last_check' => time(), 'report' => $merged]));
+    } else {
+        file_put_contents($cache_file, json_encode(['last_check' => time(), 'report' => $report]));
+    }
 
     if ($lock_handle !== false) {
         flock($lock_handle, LOCK_UN);

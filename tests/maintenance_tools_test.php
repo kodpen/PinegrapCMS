@@ -265,3 +265,16 @@ function test_maintenance_tools_no_permissions_fix_when_nothing_refuses()
 		pg_assert_same('write_permissions_repair', maintenance_tools_test_line(pg_maintenance_tools_list($facts, 0), 'Write Permissions')['action']['action'], $state . ': Fix offered');
 	}
 }
+
+function test_maintenance_tools_table_scan_confirm_says_writes_wait()
+{
+	$none = maintenance_tools_test_line(pg_maintenance_tools_list(maintenance_tools_test_facts(array('myisam_tables' => 0)), 2), 'database_deep_check');
+	pg_assert_same('', $none['action']['confirm'], 'all InnoDB: the scan runs without a confirm');
+
+	$unknown = maintenance_tools_test_line(pg_maintenance_tools_list(maintenance_tools_test_facts(), 2), 'database_deep_check');
+	pg_assert_same('', $unknown['action']['confirm'], 'no count: no confirm');
+
+	$myisam = maintenance_tools_test_line(pg_maintenance_tools_list(maintenance_tools_test_facts(array('myisam_tables' => 3)), 2), 'database_deep_check');
+	pg_assert_contains('wait', $myisam['action']['confirm'], 'a MyISAM or Aria table: the confirm says writes wait');
+	pg_assert_same('database_deep_check', $myisam['action']['action'], 'the scan still reads every table');
+}

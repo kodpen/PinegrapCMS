@@ -338,3 +338,43 @@ function test_maintenance_scan_fix_keeps_a_schedule_saved_meanwhile()
 	pg_assert_same(26, (int) $run['saved']['counts']['clean'], 'counted clean');
 	pg_assert_same('manual', $run['saved']['schedule'], 'the schedule saved while the fix ran is kept');
 }
+
+function test_maintenance_scan_fix_database_tables_from_report()
+{
+	$swept = false;
+	$sweep = function () use (&$swept) {
+		$swept = true;
+		return array('other' => array('error'));
+	};
+
+	$report = array(
+		'api_request_log' => array('healthy'),
+		'log'             => array('healthy'),
+		'page'            => array('error'),
+		'orders'          => array('check_failed'),
+		'style'           => array('repaired'),
+		'forms'           => array('healthy', 'error'),
+	);
+
+	pg_assert_same(array('forms', 'orders', 'page'), pg_maintenance_database_fix_tables($report, $sweep), 'only the tables the report marks broken');
+	pg_assert_false($swept, 'a report is read, no sweep runs');
+
+	pg_assert_same(array(), pg_maintenance_database_fix_tables(array('api_request_log' => array('healthy'), 'style' => array('repaired')), $sweep), 'a healthy or repaired table is never in the list');
+	pg_assert_false($swept, 'an empty list is no reason to sweep');
+}
+
+function test_maintenance_scan_fix_database_tables_without_report()
+{
+	$swept = 0;
+	$sweep = function () use (&$swept) {
+		$swept++;
+		return array('api_request_log' => array('healthy'), 'log' => array('error'), 'user' => array('healthy'));
+	};
+
+	pg_assert_same(array('log'), pg_maintenance_database_fix_tables(null, $sweep), 'no report: the light sweep marks the list');
+	pg_assert_same(1, $swept, 'the light sweep runs once');
+
+	pg_assert_same(array(), pg_maintenance_database_fix_tables(null, function () {
+		return array();
+	}), 'a sweep that finds nothing: nothing to check');
+}
