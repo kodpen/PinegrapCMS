@@ -90,6 +90,7 @@
 - visitor-pmax-overflow-move.md: A visitors table split into months whose pmax holds over 50,000 rows gets its months back by the copy-and-rename move (kind split), started by the general job, no button (#13810) [decision: decisions-made-product-171.md]
 - visitor-record-rows.md: Records (blog posts, collection records) in the visitor page lists: one row by title with the form's name, ranked among the pages, the drawing page left out, a deleted record by its address (RP3)
 - visitor-records-card-texts.md: What the Visitor records card says and offers (#9418): month names, why Clean up is off, every record inside the period, a rebuild that gave nothing back, Shrink now
+- visitor-records-hunt.md: Bug hunt of record rows in the visitor page lists (visitor_records.php): what was fixed, what read clean, what was left
 - visitor-report-filters-and-form.md: Visitor report filter checks (unknown field, date, day count), paid/organic rule, the form after a save error, the report name, the period presets, order columns, Visit Details landing page
 - visitor-report-hunt.md: Visitor report screen hunt (#13966): what was read, the four faults fixed (detail page, empty shares, Currency with commerce off, export links), what was left
 - visitor-report-ready-reports.md: The visitor report's ready reports (over time, by source, by landing page, by country), the &p= period, the strip, and where the visitor cards and dashboard visit figures lead (#8800, #14886)

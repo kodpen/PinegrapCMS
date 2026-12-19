@@ -53,7 +53,9 @@
 - agent-feedback-hunt.md: Bug hunt of Right or Wrong on an agent's reply (includes/workspace/agent_feedback.php, its workspace.js part, GET /workspace/agent-feedback, 2026-12-08): the fault fixed, what was read clean
 - agent-feedback.md: Right or Wrong on an agent's reply (AF5a #9814, AF5b #9850): the ws_agent_feedback table, who marks, the buttons under a reply, the counts on the cards, GET /workspace/agent-feedback [decision: decisions-made-schema-21.md, decisions-made-workspace-33.md]
 - agent-files-unread-refusal.md: An app agent's first answer is refused with 409 files_unread while its request's files were never fetched; a fetch or the second answer passes [decision: here]
-- agent-flows.md: The flows part of the agent risk tiers (flow_agent_box.php, A7b): the Ask an agent box (kind agent) and runs an application agent starts within its channel tier
+- agent-flows-hunt.md: Bug hunt of the Ask an agent box and agent-started runs (flow_agent_box.php, 2026-12-19): assistant and summary box tiers, a paused agent's key, a late answer; what read clean
+- agent-flows-start.md: Runs an application agent starts (flow_agent_box.php, A7b): the channel and tier check of workspace.flow_runs.start, a paused agent's key, the tier of every flow box
+- agent-flows.md: The flows part of the agent risk tiers (flow_agent_box.php, A7b): the Ask an agent box (kind agent); runs an agent starts are in agent-flows-start.md
 - agent-gone-request-and-schedule.md: Decided, not built yet: a claimed app agent request silent for a day is closed as failed; an agent in no channel keeps its schedule but gets no wake [decision: here]
 - agent-instructions-make-lines.md: The "What you make in a channel" part of an application agent's instructions: canvas, live page, agent question and voice message, read from the one list of the channel's tools
 - agent-instructions-note-lines.md: The agent instructions' block: a plan or long explanation is a note of the channel, changed in place with its revision; an older own note is moved there; API routes only, no repository tool
@@ -148,6 +150,7 @@
 - assistant-talk-overview.md: Start file of the assistant talk: one private talk between a person and an assistant in every place that has one; the decisions, which file holds each part, what was left out [decision: decisions-made-product-233.md]
 - assistant-talk-rules.md: The rules every change to a person's talk with an assistant keeps: whose talk, what an assistant is told, whose rights act, one server module and two drawings, cost, the words on screen
 - assistant-talk-server.md: A person's talk with an assistant on the server: the channel kind assistant (step 11.0.323), the row found or made, the read/post gates, the action classes, every reader that leaves it out [decision: decisions-made-schema-67.md]
+- assistant-talk-told-hunt.md: Bug hunt of what Pinegrap AI and Claude are told of a talk (assistant_talk_told.php): what was checked, what was fixed, what was left
 - assistant-talk-told.md: What Pinegrap AI and Claude are told of a person's talk with them: whole turns, one-line older turns, the limit and its ceiling, read_talk, Compress, New conversation, the Context figure [decision: decisions-made-schema-72.md]
 - assistant-talk-workspace-screen.md: A talk with an assistant in the Workspace: its row in the list's "Chats", ?assistant=<tag>, the head and body, the unread dot, the search heading, the top bar button [decision: here]
 - assistant-use-by-person.md: "Use by person" in Site Settings › Assistants and agents: who sees it, the periods, the one query and its index, the table, the switch saved at once, figures only [decision: decisions-made-schema-73.md]
@@ -201,10 +204,12 @@
 - calls-signalling.md: Which live read carries a Workspace call (CL1 census): ws_sync and the guest page's state, the data/temp/ws_calls_live stamp that keeps an idle channel's cost, how often a browser in a call looks
 - calls-start-ring-devices.md: Calls (#15822): who may not write joins but never starts, no ring once calls are off, the ring tone resumed, the 45 s from the start's answer, device errors in own words
 - calls-window.md: The Workspace call window's head (CN2, #11415): Make larger / Make smaller remembered, Full screen of the whole window, a tile pinned large, Hide my picture in the window's menu
+- canvas-ai-photos-hunt.md: Bug hunt of the assistants' free photos on a canvas (2026-12-19): a search argument that is not text is refused; a design edit may not name a photo's internal file "photo:n"
 - canvas-binding-line.md: An application's binding of a table to a canvas shows in the channel as a line with Undo (CO7d): the system line and its ws_refs, the reader's words, who may undo, what Undo puts back
 - canvas-board-hunt.md: The bug hunt of the Workspace canvas board and scenes (canvas_board.php, #13689): two faults fixed, one issue opened, what read clean
 - canvas-bridge.md: A live page's data bridge (#8947): page to shell to panel to site and back, the message shape, the canvas named by the card and never the page, the bounds and the stop, the who call, the proofs
 - canvas-card.md: The joined card of a canvas with a drawing and a page (CO7c, #9274): file.joined, part chips, the Drawing / Page switch, one Versions drawer with Show and Put back, which file each panel action reads [decision: decisions-made-workspace-20.md]
+- canvas-chart-hunt.md: Bug hunt of the chart canvas operation (canvas_chart.php, canvas_guide.php, #16783): eight faults fixed, what read clean, what was left
 - canvas-consents.md: A live page's writes with consent (11.0.193, #9180): add and change through the bridge, the first-write question per page version, "Last written through <canvas>" on a row
 - canvas-data-below-zero.md: How the data layer's chart draws values below zero (a Data view on a site page, the canvas, the Data panel): the zero line, the scale, columns down, lines and areas, the donut's dash
 - canvas-data-follow.md: A channel's canvas card with data layers follows its tables (DV4, #11120): drawn again in the reader's browser from the rows they may read, nothing kept; the canvas_data action, the marks, the viewer
