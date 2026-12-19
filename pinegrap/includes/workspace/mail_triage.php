@@ -174,6 +174,33 @@ function ws_mail_triage_flush()
 }
 
 /**
+ * The channel's members Pinegrap AI may name to take a conversation: those
+ * the holder select would take (ws_mail_conversation_check()), so no
+ * disabled account, no room guest and no account that left the team. Pure.
+ *
+ * @param array[] $people   id => ws_people() brief
+ * @param int[]   $team_ids ws_team_ids()
+ * @param int[]   $disabled ws_disabled_ids()
+ * @return array id => name
+ */
+function ws_mail_triage_members($people, $team_ids, $disabled)
+{
+    $team = array_flip(array_map('intval', (array) $team_ids));
+    $off = array_flip(array_map('intval', (array) $disabled));
+    $out = array();
+
+    foreach ((array) $people as $id => $person) {
+        $id = (int) $id;
+
+        if (isset($team[$id]) && !isset($off[$id]) && empty($person['gone'])) {
+            $out[$id] = (string) $person['name'];
+        }
+    }
+
+    return $out;
+}
+
+/**
  * What the model is sent: the rules, then the mail as quoted data. Pure.
  *
  * @param array  $mail     from_name, from_email, subject, body_text
@@ -223,7 +250,14 @@ function ws_mail_triage_parse($content, $member_ids)
     $content = (string) $content;
     $start = strpos($content, '{');
     $end = strrpos($content, '}');
-    $json = (($start !== false) && ($end !== false) && ($end > $start)) ? json_decode(substr($content, $start, $end - $start + 1), true) : null;
+    $json = null;
+
+    // From the first "{" to the last "}" that closes an object: words the
+    // model wrote after it may hold a brace of their own.
+    while (($start !== false) && ($end !== false) && ($end > $start) && !is_array($json)) {
+        $json = json_decode(substr($content, $start, $end - $start + 1), true);
+        $end = ($end > 0) ? strrpos($content, '}', $end - strlen($content) - 1) : false;
+    }
 
     if (!is_array($json)) {
         return null;
@@ -271,6 +305,24 @@ function ws_mail_triage_plain($text)
 }
 
 /**
+ * A line of the model's words that stays a line of words: ws_mail_triage_plain(),
+ * and when it starts as a block would (a list item, a checklist item, a
+ * quote, a heading, a ~~~ fence, a ::: block, a table row) an invisible
+ * word joiner goes first. Written as an unticked checklist item, an
+ * application's message rings the channel's owners (ws_question_ring());
+ * a fence would turn the rest of the message into code. Pure.
+ *
+ * @param string $text one line
+ * @return string
+ */
+function ws_mail_triage_line($text)
+{
+    $text = ws_mail_triage_plain($text);
+
+    return preg_match('/^\s*(?:[-*+>#|~:=_]|\d+[.)])/u', $text) ? WS_MAIL_TRIAGE_AT_MARK . $text : $text;
+}
+
+/**
  * The suggestion's message: words only, the draft in a block of its own.
  * Pure. Without statuses (a plain box, ws_mail_box_is_support()) it names
  * no status and nobody to give it to: such a box keeps neither.
@@ -285,7 +337,7 @@ function ws_mail_triage_body($suggestion, $members, $statuses)
     $lines = array(
         '**' . lang('Pinegrap AI suggestion') . '** · ' . lang('Nothing was sent or changed.'),
         '',
-        ws_mail_triage_plain($suggestion['summary']),
+        ws_mail_triage_line($suggestion['summary']),
     );
 
     if ($statuses) {
@@ -297,15 +349,22 @@ function ws_mail_triage_body($suggestion, $members, $statuses)
         $lines[] = '- ' . lang(array('string' => 'Give it to: {var:1}', 'vars' => ws_mail_triage_plain((string) $members[(int) $suggestion['member_id']])));
     }
 
+    $body = implode("\n", $lines);
+
     if ((string) $suggestion['draft'] !== '') {
-        $lines[] = '';
-        $lines[] = lang('Reply draft (not sent):');
-        $lines[] = '```';
-        $lines[] = ws_mail_triage_plain($suggestion['draft']);
-        $lines[] = '```';
+        $head = "\n\n" . lang('Reply draft (not sent):') . "\n```\n";
+        // The marks that keep its "@" words quiet lengthen the draft: it is
+        // cut to what still fits one message (WS_MESSAGE_MAX), which
+        // ws_message_send() would otherwise refuse whole.
+        $room = (defined('WS_MESSAGE_MAX') ? WS_MESSAGE_MAX : 4000) - mb_strlen($body . $head . "\n```");
+        $draft = rtrim(mb_substr(ws_mail_triage_plain($suggestion['draft']), 0, max(0, $room)));
+
+        if ($draft !== '') {
+            $body .= $head . $draft . "\n```";
+        }
     }
 
-    return implode("\n", $lines);
+    return $body;
 }
 
 /**
@@ -394,11 +453,7 @@ function ws_mail_triage_run($conversation_id)
     }
 
     $ids = array_map('intval', (array) db_values("SELECT user_id FROM ws_channel_members WHERE channel_id = '" . (int) $channel['id'] . "' ORDER BY user_id LIMIT 50"));
-    $members = array();
-
-    foreach (ws_people($ids) as $id => $person) {
-        $members[(int) $id] = (string) $person['name'];
-    }
+    $members = ws_mail_triage_members(ws_people($ids), ws_team_ids(), ws_disabled_ids($ids));
 
     if (!function_exists('pg_ai_chat')) {
         require_once(PG_FUNCTIONS_DIR . '/includes/translate/engine_ai.php');
@@ -425,6 +480,7 @@ function ws_mail_triage_run($conversation_id)
     ));
 
     if (!$sent['ok']) {
+        ws_ai_log(lang(array('string' => 'Pinegrap AI could not suggest on an e-mail conversation in #{var:1}', 'vars' => $channel['name'])));
         return false;
     }
 
