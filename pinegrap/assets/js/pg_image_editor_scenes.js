@@ -365,13 +365,9 @@
             svg.appendChild(bg);
         }
 
-        s.layers.forEach(function (l) {
-            var n = l.hidden ? null : self.layerNode(M.groupLook(l));
-
-            if (n) {
-                svg.appendChild(n);
-            }
-        });
+        this.blendNodes(s.layers, function (l) {
+            return l.hidden ? null : self.layerNode(M.groupLook(l));
+        }).forEach(function (n) { svg.appendChild(n); });
 
         if (!s.open) {
             this.sceneThumbs.set(s.layers, { bg: s.background, grad: s.grad, svg: svg.cloneNode(true) });

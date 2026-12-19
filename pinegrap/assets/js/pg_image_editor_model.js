@@ -13271,7 +13271,8 @@
         return (o && (typeof o === 'object')) ? o : null;
     }
 
-    // Group gid's own look: { opacity, keys } (keys cleaned, keyList()).
+    // Group gid's own look: { opacity, keys, blend } (keys cleaned,
+    // keyList(); blend '' for normal, blendOf()).
     function groupFx(layers, gid) {
         var own = null;
 
@@ -13283,17 +13284,20 @@
 
         return {
             opacity: fxOpacity(own),
-            keys: keyList({ anim: { keys: (own && Array.isArray(own.keys)) ? own.keys : [] } })
+            keys: keyList({ anim: { keys: (own && Array.isArray(own.keys)) ? own.keys : [] } }),
+            blend: blendOf(own)
         };
     }
 
-    // The layers with group gid's look changed by patch ({ opacity, keys })
-    // on every member; nothing left at opacity 1 without keys.
+    // The layers with group gid's look changed by patch ({ opacity, keys,
+    // blend }) on every member; nothing left at opacity 1 without keys or
+    // a blend.
     function groupFxSet(layers, gid, patch) {
         var fx = Object.assign(groupFx(layers, gid), patch || {}), val = {};
 
         fx.opacity = clamp(keyNumber(fx.opacity, 1), 0, 1);
         fx.keys = keyList({ anim: { keys: fx.keys || [] } });
+        fx.blend = blendOf(fx);
 
         if (fx.opacity < 1) {
             val.opacity = fx.opacity;
@@ -13301,6 +13305,10 @@
 
         if (fx.keys.length) {
             val.keys = fx.keys;
+        }
+
+        if (fx.blend) {
+            val.blend = fx.blend;
         }
 
         return (layers || []).map(function (l) {
@@ -13505,6 +13513,60 @@
         groupScale: groupScale, groupTurn: groupTurn, groupMotionAt: groupMotionAt, groupKeySet: groupKeySet, groupKeyLayer: groupKeyLayer,
         groupRecordApply: groupRecordApply, groupOwnPaths: groupOwnPaths, groupDropPaths: groupDropPaths, groupTrackRows: groupTrackRows
     };
+
+    // ---- BLEND (pg_image_editor_layers.js, the svg and scene parts) ----
+
+    // A layer's blend mode (l.blend) and a group's (gfx[gid].blend): how it
+    // mixes with what lies under it. Absent is normal. The names are both
+    // CSS mix-blend-mode and canvas globalCompositeOperation values, so the
+    // stage and the save's canvas draw the same mode.
+    var BLEND_MODES = ['multiply', 'screen', 'overlay', 'soft-light'];
+
+    // o's blend: one of BLEND_MODES, '' for normal or anything else.
+    function blendOf(o) {
+        var b = (o && (typeof o === 'object')) ? o.blend : '';
+
+        return (typeof b === 'string') && (BLEND_MODES.indexOf(b) >= 0) ? b : '';
+    }
+
+    // The layers in stack order (bottom first) as items to draw: { layer }
+    // and { group, blend, kids } for a group with a blend of its own, which
+    // is drawn as one. A group without one passes through: its members are
+    // items of the level around it.
+    function blendTree(layers) {
+        var root = { kids: [] }, open = [];
+
+        (layers || []).forEach(function (l) {
+            var path = groupPath(l).filter(function (g) { return !!blendOf(fxOf(l, g)); }), d = 0;
+
+            while ((d < open.length) && (d < path.length) && (open[d].group === path[d])) {
+                d++;
+            }
+
+            open = open.slice(0, d);
+
+            for (; d < path.length; d++) {
+                var node = { group: path[d], blend: blendOf(fxOf(l, path[d])), kids: [] };
+
+                (d ? open[d - 1] : root).kids.push(node);
+                open.push(node);
+            }
+
+            (open.length ? open[open.length - 1] : root).kids.push({ layer: l });
+        });
+
+        return root.kids;
+    }
+
+    // The one blend of the layers, '' for all normal, null when they differ
+    // (the Blend row's dash).
+    function blendShared(list) {
+        var first = blendOf((list || [])[0]);
+
+        return (list || []).every(function (l) { return blendOf(l) === first; }) ? first : null;
+    }
+
+    var BLEND = { BLEND_MODES: BLEND_MODES, blendOf: blendOf, blendTree: blendTree, blendShared: blendShared };
 
     // ---- CLIPMASK (pg_image_editor_layers.js, the bars, the menu) ----
 
@@ -17239,7 +17301,7 @@
 
     // A name taken twice would hide a function: the model refuses to load,
     // so the tests stop it.
-    [DRAW, TEXT, STICKER, REDACT, VERSIONS, ARTBOARD, EXPORT, VECTOR, SVG, MOTION, KEYS, RECORD, FOLLOW, TRACKS, RENDER, ANIMSAVE, SVGMOTION, ACCESS, GFONTS, GLYPH, WARP, PUPPET, SCENES, PRESENT, OUTLINE, BUILDER, SELECTION, ACTIONS, MENU, VIDEO, SOUND, CLIP, MIX, UPLOAD, PHONE, GROUP, CLIPMASK, ATTACH, DATA, SEND, SITECOLORS, TEXTSTYLES, ELEMENTS, TABLER, STARTS, RESIZE, FRAMES, UNSPLASH, OPENVERSE, ASSIST, PANEL, FILL].forEach(function (part) {
+    [DRAW, TEXT, STICKER, REDACT, VERSIONS, ARTBOARD, EXPORT, VECTOR, SVG, MOTION, KEYS, RECORD, FOLLOW, TRACKS, RENDER, ANIMSAVE, SVGMOTION, ACCESS, GFONTS, GLYPH, WARP, PUPPET, SCENES, PRESENT, OUTLINE, BUILDER, SELECTION, ACTIONS, MENU, VIDEO, SOUND, CLIP, MIX, UPLOAD, PHONE, GROUP, BLEND, CLIPMASK, ATTACH, DATA, SEND, SITECOLORS, TEXTSTYLES, ELEMENTS, TABLER, STARTS, RESIZE, FRAMES, UNSPLASH, OPENVERSE, ASSIST, PANEL, FILL].forEach(function (part) {
         Object.keys(part).forEach(function (name) {
             if (api.hasOwnProperty(name)) {
                 throw new Error('PgImageEditorModel: ' + name + ' is named twice');
