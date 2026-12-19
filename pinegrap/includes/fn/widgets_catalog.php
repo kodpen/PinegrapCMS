@@ -8087,6 +8087,18 @@ function _pg_catalog_listing_product_url($product, $listing_page_name, $detail_p
     return URL_SCHEME . HOSTNAME_SETTING . $base_path . encode_url_path($listing_page_name) . '?pid=' . (int)$product['id'];
 }
 
+// The address of a catalog feed's page as it was asked for: $base (scheme,
+// host and site path, as OUTPUT_PATH writes it), the page name and the
+// address segment that follows it in $page_full ($_GET['page'], already
+// decoded), each percent-encoded. Safe in XML as it is. Pure.
+function _pg_catalog_feed_page_link($base, $page_name, $page_full)
+{
+    $page_full = (string)$page_full;
+    $slash     = mb_strpos($page_full, '/', 0, 'UTF-8');
+    $segment   = ($slash !== false) ? mb_substr($page_full, $slash + 1, null, 'UTF-8') : '';
+    return (string)$base . encode_url_path((string)$page_name) . ($segment !== '' ? '/' . encode_url_path($segment) : '');
+}
+
 // The name and description a catalog list's feed takes from its active
 // group: title, else short description, else name; meta description, else
 // the full description as text, else the name. $page_name for both when
@@ -8138,11 +8150,7 @@ function _pg_build_catalog_listing_rss_parts($page_id, $page_name, $widget)
     // (/<page>/<group-slug>?rss=true) points back at that sub-category rather
     // than the catalog root.
     $base_path = defined('OUTPUT_PATH') ? OUTPUT_PATH : '/';
-    $page_full = isset($_GET['page']) ? (string)$_GET['page'] : '';
-    $_slash    = mb_strpos($page_full, '/', 0, 'UTF-8');
-    $_segment  = ($_slash !== false) ? mb_substr($page_full, $_slash + 1, null, 'UTF-8') : '';
-    $channel_link = URL_SCHEME . HOSTNAME_SETTING . $base_path . encode_url_path($page_name)
-                  . ($_segment !== '' ? '/' . h($_segment) : '');
+    $channel_link = _pg_catalog_feed_page_link(URL_SCHEME . HOSTNAME_SETTING . $base_path, $page_name, isset($_GET['page']) ? (string)$_GET['page'] : '');
 
     // Channel title / description describe the ACTIVE GROUP, falling back to
     // the host page — same precedence chain the legacy catalog feed uses
@@ -8191,10 +8199,7 @@ function _pg_build_catalog_item_rss_parts($page_id, $page_name, $widget)
     $product = _pg_catalog_item_resolve_product($widget['product_group_id']);
 
     $base_path = defined('OUTPUT_PATH') ? OUTPUT_PATH : '/';
-    $page_full = isset($_GET['page']) ? (string)$_GET['page'] : '';
-    $slash = mb_strpos($page_full, '/', 0, 'UTF-8');
-    $channel_link = URL_SCHEME . HOSTNAME_SETTING . $base_path . encode_url_path($page_name)
-                  . ($slash !== false ? '/' . h(mb_substr($page_full, $slash + 1, null, 'UTF-8')) : '');
+    $channel_link = _pg_catalog_feed_page_link(URL_SCHEME . HOSTNAME_SETTING . $base_path, $page_name, isset($_GET['page']) ? (string)$_GET['page'] : '');
 
     $items = '';
     $title = $page_name;
