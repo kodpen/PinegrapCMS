@@ -474,7 +474,8 @@ function ws_flow_quick_steps_read($steps, $kinds, $depth, $loop, &$seen, &$count
         return $fail(lang('The steps could not be read.'));
     }
 
-    if ($depth > WS_FLOW_QUICK_DEPTH_MAX) {
+    // A condition at the deepest level that holds nothing is no deeper.
+    if (($depth > WS_FLOW_QUICK_DEPTH_MAX) && !empty($steps)) {
         return $fail(lang(array('string' => 'Steps may be held at most {var:1} deep.', 'vars' => WS_FLOW_QUICK_DEPTH_MAX)));
     }
 
@@ -506,7 +507,9 @@ function ws_flow_quick_steps_read($steps, $kinds, $depth, $loop, &$seen, &$count
         }
 
         $id = is_string($step['id'] ?? null) ? $step['id'] : '';
-        $id = (ws_flow_node_id_valid($id) && !isset($seen[$id])) ? $id : '';
+        // The setup's own boxes take only_when<n> and loop_end<n>, by which
+        // the Summary lays their problems under the start and the n-th loop.
+        $id = (ws_flow_node_id_valid($id) && !isset($seen[$id]) && !preg_match('/^(only_when|loop_end)[0-9]+$/', $id)) ? $id : '';
 
         if ($id !== '') {
             $seen[$id] = true;
@@ -533,6 +536,19 @@ function ws_flow_quick_steps_read($steps, $kinds, $depth, $loop, &$seen, &$count
     }
 
     return array('ok' => true, 'error' => '', 'steps' => $out);
+}
+
+/**
+ * The comparisons "Only when" takes on a value of a type, as the dialog
+ * offers them (OPS in workspace_flow_quick.js) and the canvas's condition
+ * box (VALUE_OPS in workspace_flow.js). Pure.
+ *
+ * @param string $type number or text (anything else is text)
+ * @return string[]
+ */
+function ws_flow_quick_operators($type)
+{
+    return ($type === 'number') ? array('eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'empty', 'not_empty') : array('eq', 'neq', 'contains', 'empty', 'not_empty');
 }
 
 /**
@@ -683,10 +699,26 @@ function ws_flow_quick_graph($catalogue, $choices)
             return $fail(lang('Choose a value of the start for each condition.'), 'only_when');
         }
 
+        // The comparisons of the value's type, as the dialog offers them; one
+        // it does not know is refused, never kept as another.
+        $op = is_string($row['op'] ?? null) ? $row['op'] : '';
+
+        if (!in_array($op, ws_flow_quick_operators($fields[$key]['type']), true)) {
+            return $fail(lang('Choose a comparison of the value\'s type for each condition.'), 'only_when');
+        }
+
+        // Empty and not empty compare with nothing; the others with a value.
+        $bare = in_array($op, array('empty', 'not_empty'), true);
+        $value = (!$bare && is_scalar($row['value'] ?? null)) ? ws_flow_line($row['value'], 500) : '';
+
+        if (!$bare && ($value === '')) {
+            return $fail(lang('Give each condition a value to compare with.'), 'only_when');
+        }
+
         list($source, $name) = explode('.', $key, 2);
         $read = $read || ($source === 'record');
         $rules[] = array('type' => 'value', 'ref' => ($source === 'record') ? '{{node.read.' . $name . '}}' : '{{trigger.' . $name . '}}',
-            'op' => $row['op'] ?? 'eq', 'value' => $row['value'] ?? '');
+            'op' => $op, 'value' => $value);
     }
 
     if ($read && !is_array($start['read'])) {
