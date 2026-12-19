@@ -125,3 +125,17 @@ function test_ltd_stays_classic_empty()
 	pg_assert_same(array(), pg_ltd_stays_classic(array(), ''));
 	pg_assert_same(array(), pg_ltd_stays_classic(array(array('name' => 'A', 'state' => 'ready', 'regions' => array('counts' => array()), 'custom_layouts' => 0)), ''));
 }
+
+function test_ltd_convert_carries_its_script_without_page_types()
+{
+	// With no page type to convert the form posted natively: a second
+	// press posted again and came back with "A move is already under way."
+	// although the run had started. The script sends at once with no kinds
+	// and disables the button, so it prints whenever Convert shows.
+	$screen = (string)file_get_contents(PG_FUNCTIONS_DIR . '/legacy_to_designer.php');
+	$form = strpos($screen, 'id="ltd_convert"');
+	pg_assert_true($form !== false, 'the dry run offers Convert');
+	$foot = substr($screen, $form, 1500);
+	pg_assert_true(strpos($foot, '$output_convert .= pg_ltd_convert_script();') !== false, 'the form gets its script');
+	pg_assert_true(strpos($foot, 'if ($convert_kinds) $output_convert .= pg_ltd_convert_script();') === false, 'page types or none');
+}
