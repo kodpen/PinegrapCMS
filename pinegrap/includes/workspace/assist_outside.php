@@ -77,7 +77,18 @@ function ws_assist_outside_address($text)
         return '';
     }
 
-    $host = strtolower(rtrim((string) $parts['host'], '.'));
+    $host = rtrim((string) $parts['host'], '.');
+
+    // A host in letters of its own language (türkçe.com) is kept as the
+    // DNS knows it (xn--trke-...): the Job tab writes it so too.
+    if (preg_match('/[\x80-\xFF]/', $host)) {
+        $ascii = (function_exists('idn_to_ascii') && mb_check_encoding($host, 'UTF-8'))
+            ? @idn_to_ascii(mb_strtolower($host, 'UTF-8'), IDNA_DEFAULT, defined('INTL_IDNA_VARIANT_UTS46') ? INTL_IDNA_VARIANT_UTS46 : 0) // phpcs:ignore PHPCompatibility.Constants.NewConstants -- guarded by defined()
+            : false;
+        $host = is_string($ascii) ? $ascii : '';
+    }
+
+    $host = strtolower($host);
 
     if (($host === '') || !preg_match('/^(\[[0-9a-f:.]+\]|[a-z0-9.-]+)$/', $host)) {
         return '';
@@ -160,7 +171,8 @@ function ws_assist_outside_mcp_normalize($ids)
  * covers "/tarife/2026", never "/tarifeler"), any query, unless the listed
  * address has one, which is matched whole. An address listed as http may be
  * read over https, never the other way round. A path that climbs ("..",
- * also written %2e%2e, or with a "\" or %5c for "/") matches nothing. Pure.
+ * also written %2e%2e, "..;", or with a "\" or %5c for "/") matches
+ * nothing. Pure.
  *
  * @param string   $url
  * @param string[] $list ws_assist_outside_web_normalize()
@@ -177,7 +189,9 @@ function ws_assist_outside_address_match($url, $list)
     $parts = parse_url($url);
     $path = (string) ($parts['path'] ?? '/');
 
-    if (preg_match('#(^|/)\.{1,2}(/|$)#', str_replace('\\', '/', rawurldecode($path)))) {
+    // A dot segment with parameters ("..;/", read as "../" by some
+    // servers) climbs too.
+    if (preg_match('#(^|/)\.{1,2}(;[^/]*)?(/|$)#', str_replace('\\', '/', rawurldecode($path)))) {
         return '';
     }
 
@@ -245,8 +259,10 @@ function ws_assist_outside_utf8_whole($text)
 
 /**
  * The charset a page names, as mbstring knows it: by its own name or any
- * other name of it (latin5, cp1254, utf8), ISO-8859-1 when mbstring knows
- * it by none. Pure.
+ * other name of it (latin5, cp1254, utf8), Windows-1252 when mbstring knows
+ * it by none. A page naming ISO-8859-1 or ISO-8859-9 is read as the
+ * Windows charset browsers read it as (WHATWG Encoding), so its quotes,
+ * dashes and euro sign are not lost. Pure.
  *
  * @param string $name
  * @return string
@@ -259,21 +275,29 @@ function ws_assist_outside_charset($name)
         return 'UTF-8';
     }
 
-    foreach (mb_list_encodings() as $encoding) {
+    $browsers = array('ASCII' => 'Windows-1252', 'ISO-8859-1' => 'Windows-1252', 'ISO-8859-9' => 'Windows-1254');
+
+    $known = mb_list_encodings();
+
+    foreach ($known as $encoding) {
         $names = array_merge(array($encoding), (array) @mb_encoding_aliases($encoding));
 
         if (in_array($name, array_map('strtoupper', $names), true)) {
-            return $encoding;
+            // An older mbstring may not know the Windows charset.
+            $wider = $browsers[strtoupper($encoding)] ?? $encoding;
+
+            return in_array($wider, $known, true) ? $wider : $encoding;
         }
     }
 
-    return 'ISO-8859-1';
+    return 'Windows-1252';
 }
 
 /**
  * A page's text: scripts, styles and the like left out, a line for each
  * block, entities read, runs of white space made one. A body that is not
- * UTF-8 is read in the charset its type names (else Latin-1). Pure.
+ * UTF-8 is read in the charset its type names, else its <meta> names, else
+ * Windows-1252 (ws_assist_outside_charset()). Pure.
  *
  * @param string $body
  * @param string $type the answer's Content-Type
@@ -282,6 +306,11 @@ function ws_assist_outside_charset($name)
 function ws_assist_outside_page_text($body, $type)
 {
     $body = (string) $body;
+
+    // A byte order mark is not text.
+    if (strncmp($body, "\xEF\xBB\xBF", 3) === 0) {
+        $body = (string) substr($body, 3);
+    }
 
     // A read cut at its limit may end inside a letter: the broken tail is
     // left out, so the page is not taken for one in another charset.
@@ -294,10 +323,25 @@ function ws_assist_outside_page_text($body, $type)
     }
 
     if (!mb_check_encoding($body, 'UTF-8')) {
-        // The answer's type names the charset, else the page's <meta>.
-        $charset = preg_match('/charset=["\']?([a-z0-9_-]+)/i', (string) $type, $match) ? $match[1]
-            : (preg_match('/<meta\b[^>]*\bcharset\s*=\s*["\']?([a-z0-9_-]+)/i', substr($body, 0, 4096), $match) ? $match[1] : 'ISO-8859-1');
-        $converted = @mb_convert_encoding($body, 'UTF-8', ws_assist_outside_charset($charset));
+        // The answer's type names the charset, else the page's <meta>, else
+        // Windows-1252. A name of UTF-8 (or UTF-16/32, which a page read
+        // byte by byte cannot be) is wrong for a body that is not UTF-8,
+        // and is passed over.
+        $named = array();
+        $named[] = preg_match('/charset=["\']?([a-z0-9_.:-]+)/i', (string) $type, $match) ? $match[1] : '';
+        $named[] = preg_match('/<meta\b[^>]*\bcharset\s*=\s*["\']?([a-z0-9_.:-]+)/i', substr($body, 0, 4096), $match) ? $match[1] : '';
+        $charset = 'Windows-1252';
+
+        foreach ($named as $name) {
+            $known = ($name !== '') ? ws_assist_outside_charset($name) : '';
+
+            if (($known !== '') && !preg_match('/^(UTF-|UCS-)/i', $known)) {
+                $charset = $known;
+                break;
+            }
+        }
+
+        $converted = @mb_convert_encoding($body, 'UTF-8', $charset);
         $body = is_string($converted) ? $converted : '';
     }
 
@@ -447,6 +491,15 @@ function ws_assist_outside_fetch($url, $list, $request = null)
         }
 
         $body = substr((string) ($answer['body'] ?? ''), 0, WS_ASSIST_OUTSIDE_READ_MAX);
+
+        // A file with no type, or a wrong one, is not text when it holds a
+        // NUL byte (an image, an archive): its bytes would reach the
+        // assistant as garbled letters.
+        if (strpos($body, "\0") !== false) {
+            $out['refused'] = 'type';
+
+            return $out;
+        }
 
         return array_merge($out, array(
             'ok'    => true,
@@ -739,6 +792,23 @@ function ws_assist_outside_mcp_cut($text)
 }
 
 /**
+ * A tool's arguments as the assistant sent them: an object, or the same
+ * object written as JSON text (some models send it so); anything else is
+ * none. Pure.
+ *
+ * @param mixed $arguments
+ * @return array
+ */
+function ws_assist_outside_mcp_arguments($arguments)
+{
+    if (is_string($arguments) && (trim($arguments) !== '')) {
+        $arguments = json_decode($arguments, true);
+    }
+
+    return is_array($arguments) ? $arguments : array();
+}
+
+/**
  * Calls a reading tool of a job's server with the account of the run's
  * actor where the server signs people in, else the site's.
  *
@@ -750,7 +820,7 @@ function ws_assist_outside_mcp_cut($text)
  */
 function ws_assist_outside_mcp_run($job, $servers, $args, $item)
 {
-    $wanted = trim((string) ($args['tool'] ?? ''));
+    $wanted = mb_substr(trim(is_string($args['tool'] ?? null) ? $args['tool'] : ''), 0, 120);
     $found = null;
 
     foreach ($servers as $server) {
@@ -762,14 +832,14 @@ function ws_assist_outside_mcp_run($job, $servers, $args, $item)
     }
 
     if (!$found) {
-        ws_assist_log((int) $job['id'], 'source_read', array('source' => 'mcp', 'name' => mb_substr($wanted, 0, 120), 'refused' => 'not_listed'), $item);
+        ws_assist_log((int) $job['id'], 'source_read', array('source' => 'mcp', 'name' => $wanted, 'refused' => 'not_listed'), $item);
 
         return array('error' => 'Outside the job\'s permission: there is no reading tool ' . $wanted . ' in this job. Call it with source list to see the tools.');
     }
 
     list($server, $tool) = $found;
     $name = $server['name'] . ' · ' . (string) $tool['name'];
-    $arguments = (string) json_encode((object) (is_array($args['arguments'] ?? null) ? $args['arguments'] : array()), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    $arguments = (string) json_encode((object) ws_assist_outside_mcp_arguments($args['arguments'] ?? null), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
 
     if (strlen($arguments) > 20000) {
         return array('error' => 'The arguments are too long. Send only what the job needs.');
@@ -790,7 +860,9 @@ function ws_assist_outside_mcp_run($job, $servers, $args, $item)
     if ($error !== '') {
         ws_assist_log((int) $job['id'], 'source_read', array('source' => 'mcp', 'name' => $name, 'refused' => 'failed'), $item);
 
-        return array('error' => 'The service could not be reached: ' . $error);
+        // The service's own words are its text, not the site's: they reach
+        // the assistant as data, like a read.
+        return array('error' => 'The service could not be reached; what it answered is below.') + ws_assist_outside_data('mcp', $wanted, $error, false);
     }
 
     if (!empty($out['task'])) {

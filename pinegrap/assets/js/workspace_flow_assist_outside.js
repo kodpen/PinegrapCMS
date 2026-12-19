@@ -30,13 +30,18 @@
     'use strict';
 
     // An address as the box keeps it (ws_assist_outside_address()): https
-    // when no scheme is written, the host in small letters, no fragment;
-    // '' for one that is not a web address.
+    // when no scheme is written, the host in small letters (a host in
+    // letters of its own language as the DNS knows it, xn--...), the
+    // scheme's own port left out, no fragment; '' for one that is not a web
+    // address, or names a user or password, which the server refuses.
     function address(text) {
         var value = String(text || '').trim();
         var match;
+        var scheme;
+        var host;
+        var port;
 
-        if (!value || (value.length > 500) || /\s/.test(value)) {
+        if (!value || (value.length > 500) || /[\s\x00-\x1F\x7F]/.test(value)) {
             return '';
         }
 
@@ -44,13 +49,33 @@
             value = 'https://' + value;
         }
 
-        match = /^(https?):\/\/([a-z0-9.-]+|\[[0-9a-f:.]+\])(:\d+)?([^?#]*)(\?[^#]*)?(#.*)?$/i.exec(value);
+        match = /^(https?):\/\/([^\/?#@:\[\]\\]+|\[[0-9a-f:.]+\])(:\d+)?(\/[^?#]*)?(\?[^#]*)?(#.*)?$/i.exec(value);
 
-        if (!match || (match[2].replace(/\.$/, '') === '')) {
+        if (!match) {
             return '';
         }
 
-        return match[1].toLowerCase() + '://' + match[2].toLowerCase().replace(/\.$/, '') + (match[3] || '') + (match[4] || '/') + ((match[5] && (match[5] !== '?')) ? match[5] : '');
+        scheme = match[1].toLowerCase();
+        host = match[2].replace(/\.$/, '');
+
+        if (/[^\x00-\x7F]/.test(host)) {
+            try {
+                host = new URL('https://' + host + '/').hostname;
+            } catch (e) {
+                return '';
+            }
+        }
+
+        host = host.toLowerCase();
+
+        if (!/^([a-z0-9.-]+|\[[0-9a-f:.]+\])$/.test(host) || (host.replace(/\.$/, '') === '')) {
+            return '';
+        }
+
+        port = match[3] ? parseInt(match[3].slice(1), 10) : 0;
+        port = (port === ((scheme === 'https') ? 443 : 80)) ? 0 : port;
+
+        return scheme + '://' + host + (port ? ':' + port : '') + (match[4] || '/') + ((match[5] && (match[5] !== '?')) ? match[5] : '');
     }
 
     // A chip's words: the address without its scheme, and without the
