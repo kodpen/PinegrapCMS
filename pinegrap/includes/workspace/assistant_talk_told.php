@@ -141,7 +141,8 @@ function ws_talk_limit_view($set, $assistant, $site_cap = 0)
 
 /**
  * What "/autocompact" was given: nothing (say the value), "off" (take it
- * back) or a number of tokens (separators allowed). Pure.
+ * back) or a number of tokens (a separator only between groups of three
+ * digits). Pure.
  *
  * @param mixed $value
  * @return array do (show | off | set | bad), tokens
@@ -158,7 +159,12 @@ function ws_talk_limit_parse($value)
         return array('do' => 'off', 'tokens' => 0);
     }
 
-    $digits = str_replace(array(',', '.', '_', ' '), '', $value);
+    // A separator only between groups of three digits: "1000.5" or "50,00"
+    // is no whole number of tokens and is refused, not read as 10005 or 5000.
+    // The no-break spaces are those a copied, formatted number carries.
+    $digits = preg_match('/^[0-9]{1,3}(?:[,._ \x{00A0}\x{202F}][0-9]{3})+$/u', $value)
+        ? preg_replace('/[^0-9]/', '', $value)
+        : $value;
 
     if (!preg_match('/^[0-9]{1,9}$/', $digits) || ((int) $digits < WS_TALK_LIMIT_MIN)) {
         return array('do' => 'bad', 'tokens' => 0);
