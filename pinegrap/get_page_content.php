@@ -472,7 +472,9 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
             $_js_srcs    = '';
             $_js_json    = '';   // <script type="application/json"> blocks
             $_js_modules = '';   // inline ES modules, each in its own block
-            $_js_arr = json_decode($page_custom_js, true);
+            // The Security Scan reads the list through the same helpers
+            // (pg_security_content_asset_list()).
+            $_js_arr = pg_design_asset_list($page_custom_js);
             if (is_array($_js_arr)) {
                 foreach ($_js_arr as $_jf) {
                     if (isset($_jf['enabled']) && $_jf['enabled'] === false) continue;
@@ -480,7 +482,10 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                     // on that page only.
                     if (!pg_design_asset_on_page($_jf, $page_id)) continue;
                     $_jtype = isset($_jf['type']) ? $_jf['type'] : 'js';
-                    $_meta  = isset($_jf['meta']) ? $_jf['meta'] : '';
+                    // A sentinel row (pg_design_asset_is_sentinel()) prints
+                    // the software's own script; any other meta value is
+                    // printed by its type.
+                    $_meta  = pg_design_asset_is_sentinel($_jf) ? $_jf['meta'] : '';
 
                     if ($_meta === 'bootstrap-js') {
                         if ($_bs_js_url !== '') {
@@ -507,8 +512,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                         }
                     } elseif ($_jtype === 'json') {
                         if (!empty($_jf['content'])) {
-                            $_jname = isset($_jf['name']) ? htmlspecialchars($_jf['name'], ENT_QUOTES, 'UTF-8') : 'data';
-                            $_js_json .= '<script type="application/json" id="' . $_jname . '">' . "\n" . $_jf['content'] . "\n</script>\n";
+                            $_js_json .= pg_design_asset_json_block(isset($_jf['name']) ? $_jf['name'] : 'data', $_jf['content']);
                         }
                     } elseif (!empty($_jf['module'])) {
                         if (!empty($_jf['content'])) {

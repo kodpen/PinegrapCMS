@@ -361,7 +361,8 @@ function test_design_asset_json_block_cannot_close_its_script()
 	$block = pg_design_asset_json_block('data', '{}</script><script src="https://evil.example/a.js"></script><script type="application/json">{}');
 
 	pg_assert_same(1, substr_count(strtolower($block), '</script'), 'only the block\'s own end tag');
-	pg_assert_same(0, preg_match('~<script[^>]*\ssrc=~i', $block));
+	$body = substr($block, strlen('<script type="application/json" id="data">'), -strlen("</script>\n"));
+	pg_assert_same(false, strpos($body, '</'), 'nothing inside the block can end it, so its script tag is text');
 	pg_assert_same(true, strpos($block, '<script type="application/json" id="data">') === 0);
 
 	// Still the same value for a reader of the data block.

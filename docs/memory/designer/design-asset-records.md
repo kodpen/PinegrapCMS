@@ -7,6 +7,11 @@ description: The design's CSS/JS asset rows (style_custom_css / style_custom_js 
 - `module: true` loads the file as `<script type="module">` (inline code gets a block of its own). Four places read it: `get_page_content.php`, the canvas (`applyAssetsToIframe()`), the HTML tree, the preview.
 - Every place that copies rows carries the field: `parseFiles()` (the assets panel's reader), `window.sdImportAssets()` (import) and the panel's Duplicate. A copy without it turns a module into a classic script.
 
+## How does the page read and print the JS list?
+- `pg_design_asset_list()`: any JSON that decodes to an array is the list, an object included; other text is legacy plain code. Only `meta` `bootstrap-js` and `jquery-js` are sentinels (`pg_design_asset_is_sentinel()`), printing the software's CDN script; any other `meta` is printed by its type.
+- A `json` row is printed by `pg_design_asset_json_block()` with `</` written `<\/` (same JSON value), so `</script>` in it cannot end the block and load a script (#16793). The preview (`_sdPreviewDocHtml()`) escapes the same; the canvas sets `textContent`.
+- The Security Scan reads the list through the same helpers (`waf/security-scan-content-reading.md`).
+
 ## Which pages load a row?
 - `pages` lists the pages a CSS/JS row is limited to: page ids, `tab:<key>` for a tab not saved yet, `key:<template page key>` inside a template made from a design. Absent or empty = every page of the design.
 - Filters: server `pg_design_asset_on_page($entry, $page_id)`, editor `_sdAssetsInPlay()` / `_sdAssetOnPage()`.
