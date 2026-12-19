@@ -519,6 +519,72 @@ function pg_picture_tr_frames_clear($dir)
 }
 
 /**
+ * A row's lock, beside its folder: one run works on a row at a time, as the
+ * job can be started by the scheduler and from a browser at once.
+ *
+ * @param string $dir the row's folder (pg_picture_tr_frames_dir())
+ * @return resource|false|null the lock held; false when another run holds
+ *                             it; null when it cannot be opened here
+ */
+function pg_picture_tr_frames_lock($dir)
+{
+    if (!is_dir(dirname($dir)) && !@mkdir(dirname($dir), 0755, true)) {
+        return null;
+    }
+
+    $handle = @fopen($dir . '.lock', 'c');
+
+    if (!$handle) {
+        return null;
+    }
+
+    if (!@flock($handle, LOCK_EX | LOCK_NB)) {
+        fclose($handle);
+
+        return false;
+    }
+
+    // Its time tells the sweep a lock still in use.
+    @touch($dir . '.lock');
+
+    return $handle;
+}
+
+/**
+ * A row's lock let go (pg_picture_tr_frames_lock()).
+ *
+ * @param resource|false|null $handle
+ */
+function pg_picture_tr_frames_unlock($handle)
+{
+    if (is_resource($handle)) {
+        @flock($handle, LOCK_UN);
+        fclose($handle);
+    }
+}
+
+/**
+ * Whether every frame of a video's copy is in the row's folder, f00000.png
+ * to the last: ffmpeg's numbered input stops at the first one missing.
+ *
+ * @param string $dir
+ * @param int    $count
+ * @return bool
+ */
+function pg_picture_tr_frames_complete($dir, $count)
+{
+    clearstatcache();
+
+    for ($i = 0; $i < (int) $count; $i++) {
+        if (!is_file($dir . '/' . sprintf('f%05d.png', $i))) {
+            return false;
+        }
+    }
+
+    return (int) $count > 0;
+}
+
+/**
  * The rows' folders left longer than pg_picture_tr_frames_stale() cleared:
  * a row drawn by a panel meanwhile, a file deleted, a language dropped.
  *
@@ -538,6 +604,24 @@ function pg_picture_tr_frames_sweep($root = null, $now = null)
         if ((int) @filemtime($job) < $now - pg_picture_tr_frames_stale()) {
             pg_picture_tr_frames_clear($dir);
             $cleared++;
+        }
+    }
+
+    // A row's lock left as long, and held by no run.
+    foreach ((array) glob($root . '/*.lock') as $lock) {
+        if ((int) @filemtime($lock) >= $now - pg_picture_tr_frames_stale()) {
+            continue;
+        }
+
+        $handle = @fopen($lock, 'c');
+
+        if ($handle && @flock($handle, LOCK_EX | LOCK_NB)) {
+            @unlink($lock);
+            @flock($handle, LOCK_UN);
+        }
+
+        if ($handle) {
+            fclose($handle);
         }
     }
 
@@ -644,6 +728,9 @@ function pg_picture_tr_frames_png($dir, $i, $image)
  * every run: a save or a translation meanwhile starts the frames again, and
  * is read once more before the keep.
  *
+ * One run works on a row at a time (pg_picture_tr_frames_lock()); a row
+ * another run holds answers frames.
+ *
  * A video's frames go into the row's folder; the run after the last one
  * hands them to ffmpeg. An ffmpeg that failed is kept in the job, so the
  * row is not painted again until its stamp changes or the folder is swept.
@@ -657,6 +744,32 @@ function pg_picture_tr_frames_png($dir, $i, $image)
  *                why the row was left
  */
 function pg_picture_tr_frames_row($row, $live, $can, $until, $ffmpeg = null)
+{
+    $lock = pg_picture_tr_frames_lock(pg_picture_tr_frames_dir((int) $row['file_id'], (string) $row['language']));
+
+    // Another run works on the row: it is left to it, the mark kept.
+    if ($lock === false) {
+        return 'frames';
+    }
+
+    try {
+        return pg_picture_tr_frames_row_held($row, $live, $can, $until, $ffmpeg);
+    } finally {
+        pg_picture_tr_frames_unlock($lock);
+    }
+}
+
+/**
+ * pg_picture_tr_frames_row() with the row's lock held.
+ *
+ * @param array      $row
+ * @param array      $live
+ * @param array      $can
+ * @param float      $until
+ * @param array|null $ffmpeg
+ * @return string
+ */
+function pg_picture_tr_frames_row_held($row, $live, $can, $until, $ffmpeg = null)
 {
     $file_id = (int) $row['file_id'];
     $language = (string) $row['language'];
@@ -740,6 +853,12 @@ function pg_picture_tr_frames_row($row, $live, $can, $until, $ffmpeg = null)
 
     if ($drawn['error'] !== '') {
         return $left($drawn['error']);
+    }
+
+    // A video's frame gone from the folder (a clean-up of data/temp) would
+    // end the video early: its frames are painted again.
+    if ($job && $video && ($job['next'] >= $job['count']) && !pg_picture_tr_frames_complete($dir, (int) $job['count'])) {
+        $job = null;
     }
 
     if (!$job || ((int) $job['count'] !== $set['count'])) {

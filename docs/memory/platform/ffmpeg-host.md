@@ -14,10 +14,10 @@ module: ffmpeg
 
 ## How is it called?
 - `pg_ffmpeg_run()`: `proc_open()` with the command as an argument list, never a shell; so only on PHP 7.4 and later, and only while `proc_open`, `proc_get_status`, `proc_terminate`, `proc_close`, `stream_select` are not disabled (`pg_ffmpeg_allowed()`).
-- Stdin closed; stdout and stderr read without blocking, each kept to 64 KB; past its time the process is killed (signal 9) and the answer is `timeout`.
+- Stdin closed; stdout and stderr read without blocking, each kept to 64 KB; past its time the process is killed (signal 9) and the answer is `timeout`. One that closes its output and runs on is killed at the limit too (#16970).
 - `pg_ffmpeg_video_args()` puts `-protocol_whitelist file,pipe` before every `-i` and writes every path as `file:`, so no name is read as another protocol. Inputs are only the row's numbered frames (`f%05d.png`, image2 `sequence`) and the sounds' files.
 - Every file input gets `-f` and the demuxer its bytes name (`pg_ffmpeg_input_format()`, #14719), never a guessed one: a playlist or concat list could name other files.
-- Limits (`pg_ffmpeg_limits()`): 60 s per encode, 20 s per probe call, 5 s and 30 frames per clip read, `-fs` 256 MB and a written file at that size refused, 20 sounds. `-threads 2`.
+- Limits (`pg_ffmpeg_limits()`): 60 s per encode, 20 s per probe call, 8 s and 30 frames per clip read, `-fs` 256 MB and a written file at that size refused, 20 sounds. `-threads 2`.
 - `pg_ffmpeg_video()` checks the result's bytes with `pg_image_editor_animation_type()`; a wrong one is deleted.
 
 ## Which codecs?

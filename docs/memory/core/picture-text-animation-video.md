@@ -11,7 +11,7 @@ module: picture_server_frames
 ## What is the copy?
 - `pg_picture_tr_frames_set()` twins the editor for a video too: even sides rounded down (`M.animSize(…, even)`), `bitrate` as `M.animBitrate()`, `sound` (`save.sound` not false), `ms` the timeline. Fixture `tests/fixtures/picture_language/frames.json`, PHP and Node.
 - The frames are painted as a GIF's are (`picture-text-animation-server.md`), then flattened over white, as the editor's video writer does, and kept as `f00000.png`… in the row's `data/temp/picture_frames/` folder (`pg_picture_tr_frames_png()`). No samples.
-- A run ends after its frames; the run after the last frame only hands the folder and the sounds to ffmpeg, which has its own 60 s, then the stamp is read again and the file kept with the format's extension (`pg_picture_tr_frames_keep()`).
+- A run ends after its frames; the run after the last frame checks that every `f00000.png`… is still in the folder (`pg_picture_tr_frames_complete()`, #16970: ffmpeg's numbered input stops at the first gap, so a clean-up of data/temp made a shorter video), paints them again from the start if one is gone, else only hands the folder and the sounds to ffmpeg, which has its own 60 s, then the stamp is read again and the file kept with the format's extension (`pg_picture_tr_frames_keep()`).
 
 ## Which sound goes in?
 - `pg_picture_tr_mix_plan()` twins `M.soundList()` and `M.mixPlan()` (fixture `mix.json`, PHP and Node). Its corners become ffmpeg's ramps.
