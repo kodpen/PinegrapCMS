@@ -4510,6 +4510,15 @@ function pg_designer_save_page($style_id, $page, $user, $dry_run = false)
         pg_a11y_store_measured($page_id, isset($page['a11y_measured']) ? $page['a11y_measured'] : null);
     }
 
+    // Any stored page may show this one (the page itself, a menu, a list of
+    // pages). A save from a signed-in panel request is caught by the request
+    // rule (pg_page_cache_request_dirties()); a release bundle the general
+    // job publishes and a proposal applied from a Workspace answer through
+    // api.php are not, so the save marks the page cache itself.
+    if (function_exists('pg_page_cache_mark_dirty')) {
+        pg_page_cache_mark_dirty();
+    }
+
     // The revision this save wrote (0 for none), as pg_page_revision_record()
     // read it back by the row's own id: a MAX() taken here could already be
     // another save's number.

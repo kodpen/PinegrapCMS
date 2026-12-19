@@ -2760,6 +2760,11 @@ function pg_page_bundle_job_run($now = null, $limit = 5)
     // due bundle is published from a clean state.
     $out['finished'] = pg_page_bundle_job_finish_dead();
 
+    // Finishing it takes written pages back.
+    if ($out['finished'] && function_exists('pg_page_cache_mark_dirty')) {
+        pg_page_cache_mark_dirty();
+    }
+
     $now = ($now === null) ? time() : (int) $now;
     $due = (array) db_items((string) pg_db_bind(
         "SELECT * FROM page_bundle WHERE status = 'scheduled' AND publish_at > 0 AND publish_at <= ? ORDER BY publish_at, id LIMIT " . max(1, (int) $limit),
@@ -2780,6 +2785,14 @@ function pg_page_bundle_job_run($now = null, $limit = 5)
 
         $outcome = '';
         $reason = lang('The person who set the time can no longer publish release bundles.');
+
+        // A publish writes live pages, moves drafts live and puts replaced
+        // pages in the Recycle Bin, outside any request the page cache's
+        // request rule catches; one that was taken back changed nothing, but
+        // a take-back that failed left pages half written.
+        if ($person && function_exists('pg_page_cache_mark_dirty')) {
+            pg_page_cache_mark_dirty();
+        }
 
         if ($person) {
             $published = pg_page_bundle_as_person($person, function () use ($bundle, $person) {
