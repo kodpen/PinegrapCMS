@@ -382,6 +382,9 @@ if (!$_POST) {
     $uploaded_files = array();
     $failed_files = array();
 
+    // A description posted as a list threw in escape() on PHP 8.
+    $upload_description = is_string($_POST['description'] ?? null) ? $_POST['description'] : '';
+
     foreach ($_FILES['file']['name'] as $index => $original_name) {
 
         $upload_error = isset($_FILES['file']['error'][$index])
@@ -419,9 +422,23 @@ if (!$_POST) {
 
         $file_name = prepare_file_name($original_name);
 
-        $file_name = get_unique_name(array(
-            'name' => $file_name,
-            'type' => 'file'));
+        // get_unique_name() reads the records and the web root only; a file
+        // in the files directory with no record (a copy left by hand or by
+        // an older failed upload) would be written over.
+        $file_name = pg_file_name_free_of($file_name, function ($candidate) {
+            return (get_unique_name(array('name' => $candidate, 'type' => 'file')) !== $candidate)
+                || file_exists(FILE_DIRECTORY_PATH . '/' . $candidate);
+        });
+
+        if ($file_name === '') {
+            $failed_message = lang(array(
+                'string' => 'The server could not accept {var:1}. Please try again.',
+                'vars'   => array($original_name)));
+
+            log_activity($failed_message);
+            $failed_files[] = array('name' => $original_name, 'message' => $failed_message);
+            continue;
+        }
 
         $array_file_extension = explode('.', $file_name);
         $size_of_array = count($array_file_extension);
@@ -438,7 +455,10 @@ if (!$_POST) {
             continue;
         }
 
-        db(
+        // db() would stop the whole batch on a failed insert with an HTML
+        // page Dropzone counts as success, and leave the copied file on the
+        // disk with no record holding its name.
+        $inserted = db_q(
             "INSERT INTO files (
                 name,
                 folder,
@@ -448,15 +468,28 @@ if (!$_POST) {
                 design,
                 user,
                 timestamp)
-            VALUES (
-                '" . escape($file_name) . "',
-                '" . $upload_folder_id . "',
-                '" . escape($_POST['description'] ?? '') . "',
-                '" . escape($file_extension) . "',
-                '" . escape($_FILES['file']['size'][$index]) . "',
-                '1',
-                '" . USER_ID . "',
-                UNIX_TIMESTAMP())");
+            VALUES (?, ?, ?, ?, ?, '1', ?, UNIX_TIMESTAMP())",
+            array(
+                (string) $file_name,
+                $upload_folder_id,
+                $upload_description,
+                (string) $file_extension,
+                (int) $_FILES['file']['size'][$index],
+                (int) USER_ID));
+
+        if (!$inserted) {
+            @unlink(FILE_DIRECTORY_PATH . '/' . $file_name);
+            error_log('Pinegrap: design file insert failed: ' . mysqli_error(db::$con));
+
+            $failed_message = lang(array(
+                'string' => 'The server could not accept {var:1}. Please try again.',
+                'vars'   => array($original_name)));
+
+            log_activity($failed_message);
+            $failed_files[] = array('name' => $original_name, 'message' => $failed_message);
+            continue;
+        }
+
         $new_file_id = (int) mysqli_insert_id(db::$con);
         pg_audit_record('create', 'files', $new_file_id);
         log_activity(lang(array('string'=>'design file ({var:1}) was created','vars'=>$file_name )), $_SESSION['sessionusername']);
@@ -505,7 +538,9 @@ if (!$_POST) {
     // then forward visitor to next scren.  Drag-and-drop uses AJAX post
     // to this script, so we don't need to forward visitor anywhere in that case.
     if (($_POST['fallback'] ?? '') == 'true') {
-        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/view_design_files.php');
+        // The same place the Dropzone path goes: send_to when it names a
+        // path on this site, else the list.
+        header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path(pg_send_to_url(PATH . SOFTWARE_DIRECTORY . '/view_design_files.php')));
     }
 }
 ?>
