@@ -198,3 +198,89 @@ function test_build_reference_fix_never_quarantines_unasked()
 	$line = array('fix' => array('action' => 'quarantine'), 'place' => 'data/files/a.php');
 	pg_assert_false(strpos(pg_maintenance_scan_fix_effects($line)[0]['text'], 'software') !== false, 'an upload reads as before');
 }
+
+function test_build_reference_working_copy_has_no_release_reference()
+{
+	$tree = _build_reference_cache('2026.11.0', 'v2026.11.0-beta.202612181245', array('index.php' => 'a'));
+	$picked = pg_security_files_reference_pick(null, $tree, '2026.11.0', 'example.com', 'v2026.11.0-beta.202612181245');
+	pg_assert_same('github', $picked['source'], 'the tag tree is current');
+
+	$asked = 0;
+	$count = function () use (&$asked) {
+		$asked++;
+
+		return 0;
+	};
+
+	$judged = pg_security_files_reference_counts($picked, true, $count);
+	pg_assert_same('', $judged['source'], 'a working copy is not the tagged build');
+	pg_assert_same(array(), $judged['places']);
+	pg_assert_same('working_copy', $judged['refused']);
+	pg_assert_same(0, $asked, 'no file is hashed for a working copy');
+
+	$local = array(
+		'_generated' => array('version' => '2026.11.0', 'host' => 'example.com'),
+		'index.php' => str_repeat('a', 64),
+	);
+	$own = pg_security_files_reference_pick($local, $tree, '2026.11.0', 'example.com', '');
+	pg_assert_same('local', pg_security_files_reference_counts($own, true, $count)['source'], 'a reference stamped for this machine counts');
+	pg_assert_same(0, $asked, 'nor for the stamped reference');
+}
+
+function test_build_reference_tree_that_does_not_match_the_disk_is_none()
+{
+	$tree = _build_reference_cache('2026.11.0', '', array('index.php' => 'a'));
+	$picked = pg_security_files_reference_pick(null, $tree, '2026.11.0', 'example.com', '');
+
+	$above = pg_security_files_reference_counts($picked, false, function () {
+		return PG_SECURITY_REFERENCE_MISMATCH_MAX + 1;
+	});
+	pg_assert_same('', $above['source'], 'another build on disk');
+	pg_assert_same('', $above['key']);
+	pg_assert_same('mismatch', $above['refused']);
+
+	$below = pg_security_files_reference_counts($picked, false, function () {
+		return PG_SECURITY_REFERENCE_MISMATCH_MAX;
+	});
+	pg_assert_same('github', $below['source'], 'a few hand fixes keep the reference');
+	pg_assert_same($picked, $below);
+
+	$none = pg_security_files_reference_pick(null, null, '2026.11.0', 'example.com', '');
+	pg_assert_same($none, pg_security_files_reference_counts($none, true, function () {
+		return 99;
+	}), 'no reference stays none');
+}
+
+function test_build_reference_working_copy_found_above_the_software()
+{
+	$base = sys_get_temp_dir() . '/pgwc' . getmypid() . mt_rand();
+	@mkdir($base . '/site/pinegrap/includes', 0777, true);
+
+	pg_assert_false(pg_security_working_copy($base . '/site/pinegrap'), 'no .git');
+
+	@mkdir($base . '/site/.git');
+	pg_assert_true(pg_security_working_copy($base . '/site/pinegrap'), '.git folder above');
+	@rmdir($base . '/site/.git');
+
+	@file_put_contents($base . '/site/pinegrap/.git', "gitdir: /x/worktrees/a\n");
+	pg_assert_true(pg_security_working_copy($base . '/site/pinegrap'), '.git file of a worktree at the folder');
+	@unlink($base . '/site/pinegrap/.git');
+
+	@rmdir($base . '/site/pinegrap/includes');
+	@rmdir($base . '/site/pinegrap');
+	@rmdir($base . '/site');
+	@rmdir($base);
+}
+
+function test_build_reference_refused_reference_clears_open_rows()
+{
+	$rows = array(
+		array('id' => 1, 'kind' => 'file_php_unknown', 'place' => 'includes/fn/notification_records.php'),
+		array('id' => 2, 'kind' => 'file_php_retired', 'place' => 'old.php'),
+		array('id' => 3, 'kind' => 'file_shell_mark', 'place' => 'includes/x.php'),
+		array('id' => 4, 'kind' => 'file_php_unknown', 'place' => 'data/files/a.php'),
+		array('id' => 5, 'kind' => 'file_upload_executable', 'place' => 'data/files/b.php'),
+	);
+
+	pg_assert_same(array(1, 2, 3), pg_security_files_unjudgeable_ids($rows), 'root and includes/ only, the three kinds');
+}

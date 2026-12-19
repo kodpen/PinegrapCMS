@@ -46,6 +46,13 @@ define('PG_SECURITY_FILES_READ_MAX', 32 * 1048576);
 define('PG_SECURITY_FILES_READ_CHUNK', 65536);
 
 /**
+ * How many of the files a release tree lists may be missing or differ on
+ * disk while the tree still counts as this build's reference: a hand fix
+ * touches a few files, another build differs in dozens.
+ */
+define('PG_SECURITY_REFERENCE_MISMATCH_MAX', 10);
+
+/**
  * The rules of the file scan: kind => severity.
  *
  * @return array<string, int>
@@ -835,7 +842,8 @@ function pg_security_files_last_unjudged()
  * reference it is. Only what check_directory_file_integrity() already keeps
  * is read: the dev machine's own reference when stamped for this host and
  * version, else the cached GitHub tree of the build installed
- * (pg_security_files_reference_pick()). Nothing is fetched.
+ * (pg_security_files_reference_pick()) when it describes the files on disk
+ * (pg_security_files_reference_counts()). Nothing is fetched.
  *
  * @return array array('source' => 'local'|'github'|'', 'key' => string, 'places' => array)
  */
@@ -846,13 +854,127 @@ function pg_security_files_reference()
         return is_file($base . $file) ? json_decode((string) @file_get_contents($base . $file), true) : null;
     };
 
-    return pg_security_files_reference_pick(
+    $picked = pg_security_files_reference_pick(
         $read('hash_reference.json'),
         $read('hash_reference_github.json'),
         defined('VERSION') ? (string) VERSION : '',
         pg_integrity_host(),
         pg_integrity_build_ref()
     );
+
+    if ($picked['source'] !== 'github') {
+        return $picked;
+    }
+
+    return pg_security_files_reference_counts(
+        $picked,
+        pg_security_working_copy(PG_FUNCTIONS_DIR),
+        function () use ($read, $picked) {
+            // Counted once a request for a key: Fix the selected asks for
+            // every file it moves.
+            static $counted = array();
+
+            if (!isset($counted[$picked['key']])) {
+                $tree = $read('hash_reference_github.json');
+                $counted[$picked['key']] = pg_integrity_tree_mismatches(
+                    $tree['files'],
+                    PG_FUNCTIONS_DIR,
+                    pg_integrity_ignored_files(),
+                    PG_SECURITY_REFERENCE_MISMATCH_MAX + 1
+                );
+            }
+
+            return $counted[$picked['key']];
+        }
+    );
+}
+
+/**
+ * Does a release tree describe the files on disk? It does not when the
+ * software is a version-control working copy without a reference stamped
+ * for this machine (a checkout runs files no tag carries), or when the tree
+ * disagrees with the disk on more than PG_SECURITY_REFERENCE_MISMATCH_MAX of
+ * its files (another build is on disk). Then the scan has no reference: an
+ * unknown PHP file cannot be told from the software's own, and Quarantine
+ * refuses ('no_reference'). The hourly integrity check keeps the tree.
+ *
+ * @param array $picked From pg_security_files_reference_pick()
+ * @param bool $working_copy pg_security_working_copy()
+ * @param callable $mismatches function (): int, the tree's files missing or changed on disk
+ * @return array $picked, or no reference with refused ('working_copy' or 'mismatch')
+ */
+function pg_security_files_reference_counts(array $picked, $working_copy, callable $mismatches)
+{
+    if ((string) $picked['source'] !== 'github') {
+        return $picked;
+    }
+
+    $refused = '';
+
+    if ($working_copy) {
+        $refused = 'working_copy';
+    } elseif ((int) $mismatches() > PG_SECURITY_REFERENCE_MISMATCH_MAX) {
+        $refused = 'mismatch';
+    }
+
+    if ($refused === '') {
+        return $picked;
+    }
+
+    return array('source' => '', 'key' => '', 'places' => array(), 'refused' => $refused);
+}
+
+/**
+ * Is the software folder a version-control working copy: a .git (a folder,
+ * or a file in a worktree) at the folder or in a folder above it?
+ *
+ * @param string $folder
+ * @return bool
+ */
+function pg_security_working_copy($folder)
+{
+    $folder = rtrim(str_replace('\\', '/', (string) $folder), '/');
+
+    while ($folder !== '') {
+        if (@file_exists($folder . '/.git')) {
+            return true;
+        }
+
+        $parent = rtrim(str_replace('\\', '/', dirname($folder)), '/');
+
+        if (($parent === $folder) || ($parent === '.')) {
+            break;
+        }
+
+        $folder = $parent;
+    }
+
+    return false;
+}
+
+/**
+ * The open findings a reference that no longer counts leaves behind: an
+ * unknown, retired or shell-marked PHP file at the root or under includes/.
+ * They were opened by a tree that does not describe the disk, so they may
+ * name the software's own files.
+ *
+ * @param array $rows Rows with id, kind and place
+ * @return int[]
+ */
+function pg_security_files_unjudgeable_ids(array $rows)
+{
+    $ids = array();
+
+    foreach ($rows as $row) {
+        if (
+            in_array((string) $row['kind'], array('file_php_unknown', 'file_php_retired', 'file_shell_mark'), true)
+            && pg_security_place_in_reference_scope((string) $row['place'])
+        ) {
+            $ids[] = (int) $row['id'];
+        }
+    }
+
+    return $ids;
 }
 
 /**
@@ -1301,12 +1423,14 @@ function pg_security_finding_record(array $sighting, $now)
 /**
  * Close the open findings the reference of a new build lists
  * (pg_security_files_cleared_ids()): nothing stays open from the previous
- * build's list.
+ * build's list. With null, the reference no longer counts and every such
+ * finding at the root or under includes/ is closed
+ * (pg_security_files_unjudgeable_ids()).
  *
- * @param array $places The reference's places (place => true)
+ * @param array|null $places The reference's places (place => true)
  * @return void
  */
-function pg_security_files_clear_listed(array $places)
+function pg_security_files_clear_listed($places)
 {
     $rows = db_items(
         (string) pg_db_bind(
@@ -1315,7 +1439,8 @@ function pg_security_files_clear_listed(array $places)
             'escape'
         )
     );
-    $ids = pg_security_files_cleared_ids(is_array($rows) ? $rows : array(), $places);
+    $rows = is_array($rows) ? $rows : array();
+    $ids = is_array($places) ? pg_security_files_cleared_ids($rows, $places) : pg_security_files_unjudgeable_ids($rows);
 
     foreach (array_chunk($ids, 500) as $chunk) {
         db_q("UPDATE security_finding SET state = '" . PG_SECURITY_STATE_GONE . "' WHERE id IN (" . implode(', ', $chunk) . ")");
@@ -1389,6 +1514,9 @@ function pg_security_files_run($budget)
 
     if ($begin['clear']) {
         pg_security_files_clear_listed($reference['places']);
+    } elseif (!empty($reference['refused'])) {
+        // The tree does not describe the disk: what it opened is closed.
+        pg_security_files_clear_listed(null);
     }
 
     // A pass that started without a reference, or lost it on the way, does
