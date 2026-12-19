@@ -576,3 +576,26 @@ function test_carrier_label_basitkargo_order_total_is_lira_only()
 	$shipment['currency'] = 'EUR';
 	pg_assert_false(array_key_exists('orderTotal', pg_label_basitkargo_order_body($shipment, $account, 'ECONOMIC')), 'EUR');
 }
+
+// Basit Kargo's order rule takes an address of 11 to 200 characters and
+// refuses a longer one ("Adres Çok Uzun") on every create: the joined
+// address lines are cut to 200 characters, on a character, not refused.
+function test_carrier_label_basitkargo_long_address_is_cut_to_200()
+{
+	$shipment = carrier_label_basitkargo_test_shipment();
+	$shipment['recipient']['address_1'] = 'Kıbrıs Şehitleri Caddesi ' . str_repeat('ş', 170);
+	$shipment['recipient']['address_2'] = 'Daire 4, zil çalışmıyor, lütfen arayın';
+
+	$address = pg_label_basitkargo_order_body($shipment, carrier_label_basitkargo_test_account(), 'ECONOMIC')['client']['address'];
+
+	pg_assert_same(200, mb_strlen($address, 'UTF-8'));
+	pg_assert_true(mb_check_encoding($address, 'UTF-8'), 'valid UTF-8');
+	pg_assert_same(0, strpos($address, 'Kıbrıs Şehitleri Caddesi şş'), 'the first line is kept from its start');
+
+	$shipment['recipient']['address_1'] = str_repeat('a', 199);
+	$shipment['recipient']['address_2'] = 'b';
+	pg_assert_same(str_repeat('a', 199), pg_label_basitkargo_order_body($shipment, carrier_label_basitkargo_test_account(), 'ECONOMIC')['client']['address'], 'no space left at the end');
+
+	$shipment = carrier_label_basitkargo_test_shipment();
+	pg_assert_same('Kıbrıs Şehitleri Cad. No: 12 Daire 4', pg_label_basitkargo_order_body($shipment, carrier_label_basitkargo_test_account(), 'ECONOMIC')['client']['address'], 'a short one as it is');
+}

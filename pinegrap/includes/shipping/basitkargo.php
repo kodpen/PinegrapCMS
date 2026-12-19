@@ -478,7 +478,9 @@ function pg_label_basitkargo_order_body($shipment, $account, $handler)
             'email'   => $text($recipient, 'email'),
             'city'    => $text($recipient, 'state'),
             'town'    => pg_label_recipient_district($recipient),
-            'address' => trim($text($recipient, 'address_1') . ' ' . $text($recipient, 'address_2')),
+            // The order rule takes 11 to 200 characters and refuses a
+            // longer address outright: it is cut on a character instead.
+            'address' => rtrim(mb_substr(trim($text($recipient, 'address_1') . ' ' . $text($recipient, 'address_2')), 0, 200, 'UTF-8')),
         ), 'strlen'),
         'orderTotal'         => round(((int) $text($shipment, 'total')) / 100, 2),
         'orderPaymentType'   => 'OTHER',
