@@ -52743,6 +52743,8 @@ const StyleDesigner = (function () {
         } else if (type === 'shipping_address_and_arrival') {
             out.push(['custom_shipping_form', _sdT('Custom shipping form fields (hidden when the page has none)')]);
             out.push(['verified_addresses',   _sdT('Verified shipping address pick lists and the Use This Address button')]);
+        } else if (type === 'data_view') {
+            out.push(['data_view',            _sdT('Data view (filled from the chosen Data table)')]);
         } else if (type === 'comments') {
             out.push(['comment_captcha',      _sdT('CAPTCHA (depends on the site setting; hidden for staff)')]);
             out.push(['comment_rating_input', _sdT('Star rating input (hidden when stars are off for the page)')]);
