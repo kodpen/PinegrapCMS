@@ -337,7 +337,7 @@ if ($content_waiting > 0) {
 }
 
 if ($list_page === false) {
-    output_error('Query failed.');
+    output_error(lang('Query failed.'));
 }
 
 // The list named to the assistant: its heading names the view.
