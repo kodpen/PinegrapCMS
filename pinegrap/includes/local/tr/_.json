@@ -619,6 +619,7 @@
     "[encrypted text]": "[şifreli metin]",
     "[region] \"regionName\" cannot be empty for the \"{var:1}\" type [id: {var:2}]": "[region] \"{var:1}\" türü için \"regionName\" boş bırakılamaz [id: {var:2}]",
     "[semantic] Undefined tag: \"{var:1}\" [id: {var:2}]": "[semantic] Tanımlanmamış tag: \"{var:1}\" [id: {var:2}]",
+    "[the recipient's own link, left out of this copy]": "[alıcının kendi bağlantısı, bu kopyada yer almaz]",
     "[{var:1}] the \"{var:2}\" prop is missing [id: {var:3}]": "[{var:1}] \"{var:2}\" prop eksik [id: {var:3}]",
     "^^__checkout_button_label^^. The label of the button that goes to the next page.": "^^__checkout_button_label^^. Sonraki sayfaya yönlendiren butonun etiketi.",
     "^^__quick_add_label^^. The heading text of the quick add block.": "^^__quick_add_label^^. Hızlı ekle bloğunun başlık metni.",

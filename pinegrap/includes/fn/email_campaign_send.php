@@ -338,7 +338,8 @@ function pg_email_campaign_create_follow_ups($campaign_id, $profile_id)
  * email_campaign_id) the message carries bounce_ref for its return path.
  *
  * @param array  $campaign  from_name, from_email_address, reply_email_address,
- *                          bcc_email_address, format, purpose
+ *                          bcc_email_address, format, purpose and, for one
+ *                          recipient, reference_code
  * @param string $to        the recipient's address
  * @param string $to_name   the name used for the recipient
  * @param string $subject   the merged subject
@@ -360,6 +361,13 @@ function pg_email_campaign_mail_properties($campaign, $to, $to_name, $subject, $
         'type' => 'campaign',
         'purpose' => (string) ($campaign['purpose'] ?? ''),
     );
+
+    // The recipient row's reference code names the web version of this
+    // customer's mail, which the BCC copy leaves out
+    // (pg_mail_campaign_bcc_split()).
+    if ((string) ($campaign['reference_code'] ?? '') !== '') {
+        $properties['reference_code'] = (string) $campaign['reference_code'];
+    }
 
     // The return path's reference (includes/fn/mail_bounces.php): a bounce
     // is recorded against the campaign. The job's rows name it

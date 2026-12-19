@@ -2196,6 +2196,124 @@ function pg_mail_thread_headers($headers)
 }
 
 /**
+ * What stands in the BCC copy of a campaign mail where the customer's own
+ * preferences or unsubscribe link was written out.
+ *
+ * @return string
+ */
+function pg_mail_campaign_bcc_left_out()
+{
+    return (string) lang('[the recipient\'s own link, left out of this copy]');
+}
+
+/**
+ * The parts of a campaign mail's links that belong to one recipient: their
+ * signed preferences link (also the unsubscribe link) and, with a reference
+ * code, the web version of their recipient row. Pure.
+ *
+ * @param string $email_address  the customer's address
+ * @param string $reference_code the recipient row's reference code, '' none
+ * @return string[]
+ */
+function pg_mail_campaign_personal_marks($email_address, $reference_code = '')
+{
+    $marks = array();
+
+    if (trim((string) $email_address) !== '') {
+        $marks[] = 'email_preferences.php?id=' . urlencode(pg_email_preferences_id((string) $email_address));
+    }
+
+    if (trim((string) $reference_code) !== '') {
+        $marks[] = 'view_email_campaign.php?r=' . (string) $reference_code;
+    }
+
+    return $marks;
+}
+
+/**
+ * A campaign body without the customer's own links: a link (<a>) whose
+ * address holds one of the marks keeps only its words, and an address
+ * holding one written out as text becomes pg_mail_campaign_bcc_left_out().
+ * Campaign-wide links (?t= codes) stay. Pure.
+ *
+ * @param string   $body
+ * @param string   $format plain_text | html
+ * @param string[] $marks  pg_mail_campaign_personal_marks()
+ * @return string
+ */
+function pg_mail_campaign_bcc_body($body, $format, array $marks)
+{
+    $body = (string) $body;
+    $marks = array_values(array_filter(array_map('strval', $marks), 'strlen'));
+
+    if (empty($marks)) {
+        return $body;
+    }
+
+    $holds = function ($text) use ($marks) {
+        // An HTML attribute writes & as &amp;, which a mark never holds.
+        foreach ($marks as $mark) {
+            if (strpos($text, $mark) !== false) {
+                return true;
+            }
+        }
+
+        return false;
+    };
+
+    $note = pg_mail_campaign_bcc_left_out();
+
+    if ($format === 'html') {
+        $body = (string) preg_replace_callback('~<a\b([^>]*)>(.*?)</a\s*>~is', function ($m) use ($holds) {
+            return $holds($m[1]) ? $m[2] : $m[0];
+        }, $body);
+        $note = h($note);
+    }
+
+    $quoted = implode('|', array_map(function ($mark) {
+        return preg_quote($mark, '~');
+    }, $marks));
+
+    return (string) preg_replace('~[^\s"\'<>]*(?:' . $quoted . ')[^\s"\'<>]*~', $note, $body);
+}
+
+/**
+ * A campaign mail with a BCC, split in two messages. Over SMTP a BCC gets
+ * the very message the customer gets, headers and body, so it carried the
+ * customer's preferences link and List-Unsubscribe headers, and pressing
+ * Unsubscribe in the BCC inbox unsubscribed the customer. The customer's
+ * message goes without the BCC and is otherwise unchanged; the copy goes
+ * to the BCC address with pg_mail_campaign_bcc_body(), no purpose (email()
+ * adds List-Unsubscribe only for a commercial purpose), no bounce
+ * reference (a bounce of the copy is not the campaign's) and no sender
+ * notice. null when the mail is not a campaign or has no BCC. Pure.
+ *
+ * @param array    $properties email() properties
+ * @param string[] $marks      pg_mail_campaign_personal_marks()
+ * @return array|null customer, copy
+ */
+function pg_mail_campaign_bcc_split(array $properties, array $marks)
+{
+    $bcc = $properties['bcc'] ?? '';
+
+    if ((($properties['type'] ?? '') !== 'campaign') || (is_array($bcc) ? empty($bcc) : (trim((string) $bcc) === ''))) {
+        return null;
+    }
+
+    $customer = $properties;
+    unset($customer['bcc']);
+
+    $copy = $customer;
+    unset($copy['purpose'], $copy['bounce_ref'], $copy['cc'], $copy['keep_mime'], $copy['reference_code']);
+    $copy['to'] = $bcc;
+    $copy['to_name'] = '';
+    $copy['notify_sender'] = false;
+    $copy['body'] = pg_mail_campaign_bcc_body((string) ($properties['body'] ?? ''), (string) ($properties['format'] ?? 'plain_text'), $marks);
+
+    return array('customer' => $customer, 'copy' => $copy);
+}
+
+/**
  * The whole mail the last email() call sent, when it was asked for with
  * 'keep_mime' => true ('' otherwise): a Workspace answer puts it into the
  * mailbox's sent folder.
@@ -2253,6 +2371,28 @@ function email($properties)
 
         // Queue unavailable or the general job has not run lately: send now,
         // as before, so no site that has not set up cron waits on a queue.
+    }
+
+    // A campaign mail's BCC gets a message of its own, without the
+    // customer's links and List-Unsubscribe headers
+    // (pg_mail_campaign_bcc_split()), sent only once the customer's went,
+    // so a retried delivery does not copy the BCC again. What the caller
+    // reads afterwards (last error, sent MIME) is the customer's message.
+    $split = pg_mail_campaign_bcc_split($properties, pg_mail_campaign_personal_marks(is_array($to) ? (string) reset($to) : (string) $to, (string) ($properties['reference_code'] ?? '')));
+
+    if ($split !== null) {
+        $sent = email($split['customer']);
+
+        if ($sent) {
+            $state = array(pg_mail_last_error(), pg_mail_last_error_permanent(), pg_mail_last_sent_mime(), pg_smtp_tls_last_repair());
+            email($split['copy']);
+            pg_mail_last_error($state[0]);
+            pg_mail_last_error_permanent($state[1]);
+            pg_mail_last_sent_mime($state[2]);
+            pg_smtp_tls_last_repair($state[3]);
+        }
+
+        return $sent;
     }
 
     pg_mail_last_error('');
