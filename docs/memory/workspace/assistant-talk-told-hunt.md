@@ -6,7 +6,7 @@ description: Bug hunt of what Pinegrap AI and Claude are told of a talk (assista
 ## What was fixed?
 - read_talk and Claude's `GET /workspace/claude/requests/{id}/talk` with a place's words: a read looked through the 200 newest rows only and answered `more: false` when fewer than 20 matched, so a line asked on that place longer ago was never reached. Now a full page answers `more` and `before` its oldest row (`ws_talk_read_next()`). Symptom: "read_talk place=Orders" found nothing although older Orders lines were in the talk.
 - `/autocompact` with no value, after the site's "largest context" was lowered below the person's kept value, answered "The most allowed here is … tokens; set to that." though nothing was set. Now that text is only for a value just set; shown, it reads "Compresses by itself at {limit} tokens." with the limit in use.
-- `/autocompact 1000.5` set 10,005 tokens and `/autocompact 50,00` 5,000: every separator was stripped. Now a separator counts only between groups of three digits, else the bad-value answer (#PR).
+- `/autocompact 1000.5` set 10,005 tokens and `/autocompact 50,00` 5,000: every separator was stripped. Now a separator counts only between groups of three digits, else the bad-value answer (#16840).
 - Tests: `tests/workspace_assistant_talk_told_hunt_test.php`.
 
 ## What was checked and found right?
