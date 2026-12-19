@@ -13,18 +13,18 @@ module: accounting_sync_xero
 - Sale, ERP on (`erp_invoices`): the invoice's `erp_invoice_items`, InvoiceNumber `full_number`, its currency and due date (no CurrencyRate: Xero takes its day rate). Withholding or a second tax is refused.
 - Lines: Exclusive, AccountID the income account (gift card products: Gift cards), TaxType from the tax pairing, TaxAmount the site's own line tax.
 - DiscountAmount on ACCREC only: a credit note's discounted line, and one whose total is not quantity × price, go at their net amount (2026-12-18).
-- Payment, ERP off: on `paid_at` once the sale is sent (else waits), gift cards' and service's parts apart (`accounting-sync-gift-cards.md`). ERP on: the receipt's settlement (`erp_settlements` through `erp_account_transactions` doc_id) pays the invoice, or the return's credit note when the receipt pays a return.
+- Payment, ERP off: on `paid_at` once the sale is sent (else waits), gift cards' and service's parts apart (`accounting-sync-gift-cards.md`). ERP on: one Payment per settlement of the receipt, of its invoice or of the return's credit note (`accounting-sync-erp-receipt.md`).
 - Payment account: bank for `Offline Payment`, ERP `cash` and `transfer`; clearing for the rest (cards, payment services).
 - Refund, ERP off (`order_refunds`): once the sale is sent (else waits), an Inclusive credit note, one line per tax rate of the sale, the refund shared by what each rate came to, then paid out from the payment account. Store credit and gift card refunds (type with `credit` or `gift_card`) are not paid out: credit stays on the contact.
 - Refund, ERP on: the return invoice as a credit note; its payout is the receipt that pays the return. A credit note is not allocated to its invoice.
-- A cancelled ERP invoice or return is VOIDED, a cancelled receipt's payment DELETED (`POST /Payments/{id}`); one never sent ends with no call.
+- A cancelled ERP invoice or return is VOIDED, a cancelled receipt's payments DELETED; one never sent ends with no call.
 
 ## How are contacts and items found?
 - Contact: pairing `customer` (`contacts` contact_id for an order, `erp_accounts` for the ERP), else `GET /Contacts?where=EmailAddress=="…"`, else made with ContactNumber `pg-contact-<id>` / `pg-account-<id>`. A guest (contact_id 0) is not paired.
 - Item: pairing `item` (`products`, remote_id ItemID, sync_token the code), else `GET /Items?where=Code=="…"`, else made, sold, not tracked as stock. Code is the SKU (`products.name`) when it fits 30 characters, else `pg-<product id>`. Shipping and surcharge lines have no item.
 
 ## What keeps a retry from booking twice?
-- Every write carries `Idempotency-Key` from `pg_accounting_sync_key($row, operation)`: `create`, `void`, `contact`, `item-<id>`, `payout`, `gift-card`. Kept 6 minutes by Xero; then pairings and remote_id stop a repeat.
+- Every write carries `Idempotency-Key` from `pg_accounting_sync_key($row, operation)`: `create`, `void`, `contact`, `item-<id>`, `payout`, `gift-card`, `create-<id>` (`accounting-sync-erp-receipt.md`). Kept 6 minutes by Xero; then pairings and remote_id stop a repeat.
 - A refund's credit note id is written to the row (`remote_id`) as soon as it is made; the payout's PaymentID is kept as `sync_token`, so a retry after a failed payout pays out only.
 
 ## How are Xero's limits kept?
