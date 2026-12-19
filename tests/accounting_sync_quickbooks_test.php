@@ -173,7 +173,7 @@ function test_accounting_sync_quickbooks_documents()
 		'Line'                => array(array('Amount' => 120.0, 'LinkedTxn' => array(array('TxnId' => '130', 'TxnType' => 'Invoice')))),
 		'CurrencyRef'         => array('value' => 'EUR'),
 		'PaymentRefNum'       => 'Receipt 7',
-	), pg_accounting_sync_quickbooks_payment('58', '130', '35', '2026-11-21', 12000, 'EUR', 'Receipt 7'), 'a payment of the invoice');
+	), pg_accounting_sync_quickbooks_payment('58', array(array('id' => '130', 'amount' => 12000)), '35', '2026-11-21', 'EUR', 'Receipt 7'), 'a payment of the invoice');
 }
 
 function test_accounting_sync_quickbooks_answers()
