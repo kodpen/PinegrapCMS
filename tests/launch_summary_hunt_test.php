@@ -41,3 +41,16 @@ function test_launch_summary_hunt_page_heads_wrap()
 	pg_assert_same(0, preg_match_all('/class="pg-list-row-head"/', $page), 'no head keeps its title on one line');
 	pg_assert_same(3, preg_match_all('/class="pg-list-row-head pg-list-row-head-wrap"/', $page), 'the step, the text line and the file line heads wrap');
 }
+
+// The bell line of a customer's answer leads to welcome.php#launch-summary.
+// Clicked on the dashboard itself, only the address's hash changed: the
+// drawer was opened only when the card was drawn, so nothing opened. The
+// drawer now also opens on the hash change, and a closed drawer takes the
+// hash off the address, so the next bell line changes it again.
+function test_launch_summary_hunt_bell_opens_drawer_on_dashboard()
+{
+	$js = launch_summary_hunt_test_js();
+
+	pg_assert_true((bool) preg_match('/window\.addEventListener\("hashchange", function \(\) \{\s*if \(current && window\.pgUI && window\.location\.hash === "#launch-summary"\) \{\s*summaryOpened = true;\s*summaryDrawer\(current\.data\);/', $js), 'a hash change opens the drawer');
+	pg_assert_true((bool) preg_match('/pgUI\.drawer\.on\(root, "hidden", function \(\) \{\s*root\.remove\(\);[^}]*?if \(window\.location\.hash === "#launch-summary" && window\.history && window\.history\.replaceState\) \{\s*window\.history\.replaceState\(null, "", window\.location\.pathname \+ window\.location\.search\);/', $js), 'a closed drawer takes the hash off');
+}
