@@ -12,7 +12,8 @@ description: Saved replies in the panel (#3114): the composer's ; list (at(), ma
 - The pick goes through `PGWsEditor.insertStored()`: the `;word` deleted and the blocks placed in one `change()`, so one Ctrl+Z brings `;word` back; tags become chips.
 
 ## And in the e-mail reply box?
-- The "Reply by e-mail" drawer (`compose()` in `assets/js/workspace_mail.js`, a plain textarea) opens the same list (#8402): `at()`, `match()`, `meta()` (a team reply marked) and `cached()` of `PGWsReplies` for the card's channel, so `{customer}`/`{order}` are filled as in the channel; only with `saved_replies` on. Arrows, Enter/Tab picks, Escape leaves that `;`.
+- The "Reply by e-mail" drawer (its writing box, or a textarea where the box is missing) and the WhatsApp/SMS answer open the same list (#8402): `at()`, `match()`, `meta()` (a team reply marked) and `cached()` of `PGWsReplies`; only with `saved_replies` on. Arrows, Enter/Tab picks, Escape leaves that `;`.
+- There `{customer}`/`{order}` are filled for the conversation's own sender (`ws_saved_replies` with `conversation_id`, `ws_saved_reply_conversation_place()`): its verified contact, else its account; a sender matched to no record leaves them as typed. The writing box names its conversation by `data-ws-reply-conversation`, read by `PGWsReplies.conversationOf()`. Until the saved-replies hunt of 2026-12-19 they came from the box's channel, whose customer is somebody else.
 - The pick is plain text (`PGWsMail.plain()`: tags by their names, lines kept) in place of `;word`, through `insertText` so Ctrl+Z undoes it. The list opens under the box (`.ws-mail-reply-box .ws-picker`). Tests: `tests/workspace_mail_saved_replies_test.php`.
 
 ## Where are they managed?
