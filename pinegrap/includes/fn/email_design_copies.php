@@ -108,6 +108,112 @@ function pg_email_design_template_matches(array $names, array $pages)
 }
 
 /**
+ * A template's e-mail pages by key and the name the template gives each, in
+ * the language the template was read in. Pure.
+ *
+ * @param array $pages the template's pages (key, name)
+ * @param array $keys  pg_design_template_email_pages(): key => title
+ * @return array key => name
+ */
+function pg_email_design_template_page_names(array $pages, array $keys)
+{
+    $out = array();
+
+    foreach ($pages as $p) {
+        if (is_array($p) && isset($p['key'], $p['name']) && is_scalar($p['key']) && is_scalar($p['name'])
+            && isset($keys[(string) $p['key']]) && (string) $p['name'] !== '') {
+            $out[(string) $p['key']] = (string) $p['name'];
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * The names a template's e-mail pages may carry on the site, each with the
+ * title the list shows: the name in the language the template was read in,
+ * and, given the English names, the English name and its wording in every
+ * offered software language. A template page is named in the language the
+ * site ran in when it was installed, so a site whose Software Language was
+ * changed since still finds its pages. Pure but for $translate.
+ *
+ * @param array         $current   key => name, pg_email_design_template_page_names()
+ * @param array         $source    key => English name, or none
+ * @param array         $keys      key => title in the current language
+ * @param array         $codes     the offered software languages
+ * @param callable|null $translate (string English, string code) => string
+ * @return array name => title
+ */
+function pg_email_design_template_names(array $current, array $source, array $keys, array $codes, $translate)
+{
+    $out = array();
+    $title = function ($key, $fallback) use ($keys, $current) {
+        if (isset($keys[$key]) && (string) $keys[$key] !== '') {
+            return (string) $keys[$key];
+        }
+
+        return isset($current[$key]) ? (string) $current[$key] : (string) $fallback;
+    };
+
+    foreach ($current as $key => $name) {
+        $out[(string) $name] = $title($key, $name);
+    }
+
+    foreach ($source as $key => $name) {
+        $name = (string) $name;
+
+        if ($name === '') {
+            continue;
+        }
+
+        if (!isset($out[$name])) {
+            $out[$name] = $title($key, $name);
+        }
+
+        foreach (is_callable($translate) ? $codes : array() as $code) {
+            $local = (string) call_user_func($translate, $name, (string) $code);
+
+            if ($local !== '' && !isset($out[$local])) {
+                $out[$local] = $title($key, $local);
+            }
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * A shipped template's e-mail page names in English (the wording its page
+ * names are translated from), read from its file in English: key => name.
+ * Empty for a template made from a design, whose names are stored as they
+ * are.
+ *
+ * @param array $tpl  pg_design_template()
+ * @param array $keys pg_design_template_email_pages()
+ * @return array
+ */
+function pg_email_design_template_source_names($tpl, array $keys)
+{
+    if (!is_array($tpl) || empty($tpl['builtin']) || !isset($tpl['id']) || !preg_match('/^[a-z0-9-]{1,64}$/', (string) $tpl['id'])) {
+        return array();
+    }
+
+    $file = PG_FUNCTIONS_DIR . '/includes/design_templates/' . $tpl['id'] . '.php';
+
+    if (!is_file($file)) {
+        return array();
+    }
+
+    $english = pg_tr_hold_language('en', function () use ($file) {
+        return _pg_tpl_builtin_load($file);
+    });
+
+    return (is_array($english) && isset($english['pages']) && is_array($english['pages']))
+        ? pg_email_design_template_page_names($english['pages'], $keys)
+        : array();
+}
+
+/**
  * Whether a tree places a system widget, directly or inside a shared
  * component it places (components nest: a wrapper holding an order receipt
  * draws the receipt as well). Pure but for $rows_of.
@@ -269,7 +375,8 @@ function pg_email_design_copy_campaigns_sql($designs_folder, array $bin_ids, $li
  * are no copy source left out (pg_email_design_copy_source()).
  *
  * @param int $limit at most this many of each kind
- * @return array of page_id, title, kind (template, campaign), stamp
+ * @return array of page_id, title, kind (template, campaign), stamp and, for
+ *               a template's page, design (the name of the design it is in)
  */
 function pg_email_design_copy_list($limit = 20)
 {
@@ -280,7 +387,7 @@ function pg_email_design_copy_list($limit = 20)
     if (pg_style_framework_ready()) {
         $count = 0;
 
-        $styles = db_items("SELECT style_id, style_template FROM style WHERE style_template != '' ORDER BY style_id DESC LIMIT 10");
+        $styles = db_items("SELECT style_id, style_name, style_template FROM style WHERE style_template != '' ORDER BY style_id DESC LIMIT 10");
 
         foreach (is_array($styles) ? $styles : array() as $style) {
             $tpl = pg_design_template((string) $style['style_template']);
@@ -290,28 +397,39 @@ function pg_email_design_copy_list($limit = 20)
             }
 
             $keys = pg_design_template_email_pages($tpl);
-            $names = array();
+            $current = pg_email_design_template_page_names($tpl['pages'], $keys);
 
-            foreach ($tpl['pages'] as $p) {
-                if (isset($p['key'], $p['name']) && isset($keys[$p['key']])) {
-                    $names[(string) $p['name']] = $keys[$p['key']] !== '' ? $keys[$p['key']] : (string) $p['name'];
-                }
-            }
-
-            if (!$names) {
+            if (!$current) {
                 continue;
             }
 
             $pages = db_items("SELECT page_id, page_name FROM page WHERE page_style = '" . (int) $style['style_id'] . "'");
+            $pages = is_array($pages) ? $pages : array();
+            $found = pg_email_design_template_matches(pg_email_design_template_names($current, array(), $keys, array(), null), $pages);
 
-            foreach (pg_email_design_template_matches($names, is_array($pages) ? $pages : array()) as $page_id => $title) {
+            // Pages the template named in another language (the site's
+            // Software Language changed after the install) are looked for
+            // by their English name and its wording in each language.
+            if (count(array_unique($found)) < count($current)) {
+                $found = pg_email_design_template_matches(pg_email_design_template_names(
+                    $current,
+                    pg_email_design_template_source_names($tpl, $keys),
+                    $keys,
+                    array_keys(pg_software_languages()),
+                    function ($text, $code) {
+                        return lang(array('string' => $text, 'language' => $code));
+                    }
+                ), $pages);
+            }
+
+            foreach ($found as $page_id => $title) {
                 if ($count >= $limit || isset($seen[$page_id]) || pg_email_design_copy_source($page_id) === null) {
                     continue;
                 }
 
                 $seen[$page_id] = true;
                 $count++;
-                $out[] = array('page_id' => $page_id, 'title' => $title, 'kind' => 'template', 'stamp' => 0);
+                $out[] = array('page_id' => $page_id, 'title' => $title, 'kind' => 'template', 'stamp' => 0, 'design' => (string) $style['style_name']);
             }
         }
     }

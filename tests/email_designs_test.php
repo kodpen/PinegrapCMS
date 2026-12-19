@@ -241,6 +241,42 @@ function test_email_designs_copy_tree()
 	pg_assert_same(array(9 => 'Welcome E-mail', 10 => 'Welcome E-mail'), pg_email_design_template_matches(array('email-welcome' => 'Welcome E-mail'), $pages), 'a template page by its name, a taken name numbered');
 }
 
+function test_email_designs_template_names_in_any_language()
+{
+	// A site installed in English, its Software Language switched to Turkish
+	// since: the template, read in Turkish, names its pages in Turkish.
+	$keys = array('email_welcome' => 'Bülten Hoş Geldin E-postası', 'email_reset' => '');
+	$tpl_pages = array(
+		array('key' => 'home', 'name' => 'anasayfa'),
+		array('key' => 'email_welcome', 'name' => 'e-posta-bulten-hosgeldin'),
+		array('key' => 'email_reset', 'name' => 'e-posta-parola-sifirlama'),
+	);
+	$current = pg_email_design_template_page_names($tpl_pages, $keys);
+	pg_assert_same(array('email_welcome' => 'e-posta-bulten-hosgeldin', 'email_reset' => 'e-posta-parola-sifirlama'), $current, 'the e-mail pages only');
+
+	$site = array(
+		array('page_id' => '9', 'page_name' => 'email-newsletter-welcome'),
+		array('page_id' => '10', 'page_name' => 'email-password-reset-2'),
+		array('page_id' => '11', 'page_name' => 'home'),
+	);
+	pg_assert_same(array(), pg_email_design_template_matches(pg_email_design_template_names($current, array(), $keys, array(), null), $site), 'by the current language alone none is found');
+
+	$source = array('email_welcome' => 'email-newsletter-welcome', 'email_reset' => 'email-password-reset');
+	$translate = function ($text, $code) {
+		$map = array('de' => array('email-newsletter-welcome' => 'e-mail-newsletter-willkommen'));
+
+		return isset($map[$code][$text]) ? $map[$code][$text] : $text;
+	};
+	$names = pg_email_design_template_names($current, $source, $keys, array('en', 'tr', 'de'), $translate);
+	pg_assert_same(
+		array(9 => 'Bülten Hoş Geldin E-postası', 10 => 'e-posta-parola-sifirlama'),
+		pg_email_design_template_matches($names, $site),
+		'found by the English name, under the current title'
+	);
+	pg_assert_same('Bülten Hoş Geldin E-postası', $names['e-mail-newsletter-willkommen'], 'and in every offered language');
+	pg_assert_same(array(), pg_email_design_template_page_names(array('x', array('key' => array()), array('key' => 'email_reset', 'name' => '')), $keys), 'broken rows are skipped');
+}
+
 function test_email_designs_copy_widget_inside_a_component()
 {
 	$tree = array('type' => 'root', 'props' => array(), 'children' => array(
