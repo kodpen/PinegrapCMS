@@ -63,6 +63,23 @@ function pg_gal_photo_sql($folder_id)
 }
 
 /**
+ * Whether a file row is a photo a gallery shows, by the rule of
+ * pg_gal_photo_sql(): an image type, neither a design file nor an
+ * attachment. Where used asks it before listing the gallery pages.
+ *
+ * @param mixed $file a files row with type, design and attachment
+ * @return bool
+ */
+function pg_gal_file_is_photo($file)
+{
+    if (!is_array($file)) return false;
+    $type = strtolower((string)($file['type'] ?? ''));
+    return in_array($type, pg_gal_image_types(), true)
+        && (int)($file['design'] ?? 0) === 0
+        && (int)($file['attachment'] ?? 0) === 0;
+}
+
+/**
  * The number of photos in an album, in words: "1 Photo", and the plural for
  * every other number, an empty album's 0 included.
  *
