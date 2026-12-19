@@ -51,6 +51,71 @@ function test_commission_status_save_announces_once()
 	pg_assert_contains('mysqli_affected_rows', $body, 'the event follows the row the write moved');
 }
 
+// "0,5" was read as 5 minor units: a last part of one digit after a
+// separator is a decimal and stands for tens of minor units.
+function test_commission_list_amount_term_pads_one_decimal()
+{
+	pg_assert_same('50', pg_commission_list_amount_term('0,5'));
+	pg_assert_same('50', pg_commission_list_amount_term('00,5'));
+	pg_assert_same('50', pg_commission_list_amount_term('0.5'));
+	pg_assert_same('1250', pg_commission_list_amount_term('12.5'));
+	pg_assert_same('1250', pg_commission_list_amount_term('12,5'));
+	pg_assert_same('123450', pg_commission_list_amount_term('1.234,5'));
+	pg_assert_same('0', pg_commission_list_amount_term('0,0'));
+	pg_assert_same('1250', pg_commission_list_amount_term('12,50'));
+	pg_assert_same('123456', pg_commission_list_amount_term('1.234,56'));
+	pg_assert_same('123456', pg_commission_list_amount_term('1,234.56'));
+	pg_assert_same('12', pg_commission_list_amount_term('12'), 'a whole number keeps its digits');
+}
+
+// A body of pg_commission_status_save() as text, for the checks that need a
+// database to run for real.
+function commission_list_hunt_status_save_body()
+{
+	$function = new ReflectionFunction('pg_commission_status_save');
+	$lines = file($function->getFileName());
+
+	return implode('', array_slice($lines, $function->getStartLine() - 1, $function->getEndLine() - $function->getStartLine() + 1));
+}
+
+// A save that lost three races answered "Query failed." on the screen and
+// 500 on the API: it names the reason, and both callers answer it.
+function test_commission_status_save_names_a_lost_race()
+{
+	$function = new ReflectionFunction('pg_commission_status_save');
+	$params = $function->getParameters();
+
+	pg_assert_same(4, count($params), 'the reason comes out through a fourth parameter');
+	pg_assert_true($params[3]->isPassedByReference(), 'the reason is written into the caller\'s variable');
+
+	$body = commission_list_hunt_status_save_body();
+
+	foreach (array("'changed'", "'not_found'", "'referral'", "'query'", "'status'") as $reason) {
+		pg_assert_contains($reason, $body, 'reason ' . $reason);
+	}
+
+	$screen = file_get_contents(PG_FUNCTIONS_DIR . '/edit_commission.php');
+	pg_assert_contains("=== 'changed'", $screen, 'the screen tells a lost race apart');
+	pg_assert_contains("lang('This record changed meanwhile; reload it and try again.')", $screen);
+
+	$api = file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/commissions.php');
+	pg_assert_contains("api_fail(409, 'commission_changed'", $api, 'the API answers 409');
+}
+
+// Two quick moves queued their events out of order: the row is locked from
+// the read until the event is queued, so the queue numbers follow the moves.
+function test_commission_status_save_queues_in_move_order()
+{
+	$body = commission_list_hunt_status_save_body();
+
+	pg_assert_contains('START TRANSACTION', $body);
+	pg_assert_contains('FOR UPDATE', $body, 'the read locks the row');
+
+	$announce = strpos($body, "pg_announce('commission.status_changed'");
+	pg_assert_true($announce !== false, 'the move is announced');
+	pg_assert_true(strpos($body, 'COMMIT', (int) $announce) !== false, 'the event is queued before the commit');
+}
+
 // Edit Commission's Summary named any contact holding the code; the list
 // names the oldest (pg_commission_affiliate_join()).
 function test_edit_commission_joins_one_contact_per_code()

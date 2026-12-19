@@ -144,7 +144,17 @@ if (!$_POST) {
     // The write the external API shares (includes/fn/commission_list.php):
     // it clears the mark the order's cancellation left and announces the
     // move.
-    if (pg_commission_status_save($id, $status, $user['id']) === false) {
+    $save_error = '';
+
+    if (pg_commission_status_save($id, $status, $user['id'], $save_error) === false) {
+        // Other saves kept moving the status while this one ran: not a
+        // server fault, the operator reloads and chooses again.
+        if ($save_error === 'changed') {
+            $liveform->mark_error('status', lang('This record changed meanwhile; reload it and try again.'));
+            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_commission.php?id=' . $id);
+            exit();
+        }
+
         output_error('Query failed.');
     }
 

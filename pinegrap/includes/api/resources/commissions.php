@@ -353,7 +353,23 @@ function api_commissions_update($params) {
 
 	$app = api_current_app();
 
-	if (pg_commission_status_save((int)$row['id'], $status, (int)$app['owner']['id']) === false) {
+	$save_error = '';
+
+	if (pg_commission_status_save((int)$row['id'], $status, (int)$app['owner']['id'], $save_error) === false) {
+
+		// Other saves kept moving the status meanwhile: the client reads
+		// the commission again and decides, as on a stale write.
+		if ($save_error === 'changed') {
+
+			api_fail(409, 'commission_changed', lang('This record changed meanwhile; reload it and try again.'));
+
+		}
+
+		if ($save_error === 'not_found') {
+
+			api_fail_not_found(lang('Commission'));
+
+		}
 
 		api_fail_server();
 

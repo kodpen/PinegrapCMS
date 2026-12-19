@@ -46,18 +46,28 @@ function pg_commission_list_range(array $request = array())
  * A search word as the digits of a stored amount: amounts are shown with
  * two decimals and stored in minor units, so the shown digits are the stored
  * ones, without the leading zeros a stored number never has ("0,50" is the
- * stored 50). '' for a word that is not an amount.
+ * stored 50). A last part of one digit after a separator is a decimal
+ * written short and gets its second digit ("0,5" is the stored 50, "12.5"
+ * 1250): a thousands group always has three digits. A whole number keeps
+ * its digits ("12" finds every amount holding 12). '' for a word that is
+ * not an amount.
  *
  * @param string $term
  * @return string
  */
 function pg_commission_list_amount_term($term)
 {
-    if (!preg_match('/^[0-9][0-9.,]*$/', (string) $term)) {
+    $term = (string) $term;
+
+    if (!preg_match('/^[0-9][0-9.,]*$/', $term)) {
         return '';
     }
 
-    $digits = ltrim(preg_replace('/[^0-9]/', '', (string) $term), '0');
+    if (preg_match('/[.,][0-9]$/', $term)) {
+        $term .= '0';
+    }
+
+    $digits = ltrim(preg_replace('/[^0-9]/', '', $term), '0');
 
     return ($digits !== '') ? $digits : '0';
 }
@@ -716,33 +726,52 @@ function pg_commission_status_event($row, $status)
  * left is cleared, so restoring the order does not undo the operator's
  * choice. Announces commission.status_changed when the status moved; a
  * save that keeps the status writes the user and the time and announces
- * nothing. The write is guarded on the status it read: when two saves
- * meet, only the one that moved the row announces, and the other reads
- * the row again, so one move sends one event.
+ * nothing.
  *
- * @param int    $id
- * @param mixed  $status
- * @param int    $user_id the person or the application's owner
- * @return string|false the status before the save; false when the status
- *                      is not a stored one, the commission does not exist
- *                      or is a referral's, or the query failed
+ * The read, the write and the event's queueing run in one transaction with
+ * the row locked (SELECT ... FOR UPDATE), so a second save waits for the
+ * first, reads the status it left and queues its event after it: the queue
+ * numbers follow the order of the moves. The write is also guarded on the
+ * status it read, for a site whose commissions table is still MyISAM (no
+ * lock there): when two saves meet, only the one that moved the row
+ * announces, and the other reads the row again, three times at most.
+ * Callers must not be inside a transaction of their own.
+ *
+ * @param int         $id
+ * @param mixed       $status
+ * @param int         $user_id the person or the application's owner
+ * @param string|null $error   set to why the save returned false: 'status'
+ *                             (not a stored status), 'not_found', 'referral'
+ *                             (a referral's row follows its order), 'query'
+ *                             (a query failed) or 'changed' (other saves
+ *                             kept moving the status: reload and retry);
+ *                             '' on success
+ * @return string|false the status before the save, or false
  */
-function pg_commission_status_save($id, $status, $user_id)
+function pg_commission_status_save($id, $status, $user_id, &$error = null)
 {
+    $error = '';
     $status = pg_commission_posted_status($status);
 
     if ($status === '') {
+        $error = 'status';
+
         return false;
     }
 
     $cancel_marker_sql = pg_schema_has('commissions', 'status_before_cancel') ? "status_before_cancel = ''," : '';
 
     for ($attempt = 0; $attempt < 3; $attempt++) {
-        $row = db_item("SELECT id, reference_code, affiliate_code, order_id, amount, status FROM commissions WHERE id = '" . (int) $id . "'");
+        db("START TRANSACTION");
+
+        $row = db_item("SELECT id, reference_code, affiliate_code, order_id, amount, status FROM commissions WHERE id = '" . (int) $id . "' FOR UPDATE");
 
         // A referral's row follows its order (includes/fn/referral.php): its
         // status is never set by hand.
         if (!$row || (pg_referral_commission_kind((string) $row['affiliate_code']) === 'referral')) {
+            db("ROLLBACK");
+            $error = $row ? 'referral' : 'not_found';
+
             return false;
         }
 
@@ -757,24 +786,36 @@ function pg_commission_status_save($id, $status, $user_id)
             array($status, (string) (int) $user_id, (string) (int) $id, (string) $row['status']));
 
         if (!$result) {
+            db("ROLLBACK");
+            $error = 'query';
+
             return false;
         }
 
         // A save that keeps the status may change no column within the same
         // second, so its affected rows say nothing; it announces nothing.
         if ((string) $row['status'] === $status) {
+            db("COMMIT");
+
             return (string) $row['status'];
         }
 
         if (mysqli_affected_rows(db::$con) > 0) {
+            // Queued while the row is still locked: the next save's event
+            // gets a later queue number.
             pg_announce('commission.status_changed', pg_commission_status_event($row, $status));
+            db("COMMIT");
 
             return (string) $row['status'];
         }
 
+        db("ROLLBACK");
+
         // Another save moved the status between the read and the write: read
         // the row again and write over the status it holds now.
     }
+
+    $error = 'changed';
 
     return false;
 }
