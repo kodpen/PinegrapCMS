@@ -120,6 +120,27 @@ function test_accounting_sync_try_again_sql()
 	pg_assert_same(5, substr_count($sql, '?'));
 }
 
+// The Events card and its daily counts read queue rows only: Xero's pairing
+// of a receipt's extra settlement is kind payment, local_table
+// erp_settlements, and is never listed or counted.
+function test_accounting_sync_log_reads_leave_settlement_pairings_out()
+{
+	$log = pg_accounting_sync_log_sql(50);
+
+	pg_assert_true(strpos($log, "s.local_table <> 'erp_settlements'") !== false, 'the Events card leaves the settlement pairings out');
+	pg_assert_true(strpos($log, "s.kind IN ('sale', 'payment', 'refund')") !== false, 'the queued kinds only');
+	pg_assert_true(strpos($log, 'LIMIT 50') !== false, 'the limit');
+	pg_assert_true(strpos(pg_accounting_sync_log_sql(0), 'LIMIT 1') !== false, 'at least one row');
+	pg_assert_same(2, substr_count($log, '?'));
+
+	$counts = pg_accounting_sync_counts_sql(10800);
+
+	pg_assert_true(strpos($counts, "local_table <> 'erp_settlements'") !== false, 'the daily counts leave the settlement pairings out');
+	pg_assert_true(strpos($counts, "kind IN ('sale', 'payment', 'refund')") !== false, 'the queued kinds only');
+	pg_assert_true(strpos($counts, '+ 10800)') !== false, 'the offset written in');
+	pg_assert_same(3, substr_count($counts, '?'));
+}
+
 function test_accounting_sync_failed_sentence()
 {
 	$sentence = pg_accounting_sync_failed_sentence('xero', array('day' => '2026-11-26', 'failed' => 3), 'Currency not in the books');
