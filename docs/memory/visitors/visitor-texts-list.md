@@ -6,7 +6,7 @@ description: Referring address and user agent of a visit kept once each in visit
 ## What changed and why? (PR #489)
 - `visitors.http_referer` and `visitors.user_agent` (VARCHAR 255) were most of every row; a site sees the same few hundred browsers and the same origins again and again (browsers send only the origin across sites since 2020).
 - Since 2026.4.10 step 10.6 a new visit stores `http_referer_id` / `user_agent_id` and leaves both text columns `''`; the texts live once in `visitor_texts` (`text_id`, `kind` 1 referer / 2 user agent, `text_hash` = `UNHEX(MD5(text))` under `uk_text (kind, text_hash)`, `text_value`, `last_used`).
-- Sandbox, 300,000 rows, InnoDB: average row 261 → 114 bytes, data 73.6 → 32.6 MB; the list held 455 values (0.1 MB). With 10% of visits on unique full addresses the list held ~40,000 values and the table gain was ~35%.
+- Sandbox, 300,000 InnoDB rows: average row 261 → 114 bytes, data 73.6 → 32.6 MB, 455 values (0.1 MB). With 10% of visits on unique addresses: ~40,000 values, table gain ~35%.
 - Code: `includes/fn/visitor_texts.php`. The other long columns (`utm_term`, `utm_content`, `referring_search_terms`, `site_search_terms`) stay: almost always empty (1 byte), and UTM tags and site search terms are updated later in the visit from several files.
 
 ## How is a visit written?
@@ -15,7 +15,7 @@ description: Referring address and user agent of a visit kept once each in visit
 - If the list cannot be read or written (`false`), the visit keeps its texts in the row as before.
 
 ## How do readers handle old and new rows?
-- `pg_visitor_text_sql('http_referer'|'user_agent')` = `COALESCE(vt_referer.text_value, visitors.http_referer)`; `pg_visitor_text_joins($sql)` adds the LEFT JOIN only for aliases the SQL names. Before the step both return the plain column / nothing.
+- `pg_visitor_text_sql('http_referer'|'user_agent')` = `COALESCE(vt_referer.text_value, visitors.http_referer)`; `pg_visitor_text_joins($sql)` adds the LEFT JOIN only where `$sql` holds that whole expression, not the alias alone: `$sql` may hold a filter's typed value (#17028). Before the step both return the plain column / nothing.
 - Used by: visitor report grouping (URL, Device), its URL filter, detail list and CSV (`view_visitor_report.php`), daily summary device dimension (`pg_visitor_summarize_day()`), `GET /reports/visitors?by=device`, `view_visitor.php`.
 - The list's key is `text_id`, not `id`: unqualified `id` in visitor queries stays unambiguous after the join.
 - Old rows are not rewritten: the retention period removes them, so a pass over the table would buy nothing. With retention 0 they stay in the old form (still read).
