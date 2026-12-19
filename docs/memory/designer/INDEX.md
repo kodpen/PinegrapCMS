@@ -1087,6 +1087,7 @@
 - legacy-design-framework.md: The legacy framework key of a classic style moved into the editor (LG3): registry entry and flags, who writes it, the 11.0.187 data step, the Legacy / Eski badge on Designs
 - legacy-design-theme-hunt.md: Bug hunt of the theme file of a design moved from a classic style and the style source viewer (2026-12-08): one fix (a site file name decoded to a path), what read clean, what is left
 - legacy-design-theme.md: The theme file of a design moved from a classic style: the activated theme the classic head printed, on the site, the canvas and the Theme file hint; the dry run's warning (LG1, #8694)
+- legacy-earlier-designs-hunt.md: Bug hunt of the "Designs moved earlier" card (LE11): a design a running move makes left out, Convert pressed once; what read clean and what was left
 - legacy-earlier-designs.md: The "Designs moved earlier" card (LE11): fully editable pages per Legacy design, its dry run drawer, its run of page_parts and types only, a design moved before the frame split
 - legacy-editable-measure.md: The measure of the move to the visual designer (LE1, #11128): pg_classic_closed_census() counts the region nodes left on a moved page by kind; the move screen's four figures
 - legacy-editable-overview.md: Start file for a classic page made editable in the visual designer (LE1-LE12, closed): the owner's goal, the rules kept, which file holds each part, the starting sites' last figures [decision: decisions-made-product-174.md]
