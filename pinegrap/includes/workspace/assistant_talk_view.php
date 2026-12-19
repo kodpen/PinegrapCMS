@@ -28,6 +28,15 @@ if (!defined('WS_TALK_LINES')) {
 }
 
 /**
+ * How many pages of rows one read of a talk goes back through while every
+ * row it meets is left out (deleted, a card decision's line): past them it
+ * stops and says earlier ones are left.
+ */
+if (!defined('WS_TALK_READ_BACK')) {
+    define('WS_TALK_READ_BACK', 20);
+}
+
+/**
  * The viewer's talk with one assistant when it is there and theirs to read,
  * or null. Nothing is made: a talk is made when its first line is sent.
  *
@@ -45,7 +54,8 @@ function ws_talk_find($viewer, $assistant)
 
 /**
  * The words of a day line: "Today", "Yesterday", or the day as the planning
- * screens say it. Pure but for lang().
+ * screens say it, with its year when that is not the year of now. Pure but
+ * for lang().
  *
  * @param int $timestamp the line's time
  * @param int $now
@@ -63,7 +73,10 @@ function ws_talk_day_label($timestamp, $now)
         return lang('Yesterday');
     }
 
-    return ws_day_label($day);
+    $label = ws_day_label($day);
+
+    // "Fri 26.09" alone would read as this year's day.
+    return (substr($day, 0, 4) !== date('Y', (int) $now)) ? $label . '.' . substr($day, 0, 4) : $label;
 }
 
 /**
@@ -248,24 +261,62 @@ function ws_talk_view_lines($viewer, $rows, $extras = true)
 }
 
 /**
+ * A page of lines read back from a line: the rows before it, and if every
+ * one of them is left out, the rows before those, until a line is left to
+ * draw, none earlier is left, or WS_TALK_READ_BACK pages were read. A page
+ * with no line would leave "Show earlier" nothing to read before, so it
+ * would read the same rows again. Pure but for its callables.
+ *
+ * @param callable $read      before id => rows oldest first, up to WS_TALK_LINES + 1
+ * @param callable $view      rows => lines (ws_talk_view_lines())
+ * @param int      $before_id 0 for the newest
+ * @return array lines, earlier
+ */
+function ws_talk_read_back($read, $view, $before_id = 0)
+{
+    $before_id = max(0, (int) $before_id);
+    $lines = array();
+    $earlier = false;
+
+    for ($round = 0; $round < WS_TALK_READ_BACK; $round++) {
+        $rows = array_values((array) $read($before_id));
+        $earlier = (count($rows) > WS_TALK_LINES);
+
+        if ($earlier) {
+            $rows = array_slice($rows, 1);
+        }
+
+        $lines = $rows ? (array) $view($rows) : array();
+
+        if ($lines || !$earlier || !$rows) {
+            break;
+        }
+
+        $before_id = (int) $rows[0]['id'];
+    }
+
+    return array('lines' => $lines, 'earlier' => $earlier);
+}
+
+/**
  * A page of a talk: its newest lines, or those before a line, and whether
  * earlier ones are left.
  *
  * @param array $viewer    ws_viewer()
  * @param array $channel   the talk
  * @param int   $before_id 0 for the newest
+ * @param bool  $extras    with each answer's steps, cards and links
  * @return array lines, earlier
  */
-function ws_talk_page($viewer, $channel, $before_id = 0)
+function ws_talk_page($viewer, $channel, $before_id = 0, $extras = true)
 {
-    $rows = ws_messages_page((int) $channel['id'], (int) $before_id, WS_TALK_LINES + 1);
-    $earlier = (count($rows) > WS_TALK_LINES);
+    $channel_id = (int) $channel['id'];
 
-    if ($earlier) {
-        $rows = array_slice($rows, 1);
-    }
-
-    return array('lines' => ws_talk_view_lines($viewer, $rows), 'earlier' => $earlier);
+    return ws_talk_read_back(function ($before) use ($channel_id) {
+        return ws_messages_page($channel_id, $before, WS_TALK_LINES + 1);
+    }, function ($rows) use ($viewer, $extras) {
+        return ws_talk_view_lines($viewer, $rows, $extras);
+    }, $before_id);
 }
 
 /**
@@ -336,15 +387,15 @@ function ws_talk_past_page($viewer, $channel, $before_id = 0)
         return array('lines' => array(), 'earlier' => false);
     }
 
-    $rows = (array) db_items("SELECT * FROM ws_messages
-        WHERE channel_id = '" . $channel_id . "' AND id <= '" . $floor . "'"
-        . (((int) $before_id > 0) ? " AND id < '" . (int) $before_id . "'" : '') . "
-        ORDER BY id DESC
-        LIMIT " . (WS_TALK_LINES + 1));
-    $earlier = (count($rows) > WS_TALK_LINES);
-    $rows = array_reverse(array_slice($rows, 0, WS_TALK_LINES));
-
-    return array('lines' => ws_talk_view_lines($viewer, $rows), 'earlier' => $earlier);
+    return ws_talk_read_back(function ($before) use ($channel_id, $floor) {
+        return array_reverse((array) db_items("SELECT * FROM ws_messages
+            WHERE channel_id = '" . $channel_id . "' AND id <= '" . $floor . "'"
+            . (($before > 0) ? " AND id < '" . (int) $before . "'" : '') . "
+            ORDER BY id DESC
+            LIMIT " . (WS_TALK_LINES + 1)));
+    }, function ($rows) use ($viewer) {
+        return ws_talk_view_lines($viewer, $rows);
+    }, $before_id);
 }
 
 /**
@@ -408,8 +459,8 @@ function ws_talk_stop($viewer, $channel)
 /**
  * The newest line of a talk for its person, or null for a talk with none
  * left to show: what the dashboard's Assistant card shows under its field.
- * A page of rows is read, so a deleted newest line, or the lines a run of
- * card decisions wrote, leave the one before them.
+ * Rows are read back past a deleted newest line, or the lines a run of
+ * card decisions wrote, to the one before them (ws_talk_read_back()).
  *
  * @param array $viewer  ws_viewer()
  * @param array $channel the talk
@@ -417,7 +468,8 @@ function ws_talk_stop($viewer, $channel)
  */
 function ws_talk_last_line($viewer, $channel)
 {
-    $lines = ws_talk_view_lines($viewer, ws_messages_page((int) $channel['id'], 0, WS_TALK_LINES), false);
+    $page = ws_talk_page($viewer, $channel, 0, false);
+    $lines = $page['lines'];
 
     return $lines ? $lines[count($lines) - 1] : null;
 }
