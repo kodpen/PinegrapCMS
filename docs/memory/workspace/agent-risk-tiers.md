@@ -25,4 +25,4 @@ description: Agent risk tiers (agent_tiers.php, A7): the tier of a change, when 
 - No: tier 1, made at once by an allowed agent (`share-links.md`, `workflow/decisions-made-workspace-49.md`).
 
 ## And in flows?
-- The Ask an agent box and runs an agent starts within its tier: `agent-flows.md`.
+- The Ask an agent box: `agent-flows.md`; runs an agent starts within its tier: `agent-flows-start.md`.
