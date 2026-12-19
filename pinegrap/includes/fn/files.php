@@ -89,64 +89,7 @@ function get_unique_name($properties)
             $new_name = pg_bracket_suffix_name($name, pg_unique_name_limit($type));
             break;
         case 'file':
-            $position_of_last_period = mb_strrpos($name, '.');
-            $extension = '';
-            // If there is a period in the file name, then continue to get file extension.
-            if ($position_of_last_period !== false) {
-                $extension = mb_substr($name, $position_of_last_period + 1);
-            }
-            // If the file name has an extension and it is a normal size,
-            // then add unique suffix to the part of the file name before the extension.
-            if (($extension != '') && (mb_strlen($extension) < 6)) {
-                $name_without_extension = mb_substr($name, 0, $position_of_last_period);
-                // If there is already a unique suffix on the end of the name,
-                // then get name without unique suffix and prepare new unique suffix.
-                if (preg_match('/(.*?)\[(\d+)\]$/', $name_without_extension, $matches) == 1) {
-                    $name_without_unique_suffix = $matches[1];
-                    $unique_suffix = '[' . ($matches[2] + 1) . ']';
-                    // Otherwise there is not already a unique suffix on the end of the name,
-                    // so prepare name without unique suffix and prepare unique suffix with a 1.
-                } else {
-                    $name_without_unique_suffix = $name_without_extension;
-                    $unique_suffix = '[1]';
-                }
-                $new_name = $name_without_unique_suffix . $unique_suffix . '.' . $extension;
-                // If the new file name is greater than 100 characters,
-                // then reduce the part of the file name before the unique suffix.
-                if (mb_strlen($new_name) > 100) {
-                    // Calculate a new length for the part of the file name before the unique suffix
-                    // based on the total 100 character limit, unique suffix, period, and extension size.
-                    $new_length_of_name_without_unique_suffix = 100 - mb_strlen($unique_suffix) - 1 - mb_strlen($extension);
-                    // Reduce the size of the part of the file name before the unique suffix.
-                    $name_without_unique_suffix = mb_substr($name_without_unique_suffix, 0, $new_length_of_name_without_unique_suffix);
-                    $new_name = $name_without_unique_suffix . $unique_suffix . '.' . $extension;
-                }
-                // Otherwise the file name does not have an extension or it has a weird one,
-                // so add unique suffix to the end of the entire file name.
-            } else {
-                // If there is already a unique suffix on the end of the name,
-                // then get name without unique suffix and prepare new unique suffix.
-                if (preg_match('/(.*?)\[(\d+)\]$/', $name, $matches) == 1) {
-                    $name_without_unique_suffix = $matches[1];
-                    $unique_suffix = '[' . ($matches[2] + 1) . ']';
-                    // Otherwise there is not already a unique suffix on the end of the name,
-                    // so prepare name without unique suffix and prepare unique suffix with a 1.
-                } else {
-                    $name_without_unique_suffix = $name;
-                    $unique_suffix = '[1]';
-                }
-                $new_name = $name_without_unique_suffix . $unique_suffix;
-                // If the new file name is greater than 100 characters,
-                // then reduce the part of the file name before the unique suffix.
-                if (mb_strlen($new_name) > 100) {
-                    // Calculate a new length for the part of the file name before the unique suffix
-                    // based on the total 100 character limit and unique suffix.
-                    $new_length_of_name_without_unique_suffix = 100 - mb_strlen($unique_suffix);
-                    // Reduce the size of the part of the file name before the unique suffix.
-                    $name_without_unique_suffix = mb_substr($name_without_unique_suffix, 0, $new_length_of_name_without_unique_suffix);
-                    $new_name = $name_without_unique_suffix . $unique_suffix;
-                }
-            }
+            $new_name = pg_file_unique_suffix_name($name);
             break;
         // For menus use a dash instead of brackets because we don't allow brackets in menu names
         // The base is cut to fit the 100-character column, or the column
@@ -162,6 +105,58 @@ function get_unique_name($properties)
         'type' => $type
     ));
 }
+// The next name a taken file name gets: "[1]" before a short extension (or
+// at the end of a name with none or a long one), a "[n]" already there
+// counted up, the part before it cut so the whole stays inside the
+// 100-character column. Pure.
+function pg_file_unique_suffix_name($name)
+{
+    $position_of_last_period = mb_strrpos($name, '.');
+    $extension = '';
+
+    if ($position_of_last_period !== false) {
+        $extension = mb_substr($name, $position_of_last_period + 1);
+    }
+
+    $has_extension = (($extension != '') && (mb_strlen($extension) < 6));
+    $stem = $has_extension ? mb_substr($name, 0, $position_of_last_period) : $name;
+    $tail = $has_extension ? '.' . $extension : '';
+
+    if (preg_match('/(.*?)\[(\d+)\]$/', $stem, $matches) == 1) {
+        $stem = $matches[1];
+        $unique_suffix = '[' . ($matches[2] + 1) . ']';
+    } else {
+        $unique_suffix = '[1]';
+    }
+
+    $room = 100 - mb_strlen($unique_suffix) - mb_strlen($tail);
+
+    if (mb_strlen($stem . $unique_suffix . $tail) > 100) {
+        $stem = mb_substr($stem, 0, $room);
+    }
+
+    return $stem . $unique_suffix . $tail;
+}
+
+// The first name from $name on, counted up with pg_file_unique_suffix_name(),
+// that $is_taken (a callable given the name) does not hold; '' once $limit
+// names were all held. Pure. A door that writes into the files directory
+// asks it with a check of the disk beside get_unique_name(), which reads the
+// records and the web root only: a file there with no record was written
+// over.
+function pg_file_name_free_of($name, $is_taken, $limit = 1000)
+{
+    for ($i = 0; $i < $limit; $i++) {
+        if (!$is_taken($name)) {
+            return $name;
+        }
+
+        $name = pg_file_unique_suffix_name($name);
+    }
+
+    return '';
+}
+
 // Reduce a string to characters that survive a round trip through a URL.
 //
 // A file whose name is not ASCII cannot be opened on an IIS install. Measured
