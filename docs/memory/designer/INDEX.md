@@ -1315,6 +1315,7 @@
 - search-results-catalog-detail-page.md: Search Results widget: a product is a result only when a page opens it (chosen, else a Catalog Detail page the visitor can open); the editor names a site without one (#2062, #4453)
 - search-results-folder-and-article-suggest.md: The Search Results widget's "Search only in" folder (search_folder_id) and the public article_suggest.php that a form field set to "Offer articles from" calls as the visitor types (help centre HC2)
 - search-synonyms-promoted.md: Site search synonyms and promoted results: the two config_text rows, the box formats, pg_search_expand(), how the search widget merges and pins results. [decision: decisions-made-product-19.md]
+- semantic-own-text-order.md: A semantic element's own text goes before its children in the page, canvas and generateHTML(); a link or button with its label last after them (_sdOwnTextFirst(); #16814)
 - sentence-with-values.md: Words beside a value (W26): props._sentence draws one translatable sentence, its N-th child at {var:N}; twins, panel row, code view lock, comment stars' label, order view's withdrawal line
 - seo-check-draft-render.md: The editor's SEO check renders the draft on the server (includes/fn/seo_draft.php): document mode, draft row override in get_page_content(), the save's gate, widgets as the Preview, fragment fallback
 - seo-score-live-check-parity.md: pg_seo_compose() must get all four groups wherever the same SEO score is computed (designer seo_check vs pg_seo_recalculate); which inputs come from where.

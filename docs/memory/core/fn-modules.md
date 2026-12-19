@@ -563,7 +563,7 @@ description: Generated from the module field of the memory files: each includes/
 - `shipping_method_list_edit`: [[list-table-quick-edit-shipping-methods]]
 - `shipping_methods`: [[api-store-shipping-method-writes]], [[measure-units-shipping-tests-hunt]], [[shipping-method-label-link]]
 - `short_link_list_edit`: [[list-table-quick-edit-short-links]], [[short-link-quick-edit-hunt]]
-- `short_link_redirects`: [[helper-fixes-2026-11]], [[short-link-binned-destination]], [[short-link-gone-destination]], [[short-link-once-timed-hunt]]
+- `short_link_redirects`: [[helper-fixes-2026-11]], [[short-link-binned-destination]], [[short-link-csv-hunt]], [[short-link-gone-destination]], [[short-link-once-timed-hunt]]
 - `signature`: [[signature-field-delete-lock]], [[signature-record-outside-text]]
 - `signin`: [[account-email-proven]], [[account-email-proven-reset-link]], [[membership-entrance-hunt]], [[memberships-hunt]]
 - `site_brief`: [[describe-start]]
