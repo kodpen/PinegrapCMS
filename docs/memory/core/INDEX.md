@@ -138,6 +138,7 @@
 - excel-reader2-embedding.md: The bundled excel_reader2.php (php-excel-reader 2.22) that reads an uploaded .xls for the site search index, and the local patch that makes it run and stay quiet on PHP 8
 - explorer-child-folders.md: Which subfolders the File Manager listing, its menu tree and the folder pickers show (pg_explorer_child_folders()): folder map only, no binned folder outside the bin (#13444)
 - explorer-handler-files.md: pg_explorer_handle() after the split: the prelude and the dispatch, one handler per sub-action in includes/explorer/handle_*.php, where a new one goes, the tests
+- explorer-items-hunt.md: Bug hunt of the File Manager's item handlers (handle_items.php): new folder/file, rename and move; what was fixed, what read clean, what was left
 - explorer-restore-notes.md: What a File Manager restore says about items that came back changed (root folder, new name, page without its style) and what the bin badge names as the origin
 - explorer-subaction-registration.md: Adding an explorer_* sub-action: it must be registered in the file_explorer allowlist as well as pg_explorer_handle(); symptoms and the catalog gate.
 - export-import-columns.md: Contacts and Products exports write every column their importer reads, and Import Products reads every heading its export writes (tests/export_import_columns_test.php); new columns at the end

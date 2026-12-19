@@ -214,6 +214,7 @@
 - dashboard-engagement-card-hunt.md: Bug hunt of the new dashboard's Online Engagement card (2026-12-19): the home page split over its aliases, the newest second left off the bars, the figure and bar labels; what read clean
 - dashboard-gallery-hunt.md: Bug hunt of the new dashboard's card gallery (add, remove, order) and its newer cards (#14995): the category and Recommended pills, the form rows' bar track, booking row titles; what read clean
 - dashboard-goals-pipeline-hunt.md: Bug hunt of the new dashboard's My goals and Pipeline cards (2026-12-19): three Pipeline box faults fixed (Forms and Carts links, the Orders average's currency), what read clean on both cards
+- dashboard-gsearch-card-hunt.md: Bug hunt of the dashboard's Google Search card (gsearch) and widget 31 (2026-12-19): the four faults fixed, what read clean
 - dashboard-hover-figures.md: Dashboard figures and states printed as text instead of a native title: shipped state, firewall request count and score limit, address and request counts, Search Console basis, Away
 - dashboard-keyboard.md: Dashboard keyboard and screen-reader access: Online Engagement rows, focusable System Status chips and their links, focus kept across the refresh
 - dashboard-list-links.md: Dashboard greeting and card links open their list on the period and filters they counted; dashboard day windows step calendar days [decision: decisions-made-product-140.md]

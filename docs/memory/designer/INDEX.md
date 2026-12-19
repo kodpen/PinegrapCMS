@@ -1206,6 +1206,7 @@
 - prototype-arrangement.md: The Prototype view's layout(): frames, rows, chips, arrows; a grid of tab-group sections in flow order, shared parts left (wrapped at the grid's height), chips right, Start, Fit's corner, Tidy up [decision: decisions-made-product-124.md]
 - prototype-back-key.md: P in the visual editor opens the Prototype view with the selected element's link picked (_sdProtoBack()); where the key is left alone, what it picks, why P
 - prototype-badge-list.md: The Prototype view's amber count on a frame's head as a button (PX3, #10531): it lists the frame's links without a target, each opened in the links panel [decision: here]
+- prototype-comments-hunt.md: Bug hunt of prototype comments (2026-12-19): a blank name or comment of invisible characters, the designer's list past 2,000 rows; what read clean and what was left
 - prototype-comments-ping.md: The prototype viewer's keep-alive ping to the comment door (every 10 minutes), why the guest's session needs it, what the door does with it
 - prototype-comments-place.md: Where the Prototype comments list sits (PN6, PM2): the Prototype view's Comments tab beside Links with its badge, the rail, the View menu's item, a row's frame, Open in the editor [decision: here]
 - prototype-comments.md: Prototype comments start file: which file covers each part, Delete comments in the Share prototype dialog, P1 to P16 checked, where the Comments list sits [decision: decisions-made-product-93.md]
