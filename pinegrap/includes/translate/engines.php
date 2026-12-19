@@ -408,7 +408,7 @@ function pg_tr_runs_join($pieces, $answers, $format = 'text')
 
 /**
  * Does a text show nothing: no character but spaces of any script and
- * invisible ones (\p{Z}, \p{C}), once its tags are left out and its
+ * invisible ones (\p{Z}, \p{C}, the Hangul fillers, the braille blank), once its tags are left out and its
  * entities read? PHP's trim() knows ASCII spaces only, so an ideographic or
  * no-break space, `&nbsp;`, a zero-width space, a BOM, a word joiner or a
  * direction mark passed as text. Pure.
@@ -419,7 +419,9 @@ function pg_tr_runs_join($pieces, $answers, $format = 'text')
 function pg_tr_text_blank($text)
 {
     $shown = html_entity_decode(strip_tags((string) $text), ENT_QUOTES | ENT_HTML5, 'UTF-8');
-    $left = preg_replace('/[\p{Z}\p{C}\s]+/u', '', $shown);
+    // The Hangul fillers (U+115F, U+1160, U+3164, U+FFA0) and the braille
+    // blank (U+2800) are letters or symbols to Unicode but draw nothing.
+    $left = preg_replace('/[\p{Z}\p{C}\s\x{115F}\x{1160}\x{3164}\x{FFA0}\x{2800}]+/u', '', $shown);
 
     // Not UTF-8: only the ASCII spaces are known.
     return ($left === null) ? (trim($shown) === '') : ($left === '');

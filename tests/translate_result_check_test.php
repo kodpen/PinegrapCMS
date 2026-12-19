@@ -77,6 +77,13 @@ function test_translate_result_check_blank_rule_keeps_visible_text()
 function test_translate_result_check_text_blank()
 {
 	pg_assert_true(pg_tr_text_blank("\u{3000}&nbsp;<br>\u{200f}"), 'spaces, an entity, a tag and a mark');
+	foreach (array("\u{3164}", "\u{115f}", "\u{1160}", "\u{ffa0}", "\u{2800}") as $filler) {
+		pg_assert_true(pg_tr_text_blank($filler), 'draws nothing: ' . json_encode($filler));
+		pg_assert_same('empty', pg_tr_result_check('Hello world', $filler, 'text')['error'], 'refused: ' . json_encode($filler));
+	}
+
+	pg_assert_false(pg_tr_text_blank("\u{0301}"), 'a lone combining mark draws a mark');
+	pg_assert_false(pg_tr_text_blank("\u{3164}a"), 'a filler beside a letter');
 	pg_assert_false(pg_tr_text_blank('.'), 'a dot shows');
 	pg_assert_false(pg_tr_text_blank("\x80\xff"), 'not UTF-8 but not blank');
 	pg_assert_true(pg_tr_text_blank("  \t\n"), 'ASCII spaces');
