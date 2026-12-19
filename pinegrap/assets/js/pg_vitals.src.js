@@ -27,7 +27,9 @@
  * carries its fields (cp, cs, c), taken from window.pgClicks.take().
  *
  * A page restored from the back-forward cache sends nothing more: the
- * figures of its first showing are the ones that were sent.
+ * figures of its first showing are the ones that were sent. A page the
+ * visitor never saw (a background tab closed unseen, a prerender never
+ * opened) sends no figures.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -71,9 +73,18 @@
     // prerenders is hidden until it is opened, which is no hiding.
     var firstHidden = ((document.visibilityState === 'hidden') && !document.prerendering) ? 0 : Infinity;
 
+    // Whether the visitor ever saw the page. One opened in a background tab
+    // and closed unseen, or prerendered and never opened, has no figures:
+    // its "no layout shift" and its paint are nothing anybody waited for.
+    var shown = (document.visibilityState === 'visible') && !document.prerendering;
+
     document.addEventListener('visibilitychange', function () {
         if ((document.visibilityState === 'hidden') && !document.prerendering && (firstHidden === Infinity)) {
             firstHidden = (window.performance && performance.now) ? performance.now() : 0;
+        }
+
+        if (document.visibilityState === 'visible') {
+            shown = true;
         }
     }, true);
 
@@ -194,7 +205,7 @@
         }
 
         var values = [figure(lcp), figure(inp), clsSeen ? figure(cls * 1000) : ''];
-        var measured = (values[0] !== '') || (values[1] !== '') || (values[2] !== '');
+        var measured = shown && ((values[0] !== '') || (values[1] !== '') || (values[2] !== ''));
         var clicks = (window.pgClicks && (typeof window.pgClicks.take === 'function')) ? window.pgClicks.take() : null;
 
         if (!measured && !clicks) {
