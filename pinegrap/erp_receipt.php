@@ -88,7 +88,9 @@ if ($_POST) {
             log_activity(lang(array('string' => $is_collection ? 'erp allocation was removed from receipt (#{var:1})' : 'erp allocation was removed from payment (#{var:1})', 'vars' => $cash_id)), $_SESSION['sessionusername']);
             $liveform->add_notice(lang('The allocation has been removed.'));
         } else {
-            $liveform->mark_error('_error', $result['error']);
+            // Escaped as the cancel's and the allocation's refusals are: a
+            // failed write returns the database's error text.
+            $liveform->mark_error('_error', h($result['error']));
         }
 
         go($self_url);
