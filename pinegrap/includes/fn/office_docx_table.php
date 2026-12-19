@@ -211,7 +211,7 @@ function pg_office_docx_table_children($node, $local)
 function pg_office_docx_table_element($near, $local, $attributes = array())
 {
     $namespace = (string) $near->namespaceURI;
-    $prefix = ((string) $near->prefix !== '') ? $near->prefix . ':' : '';
+    $prefix = pg_office_docx_main_prefix($near);
     $element = $near->ownerDocument->createElementNS($namespace, $prefix . $local);
 
     foreach ($attributes as $name => $value) {
@@ -831,10 +831,7 @@ function pg_office_docx_table_width($setting, $set = null)
     }
 
     $width = (int) pg_office_attr($setting, 'w');
-    $namespace = (string) $setting->namespaceURI;
-    $prefix = ((string) $setting->prefix !== '') ? $setting->prefix . ':' : '';
-
-    $setting->setAttributeNS($namespace, $prefix . 'w', (string) (($set === null) ? (int) floor($width / 2) : $set));
+    pg_office_attr_set($setting, 'w', ($set === null) ? (int) floor($width / 2) : $set);
 
     return $width;
 }
@@ -904,17 +901,14 @@ function pg_office_docx_table_column_marks_move($table, $index, $put)
             return false;
         }
 
-        $namespace = (string) $mark->namespaceURI;
-        $prefix = ((string) $mark->prefix !== '') ? $mark->prefix . ':' : '';
-
         // A column put in at the range's first column goes before it; one
         // put in inside the range or deleted from it widens or narrows it.
         if (($first !== null) && ($put ? ($first >= $index) : ($first > $index))) {
-            $mark->setAttributeNS($namespace, $prefix . 'colFirst', (string) ($put ? $first + 1 : $first - 1));
+            pg_office_attr_set($mark, 'colFirst', $put ? $first + 1 : $first - 1);
         }
 
         if (($last !== null) && ($last >= $index) && ($put || ($last > 0))) {
-            $mark->setAttributeNS($namespace, $prefix . 'colLast', (string) ($put ? $last + 1 : $last - 1));
+            pg_office_attr_set($mark, 'colLast', $put ? $last + 1 : $last - 1);
         }
     }
 

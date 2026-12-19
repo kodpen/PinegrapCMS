@@ -417,6 +417,55 @@ function pg_office_attr($node, $local)
 }
 
 /**
+ * The prefix, with its ':', that elements and attributes put in beside a
+ * node are written with in the node's namespace. An attribute is in a
+ * namespace only with a prefix, so a part written in the default namespace
+ * (no w:) gets one: w, or w2, w3... when w is bound to another namespace
+ * there. A new element declares it itself.
+ *
+ * @param DOMElement $node
+ * @return string 'w:' for a part in the default namespace
+ */
+function pg_office_docx_main_prefix($node)
+{
+    if ((string) $node->prefix !== '') {
+        return $node->prefix . ':';
+    }
+
+    $namespace = (string) $node->namespaceURI;
+
+    for ($number = 1; ; $number++) {
+        $try = ($number === 1) ? 'w' : 'w' . $number;
+        $bound = $node->lookupNamespaceURI($try);
+
+        if (($bound === null) || ($bound === $namespace)) {
+            return $try . ':';
+        }
+    }
+}
+
+/**
+ * Sets an attribute of an element by its local name: the one the file
+ * wrote (pg_office_attr() reads it), in place, else a new one in the
+ * element's namespace (pg_office_docx_main_prefix()).
+ *
+ * @param DOMElement $node
+ * @param string     $local
+ * @param string     $value
+ */
+function pg_office_attr_set($node, $local, $value)
+{
+    foreach ($node->attributes as $attribute) {
+        if ($attribute->localName === $local) {
+            $attribute->value = (string) $value;
+            return;
+        }
+    }
+
+    $node->setAttributeNS((string) $node->namespaceURI, pg_office_docx_main_prefix($node) . $local, (string) $value);
+}
+
+/**
  * A relationship target as a part name: written relative to the part's
  * folder, or absolutely.
  *
