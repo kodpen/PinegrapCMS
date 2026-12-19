@@ -19,6 +19,7 @@ module: office_docx_table
 - `tblW` auto; the columns share the text's width (`office-docx-text-width.md`). Each cell `tcW` in twips and one plain empty paragraph.
 - A cell's further paragraphs copy its paragraph as made, not the one before's alignment (#13693).
 - After a `bidi` paragraph: `bidiVisual`, cell paragraphs `bidi` (#14047).
+- A main part without the `w:` prefix: written under `w:` or `w2:` (`office-docx-default-namespace.md`, PR #16865).
 
 ## How do a new row and column look?
 - A row copies the row it is put beside: its row properties less `cnfStyle`, each cell's properties and its first paragraph's kind (`pg_office_docx_paragraph_new()`).
