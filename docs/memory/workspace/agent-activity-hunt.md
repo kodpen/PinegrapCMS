@@ -6,7 +6,7 @@ description: Bug hunt of the Agents card's activity block and the token counting
 ## What was read?
 - `includes/workspace/agent_activity.php` whole, with its callers for reading: `agents_settings.php` (card, drawer, the deleted agent's close), `settings/workspace_assistants.save.php` (the buttons), `model_agents.php` (`ws_model_kick()`, `ws_model_agent_run()`), `agent_queue.php` (`ws_agent_after_send()`, `ws_agent_knock()`), `eras.php`, `proposals.php`, `agent_shown.php`.
 
-## Which faults were fixed?
+## Which faults were fixed (PR #16815)?
 - A failed or cancelled request's words leaked: the pane is open to every Workspace user, and a row of a channel the reader may not read hid the channel's name but still said "@agent could not do it: <the agent's own reason>". Now `ws_agent_activity_shown_row()` empties the error for such a row (also when the channel is gone); a wake in no channel keeps it.
 - A failed request whose message was deleted linked to `workspace.php?channel=…&message=<deleted>`. `ws_agent_activity_place()` takes `$message_here`; the block passes false for a deleted message and links to the channel. A message of an earlier version keeps its link.
 - Two Ask again posts sent at once both passed the "already asked again" look and queued two requests. The look, the brakes and the insert now run under `GET_LOCK('pg_ws_agent_retry_<agent>_<message>')` (`ws_agent_activity_retry_locked()`).
@@ -22,4 +22,4 @@ description: Bug hunt of the Agents card's activity block and the token counting
 ## What was left open?
 - `ws_agents_settings_card()` without a form (the block's own `<form>` posting `ws_action` and `request_id`) has no caller and no handler left: dead, not removed here.
 - A request created on the month's last day that runs into the next counts its tokens to the month it was made in.
-- Not tried on a database or a browser: the lock, the LEAST update, the hidden text.
+- Seen on a sandbox: the hidden text (a Designer outside the private channel) and the deleted message's link. Not driven: the lock under two posts at once, the LEAST update past the top.
