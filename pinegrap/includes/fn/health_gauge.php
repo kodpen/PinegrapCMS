@@ -785,6 +785,38 @@ function pg_system_status_detail_for($detail_row, $role)
 }
 
 /**
+ * A check's link for one reader, or '' when its screen would refuse them.
+ * The checks are cached for every reader, so the gate is applied when they
+ * are drawn: Repair Software opens for an administrator off hosting
+ * (pg_software_repair_open_to()), the Backup Manager for the roles of
+ * pg_backup_role_allowed(), and Software Update for no hosted site, whose
+ * code the platform replaces. Pure.
+ *
+ * @param string|null $href   the check's href
+ * @param int|string  $role   the reader's role
+ * @param bool        $hosted pg_hosted()
+ * @return string
+ */
+function pg_system_status_href_for($href, $role, $hosted)
+{
+    $href = (string) $href;
+
+    if (($href === 'software_repair.php') && !pg_software_repair_open_to($role, $hosted)) {
+        return '';
+    }
+
+    if (($href === 'backups.php') && !pg_backup_role_allowed($role)) {
+        return '';
+    }
+
+    if (($href === 'software_update.php') && $hosted) {
+        return '';
+    }
+
+    return $href;
+}
+
+/**
  * The checks in chip order: failed, warning, the priority checks that lead
  * when nothing is wrong, then the rest, each group in its given order. Pure.
  *
@@ -902,20 +934,9 @@ function pg_system_status_chips($reading_checks, $role, $detail_prefix = 'system
                 <i class="bi ' . h($health_check['icon']) . '"></i>
                 <span class="pg-check-name">' . h($health_check['label']) . '</span>' . $check_value;
 
-        // The checks are cached for every reader, so the Repair Software
-        // link is dropped here for whoever that screen would refuse: anyone
-        // but an administrator, and everyone on a hosted site. The Backup
-        // Manager's link likewise, for whoever pg_backup_role_allowed() refuses.
-        $health_check['href'] = isset($health_check['href']) ? (string) $health_check['href'] : '';
-
-        if (($health_check['href'] === 'software_repair.php')
-            && !pg_software_repair_open_to($role, pg_hosted())) {
-            $health_check['href'] = '';
-        }
-
-        if (($health_check['href'] === 'backups.php') && !pg_backup_role_allowed($role)) {
-            $health_check['href'] = '';
-        }
+        // The checks are cached for every reader, so a link is dropped
+        // here for whoever its screen would refuse.
+        $health_check['href'] = pg_system_status_href_for(isset($health_check['href']) ? $health_check['href'] : '', $role, pg_hosted());
 
         $check_key = isset($health_check['key']) ? (string) $health_check['key'] : '';
         $check_fix = (($check_key !== '') && isset($fixes[$check_key])) ? (string) $fixes[$check_key] : '';

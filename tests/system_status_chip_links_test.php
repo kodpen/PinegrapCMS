@@ -80,3 +80,28 @@ function test_system_status_chip_gates_the_backup_manager()
 		pg_assert_false(strpos(pg_system_status_chips($check, 2), 'backups.php') !== false, $name . ': a manager does not');
 	}
 }
+
+// software_update.php refuses every hosted site ("Software updates are
+// managed by the hosting platform"), so the Software Update chip leads
+// nowhere there; off hosting it stays for every role the card is drawn for.
+function test_system_status_href_drops_software_update_on_hosting()
+{
+	pg_assert_same('', pg_system_status_href_for('software_update.php', 0, true), 'a hosted administrator gets no link');
+	pg_assert_same('', pg_system_status_href_for('software_update.php', 2, true), 'a hosted manager gets no link');
+	pg_assert_same('software_update.php', pg_system_status_href_for('software_update.php', 0, false), 'an administrator off hosting');
+	pg_assert_same('software_update.php', pg_system_status_href_for('software_update.php', '2', false), 'a manager off hosting');
+}
+
+// The same rule holds the gates the chips had before: Repair Software for an
+// administrator off hosting, the Backup Manager for the Administrator and the
+// Designer, any other screen as given.
+function test_system_status_href_keeps_the_other_gates()
+{
+	pg_assert_same('', pg_system_status_href_for('software_repair.php', 0, true), 'Repair Software on hosting');
+	pg_assert_same('', pg_system_status_href_for('software_repair.php', 1, false), 'Repair Software for a designer');
+	pg_assert_same('software_repair.php', pg_system_status_href_for('software_repair.php', 0, false), 'Repair Software for an administrator');
+	pg_assert_same('', pg_system_status_href_for('backups.php', 2, false), 'the Backup Manager for a manager');
+	pg_assert_same('backups.php', pg_system_status_href_for('backups.php', 1, true), 'the Backup Manager for a designer');
+	pg_assert_same('database_engine.php', pg_system_status_href_for('database_engine.php', 2, true), 'another screen as given');
+	pg_assert_same('', pg_system_status_href_for(null, 0, false), 'no link');
+}
