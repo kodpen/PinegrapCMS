@@ -1349,7 +1349,8 @@
     }
 
     // Who may hold the conversation: nobody, the reader, the channel's
-    // members, and a holder who is not among them.
+    // members whose account is not disabled, and a holder who is not among
+    // them.
     function holders(current, view, t) {
         var people = [['', t('mail_nobody')], [String(current.me), t('mail_me')]];
         var seen = {};
@@ -1358,7 +1359,7 @@
         ((view.channel && view.channel.members) || []).forEach(function (member) {
             var id = String(member.id);
 
-            if (!seen[id]) {
+            if (!seen[id] && !member.disabled) {
                 seen[id] = true;
                 people.push([id, member.name]);
             }

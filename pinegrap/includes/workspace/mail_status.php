@@ -238,12 +238,14 @@ function ws_mail_conversation_check($viewer, $conversation_id, $changes)
 
     $assign = (string) ($changes['assign'] ?? '');
 
-    // Somebody else holds it only where they may answer it.
+    // Somebody else holds it only where they may answer it, and only with
+    // an account that can still sign in.
     if (ctype_digit($assign) && ((int) $assign > 0) && ((int) $assign !== (int) $viewer['id'])) {
         $person = ws_change_viewer_for_id((int) $assign);
+        $refusal = ws_mail_holder_refusal($person, ws_disabled_ids(array((int) $assign)) !== array(), is_array($person) && ws_mail_can_answer($person, $channel));
 
-        if (!is_array($person) || empty($person['member']) || !ws_mail_can_answer($person, $channel)) {
-            return array_merge($out, array('error' => 'assignee'));
+        if ($refusal !== '') {
+            return array_merge($out, array('error' => $refusal));
         }
     }
 
@@ -265,6 +267,47 @@ function ws_mail_conversation_check($viewer, $conversation_id, $changes)
     }
 
     return array('ok' => true, 'error' => '', 'conversation' => $conversation, 'channel' => $channel, 'fields' => $changed['fields']);
+}
+
+/**
+ * Why a person may not be given a conversation, or '' when they may. A
+ * disabled account keeps its role, so ws_rights() still calls it a member:
+ * the account's state is asked apart. Pure.
+ *
+ * @param array|null $person     ws_change_viewer_for_id()
+ * @param bool       $disabled   the account is disabled
+ * @param bool       $may_answer ws_mail_can_answer() in the channel
+ * @return string '', 'assignee' or 'assignee_disabled'
+ */
+function ws_mail_holder_refusal($person, $disabled, $may_answer)
+{
+    if (!is_array($person) || empty($person['member']) || !$may_answer) {
+        return 'assignee';
+    }
+
+    return $disabled ? 'assignee_disabled' : '';
+}
+
+/**
+ * The people a holder select offers: the given ones without the disabled
+ * accounts. Pure.
+ *
+ * @param array[] $people   id, name
+ * @param int[]   $disabled ids of disabled accounts
+ * @return array[]
+ */
+function ws_mail_holder_choices($people, $disabled)
+{
+    $off = array_flip(array_map('intval', (array) $disabled));
+    $out = array();
+
+    foreach ((array) $people as $person) {
+        if (!isset($off[(int) $person['id']])) {
+            $out[] = $person;
+        }
+    }
+
+    return $out;
 }
 
 /**
@@ -341,6 +384,7 @@ function ws_mail_conversation_error_text($error)
         'no_access' => lang('You cannot write in this conversation\'s channel.'),
         'status'    => lang('That status is not known.'),
         'assignee'  => lang('That person cannot write in this conversation\'s channel.'),
+        'assignee_disabled' => lang('That person\'s account is disabled.'),
         'priority'  => lang('That priority is not known.'),
         'nothing'   => lang('Nothing was changed.'),
     );

@@ -277,3 +277,38 @@ function test_workspace_mail_resolve_target()
 		'settings' => '{"resolve_hours":48}', 'auto_reply' => 0, 'auto_reply_text' => '');
 	pg_assert_contains('name="resolve_hours" id="ws_mail_3_resolve_hours" min="0" max="' . WS_MAIL_RESOLVE_MAX . '" value="48"', ws_mail_box_form('workspace_settings.php', $box, array()));
 }
+
+function test_workspace_mail_holder_refusal_disabled()
+{
+	$member = array('id' => 9, 'member' => true);
+
+	pg_assert_same('', ws_mail_holder_refusal($member, false, true), 'an enabled member who may answer');
+	pg_assert_same('assignee_disabled', ws_mail_holder_refusal($member, true, true), 'a disabled account keeps its role but cannot sign in');
+	pg_assert_same('assignee', ws_mail_holder_refusal(array('id' => 9, 'member' => false), false, true), 'not a member');
+	pg_assert_same('assignee', ws_mail_holder_refusal($member, false, false), 'may not answer in the channel');
+	pg_assert_same('assignee', ws_mail_holder_refusal(null, false, true), 'no such account');
+	pg_assert_true(ws_mail_conversation_error_text('assignee_disabled') !== ws_mail_conversation_error_text('nothing'), 'its own words');
+}
+
+function test_workspace_mail_holder_choices_leave_disabled_out()
+{
+	$people = array(array('id' => 4, 'name' => 'Ada'), array('id' => 5, 'name' => 'Bo'), array('id' => 6, 'name' => 'Cem'));
+
+	pg_assert_same(array(array('id' => 4, 'name' => 'Ada'), array('id' => 6, 'name' => 'Cem')), ws_mail_holder_choices($people, array(5)));
+	pg_assert_same($people, ws_mail_holder_choices($people, array()));
+}
+
+function test_workspace_mail_holder_disabled_wiring()
+{
+	$check = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/mail_status.php');
+	$api = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/api_mail.php');
+	$js = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_mail.js');
+	$pane = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/mail_pane.php');
+	$channels = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/channels.php');
+
+	pg_assert_contains('ws_mail_holder_refusal($person, ws_disabled_ids(array((int) $assign)) !== array(), ', $check, 'the check asks the account\'s state');
+	pg_assert_contains("case 'assignee_disabled':", $api, 'the API names the holder field');
+	pg_assert_contains('ws_mail_holder_choices(', $pane, 'the pane\'s holder list leaves disabled accounts out');
+	pg_assert_contains("['disabled'] = true", $channels, 'a channel\'s people carry the mark');
+	pg_assert_contains('member.disabled', $js, 'the card\'s holder select skips them');
+}

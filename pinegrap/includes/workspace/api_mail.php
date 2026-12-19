@@ -1140,7 +1140,8 @@ function ws_api_mail_conversations_update($params)
                 break;
 
             case 'assignee':
-                api_fail_validation(ws_mail_conversation_error_text('assignee'), 'assignee_id');
+            case 'assignee_disabled':
+                api_fail_validation(ws_mail_conversation_error_text($checked['error']), 'assignee_id');
                 break;
 
             case 'priority':
