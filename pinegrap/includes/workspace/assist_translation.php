@@ -10,7 +10,9 @@
  * each target language, holding the record's texts by string id. The change
  * is written through the store's own functions, checked as every engine's
  * answer is, and undone like any field change: the texts are put back as
- * they were, a text that had no translation loses the one written.
+ * they were, each with the engine that wrote it (an engine's own text keeps
+ * the mark its terms ask for), a text that had no translation loses the one
+ * written.
  *
  * Here too: the tool write_translation and the source texts read_record
  * gives, the list filter "Translation missing", the languages a box may be
@@ -318,7 +320,8 @@ function ws_assist_tr_changed($from, $to)
 /**
  * Reads a record's texts into its row for a translation kind: __tr_sources
  * (id => [text, format], in the order the record draws them), __tr:<code>
- * (id => translation, '' for none) and __tr_reviewed:<code> (ids reviewed).
+ * (id => translation, '' for none), __tr_engines:<code> (id => the engine
+ * that wrote it) and __tr_reviewed:<code> (ids reviewed).
  *
  * @param string $kind
  * @param array  $row  the page or forms row
@@ -331,6 +334,7 @@ function ws_assist_tr_record($kind, $row)
 
     foreach ($languages as $code => $label) {
         $row['__tr:' . $code] = array();
+        $row['__tr_engines:' . $code] = array();
         $row['__tr_reviewed:' . $code] = array();
     }
 
@@ -356,8 +360,9 @@ function ws_assist_tr_record($kind, $row)
     if (!empty($ids)) {
         $codes = "'" . implode("', '", array_map('e', array_keys($languages))) . "'";
 
-        foreach ((array) db_items("SELECT string_id, language, text, status FROM translations WHERE string_id IN (" . implode(',', $ids) . ") AND language IN (" . $codes . ")") as $text) {
+        foreach ((array) db_items("SELECT string_id, language, text, engine, status FROM translations WHERE string_id IN (" . implode(',', $ids) . ") AND language IN (" . $codes . ")") as $text) {
             $row['__tr:' . $text['language']][(int) $text['string_id']] = (string) $text['text'];
+            $row['__tr_engines:' . $text['language']][(int) $text['string_id']] = (string) $text['engine'];
 
             if ((string) $text['status'] === 'reviewed') {
                 $row['__tr_reviewed:' . $text['language']][] = (int) $text['string_id'];
@@ -397,6 +402,81 @@ function ws_assist_tr_allowed($viewer, $kind, $id)
         : db_value("SELECT page_folder FROM page WHERE page_id = '" . (int) $id . "'");
 
     return ($folder !== null) && ($folder !== false) && pg_folder_edit_access($folder, $viewer['id'], $viewer['role']);
+}
+
+/**
+ * Is it an engine name the store keeps (translations.engine)? Pure.
+ *
+ * @param mixed $engine
+ * @return bool
+ */
+function ws_assist_tr_engine_ok($engine)
+{
+    return is_string($engine) && (bool) preg_match('/^[a-z0-9_.-]{1,32}$/', $engine);
+}
+
+/**
+ * The engine of each text a change replaces, kept on the change (its
+ * field's from_engines) so an Undo writes the text back with it: a text a
+ * translation engine wrote keeps that engine, and the page its mark. Only
+ * texts the change alters that had a translation. Pure.
+ *
+ * @param array $engines id => engine, the record's __tr_engines:<code>
+ * @param array $from    id => text, the record's
+ * @param array $to      id => text, the change's
+ * @return array id => engine
+ */
+function ws_assist_tr_from_engines($engines, $from, $to)
+{
+    $from = ws_assist_tr_map($from);
+    $out = array();
+
+    foreach (ws_assist_tr_changed($from, $to) as $id) {
+        $engine = $engines[$id] ?? null;
+
+        if ((($from[$id] ?? '') !== '') && ws_assist_tr_engine_ok($engine)) {
+            $out[$id] = $engine;
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * The values of a change laid against the record, with the engines an
+ * Undo writes its texts back with (a reversed field's to_engines, see
+ * ws_agent_undo_reverse()) under __engines. A change stored without them,
+ * and every change that is not an Undo, adds nothing. Pure.
+ *
+ * @param array $values name => new value
+ * @param array $fields the change's fields
+ * @return array the values
+ */
+function ws_assist_tr_values_engines($values, $fields)
+{
+    foreach ((array) $fields as $item) {
+        if (is_array($item['to_engines'] ?? null) && !empty($item['to_engines'])) {
+            $values['__engines'][(string) $item['name']] = $item['to_engines'];
+        }
+    }
+
+    return $values;
+}
+
+/**
+ * The engine a text of a change is written with: the one an Undo puts
+ * back (ws_assist_tr_values_engines()), else the assistant's. Pure.
+ *
+ * @param array  $values
+ * @param string $name the language field
+ * @param int    $id   the string id
+ * @return string
+ */
+function ws_assist_tr_engine_for($values, $name, $id)
+{
+    $engine = $values['__engines'][(string) $name][(int) $id] ?? null;
+
+    return ws_assist_tr_engine_ok($engine) ? $engine : WS_ASSIST_TR_ENGINE;
 }
 
 /**
@@ -503,8 +583,8 @@ function ws_assist_tr_propose_refusal($type, $via_tool)
 
 /**
  * Writes the texts a change alters through the store: a text written as a
- * machine translation by the assistant engine, an empty one taking the
- * translation away. Pages drawing them are drawn again.
+ * machine translation by the assistant engine (an Undo: by the engine that
+ * wrote it before), an empty one taking the translation away. Pages drawing them are drawn again.
  *
  * @param array $viewer
  * @param array $record
@@ -542,7 +622,7 @@ function ws_assist_tr_write($viewer, $record, $values)
 
             $clean = pg_tr_sanitize_incoming($text, $source['format']);
             $check = pg_tr_result_check($source['text'], $clean, $source['format'], pg_tr_keep_terms($code));
-            $written += pg_tr_save_translation($id, $code, $clean, WS_ASSIST_TR_ENGINE, 'machine', (int) $viewer['id'], !empty($check['suspicious']) ? 1 : 0) ? 1 : 0;
+            $written += pg_tr_save_translation($id, $code, $clean, ws_assist_tr_engine_for($values, $name, $id), 'machine', (int) $viewer['id'], !empty($check['suspicious']) ? 1 : 0) ? 1 : 0;
         }
     }
 

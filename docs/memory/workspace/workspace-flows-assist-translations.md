@@ -18,6 +18,7 @@ description: Translations area of the assistant box: kinds translation and recor
 ## How is it written and undone?
 - `ws_assist_tr_write()`: `pg_tr_save_translation()`, engine `assistant`, status `machine`; an empty text deletes the machine row; the page cache is marked dirty.
 - Undo is the field undo (`ws_agent_undo_reverse()`): the old map goes back, a text that had none loses the one written.
+- Each text goes back with the engine that wrote it: `workspace-flows-assist-translations-undo.md`.
 - Who: a manager or above (as the Translations screen) who edits the page's folder, a record's form page's (`ws_assist_tr_allowed()`).
 
 ## What does the job get?
