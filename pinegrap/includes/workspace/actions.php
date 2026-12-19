@@ -3024,7 +3024,7 @@ function ws_handle_action($action, $request)
             // request is held, and a card only they see asks
             // (assistant_talk_channel.php).
             $held = function_exists('ws_talk_channel_hold') ? ws_talk_channel_hold($viewer, $channel, $result['message_id'], $body) : array();
-            $asked = ws_message_ask_assistants($viewer, $channel, $result['message_id'], $body, $held);
+            $asked = ws_message_ask_assistants($viewer, $channel, $result['message_id'], $body, array(), $held);
 
             // A flow its words mention by name in this channel (flow_mention.php).
             if (function_exists('ws_flow_mention_after_send')) {
