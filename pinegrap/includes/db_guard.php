@@ -40,9 +40,15 @@ if (!defined('PG_DB_GUARD_LOADED')) {
      *
      * data/temp already holds every other cache this software keeps and is
      * writable wherever the software works at all.
+     * $GLOBALS['pg_db_guard_dir'] points it elsewhere (the unit tests use a
+     * temporary directory).
      */
     function pg_db_guard_dir()
     {
+        if (!empty($GLOBALS['pg_db_guard_dir']) && is_string($GLOBALS['pg_db_guard_dir'])) {
+            return $GLOBALS['pg_db_guard_dir'];
+        }
+
         return dirname(dirname(__FILE__)) . '/data/temp';
     }
 
@@ -254,6 +260,10 @@ if (!defined('PG_DB_GUARD_LOADED')) {
             @touch($file);
         }
 
+        // The request stat()ed this file in pg_db_guard_check(); PHP keeps
+        // that answer, so without this the re-read below saw the old mtime.
+        clearstatcache(true, $file);
+
         pg_db_guard_tripped_at(true);
         pg_db_guard_outage(true);
     }
@@ -274,17 +284,69 @@ if (!defined('PG_DB_GUARD_LOADED')) {
 
         // Read before the file goes: the outage's start and error live in it.
         $outage = pg_db_guard_outage();
+        $file = pg_db_guard_dir() . '/db_unavailable';
 
-        @unlink(pg_db_guard_dir() . '/db_unavailable');
+        @unlink($file);
         @unlink(pg_db_guard_dir() . '/db_unavailable_probe');
+        clearstatcache(true, $file);
+        $removed = !@is_file($file);
+
         pg_db_guard_tripped_at(true);
         pg_db_guard_outage(true);
+
+        // A file this request cannot remove (written by a cron run under
+        // another user, a folder made read-only) is still there on the next
+        // request: marking a recovery here wrote a firewall row on every
+        // healthy request for as long as it stayed. The error log says why,
+        // once a minute.
+        if (!$removed) {
+            pg_db_guard_log('the database breaker file data/temp/db_unavailable cannot be removed; check the folder\'s owner and permissions');
+            return;
+        }
+
+        $start = $outage ? (int) $outage[0] : (int) $tripped;
+        $errno = $outage ? (int) $outage[1] : 0;
 
         // Leave a mark for the recovery notice below. The breaker itself runs
         // where nothing can be written to the database - by definition - so
         // the only moment an outage can be recorded is the first request that
         // gets a connection back.
-        $GLOBALS['pg_db_guard_recovered_from'] = $outage ? $outage : array($tripped, 0);
+        $GLOBALS['pg_db_guard_recovered_from'] = array($start, $errno,
+            pg_db_guard_outage_seconds($start, (int) $tripped, time(), pg_db_guard_window()));
+    }
+
+    /**
+     * How long an outage lasted, for the recovery row.
+     *
+     * While the breaker is still open the request that clears it is a probe
+     * that found the database back, so the outage ran until now. Once the
+     * window had run out with no request arriving, the database may have been
+     * back for hours: the first visitor of the morning reported a one-second
+     * blip at night as an eight-hour outage. The last failure is then the
+     * last moment it is known to have been down.
+     *
+     * @param int $start        the outage's start
+     * @param int $last_failure the breaker file's mtime
+     * @param int $now          the current Unix time
+     * @param int $window       pg_db_guard_window()
+     * @return int seconds, at least 1
+     */
+    function pg_db_guard_outage_seconds($start, $last_failure, $now, $window)
+    {
+        $start = (int) $start;
+        $last_failure = (int) $last_failure;
+        $now = (int) $now;
+
+        // A last failure in the future is a clock that moved: not believed.
+        if ($last_failure > $now) {
+            $end = $now;
+        } elseif (($last_failure + (int) $window) > $now) {
+            $end = $now;
+        } else {
+            $end = $last_failure;
+        }
+
+        return max(1, $end - $start);
     }
 
     /**
@@ -314,7 +376,7 @@ if (!defined('PG_DB_GUARD_LOADED')) {
         $tripped = isset($recovered[0]) ? (int) $recovered[0] : time();
         $errno = isset($recovered[1]) ? (int) $recovered[1] : 0;
 
-        $seconds = max(1, time() - $tripped);
+        $seconds = isset($recovered[2]) ? max(1, (int) $recovered[2]) : max(1, time() - $tripped);
 
         // The same reference the 503 pages showed for this outage, so the row
         // an operator finds here is the one the person on the page can quote.
@@ -523,20 +585,59 @@ if (!defined('PG_DB_GUARD_LOADED')) {
     function pg_db_guard_log($message)
     {
         $dir = pg_db_guard_dir();
-        $file = $dir . '/db_unavailable_logged';
-
-        $last = @is_file($file) ? (int) @filemtime($file) : 0;
-
-        if (($last + 60) > time()) {
-            return;
-        }
 
         if (!@is_dir($dir)) {
             @mkdir($dir, 0755, true);
         }
 
-        @touch($file);
-        @error_log('Pinegrap: ' . $message);
+        // The stamp is the file's content, read and written under a
+        // non-blocking lock. The old test-then-touch let every request of the
+        // burst that fills the pool - all failing in the same instant - read
+        // the old mtime and write its own line.
+        $handle = @fopen($dir . '/db_unavailable_logged', 'c+');
+
+        if (!$handle) {
+            // No place to remember the minute: log rather than stay silent.
+            @error_log('Pinegrap: ' . $message);
+            return;
+        }
+
+        if (!@flock($handle, LOCK_EX | LOCK_NB)) {
+            // Another request is writing this minute's line.
+            @fclose($handle);
+            return;
+        }
+
+        $last = (int) trim((string) @stream_get_contents($handle));
+        $now = time();
+
+        if (pg_db_guard_log_due($last, $now)) {
+            @ftruncate($handle, 0);
+            @rewind($handle);
+            @fwrite($handle, (string) $now);
+            @fflush($handle);
+            @error_log('Pinegrap: ' . $message);
+        }
+
+        @flock($handle, LOCK_UN);
+        @fclose($handle);
+    }
+
+    /**
+     * Whether a minute has passed since the last error-log line.
+     *
+     * @param int $last the stamp in db_unavailable_logged, 0 for none
+     * @param int $now  the current Unix time
+     * @return bool
+     */
+    function pg_db_guard_log_due($last, $now)
+    {
+        $last = (int) $last;
+        $now = (int) $now;
+
+        // A stamp in the future is a clock that moved back; it must not
+        // silence the log until the clock catches up with it.
+        return ($last <= 0) || ($last > $now) || (($now - $last) >= 60);
     }
 
     /**
@@ -552,19 +653,102 @@ if (!defined('PG_DB_GUARD_LOADED')) {
     function pg_db_guard_unavailable($retry_after = 0)
     {
         $retry_after = ((int) $retry_after > 0) ? (int) $retry_after : pg_db_guard_window();
+        $kind = pg_db_guard_answer_kind(PHP_SAPI, $_SERVER);
+
+        // The reference is the string an operator can match against the
+        // firewall log. Same value for the whole outage; see the recovery
+        // logger, which stamps the same code on the row it writes.
+        $body = pg_db_guard_unavailable_body($kind, pg_db_guard_reference(), $retry_after);
+
+        // A cron run (job.php and the *_job.php scripts) got the HTML page on
+        // its standard output and a success exit code: the operator's cron
+        // mail filled with markup and no job monitor saw a failed run.
+        if ($kind === 'text') {
+            @file_put_contents('php://stderr', $body);
+            exit(1);
+        }
 
         if (!headers_sent()) {
             header('HTTP/1.1 503 Service Unavailable');
             header('Status: 503 Service Unavailable');
             header('Retry-After: ' . $retry_after);
             header('Cache-Control: no-store, max-age=0');
-            header('Content-Type: text/html; charset=utf-8');
+            header(($kind === 'json') ? 'Content-Type: application/json; charset=utf-8' : 'Content-Type: text/html; charset=utf-8');
         }
 
-        // The reference is the string an operator can match against the
-        // firewall log. Same value for the whole outage; see the recovery
-        // logger, which stamps the same code on the row it writes.
-        $reference = pg_db_guard_reference();
+        echo $body;
+
+        exit();
+    }
+
+    /**
+     * What kind of answer the caller can read: 'text' for the command line,
+     * 'json' for the API, the MCP server and a script's fetch, 'html' for a
+     * browser.
+     *
+     * An API client or the panel's own fetch used to get the HTML page and
+     * failed on parsing it, reporting a broken answer instead of a busy
+     * server.
+     *
+     * @param string $sapi   PHP_SAPI
+     * @param array  $server $_SERVER
+     * @return string
+     */
+    function pg_db_guard_answer_kind($sapi, $server)
+    {
+        if ((string) $sapi === 'cli') {
+            return 'text';
+        }
+
+        $script = isset($server['SCRIPT_NAME']) ? strtolower(basename((string) $server['SCRIPT_NAME'])) : '';
+
+        if (in_array($script, array('api.php', 'mcp.php'), true)) {
+            return 'json';
+        }
+
+        if (isset($server['HTTP_X_REQUESTED_WITH']) && strcasecmp((string) $server['HTTP_X_REQUESTED_WITH'], 'XMLHttpRequest') === 0) {
+            return 'json';
+        }
+
+        $accept = isset($server['HTTP_ACCEPT']) ? strtolower((string) $server['HTTP_ACCEPT']) : '';
+
+        if ((strpos($accept, 'application/json') !== false) && (strpos($accept, 'text/html') === false)) {
+            return 'json';
+        }
+
+        return 'html';
+    }
+
+    /**
+     * The body of the "temporarily unavailable" answer.
+     *
+     * Nothing here touches the database, the session or the translation
+     * files, because this runs precisely when the parts that need them are
+     * unavailable.
+     *
+     * @param string $kind        pg_db_guard_answer_kind()
+     * @param string $reference   pg_db_guard_reference()
+     * @param int    $retry_after seconds
+     * @return string
+     */
+    function pg_db_guard_unavailable_body($kind, $reference, $retry_after)
+    {
+        $reference = (string) $reference;
+        $message = 'The server is busy. Please try again in a few seconds.';
+
+        if ($kind === 'json') {
+            return json_encode(array(
+                'status' => 'error',
+                'error' => 'database_unavailable',
+                'message' => $message,
+                'retry_after' => (int) $retry_after,
+                'reference' => $reference,
+            ));
+        }
+
+        if ($kind === 'text') {
+            return 'Pinegrap: the database is unavailable; the run was skipped. Reference: ' . $reference . "\n";
+        }
 
         // Bilingual and hard-coded. lang() reads a JSON file and would work,
         // but this page has to render when the installation is at its least
@@ -573,7 +757,7 @@ if (!defined('PG_DB_GUARD_LOADED')) {
         // The Turkish uses numeric entities for the letters HTML has no named
         // entity for: &#351; is ş (s with a cedilla), not &scaron; which is š
         // (s with a caron) and rendered the word as "mešgul".
-        echo '<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8">'
+        return '<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8">'
             . '<meta name="viewport" content="width=device-width, initial-scale=1">'
             . '<meta name="robots" content="noindex">'
             . '<title>503</title></head>'
@@ -585,13 +769,11 @@ if (!defined('PG_DB_GUARD_LOADED')) {
             . '<p style="margin:0 0 1.25rem;line-height:1.5">Sunucu &#351;u anda yo&#287;un. '
             . 'L&uuml;tfen birka&ccedil; saniye sonra tekrar deneyin.</p>'
             . '<h2 style="font-size:1rem;margin:0 0 .5rem;font-weight:600">Temporarily unavailable</h2>'
-            . '<p style="margin:0 0 1.25rem;line-height:1.5">The server is busy. Please try again in a few seconds.</p>'
+            . '<p style="margin:0 0 1.25rem;line-height:1.5">' . $message . '</p>'
             . '<p style="margin:0;font-size:.8rem;color:#888">Referans / Reference: '
             . '<code style="font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">'
             . htmlspecialchars($reference, ENT_QUOTES, 'UTF-8') . '</code></p>'
             . '</div></body></html>';
-
-        exit();
     }
 
     /* ─────────────────────────────────────────────────────────────────────

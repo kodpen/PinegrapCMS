@@ -105,6 +105,10 @@ if (!db::$con) {
         pg_db_guard_unavailable();
     }
 
+    // The page says nothing about the cause, so the operator learns it from
+    // the error log: one line a minute with the error number and text.
+    pg_db_guard_log('database connection failed (' . $router_connect_errno . '): ' . $router_connect_error);
+
     router_output_error('Sorry, this website could not connect to the database.  The server administrator should check the status of the database.  If there is not a problem with the database, then the server administrator should verify that the database information in the config.php file in the software directory is correct.');
 }else{
 

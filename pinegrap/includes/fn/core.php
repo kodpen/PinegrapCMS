@@ -161,10 +161,18 @@ function db_connect()
             pg_db_guard_unavailable();
         }
 
+        // The mysqli text names the database user and host ("Access denied
+        // for user 'x'@'db.internal'"), and the page is shown to every
+        // visitor: it goes to the error log instead, once a minute.
+        if (function_exists('pg_db_guard_log')) {
+            pg_db_guard_log('database connection failed (' . $connect_errno . '): ' . $connect_error);
+        } else {
+            @error_log('Pinegrap: database connection failed (' . $connect_errno . '): ' . $connect_error);
+        }
+
         // A 500, so an uptime monitor that reads the status code (health.php
-        // included) sees the outage; the page still tells the operator why.
-        $err = $connect_error;
-        output_error(lang('Sorry, this website could not connect to the database. The server administrator should check the status of the database.  If there is not a problem with the database, then the server administrator should verify that the database information in the config.php file in the software directory is correct.') . ($err ? ' (' . h($err) . ')' : ''), 500);
+        // included) sees the outage.
+        output_error(lang('Sorry, this website could not connect to the database. The server administrator should check the status of the database.  If there is not a problem with the database, then the server administrator should verify that the database information in the config.php file in the software directory is correct.'), 500);
     }
 
     // Pin the session sql_mode instead of inheriting the server default, which differs
