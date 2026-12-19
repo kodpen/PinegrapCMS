@@ -213,3 +213,46 @@ function test_workspace_flow_web_start_sealed()
 	pg_assert_true($found, 'in the reseal registry');
 	pg_assert_contains('encrypt_string_with_iv(', pg_test_function_source('ws_flow_web_renew'));
 }
+
+// A JSON decimal reaches the run written out as a person writes it: 1500.0
+// and 1.5e3 as 1500, not 1.5E+3; only a number past 21 digits or below
+// 0.000001 keeps the exponent form. Every text reads back as the number.
+function test_workspace_flow_web_start_decimals_written_out()
+{
+	$cases = array(
+		'1500.0' => '1500', '1e3' => '1000', '2.5e3' => '2500', '-2.75' => '-2.75', '12.50' => '12.5',
+		'0.00001' => '0.00001', '0.000001' => '0.000001', '1e-7' => '1.0E-7', '1.5e21' => '1.5E+21',
+		'-0.0' => '0', '123456789012345680000.0' => '123456789012345680000', '0.30000000000000004' => '0.30000000000000004',
+	);
+
+	foreach ($cases as $sent => $want) {
+		$value = json_decode($sent);
+		$text = ws_flow_web_float_text((float) $value);
+
+		pg_assert_same($want, $text, $sent);
+		pg_assert_true((float) $text === (float) $value, $sent . ' reads back');
+	}
+
+	$config = array('fields' => array(array('key' => 'amount', 'type' => 'number'), array('key' => 'label', 'type' => 'text')));
+
+	pg_assert_same(array('amount' => '1500', 'label' => '1000'), ws_flow_web_values($config, ws_flow_web_body('application/json', '{"amount":1500.0,"label":1e3}', array())));
+}
+
+// An object whose keys are all digits is still an object, not a list.
+function test_workspace_flow_web_start_body_digit_keys()
+{
+	pg_assert_same(array(0 => 'a', 1 => 'b'), ws_flow_web_body('application/json', '{"0":"a","1":"b"}', array()));
+	pg_assert_same(null, ws_flow_web_body('application/json', '["a","b"]', array()));
+}
+
+// A disabled owner's flow does not start from its address; the flow's own
+// limits answer with Retry-After; an empty key= leaves the header's key.
+function test_workspace_flow_web_start_refusals()
+{
+	pg_assert_contains('pg_user_id_is_disabled(', pg_test_function_source('ws_flow_web_start'));
+
+	$receive = pg_test_function_source('ws_flow_web_receive');
+
+	pg_assert_true(substr_count($receive, "header('Retry-After: 60')") >= 2, 'the flow\'s own 429 says when to try again');
+	pg_assert_contains("(\$_GET['key'] !== '')", $receive);
+}

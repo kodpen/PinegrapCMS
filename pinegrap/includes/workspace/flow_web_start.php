@@ -120,7 +120,9 @@ function ws_flow_web_body($content_type, $raw, $form)
     // An integer past PHP's range stays the digits sent, not a rounded float.
     $data = json_decode($raw, true, 512, JSON_BIGINT_AS_STRING);
 
-    if (!is_array($data) || (!empty($data) && (array_keys($data) === range(0, count($data) - 1))) || (substr(ltrim($raw), 0, 1) !== '{')) {
+    // An object only: a list is refused by its first character, so an
+    // object whose keys are 0, 1, ... is still read as one.
+    if (!is_array($data) || (substr(ltrim($raw), 0, 1) !== '{')) {
         return null;
     }
 
@@ -173,7 +175,10 @@ function ws_flow_web_values($config, $body)
 /**
  * A decimal of a JSON body as text, every digit it was sent with: the
  * shortest form that reads back as the same number (12.5,
- * 1234567.891234567), whatever the host's precision settings; '' for one
+ * 1234567.891234567, 1500 for 1500.0 or 1.5e3), written out in full as a
+ * person writes it, whatever the host's precision settings; only a number
+ * of 21 digits or more before the point, or one below 0.000001, keeps the
+ * exponent form (1.5E+21, 1.0E-7), as JavaScript writes numbers. '' for one
  * that is not finite. Pure.
  *
  * @param float $value
@@ -185,15 +190,44 @@ function ws_flow_web_float_text($value)
         return '';
     }
 
-    for ($digits = 1; $digits < 17; $digits++) {
-        $text = sprintf('%.' . $digits . 'G', $value);
+    if ($value == 0) {
+        return '0';
+    }
 
-        if ((float) $text === $value) {
-            return $text;
+    $text = sprintf('%.16E', $value);
+
+    for ($digits = 0; $digits < 17; $digits++) {
+        $try = sprintf('%.' . $digits . 'E', $value);
+
+        if ((float) $try === $value) {
+            $text = $try;
+
+            break;
         }
     }
 
-    return sprintf('%.17G', $value);
+    if (!preg_match('/^(-?)(\d)(?:\.(\d+))?E([+-]\d+)$/', $text, $match)) {
+        return $text;
+    }
+
+    $sign = $match[1];
+    $figures = rtrim($match[2] . ($match[3] ?? ''), '0');
+    $figures = ($figures === '') ? '0' : $figures;
+    $exponent = (int) $match[4];
+
+    if (($exponent >= 21) || ($exponent < -6)) {
+        return $sign . $figures[0] . '.' . ((strlen($figures) > 1) ? substr($figures, 1) : '0') . 'E' . (($exponent < 0) ? '-' : '+') . abs($exponent);
+    }
+
+    if ($exponent < 0) {
+        return $sign . '0.' . str_repeat('0', -$exponent - 1) . $figures;
+    }
+
+    if (strlen($figures) <= $exponent + 1) {
+        return $sign . $figures . str_repeat('0', $exponent + 1 - strlen($figures));
+    }
+
+    return $sign . substr($figures, 0, $exponent + 1) . '.' . substr($figures, $exponent + 1);
 }
 
 /**
@@ -396,7 +430,11 @@ function ws_flow_web_start($flow, $body)
 
     $owner = ws_change_viewer_for_id($flow['owner_id']);
 
-    if (!is_array($owner) || (ws_flow_builder_kind($owner) !== 'staff') || !ws_flow_builder($owner)) {
+    // A disabled account signs nobody in (core/user-disabled.md), so an
+    // outside call does not act in its name either.
+    $disabled = function_exists('pg_user_id_is_disabled') && pg_user_id_is_disabled((int) $flow['owner_id']);
+
+    if (!is_array($owner) || $disabled || (ws_flow_builder_kind($owner) !== 'staff') || !ws_flow_builder($owner)) {
         return $fail(lang('The owner of this flow is no longer on the staff, so it cannot run.'), 409);
     }
 
@@ -544,7 +582,9 @@ function ws_flow_web_receive()
     }
 
     $flow_id = (isset($_GET['flow']) && is_string($_GET['flow']) && ctype_digit($_GET['flow'])) ? (int) $_GET['flow'] : 0;
-    $given = $_GET['key'] ?? ($_SERVER['HTTP_X_FLOW_KEY'] ?? null);
+    // The address's key, else the X-Flow-Key header: an empty key= in the
+    // address does not hide the header.
+    $given = (isset($_GET['key']) && ($_GET['key'] !== '')) ? $_GET['key'] : ($_SERVER['HTTP_X_FLOW_KEY'] ?? null);
     $flow = ($flow_id > 0) ? ws_flow($flow_id) : null;
 
     if (!is_array($flow) || ((string) $flow['status'] === 'binned') || !ws_flow_web_secret_matches(ws_flow_web_secret($flow_id), $given)) {
@@ -571,6 +611,11 @@ function ws_flow_web_receive()
     $started = ws_flow_web_start($flow, $body);
 
     if (!$started['ok']) {
+        // The flow's own limits (open runs, starts an hour) pass with time.
+        if ((int) $started['status'] === 429) {
+            header('Retry-After: 60');
+        }
+
         ws_flow_web_answer((int) $started['status'], array('ok' => false, 'error' => (string) $started['error']));
     }
 
