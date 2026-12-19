@@ -15,7 +15,7 @@ description: Flow templates (G1 #2161, flow_templates.php): format, the schedule
 - From the form's ready ones (`saTemplates()`, removed in R3a): task_mail, morning, digest, uptime, ssl, overdue, stock, invoices, monthly. Titles and texts are the same `sa_tpl_*` sentences (a test compares them with `ws_scheduled_js_strings()`).
 - "when" → a schedule box, each condition → a condition box (yes arrow), the step → its step box (task → `task_open`), a follow-up → a box on the failed arrow. Text sent to the channel open, else a notify to the person (the gallery has no channel: notify).
 - A follow-up's `{{result}}` becomes `{{node.check.text}}`: a flow fills no `{{result}}`, the box's sentence is the same text.
-- A template needing a count the person cannot read is left out (digest needs one of its counts, overdue, stock, invoices theirs).
+- A template needing a count the person cannot read is left out (digest one of its counts, the rest theirs); one the site lacks is listed dimmed (`workspace-flows-template-unusable.md`).
 - welcome and the event ones of workspace_events.js (merge plan R1): a `join` start (0: any public channel) posting in the channel joined (-1), only with `join`; order_event, form_event, stock_event, overdue_event, approval_event an `event` start, each only when its event is in `events` (`ws_events_js_config()` list); titles as `ws_events_js_strings()`.
 - Event templates with a wait, an approval or a follow-up: `workspace-flows-template-events.md`.
 

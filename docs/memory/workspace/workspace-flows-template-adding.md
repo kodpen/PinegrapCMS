@@ -8,7 +8,7 @@ description: How a built-in flow template is added and tested (flow_templates.ph
 
 ## How is a template added?
 - An entry in `ws_flow_templates()` (`includes/workspace/flow_templates.php`) in the form `workspace-flows-template-format.md` gives, with the settings asked when it is used (`workspace-flows-template-setup.md`); every text through `php tools/tr_add.php`.
-- An event template is offered only when its event is in the viewer's catalogue (`ws_events_js_config()`), as `stock_event` is; a template waits until every box and event it uses is on development.
+- An event template is built always; it is left out when the person may not wait for its event and listed dimmed when the site lacks it (`workspace-flows-template-unusable.md`). A template waits until every box and event it uses is on development.
 - A general mechanism only: a template is built from boxes and events that serve every scenario, never a box made for the one template.
 - A built-in template asks no stock table or column: a row box needs a table only the person knows (`goods_received` tells instead).
 - Up to three new templates in one PR.
