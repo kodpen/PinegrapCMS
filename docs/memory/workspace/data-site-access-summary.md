@@ -11,7 +11,7 @@ module: data_site_tab
 - Pill and tile: Closed (grey lock) while every level is Nobody, Open (teal globe), "N missing" (amber globe) while anything is missing.
 
 ## What counts as missing?
-- Three cases, in this order: a permission at "Named people" with nobody named (a line per permission); View open and no "Sees" box ticked; Add or Update open and no "Fills in" box ticked (one line). Each line links to its place: the picker, or the first box of its list.
+- Four cases, in this order: a permission at "Named people" with nobody named (a line per permission); View open and no "Sees" box ticked; Add or Update open and no "Fills in" box ticked (one line); a stored fixed value its column can no longer hold (a line per column, key `fixed`, `data-site-fixed-stale.md`). Each line links to its place: the picker, the first box of its list, or the opened "Fixed values".
 - They never stop a save; `site_save`'s checks are unchanged.
 
 ## What are the ready set-ups?
@@ -21,7 +21,7 @@ module: data_site_tab
 - On a phone the cards slide in one row (148 px); the chosen one is scrolled into view when the row shows.
 
 ## How are the PHP and the script kept equal?
-- `summary()` and `presetOf()` in `assets/js/pg_data_site_tab.js` (`window.PGDataSiteTab`) are the twins; the words come from the page (`pg_data_site_summary_words()`, `data-ws-site-words`) and the set-ups' levels from `data-ws-site-presets`.
+- `summary()` and `presetOf()` in `assets/js/pg_data_site_tab.js` (`window.PGDataSiteTab`) are the twins; the words come from the page (`pg_data_site_summary_words()`, `data-ws-site-words`), the stale columns' names from `data-ws-site-stale` and the set-ups' levels from `data-ws-site-presets`.
 - `tests/data_site_summary_test.php` runs both in Node over every mix of levels (144) with four people and tick variants and compares the whole answer; a change to one side is made to the other in the same PR.
 
 Related: docs/memory/workspace/data-site-access-tab.md, docs/memory/workspace/data-site-access-drawing.md

@@ -468,12 +468,17 @@
         return drawer ? drawer.querySelector('[data-ws-site-foot]') : null;
     }
 
+    // A stored fixed value its column no longer holds is drawn as not
+    // fixed, so the page already differs from what is stored: Save opens
+    // to clear it.
     function changed(form) {
-        return form.dataset.wsSiteStart !== undefined && formState(form) !== form.dataset.wsSiteStart;
+        var card = cardOf(form);
+        var stale = card ? JSON.parse(card.dataset.wsSiteStale || '[]') : [];
+        return form.dataset.wsSiteStart !== undefined && (stale.length > 0 || formState(form) !== form.dataset.wsSiteStart);
     }
 
-    // Save is shut till something changed; then "Unsaved changes" stands at
-    // its left.
+    // Save is shut till something changed (or a stale fixed value waits to
+    // be cleared); then "Unsaved changes" stands at its left.
     function drawFoot(form) {
         var foot = footOf(form);
         if (!foot) { return; }
