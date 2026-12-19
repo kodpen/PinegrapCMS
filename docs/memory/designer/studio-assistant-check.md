@@ -7,8 +7,10 @@ module: designer_ai_check
 ## What does the check read?
 - `pg_design_ai_check($before, $after)` in `pg_design_ai_proposal_create()`: both trees walked (`pg_design_ai_check_collect()`), the names their links and files reach looked up once (`pg_link_maps_for_items()`, resolved like the router: `pg_link_parse()`, `pg_link_resolve_site_item()`), pages bound by id and placed shared components read. Kept in the proposal's `steps.check`.
 - Links: an empty or `#` address, `#name` with no element id `name` (`#top`, `#main`, `#content` pass), an address of this site that reaches nothing. Another host, mailto and tel are not followed: no HTTP. A Bootstrap toggle and a bound href are no address.
+- An address is answered as a visitor meets it (`pg_link_seo_verdict()`): a page in the Recycle Bin or an archived folder, or a file in the Recycle Bin, leads nowhere; a name a short link pattern (`old-blog/*`, `pg_design_ai_check_patterns()`) redirects, and a form record under a form list view page (`maps.form_names`), are reached (#16974).
+- Element ids a `#name` reaches: a node's `id` prop or attribute, an `id` in a text's markup or an old `<a name>`, and the ids inside a placed shared component. In a text, `<a id>` or `<a name>` with no href is no link; `data-href` is no address (#16974).
 - Files: a picture (content image, `<img>`) with no src or a src of this site that is no file; `url()` in the page CSS block (`_aiCss`).
-- Bound data: a link kept by page id (`__page_link`) naming a page that is gone.
+- Bound data: a link kept by page id (`__page_link`) naming a page that is gone, in the Recycle Bin or in an archived folder.
 - Components left unfinished: a `shared_ref` whose component is gone, a place with values no open field takes (`pg_co_leftovers()`), sample text ("lorem ipsum", "dolor sit amet") in a node's text, label, alt, placeholder or title. The inside of a `shared_ref` or an island is not read.
 
 ## Is a page's old problem held against a proposal?
