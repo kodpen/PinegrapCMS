@@ -9293,6 +9293,12 @@ function _pg_tpl_fill($node, $vars)
         if ($m[1] === 'tab') {
             return isset($vars['tabs'][$key]) ? 'tab:' . $vars['tabs'][$key] : '0';
         }
+        // A page by the name it gets on this site (a setting that names a
+        // page by its name, like the Tag Cloud's search page); '' when the
+        // site does not get the page.
+        if ($m[1] === 'page_name') {
+            return isset($vars['page_names'][$key]) ? (string)$vars['page_names'][$key] : '';
+        }
         if ($m[1] === 'folder') {
             return isset($vars['folders'][$key]) ? (string)(int)$vars['folders'][$key] : '0';
         }
@@ -9812,13 +9818,15 @@ function _pg_tpl_reuse_cutoff()
 
 // Whether a shared_components row is placed on any page, the recycle bin
 // included (a page brought back from the bin must find it where it left it),
-// or inside another shared component or widget (a login region in a header).
+// or inside another shared component or widget (a login region in a header),
+// or shown by a pop-up (_pg_tpl_pop_up_component_ids()).
 // $used: the answer for every row at once (_pg_tpl_used_rows()); without it
 // the trees are read for this one row.
 function _pg_tpl_row_in_use($sid, $used = null)
 {
     $sid = (int)$sid;
     if (is_array($used)) return isset($used[$sid]);
+    if (in_array($sid, _pg_tpl_pop_up_component_ids(), true)) return true;
     if ((int)db_value(
         "SELECT COUNT(*) FROM page
          LEFT JOIN style ON page.page_style = style.style_id
@@ -9832,20 +9840,33 @@ function _pg_tpl_row_in_use($sid, $used = null)
            AND (tree_json LIKE '%\"sharedId\":" . $sid . ",%' OR tree_json LIKE '%\"sharedId\":" . $sid . "}%')") > 0;
 }
 
+// The shared components a pop-up shows (Auto Dialogs, content 'component'):
+// without its row the site leaves the pop-up out (pg_auto_dialogs_for_page()).
+function _pg_tpl_pop_up_component_ids()
+{
+    if (!function_exists('pg_schema_has') || !pg_schema_has('auto_dialogs', 'component_id')) return array();
+    return array_map('intval', (array)db_values(
+        "SELECT DISTINCT component_id FROM auto_dialogs WHERE content = 'component' AND component_id > 0"));
+}
+
 /**
  * The shared_components ids some tree places, from the page trees and the
- * component rows given. Pure.
+ * component rows given, and the ones a pop-up shows ($shown_ids). Pure.
  *
  * A component naming its own id does not count. The whole digit run is
  * read, so id 1 never matches a reference to 12.
  *
  * @param array $page_trees     tree JSON strings
  * @param array $component_rows rows with id and tree_json
+ * @param array $shown_ids      the components pop-ups show
  * @return array id => true
  */
-function _pg_tpl_used_shared_ids($page_trees, $component_rows)
+function _pg_tpl_used_shared_ids($page_trees, $component_rows, $shown_ids = array())
 {
     $used = array();
+    foreach ((array)$shown_ids as $sid) {
+        if (is_scalar($sid)) $used[(int)$sid] = true;
+    }
     foreach ((array)$page_trees as $json) {
         $json = (string)$json;
         if (strpos($json, '"sharedId"') === false) continue;
@@ -9866,7 +9887,8 @@ function _pg_tpl_used_shared_ids($page_trees, $component_rows)
 }
 
 // Every shared_components row placed somewhere, in one reading of the page
-// trees (the recycle bin included) and of the component trees: opening a
+// trees (the recycle bin included), of the component trees and of the
+// pop-ups' components: opening a
 // template asks this of each earlier row it might take again, and asking
 // per row read every page once or twice for each.
 function _pg_tpl_used_rows()
@@ -9877,7 +9899,7 @@ function _pg_tpl_used_rows()
          LEFT JOIN style ON page.page_style = style.style_id
          WHERE " . $tree_expr . " LIKE '%sharedId%'");
     $rows = db_items("SELECT id, tree_json FROM shared_components WHERE tree_json LIKE '%sharedId%'");
-    return _pg_tpl_used_shared_ids(is_array($pages) ? $pages : array(), is_array($rows) ? $rows : array());
+    return _pg_tpl_used_shared_ids(is_array($pages) ? $pages : array(), is_array($rows) ? $rows : array(), _pg_tpl_pop_up_component_ids());
 }
 
 // The row for one template shared component (a header, a footer, a band
@@ -10091,6 +10113,7 @@ function pg_design_template_prepare_from($tpl, $user)
         'year'      => date('Y'),
         'pages'     => array(),
         'tabs'      => array(),
+        'page_names' => $names,
         'folders'   => $folders,
         'product_groups' => array_merge($catalog['groups'], array('root' => $root_group)),
         'products'  => $catalog['products'],

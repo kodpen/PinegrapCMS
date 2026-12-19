@@ -436,15 +436,33 @@ function pg_dtc_asset_page_keys($json, $ctx)
 }
 
 /**
+ * Whether a system widget setting names a page by its name rather than its
+ * id: the Tag Cloud's search page (search_page_name), a catalog's listing
+ * page (catalog_listing_page_name) and a form widget's older source page
+ * (source_page).
+ *
+ * @param string $name
+ * @return bool
+ */
+function pg_dtc_is_page_name_setting($name)
+{
+    return in_array((string)$name, array('search_page_name', 'catalog_listing_page_name', 'source_page'), true);
+}
+
+/**
  * A system widget's settings (system_region_config) made portable. The mark
  * of the template a widget row was made for (template_origin) goes. A
  * setting whose name holds 'page_id' and names a page of the design becomes
  * {{tab:<key>}}, 'folder_id' a template folder {{folder:<key>}},
  * 'contact_group_id' a template contact group {{contact_group:<key>}}. A form
  * widget's 'form_id' is a page id too (the page of the existing form it
- * shows, read before custom_form_page_id). Any other id - a product group, a
- * page outside the design - stays as it is. A list under such a name is read
- * item by item.
+ * shows, read before custom_form_page_id), and so is My Account's
+ * 'filter_form_id' (the one form whose submissions it lists). A setting that
+ * names a page by its name (pg_dtc_is_page_name_setting()) becomes
+ * {{page_name:<key>}} when the page is one of the design's ($ctx['page_names'],
+ * page name => key): opening the template may give that page another name.
+ * Any other id - a product group, a page outside the design - stays as it
+ * is. A list under such a name is read item by item.
  */
 function pg_dtc_tokenize_config($cfg, $ctx, $parent_key = '', $depth = 0)
 {
@@ -456,9 +474,15 @@ function pg_dtc_tokenize_config($cfg, $ctx, $parent_key = '', $depth = 0)
             $cfg[$k] = pg_dtc_tokenize_config($v, $ctx, $name, $depth + 1);
             continue;
         }
+        if (pg_dtc_is_page_name_setting($name)) {
+            if (is_string($v) && $v !== '' && isset($ctx['page_names'][$v])) {
+                $cfg[$k] = '{{page_name:' . $ctx['page_names'][$v] . '}}';
+            }
+            continue;
+        }
         $id = _pg_dtc_id_value($v);
         if ($id <= 0) continue;
-        if ((strpos($name, 'page_id') !== false || $name === 'form_id') && isset($ctx['page_ids'][$id])) {
+        if ((strpos($name, 'page_id') !== false || $name === 'form_id' || $name === 'filter_form_id') && isset($ctx['page_ids'][$id])) {
             $cfg[$k] = '{{tab:' . $ctx['page_ids'][$id] . '}}';
         } elseif (strpos($name, 'folder_id') !== false && isset($ctx['folders_by_id'][$id])) {
             $cfg[$k] = '{{folder:' . $ctx['folders_by_id'][$id] . '}}';
@@ -782,6 +806,7 @@ function pg_design_template_build($style_id, $meta, $opts = array())
     $ctx = array(
         'page_urls'            => array(),
         'page_ids'             => array(),
+        'page_names'           => array(),
         'widgets_by_sid'       => array(),
         'shared_by_sid'        => array(),
         'folders_by_id'        => array(),
@@ -794,6 +819,7 @@ function pg_design_template_build($style_id, $meta, $opts = array())
         // The address exactly as pg_design_template_prepare() writes it.
         $ctx['page_urls'][(defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . encode_url_path($p['page_name'])] = $page_keys[$i];
         $ctx['page_ids'][(int)$p['page_id']] = $page_keys[$i];
+        $ctx['page_names'][(string)$p['page_name']] = $page_keys[$i];
     }
 
     // The shared components and widgets: the ones the pages place, then the
