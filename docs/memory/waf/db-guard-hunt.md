@@ -10,7 +10,7 @@ description: Bug hunt of includes/db_guard.php (2026-12-19): what was fixed (log
 - A re-trip read the mtime PHP had cached from `pg_db_guard_check()`'s stat: `clearstatcache()` after the write.
 - Cron (`job.php`, `*_job.php`) while open got the HTML page on stdout with exit code 0. Now one plain line on stderr and exit code 1.
 - `api.php`, an `X-Requested-With` fetch and an `Accept: application/json` caller got HTML; now a JSON 503 `{status, error, message, retry_after, reference}` (`pg_db_guard_answer_kind()`).
-- The Site API is `integration.php`, not `api.php` (the panel's endpoint): after the hunt a Site API client with no or `*/*` Accept still got HTML, and an `application/json` one the flat shape that has no `error.code` (issue #16686). Now `integration.php`, `mcp.php`, `mcp_compact.php` and the site-root `/mcp.php` get the API's envelope whatever they accept (`waf-db-guard-connection-failures.md`).
+- The Site API is `integration.php`, not `api.php` (the panel's endpoint): after the hunt a Site API client with no or `*/*` Accept still got HTML, and an `application/json` one the flat shape that has no `error.code` (issue #16686, PR #16699). Now `integration.php`, `mcp.php`, `mcp_compact.php` and the site-root `/mcp.php` get the API's envelope whatever they accept (`waf-db-guard-connection-failures.md`).
 - A wrong password (1045), unknown database (1049) or host (2005): `db_connect()` printed the mysqli text (database user and host) to every visitor and nothing reached a log. Now the text goes to the error log once a minute, never on the page; `router.php` logs the same. The page and its 500 stay.
 
 ## What read clean?
