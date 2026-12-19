@@ -721,7 +721,8 @@ function pg_vitals_sort_pages(array $pages, $order)
 
 /**
  * The pages of a window with their figures, the slowest first by $order, at
- * most $limit, with the page's name ('' for a page since deleted). Every page
+ * most $limit, with the page's name ('' for a page since deleted, which is
+ * also marked deleted: the home page's name may be '' too). Every page
  * of the window is summed in SQL; the p75 order is taken in PHP, since it is
  * no column.
  *
@@ -730,7 +731,7 @@ function pg_vitals_sort_pages(array $pages, $order)
  * @param string $order  pg_vitals_page_orders()
  * @param int    $limit
  * @param string $device
- * @return array each page_id, page_name and pg_vitals_figures()
+ * @return array each page_id, page_name, deleted and pg_vitals_figures()
  */
 function pg_vitals_pages($from, $to, $order = 'lcp', $limit = 10, $device = '')
 {
@@ -740,7 +741,7 @@ function pg_vitals_pages($from, $to, $order = 'lcp', $limit = 10, $device = '')
         return array();
     }
 
-    $rows = db_items('SELECT v.page_id, MAX(p.page_name) AS page_name, ' . str_replace('SUM(', 'SUM(v.', pg_vitals_sum_columns_sql())
+    $rows = db_items('SELECT v.page_id, MAX(p.page_name) AS page_name, COUNT(p.page_id) = 0 AS page_gone, ' . str_replace('SUM(', 'SUM(v.', pg_vitals_sum_columns_sql())
         . ' FROM page_vitals_hourly AS v LEFT JOIN page AS p ON p.page_id = v.page_id'
         . ' WHERE ' . str_replace(array('day ', 'device '), array('v.day ', 'v.device '), $where)
         . ' GROUP BY v.page_id');
@@ -748,7 +749,7 @@ function pg_vitals_pages($from, $to, $order = 'lcp', $limit = 10, $device = '')
     $pages = array();
 
     foreach (is_array($rows) ? $rows : array() as $row) {
-        $pages[] = array('page_id' => (int) $row['page_id'], 'page_name' => (string) $row['page_name']) + pg_vitals_figures($row);
+        $pages[] = array('page_id' => (int) $row['page_id'], 'page_name' => (string) $row['page_name'], 'deleted' => !empty($row['page_gone'])) + pg_vitals_figures($row);
     }
 
     return array_slice(pg_vitals_sort_pages($pages, $order), 0, max(1, (int) $limit));
