@@ -78,14 +78,14 @@ function ws_mail_rule_value($field, $value)
     $value = trim($value);
 
     if ($field === 'address') {
-        return ws_mail_block_value($value, 'address');
+        return ws_mail_rule_address_fold(ws_mail_block_value($value, 'address'));
     }
 
     if ($field === 'domain') {
         // A domain may be typed bare or with its @, as the list shows it.
         $value = ltrim($value, '@');
 
-        return ($value === '') ? '' : ws_mail_block_value('x@' . $value, 'domain');
+        return ($value === '') ? '' : ws_mail_rule_address_fold(ws_mail_block_value('x@' . $value, 'domain'));
     }
 
     if ($field === 'subject') {
@@ -110,6 +110,20 @@ function ws_mail_rule_fold($text)
     $text = mb_strtolower(trim((string) preg_replace('/\s+/u', ' ', $text)), 'UTF-8');
 
     return str_replace("\u{0307}", '', $text);
+}
+
+/**
+ * An address or a domain already lowered (ws_mail_block_value()) with the
+ * dot a capital İ leaves (i + U+0307) folded to i: a Turkish keyboard with
+ * Caps Lock types "İNFO@ŞİRKET.COM.TR", which must fit info@şirket.com.tr.
+ * Pure.
+ *
+ * @param string $value
+ * @return string
+ */
+function ws_mail_rule_address_fold($value)
+{
+    return str_replace("i\u{0307}", 'i', (string) $value);
 }
 
 /**
@@ -198,7 +212,7 @@ function ws_mail_rule_input($input, $team_ids)
  */
 function ws_mail_rule_match($rules, $from_email, $subject)
 {
-    $address = ws_mail_block_value($from_email, 'address');
+    $address = ws_mail_rule_address_fold(ws_mail_block_value($from_email, 'address'));
     $domains = ($address !== '') ? ws_mail_block_domains($address) : array();
     // The four Turkish i letters are one letter here, as in every Workspace
     // search (ws_fold()): "ışık" fits "IŞIK", "AYDIN" fits "Aydın".
