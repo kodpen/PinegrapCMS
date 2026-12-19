@@ -137,8 +137,8 @@ function pg_security_content_url_host($url)
     $host = explode(':', $authority, 2);
     $host = rtrim(strtolower(rawurldecode($host[0])), '.');
 
-    if ((preg_match('/[\x80-\xff]/', $host) === 1) && function_exists('idn_to_ascii')) {
-        $ascii = defined('INTL_IDNA_VARIANT_UTS46') ? @idn_to_ascii($host, 0, INTL_IDNA_VARIANT_UTS46) : @idn_to_ascii($host);
+    if ((preg_match('/[\x80-\xff]/', $host) === 1) && function_exists('idn_to_ascii') && defined('INTL_IDNA_VARIANT_UTS46')) {
+        $ascii = @idn_to_ascii($host, 0, INTL_IDNA_VARIANT_UTS46);
 
         if (is_string($ascii) && ($ascii !== '')) {
             $host = strtolower($ascii);
