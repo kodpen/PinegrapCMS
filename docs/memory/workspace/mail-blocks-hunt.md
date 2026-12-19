@@ -20,3 +20,6 @@ description: Bug hunt of the mailbox block list (mail_blocks.php and its callers
 
 ## What was left open?
 - Plus-addressing and IDN/punycode spellings are separate addresses; a sender who changes spelling can change address altogether.
+- The expired-file sweep reads `ORDER BY id LIMIT 500`; when 500 or more rows whose file cannot be deleted pile up, newer expired rows are never reached.
+- The unique key and the read-back ignore accents (josé@x.com lands on the jose@x.com row and says "blocked"), but the PHP matcher compares exactly, so josé is not held. Only non-ASCII addresses are affected.
+- A block saved before the trailing-dot fix with a trailing dot (spam@x.com.) no longer matches.
