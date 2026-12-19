@@ -1502,6 +1502,13 @@ function mp_sync_orders_account($account, &$summary) {
 
 	$complete = !empty($result['data']['complete']);
 
+	// The packages are accepted on the account as it is now, read once after
+	// the pages were walked: $account was loaded before the job's first pull,
+	// and a pull walks pages for minutes, so auto-accept switched off or the
+	// account paused in between would otherwise still accept them on the
+	// marketplace. Null (gone, not active, not accepting) accepts nothing.
+	$accepting = $packages ? mp_sync_approve_account(mp_account($account_id)) : null;
+
 	foreach (mp_order_cancellations_first($account, $packages) as $package) {
 
 		$outcome = mp_import_order($account, $package);
@@ -1516,7 +1523,11 @@ function mp_sync_orders_account($account, &$summary) {
 
 			$summary['orders']++;
 
-			mp_sync_approve($account, $package, (int)$outcome['order_id']);
+			if ($accepting !== null) {
+
+				mp_sync_approve($accepting, $package, (int)$outcome['order_id']);
+
+			}
 
 			continue;
 
