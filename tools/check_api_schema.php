@@ -660,6 +660,30 @@ foreach ($sources as $file => $source) {
 
 }
 
+// A lost database connection answers through api_fail_database_unavailable(),
+// which takes its status and code from api_database_unavailable_answer() in
+// includes/api/schema.php (includes/db_guard.php writes the same code while
+// its breaker is open).
+$unavailable_body = pg_api_function_body($schema_source, 'api_database_unavailable_answer');
+
+if (($unavailable_body !== null)
+	&& preg_match("/'status'\s*=>\s*([0-9]{3})/", $unavailable_body, $status_found)
+	&& preg_match("/'code'\s*=>\s*'([a-z_]+)'/", $unavailable_body, $code_found)) {
+
+	foreach ($sources as $source) {
+
+		if (strpos($source, 'api_fail_database_unavailable();') !== false) {
+
+			$used[$code_found[1]] = (int)$status_found[1];
+
+			break;
+
+		}
+
+	}
+
+}
+
 foreach ($used as $code => $status) {
 
 	if (!in_array($code, $documented, true)) {

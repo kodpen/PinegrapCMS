@@ -17,8 +17,14 @@ description: includes/db_guard.php rules: no fatal on DB connect error, only tra
 - A single error does not open the breaker, and an open breaker is probed. Connect via `pg_db_guard_connect()`: a quick transient error is retried twice more after 150/400 ms; an error over 1 s is NOT retried (unresponsive server, retrying multiplies hanging).
 - While open, one request per 3 s probes (`pg_db_guard_claim_probe()`: timestamp in content + `LOCK_NB`). A mechanism failure stays WITHOUT a probe and does not let the flood in.
 - The window is measured from mtime (last error); the reference and outage duration from file content (outage start). Never mix them, or every probe creates a new reference.
-- While open, a cron run gets one line on stderr and exit code 1, `api.php`, `mcp.php` and JSON or AJAX callers a JSON 503, a browser the HTML page (`pg_db_guard_answer_kind()`).
 - The recovery row's length runs to the last failure when the breaker had already expired (`pg_db_guard_outage_seconds()`); a breaker file that cannot be removed writes no row.
 - Before this, one momentary rejection gave the whole site a 30 s 503.
+
+## What does each caller get while the breaker is open?
+- A 503 with `Retry-After` and `no-store`, by `pg_db_guard_answer_kind()`; cron gets one stderr line and exit code 1.
+- `integration.php`, `mcp.php`, `mcp_compact.php` and the site-root `/mcp.php` (via `router.php`; the address's last part decides): the API envelope `{"error":{"code":"database_unavailable",…,"request_id"}}` and `X-Request-Id`, whatever the Accept header.
+- That is what `api_fail_database_unavailable()` answers after the bootstrap; MCP answers its gate failures in it too. No CORS headers (origins are in the database).
+- `api.php`, an XHR or `Accept: application/json` caller: flat `{status, error, message, retry_after, reference}`. Else the HTML page.
+- Before PR #PRNUM (issue #16686) the Site API got HTML for `*/*` and the flat shape for JSON.
 
 Related: docs/memory/waf/waf-connection-held-work-and-silent-rejection.md

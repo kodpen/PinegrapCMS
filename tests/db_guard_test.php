@@ -184,8 +184,44 @@ function test_db_guard_answer_kind()
 	pg_assert_same('json', pg_db_guard_answer_kind('fpm-fcgi', array('HTTP_ACCEPT' => 'application/json')));
 	pg_assert_same('json', pg_db_guard_answer_kind('fpm-fcgi', array('HTTP_X_REQUESTED_WITH' => 'XMLHttpRequest')));
 	pg_assert_same('json', pg_db_guard_answer_kind('apache2handler', array('SCRIPT_NAME' => '/pinegrap/api.php')));
-	pg_assert_same('json', pg_db_guard_answer_kind('apache2handler', array('SCRIPT_NAME' => '/pinegrap/mcp.php')));
+	pg_assert_same('api', pg_db_guard_answer_kind('apache2handler', array('SCRIPT_NAME' => '/pinegrap/mcp.php')));
 	pg_assert_same('html', pg_db_guard_answer_kind('apache2handler', array('SCRIPT_NAME' => '/pinegrap/api_docs.php')));
+}
+
+// The Site API and the MCP server answer their own envelope whatever the
+// caller accepts: curl, requests and generated SDKs send */* or nothing.
+function test_db_guard_answer_kind_api_entries()
+{
+	$any = array('HTTP_ACCEPT' => '*/*');
+
+	pg_assert_same('api', pg_db_guard_answer_kind('fpm-fcgi', $any + array('SCRIPT_NAME' => '/pinegrap/integration.php', 'PATH_INFO' => '/meta')));
+	pg_assert_same('api', pg_db_guard_answer_kind('fpm-fcgi', array('SCRIPT_NAME' => '/pinegrap/integration.php')));
+	pg_assert_same('api', pg_db_guard_answer_kind('fpm-fcgi', array('SCRIPT_NAME' => '/pinegrap/integration.php', 'HTTP_ACCEPT' => 'application/json')));
+	pg_assert_same('api', pg_db_guard_answer_kind('fpm-fcgi', $any + array('SCRIPT_NAME' => '/pinegrap/mcp.php')));
+	pg_assert_same('api', pg_db_guard_answer_kind('fpm-fcgi', $any + array('SCRIPT_NAME' => '/pinegrap/mcp_compact.php')));
+
+	// The site-root address reaches mcp.php through the router.
+	pg_assert_same('api', pg_db_guard_answer_kind('fpm-fcgi', $any + array('SCRIPT_NAME' => '/pinegrap/router.php', 'REQUEST_URI' => '/mcp.php')));
+	pg_assert_same('api', pg_db_guard_answer_kind('fpm-fcgi', $any + array('SCRIPT_NAME' => '/index.php', 'REQUEST_URI' => '/MCP_Compact.php?x=1')));
+	pg_assert_same('html', pg_db_guard_answer_kind('fpm-fcgi', $any + array('SCRIPT_NAME' => '/pinegrap/router.php', 'REQUEST_URI' => '/about-us')));
+	pg_assert_same('html', pg_db_guard_answer_kind('fpm-fcgi', $any + array('SCRIPT_NAME' => '/pinegrap/router.php', 'REQUEST_URI' => '/mcp.php/../about-us')));
+
+	// The panel's own endpoint keeps the guard's flat JSON.
+	pg_assert_same('json', pg_db_guard_answer_kind('fpm-fcgi', $any + array('SCRIPT_NAME' => '/pinegrap/api.php')));
+}
+
+// The Site API's error envelope, as api_error_catalogue() documents
+// database_unavailable: code, message and request id, nothing else.
+function test_db_guard_api_envelope()
+{
+	$body = json_decode(pg_db_guard_unavailable_body('api', 'ABCDEF123456', 30, '0123456789abcdef0123456789abcdef'), true);
+
+	pg_assert_same(array('error'), array_keys($body));
+	pg_assert_same(array('code', 'message', 'request_id'), array_keys($body['error']));
+	pg_assert_same('database_unavailable', $body['error']['code']);
+	pg_assert_same('0123456789abcdef0123456789abcdef', $body['error']['request_id']);
+	pg_assert_same(32, strlen(pg_db_guard_request_id()));
+	pg_assert_same(1, preg_match('/^[0-9a-f]{32}$/', pg_db_guard_request_id()));
 }
 
 // Each body carries the reference and nothing about the server.

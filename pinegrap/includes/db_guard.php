@@ -658,7 +658,8 @@ if (!defined('PG_DB_GUARD_LOADED')) {
         // The reference is the string an operator can match against the
         // firewall log. Same value for the whole outage; see the recovery
         // logger, which stamps the same code on the row it writes.
-        $body = pg_db_guard_unavailable_body($kind, pg_db_guard_reference(), $retry_after);
+        $request_id = ($kind === 'api') ? pg_db_guard_request_id() : '';
+        $body = pg_db_guard_unavailable_body($kind, pg_db_guard_reference(), $retry_after, $request_id);
 
         // A cron run (job.php and the *_job.php scripts) got the HTML page on
         // its standard output and a success exit code: the operator's cron
@@ -673,7 +674,13 @@ if (!defined('PG_DB_GUARD_LOADED')) {
             header('Status: 503 Service Unavailable');
             header('Retry-After: ' . $retry_after);
             header('Cache-Control: no-store, max-age=0');
-            header(($kind === 'json') ? 'Content-Type: application/json; charset=utf-8' : 'Content-Type: text/html; charset=utf-8');
+            header(($kind === 'html') ? 'Content-Type: text/html; charset=utf-8' : 'Content-Type: application/json; charset=utf-8');
+
+            // The Site API carries the request id in a header on every
+            // answer (api_send()); a client logs it from there.
+            if ($kind === 'api') {
+                header('X-Request-Id: ' . $request_id);
+            }
         }
 
         echo $body;
@@ -683,12 +690,17 @@ if (!defined('PG_DB_GUARD_LOADED')) {
 
     /**
      * What kind of answer the caller can read: 'text' for the command line,
-     * 'json' for the API, the MCP server and a script's fetch, 'html' for a
-     * browser.
+     * 'api' for the Site API (integration.php) and the MCP server, 'json' for
+     * the panel's api.php and a script's fetch, 'html' for a browser.
      *
      * An API client or the panel's own fetch used to get the HTML page and
      * failed on parsing it, reporting a broken answer instead of a busy
-     * server.
+     * server. The Site API and MCP go by the entry alone, never by Accept:
+     * curl, requests, Guzzle and generated SDKs send no Accept header or a
+     * wildcard one, and such a client got the HTML page. The site-root
+     * /mcp.php and /mcp_compact.php run under router.php (or the web root's
+     * index.php), and the guard runs before the router has read the
+     * address, so the last part of the address decides there.
      *
      * @param string $sapi   PHP_SAPI
      * @param array  $server $_SERVER
@@ -702,7 +714,25 @@ if (!defined('PG_DB_GUARD_LOADED')) {
 
         $script = isset($server['SCRIPT_NAME']) ? strtolower(basename((string) $server['SCRIPT_NAME'])) : '';
 
-        if (in_array($script, array('api.php', 'mcp.php'), true)) {
+        $api_entries = array('integration.php', 'mcp.php', 'mcp_compact.php');
+
+        if (in_array($script, $api_entries, true)) {
+            return 'api';
+        }
+
+        if (in_array($script, array('router.php', 'index.php'), true) && isset($server['REQUEST_URI'])) {
+            $path = (string) parse_url('http://h' . (string) $server['REQUEST_URI'], PHP_URL_PATH);
+            // The last part of the path: the site may sit in a directory and
+            // the address may carry a language directory (/en/mcp.php). A page
+            // named so elsewhere gets the JSON answer too, which costs nothing.
+            $item = strtolower(rawurldecode(basename(str_replace('\\', '/', $path))));
+
+            if (in_array($item, $api_entries, true)) {
+                return 'api';
+            }
+        }
+
+        if ($script === 'api.php') {
             return 'json';
         }
 
@@ -720,6 +750,22 @@ if (!defined('PG_DB_GUARD_LOADED')) {
     }
 
     /**
+     * A request id in the Site API's form (api_request_id(): 32 hex
+     * characters). Nothing is logged while the breaker is open, so it only
+     * ties the client's report to the answer it got.
+     *
+     * @return string
+     */
+    function pg_db_guard_request_id()
+    {
+        try {
+            return bin2hex(random_bytes(16));
+        } catch (Exception $e) {
+            return md5(uniqid((string) mt_rand(), true));
+        }
+    }
+
+    /**
      * The body of the "temporarily unavailable" answer.
      *
      * Nothing here touches the database, the session or the translation
@@ -729,12 +775,28 @@ if (!defined('PG_DB_GUARD_LOADED')) {
      * @param string $kind        pg_db_guard_answer_kind()
      * @param string $reference   pg_db_guard_reference()
      * @param int    $retry_after seconds
+     * @param string $request_id  pg_db_guard_request_id(), for 'api'
      * @return string
      */
-    function pg_db_guard_unavailable_body($kind, $reference, $retry_after)
+    function pg_db_guard_unavailable_body($kind, $reference, $retry_after, $request_id = '')
     {
         $reference = (string) $reference;
         $message = 'The server is busy. Please try again in a few seconds.';
+
+        // The Site API's error envelope (api_fail()) with the code and
+        // sentence api_fail_database_unavailable() answers once the API has
+        // loaded: a client branches on error.code, so the outage must read
+        // the same before and after the bootstrap. The API's files cannot be
+        // loaded here (they need functions.php), hence the shape is written
+        // out; tests/db_guard_test.php pins it. No CORS headers: the list of
+        // allowed origins is in the database.
+        if ($kind === 'api') {
+            return json_encode(array('error' => array(
+                'code' => 'database_unavailable',
+                'message' => 'No database connection.',
+                'request_id' => (string) $request_id,
+            )));
+        }
 
         if ($kind === 'json') {
             return json_encode(array(
