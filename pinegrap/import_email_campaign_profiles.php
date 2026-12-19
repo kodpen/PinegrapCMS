@@ -164,14 +164,19 @@ if (!$_POST) {
     $handle = pg_csv_open($_FILES['file']['tmp_name']);
 
     // The header line says which separator the file uses (Excel in Turkish
-    // writes ';').
-    $separator = pg_csv_read_separator($handle);
+    // writes ';'). Get column names from first row of CSV file. No length
+    // cap here or below: with 100,000 an unquoted body cell longer than that
+    // was cut and the rest of its line read as a row of its own. Blank lines
+    // before the headings are passed over instead of read as an empty
+    // header; $header_line is the file line the headings are on.
+    $header_line = 0;
 
-    // Get column names from first row of CSV file. No length cap here or
-    // below: with 100,000 an unquoted body cell longer than that was cut and
-    // the rest of its line read as a row of its own.
-    $row = fgetcsv($handle, 0, $separator, '"', '\\');
-    
+    do {
+        $header_line++;
+        $separator = pg_csv_read_separator($handle);
+        $row = fgetcsv($handle, 0, $separator, '"', '\\');
+    } while (($row !== false) && pg_csv_row_blank($row));
+
     // If the file is empty then add error and forward user back to previous screen.
     if (!$row) {
         $liveform->mark_error('file', lang('The file was empty.'));
@@ -256,7 +261,7 @@ if (!$_POST) {
 
     // The profiles a flow was made of (includes/fn/campaign_profile_switch.php).
     $converted = pg_profile_flow_converted();
-    $next_line = 2;
+    $next_line = $header_line + 1;
 
     // The profiles this file wrote, id => the line that wrote them.
     $written = array();

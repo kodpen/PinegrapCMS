@@ -141,3 +141,18 @@ function test_campaign_profiles_import_refuses_missing_trigger_item()
 	pg_assert_contains("SELECT COUNT(*) FROM products WHERE id = '", $body, 'the product is looked up');
 	pg_assert_contains("lang('The product does not exist.')", $body);
 }
+
+// A file whose headings follow a blank line read the blank line as the
+// header: trim(null) raised a deprecation on PHP 8.1 and the screen said no
+// valid column names were found. Blank lines before the headings are passed
+// over and counted, so the rows keep their file line numbers.
+function test_campaign_profiles_import_skips_blank_lines_before_headings()
+{
+	$source = campaign_profiles_import_hunt_test_source();
+	$skip = strpos($source, '} while (($row !== false) && pg_csv_row_blank($row));');
+	$empty = strpos($source, "lang('The file was empty.')");
+
+	pg_assert_true(($skip !== false) && ($empty !== false) && ($skip < $empty), 'blank lines before the headings passed over');
+	pg_assert_true(strpos($source, '$next_line = $header_line + 1;') !== false, 'rows numbered from the heading line');
+	pg_assert_true(pg_csv_row_blank(array(null)), 'a blank line reads as blank');
+}
