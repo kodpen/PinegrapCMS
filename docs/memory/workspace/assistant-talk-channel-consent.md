@@ -11,7 +11,7 @@ description: A channel's first naming of Pinegrap AI or Claude: the card only th
 
 ## What does the card do?
 - Drawn by `memoryAsk()` in `workspace.js` as a `ws-ephemeral ws-talk-ask` box right under the writer's message, kept for the visit (a redraw puts it back): "Only you can see this", "May Pinegrap AI remember your history with it in this channel?", "Its answer is written to everyone who reads this channel. The assistant starts when you choose.", Remember (fill), Do not remember (quiet), "Asked once for this channel."
-- A press sends `ws_talk_memory_choose` with the message: the choice is kept, then `ws_talk_held_ask()` queues that message's request (the writer's own message of that channel, still naming the assistant, never a second request for it).
+- A press sends `ws_talk_memory_choose` with the message: the choice is kept, then `ws_talk_held_ask()` queues that message's request (the writer's own message of that channel, still naming the assistant, never a second request for it, counted and queued under one lock a message and assistant, `ws_talk_held_lock_name()`).
 - No timer: a card never answered leaves that message unasked; the next naming shows a card again.
 
 ## Where is the choice kept and changed?
