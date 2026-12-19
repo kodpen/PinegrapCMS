@@ -372,3 +372,186 @@ function test_workspace_canvas_keys_odd_values_match_the_editors_model()
 	pg_assert_same(0, $code, 'the model ran: ' . implode("\n", array_slice($out, 0, 8)));
 	pg_assert_same(json_decode(implode("\n", $out), true), array('keys' => array_map('ws_canvas_key_list', $keys), 'sounds' => ws_canvas_sound_list($sounds, '')), 'odd stored values read as the editor reads them');
 }
+
+/**
+ * Runs a script on the editor's model in Node and gives what it printed as
+ * JSON, or null where Node cannot run.
+ *
+ * @param string $body JavaScript, M being the model
+ * @return mixed|null
+ */
+function workspace_canvas_keys_node($body)
+{
+	if (!function_exists('exec')) {
+		return null;
+	}
+
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+
+	if ($code !== 0) {
+		return null;
+	}
+
+	$file = @tempnam(sys_get_temp_dir(), 'pgkeys');
+
+	if ($file === false) {
+		return null;
+	}
+
+	file_put_contents($file, 'var M = require(' . json_encode(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_model.js') . ');' . "\n" . $body);
+	$out = array();
+	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	@unlink($file);
+
+	pg_assert_same(0, $code, 'the model ran: ' . implode("\n", array_slice($out, 0, 8)));
+
+	return json_decode(implode("\n", $out), true);
+}
+
+function test_workspace_canvas_keys_string_writes_floats_as_javascript_does()
+{
+	// Number::toString: the shortest digits that read back, an exponent
+	// from 1e21 up and below 1e-6, never ".0", -0 as "0".
+	$cases = array(
+		array(1e21, '1e+21'), array(1e20, '100000000000000000000'), array(0.000001, '0.000001'), array(0.0000001, '1e-7'),
+		array(0.00001, '0.00001'), array(5e-324, '5e-324'), array(-0.0, '0'), array(0.1, '0.1'), array(1.5, '1.5'),
+		array(0.1 + 0.2, '0.30000000000000004'), array(1.7976931348623157e308, '1.7976931348623157e+308'), array(-1.25e-7, '-1.25e-7'),
+		array(123456789012345680000.0, '123456789012345680000'), array(1e15, '1000000000000000'), array(2.5, '2.5'), array(-3.0, '-3'),
+		array(1.2345e21, '1.2345e+21'), array(INF, 'Infinity'), array(-INF, '-Infinity'), array(NAN, 'NaN'),
+	);
+
+	foreach ($cases as $c) {
+		pg_assert_same($c[1], ws_canvas_key_string($c[0]), 'String(' . var_export($c[0], true) . ')');
+	}
+
+	$floats = array(1e21, 1e20, 0.000001, 0.0000001, 0.00001, 5e-324, 0.1, 0.1 + 0.2, 1.7976931348623157e308, -1.25e-7, 1.2345e21, 2.2250738585072014e-308, 9007199254740993.0, 4.35, 0.3, 1 / 3, 2 / 3, 1e-6 * 3, 123.456e-10, 5.5e300, 1e16, 1.5e16);
+	mt_srand(16749);
+
+	for ($i = 0; $i < 300; $i++) {
+		$floats[] = (mt_rand() / mt_getrandmax()) * pow(10, mt_rand(-30, 30)) * ((mt_rand(0, 1) === 1) ? -1 : 1);
+	}
+
+	$js = workspace_canvas_keys_node('console.log(JSON.stringify(' . json_encode($floats, JSON_PRESERVE_ZERO_FRACTION) . '.map(String)));');
+
+	if ($js !== null) {
+		pg_assert_same($js, array_map('ws_canvas_key_string', $floats), 'every float written as String() writes it');
+	}
+
+	$doc = array('sounds' => array(array('id' => 1e21, 'src' => '/b.mp3', 'name' => 0.000001, 'length' => 1000)));
+	$list = ws_canvas_sound_list($doc, '');
+	pg_assert_same(array('1e+21', '0.000001'), array($list[0]['id'], $list[0]['name']), 'a sound id and name as the editor writes them');
+}
+
+function test_workspace_canvas_keys_number_trims_only_javascript_spaces()
+{
+	pg_assert_same(9, ws_canvas_key_number("\u{85}7", 9), 'U+0085 is no JavaScript space');
+	pg_assert_same(9, ws_canvas_key_number("\u{180e}7", 9), 'U+180E is no JavaScript space');
+	pg_assert_same(7, ws_canvas_key_number("\t\n\v\f\r 7\u{2028}\u{2029}\u{feff}", 9), 'the ASCII spaces and the line terminators are');
+
+	$texts = array();
+
+	foreach (array(0x85, 0x180e, 0x0b, 0x0c, 0xa0, 0x1680, 0x2000, 0x200a, 0x200b, 0x2028, 0x202f, 0x205f, 0x3000, 0xfeff, 0x1c, 0x1f) as $cp) {
+		$texts[] = mb_convert_encoding(pack('N', $cp), 'UTF-8', 'UTF-32BE') . '7';
+	}
+
+	$js = workspace_canvas_keys_node('console.log(JSON.stringify(' . json_encode($texts) . '.map(function (t) { var n = Number(t); return isFinite(n) ? n : 9; })));');
+
+	if ($js !== null) {
+		pg_assert_same($js, array_map(function ($t) {
+			return ws_canvas_key_number($t, 9);
+		}, $texts), 'trimmed as Number() trims');
+	}
+}
+
+function test_workspace_canvas_keys_sound_src_and_file_id_as_the_editor_reads_them()
+{
+	$doc = array(
+		'sounds' => array(
+			array('id' => 's1', 'src' => array('/a.mp3'), 'name' => 'kept', 'length' => 3000, 'fileId' => 2.5),
+			array('id' => 's2', 'src' => '/b.mp3', 'length' => 3000, 'fileId' => ' 0x10 '),
+		),
+		'layers' => array(array('id' => 'v', 'type' => 'video', 'src' => '/v.mp4', 'length' => 4000, 'sound' => true, 'fileId' => 7.5)),
+	);
+	$list = ws_canvas_sound_list($doc, '');
+	pg_assert_same(array('/a.mp3', '/b.mp3'), array_column($list, 'src'), 'a one-element list is its text, as String(src) writes it');
+	pg_assert_same(array(2.5, 16), array_column($list, 'fileId'), 'fileId as Number() reads it, not cut');
+
+	$made = ws_canvas_sound_detach_op($doc, array('op' => 'detach_sound', 'layer' => 'v'), '');
+	pg_assert_true(is_array($made), 'the sound detaches');
+	pg_assert_same(array('s1', 's2', 's3'), array_column($made['sounds'], 'id'), 'the stored sounds kept');
+	pg_assert_same(7.5, $made['sounds'][2]['fileId'], 'the clip\'s fileId kept');
+
+	$js = workspace_canvas_keys_node('var doc = ' . json_encode($doc) . '; console.log(JSON.stringify(M.soundList(doc, "")));');
+
+	if ($js !== null) {
+		pg_assert_same($js, $list, 'the editor\'s soundList() gives the same sounds');
+	}
+}
+
+function test_workspace_canvas_keys_scene_durations_read_as_number()
+{
+	$doc = array(
+		'scenes' => array(
+			array('id' => 'a', 'duration' => '2000', 'transition' => array('kind' => 'fade', 'ms' => ' 800 ')),
+			array('id' => 'b', 'duration' => 3000, 'transition' => array('ms' => 'Infinity')),
+			array('id' => 'c', 'duration' => '0x3e8'),
+			array('id' => 'd', 'duration' => array('1e999')),
+			array('id' => 'e', 'duration' => '-Infinity'),
+			array('id' => 'f', 'duration' => 'abc'),
+		),
+		'scene' => 'c',
+		'motion' => array('duration' => ' 4000 ', 'loop' => array('250')),
+		'layers' => array(array('id' => 'v', 'type' => 'video', 'src' => '/v.mp4', 'length' => 4000, 'sound' => true, 'start' => 100)),
+	);
+	$read = ws_canvas_board_scenes_read($doc);
+	pg_assert_same(array(2000, 3000, 4000, 60000, 1000, 3000), array_column($read, 'duration'), 'durations as Number() reads them');
+	pg_assert_same(array(800, 2000), array($read[0]['transition']['ms'], $read[1]['transition']['ms']), 'transition times too');
+	pg_assert_same(array('duration' => 4000, 'loop' => 250, 'base' => 'none'), ws_canvas_board_motion($doc), 'the motion too');
+
+	$made = ws_canvas_sound_detach_op($doc, array('op' => 'detach_sound', 'layer' => 'v'), '');
+	pg_assert_same(5100, $made['sounds'][0]['start'], 'the detached sound starts after the scenes before the open one');
+
+	$js = workspace_canvas_keys_node('var doc = ' . json_encode($doc) . '; console.log(JSON.stringify({ d: M.sceneList(doc).map(function (s) { return s.duration; }), t: M.sceneList(doc).map(function (s) { return s.transition.ms; }), m: M.docMotion(doc), at: M.sceneStartAt(doc, 2) }));');
+
+	if ($js !== null) {
+		pg_assert_same($js['d'], array_column($read, 'duration'), 'the editor\'s sceneList() durations');
+		pg_assert_same($js['t'], array_map(function ($s) {
+			return $s['transition']['ms'];
+		}, $read), 'the editor\'s transition times');
+		pg_assert_same($js['m'], ws_canvas_board_motion($doc), 'the editor\'s docMotion()');
+		pg_assert_same($js['at'] + 100, $made['sounds'][0]['start'], 'the editor\'s sceneStartAt()');
+	}
+}
+
+function test_workspace_canvas_keys_huge_geometry_is_refused()
+{
+	$doc = array('artboard' => array('width' => 800, 'height' => 600, 'background' => '#ffffff'), 'layers' => array(
+		array('id' => 'a', 'type' => 'text', 'text' => 'A', 'x' => 10, 'y' => 10, 'w' => 100, 'h' => 50, 'rot' => 0, 'opacity' => 1),
+		array('id' => 'b', 'type' => 'text', 'text' => 'B', 'x' => 1.7e308, 'y' => 10, 'w' => 1.7e308, 'h' => 10, 'rot' => 0, 'opacity' => 1, 'att' => 'a'),
+	));
+	$made = ws_canvas_edit_apply($doc, array(array('op' => 'box', 'layer' => 'a', 'x' => 200, 'y' => 150, 'w' => 200, 'h' => 100)));
+	pg_assert_same(array('finite', 0, null), array($made['error'], $made['index'], $made['doc']), 'a carry past the float range is an operation\'s refusal');
+	pg_assert_true(ws_canvas_edit_error_text('finite') !== '', 'with words of its own');
+
+	$made = ws_canvas_edit_apply($doc, array(array('op' => 'name', 'layer' => 'a', 'name' => 'Title'), array('op' => 'box', 'layer' => 'a', 'x' => 200, 'y' => 150)));
+	pg_assert_same(array('finite', 1), array($made['error'], $made['index']), 'the operation that made it is named');
+
+	// Follow from a video whose size against its pixels is past the float
+	// range: the keys are cleaned as keyList() cleans them (a value that is
+	// no finite number takes its default), so the document stays finite.
+	$doc['motion'] = array('duration' => 6000);
+	$doc['layers'][] = array('id' => 'v', 'type' => 'video', 'src' => '/v.mp4', 'x' => 0, 'y' => 0, 'w' => 1e308, 'h' => 360, 'width' => 1e-300, 'height' => 720, 'length' => 10000, 'from' => 0, 'to' => 6000, 'start' => 0);
+	$made = ws_canvas_edit_apply($doc, array(array('op' => 'follow', 'layer' => 'a', 'video' => 'v', 'points' => array(array('t' => 1000, 'x' => 0, 'y' => 0), array('t' => 2000, 'x' => 100, 'y' => 0)))));
+	pg_assert_same('', $made['error'], 'a follow past the float range applies');
+	pg_assert_true(ws_canvas_edit_doc_object($made['doc']) !== null, 'and its document is kept as JSON');
+
+	pg_assert_same(null, ws_canvas_edit_doc_object(array('layers' => array(array('x' => INF)))), 'a document that cannot be written as JSON is none');
+	pg_assert_same('#fff', ws_canvas_edit_doc_object(array('artboard' => array('background' => '#fff')))->artboard->background, 'one that can is an object');
+
+	foreach (array('includes/workspace/api_canvas.php', 'includes/workspace/canvas_ai.php') as $path) {
+		$source = file_get_contents(PG_FUNCTIONS_DIR . '/' . $path);
+		pg_assert_true(strpos($source, 'json_decode(json_encode($edited') === false, $path . ' decodes the edit through ws_canvas_edit_doc_object()');
+	}
+}

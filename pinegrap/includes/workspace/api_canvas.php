@@ -977,7 +977,12 @@ function ws_api_canvas_motion($params)
  */
 function ws_api_canvas_edited_doc($target, $edited)
 {
-    $doc = json_decode(json_encode($edited));
+    $doc = ws_canvas_edit_doc_object($edited);
+
+    if ($doc === null) {
+        api_fail_validation(ws_canvas_from_svg_error_text('not_kept'), 'operations');
+    }
+
     $doc->by = (object) $target['agent'];
 
     if (ws_canvas_doc_json($doc) === '') {

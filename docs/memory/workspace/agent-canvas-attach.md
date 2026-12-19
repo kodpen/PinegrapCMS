@@ -19,6 +19,7 @@ description: An agent's Attach to, Follow and Detach sound on a canvas (GO11): a
 ## What is refused?
 - 422 on `operations`: `attach` for a missing `to`, the layer itself, a group it is in, a target that follows it, a gone target; `fixed` for an erased or adjusted area; `locked`; `follow` for a bad `video`, a video layer as `layer`, a hidden video, points out of shape; `follow_span` when the video does not show at the first point, the span is under 200 ms, or a point lies past the first of the video's, the layer's and the scene's end; `still` for a redaction.
 - `detach_sound`: `sound` (no video or no sound track), `sound_speed` (off 1x), `sound_done` (its sound is a row already), `sound_full` (20 sounds, `ws_canvas_sound_max()`), `locked`.
+- `finite` (any edit, the operation that made it named): a carry on stored geometry near the float limit (x and w of 1.7e308) gives INF, which no JSON holds; the editor would save it as null. Before #16754 the edit route threw a PHP Error (500). A Follow on such a video ends finite, as `keyList()` cleans each value.
 - A sound from another site's address is dropped as `M.soundList()` drops it; the origin is `URL_SCHEME . HOSTNAME_SETTING`.
 
 ## What does a read give?
