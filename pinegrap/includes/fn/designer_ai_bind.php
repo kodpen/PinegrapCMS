@@ -223,6 +223,18 @@ function pg_design_ai_bind_field($collection, $standard, $which)
 }
 
 /**
+ * A node's value read as a word: '' for a list or an object, which a tree
+ * written over the API may carry where a word belongs.
+ *
+ * @param mixed $value
+ * @return string
+ */
+function _pg_dai_bind_word($value)
+{
+    return is_scalar($value) ? (string) $value : '';
+}
+
+/**
  * The element kinds a binding may fill, as the Bind Data panel offers them:
  * text for words, src and alt for a picture, href for a link. '' for an
  * element no value goes on (a structural tag, a container).
@@ -232,11 +244,11 @@ function pg_design_ai_bind_field($collection, $standard, $which)
  */
 function pg_design_ai_bind_props($node)
 {
-    $type = (string) ($node['type'] ?? '');
+    $type = _pg_dai_bind_word($node['type'] ?? '');
     $props = (isset($node['props']) && is_array($node['props'])) ? $node['props'] : array();
 
     if ($type === 'content') {
-        $ct = (string) ($props['contentType'] ?? '');
+        $ct = _pg_dai_bind_word($props['contentType'] ?? '');
 
         if ($ct === 'image') {
             return array('src', 'alt');
@@ -250,7 +262,7 @@ function pg_design_ai_bind_props($node)
     }
 
     if ($type === 'semantic') {
-        $tag = strtolower((string) ($props['tag'] ?? ''));
+        $tag = strtolower(_pg_dai_bind_word($props['tag'] ?? ''));
 
         if ($tag === 'img') {
             return array('src', 'alt');
@@ -283,8 +295,8 @@ function pg_design_ai_bind_node_name($node)
         return $props['customName'];
     }
 
-    $what = ((string) ($node['type'] ?? '') === 'content') ? (string) ($props['contentType'] ?? 'content') : strtolower((string) ($props['tag'] ?? 'div'));
-    $words = trim(preg_replace('/\s+/u', ' ', strip_tags((string) ($props['text'] ?? ''))));
+    $what = (_pg_dai_bind_word($node['type'] ?? '') === 'content') ? _pg_dai_bind_word($props['contentType'] ?? 'content') : strtolower(_pg_dai_bind_word($props['tag'] ?? 'div'));
+    $words = trim(preg_replace('/\s+/u', ' ', strip_tags(_pg_dai_bind_word($props['text'] ?? ''))));
 
     return ($words !== '') ? $what . ' “' . ((mb_strlen($words) > 30) ? mb_substr($words, 0, 29) . '…' : $words) . '”' : $what;
 }
