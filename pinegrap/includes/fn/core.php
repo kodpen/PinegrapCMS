@@ -2266,7 +2266,8 @@ function pg_insert_after_open_tag($content, $markup)
  */
 function pg_send_to_url($fallback = '')
 {
-    $send_to = isset($_REQUEST['send_to']) ? trim((string) $_REQUEST['send_to']) : '';
+    // A non-string value (?send_to[]=x) is no send_to: a cast would warn.
+    $send_to = is_scalar($_REQUEST['send_to'] ?? null) ? trim((string) $_REQUEST['send_to']) : '';
 
     if ($send_to === '') {
         return $fallback;

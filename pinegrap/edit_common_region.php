@@ -44,7 +44,7 @@ $component_id = pg_common_region_components(array($id))[$id];
 // it as common and save it as common, through the rich text filter.
 if (!isset($_POST['name']) && !isset($_POST['submit_convert']) && !$component_id
     && (db_value("SELECT cregion_designer_type FROM cregion WHERE cregion_id = '" . $id . "'") === 'yes')) {
-    $send_to = is_scalar($_GET['send_to'] ?? null) ? (string) $_GET['send_to'] : '';
+    $send_to = pg_common_region_send_to($_GET['send_to'] ?? null);
     header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_designer_region.php?id=' . $id . (($send_to !== '') ? '&send_to=' . urlencode($send_to) : ''));
     exit();
 }
@@ -55,7 +55,7 @@ if (!isset($_POST['name']) && !isset($_POST['submit_convert'])) {
             ."FROM cregion "
             ."LEFT JOIN user ON cregion.cregion_user = user.user_id "
             ."WHERE cregion_id = ?";
-    $result = db_q($query, array((string) $_GET['id'])) or output_error('Query failed');
+    $result = db_q($query, array((string) $id)) or output_error('Query failed');
     $row = mysqli_fetch_array($result);
     $cregion_name = $row['cregion_name'];
     $cregion_content = $row['cregion_content'];
@@ -120,7 +120,7 @@ if (!isset($_POST['name']) && !isset($_POST['submit_convert'])) {
 <main id="content" class="container-fluid">
     ' . pg_screen_toolbar(array(
         'secondary' => array(
-            '<a class="btn btn-sm btn-text theme-secondary" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/duplicate_common_region.php?id=' . h(escape_javascript(urlencode($_REQUEST['id']))) . get_token_query_string_field() . '"><i class="bi bi-copy me-1" aria-hidden="true"></i>' . lang('Duplicate') . '</a>',
+            '<a class="btn btn-sm btn-text theme-secondary" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/duplicate_common_region.php?id=' . $id . get_token_query_string_field() . '"><i class="bi bi-copy me-1" aria-hidden="true"></i>' . lang('Duplicate') . '</a>',
         ),
     )) . '
             <div class="row">
@@ -130,7 +130,7 @@ if (!isset($_POST['name']) && !isset($_POST['submit_convert'])) {
                 ' . $output_component . '
                 <form name="form" action="edit_common_region.php" method="post">
                     ' . get_token_field() . '
-                    <input type="hidden" name="id" value="' . h($_GET['id']) . '">
+                    <input type="hidden" name="id" value="' . $id . '">
                     ' . pg_common_region_form_layout(
                         pg_common_region_form_cards($form_name, $form_content, array(
                             'type' => $form_type,
@@ -165,7 +165,11 @@ if (!isset($_POST['name']) && !isset($_POST['submit_convert'])) {
 
 } else {
     validate_token_field();
-    
+
+    // Read once: a missing field or an array is the common type.
+    $type = pg_common_region_posted_type($_POST);
+    $deleted = (($_POST['submit_delete'] ?? '') == 'Delete');
+
     // Make the region a shared component, then come back to this screen.
     if (($_POST['submit_convert'] ?? '') == 'Convert') {
         if (($user['role'] > 1) || !pg_shared_component_content_ready()) {
@@ -186,12 +190,12 @@ if (!isset($_POST['name']) && !isset($_POST['submit_convert'])) {
             }
         }
 
-        header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/edit_common_region.php?id=' . $id);
+        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_common_region.php?id=' . $id);
         exit();
     }
 
     // if region was selected for delete
-    if (($_POST['submit_delete'] ?? '') == 'Delete') {
+    if ($deleted) {
         // The row is the <cregion> tag's only link to its shared component
         // and the component's undo: while the component exists the region
         // stays, and the notice points at the component.
@@ -241,15 +245,12 @@ if (!isset($_POST['name']) && !isset($_POST['submit_convert'])) {
             exit();
         }
 
-        if ($_POST['type'] == 'common') {
-            $cregion_designer_type = 'no';
-        } else {
-            $cregion_designer_type = 'yes';
-        }
+        $cregion_designer_type = ($type === 'designer') ? 'yes' : 'no';
 
         // A converted region keeps its content and its type: the component
         // draws it.
         if ($component_id) {
+            $type = 'common';
             $cregion_designer_type = 'no';
             $new_content = null;
         } else {
@@ -258,11 +259,14 @@ if (!isset($_POST['name']) && !isset($_POST['submit_convert'])) {
 
         pg_cregion_save($id, $name, $new_content, $cregion_designer_type, (int) $user['id']) or output_error('Query failed');
         log_activity(lang(array('string'=>'{var:1} ({var:2}) was modified','vars'=>array(lang('common region'), $name) )), $_SESSION['sessionusername']);
-        $notice = lang(array('string'=>'{var:1} was edited successfully','vars'=>lang('Common Region') ));
+        // The notice names the type the region was saved as.
+        $notice = lang(array('string'=>'{var:1} was edited successfully','vars'=>(($type === 'designer') ? lang('Designer Region') : lang('Common Region')) ));
 
     }
     
     $liveform_view_styles = new liveform('view_regions');
     $liveform_view_styles->add_notice($notice);
-    header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/view_regions.php?filter=all_' . $_POST['type'] . '_regions');
+
+    // A deleted region's own list, else the list of the type it was saved as.
+    header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/view_regions.php?filter=all_' . ($deleted ? 'common' : $type) . '_regions');
 }

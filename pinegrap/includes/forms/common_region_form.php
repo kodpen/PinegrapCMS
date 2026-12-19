@@ -205,6 +205,32 @@ function pg_common_region_form_values($post)
 }
 
 /**
+ * The region type an edit save posts: 'common' or 'designer'. A missing
+ * field, an array or any other value is 'common', the type the screen
+ * edits. Pure.
+ *
+ * @param array $post  The posted fields
+ * @return string
+ */
+function pg_common_region_posted_type($post)
+{
+    return (($post['type'] ?? null) === 'designer') ? 'designer' : 'common';
+}
+
+/**
+ * A send_to request value as text: trimmed, '' when it is missing or not a
+ * scalar (?send_to[]=x). Whether it is a safe path is checked where it is
+ * followed. Pure.
+ *
+ * @param mixed $value
+ * @return string
+ */
+function pg_common_region_send_to($value)
+{
+    return is_scalar($value) ? trim((string) $value) : '';
+}
+
+/**
  * Why a posted region name is refused, '' when it is not: a name is
  * required (blank after the trim), fits the 100-character name column (the
  * session is not strict, so a longer one would be cut without an error and
