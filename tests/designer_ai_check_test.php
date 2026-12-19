@@ -205,3 +205,19 @@ function test_designer_ai_check_patterns_redirect_a_link()
 
 	pg_assert_same(array('links:no_page:/gone/x'), _designer_ai_check_codes(pg_design_ai_check_findings(pg_design_ai_check_collect($tree), $known)), 'the pattern redirects');
 }
+
+// An element id written in a text's markup, or one inside a placed shared
+// component, is on the drawn page: a #name link to it reaches it.
+function test_designer_ai_check_anchors_in_text_and_components()
+{
+	$tree = array('type' => 'root', '_id' => 'sd_1', 'props' => array(), 'children' => array(
+		array('type' => 'content', '_id' => 'sd_2', 'props' => array('contentType' => 'paragraph', 'text' => '<h2 id="faq">FAQ</h2><span data-id="nope">x</span>'), 'children' => array()),
+		array('type' => 'semantic', '_id' => 'sd_3', 'props' => array('tag' => 'a', 'href' => '#faq', 'text' => 'FAQ'), 'children' => array()),
+		array('type' => 'semantic', '_id' => 'sd_4', 'props' => array('tag' => 'a', 'href' => '#contact', 'text' => 'Contact'), 'children' => array()),
+		array('type' => 'semantic', '_id' => 'sd_5', 'props' => array('tag' => 'a', 'href' => '#nope', 'text' => 'No'), 'children' => array()),
+		array('type' => 'shared_ref', '_id' => 'sd_6', 'props' => array('sharedId' => 3, 'sharedName' => 'Footer'), 'children' => array()),
+	));
+	$known = _designer_ai_check_known(array(3 => array('type' => 'semantic', 'props' => array('tag' => 'footer', 'id' => 'contact'), 'children' => array())));
+
+	pg_assert_same(array('links:no_anchor:#nope'), _designer_ai_check_codes(pg_design_ai_check_findings(pg_design_ai_check_collect($tree), $known)), 'text and component ids reached');
+}

@@ -111,11 +111,22 @@ function pg_design_ai_check_collect($tree)
             $out['files'][] = array('node' => $id, 'src' => $src, 'css' => false);
         }
 
-        // The links written in a text.
+        // The links written in a text, and the element ids its markup
+        // gives (<h2 id="faq">), which a #name link reaches.
         foreach (array('text', 'html') as $key) {
             if (isset($props[$key]) && is_string($props[$key]) && (stripos($props[$key], '<a') !== false)) {
                 foreach (pg_design_ai_check_text_links($props[$key]) as $one) {
                     $out['links'][] = array('node' => $id, 'href' => $one);
+                }
+            }
+
+            if (isset($props[$key]) && is_string($props[$key]) && preg_match_all('/<[a-z][^>]*?[\s"\']id\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s>]+))/i', $props[$key], $ids, PREG_SET_ORDER)) {
+                foreach ($ids as $m) {
+                    $name = trim(html_entity_decode($m[3] ?? (($m[2] ?? '') !== '' ? $m[2] : $m[1]), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+
+                    if ($name !== '') {
+                        $out['anchors'][$name] = true;
+                    }
                 }
             }
         }
@@ -338,6 +349,14 @@ function pg_design_ai_check_findings($found, $known)
     $env = (array) ($known['env'] ?? array());
     $languages = (array) ($known['languages'] ?? array());
     $anchors = array_flip((array) $found['anchors']);
+
+    // A placed shared component is drawn on the page: its element ids are
+    // the page's too.
+    foreach ($found['components'] as $one) {
+        if (isset($known['components'][$one['id']]) && is_array($known['components'][$one['id']])) {
+            $anchors += array_flip(pg_design_ai_check_collect($known['components'][$one['id']])['anchors']);
+        }
+    }
     $problems = array();
     $add = function ($kind, $code, $value, $node) use (&$problems) {
         $problems[] = array('kind' => $kind, 'code' => $code, 'value' => mb_substr((string) $value, 0, 120), 'node' => (string) $node);
