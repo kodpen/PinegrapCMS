@@ -170,6 +170,47 @@ function pg_variant_set_new_product_problem($options, $shapes)
 }
 
 /**
+ * The sets a product save holds the product against: every variant set it
+ * is in after the save, except a set it was already in when its choice did
+ * not change, so a set holding an old clash still takes the product's other
+ * fields. A set joined in the save is held whatever the choice.
+ *
+ * @param array $sets_after      Variant set ids the product is in after the save
+ * @param array $groups_before   Group ids it was in before (array() for a new product)
+ * @param array $options_before  Stored options: attribute id => option id
+ * @param array $options_after   Options after the save
+ * @return int[]
+ */
+function pg_variant_set_sets_to_hold($sets_after, $groups_before, $options_before, $options_after)
+{
+    $groups_before = array_map('intval', (array) $groups_before);
+    $before = array();
+    $after = array();
+
+    foreach ((array) $options_before as $attribute_id => $option_id) {
+        $before[(int) $attribute_id] = (int) $option_id;
+    }
+
+    foreach ((array) $options_after as $attribute_id => $option_id) {
+        $after[(int) $attribute_id] = (int) $option_id;
+    }
+
+    ksort($before);
+    ksort($after);
+    $out = array();
+
+    foreach (array_map('intval', (array) $sets_after) as $group_id) {
+        if (($before === $after) && in_array($group_id, $groups_before, true)) {
+            continue;
+        }
+
+        $out[] = $group_id;
+    }
+
+    return $out;
+}
+
+/**
  * Which of the groups are variant sets (display_type select).
  *
  * @param array    $group_ids

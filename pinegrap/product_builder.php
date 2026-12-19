@@ -322,97 +322,65 @@ function pg_pb_attributes_cleared($post)
 
 
 /**
- * The sentence refusing an edited set member's attribute choice, or '' when
- * the product is in no variant set or the choice fits it
- * (pg_pb_variant_set_clash()). A member whose every option was unticked is
- * refused too: it would stay in the set with no combination to be picked by.
+ * The options a product screen save leaves on the product, as
+ * pg_pb_update_product() writes them: the posted row's choice, none when
+ * every option was unticked, else the stored ones. Pure.
  *
- * @param int   $product_id
- * @param array $variants  Decoded variants_json of the edit screen
+ * @param array $stored    attribute id => option id
+ * @param array $variants  Decoded variants_json of the screen
  * @param bool  $cleared   pg_pb_attributes_cleared() of the post
- * @return string
+ * @return array  attribute id => option id
  */
-function pg_pb_variant_set_problem($product_id, $variants, $cleared = FALSE)
+function pg_pb_variant_set_options_after($stored, $variants, $cleared)
 {
-    $product_id = (int) $product_id;
+    if ($variants) {
+        $options = array();
 
-    if (!$product_id) {
-        return '';
-    }
-
-    if ($cleared && !$variants) {
-        if (pg_pb_variant_group_id($product_id) && pg_pb_product_attribute_rows($product_id)) {
-            return lang('This product is a variant in a variant set: choose one option of each of its attributes.');
+        foreach ($variants[0]['attributes'] as $attribute) {
+            $options[(int) $attribute['attribute_id']] = (int) $attribute['option_id'];
         }
 
+        return $options;
+    }
+
+    return $cleared ? array() : $stored;
+}
+
+
+/**
+ * The sentence refusing a product screen save that leaves a variant set
+ * member without a combination of its own, or '' when it fits. Every set the
+ * product is in after the save is held (pg_variant_set_sets_to_hold()): a
+ * set joined through the group box, and each set it stays in when its choice
+ * changed. A member whose every option was unticked is refused too: it would
+ * stay in the set with no combination to be picked by.
+ *
+ * @param int        $product_id  0 for Create Product
+ * @param array      $variants    Decoded variants_json of the screen
+ * @param bool       $cleared     pg_pb_attributes_cleared() of the post
+ * @param array|null $group_ids   The groups posted in the group box; NULL keeps the stored ones
+ * @return string
+ */
+function pg_pb_variant_set_problem($product_id, $variants, $cleared = FALSE, $group_ids = NULL)
+{
+    $product_id = (int) $product_id;
+    $groups_before = $product_id ? pg_pb_product_group_ids($product_id) : array();
+    $sets = pg_variant_set_group_ids(($group_ids !== NULL) ? $group_ids : $groups_before);
+
+    if (!$sets) {
         return '';
     }
 
-    if ((count($variants) !== 1) || empty($variants[0]['attributes'])) {
-        return '';
-    }
+    $stored = $product_id ? pg_variant_set_product_options(array($product_id)) : array();
+    $stored = isset($stored[$product_id]) ? $stored[$product_id] : array();
+    $options = pg_pb_variant_set_options_after($stored, $variants, $cleared);
 
-    $group_id = pg_pb_variant_group_id($product_id);
+    foreach (pg_variant_set_sets_to_hold($sets, $groups_before, $stored, $options) as $group_id) {
+        $fit = pg_variant_set_member_check($product_id, $options, pg_variant_set_shape($group_id));
 
-    if (!$group_id) {
-        return '';
-    }
-
-    // An unchanged choice is not checked, so a set that already holds a
-    // clash from before still saves its other fields.
-    $stored = array();
-    $posted = array();
-
-    foreach (pg_pb_product_attribute_rows($product_id) as $row) {
-        $stored[(int) $row['attribute_id']] = (int) $row['option_id'];
-    }
-
-    foreach ($variants[0]['attributes'] as $attribute) {
-        $posted[(int) $attribute['attribute_id']] = (int) $attribute['option_id'];
-    }
-
-    ksort($stored);
-    ksort($posted);
-
-    if ($stored === $posted) {
-        return '';
-    }
-
-    $set_attributes = array();
-
-    foreach (db_items("SELECT DISTINCT attribute_id FROM product_groups_attributes_xref WHERE product_group_id = '$group_id'") as $row) {
-        $set_attributes[] = (int) $row['attribute_id'];
-    }
-
-    $siblings = array();
-
-    $rows = db_items(
-        "SELECT products_attributes_xref.product_id, products_attributes_xref.attribute_id, products_attributes_xref.option_id
-        FROM products_groups_xref
-        INNER JOIN products_attributes_xref ON products_attributes_xref.product_id = products_groups_xref.product
-        WHERE products_groups_xref.product_group = '$group_id'
-            AND products_groups_xref.product != '$product_id'");
-
-    foreach ($rows as $row) {
-        $siblings[(int) $row['product_id']][(int) $row['attribute_id']] = (int) $row['option_id'];
-    }
-
-    $clash = pg_pb_variant_set_clash($variants[0]['attributes'], $set_attributes, $siblings);
-
-    if (isset($clash['outside'])) {
-        $name = db_value("SELECT name FROM product_attributes WHERE id = '" . (int) $clash['outside'] . "'");
-
-        return lang(array('string' => 'The attribute {var:1} is not one of this variant set\'s attributes.', 'vars' => array((string) $name)));
-    }
-
-    if (isset($clash['missing'])) {
-        return lang('This product is a variant in a variant set: choose one option of each of its attributes.');
-    }
-
-    if (isset($clash['clash'])) {
-        $name = db_value("SELECT name FROM products WHERE id = '" . (int) $clash['clash'] . "'");
-
-        return lang(array('string' => 'The variant {var:1} in this variant set already has these attribute options.', 'vars' => array((string) $name)));
+        if ($fit) {
+            return pg_variant_set_fit_sentence($fit);
+        }
     }
 
     return '';
@@ -7924,9 +7892,17 @@ function pg_pb_validate_product_post($user, $product_id = 0)
         output_error(h($number_problem) . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
     }
 
-    // A variant set member edited on its own keeps a combination of its own.
-    if ($product_id) {
-        $variant_problem = pg_pb_variant_set_problem($product_id, pg_pb_decode_variants(isset($_POST['variants_json']) ? $_POST['variants_json'] : ''), pg_pb_attributes_cleared($_POST));
+    // A variant set member keeps a combination of its own, whether edited on
+    // its own or filed into a set through the group box. A matrix on Create
+    // Product makes a set of its own and is checked there.
+    $variant_rows = pg_pb_decode_variants(isset($_POST['variants_json']) ? $_POST['variants_json'] : '');
+
+    if ($product_id || (pg_pb_mode($variant_rows) === 'single')) {
+        $variant_problem = pg_pb_variant_set_problem(
+            $product_id,
+            $variant_rows,
+            pg_pb_attributes_cleared($_POST),
+            (isset($_POST['catalog_group_ids']) && is_array($_POST['catalog_group_ids'])) ? $_POST['catalog_group_ids'] : array());
 
         if ($variant_problem !== '') {
             output_error(h($variant_problem) . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
