@@ -4,8 +4,9 @@
  *
  * Tests for the Artifact Canvas's panel tiles dragged onto the stage and the
  * Photos mode's selection: a layer a tile adds lands on the drop point
- * (tileDrop, taken by addLayers() in pg_image_editor_layers.js), a press in
- * the Photos mode selects as Select's does, run under Node.
+ * (tileDrop, alive only during the dropped tile's press and taken by that
+ * tile's own add in pg_image_editor_layers.js), a press in the Photos mode
+ * selects as Select's does, run under Node.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -102,16 +103,17 @@ function test_image_editor_photos_mode_selects()
 }
 
 // A tile dropped on the stage: the layer its press adds is centred on the
-// drop point, once; an expired drop and a later add keep their own place.
+// drop point, once, its size kept; a later add keeps its own place, and a
+// drop handed to addLayers() places that add alone.
 function test_image_editor_tile_drop_places_layer()
 {
 	$r = image_editor_tile_drag_node(
-		'var a = fake("photos"); a.tileDrop = { at: [150, 70], until: Date.now() + 1000 };' . "\n"
+		'var a = fake("photos"); a.tileDrop = { at: [150, 70] };' . "\n"
 		. 'a.addLayers([picture(0, 0, 0, 40, 20)], 0); var first = a.doc.layers[2];' . "\n"
 		. 'a.addLayers([picture(0, 5, 5, 10, 10)], 0); var second = a.doc.layers[3];' . "\n"
-		. 'var b = fake("sticker"); b.tileDrop = { at: [150, 70], until: Date.now() - 1 }; b.addLayers([picture(0, 3, 4, 10, 10)], 0);' . "\n"
+		. 'var b = fake("sticker"); b.addLayers([picture(0, 3, 4, 10, 10)], 0, { at: [50, 50] }); b.addLayers([picture(0, 3, 4, 10, 10)], 0);' . "\n"
 		. 'console.log(JSON.stringify({ first: [first.x, first.y, first.w, first.h], sel: a.sel[0] === first.id ? false : a.sel[0] === second.id,'
-		. ' second: [second.x, second.y], left: a.tileDrop, old: [b.doc.layers[2].x, b.doc.layers[2].y] }));'
+		. ' second: [second.x, second.y], left: a.tileDrop, handed: [b.doc.layers[2].x, b.doc.layers[2].y], after: [b.doc.layers[3].x, b.doc.layers[3].y] }));'
 	);
 
 	if ($r === null) {
@@ -123,5 +125,87 @@ function test_image_editor_tile_drop_places_layer()
 	pg_assert_same(array(5, 5), $r['second'], 'the next add keeps its own place');
 	pg_assert_true($r['sel'], 'the layer added last is selected');
 	pg_assert_true($r['left'] === null, 'the drop is taken once');
-	pg_assert_same(array(3, 4), $r['old'], 'an expired drop places nothing');
+	pg_assert_same(array(45, 45), $r['handed'], 'a drop handed to addLayers() places that add');
+	pg_assert_same(array(3, 4), $r['after'], 'the add after it keeps its own place');
+}
+
+// The panel and the stage as bindTileDrag() binds them, and a tile whose
+// press runs onClick; drop(e, tile) drags the tile onto the stage at
+// (150, 70) through the real listeners.
+function image_editor_tile_drag_stage_js()
+{
+	return 'function target() { var on = {}; return { on: on, addEventListener: function (type, fn) { on[type] = fn; } }; }' . "\n"
+		. 'function tile(onClick) { var t = { draggable: false, disabled: false, classList: { contains: function () { return false; } }, getAttribute: function () { return ""; }, querySelector: function () { return null; } };'
+		. ' t.closest = function () { return t; }; t.click = function () { onClick(); }; return t; }' . "\n"
+		. 'function staged(tool) { var e = fake(tool); e.panel = target(); e.stage = target(); e.dropPoint = function () { return [150, 70]; }; e.dropOpen = function () { return true; };'
+		. ' e.messages = []; e.showMessage = function (m) { e.messages.push(m); }; e.drawOpenverse = none; e.viewRect = function () { return { x: 0, y: 0, w: 200, h: 100 }; };'
+		. ' e.stickerCentre = function () { return [100, 50]; }; e.bindTileDrag(); return e; }' . "\n"
+		. 'function drop(e, t) { e.panel.on.dragstart({ target: t, dataTransfer: { setData: none } });'
+		. ' e.stage.on.drop({ preventDefault: none, dataTransfer: {} }); }' . "\n"
+		. 'function later() { return new Promise(function (ok) { setTimeout(ok, 20); }); }' . "\n"
+		. 'function duplicate(e) { e.addLayers(e.doc.layers.filter(function (l) { return l.id === 7; }), 10); var l = e.doc.layers[e.doc.layers.length - 1]; return [l.x, l.y]; }' . "\n";
+}
+
+// A dropped tile whose picture fails to load (a free photo, a site's
+// picture) adds nothing and leaves no drop point: the next Duplicate lands
+// 10 px off its original, not on the failed drop.
+function test_image_editor_tile_drop_failed_load_leaves_no_point()
+{
+	$r = image_editor_tile_drag_node(
+		image_editor_tile_drag_stage_js()
+		. 'window.fetch = function () { return Promise.resolve({ ok: false }); };' . "\n"
+		. 'var a = staged("photos"); drop(a, tile(function () { a.pickOpenverse({ id: "p1", full: "f.jpg", thumb: "t.jpg", license: "cc0" }); }));' . "\n"
+		. 'var b = staged("sticker"); b.picture = function () { return Promise.reject(new Error("404")); };' . "\n"
+		. 'drop(b, tile(function () { b.addFilePicture({ id: 3, url: "gone.jpg" }); }));' . "\n"
+		. 'later().then(function () {' . "\n"
+		. ' console.log(JSON.stringify({ photo: duplicate(a), photoLayers: a.doc.layers.length, photoSaid: a.messages.length, site: duplicate(b), siteLayers: b.doc.layers.length, siteSaid: b.messages.length }));' . "\n"
+		. '});'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_same(1, $r['photoSaid'], 'the failed free photo says so');
+	pg_assert_same(array(20, 20), $r['photo'], 'Duplicate after a failed free photo drop lands 10 px off');
+	pg_assert_same(3, $r['photoLayers'], 'the failed free photo adds no layer');
+	pg_assert_same(1, $r['siteSaid'], 'the failed site picture says so');
+	pg_assert_same(array(20, 20), $r['site'], 'Duplicate after a failed site picture drop lands 10 px off');
+	pg_assert_same(3, $r['siteLayers'], 'the failed site picture adds no layer');
+}
+
+// The drop belongs to the dropped tile's own add: a Duplicate made while
+// its photo still loads keeps +10 px, and the photo then lands on the drop
+// point. A press without a drag adds in the middle as before; a sticker
+// (added at its press) dropped lands on the point.
+function test_image_editor_tile_drop_tied_to_its_add()
+{
+	$r = image_editor_tile_drag_node(
+		image_editor_tile_drag_stage_js()
+		. 'window.fetch = function () { return Promise.resolve({ ok: true, blob: function () { return { type: "image/jpeg" }; } }); };' . "\n"
+		. 'function loads(e) { e.readPicture = function () { return Promise.resolve({ src: "data:image/png;base64,AA", w: 40, h: 20 }); }; e.picture = function () { return Promise.resolve({ naturalWidth: 40, naturalHeight: 20 }); }; return e; }' . "\n"
+		. 'var a = loads(staged("photos")); drop(a, tile(function () { a.pickOpenverse({ id: "p1", full: "f.jpg", thumb: "t.jpg", license: "cc0" }); }));' . "\n"
+		. 'var copy = duplicate(a);' . "\n"
+		. 'var b = loads(staged("photos")), pressB = tile(function () { b.pickOpenverse({ id: "p2", full: "f.jpg", thumb: "t.jpg", license: "cc0" }); }); pressB.click();' . "\n"
+		. 'var c = loads(staged("sticker")); drop(c, tile(function () { c.addFilePicture({ id: 4, url: "ok.jpg" }); }));' . "\n"
+		. 'var d = staged("sticker"); drop(d, tile(function () { d.addLayers([picture(0, 0, 0, 20, 20)], 0); })); var dl = d.doc.layers[2];' . "\n"
+		. 'later().then(function () {' . "\n"
+		. ' var pa = a.doc.layers[a.doc.layers.length - 1], pb = b.doc.layers[2], pc = c.doc.layers[2];' . "\n"
+		. ' console.log(JSON.stringify({ copy: copy, photo: [pa.x + pa.w / 2, pa.y + pa.h / 2], plain: [pb.x + pb.w / 2, pb.y + pb.h / 2], site: [pc.x + pc.w / 2, pc.y + pc.h / 2],'
+		. ' sticker: [dl.x, dl.y], left: [a.tileDrop, b.tileDrop, c.tileDrop, d.tileDrop] }));' . "\n"
+		. '});'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_same(array(20, 20), $r['copy'], 'a Duplicate while the dropped photo loads lands 10 px off');
+	pg_assert_same(array(150, 70), $r['photo'], 'the dropped photo lands on the drop point once loaded');
+	pg_assert_same(array(100, 50), $r['plain'], 'a pressed photo lands in the middle');
+	pg_assert_same(array(150, 70), $r['site'], 'a dropped site picture lands on the drop point');
+	pg_assert_same(array(140, 60), $r['sticker'], 'a tile added at its press lands on the drop point');
+	pg_assert_same(array(null, null, null, null), $r['left'], 'no drop point is left behind');
 }

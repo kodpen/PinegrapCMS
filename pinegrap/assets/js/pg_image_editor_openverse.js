@@ -212,11 +212,9 @@
     Editor.prototype.pickOpenverse = function (p) {
         var self = this, st = this.openverse;
 
-        // Another photo still loading: a tile dropped meanwhile adds
-        // nothing, and its drop point is not left for a later layer.
+        // Another photo still loading: a tile pressed meanwhile adds
+        // nothing.
         if (st.busy) {
-            this.tileDrop = null;
-
             return;
         }
 
@@ -312,9 +310,10 @@
 
     // The picked photo as a selected picture layer in the middle of the
     // view, one undo step; the tool stays. A promise settled once it is
-    // placed or refused.
+    // placed or refused. A dropped tile's photo lands on its drop point,
+    // taken at the press.
     Editor.prototype.placeOpenverse = function (info) {
-        var self = this;
+        var self = this, drop = this.takeTileDrop();
         var fail = function () {
             if (!self.finished) {
                 self.showMessage(t('openversePlaceError'), true);
@@ -334,7 +333,7 @@
                 return;
             }
 
-            self.addLayers([l], 0);
+            self.addLayers([l], 0, drop);
         }).catch(fail);
     };
 
