@@ -2648,7 +2648,8 @@ function ws_command_live_remind($viewer, $channel, $rest, $options = array(), $n
  * The words of /remind: a day word and a time ("yarın 10:00", "10:00",
  * "cuma saat 14:30"), in either order, at the start of the line, read as
  * /task reads them (ws_parse_date_word(), ws_parse_time_word()); the rest
- * is what to remind, as written. A time with no day is today's. Pure.
+ * is what to remind, as written. A time with no day is today's, or
+ * tomorrow's once it has gone by. Pure.
  *
  * @param string   $text the line after the command's name
  * @param int|null $now  for tests
@@ -2693,8 +2694,14 @@ function ws_command_remind_data($text, $now = null)
     $rest = ($taken > 0) ? preg_split('/\s+/u', $text, $taken + 1) : array($text);
     $title = trim((string) (($taken > 0) ? ($rest[$taken] ?? '') : $text));
 
+    // A time alone is today's, tomorrow's once it has gone by, as
+    // /schedule reads it (ws_command_parse_schedule()).
     if (($clock !== '') && ($date === '')) {
         $date = $today;
+
+        if (strtotime($date . ' ' . $clock . ':00') <= $now) {
+            $date = date('Y-m-d', strtotime('+1 day', strtotime($today . ' 12:00:00')));
+        }
     }
 
     return array('date' => $date, 'time' => $clock, 'title' => $title);

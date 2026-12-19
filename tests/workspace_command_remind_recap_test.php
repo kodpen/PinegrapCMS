@@ -63,6 +63,18 @@ function test_workspace_command_remind_reads_day_time_and_title()
 	pg_assert_same("Line one\nline two", ws_command_remind_data("yarın 10:00 Line one\nline two", $now)['title'], 'the title as written');
 }
 
+// A time alone that has gone by today is tomorrow's, as /schedule reads it:
+// "/hatırlat 07:00 Ara" typed at 08:00 had saved a reminder that never came.
+// A day typed with it is kept.
+function test_workspace_command_remind_time_gone_by_is_tomorrows()
+{
+	$now = workspace_command_remind_test_now();
+
+	pg_assert_same(array('date' => '2026-11-18', 'time' => '07:00', 'title' => 'Ara'), ws_command_remind_data('07:00 Ara', $now), 'a time gone by');
+	pg_assert_same(array('date' => '2026-11-18', 'time' => '08:00', 'title' => 'Ara'), ws_command_remind_data('saat 08:00 Ara', $now), 'the minute it is now');
+	pg_assert_same(array('date' => '2026-11-17', 'time' => '07:00', 'title' => 'Ara'), ws_command_remind_data('bugün 07:00 Ara', $now), 'today said: kept');
+}
+
 // The plan /remind saves: its day, time, title and the form's reminder at
 // the start, which the form's own cleaning reads as a reminder at 10:00.
 function test_workspace_command_remind_plan_has_the_forms_reminder()
@@ -153,7 +165,7 @@ function test_workspace_command_remind_live_line()
 
 	pg_assert_same(array(lang('Write what to remind after the time.')), $empty['warnings'], 'no title');
 
-	$gone = ws_command_live_remind(null, $channel, '07:00 Ara', array(), $now);
+	$gone = ws_command_live_remind(null, $channel, 'bugün 07:00 Ara', array(), $now);
 
 	pg_assert_same(array(lang('That time has already gone by.')), $gone['warnings'], 'a time gone by');
 	pg_assert_same(array('line' => '', 'warnings' => array()), ws_command_live_remind(null, $channel, '', array(), $now), 'nothing typed');
