@@ -82,3 +82,15 @@ function test_designer_ai_picture_hunt_non_text_argument_is_refused()
 	pg_assert_same('hero', pg_design_ai_picture_arg(array('name' => ' hero '), 'name'), 'trimmed');
 	pg_assert_same('', pg_design_ai_picture_arg(array(), 'alt'), 'absent');
 }
+
+function test_designer_ai_picture_hunt_reads_an_img_tags_own_size()
+{
+	// An <img width="800" height="400"> keeps its sizes among its attributes
+	// (_attrs), not as props: the picture was drawn at 1200 x 600.
+	$props = array('tag' => 'img', '_attrs' => array(array('name' => 'src', 'value' => '/x.png'), array('name' => 'Width', 'value' => '800'), array('name' => 'height', 'value' => '400px')));
+
+	pg_assert_same('800', pg_design_ai_picture_own($props, 'width'), 'width from the attributes');
+	pg_assert_same(400, pg_design_ai_picture_side(null, pg_design_ai_picture_own($props, 'height'), 600), 'height in pixels');
+	pg_assert_same('640', pg_design_ai_picture_own(array('width' => '640', '_attrs' => array(array('name' => 'width', 'value' => '10'))), 'width'), 'a content image\'s own prop first');
+	pg_assert_same(null, pg_design_ai_picture_own(array('_attrs' => 'broken'), 'width'), 'none');
+}

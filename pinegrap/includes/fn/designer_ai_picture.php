@@ -118,6 +118,29 @@ function pg_design_ai_picture_side($asked, $own, $default)
 }
 
 /**
+ * A place's own width or height: a content image's prop, else the
+ * attribute an <img> element keeps among its _attrs. Pure.
+ *
+ * @param array  $props the node's props
+ * @param string $key   width or height
+ * @return mixed null for none
+ */
+function pg_design_ai_picture_own($props, $key)
+{
+    if (isset($props[$key]) && is_scalar($props[$key]) && ((string) $props[$key] !== '')) {
+        return $props[$key];
+    }
+
+    foreach ((isset($props['_attrs']) && is_array($props['_attrs'])) ? $props['_attrs'] : array() as $attr) {
+        if (is_array($attr) && isset($attr['name'], $attr['value']) && (strtolower((string) $attr['name']) === $key)) {
+            return $attr['value'];
+        }
+    }
+
+    return null;
+}
+
+/**
  * The picture layer that covers the board with a file, centred and cut as
  * a cover picture is. Pure.
  *
@@ -393,8 +416,8 @@ function pg_design_ai_picture_draw($user, $page, $tree, $args)
     }
 
     $props = (array) $node['props'];
-    $bw = pg_design_ai_picture_side($args['width'] ?? null, $props['width'] ?? null, PG_DESIGN_AI_PICTURE_WIDTH);
-    $bh = pg_design_ai_picture_side($args['height'] ?? null, $props['height'] ?? null, PG_DESIGN_AI_PICTURE_HEIGHT);
+    $bw = pg_design_ai_picture_side($args['width'] ?? null, pg_design_ai_picture_own($props, 'width'), PG_DESIGN_AI_PICTURE_WIDTH);
+    $bh = pg_design_ai_picture_side($args['height'] ?? null, pg_design_ai_picture_own($props, 'height'), PG_DESIGN_AI_PICTURE_HEIGHT);
 
     if (($bw === null) || ($bh === null)) {
         return array('error' => 'width and height are ' . PG_DESIGN_AI_PICTURE_SIDE_MIN . ' to ' . PG_DESIGN_AI_PICTURE_SIDE_MAX . ' pixels. Nothing was drawn.');
