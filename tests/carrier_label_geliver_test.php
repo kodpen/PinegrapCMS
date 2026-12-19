@@ -736,3 +736,105 @@ function test_carrier_label_geliver_no_offer_says_geliver_s_reason()
 
 	pg_assert_false(strpos($answer['error'], 'E1132'), 'an error Geliver no longer reports is not shown');
 }
+
+// A cash-on-delivery order's unpaid remainder is collected on delivery:
+// productPaymentOnDelivery true and order.totalAmount the amount collected,
+// written from minor units with round(). The answer says what is collected.
+function test_carrier_label_geliver_collects_the_cod_remainder()
+{
+	carrier_label_geliver_test_stub(array(
+		'POST /shipments'    => array('shipment_offers'),
+		'POST /transactions' => array('transaction_accepted'),
+		'GET https://labels3.geliver.io/labels/4aaaf0b4-d071-4edc-a941-cea2f6a78453.pdf' => array(array(200, carrier_label_geliver_test_pdf())),
+	));
+
+	$shipment = carrier_label_geliver_test_shipment();
+	$shipment['collect'] = 17545;
+
+	$answer = pg_label_call('geliver', 'create', array($shipment, carrier_label_geliver_test_account()));
+	$sent = $GLOBALS['carrier_label_geliver_test_sent'];
+	carrier_label_geliver_test_done();
+
+	pg_assert_true($answer['success'], $answer['error']);
+	pg_assert_same(17545, $answer['collect'], 'the answer names the amount collected');
+
+	$body = $sent[0]['body'];
+	pg_assert_same(true, $body['productPaymentOnDelivery']);
+	pg_assert_same(175.45, $body['order']['totalAmount'], 'the remainder, not the address total');
+	pg_assert_same('TL', $body['order']['totalAmountCurrency']);
+
+	pg_assert_same(175.45, pg_label_geliver_shipment_body(array('collect' => '17544.6', 'currency' => 'TRY'), carrier_label_geliver_test_account())['order']['totalAmount'], 'rounded, never cut');
+	pg_assert_same(1.0, pg_label_geliver_shipment_body(array('collect' => '99.5', 'currency' => ''), carrier_label_geliver_test_account())['order']['totalAmount'], 'half away from zero');
+}
+
+// A remainder of 0 (paid, or not a COD order, or not the order's first
+// label) goes without collection, as every label went before.
+function test_carrier_label_geliver_zero_remainder_collects_nothing()
+{
+	carrier_label_geliver_test_stub(array(
+		'POST /shipments'    => array('shipment_offers'),
+		'POST /transactions' => array('transaction_accepted'),
+		'GET https://labels3.geliver.io/labels/4aaaf0b4-d071-4edc-a941-cea2f6a78453.pdf' => array(array(200, carrier_label_geliver_test_pdf())),
+	));
+
+	$shipment = carrier_label_geliver_test_shipment();
+	$shipment['collect'] = 0;
+
+	$answer = pg_label_call('geliver', 'create', array($shipment, carrier_label_geliver_test_account()));
+	$sent = $GLOBALS['carrier_label_geliver_test_sent'];
+	carrier_label_geliver_test_done();
+
+	pg_assert_true($answer['success'], $answer['error']);
+	pg_assert_same(0, $answer['collect']);
+	pg_assert_same(false, $sent[0]['body']['productPaymentOnDelivery']);
+	pg_assert_same(150, (int) $sent[0]['body']['order']['totalAmount'], 'the address total, as before');
+
+	$body = pg_label_geliver_shipment_body(carrier_label_geliver_test_shipment(), carrier_label_geliver_test_account());
+	pg_assert_same(false, $body['productPaymentOnDelivery'], 'no collect key: no collection');
+}
+
+// Geliver collects in Turkish lira only: any other currency is refused
+// before anything is sent.
+function test_carrier_label_geliver_cod_in_another_currency_is_refused()
+{
+	carrier_label_geliver_test_stub(array());
+
+	$shipment = carrier_label_geliver_test_shipment();
+	$shipment['collect'] = 5000;
+	$shipment['currency'] = 'EUR';
+
+	$answer = pg_label_call('geliver', 'create', array($shipment, carrier_label_geliver_test_account()));
+	$sent = carrier_label_geliver_test_sent();
+	carrier_label_geliver_test_done();
+
+	pg_assert_false($answer['success']);
+	pg_assert_false($answer['unclear']);
+	pg_assert_contains('Turkish lira', $answer['error']);
+	pg_assert_contains('EUR', $answer['error']);
+	pg_assert_same(array(), $sent, 'nothing is sent');
+
+	pg_assert_same('', pg_label_geliver_collect_refusal(array('collect' => 5000, 'currency' => 'TRY')));
+	pg_assert_same('', pg_label_geliver_collect_refusal(array('collect' => 5000, 'currency' => '')));
+	pg_assert_same('', pg_label_geliver_collect_refusal(array('collect' => 0, 'currency' => 'EUR')), 'nothing to collect');
+}
+
+// No collect-on-delivery offer: no label is bought, and the reason says so.
+function test_carrier_label_geliver_cod_without_an_offer_buys_nothing()
+{
+	$none = json_decode(carrier_label_geliver_test_fixture('shipment_offers'), true);
+	$none['data']['offers']['cheapest'] = null;
+	$none['data']['offers']['list'] = array();
+
+	carrier_label_geliver_test_stub(array('POST /shipments' => array(array(200, json_encode($none)))));
+
+	$shipment = carrier_label_geliver_test_shipment();
+	$shipment['collect'] = 5000;
+
+	$answer = pg_label_call('geliver', 'create', array($shipment, carrier_label_geliver_test_account()));
+	$sent = carrier_label_geliver_test_sent();
+	carrier_label_geliver_test_done();
+
+	pg_assert_false($answer['success']);
+	pg_assert_contains('cash-on-delivery', $answer['error']);
+	pg_assert_false(in_array('POST /transactions', $sent, true), 'nothing is bought');
+}

@@ -189,7 +189,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         // pg_shipment_label_chosen_driver(); a return label ignores it.
         $chosen = ($match[1] === 'create' && is_scalar($_POST['label_driver'] ?? null)) ? (string) $_POST['label_driver'] : '';
         $result = pg_shipment_label_create((int) $match[2], USER_ID, $match[1] === 'return', $chosen);
-        $notice = lang(array('string' => 'The shipping label was created. Tracking number: {var:1}', 'vars' => array(h($result['number']))));
+        $notice = lang(array('string' => 'The shipping label was created. Tracking number: {var:1}', 'vars' => array(h($result['number']))))
+            . (!empty($result['collect_text']) ? ' ' . lang(array('string' => 'The carrier collects {var:1} on delivery.', 'vars' => array(h($result['collect_text'])))) : '');
     }
 
     if ($result['ok']) {

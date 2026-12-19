@@ -149,6 +149,32 @@ function test_shipment_label_shipment_shape()
 	pg_assert_same(array('length' => 10.0, 'width' => 10.0, 'height' => 10.0, 'weight' => 1.0), $empty['parcel'], 'floor values');
 }
 
+// What a label collects on delivery: a COD order's unpaid remainder, on
+// the order's first outbound label only. A return label, a second label of
+// the order, a paid order, an order on the ERP account and any order while
+// the event is off collect nothing.
+function test_shipment_label_collect()
+{
+	$cod = array('payment_method' => 'Offline Payment', 'erp_on_account' => 0, 'paid_at' => 0, 'total' => 15000, 'gift_card_short' => 0);
+
+	pg_assert_same(15000, pg_shipment_label_collect($cod, true, 0, false));
+	pg_assert_same(0, pg_shipment_label_collect($cod, true, 1, false), 'another active label of the order collects it');
+	pg_assert_same(0, pg_shipment_label_collect($cod, true, 0, true), 'a return label');
+	pg_assert_same(0, pg_shipment_label_collect($cod, false, 0, false), 'event off');
+	pg_assert_same(0, pg_shipment_label_collect(array('erp_on_account' => 1) + $cod, true, 0, false), 'on account');
+	pg_assert_same(0, pg_shipment_label_collect(array('paid_at' => 1765000000) + $cod, true, 0, false), 'marked paid');
+	pg_assert_same(0, pg_shipment_label_collect(array('payment_method' => 'Credit/Debit Card') + $cod, true, 0, false), 'card');
+	pg_assert_same(0, pg_shipment_label_shipment(array(), array(), array())['collect'], 'the shipment collects nothing until told');
+}
+
+// The label answer carries the amount collected in minor units, rounded.
+function test_shipment_label_answer_collect()
+{
+	pg_assert_same(0, pg_label_answer('create', array('success' => true))['collect']);
+	pg_assert_same(1000, pg_label_answer('create', array('success' => true, 'collect' => '999.6'))['collect']);
+	pg_assert_same(0, pg_label_answer('create', array('success' => true, 'collect' => -5))['collect']);
+}
+
 // An order kept in the currency it was charged in (orders.charged_currency,
 // a marketplace order abroad) has its line prices in that currency: the
 // customs value and the total are declared in it, not in the base one.

@@ -500,7 +500,72 @@ function pg_shipment_label_shipment($order, $ship_to, $items, $state_code = '', 
             : strtoupper($text($order, 'currency')),
         'service'      => '',
         'return'       => (bool) $return,
+        // Minor units the carrier collects on delivery, set by the caller
+        // (pg_shipment_label_collect()); 0 for none.
+        'collect'      => 0,
     );
+}
+
+/**
+ * What a label collects from the recipient on delivery, in minor units
+ * (pure): a cash-on-delivery order's unpaid remainder (pg_order_is_cod(),
+ * pg_order_cod_remainder()), on the order's first outbound label only. An
+ * order with another active outbound label has its money collected by that
+ * one; a return label collects nothing.
+ *
+ * @param array $order        payment_method, erp_on_account, paid_at, total,
+ *                            gift_card_short
+ * @param bool  $event_on     pg_cod_event_on()
+ * @param int   $other_labels the order's other active outbound labels
+ * @param bool  $return
+ * @return int
+ */
+function pg_shipment_label_collect($order, $event_on, $other_labels, $return)
+{
+    $order = is_array($order) ? $order : array();
+
+    if ($return || ((int) $other_labels > 0)
+        || !pg_order_is_cod(isset($order['payment_method']) ? $order['payment_method'] : '', isset($order['erp_on_account']) ? $order['erp_on_account'] : 0, $event_on)) {
+        return 0;
+    }
+
+    return pg_order_cod_remainder($order);
+}
+
+/**
+ * pg_shipment_label_collect() for an order's address, read from the
+ * database: the order's payment columns (each only where the schema has it)
+ * and its other active outbound labels.
+ *
+ * @param int  $order_id
+ * @param int  $ship_to_id
+ * @param bool $return
+ * @return int
+ */
+function pg_shipment_label_collect_for($order_id, $ship_to_id, $return)
+{
+    $event_on = pg_cod_event_on();
+
+    if ($return || !$event_on) {
+        return 0;
+    }
+
+    $columns = array('payment_method', 'total');
+
+    foreach (array('paid_at', 'erp_on_account', 'gift_card_short') as $column) {
+        if (pg_schema_has('orders', $column)) {
+            $columns[] = $column;
+        }
+    }
+
+    $order = db_item("SELECT " . implode(', ', $columns) . " FROM orders WHERE id = '" . (int) $order_id . "'");
+
+    $others = (int) db_value(
+        "SELECT COUNT(*) FROM shipment_labels
+        WHERE (order_id = '" . (int) $order_id . "') AND (ship_to_id <> '" . (int) $ship_to_id . "')
+            AND (state = 'active') AND (is_return = '0')");
+
+    return pg_shipment_label_collect($order ?: array(), $event_on, $others, false);
 }
 
 /**
@@ -995,6 +1060,7 @@ function pg_shipment_label_create_locked($ship_to_id, $user_id, $return = false,
 
     $shipment = pg_shipment_label_shipment($order, $ship_to, $items, $state_code, $return);
     $shipment['service'] = pg_shipment_label_method_service($ship_to, $driver);
+    $shipment['collect'] = pg_shipment_label_collect_for((int) $order['id'], (int) $ship_to['id'], $return);
 
     $result = pg_shipment_label_open($driver, $order, $ship_to, $shipment, $user_id, $return) + array('code' => '');
 
@@ -1042,11 +1108,13 @@ function pg_shipment_label_unclear_mark_due($result, $return)
  * @param bool   $return
  * @param int    $order_return_id the return request, 0 for the order screen
  * @return array ok, error, unclear (the service did not say), id (the label
- *               row), number, row, carrier (the service's carrier key, or '')
+ *               row), number, row, carrier (the service's carrier key, or ''),
+ *               collect (minor units collected on delivery, 0 for none),
+ *               collect_text (that amount written with its currency)
  */
 function pg_shipment_label_open($driver, $order, $ship_to, $shipment, $user_id, $return = false, $order_return_id = 0)
 {
-    $out = array('ok' => false, 'error' => '', 'unclear' => false, 'id' => 0, 'number' => '', 'row' => array(), 'carrier' => '');
+    $out = array('ok' => false, 'error' => '', 'unclear' => false, 'id' => 0, 'number' => '', 'row' => array(), 'carrier' => '', 'collect' => 0, 'collect_text' => '');
     $account = pg_label_account(pg_label_fields($driver), pg_label_settings($driver));
     $answer = pg_label_call($driver, 'create', array($shipment, $account));
     $driver_name = pg_label_driver($driver)['label'];
@@ -1105,6 +1173,9 @@ function pg_shipment_label_open($driver, $order, $ship_to, $shipment, $user_id, 
     $out['number'] = $row['number'];
     $out['row'] = $row;
     $out['carrier'] = isset($answer['carrier']) ? (string) $answer['carrier'] : '';
+    // What the carrier collects on delivery, written for the result line.
+    $out['collect'] = (int) $answer['collect'];
+    $out['collect_text'] = ($out['collect'] > 0) ? pg_order_money($order, $out['collect']) : '';
 
     if (pg_shipment_label_records_parcel($row)) {
         $recorded = pg_shipment_record($order['id'], $ship_to['id'], $answer['tracking_number'], pg_label_shipment_options($answer));

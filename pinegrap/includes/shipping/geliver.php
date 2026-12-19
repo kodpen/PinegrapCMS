@@ -26,6 +26,11 @@
  *                         instead of the account's one; '' for the account's
  *   return        bool    a return shipment: collected from the recipient
  *                         and delivered to the sender address
+ *   collect       int     minor units collected from the recipient on
+ *                         delivery (a cash-on-delivery order's remainder,
+ *                         pg_shipment_label_collect()); 0 or absent for none.
+ *                         Geliver collects in Turkish lira only and then
+ *                         brings cash-on-delivery offers only.
  *
  * The offer accepted is the one of the service asked for, else the cheapest.
  * $reference is Geliver's shipment id.
@@ -387,6 +392,7 @@ function pg_label_geliver_shipment_body($shipment, $account)
     }
 
     $currency = strtoupper($text($shipment, 'currency'));
+    $collect = pg_label_geliver_collect($shipment);
 
     $body = array(
         'test'                     => ($text($account, 'mode') !== 'live'),
@@ -399,12 +405,14 @@ function pg_label_geliver_shipment_body($shipment, $account)
         'massUnit'                 => 'kg',
         'items'                    => $items,
         'recipientAddress'         => array_filter($address, 'strlen'),
-        'productPaymentOnDelivery' => false,
+        // Collected on delivery: Geliver then offers only services that
+        // collect, and order.totalAmount is the amount collected.
+        'productPaymentOnDelivery' => ($collect > 0),
         'order'                    => array(
             'sourceCode'          => 'API',
             'orderNumber'         => $text($shipment, 'order_number'),
             // Geliver writes Turkish lira as TL.
-            'totalAmount'         => round(((int) $text($shipment, 'total')) / 100, 2),
+            'totalAmount'         => round((($collect > 0) ? $collect : (int) $text($shipment, 'total')) / 100, 2),
             'totalAmountCurrency' => (($currency === '') || ($currency === 'TRY')) ? 'TL' : $currency,
         ),
     );
@@ -414,6 +422,45 @@ function pg_label_geliver_shipment_body($shipment, $account)
     }
 
     return $body;
+}
+
+/**
+ * What a shipment has collected on delivery, in minor units: its collect
+ * field rounded, 0 for none. Pure.
+ *
+ * @param array $shipment
+ * @return int
+ */
+function pg_label_geliver_collect($shipment)
+{
+    $collect = (is_array($shipment) && isset($shipment['collect']) && is_numeric($shipment['collect'])) ? (float) $shipment['collect'] : 0.0;
+
+    return max(0, (int) round($collect));
+}
+
+/**
+ * Why a shipment cannot be collected on delivery through Geliver, '' when it
+ * can or collects nothing: Geliver collects Turkish lira only. Pure.
+ *
+ * @param array $shipment
+ * @return string
+ */
+function pg_label_geliver_collect_refusal($shipment)
+{
+    if (pg_label_geliver_collect($shipment) === 0) {
+        return '';
+    }
+
+    $currency = (is_array($shipment) && isset($shipment['currency']) && is_scalar($shipment['currency'])) ? strtoupper(trim((string) $shipment['currency'])) : '';
+
+    if (in_array($currency, array('', 'TRY', 'TL'), true)) {
+        return '';
+    }
+
+    return lang(array(
+        'string' => 'Geliver collects cash on delivery in Turkish lira only, and this order is in {var:1}. No label was created.',
+        'vars'   => array($currency),
+    ));
 }
 
 /**
@@ -710,6 +757,14 @@ function pg_label_geliver_create($shipment, $account)
         $service = '';
     }
 
+    // Refused before Geliver is asked: a shipment opened there stays unpaid.
+    $refusal = pg_label_geliver_collect_refusal($shipment);
+
+    if ($refusal !== '') {
+        return array('success' => false, 'error' => $refusal);
+    }
+
+    $collect = pg_label_geliver_collect($shipment);
     $read = pg_label_geliver_api('POST', '/shipments', $account, pg_label_geliver_shipment_body($shipment, $account));
 
     if (!$read['ok']) {
@@ -771,7 +826,9 @@ function pg_label_geliver_create($shipment, $account)
 
         return array(
             'success' => false,
-            'error'   => (($service !== '') ? lang('Geliver made no offer of the chosen service for this shipment.') : lang('Geliver made no offer for this shipment.')) . $reason,
+            'error'   => (($collect > 0)
+                ? lang('Geliver made no cash-on-delivery offer for this shipment, so no label was created.')
+                : (($service !== '') ? lang('Geliver made no offer of the chosen service for this shipment.') : lang('Geliver made no offer for this shipment.'))) . $reason,
             'log'     => array_merge($log, array('No offer was accepted; the shipment stays unpaid at Geliver.' . $reason)),
             'raw'     => $read['raw'],
         );
@@ -821,6 +878,7 @@ function pg_label_geliver_create($shipment, $account)
         'tracking_url'    => $text('trackingUrl'),
         'status'          => 'created',
         'barcode'         => $text('barcode'),
+        'collect'         => $collect,
         'log'             => $log,
         'raw'             => $accept['raw'],
     );

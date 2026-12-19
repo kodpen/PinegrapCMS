@@ -318,6 +318,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/whatsapp_messages.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/whatsapp_forms.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/support_forms.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/sms_codes.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/cash_on_delivery.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/mailchimp_key.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/address_autocomplete.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/place_map.php');
