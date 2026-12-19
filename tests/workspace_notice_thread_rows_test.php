@@ -156,3 +156,43 @@ function test_workspace_notice_reset_on_opening_stays_on_the_opened_row()
 	// The server reads only the opened place's own lines.
 	pg_assert_contains('channel_id = " . $channel_id . " AND read_at = 0', pg_test_function_source('ws_channel_notices_condition'));
 }
+
+// A discussion that gets no row of its own (concluded, so archived, or one
+// the reader is not in and may not join) is no place: its lines are not
+// counted on the parent's row either, where opening the parent never read
+// them and the count stood for good.
+function test_workspace_notice_apply_leaves_a_rowless_discussion_off_its_parent()
+{
+	$channels = workspace_notice_thread_rows_test_channels();
+	$found = array(
+		workspace_notice_thread_rows_test_found(21, 3, 100, 1, 900),
+		workspace_notice_thread_rows_test_found(22, 3, 100, 0),
+	);
+	$lines = array(3 => 1, 21 => 2, 22 => 4);
+	$threads = ws_notice_thread_rows($found, $channels, array(), false);
+	$places = ws_notice_places($lines, $channels, $threads, ws_notice_thread_parents($found, false));
+
+	pg_assert_same(array(3 => 1), $places['channels'], 'the parent counts only its own line');
+	pg_assert_same(array(), $places['threads']);
+	pg_assert_same(1, $places['sum'], 'nor does the menu\'s sum');
+
+	// Staff may join the one they are not in: it gets its row, and a parent
+	// is still known for it.
+	pg_assert_same(array(22 => 3), ws_notice_thread_parents($found, true));
+	pg_assert_contains('ws_notice_thread_parents($found,', pg_test_function_source('ws_notice_apply'));
+}
+
+// The menu's count for a page without the list follows the same rule: a
+// discussion's lines count only while it is open, and for one the reader is
+// not in, only for staff.
+function test_workspace_notice_count_leaves_a_rowless_discussion_out()
+{
+	$member = ws_notice_channel_count_sql(5, true, false);
+
+	pg_assert_contains('c.archived_at = 0', $member, 'not a concluded discussion');
+	pg_assert_contains("(c.kind <> 'thread' OR mt.user_id IS NOT NULL)", $member, 'only one the reader is in');
+	pg_assert_contains("LEFT JOIN ws_channel_members mt ON mt.channel_id = c.id AND mt.user_id = '5'", $member);
+	pg_assert_false(strpos(ws_notice_channel_count_sql(5, true, true), 'mt.user_id IS NOT NULL') !== false, 'staff may join any');
+	pg_assert_false(strpos(ws_notice_channel_count_sql(5, false, false), 'c.archived_at') !== false, 'no discussions, no such join');
+	pg_assert_contains('ws_notice_channel_count_sql(', pg_test_function_source('ws_notice_count'));
+}

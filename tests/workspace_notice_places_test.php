@@ -127,6 +127,10 @@ function test_workspace_notice_queries_are_bounded()
 
 	pg_assert_same(1, substr_count($count, 'db_value('), 'one count');
 	pg_assert_contains('static $cache', $count);
+	pg_assert_contains('ws_notice_channel_count_sql(', $count);
+
+	$count = pg_test_function_source('ws_notice_channel_count_sql');
+
 	pg_assert_contains("p.archived_at = 0 AND p.kind NOT IN ('thread', 'mailbox', 'direct', 'assistant')", $count, 'no archived channel, mailbox room, direct message or talk with an assistant');
 	pg_assert_contains("(p.kind = 'public' OR m.user_id IS NOT NULL)", $count, 'public, or the reader is a member');
 	pg_assert_contains('i.read_at = 0 AND i.channel_id > 0', $count, 'unread lines of a channel only');
