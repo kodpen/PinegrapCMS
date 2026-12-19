@@ -7,7 +7,7 @@ module: js_errors
 ## What did the hunt fix in the panel error reports?
 - Tokens joined by `_` or `-` (`sk_live_51H…`, a JWT's signature, a UUID, a session id) and `token=…` outside a query string survived the fold and reached Site Log and the problem report. `pg_js_error_fold_message()` folds them (`core/panel-js-errors.md`).
 - On a site served on a port (`localhost:8080`, a Docker dev site) every own script counted under the host name alone, `localhost`: `pg_js_error_source()` compared the script's host with HTTP_HOST, port included. Now without the port.
-- In a store full of 200 faults each seen twice, a new fault was dropped the moment it was counted and never shown. `pg_js_error_merge()` keeps the signature just counted.
+- In a store full of 200 faults each seen twice, a new fault was dropped the moment it was counted and never shown. `pg_js_error_merge()` keeps what `pg_js_error_pick()` keeps: the newest faults hold a fifth of the places, so a second new fault no longer drops the first, and the card and the problem report show them too (#16616).
 - Site Log or the problem report could read the file while a report rewrote it and show no errors: `pg_js_error_read()` takes a shared lock.
 - A message in three-byte letters (Chinese, Thai), which Chrome repeats at the top of the stack, made a body over 4 KB, and the collector's 413 lost it; the listener in `backend.src.js` cuts the stack, then the message.
 
