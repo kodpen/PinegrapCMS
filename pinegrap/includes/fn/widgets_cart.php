@@ -1360,10 +1360,10 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
         }
 
         // Build the items list — join products to get address_name + image_name
-        // for the per-row detail link. Detail URL preference:
+        // for the per-row detail link. Detail page preference:
         //   1) cfg.detail_page_id (designer-picked)
         //   2) the site's catalog detail page (pg_sw_catalog_detail_page_name)
-        //   3) bare /<address_name> only when the site has no detail page.
+        // Without either, or for a switched-off product, the row links to '#'.
         $detail_page_name = pg_sw_catalog_detail_page_name(isset($cfg['detail_page_id']) ? (int)$cfg['detail_page_id'] : 0);
         // SELECT also includes products.short_description + full_description
         // because Pinegrap installs typically use products.short_description
@@ -1385,6 +1385,7 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
             "SELECT oi.id AS item_id, oi.product_id, oi.product_name, oi.quantity, oi.price,
                     oi.added_by_offer,
                     p.address_name, p.image_name, p.shippable,
+                    p.enabled AS product_enabled,
                     p.short_description, p.full_description,
                     p.price AS product_orig_price,
                     p.form AS product_has_form,
@@ -1473,16 +1474,11 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
                 $image_url = !empty($r['image_name'])
                     ? $output_base . encode_url_path((string)$r['image_name'])
                     : '';
-                if (!empty($r['address_name'])) {
-                    if ($detail_page_name !== '') {
-                        // Path-style: /<detail_page_name>/<address_name>
-                        $detail_url = $output_base . encode_url_path($detail_page_name) . '/' . encode_url_path((string)$r['address_name']);
-                    } else {
-                        $detail_url = $output_base . encode_url_path((string)$r['address_name']);
-                    }
-                } else {
-                    $detail_url = '#';
-                }
+                // The product under the detail page; '#' for a switched-off
+                // product or a site without a detail page, where a bare
+                // /<address_name> answers 404.
+                $detail_url = pg_sw_order_item_url((string)$r['address_name'], !empty($r['product_enabled']), $detail_page_name, $output_base);
+                if ($detail_url === '') $detail_url = '#';
                 // Build with RAW `&` separators — get_token_query_string_field()
                 // returns `&amp;token=...` (already HTML-escaped) which would
                 // double-encode through the h() pass below, breaking the
@@ -3246,7 +3242,8 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
             "SELECT oi.id AS item_id, oi.product_id, oi.quantity, oi.price, oi.tax_total,
                     " . (pg_schema_has('order_items', 'tax_rate') ? "oi.tax_rate AS line_tax_rate, " : "") . "
                     oi.ship_to_id, p.name AS product_name, p.short_description, p.full_description,
-                    p.shippable, p.image_name, p.address_name, p.selection_type, p.gift_card,
+                    p.shippable, p.image_name, p.address_name, p.enabled AS product_enabled,
+                    p.selection_type, p.gift_card,
                     p.form, p.form_name, p.form_quantity_type,
                     p.inventory, p.inventory_quantity, p.backorder, p.out_of_stock_message,
                     oi.added_by_offer, oi.calendar_event_id, oi.recurrence_number,
