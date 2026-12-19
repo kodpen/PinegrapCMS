@@ -5,7 +5,9 @@ description: Bug hunt of a support box's incoming mail rules (mail_rules.php and
 
 ## What did the hunt fix?
 - A rule typed with Caps Lock on a Turkish keyboard ("İNFO@SHOP.TEST", "ŞİRKET.COM.TR") was kept as i + U+0307 and never fitted the sender. `ws_mail_rule_address_fold()` folds it to i on the kept value and on the sender; rules already kept heal when read.
-- A domain rule took a pasted link or a port ("https://shop.test/", "shop.test:25"), was drawn as "@https://shop.test/" and never fired. `ws_mail_rule_host_ok()` refuses what is no host name (also the domain of an address rule).
+- A domain rule took a pasted link or a port ("https://shop.test/", "shop.test:25"), was drawn as "@https://shop.test/" and never fired. Add rule refuses what is no host name (`ws_mail_rule_host_ok()`, also the domain of an address rule): each label is letters, digits, `_` and `-`, or one intl's `idn_to_ascii()` encodes with STD3, non-transitional and the joiner check (#16777).
+- That check first took only letters, marks and digits, so a Persian domain with ZERO WIDTH NON-JOINER (xn--mgbn2ecje63gr19l.ir) and a symbol label (a@xn--i-7iq.com) were refused in both spellings, and rules already kept for them vanished from the card on read (#16810). The IDNA test now lets them through; without intl an xn-- value is ASCII and passes.
+- A kept rule is read with `ws_mail_rule_value(…, true)`: the host check does not drop it, so a value kept before a stricter check stays as it was (deletable on the card) instead of being lost at the next Add rule or Delete (#16810).
 - A rule typed "müşteri.com" never fitted a sender at xn--mteri-kva70e.com, nor the other way round. `xn--` labels are read back to letters on both sides (intl's `idn_to_utf8()`; without intl both stay as written).
 - Tests: `tests/workspace_mail_rules_hunt_test.php`.
 

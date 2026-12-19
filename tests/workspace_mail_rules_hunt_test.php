@@ -61,10 +61,10 @@ function test_workspace_mail_rules_hunt_subject_unicode_spaces()
 function test_workspace_mail_rules_hunt_domain_not_a_host_refused()
 {
 	foreach (array('https://shop.test', 'shop.test/', 'shop.test:25', 'shop.test?x', 'shop.test#a', 'sh!op.test', "shop.test\u{00A0}") as $typed) {
-		pg_assert_same(null, workspace_mail_rules_hunt_rule('domain', $typed), $typed);
+		pg_assert_same('', ws_mail_rule_value('domain', $typed), $typed);
 	}
 
-	pg_assert_same(null, workspace_mail_rules_hunt_rule('address', 'ali@shop.test/'));
+	pg_assert_same('', ws_mail_rule_value('address', 'ali@shop.test/'));
 	pg_assert_same('mail.shop-1.test', workspace_mail_rules_hunt_rule('domain', '@Mail.Shop-1.TEST.')['value']);
 	pg_assert_same('müşteri.com.tr', workspace_mail_rules_hunt_rule('domain', 'MÜŞTERİ.com.tr')['value']);
 	pg_assert_same("o'brien+x@shop.test", workspace_mail_rules_hunt_rule('address', "O'Brien+x@shop.test")['value']);
@@ -92,4 +92,41 @@ function test_workspace_mail_rules_hunt_idn_either_spelling()
 
 	// A label that is not valid punycode stays as it is.
 	pg_assert_same('xn--zz.test', workspace_mail_rules_hunt_rule('domain', 'xn--zz.test')['value']);
+}
+
+// A valid international domain whose letters fall outside letters, marks
+// and digits: a Persian label with ZERO WIDTH NON-JOINER, a symbol label.
+// Both were refused in either spelling once the host check read them back.
+function test_workspace_mail_rules_hunt_idn_zwnj_and_symbol_labels()
+{
+	pg_assert_true(ws_mail_rule_value('domain', 'xn--mgbn2ecje63gr19l.ir') !== '', 'a ZWNJ domain in its ASCII form');
+	pg_assert_true(ws_mail_rule_value('address', 'a@xn--i-7iq.com') !== '', 'a symbol label in its ASCII form');
+
+	if (function_exists('idn_to_utf8') && defined('INTL_IDNA_VARIANT_UTS46')) {
+		$letters = idn_to_utf8('xn--mgbn2ecje63gr19l', 0, INTL_IDNA_VARIANT_UTS46) . '.ir';
+		pg_assert_contains("\u{200C}", $letters, 'the label holds a ZWNJ');
+		pg_assert_same($letters, ws_mail_rule_value('domain', $letters), 'the ZWNJ domain typed in letters');
+		pg_assert_same($letters, ws_mail_rule_value('domain', 'xn--mgbn2ecje63gr19l.ir'), 'read back to its letters');
+		pg_assert_same('ab12cd34', ws_mail_rule_match(array(workspace_mail_rules_hunt_rule('domain', $letters)), 'ali@xn--mgbn2ecje63gr19l.ir', '')['id'] ?? '');
+		pg_assert_same("a@i\u{2764}.com", ws_mail_rule_value('address', 'a@xn--i-7iq.com'));
+		// A lone ZWNJ between Latin letters is not valid IDNA (CONTEXTJ).
+		pg_assert_same('', ws_mail_rule_value('domain', "a\u{200C}b.test"));
+	}
+
+	foreach (array('https://shop.test/', 'shop.test/', 'shop.test:25') as $typed) {
+		pg_assert_same('', ws_mail_rule_value('domain', $typed), $typed);
+	}
+}
+
+// A kept rule is cleaned again on every read: a stricter host check must
+// not make it vanish from the card and from the next write.
+function test_workspace_mail_rules_hunt_kept_rule_survives_clean()
+{
+	pg_assert_true(workspace_mail_rules_hunt_rule('domain', 'xn--mgbn2ecje63gr19l.ir') !== null, 'a kept ZWNJ domain');
+	pg_assert_true(workspace_mail_rules_hunt_rule('address', 'a@xn--i-7iq.com') !== null, 'a kept symbol label');
+	pg_assert_same('xn--zz.test', workspace_mail_rules_hunt_rule('domain', 'xn--zz.test')['value']);
+
+	// A value Add rule refuses now but that was kept before stays as it was.
+	pg_assert_same('shop.test:25', workspace_mail_rules_hunt_rule('domain', 'shop.test:25')['value'] ?? '');
+	pg_assert_same(null, workspace_mail_rules_hunt_rule('domain', 'shop'), 'still no domain at all');
 }
