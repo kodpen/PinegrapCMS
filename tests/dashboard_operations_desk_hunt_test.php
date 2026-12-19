@@ -133,7 +133,7 @@ function dashboard_operations_desk_hunt_test_paid_samples()
 	return array(
 		1 => array('Offline Payment', 0),
 		2 => array('Offline Payment', 1765000000),
-		3 => array('cod', 0),
+		3 => array('PayTR', 0),
 		4 => array('Credit/Debit Card', 1765000000),
 		5 => array('PayPal Checkout', 0),
 		6 => array('', 0),
@@ -141,8 +141,10 @@ function dashboard_operations_desk_hunt_test_paid_samples()
 }
 
 // An unpaid bank transfer is not waiting to ship; the same order paid is.
-// Cash on delivery, a card, a PayPal payment still pending and an order with
-// no payment method count as before.
+// A card (PayTR, Credit/Debit Card), a PayPal payment still pending and an
+// order with no payment method count as before. Cash on delivery is an
+// Offline Payment order with nothing on the row to tell it apart, so it
+// waits for its payment as a bank transfer does.
 function test_dashboard_ops_shipping_leaves_out_an_unpaid_bank_transfer()
 {
 	$kept = dashboard_operations_desk_hunt_test_paid_kept(dashboard_operations_desk_hunt_test_paid_samples());
@@ -188,7 +190,7 @@ function test_dashboard_ops_shipping_more_link_follows_the_paid_set()
 	$orders = array(
 		1 => array('Offline Payment', 0),
 		2 => array('Offline Payment', 1765000000),
-		3 => array('cod', 0),
+		3 => array('PayTR', 0),
 		4 => array('Credit/Debit Card', 1765000000),
 	);
 	$kept = dashboard_operations_desk_hunt_test_paid_kept($orders);

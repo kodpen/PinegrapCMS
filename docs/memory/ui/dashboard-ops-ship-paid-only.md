@@ -15,7 +15,8 @@ description: The Operations Desk's To ship lane leaves out an unpaid bank transf
 - Test: `tests/dashboard_operations_desk_hunt_test.php` runs the condition on an in-memory SQLite table.
 
 ## What stays as before?
-- Cash on delivery, a card, a PayPal Checkout or Stripe payment still pending, a gift-card short: they count as waiting to ship. The decision named bank transfers only.
+- A card, a PayPal Checkout or Stripe payment still pending, a gift-card short: they count as waiting to ship. The decision named bank transfers only.
+- Cash on delivery has no method of its own: it is an `Offline Payment` order with the SMS COD code (#2670), no mark on the row, so it waits here too until marked paid. Applied as written (decision message 4318); a real COD method would be kept in by its own value in `pg_dashboard_ops_shipping_paid_sql()`. No mark or column is added.
 - The orders list's To ship pill (`pg_order_list_quick_sql()`) leaves out every order awaiting payment, those included; the unshipped filter behind "All Orders" still lists an unpaid transfer, so that list can hold more than the lane counts.
 
 Related: docs/memory/ui/dashboard-operations-desk-hunt.md, docs/memory/ui/dashboard-v2-shop-cards.md, docs/memory/ui/dashboard-v2-queue-card.md
