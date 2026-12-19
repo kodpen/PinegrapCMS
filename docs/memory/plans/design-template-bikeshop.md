@@ -5,14 +5,16 @@ description: Plan: the Bike Shop design template (pinegrap-bikeshop): bikes and 
 
 ## What is it?
 - `pinegrap-bikeshop`, a bicycle shop with a repair workshop: home, Workshop, Bike Fit, Sizes, Group Rides by date, Bikes and Parts (catalog and shop), service and fit requests, about, News (blog), contact, sign-in, staff area.
-- File layout like Zoo and Ski Resort (main file plus folder `pinegrap-bikeshop/`, one file per step, `$…_part`; [[design-template-museum]]); never their look.
-- Installer order 147 (up to 133 shipped or in assembly PRs, 145 Planetarium).
+- File layout: [[design-template-skeleton]] (main file plus folder `pinegrap-bikeshop/`).
+- Installer order 147.
 
-## What makes it unlike the shipped templates?
-- Composition: the home opens as a workbench, not a slogan: a split first screen with the workshop's load this week (`bikeshop-workshop`) on one side and the newest bikes on the other, then the next group ride (`bikeshop-rides`), the fit band (`bikeshop-fit`), a parts strip by category and the news. No figures row, testimonials, ask band or FAQ accordion on the home.
+## Brief ([[design-template-brief]])
+- First screen: a workbench, not a slogan: split, the workshop's load this week (`bikeshop-workshop`) on one side, the newest bikes on the other.
+- Home, in order: the next group ride (`bikeshop-rides`), the fit band (`bikeshop-fit`), a parts strip by category and the news. No figures row, testimonials, ask band or FAQ accordion on the home.
 - Signature pages: Workshop (the board, prices in `services-price-list`, the request one click away), Sizes, Bike Fit (packages in `pricing-tiers`), Group Rides (the week, then the calendar).
 - Motion: jobs, rides and fit points rise on view, the fit photo fades in; nothing moves by itself (`props._fx` only).
 - Type: Saira Condensed headings, Schibsted Grotesk body; no other template uses either.
+- Unlike: Car Dealership opens on a showroom panel and a stock finder; here the workshop's week comes first.
 
 ## Design
 - What it reuses, what it does not build, the look and the Turkish words: [[design-template-bikeshop-design]].
@@ -39,7 +41,7 @@ description: Plan: the Bike Shop design template (pinegrap-bikeshop): bikes and 
 - 10: assembly: `pinegrap-bikeshop.php` (order 147, search sections, look, fonts, `pbs-` rules, folders), assembly test, the shared test lists, `designer/design-template-bikeshop.md`; the PR body names the `[NEW]` line; this plan and its design file are deleted.
 
 ## Where to start?
-- The lowest step not marked done. Layout models: `pinegrap-skiresort/`; `pinegrap-restaurant/` for dated events. Lists: `?job=` `$job_kinds`, `?bike=` `$bike_kinds`, `?fit=` `$fit_kinds`, `?pace=` `$pace_titles`. Never `?view=` ([[design-template-hotel]]).
+- Steps 9 and 10 are TG5 of `plans/template-guards.md`: no other template's folder is opened. Lists: `?job=` `$job_kinds`, `?bike=` `$bike_kinds`, `?fit=` `$fit_kinds`, `?pace=` `$pace_titles`. Never `?view=` ([[design-template-hotel]]).
 - Steps 4-6 place the `bikeshop-` blocks ([[designer-blocks-bikeshop]]); their rules come through `pg_designer_block_css()`.
 
 ## Open questions
