@@ -1076,6 +1076,25 @@ function erp_receipt_is_cancelled($cash_id)
 }
 
 /**
+ * The refusal for a receipt or payment that already has its reversal, in
+ * the movement's own words; '' while it is live. The screen and
+ * POST /erp/receipts/{id}/cancel both answer with it.
+ *
+ * @param array $receipt A row with direction and reversal_id.
+ * @return string
+ */
+function erp_receipt_cancelled_refusal(array $receipt)
+{
+    if ((int) ($receipt['reversal_id'] ?? 0) <= 0) {
+        return '';
+    }
+
+    return ((string) ($receipt['direction'] ?? '') === 'out')
+        ? lang('That payment has already been cancelled.')
+        : lang('That receipt has already been cancelled.');
+}
+
+/**
  * What erp_receipt_cancel() refuses before it writes anything, so a
  * rehearsal meets the same refusals: a receipt that exists and is not
  * cancelled, not a cheque's movement, outside a locked period, a reason,
@@ -1097,12 +1116,8 @@ function erp_receipt_cancel_check($cash_id, $reason)
         return $refuse(lang('The receipt could not be found.'));
     }
 
-    // In the movement's own words: the API's cancel of a payment answered
-    // that the receipt had been cancelled.
-    if ((int) $receipt['reversal_id'] > 0) {
-        return $refuse(((string) $receipt['direction'] === 'out')
-            ? lang('That payment has already been cancelled.')
-            : lang('That receipt has already been cancelled.'));
+    if (($refusal = erp_receipt_cancelled_refusal($receipt)) !== '') {
+        return $refuse($refusal);
     }
 
     // A cheque's or note's movement changes with the cheque

@@ -6,7 +6,9 @@ description: Bug hunt of Record a Receipt / Record a Payment and the receipt scr
 ## What was fixed?
 - With foreign currency on, a till with no currency stored (made before the feature) took a receipt or payment in any currency, and its balance added dollars to liras. `erp_post_receipt_check()` skipped a blank till.
 - Now `erp_receipt_till_currency_refusal($stored, $currency, $base)` (`includes/erp/cash.php`) reads a blank till as the store's currency, as a transfer does (`erp-transfer-blank-till-currency.md`), and refuses money in another one with "That till or bank account is kept in {var:1}, so it cannot take a movement in {var:2}." The screen, the API and the bank statement line all pass through it.
-- A payment closing a purchase invoice of another currency was told "record the receipt in that currency"; `erp_receipt_invoice_refusal()` now says "payment" for money out. A second cancel of a payment through the API (`erp_receipt_cancel_check()`) answered "That receipt has already been cancelled."; it now says payment.
+- A payment closing a purchase invoice of another currency was told "record the receipt in that currency"; `erp_receipt_invoice_refusal()` now says "payment" for money out.
+- A second cancel of a payment answered "That receipt has already been cancelled." Now `erp_receipt_cancelled_refusal($receipt)` (`includes/erp/cash.php`) gives the sentence in the movement's own words, and both `erp_receipt_cancel_check()` and `erp_api_receipts_cancel()` ask it.
+- The API kept its own receipt-only copy of that check until issue #16603 was fixed; it answers 422 `validation_failed` on `id`, before the cheque and reason checks.
 - The receipt screen's Remove (an allocation) printed its refusal unescaped; a failed write returns the database's error text. It goes through `h()` as the cancel and allocate refusals do.
 - Test: `tests/erp_receipts_hunt_test.php`.
 

@@ -1482,8 +1482,10 @@ function erp_api_receipts_cancel($params)
 
     $row = erp_api_receipt_row((int) $params['id']);
 
-    if ((int) ($row['reversal_id'] ?? 0) > 0) {
-        api_fail_validation(lang('That receipt has already been cancelled.'), 'id');
+    // Asked before the cheque and reason checks, so a second cancel says so
+    // whatever else it sends.
+    if (($refusal = erp_receipt_cancelled_refusal($row)) !== '') {
+        api_fail_validation($refusal, 'id');
     }
 
     // A cheque's or note's movement is changed by the cheque's steps
