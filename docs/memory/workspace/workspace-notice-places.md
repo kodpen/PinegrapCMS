@@ -19,7 +19,7 @@ description: Where a Workspace notification counts in the main menu's Workspace 
 ## What is not counted?
 - `ws_notice_tool_kinds()` gives `''` (bell alone) to every `mail_*` kind, `scheduled_message` and any other channel-less kind with no tool: not in the list, not in the menu's count. A kind `ws_notify()` writes and the map lacks fails `tests/workspace_notice_places_test.php`.
 - A channel line whose channel is archived, a mailbox room, or private without the reader (the rule of `ws_channels_for()`).
-- A line of a discussion with no row: concluded, or not joined and not staff (`ws_notice_thread_parents()`); before #PRNUM it stuck on its parent's row (`notice-places-hunt.md`).
+- A line of a discussion with no row: concluded, or not joined and not staff (`ws_notice_thread_parents()`); before #16803 it stuck on its parent's row (`notice-places-hunt.md`).
 
 ## Which functions place them?
 - `includes/workspace/notice_places.php` (loaded by `bootstrap.php`; the menu's slot 23 loads it alone, so the kinds live there, not in `notify.php`). `ws_notice_places()` is pure: `channels`, `threads`, `tools` and `sum`, only what was placed.
