@@ -557,6 +557,8 @@
         drop(s, s.pages);
         s.pages = [];
         s.queue = [];
+        // The refused files' rows belong to the start that is left.
+        s.bad = [];
 
         if (s.busy) {
             if (s.busy.sent) {

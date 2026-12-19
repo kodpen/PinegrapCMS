@@ -233,3 +233,23 @@ function test_canva_hunt_palette_transparency()
 	pg_assert_same('#2563eb', $colors[0]['hex'], 'the blue');
 	pg_assert_same(1.0, (float) $colors[0]['w'], 'the whole of what can be seen');
 }
+
+// Cancel or the window's close leaves the start: its refused files' red
+// rows go with its pages. Before, they stood in the pane when the window
+// was opened again, naming files of the start that had been left.
+function test_canva_hunt_leave_clears_the_rows()
+{
+	$r = pg_canva_hunt_node(
+		"fire(el.drop, ev('drop', { dataTransfer: files(['deck.pdf']) }));\n"
+		. "var before = el.rows.innerHTML;\n"
+		. "hidden.forEach(function (fn) { fn(); });\n"
+		. "c.show(pane, win);\n"
+		. "out({ before: before, after: el.rows.innerHTML });"
+	);
+	if ($r === null) {
+		return;
+	}
+	pg_assert_contains('deck.pdf is a PDF.', $r['before'], 'the refusal is shown');
+	pg_assert_same('', $r['after'], 'the window opened again shows no row of the start it left');
+}
+
