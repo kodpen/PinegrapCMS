@@ -341,3 +341,16 @@ function test_gsc_top_lists_keep_every_spelling_apart()
 	pg_assert_same(true, pg_gsc_row_key('query', '', 'ödev') !== pg_gsc_row_key('query', '', 'odev'), 'the keys tell the spellings apart');
 	pg_assert_same(true, pg_gsc_row_key('page', 'https://example.com/Page', '') !== pg_gsc_row_key('page', 'https://example.com/page', ''), 'and the cases of an address');
 }
+
+// Two searches with the same clicks and impressions came back in whatever
+// order MySQL read them, so the dashboard card's top three and the Search
+// Console screen's first rows could name different searches for the same
+// days; the row key settles every tie.
+function test_gsc_top_lists_settle_ties()
+{
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/search_console.php');
+	$start = strpos($source, 'function pg_gsc_top(');
+	$body = substr($source, $start, 2000);
+
+	pg_assert_true(strpos($body, 'ORDER BY clicks DESC, impressions DESC, name ASC, row_key ASC') !== false, 'ties ordered by name, then the row key');
+}
