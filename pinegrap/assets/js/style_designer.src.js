@@ -73694,12 +73694,12 @@ const StyleDesigner = (function () {
         (function reId(nd) { nd._id = gid(); if (Array.isArray(nd.children)) nd.children.forEach(reId); })(shell);
         return root;
     }
-    // The widget's settings: the collection, and the filters, order and cap
-    // the proposal read from the request.
+    // The widget's settings: the collection, the filters, order and cap the
+    // proposal read from the request, and the detail page a record link opens.
     function _swBoundListConfig(pageId, extra) {
         var cfg = _swTypeDefaults({}, 'form_list_view');
         cfg.custom_form_page_id = pageId;
-        ['filters', 'order_by_field', 'order_by_direction', 'max_results'].forEach(function (k) {
+        ['filters', 'order_by_field', 'order_by_direction', 'max_results', 'detail_page_id'].forEach(function (k) {
             if (extra && extra[k] !== undefined) cfg[k] = extra[k];
         });
         return cfg;

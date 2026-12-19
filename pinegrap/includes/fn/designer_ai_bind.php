@@ -58,9 +58,23 @@ function pg_design_ai_bind_unfilterable()
 }
 
 /**
+ * The record's own fields a form list orders by: those it reads from the
+ * record, and the counters kept per detail page (pg_sw_form_order_counters()).
+ * Any other own field gives no order and the list keeps the date's.
+ *
+ * @return array read, counted
+ */
+function pg_design_ai_bind_orderable()
+{
+    return array('read' => array('submitted_date_and_time', 'submitted_form_id'),
+        'counted' => array('number_of_views', 'number_of_comments', 'newest_activity_date_and_time'));
+}
+
+/**
  * The site's collections a list may be bound to, each with its fields, and
  * the record's own fields every collection has: page_id, name, fields
- * (name, label, kind). Read once a request; a test sets them.
+ * (name, label, kind), detail (the pages that show one record of it:
+ * page_id, name). Read once a request; a test sets them.
  *
  * @param array|null $set
  * @return array collections, standard (name => label)
@@ -90,7 +104,8 @@ function pg_design_ai_bind_catalog($set = null)
                 'kind' => ((string) $f['kind'] !== '') ? (string) $f['kind'] : (string) $f['type']);
         }
 
-        $collections[] = array('page_id' => (int) $row['page_id'], 'name' => (string) $row['name'], 'fields' => $fields, 'items' => (int) $row['items']);
+        $collections[] = array('page_id' => (int) $row['page_id'], 'name' => (string) $row['name'], 'fields' => $fields, 'items' => (int) $row['items'],
+            'detail' => pg_design_ai_bind_detail_pages((int) $row['page_id']));
     }
 
     $standard = array();
@@ -100,6 +115,44 @@ function pg_design_ai_bind_catalog($set = null)
     }
 
     return $catalog = array('collections' => $collections, 'standard' => $standard);
+}
+
+/**
+ * The pages that show one record of a collection, as a list's Detail page
+ * may name them (pg_sw_list_detail_target()): a page with a form item view
+ * widget of it, then a classic form item view page of it.
+ *
+ * @param int $page_id the collection's page
+ * @return array of page_id, name
+ */
+function pg_design_ai_bind_detail_pages($page_id)
+{
+    $page_id = (int) $page_id;
+    $out = array();
+    $name = function ($p) {
+        return ((string) ($p['page_title'] ?? '') !== '') ? (string) $p['page_title'] : (string) $p['page_name'];
+    };
+
+    foreach (pg_sw_widget_pages('form_item_view', function ($cfg) use ($page_id) { return pg_sw_form_widget_form_page_id($cfg) === $page_id; }) as $p) {
+        $out[(int) $p['page_id']] = array('page_id' => (int) $p['page_id'], 'name' => $name($p));
+    }
+
+    $classic = db_items(
+        "SELECT page.page_id, page.page_name, page.page_title
+            FROM page
+            INNER JOIN form_item_view_pages ON form_item_view_pages.page_id = page.page_id
+                AND form_item_view_pages.collection = 'a'
+                AND form_item_view_pages.custom_form_page_id = '" . $page_id . "'
+            WHERE 1 = 1" . pg_designer_not_binned_sql('page.page_folder') . "
+            ORDER BY page.page_title ASC, page.page_name ASC");
+
+    foreach ((array) $classic as $p) {
+        if (!isset($out[(int) $p['page_id']])) {
+            $out[(int) $p['page_id']] = array('page_id' => (int) $p['page_id'], 'name' => $name($p));
+        }
+    }
+
+    return array_values($out);
 }
 
 /**
@@ -341,6 +394,7 @@ function pg_design_ai_bind_list_op($tree, $index, $op, $catalog)
     $item_path = $index[$item_id];
     $bindings = array();
     $shown = array();
+    $links = false;
 
     foreach ($fields as $el => $want) {
         $el = (string) $el;
@@ -375,6 +429,7 @@ function pg_design_ai_bind_list_op($tree, $index, $op, $catalog)
         }
 
         $bindings[$el][$as] = $field['name'];
+        $links = $links || ($field['own'] && ($field['name'] === 'form_item_view'));
         $shown[] = array('node' => $el, 'name' => pg_design_ai_bind_node_name($node), 'as' => $as, 'field' => $field['label']);
     }
 
@@ -431,6 +486,10 @@ function pg_design_ai_bind_list_op($tree, $index, $op, $catalog)
     }
 
     $order = null;
+    // The page a record link opens, and where the counters are kept.
+    $detail = (isset($collection['detail']) && is_array($collection['detail']) && !empty($collection['detail'])) ? $collection['detail'][0] : null;
+    $orderable = pg_design_ai_bind_orderable();
+    $counted = false;
 
     if (isset($op['order']) && ($op['order'] !== '') && ($op['order'] !== array())) {
         $want = is_array($op['order']) ? ($op['order']['field'] ?? null) : $op['order'];
@@ -438,6 +497,16 @@ function pg_design_ai_bind_list_op($tree, $index, $op, $catalog)
 
         if (!$field) {
             return $fail('order: {"field":"…","direction":"asc"|"desc"}, the field one of ' . $field_names . ', or a record\'s own.');
+        }
+
+        if ($field['own'] && !in_array($field['name'], array_merge($orderable['read'], $orderable['counted']), true)) {
+            return $fail('order: a list cannot be ordered by ' . $field['name'] . '; order by a field of the collection, ' . implode(', ', array_merge($orderable['read'], $orderable['counted'])) . '.');
+        }
+
+        $counted = $field['own'] && in_array($field['name'], $orderable['counted'], true);
+
+        if ($counted && !$detail) {
+            return $fail('order: ' . $field['name'] . ' is counted on a detail page, and no page shows the records of ' . $collection['name'] . '; order by a field of the collection or submitted_date_and_time.');
         }
 
         $direction = strtoupper(trim(is_array($op['order']) && is_scalar($op['order']['direction'] ?? null) ? (string) $op['order']['direction'] : 'desc'));
@@ -463,8 +532,17 @@ function pg_design_ai_bind_list_op($tree, $index, $op, $catalog)
         $cfg['max_results'] = $max;
     }
 
+    if (($links || $counted) && $detail) {
+        $cfg['detail_page_id'] = (int) $detail['page_id'];
+    }
+
     $others = count($items) - 1;
     $bound = array('collection' => $collection['name'], 'fields' => $shown, 'filters' => $filter_lines, 'order' => $order, 'max' => $max, 'others' => $others);
+
+    // The card says which page a record link opens, or that it opens none.
+    if ($links) {
+        $bound['detail'] = $detail ? (string) $detail['name'] : '';
+    }
     $place = array('kind' => 'list', 'id' => (string) $collection['page_id'], 'name' => $collection['name'], 'node' => $id, 'item' => $item_id,
         'collection' => (int) $collection['page_id'], 'bindings' => $bindings, 'cfg' => (object) $cfg);
     $line = 'bind_list: ' . $id . ' to "' . pg_design_ai_cut($collection['name']) . '", ' . count($shown) . ' ' . ((count($shown) === 1) ? 'element' : 'elements') . ' bound'
@@ -546,6 +624,12 @@ function pg_design_ai_bind_present($bound)
             $out[] = array('line' => ((int) $one['others'] === 1)
                 ? lang('The 1 other item gives way to the records.')
                 : lang(array('string' => 'The {var:1} other items give way to the records.', 'vars' => array((int) $one['others']))));
+        }
+
+        if (isset($one['detail'])) {
+            $out[] = array('line' => ((string) $one['detail'] !== '')
+                ? lang(array('string' => 'Links open the record on the page “{var:1}”', 'vars' => array((string) $one['detail'])))
+                : lang('No page shows these records yet: the links open nothing until a detail page is chosen in the list\'s settings.'));
         }
     }
 
