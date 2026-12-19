@@ -313,6 +313,22 @@ function pg_variant_set_fit_sentence($fit, $value = 'db_value')
 }
 
 /**
+ * A product that does not fit a set, by name, with the product screen's
+ * sentence: "Name: sentence". Plain text.
+ *
+ * @param int      $product_id
+ * @param array    $fit    pg_variant_set_member_fit() answer, not empty
+ * @param callable $value  db_value, or api_value inside the API
+ * @return string
+ */
+function pg_variant_set_member_sentence($product_id, $fit, $value = 'db_value')
+{
+    $name = call_user_func($value, "SELECT name FROM products WHERE id = '" . (int) $product_id . "'");
+
+    return lang(array('string' => '{var:1}: {var:2}', 'vars' => array((string) $name, pg_variant_set_fit_sentence($fit, $value))));
+}
+
+/**
  * Whether a group save holds its members against each other: the group is
  * a variant set after the save and either it turned into one in this save or
  * its members changed. A set whose members did not change is not checked,
@@ -409,9 +425,7 @@ function pg_variant_set_switch_sentence($problems, $value = 'db_value')
     $lines = array();
 
     foreach (array_slice($problems, 0, 5) as $problem) {
-        $name = call_user_func($value, "SELECT name FROM products WHERE id = '" . (int) $problem['product_id'] . "'");
-
-        $lines[] = lang(array('string' => '{var:1}: {var:2}', 'vars' => array((string) $name, pg_variant_set_fit_sentence($problem['fit'], $value))));
+        $lines[] = pg_variant_set_member_sentence($problem['product_id'], $problem['fit'], $value);
     }
 
     $sentence = lang('This product group cannot be a variant set while its products do not fit together.') . ' ' . implode(' ', $lines);

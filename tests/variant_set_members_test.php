@@ -228,3 +228,16 @@ function test_variant_set_product_screen_options_after_the_save()
 	pg_assert_same(array(), pg_pb_variant_set_options_after($stored, array(array('attributes' => array())), false), 'a posted row with no options clears them');
 }
 
+// POST /product-groups/{id}/products refuses a list of products: the answer
+// names the product of the list that does not fit, as the group screens do.
+function test_variant_set_member_sentence_names_the_product()
+{
+	$names = function ($sql) {
+		return (strpos($sql, "'202'") !== false) ? 'Tee Red-M' : 'Tee Red-S';
+	};
+
+	$sentence = pg_variant_set_member_sentence(202, array('clash' => 201), $names);
+
+	pg_assert_same(0, strpos($sentence, 'Tee Red-M: '), 'starts with the product added');
+	pg_assert_true(strpos($sentence, 'Tee Red-S') !== false, 'names the member holding the combination');
+}
