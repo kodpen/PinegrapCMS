@@ -191,3 +191,28 @@ function test_vitals_route_is_declared()
 	pg_assert_same('visitors:read', $route['scope']);
 	pg_assert_same('VitalsReport', $route['returns']);
 }
+
+// A page measured once: its p75 is that one figure, not a spread over its
+// bucket (2000 ms read 1875, 6000 ms read 6773).
+function test_vitals_p75_of_one_sample_is_that_sample()
+{
+	foreach (array(array('lcp', 2000), array('lcp', 3000), array('lcp', 6000), array('inp', 120), array('cls', 50), array('cls', 400)) as $case) {
+		list($estimate, $true) = vitals_figures_test_estimate($case[0], array($case[1]));
+		pg_assert_same($true, $estimate, $case[0] . ' ' . $case[1]);
+	}
+}
+
+// One poor view among more than twenty thousand is not "100% good" and its
+// poor share is not 0.
+function test_vitals_figures_shares_never_round_onto_all_or_none()
+{
+	$figures = pg_vitals_figures(array(
+		'views' => 30000,
+		'lcp_sum' => 29999 * 1000 + 5000, 'lcp_good' => 29999, 'lcp_needs' => 0, 'lcp_poor' => 1,
+	));
+
+	pg_assert_true($figures['lcp']['good_share'] < 1, 'good share below 1, got ' . $figures['lcp']['good_share']);
+	pg_assert_true($figures['lcp']['poor_share'] > 0, 'poor share above 0, got ' . $figures['lcp']['poor_share']);
+	pg_assert_same(0.0, $figures['lcp']['needs_share'], 'no needs-work sample is still 0');
+	pg_assert_same('99%', strip_tags(pg_visitor_insight_percent($figures['lcp']['good_share'])));
+}

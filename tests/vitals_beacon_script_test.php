@@ -125,3 +125,29 @@ function test_vitals_script_counts_a_prerendered_page_from_its_activation()
 
 	pg_assert_same('400,,0,desktop', $v);
 }
+
+// A page opened in a background tab and closed before the visitor turned to
+// it was never seen: it sends nothing, not a "no layout shift" view.
+function test_vitals_script_sends_nothing_for_a_page_never_shown()
+{
+	$v = vitals_script_test_run("document.visibilityState = 'hidden';", "fire('pagehide');");
+
+	if ($v === null) {
+		return;
+	}
+
+	pg_assert_same('', $v);
+}
+
+// A page the browser prerendered and the visitor never opened sends nothing:
+// its paint is no load anybody waited for.
+function test_vitals_script_sends_nothing_for_a_prerendered_page_never_opened()
+{
+	$v = vitals_script_test_run("document.visibilityState = 'hidden';\ndocument.prerendering = true;", "emit('largest-contentful-paint', [{ startTime: 800 }]);\nfire('pagehide');");
+
+	if ($v === null) {
+		return;
+	}
+
+	pg_assert_same('', $v);
+}

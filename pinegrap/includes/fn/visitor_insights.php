@@ -344,12 +344,7 @@ function pg_visitor_speed_section(array $window, $device = '', $order = 'lcp')
 
     // The slowest pages, with their addresses from the content labeller.
     $pages = pg_vitals_pages($window['from'], $window['to'], $order, 25, $device);
-    $content = array();
-
-    foreach ($pages as $i => $page) {
-        $content[$i] = array('page_id' => $page['page_id'], 'page_name' => $page['page_name'], 'item_type' => '', 'item_id' => 0, 'views' => $page['views']);
-    }
-
+    $content = pg_visitor_speed_content_rows($pages);
     $labelled = $content ? pg_visitor_label_content_rows($content) : array();
     $rows = array();
 
@@ -382,6 +377,33 @@ function pg_visitor_speed_section(array $window, $device = '', $order = 'lcp')
         ' . pg_visitor_speed_trend($window, $device) . '
         ' . pg_visitor_insight_card(lang('Slowest pages'), $headings, $rows, lang('No page was measured in this period.'), '', array('limit' => PG_VISITORS_LIST_ROWS)) . '
     </div>';
+}
+
+/**
+ * The slowest pages as rows for the content labeller
+ * (pg_visitor_label_content_rows()), keyed as given. A page whose row is gone
+ * is marked deleted, so it reads "Deleted page" without a link, not the home
+ * page its empty name would suggest. Pure.
+ *
+ * @param array $pages pg_vitals_pages()
+ * @return array
+ */
+function pg_visitor_speed_content_rows(array $pages)
+{
+    $content = array();
+
+    foreach ($pages as $i => $page) {
+        $content[$i] = array(
+            'page_id'   => (int) $page['page_id'],
+            'page_name' => (string) $page['page_name'],
+            'item_type' => '',
+            'item_id'   => 0,
+            'views'     => (int) $page['views'],
+            'deleted'   => !empty($page['deleted']),
+        );
+    }
+
+    return $content;
 }
 
 /**
