@@ -117,7 +117,9 @@ function test_api_if_match_router_decision()
 	$reads = 0;
 	$reader = function ($get_route) use (&$reads) {
 		$reads++;
-		return ($get_route['id'] === 'things.get') ? 'W/"current"' : null;
+		return ($get_route['id'] === 'things.get')
+			? array('status' => 200, 'body' => array('id' => 7), 'tag' => 'W/"current"')
+			: array('status' => 404, 'body' => array(), 'tag' => null);
 	};
 
 	pg_assert_same(null, api_if_match_refusal($update, $routes, '', $reader), 'no header: write');
@@ -132,7 +134,7 @@ function test_api_if_match_router_decision()
 	pg_assert_true(is_string($refusal[2]) && $refusal[2] !== '', 'changed: a message');
 
 	$gone = function ($get_route) {
-		return null;
+		return array('status' => 404, 'body' => array('error' => array('code' => 'not_found')), 'tag' => null);
 	};
 	$refusal = api_if_match_refusal($update, $routes, '*', $gone);
 	pg_assert_same(412, $refusal[0], 'no record: 412 even for *');
@@ -141,6 +143,41 @@ function test_api_if_match_router_decision()
 	pg_assert_same(null, api_if_match_refusal(api_if_match_test_route('items.update'), $routes, 'W/"before"', $reader), 'no GET twin: header ignored');
 	pg_assert_same(null, api_if_match_refusal(api_if_match_test_route('things.create'), $routes, 'W/"before"', $reader), 'a create: header ignored');
 	pg_assert_same(0, $reads, 'ignored: the record is not read');
+}
+
+// The decision on an inner read and the If-Match header: 0 writes, 412 when
+// the record changed or is gone, and an inner read that failed on the server
+// side gives its own status, since it says nothing about the record.
+function test_api_if_match_status_decision()
+{
+	$read = function ($status, $tag = null) {
+		return array('status' => $status, 'body' => array(), 'tag' => $tag);
+	};
+
+	pg_assert_same(0, api_if_match_status('W/"a"', $read(200, 'W/"a"')), 'same tag: write');
+	pg_assert_same(0, api_if_match_status('*', $read(200, 'W/"a"')), 'star on a record: write');
+	pg_assert_same(412, api_if_match_status('W/"b"', $read(200, 'W/"a"')), 'other tag: 412');
+	pg_assert_same(412, api_if_match_status('*', $read(404)), 'no record: 412');
+	pg_assert_same(412, api_if_match_status('*', $read(403)), 'a refused read: 412');
+	pg_assert_same(412, api_if_match_status('*', $read(0)), 'no answer: 412');
+	pg_assert_same(500, api_if_match_status('W/"a"', $read(500)), 'server error: its status');
+	pg_assert_same(503, api_if_match_status('*', $read(503)), 'unavailable: its status');
+}
+
+// An inner read that answered 5xx is passed through with its error object.
+function test_api_if_match_inner_server_error_passes_through()
+{
+	$routes = api_if_match_test_routes();
+	$update = api_if_match_test_route('things.update');
+	$body = array('error' => array('code' => 'server_error', 'message' => 'Failed.', 'request_id' => 'r1'));
+	$broken = function ($get_route) use ($body) {
+		return array('status' => 500, 'body' => $body, 'tag' => null);
+	};
+
+	$refusal = api_if_match_refusal($update, $routes, 'W/"before"', $broken);
+	pg_assert_same(500, $refusal[0], 'its status');
+	pg_assert_same('server_error', $refusal[1], 'its code');
+	pg_assert_same($body, isset($refusal[3]) ? $refusal[3] : null, 'its error object as sent');
 }
 
 // The 412 answer is the usual envelope with a code the catalogue explains.
@@ -219,4 +256,8 @@ function test_api_if_match_answers_through_api_send()
 
 	pg_assert_same($refused, isset($result['changed']) ? $result['changed'] : null, 'changed: 412 envelope');
 	pg_assert_same($refused, isset($result['missing']) ? $result['missing'] : null, 'missing: 412 envelope');
+
+	$failed = array('status' => 500, 'code' => 'twin_broke', 'message' => true, 'request_id' => true);
+
+	pg_assert_same($failed, isset($result['inner_error']) ? $result['inner_error'] : null, 'inner 5xx: that error, not 412');
 }
