@@ -584,10 +584,38 @@ function pg_content_proposals_stored_fields($style_id, $page_id)
  */
 function pg_content_proposals_hold($user, $page_id, $style_id, $merged, $page)
 {
+    $waiting = pg_content_proposals_waiting((int) $page_id, $user['id']);
+
+    if (!$waiting) {
+        return _pg_cp_hold_locked($user, $page_id, $style_id, $merged, $page, null);
+    }
+
+    // A designer applying or dismissing the waiting change holds its lock:
+    // the save waits for that decision, then reads the change again, so it
+    // never replaces a change being applied (Apply would mark the newer save
+    // applied without writing it) nor one decided meanwhile.
+    $locked = (int) $waiting['id'];
+
+    if (!_pg_cp_lock($locked)) {
+        return array('ok' => false, 'action' => 'none', 'id' => $locked, 'message' => '',
+            'error' => lang('Somebody else is deciding this change. Try again in a moment.'));
+    }
+
+    $result = _pg_cp_hold_locked($user, $page_id, $style_id, $merged, $page, pg_content_proposals_waiting((int) $page_id, $user['id']));
+    _pg_cp_unlock($locked);
+
+    return $result;
+}
+
+/**
+ * pg_content_proposals_hold() with the editor's waiting change as read under
+ * its lock (null: none).
+ */
+function _pg_cp_hold_locked($user, $page_id, $style_id, $merged, $page, $waiting)
+{
     $page_id = (int) $page_id;
     $stored = json_decode(pg_page_tree_json($page_id), true);
     $ops = pg_content_proposals_ops($stored, $merged, pg_content_proposals_stored_fields($style_id, $page_id), $page);
-    $waiting = pg_content_proposals_waiting($page_id, $user['id']);
     $action = pg_content_proposals_plan($waiting !== null, !empty($ops));
     $name = (string) db_value((string) pg_db_bind("SELECT page_name FROM page WHERE page_id = ? LIMIT 1", array($page_id), 'escape'));
     $now = time();
@@ -1312,7 +1340,7 @@ function _pg_cp_apply_locked($user, $id)
         return array('ok' => false, 'error' => $error);
     }
 
-    db_q("UPDATE design_proposals SET status = 'applied', applied_to = 'page', before_tree = ?, after_hash = ?, steps = ?, decided_by = ?, decided_at = ?, error = '' WHERE id = ?",
+    db_q("UPDATE design_proposals SET status = 'applied', applied_to = 'page', before_tree = ?, after_hash = ?, steps = ?, decided_by = ?, decided_at = ?, error = '' WHERE id = ? AND status = 'pending'",
         array($before, pg_content_proposals_stored_hash((int) $row['page_id']),
             pg_content_proposals_steps_after(pg_content_proposals_steps_revision((string) $row['steps'], pg_page_revision_written((int) $row['page_id'])),
                 $ops, pg_content_proposals_stored_fields($page['style_id'], (int) $row['page_id'])),
@@ -1402,6 +1430,22 @@ function pg_content_proposals_revert($user, $id)
         return array('ok' => false, 'error' => lang('Only a Designer or an Administrator can take a change back.'));
     }
 
+    // Pressed twice, two takes back would write the page back twice.
+    if (!_pg_cp_lock($id)) {
+        return array('ok' => false, 'error' => lang('Somebody else is deciding this change. Try again in a moment.'));
+    }
+
+    $result = _pg_cp_revert_locked($user, $id);
+    _pg_cp_unlock($id);
+
+    return $result;
+}
+
+/**
+ * pg_content_proposals_revert() under the change's lock.
+ */
+function _pg_cp_revert_locked($user, $id)
+{
     $row = pg_content_proposals_get($id);
     $page = $row ? _pg_cp_page($row) : null;
     $check = $row ? pg_content_proposals_revert_check($row, (int) $user['id'], pg_content_proposals_stored_hash((int) $row['page_id']), $page ? $page['fields'] : null) : 'closed';
@@ -1438,7 +1482,7 @@ function pg_content_proposals_revert($user, $id)
         return array('ok' => false, 'error' => $error);
     }
 
-    db_q("UPDATE design_proposals SET status = 'reverted', decided_at = ? WHERE id = ?", array(time(), (int) $row['id']));
+    db_q("UPDATE design_proposals SET status = 'reverted', decided_at = ? WHERE id = ? AND status = 'applied'", array(time(), (int) $row['id']));
 
     return array('ok' => true, 'error' => '');
 }
@@ -2194,6 +2238,23 @@ function pg_content_proposals_studio_state($user, $style_id)
  */
 function pg_content_proposals_withdraw($user, $id)
 {
+    // Apply and Dismiss hold the change's lock: a withdrawal while one runs
+    // waits for it, then finds the change decided.
+    if (!_pg_cp_lock($id)) {
+        return array('ok' => false, 'error' => lang('Somebody else is deciding this change. Try again in a moment.'));
+    }
+
+    $result = _pg_cp_withdraw_locked($user, $id);
+    _pg_cp_unlock($id);
+
+    return $result;
+}
+
+/**
+ * pg_content_proposals_withdraw() under the change's lock.
+ */
+function _pg_cp_withdraw_locked($user, $id)
+{
     $row = pg_content_proposals_get($id);
     $check = pg_content_proposals_withdraw_check($row, (int) $user['id']);
 
@@ -2205,7 +2266,7 @@ function pg_content_proposals_withdraw($user, $id)
     $done = db_q("UPDATE design_proposals SET status = 'dismissed', decided_by = requested_by, decided_at = ? WHERE id = ? AND status = 'pending'",
         array(time(), (int) $row['id']));
 
-    if (($done === false) || (mysqli_affected_rows(db::$con) < 1)) {
+    if (($done === false) || (isset(db::$con) && db::$con && (mysqli_affected_rows(db::$con) < 1))) {
         return array('ok' => false, 'error' => lang('This change is no longer waiting.'));
     }
 
