@@ -113,3 +113,54 @@ function test_install_starter_leftovers_called_by_the_installer()
 	// The starter's rows are read before the template writes its own.
 	pg_assert_true(strpos($src, 'pg_idt_starter_rows()') < strpos($src, 'pg_design_template_install($idt_template'), 'snapshot before the template');
 }
+
+// Table => column list of the install schema (includes/install/baseline.sql).
+function _idt_schema_columns()
+{
+	$sql = (string)file_get_contents(PG_FUNCTIONS_DIR . '/includes/install/baseline.sql');
+	preg_match_all('/CREATE TABLE `(\w+)` \((.*?)\n\)/s', $sql, $tables, PREG_SET_ORDER);
+	$out = array();
+	foreach ($tables as $table) {
+		preg_match_all('/^\s*`(\w+)`/m', $table[2], $columns);
+		$out[$table[1]] = $columns[1];
+	}
+	return $out;
+}
+
+function test_install_starter_clears_every_page_setting()
+{
+	// The settings the panel's page usage lists (handle_page_usage.php):
+	// columns "*_page_id", "send_to_page" and "email_page" of these tables.
+	$schema = _idt_schema_columns();
+	$lists = pg_idt_page_setting_columns();
+	foreach (array('config', 'products', 'offers', 'calendar_events') as $table) {
+		pg_assert_true(isset($schema[$table]), $table . ' is in the schema');
+		foreach ($schema[$table] as $column) {
+			if (($column === 'page_id') || !(preg_match('/_page_id$/', $column) || in_array($column, array('send_to_page', 'email_page'), true))) continue;
+			pg_assert_true(isset($lists[$table]) && in_array($column, $lists[$table], true), $table . '.' . $column . ' is cleared when its page is removed');
+		}
+	}
+}
+
+function test_install_starter_takes_every_row_of_a_removed_page()
+{
+	// Kept on purpose: statistics (visitor and click counts, not shown per
+	// removed page), revisions (their daily sweep takes a gone page's rows,
+	// a new page forgets its id's), the designer's lock and presence rows
+	// (they time out) and records that name a page as a setting rather than
+	// hang on it; a starter site has none of the latter.
+	$kept = array(
+		'ai_fetch_daily', 'page_click_daily', 'page_vitals_hourly', 'visitor_content_hourly',
+		'page_revisions', 'designer_page_lock', 'designer_presence',
+		'application_programs', 'course_lesson', 'volunteer_programmes', 'email_campaigns',
+		'experiments', 'design_proposals', 'prototype_comments', 'prototype_verdicts',
+		'record_revisions', 'seo_record', 'form_old_address', 'ws_ai_requests',
+	);
+	$taken = array();
+	foreach (pg_idt_page_row_columns() as $pair) $taken[$pair[0]] = true;
+	foreach (pg_idt_page_setting_columns() as $table => $columns) $taken[$table] = true;
+	foreach (_idt_schema_columns() as $table => $columns) {
+		if (($table === 'page') || !in_array('page_id', $columns, true) || in_array($table, $kept, true)) continue;
+		pg_assert_true(isset($taken[$table]), $table . '.page_id goes with its page');
+	}
+}
