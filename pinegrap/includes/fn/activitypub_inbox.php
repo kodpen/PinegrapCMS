@@ -329,12 +329,23 @@ function pg_ap_inbox_plan($activity, $site)
                 return $ignore('a Follow of another actor');
             }
 
+            // ap_followers.actor_id holds 255 characters; a longer address
+            // stored cut short is never found by its Undo or Delete.
+            if (strlen($actor) > 255) {
+                return $ignore('an actor address too long to store');
+            }
+
             return array(array('do' => 'follow', 'actor' => $actor, 'accept' => pg_ap_accept_activity($activity, $site)));
 
         case 'Like':
         case 'Announce':
             if (!pg_ap_is_ours($object_id, $site) || ($object_id === $urls['id'])) {
                 return $ignore('a ' . $type . ' of another object');
+            }
+
+            // The ap_reactions columns hold 255 characters each.
+            if ((strlen($actor) > 255) || (strlen($object_id) > 255) || (strlen($activity_id) > 255)) {
+                return $ignore('a ' . $type . ' whose addresses are too long to store');
             }
 
             return array(array('do' => 'react', 'kind' => strtolower($type), 'actor' => $actor, 'object' => $object_id, 'activity' => $activity_id));

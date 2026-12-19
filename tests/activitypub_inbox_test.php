@@ -463,3 +463,32 @@ function test_ap_inbox_actor_block_matches_the_same_address_written_otherwise()
 	$typed = array(array('kind' => 'actor', 'value' => 'https://MASTODON.example:443/users/bob'));
 	pg_assert_true(pg_ap_blocked('https://mastodon.example/users/bob', $typed), 'typed with capitals and the default port');
 }
+
+function test_ap_inbox_address_too_long_to_store_is_ignored()
+{
+	// ap_followers.actor_id and the ap_reactions columns hold 255
+	// characters: a longer address was stored cut short, so its Undo and
+	// the Delete of its actor never found the row again.
+	$long = 'https://mastodon.example/users/' . str_repeat('a', 240);
+
+	$follow = ap_inbox_test_fixture('follow.json');
+	$follow['actor'] = $long;
+	pg_assert_same('ignore', pg_ap_inbox_plan($follow, ap_inbox_test_site())[0]['do'], 'Follow');
+
+	$like = ap_inbox_test_fixture('like.json');
+	$like['actor'] = $long;
+	pg_assert_same('ignore', pg_ap_inbox_plan($like, ap_inbox_test_site())[0]['do'], 'Like by a long actor');
+
+	$like = ap_inbox_test_fixture('like.json');
+	$like['id'] = 'https://mastodon.example/users/alice#likes/' . str_repeat('9', 240);
+	pg_assert_same('ignore', pg_ap_inbox_plan($like, ap_inbox_test_site())[0]['do'], 'Like with a long id');
+
+	$like = ap_inbox_test_fixture('like.json');
+	$like['object'] = 'https://blog.example/' . str_repeat('p', 250);
+	pg_assert_same('ignore', pg_ap_inbox_plan($like, ap_inbox_test_site())[0]['do'], 'Like of a long object');
+
+	// At the limit it is taken.
+	$like = ap_inbox_test_fixture('like.json');
+	$like['actor'] = substr($long, 0, 255);
+	pg_assert_same('react', pg_ap_inbox_plan($like, ap_inbox_test_site())[0]['do'], 'at 255');
+}
