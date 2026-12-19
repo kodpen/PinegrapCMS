@@ -642,3 +642,62 @@ function test_problem_report_fold_own_host_names()
 	pg_assert_same('Failed for <host>', $js['signatures'][0]['message']);
 	pg_assert_same('<host>', $js['signatures'][0]['script']);
 }
+
+// A token joined to its prefix by "_" (tok_…, acct_live_…) is folded like a
+// bare token, and so is a long hex run after "_".
+function test_problem_report_fold_tokens_after_underscore()
+{
+	pg_assert_same('Auth failed with tok_X', pg_problem_report_fold_message('Auth failed with tok_Q6C7e42F292c6912E7710c838347Ae178B4a'));
+	pg_assert_same('Key acct_live_X rejected', pg_problem_report_fold_message('Key acct_live_9QxyzABCDEF0123456789abcd rejected'));
+	pg_assert_same('Session sess_X expired', pg_problem_report_fold_message('Session sess_5f4dcc3b5aa765d61d8327deb882cf99 expired'));
+	pg_assert_same('Call to undefined function pg_seo_schema_ready()', pg_problem_report_fold_message('Call to undefined function pg_seo_schema_ready()'));
+	pg_assert_same('base64_decode(): failed', pg_problem_report_fold_message('base64_decode(): failed'));
+}
+
+// A number after "_" (a temporary file, a cache key) is folded, so the same
+// fault on two files gives one signature.
+function test_problem_report_fold_numbers_after_underscore()
+{
+	pg_assert_same('Cannot open data/temp/upload_N.tmp', pg_problem_report_fold_message('Cannot open data/temp/upload_1712345678.tmp'));
+	pg_assert_same(
+		pg_problem_report_fold_message('Cache key cache_17234 missing'),
+		pg_problem_report_fold_message('Cache key cache_98 missing')
+	);
+	pg_assert_same('utf8mb4_general_ci and sha1() stay', pg_problem_report_fold_message('utf8mb4_general_ci and sha1() stay'));
+}
+
+// A path whose folder name holds a space (a person's name on Windows and
+// macOS) goes whole, never leaving the name's second word behind.
+function test_problem_report_fold_paths_with_spaces()
+{
+	pg_assert_same('fopen(<path>): failed', pg_problem_report_fold_message('fopen(C:\\Users\\Ada Lovelace\\site\\x.php): failed'));
+	pg_assert_same('fopen(<path>): failed', pg_problem_report_fold_message('fopen(/Users/Ada Lovelace/Sites/x.php): failed'));
+	pg_assert_same('Run <path> failed', pg_problem_report_fold_message('Run C:\\Program Files\\PHP\\php.exe failed'));
+	pg_assert_same('file <path> not found in the list', pg_problem_report_fold_message('file /tmp/x.txt not found in the list'));
+	pg_assert_same(array('path'), pg_problem_report_leaks('in /Users/Ada Lovelace/x.php'));
+}
+
+// More slow screens than the card's twenty: the count says all of them and
+// "more" counts those left out.
+function test_problem_report_slow_screens_more()
+{
+	$rows = array();
+
+	for ($i = 1; $i <= 23; $i++) {
+		$rows[] = array('label' => '/pinegrap/screen_' . $i . '.php', 'hits' => 2, 'slow_hits' => $i, 'total_ms' => 4000, 'max_ms' => 3000);
+	}
+
+	$section = pg_problem_report_slow_screens($rows);
+
+	pg_assert_same(20, count($section['screens']));
+	pg_assert_same(3, $section['more']);
+	pg_assert_same('screen_23.php', $section['screens'][0]['script']);
+
+	$lines = array();
+
+	foreach (pg_problem_report_rows(array('slow_screens' => $section)) as $row) {
+		$lines[$row['name']] = $row['line'];
+	}
+
+	pg_assert_same('23 screens; the most often slow: screen_23.php', $lines['Slow panel screens']);
+}
