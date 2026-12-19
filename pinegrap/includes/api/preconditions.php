@@ -44,6 +44,9 @@ function api_route_is_update($route) {
 
 // The GET route of the same path as an update, whose answer the If-Match tag
 // is compared with; null when the route is no update or no GET reads its path.
+// A file download ('binary') is no twin: its tag is not the JSON tag, and its
+// handler sends the file itself rather than through api_send(), so running it
+// inside the update would answer the update with the file.
 function api_update_get_twin($route, $routes) {
 
 	if (!api_route_is_update($route)) {
@@ -56,7 +59,8 @@ function api_update_get_twin($route, $routes) {
 
 		if (isset($candidate['method'], $candidate['path'])
 			&& ($candidate['method'] === 'GET')
-			&& ($candidate['path'] === $route['path'])) {
+			&& ($candidate['path'] === $route['path'])
+			&& empty($candidate['binary'])) {
 
 			return $candidate;
 

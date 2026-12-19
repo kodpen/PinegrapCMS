@@ -99,6 +99,16 @@ function test_api_if_match_get_twin()
 	pg_assert_same(null, api_update_get_twin(api_if_match_test_route('things.delete_post'), $routes), 'a delete twin');
 }
 
+// A file download is no twin: its tag is not the JSON tag, and running it
+// inside the update would send the file as the update's answer.
+function test_api_if_match_binary_get_is_no_twin()
+{
+	$routes = api_if_match_test_routes();
+	$routes[0]['binary'] = true;
+
+	pg_assert_same(null, api_update_get_twin(api_if_match_test_route('things.update'), $routes), 'a binary GET of the same path');
+}
+
 // The router's decision: write as today, write, or 412 with its code.
 function test_api_if_match_router_decision()
 {
