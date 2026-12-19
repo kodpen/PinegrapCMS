@@ -6049,12 +6049,7 @@ body.toolbar {
   color: var(--pg-fg-body);
   font-weight: var(--pg-weight-strong);
 }
-/* Positioned, so its absolute live region (.visually-hidden) stays inside
-   the scroller: with a containing block outside it, the region sat at the
-   foot of the unscrolled lines and made the page or the canvas dialog
-   around the talk scroll when a line was scrolled into view. */
 .pg-assistant-talk {
-  position: relative;
   flex: 1;
   min-height: 0;
   overflow-y: auto;
