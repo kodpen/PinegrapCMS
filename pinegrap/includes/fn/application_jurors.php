@@ -152,10 +152,18 @@ function pg_application_juror_find($token)
  *
  * @param array $program
  * @param array $reviewer application_reviewers row
- * @return bool false for a panel user, a bad address or no link
+ * @return bool false for a panel user, a removed juror, a round that is
+ *              over, a bad address or no link
  */
 function pg_application_juror_send(array $program, array $reviewer)
 {
+    // A link whose round is over only says it expired: nothing is mailed.
+    $ends_at = (int) ($program['rounds'][max(1, (int) $program['round']) - 1]['ends_at'] ?? 0);
+
+    if (pg_application_juror_link_state($reviewer, $program['status'], $ends_at, time()) !== 'open') {
+        return false;
+    }
+
     $url = pg_application_juror_url($reviewer);
 
     if (($url === '') || !validate_email_address((string) $reviewer['email'])) {
@@ -236,9 +244,10 @@ function pg_application_fix_fields(array $reasons)
 }
 
 /**
- * Where a correction link stands: 'invalid', 'expired' (the programme no
- * longer takes entries: it closed, or its closing time has passed), 'done'
- * (the entry is no longer "not eligible") or 'open'.
+ * Where a correction link stands: 'invalid', 'done' (the entry is no longer
+ * "not eligible"), 'decided' (a decision was recorded on it, so its answers
+ * are no longer changed), 'expired' (the programme no longer takes entries:
+ * it closed, or its closing time has passed) or 'open'.
  *
  * @param array|null $entry     application_entries row, null when not found
  * @param int        $status    the programme's status
@@ -254,6 +263,10 @@ function pg_application_fix_link_state($entry, $status, $closes_at, $now)
 
     if ((int) $entry['eligible'] !== 2) {
         return 'done';
+    }
+
+    if ((int) ($entry['decision'] ?? 0) > 0) {
+        return 'decided';
     }
 
     if (((int) $status !== 1) || (((int) $closes_at > 0) && ((int) $now >= (int) $closes_at))) {
@@ -387,7 +400,8 @@ function pg_application_fix_form_fields(array $fix)
 /**
  * The answers posted on the correction page, field id => list of values;
  * a choice not among the field's options is dropped, and an empty answer
- * is no answer. A file is not read here.
+ * is no answer, and only a check box group keeps more than one. A file is
+ * not read here.
  *
  * @param array $fields pg_application_fix_form_fields()
  * @param array $post   field id => value or list of values
@@ -413,7 +427,10 @@ function pg_application_fix_input(array $fields, array $post)
             }
         }
 
-        $answers[$id] = array_values(array_unique($values));
+        // Only a check box group holds several answers; a pick list, a
+        // radio button or a text box holds one, whatever was posted.
+        $values = array_values(array_unique($values));
+        $answers[$id] = ((string) $field['type'] === 'check box') ? $values : array_slice($values, 0, 1);
     }
 
     return $answers;
@@ -456,6 +473,7 @@ function pg_application_fix_upload_refusal($upload, $file_max)
 function pg_application_fix_save(array $fix, array $fields, array $answers, array $files)
 {
     $form_id = (int) $fix['entry']['form_id'];
+    $written = array();
 
     // Every upload is checked before anything is placed or written, as the
     // site form checks it: a file the web server would run, or one PHP did
@@ -490,6 +508,7 @@ function pg_application_fix_save(array $fix, array $fields, array $answers, arra
             $file_id = (int) mysqli_insert_id(db::$con);
             db_q("DELETE FROM form_data WHERE form_id = ? AND form_field_id = ?", array($form_id, $id));
             db_q("INSERT INTO form_data (form_id, form_field_id, file_id, data, name, type) VALUES (?, ?, ?, '', ?, 'standard')", array($form_id, $id, $file_id, (string) $field['name']));
+            $written[] = (string) $field['name'];
             continue;
         }
 
@@ -503,6 +522,8 @@ function pg_application_fix_save(array $fix, array $fields, array $answers, arra
         foreach ($answers[$id] as $value) {
             db_q("INSERT INTO form_data (form_id, form_field_id, file_id, data, name, type) VALUES (?, ?, 0, ?, ?, ?)", array($form_id, $id, prepare_form_data_for_input($value, $field['type']), (string) $field['name'], $type));
         }
+
+        $written[] = (string) $field['name'];
     }
 
     db_q("UPDATE forms SET last_modified_timestamp = UNIX_TIMESTAMP() WHERE id = ?", array($form_id));
@@ -519,8 +540,8 @@ function pg_application_fix_save(array $fix, array $fields, array $answers, arra
         $category = pg_application_fix_category($answers_now, (string) db_value("SELECT name FROM form_fields WHERE id = '" . (int) $fix['program']['category_field_id'] . "'"));
     }
 
-    db_q("UPDATE application_entries SET eligible = ?, eligibility_note = ?, category = ?, updated_at = UNIX_TIMESTAMP() WHERE id = ? AND eligible = 2", array($check['eligible'] ? 1 : 2, $note, $category, (int) $fix['entry']['id']));
-    pg_audit('fix', 'application_entry', (int) $fix['entry']['id'], array('eligible' => 2), array('eligible' => $check['eligible'] ? 1 : 2));
+    db_q("UPDATE application_entries SET eligible = ?, eligibility_note = ?, category = ?, updated_at = UNIX_TIMESTAMP() WHERE id = ? AND eligible = 2 AND decision = 0", array($check['eligible'] ? 1 : 2, $note, $category, (int) $fix['entry']['id']));
+    pg_audit('fix', 'application_entry', (int) $fix['entry']['id'], array('eligible' => 2), array('eligible' => $check['eligible'] ? 1 : 2, 'fields' => $written));
 
     return array('ok' => true, 'eligible' => $check['eligible'], 'error' => '');
 }

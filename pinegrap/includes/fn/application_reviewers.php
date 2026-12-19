@@ -64,7 +64,8 @@ function pg_application_reviewer_in_pool($categories, $category, $has_categories
  * @param array $entries        list of array('id', 'category'), the round's
  *                              eligible entries
  * @param array $reviewers      list of array('id', 'categories' => decoded,
- *                              'revoked_at')
+ *                              'revoked_at', 'disabled' => a panel user
+ *                              whose account is deleted or disabled)
  * @param array $reviews        list of application_reviews rows (id,
  *                              entry_id, reviewer_id, status, round)
  * @param int   $n              reviewers per entry
@@ -83,7 +84,7 @@ function pg_application_assignment_plan(array $entries, array $reviewers, array 
     $active = array();
 
     foreach ($reviewers as $reviewer) {
-        if ((int) ($reviewer['revoked_at'] ?? 0) === 0) {
+        if (((int) ($reviewer['revoked_at'] ?? 0) === 0) && empty($reviewer['disabled'])) {
             $active[(string) (int) $reviewer['id']] = $reviewer['categories'] ?? null;
         }
     }
@@ -331,8 +332,15 @@ function pg_application_assignment_read(array $program, $random = true)
     $entries = _pg_application_rows("SELECT id, category FROM application_entries WHERE program_id = ? AND round = ? AND eligible IN (1, 3) ORDER BY id", array((int) $program['id'], $round));
     $reviewers = array();
 
-    foreach (_pg_application_rows("SELECT id, categories, revoked_at FROM application_reviewers WHERE program_id = ?", array((int) $program['id'])) as $row) {
+    // A panel user whose account was deleted or disabled cannot open "My
+    // reviews", so they are in no pool and their unstarted entries go to
+    // someone who can.
+    foreach (_pg_application_rows("SELECT application_reviewers.id, application_reviewers.categories, application_reviewers.revoked_at, application_reviewers.user_id, user.user_id AS account
+        FROM application_reviewers
+        LEFT JOIN user ON user.user_id = application_reviewers.user_id AND application_reviewers.user_id > 0" . pg_user_enabled_sql('user') . "
+        WHERE application_reviewers.program_id = ?", array((int) $program['id'])) as $row) {
         $row['categories'] = pg_application_reviewer_categories($row['categories']);
+        $row['disabled'] = ((int) $row['user_id'] > 0) && ((int) $row['account'] === 0);
         $reviewers[] = $row;
     }
 

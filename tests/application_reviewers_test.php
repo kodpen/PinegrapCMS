@@ -193,3 +193,26 @@ function test_application_reviewers_plan_keeps_a_conflict_from_an_earlier_round(
 	pg_assert_same(array(), $plan['deletes']);
 	pg_assert_same(array(), $plan['short']);
 }
+
+function test_application_reviewers_plan_skips_an_account_that_cannot_sign_in()
+{
+	$entries = array(array('id' => 1, 'category' => ''), array('id' => 2, 'category' => ''));
+	$reviewers = array(
+		array('id' => 10, 'categories' => null, 'revoked_at' => 0),
+		array('id' => 11, 'categories' => null, 'revoked_at' => 0, 'disabled' => true),
+		array('id' => 12, 'categories' => null, 'revoked_at' => 0),
+	);
+	$reviews = array(
+		array('id' => 50, 'entry_id' => 1, 'reviewer_id' => 11, 'status' => 0),
+		array('id' => 51, 'entry_id' => 2, 'reviewer_id' => 11, 'status' => 2),
+	);
+
+	$plan = pg_application_assignment_plan($entries, $reviewers, $reviews, 2, false, false);
+
+	// A deleted or disabled panel user is in no pool: their unstarted review
+	// is given to someone who can open it; the one they sent stays.
+	pg_assert_same(array(50), $plan['deletes']);
+	pg_assert_same(array(array(1, 10), array(1, 12), array(2, 10)), $plan['inserts']);
+	pg_assert_same(2, $plan['reviewers']);
+	pg_assert_contains('pg_user_enabled_sql(', pg_test_function_source('pg_application_assignment_read'));
+}
