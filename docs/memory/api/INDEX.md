@@ -49,7 +49,7 @@
 - api-change-rules.md: How the external API may change: by adding only, no version in the address, English endpoint texts, the checks every API change keeps, and what the 2026-11-17 test measured that is still open [decision: decisions-made-product-92.md]
 - api-channel-notes-hunt.md: The bug hunt of the site API's channel-note endpoints (api_channel_notes.php): what was fixed, what read clean, what was left [decision: here]
 - api-commission-writes.md: POST /commissions/{id} status (commissions:write) through the screen's write, its lost race and lock, GET /commissions/recurring-profiles, commission.status_changed
-- api-conditional-discovery-hunt.md: Bug hunt of the Site API's conditional requests (ETag, 304, If-Match, Range, no-store, CORS) and the discovery document (2026-12-19): two fixes, what read clean, what was left
+- api-conditional-discovery-hunt.md: Bug hunt of the Site API's conditional requests (ETag, 304, If-Match, Range, no-store, CORS) and the discovery document (2026-12-19): two fixes, what read clean, what was left [decision: here]
 - api-connected-accounts-github.md: GitHub in connected accounts (model A, no OpenID): identity from /user, a token that does not end, comma scopes, revoke and Check, the channel_links purpose with admin:repo_hook only
 - api-connected-accounts-own-endpoints.md: Connect providers whose authorize page or token address is not OAuth's: the authorize_builder and token_request hooks of a provider file, and auth_denied
 - api-connected-accounts-pasted.md: Connected accounts made from a pasted refresh token ('connect_by' => 'refresh_token', Amazon): the form in the provider's drawer, pg_connect_paste(), paste_identity, what the redirect path refuses
@@ -74,8 +74,8 @@
 - api-deleted-records.md: GET /changes/deleted (M8c): deleted record ids from the audit trail's delete lines, the covered types and why the others are not, the since rule (410 since_too_old), who is answered for which type
 - api-delivery-tower.md: GET /reports/delivery (the carrier scorecard, DeliveryReport) and GET /shipments/problems (ShipmentProblem list), orders:read, MCP tools (DT5, #10969)
 - api-design-ads.md: Ads and ad regions over the external API (/design/ads, /design/ad-regions): the write path the four screens share, the routes, refusals, the region that keeps its ads
-- api-design-bundles-hunt.md: Bug hunt of the Site API's release bundle routes (/design/bundles): what was fixed, what read clean, what was left
-- api-design-bundles.md: The release bundle API (/design/bundles): read, add and remove pages, publish with the dry run's page list, take back; its 409 codes, design:read/write, and release_bundle_held on the page delete
+- api-design-bundles-hunt.md: Bug hunt of the Site API's release bundle routes (/design/bundles): what was fixed, what read clean, what was left [decision: here]
+- api-design-bundles.md: The release bundle API (/design/bundles): read, add and remove pages, publish with the dry run's page list, take back; its 409 codes, design:read/write, and release_bundle_held on the page delete [decision: here]
 - api-design-dialogs-regions.md: Auto dialogs and common regions over the external API (/design/auto-dialogs, /design/common-regions): the write path the four screens share, routes, refusals, the converted region that keeps its row [decision: decisions-made-product-20.md, decisions-made-schema-23.md, decisions-made-schema-28.md]
 - api-device-notifications.md: Which notifications an API caller (device session, OAuth connection, key) sees: new_order and order_return only with orders:read, in lists, unread counts and read targets
 - api-device-pairing.md: Pairing a team device with a QR code (device_pairing.php, POST /auth/pair, table api_device_pairings): code storage, who may make one, the exchange, limits, revocation
@@ -111,7 +111,7 @@
 - api-github-channel-links.md: GitHub repository links of a Workspace channel (G2): link tables, the settings card, hook creation and removal, github_webhook.php, the GitHub application, the [ci]/[pr]/[label] lines [decision: decisions-made-product-128.md]
 - api-http-manners.md: External API manners (#10142): HEAD as GET without a body, Location on a 201, Content-Language on an error, exposed headers, the Basic challenge on credentials_missing
 - api-idempotency-key.md: External API Idempotency-Key: reservation row before the write, 409 idempotency_in_progress on an overlapping retry, errors give the key back, 300 s stale take-over, secrets kept out of the record
-- api-if-match.md: If-Match on an update of the external API: 412 precondition_failed when the record changed since, which updates honour it (GET twin), how the tag is read, no lock
+- api-if-match.md: If-Match on an update of the external API: 412 precondition_failed when the record changed since, which updates honour it (GET twin), how the tag is read, no lock [decision: here]
 - api-inbox-direct-reach.md: The API inbox's read mark and unread counts per caller: a key or an OAuth connection neither marks nor counts a direct message's lines; the person's own team devices session does both (#14479)
 - api-inbox-hunt.md: Bug hunt of the Workspace inbox in the external API (GET /workspace/inbox, its line, POST /workspace/inbox/read, 2026-12-05): what was fixed for Claude's application, what read clean, what was left
 - api-inventory-locations.md: Stock per location in the external API and MCP: GET /inventory/locations, /inventory, /inventory/moves, POST /inventory/transfer; scopes, refusals, dry run, inventory.changed
