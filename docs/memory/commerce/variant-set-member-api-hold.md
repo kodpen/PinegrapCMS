@@ -25,7 +25,7 @@ module: variant_set_members
 
 ## What remains?
 - Edit and Create Product hold through this module since #17021 (`product-screen-save-checks.md`).
-- The catalog explorer's bulk "Add to group" and its paste, and the Workspace product group change `add`, hold through `pg_variant_set_group_add_problems()` since #17017 (`variant-set-members-hunt.md`).
+- The catalog explorer's bulk "Add to group" and its paste, and the Workspace product group change `add`, hold through `pg_variant_set_group_add_problems()` since #17053 (`variant-set-members-hunt.md`).
 - `POST /product-groups` with `product_ids` cannot make a set: the route has no `display_type` field and `pg_catalog_group_insert_sql()` always writes `browse` (`tests/catalog_group_writer_test.php` holds it). Such a group becomes a set only by the switch below.
 
 ## Test?
