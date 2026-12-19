@@ -174,6 +174,33 @@ function ws_mail_triage_flush()
 }
 
 /**
+ * The channel's members Pinegrap AI may name to take a conversation: those
+ * the holder select would take (ws_mail_conversation_check()), so no
+ * disabled account, no room guest and no account that left the team. Pure.
+ *
+ * @param array[] $people   id => ws_people() brief
+ * @param int[]   $team_ids ws_team_ids()
+ * @param int[]   $disabled ws_disabled_ids()
+ * @return array id => name
+ */
+function ws_mail_triage_members($people, $team_ids, $disabled)
+{
+    $team = array_flip(array_map('intval', (array) $team_ids));
+    $off = array_flip(array_map('intval', (array) $disabled));
+    $out = array();
+
+    foreach ((array) $people as $id => $person) {
+        $id = (int) $id;
+
+        if (isset($team[$id]) && !isset($off[$id]) && empty($person['gone'])) {
+            $out[$id] = (string) $person['name'];
+        }
+    }
+
+    return $out;
+}
+
+/**
  * What the model is sent: the rules, then the mail as quoted data. Pure.
  *
  * @param array  $mail     from_name, from_email, subject, body_text
@@ -412,11 +439,7 @@ function ws_mail_triage_run($conversation_id)
     }
 
     $ids = array_map('intval', (array) db_values("SELECT user_id FROM ws_channel_members WHERE channel_id = '" . (int) $channel['id'] . "' ORDER BY user_id LIMIT 50"));
-    $members = array();
-
-    foreach (ws_people($ids) as $id => $person) {
-        $members[(int) $id] = (string) $person['name'];
-    }
+    $members = ws_mail_triage_members(ws_people($ids), ws_team_ids(), ws_disabled_ids($ids));
 
     if (!function_exists('pg_ai_chat')) {
         require_once(PG_FUNCTIONS_DIR . '/includes/translate/engine_ai.php');

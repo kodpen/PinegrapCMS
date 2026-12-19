@@ -72,3 +72,34 @@ function test_workspace_mail_hunt_summary_neither_asks_nor_opens_code()
 
 	pg_assert_contains("\nThe customer asks for a refund.\n", $quiet, 'a plain summary is left as written');
 }
+
+function test_workspace_mail_hunt_members_only_those_who_may_hold_it()
+{
+	// The holder select refuses a disabled account and anybody outside the
+	// team (a room's guest, an account that left): Pinegrap AI was offered
+	// every row of the channel's members and could name them.
+	$people = array(
+		3 => array('id' => 3, 'name' => 'Deniz'),
+		4 => array('id' => 4, 'name' => 'Disabled Ada'),
+		5 => array('id' => 5, 'name' => 'Guest Kim'),
+		6 => array('id' => 6, 'name' => 'Former member', 'gone' => true),
+	);
+
+	pg_assert_same(array(3 => 'Deniz'), ws_mail_triage_members($people, array(3, 4, 6), array(4)));
+	pg_assert_same(array(), ws_mail_triage_members(array(), array(3), array()), 'nobody');
+	pg_assert_contains('ws_mail_triage_members(', workspace_mail_hunt_source('ws_mail_triage_run'), 'the run asks with them');
+}
+
+/**
+ * A function's source, for the wiring checks.
+ *
+ * @param string $name
+ * @return string
+ */
+function workspace_mail_hunt_source($name)
+{
+	$function = new ReflectionFunction($name);
+	$lines = file($function->getFileName());
+
+	return implode('', array_slice($lines, $function->getStartLine() - 1, $function->getEndLine() - $function->getStartLine() + 1));
+}
