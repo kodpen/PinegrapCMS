@@ -16,7 +16,8 @@ module: shipping_method_list_edit
 - `pg_shipping_method_quick_zones_write()`: the zones alone through `pg_shipping_method_save_zones()` (includes/fn/shipping_methods.php, shared with the screen's save), the method stamped, a Site Log line, `shipping_method.updated`. Same zones again: nothing written. None chosen is allowed, as on the screen.
 
 ## Which cells stay text on some rows?
-- A pickup method (`stock_location_id` > 0): Service, Real-Time Rate, Base Rate, Street, PO Box, which the screen forces (`pg_stock_pickup_columns()`). A variable base rate: Base Rate (a step per subtotal). `pg_shipping_method_quick_locked()` decides both for the cell and the write.
+- A pickup method (`stock_location_id` > 0): Service, Real-Time Rate, Base Rate, the two weight rates, Item Rate, Street, PO Box, which the screen forces (`pg_stock_pickup_columns()`). Before the 2026-12-19 pickup hunt the weight and item rates stayed fields and a pickup could be charged per unit.
+- The list reads `stock_location_id` (and `label_driver`) only once its step has run; before, every method reads as no pickup (the screen stopped with "Query failed." until the 2026-12-19 hunt). A variable base rate: Base Rate (a step per subtotal). `pg_shipping_method_quick_locked()` decides both for the cell and the write.
 
 ## Who may change them, and how is a change written?
 - The screen's rights (`validate_ecommerce_access()`); `view_shipping_methods.php` answers `pg_list_edit_request()` before its own access check, so a refusal is JSON.

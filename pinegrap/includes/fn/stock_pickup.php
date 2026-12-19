@@ -23,13 +23,16 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
- * The enabled location a pickup method names, or null.
+ * The location a pickup method names, or null. The checkout asks for an
+ * enabled one; a placed order's documents name the place also after it was
+ * turned off ($enabled_only false), since the order is still collected there.
  *
- * @param int   $location_id shipping_methods.stock_location_id
- * @param array $locations   rows with id, enabled (pg_stock_locations())
+ * @param int   $location_id  shipping_methods.stock_location_id
+ * @param array $locations    rows with id, enabled (pg_stock_locations())
+ * @param bool  $enabled_only
  * @return array|null
  */
-function pg_stock_pickup_location_of($location_id, array $locations)
+function pg_stock_pickup_location_of($location_id, array $locations, $enabled_only = true)
 {
     $location_id = (int) $location_id;
 
@@ -38,7 +41,7 @@ function pg_stock_pickup_location_of($location_id, array $locations)
     }
 
     foreach ($locations as $location) {
-        if (((int) $location['id'] === $location_id) && (!isset($location['enabled']) || ((int) $location['enabled'] === 1))) {
+        if (((int) $location['id'] === $location_id) && (!$enabled_only || !isset($location['enabled']) || ((int) $location['enabled'] === 1))) {
             return $location;
         }
     }
@@ -53,14 +56,20 @@ function pg_stock_pickup_location_of($location_id, array $locations)
  * @param array $rows_by_product product id => (location id => quantity) (pg_stock_rows())
  * @param int   $location_id
  * @param int   $default_id
+ * @param array $held            product id => units other checkouts hold at
+ *                               the location (pg_stock_hold_held_for()):
+ *                               not free for this cart, as check_inventory()
+ *                               counts them
  * @return bool
  */
-function pg_stock_pickup_covers(array $needs, array $rows_by_product, $location_id, $default_id)
+function pg_stock_pickup_covers(array $needs, array $rows_by_product, $location_id, $default_id, array $held = array())
 {
     foreach ($needs as $product_id => $need) {
         $rows = isset($rows_by_product[$product_id]) ? (array) $rows_by_product[$product_id] : array();
+        $at_location = pg_stock_available_at($rows, $location_id, $default_id, (int) $need['total']);
+        $free = pg_stock_hold_less_held($at_location, isset($held[$product_id]) ? (int) $held[$product_id] : 0);
 
-        if (pg_stock_available_at($rows, $location_id, $default_id, (int) $need['total']) < (int) $need['quantity']) {
+        if ($free < (int) $need['quantity']) {
             return false;
         }
     }
@@ -160,13 +169,16 @@ function pg_stock_pickup_method_locations(array $method_ids)
 }
 
 /**
- * The enabled location a shipping method lets the customer collect at, or
- * null when it is not a pickup method (or the site has no locations).
+ * The location a shipping method lets the customer collect at, or null when
+ * it is not a pickup method (or the site has no locations). The checkout
+ * asks for an enabled one; a placed order's documents pass false to name a
+ * location turned off since.
  *
- * @param int $method_id
+ * @param int  $method_id
+ * @param bool $enabled_only
  * @return array|null row with id, name, address
  */
-function pg_stock_pickup_location($method_id)
+function pg_stock_pickup_location($method_id, $enabled_only = true)
 {
     $map = pg_stock_pickup_method_locations(array($method_id));
 
@@ -174,7 +186,7 @@ function pg_stock_pickup_location($method_id)
         return null;
     }
 
-    return pg_stock_pickup_location_of($map[(int) $method_id], pg_stock_locations(true));
+    return pg_stock_pickup_location_of($map[(int) $method_id], pg_stock_locations($enabled_only), $enabled_only);
 }
 
 /**
@@ -284,6 +296,7 @@ function pg_stock_pickup_methods_filter(array $method_ids, $order_id)
         return $method_ids;
     }
 
+    $order_id = (int) $order_id;
     $locations = pg_stock_locations(true);
     $default_id = pg_stock_default_location();
     $needs = pg_stock_pickup_cart_needs($order_id);
@@ -302,9 +315,13 @@ function pg_stock_pickup_methods_filter(array $method_ids, $order_id)
             continue;
         }
 
+        // Units other checkouts hold there for their payment are not free
+        // for this cart: the cart check takes them off at the order's
+        // location, so a pickup they leave short is not offered.
         if (!isset($covers[$location_id])) {
             $covers[$location_id] = (pg_stock_pickup_location_of($location_id, $locations) !== null)
-                && pg_stock_pickup_covers($needs, $rows_by_product, $location_id, $default_id);
+                && pg_stock_pickup_covers($needs, $rows_by_product, $location_id, $default_id,
+                    pg_stock_hold_held_for(array_keys($needs), $location_id, $order_id));
         }
 
         if (!$covers[$location_id]) {
@@ -322,11 +339,13 @@ function pg_stock_pickup_methods_filter(array $method_ids, $order_id)
  * @param int    $method_id
  * @param string $description
  * @param bool   $html
+ * @param bool   $enabled_only false for a placed order: its place is named
+ *                             also when the location was turned off since
  * @return string
  */
-function pg_stock_pickup_describe($method_id, $description, $html = false)
+function pg_stock_pickup_describe($method_id, $description, $html = false, $enabled_only = true)
 {
-    $location = pg_stock_pickup_location($method_id);
+    $location = pg_stock_pickup_location($method_id, $enabled_only);
 
     return pg_stock_pickup_description($description, $location ? pg_stock_pickup_place($location) : '', $html);
 }
@@ -345,7 +364,9 @@ function pg_stock_pickup_mail_fields($ship_to_ids)
 
     if ($ids && pg_stock_has_locations()) {
         foreach (db_values("SELECT shipping_method_id FROM ship_tos WHERE id IN (" . implode(',', $ids) . ") ORDER BY id") as $method_id) {
-            $location = pg_stock_pickup_location($method_id);
+            // A placed order is collected where it was ordered, also when
+            // that location was turned off since.
+            $location = pg_stock_pickup_location($method_id, false);
 
             if ($location) {
                 $places[] = pg_stock_pickup_place($location);
