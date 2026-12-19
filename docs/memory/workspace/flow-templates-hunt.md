@@ -17,4 +17,4 @@ description: Bug hunt of the flow templates (flow_templates.php, the Workspace >
 - Conversion: every scheduled step type maps to a flow kind; money conditions go back to major units.
 
 ## What was left?
-- Saved templates are offered to everyone who builds flows whatever their boxes need (an event the person may not wait for, an AI box with Pinegrap AI off); publish refuses such a flow. Whether to filter them is a product question.
+- Saved templates offered whatever their boxes need: decided (option B), now listed dimmed with what to turn on (`workspace-flows-template-unusable.md`). One whose event the person may not wait for is still offered; publish refuses it.

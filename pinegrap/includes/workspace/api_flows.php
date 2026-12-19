@@ -1100,8 +1100,9 @@ function ws_api_flow_variables_update($params)
  * sent beside a template are refused: one or the other draws the flow.
  * A table answered must be one the person reaches as far as the template's
  * boxes need (ws_flow_template_table_refusal()), as the panel's setup
- * refuses it; a template kept without answers keeps its own table. Pure
- * apart from $reach.
+ * refuses it; a template kept without answers keeps its own table. A
+ * template this site cannot run (usable false) is refused with its
+ * unusable_reason. Pure apart from $reach.
  *
  * @param array[]       $templates ws_flow_templates_for() of the owner of
  *                                 the application
@@ -1131,6 +1132,11 @@ function ws_api_flow_from_template($templates, $params, $data, $reach = null)
 
     if ($template === null) {
         return $refused(lang('That template is not offered to you.'), 422, 'template');
+    }
+
+    // Listed with usable false: refused with the sentence the list gives.
+    if (isset($template['usable']) && !$template['usable']) {
+        return $refused((string) $template['unusable_reason'], 422, 'template');
     }
 
     $values = array();
@@ -1182,6 +1188,11 @@ function ws_api_flow_template_present($template)
         'saved_category' => isset($template['saved']) ? (string) $template['saved']['category'] : null,
         'source_flow_id' => (isset($template['saved']) && ((int) $template['saved']['source'] > 0)) ? (int) $template['saved']['source'] : null,
         'may_change'     => !empty($template['saved']['edit']),
+        // Whether this site can run it, and if not what to turn on
+        // (ws_flow_template_usable()): listed, but refused as a template.
+        'usable'          => !isset($template['usable']) || !empty($template['usable']),
+        'unusable_code'   => (isset($template['usable']) && !$template['usable']) ? (string) $template['unusable_code'] : null,
+        'unusable_reason' => (isset($template['usable']) && !$template['usable']) ? (string) $template['unusable_reason'] : null,
     );
 }
 
@@ -1202,6 +1213,9 @@ function ws_api_flow_template_schema()
         'saved_category' => 'string?',
         'source_flow_id' => 'integer?',
         'may_change'     => 'boolean',
+        'usable'          => 'boolean',
+        'unusable_code'   => 'string?',
+        'unusable_reason' => 'string?',
     );
 }
 

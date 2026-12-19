@@ -263,6 +263,12 @@ function test_ws_flow_api_from_template_every_setting()
 	$values = array('channel' => 4, 'person' => array(6), 'time' => '07:30', 'url' => 'https://example.com/health', 'address' => 'a@example.com', 'text' => 'Stand-up in five minutes.');
 
 	foreach (ws_flow_api_templates_test_list() as $template) {
+		// One this site cannot run is refused whatever the answers
+		// (tests/workspace_flow_templates_usable_test.php).
+		if (!$template['usable']) {
+			continue;
+		}
+
 		$answers = array();
 
 		foreach ($template['settings'] as $setting) {

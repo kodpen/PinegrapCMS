@@ -2611,6 +2611,28 @@
         }
 
         card.appendChild(meta);
+
+        // One this site cannot run (ws_flow_template_usable()): drawn dimmed,
+        // with the sentence on what to turn on in place of Use.
+        if (template.usable === false) {
+            var off = el('p', 'wsf-tpl-off');
+
+            card.classList.add('is-off');
+            card.setAttribute('aria-disabled', 'true');
+            off.appendChild(K.icon('bi-lock'));
+            off.appendChild(document.createTextNode(' ' + template.unusable_reason));
+            card.appendChild(off);
+            use = null;
+        }
+
+        if (!use) {
+            if (template.saved && template.saved.edit) {
+                card.appendChild(savedTools(template));
+            }
+
+            return card;
+        }
+
         use.setAttribute('data-refocus', 'tpl-' + template.key);
         use.setAttribute('aria-label', t('fl_tpl_use') + ': ' + template.title);
         use.addEventListener('click', function () {
@@ -2626,27 +2648,31 @@
             return card;
         }
 
-        // A template saved on the site: edit and delete for its saver or a
-        // Manager and above (saved.edit).
-        var foot = el('div', 'd-flex flex-wrap align-items-center gap-2 mt-auto');
-
-        foot.appendChild(use);
-
-        if (template.saved.edit) {
-            var edit = K.button('pg-icon-button pg-icon-button-sm', '', 'bi-pencil', t('fl_tpl_edit') + ': ' + template.title);
-            var bin = K.button('pg-icon-button pg-icon-button-sm', '', 'bi-trash', t('fl_tpl_delete') + ': ' + template.title);
-
-            edit.setAttribute('data-refocus', 'tpl-edit-' + template.key);
-            edit.addEventListener('click', function () { templateDialog(template); });
-            bin.setAttribute('data-refocus', 'tpl-bin-' + template.key);
-            bin.addEventListener('click', function () { binTemplate(template, bin); });
-            foot.appendChild(edit);
-            foot.appendChild(bin);
-        }
-
-        card.appendChild(foot);
+        card.appendChild(template.saved.edit ? savedTools(template, use) : use);
 
         return card;
+    }
+
+    // The foot of a template saved on the site: Use when it can be used,
+    // then edit and delete for its saver or a Manager and above
+    // (saved.edit).
+    function savedTools(template, use) {
+        var foot = el('div', 'd-flex flex-wrap align-items-center gap-2 mt-auto');
+        var edit = K.button('pg-icon-button pg-icon-button-sm', '', 'bi-pencil', t('fl_tpl_edit') + ': ' + template.title);
+        var bin = K.button('pg-icon-button pg-icon-button-sm', '', 'bi-trash', t('fl_tpl_delete') + ': ' + template.title);
+
+        if (use) {
+            foot.appendChild(use);
+        }
+
+        edit.setAttribute('data-refocus', 'tpl-edit-' + template.key);
+        edit.addEventListener('click', function () { templateDialog(template); });
+        bin.setAttribute('data-refocus', 'tpl-bin-' + template.key);
+        bin.addEventListener('click', function () { binTemplate(template, bin); });
+        foot.appendChild(edit);
+        foot.appendChild(bin);
+
+        return foot;
     }
 
     // The mark of a template saved on the site: its own group (team, site,

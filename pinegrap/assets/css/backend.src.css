@@ -37692,6 +37692,22 @@ html.ws-flow-layer-on body {
 .wsf-tpl-card > .pg-button {
   align-self: flex-start;
 }
+/* A template this site cannot run: dimmed, no hover, its sentence on what
+   to turn on kept at full strength. */
+.wsf-tpl-card.is-off:hover {
+  border-color: var(--pg-border-color-translucent);
+}
+.wsf-tpl-card.is-off > .wsf-tpl-icons,
+.wsf-tpl-card.is-off > .wsf-tpl-name,
+.wsf-tpl-card.is-off > .wsf-tpl-help,
+.wsf-tpl-card.is-off > .wsf-tpl-meta {
+  opacity: .55;
+}
+.wsf-tpl-off {
+  margin: 0;
+  font-size: .8125rem;
+  color: var(--pg-fg-1);
+}
 .wsf-palette-template {
   margin-bottom: 4px;
   cursor: pointer;
