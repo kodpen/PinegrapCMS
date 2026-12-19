@@ -1803,6 +1803,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - platform/short-link-redirects.md: Redirects are short link options (2026.11.0, 11.0.12): answer 0/301/302, * patterns tried only at 404, loop checks on every entry point; names in short-link-names.md.
 - platform/sms-and-iys-rules.md: The lasting rules of SMS and İYS (approved 2026-10-19, built PR #600 to #3846): why İYS, providers, message kinds, consent and İYS rules, marketing SMS, where each part is described, what is left
 - platform/sms-campaign-pace.md: How fast the SMS queue sends a large campaign (time-budgeted pass, 60 marketing a pass, #15138), the edit screen's "how many will make it" sentence, the Result without expired messages
+- platform/starter-removal-hunt.md: Bug hunt of the starter site removal (PR #16773): KVKK page setting, drafts and translations of removed pages, schema guard tests, what read clean and was left
 - platform/structured-data-additions-rules.md: Rules an addition to the JSON-LD or the ?rss=true feeds keeps, what is left unbuilt (sameAs, FAQPage, ProductGroup, a feed per language), and where each block's memory is
 - platform/structured-data-switch.md: The structured data switch (config.strutured_data): where it sits, when JSON-LD is not emitted, and that a new installation starts with it on
 - platform/system-info-page.md: The System Info page si.php behind the switch "Public System Info page" (off: Administrators only), PHP's information in si.php?part=php, pi.php removed, the error page's pass/fail lines
@@ -1912,6 +1913,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/image-editor-attach.md: Artifact Canvas Attach to and Detach: l.att on the follower, the target's motion under its own keys, the rest carry, circles refused; menu, More, Path tab first, layers list mark
 - ui/image-editor-canvas-save-conflict.md: The Artifact Canvas's Save over a canvas someone (an agent, a colleague) saved since it was opened: the version sent as after, the 409 conflict, the dialog's three buttons (#16055)
 - ui/image-editor-clip-bar.md: A video clip's bar on the tracks (V3b): the filmstrip of several frames from a second decoder, the clip's sound as a waveform under the frames
+- ui/image-editor-clip-mask.md: Artifact Canvas clipping mask: a group whose top layer (l.clipMask) clips the others; Make and Release, picking, the layers list mark, stage, PNG/JPEG, SVG <clipPath>, server draw
 - ui/image-editor-clip-timeline.md: Editing clips on the tracks (V3): one row per source cut, trim, split, move, snapping, ripple, the length following the clips but never cutting another layer's motion (V3b)
 - ui/image-editor-content.md: The Artifact Canvas's ready content (AC4 to AC13): Site colours, text styles, Elements, Start from a design, Resize, frames, Unsplash, Tabler, Openverse; the rules and files
 - ui/image-editor-design-file.md: Open a design file (.pptx from Canva) in the Artifact Canvas as editable layers: why the .pptx, the rules, action design_file, pictures into Files, refusals, Import's "A design file (.pptx)"

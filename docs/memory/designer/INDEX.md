@@ -1267,6 +1267,7 @@
 - prototype-widget-in-page.md: The Prototype view draws a system widget placed by one frame as part of that frame (PM4): its links and setting pages are the frame's rows, the Links tab's widget group, View › "Shared parts"
 - prototype-zoom.md: The Prototype view's zoom to a frame (PX1, #10476): a double-click or Enter on a frame shows it whole; Esc or "All" goes back to the view from before; what forgets the zoom [decision: here]
 - publish-check-server-hunt.md: Bug hunt of the designer's Publish check, server side (2026-11-26): three faults fixed in seo_check and the weight measure, what was read clean
+- record-delete-hunt.md: Bug hunt of what goes with a deleted record (includes/fn/record_files.php, includes/fn/notification_records.php, 2026-12-19): faults fixed, what read clean, what was left
 - record-edit-in-place-canvas-row.md: The canvas row "Edit this record's content" / "Open the record" (RE4, #11690): where it shows, preview_record_open, a click, the bar's link for a product or an event
 - record-edit-in-place-overview.md: Start file of record edit in place: "Edit content here" in the Preview, "Edit this record's content" / "Open the record" on the canvas; why, what binds it, which file holds what [decision: decisions-made-product-108.md, decisions-made-product-159.md]
 - record-edit-in-place-preview.md: "Edit content here" in the designer's Preview (RE3, #11677): the part recordedit, the switch, how frames find elements, the controls in place, the foot bar, a field changed meanwhile
