@@ -124,7 +124,9 @@ if (!$_POST) {
     
     // The site's e-mail preferences page, if it has one outside the Recycle
     // Bin: a deleted page keeps its type there and answers as not found.
-    $email_preferences_page = pg_page_type_live_row('email preferences', 'page_name');
+    // A visitor kept off the site's pages (maintenance mode) comes back to
+    // the default screen, which get_*_screen() draws for them.
+    $email_preferences_page = pg_page_type_screen_kept_to_panel() ? null : pg_page_type_live_row('email preferences', 'page_name');
 
     // if there is a email preferences page, prepare path with page name
     if ($email_preferences_page && ((string) $email_preferences_page['page_name'] !== '')) {

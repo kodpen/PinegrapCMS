@@ -410,7 +410,7 @@ if (!isset($_POST['submit'])) {
             require_once(dirname(__FILE__) . '/get_page_content.php');
             $body = get_page_content($next_page_id, $system_content = '', $extra_system_content = '', $mode = 'preview', $email = true);
         } else {
-            $body = get_affiliate_sign_up_confirmation_screen();
+            $body = get_affiliate_sign_up_confirmation_screen(true);
         }
 
         email(array(
