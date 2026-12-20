@@ -337,6 +337,7 @@
 - flow-assist-box-hunt.md: Bug hunt of the flow box "Complete with an assistant" (flow_assist_box.php): what was fixed, what was read and found sound
 - flow-catalogue-no-order-hunt.md: Bug hunt of the flow box catalogue and the "not ordered for N days" start, 2026-12-08, #14485: three catalogue faults fixed, the scan read clean, what was left
 - flow-disabled-owner-hunt.md: Bug hunt of a disabled owner's flows on every start path and in open runs: ws_flow_owner_disabled(), where it is asked, what was fixed, what holds, what is left [decision: here]
+- flow-drafts-hunt.md: Bug hunt of Workspace flow drafts (proposal card, card picture and canvas, opening, API patch, Pinegrap AI drafts; PR #17101): what was fixed, what read clean, what was left
 - flow-for-each-values-hunt.md: Bug hunt of the flow For each loop and value boxes (flow_loops.php, flow_values.php): what was fixed, what read clean, what was left
 - flow-mail-campaign-hunt.md: Bug hunt of a flow e-mail box sent as a campaign (2026-12-19): whole addresses in a page body, a plain body's footer, a group e-mail's values and start fields
 - flow-quick-setup-hunt.md: Bug hunt of Flows quick setup's server side (includes/workspace/flow_quick.php): what was fixed, what read clean, what was left open
