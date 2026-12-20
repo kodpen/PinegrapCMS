@@ -147,7 +147,7 @@ function test_event_waiting_list_places_back_only_with_tickets_on()
 function test_event_waiting_list_wiring()
 {
 	pg_assert_contains('pg_order_event_places_cancelled($order_id)', pg_test_function_source('process_order_cancellation'), 'the cancel gives places back');
-	pg_assert_contains('pg_order_event_places_restored($order_id)', pg_test_function_source('pg_order_restore_cancelled'), 'the restore takes them again');
+	pg_assert_contains('pg_order_event_places_restored($order_id, $tickets_back)', pg_test_function_source('pg_order_restore_cancelled'), 'the restore takes them again, for the tickets it brought back');
 	pg_assert_contains('pg_stock_notify_event_freed(', pg_test_function_source('pg_order_event_places_cancelled'), 'the freed dates are mailed');
 
 	$edit = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_calendar_event.php');
@@ -358,4 +358,32 @@ function test_event_waiting_list_shared_places()
 function test_event_waiting_list_limit_sentence()
 {
 	pg_assert_false(stripos(pg_stock_notify_event_status_message('limit'), 'product') !== false, 'no products');
+}
+
+// A restore takes places only for the units whose ticket it brought back
+// from void. Cancelled with tickets off (no ticket voided, places kept) and
+// restored with tickets on: nothing is taken. Cancelled and restored with
+// tickets on: as many as came back; a unit a refunded return took is voided
+// again and does not count.
+function test_event_waiting_list_restore_takes_ticketed_units()
+{
+	$lines = array(
+		array('order_item_id' => 5, 'calendar_event_id' => 12, 'recurrence_number' => 4, 'quantity' => 3, 'reservations' => 1, 'limit_reservations' => 1, 'recurrence' => 0, 'separate_reservations' => 0),
+		array('order_item_id' => 6, 'calendar_event_id' => 13, 'recurrence_number' => 0, 'quantity' => 2, 'reservations' => 1, 'limit_reservations' => 1, 'recurrence' => 0, 'separate_reservations' => 0),
+	);
+
+	// Tickets off at the cancel: nothing was voided, so nothing comes back.
+	$none = pg_order_event_tickets_restored_units(array(), array());
+	pg_assert_same(array(), $none, 'no ticket came back');
+	pg_assert_same(array(), pg_order_event_places(pg_order_event_places_ticketed_lines($lines, $none), true), 'no place is taken');
+	pg_assert_same(0, pg_order_event_places_restored(77, $none), 'the restore takes nothing without tickets back');
+
+	// Tickets on at both: line 5's three tickets come back; of line 6's two,
+	// one was voided by a refunded return and is voided again.
+	$back = pg_order_event_tickets_restored_units(array(5 => 3, 6 => 2), array(6 => 1));
+	pg_assert_same(array(5 => 3, 6 => 1), $back, 'units back per line');
+	pg_assert_same(array(array(12, 0, 3), array(13, 0, 1)), pg_order_event_places(pg_order_event_places_ticketed_lines($lines, $back), true), 'places as many as tickets came back');
+
+	// A line whose tickets stayed void takes nothing.
+	pg_assert_same(array(array(12, 0, 3)), pg_order_event_places(pg_order_event_places_ticketed_lines($lines, array(5 => 3)), true), 'only lines with tickets back');
 }

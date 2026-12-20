@@ -5,11 +5,12 @@ description: Gift cards on cancel and restore, REFUND ACTION REQUIRED for cards 
 
 ## What happens to the gift cards an order issued when it is cancelled?
 - `process_order_cancellation()` sets each card's `expiration_date` to yesterday when it had none or a later one; cards already expired stay as they are. Yesterday is counted from the same `time()` that is written to `cancelled_at` (one clock read), so restore finds the cards even when the cancel runs at midnight (#962).
-- Each expired card gets a note line naming the order and the date it had: "…because order #1042 was cancelled. Its expiration date was 2027-01-31." / "…It had no expiration date." (`lang()`, so in the panel language).
+- Each expired card gets a note line naming the order and the date it had: "…because order #1042 was cancelled. Its expiration date was 2027-01-31." / "…It had no expiration date." (`pg_log_lang()`; `lang()` before PR #17079).
 
 ## What does restoring the order do to them?
 - `pg_order_restore_gift_cards($order_id, $order_number, $cancelled_at)` (view_order.php restore) puts back the date from the note (`pg_gift_card_expiration_before_cancel()`), only for cards whose expiration is still the day before `cancelled_at`.
-- A line counts only when it is, after trimming, the cancellation template itself filled with the order number (and the ISO date in it): the English source, the current language and Turkish (`pg_gift_card_cancel_note_templates()`). Notes are free text, so an operator line naming the order ("Customer called about #1042", "#1042 refund promised by 2026-11-05") is skipped; it used to set that date or make the card non-expiring. A template line with an impossible date restores nothing. The last matching line wins (cancelled, restored, cancelled again).
+- A line counts only when it is, after trimming, the cancellation template itself filled with the order number (and the ISO date in it): English, the current language, Turkish, the software language (`pg_gift_card_cancel_note_templates()`).
+- Notes are free text, so an operator line naming the order ("Customer called about #1042", "#1042 refund promised by 2026-11-05") is skipped; it used to set that date or make the card non-expiring. A template line with an impossible date restores nothing. The last matching line wins (cancelled, restored, cancelled again).
 - A card that had expired on its own, or whose date was changed after the cancel, stays as it is. A card cancelled before this note existed (old line without the order number) is not reopened: change its date in Gift Cards.
 - Symptom it fixed (#733, #962): restore set every card of the order with a past date to "no expiration", so cards that had expired before the cancel, and dated cards, became spendable for good.
 

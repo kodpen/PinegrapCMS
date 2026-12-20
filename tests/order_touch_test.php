@@ -65,7 +65,10 @@ function test_order_touch_cancellation_and_refund_outcome()
 
 function test_order_touch_restore()
 {
-	order_touch_test_assert_touched(pg_test_function_source('pg_order_restore_cancelled'), 'restore', 3);
+	// One guarded statement moves the order and clears the cancellation.
+	pg_assert_true(strpos(pg_test_function_source('pg_order_restore_cancelled'), 'db(pg_order_restore_sql(') !== false, 'restore: written through pg_order_restore_sql()');
+	order_touch_test_assert_touched(pg_test_function_source('pg_order_restore_cancelled'), 'restore', 0);
+	order_touch_test_assert_touched(pg_test_function_source('pg_order_restore_sql'), 'restore SQL', 1);
 }
 
 function test_order_touch_api_status_and_notes()
