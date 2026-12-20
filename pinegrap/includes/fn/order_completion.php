@@ -560,7 +560,15 @@ function pg_order_complete_from_payment($order_id, $status, array $paid = array(
         return array('status' => 'refused', 'reason' => pg_log_lang(array('string' => 'the order\'s items changed after the visitor was sent to pay')));
     }
 
-    $settings = pg_order_payment_page_settings(pg_order_checkout_page_row($page_column ? $order['checkout_page_id'] : 0));
+    $now = time();
+    $legal = pg_order_legal_acceptance_read($legal_column ? $order['legal_acceptance'] : null, (string) $order['ip_text'], $now, pg_tr_served_languages());
+
+    // Read in the language the visitor checked out in: the subject of a
+    // store without a checkout page is lang() text, and the receipt is
+    // mailed in that language (pg_order_complete_customer_language()).
+    $settings = pg_tr_in_language($legal['language'], function () use ($page_column, $order) {
+        return pg_order_payment_page_settings(pg_order_checkout_page_row($page_column ? $order['checkout_page_id'] : 0));
+    });
 
     // The checkout page's auto-registration switch holds whichever request
     // completes the order: a guest's order goes to the account with the
@@ -616,9 +624,6 @@ function pg_order_complete_from_payment($order_id, $status, array $paid = array(
             WHERE id = ? AND order_id = ? AND shipping_cost = ?",
             array((string) $shipping_step['to'], (string) $shipping_step['id'], (string) $order_id, (string) $shipping_step['from'])) or output_error('Query failed.');
     }
-
-    $now = time();
-    $legal = pg_order_legal_acceptance_read($legal_column ? $order['legal_acceptance'] : null, (string) $order['ip_text'], $now, pg_tr_served_languages());
 
     $order_number = pg_order_complete(
         $order_id,
@@ -914,6 +919,26 @@ function pg_order_complete_keeps_legal_documents(array $context)
 }
 
 /**
+ * The language a completion mails its customer in: the one the visitor
+ * checked out in, which a payment service's message carries in its legal
+ * acceptance (pg_order_legal_acceptance_read()); '' keeps the request's own
+ * language, as the visitor's own request has it. Pure.
+ *
+ * @param array $context pg_order_complete()'s context
+ * @return string a language code, '' for the request's own
+ */
+function pg_order_complete_customer_language(array $context)
+{
+    $legal = $context['legal_acceptance'] ?? null;
+
+    if (!is_array($legal) || !isset($legal['language']) || !is_string($legal['language'])) {
+        return '';
+    }
+
+    return $legal['language'];
+}
+
+/**
  * Completes an incomplete order: writes the settled values and the status,
  * takes off the lines saved for later, gives the order its number, keeps the
  * legal documents the customer accepted, queues order.created and the
@@ -1127,8 +1152,15 @@ function pg_order_complete($order_id, array $values, array $documents = array(),
         pg_referral_order_completed($order_id, $values['affiliate_code']);
     }
 
-    // The receipt, when the checkout page sends one.
-    pg_order_complete_receipt($order_id, $order_number, $context['receipt'], $billing_email_address, is_array($context['new_account']) ? $context['new_account'] : array());
+    // The receipt, when the checkout page sends one, in the language the
+    // visitor checked out in: a payment service's message has no page
+    // language and mailed it in the site's own. The visitor's own request
+    // keeps its language.
+    $customer_language = pg_order_complete_customer_language($context);
+
+    pg_tr_in_language($customer_language, function () use ($order_id, $order_number, $context, $billing_email_address) {
+        pg_order_complete_receipt($order_id, $order_number, $context['receipt'], $billing_email_address, is_array($context['new_account']) ? $context['new_account'] : array());
+    });
 
     // Each recipient's ship and delivery dates, and the address book of an
     // account auto-registration created or found.
