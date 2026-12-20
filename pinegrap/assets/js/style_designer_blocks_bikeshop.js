@@ -4,9 +4,9 @@
  * Bike shop block family: the sections a bicycle shop and repair workshop's
  * site needs that the general palette lacks. The workshop board (how busy the
  * workshop is this week and how long each job takes), the frame size chart
- * with its lettered geometry, the group rides of the week with their pace,
- * distance and drop rule, and the bike fit with its numbered contact points
- * and fit sheet. Every value is sample text the staff edit in the designer:
+ * with its lettered frame drawing, the group rides of the week with their
+ * pace, distance and drop rule, and the bike fit with its numbered drawing,
+ * contact points and fit sheet. Every value is sample text the staff edit in the designer:
  * no live queue, no size calculator.
  *
  * @author      Erdal Güral (Kodpen)
@@ -51,6 +51,58 @@ StyleDesigner.registerBlockFamily(function (kit) {
     // on a picture.
     var key = function (mark, cls) {
         return kit.h('span', mark, 'pg-bike-key ' + cls);
+    };
+
+    // The family's own drawings, inline SVG in the palette's colours: lines
+    // in the text colour (currentColor), marks on the primary colour with its
+    // own text colour, so they follow every palette, look and theme. They
+    // carry the marks the words beside them name, which a sample photo
+    // cannot. Each is named by its <title>.
+    var svgText = function (text) {
+        return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    };
+    // A numbered or lettered disc.
+    var svgMark = function (x, y, text) {
+        return '<circle cx="' + x + '" cy="' + y + '" r="17" fill="var(--bs-primary)" stroke="var(--bs-body-bg)" stroke-width="3"/>' +
+            '<text x="' + x + '" y="' + y + '" dy=".35em" text-anchor="middle" font-size="17" font-weight="700" font-family="system-ui, sans-serif" fill="var(--pg-on-primary, #fff)">' + text + '</text>';
+    };
+    var drawing = function (svg) {
+        var node = kit.createNode('content', { contentType: 'svg', html: svg, cssClass: 'd-block w-100 h-auto text-body-emphasis' });
+        node.props._fx = { effect: 'fade', trigger: 'view', duration: 700 };
+        return node;
+    };
+    // A frame from the side with stack (A), reach (B), seat tube (C) and top
+    // tube (D) measured, as the size table's heads.
+    var frameDrawing = function () {
+        return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420" fill="none" role="img">' +
+            '<title>' + svgText(_sdT('Side view of a bike frame with stack, reach, seat tube and top tube marked A to D')) + '</title>' +
+            '<g stroke="currentColor" stroke-opacity=".3" stroke-width="5"><circle cx="150" cy="300" r="100"/><circle cx="490" cy="300" r="100"/></g>' +
+            '<g stroke="currentColor" stroke-width="11" stroke-linecap="round" stroke-linejoin="round">' +
+            '<path d="M290 310L240 110L450 125L470 175L290 310Z"/><path d="M290 310L150 300L245 130"/><path d="M450 125L470 175L490 300"/>' +
+            '</g>' +
+            '<g stroke="currentColor" stroke-opacity=".55" stroke-width="2" stroke-dasharray="6 6"><path d="M290 310H585M450 125H585M290 310V50M450 125V50"/></g>' +
+            '<g stroke="var(--bs-primary)" stroke-width="3"><path d="M570 310V125M290 64H450M262 317L212 117M248 140L446 154"/></g>' +
+            svgMark(570, 218, 'A') + svgMark(370, 64, 'B') + svgMark(237, 217, 'C') + svgMark(347, 147, 'D') +
+            '</svg>';
+    };
+    // A rider on a bike from the side with the five contact points of the
+    // fit numbered as the list: saddle height, saddle setback, reach to the
+    // bars, bar drop and cleats.
+    var fitDrawing = function () {
+        return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 440" fill="none" role="img">' +
+            '<title>' + svgText(_sdT('A rider on a bike from the side, the five contact points of a fit numbered 1 to 5')) + '</title>' +
+            '<g stroke="currentColor" stroke-opacity=".3" stroke-width="5"><circle cx="150" cy="330" r="95"/><circle cx="500" cy="330" r="95"/></g>' +
+            '<g stroke="currentColor" stroke-opacity=".45" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">' +
+            '<path d="M300 340L250 160L455 172L475 215L300 340Z"/><path d="M300 340L150 330L255 175"/><path d="M455 172L475 215L500 330"/>' +
+            '<path d="M228 150H282M455 172L470 150L505 152"/>' +
+            '</g>' +
+            '<g stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round">' +
+            '<path d="M255 140L380 80"/><path d="M380 80L440 120L500 148"/><path d="M255 140L360 215L320 340"/>' +
+            '</g>' +
+            '<circle cx="405" cy="52" r="26" fill="currentColor"/>' +
+            '<g stroke="var(--bs-primary)" stroke-width="3" stroke-dasharray="6 5"><path d="M300 340L255 150M210 150V340M255 112H505M505 112V150"/></g>' +
+            svgMark(250, 245, '1') + svgMark(210, 120, '2') + svgMark(380, 112, '3') + svgMark(560, 132, '4') + svgMark(345, 395, '5') +
+            '</svg>';
     };
 
     // ── Workshop board ──────────────────────────────────────────────────
@@ -148,14 +200,16 @@ StyleDesigner.registerBlockFamily(function (kit) {
             kit.row(_sdT('Sizes Row'), [
                 kit.col(_sdT('Geometry Column'), [
                     kit.tag('figure', 'mb-4', _sdT('Geometry Drawing'), [
-                        kit.img('bike-geometry', 900, 600, _sdT('Side view of a frame with stack, reach, seat tube and top tube marked A to D'), 'img-fluid w-100 rounded-3 border'),
+                        kit.div('p-3 bg-body border rounded-3', _sdT('Drawing Frame'), [drawing(frameDrawing())]),
                         kit.tag('figcaption', 'small text-body-secondary mt-2', _sdT('Drawing Caption'), [
                             kit.h('span', _sdT('The letters on the drawing match the table.'))
                         ])
                     ]),
                     kit.tag('ul', 'list-unstyled d-grid gap-3 mb-0', _sdT('Measures'), [
                         measure('A', _sdT('Stack'), _sdT('How high the bars sit: more stack, a more upright ride.')),
-                        measure('B', _sdT('Reach'), _sdT('How far forward the bars sit: more reach, a longer, lower ride.'))
+                        measure('B', _sdT('Reach'), _sdT('How far forward the bars sit: more reach, a longer, lower ride.')),
+                        measure('C', _sdT('Seat tube'), _sdT('From the crank axle to the top of the seat tube: it sets how far the saddle can come down.')),
+                        measure('D', _sdT('Top tube'), _sdT('The level length from the seat tube to the head tube: the room you have between saddle and bars.'))
                     ])
                 ], '5', '', '', 'mb-4 mb-lg-0'),
                 kit.col(_sdT('Table Column'), [
@@ -264,15 +318,13 @@ StyleDesigner.registerBlockFamily(function (kit) {
         ]);
     };
     var buildFit = function () {
-        var photo = kit.img('bike-fit', 1000, 800, _sdT('A rider on a bike in the fit studio, the five contact points numbered'), 'img-fluid w-100 rounded-3 shadow');
-        photo.props._fx = { effect: 'fade', trigger: 'view', duration: 700 };
         return kit.section('py-5 bg-body-tertiary', _sdT('Bike Shop (Bike Fit)'), [
             kit.row(_sdT('Fit Row'), [
-                kit.col(_sdT('Photo Column'), [
-                    kit.tag('figure', 'mb-0', _sdT('Fit Photo'), [
-                        photo,
-                        kit.tag('figcaption', 'small text-body-secondary mt-2', _sdT('Photo Caption'), [
-                            kit.h('span', _sdT('The numbers on the photo match the list.'))
+                kit.col(_sdT('Drawing Column'), [
+                    kit.tag('figure', 'mb-0', _sdT('Fit Drawing'), [
+                        kit.div('p-3 bg-body border rounded-3 shadow-sm', _sdT('Drawing Frame'), [drawing(fitDrawing())]),
+                        kit.tag('figcaption', 'small text-body-secondary mt-2', _sdT('Drawing Caption'), [
+                            kit.h('span', _sdT('The numbers on the drawing match the list.'))
                         ])
                     ])
                 ], '6', '', '', 'mb-4 mb-lg-0'),
@@ -315,7 +367,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
             { label: _sdT('Bike Shop: Group Rides'),    type: 'component', icon: 'bi-people',        extra: { componentType: 'bikeshop-rides' },
               desc: _sdT('Three group ride cards with day, start time, pace and drop badges, distance, climbing and speed, the next ride marked.') },
             { label: _sdT('Bike Shop: Bike Fit'),       type: 'component', icon: 'bi-person-bounding-box', extra: { componentType: 'bikeshop-fit' },
-              desc: _sdT('A fitting photo beside five numbered contact points, a card of the measures you take home and a booking button.') }
+              desc: _sdT('A fit drawing beside five numbered contact points, a card of the measures you take home and a booking button.') }
         ],
         build: function (ctype) {
             if (ctype === 'bikeshop-workshop') return buildWorkshop();
