@@ -509,7 +509,9 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-262.md: Which entries does "Start round N" carry on? (owner, 2026-12-19, agent channel poll 322, channel message 4321)
 - decisions-made-product-263.md: Does a prototype share link stop when its maker's account is disabled? (owner, 2026-12-19, agent channel poll 323, channel message 4322)
 - decisions-made-product-264.md: Do the design template plans open again? (owner, 2026-12-19, agent channel poll 327, channel messages 4444 and 4449)
-- decisions-made-product-264.md: What is the architect's, not his?
+- decisions-made-product-265.md: Does the other design template work open after the trial? (owner, 2026-12-20, agent channel poll 330, channel message 4602)
+- decisions-made-product-266.md: In which language does a back-in-stock notice go out? (owner, 2026-12-20, agent channel poll 328, channel message 4573)
+- decisions-made-product-267.md: Can a cancelled order whose money went back be restored? (owner, 2026-12-20, agent channel poll 329, channel message 4591)
 - decisions-made-product-27.md: Image editor: rail groups, Import, context menu (2026-11-04)
 - decisions-made-product-27.md: Contact group filled by rules: "joined a group" starts flows and campaign profiles once per contact (#6599, owner, 2026-11-04)
 - decisions-made-product-27.md: May a store credit card be deleted from the gift card screen? (#6688)
@@ -1534,6 +1536,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - designer/design-colour-mode.md: A design's colour mode (style.style_color_mode, 11.0.186): light, dark or the system on <html>, the early script's order (a visitor's stored choice wins), canvas and Preview
 - designer/design-delete-template-parts.md: What a deleted design takes to the Recycle Bin besides its pages (TF7): its template's components and folders left empty, how they are told apart, how a restore brings them back
 - designer/design-live-pictures.md: Live pictures of templates and designs (the real page in a scaled, script-free frame): the box, the frame queue (two at a time), the template still's browser cache, the preview address
+- designer/design-template-bikeshop-trial.md: What the architect saw on the installed Bike Shop template (2026-12-20, the trial of plan template-guards): what held, the two kinds of fault no test caught, what was not looked at
 - designer/design-template-bookshop-events.md: Bookshop template (1.3.0) events as records of a collection form, the Café way: New Event page, sample events dated from today, home and events lists from today on, no fixed dates
 - designer/design-template-brief.md: What a design template's brief holds and who writes it: first screen, the home in order, signature pages, type, motion, widgets, what it is unlike; the worker opens no other template
 - designer/design-template-feature-requirements.md: A template part whose `requires` its own `features` switch on opens with the template for a role 0 to 2 user (shop pages on a shop-off site)
@@ -1546,6 +1549,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - designer/design-template-overview.md: Start file for the design-template(s)-* files: the Choose a Template catalog, Use This Template, a template file, its own look rule, rows and standard pages, and each template's file
 - designer/design-template-own-look.md: Rule (owner, 2026-11-07): sector sections first as palette blocks, reused not duplicated, general ones in general groups; own composition and motion on home and signature pages
 - designer/design-template-refresh-rules.md: How a shipped design template gets a later feature (booking, calendar, tickets, ratings, map): installed designs unchanged, switched on never off, samples only where none, existing widgets
+- designer/design-template-sample-pictures.md: A design template never says in words what a sample picture shows: no caption or legend that names marks, people, places or products on a picture; a marked drawing is the template's own inline SVG
 - designer/design-template-shop-comments.md: Shop templates (store, boutique, bookshop 1.2.0, hello 2.6.0) on the Comments widget: post_comments, conversation_replies, the reply e-mail card before the System region, why explicit trees
 - designer/design-template-signature-pages.md: A design template's signature_pages key: the sector's own pages, where they are taken from, what never goes in them, what reads them
 - designer/design-template-skeleton.md: File layout of a design template built in steps: the main file, its folder of part files in one scope, what a part returns, the assembly and its tests; names no template as a model

@@ -274,6 +274,7 @@
 - design-template-bakery.md: Bakery template (pinegrap-bakery): daily bake and cakes as page content, cake orders and wholesale enquiries as requests, baking classes collection, pickup shop, pbk- look, tests.
 - design-template-bikeshop-account.md: Bike Shop template's account part (pinegrap-bikeshop/account.php): sign-in, My Account, settings, staff and account e-mail pages, the widget each places, the forms and where the assembly takes it
 - design-template-bikeshop-tests.md: Bike Shop template's tests: what the likeness and widget map tests measured (TG5 trial), why the home's bikes are a catalog listing, the shared lists it is on
+- design-template-bikeshop-trial.md: What the architect saw on the installed Bike Shop template (2026-12-20, the trial of plan template-guards): what held, the two kinds of fault no test caught, what was not looked at [decision: decisions-made-product-265.md]
 - design-template-bikeshop.md: Bike Shop template (pinegrap-bikeshop, 1.0.0): a bike shop with a workshop; order 147, its parts, what it reuses and does not build, look, fonts and colours
 - design-template-blog-cover.md: A design template's blog or article Cover Image input takes image/* and carries _cf.kind = image; templates whose $file helper defaults to documents pass it explicitly (#7513)
 - design-template-booking.md: A template's `booking` key (TF2): sample services and weekly hours, Publish making them when Settings › Bookings has no service, the publisher as staff, the journey's "Booking hours" step [decision: decisions-made-product-154.md]
@@ -446,6 +447,7 @@
 - design-template-salon-theme.md: Beauty Salon template 1.3.1 (salon-1) and 1.4.0: what was fixed so its pages follow the palette and the look, what keeps a fixed colour and why, what was not opened, the test
 - design-template-salon-words.md: Beauty Salon template wording (1.1.1, #4807): hizmet and randevu, own keys for the booking field, staff shortcut and statuses, e-posta page names; sample days and times fit the opening hours (#4944).
 - design-template-salon.md: Beauty Salon template (pinegrap-salon): its parts folder, the booking on the Clinic's request pattern, what is not built, the psl- look, tests.
+- design-template-sample-pictures.md: A design template never says in words what a sample picture shows: no caption or legend that names marks, people, places or products on a picture; a marked drawing is the template's own inline SVG [decision: here]
 - design-template-school-calendar-learning.md: Private School 2.1.0 (TR42): school calendar with a page per date, home learning on the course blocks in a learning folder, accessibility statement, features
 - design-template-school-pages.md: School template 2.0.0: home, programmes and the day page on the School blocks: the builders, each page's composition, motion, what left, the test
 - design-template-school.md: Private School template (pinegrap-school): programmes with a page each, events collection, admission applications and visit requests followed from the account, News, no shop, psh- look, tests.
