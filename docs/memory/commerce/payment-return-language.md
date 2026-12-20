@@ -11,6 +11,6 @@ description: The address a payment service sends the visitor back to carries the
 - The checkout form posts pg_lang, but the return is a new request from the payment service. Without pg_lang the return completed the order, mailed the receipt (`pg_tr_email()`) and redirected to the receipt page in the source language. With it, init.php defines the language and `pg_tr_redirect_hook()` gives the receipt redirect the language's directory.
 
 ## What does it not cover?
-- A server-to-server notification (webhook) completing the order: no table keeps the order's language, so that receipt is in the source language.
+- A server-to-server notification (webhook) completing the order mails the receipt in the language the checkout kept in `orders.legal_acceptance` (`order-completion-hunt.md`); a store without legal documents keeps none, so its receipt is in the source language.
 
 Tests: `tests/multi_language_pages_test.php`.
