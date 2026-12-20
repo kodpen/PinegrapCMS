@@ -23,4 +23,4 @@ description: Operations Desk bug hunt (widget 9, ops card, 2026-12-19): refund w
 ## What was left?
 - Marketplace orders are not in the To ship lane (`orders.type = 'online'`): their recipient rows are written with `complete` 0 and their shipped quantity is never written back, so they would wait for ever. The orders list's unshipped filter with type "any" still lists them, and local orders with shippable lines, so the list behind "All Orders" can hold more orders than the lane counts.
 
-Related: docs/memory/ui/dashboard-ops-ship-paid-only.md, docs/memory/ui/dashboard-v2-shop-cards.md, docs/memory/ui/dashboard-v2-queue-card.md, docs/memory/commerce/refund-amounts-base-currency.md
+Related: docs/memory/ui/dashboard-ops-ship-paid-only.md, docs/memory/ui/dashboard-v2-ops-card.md, docs/memory/ui/dashboard-v2-queue-card.md, docs/memory/commerce/refund-amounts-base-currency.md
