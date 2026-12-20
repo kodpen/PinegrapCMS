@@ -1444,6 +1444,18 @@ function pg_label_sendcloud_cancel($reference, $account)
     // cancelled, delivered, older than 42 days) refuses.
     $read = pg_label_sendcloud_api('POST', '/shipments/' . rawurlencode($id) . '/cancel', $account, array());
 
+    // A 409 also answers a shipment already cancelled at Sendcloud (in its
+    // panel, or by an earlier request): its parcel then reads CANCELLED and
+    // the label is done here too. Any other 409 refuses.
+    if ($read['status'] === 409) {
+        $shipment = pg_label_sendcloud_shipment($id, $account);
+        $first = $shipment['ok'] ? pg_label_sendcloud_first_parcel($shipment['data']) : array();
+
+        if (isset($first['status']) && (strtoupper(pg_label_sendcloud_text($first['status'], 'code')) === 'CANCELLED')) {
+            return array('success' => true, 'reference' => $id, 'log' => array('Sendcloud shipment ' . $id . ' was already cancelled.'));
+        }
+    }
+
     if (!$read['ok']) {
         return pg_label_sendcloud_failure($read, true);
     }

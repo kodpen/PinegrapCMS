@@ -1030,3 +1030,27 @@ function test_carrier_label_sendcloud_rate_quotes_follow_the_incoterm()
 	pg_assert_same('dhl', $declared[0]['carrier']);
 	pg_assert_same(array(), pg_label_sendcloud_rate_quotes('nothing'));
 }
+
+// A shipment already cancelled at Sendcloud (in its panel, or by an earlier
+// request) answers 409; the store's label is then cancelled too, rather than
+// stay active with a Cancel that can never succeed. A 409 for a shipment
+// that is not cancelled (delivered, too old) still refuses.
+function test_carrier_label_sendcloud_cancel_of_a_shipment_cancelled_there()
+{
+	$id = 'f3a1c2d4-5b6e-4f70-8a9b-0c1d2e3f4a5b';
+	$conflict = array(409, '{"errors": [{"status": "409", "code": "invalid", "detail": "This shipment is already being cancelled."}]}');
+	carrier_label_sendcloud_test_stub(array(
+		'POST /shipments/' . $id . '/cancel' => array($conflict, $conflict),
+		'GET /shipments/' . $id              => array('shipment_cancelled.json', 'shipment_get.json'),
+	));
+	$cancelled = pg_label_call('sendcloud', 'cancel', array($id, carrier_label_sendcloud_test_account()));
+	$delivered = pg_label_call('sendcloud', 'cancel', array($id, carrier_label_sendcloud_test_account()));
+	carrier_label_sendcloud_test_done();
+
+	pg_assert_true($cancelled['success'], isset($cancelled['error']) ? $cancelled['error'] : '');
+	pg_assert_contains('already cancelled', implode(' ', $cancelled['log']));
+	pg_assert_false($delivered['success']);
+	pg_assert_false($delivered['unclear']);
+	pg_assert_contains('already being cancelled', $delivered['error']);
+}
+
