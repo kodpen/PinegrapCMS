@@ -211,6 +211,25 @@ function pg_stock_notify_phone_asked()
 }
 
 /**
+ * The digits a request keeps of a mobile number typed: '' when none was
+ * typed, the form asks for none (pg_stock_notify_phone_asked()), or it is
+ * no number the notice can reach. Asked for WhatsApp alone, the number is
+ * any mobile number WhatsApp can take; the SMS provider's own limit applies
+ * only while it texts.
+ *
+ * @param mixed $value
+ * @return string
+ */
+function pg_stock_notify_phone_kept($value)
+{
+    if (!is_string($value) || (trim($value) === '') || !pg_stock_notify_phone_asked()) {
+        return '';
+    }
+
+    return pg_stock_notify_sms_on() ? pg_stock_notify_phone($value) : pg_sms_number($value);
+}
+
+/**
  * Whether a notice goes out as a text message now: the SMS event is on and
  * the general job sends the SMS queue (pg_sms_job_alive()). Without the job
  * the text would only wait there and expire, so the sender mails instead,
@@ -342,10 +361,7 @@ function pg_stock_notify_request($product_id, $email, $user_id, $phone = '', $pu
     $product_id = (int) $product_id;
     $user_id = max(0, (int) $user_id);
     $typed = is_string($phone) && (trim($phone) !== '') && pg_stock_notify_phone_asked();
-
-    // Asked for WhatsApp alone, the number is any mobile number WhatsApp can
-    // take; the SMS provider's own limit applies only while it texts.
-    $phone = $typed ? (pg_stock_notify_sms_on() ? pg_stock_notify_phone($phone) : pg_sms_number($phone)) : '';
+    $phone = $typed ? pg_stock_notify_phone_kept($phone) : '';
 
     if (!pg_stock_notify_ready()) {
         return 'unavailable';
@@ -380,10 +396,17 @@ function pg_stock_notify_request($product_id, $email, $user_id, $phone = '', $pu
         // them one number, typed beside a fresh address each time, could wait
         // on every product and be texted for each.
         if ($phone !== '') {
-            $number['already'] = db_value(
+            $number_id = (int) db_value(
                 "SELECT id FROM stock_notify
                 WHERE (product_id = '" . $product_id . "') AND (sent_at = 0) AND (phone = '" . e($phone) . "')
-                LIMIT 1") !== null;
+                LIMIT 1");
+            $number['already'] = ($number_id > 0);
+
+            // The device asked from waits for the number's row when the
+            // address has none.
+            if ($already_id === 0) {
+                $already_id = $number_id;
+            }
 
             $number['waiting'] = (int) db_value("SELECT COUNT(*) FROM stock_notify WHERE (phone = '" . e($phone) . "') AND (sent_at = 0)");
         }
@@ -1768,9 +1791,11 @@ function pg_stock_notify_export_event_dates(array $rows, $start)
 /**
  * Which waiting rows a withdraw removes: the rows of the address typed, since
  * a request is kept without proof of the address and taking one back asks
- * for no more, and, signed in, the account's rows too, whatever address they
- * were made with. Those are the rows that answer a request "already", so a
- * request made as a guest before signing in is taken back as well. Only waiting rows (sent_at 0) of that product, or of that
+ * for no more, the rows of the mobile number typed, and, signed in, the
+ * account's rows too, whatever address they were made with. Those are the
+ * rows that answer a request "already", so a request made as a guest before
+ * signing in, or with the same number beside another address, is taken back
+ * as well. Only waiting rows (sent_at 0) of that product, or of that
  * event's date, are taken: a sent row is never touched. Whether a row was
  * there changes nothing in the answer. Pure.
  *
@@ -1783,13 +1808,16 @@ function pg_stock_notify_export_event_dates(array $rows, $start)
  * @param int    $user_id the signed-in account, 0 for a guest
  * @param array  $rows    candidate stock_notify rows (id, product_id,
  *                        calendar_event_id, recurrence_number,
- *                        email_address, user_id, sent_at)
+ *                        email_address, user_id, sent_at, phone)
+ * @param string $phone   pg_stock_notify_phone_kept() of the number typed,
+ *                        '' for none
  * @return array status (withdrawn, email, unavailable), ids (to delete)
  */
-function pg_stock_notify_withdraw_status($ready, $kind, $id, $date, $email, $user_id, array $rows)
+function pg_stock_notify_withdraw_status($ready, $kind, $id, $date, $email, $user_id, array $rows, $phone = '')
 {
     $user_id = max(0, (int) $user_id);
     $email = (string) $email;
+    $phone = (string) $phone;
 
     if (!$ready) {
         return array('status' => 'unavailable', 'ids' => array());
@@ -1818,7 +1846,8 @@ function pg_stock_notify_withdraw_status($ready, $kind, $id, $date, $email, $use
         }
 
         $owner = (($user_id > 0) && ((int) ($row['user_id'] ?? 0) === $user_id))
-            || (($email !== '') && (strcasecmp((string) ($row['email_address'] ?? ''), $email) === 0));
+            || (($email !== '') && (strcasecmp((string) ($row['email_address'] ?? ''), $email) === 0))
+            || (($phone !== '') && ((string) ($row['phone'] ?? '') === $phone));
 
         if ($same && $owner && ((int) ($row['id'] ?? 0) > 0)) {
             $ids[] = (int) $row['id'];
@@ -1851,12 +1880,15 @@ function pg_stock_notify_withdraw_message($kind)
  * @param string $email      the address typed; '' takes the signed-in
  *                           account's, as a request does
  * @param int    $user_id    the signed-in account, 0 for a guest
+ * @param string $phone      the mobile number typed, '' for none: its
+ *                           requests for the product go too
  * @return string withdrawn, email, unavailable
  */
-function pg_stock_notify_withdraw($kind, $id, $recurrence, $email, $user_id)
+function pg_stock_notify_withdraw($kind, $id, $recurrence, $email, $user_id, $phone = '')
 {
     $id = (int) $id;
     $user_id = max(0, (int) $user_id);
+    $phone = ($kind === 'product') ? pg_stock_notify_phone_kept($phone) : '';
 
     if (((string) $email === '') && ($user_id > 0) && defined('USER_EMAIL_ADDRESS')) {
         $email = (string) USER_EMAIL_ADDRESS;
@@ -1877,17 +1909,18 @@ function pg_stock_notify_withdraw($kind, $id, $recurrence, $email, $user_id)
 
         if ($where !== '') {
             $rows = db_items(
-                "SELECT id, product_id, " . (($kind === 'event') ? 'calendar_event_id, recurrence_number' : "0 AS calendar_event_id, 0 AS recurrence_number") . ", email_address, user_id, sent_at
+                "SELECT id, product_id, " . (($kind === 'event') ? 'calendar_event_id, recurrence_number' : "0 AS calendar_event_id, 0 AS recurrence_number") . ", email_address, user_id, sent_at, phone
                 FROM stock_notify
                 WHERE " . $where . "
                 AND (" . implode(' OR ', array_filter(array(
                     ($user_id > 0) ? "(user_id = '" . $user_id . "')" : '',
                     ($email !== '') ? "(email_address = '" . e($email) . "')" : '',
+                    ($phone !== '') ? "(phone = '" . e($phone) . "')" : '',
                 ))) . ")");
         }
     }
 
-    $result = pg_stock_notify_withdraw_status($ready, $kind, $id, $date, $email, $user_id, is_array($rows) ? $rows : array());
+    $result = pg_stock_notify_withdraw_status($ready, $kind, $id, $date, $email, $user_id, is_array($rows) ? $rows : array(), $phone);
 
     if ($result['ids']) {
         $list = implode(', ', array_map('intval', $result['ids']));
@@ -1915,15 +1948,17 @@ function pg_stock_notify_withdraw($kind, $id, $recurrence, $email, $user_id)
  * @param int    $id
  * @param int    $recurrence the event's occurrence, 0 for a product
  * @param string $email      the address typed
+ * @param string $phone      the mobile number typed, '' for none
  * @return void
  */
-function pg_stock_notify_withdraw_offer($kind, $id, $recurrence, $email)
+function pg_stock_notify_withdraw_offer($kind, $id, $recurrence, $email, $phone = '')
 {
     $_SESSION['software']['stock_notify_stop'] = array(
         'kind'       => ($kind === 'event') ? 'event' : 'product',
         'id'         => (int) $id,
         'recurrence' => max(0, (int) $recurrence),
         'email'      => pg_stock_notify_email($email),
+        'phone'      => ($kind === 'event') ? '' : pg_stock_notify_phone_kept($phone),
     );
 }
 
@@ -1977,6 +2012,7 @@ function pg_stock_notify_withdraw_form_html($action, $token, $send_to, $offer)
                 . '<input type="hidden" name="recurrence_number" value="' . max(0, (int) ($offer['recurrence'] ?? 0)) . '">'
             : '')
         . '<input type="hidden" name="email_address" value="' . h((string) ($offer['email'] ?? '')) . '">'
+        . (((string) ($offer['phone'] ?? '') !== '') ? '<input type="hidden" name="phone" value="' . h(pg_sms_dial((string) $offer['phone'])) . '">' : '')
         . '<input type="hidden" name="send_to" value="' . h($send_to) . '">'
         . '</form>';
 }

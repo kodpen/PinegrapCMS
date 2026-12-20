@@ -423,7 +423,8 @@ function test_stock_notify_sms_wiring()
 	pg_assert_contains('pg_sms_job_alive()', pg_test_function_source('pg_stock_notify_sms_sends'), 'the job is asked');
 
 	$request = pg_test_function_source('pg_stock_notify_request');
-	pg_assert_contains('pg_stock_notify_sms_on()', $request, 'a number is kept only while texts go');
+	pg_assert_contains('pg_stock_notify_phone_kept(', $request, 'the number goes through the rule a withdraw shares');
+	pg_assert_contains('pg_stock_notify_sms_on()', pg_test_function_source('pg_stock_notify_phone_kept'), 'a number is kept only while texts go');
 	pg_assert_contains("e(\$phone)", $request, 'and written');
 	pg_assert_contains("(phone = '\" . e(\$phone) . \"')", $request, 'and held like the address');
 
@@ -697,4 +698,28 @@ function test_stock_notify_guarded_puts_back_a_failed_row()
 	pg_assert_contains('pg_error_throws(true)', $pass, 'the pass: a failed query throws');
 	pg_assert_contains('catch (Throwable', $pass, 'and is caught');
 	pg_assert_contains('finally', $pass, 'the old setting comes back');
+}
+
+// A request answers "already" when its mobile number waits for the product,
+// whatever address came with it, so "Stop waiting" takes the number's row
+// too; before, it said no message would come and the text still went.
+function test_stock_notify_withdraw_takes_the_number()
+{
+	$rows = array(
+		stock_notify_test_wait(1, 40, 'a@example.com', 0) + array('phone' => '905321112233'),
+		stock_notify_test_wait(2, 40, 'b@example.com', 0) + array('phone' => ''),
+		stock_notify_test_wait(3, 41, 'c@example.com', 0) + array('phone' => '905321112233'),
+		stock_notify_test_wait(4, 40, 'd@example.com', 0, 1700000000) + array('phone' => '905321112233'),
+	);
+
+	pg_assert_same(array('status' => 'withdrawn', 'ids' => array(1)), pg_stock_notify_withdraw_status(true, 'product', 40, 0, 'new@example.com', 0, $rows, '905321112233'), "the number's waiting row of the product, whatever its address");
+	pg_assert_same(array('status' => 'withdrawn', 'ids' => array(1, 2)), pg_stock_notify_withdraw_status(true, 'product', 40, 0, 'b@example.com', 0, $rows, '905321112233'), 'the address and the number');
+	pg_assert_same(array('status' => 'withdrawn', 'ids' => array()), pg_stock_notify_withdraw_status(true, 'product', 40, 0, 'new@example.com', 0, $rows, ''), 'no number typed: no row of a number');
+	pg_assert_same(array('status' => 'email', 'ids' => array()), pg_stock_notify_withdraw_status(true, 'product', 40, 0, '', 0, $rows, '905321112233'), 'a guest still types the address, as a request does');
+
+	$form = pg_stock_notify_withdraw_form_html('/stock_notify.php', '', '/', array('kind' => 'product', 'id' => 40, 'recurrence' => 0, 'email' => 'a@example.com', 'phone' => '905321112233'));
+	pg_assert_contains('name="phone" value="+905321112233"', $form, 'the stop form posts the number back');
+
+	pg_assert_contains("\$_POST['phone']", substr((string) file_get_contents(PG_FUNCTIONS_DIR . '/stock_notify.php'), 0, (int) strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/stock_notify.php'), 'pg_stock_notify_withdraw_message(')), 'the endpoint hands the number to the withdraw');
+	pg_assert_contains('phone', pg_test_function_source('pg_stock_notify_withdraw'), 'the withdraw reads the rows of the number');
 }
