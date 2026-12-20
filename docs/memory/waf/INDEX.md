@@ -73,11 +73,12 @@
 - waf-outgoing-user-agent.md: Every outgoing cURL call must set CURLOPT_USERAGENT via pinegrap_user_agent(); an empty UA made one Pinegrap install block another as bot-empty.
 - waf-path-exemption-and-robots.md: An excluded path skips the inspections, never the IP lists; waf_is_excluded() matches the resolved script path only; robots.txt, .well-known/ and health.php skip the bot policy. [decision: here]
 - waf-queue-status-bucket.md: The walk-in queue's status read (queue.php?n=&t=&read=1) skips the sensitive allowance and open-request cap; own bucket of 240/min per address, excess gets a 429, no offence
+- waf-save-own-address-guard.md: Firewall and HTTPS save refuses a block entry covering the operator's address now or under the Trusted Proxies being saved (#17014)
 - waf-score-calibration-and-bot-order.md: WAF signature score bands (thresholds 15/10/6, dead zone 7-9), targets key, and the fixed bot classification order with token-boundary residual signal.
 - waf-secure-mode-enable-guard.md: firewall.save.php refuses to enable Secure Mode from a request not seen as HTTPS: predicate, the messages per peer kind, the one-step Trusted Proxies offer, early return, why disabling is unchecked.
 - waf-secure-mode-query-param.md: The ?secure_mode=false query parameter in init.php and get_file.php: ignored on a Secure Mode site, a 302 to http only on a site without it (#5146).
 - waf-security-headers-hsts.md: Security headers are sent outside waf_run(), independent of the firewall switch; HSTS default off and its https gating; Permissions-Policy; nosniff and Referrer-Policy never doubled by server rules.
-- waf-self-rescue-hunt.md: Firewall self-rescue and self-lockout guards hunt (#17019): unban range key masked, unban address normalised, list entries without spaces around the slash; what read clean; issue left open
+- waf-self-rescue-hunt.md: Firewall self-rescue and self-lockout guards hunt (#17019): unban range key masked, unban address normalised, list entries without spaces around the slash; what read clean
 - waf-self-rescue.md: CLI waf_unban.php lifts a ban from the server, Settings refuses a block entry covering your own address, the sign-in lock spares allow-listed addresses (#2187) [decision: decisions-made-waf.md]
 - waf-settings-save-and-release.md: Firewall save acts at once: rewrites the ban mirror; Addresses › "See the bans" drawer lists automatic bans with Release; Sensitivity moves only the signature threshold [decision: decisions-made-waf-2.md]
 - waf-signature-honest-corpus.md: tests/waf_rules_corpus_test.php: honest sentences stay under the Medium threshold, attack payloads reach it; how eleven 10-point rules were narrowed (#9125 A1) and the rule key 'unless' [decision: decisions-made-waf-2.md]

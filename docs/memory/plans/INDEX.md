@@ -49,8 +49,6 @@
 - cryptography-strengthening-own-side.md: Plan cryptography-strengthening (owner 2026-12-16): what of post-quantum is the software's own to do and what is the server's or a standard's; step CS5, the key exchange line of System Status
 - cryptography-strengthening-sealed.md: Plan cryptography-strengthening, steps CS6-CS8, written from census CS3: every value sealed at rest moves to the authenticated form (AES-256-GCM) the gateway secrets already have
 - cryptography-strengthening.md: Plan (owner 2026-12-16): the December 2026 curve advisories but the release signature: a certificate chain warning, passkey algorithms, the sealed values' census; steps CS1-CS4
-- design-template-bikeshop-design.md: Design of plans/design-template-bikeshop.md: the shipped features the Bike Shop template reuses, what it does not build, its look and Turkish words
-- design-template-bikeshop.md: Plan: the Bike Shop design template (pinegrap-bikeshop): bikes and parts catalog, repair and service requests, bike fitting, group rides calendar, news; small steps
 - design-template-own-looks-order.md: Order of the polishing round after Launch: every shipped template's family and pages steps, in which order, and where each template stands
 - design-template-own-looks.md: Plan (owner 2026-11-07): block families in their own source files (B0), Launch as an Apple-like product page (L1-L3), then a polishing round for every template
 - erp-edocument-leftovers.md: Open ERP work (e-document phase 3): Paraşüt send path, queue worker, İşbaşı live key, code lists, e-waybill, accountant sign-off; owner works on it locally
