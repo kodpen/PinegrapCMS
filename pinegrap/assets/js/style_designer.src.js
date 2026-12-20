@@ -19435,7 +19435,7 @@ const StyleDesigner = (function () {
             var url = 'https://example.com/cart?r=ABC123XYZ';
             return '<div class="alert alert-secondary fade show small mb-0 pg-eo-saved-cart">' +
                    '<div class="text-muted mb-1"><i class="bi bi-bookmark-check me-1"></i>' +
-                   esc(_sdT('Your {var:1} is saved. To return to this {var:1} later, please use this link:', _sdT('cart'))) + '</div>' +
+                   esc(_sdT('This cart is saved. To return to it later, use this link:')) + '</div>' +
                    '<a href="#" class="small text-break">' + esc(url) + '</a></div>';
         },
         // The catalog's blocks, in the markup widgets_catalog.php gives them;
@@ -79380,7 +79380,7 @@ const StyleDesigner = (function () {
                                 // Summary card
                                 createNode('semantic', { tag: 'div', cssClass: 'card card-body', customName: _sdT('Summary Card') }, [
                                     createNode('content', { contentType: 'heading', tag: 'h5',
-                                        text: _sdT('Excerpt'), cssClass: 'mb-3' }),
+                                        text: _sdT('Order summary'), cssClass: 'mb-3' }),
                                     // Cart summary — kept minimal: Subtotal,
                                     // Discount, Tax, Total. Surcharge + Shipping
                                     // are checkout-phase concerns and aren't

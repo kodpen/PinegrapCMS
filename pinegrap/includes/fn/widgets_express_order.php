@@ -3023,11 +3023,18 @@ function _eo_saved_cart_url()
     return $base_path . $page_name . '?r=' . rawurlencode($ref);
 }
 
-function _eo_render_saved_cart_link($cart_label)
+// The sentence above the saved-cart link. It names no cart label: the
+// label is a heading such as "Your cart", so putting it into the sentence
+// read "Your Your cart is saved".
+function _eo_saved_cart_message()
+{
+    return (string)lang('This cart is saved. To return to it later, use this link:');
+}
+
+function _eo_render_saved_cart_link()
 {
     $retrieve_url = _eo_saved_cart_url();
     if ($retrieve_url === '') return '';
-    $lbl = $cart_label !== '' ? $cart_label : (string)lang('cart');
     // alert-secondary auto-adapts to data-bs-theme="dark|light" via Bootstrap
     // 5.3 dark-mode CSS variables. alert-light has FIXED light bg and would
     // render as a near-white box on dark themes (text-muted on light bg → unreadable).
@@ -3039,7 +3046,7 @@ function _eo_render_saved_cart_link($cart_label)
     return
         '<div class="alert alert-secondary fade show small mb-0 pg-eo-saved-cart">'
       . '<div class="text-muted mb-1"><i class="bi bi-bookmark-check me-1"></i>'
-      . h(lang(array('string' => 'Your {var:1} is saved. To return to this {var:1} later, please use this link:', 'vars' => array($lbl)))) . '</div>'
+      . h(_eo_saved_cart_message()) . '</div>'
       . '<a href="' . h($retrieve_url) . '" class="small text-break">' . h($retrieve_url) . '</a>'
       . '</div>';
 }
