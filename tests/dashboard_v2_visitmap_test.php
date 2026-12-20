@@ -55,11 +55,24 @@ function test_dashboard_v2_visitmap_bubbles_by_province()
 	pg_assert_same('region', $data['map']);
 	pg_assert_same(array(), (array) $data['shades'], 'no country shading over the provinces');
 	pg_assert_same(array('TR-34', 'TR-06'), array_column($data['bubbles'], 'code'), 'the places a province matches, most first');
-	pg_assert_same(array(1.0, 0.5), array_map('floatval', array_column($data['bubbles'], 'share')));
-	pg_assert_same('İstanbul: 400 visits', $data['bubbles'][0]['tip']);
+	pg_assert_same(array(1.0, 0.488), array_map('floatval', array_column($data['bubbles'], 'share')), '200 of 410');
+	pg_assert_same('İstanbul: 410 visits', $data['bubbles'][0]['tip'], 'Kadıköy counts on İstanbul');
 	pg_assert_same('Cities', $data['rows_title']);
-	pg_assert_same(array('Istanbul', 'Ankara'), array_column($data['rows'], 'text'));
+	pg_assert_same(array('Istanbul', 'Ankara', 'Kadikoy'), array_column($data['rows'], 'text'));
 	pg_assert_same('', $data['none']);
+}
+
+// CF-IPCity names a district: its visits go to the district's province.
+function test_dashboard_v2_visitmap_districts_on_their_province()
+{
+	$countries = dashboard_v2_visitmap_list(100, array('TR' => 100));
+	$cities = dashboard_v2_visitmap_list(100, array('Gebze' => 30, 'BODRUM' => 25, 'Alanya' => 20, 'Antalya' => 10, 'Tarsus' => 8, 'iskenderun' => 7));
+	$data = pg_dashboard_v2_visitmap_data($countries, $cities, 'Today', '/m/', '', 'TR');
+
+	pg_assert_same('region', $data['map']);
+	pg_assert_same(array('TR-41', 'TR-07', 'TR-48', 'TR-33', 'TR-31'), array_column($data['bubbles'], 'code'));
+	pg_assert_same('Antalya: 30 visits', $data['bubbles'][1]['tip'], 'Alanya and Antalya together');
+	pg_assert_same(array('Gebze', 'BODRUM', 'Alanya', 'Antalya', 'Tarsus', 'iskenderun'), array_column($data['rows'], 'text'));
 }
 
 // No city matches a province (no Cloudflare): the world map with the

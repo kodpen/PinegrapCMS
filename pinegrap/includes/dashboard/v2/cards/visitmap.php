@@ -175,7 +175,7 @@ function pg_dashboard_v2_visitmap_data($countries, $cities, $period, $maps_url, 
 
         foreach ((array) ($cities['rows'] ?? array()) as $row) {
             $value = (string) $row['value'];
-            $code = pg_sales_map_match_region($home, $value);
+            $code = pg_sales_map_match_place($home, $value);
 
             if ($code === '') {
                 continue;
