@@ -16,7 +16,7 @@ description: Main menu on wide screens: expanded / mini / hidden, the one bar bu
 - Its picture is the state it shows: `bi-layout-sidebar-inset` mini, `bi-square-half` open, `bi-layout-sidebar` hidden; on a phone `bi-layout-sidebar` shut, `bi-layout-sidebar-inset` open. Hidden was `bi-square` until the owner asked for another: an empty square read as an unticked check box; hidden and the shut drawer now look the same (`tests/menu_state_test.php`).
 - All five are printed and CSS picks one from the container's classes and the width, so nothing flips once the script runs; `paintMenuToggle()` keeps `aria-expanded` and the label ("Menü görünümü: Minik/Açık/Gizli", on a phone "Menüyü göster/gizle") right.
 - It replaced, on the owner's request, the bar's show/hide button (`#menu_drawer_toggle`, cookie `softwaremenulast`, gone) and the menu's foot (`pg_menu_mode_switch()`).
-- Ctrl+D clicks it. On the front-end toolbar Ctrl+D is still the fullscreen switch.
+- Ctrl+D clicks it. On the front-end toolbar Ctrl+D is still the fullscreen switch. Not a Mac's Ctrl+D in a text field (`pgCtrlKeyEdits()`).
 
 ## Where is the state kept?
 - Cookie `softwaremenustatus` = expanded | collapsed | hidden, kept a year. `pg_menu_state()` reads it (anything else is collapsed; `tests/menu_state_test.php`) so `output_header()` draws `.expanded` or `.menu-hidden` on `.software-container` before any script. `.menu-hidden` only where the menu takes a column (not on `hide_menu` or drawer-only screens).
