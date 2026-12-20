@@ -39,6 +39,8 @@ function test_legal_acceptance_documents_off_json()
 	pg_assert_same(array(), $json['types'], 'no document shown: no type accepted, whatever was posted');
 	pg_assert_same('en', $json['pg_lang'], 'the checkout\'s language is kept');
 	pg_assert_same(false, $json['shown'], 'marked as no document shown');
+	pg_assert_same('', $json['ip'], 'no document shown: no address kept');
+	pg_assert_same('', $json['user_agent'], 'no document shown: no browser kept');
 
 	$json = json_decode(pg_order_legal_acceptance_json(array('preinfo'), '10.0.0.1', 'UA', 1760900000, 'en'), true);
 	pg_assert_false(array_key_exists('shown', $json), 'documents shown: the JSON keeps its shape');

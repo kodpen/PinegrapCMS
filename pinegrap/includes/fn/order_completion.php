@@ -735,8 +735,9 @@ function pg_order_checkout_page_id($page_id)
  * the checkout was served in (pg_lang; '' for the site's own), so a later
  * completion keeps the texts the visitor read and mails the receipt in that
  * language. Written on every store: while the documents and the KVKK notice
- * are off ($shown false) it keeps no type and "shown": false, so a later
- * completion reads no acceptance and keeps no copies. Pure.
+ * are off ($shown false) it keeps no type, no address and no browser, and
+ * "shown": false, so a later completion reads no acceptance and keeps no
+ * copies: with nothing accepted there is no consent to record. Pure.
  *
  * @param string[] $types
  * @param string   $ip
@@ -757,6 +758,8 @@ function pg_order_legal_acceptance_json(array $types, $ip, $user_agent, $at, $la
     );
 
     if (!$shown) {
+        $data['ip'] = '';
+        $data['user_agent'] = '';
         $data['shown'] = false;
     }
 
