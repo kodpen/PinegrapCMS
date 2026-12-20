@@ -1,13 +1,13 @@
 ---
 name: design-template-theme-suggestions
-description: The palettes and looks each shipped design template suggests (TF5, #13274): three palettes (a new one first) and two looks a template, the table the template files copy
+description: The palettes and looks each shipped design template suggests (TF5, #13274): three palettes and two looks each, the table the template files copy
 ---
 
 ## How is a line read?
 - Template id (without `pinegrap-`): its `palettes` list, then its `looks` list. The first of each is worn at Publish.
-- The first two palettes are new ones (`design-theme-new-palettes-drawing.md`); the third is the one the template suggested until now.
+- The first two palettes are new ones (`design-theme-new-palettes-drawing.md`); the third is the template's older one.
 - The first look is the one the template's blocks were drawn for; the second is `pill`, `layered` or `paper`.
-- No two templates lead with the same palette and look. A new template takes a pair no line here has.
+- No two templates lead with the same pair; a new template takes a free one.
 - Architect (2026-12-04), on the owner's "renk opsiyonlarını sen genişlet" (`workflow/decisions-made-product-154.md`). Every line is in its template file; a change goes to both (a test compares).
 - `hello-pinegrap` names no look and no palette and gets no lists.
 

@@ -1,6 +1,6 @@
 ---
 name: design-template-theme-colours
-description: Design template files carry no fixed colour class (PR #8976): the test that fails on one, what each class became (primary band, dark band, ink buttons, light chips), the Bike Shop's list
+description: Design template files carry no fixed colour class (PR #8976): the test that fails on one, what each class became (primary band, dark band, ink buttons, light chips), its list
 ---
 
 ## What may a template file not carry?
@@ -16,9 +16,9 @@ description: Design template files carry no fixed colour class (PR #8976): the t
 - A builder that draws a tone by name writes `text-bg-<tone>`, and its light tone is `bg-body text-body-emphasis` (Playground's `$sticker`, its progress bar).
 - 48 templates got a patch version with it; the tests that pinned a version now ask for "at least".
 
-## Why is the Bike Shop on the test's list?
-- `_test_tpl_colours_still_fixed()` names the classes a template still uses: only `pinegrap-bikeshop` (`bg-dark`, `btn-dark`, `btn-outline-dark`, `link-light`, `text-bg-dark`, `text-white`, 35 places). Its folder has no main file, so the installer does not offer it and its palette (graphite and signal orange) is not settled: which colour is primary decides between the two ink recipes above.
-- A listed template may have no main file: the step that assembles the Bike Shop replaces those classes and deletes its entry, or the test fails. The list only shrinks (a listed class no longer used fails too); nothing is added.
+## Which template is on the test's list?
+- None. `_test_tpl_colours_still_fixed()` may name a template folder without a main file; the list only shrinks, nothing is added.
+- The Bike Shop was on it until its assembly (2026-12-19): its ink buttons and badges became the secondary classes beside its rust primary, its icon tiles `text-bg-secondary`, its footer a dark band ([[design-template-bikeshop]]).
 
 ## What is not covered?
 - The block family files (`assets/js/style_designer_blocks_<family>.js`): `tests/designer_blocks_test.php` holds only the core's `createFromPalette()` and `makeCarouselSlide()` to the list. The Photo family still writes `badge bg-primary` for its "Picked" badge (white text on any primary); the Photo template's own node is `badge text-bg-primary`.
