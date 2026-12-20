@@ -21,6 +21,6 @@ module: image_editor
 - Core hook (artboard part): `Editor.newImageHeads`, rows above the sizes, each `fn(api)` with `api.close()` and `api.choose(make)`; `make()` gives `{ artboard, layers }` and `closeNewImage()` opens it. Rows under the sizes stay `Editor.newImageRows` (`image-editor-design-chooser.md`).
 - The designs' files, checks and the set shipped: `image-editor-starts-designs.md`.
 - Model section `STARTS`; rules under "Start from a design" in `pg_image_editor.src.css`.
-- Tests: `tests/image_editor_starts_test.php` (model, the shipped thirty against labels, fonts and sizes, a box filled on an editor). Every shipped design is opened on an editor, its document kept by `pg_image_editor_canvas_doc_json()` as a canvas save in Files keeps it and opened again by `M.canvasOpenDoc()`. The dialog and a fill from Files were not run in a browser.
+- Tests: `tests/image_editor_starts_test.php` (model, the shipped designs against labels, fonts and sizes, a box filled on an editor). Every shipped design is opened on an editor, its document kept by `pg_image_editor_canvas_doc_json()` as a canvas save in Files keeps it and opened again by `M.canvasOpenDoc()`. The dialog and a fill from Files were not run in a browser.
 
 Related: docs/memory/ui/image-editor-starts-designs.md

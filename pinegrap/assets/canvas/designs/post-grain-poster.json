@@ -9,9 +9,9 @@
   {"type": "ellipse", "x": 560, "y": 120, "w": 640, "h": 640, "color": "#ffd8a8", "fill": "none", "stroke": 4, "blend": "overlay"},
   {"type": "ellipse", "x": 660, "y": 220, "w": 440, "h": 440, "color": "#ffd8a8", "blend": "soft-light", "opacity": 0.7},
   {"type": "text", "text": "startGrainPosterSmall", "font": "g:Space Grotesk", "size": 40, "weight": 700, "color": "#ffffff", "align": "left", "x": 80, "y": 100, "maxW": 600, "spacing": 0.2},
-  {"type": "text", "text": "startGrainPosterHead1", "font": "g:Anton", "size": 190, "weight": 400, "color": "#ffffff", "align": "left", "x": 80, "y": 760, "maxW": 920, "lineHeight": 1},
-  {"type": "text", "text": "startGrainPosterHead2", "font": "g:Anton", "size": 190, "weight": 400, "color": "#ffffff", "align": "left", "x": 80, "y": 950, "maxW": 920, "lineHeight": 1},
-  {"type": "rect", "x": 80, "y": 1190, "w": 120, "h": 6, "color": "#ffffff"},
-  {"type": "text", "text": "startGrainPosterLine", "font": "g:Space Grotesk", "size": 40, "weight": 400, "color": "#ffffff", "align": "left", "x": 230, "y": 1168, "maxW": 770}
+  {"type": "text", "text": "startGrainPosterHead1", "font": "g:Anton", "size": 190, "weight": 400, "color": "#ffffff", "align": "left", "x": 80, "y": 690, "maxW": 920, "lineHeight": 1},
+  {"type": "text", "text": "startGrainPosterHead2", "font": "g:Anton", "size": 190, "weight": 400, "color": "#ffffff", "align": "left", "x": 80, "y": 880, "maxW": 920, "lineHeight": 1},
+  {"type": "rect", "x": 80, "y": 1214, "w": 120, "h": 6, "color": "#ffffff"},
+  {"type": "text", "text": "startGrainPosterLine", "font": "g:Space Grotesk", "size": 40, "weight": 400, "color": "#ffffff", "align": "left", "x": 230, "y": 1192, "maxW": 770}
  ]
 }

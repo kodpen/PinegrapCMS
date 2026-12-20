@@ -5,7 +5,7 @@
  "background": "#141414",
  "texture": {"kind": "grain", "amount": 25, "size": 1, "seed": 11},
  "layers": [
-  {"type": "rect", "x": 80, "y": 110, "w": 300, "h": 64, "color": "#fcc419", "radius": 32, "site": 1},
+  {"type": "rect", "x": 80, "y": 110, "w": 300, "h": 64, "color": "#fcc419", "radius": 32},
   {"type": "text", "text": "startAnnounceSmall", "font": "g:Space Grotesk", "size": 30, "weight": 700, "color": "#141414", "align": "center", "x": 230, "y": 125, "maxW": 270},
   {"type": "text", "text": "startBigTypeHead1", "font": "g:Archivo Black", "size": 170, "weight": 400, "color": "#ffffff", "align": "left", "x": 70, "y": 300, "maxW": 940, "lineHeight": 1, "splice": {"dx": 0.04, "dy": 0.04, "color": "#4dabf7"}},
   {"type": "text", "text": "startBigTypeHead2", "font": "g:Archivo Black", "size": 170, "weight": 400, "color": "#ff6b6b", "align": "left", "x": 70, "y": 490, "maxW": 940, "lineHeight": 1, "grad": {"kind": "linear", "angle": 90, "stops": [{"at": 0, "color": "#ff6b6b"}, {"at": 1, "color": "#fcc419"}]}},

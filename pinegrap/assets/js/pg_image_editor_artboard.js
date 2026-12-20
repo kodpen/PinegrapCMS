@@ -1504,17 +1504,21 @@
             a.background = p.artboard.background;
             layers = p.layers;
 
-            if (p.artboard.grad) {
-                a.grad = M.clone(p.artboard.grad);
-            } else {
-                delete a.grad;
-            }
+            // The design's ground looks: its gradient or blobs and its texture.
+            ['grad', 'texture'].forEach(function (k) {
+                if (p.artboard[k]) {
+                    a[k] = M.clone(p.artboard[k]);
+                } else {
+                    delete a[k];
+                }
+            });
         } else if (s) {
             p = M.BOARD_PRESETS.filter(function (x) { return x[0] === s.preset; })[0];
             a.width = p ? p[1] : M.boardSide(s.w);
             a.height = p ? p[2] : M.boardSide(s.h);
             a.background = s.bg;
             delete a.grad;
+            delete a.texture;
         }
 
         if (s) {

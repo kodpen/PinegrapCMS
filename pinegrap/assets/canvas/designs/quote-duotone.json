@@ -6,12 +6,12 @@
  "layers": [
   {"type": "slot", "x": 0, "y": 0, "w": 1080, "h": 1080, "filter": "duotone", "duo": ["#1b1b5e", "#ff8fab"]},
   {"type": "rect", "x": 0, "y": 0, "w": 1080, "h": 1080, "color": "#1b1b5e", "blend": "multiply", "opacity": 0.55},
-  {"type": "rect", "x": 100, "y": 300, "w": 12, "h": 100, "color": "#ff8fab", "site": 1},
-  {"type": "rect", "x": 130, "y": 300, "w": 12, "h": 100, "color": "#ff8fab", "site": 1},
-  {"type": "text", "text": "startDuoQuoteLine1", "font": "g:Playfair Display", "size": 76, "weight": 700, "color": "#ffffff", "align": "left", "x": 100, "y": 440, "maxW": 880, "italic": true},
-  {"type": "text", "text": "startDuoQuoteLine2", "font": "g:Playfair Display", "size": 76, "weight": 700, "color": "#ffffff", "align": "left", "x": 100, "y": 540, "maxW": 880, "italic": true},
-  {"type": "rect", "x": 100, "y": 720, "w": 90, "h": 6, "color": "#ff8fab"},
-  {"type": "text", "text": "startQuoteAuthor", "font": "g:Montserrat", "size": 34, "weight": 600, "color": "#ffffff", "align": "left", "x": 100, "y": 760, "maxW": 880, "spacing": 0.1}
+  {"type": "rect", "x": 100, "y": 520, "w": 12, "h": 90, "color": "#ff8fab", "site": 1},
+  {"type": "rect", "x": 130, "y": 520, "w": 12, "h": 90, "color": "#ff8fab", "site": 1},
+  {"type": "text", "text": "startDuoQuoteLine1", "font": "g:Playfair Display", "size": 76, "weight": 700, "color": "#ffffff", "align": "left", "x": 100, "y": 650, "maxW": 880, "italic": true},
+  {"type": "text", "text": "startDuoQuoteLine2", "font": "g:Playfair Display", "size": 76, "weight": 700, "color": "#ffffff", "align": "left", "x": 100, "y": 750, "maxW": 880, "italic": true},
+  {"type": "rect", "x": 100, "y": 905, "w": 90, "h": 6, "color": "#ff8fab"},
+  {"type": "text", "text": "startQuoteAuthor", "font": "g:Montserrat", "size": 34, "weight": 600, "color": "#ffffff", "align": "left", "x": 100, "y": 940, "maxW": 880, "spacing": 0.1}
  ]
 }
 

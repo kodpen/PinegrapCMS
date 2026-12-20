@@ -510,7 +510,8 @@ function test_image_editor_starts_looks()
 }
 
 // A design opened: a shape naming a Site colour takes it and drops the
-// place; the ground's gradient and texture reach the board; a "Your
+// place; the ground's gradient and texture reach the board, and Create
+// puts them on the canvas (a blank size drops them); a "Your
 // picture" box's duotone, blend and shadow go to the picture filling it.
 function test_image_editor_starts_looks_opened()
 {
@@ -534,11 +535,15 @@ function test_image_editor_starts_looks_opened()
 		. 'e.textLayout = function (l) { return { w: l.text.length * l.size * 0.5, h: l.size * 1.2 }; };' . "\n"
 		. 'var open = function (id) { var entry = M.startIndex(I).filter(function (x) { return x.id === id; })[0]; return e.startDocument(M.startDesign(D(id), entry, known)); };' . "\n"
 		. 'var bento = open("post-bento"), blobs = open("story-blobs"), duo = open("quote-duotone");' . "\n"
-		. 'var tile = bento.layers.filter(function (l) { return l.texture; })[0], pill = blobs.layers.filter(function (l) { return l.type === "rect"; })[0];' . "\n"
+		. 'var tile = bento.layers.filter(function (l) { return l.texture; })[0], pill = blobs.layers.filter(function (l) { return l.blend === "soft-light"; })[0];' . "\n"
 		. 'var slot = duo.layers.filter(function (l) { return l.slot; })[0];' . "\n"
 		. 'e.doc = M.newDocument({ blank: { width: 1080, height: 1080 } }); e.doc.layers = duo.layers; e.sel = []; e.change = function (fn) { fn(this.doc); }; e.select = function (s) { this.sel = s; }; e.render = e.renderPanel = none;' . "\n"
 		. 'e.slotPut(slot.id, "data:image/png;base64,AAAA", "photo.png"); var put = e.doc.layers.filter(function (l) { return l.id === slot.id; })[0];' . "\n"
-		. 'console.log(JSON.stringify({ tile: [tile.color, tile.hasOwnProperty("site")], pill: [pill.color, pill.hasOwnProperty("site")],'
+		. 'var c = Object.create(Editor.prototype); c.doc = M.newDocument({ blank: { width: 1080, height: 1080 } }); c.doc.artboard.texture = { kind: "dots", amount: 9, size: 1, seed: 1 };' . "\n"
+		. 'c.board = { dialog: { parentNode: { removeChild: none } } }; c.settleDirty = c.renderMeta = c.fit = c.render = none; c.stage = { focus: none };' . "\n"
+		. 'c.closeNewImage({ design: function () { return blobs; } }); var created = [c.doc.artboard.grad.kind, c.doc.artboard.texture.kind, c.doc.layers.length];' . "\n"
+		. 'c.board = { dialog: { parentNode: { removeChild: none } } }; c.closeNewImage({ preset: "square", bg: "#ffffff" }); var blank = [c.doc.artboard.hasOwnProperty("grad"), c.doc.artboard.hasOwnProperty("texture")];' . "\n"
+		. 'console.log(JSON.stringify({ created: created, blank: blank, tile: [tile.color, tile.hasOwnProperty("site")], pill: [pill.color, pill.hasOwnProperty("site")],'
 		. ' ground: [blobs.artboard.grad.kind, blobs.artboard.texture.kind, bento.artboard.hasOwnProperty("grad"), bento.artboard.hasOwnProperty("texture")],'
 		. ' put: [put.type, put.filter, put.duo], colored: !!M.layerColor(put) }));'
 	);
@@ -551,6 +556,8 @@ function test_image_editor_starts_looks_opened()
 	pg_assert_same(array('#2f9e44', false), $r['tile'], 'the first Site colour on the tile naming it');
 	pg_assert_same(array('#ffffff', false), $r['pill'], 'a place the site has no colour for keeps the design\'s');
 	pg_assert_same(array('blobs', 'grain', false, false), $r['ground'], 'the ground\'s blobs and texture, none where the design names none');
+	pg_assert_same(array('blobs', 'grain', 8), $r['created'], 'Create puts the design\'s blobs and grain on the board with its layers');
+	pg_assert_same(array(false, false), $r['blank'], 'a blank size drops them');
 	pg_assert_same(array('image', 'duotone', array('#1b1b5e', '#ff8fab')), $r['put'], 'the picture filling the box takes its duotone');
 	pg_assert_true($r['colored'], 'and is drawn in it');
 }
