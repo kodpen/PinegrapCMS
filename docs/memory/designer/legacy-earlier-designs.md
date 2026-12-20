@@ -1,6 +1,6 @@
 ---
 name: legacy-earlier-designs
-description: The "Designs moved earlier" card (LE11): fully editable pages per Legacy design, its dry run drawer, its run of page_parts and types only, a design moved before the frame split
+description: The "Designs moved earlier" card (LE11): fully editable pages per Legacy design, its dry run drawer, its run of frame, page_parts and types, a design moved before the frame split
 module: legacy_earlier_designs
 ---
 
@@ -15,16 +15,18 @@ module: legacy_earlier_designs
 
 ## How does its dry run work?
 - "Dry run" opens `?earlier=<id>#ltd-earlier`: a GET, nothing written; the drawer (`#ltd_earlier`, `pg_lte_drawer_html()`) opens with the screen, a bottom sheet under 576 px.
-- `pg_lte_plan()` reads the design's pages and builds an entry shaped like a style's dry run (`pg_lte_plan_entry()`, pure), so `pg_ltd_plan_groups()` draws the three groups: no Page content row (it is in the trees), a held page under Skipped, `file` page types counted as Pages with a custom layout.
-- A page drawn by its own layout file is read as the run reads it: its drops first (`pg_ltd_type_file_dropped()`), so a file the converter takes whole is under Page types and its kind gets a starter; before the bug hunt fix it always showed as a custom layout and the run skipped it.
+- `pg_lte_plan()` reads the design's pages and the components they place (`pg_lte_components()`) into an entry shaped like a style's dry run (`pg_lte_plan_entry()`, pure), so `pg_ltd_plan_groups()` draws the three groups: no Page content row (it is in the trees), a held page under Skipped, `file` page types counted as Pages with a custom layout.
+- Becomes editable also counts the region nodes in the frame parts the pages place; other components holding region nodes are under Skipped (`legacy-earlier-designs-frame.md`).
+- A page drawn by its own layout file is read as the run reads it: its drops first (`pg_ltd_type_file_dropped()`), so a file the converter takes whole is under Page types and its kind gets a starter.
 - Foot: "Close" quiet, "Convert" filled; no Convert while a move runs or with nothing under Becomes editable. Convert always carries `pg_ltd_convert_script()`, page types or none, and the script disables the button before it posts: a second press would answer "A move is already under way."
 
 ## What does its run do?
-- `pg_lte_run_start()`: role 0-1, no move running, a design the card lists and not moved before the split. The cursor (`pg_lte_state_new()`) lists the design as its one style and in `earlier`; `pg_ltd_state_steps()` gives it `pg_ltd_steps(false, true)`: `page_parts`, `types`, on all its pages. The design's row is not touched.
+- `pg_lte_run_start()`: role 0-1, no move running, a design the card lists and not moved before the split. The cursor (`pg_lte_state_new()`) lists the design as its one style and in `earlier`; `pg_ltd_state_steps()` gives it `pg_ltd_steps(false, true)`: `frame`, `page_parts`, `types`. The design's row is not touched.
+- Architect (2026-12-20, agent channel message 4549): its run also converts the region nodes in the frame parts its pages place and its dry run counts them (#17046); how: `legacy-earlier-designs-frame.md`.
 - Starters are built in the browser as for a style (`pg_ltd_convert_script('ltd_earlier_convert')`, `legacy-run-starters.md`) and kept by `pg_ltd_starters_keep()`.
-- A design that is no longer a visual design when its step runs is skipped. The progress says "designs"; "Open the design" opens it at the end (`pg_ltd_run_designs()` lists it as a style moved alone).
+- A design no longer a visual design when its step runs is skipped. The progress says "designs"; "Open the design" opens it at the end (`pg_ltd_run_designs()`).
 
 ## Tests?
-- `tests/legacy_earlier_designs_test.php`: the component check, rows, the entry and its groups, the two-step cursor, the wiring.
+- `tests/legacy_earlier_designs_test.php`: the component check, rows, the entry and its groups, the three-step cursor, the wiring.
 
-Related: docs/memory/designer/legacy-editable-measure.md, docs/memory/designer/legacy-page-parts.md, docs/memory/designer/legacy-types-step.md, docs/memory/designer/legacy-editable-overview.md
+Related: docs/memory/designer/legacy-earlier-designs-frame.md, docs/memory/designer/legacy-editable-measure.md, docs/memory/designer/legacy-page-parts.md, docs/memory/designer/legacy-types-step.md, docs/memory/designer/legacy-editable-overview.md
