@@ -10,6 +10,7 @@ description: Design template plans are paused (2026-11-09) but for the lines the
 - The exceptions are the owner's of 2026-11-11, his own line and two workers of one more coordinator: [[design-template-owner-line]].
 - Owner (2026-12-04): new templates still wait, and polishing the shipped ones widens to what a template lacks (`decisions-made-product-154.md`). That work was plan template-refresh, now closed (`designer/design-template-refresh-rules.md`). A template's `-1` and `-2` of the polishing round follow its feature change, given out by the same coordinator, at most two workers on the round at a time (his number of 2026-11-11). No new template is started.
 - Owner (2026-12-06, agent channel message 805; 2026-12-08, `decisions-made-product-184.md`): the shipped templates get a second round, the theme pass and the 2026.11.0 features they lack. It is plan `template-second-round`, taken like any plan's steps; new templates still wait.
+- Owner (2026-12-20, `decisions-made-product-265.md`): after the Bike Shop trial the other template work opens once plan `template-guards` has landed TG8 and Bike Shop's issues #17102 and #17103 are fixed; until then this pause stands. Then the second round is given out one group at a time, and a new template only with a brief.
 - Why: coordinators still took template steps first while feature plan steps waited.
 
 ## Are design template plans low priority?
