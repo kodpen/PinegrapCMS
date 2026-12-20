@@ -581,3 +581,20 @@ function test_list_table_source_reads_branches()
 	pg_assert_same(array(), $plain['branches'], 'a plain source has no branches');
 	pg_assert_same(array(), $plain['from_params'], 'nor values ahead of its own');
 }
+
+function test_list_row_menu_is_placed_fixed()
+{
+	$html = pg_list_row_menu('<li><button type="submit" name="x" value="1" class="menu-item">Go</button></li>');
+
+	pg_assert_contains('data-bs-strategy="fixed"', $html, 'the actions cell, scroll box and card clip it: Floating UI places it against the window');
+	pg_assert_contains('data-bs-placement="bottom-end"', $html, 'it opens under the button, its right edge on the button');
+	pg_assert_true(strpos($html, 'data-bs-display="static"') === false, 'a static menu gets no placement and is clipped');
+	pg_assert_contains('<span class="pg-menu-wrap menu-wrapper">', $html, 'the open cell is lifted over the rows below by the menu-wrapper rule');
+	pg_assert_contains('<ul class="menu"><li><button type="submit" name="x"', $html, 'the items stay in the row, inside the list form');
+
+	foreach (array('messages_surveys.php', 'view_supplier_feeds.php') as $file) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		pg_assert_contains("pg_list_row_menu('<li>", $source, $file . ': the row menu is the shared one');
+		pg_assert_true(strpos($source, '<ul class="menu pg-menu-end">') === false, $file . ': no copy of the old absolutely placed menu');
+	}
+}

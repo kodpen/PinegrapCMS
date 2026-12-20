@@ -60,8 +60,7 @@ foreach ($surveys as $survey) {
             'status' => pg_list_cell('<span class="pg-pill pg-tone-' . ($survey['enabled'] ? 'teal">' . h(lang('On')) : 'gray">' . h(lang('Off'))) . '</span>', 'align-middle', array('data-pg-sort-value' => $survey['enabled'])),
             'actions' => pg_list_cell('<a class="pg-button pg-button-quiet pg-button-sm" href="edit_feedback_survey.php?id=' . $id . '">' . h(lang('Edit')) . '</a>'
                 . ' <button type="submit" name="send_test" value="' . $id . '" class="pg-button pg-button-quiet pg-button-sm">' . h(lang('Send me a test')) . '</button>'
-                . ' <span class="pg-menu-wrap"><button type="button" class="pg-icon-button pg-icon-button-sm" data-bs-toggle="menu" aria-expanded="false" aria-label="' . h(lang('More actions')) . '"><i class="bi bi-three-dots" aria-hidden="true"></i></button>'
-                . '<ul class="menu pg-menu-end"><li><button type="submit" name="submit_remove" value="' . $id . '" class="menu-item fg-emphasis-danger" data-confirm-content="' . h($remove['confirm']) . '"><i class="bi ' . $remove['icon'] . ' me-3" aria-hidden="true"></i>' . h($remove['label']) . '</button></li></ul></span>',
+                . ' ' . pg_list_row_menu('<li><button type="submit" name="submit_remove" value="' . $id . '" class="menu-item fg-emphasis-danger" data-confirm-content="' . h($remove['confirm']) . '"><i class="bi ' . $remove['icon'] . ' me-3" aria-hidden="true"></i>' . h($remove['label']) . '</button></li>'),
                 'align-middle text-nowrap'),
         ),
     );

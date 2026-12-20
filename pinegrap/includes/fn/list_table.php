@@ -1534,6 +1534,28 @@ function pg_list_table_check_cell($on)
 }
 
 /**
+ * A row's "More actions" menu: the three-dot toggle and its menu, for the
+ * actions cell of a list.
+ *
+ * The actions cell, the list's scroll box and its card all clip their
+ * overflow, so an absolutely placed menu showed only its top edge. Floating
+ * UI with the fixed strategy places it against the window instead: it opens
+ * whole below the button, or above it on the last rows, and stays inside the
+ * window's edges. The menu stays in the row's markup, so its submit buttons
+ * still post the list's form. Each sticky actions cell is a layer of its
+ * own, so the wrapper carries .menu-wrapper: the list's rule for an actions
+ * cell holding an open menu lifts that cell over the rows below it.
+ *
+ * @param string $items the menu's <li> rows, already escaped
+ * @return string HTML
+ */
+function pg_list_row_menu($items)
+{
+    return '<span class="pg-menu-wrap menu-wrapper"><button type="button" class="pg-icon-button pg-icon-button-sm" data-bs-toggle="menu" data-bs-placement="bottom-end" data-bs-strategy="fixed" aria-expanded="false" aria-label="' . h(lang('More actions')) . '"><i class="bi bi-three-dots" aria-hidden="true"></i></button>'
+        . '<ul class="menu">' . $items . '</ul></span>';
+}
+
+/**
  * The SEO column of a list: its heading, a narrow width and the score it
  * sorts by. The bar sits in this column of its own, never under the
  * record's name, so rows keep one height.

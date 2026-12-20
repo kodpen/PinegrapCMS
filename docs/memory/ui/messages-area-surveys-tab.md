@@ -14,6 +14,12 @@ module: feedback_surveys
 - Actions: Edit, "Send me a test" (quiet, small), and the row menu: Delete while no `feedback_responses` row names the survey, else Archive (switches it off, sets `archived_at`; the answers stay for the results). Both ask a confirm and post to the edit screen.
 - Empty: one line on what a survey does and the Add survey button.
 
+## How does the row's three-dot menu open?
+- Drawn by `pg_list_row_menu()` (`includes/fn/list_table.php`), shared with Supplier feeds: Floating UI, `data-bs-strategy="fixed"`, `bottom-end`; it opens whole below the button, above it on the last rows, at 1440 and 390 px (#17188).
+- Why: the actions cell (`overflow: hidden`), the list's scroll box and its card clip; the old absolutely placed menu showed only its top edge under the button and no row could be clicked.
+- The wrapper also carries `.menu-wrapper`: each sticky actions cell is a layer of its own, and the list's rule for a cell holding an open menu lifts it over the rows below (else row 2's buttons covered row 1's menu).
+- Campaigns, Automatic sends, Templates and Sends have no row menu.
+
 ## How does a new survey start?
 - "Add survey" opens a drawer with eight starting-point cards (the Design examples' starting-point sheet, `.pg-start`): After a booking, After an event, After a course, After a form, After a delivery, After a mail conversation, After a queue visit, Every few months. Continue opens `edit_feedback_survey.php?start=<key>`; nothing is stored before Save.
 - `pg_feedback_touchpoints()` holds each one's kind, delay and filter keys; `pg_feedback_survey_start()` makes the survey: off, by e-mail, review invitation on, the periodic one commercial. What a survey follows is fixed once made.
