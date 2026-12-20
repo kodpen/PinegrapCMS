@@ -175,6 +175,7 @@
 - block-windows-calc.md: The Calculation window on the block windows' frame (BW2): its head (title as the name, line count, Undo and Redo of the writing area), the one-line tool row, the hint as a status line at the foot
 - block-windows-drawing.md: The drawing of the block windows (deleted at the close-out, in git at 60be553614): which board showed which window, which step built which line, what was not drawn [decision: decisions-made-workspace-79.md]
 - block-windows-frame.md: The block windows' frame (BW1): modal() with a head option draws the document head in place of the title bar and the foot; Checklist and Code block on it; windowMain() names and gates the main button
+- block-windows-hunt.md: Bug hunt of the writing box's block windows (frame, Checklist, Code block, Calculation, table window, Write a note): what was fixed, what read clean, what was left
 - block-windows-table-history.md: The table window's Undo and Redo, moving a row or a column, pasting sheet cells into the grid (BW4, #16355): what one step is, the keys, the 100-step limit, what a paste that does not fit does
 - block-windows-table-window.md: The table window on the block frame (BW3): head with title and size, the Excel editor's bar, formula line, grid, status line; choose a cell then write; letter and number menus; phone
 - board-cards-hunt.md: The bug hunt of a Board card's "⋯" menu, cover box, labels from the card, a file dropped on a card and the first labels (2026-12-12): three faults fixed, what read clean

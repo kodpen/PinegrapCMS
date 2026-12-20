@@ -278,6 +278,7 @@
 - dashboard-v2-salesmap-world.md: The Sales map card's world map when the home country has no region map: countries that sold shaded in four steps, tips, links, unknown countries [decision: here]
 - dashboard-v2-security-team-cards.md: New dashboard Security and Team cards (firewall, team, mytasks, waiting, week, calendars): data sources, failed sign-ins, the task tick, the Overloaded part, the firewall turn-on link
 - dashboard-v2-seo-card.md: New dashboard SEO health card (DG7): staff only, the average score of the scored pages and records with its bar, a row per Pages filter with a count, a Records row, the Pages screen's shared read
+- dashboard-v2-seo-tile.md: The new dashboard greeting card's "Average SEO score" tile: the SEO health card's pages and records through pg_seo_site_score(), "–" and "No page is scored yet" while none is scored, critical under 30
 - dashboard-v2-share.md: New dashboard role defaults and lock (#4975, removal #6393): Share with the team, dashboard_role_default and its remove, which layout a person sees, why the lock skips roles 0-1
 - dashboard-v2-shop-cards-hunt.md: Bug hunt of the new dashboard's shop cards (Ecommerce Summary, Sales Map, Orders, Offers, Exchange rates, Marketplaces, 2026-12-20): what was fixed, what read clean, what was left
 - dashboard-v2-shop-cards.md: The new dashboard's shop cards (shop, salesmap, orders, offers, fx): where each reads its data, the widget queries they share, money as plain text, the map drawing

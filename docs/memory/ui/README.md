@@ -38,7 +38,7 @@ Panel screens, settings modal, dashboard, panel JavaScript pitfalls.
 - `booking-settings-*`: 8 files; start at `booking-settings.md`.
 - `bootstrap-6-*`: 12 files; start at `bootstrap-6.md`.
 - `calendar-event-*`: 9 files.
-- `dashboard-v2-*`: 60 files; start at `dashboard-v2-overview.md`.
+- `dashboard-v2-*`: 61 files; start at `dashboard-v2-overview.md`.
 - `design-file-*`: 6 files.
 - `email-campaign-*`: 11 files; start at `email-campaign-overview.md`.
 - `form-list-*`: 6 files.
