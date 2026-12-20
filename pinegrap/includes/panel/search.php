@@ -560,14 +560,15 @@ function pg_panel_search_compare($a, $b)
 
 // Relevance score of one result: exact=100, starts-with=60, contains=30, plus
 // 15 when the secondary text contains the query. Both sides are folded with
-// fold_keyword_for_duplicates() (I, İ and ı read as i): mb_strtolower() turns
-// İ into i + U+0307, so "iade" never matched "İade" although the database,
-// being utf8mb4_unicode_ci, had found it.
+// fold_keyword_for_matching() (I, İ and ı read as i, marks removed): the
+// database, being utf8mb4_unicode_ci, finds "Çerez" for "cerez", and a
+// mark read as another letter scored the exact record 0, below every
+// weaker match. mb_strtolower() alone turned İ into i + U+0307.
 function pg_panel_search_score($name, $query, $secondary = '')
 {
-    $n = fold_keyword_for_duplicates((string) ($name ?? ''));
-    $q = fold_keyword_for_duplicates((string) $query);
-    $sc = fold_keyword_for_duplicates((string) ($secondary ?? ''));
+    $n = fold_keyword_for_matching((string) ($name ?? ''));
+    $q = fold_keyword_for_matching((string) $query);
+    $sc = fold_keyword_for_matching((string) ($secondary ?? ''));
     $score = 0;
     if ($q === '')
         return $score;
