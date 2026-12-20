@@ -5,9 +5,8 @@ description: Who the shipping gate blocks on order cancel (customer only, by tra
 
 ## Who is blocked by the shipping gate?
 - Admin/operator is NEVER blocked: they have context the code lacks (customer called, parcel returned, duplicate order). In `process_order_cancellation()` the gate is wrapped in `!$is_admin`.
-- A customer is blocked only if a tracking code exists. Criterion `_order_has_shipped()`:
-  - order-wide: `orders.tracking_code`;
-  - per recipient (multi-recipient): `shipping_tracking_numbers.number` (empty rows do not count).
+- A customer is blocked only if a tracking number exists. Criterion `_order_has_shipped()`: a `shipping_tracking_numbers` row of the order with a non-empty `number`.
+- `orders.tracking_code` is never read: it is the campaign code the visitor arrived with (`get_tracking_code()`), not a parcel; it was read until 2026.4.4.
 - `$is_admin` is now load-bearing: besides the log note it bypasses the shipping gate. NEVER pass `true` from a visitor-facing path without verifying the role.
 
 ## Why is `ship_date` deliberately ignored?

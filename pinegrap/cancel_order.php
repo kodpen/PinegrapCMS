@@ -85,18 +85,28 @@ if (!$is_admin) {
 
 // Ownership lookup — required for the customer path. Operators skip.
 if (!$is_admin) {
-    $owner_id = (int) db_value(
-        "SELECT user_id FROM orders WHERE id = '" . e($order_id) . "' LIMIT 1"
+    $owner = db_item(
+        "SELECT id, user_id, order_number FROM orders WHERE id = '" . e($order_id) . "' LIMIT 1"
     );
+    $owner_id = is_array($owner) ? (int) $owner['user_id'] : 0;
     if ($current_user_id <= 0 || $owner_id !== $current_user_id) {
-        log_activity(pg_log_lang(array('string' => 'Access denied — non-owner attempted to cancel order #{var:1}', 'vars' => array($order_id))));
+        // The order by its number, as every other cancellation line names it.
+        log_activity(pg_log_lang(array('string' => 'Access denied — non-owner attempted to cancel order #{var:1}', 'vars' => array(pg_order_log_number(is_array($owner) ? $owner : array('id' => $order_id))))));
         output_error(lang('You are not allowed to cancel this order.'));
     }
 }
 
 $reason = isset($_POST['cancellation_reason']) ? (string) $_POST['cancellation_reason'] : '';
 
+// The order's history records the cancel, as the bulk cancel, the order
+// screen and the API record theirs.
+$audit_before = pg_audit_fetch('orders', $order_id);
+
 $result = process_order_cancellation($order_id, $reason, $is_admin, $current_user_id);
+
+if ($result['status'] === 'success') {
+    pg_audit_record('cancel', 'orders', $order_id, $audit_before);
+}
 
 // ── Redirect resolution ────────────────────────────────────────────────
 // send_to is the page the order_view widget renders on (or the admin
@@ -142,7 +152,7 @@ if (isset($_POST['admin_context']) && $_POST['admin_context'] === 'view_orders')
             if ($cancelled_owed['gift_card'] > 0) {
                 $liveform_view_orders->add_notice(lang(array(
                     'string' => 'Gift cards paid {var:1} of this order. Return the amounts to the cards; the site log names them.',
-                    'vars'   => array(pg_format_money($cancelled_owed['gift_card'] / 100, BASE_CURRENCY_SYMBOL)))));
+                    'vars'   => array(pg_format_money(pg_order_gift_card_owed_base($cancelled_order, $cancelled_owed['gift_card']) / 100, BASE_CURRENCY_SYMBOL)))));
             }
             break;
 
