@@ -1,6 +1,6 @@
 ---
 name: design-template-bikeshop
-description: Bike Shop template (pinegrap-bikeshop, 1.0.0): a bike shop with a workshop; order 147, its parts, what it reuses and does not build, look, fonts and colours
+description: Bike Shop template (pinegrap-bikeshop, 1.0.1): a bike shop with a workshop; order 147, its parts, what it reuses and does not build, look, fonts and colours
 ---
 
 ## What is it?

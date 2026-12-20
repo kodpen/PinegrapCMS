@@ -74,7 +74,9 @@ unset($p);
 // The template's own rules: the condensed display face on headings and the
 // brand, the orange edge of the workbench, prices in tabular figures, the
 // ride card's top rule, a product card's description cut to three lines,
-// and the workbench's shop column hidden when the shop leaves it empty. The two fonts are declared only under the
+// the workbench's shop column hidden when the shop leaves it empty, and the
+// sign-in widgets' cards squared with the orange top edge (their layout is
+// the widget's own starter). The two fonts are declared only under the
 // template's own look and with no look chosen: another look brings its own.
 $bikeshop_css = '[data-pg-look="technical"], [data-pg-look="technical"] [data-bs-theme], [data-pg-look=""], [data-pg-look=""] [data-bs-theme] {
   --pg-font-heading: "Saira Condensed", "Arial Narrow", sans-serif;
@@ -91,6 +93,7 @@ $bikeshop_css = '[data-pg-look="technical"], [data-pg-look="technical"] [data-bs
 .pbs-mark { border-color: var(--bs-primary) !important; }
 .pbs-price { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .pbs-ride { border-top: 4px solid var(--bs-primary) !important; }
+.pbs-sign-in .card { border: 0; border-top: 4px solid var(--bs-primary); border-radius: 0; }
 .pbs-workbench { background-image: linear-gradient(90deg, rgba(var(--bs-emphasis-color-rgb), .04) 1px, transparent 1px); background-size: 24px 24px; }
 @media (prefers-reduced-motion: reduce) {
   .pbs-ride { transition: none; }
@@ -98,7 +101,7 @@ $bikeshop_css = '[data-pg-look="technical"], [data-pg-look="technical"] [data-bs
 
 return array(
     'name'        => lang('Bike Shop'),
-    'version'     => '1.0.0',
+    'version'     => '1.0.1',
     'framework'   => 'bootstrap5',
     'order'       => 147,
     'icon'        => 'bi-bicycle',

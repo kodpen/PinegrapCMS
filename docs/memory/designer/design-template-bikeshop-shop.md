@@ -15,4 +15,8 @@ description: Bike Shop template's shop (#17102): one product per bike in every f
 - The empty shop column is hidden (`.pbs-bench-shop:not(:has(*))`) and the workshop column (`lg` `col`) takes the row. The workshop, bike fit, sizes, rides and news stay.
 - Before #17102 a build-time `$shop_on` left the headings, buttons and tiles when the shop was switched off after the install.
 
+## What does the shop page show with the shop switched off?
+- Each group's section (header, lead, cards; Bikes also the size note with Find Your Frame Size and Ask for a Bike Fit) is the whole tree of its listing (`bike_catalog`, `part_catalog`, `accessory_catalog`, `voucher_catalog`); the "Ordering online" steps close `voucher_catalog`. With the shop off they draw nothing.
+- The page's own tree keeps the header and the workshop box ("Your bike needs work?", Request a Service, Workshop Prices), worded without buying. Before #17178 the headings and steps stayed around empty listings (#17158).
+
 Related: docs/memory/designer/design-template-bikeshop.md, docs/memory/designer/design-template-bikeshop-tests.md, docs/memory/designer/catalog-binding-disabled-no-output.md

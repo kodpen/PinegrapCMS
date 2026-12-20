@@ -110,20 +110,23 @@ $shop_steps = array(
     $step(3, lang('Collect it or have it posted'), lang('A bike is built and checked, then collected in the shop; the rest is posted.')),
 );
 
-// A section of the shop page: one group's listing under its header, a
-// search section of its own.
-$shop_section = function ($group_key, $lead, $widget_key, $topics, $class = '', $more = array()) use ($el, $container, $section_header, $widget, $searchable, $product_groups) {
+// A section of the shop page: one group's header and its products, a search
+// section of its own. It is the whole tree of the group's listing
+// ($shop_listing), so with the shop switched off it draws nothing.
+$shop_section = function ($group_key, $lead, $body, $topics, $class = '', $more = array()) use ($el, $container, $section_header, $searchable, $product_groups) {
     return $el('section', trim('py-5 ' . $class), $product_groups[$group_key]['title'], array(
         $container(array_merge(array(
             $section_header($product_groups[$group_key]['title'], $lead),
-            $widget($widget_key),
+            $body,
         ), $more)),
     ), $searchable('bikeshop-shop-' . $group_key, $topics));
 };
 
 // The shop: the bikes with the way to the frame sizes, the parts, the
-// accessories and the vouchers, each a listing of its group, then how an
-// order goes beside the workshop and the fit.
+// accessories and the vouchers, then how an order goes, each group a listing
+// that holds its whole section (the steps close the vouchers' listing). The
+// shop switch is read when the page draws: with the shop off the listings
+// draw nothing and the page keeps its header and the way to the workshop.
 $shop_pages[] = array(
     'key'              => 'shop',
     'requires'         => 'ecommerce',
@@ -133,38 +136,24 @@ $shop_pages[] = array(
     'meta_description' => lang('Buy a road, gravel, mountain or electric bike in your frame size, parts, accessories and workshop vouchers online.'),
     'tree'             => $page(array(
         $page_header(lang('Bikes and Parts'), lang('Bikes built and checked by our mechanics, the parts we fit every day and the kit to ride with.')),
-        $shop_section('bikes', lang('Every bike comes in four frame sizes: the chart gives yours, and the workshop settles it with you before the build.'), 'bike_catalog',
-            lang('buy bike, road bike, gravel bike, mountain bike, e-bike, frame size, price'), '', array(
-                $el('p', 'd-flex flex-wrap align-items-center gap-3 mt-4 mb-0', lang('Size Note'), array(
-                    $span(lang('Not sure of your size?'), 'text-body-secondary', lang('Text')),
-                    $link(lang('Find Your Frame Size'), '{{page:sizes}}', 'btn btn-sm btn-outline-secondary'),
-                    $link(lang('Ask for a Bike Fit'), '{{page:fit_request}}', 'btn btn-sm btn-outline-secondary'),
-                )),
-            )),
-        $shop_section('parts', lang('The parts our mechanics fit every day.'), 'part_catalog',
-            lang('spare parts, inner tube, chain, brake pads, tyre'), 'bg-body-tertiary'),
-        $shop_section('accessories', lang('Helmets, lights, locks and pumps.'), 'accessory_catalog',
-            lang('helmet, bike lights, lock, pump'), ''),
-        $shop_section('vouchers', lang('A service or a fit to give.'), 'voucher_catalog',
-            lang('workshop voucher, gift, present'), 'bg-body-tertiary'),
-        $el('section', 'py-5', lang('How It Works'), array(
+        $widget('bike_catalog'),
+        $widget('part_catalog'),
+        $widget('accessory_catalog'),
+        $widget('voucher_catalog'),
+        $el('section', 'py-5', lang('Workshop'), array(
             $container(array(
                 $row(array(
                     $col(array(
-                        $section_header(lang('Ordering online')),
-                        $el('ol', 'list-unstyled mb-0', lang('Steps'), $shop_steps),
-                    ), '', '6'),
-                    $col(array(
-                        $el('div', 'p-4 bg-body-tertiary border-top border-4 border-dark mb-4', lang('Box'), array(
-                            $heading('h3', lang('Your bike needs work, not a new one?'), 'pbs-display h5 text-uppercase mb-2'),
-                            $para(lang('A repair or a service is asked for, not bought: send a service request and the workshop writes back with a date and a quote.'), 'text-body-secondary mb-3'),
+                        $el('div', 'p-4 bg-body-tertiary border-top border-4 border-dark', lang('Box'), array(
+                            $heading('h2', lang('Your bike needs work?'), 'pbs-display h5 text-uppercase mb-2'),
+                            $para(lang('A repair or a service starts with a service request: the workshop writes back with a date and a quote.'), 'text-body-secondary mb-3'),
                             $link(lang('Request a Service'), '{{page:service_request}}', 'btn btn-primary px-4 me-2 mb-2'),
                             $link(lang('Workshop Prices'), '{{page:workshop}}', 'btn btn-outline-secondary px-4 mb-2'),
                         )),
-                    ), '', '6'),
-                ), '4', '', 'g-lg-5'),
+                    ), '', '8'),
+                ), '4', 'center'),
             )),
-        ), $searchable('bikeshop-shop-how', lang('collection, delivery, postage, order online, receipt'))),
+        ), $searchable('bikeshop-shop-workshop', lang('repair, service, workshop prices'))),
     )),
 );
 
@@ -252,9 +241,10 @@ $shop_card = function ($group_key, $title, $summary, $price, $lg) use ($el, $lin
     ), '6', $lg);
 };
 
-// The listing of one group: every product on one page, the notice after an
-// add names this shop's cart. The sample card is the group's first item.
-$shop_listing = function ($slug, $group_key, $empty, $lg) use ($widget_root, $row, $loop, $shop_card, $products, $product_prices, $money) {
+// The listing of one group: its whole section of the shop page (header,
+// every product on one page, $more after them), the notice after an add
+// names this shop's cart. The sample card is the group's first item.
+$shop_listing = function ($slug, $group_key, $empty, $lg, $lead, $topics, $class = '', $more = array()) use ($widget_root, $row, $loop, $shop_card, $shop_section, $products, $product_prices, $money) {
     $first = '';
     foreach ($products as $key => $p) {
         if ($p['group'] === $group_key) {
@@ -279,9 +269,9 @@ $shop_listing = function ($slug, $group_key, $empty, $lg) use ($widget_root, $ro
             'add_to_cart_next_page_id' => '{{tab:cart}}',
             'empty_message'            => $empty,
         ),
-        'tree'     => $widget_root(array(
+        'tree'     => $widget_root(array($shop_section($group_key, $lead,
             $row(array($loop(array($shop_card($group_key, $title, $products[$first]['summary'], $money($product_prices[$first]), $lg)))), '4'),
-        )),
+            $topics, $class, $more))),
     );
 };
 
@@ -330,11 +320,28 @@ $home_parts_section = $el('section', 'py-5', lang('Parts and Accessories'), arra
 
 $shop_widgets = array(
 
-    // The four groups on sale on the shop page.
-    'bike_catalog'      => $shop_listing(lang('bike-catalog'), 'bikes', lang('No bikes on sale online right now: come and see them in the shop.'), '3'),
-    'part_catalog'      => $shop_listing(lang('part-catalog'), 'parts', lang('No parts on sale online right now: ask at the workshop.'), '3'),
-    'accessory_catalog' => $shop_listing(lang('accessory-catalog'), 'accessories', lang('No accessories on sale online right now: ask in the shop.'), '3'),
-    'voucher_catalog'   => $shop_listing(lang('voucher-catalog'), 'vouchers', lang('No vouchers on sale online right now: ask in the shop.'), '4'),
+    // The four groups on sale on the shop page, each its whole section;
+    // the vouchers' closes with how an order goes.
+    'bike_catalog'      => $shop_listing(lang('bike-catalog'), 'bikes', lang('No bikes on sale online right now: come and see them in the shop.'), '3',
+        lang('Every bike comes in four frame sizes: the chart gives yours, and the workshop settles it with you before the build.'),
+        lang('buy bike, road bike, gravel bike, mountain bike, e-bike, frame size, price'), '', array(
+            $el('p', 'd-flex flex-wrap align-items-center gap-3 mt-4 mb-0', lang('Size Note'), array(
+                $span(lang('Not sure of your size?'), 'text-body-secondary', lang('Text')),
+                $link(lang('Find Your Frame Size'), '{{page:sizes}}', 'btn btn-sm btn-outline-secondary'),
+                $link(lang('Ask for a Bike Fit'), '{{page:fit_request}}', 'btn btn-sm btn-outline-secondary'),
+            )),
+        )),
+    'part_catalog'      => $shop_listing(lang('part-catalog'), 'parts', lang('No parts on sale online right now: ask at the workshop.'), '3',
+        lang('The parts our mechanics fit every day.'), lang('spare parts, inner tube, chain, brake pads, tyre'), 'bg-body-tertiary'),
+    'accessory_catalog' => $shop_listing(lang('accessory-catalog'), 'accessories', lang('No accessories on sale online right now: ask in the shop.'), '3',
+        lang('Helmets, lights, locks and pumps.'), lang('helmet, bike lights, lock, pump')),
+    'voucher_catalog'   => $shop_listing(lang('voucher-catalog'), 'vouchers', lang('No vouchers on sale online right now: ask in the shop.'), '4',
+        lang('A service or a fit to give.'), lang('workshop voucher, gift, present, collection, delivery, postage, order online, receipt'), 'bg-body-tertiary', array(
+            $el('div', 'mt-5', lang('How It Works'), array(
+                $section_header(lang('Ordering online')),
+                $el('ol', 'list-unstyled row row-cols-1 row-cols-md-3 g-4 mb-0', lang('Steps'), $shop_steps),
+            )),
+        )),
 
     // The home's newest bikes: the workbench's shop column, its title, the
     // first three of the Bikes group (the featured ones lead it), each a row

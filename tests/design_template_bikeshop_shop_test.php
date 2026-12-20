@@ -25,6 +25,14 @@ require_once(__DIR__ . '/design_template_bikeshop_test.php');
 
 // The shop as the template file reads it: parts.php, cards.php, mail.php,
 // then shop.php in the same scope. Read once per run.
+// The loop areas of a tree.
+function _test_bikeshops_loops($tree)
+{
+	$nodes = array();
+	_test_bikeshop_nodes($tree, $nodes);
+	return array_values(array_filter($nodes, function ($n) { return ($n['type'] ?? '') === 'loop_area'; }));
+}
+
 function _test_bikeshops_load()
 {
 	static $out = null;
@@ -151,7 +159,10 @@ function test_bikeshop_shop_widgets_point_at_each_other()
 		pg_assert_true($c['empty_message'] !== '', "$wk: words for an empty group");
 		$tree = json_encode($w[$wk]['tree']);
 		foreach (array('"catalog_add_to_cart"', '"__detail_url"', '"__price_formatted"', '"__short_description"', '"__description"') as $t) pg_assert_contains($t, $tree, "$wk card: $t");
-		pg_assert_false(strpos($tree, '"contentType":"paragraph"') !== false, "$wk card: no unbound paragraph repeats one product's words");
+		$loop_nodes = array();
+		foreach (_test_bikeshops_loops($w[$wk]['tree']) as $loop) $loop_nodes[] = $loop;
+		pg_assert_same(1, count($loop_nodes), "$wk: one loop of the group's products");
+		pg_assert_false(strpos(json_encode($loop_nodes), '"contentType":"paragraph"') !== false, "$wk card: no unbound paragraph repeats one product's words");
 		foreach ($d['products'] as $key => $p) {
 			if ($p['group'] !== $group) continue;
 			pg_assert_contains(json_encode(call_user_func($d['money'], $d['product_prices'][$key])), $tree, "$wk: the sample card's price from the table");
@@ -204,7 +215,7 @@ function test_bikeshop_shop_links_ids_and_classes()
 			$ids[$id] = true;
 		}
 	}
-	foreach (array('bikes', 'parts', 'accessories', 'vouchers', 'how') as $s) pg_assert_true(isset($ids['bikeshop-shop-' . $s]), "shop: search section $s");
+	foreach (array('bikes', 'parts', 'accessories', 'vouchers', 'workshop') as $s) pg_assert_true(isset($ids['bikeshop-shop-' . $s]), "shop: search section $s");
 	$nodes = array();
 	_test_bikeshop_nodes($d['pages']['shop']['tree'], $nodes);
 	$levels = array();
@@ -278,6 +289,33 @@ function test_bikeshop_shop_home_sections_are_listings()
 	pg_assert_contains('"_label":"' . lang('Section Title') . '"', json_encode($w['home_bikes']['tree'], JSON_UNESCAPED_UNICODE), 'the newest bikes\' title is the listing\'s');
 	pg_assert_contains('"tag":"section"', json_encode($w['home_parts']['tree']), 'the parts strip is the listing\'s whole section');
 	pg_assert_contains('"id":"bikeshop-home-parts"', json_encode($w['home_parts']['tree']), 'the parts strip keeps its anchor');
+}
+
+// The shop page's groups and the ordering steps are drawn by its listings,
+// so with the shop switched off the page shows nothing that speaks of
+// buying; its own tree keeps the header and the way to the workshop.
+function test_bikeshop_shop_page_draws_its_shop_inside_listings()
+{
+	$d = _test_bikeshops_load();
+	$w = $d['part']['widgets'];
+	$page = json_encode($d['pages']['shop']['tree'], JSON_UNESCAPED_UNICODE);
+	$listings = array('bike_catalog' => 'bikes', 'part_catalog' => 'parts', 'accessory_catalog' => 'accessories', 'voucher_catalog' => 'vouchers');
+	foreach ($listings as $wk => $group) {
+		pg_assert_contains('"templateWidget":"' . $wk . '"', $page, "shop: places $wk");
+		$tree = json_encode($w[$wk]['tree'], JSON_UNESCAPED_UNICODE);
+		pg_assert_contains('"tag":"section"', $tree, "$wk: the group's whole section is the listing's");
+		pg_assert_contains('"id":"bikeshop-shop-' . $group . '"', $tree, "$wk: the section keeps its anchor");
+		pg_assert_contains('"_label":"' . lang('Section Title') . '"', $tree, "$wk: the group's header is the listing's");
+	}
+	pg_assert_false(strpos($page, '"_label":"' . lang('Section Title') . '"') !== false, 'shop: no group header outside a listing');
+	foreach (array(lang('Ordering online'), lang('Find Your Frame Size'), lang('Ask for a Bike Fit'), lang('Pay online')) as $words) {
+		pg_assert_false(strpos($page, $words) !== false, "shop: '$words' only inside a listing");
+	}
+	$vouchers = json_encode($w['voucher_catalog']['tree'], JSON_UNESCAPED_UNICODE);
+	pg_assert_contains(lang('Ordering online'), $vouchers, 'the ordering steps close the vouchers\' listing');
+	pg_assert_contains('{{page:sizes}}', json_encode($w['bike_catalog']['tree']), 'the bikes\' listing leads to the sizes');
+	pg_assert_contains('{{page:service_request}}', $page, 'shop: the way to the workshop stays with the shop off');
+	pg_assert_contains('{{page:workshop}}', $page, 'shop: the workshop\'s prices');
 }
 
 // A bike is one product in every size, so its page leads to the size chart

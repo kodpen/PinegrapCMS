@@ -22,7 +22,7 @@ description: What the architect saw on the installed Bike Shop template (2026-12
 ## What did the second look find? (2026-12-20, after #17118)
 - A new site from `development`, Technical and Terracotta. Fixed: each card its own description, one product per bike (14 products), the home without shop sections and no link to the shop while it is off, the Frame Sizes and Bike Fit drawings with their marks.
 - Looked at this time: the cart, the checkout, Sign In, My Account, My Service Requests and the Staff Area at about 1264 px; Frame Sizes, the shop, the cart, the checkout, Bike Fit, My Account, Workshop and a product page at 375 px: no sideways scroll.
-- Faults: the Sign In form squeezed into a box about 100 px wide, and the shop page's empty headings at its own address while the shop is off (#17158); the cart's totals card headed "Excerpt" and the checkout's "Your Your cart is saved", both from shared code (#17159).
+- Faults: the Sign In form squeezed into a box about 100 px wide, and the shop page's empty headings at its own address while the shop is off (#17158, fixed by #17178); the cart's totals card headed "Excerpt" and the checkout's "Your Your cart is saved", both from shared code (#17159).
 - Not looked at: an order placed to its end and the order pages, the other palettes on the inner pages. The site stays light when the device asks for dark.
 
 ## What is not a fault?
