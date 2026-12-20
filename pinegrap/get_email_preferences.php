@@ -227,16 +227,31 @@ function get_email_preferences($properties = array()) {
         $system .= '<script>init_email_preferences()</script>';
     }
 
-    $output = render_layout(array(
-        'page_id' => $page_id,
-        'page_type' => 'email preferences',
-        'messages' => $form->get_messages(),
-        'form' => $form,
-        'attributes' => $attributes,
-        'contact_groups' => $contact_groups,
-        'sms_opt_in' => $sms_opt_in,
-        'my_account_url' => $my_account_url,
-        'system' => $system));
+    // No email preferences page: the default screen, a card in
+    // output_header_secure()'s frame on look A's field and button recipes.
+    // The field names stay those of the system layout, which
+    // email_preferences.php reads and prepare() fills.
+    if (!$page_id) {
+        $output = pg_secure_card('bi-envelope', lang('Email Preferences'), pg_email_preferences_default_form(array(
+            'messages' => $form->get_messages(),
+            'attributes' => $attributes,
+            'contact_groups' => $contact_groups,
+            'sms_opt_in' => $sms_opt_in,
+            'my_account_url' => $my_account_url,
+            'system' => $system)));
+
+    } else {
+        $output = render_layout(array(
+            'page_id' => $page_id,
+            'page_type' => 'email preferences',
+            'messages' => $form->get_messages(),
+            'form' => $form,
+            'attributes' => $attributes,
+            'contact_groups' => $contact_groups,
+            'sms_opt_in' => $sms_opt_in,
+            'my_account_url' => $my_account_url,
+            'system' => $system));
+    }
 
     $output = $form->prepare($output);
         

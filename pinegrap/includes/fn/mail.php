@@ -357,6 +357,52 @@ function pg_email_preferences_url($email_address)
         pg_email_preferences_signature($email_address));
 }
 
+// The email preferences form of the default screen (a site without an Email
+// Preferences page), drawn in pg_secure_card() on look A's field, checkbox
+// and button recipes. $args carries what the system layout gets: messages,
+// attributes, contact_groups, sms_opt_in, my_account_url, system. The field
+// names are the system layout's; liveform::prepare() fills their values. The
+// contact groups stay hidden until the e-mail box is ticked
+// (init_email_preferences()).
+function pg_email_preferences_default_form(array $args)
+{
+    $html = $args['messages'] . '
+        <form ' . $args['attributes'] . '>
+            ' . pg_secure_field_row(h(lang('Email')), 'email_address',
+                '<input type="email" name="email_address" id="email_address" autocomplete="off" class="pg-input">')
+        . pg_secure_check_row('opt_in', '<input type="checkbox" name="opt_in" id="opt_in" value="1" class="pg-checkbox">', h(OPT_IN_LABEL));
+
+    if ($args['sms_opt_in']) {
+        $html .= pg_secure_check_row('opt_in_sms', '<input type="checkbox" name="opt_in_sms" id="opt_in_sms" value="1" class="pg-checkbox">', h(pg_sms_opt_in_label()))
+            . '<input type="hidden" name="opt_in_sms_shown" value="1">';
+    }
+
+    if ($args['contact_groups']) {
+        $html .= '<fieldset class="contact_groups d-none mb-5">
+            <legend class="pg-field-label">' . h(lang('Opt me in or out of the following lists')) . '</legend>';
+
+        foreach ($args['contact_groups'] as $contact_group) {
+            $id = 'contact_group_' . (int) $contact_group['id'];
+            $label = h($contact_group['name'])
+                . (($contact_group['description'] != '') ? '<span class="d-block pg-text-meta">' . h($contact_group['description']) . '</span>' : '');
+
+            $html .= pg_secure_check_row($id, '<input type="checkbox" name="' . $id . '" id="' . $id . '" value="1" class="pg-checkbox">', $label);
+        }
+
+        $html .= '</fieldset>';
+    }
+
+    $html .= '
+            <div class="d-flex flex-wrap gap-3">
+                <button type="submit" name="submit" value="Update" class="pg-button pg-button-fill update_button">' . h(lang('Update')) . '</button>'
+        . (($args['my_account_url'] != '') ? '<a href="' . h($args['my_account_url']) . '" class="pg-button pg-button-quiet cancel_button">' . h(lang('Cancel')) . '</a>' : '') . '
+            </div>
+            ' . $args['system'] . '
+        </form>';
+
+    return $html;
+}
+
 function get_email_campaign_status_name($status)
 {
     switch ($status) {

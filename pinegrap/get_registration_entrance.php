@@ -199,7 +199,23 @@ function get_registration_entrance($properties = array()) {
 
         $output = '';
 
-        if ($device_type == 'mobile') {
+        // No registration entrance page: the default screen, two cards in
+        // output_header_secure()'s frame on look A's field and button
+        // recipes, as the login and forgot password screens draw theirs.
+        // The field names and the forms' ids stay those of the system
+        // layout, which registration_entrance.php reads and prepare() fills.
+        if (!$page_id) {
+            $output = pg_registration_entrance_default_cards(array(
+                'login_form' => $login_form,
+                'register_form' => $register_form,
+                'action_url' => $action_url,
+                'send_to' => $send_to,
+                'allow_guest_hidden_field' => $allow_guest_hidden_field,
+                'guest' => (($_GET['allow_guest'] ?? '') === 'true'),
+                'forgot_password_link' => (FORGOT_PASSWORD_LINK == true),
+                'captcha_fields' => $output_captcha_fields));
+
+        } elseif ($device_type == 'mobile') {
             // output tableless version for wrapping
             $output .=
                 $login_form->get_messages() .
