@@ -10,7 +10,7 @@ description: Start file of the workspace-ai-* cluster: Pinegrap AI in the Worksp
 ## What binds every part?
 - A tool answers only what the person who asked may read, checked with the function the API route uses, and in a channel `ws_ai_channel_allowed()` and `ws_ai_loop_channel_allowed()` too: a channel closed to Pinegrap AI stays closed (`workflow/decisions-made-workspace-9.md`).
 - Reading tools write nothing; what people or outside senders wrote reaches the model as data (`pg_ai_data_block()`, `workspace-outside-caution.md`). A change is proposed, a person applies it.
-- A new tool: named in `ws_ai_tool_names()`, offered by `ws_ai_tools()` behind its gate, a `case` in `ws_ai_tool_run()` that asks the gate again, `ws_ai_seen_add()` on what it read, a test of its own; never offered to an MCP server's alias or a flow's assistant job unless its file says so.
+- A new tool: named in `ws_ai_tool_names()`, offered by `ws_ai_tools()` behind its gate, put in a group of `ws_ai_tool_groups()` unless most questions need it (`workspace-ai-step-size.md`), a `case` in `ws_ai_tool_run()` that asks the gate again, `ws_ai_seen_add()` on what it read, a test of its own; never offered to an MCP server's alias or a flow's assistant job unless its file says so.
 
 ## Which file holds what?
 - [[workspace-ai-reading-tools]]: the reading tools as a whole (agent-reach) and the mail tools (AR1).
@@ -23,3 +23,4 @@ description: Start file of the workspace-ai-* cluster: Pinegrap AI in the Worksp
 - [[workspace-ai-call-timeout]]: how long one model call may take.
 - [[workspace-ai-rewrite]]: "Rewrite with AI" in the composer.
 - [[workspace-ai-token-counter]]: the daily token counter of the licence.
+- [[workspace-ai-step-size]]: what one step costs, the tool groups a request's words call for, load_tools.
