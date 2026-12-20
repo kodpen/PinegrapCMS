@@ -423,7 +423,8 @@ function test_stock_notify_sms_wiring()
 	pg_assert_contains('pg_sms_job_alive()', pg_test_function_source('pg_stock_notify_sms_sends'), 'the job is asked');
 
 	$request = pg_test_function_source('pg_stock_notify_request');
-	pg_assert_contains('pg_stock_notify_sms_on()', $request, 'a number is kept only while texts go');
+	pg_assert_contains('pg_stock_notify_phone_kept(', $request, 'the number goes through the rule a withdraw shares');
+	pg_assert_contains('pg_stock_notify_sms_on()', pg_test_function_source('pg_stock_notify_phone_kept'), 'a number is kept only while texts go');
 	pg_assert_contains("e(\$phone)", $request, 'and written');
 	pg_assert_contains("(phone = '\" . e(\$phone) . \"')", $request, 'and held like the address');
 
@@ -627,4 +628,137 @@ function test_stock_notify_withdraw_endpoint()
 	pg_assert_contains('pg_stock_notify_withdraw_form_once(', pg_test_function_source('pg_stock_notify_event_line'), 'the event line prints the stop form');
 	pg_assert_contains('pg_stock_notify_withdraw_form_once(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_catalog.php'), 'the item view prints the stop form');
 	pg_assert_contains('pg_stock_notify_withdraw_form_html(', pg_test_function_source('pg_stock_notify_withdraw_form_once'), 'once, from the pure builder');
+}
+
+// A row claimed and then broken off by a failure (the mail queue, the text
+// queue or a device message could not be written) told nobody: it goes back
+// to waiting before the failure goes on, unless the visitor was already told
+// another way. Without it the row stayed claimed and was never sent.
+function test_stock_notify_guarded_puts_back_a_failed_row()
+{
+	$back = 0;
+	$put_back = function () use (&$back) {
+		$back++;
+	};
+
+	pg_assert_same(1, pg_stock_notify_guarded(function (&$told) {
+		$told = true;
+		return 1;
+	}, $put_back), 'what the telling answers');
+	pg_assert_same(0, $back, 'a row told stays claimed');
+
+	$thrown = '';
+
+	try {
+		pg_stock_notify_guarded(function (&$told) {
+			throw new RuntimeException('queue');
+		}, $put_back);
+	} catch (RuntimeException $error) {
+		$thrown = $error->getMessage();
+	}
+
+	pg_assert_same('queue', $thrown, 'the failure goes on to the caller');
+	pg_assert_same(1, $back, 'a row that told nobody waits again');
+
+	try {
+		pg_stock_notify_guarded(function (&$told) {
+			$told = true;
+			throw new RuntimeException('mail');
+		}, $put_back);
+	} catch (RuntimeException $error) {
+	}
+
+	pg_assert_same(1, $back, 'a row a device or a message already told is not sent again');
+
+	$thrown = '';
+
+	try {
+		pg_stock_notify_guarded(function (&$told) {
+			throw new RuntimeException('mail');
+		}, function () {
+			throw new RuntimeException('put back');
+		});
+	} catch (RuntimeException $error) {
+		$thrown = $error->getMessage();
+	}
+
+	pg_assert_same('mail', $thrown, 'a put-back that fails too hides nothing of the first failure');
+
+	foreach (array('pg_stock_notify_send_rows', 'pg_stock_notify_event_send') as $function) {
+		$source = pg_test_function_source($function);
+		$claim = strpos($source, ($function === 'pg_stock_notify_event_send') ? 'pg_stock_notify_claim(' : 'AND (sent_at = 0)');
+		$guard = strpos($source, 'pg_stock_notify_guarded(');
+
+		pg_assert_true(($guard !== false) && ($claim !== false) && ($claim < $guard), $function . ': each claimed row is guarded');
+	}
+
+	// The general job's pass runs with failed queries thrown, so the guard
+	// sees them instead of the process ending with the row claimed.
+	$pass = pg_test_function_source('pg_stock_notify_send_waiting');
+	pg_assert_contains('pg_error_throws(true)', $pass, 'the pass: a failed query throws');
+	pg_assert_contains('catch (Throwable', $pass, 'and is caught');
+	pg_assert_contains('finally', $pass, 'the old setting comes back');
+}
+
+// A request answers "already" when its mobile number waits for the product,
+// whatever address came with it, so "Stop waiting" takes the number's row
+// too; before, it said no message would come and the text still went.
+function test_stock_notify_withdraw_takes_the_number()
+{
+	$rows = array(
+		stock_notify_test_wait(1, 40, 'a@example.com', 0) + array('phone' => '905321112233'),
+		stock_notify_test_wait(2, 40, 'b@example.com', 0) + array('phone' => ''),
+		stock_notify_test_wait(3, 41, 'c@example.com', 0) + array('phone' => '905321112233'),
+		stock_notify_test_wait(4, 40, 'd@example.com', 0, 1700000000) + array('phone' => '905321112233'),
+	);
+
+	pg_assert_same(array('status' => 'withdrawn', 'ids' => array(1)), pg_stock_notify_withdraw_status(true, 'product', 40, 0, 'new@example.com', 0, $rows, '905321112233'), "the number's waiting row of the product, whatever its address");
+	pg_assert_same(array('status' => 'withdrawn', 'ids' => array(1, 2)), pg_stock_notify_withdraw_status(true, 'product', 40, 0, 'b@example.com', 0, $rows, '905321112233'), 'the address and the number');
+	pg_assert_same(array('status' => 'withdrawn', 'ids' => array()), pg_stock_notify_withdraw_status(true, 'product', 40, 0, 'new@example.com', 0, $rows, ''), 'no number typed: no row of a number');
+	pg_assert_same(array('status' => 'email', 'ids' => array()), pg_stock_notify_withdraw_status(true, 'product', 40, 0, '', 0, $rows, '905321112233'), 'a guest still types the address, as a request does');
+
+	$form = pg_stock_notify_withdraw_form_html('/stock_notify.php', '', '/', array('kind' => 'product', 'id' => 40, 'recurrence' => 0, 'email' => 'a@example.com', 'phone' => '905321112233'));
+	pg_assert_contains('name="phone" value="+905321112233"', $form, 'the stop form posts the number back');
+
+	pg_assert_contains("\$_POST['phone']", substr((string) file_get_contents(PG_FUNCTIONS_DIR . '/stock_notify.php'), 0, (int) strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/stock_notify.php'), 'pg_stock_notify_withdraw_message(')), 'the endpoint hands the number to the withdraw');
+	pg_assert_contains('phone', pg_test_function_source('pg_stock_notify_withdraw'), 'the withdraw reads the rows of the number');
+}
+
+// The notices (the mail, the text's link, an event's waiting list mail) are
+// written in the site's source language, whatever language the request that
+// brought the stock back speaks, and the request gets its language back.
+function test_stock_notify_written_in_the_source_language()
+{
+	$source = pg_tr_source_language();
+	$other = ($source === 'tr') ? 'en' : 'tr';
+
+	$in_source = pg_tr_hold_language($source, function () {
+		return pg_stock_notify_mail('Lamp', 'https://example.com/shop/lamp');
+	});
+	$in_other = pg_tr_hold_language($other, function () {
+		return pg_stock_notify_mail('Lamp', 'https://example.com/shop/lamp');
+	});
+	pg_assert_true($in_source !== $in_other, 'the mail has words in both languages');
+
+	$sent = pg_tr_hold_language($other, function () {
+		return pg_stock_notify_in_source_language(function () {
+			return pg_stock_notify_mail('Lamp', 'https://example.com/shop/lamp');
+		});
+	});
+	pg_assert_same($in_source, $sent, 'a sender in another language writes the source language');
+
+	$after = pg_tr_hold_language($other, function () {
+		pg_stock_notify_in_source_language(function () {
+			return '';
+		});
+
+		return pg_tr_held_language();
+	});
+	pg_assert_same($other, $after, 'the request gets its language back');
+
+	$rows = pg_test_function_source('pg_stock_notify_send_rows');
+	pg_assert_true(strpos($rows, 'pg_stock_notify_in_source_language(') < strpos($rows, 'pg_stock_notify_mail('), 'the product notice and its link are built in the source language');
+
+	$event = pg_test_function_source('pg_stock_notify_event_send');
+	pg_assert_true(strpos($event, 'pg_stock_notify_in_source_language(') < strpos($event, 'pg_stock_notify_event_mail('), "the waiting list mail is built in the source language");
 }

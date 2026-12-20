@@ -27,7 +27,7 @@ module: stock_notify
 - How many (`pg_stock_notify_send_plan()`, [[back-in-stock-leftover-pass]]): a sale only queues; the general job sends what is left, 500 rows a run.
 - Without the general job: one stock change sends at most 10 in the request; sales send none; the rest wait for the next stock change that is not a sale.
 - `pg_stock_notify_send()` reads the product again; `pg_stock_notify_send_rows()` then per waiting row: claim (`UPDATE … sent_at … WHERE … AND (sent_at = 0)`, one affected row) and only then `email()`. Two senders at once mail once; one address on two rows, one mail; an invalid address is claimed, dropped.
-- `pg_stock_notify_mail()`: the name (`short_description`, else SKU) escaped, a link from `pg_stock_notify_url()` when both exist; site language.
+- `pg_stock_notify_mail()`: the name (`short_description`, else SKU) escaped, a link from `pg_stock_notify_url()` when both exist. Source language: [[back-in-stock-mail-language]].
 
 ## What removes rows?
 - Daily (`pg_stock_notify_trim_daily()`, `job.php`, `data/temp/stock_notify_trimmed.txt`): sent rows after 30 days, waiting rows after a year, batches of 1000.

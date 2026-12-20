@@ -15,7 +15,7 @@
  * withdraw=1 takes a waiting request back instead: the product's, or with
  * calendar_event_id and recurrence_number an event date's (product_id 0);
  * the request of email_address (signed in with none typed, the account's
- * address) and the signed-in account's own requests. The
+ * address), of phone, and the signed-in account's own requests. The
  * answer is "withdrawn" whether a request was there or not.
  * A POST sent with X-Requested-With: XMLHttpRequest is answered in JSON, {"status": <code>, "ok": bool, "message": <sentence>};
  * an added or already answer carries "withdraw": {"label", "name", "value"},
@@ -123,7 +123,7 @@ if ($withdraw) {
     $kind = ($event_id > 0) ? 'event' : 'product';
 
     try {
-        $status = pg_stock_notify_withdraw($kind, ($kind === 'event') ? $event_id : $product_id, (int) ($_POST['recurrence_number'] ?? 0), (string) ($_POST['email_address'] ?? ''), $user_id);
+        $status = pg_stock_notify_withdraw($kind, ($kind === 'event') ? $event_id : $product_id, (int) ($_POST['recurrence_number'] ?? 0), (string) ($_POST['email_address'] ?? ''), $user_id, (string) ($_POST['phone'] ?? ''));
     } catch (Throwable $error) {
         stock_notify_refuse('failed', lang('Something went wrong. Please try again.'), 500);
     }
@@ -187,7 +187,7 @@ $liveform = new liveform('catalog_detail');
 if ($ok) {
     // The sentence carries "Stop waiting"; the product page prints the
     // hidden form it posts (pg_stock_notify_withdraw_form_once()).
-    pg_stock_notify_withdraw_offer('product', $product_id, 0, (string) ($_POST['email_address'] ?? ''));
+    pg_stock_notify_withdraw_offer('product', $product_id, 0, (string) ($_POST['email_address'] ?? ''), $phone);
     $liveform->add_notice(h($message) . ' ' . pg_stock_notify_withdraw_button_html());
 } else {
     $liveform->mark_error(($status === 'phone') ? 'phone' : 'email_address', h($message));
