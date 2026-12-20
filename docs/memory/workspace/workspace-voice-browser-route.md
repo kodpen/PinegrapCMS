@@ -17,7 +17,8 @@ module: voice_text
 ## How does it travel?
 - `voiceSend()` → `PGVoiceText.transcribe(blob, CFG.locale, progress, abort)` (the "Convert to text" pieces, factored into `run()`), shown as an upload card with Cancel → `voicePost()` → `uploadFiles()` with `transcript` and the channel it was recorded in → `ws_attach` `voice_transcript` → `ws_message_send_file_bytes()` → `ws_voice_queue()`.
 - A failure, nothing heard or Cancel posts the recording without a text, as before VA2.
-- `ws_voice_queue()` keeps it only for a recorder-named file where the rule holds: `ws_voice_browser_transcript()` (one line, control characters out, at most `WS_VOICE_BROWSER_MAX_CHARS` 100,000), row `done`, `provider` `browser`, no language or model. It returns false, so `ws_voice_posted()` asks the tagged assistants at once and they read the transcript.
+- `ws_voice_queue()` keeps it only for a recorder-named file where the rule holds: `ws_voice_browser_transcript()` (one line, control characters out, at most `WS_VOICE_BROWSER_MAX_CHARS` 100,000), row `done`, `provider` `browser`, no language or model.
+- Only for a file the service would have taken: bytes that start as a sound, at most `WS_VOICE_MAX_BYTES` (`ws_voice_browser_file_rule()`, #17087); otherwise the row is kept as for no text. It returns false, so `ws_voice_posted()` asks the tagged assistants at once and they read the transcript.
 - The player names it "Machine transcript by the sender's browser" (`voice_machine_browser`). The API's files.create takes no browser text.
 
 ## What is still open?
