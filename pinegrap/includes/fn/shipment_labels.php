@@ -569,6 +569,32 @@ function pg_shipment_label_collect_for($order_id, $ship_to_id, $return)
 }
 
 /**
+ * The refusal of an outbound label that would leave a cash-on-delivery
+ * order's money uncollected: an amount to collect, a driver that does not
+ * collect (its info() declares no collects) and no confirmation from the
+ * person who asked. Confirmed, the label is made and says it went without
+ * collection. Pure.
+ *
+ * @param int    $collect     pg_shipment_label_collect_for(), minor units
+ * @param bool   $collects    pg_label_info() collects of the driver
+ * @param bool   $confirmed   the person confirmed a label without collection
+ * @param string $driver_name the driver's label
+ * @param string $amount_text the amount written with its currency
+ * @return array code (cod_not_collected, '' when nothing refuses), error
+ */
+function pg_shipment_label_collect_refusal($collect, $collects, $confirmed, $driver_name, $amount_text)
+{
+    if (((int) $collect <= 0) || $collects || $confirmed) {
+        return array('code' => '', 'error' => '');
+    }
+
+    return array('code' => 'cod_not_collected', 'error' => lang(array(
+        'string' => '{var:1} does not collect cash on delivery. This package will be delivered without collecting {var:2}.',
+        'vars'   => array((string) $driver_name, (string) $amount_text),
+    )));
+}
+
+/**
  * orders.charged_currency for the label's order query, '' on a site that
  * has not run the upgrade that adds it.
  *
@@ -811,13 +837,20 @@ function pg_shipment_label_create_refusal($ready, $order, $active, $driver, $ret
  * @param bool   $return
  * @param string $chosen the driver chosen in the Create Label chooser
  *                       (pg_shipment_label_chosen_driver()), '' for none
- * @return array ok, code, error (pg_shipment_label_create_refusal(), or
- *               not_packed from pg_shipment_label_pack_refusal()),
- *               ship_to (with method_carrier), order, driver
+ * @param bool   $confirm_no_collection the person confirmed that a
+ *                       cash-on-delivery order goes with a driver that does
+ *                       not collect (the order screen's question, the API's
+ *                       confirm_no_collection); never given by a bulk or
+ *                       automatic run
+ * @return array ok, code, error (pg_shipment_label_create_refusal(),
+ *               not_packed from pg_shipment_label_pack_refusal(), or
+ *               cod_not_collected from pg_shipment_label_collect_refusal()),
+ *               ship_to (with method_carrier), order, driver, uncollected
+ *               (minor units the label goes without collecting, 0 for none)
  */
-function pg_shipment_label_create_check($ship_to_id, $return = false, $chosen = '')
+function pg_shipment_label_create_check($ship_to_id, $return = false, $chosen = '', $confirm_no_collection = false)
 {
-    $out = array('ok' => false, 'code' => '', 'error' => '', 'ship_to' => null, 'order' => null, 'driver' => '');
+    $out = array('ok' => false, 'code' => '', 'error' => '', 'ship_to' => null, 'order' => null, 'driver' => '', 'uncollected' => 0);
     $ready = pg_shipment_labels_ready();
     $ship_to = null;
     $order = null;
@@ -871,6 +904,16 @@ function pg_shipment_label_create_check($ship_to_id, $return = false, $chosen = 
     // Asked last, so an address no service would label is still told so.
     if (($refusal['code'] === '') && !$return && pg_shipment_label_pack_required()) {
         $refusal = pg_shipment_label_pack_refusal(true, pg_shipment_label_pack_status((int) $ship_to['id']));
+    }
+
+    // Asked after every other refusal, so a confirmation is never asked for
+    // a label that would be refused anyway. A return label collects nothing.
+    if (($refusal['code'] === '') && !$return) {
+        $collect = pg_shipment_label_collect_for((int) $order['id'], (int) $ship_to['id'], false);
+        $collects = ($collect <= 0) || pg_label_info($driver)['collects'];
+
+        $refusal = pg_shipment_label_collect_refusal($collect, $collects, $confirm_no_collection, pg_shipment_label_driver_name($driver), $collects ? '' : pg_order_money($order, $collect));
+        $out['uncollected'] = (!$collects && ($refusal['code'] === '')) ? $collect : 0;
     }
 
     $out['code'] = $refusal['code'];
@@ -953,10 +996,13 @@ function pg_shipment_label_pack_refusal($required, $status)
  * @param string $chosen the driver chosen in the Create Label chooser, ''
  *                       for the method's pick (the bulk run, the automatic
  *                       label, the API)
+ * @param bool   $confirm_no_collection as pg_shipment_label_create_check()
  * @return array ok, error, code (the check's or busy, '' past it), unclear,
- *               id (the label row), number, row
+ *               id (the label row), number, row; past the check also
+ *               uncollected and uncollected_text (the amount a confirmed
+ *               label goes without collecting, 0 and '' for none)
  */
-function pg_shipment_label_create($ship_to_id, $user_id, $return = false, $chosen = '')
+function pg_shipment_label_create($ship_to_id, $user_id, $return = false, $chosen = '', $confirm_no_collection = false)
 {
     $lock = pg_shipment_label_lock_name($ship_to_id);
 
@@ -964,7 +1010,7 @@ function pg_shipment_label_create($ship_to_id, $user_id, $return = false, $chose
         return pg_shipment_label_busy_refusal();
     }
 
-    $result = pg_shipment_label_create_locked($ship_to_id, $user_id, $return, $chosen);
+    $result = pg_shipment_label_create_locked($ship_to_id, $user_id, $return, $chosen, $confirm_no_collection);
 
     db_value("SELECT RELEASE_LOCK('" . e($lock) . "')");
 
@@ -1013,12 +1059,13 @@ function pg_shipment_label_busy_refusal()
  * @param int    $user_id
  * @param bool   $return
  * @param string $chosen as pg_shipment_label_create()
+ * @param bool   $confirm_no_collection as pg_shipment_label_create()
  * @return array as pg_shipment_label_create()
  */
-function pg_shipment_label_create_locked($ship_to_id, $user_id, $return = false, $chosen = '')
+function pg_shipment_label_create_locked($ship_to_id, $user_id, $return = false, $chosen = '', $confirm_no_collection = false)
 {
     $out = array('ok' => false, 'error' => '', 'code' => '', 'unclear' => false, 'id' => 0, 'number' => '', 'row' => array());
-    $check = pg_shipment_label_create_check($ship_to_id, $return, $chosen);
+    $check = pg_shipment_label_create_check($ship_to_id, $return, $chosen, $confirm_no_collection);
 
     if (!$check['ok']) {
         $out['error'] = $check['error'];
@@ -1060,9 +1107,23 @@ function pg_shipment_label_create_locked($ship_to_id, $user_id, $return = false,
 
     $shipment = pg_shipment_label_shipment($order, $ship_to, $items, $state_code, $return);
     $shipment['service'] = pg_shipment_label_method_service($ship_to, $driver);
-    $shipment['collect'] = pg_shipment_label_collect_for((int) $order['id'], (int) $ship_to['id'], $return);
+    // A driver that does not collect is never handed an amount: a label the
+    // person confirmed goes without collection.
+    $shipment['collect'] = ($check['uncollected'] > 0) ? 0 : pg_shipment_label_collect_for((int) $order['id'], (int) $ship_to['id'], $return);
 
     $result = pg_shipment_label_open($driver, $order, $ship_to, $shipment, $user_id, $return) + array('code' => '');
+    $result['uncollected'] = 0;
+    $result['uncollected_text'] = '';
+
+    if (!empty($result['ok']) && ($check['uncollected'] > 0)) {
+        $result['uncollected'] = (int) $check['uncollected'];
+        $result['uncollected_text'] = pg_order_money($order, $result['uncollected']);
+
+        log_activity(lang(array(
+            'string' => 'The shipping label {var:1} of order {var:2} was issued without collection: {var:3} will not be collected on delivery.',
+            'vars'   => array($result['number'], $order['order_number'], $result['uncollected_text']),
+        )));
+    }
 
     // The service may have bought the label: the address keeps the failed
     // row, so the automatic run never asks for it again; Create Label stays.

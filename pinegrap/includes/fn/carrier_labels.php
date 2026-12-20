@@ -340,14 +340,16 @@ function pg_label_load($key)
  * What a driver's info() declared, checked: only carriers the store knows,
  * only known formats, each once; services only with a code of a quote's
  * shape (pg_label_service_valid()) and a name; rates 'national' for a
- * service whose prices go by the parcel alone, else 'address'.
+ * service whose prices go by the parcel alone, else 'address'; collects
+ * true only for a driver that declares it collects cash on delivery (a
+ * cash-on-delivery order's remainder, pg_shipment_label_collect()).
  *
  * @param mixed $declared
- * @return array carriers, formats, services (code => name), rates
+ * @return array carriers, formats, services (code => name), rates, collects
  */
 function pg_label_info_normalize($declared)
 {
-    $info = array('carriers' => array(), 'formats' => array(), 'services' => array(), 'rates' => 'address');
+    $info = array('carriers' => array(), 'formats' => array(), 'services' => array(), 'rates' => 'address', 'collects' => false);
 
     if (!is_array($declared)) {
         return $info;
@@ -364,6 +366,8 @@ function pg_label_info_normalize($declared)
     if (isset($declared['rates']) && ($declared['rates'] === 'national')) {
         $info['rates'] = 'national';
     }
+
+    $info['collects'] = isset($declared['collects']) && ($declared['collects'] === true);
 
     if (isset($declared['services']) && is_array($declared['services'])) {
         foreach ($declared['services'] as $code => $name) {

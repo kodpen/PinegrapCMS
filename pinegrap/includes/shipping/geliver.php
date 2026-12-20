@@ -63,6 +63,9 @@ function pg_label_geliver_info()
         'services' => pg_label_geliver_services(),
         // The price list goes by the parcel alone, never the address.
         'rates'    => 'national',
+        // A cash-on-delivery order's remainder is collected at the door
+        // (productPaymentOnDelivery).
+        'collects' => true,
     );
 }
 
