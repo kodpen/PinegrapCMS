@@ -684,6 +684,11 @@ function erp_order_flow_reverse_steps($order, $invoice, $account, $provider_labe
 
     if ($steps['reverse']['state'] !== 'done') {
         $step['reason'] = lang('Recorded once the sale has been taken back.');
+    } elseif (($money['owed'] > 0) && (erp_order_flow_refund_refusal(erp_order_flow_can_cash()) !== '')) {
+        // The payment form takes the cash right: without it the card says
+        // so here rather than sending the clerk to a refusal.
+        $step['state'] = 'blocked';
+        $step['reason'] = lang(array('string' => '{var:1} came in for this order and the store owes it back.', 'vars' => erp_money_out($money['owed']))) . ' ' . erp_order_flow_refund_refusal(false);
     } elseif ($money['owed'] > 0) {
         $card = ((string) ($order['transaction_id'] ?? '') !== '') || (stripos((string) ($order['payment_method'] ?? ''), 'card') !== false);
         $step['state'] = 'ready';
@@ -794,14 +799,45 @@ function erp_order_flow_money($order, $invoice)
     if ($cancelled && ($in === 0) && empty($refunds) && ((int) $invoice['grand_total'] !== 0)) {
         $balance = (int) db_value("SELECT COALESCE(SUM(CASE WHEN direction = 'debit' THEN amount_base ELSE -amount_base END), 0)
             FROM erp_account_transactions WHERE account_id = '" . (int) $invoice['account_id'] . "'");
-        if ($balance < 0) {
-            $owed = -$balance;
+        $owed = erp_order_flow_guessed_owed($balance, (int) $invoice['grand_total_base']);
+        if ($owed > 0) {
             $in = $owed;
             $guessed = true;
         }
     }
 
     return array('in' => $in, 'worth' => $worth, 'refunds' => $refunds, 'owed' => $owed, 'guessed' => $guessed);
+}
+
+/**
+ * What the account's credit says the order is owed when nothing tied to the
+ * order says what came in: the credit, but never more than the sale was
+ * worth. A walk-in account holds the credit of every counter sale, which is
+ * not this order's to pay out. Pure.
+ *
+ * @param int $balance     The account's balance, base kurus (below 0: credit)
+ * @param int $grand_base  The invoice's grand_total_base
+ * @return int  Base kurus, 0 for nothing
+ */
+function erp_order_flow_guessed_owed($balance, $grand_base)
+{
+    return max(0, min(-(int) $balance, (int) $grand_base));
+}
+
+/**
+ * Why the card may not offer the refund: recording it is a payment from a
+ * till or bank, which takes the cash right (add_erp_receipt.php). Pure.
+ *
+ * @param bool $can_cash
+ * @return string  '' when it may
+ */
+function erp_order_flow_refund_refusal($can_cash)
+{
+    if ($can_cash) {
+        return '';
+    }
+
+    return lang('Recording the money going back needs the cash right. A user who has it can record it here.');
 }
 
 /**
@@ -1027,6 +1063,9 @@ function erp_order_flow_run($order_id, $action, $user_id = 0)
                 if (!$freed['success']) {
                     return array('success' => false, 'messages' => array(), 'error' => (string) $freed['error']);
                 }
+                // The invoice screen's line for the same removal, so the
+                // audit trail shows the money freed before the cancel.
+                log_activity(pg_log_lang(array('string' => 'erp allocation was removed from invoice ({var:1})', 'vars' => (string) $state['invoice']['full_number'])));
             }
             $result = erp_invoice_cancel($cancel_id, (int) $user_id);
             if (!$result['success']) {

@@ -18,15 +18,16 @@ description: How a cancelled or refunded order reaches the ERP: the order card's
 
 ## How much money goes back?
 - Per order, never from the account balance: a walk-in account is shared by every counter sale. `erp_order_flow_money()`: in = settlements on the invoice (gift card excluded) + receipts recorded from the order's card (`erp_cash_transactions.order_id`, step 4.66) not allocated to it; worth = 0 for a cancelled invoice, else the invoice less its returns; owed = in − worth − payments already recorded from the card.
-- Only when nothing tied to the order says what came in does the account's credit stand in, flagged as a guess on the form; never for a 0.00 invoice, which took no money.
+- Only when nothing tied to the order says what came in does the account's credit stand in, flagged as a guess, capped at the invoice's `grand_total_base` (`erp_order_flow_guessed_owed()`, #17066); never for a 0.00 invoice, which took no money.
 - The step opens `add_erp_receipt.php?direction=payment` with the amount and `back_order`; the operator picks the till or bank the money left.
+- Without the cash right the step is `blocked` with its reason (`erp_order_flow_refund_refusal()`, #17066).
 
 ## How is a card refund chosen with the ERP on?
 - By line and quantity (`includes/erp/order_refund.php`): the server works the amount out with `erp_return_build()` (through `erp_order_refund_amount()`), the function the return invoice uses; an amount posted by the page is never trusted. The refund stops at what is left on the card.
 - After the driver refunds, the return form opens with the same quantities (`qty[line]`); nothing is issued until it is saved. Driver side: commerce/payment-refunds.md.
-- Figures in the order's charged currency (home symbol before, 2026-12-04), panel separators, a named box per line. A refused choice shows its reason and holds Refund.
+- Figures in the order's charged currency, panel separators, a named box per line; a refused choice holds Refund.
 
 ## Can an ERP rollback undo an orders write?
-- Do not count on it. `orders` was MyISAM until 2026.4.8, and a table over the conversion limit (250,000 rows or 128 MB) stays MyISAM until the operator converts it, so the flow stays MyISAM-safe (test scripts: erp-dev-environment-traps.md).
+- Do not count on it: `orders` can still be MyISAM (erp-dev-environment-traps.md), so the flow stays MyISAM-safe.
 
 Related: docs/memory/erp/erp-invoice-cancel-and-open-amount.md, docs/memory/commerce/order-returns-refund.md
