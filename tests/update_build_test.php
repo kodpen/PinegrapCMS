@@ -196,6 +196,23 @@ function test_update_build_beta_offer_matrix()
 	pg_assert_same('no_update', $on('stable', ''), 'a stable site with no build file');
 }
 
+// The "no update" notice names Repair Software only on a beta site whose
+// build record is missing or names another version.
+function test_update_no_update_names_repair()
+{
+	$build = function ($file) {
+		return pg_update_build_parse($file, '2026.11.0')['build'];
+	};
+	$matching = json_encode(array('version' => '2026.11.0', 'build' => 'bbbbbbb.202611051500'));
+	$other = json_encode(array('version' => '2026.4.10', 'build' => 'bbbbbbb.202611051500'));
+
+	pg_assert_true(pg_update_no_update_names_repair('beta', $build('')), 'beta, no record');
+	pg_assert_true(pg_update_no_update_names_repair('beta', $build($other)), 'beta, record of another version');
+	pg_assert_false(pg_update_no_update_names_repair('beta', $build($matching)), 'beta, matching record');
+	pg_assert_false(pg_update_no_update_names_repair('stable', $build('')), 'stable, no record');
+	pg_assert_false(pg_update_no_update_names_repair('stable', $build($matching)), 'stable, matching record');
+}
+
 // The integrity check asks for the installed build's own ref first, then the
 // stable tag; one cache entry per ref. No tag v<version>-beta exists: a
 // pre-release is tagged v<version>-beta.<YYYYMMDDHHMM>.

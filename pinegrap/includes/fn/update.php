@@ -3407,6 +3407,22 @@ function pg_update_version_label($version, $build)
 }
 
 /**
+ * Whether the "no update" notice names Repair Software: a beta site whose
+ * build record is missing or names another version (pg_update_build_parse()
+ * leaves the build empty) is never offered a build of its own version
+ * (#3204), so Repair Software is the one way to put the beta pointer's build
+ * on it and write the record.
+ *
+ * @param string $channel pg_update_channel()
+ * @param string $build   pg_update_build_read()['build']
+ * @return bool
+ */
+function pg_update_no_update_names_repair($channel, $build)
+{
+    return ((string) $channel === 'beta') && ((string) $build === '');
+}
+
+/**
  * Forgets the recorded build.
  *
  * @param string|null $path pg_update_build_path() when null
