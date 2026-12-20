@@ -25,7 +25,7 @@ function test_software_repair_upgrade_redirect_is_relative()
 	pg_assert_true(strpos($source, "\$software_upgrade_url = PATH . SOFTWARE_DIRECTORY . '/install/index.php?automated_upgrade=true';") !== false, 'the upgrade address is relative');
 	pg_assert_true(strpos($source, "URL_SCHEME . \$_SERVER['HTTP_HOST']") === false, 'no address is built from the setting and the request host');
 	pg_assert_same(1, substr_count($source, "header('Location: ' . \$software_upgrade_url);"), 'the re-run card uses it');
-	pg_assert_contains("window.location.replace(\"' . escape_javascript(\$software_upgrade_url) . '\");", $source, 'the repair card goes there too');
+	pg_assert_contains("done_url: \"' . escape_javascript(\$software_upgrade_url) . '\",", $source, 'the repair card goes there too');
 }
 
 function test_software_repair_names_the_installed_beta_build()

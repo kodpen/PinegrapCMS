@@ -308,3 +308,134 @@ function test_update_rollback_offers_a_same_version_reinstall()
 	pg_assert_false(pg_update_rollback_version_reset('2026.4.10', '2026.11.0', '2026.12.0', $versions), 'files of another version than the code');
 	pg_assert_false(pg_update_rollback_version_reset('2026.11.0', '2026.11.0', '2026.11.0', $versions), 'already there');
 }
+
+// A backup runs a unit at a time: each table, then the views and triggers,
+// then the files in batches, then the archive; the state after each unit is
+// what the next call goes on from.
+function test_update_backup_state_walks_every_unit_in_order()
+{
+	$state = pg_update_backup_state_start('2026.11.0', mktime(9, 30, 5, 10, 19, 2026), 'vendor_update_x.zip', str_repeat('a', 64), array('config', 'page'), array('a.php', 'b.php', 'c.php', 'd.php', 'e.php'), array('new.php'));
+
+	pg_assert_same('pre-update-2026.11.0-20261019093005.zip', $state['name']);
+
+	$units = array();
+
+	for ($i = 0; $i < 20; $i++) {
+		$unit = pg_update_backup_state_next($state, 2);
+		$units[] = $unit;
+
+		if ($unit['kind'] === 'done') {
+			break;
+		}
+
+		$state = pg_update_backup_state_advance($state, $unit);
+	}
+
+	pg_assert_same(array(
+		array('kind' => 'table', 'index' => 0, 'table' => 'config'),
+		array('kind' => 'table', 'index' => 1, 'table' => 'page'),
+		array('kind' => 'objects'),
+		array('kind' => 'files', 'from' => 0, 'to' => 2),
+		array('kind' => 'files', 'from' => 2, 'to' => 4),
+		array('kind' => 'files', 'from' => 4, 'to' => 5),
+		array('kind' => 'pack'),
+		array('kind' => 'done'),
+	), $units);
+}
+
+// A call the server stopped saved nothing for the unit it was in: the state
+// read back from state.json gives that unit again, and nothing before it.
+function test_update_backup_state_resumes_after_a_stopped_call()
+{
+	$state = pg_update_backup_state_start('2026.11.0', 0, 'p.zip', '', array('config'), array('a.php', 'b.php', 'c.php'), array());
+
+	foreach (array(array('kind' => 'table', 'index' => 0, 'table' => 'config'), array('kind' => 'objects'), array('kind' => 'files', 'from' => 0, 'to' => 2)) as $unit) {
+		$state = pg_update_backup_state_advance($state, $unit);
+	}
+
+	$saved = json_decode(json_encode($state), true);
+
+	pg_assert_same(array('kind' => 'files', 'from' => 2, 'to' => 3), pg_update_backup_state_next($saved, 2));
+	pg_assert_same(array('kind' => 'files', 'from' => 2, 'to' => 3), pg_update_backup_state_next($saved, 2), 'asking again does not move on');
+
+	$saved = pg_update_backup_state_advance($saved, array('kind' => 'files', 'from' => 2, 'to' => 3));
+
+	pg_assert_same(array('kind' => 'pack'), pg_update_backup_state_next($saved, 2));
+	pg_assert_same(array('kind' => 'done'), pg_update_backup_state_next(pg_update_backup_state_advance($saved, array('kind' => 'pack')), 2));
+}
+
+// No files to save and no tables still pack; a batch below one is one.
+function test_update_backup_state_edges()
+{
+	$state = pg_update_backup_state_start('2026.11.0', 0, 'p.zip', '', array(), array('a.php'), array());
+
+	pg_assert_same(array('kind' => 'objects'), pg_update_backup_state_next($state, 0));
+
+	$state = pg_update_backup_state_advance($state, array('kind' => 'objects'));
+
+	pg_assert_same(array('kind' => 'files', 'from' => 0, 'to' => 1), pg_update_backup_state_next($state, 0));
+	pg_assert_true(pg_update_backup_step_seconds() < 60, 'one call stays well under a proxy\'s limit');
+}
+
+// The run id names a folder under data/temp: nothing else passes.
+function test_update_backup_run_id()
+{
+	pg_assert_same('20261218124500_0123abcd', pg_update_backup_run_id('20261218124500_0123abcd'));
+
+	foreach (array('', '../x', '20261218124500_0123ABCD', '20261218124500_0123abcd/..', '2026121812450_0123abcd', null, array('20261218124500_0123abcd'), 5) as $value) {
+		pg_assert_same('', pg_update_backup_run_id($value), var_export($value, true));
+	}
+}
+
+// A step whose request got no JSON answer names the HTTP status and the
+// first line of what came back: a proxy page by its title, a PHP fatal by
+// its first line, a closed connection by itself.
+function test_update_backup_failure_text()
+{
+	$script = pg_update_steps_script();
+
+	pg_assert_contains('window.pgUpdateFailureText', $script);
+
+	$node = function_exists('exec') ? 0 : 1;
+	$version = array();
+
+	if ($node === 0) {
+		@exec('node --version 2>&1', $version, $node);
+	}
+
+	if ($node !== 0) {
+		return;
+	}
+
+	$start = strpos($script, '<script>') + strlen('<script>');
+	$code = 'var window = {};' . "\n" . substr($script, $start, strrpos($script, '</script>') - $start) . "\n"
+		. 'var f = window.pgUpdateFailureText;' . "\n"
+		. 'console.log(JSON.stringify([' . "\n"
+		. '  f({status: 524, responseText: "<!DOCTYPE html>\n<html><head><title>example.com | 524: A timeout occurred</title><style>p{}</style></head><body>x</body></html>"}, "Failed."),' . "\n"
+		. '  f({status: 500, responseText: "\n\n<br />\n<b>Fatal error</b>:  Allowed memory size exhausted in x.php on line 9<br />\nmore"}, "Failed."),' . "\n"
+		. '  f({status: 503, responseText: ""}, "Failed."),' . "\n"
+		. '  f({status: 0, responseText: ""}, "Failed."),' . "\n"
+		. '  f({status: 200, responseText: "' . str_repeat('x', 210) . '"}, "Failed.")' . "\n"
+		. ']));';
+
+	$file = @tempnam(sys_get_temp_dir(), 'pgupdfail');
+
+	if ($file === false) {
+		return;
+	}
+
+	file_put_contents($file, $code);
+	$out = array();
+	$status = 1;
+	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $status);
+	@unlink($file);
+
+	pg_assert_same(0, $status, 'the script runs: ' . implode("\n", array_slice($out, 0, 8)));
+	pg_assert_same(array(
+		'Failed. The server answered with HTTP 524: example.com | 524: A timeout occurred',
+		'Failed. The server answered with HTTP 500: Fatal error: Allowed memory size exhausted in x.php on line 9',
+		'Failed. The server answered with HTTP 503.',
+		'Failed. The connection closed before the server answered.',
+		'Failed. The server answered with HTTP 200: ' . str_repeat('x', 200) . '…',
+	), json_decode(implode("\n", $out), true));
+}

@@ -44,11 +44,12 @@ function test_software_completion_goes_to_the_upgrade()
 {
 	$update = software_redirect_token_source('software_update.php');
 
-	pg_assert_contains("window.location.replace(\"' . escape_javascript(\$software_upgrade_url) . '\");", $update, 'the updater goes to the upgrade screen');
+	pg_assert_contains("done_url: \"' . escape_javascript(\$software_upgrade_url) . '\",", $update, 'the updater goes to the upgrade screen');
+	pg_assert_contains('window.location.replace(options.done_url);', pg_update_steps_script(), 'the shared runner goes to the done address');
 	// The automated address only for an administrator: a designer or manager
 	// gets the plain one, whose lock screen an administrator unlocks.
 	pg_assert_contains("\$software_upgrade_url = PATH . SOFTWARE_DIRECTORY . '/install/index.php' . (((int) \$user['role'] === 0) ? '?automated_upgrade=true' : '');", $update, 'the address by role');
-	pg_assert_contains("window.location.replace(\"' . escape_javascript(\$software_upgrade_url) . '\");", software_redirect_token_source('software_repair.php'), 'the repair goes to the upgrade screen');
+	pg_assert_contains("done_url: \"' . escape_javascript(\$software_upgrade_url) . '\",", software_redirect_token_source('software_repair.php'), 'the repair goes to the upgrade screen');
 }
 
 function test_software_replace_step_finishes()

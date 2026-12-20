@@ -269,69 +269,15 @@ echo '
         </div>
     </div>
 </main>
-' . pg_update_permissions_script() . '
+' . pg_update_permissions_script() . pg_update_steps_script() . '
 <script>
     $(function(){
         var repair_button = $("#repair");
-        var progress = $(".progress .progress-bar");
-        var log_box = $(".logbox");
 
         // The update\'s four steps with repair set; each starts when the one
         // before it answered with success. The backup step writes the files
-        // the package replaces and the database to a pre-update archive, or
-        // answers at once when that is switched off.
-        var steps = [
-            { step: "check", width: 30 },
-            { step: "download", width: 55 },
-            { step: "backup", width: 80 },
-            { step: "replace", width: 100 }
-        ];
-
-        function set_width(width) {
-            progress.css("width", width + "%").attr("aria-valuenow", width);
-        }
-
-        function fail(message) {
-            progress.addClass("bg-danger").removeClass("progress-bar-animated");
-            set_width(100);
-            log_box.text(message || "' . escape_javascript(lang('An error occurred.')) . '");
-            repair_button.prop("disabled", false);
-        }
-
-        function run(index) {
-            $.ajax({
-                contentType: "application/json",
-                url: "api.php",
-                type: "POST",
-                data: JSON.stringify({
-                    action: "software_update",
-                    token: software_token,
-                    step: steps[index].step,
-                    repair: true
-                }),
-                success: function(response) {
-                    if (!response || (response.status != "success")) {
-                        fail(response ? response.message : "");
-                        return;
-                    }
-                    set_width(steps[index].width);
-                    log_box.text(response.message);
-                    if (index + 1 < steps.length) {
-                        run(index + 1);
-                    } else {
-                        // The replace step wrote the Site Log line; the code is
-                        // ahead of the database now, so the upgrade comes next.
-                        window.setTimeout(function(){
-                            window.location.replace("' . escape_javascript($software_upgrade_url) . '");
-                        }, 1500);
-                    }
-                },
-                error: function() {
-                    fail("' . escape_javascript(lang('An error occurred.')) . '");
-                }
-            });
-        }
-
+        // the package replaces and the database to a pre-update archive, a
+        // part per call, or answers at once when that is switched off.
         repair_button.click(function(){
             if (repair_button.prop("disabled")) {
                 return;
@@ -339,11 +285,21 @@ echo '
             if (!window.confirm("' . escape_javascript(lang('Replace every software file with the release package now? Files you changed by hand will be lost. Take a backup first.')) . '")) {
                 return;
             }
-            repair_button.prop("disabled", true);
-            progress.addClass("progress-bar-animated").removeClass("bg-danger");
-            set_width(20);
-            log_box.text("' . escape_javascript(lang('Starting')) . '...");
-            run(0);
+            window.pgUpdateRunSteps({
+                steps: [
+                    { step: "check", width: 30 },
+                    { step: "download", width: 55 },
+                    { step: "backup", width: 80 },
+                    { step: "replace", width: 100 }
+                ],
+                repair: true,
+                button: repair_button,
+                progress: $(".progress .progress-bar"),
+                log: $(".logbox"),
+                done_url: "' . escape_javascript($software_upgrade_url) . '",
+                done_delay: 1500,
+                backup_failed: "' . escape_javascript(lang('The backup before the update could not be written. Nothing was changed.')) . '"
+            });
         });
 
         // A rollback writes code over the software: asked first, one at a

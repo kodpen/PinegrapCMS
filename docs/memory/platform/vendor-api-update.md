@@ -23,7 +23,7 @@ description: The Kodpen API's release check (GET /releases/latest, PR #3282): ho
 
 ## Flag and notification?
 - `software_update_check()`: an update or a blocked release sets `software_update_available` and leaves one `software_update` notification, the same row from check to check (`update-check-errors.md`); any other answer clears both; an unusable one takes the old error path (notification deleted, logged).
-- `software_update.php`: blocked, refused and access-blocked answers go back to Settings with their reason as an error; nothing offered says "There is no update available.".
+- `software_update.php`: blocked, refused and access-blocked answers go back to Settings with their reason as an error; nothing offered says "There is no update available. Installed version: <label>" (`pg_update_version_label()`, `update-beta-builds.md`).
 
 ## Tests?
 - `tests/vendor_release_test.php`: every `update_steps.json` case at the check step (three describe the site after the check, which keeps the baseline's values there), real-shaped bodies, refused shapes, problems, beta builds, Repair, texts.
