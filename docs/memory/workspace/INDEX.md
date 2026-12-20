@@ -277,6 +277,7 @@
 - channel-stages-hunt.md: Bug hunt of a channel's own board columns (2026-12-08): what was read, the two faults fixed (doubled default columns, a typed work limit lost), what was left and why
 - channel-state-lines.md: The system lines a channel writes when the channel itself changes: name, a discussion's title, topic, customer, department, watch switch, summary, group (#15893) [decision: here]
 - channel-status-hunt.md: Bug hunt of a channel's status updates and check-ins (2026-12-08): the check-in card's can_answer in an earlier version of a cleared conversation, what read clean, what was left
+- channel-summary-live.md: The Summary tab takes a summary changed while the screen is open (proposal, Edit summary, API) without a reload; the dot follows; an open edit box is kept (#17189)
 - channel-table-card-api.md: The external API and MCP of a channel table's card and column order: starter, samples and card on POST workspace/tables, POST workspace/tables/{id}/card, card_message_id, position on a column's update
 - channel-table-card-drawing.md: Drawing in words of a table added to a channel from one place: board T1 the "Table" window of the Insert menu, T2 the channel table's card in the conversation, T3 the paperclip's menu after it [decision: decisions-made-workspace-56.md]
 - channel-table-card-hunt.md: Bug hunt of a channel Data table's card (wtable_card.php, workspace_table_card.js): the four faults fixed, what read clean, what was left open
