@@ -81,6 +81,14 @@ function test_maintenance_until_parse()
 	pg_assert_same(gmmktime(15, 0, 0, 12, 1, 2026), pg_maintenance_until_parse('2026-12-01T15:00:30', 'UTC'), 'seconds are dropped as the input does');
 	pg_assert_false(pg_maintenance_until_parse('2026-13-01T15:00', 'UTC'), 'no such month');
 	pg_assert_false(pg_maintenance_until_parse('tomorrow', 'UTC'), 'not a date and time');
+	pg_assert_false(pg_maintenance_until_parse('2027-02-30T10:00', 'Europe/Berlin'), 'no such day');
+	pg_assert_false(pg_maintenance_until_parse('2027-03-01T24:30', 'Europe/Berlin'), 'no such hour');
+
+	// The hour the clocks skip on the spring change (02:00-03:00 in Berlin on
+	// 2027-03-28) is a night maintenance window's usual end: it is the same
+	// moment as an hour later, never "not a date and time".
+	pg_assert_same(gmmktime(1, 30, 0, 3, 28, 2027), pg_maintenance_until_parse('2027-03-28T02:30', 'Europe/Berlin'), '02:30 skipped in Berlin ends at 03:30 summer time');
+	pg_assert_same(gmmktime(1, 0, 0, 3, 28, 2027), pg_maintenance_until_parse('2027-03-28T03:00', 'Europe/Berlin'), '03:00 just after the change');
 
 	$fallback = pg_maintenance_until_parse('2026-12-01T15:00', 'Not/AZone');
 	$expected = (new DateTime('2026-12-01 15:00', new DateTimeZone(date_default_timezone_get())))->getTimestamp();
