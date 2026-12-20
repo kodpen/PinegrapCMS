@@ -9,9 +9,14 @@ module: order_completion
 - The visitor's own return (`submit_order.php`) draws them in its request's language: the form posts `pg_lang`, `init.php` defines `FRONTEND_LANGUAGE`.
 
 ## How does a payment message's completion know it?
-- `orders.legal_acceptance` (JSON, written at the redirect) has the key `pg_lang`: `pg_tr_language()` when `pg_tr_active()`, '' for the site's own language (`pg_order_legal_acceptance_json()`, 5th argument). No column, no schema step.
+- `orders.legal_acceptance` (JSON, written at every redirect, #17085) has the key `pg_lang`: `pg_tr_language()` when `pg_tr_active()`, '' for the site's own language (`pg_order_legal_acceptance_json()`, 5th argument). No column, no schema step.
 - `pg_order_legal_acceptance_read($json, $ip, $now, $served)` returns `language`: the key when `$served` (`pg_tr_served_languages()`: enabled, not the source) holds it, else ''. No key (NULL, or a row written before #15973), not a code, or a language no longer served: '' (the site's own, as before).
 - `pg_order_complete_from_payment()` puts it in `$context['legal_acceptance']['language']`; `pg_order_complete()` runs `pg_legal_documents_store()` inside `pg_tr_in_language()`.
+
+## And a store with legal documents and KVKK off? (#17085)
+- The redirect still writes the JSON, with `types` [] and `"shown": false` (`pg_order_legal_acceptance_json()`, 6th argument `pg_legal_documents_enabled() || pg_legal_kvkk_enabled()`), so the payment message's receipt is in the checkout's language there too. Symptom fixed: a PayTR order (or Stripe/PayPal without the visitor's return) from `/en/` mailed its receipt in the site's own language.
+- Read back, `shown` is false: no type, no copy (`pg_order_complete_keeps_legal_documents()`), even when the store switched the documents on since; the language still holds the receipt.
+- The only reader of the column is `order_completion.php` (the order screen, API, Workspace, ERP and exports read `order_documents`), so no screen shows an acceptance for it.
 
 ## How is the language switched and given back?
 - `FRONTEND_LANGUAGE` is a constant and cannot be taken back, so `includes/fn/translate.php` holds one: `pg_tr_in_language($code, $build)` checks the code with `pg_tr_request_language()` (the rule `pg_tr_define_from_request()` applies to a posted `pg_lang`, pure part `pg_tr_served_code()`), then `pg_tr_hold_language()` sets `pg_tr_held_language()` and restores the earlier value in `finally`.
