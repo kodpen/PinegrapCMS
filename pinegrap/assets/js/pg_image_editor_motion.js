@@ -365,6 +365,10 @@
                 })
             ]));
         });
+        if (l.type === 'text') {
+            p.el.appendChild(this.motionUnitRow(l));
+        }
+
         p.el.appendChild(el('div', { class: 'pgie-mpopfoot' }, [
             el('button', { type: 'button', class: 'pgie-btn', text: t('actMoreOptions'), onclick: function () {
                 var phase = p.phase, video = (l.type === 'video');
@@ -386,6 +390,78 @@
             if (bs[keep]) {
                 bs[keep].focus();
             }
+        }
+    };
+
+    // A text's unit under the popover's presets: Whole, By word, By letter,
+    // and with a unit the Delay between its units in seconds. A unit goes
+    // on the text's entrance and exit; a text with neither gets the Rise
+    // entrance by that unit, so Rise, Fade, Pop and Slide each come by
+    // word or by letter.
+    Editor.prototype.motionUnitRow = function (l) {
+        var self = this, a = l.anim || {}, now = M.motionSplit(l) || 'whole';
+        var ph = M.motionUnit(l, a['in']) ? a['in'] : a.out, parts = [];
+
+        parts.push(X.iconRow(t('motionUnits'), M.MOTION_UNITS.map(function (unit) {
+            return { label: t('motionUnit_' + unit), on: (now === unit), onClick: function () {
+                self.setMotionUnit(unit);
+                self.fillMotionPop();
+            } };
+        })));
+
+        if (now !== 'whole') {
+            parts.push(X.slideRow({ label: t('motionGap'), min: 0, max: 1, step: 0.01, value: M.motionGap(ph) / 1000, unit: t('motionSecondsUnit'),
+                input: function (v) {
+                    self.setMotionUnit(now, v, 'motion-unit-gap');
+                },
+                change: function () {
+                    self.history.key = null;
+                    self.motionPreview('in');
+                } }));
+        }
+
+        return el('div', { class: 'pgie-mpoprow' }, [el('span', { class: 'pgie-mpopname', text: t('motionUnits') })].concat(parts));
+    };
+
+    // The unit (and gap seconds, when given) on the selected texts'
+    // entrance and exit, one undo step (key: one for a slider's drag); a
+    // text with neither gets a Rise entrance by that unit. Whole drops the
+    // unit and its gap. Plays the entrance's preview but while dragging.
+    Editor.prototype.setMotionUnit = function (unit, gap, key) {
+        var ids = this.motionLayers().filter(function (l) { return l.type === 'text'; }).map(function (l) { return l.id; });
+
+        this.change(function (doc) {
+            doc.layers.forEach(function (l) {
+                if (ids.indexOf(l.id) < 0) {
+                    return;
+                }
+
+                var a = l.anim || {};
+
+                if ((unit !== 'whole') && !(a['in'] && a['in'].kind) && !(a.out && a.out.kind)) {
+                    a['in'] = M.newMotion('in', 'rise');
+                }
+
+                ['in', 'out'].forEach(function (phase) {
+                    if (!(a[phase] && a[phase].kind)) {
+                        return;
+                    }
+
+                    if (unit === 'whole') {
+                        delete a[phase].unit;
+                        delete a[phase].gap;
+                    } else {
+                        a[phase].unit = unit;
+                        a[phase].gap = (gap === undefined) ? M.MOTION_GAP[unit] : Math.round(gap * 100) / 100;
+                    }
+                });
+
+                l.anim = a;
+            });
+        }, key || null, !!key);
+
+        if (!key) {
+            this.motionPreview('in');
         }
     };
 
@@ -923,7 +999,9 @@
     Editor.prototype.motionGroup = function (g, l, st) {
         var cx = (Number(l.x) || 0) + (Number(l.w) || 0) / 2, cy = (Number(l.y) || 0) + (Number(l.h) || 0) / 2;
         var moved = st.x || st.y || st.rot || (st.scale !== 1);
-        var cut = ((st.chars !== null) ? 'c' + st.chars : '') + ((st.draw < 1) ? 'd' : '');
+        // A text appearing or leaving by word or by letter: a node per unit.
+        var unit = ((l.type === 'text') && this.textLayout) ? M.motionSplitAt(l, this.motionNow(), this.motionEnd()) : null;
+        var cut = unit ? 'u-' + unit : ((st.chars !== null) ? 'c' + st.chars : '') + ((st.draw < 1) ? 'd' : '');
 
         if (moved) {
             g.setAttribute('transform', 'translate(' + (cx + st.x) + ' ' + (cy + st.y) + ') rotate(' + st.rot + ') scale(' + st.scale + ') translate(' + (-cx) + ' ' + (-cy) + ')');
@@ -938,6 +1016,12 @@
         }
 
         this.motionClip(g, l, st.clip);
+
+        if (unit) {
+            this.motionUnitsGroup(g, l, unit, (g.pgCut || '') !== cut);
+            g.pgCut = cut;
+            return;
+        }
 
         // A typed text or a drawn stroke: the node again, cut.
         if ((g.pgCut || '') !== cut) {
@@ -968,6 +1052,44 @@
                 s.setAttribute('fill-opacity', String(st.draw));
             });
         }
+    };
+
+    // The units of text l in its group g at the playhead: a group per unit
+    // holding the text cut to that unit (M.textLayout()'s cut), built anew
+    // when fresh, each moved, turned, scaled and faded by its own
+    // M.motionAt() about its middle, as paintUnits() draws a frame.
+    Editor.prototype.motionUnitsGroup = function (g, l, unit, fresh) {
+        var self = this, end = this.motionEnd(), now = this.motionNow(), lay = this.textLayout(l);
+        var units = M.motionUnits(lay, unit), fit = Object.assign({}, l, M.textFit(l, lay));
+
+        if (fresh || (g.childNodes.length !== units.length)) {
+            g.textContent = '';
+            units.forEach(function (u) {
+                var ug = document.createElementNS(SVGNS, 'g'), n = self.layerNode(M.groupLook(Object.assign({}, l, { cut: [u.from, u.to] })));
+
+                if (n) {
+                    ug.appendChild(n);
+                }
+
+                g.appendChild(ug);
+            });
+        }
+
+        units.forEach(function (u, k) {
+            var ug = g.childNodes[k], st = M.motionAt(l, now, end, u), p = M.motionUnitPivot(fit, u);
+
+            if (st.x || st.y || st.rot || (st.scale !== 1)) {
+                ug.setAttribute('transform', 'translate(' + (p[0] + st.x) + ' ' + (p[1] + st.y) + ') rotate(' + st.rot + ') scale(' + st.scale + ') translate(' + (-p[0]) + ' ' + (-p[1]) + ')');
+            } else {
+                ug.removeAttribute('transform');
+            }
+
+            if (st.opacity < 1) {
+                ug.setAttribute('opacity', String(Math.max(0, st.opacity)));
+            } else {
+                ug.removeAttribute('opacity');
+            }
+        });
     };
 
     // A wipe: the layer's box cut from one side.
