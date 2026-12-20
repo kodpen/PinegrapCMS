@@ -577,7 +577,7 @@
 - image-editor-shadow.md: Artifact Canvas shadow (ML6): l.shadow on drawn layers, texts, pictures, stickers, icons, elements and photo frames; the core's Shadow part and its tiles, Details and units
 - image-editor-site-colors.md: The Artifact Canvas's "Site colours" row in every colour control (AC4): which colours, their order and names, the site_colors action, the colors part and the core's swatchRows hook
 - image-editor-sound.md: Music and sounds on an animation (V4): doc.sounds on the whole timeline, sounds from Files, the rows under the tracks, the Sound panel, Web Audio in step with the play bar, the sound_files action [decision: decisions-made-product-31.md]
-- image-editor-starts-designs.md: The Artifact Canvas's ready designs for "Start from a design": the index and design files, what a design may hold, the thirty shipped (AC7, AC8), their licence and test
+- image-editor-starts-designs.md: The Artifact Canvas's ready designs for "Start from a design": the index and design files, what a design may hold (looks included), the thirty-seven shipped (AC7, AC8, ML18), their licence and test
 - image-editor-starts.md: The Artifact Canvas's "Start from a design" (AC7): the New image dialog's row, purpose chips, tiles, the designs files, the "Your picture" box filled from Files
 - image-editor-sticker.md: The Artifact Canvas's Sticker and Frame tools: the sticker layer, its label, a picture from Files, the four frames on the saved picture's edge, an artboard's background fill, how a save draws them
 - image-editor-style-copy.md: Artifact Canvas copy and paste style (ML15): Ctrl+Alt+C/V and the menu's Copy style and Paste style, M.styleOf()/M.styleOnto(), the two families and the shared fields
