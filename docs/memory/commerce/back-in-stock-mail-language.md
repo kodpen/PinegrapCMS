@@ -11,6 +11,6 @@ module: stock_notify
 
 ## Why?
 - Architect (2026-12-20, agent channel message 4574): option (b) of #17069, no schema change. Before, the mail spoke the language of whatever request brought the stock back: a staff save in the panel, another shopper's checkout on a translated page, the general job.
-- A language kept per request (`stock_notify.language`) waits for the owner (poll 328); if approved it is a separate step on top of this path, '' keeping the source language.
+- Owner (2026-12-20, `workflow/decisions-made-product-266.md`): a notice goes out in the language of the visitor who asked, kept per request in `stock_notify.language`. Not built yet: a separate step on top of this path, '' keeping the source language. When it lands this file is rewritten.
 
 Test: `tests/stock_notify_test.php` (`test_stock_notify_written_in_the_source_language`).
