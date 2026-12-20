@@ -2252,7 +2252,7 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
         // cart), so the token simply renders as nothing in that case.
         // Designer drops `^^__saved_cart_link^^` wherever they want the
         // alert to appear (typically above the cart table).
-        '__saved_cart_link'            => _eo_render_saved_cart_link($shopping_cart_label),
+        '__saved_cart_link'            => _eo_render_saved_cart_link(),
         // A classic layout's own words around the saved cart's address.
         '__retrieve_order_url'         => h(_eo_saved_cart_url()),
         // Raw, like every amount here: the symbol may be an entity.
@@ -3501,7 +3501,7 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
         'installment'            => _eo_render_installment_box($_eo_lf),
         'terms'                  => _eo_render_terms_section($_eo_lf),
         'totals'                 => $totals_html,
-        'saved_cart_link'        => _eo_render_saved_cart_link(isset($cfg['cart_section_label']) ? (string)$cfg['cart_section_label'] : ''),
+        'saved_cart_link'        => _eo_render_saved_cart_link(),
         // Address-book select — surfaces distinct billing addresses the
         // logged-in visitor has used on past complete/exported orders.
         // Renders nothing for guests or members with no past orders, so
