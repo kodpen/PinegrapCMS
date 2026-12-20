@@ -5373,9 +5373,11 @@ function ws_change_write_order($viewer, $action, $record, $values)
     } elseif (($move === 'restore') || ($move === 'set')) {
         if ($move === 'restore') {
             // False when another request took the order out of cancelled
-            // meanwhile; nothing was written then.
-            if (!pg_order_restore_cancelled((int) $record['id'], $status)) {
-                return array('ok' => false, 'error' => lang('Only cancelled orders can be restored.'), 'id' => 0);
+            // meanwhile, or when its money went back in full
+            // ($restore_refusal 'refunded'); nothing was written then.
+            $restore_refusal = '';
+            if (!pg_order_restore_cancelled((int) $record['id'], $status, $restore_refusal)) {
+                return array('ok' => false, 'error' => ($restore_refusal === 'refunded') ? pg_order_restore_refunded_message() : lang('Only cancelled orders can be restored.'), 'id' => 0);
             }
         } else {
             // Only while the order still has the status it was read with: a

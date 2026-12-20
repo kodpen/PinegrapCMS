@@ -985,8 +985,17 @@ function api_orders_update($params) {
 	// Out of cancelled the order goes the way the order screen's Restore
 	// takes it. A plain status write left cancelled_at, the reason and a
 	// manual_required refund flag on a completed order, and its gift cards
-	// expired. False: another request moved it out of cancelled meanwhile.
-	if ($restoring && !pg_order_restore_cancelled($id, $params['status'])) {
+	// expired. False: another request moved it out of cancelled meanwhile,
+	// or its money went back in full ($restore_refusal 'refunded'): a new
+	// order sells it again.
+	$restore_refusal = '';
+	if ($restoring && !pg_order_restore_cancelled($id, $params['status'], $restore_refusal)) {
+
+		if ($restore_refusal === 'refunded') {
+
+			api_fail(409, 'order_refunded', pg_order_restore_refunded_message(), 'status');
+
+		}
 
 		api_fail_validation(lang('Only cancelled orders can be restored.'), 'status');
 
