@@ -64,6 +64,10 @@ define('PG_STOCK_NOTIFY_PENDING_LIMIT', 50);
 define('PG_STOCK_NOTIFY_SEND_QUEUED', 500);
 define('PG_STOCK_NOTIFY_SEND_INLINE', 10);
 
+// Event dates kept at most while maintenance mode holds their waiting list
+// (pg_stock_notify_event_hold()).
+define('PG_STOCK_NOTIFY_EVENT_HELD', 500);
+
 // How long a sent notice is kept (only a waiting request answers
 // "already"), how long a request waits, and the trim's batches.
 define('PG_STOCK_NOTIFY_KEEP_SENT', 2592000);
@@ -726,7 +730,9 @@ function pg_stock_notify_send($product_id, $plan = null)
 {
     $product_id = (int) $product_id;
 
-    if (($product_id <= 0) || !pg_stock_notify_ready()) {
+    // While maintenance mode holds no row is claimed: the general job's pass
+    // sends them once it ends, the product still in stock.
+    if (($product_id <= 0) || pg_cron_waits('stock_notify') || !pg_stock_notify_ready()) {
         return 0;
     }
 
@@ -981,12 +987,21 @@ function pg_stock_notify_pass_run(array $product_ids, $budget, callable $read, c
  * is claimed before it is sent, as in pg_stock_notify_send_rows(), so a sale
  * announced meanwhile never mails it twice.
  *
+ * While maintenance mode holds the pass waits; the first one after it also
+ * mails the event dates freed meanwhile (pg_stock_notify_event_held_run()).
+ *
  * @return int the notices handed on
  */
 function pg_stock_notify_send_waiting()
 {
-    if (!pg_stock_notify_ready()) {
+    if (pg_cron_waits('stock_notify')) {
         return 0;
+    }
+
+    $held = pg_stock_notify_event_held_run();
+
+    if (!pg_stock_notify_ready()) {
+        return $held;
     }
 
     $plan = pg_stock_notify_send_plan('job', true);
@@ -1001,7 +1016,7 @@ function pg_stock_notify_send_waiting()
         $product_ids = db_values(pg_stock_notify_pass_products_sql($plan['limit']));
 
         if (!is_array($product_ids) || !$product_ids) {
-            return 0;
+            return $held;
         }
 
         $result = pg_stock_notify_pass_run(
@@ -1013,15 +1028,105 @@ function pg_stock_notify_send_waiting()
             }
         );
 
-        return $result['sent'];
+        return $held + $result['sent'];
     } catch (Throwable $error) {
         error_log('Pinegrap back-in-stock pass: ' . $error->getMessage());
 
-        return 0;
+        return $held;
     } finally {
         pg_error_throws($throws);
     }
 }
+
+/**
+ * The event dates kept while maintenance mode held their waiting list, read
+ * from config_text stock_notify_event_held. Pure.
+ *
+ * @param string $raw JSON list of [calendar_event_id, recurrence_number]
+ * @return array list of array(int, int), each date once
+ */
+function pg_stock_notify_event_held_read($raw)
+{
+    $read = json_decode((string) $raw, true);
+    $dates = array();
+
+    foreach (is_array($read) ? $read : array() as $date) {
+        if (!is_array($date) || !isset($date[0]) || !is_scalar($date[0]) || ((int) $date[0] <= 0)) {
+            continue;
+        }
+
+        $pair = array((int) $date[0], max(0, (int) (is_scalar($date[1] ?? null) ? $date[1] : 0)));
+        $dates[$pair[0] . ':' . $pair[1]] = $pair;
+    }
+
+    return array_slice(array_values($dates), 0, PG_STOCK_NOTIFY_EVENT_HELD);
+}
+
+/**
+ * The kept list with more dates added, PG_STOCK_NOTIFY_EVENT_HELD at most.
+ * Pure.
+ *
+ * @param string $raw   the kept list
+ * @param array  $dates list of array(calendar_event_id, recurrence_number)
+ * @return string JSON
+ */
+function pg_stock_notify_event_held_add($raw, array $dates)
+{
+    return (string) json_encode(pg_stock_notify_event_held_read(json_encode(array_merge(pg_stock_notify_event_held_read($raw), array_values($dates)))));
+}
+
+/**
+ * The kept list as stored now: read past pg_config_text()'s cache, since
+ * another request may have changed it.
+ *
+ * @return string
+ */
+function pg_stock_notify_event_held_raw()
+{
+    return pg_schema_has('config_text') ? (string) db_value("SELECT value FROM config_text WHERE name = 'stock_notify_event_held'") : '';
+}
+
+/**
+ * Keeps the event dates freed while maintenance mode holds, so their waiting
+ * list is mailed once it ends. Written only over the value read, so two
+ * requests at once never drop each other's dates; a few tries.
+ *
+ * @param array $dates list of array(calendar_event_id, recurrence_number)
+ * @return bool
+ */
+function pg_stock_notify_event_hold(array $dates)
+{
+    for ($try = 0; $try < 3; $try++) {
+        $raw = pg_stock_notify_event_held_raw();
+
+        if (pg_config_text_claim('stock_notify_event_held', $raw, pg_stock_notify_event_held_add($raw, $dates))) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * Mails the waiting lists of the event dates kept during maintenance mode
+ * (pg_stock_notify_event_hold()). The list is emptied before anything is
+ * sent, over the value read, so of two runs one sends; a date whose place is
+ * taken again sends nothing (pg_stock_notify_event_send()).
+ *
+ * @return int the mails handed on
+ */
+function pg_stock_notify_event_held_run()
+{
+    $raw = pg_stock_notify_event_held_raw();
+    $dates = pg_stock_notify_event_held_read($raw);
+
+    if (!$dates || !pg_config_text_claim('stock_notify_event_held', $raw, '[]')) {
+        return 0;
+    }
+
+    return pg_stock_notify_event_freed($dates);
+}
+
 /**
  * The statement that removes the requests of a deleted account, product or
  * calendar event. An event's are its waiting list rows (product_id 0).
@@ -1692,6 +1797,13 @@ function pg_stock_notify_event_freed(array $dates)
     $sent = 0;
 
     try {
+        // While maintenance mode holds nobody is mailed and no row claimed:
+        // the dates are kept for the general job's first pass after it.
+        if (pg_cron_waits('stock_notify')) {
+            pg_stock_notify_event_hold($dates);
+            return 0;
+        }
+
         foreach ($dates as $date) {
             $where = pg_stock_notify_waiting_where('event', (int) ($date[0] ?? 0), (int) ($date[1] ?? 0));
 

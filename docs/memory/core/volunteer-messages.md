@@ -16,6 +16,7 @@ module: volunteer_messages
 - Call: each open programme with a call channel, shifts not started within its call days (`pg_volunteer_call_due()`); the ids go into the shift's `called` by one UPDATE conditional on the list read, then the messages, so two runs never ask anyone twice. A full role asks nobody.
 - Reminder: shifts starting tomorrow or later today (`pg_volunteer_reminder_due()`), also of a paused programme, whose shifts still run (#11338; before, a paused programme's volunteers got none); `reminded_at` is claimed first, then every signed volunteer not left is told, calls on or off.
 - At most 200 shifts or documents a pass (`PG_VOLUNTEER_PASS_ROWS`), nearest first.
+- In maintenance mode calls and reminders wait (#17082).
 
 ## By which channel?
 - `pg_volunteer_message_channels()`: the volunteer's `call_channel` first when the programme's `call_channels` offers it and it reaches them (a mobile number for SMS and WhatsApp, an e-mail address), then the programme's other channels in the order e-mail, SMS, WhatsApp; the first that takes the message ends it. A reminder with no programme channel goes by e-mail (`pg_volunteer_reminder_allowed()`).

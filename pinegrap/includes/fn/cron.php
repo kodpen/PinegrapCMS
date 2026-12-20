@@ -1865,7 +1865,13 @@ function pg_cron_inactive_jobs()
  * customer or visitor and calls them to the site, which answers 503 until
  * maintenance ends. Catalogue job names, plus the passes job.php runs
  * itself: 'sms_marketing' (SMS campaigns put in the queue and the queue's
- * marketing lane) and 'site_push' (visitor notifications).
+ * marketing lane), 'site_push' (visitor notifications), 'whatsapp_marketing'
+ * (the WhatsApp queue's marketing rows, pg_whatsapp_queue_due_condition())
+ * 'store_credit_notice' (the credit_expiring mails of pg_credit_mails_run();
+ * ended cards are still closed), 'stock_notify' (back-in-stock notices and
+ * the event waiting list, includes/fn/stock_notify.php) and
+ * 'volunteer_calls' (shift calls and day-before reminders,
+ * pg_volunteer_job_run()).
  *
  * The abandoned-cart e-mails are e-mail campaigns, sent by
  * email_campaign_job. Housekeeping, backups, syncs, order import, İYS,
@@ -1882,6 +1888,10 @@ function pg_cron_maintenance_waiting()
         'erp_overdue_job',
         'sms_marketing',
         'site_push',
+        'whatsapp_marketing',
+        'store_credit_notice',
+        'stock_notify',
+        'volunteer_calls',
     );
 }
 

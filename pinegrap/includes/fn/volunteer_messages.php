@@ -508,7 +508,8 @@ function pg_volunteer_waitlist_run($now)
 
 /**
  * The general job's volunteer passes, in a few indexed reads when there is
- * nothing to do. Nothing on a site without the volunteer tables.
+ * nothing to do. Nothing on a site without the volunteer tables. The calls
+ * and reminders wait while maintenance mode holds (pg_cron_waits()).
  *
  * @param string $now 'YYYY-MM-DD HH:MM:SS', site time
  * @return array moved, asked, reminded, documents
@@ -519,10 +520,15 @@ function pg_volunteer_job_run($now)
         return array('moved' => 0, 'asked' => 0, 'reminded' => 0, 'documents' => 0);
     }
 
+    // While maintenance mode holds, the shift calls and the day-before
+    // reminders wait: nothing is marked, so the first run after it sends
+    // them for the shifts still to come.
+    $calls = !pg_cron_waits('volunteer_calls');
+
     return array(
         'moved'     => pg_volunteer_waitlist_run($now),
-        'asked'     => pg_volunteer_calls_run($now),
-        'reminded'  => pg_volunteer_reminders_run($now),
+        'asked'     => $calls ? pg_volunteer_calls_run($now) : 0,
+        'reminded'  => $calls ? pg_volunteer_reminders_run($now) : 0,
         'documents' => pg_volunteer_document_notices_run(substr($now, 0, 10)),
     );
 }
