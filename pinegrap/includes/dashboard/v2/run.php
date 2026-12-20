@@ -172,6 +172,61 @@ function pg_dashboard_v2_change($now, $before)
 }
 
 /**
+ * What a card's change is set against, in words: today against yesterday
+ * (or the same day a year ago) up to this time of day, a longer period
+ * against the days before it or the same days a year ago. Empty when the
+ * card compares with nothing. The time is the site's, as the windows are.
+ *
+ * @param int $period  0 today, 1 last 7 days, 2 last 30 days
+ * @param int $compare 0 the period before, 1 last year, 2 off
+ * @param int $now     the moment the period has reached
+ * @return string
+ */
+function pg_dashboard_v2_compared_text($period, $compare, $now)
+{
+    $compare = (int) $compare;
+
+    if (($compare !== 0) && ($compare !== 1)) {
+        return '';
+    }
+
+    if ((int) $period === 0) {
+        $time = get_absolute_time(array('timestamp' => (int) $now, 'type' => 'time', 'format' => 'plain_text', 'timezone_type' => 'site'));
+
+        return ($compare === 1)
+            ? lang(array('string' => 'vs. a year ago until {var:1}', 'vars' => $time))
+            : lang(array('string' => 'vs. yesterday until {var:1}', 'vars' => $time));
+    }
+
+    if ($compare === 1) {
+        return lang('vs. the same days last year');
+    }
+
+    return lang(array('string' => 'vs. the {var:1} days before', 'vars' => pg_format_number(((int) $period === 1) ? 7 : 30, 0)));
+}
+
+/**
+ * A pg_dashboard_v2_change() result as the card's change text, followed by
+ * what it is set against. Empty without a change.
+ *
+ * @param array|null $change  pg_dashboard_v2_change()
+ * @param int        $period
+ * @param int        $compare
+ * @param int        $now
+ * @return string
+ */
+function pg_dashboard_v2_change_text($change, $period, $compare, $now)
+{
+    if (!is_array($change)) {
+        return '';
+    }
+
+    $against = pg_dashboard_v2_compared_text($period, $compare, $now);
+
+    return ($against === '') ? $change['text'] : $change['text'] . ' ' . $against;
+}
+
+/**
  * An amount in minor units as plain text in the base currency. The store's
  * symbol is kept as an HTML entity (&#8378;) for markup; a card's texts are
  * written with textContent, so the entity is turned into its character.

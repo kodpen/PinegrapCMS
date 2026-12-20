@@ -832,5 +832,9 @@
     "volunteering": "gonulluluk",
     "volunteers who give their time": "gönüllü zamanını veriyor",
     "voucher-catalog": "hediye-ceki-katalogu",
-    "vs": "–"
+    "vs": "–",
+    "vs. a year ago until {var:1}": "geçen yıl aynı gün aynı saate ({var:1}) göre",
+    "vs. the same days last year": "geçen yılın aynı günlerine göre",
+    "vs. the {var:1} days before": "önceki {var:1} güne göre",
+    "vs. yesterday until {var:1}": "dün aynı saate ({var:1}) göre"
 }

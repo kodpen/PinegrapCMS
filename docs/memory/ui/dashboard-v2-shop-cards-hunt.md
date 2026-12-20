@@ -8,7 +8,7 @@ description: Bug hunt of the new dashboard's shop cards (Ecommerce Summary, Sale
 - A code read with unit tests (`tests/dashboard_v2_shop_cards_hunt_test.php`), PR #17112.
 
 ## What was fixed?
-- Ecommerce Summary: the change compared today so far (and the last day of 7 or 30 days) with the whole day before, so the card read "down" every morning. The window compared with now stops at the same time of day (`pg_dashboard_v2_shop_windows()` takes `$now`), as the Visitor Summaries card does by the hour.
+- Ecommerce Summary: the change compared today so far (and the last day of 7 or 30 days) with the whole day before, so the card read "down" every morning. The window compared with now stops at the same time of day (`pg_dashboard_v2_shop_windows()` takes `$now`), as the Visitor Summaries card does by the hour. Recovered carts had the same fault (issue #17117), fixed in #17144 (`dashboard-v2-change-same-hour.md`).
 - Orders: a market order's total was printed with the base symbol (€50,00 read ₺50,00). The row now names the charged currency, its symbol from `currencies`, else the code after the figure.
 - Orders: an order of downloads or services alone read "Not shipped yet" in the warn tone for ever. An order with no line to ship (`order_items.ship_to_id` 0) has no shipping state.
 
@@ -21,6 +21,5 @@ description: Bug hunt of the new dashboard's shop cards (Ecommerce Summary, Sale
 
 ## What was left?
 - Best sellers add a market line's revenue in its own currency to the base (widget 3's query): issue #17116.
-- The Recovered carts card compares today so far with the whole of yesterday (it calls the windows without `$now`): issue #17117.
 
 Related: docs/memory/ui/dashboard-v2-shop-cards.md, docs/memory/commerce/order-currency-screens.md, docs/memory/ui/dashboard-operations-desk-hunt.md

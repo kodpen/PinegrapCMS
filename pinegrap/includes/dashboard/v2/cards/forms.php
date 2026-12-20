@@ -31,25 +31,31 @@ if (!defined('PG_DASHBOARD_V2_FORMS_ROWS')) {
 
 /**
  * The card's period as timestamps: from its first midnight to the next
- * midnight after today, and the start of the period before it, as long.
- * Days are stepped with strtotime(), so a clock change does not shift them.
- * Pure.
+ * midnight after today, and the period before it, as long. With $now the
+ * period before stops at the same time of day as the period has reached, so
+ * today so far is not set against the whole of yesterday. Days are stepped
+ * with strtotime(), so a clock change does not shift them. Pure.
  *
- * @param int $period   index of pg_dashboard_v2_periods(); unknown is the week
- * @param int $midnight today's midnight
- * @return array from, to (exclusive), before (start of the period before), days
+ * @param int      $period   index of pg_dashboard_v2_periods(); unknown is the week
+ * @param int      $midnight today's midnight
+ * @param int|null $now      the current time; null compares whole days
+ * @return array from, to (exclusive), before and before_to (the period
+ *               before, before_to exclusive), days
  */
-function pg_dashboard_v2_forms_window($period, $midnight)
+function pg_dashboard_v2_forms_window($period, $midnight, $now = null)
 {
     $lengths = array(0 => 1, 1 => 7, 2 => 30);
     $days = $lengths[$period] ?? 7;
     $from = (int) strtotime('-' . ($days - 1) . ' days', (int) $midnight);
+    $to = (int) strtotime('+1 day', (int) $midnight);
+    $end = ($now === null) ? $to : min($to, max((int) $midnight, (int) $now));
 
     return array(
-        'from'   => $from,
-        'to'     => (int) strtotime('+1 day', (int) $midnight),
-        'before' => (int) strtotime('-' . $days . ' days', $from),
-        'days'   => $days,
+        'from'      => $from,
+        'to'        => $to,
+        'before'    => (int) strtotime('-' . $days . ' days', $from),
+        'before_to' => (int) strtotime('-' . $days . ' days', $end),
+        'days'      => $days,
     );
 }
 
@@ -189,14 +195,14 @@ function pg_dashboard_v2_card_forms($user, $period, $compare)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_reply.php');
 
     $now = time();
-    $window = pg_dashboard_v2_forms_window($period, (int) strtotime(date('Y-m-d', $now)));
+    $window = pg_dashboard_v2_forms_window($period, (int) strtotime(date('Y-m-d', $now)), $now);
     $access = pg_submitted_form_list_access($user);
     $where = '(forms.submitted_timestamp >= ?) AND (forms.submitted_timestamp < ?)' . (($access['sql'] !== '') ? ' AND ' . $access['sql'] : '');
     $from = 'FROM forms LEFT JOIN page ON forms.page_id = page.page_id WHERE ';
 
     $result = db_q(
         'SELECT SUM(CASE WHEN forms.submitted_timestamp >= ? THEN 1 ELSE 0 END) AS now_count, SUM(CASE WHEN forms.submitted_timestamp < ? THEN 1 ELSE 0 END) AS before_count ' . $from . $where,
-        array_merge(array((string) $window['from'], (string) $window['from'], (string) $window['before'], (string) $window['to']), $access['params']));
+        array_merge(array((string) $window['from'], (string) $window['before_to'], (string) $window['before'], (string) $window['to']), $access['params']));
     $sums = $result ? mysqli_fetch_assoc($result) : null;
     $total = (int) ($sums['now_count'] ?? 0);
     $before = (int) ($sums['before_count'] ?? 0);
@@ -272,7 +278,8 @@ function pg_dashboard_v2_card_forms($user, $period, $compare)
     return array('status' => 'success', 'data' => array(
         'figure'     => pg_format_number($total, 0),
         'sub'        => ($total === 1) ? lang('submission') : lang('submissions'),
-        'change'     => ($change === null) ? '' : $change['text'],
+        // The card always sets its period against the one before it.
+        'change'     => pg_dashboard_v2_change_text($change, $period, 0, $now),
         'tone'       => ($change === null) ? '' : $change['tone'],
         'rows_title' => lang('By form'),
         'rows'       => $rows,
