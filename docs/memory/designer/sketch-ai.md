@@ -24,9 +24,9 @@ module: sketch_ai
 
 ## How does "Write the texts" run?
 - Sections of the built draft whose node still has the fingerprint it was built with (`props._sketch.secs[id].fp`, sketchbuild's `nodeFp()`) are sample; others count as edited. Shared header, footer and widgets (`shared_ref`) are left out.
-- One request a section: its headings, paragraphs and links with words, in order (`_saItems()`, at most 24), the section's name and the page's name, title and description. The answer must give the same count (`pg_sketch_ai_texts()`), plain and cut (heading 80, link 40, paragraph 600). A section edited while it was asked is left as it is.
+- One request a section: its headings, paragraphs and links with words, in order (`_saItems()`, at most 24), the section's name and the page's name, title and description; in a "Describe it" run also the brief (`sketch-texts-brief.md`). The answer must give the same count (`pg_sketch_ai_texts()`), plain and cut (heading 80, link 40, paragraph 600). A section edited while it was asked is left as it is.
 - Before the first text one undo step of the page's tab is taken (`saveState()`, or the tab's own `undoStack` when not open); "Undo" on the line takes all texts back. The fingerprints are not updated: a written section counts as edited, so "Build again" keeps it and a second run leaves it.
 - Head: "Writing the texts… 3 of 7" in place of "Draft". Stop keeps what is written. A failed answer stops with "The texts could not be written. n sections were written, …" and "Try again".
 
 ## What was not checked?
-- Not run with a live Pinegrap AI or a browser; pure parts in `tests/sketch_ai_test.php` (PHP and Node).
+- Not run with a live Pinegrap AI or a browser; pure parts in `tests/sketch_ai_test.php`.

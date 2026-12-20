@@ -13,8 +13,8 @@ module: output
 - Its "Page details" get the plan's name as title and its purpose as description, when empty. The Prototype view zooms to it.
 - Draw: `sketchai.draw()` sends the words of `pure.words()` (the brief's name and what it does, cut first; "Page: name. purpose"; the sections between Header and Footer; at most 2,000 characters) as "Describe the page" does.
 - Build: `sketchbuild.auto()` builds the draft tab at once; an unsure box takes the reader's best kind (no list to check). A page already built is kept.
-- Write: `sketchai.write()` is "Write the texts" of the page. Then the next page.
-- Each hook settles once with how it ended (`{ok}`, `{ok: false, message}`, `{off}`, `{stopped}`); the parts' own lines under each frame stay as when run by hand.
+- Write: `sketchai.write()` is "Write the texts" of the page, with the brief (`sketch-texts-brief.md`). Then the next page.
+- Each hook settles once with how it ended (`{ok}`, `{ok: false, message}`, `{off}`, `{stopped}`); the parts' own lines under each frame stay as by hand.
 
 ## How are the header and footer made?
 - Once: the run's build host gives the builder `site` = the brief's name, the header's pages (menu Main) and `footer` (Main and Footer only); `pg_sketch_builder.js` links `site.footer` in the footer when given. The first page makes the two shared components; every later page gets a new reference to them (`host.ref()`), as `_sdSketchDesignShared()` skips sketch-built pages.
@@ -22,7 +22,7 @@ module: output
 - The theme is not the run's: the answers came with the address (`design-variables-questions.md`).
 
 ## What does the line say?
-- Fixed at the foot of the screen (`.sd-sr`, `style_designer.css`, under the windows): "Making your site: page 3 of 6", the step ("Drawing the sketch of About", "Building About as a draft", "Writing the texts of About"), a bar, Stop.
+- At the foot of the screen (`.sd-sr`, under the windows): "Making your site: page 3 of 6", the step ("Drawing the sketch of About", "Building About as a draft", "Writing the texts of About"), a bar, Stop.
 - Done: "Your site is made: 6 pages, as drafts." / "Save keeps them; Publish puts them on the site.", "Got it". Nothing is saved by the run, as after "Build the page".
 - Stop (or Escape, which stops the drawing or the writing): the drawing drops its answer, the writing keeps what it wrote; "Stopped." with "n pages are made; the others wait as sketches.", "Go on" and "Close".
 - Stop during a build: the build still lands and counts; "Go on" waits for it (`run.building`).

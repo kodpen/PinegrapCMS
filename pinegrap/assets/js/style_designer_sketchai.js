@@ -93,6 +93,17 @@ StyleDesigner.definePart('sketchai', function (K) {
         return out;
     }
 
+    // The headings of a page's sections other than `sec`, in order; the
+    // shared header, footer and widgets left out.
+    function _saOthers(root, sec) {
+        var out = [];
+        ((root && root.children) || []).forEach(function (c) {
+            var heading = String((c.props && c.props.customName) || '').trim();
+            if (c !== sec && c.type !== 'shared_ref' && heading) out.push(heading);
+        });
+        return out;
+    }
+
     // A failed request's line: the server's reason (the day's drafts used,
     // asked too quickly) first, unless the line already says it.
     function _saWhy(res, line) {
@@ -250,8 +261,9 @@ StyleDesigner.definePart('sketchai', function (K) {
 
     // `cb` (optional, the site's run): called once with how it ended,
     // {ok, written}, {ok: false, written, message}, {off: true} or
-    // {stopped: true, written}.
-    function texts(h, frameId, cb) {
+    // {stopped: true, written}. `brief` (the run's {name, what, customers,
+    // tone}) goes with each request, with the page's other headings.
+    function texts(h, frameId, cb, brief) {
         host = h;
         var page = host.page(frameId);
         var p = (page && page.built) ? host.pageOf(page.built.uid) : null;
@@ -299,11 +311,16 @@ StyleDesigner.definePart('sketchai', function (K) {
             var c = current(id);
             var items = c ? _saItems(c) : [];
             if (!items.length) { if (!c) mine.left++; mine.done++; host.redraw(); next(i + 1); return; }
-            host.post({
+            var ask = {
                 mode: 'texts', heading: (c.props && c.props.customName) || '',
                 items: items.map(function (it) { return { type: it.type, text: it.text }; }),
                 page: { name: name, title: d.title || '', description: d.description || '' }
-            }).then(function (res) {
+            };
+            if (brief) {
+                ask.brief = brief;
+                ask.others = _saOthers(host.treeOf(p), c);
+            }
+            host.post(ask).then(function (res) {
                 if (write !== mine) return;
                 if (res && res.off) { _saOff(); return; }
                 if (!res || res.status !== 'success' || !Array.isArray(res.texts) || res.texts.length !== items.length) { finish(true, res); return; }
@@ -406,8 +423,8 @@ StyleDesigner.definePart('sketchai', function (K) {
                 _saDraw(frameId, String(text || '').slice(0, 2000), resolve);
             });
         },
-        write: function (h, frameId) {
-            return new Promise(function (resolve) { texts(h, frameId, resolve); });
+        write: function (h, frameId, brief) {
+            return new Promise(function (resolve) { texts(h, frameId, resolve, brief || null); });
         },
         fill: fill,
         escape: escape,

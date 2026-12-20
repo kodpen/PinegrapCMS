@@ -117,9 +117,10 @@ var pages = [{ id: 1, name: 'Home', boxes: [], details: { address: 'home' } }, {
 var built = {};
 var made = 0;
 var sitesSeen = [];
+var briefs = [];
 var ai = {
 	draw: function (h, f, words) { log.push('draw ' + f + ' ' + words.split('\n')[1]); h.page(f).boxes = [{ id: 1 }]; return Promise.resolve({ ok: true, boxes: 1 }); },
-	write: function (h, f) { log.push('write ' + f); return Promise.resolve({ ok: true, written: 3 }); },
+	write: function (h, f, brief) { log.push('write ' + f); briefs.push(brief); return Promise.resolve({ ok: true, written: 3 }); },
 	stop: function () {}
 };
 var build = {
@@ -142,11 +143,11 @@ var host = {
 	el: function (tag, cls, text) { var e = new El(tag, cls); if (text) e.textContent = text; return e; },
 	announce: function (t) { log.push('say ' + t); }
 };
-store.pg_site_plan = JSON.stringify({ brief: { name: 'Fish', what: 'Fresh fish daily.' }, pages: [{ name: 'Home', address: 'home', purpose: 'Welcome.', sections: ['Hero'], menu: 'main' }, { name: 'About', address: 'about', purpose: 'Our story.', sections: ['Story'], menu: 'footer' }] });
+store.pg_site_plan = JSON.stringify({ brief: { name: 'Fish', what: 'Fresh fish daily.', customers: 'Cooks', tone: 'plain', pages: ['home'], color: '#123456' }, pages: [{ name: 'Home', address: 'home', purpose: 'Welcome.', sections: ['Hero'], menu: 'main' }, { name: 'About', address: 'about', purpose: 'Our story.', sections: ['Story'], menu: 'footer' }] });
 part.start(host);
 setTimeout(function () {
 	var card = document.body.children[0];
-	out = { log: log, made: made, kept: store.pg_site_plan === undefined, details: pages.map(function (p) { return [p.details.title, p.details.description]; }), site: sitesSeen[0], card: card ? card.innerHTML.indexOf('Your site is made: 2 pages, as drafts.') !== -1 : false, running: part.running() };
+	out = { log: log, made: made, kept: store.pg_site_plan === undefined, details: pages.map(function (p) { return [p.details.title, p.details.description]; }), site: sitesSeen[0], briefs: briefs, card: card ? card.innerHTML.indexOf('Your site is made: 2 pages, as drafts.') !== -1 : false, running: part.running() };
 	console.log(JSON.stringify(out));
 }, 20);
 JS
@@ -165,6 +166,8 @@ JS
 	pg_assert_true($out['kept'], 'the plan is taken from the browser');
 	pg_assert_same(array(array('Home', 'Welcome.'), array('Kept', 'Our story.')), $out['details'], 'the plan\'s name and purpose fill empty page details');
 	pg_assert_same(array('name' => 'Fish', 'path' => '/', 'pages' => array(array('name' => 'Home', 'address' => 'home')), 'footer' => array(array('name' => 'Home', 'address' => 'home'), array('name' => 'About', 'address' => 'about'))), $out['site'], 'the builder gets the brief\'s name and the plan\'s menus');
+	$brief = array('name' => 'Fish', 'what' => 'Fresh fish daily.', 'customers' => 'Cooks', 'tone' => 'plain');
+	pg_assert_same(array($brief, $brief), $out['briefs'], 'each page\'s texts get the brief\'s name, description, customers and tone');
 	pg_assert_true($out['card'] && !$out['running'], 'the end line');
 }
 
@@ -463,7 +466,7 @@ function test_site_run_wiring()
 	pg_assert_true((bool) preg_match('/if \(item\) _sdProtoZoomTo\(item\.id\);\s*_sdSiteRun\(\);/', $core), 'once the sketch is shown');
 
 	$ai = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_sketchai.js');
-	pg_assert_true(strpos($ai, 'draw: function (h, frameId, text)') !== false && strpos($ai, 'write: function (h, frameId)') !== false, 'the AI part answers the run');
+	pg_assert_true(strpos($ai, 'draw: function (h, frameId, text)') !== false && strpos($ai, 'write: function (h, frameId, brief)') !== false, 'the AI part answers the run, the brief with the texts');
 	$build = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_sketchbuild.js');
 	pg_assert_true(strpos($build, 'auto: auto,') !== false, 'the build part builds without the list to check');
 	pg_assert_true(strpos($build, 'host = pinned || h; fill(') !== false, 'a redraw keeps the run\'s host while a page is built (else a header and footer a page)');
