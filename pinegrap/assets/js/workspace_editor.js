@@ -5929,7 +5929,7 @@
                 }
             }, {
                 fresh: true,
-                insertLabel: (self.options.slashInserts && self.options.slashInserts.insertLabel) || '',
+                insertLabel: boxInsertLabel(self.options),
                 scope: function () { return self.markup(); }
             });
         },
@@ -6232,7 +6232,7 @@
                 if (markup !== '') {
                     self.insertBlock('code', markup);
                 }
-            });
+            }, { insertLabel: boxInsertLabel(self.options) });
         },
 
         // Whether the caret stands where a typed suggestion may not go: a
@@ -6785,6 +6785,13 @@
     // block (My Notes passes "Add to the note"), "Add to the message" when
     // it passes none, "Update" for a block opened again. Gated: dim until
     // something changed; it never asks.
+    // The main button's word a writing box gives its block windows: its
+    // slash inserts' word ("Add to the note" in a note's box), '' for the
+    // message's own.
+    function boxInsertLabel(options) {
+        return (options && options.slashInserts && options.slashInserts.insertLabel) || '';
+    }
+
     function windowMain(isNew, insertLabel) {
         return { label: isNew ? (insertLabel || t('insert_to_message')) : t('update_block'), icon: 'bi-check2', gate: true };
     }
@@ -8522,6 +8529,18 @@
 
     // ── The checklist window ──
 
+    // The checklist's items as its markup, an item a line. An item of
+    // spaces only (a space typed in an empty row, kept as &nbsp;) is left
+    // out like an empty one: written, it would be a box with no words, or
+    // as the last line of a message, trimmed to "- [ ]" as plain text.
+    function checklistMarkup(items) {
+        return items.filter(function (item) {
+            return String(item.text || '').trim() !== '';
+        }).map(function (item) {
+            return '- [' + (item.checked ? 'x' : ' ') + '] ' + String(item.text).trim();
+        }).join('\n');
+    }
+
     function openChecklist(markup, done, options) {
         var items = [];
         var titling = titled(markup, done);
@@ -8673,17 +8692,11 @@
         });
 
         win.onMain(function () {
-            var lines = [];
+            var result = checklistMarkup(rows().map(function (row) {
+                return { checked: row.querySelector('input').checked, text: serialize(row.querySelector('.ws-cell-edit'), true) };
+            }));
 
-            rows().forEach(function (row) {
-                var text = serialize(row.querySelector('.ws-cell-edit'), true);
-
-                if (text !== '') {
-                    lines.push('- [' + (row.querySelector('input').checked ? 'x' : ' ') + '] ' + text);
-                }
-            });
-
-            win.finish(function () { done(lines.join('\n')); });
+            win.finish(function () { done(result); });
         });
         // An empty item added, an item moved or ticked counts as a change
         // too, though the text written skips an empty one.
@@ -8863,7 +8876,12 @@
         return names;
     }
 
+    // The most decimals a calculation shows (ws_calc_block_options()).
+    var CALC_MAX_DECIMALS = 6;
+
     // The settings after the language: decimals and unit, in either language.
+    // Decimals as the server reads them (ws_calc_block_options()): any
+    // figure, at most 6.
     function calcOptions(info) {
         var options = { decimals: '', unit: '' };
 
@@ -8876,14 +8894,25 @@
 
             var key = match[1].toLowerCase().replace(/ı/g, 'i');
 
-            if (['ondalik', 'decimals', 'decimal', 'places'].indexOf(key) !== -1 && /^[0-9]$/.test(match[2])) {
-                options.decimals = match[2];
+            if (['ondalik', 'decimals', 'decimal', 'places'].indexOf(key) !== -1 && /^[0-9]+$/.test(match[2])) {
+                options.decimals = String(Math.min(CALC_MAX_DECIMALS, parseInt(match[2], 10)));
             } else if (['birim', 'unit'].indexOf(key) !== -1) {
                 options.unit = match[2].slice(0, 8);
             }
         });
 
         return options;
+    }
+
+    // The Decimals list: automatic, then 0 to the most.
+    function calcDecimalChoices(autoLabel) {
+        var choices = [['', autoLabel]];
+
+        for (var places = 0; places <= CALC_MAX_DECIMALS; places++) {
+            choices.push([String(places), String(places)]);
+        }
+
+        return choices;
     }
 
     function calcInfo(options) {
@@ -9185,7 +9214,7 @@
         var unit = el('input', tipFieldClass(touchScreen()));
         var decimalsId = 'ws-calc-decimals-' + Date.now();
 
-        [['', t('calc_decimals_auto')], ['0', '0'], ['1', '1'], ['2', '2'], ['3', '3'], ['4', '4']].forEach(function (entry) {
+        calcDecimalChoices(t('calc_decimals_auto')).forEach(function (entry) {
             var option = el('option', '', entry[1]);
             option.value = entry[0];
             decimals.appendChild(option);
@@ -9316,11 +9345,11 @@
         if (kind === 'table') {
             openTable(markup, done, options);
         } else if (kind === 'checklist') {
-            openChecklist(markup, done);
+            openChecklist(markup, done, options);
         } else if ((kind === 'calc') || isCalcBlock(markup)) {
             openCalc((kind === 'calc') ? '' : markup, done, options);
         } else {
-            openCode(markup, done);
+            openCode(markup, done, options);
         }
     }
 
