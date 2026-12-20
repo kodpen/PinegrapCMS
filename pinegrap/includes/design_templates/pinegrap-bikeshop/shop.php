@@ -288,8 +288,9 @@ $shop_widgets = array(
     'voucher_catalog'   => $shop_listing(lang('voucher-catalog'), 'vouchers', lang('No vouchers on sale online right now: ask in the shop.'), '4'),
 
     // The home's newest bikes: the first three of the Bikes group (the
-    // featured ones lead it), each a row of picture, name, price and sizes
-    // beside the workshop's week. Left out without the shop.
+    // featured ones lead it), each a row of the group's steel tile, name,
+    // price and sizes beside the workshop's week, as the shop's cards mark
+    // their group. Left out without the shop.
     'home_bikes' => array(
         'page'     => 'home',
         'requires' => 'ecommerce',
@@ -308,8 +309,7 @@ $shop_widgets = array(
         'tree'     => $widget_root(array(
             $el('ul', 'list-unstyled mb-0', lang('Bikes'), array($loop(array(
                 $el('li', 'd-flex gap-3 py-3 border-bottom position-relative', lang('Bike'), array(
-                    $image($photo('bike-tarmac', 320, 240), $products['tarmac']['title'], 'flex-shrink-0 object-fit-cover',
-                        array('_attrs' => array($attr('width', '160'), $attr('height', '120')), '_bindings' => array('src' => '__image_url', 'alt' => '__short_description'))),
+                    $icon_tile($product_groups['bikes']['icon'], 'flex-shrink-0 align-self-start'),
                     $el('div', 'flex-grow-1', lang('Bike Details'), array(
                         $el('h3', 'pbs-display h5 text-uppercase mb-1', lang('Product Name'), array(
                             $link(sprintf(lang('%1$s, size %2$s'), $products['tarmac']['title'], 'M'), '#', 'stretched-link link-body-emphasis text-decoration-none', array(),

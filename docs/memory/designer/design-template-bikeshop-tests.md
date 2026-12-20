@@ -4,7 +4,7 @@ description: Bike Shop template's tests: what the likeness and widget map tests 
 ---
 
 ## Why is the home's bike list a listing?
-- The widget map test refused hand-drawn bike rows with their prices on the home. The home's "Newest bikes" is `home_bikes` (shop.php): a `catalog_listing` of the Bikes group in sort order, three items, drawn as the old rows (picture, name, price, sizes). Without the shop it is left out and the bike kinds stand in its place.
+- The widget map test refused hand-drawn bike rows with their prices on the home. The home's "Newest bikes" is `home_bikes` (shop.php): a `catalog_listing` of the Bikes group in sort order, three items, each row the group's steel tile, name, price and sizes (the sample bikes have no picture). Without the shop it is left out and the bike kinds stand in its place.
 - The parts strip names each group's items without prices; the prices stand in the shop's listings.
 
 ## How does it pass the guard tests?
