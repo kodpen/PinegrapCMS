@@ -80,7 +80,11 @@ function pg_dashboard_widget_2($request, $user)
         // One chip a reading, drawn by pg_system_status_chips()
         // (includes/fn/health_gauge.php), which the new dashboard's
         // System Status card draws too.
-        $output_checks = pg_system_status_chips($reading_checks, $user['role']);
+        //
+        // The Mailboxes card is gated by the Workspace settings right, not
+        // by a role, so the reader's answer is passed in.
+        $mailboxes_open = pg_system_status_mailboxes_open($user);
+        $output_checks = pg_system_status_chips($reading_checks, $user['role'], 'system_status_detail_', array(), $mailboxes_open);
 
         // ── The jobs column ─────────────────────────────────
         //
@@ -91,7 +95,7 @@ function pg_dashboard_widget_2($request, $user)
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/maintenance_tools.php');
 
         $output_jobs = pg_maintenance_tools_widget_html(
-            pg_maintenance_tools_list(pg_maintenance_tools_facts($status), (int) $user['role'])
+            pg_maintenance_tools_list(pg_maintenance_tools_facts($status), (int) $user['role'], null, $mailboxes_open)
         );
 
         $output_data = '

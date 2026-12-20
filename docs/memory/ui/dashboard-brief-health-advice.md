@@ -9,7 +9,7 @@ description: The brief's low system health advice (score under 70) names and lin
 
 ## Which check is the worst?
 - The first failing or warning check in the System Status card's chip order (`pg_system_status_order()`: fail, warn, then priority). Past the warnings nothing pulls the score down, so an ok or info check is never named.
-- A check without an `href` is passed over, and so is one whose screen the reader may not open, as the chips drop it: Repair Software (`software_repair.php`) only for an administrator on a site that is not hosted (`pg_software_repair_open_to()`). The next check takes its place.
+- A check without an `href` is passed over, and so is one whose screen the reader may not open, through the chips' own gate `pg_system_status_href_for()`: Repair Software, the Backup Manager, Software Update on a hosted site, Mailboxes without the Workspace settings right (#17031, #17032). The next check takes its place.
 
 ## When is the advice not offered?
 - When no failing or warning check with a screen is left, or the cache is an older shape without `checks`: a sentence with a wrong link is worse than none. The other health lines (the reading "system health has slipped to N%") still come.

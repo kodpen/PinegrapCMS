@@ -80,7 +80,7 @@ function test_dashboard_v2_status_widget_2_calls_the_shared_functions()
 	$widget = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/dashboard/widgets/widget_2.php');
 
 	pg_assert_contains("pg_health_gauge(\$health_score, 'classic', pg_system_status_security_problem(\$health_checks))", $widget);
-	pg_assert_contains("pg_system_status_chips(\$reading_checks, \$user['role'])", $widget);
+	pg_assert_contains("pg_system_status_chips(\$reading_checks, \$user['role'], 'system_status_detail_', array(), \$mailboxes_open)", $widget);
 	pg_assert_false(strpos($widget, '<linearGradient') !== false, 'the gauge markup left widget 2');
 }
 

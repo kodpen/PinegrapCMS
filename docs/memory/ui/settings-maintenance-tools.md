@@ -9,7 +9,7 @@ module: maintenance_tools
 - Architect (2026-11-30): not on the card, whose face shows only failed checks (`workflow/decisions-made-product-41.md`); a tool living only on a dashboard is lost with the next one, while Site Settings is searched and opens over every screen.
 
 ## Where is the list?
-- `includes/fn/maintenance_tools.php`: `pg_maintenance_tools_facts()` reads, `pg_maintenance_tools_list($facts, $role)` builds the lines in the widget's order (failed check, warnings, tools, healthy checks, Storage, Notifications on this device). Test: `tests/maintenance_tools_test.php`.
+- `includes/fn/maintenance_tools.php`: `pg_maintenance_tools_facts()` reads, `pg_maintenance_tools_list($facts, $role, $hosted = null, $mailboxes = true)` builds the lines in the widget's order (failed check, warnings, tools, healthy checks, Storage, Notifications on this device). Links gated by `pg_system_status_href_for()`. Test: `tests/maintenance_tools_test.php`.
 - The widget (`includes/dashboard/widgets/widget_2.php`) draws it with `pg_maintenance_tools_widget_html()`, unchanged to the eye. A tool added to the list shows in both places.
 
 ## What does the Tools row hold?

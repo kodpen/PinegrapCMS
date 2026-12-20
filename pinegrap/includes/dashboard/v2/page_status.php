@@ -92,10 +92,12 @@ function pg_dashboard_v2_look_attributes($look)
  *
  * @param array $checks get_system_status_checks()['checks']
  * @param int   $role
- * @param array $fixes  check key => its Fix (pg_maintenance_tools_fixes())
+ * @param array $fixes     check key => its Fix (pg_maintenance_tools_fixes())
+ * @param bool  $mailboxes whether the reader may open the Mailboxes card
+ *                         (pg_system_status_mailboxes_open())
  * @return string HTML
  */
-function pg_dashboard_v2_status_chips($checks, $role, $fixes = array())
+function pg_dashboard_v2_status_chips($checks, $role, $fixes = array(), $mailboxes = true)
 {
     $urgent = array();
     $folded = array();
@@ -115,7 +117,7 @@ function pg_dashboard_v2_status_chips($checks, $role, $fixes = array())
         }
     }
 
-    $output = pg_system_status_chips($urgent, $role, 'system_status_detail_', $fixes);
+    $output = pg_system_status_chips($urgent, $role, 'system_status_detail_', $fixes, $mailboxes);
 
     if (empty($folded)) {
         return $output;
@@ -137,7 +139,7 @@ function pg_dashboard_v2_status_chips($checks, $role, $fixes = array())
 
     return $output . '<details class="pg-dash-status-more"><summary' . (($warnings > 0) ? ' data-tone="warn"' : '') . '>'
         . h($summary) . '</summary>'
-        . '<div class="pg-dash-status-more-list">' . pg_system_status_chips($folded, $role, 'system_status_more_', $fixes) . '</div></details>';
+        . '<div class="pg-dash-status-more-list">' . pg_system_status_chips($folded, $role, 'system_status_more_', $fixes, $mailboxes) . '</div></details>';
 }
 
 /**
@@ -204,8 +206,12 @@ function pg_dashboard_v2_status($user, $status = null, $off = false, $tools = nu
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/maintenance_tools.php');
 
+    // The Mailboxes card is gated by the Workspace settings right, not by a
+    // role, so the reader's answer is passed to the chips.
+    $mailboxes_open = pg_system_status_mailboxes_open($user);
+
     if ($tools === null) {
-        $tools = pg_maintenance_tools_list(pg_maintenance_tools_facts($status), (int) $user['role']);
+        $tools = pg_maintenance_tools_list(pg_maintenance_tools_facts($status), (int) $user['role'], null, $mailboxes_open);
     }
 
     // A check the Maintenance scan settles leads to its Problems row, for
@@ -235,7 +241,7 @@ function pg_dashboard_v2_status($user, $status = null, $off = false, $tools = nu
                 ' . (($details !== '') ? '<span class="pg-dash-status-links">' . $details . '</span>' : '') . '
             </div>
             ' . pg_health_gauge($score, 'dash', pg_system_status_security_problem($checks)) . pg_health_gauge_flow_script() . '
-            <div class="pg-checks pg-dash-status-checks">' . pg_dashboard_v2_status_chips($checks, $user['role'], pg_maintenance_tools_fixes($tools)) . '
+            <div class="pg-checks pg-dash-status-checks">' . pg_dashboard_v2_status_chips($checks, $user['role'], pg_maintenance_tools_fixes($tools), $mailboxes_open) . '
             </div>
             <script>
                 pgUI.ready(function () {
