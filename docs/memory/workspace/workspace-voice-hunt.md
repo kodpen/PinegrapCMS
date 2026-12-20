@@ -19,7 +19,7 @@ description: Bug hunts of Workspace voice messages: what was fixed (#11809, #170
 - `ws_voice_js_strings()` holds every `voice_*` text the screen uses.
 
 ## What was left?
-- `speakAnswer()` may read an answer to a recording with the browser's voice when the screen gets the answer before its sound: the sound is made after the answer is written (Claude's, Pinegrap AI's and the agent's routes).
-- The 5-minute cap is held by bytes only (6 MB): an API upload named `voice-….ogg` at a low bit rate may run longer.
-- An expired discussion's purge (threads.php) deletes its messages without their `ws_voice` rows.
+- `speakAnswer()` may read an answer to a recording with the browser's voice when the screen gets the answer before its sound: the sound is made after the answer is written (Claude's, Pinegrap AI's and the agent's routes): #17089.
+- The 5-minute cap is held by bytes only (6 MB): an API upload named `voice-….ogg` at a low bit rate may run longer: #17090.
+- An expired discussion's purge (threads.php) deletes its messages without their `ws_voice` rows: #17091.
 - The card's help "Left empty, the transcripts' key is used." does not say "for the same service".
