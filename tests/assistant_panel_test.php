@@ -586,3 +586,27 @@ function test_assistant_panel_answer_said_as_text()
 	pg_assert_contains('say.textContent = plainText(fresh[fresh.length - 1]).replace(/\s+/g, " ");', $talk, 'the answer\'s words');
 	pg_assert_false(strpos($talk, '.html.replace(/<[^>]*>/g, " ")') !== false, 'the markup stripped by hand');
 }
+
+function test_assistant_panel_line_bar_never_covers_or_pins()
+{
+	$talk = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js');
+	$css = file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+
+	// With a pointer the bar sits in a room above the line as tall as the
+	// bar, so it covers no words of its line or of the line above.
+	pg_assert_true((bool) preg_match('/\.pg-assistant-tools\s*\{\s*position:\s*absolute;\s*top:\s*0;/', $css), 'the bar at the top of its own line box');
+	pg_assert_true((bool) preg_match('/@media \(hover: hover\)\s*\{\s*\.pg-assistant-line,\s*\.pg-assistant-line-me\s*\{\s*margin-top:\s*0;\s*padding-top:\s*calc\(var\(--pg-icon-button-size-sm\) \+ 8px\);/', $css), 'the room above every line');
+	// A click never pins it: the line shows it on hover and on keyboard
+	// focus only, never on a mouse focus.
+	pg_assert_false(strpos($css, '.pg-assistant-line:focus-within > .pg-assistant-tools') !== false, 'no :focus-within');
+	pg_assert_contains(".pg-assistant-line:focus-visible > .pg-assistant-tools,\n.pg-assistant-tools:has(:focus-visible),", $css, 'keyboard focus shows it');
+	pg_assert_contains('if (!noHover || !noHover.matches || event.target.closest("a, button, input, textarea, select")) {', $talk, 'a tap pins it only without hover');
+	pg_assert_contains('var noHover = window.matchMedia ? window.matchMedia("(hover: none)") : null;', $talk);
+	// A tap outside, on empty space too, closes a tapped line's bar.
+	pg_assert_contains("if (other !== line) {\n                    other.classList.remove(\"is-active\");", $talk, 'a tap elsewhere');
+	// Escape hides it and keeps the focus on the line, and is not passed
+	// on to the column's own Escape.
+	pg_assert_contains('wrap.classList.add("is-hushed");', $talk, 'Escape hides it');
+	pg_assert_contains("event.preventDefault();\n                wrap.classList.remove(\"is-active\");", $talk, 'the column stays open');
+	pg_assert_contains(".pg-assistant-line.is-hushed > .pg-assistant-tools {\n  display: none;", $css, 'hushed');
+}

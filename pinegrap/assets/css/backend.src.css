@@ -6200,9 +6200,10 @@ body.toolbar {
   color: var(--pg-fg-3);
 }
 /* A line of the person or the assistant (pg_assistant_talk.js lineRow()):
-   the reply's box over it, its reactions under it, and its bar on hover,
-   on focus and under a tapped line on a phone. The person's line keeps to
-   the right, the answer takes the column. */
+   the reply's box over it, its reactions under it, and its bar in the room
+   above it (with a pointer) or under it (a tapped line on a screen without
+   hover). The person's line keeps to the right, the answer takes the
+   column. */
 .pg-assistant-line {
   position: relative;
   display: flex;
@@ -6365,11 +6366,16 @@ body.toolbar {
   font-weight: var(--pg-weight-strong);
   color: var(--pg-fg-2);
 }
-/* The line's bar: over its top right corner on hover and on focus; under
-   the tapped line on a screen without hover. */
+/* The line's bar: in the room left above the line, at its right, while
+   the pointer is on the line or keyboard focus is in it; a mouse click
+   focuses the line without :focus-visible, so it never pins the bar, and
+   Escape hides it (.is-hushed) until the pointer or the focus leaves. The
+   room is as tall as the bar, so the bar covers no words of its line or
+   of the line above. Under the tapped line (.is-active) on a screen
+   without hover. */
 .pg-assistant-tools {
   position: absolute;
-  top: -14px;
+  top: 0;
   right: 0;
   z-index: 2;
   display: none;
@@ -6382,15 +6388,26 @@ body.toolbar {
   box-shadow: var(--pg-shadow);
 }
 .pg-assistant-line:hover > .pg-assistant-tools,
-.pg-assistant-line:focus-within > .pg-assistant-tools,
+.pg-assistant-line:focus-visible > .pg-assistant-tools,
+.pg-assistant-tools:has(:focus-visible),
 .pg-assistant-line.is-active > .pg-assistant-tools {
   display: flex;
 }
+.pg-assistant-line.is-hushed > .pg-assistant-tools {
+  display: none;
+}
+@media (hover: hover) {
+  .pg-assistant-line,
+  .pg-assistant-line-me {
+    margin-top: 0;
+    padding-top: calc(var(--pg-icon-button-size-sm) + 8px);
+  }
+}
 @media (hover: none) {
-  .pg-assistant-line:hover:not(.is-active):not(:focus-within) > .pg-assistant-tools {
+  .pg-assistant-line:hover:not(.is-active):not(:focus-visible) > .pg-assistant-tools {
     display: none;
   }
-  .pg-assistant-line.is-active > .pg-assistant-tools {
+  .pg-assistant-tools {
     position: static;
     margin-top: 4px;
     box-shadow: none;
