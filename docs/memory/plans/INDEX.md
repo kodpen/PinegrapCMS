@@ -49,6 +49,9 @@
 - cryptography-strengthening-own-side.md: Plan cryptography-strengthening (owner 2026-12-16): what of post-quantum is the software's own to do and what is the server's or a standard's; step CS5, the key exchange line of System Status
 - cryptography-strengthening-sealed.md: Plan cryptography-strengthening, steps CS6-CS8, written from census CS3: every value sealed at rest moves to the authenticated form (AES-256-GCM) the gateway secrets already have
 - cryptography-strengthening.md: Plan (owner 2026-12-16): the December 2026 curve advisories but the release signature: a certificate chain warning, passkey algorithms, the sealed values' census; steps CS1-CS4
+- data-view-designed-rows-screens.md: Plan data-view-designed-rows in words: the Show as choices, the Design the rows button, the designed table starter, the column binding list, the canvas band, sample rows and empty state
+- data-view-designed-rows-steps.md: Steps DR1-DR5 of plans/data-view-designed-rows.md: the site's designed rows, starter and opt-in, the column binding list, the canvas rows, starters and close-out
+- data-view-designed-rows.md: Plan (owner 2026-12-19): the Data widget's rows designed on the canvas like a collection's card, one row repeated per Data table row on the site; steps DR1-DR5 in the steps file, screens in words
 - design-template-own-looks-order.md: Order of the polishing round after Launch: every shipped template's family and pages steps, in which order, and where each template stands
 - design-template-own-looks.md: Plan (owner 2026-11-07): block families in their own source files (B0), Launch as an Apple-like product page (L1-L3), then a polishing round for every template
 - erp-edocument-leftovers.md: Open ERP work (e-document phase 3): Paraşüt send path, queue worker, İşbaşı live key, code lists, e-waybill, accountant sign-off; owner works on it locally
