@@ -1748,6 +1748,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - erp/erp-order-profit-deductions.md: Marketplace deductions on an order's profit (#10657): Trendyol settlements, one cost row per record (settlement:<id>), currency, the resumable read, what is skipped
 - erp/erp-order-profit-record.md: Each order's cost rows and net profit (#10626): the three tables of 11.0.250, the calculation in includes/erp/order_profit.php, the resumable pass, what it never writes
 - erp/erp-order-profit-screens.md: Where an order's profit is seen (#10664): the Profit card of view_order.php, the order list's Profit column and "Sold at a loss" filter, the gate, includes/erp/order_profit_view.php
+- erp/erp-order-refund-lines-noted.md: The order screen's refund by lines notes the lines it gave back on order_refunds.notes (lines:, or lines@<invoice>: when invoiced), so no line is refunded twice (#7129, #17070)
 - erp/erp-order-tax-number-difference.md: Contact card's tax number not on the order's ERP account: automatic invoice held, documents card shows both numbers, bell and log neither (owner decision 2026-10-23, #1307)
 - erp/erp-parasut-devhub-application.md: Paraşüt's partner application (2026-11-26): what was entered, the two fixed redirect addresses, the staging client and company, a partner client on a self-hosted site
 - erp/erp-parasut-overview.md: Paraşüt as a whole: connection card, the ERP's e-document driver, the order screen's legacy Create Invoice and E-Shipment, inbox, export; its decisions and which erp-parasut-* file holds each part
@@ -2121,6 +2122,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/submitted-forms-answered-filter.md: Submitted Forms' pill "Answered", the quiet toggle "Not answered" (never on a content form or a form that waits for no reply), the chip "Last 24 hours", the content form rule, a pressed quiet toggle
 - ui/submitted-forms-quick-edit-hunt.md: Bug hunt of the Submitted Forms list's quick edit (includes/fn/submitted_form_list_edit.php), 2026-12-19, #17012: what was fixed, what read clean, what was left
 - ui/system-status-gauge-flow.md: System Status gauge's flow, the animation of its bar on both dashboards (pg_health_flow.js): data drifting under a slit, pace by score, red on a failed security check, light by card style, cost
+- ui/system-status-hunt.md: Bug hunt of the System Status gauge, its chips and the checks behind them (2026-12-17): SSL read in a scheduled run, switched-off jobs read Off, what read clean, what was left
 - ui/toolbar-tools-row-past-edge.md: A control of a screen toolbar's tools row that starts past the right edge at 390 px is the row scrolling sideways, not a fault; what a phone check of a bar counts as a fault
 - ui/tour-keys.md: Which keys the guided tour engine (pg_tour.js onKey) takes: Escape from anywhere, Enter and the arrows only from its bubble or with nothing focused; a page field or button keeps its keys (#15119)
 - ui/translations-screen-overview.md: The Translations screen (translations.php) as a whole: what it is, the rules of its 2026-11 redraw, its parts by label and which memory file holds each

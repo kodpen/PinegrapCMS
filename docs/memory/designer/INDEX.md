@@ -727,6 +727,7 @@
 - designer-hide-on-sticky-from.md: Style › Size and display's "Hide on" (Phone, Tablet, Desktop) and "Sticky from" a size (DO3): Bootstrap's d-* and sticky-{size}-top classes, written and read back by pg_size_style.js
 - designer-home-classic-styles.md: Styles taken as designs by the Page Design Studio home, the design chooser and the External API: every visual design; a classic style only while a tree page of it is outside the Recycle Bin [decision: decisions-made-product-174.md]
 - designer-home-colours.md: Page Design Studio home colours (#3267): neutral greys plus the panel's primary token, the previews keep theirs, status as words and a shaped mark, tooltips
+- designer-home-hunt.md: Bug hunt of the Page Design Studio home (view_system_styles.php, PR #17092): what was fixed, what read clean, what was left
 - designer-home-menu.md: The Page Design Studio home's menu on a design or a page chip: how it opens, its rows in groups without icons, its texts
 - designer-home-narrow.md: The New design window below 768 px (a list, then the pane with "All starts") and the Page Design Studio home on a phone (one column, the other designs as a list) [decision: here]
 - designer-home-pictures.md: The Page Design Studio home's and Choose a Template's pictures: a design's real page, templates' home pages, the theme picker that redraws them, the drawings as the fallback [decision: decisions-made-product-35.md]

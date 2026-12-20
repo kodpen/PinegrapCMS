@@ -1274,6 +1274,7 @@
 - workspace-writing-box-look.md: Which look recipe each button of the writing box's tips and windows, highlights, saved replies, voice player and translation line takes
 - workspace-writing-rules.md: How every AI is told to write a Workspace message (bold, code, lists, tables, no headings): one English text in code for the agent instructions, the guide, the assistants, the message routes [decision: decisions-made-product-92.md]
 - write-note-window.md: The channel's "Write a note" window (Insert › "Document") under the document head (BW5): name in place of the Title field, split button in the head, no foot, closing rule, faults left
+- writing-box-hunt.md: Bug hunt of the Workspace writing box (PGWsEditor, workspace_editor.js) and its server twins in render.php (PR #17093): what was fixed, what read clean, what was left
 - ws-api-day-hunt.md: Bug hunt of the Workspace API's plan items, search and owner's day (includes/workspace/api_day.php, #13599): three faults fixed, what read clean
 - ws-api-gaps-hunt.md: Bug hunt of the Workspace API's channel reads, poll result and agent request routes (2026-12-11): board scope, brief and claim reach, lost races answering 409; what read clean and what was left
 - ws-highlights-hunt.md: Bug hunt of Workspace message highlights, 2026-12-05, #13581: five faults fixed (scope change, card note, My highlights counts and chips, selection bar), what read clean, what was left
