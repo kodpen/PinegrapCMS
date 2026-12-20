@@ -23,7 +23,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/whatsapp.php');
 function test_cron_maintenance_waiting_list()
 {
 	pg_assert_same(
-		array('email_campaign_job', 'membership_job', 'erp_overdue_job', 'sms_marketing', 'site_push', 'whatsapp_marketing', 'store_credit_notice'),
+		array('email_campaign_job', 'membership_job', 'erp_overdue_job', 'sms_marketing', 'site_push', 'whatsapp_marketing', 'store_credit_notice', 'stock_notify', 'volunteer_calls'),
 		pg_cron_maintenance_waiting());
 
 	foreach (pg_cron_maintenance_waiting() as $name) {
@@ -214,4 +214,80 @@ function test_cron_maintenance_store_credit_notice_waits()
 	$last = pg_credit_mail_window_start((string) $start_at, $after);
 	pg_assert_true(pg_credit_expiring_due($card, $last, $after), 'the notice goes at the first pass after maintenance');
 	pg_assert_false(pg_credit_expiring_due($card, $after, $after + 60), 'and once');
+}
+
+// The source of one function, for the order checks below.
+function cron_maintenance_wait_test_body($file, $function)
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	$start = strpos($source, 'function ' . $function . '(');
+
+	return ($start === false) ? '' : substr($source, $start, strpos($source, "\n}\n", $start) - $start);
+}
+
+// Back-in-stock notices wait while maintenance holds: no row is claimed, at
+// a stock change, a freed event place or the general job's pass. Afterwards
+// the pass sends the products in stock, and the event dates freed meanwhile
+// (kept in config_text) are mailed.
+function test_cron_maintenance_stock_notify_waits()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_notify.php');
+
+	foreach (array(
+		'pg_stock_notify_send'         => 'pg_stock_notify_send_rows(',
+		'pg_stock_notify_send_waiting' => 'pg_stock_notify_pass_run(',
+		'pg_stock_notify_event_freed'  => 'pg_stock_notify_event_send(',
+	) as $function => $send) {
+		$body = cron_maintenance_wait_test_body('includes/fn/stock_notify.php', $function);
+		$wait = strpos($body, "pg_cron_waits('stock_notify')");
+
+		pg_assert_true($wait !== false, $function . ' asks pg_cron_waits()');
+		pg_assert_true($wait < strpos($body, $send), $function . ': asked before any row is claimed');
+	}
+
+	// A freed date is kept while maintenance holds and read back after.
+	$body = cron_maintenance_wait_test_body('includes/fn/stock_notify.php', 'pg_stock_notify_event_freed');
+	pg_assert_contains('pg_stock_notify_event_hold($dates)', $body);
+
+	$body = cron_maintenance_wait_test_body('includes/fn/stock_notify.php', 'pg_stock_notify_send_waiting');
+	pg_assert_true(strpos($body, 'pg_stock_notify_event_held_run()') > strpos($body, "pg_cron_waits('stock_notify')"), 'the held dates are mailed by the pass after maintenance');
+
+	$raw = pg_stock_notify_event_held_add('', array(array(7, 2), array('8', '0')));
+	$raw = pg_stock_notify_event_held_add($raw, array(array(7, 2), array(0, 1), 'x', array(9, 3)));
+	pg_assert_same(array(array(7, 2), array(8, 0), array(9, 3)), pg_stock_notify_event_held_read($raw), 'each date once, no empty event');
+	pg_assert_same(array(), pg_stock_notify_event_held_read(''));
+	pg_assert_same(array(), pg_stock_notify_event_held_read('[]'));
+	pg_assert_same(array(), pg_stock_notify_event_held_read('{bad'));
+
+	$many = array();
+
+	for ($i = 1; $i <= PG_STOCK_NOTIFY_EVENT_HELD + 20; $i++) {
+		$many[] = array($i, 0);
+	}
+
+	pg_assert_same(PG_STOCK_NOTIFY_EVENT_HELD, count(pg_stock_notify_event_held_read(pg_stock_notify_event_held_add('', $many))), 'the list is bounded');
+}
+
+// Volunteer shift calls and the day-before reminders wait while maintenance
+// holds; afterwards the coming shifts get them, a shift that started meanwhile
+// does not. The waiting list and the document notices keep running.
+function test_cron_maintenance_volunteer_calls_wait()
+{
+	$body = cron_maintenance_wait_test_body('includes/fn/volunteer_messages.php', 'pg_volunteer_job_run');
+	$wait = strpos($body, "pg_cron_waits('volunteer_calls')");
+
+	pg_assert_true($wait !== false, 'pg_volunteer_job_run() asks pg_cron_waits() once');
+	pg_assert_same(1, substr_count($body, 'pg_cron_waits('));
+	pg_assert_true($wait < strpos($body, 'pg_volunteer_calls_run('), 'asked before the calls');
+	pg_assert_contains("'asked'     => \$calls ? pg_volunteer_calls_run(\$now) : 0,", $body);
+	pg_assert_contains("'reminded'  => \$calls ? pg_volunteer_reminders_run(\$now) : 0,", $body);
+	pg_assert_contains("'moved'     => pg_volunteer_waitlist_run(\$now),", $body);
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/volunteer_messages.php');
+
+	// Maintenance ended at 10:00; the passes read from the shift's start, so
+	// nothing is marked during maintenance and a passed shift is not sent.
+	$after = '2026-12-20 10:00:00';
+	pg_assert_true(pg_volunteer_reminder_due(array('start' => '2026-12-21 09:00:00', 'reminded_at' => 0), $after), 'a coming shift is reminded after');
+	pg_assert_false(pg_volunteer_reminder_due(array('start' => '2026-12-20 08:00:00', 'reminded_at' => 0), $after), 'a shift that started meanwhile is not');
 }

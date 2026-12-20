@@ -1867,8 +1867,11 @@ function pg_cron_inactive_jobs()
  * itself: 'sms_marketing' (SMS campaigns put in the queue and the queue's
  * marketing lane), 'site_push' (visitor notifications), 'whatsapp_marketing'
  * (the WhatsApp queue's marketing rows, pg_whatsapp_queue_due_condition())
- * and 'store_credit_notice' (the credit_expiring mails of
- * pg_credit_mails_run(); ended cards are still closed).
+ * 'store_credit_notice' (the credit_expiring mails of pg_credit_mails_run();
+ * ended cards are still closed), 'stock_notify' (back-in-stock notices and
+ * the event waiting list, includes/fn/stock_notify.php) and
+ * 'volunteer_calls' (shift calls and day-before reminders,
+ * pg_volunteer_job_run()).
  *
  * The abandoned-cart e-mails are e-mail campaigns, sent by
  * email_campaign_job. Housekeeping, backups, syncs, order import, İYS,
@@ -1887,6 +1890,8 @@ function pg_cron_maintenance_waiting()
         'site_push',
         'whatsapp_marketing',
         'store_credit_notice',
+        'stock_notify',
+        'volunteer_calls',
     );
 }
 
