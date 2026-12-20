@@ -12,6 +12,7 @@ description: New dashboard edit mode hunt (#17113): a card's own save changes on
 - A locked Everyone default was drawn for administrators and designers over their own role's default. `pg_dashboard_v2_role_default_pick()` takes their own role's row first, unlocked.
 - Remove default confirmed a removal for a role with no default; it now rests until the role has one.
 - Make default, Remove default and a failed Save rested while sending and dropped the focus to the page; it goes back to the button (or Make default).
+- #17124, after the architect's decision: edit mode's Save dropped the greeting's shortcuts and tiles of a module switched off for now; they now keep their places (`dashboard-v2-storage.md`).
 - Tests: `tests/dashboard_v2_edit_mode_hunt_test.php`.
 
 ## What read clean?
@@ -20,6 +21,6 @@ description: New dashboard edit mode hunt (#17113): a card's own save changes on
 - `dashboard_layout_save`'s clean-up (hidden cards kept at their index, string ids, goals and pins kept), the lock refusal, `row_effective()`, `personal_base()`, presets, role default remove.
 
 ## What was left?
-- #17124: edit mode's Save drops the greeting's shortcuts and tiles of a module switched off for now (tiles need a decision).
+- Nothing open from this hunt.
 
 Related: docs/memory/ui/dashboard-v2-edit-mode.md, docs/memory/ui/dashboard-v2-share.md, docs/memory/workflow/bug-hunt.md
