@@ -21,3 +21,6 @@ description: Translations screen "Glossary" tab (TS5): the table of terms, "Sear
 - The plan's drawing (board H) switches the translation field off instead of hiding it; the plan says "the dialog as today", so it still hides.
 
 Related: docs/memory/ui/translations-screen-frame.md, docs/memory/ui/translations-screen-drawing.md, docs/memory/ui/look-translations-screen.md
+
+## When does a term reach an engine?
+- `pg_tr_glossary_matches()` sends a term with a text that holds it as a whole word (`pg_tr_glossary_hit()`). An inline text is read as shown: `<br>`, `<img>`, `<hr>` and block tags part the words beside them, other tags are dropped, entities are decoded and a no-break space is a space. Before #17064 "Hello<br>World", "Ben &amp; Jerry" and "Kodpen&nbsp;CMS" missed their terms. Google's keep protection still misses `&` and `&nbsp;` (#17068).

@@ -51,13 +51,21 @@ function pg_tr_glossary($language)
 }
 
 /**
- * Whether a term occurs in a text, as a whole word.
+ * Whether a term occurs in a text, as a whole word. An inline text is read
+ * as the visitor sees it: a line break, an image or a block tag parts the
+ * words beside it, the other tags are dropped, entities are decoded and a
+ * no-break space counts as a space, so "Hello<br>World" holds "World" and
+ * "Ben &amp; Jerry" holds "Ben & Jerry".
  */
 function pg_tr_glossary_hit($term, $text, $case_sensitive)
 {
     $pattern = '/(?<![\p{L}\p{N}])' . preg_quote($term, '/') . '(?![\p{L}\p{N}])/u' . ($case_sensitive ? '' : 'i');
 
-    return (bool) preg_match($pattern, strip_tags((string) $text));
+    $text = preg_replace('~<(?:br|img|hr)\b[^>]*>|</?(?:p|div|li|ul|ol|h[1-6]|td|th|tr|blockquote)\b[^>]*>~i', ' ', (string) $text);
+    $text = html_entity_decode(strip_tags((string) $text), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    $spaced = preg_replace('/\x{00A0}/u', ' ', $text);
+
+    return (bool) preg_match($pattern, is_string($spaced) ? $spaced : $text);
 }
 
 /**
