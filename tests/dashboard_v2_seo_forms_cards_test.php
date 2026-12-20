@@ -114,9 +114,47 @@ function test_dashboard_v2_seo_average()
 	};
 	$rows = array($page(80, 100, '1'), $page(67, 100, '1'), $page(10, 0, '1'), $page(20, 100, '0'));
 
-	pg_assert_same(array('average' => 74, 'scored' => 2), pg_seo_pages_average($rows));
+	pg_assert_same(array('average' => 74, 'scored' => 2, 'critical' => 0), pg_seo_pages_average($rows));
 	pg_assert_same(2, pg_seo_pages_summary($rows)['not_calculated'], 'the others are not scored');
-	pg_assert_same(array('average' => null, 'scored' => 0), pg_seo_pages_average(array()), 'none scored');
+	pg_assert_same(array('average' => null, 'scored' => 0, 'critical' => 0), pg_seo_pages_average(array()), 'none scored');
+	pg_assert_same(null, pg_seo_pages_average(array($page(10, 0, '1'), $page(20, 100, '0')))['average'], 'only unscored and stale pages: no average, not 0');
+}
+
+// Critical: the scored pages and records under 30; a stale or never scored
+// page is not counted, whatever its stored score.
+function test_dashboard_v2_seo_average_counts_critical()
+{
+	$page = function ($score, $checked, $current) {
+		return array('seo_score' => $score, 'seo_checked_at' => $checked, 'seo_analysis_current' => $current, 'public' => true);
+	};
+	$record = array('seo_score' => '12', 'seo_checked_at' => '500', 'page_id' => '7');
+	$rows = array($page(29, 100, '1'), $page(30, 100, '1'), $page(5, 0, '1'), $page(5, 100, '0'), $record);
+
+	pg_assert_same(array('average' => 24, 'scored' => 3, 'critical' => 2), pg_seo_pages_average($rows));
+	pg_assert_same(30, PG_SEO_CRITICAL_SCORE);
+}
+
+// The card and the greeting's Average SEO score tile read one function, over
+// the Pages screen's rows and the scored records.
+function test_dashboard_v2_seo_card_and_tile_share_the_read()
+{
+	$card = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards/seo.php');
+	pg_assert_contains('pg_seo_site_score()', $card);
+
+	$figures = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/figures.php');
+	$start = strpos($figures, 'function pg_dashboard_v2_figure_raw(');
+	pg_assert_true($start !== false);
+	$raw = substr($figures, $start);
+	pg_assert_contains('pg_seo_site_score()', $raw);
+	pg_assert_true(strpos($raw, 'FROM page WHERE seo_analysis_current') === false, 'no own read of page');
+
+	$record = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/seo_record.php');
+	$start = strpos($record, 'function pg_seo_site_score()');
+	pg_assert_true($start !== false);
+	$read = substr($record, $start, 600);
+	pg_assert_contains('pg_seo_pages_summary_rows()', $read);
+	pg_assert_contains('pg_seo_record_summary()', $read);
+	pg_assert_contains("pg_seo_pages_average(array_merge(\$pages, \$records['rows']))", $read);
 }
 
 // The forms rows: most first, five at most, named as Submitted Forms names

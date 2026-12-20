@@ -24,7 +24,7 @@ module: seo_record
 - Narrowed (the form pick or a page pick) to forms that all show it (`pg_seo_record_screen_shows()`), an SEO column after Custom Form: `pg_list_table_seo_column('seo_record.seo_score')` and `pg_list_table_seo_cell('record', …)`, a LEFT JOIN of `seo_record`; a click loads the analysis into the Details panel (`ui/list-seo-details.md`); the screen prints `pg_seo_render_run_script()` then. Sorts in the driver; the kept sort of the screen does not name it.
 
 ## What does the dashboard SEO health card count?
-- The average is over the scored pages and the scored records (`pg_seo_record_summary()`); the line under it reads "average score of N pages and records" while a record is scored.
+- The average is over the scored pages and the scored records (`pg_seo_site_score()`, also the SEO score tile's); the line under it reads "average score of N pages and records" while a record is scored.
 - A row "Records" after the Pages filters, the count of scored records, linking to Submitted Forms narrowed to their forms (`pg_seo_record_list_url()`: `advanced_filters=false&custom_form=<ids>`).
 
 ## What does Visitors "Pages and Google" show?

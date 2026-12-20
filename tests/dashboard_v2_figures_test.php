@@ -89,6 +89,25 @@ function test_dashboard_v2_figure_shape_quiet_is_plain()
 	pg_assert_same(null, pg_dashboard_v2_figure_shape('nope', array()));
 }
 
+// No page or record scored yet: the Average SEO score tile shows no number
+// ("–") and the SEO health card's wording, never an average of 0.
+function test_dashboard_v2_figure_seo_without_scored_pages()
+{
+	$shape = pg_dashboard_v2_figure_shape('seo', array('average' => null, 'critical' => 0));
+	pg_assert_same(null, $shape['value']);
+	pg_assert_same('No page is scored yet', $shape['note']);
+	pg_assert_same('plain', $shape['tone']);
+	pg_assert_same('–', pg_dashboard_v2_tile_value($shape['value']));
+
+	$shape = pg_dashboard_v2_figure_shape('seo', array('average' => 0, 'critical' => 3));
+	pg_assert_same(0, $shape['value'], 'a real average of 0 stays a number');
+	pg_assert_same('0', pg_dashboard_v2_tile_value($shape['value']));
+
+	$shape = pg_dashboard_v2_figure_shape('seo', array('average' => 86, 'critical' => 0));
+	pg_assert_same('good', $shape['tone']);
+	pg_assert_same('86', pg_dashboard_v2_tile_value($shape['value']));
+}
+
 // A stored tile the person may not see turns into the next allowed figure
 // not already shown; four tiles at most, no figure twice.
 function test_dashboard_v2_tiles_resolve()
