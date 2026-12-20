@@ -1095,12 +1095,12 @@ function pg_picture_motion_frame($doc, $t, $w = 0.0, $h = 0.0)
  * it: 'video' for a video clip (its frames and timing are the clip's own)
  * unless the caller reads clips' frames, 'kind' for an in, loop or out kind
  * it does not know, 'field' for a motion field beside in, loop, out and
- * keys. Every scene is read. A document it does not hold is left to a
- * browser. Pure.
+ * keys, 'unit' for an in or out played by word or by letter. Every scene
+ * is read. A document it does not hold is left to a browser. Pure.
  *
  * @param mixed $doc   a canvas document, arrays or objects
  * @param bool  $clips the caller reads a clip's frames (picture_clip.php)
- * @return string '' | video | kind | field
+ * @return string '' | video | kind | field | unit
  */
 function pg_picture_motion_held($doc, $clips = false)
 {
@@ -1138,6 +1138,12 @@ function pg_picture_motion_held($doc, $clips = false)
 
                 if (pg_picture_motion_phase($a, $field) && !in_array($phase['kind'], $known[$field], true)) {
                     return 'kind';
+                }
+
+                // A text that appears or leaves by word or by letter: the
+                // editor cuts each unit from the measured letters.
+                if (is_array($phase) && isset($phase['unit']) && in_array($phase['unit'], array('word', 'letter'), true)) {
+                    return 'unit';
                 }
             }
         }

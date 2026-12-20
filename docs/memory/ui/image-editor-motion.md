@@ -5,7 +5,7 @@ module: image_editor
 ---
 
 ## What does a document hold?
-- A layer's `anim`: `{ in, loop, out }`, each absent or `{ kind, ms, delay, ease, dir }`; kinds `M.MOTION_IN` (in and out), `M.MOTION_LOOP`; `dir` from `M.MOTION_DIRS`, `ease` from `M.MOTION_EASES`.
+- A layer's `anim`: `{ in, loop, out }`, each absent or `{ kind, ms, delay, ease, dir }`; kinds `M.MOTION_IN` (in and out), `M.MOTION_LOOP`; `dir` from `M.MOTION_DIRS`, `ease` from `M.MOTION_EASES`. A text's in and out may add `unit` and `gap` (by word or letter): `image-editor-text-units.md`.
 - `doc.motion`: `{ duration, loop, base }` through `M.docMotion()`: 5 s, forever (0), no base move by default, 1-60 s; `base` (`M.MOTION_BASES`) zooms or pans the picture over the whole duration (`M.baseAt()`).
 - Both ride in the document a version keeps (`image-editor-versions.md`). A save draws every layer at rest.
 

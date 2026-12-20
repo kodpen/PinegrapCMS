@@ -754,6 +754,10 @@
                 return;
             }
 
+            // A text that appears by word or by letter is kept still in the
+            // file (M.svgMotion() moves whole layers): the save's line says so.
+            self.svgUnitsStill = self.doc.layers.some(function (l) { return !l.hidden && !!M.motionSplit(l); });
+
             // The canvas stays open on the drawing, as after any save.
             self.saved({ file: r, doc: M.clone(self.doc), fileId: r.id }, mode);
         }, function () {
@@ -761,4 +765,19 @@
             self.showMessage(t('saveError'), true);
         });
     };
+
+    // The note of an SVG save that kept a text by units still, once.
+    Editor.stillNotes.push(function () {
+        if (!this.svgUnitsStill) {
+            return;
+        }
+
+        this.svgUnitsStill = false;
+
+        if (!this.toastEl) {
+            this.showMessage('');
+        }
+
+        this.toastEl.appendChild(el('span', { class: 'pgie-toastnote', text: t('motionUnitsSvg') }));
+    });
 }(window.PgImageEditor.parts));

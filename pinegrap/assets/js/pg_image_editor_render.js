@@ -110,9 +110,47 @@
             return;
         }
 
+        // A text appearing or leaving by word or by letter: each unit a cut
+        // of the text (M.textLayout()'s cut, every letter where the whole
+        // text has it) with its own motion about its middle.
+        var unit = ((l.type === 'text') && this.textLayout) ? M.motionSplitAt(l, time, M.docMotion(this.doc).duration) : null;
+
+        if (unit) {
+            this.paintUnits(g, l, time, unit, type);
+            return;
+        }
+
         // The letters typed so far sit where the finished, aligned text has
         // them (M.textTyped(), the stage's rule too).
         type.paint.call(this, g, (st.chars !== null) ? Object.assign({}, l, { typed: st.chars }) : l);
+    };
+
+    // The units of text l (its box fitted to the layout) at time onto g,
+    // each with M.motionAt()'s state for that unit; the stage's
+    // motionUnitsGroup() draws them the same way.
+    Editor.prototype.paintUnits = function (g, l, time, unit, type) {
+        var self = this, end = M.docMotion(this.doc).duration;
+
+        M.motionUnits(this.textLayout(l), unit).forEach(function (u) {
+            var st = M.motionAt(l, time, end, u), p = M.motionUnitPivot(l, u);
+
+            if (st.opacity <= 0) {
+                return;
+            }
+
+            g.save();
+            g.globalAlpha *= Math.min(1, st.opacity);
+
+            if (st.x || st.y || st.rot || (st.scale !== 1)) {
+                g.translate(p[0] + st.x, p[1] + st.y);
+                g.rotate(st.rot * Math.PI / 180);
+                g.scale(st.scale, st.scale);
+                g.translate(-p[0], -p[1]);
+            }
+
+            type.paint.call(self, g, Object.assign({}, l, { cut: [u.from, u.to] }));
+            g.restore();
+        });
     };
 
     // The part of a layer's box a wipe shows (the stage's motionClip()).
