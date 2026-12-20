@@ -161,7 +161,7 @@ function ws_talk_work_line($name, $args, $result, $now)
 {
     $name = (string) $name;
 
-    if (($name === '') || in_array($name, array('answer', 'fail'), true)) {
+    if (($name === '') || in_array($name, array('answer', 'fail', 'load_tools'), true)) {
         return null;
     }
 

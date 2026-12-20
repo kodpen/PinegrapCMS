@@ -7,7 +7,7 @@ description: The order of an assistant request's system text and first message s
 - A provider's prompt cache serves only an unchanged start of a request (OpenAI and Gemini by themselves, Anthropic up to its marks). The system text began with "Now: <date, time>", so no two requests of a talk shared even their first line.
 
 ## What is the system text now?
-- `ws_ai_system_prompt()` takes `ws_ai_briefing_head($asker, 'ai', '', false)` (#15639): who it is and who asked, no "Now:" line. Within one talk (one asker, one channel) the system text and the tools are the same byte for byte.
+- `ws_ai_system_prompt()` takes `ws_ai_briefing_head($asker, 'ai', '', false)` (#15639): who it is and who asked, no "Now:" line. Within one talk (one asker, one channel) the system text is the same byte for byte; it holds no word of the request. The tools are the same for requests whose words call for the same tool groups (`workspace-ai-step-size.md`).
 
 ## What order does the first message keep?
 - `ws_ai_briefing_order()` (pure, `includes/workspace/ai.php`) joins four sections of `ws_ai_briefing()`'s channel and talk branch:
