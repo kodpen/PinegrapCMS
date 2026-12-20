@@ -3237,9 +3237,13 @@ $(document).ready(function () {
             'mp4': 'bi-file-earmark-play', 'mp3': 'bi-file-earmark-music'
         };
 
+        // imgSrc is the picture's whole address (pg_panel_search_picture()):
+        // a contact's may be another site's, so no path goes before it.
         function makeThumb(icon, color, imgSrc) {
             if (imgSrc) {
-                return '<img src="' + path + imgSrc + '" class="srch-thumb flex-shrink-0" style="width:32px;height:32px;object-fit:cover;border-radius:6px;" alt="" onerror="this.style.display=\'none\'">';
+                return $('<img class="srch-thumb flex-shrink-0" style="width:32px;height:32px;object-fit:cover;border-radius:6px;" alt="">')
+                    .attr('src', imgSrc)
+                    .on('error', function () { this.style.display = 'none'; });
             }
             return '<span class="bi ' + icon + ' ' + color + ' flex-shrink-0" style="font-size:1.15rem;width:32px;text-align:center;"></span>';
         }

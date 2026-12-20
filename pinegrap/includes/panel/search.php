@@ -308,7 +308,7 @@ function pg_panel_backend_search($request, $action)
                 $r['name'],
                 $r['short_description'],
                 $score_fn($r['name'], $r['short_description']),
-                array('image' => $r['image_name'] ?: null)
+                array('image' => pg_panel_search_picture($r['image_name']))
             );
         }
 
@@ -395,7 +395,8 @@ function pg_panel_backend_search($request, $action)
             "SELECT c.id,
                     TRIM(CONCAT(c.first_name, ' ', c.last_name)) AS name,
                     COALESCE(NULLIF(c.email_address,''), NULLIF(c.company,'')) AS sub,
-                    COALESCE(NULLIF(f.name,''), NULLIF(c.image,'')) AS image
+                    f.name AS file_name,
+                    c.image
              FROM contacts c
              LEFT JOIN files f ON f.id = c.file_id AND c.file_id > 0
              WHERE " . pg_panel_search_match_sql(array('c.first_name', 'c.last_name', 'c.email_address', 'c.company'), $search, $turkish) . pg_panel_search_scope_sql('contact_group', $role, 'c.id', $contact_group_ids) . "
@@ -410,7 +411,7 @@ function pg_panel_backend_search($request, $action)
                 $name,
                 $r['sub'],
                 $score_fn($r['name'], $r['sub']),
-                array('image' => $r['image'] ?: null)
+                array('image' => pg_panel_search_picture($r['file_name'], $r['image']))
             );
         }
     }
@@ -511,6 +512,21 @@ function pg_panel_search_match_sql($columns, $search, $turkish = null)
     return preg_replace_callback('/\?/', function () use ($params, &$i) {
         return "'" . escape((string) $params[$i++]) . "'";
     }, $where['sql']);
+}
+
+// The whole address of a result's picture, or null when it has none: a file
+// name after the site's path, else a contact's picture kept as an address
+// (contacts.image: an Unsplash pick as it is, an older bare file name after
+// the path, pg_contact_image_address()).
+function pg_panel_search_picture($file_name, $address = '')
+{
+    if ((string) $file_name !== '') {
+        return PATH . encode_url_path((string) $file_name);
+    }
+
+    $address = pg_contact_image_address($address);
+
+    return ($address !== '') ? $address : null;
 }
 
 // Results read per type on every call, Load More or not.
