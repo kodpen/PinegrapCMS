@@ -4223,6 +4223,23 @@ function pg_order_membership_renewal_until($member_id, $end, $days, $quantity, $
 }
 
 /**
+ * Whether an order's reward points took the balance to the program's goal:
+ * the balance its own add left reaches the goal and the balance before it
+ * did not. Pure.
+ *
+ * @param int $new_points the balance after this order's add
+ * @param int $added      the points this order added
+ * @param int $goal       ECOMMERCE_REWARD_PROGRAM_POINTS
+ * @return bool
+ */
+function pg_order_reward_goal_crossed($new_points, $added, $goal)
+{
+    $new_points = (int) $new_points;
+
+    return ($new_points >= (int) $goal) && (($new_points - (int) $added) < (int) $goal);
+}
+
+/**
  * Adds the order's reward points to its user and, when this order reaches
  * the program's goal for the first time, grants or extends the membership
  * (the order number becomes a member id the contact lacks) and e-mails the
@@ -4242,21 +4259,23 @@ function pg_order_complete_rewards($user_id, $contact_id, $reward_points, $order
         return false;
     }
 
-    $result = db_q("SELECT user_reward_points FROM user WHERE user_id = ?", array((string) $user_id)) or output_error('Query failed.');
-    $row = mysqli_fetch_assoc($result);
-    $old_reward_points = $row['user_reward_points'];
+    // Added in place, so a conversion to store credit running at the same
+    // moment is not overwritten. LAST_INSERT_ID() hands this request the
+    // balance its own add left: two orders of one account completing at
+    // once each see their own, so only one of them reaches the goal. A
+    // balance read before the add let both see the same old balance, and
+    // both granted the membership and mailed the reward page.
+    db_q("UPDATE user SET user_reward_points = LAST_INSERT_ID(user_reward_points + ?) WHERE user_id = ?", array((int) $reward_points, (string) $user_id)) or output_error('Query failed.');
 
-    $new_reward_points = $old_reward_points + $reward_points;
+    // The account is gone: no balance, no goal.
+    if (mysqli_affected_rows(db::$con) !== 1) {
+        return false;
+    }
 
-    // Added in place: a conversion to store credit running at the same
-    // moment must not be overwritten by the balance read above.
-    db_q("UPDATE user SET user_reward_points = user_reward_points + ? WHERE user_id = ?", array((int) $reward_points, (string) $user_id)) or output_error('Query failed.');
+    $new_reward_points = (int) db_value("SELECT LAST_INSERT_ID()");
 
     // Only the order that reaches the goal completes its actions.
-    if (
-        ($new_reward_points < ECOMMERCE_REWARD_PROGRAM_POINTS)
-        || ($old_reward_points >= ECOMMERCE_REWARD_PROGRAM_POINTS)
-    ) {
+    if (!pg_order_reward_goal_crossed($new_reward_points, $reward_points, ECOMMERCE_REWARD_PROGRAM_POINTS)) {
         return false;
     }
 
