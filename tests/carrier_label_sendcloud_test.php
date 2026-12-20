@@ -1054,3 +1054,17 @@ function test_carrier_label_sendcloud_cancel_of_a_shipment_cancelled_there()
 	pg_assert_contains('already being cancelled', $delivered['error']);
 }
 
+// The Returns API needs a name on the address the return goes to; a sender
+// address kept with a company and no contact name sends the company, where
+// the name was left out and the return refused.
+function test_carrier_label_sendcloud_return_to_a_sender_without_contact_name()
+{
+	$sender = array('id' => 192, 'name' => '', 'company_name' => 'Example Shop', 'address_line_1' => 'Stadhuisplein', 'house_number' => '10', 'postal_code' => '5611 EM', 'city' => 'Eindhoven', 'country_code' => 'NL');
+	$body = pg_label_sendcloud_return_body(carrier_label_sendcloud_test_shipment(array('return' => true)), $sender, 'postnl:standard');
+	pg_assert_same('Example Shop', $body['to_address']['name']);
+	pg_assert_same('Example Shop', $body['to_address']['company_name']);
+
+	$sender['name'] = 'Marie Doe';
+	$body = pg_label_sendcloud_return_body(carrier_label_sendcloud_test_shipment(array('return' => true)), $sender, 'postnl:standard');
+	pg_assert_same('Marie Doe', $body['to_address']['name']);
+}

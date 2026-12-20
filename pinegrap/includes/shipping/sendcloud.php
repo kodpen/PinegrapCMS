@@ -980,11 +980,14 @@ function pg_label_sendcloud_return_body($shipment, $sender, $option)
     $text = 'pg_label_sendcloud_text';
     $state = strtoupper($text($sender, 'state_province_code'));
     $parcel = pg_label_sendcloud_parcel(isset($shipment['parcel']) ? $shipment['parcel'] : array());
+    // The Returns API requires to_address.name; a sender address may be
+    // kept with its company only.
+    $name = ($text($sender, 'name') !== '') ? $text($sender, 'name') : $text($sender, 'company_name');
 
     $body = array(
         'from_address' => pg_label_sendcloud_recipient_address(isset($shipment['recipient']) ? $shipment['recipient'] : array()),
         'to_address'   => array_filter(array(
-            'name'                => mb_substr($text($sender, 'name'), 0, 75, 'UTF-8'),
+            'name'                => mb_substr($name, 0, 75, 'UTF-8'),
             'company_name'        => $text($sender, 'company_name'),
             'address_line_1'      => $text($sender, 'address_line_1'),
             'house_number'        => $text($sender, 'house_number'),
