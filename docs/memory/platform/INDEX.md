@@ -541,6 +541,7 @@
 - system-status-webhooks-tile.md: System Status Webhooks tile: which subscription counts as active (the dispatcher's own test, expiry included), the row labels, when the tile is red, amber, green or grey
 - theme-activation-page-styles.md: What turning a theme file on or off does to the pages' styles: preview_styles rows per theme and device type, written when it goes off (replaced or turned off alone), applied when it comes on
 - unsplash-access-key.md: The Unsplash access key: kept as the client_id of the connect_apps row "unsplash", typed on its page of Connections, read by pg_unsplash_key(); the constant UNSPLASH_ACCESS_KEY is no longer read [decision: here]
+- update-backup-resumable.md: The update backup step a unit at a time (#17145, issue #16345): 20 s calls, batch sizes, the state folder data/temp/update_backup_*, the screens' shared step runner and the failure reason they show
 - update-backup-rollback.md: Backup a software update or repair writes before replacing files (pre-update-*.zip) and the rollback on Repair Software: contents, hash record, effect on files and config.version
 - update-beta-builds.md: Beta builds of one version over the Kodpen API (PR #3755): data/update_build.json, when a same-version build is offered (#3204), the re-run after replace, backup/rollback and integrity ref [decision: decisions-made-product-5.md]
 - update-channel-sends-line.md: The line under Update channel that says what license and update checks send Kodpen: its wording, the true list it is written from, why it says what is not sent

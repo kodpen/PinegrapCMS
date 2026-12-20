@@ -383,6 +383,7 @@
 - design-template-library.md: Public Library template (pinegrap-library): branches as data, catalogue and events as collections, card, reservation, place and room requests, no shop, plb- look, tests.
 - design-template-likeness.md: The likeness test between design templates (TG1, TG7): the three profiles compared (home page, signature pages, both), the thresholds and why, the list of alike pairs, how a pair leaves it [decision: here]
 - design-template-look-wins.md: data-pg-look on <html> (site, canvas, preview); a design template's fonts only under [data-pg-look], no rounded-pill or rounded-0 on a btn; test and pending list [decision: here]
+- design-template-loop-text.md: The loop text test (TG8): inside a listing's loop a paragraph, heading, link or span of six words or more needs a text binding; the known list (12 entries, 6 templates) may only shrink
 - design-template-magazine-a11y.md: Magazine accessibility: ink focus rings on links, buttons, fields and the shelf, headings that never repeat, e-mail frames light in the dark theme, the core items left open.
 - design-template-magazine-issues.md: Magazine issues: office pick list with the stored default Online only, ?issue= contents, index of live Editor's letters, value links, plain names, launching one.
 - design-template-magazine-layout.md: Magazine look and shapes: pm- User Styles, fonts and serif body, color-mix() paper, rust accent, sticky pull quote, drop cap resets, vanishing bands, preview placeholders.
