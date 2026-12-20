@@ -25341,15 +25341,16 @@
             var asked = !!(parent && parent.mine) && this.answersRecording(parent);
 
             if (asked && message.file && (message.file.kind === 'audio')) {
-                var audio = node.querySelector('audio');
-                var playing = (audio && audio.play) ? audio.play() : null;
+                this.playAnswer(node);
+                return;
+            }
 
-                // A browser that allows no sound without a gesture refuses
-                // quietly; the player stays for a click.
-                if (playing && playing.catch) {
-                    playing.catch(function () {});
-                }
-
+            // The site makes the sound after the answer is written: a look
+            // that came in between drew the words alone. Where the channel's
+            // speech service is ready the words wait for the sound
+            // (heardAnswer()); none within the wait, they are read once.
+            if (asked && this.channel && this.channel.voice_speaks) {
+                this.awaitAnswerSound(message.id);
                 return;
             }
 
@@ -25357,6 +25358,75 @@
                 return;
             }
 
+            this.readAnswer(body);
+        },
+
+        // How long an answer to a recording waits for the sound the site
+        // makes before the browser reads its words, in milliseconds: the
+        // speech call and the next look at the channel.
+        answerSoundWait: 12000,
+
+        // The answer to the viewer's recording waits for its sound; at the
+        // end of the wait, still without one, its words are read (once,
+        // where it is still on the screen and in sight).
+        awaitAnswerSound: function (messageId) {
+            var self = this;
+
+            self.answerWaits = self.answerWaits || {};
+
+            if (self.answerWaits[messageId]) {
+                return;
+            }
+
+            self.answerWaits[messageId] = setTimeout(function () {
+                delete self.answerWaits[messageId];
+
+                var voice = window.PGWsVoice;
+                var node = self.center ? self.center.querySelector('[data-ws-message="' + messageId + '"]') : null;
+                var body = node ? node.querySelector('.ws-msg-body') : null;
+
+                if (!voice || document.hidden || !body || !voice.speakSupported()) {
+                    return;
+                }
+
+                self.readAnswer(body);
+            }, self.answerSoundWait);
+        },
+
+        // A message drawn again by a look (sync's changed list): an answer
+        // that waits for its sound plays it once it carries one.
+        heardAnswer: function (message) {
+            var waits = this.answerWaits || {};
+
+            if (!waits[message.id] || !message.file || (message.file.kind !== 'audio')) {
+                return;
+            }
+
+            clearTimeout(waits[message.id]);
+            delete waits[message.id];
+
+            var node = this.center ? this.center.querySelector('[data-ws-message="' + message.id + '"]') : null;
+
+            if (node && !document.hidden) {
+                this.playAnswer(node);
+            }
+        },
+
+        playAnswer: function (node) {
+            var audio = node.querySelector('audio');
+            var playing = (audio && audio.play) ? audio.play() : null;
+
+            // A browser that allows no sound without a gesture refuses
+            // quietly; the player stays for a click.
+            if (playing && playing.catch) {
+                playing.catch(function () {});
+            }
+        },
+
+        // The words of an answer read by this browser's voice; code blocks,
+        // buttons and change cards are left out.
+        readAnswer: function (body) {
+            var voice = window.PGWsVoice;
             var copy = body.cloneNode(true);
 
             copy.querySelectorAll('pre, button, audio, .ws-drafts, .visually-hidden').forEach(function (part) {
@@ -30141,6 +30211,7 @@
 
                     if (known && ((self.localAt || {})[message.id] || 0) < asked && (JSON.stringify(known) !== JSON.stringify(message))) {
                         self.replaceMessage(message, true);
+                        self.heardAnswer(message);
                         grew = true;
                     }
                 });
