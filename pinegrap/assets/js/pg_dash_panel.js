@@ -755,6 +755,13 @@
             var lockable = (share.lockable || []).indexOf(parseInt(select.value, 10)) !== -1;
             lock.disabled = !lockable;
             lock.checked = lockable && state(select.value).locked;
+            removable();
+        }
+
+        // Remove default rests for a role that has none: it would confirm
+        // a removal that removed nothing.
+        function removable() {
+            remove.disabled = !state(select.value).has_default;
         }
         refresh();
 
@@ -768,6 +775,9 @@
         });
 
         function send(control, body) {
+            // A button resting while its request runs drops the focus to
+            // the page; it is given back once the answer is in.
+            var had = document.activeElement === control;
             control.disabled = true;
             done.hidden = true;
             body.token = software_token;
@@ -795,6 +805,12 @@
                 }
             }).always(function () {
                 control.disabled = false;
+                removable();
+                // The default just removed leaves Remove resting: focus
+                // goes to Make default.
+                if (had && (!document.activeElement || (document.activeElement === document.body))) {
+                    (control.disabled ? make : control).focus();
+                }
             });
         }
 
