@@ -584,6 +584,21 @@ function pg_stock_notify_url($base_url, $detail_page, $address_name)
 }
 
 /**
+ * Runs $build in the site's source language and gives the request its own
+ * language back after. A notice is written for whoever asked, not for the
+ * request that brought the stock back (a staff save in the panel, another
+ * shopper's checkout on a translated page, the general job), so its words
+ * and its link never take that request's language.
+ *
+ * @param callable $build
+ * @return mixed what $build returns
+ */
+function pg_stock_notify_in_source_language(callable $build)
+{
+    return pg_tr_hold_language(function_exists('pg_tr_source_language') ? pg_tr_source_language() : '', $build);
+}
+
+/**
  * The notice: its subject (text) and HTML body.
  *
  * @param string $name the product's name as visitors read it
@@ -779,9 +794,15 @@ function pg_stock_notify_send_rows($product_id, array $product, $queued, $limit)
     }
 
     $name = ((string) $product['short_description'] !== '') ? (string) $product['short_description'] : (string) $product['name'];
-    $detail_page = function_exists('pg_sw_catalog_detail_page_name') ? (string) pg_sw_catalog_detail_page_name(0) : '';
-    $url = pg_stock_notify_url(URL_SCHEME . HOSTNAME_SETTING . PATH, $detail_page, $product['address_name']);
-    $mail = pg_stock_notify_mail($name, $url);
+
+    // The words and the link in the source language (the text message's
+    // link too), whatever language the announcing request speaks.
+    list($url, $mail) = pg_stock_notify_in_source_language(function () use ($name, $product) {
+        $detail_page = function_exists('pg_sw_catalog_detail_page_name') ? (string) pg_sw_catalog_detail_page_name(0) : '';
+        $url = pg_stock_notify_url(URL_SCHEME . HOSTNAME_SETTING . PATH, $detail_page, $product['address_name']);
+
+        return array($url, pg_stock_notify_mail($name, $url));
+    });
     $sms_on = pg_stock_notify_sms_sends();
     $provider = $sms_on ? pg_sms_provider() : '';
 
@@ -1516,8 +1537,14 @@ function pg_stock_notify_event_send($event_id, $date)
     // Shared places were asked for on no single date: the mail names the
     // event alone.
     $start = $shared ? false : strtotime((string) $event['start_date_and_time']);
-    $when = ($start !== false) ? (function_exists('get_absolute_time') ? get_absolute_time(array('timestamp' => $start, 'size' => 'long')) : date('Y-m-d H:i', $start)) : '';
-    $mail = pg_stock_notify_event_mail((string) $event['name'], (string) $when, URL_SCHEME . HOSTNAME_SETTING . PATH);
+
+    // The words and the date in the source language, whatever language the
+    // request that freed the place speaks.
+    $mail = pg_stock_notify_in_source_language(function () use ($start, $event) {
+        $when = ($start !== false) ? (function_exists('get_absolute_time') ? get_absolute_time(array('timestamp' => $start, 'size' => 'long')) : date('Y-m-d H:i', $start)) : '';
+
+        return pg_stock_notify_event_mail((string) $event['name'], (string) $when, URL_SCHEME . HOSTNAME_SETTING . PATH);
+    });
     $mailed = array();
     $sent = 0;
 

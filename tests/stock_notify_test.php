@@ -723,3 +723,42 @@ function test_stock_notify_withdraw_takes_the_number()
 	pg_assert_contains("\$_POST['phone']", substr((string) file_get_contents(PG_FUNCTIONS_DIR . '/stock_notify.php'), 0, (int) strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/stock_notify.php'), 'pg_stock_notify_withdraw_message(')), 'the endpoint hands the number to the withdraw');
 	pg_assert_contains('phone', pg_test_function_source('pg_stock_notify_withdraw'), 'the withdraw reads the rows of the number');
 }
+
+// The notices (the mail, the text's link, an event's waiting list mail) are
+// written in the site's source language, whatever language the request that
+// brought the stock back speaks, and the request gets its language back.
+function test_stock_notify_written_in_the_source_language()
+{
+	$source = pg_tr_source_language();
+	$other = ($source === 'tr') ? 'en' : 'tr';
+
+	$in_source = pg_tr_hold_language($source, function () {
+		return pg_stock_notify_mail('Lamp', 'https://example.com/shop/lamp');
+	});
+	$in_other = pg_tr_hold_language($other, function () {
+		return pg_stock_notify_mail('Lamp', 'https://example.com/shop/lamp');
+	});
+	pg_assert_true($in_source !== $in_other, 'the mail has words in both languages');
+
+	$sent = pg_tr_hold_language($other, function () {
+		return pg_stock_notify_in_source_language(function () {
+			return pg_stock_notify_mail('Lamp', 'https://example.com/shop/lamp');
+		});
+	});
+	pg_assert_same($in_source, $sent, 'a sender in another language writes the source language');
+
+	$after = pg_tr_hold_language($other, function () {
+		pg_stock_notify_in_source_language(function () {
+			return '';
+		});
+
+		return pg_tr_held_language();
+	});
+	pg_assert_same($other, $after, 'the request gets its language back');
+
+	$rows = pg_test_function_source('pg_stock_notify_send_rows');
+	pg_assert_true(strpos($rows, 'pg_stock_notify_in_source_language(') < strpos($rows, 'pg_stock_notify_mail('), 'the product notice and its link are built in the source language');
+
+	$event = pg_test_function_source('pg_stock_notify_event_send');
+	pg_assert_true(strpos($event, 'pg_stock_notify_in_source_language(') < strpos($event, 'pg_stock_notify_event_mail('), "the waiting list mail is built in the source language");
+}
