@@ -31,9 +31,11 @@ function get_affiliate_sign_up_form_screen_content($properties)
     //
     // Nobody is signed in while the search index is updated, or when a visitor
     // who has not signed in opens the page. There is then no user and no
-    // contact, so every field starts blank, as it always did.
-    $query = "SELECT user_id, user_email, user_contact FROM user WHERE user_username = ?";
-    $result = db_q($query, array((string) ($_SESSION['sessionusername'] ?? ''))) or output_error('Query failed.');
+    // contact, so every field starts blank, as it always did. The account is
+    // found by the session's user id: the session's username is a copy taken
+    // at sign-in that a rename in another browser leaves stale.
+    $query = "SELECT user_id, user_email, user_contact FROM user WHERE user_id = ?";
+    $result = db_q($query, array((string) pg_session_user_id($_SESSION))) or output_error('Query failed.');
     $row = mysqli_fetch_assoc($result);
 
     if (is_array($row) == false) {
