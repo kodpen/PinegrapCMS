@@ -219,3 +219,15 @@ function test_designer_home_js_fill_keeps_dollar_signs()
 
 	pg_assert_same(array('The design "Shop $& co" will be deleted.', 'No design matches “$\'x$$”.', '4 page(s)'), $res);
 }
+
+// A row chosen from the menu hands the focus back to the card, the chip or
+// the ⋯ button before it runs: the menu it was in is hidden, and the
+// keyboard would otherwise start again at the page's top.
+function test_designer_home_js_menu_row_returns_the_focus()
+{
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/designer_home.js');
+	$at = strpos($js, "menu.addEventListener('click'");
+	pg_assert_true($at !== false, 'the menu click handler is found');
+	$fn = substr($js, $at, 900);
+	pg_assert_true((bool) preg_match('/closeMenu\(true\);\s*run\(button\.dataset\.act, target\);/', $fn), 'the focus returns before the row runs');
+}

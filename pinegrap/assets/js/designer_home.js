@@ -443,7 +443,11 @@
 
         var target = current;
 
-        closeMenu(false);
+        // The focus goes back to the card, the chip or the ⋯ button before
+        // the row runs: a row that stays on the screen (View on site, Copy
+        // address) leaves the keyboard there, and a confirmation or the
+        // template dialog returns it there, never to the page's top.
+        closeMenu(true);
         run(button.dataset.act, target);
     });
 
