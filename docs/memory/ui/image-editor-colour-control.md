@@ -11,7 +11,7 @@ module: image_editor
 ## How does it behave?
 - A dot picks at once (`pick(color, false)`); the colour input picks live while it moves, one undo step, and once more on its change. The arrows move along the dots.
 - The code is typed with or without the hash, six or three digits (`M.hexParse()`, in the model's `PANEL` section); anything else puts the shown code back. The field shows `M.hexText()`: empty for none or a colour that is not a hex code. The field is named by the control's label for a screen reader: no label of its own.
-- `opts.custom: false` leaves the colour input out. The callers and their `pick` did not change.
+- The eyedropper is the last button of the palette row (`image-editor-eyedropper.md`). `opts.custom: false` leaves the colour input and it out. The callers and their `pick` did not change.
 
 ## Where does it sit?
 - `X.swatches(label, value, pick, opts)` in the core (`pg_image_editor.js`), rows hung on by `X.swatchRows`. In a body built of parts it is one of them; in a body not yet built of parts it sits like a section (`.pgie-pb:not(.pgie-parts) > .pgie-part`).
