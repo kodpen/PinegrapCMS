@@ -17,7 +17,7 @@ module: image_editor
 - remove, text, box (a text keeps its letters' box: only x, y, rot).
 - style: colour only on a text, a drawn shape or an icon; fill a text's background or a closed shape's colour, `none` takes it away; stroke on a drawn shape, a line's box refitted; radius on rect and bubble up to `maxRadius()`; a weight snaps to the editor's weights; opacity over 1 is a percent.
 - order (front, back, forward, backward), name, lock, size (the artboard's sides through `boardSide()`, layers left where they are), background (the artboard), scene (adds one after the open one and opens it).
-- The outline tells a drawn shape's fill as its colour, or `none` for an outline.
+- The outline tells a fill as its colour or `none`. Looks: `image-editor-assistant-looks.md`.
 
 ## What stands under the answer?
 - The work list's rows (`pgAssistantCards.steps()`): "Moved Title", "Set the background", a refused one with an x and "Not done: Logo is locked."; labels `assistDid*` and the reasons in `pg_image_editor_strings_assistant()`.

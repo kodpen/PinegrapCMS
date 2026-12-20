@@ -327,7 +327,8 @@
 
     // A row's words: what was done, or why not.
     var DID = { add: 'assistDidAdd', remove: 'assistDidRemove', text: 'assistDidText', box: 'assistDidBox', style: 'assistDidStyle', order: 'assistDidOrder',
-        name: 'assistDidName', lock: 'assistDidLock', unlock: 'assistDidUnlock', size: 'assistDidSize', background: 'assistDidBackground', scene: 'assistDidScene' };
+        name: 'assistDidName', lock: 'assistDidLock', unlock: 'assistDidUnlock', size: 'assistDidSize', background: 'assistDidBackground', scene: 'assistDidScene',
+        look: 'assistDidLook' };
     var WHY = { gone: 'assistGone', outside: 'assistOutside', locked: 'assistLocked', nottext: 'assistNotText', noboard: 'assistNoBoard', nofit: 'assistNoFit' };
 
     // A free photo's step: the picture's own fields the canvas's step does

@@ -20,6 +20,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+// The looks' fields and ranges (canvas_look_fields.php).
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_look_fields.php');
+
 /**
  * The guide's values. Pixel values are for the Card board (1200 x 675);
  * another board multiplies them by its scale (shorter side / 675), the
@@ -151,7 +154,27 @@ function ws_canvas_guide_text()
         . '- Grid and axes: horizontal gridlines only, ' . $m['grid'] . ' thick and solid (never dashed), in grid; the baseline ' . $m['baseline'] . ' thick in baseline; ' . $m['ticks_min'] . ' to ' . $m['ticks_max'] . ' round steps (0, 10K, 20K).' . "\n"
         . '- Values: label only what the story is about (the highlighted bar, the end of a line), never a number on every point. A legend from two series up; one series needs none, the title says what it is.' . "\n"
         . '- Numbers as the channel\'s language writes them, with the unit in the subtitle.' . "\n\n"
-        . 'Chart kinds: ' . implode(', ', $v['kinds']) . '. A bar chart compares amounts, a stacked bar the parts of each amount, a line or an area a change over time, a donut the parts of one whole, a figure tile one number with its change and a sparkline of its trend, a sparkline strip a trend in one row. Two measures of a different scale are two charts, never a second axis. When the numbers live in a Workspace table, add a data layer to the canvas (add with type data) instead of drawing them: it follows the table\'s rows.';
+        . 'Chart kinds: ' . implode(', ', $v['kinds']) . '. A bar chart compares amounts, a stacked bar the parts of each amount, a line or an area a change over time, a donut the parts of one whole, a figure tile one number with its change and a sparkline of its trend, a sparkline strip a trend in one row. Two measures of a different scale are two charts, never a second axis. When the numbers live in a Workspace table, add a data layer to the canvas (add with type data) instead of drawing them: it follows the table\'s rows.' . "\n\n"
+        . ws_canvas_guide_looks_text();
+}
+
+/**
+ * The guide's part on modern looks for posts, covers and stories: the
+ * fields and ranges, when each serves, and what a canvas the server must
+ * draw keeps away from. Pure but for reading the layouts' file.
+ *
+ * @return string
+ */
+function ws_canvas_guide_looks_text()
+{
+    return 'Looks, for a post, cover, story or slide (not a chart: a chart keeps the solid colours above).' . "\n"
+        . '- ' . ws_canvas_look_text() . "\n"
+        . '- The ground of a blank canvas: background with gradient (linear, radial, or {kind blobs, colors 3-5, seed 1+, soft 0-100}) and texture, as in a style.' . "\n"
+        . '- When each serves: one grainy gradient or blob ground (a gradient with texture grain, amount 20-40), one accent colour, big type (a headline a sixth to a quarter of the board\'s shorter side, weight 700 or 900). '
+        . 'Glass only over a busy ground (a photo, blobs, shapes): over a flat colour it shows nothing. A blend mode lays a shape or picture into the ground (multiply darkens, screen lightens, overlay and soft-light keep contrast). '
+        . 'A soft shadow lifts one card or picture, never every layer. Duotone ties a photo to the palette: its dark and light from the board\'s colours. Curved text for a badge or a stamp; hollow, echo or splice for one display word; marks to highlight a word or two of a headline. '
+        . 'A bento or collage layout groups pictures in frames; a device frame shows a screenshot in a phone, tablet, laptop, desktop screen or browser window.' . "\n"
+        . '- A canvas the server must draw (an agent\'s canvas nobody opens, a translated picture) keeps away from all of these: the server draws flat fills, plain text and pictures, and leaves any canvas with a gradient, glass, blend, texture, shadow, duotone, curve, text effect, mark, frame or device to a member\'s browser, so its picture waits until someone opens it.';
 }
 
 /**

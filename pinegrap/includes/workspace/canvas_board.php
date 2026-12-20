@@ -22,6 +22,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 // ws_canvas_key_number_any(), the twin of Number() the scene times read.
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_keys.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_look_fields.php');
 
 /**
  * The board sizes an agent names, as the New image dialog offers them
@@ -258,22 +259,49 @@ function ws_canvas_board_size($doc, $op)
 }
 
 /**
- * The document with the open scene's background: #rrggbb or transparent.
- * Pure.
+ * The document with the open scene's background: #rrggbb or transparent,
+ * and a ground's gradient (linear, radial or blobs) and texture, "none"
+ * taking either away; at least one. Pure.
  *
  * @param array $doc
  * @param array $op
- * @return array|string the document, or the refusal (background)
+ * @return array|string the document, or the refusal (background, look)
  */
 function ws_canvas_board_background($doc, $op)
 {
     $value = $op['background'] ?? null;
+    $looks = array();
 
-    if (!is_string($value) || !preg_match('/^(#[0-9a-fA-F]{6}|transparent)$/', $value)) {
+    // A ground's gradient (or blobs) and texture (canvas_look_fields.php).
+    foreach (array('gradient', 'texture') as $key) {
+        if (array_key_exists($key, $op)) {
+            $got = ws_canvas_look_value($key, $op[$key], true);
+
+            if (!$got['ok']) {
+                return 'look';
+            }
+
+            $looks[$key === 'gradient' ? 'grad' : 'texture'] = $got['value'];
+        }
+    }
+
+    if ((($value !== null) || !$looks) && (!is_string($value) || !preg_match('/^(#[0-9a-fA-F]{6}|transparent)$/', $value))) {
         return 'background';
     }
 
-    $doc['artboard']['background'] = strtolower($value);
+    // A flat colour drops the gradient, as the Canvas tool's colour does.
+    if ($value !== null) {
+        $doc['artboard']['background'] = strtolower($value);
+        unset($doc['artboard']['grad']);
+    }
+
+    foreach ($looks as $key => $look) {
+        unset($doc['artboard'][$key]);
+
+        if ($look !== null) {
+            $doc['artboard'][$key] = $look;
+        }
+    }
 
     return $doc;
 }

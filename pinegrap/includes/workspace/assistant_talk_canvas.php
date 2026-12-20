@@ -31,6 +31,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 // Free photos added by source and id (canvas_ai_photos.php).
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_photos.php');
 
+// The modern looks a layer and the ground may take (canvas_look_fields.php).
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_look_fields.php');
+
 // The most layers an outline names, the characters of a layer's text, and
 // the outline's size as the browser sends it, in bytes.
 if (!defined('WS_TALK_CANVAS_LAYERS')) {
@@ -381,18 +384,22 @@ function ws_talk_canvas_asked($request_id)
  */
 function ws_talk_canvas_op_fields()
 {
+    $looks = ws_canvas_look_keys();
+
     return array(
-        'add'        => array('type', 'text', 'shape', 'x', 'y', 'w', 'h', 'x2', 'y2', 'size', 'font', 'weight', 'color', 'fill', 'stroke', 'radius', 'align', 'name', 'svg', 'file_id', 'source', 'id'),
+        'add'        => array_merge(array('type', 'text', 'shape', 'x', 'y', 'w', 'h', 'x2', 'y2', 'size', 'font', 'weight', 'color', 'fill', 'stroke', 'radius', 'align', 'name', 'svg', 'file_id', 'source', 'id',
+            'device', 'tone', 'address', 'grid', 'gap', 'corners', 'margin'), $looks),
         'remove'     => array('layer'),
         'text'       => array('layer', 'text', 'color'),
         'box'        => array('layer', 'x', 'y', 'w', 'h', 'rot'),
-        'style'      => array('layer', 'font', 'size', 'weight', 'italic', 'align', 'color', 'fill', 'stroke', 'radius', 'opacity'),
+        'style'      => array_merge(array('layer', 'font', 'size', 'weight', 'italic', 'align', 'color', 'fill', 'stroke', 'radius', 'opacity'), $looks),
         'order'      => array('layer', 'to'),
         'name'       => array('layer', 'name'),
         'lock'       => array('layer', 'locked'),
         'size'       => array('w', 'h'),
-        'background' => array('color'),
+        'background' => array('color', 'gradient', 'texture'),
         'scene'      => array('name'),
+        'look'       => array('look'),
     );
 }
 
@@ -406,16 +413,40 @@ function ws_talk_canvas_op_fields()
  */
 function ws_talk_canvas_style_fields($kind)
 {
+    $looks = ws_canvas_look_kind_keys($kind);
+
     if ($kind === 'text') {
-        return array('font', 'size', 'weight', 'italic', 'align', 'color', 'fill', 'opacity');
+        return array_merge(array('font', 'size', 'weight', 'italic', 'align', 'color', 'fill', 'opacity'), $looks);
     }
 
     // The Draw tool's kinds (M.DRAW_KINDS) and the Pen tool's path.
     if (in_array($kind, array('rect', 'ellipse', 'triangle', 'polygon', 'star', 'bubble', 'arrow', 'line', 'pen', 'path'), true)) {
-        return in_array($kind, array('rect', 'bubble'), true) ? array('color', 'fill', 'stroke', 'radius', 'opacity') : array('color', 'fill', 'stroke', 'opacity');
+        return array_merge(in_array($kind, array('rect', 'bubble'), true) ? array('color', 'fill', 'stroke', 'radius', 'opacity') : array('color', 'fill', 'stroke', 'opacity'), $looks);
     }
 
-    return ($kind === 'glyph') ? array('color', 'opacity') : array('opacity');
+    return array_merge(($kind === 'glyph') ? array('color', 'opacity') : array('opacity'), $looks);
+}
+
+/**
+ * The kind of layer an add operation makes, for the looks it may carry.
+ * Pure.
+ *
+ * @param array $op
+ * @return string
+ */
+function ws_talk_canvas_add_kind($op)
+{
+    $type = $op['type'] ?? '';
+
+    if ($type === 'shape') {
+        $kinds = array('rectangle' => 'rect', 'ellipse' => 'ellipse', 'line' => 'line');
+
+        return $kinds[$op['shape'] ?? 'rectangle'] ?? 'rect';
+    }
+
+    $kinds = array('text' => 'text', 'svg' => 'svg', 'image' => 'image', 'photo' => 'image', 'device' => 'frame', 'layout' => 'frame');
+
+    return $kinds[$type] ?? '';
 }
 
 /**
@@ -430,11 +461,18 @@ function ws_talk_canvas_ops_text()
         . 'type shape with shape rectangle, ellipse or line, x, y, w, h, color (a shape with a color comes filled), fill (#rrggbb, or "none" for an outline only), stroke (the outline\'s width), radius (a rectangle\'s corners), name; a line takes x, y, x2, y2 for its two ends, color and stroke; '
         . 'type svg with svg (a whole <svg> element with the SVG namespace, cleaned as the canvas\'s Import cleans a file), x, y, w, name; '
         . 'type image with file_id (a picture of Files the person may add), x, y, w, name: its height follows the picture; '
-        . 'type photo with source (openverse or unsplash) and id, a free photo from the photo search, x, y, w, name: its height follows the photo, its credit and alt text are kept, at most ' . WS_CANVAS_AI_PHOTOS . ' photos an answer), '
+        . 'type photo with source (openverse or unsplash) and id, a free photo from the photo search, x, y, w, name: its height follows the photo, its credit and alt text are kept, at most ' . WS_CANVAS_AI_PHOTOS . ' photos an answer; '
+        . 'type device with device phone, tablet, laptop, desktop or browser, tone (dark, light or a colour), address (a browser\'s line), x, y, w, name: an empty device frame; '
+        . 'type layout with grid (' . implode(', ', ws_canvas_look_layout_ids()) . '), x, y, w, h (the whole board when left out), gap 0-100, corners 0-200, margin 0-200 (thousandths of the shorter side): a bento or collage group of empty photo frames; '
+        . 'an add also takes the looks of its kind), '
         . 'remove (layer), text (layer, text, color), box (layer, x, y, w, h, rot), '
-        . 'style (layer, font, size, weight, italic, align, color, fill, stroke, radius, opacity: only what the layer\'s kind shows; an svg or image layer takes opacity alone), '
+        . 'style (layer, font, size, weight, italic, align, color, fill, stroke, radius, opacity and the looks: only what the layer\'s kind shows), '
         . 'order (layer, to front|back|forward|backward), name (layer, name), lock (layer, locked), '
-        . 'size (w, h: the board\'s sides, ' . WS_TALK_CANVAS_SIDE_MIN . ' to ' . WS_TALK_CANVAS_SIDE_MAX . '; the layers stay where they are), background (color), scene (name: adds a scene). '
+        . 'size (w, h: the board\'s sides, ' . WS_TALK_CANVAS_SIDE_MIN . ' to ' . WS_TALK_CANVAS_SIDE_MAX . '; the layers stay where they are), '
+        . 'background (color, gradient: linear, radial or {kind blobs, colors 3-5, seed 1+, soft 0-100}, texture: the ground of a blank canvas), scene (name: adds a scene), '
+        . 'look (look ' . implode(', ', ws_talk_canvas_looks()) . ': the Canvas tool\'s ready look, the document\'s colours and fonts mapped to it). '
+        . ws_canvas_look_text() . ' '
+        . 'A modern piece: one grainy gradient or blob ground, one accent colour, big type; glass only over a busy ground. '
         . 'Colours as #rrggbb, numbers in the board\'s pixels. Name a layer by its id or name from the canvas block.';
 }
 
@@ -508,7 +546,13 @@ function ws_talk_canvas_ops_check($value, $asked, $file = null)
                 return $refuse('"' . $key . '" is not a field of ' . $name . '.');
             }
 
-            if (in_array($key, array('x', 'y', 'w', 'h', 'x2', 'y2', 'rot', 'size', 'weight', 'opacity', 'stroke', 'radius'), true)) {
+            // A look's value is checked with the layer's kind, below.
+            if (in_array($key, ws_canvas_look_keys(), true) || (($name === 'background') && ($key !== 'color'))) {
+                $clean[$key] = $value;
+                continue;
+            }
+
+            if (in_array($key, array('x', 'y', 'w', 'h', 'x2', 'y2', 'rot', 'size', 'weight', 'opacity', 'stroke', 'radius', 'gap', 'corners', 'margin'), true)) {
                 if ((!is_int($value) && !is_float($value)) || (abs((float) $value) > 100000)) {
                     return $refuse('"' . $key . '" must be a number.');
                 }
@@ -538,7 +582,7 @@ function ws_talk_canvas_ops_check($value, $asked, $file = null)
                 }
             } elseif (in_array($key, array('source', 'id'), true)) {
                 // A photo's source and id: checked with its type.
-            } elseif (!is_string($value) || (mb_strlen($value) > (($key === 'text') ? 2000 : 80))) {
+            } elseif (!is_string($value) || (mb_strlen($value) > (($key === 'text') ? 2000 : (($key === 'address') ? 120 : 80)))) {
                 return $refuse('"' . $key . '" must be a short text.');
             }
 
@@ -557,12 +601,39 @@ function ws_talk_canvas_ops_check($value, $asked, $file = null)
             }
         }
 
+        if ($name === 'background') {
+            $why = ws_talk_canvas_ground_check($clean);
+
+            if (is_string($why)) {
+                return $refuse($why);
+            }
+
+            $clean = $why;
+        }
+
+        if (($name === 'look') && !in_array($clean['look'] ?? '', ws_talk_canvas_looks(), true)) {
+            return $refuse('look takes look ' . implode(', ', ws_talk_canvas_looks()) . '.');
+        }
+
         if ($name === 'add') {
             $type = $clean['type'] ?? '';
             $why = ws_talk_canvas_add_fault($clean);
 
             if ($why !== '') {
                 return $refuse($why);
+            }
+
+            $looks = ws_canvas_look_fields($clean, ws_talk_canvas_add_kind($clean));
+
+            if (!$looks['ok']) {
+                return $refuse($looks['error']);
+            }
+
+            $clean = array_merge($clean, $looks['looks']);
+
+            // A layout's cells come from the Layouts chip's file.
+            if ($type === 'layout') {
+                $clean['cells'] = ws_canvas_look_layout($clean['grid'])['cells'];
             }
 
             if ($type === 'svg') {
@@ -626,6 +697,16 @@ function ws_talk_canvas_ops_check($value, $asked, $file = null)
             }
         }
 
+        if ($name === 'style') {
+            $looks = ws_canvas_look_fields($clean, $kind);
+
+            if (!$looks['ok']) {
+                return $refuse($looks['error']);
+            }
+
+            $clean = array_merge($clean, $looks['looks']);
+        }
+
         $out[] = $clean;
     }
 
@@ -644,8 +725,36 @@ function ws_talk_canvas_add_fault($op)
     $type = $op['type'] ?? '';
     $shape = $op['shape'] ?? '';
 
-    if (!in_array($type, array('text', 'shape', 'svg', 'image', 'photo'), true)) {
-        return 'add takes type text, shape, svg, image or photo.';
+    if (!in_array($type, array('text', 'shape', 'svg', 'image', 'photo', 'device', 'layout'), true)) {
+        return 'add takes type text, shape, svg, image, photo, device or layout.';
+    }
+
+    if (($type === 'device') && !in_array($op['device'] ?? '', array('phone', 'tablet', 'laptop', 'desktop', 'browser'), true)) {
+        return 'type device takes device phone, tablet, laptop, desktop or browser.';
+    }
+
+    if (isset($op['tone']) && (($type !== 'device') || !preg_match('/^(dark|light|#[0-9a-fA-F]{6})$/', $op['tone']))) {
+        return 'tone is a device\'s: dark, light or a colour as #rrggbb.';
+    }
+
+    if (isset($op['address']) && (($op['device'] ?? '') !== 'browser')) {
+        return 'address is a browser window\'s line.';
+    }
+
+    if (($type === 'layout') && (ws_canvas_look_layout($op['grid'] ?? null) === null)) {
+        return 'type layout takes grid, one of ' . implode(', ', ws_canvas_look_layout_ids()) . '.';
+    }
+
+    foreach (array('device' => 'device', 'grid' => 'layout', 'gap' => 'layout', 'corners' => 'layout', 'margin' => 'layout') as $key => $owner) {
+        if (isset($op[$key]) && ($type !== $owner)) {
+            return $key . ' is a ' . $owner . '\'s: use type ' . $owner . '.';
+        }
+    }
+
+    foreach (array('gap' => 100, 'corners' => 200, 'margin' => 200) as $key => $max) {
+        if (isset($op[$key]) && (($op[$key] < 0) || ($op[$key] > $max))) {
+            return $key . ' is 0 to ' . $max . ', in thousandths of the board\'s shorter side.';
+        }
     }
 
     if ($type === 'photo') {
@@ -683,6 +792,45 @@ function ws_talk_canvas_add_fault($op)
     }
 
     return '';
+}
+
+/**
+ * The ready looks a look operation applies (the Canvas tool's Looks part,
+ * M.LOOKS_READY). Pure.
+ *
+ * @return string[]
+ */
+function ws_talk_canvas_looks()
+{
+    return array('sunset', 'ocean', 'forest', 'night', 'pastel', 'mono');
+}
+
+/**
+ * A background operation's fields checked: a colour, a ground gradient
+ * (linear, radial or blobs) and a texture, at least one. Pure.
+ *
+ * @param array $op its fields' names already checked
+ * @return array|string the operation with its values made sound, or why not
+ */
+function ws_talk_canvas_ground_check($op)
+{
+    if (!isset($op['color']) && !array_key_exists('gradient', $op) && !array_key_exists('texture', $op)) {
+        return 'background takes color, gradient or texture.';
+    }
+
+    foreach (array('gradient', 'texture') as $key) {
+        if (array_key_exists($key, $op)) {
+            $got = ws_canvas_look_value($key, $op[$key], true);
+
+            if (!$got['ok']) {
+                return $got['error'];
+            }
+
+            $op[$key] = $got['value'];
+        }
+    }
+
+    return $op;
 }
 
 /**
