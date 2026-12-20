@@ -158,6 +158,19 @@ function pg_dashboard_v2_figure($key, $user)
 }
 
 /**
+ * A tile's number as drawn: "–" for a figure with nothing to count yet
+ * (the Average SEO score before any page is scored), as the SEO health card
+ * draws it. Pure.
+ *
+ * @param int|null $value pg_dashboard_v2_figure()'s value
+ * @return string
+ */
+function pg_dashboard_v2_tile_value($value)
+{
+    return ($value === null) ? '–' : pg_format_number((int) $value, 0);
+}
+
+/**
  * A figure's list address: the Orders today tile opens the orders of today
  * (pg_dashboard_v2_counted_list_url()); the other figures keep the address
  * of their list. Pure.
@@ -249,7 +262,8 @@ function pg_dashboard_v2_figure_compare($today, $yesterday)
  *
  * @param string $key
  * @param array  $raw
- * @return array|null value, note, tone; null for an unknown key
+ * @return array|null value (null: nothing to count yet), note, tone; null
+ *                    for an unknown key
  */
 function pg_dashboard_v2_figure_shape($key, $raw)
 {
@@ -283,6 +297,11 @@ function pg_dashboard_v2_figure_shape($key, $raw)
             return $out($n('pending'), $note, 'warn');
 
         case 'seo':
+            // No page or record scored yet: no figure, the SEO health card's
+            // wording instead of an average of 0.
+            if (!isset($raw['average'])) {
+                return array('value' => null, 'note' => lang('No page is scored yet'), 'tone' => 'plain');
+            }
             $critical = $n('critical');
             $note = ($critical > 0)
                 ? lang(array('string' => '{var:1} page{suffix:1} critical', 'vars' => pg_format_number($critical, 0), 'suffix' => array(($critical === 1) ? '' : 's')))
@@ -434,10 +453,11 @@ function pg_dashboard_v2_figure_raw($key, $user)
             return array('today' => (int) ($row['today'] ?? 0), 'yesterday' => (int) ($row['yesterday'] ?? 0));
 
         case 'seo':
-            // Only current analyses: a page changed since it was scored is not
-            // counted, as the pages list's own filter does.
-            $row = db_item("SELECT ROUND(AVG(seo_score)) AS average, SUM(CASE WHEN seo_score < 30 THEN 1 ELSE 0 END) AS critical FROM page WHERE seo_analysis_current = 1");
-            return array('average' => (int) ($row['average'] ?? 0), 'critical' => (int) ($row['critical'] ?? 0));
+            // The SEO health card's pages and records, so tile and card
+            // agree; average is null while nothing is scored.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/seo_record.php');
+            $site = pg_seo_site_score();
+            return array('average' => $site['score']['average'], 'critical' => $site['score']['critical']);
 
         case 'a11y':
             // The pages the report covers now, as the report counts.

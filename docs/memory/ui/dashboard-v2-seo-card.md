@@ -13,7 +13,8 @@ module: seo
 
 ## What does it read?
 - `pg_seo_pages_summary_rows()` (`includes/fn/seo.php`): the read `view_pages.php` did inline, made shared; the Pages screen now calls `pg_seo_pages_summary(pg_seo_pages_summary_rows())`, so both count alike. Archived folders and the Recycle Bin out, `public` per folder; it also reads `seo_score`, which the summary ignores.
-- Counts: `pg_seo_pages_summary()`. Average: `pg_seo_pages_average()`, the rounded mean of `seo_score` over the scored pages (`seo_checked_at` > 0 and not marked stale) and the scored public records (`pg_seo_record_summary()`, `visitors/seo-record-screens.md`), with how many that is.
+- Pages, records and average come from `pg_seo_site_score()` (`includes/fn/seo_record.php`), which the greeting's Average SEO score tile reads too, so both show one number (#17121, `dashboard-v2-seo-tile.md`).
+- Counts: `pg_seo_pages_summary()`. Average: `pg_seo_pages_average()`, the rounded mean of `seo_score` over the scored pages (`seo_checked_at` > 0 and not marked stale) and the scored public records (`pg_seo_record_summary()`, `visitors/seo-record-screens.md`), with how many that is and how many score under 30 (`critical`, used by the tile).
 
 ## What does it show?
 - Figure: the average, "average score of N pages" ("N pages and records" while a record is scored); none scored: "–" and "No page is scored yet". Under it a bar as long as the score (`--pgd-chart-1` on `--pgd-track`, the drawing's `d-hb`), `role="img"` named "Average SEO score: N of 100".
@@ -25,4 +26,4 @@ module: seo
 ## Tests?
 - `tests/dashboard_v2_seo_forms_cards_test.php`; the shared read in `tests/seo_pages_summary_test.php`.
 
-Related: docs/memory/ui/dashboard-v2-forms-card.md, docs/memory/visitors/sitemap-listed-pages.md, docs/memory/ui/pages-list-bulk-edit-fixes.md
+Related: docs/memory/ui/dashboard-v2-seo-tile.md, docs/memory/ui/dashboard-v2-forms-card.md, docs/memory/visitors/sitemap-listed-pages.md, docs/memory/ui/pages-list-bulk-edit-fixes.md

@@ -6794,19 +6794,29 @@ function pg_seo_pages_summary_rows()
     return (array) $rows;
 }
 
+// A scored page or record under this score counts as critical on the
+// dashboard's Average SEO score tile.
+if (!defined('PG_SEO_CRITICAL_SCORE')) {
+    define('PG_SEO_CRITICAL_SCORE', 30);
+}
+
 /**
  * The average SEO score of the scored pages among $rows: the ones the "SEO
  * Score Not Calculated" filter does not list (scored, and not marked stale
  * by a change since). Pure.
  *
- * @param array $rows pg_seo_pages_summary_rows()
+ * Scored rows under PG_SEO_CRITICAL_SCORE are counted as critical.
+ *
+ * @param array $rows pg_seo_pages_summary_rows(), with scored record rows
  * @return array array('average' => rounded score or null when none is scored,
- *               'scored' => how many pages it averages)
+ *               'scored' => how many pages it averages,
+ *               'critical' => how many of them score under 30)
  */
 function pg_seo_pages_average($rows)
 {
     $sum = 0;
     $scored = 0;
+    $critical = 0;
 
     foreach ((array) $rows as $row) {
         if (((int) ($row['seo_checked_at'] ?? 0) == 0)
@@ -6814,11 +6824,16 @@ function pg_seo_pages_average($rows)
             continue;
         }
 
-        $sum += (int) ($row['seo_score'] ?? 0);
+        $score = (int) ($row['seo_score'] ?? 0);
+        $sum += $score;
         $scored++;
+
+        if ($score < PG_SEO_CRITICAL_SCORE) {
+            $critical++;
+        }
     }
 
-    return array('average' => ($scored > 0) ? (int) round($sum / $scored) : null, 'scored' => $scored);
+    return array('average' => ($scored > 0) ? (int) round($sum / $scored) : null, 'scored' => $scored, 'critical' => $critical);
 }
 
 /**

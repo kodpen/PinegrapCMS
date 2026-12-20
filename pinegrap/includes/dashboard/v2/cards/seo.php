@@ -81,13 +81,15 @@ function pg_dashboard_v2_card_seo($user, $period, $compare)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/seo_record.php');
 
-    $pages = pg_seo_pages_summary_rows();
-    $summary = pg_seo_pages_summary($pages);
     // Public records (blog posts, collection records) are scored as pages
-    // of their own and count in the average beside them.
-    $records = pg_seo_record_summary();
+    // of their own and count in the average beside them; the greeting's
+    // Average SEO score tile reads the same function.
+    $site = pg_seo_site_score();
+    $pages = $site['pages'];
+    $records = $site['records'];
+    $summary = pg_seo_pages_summary($pages);
     $page_average = pg_seo_pages_average($pages);
-    $average = pg_seo_pages_average(array_merge($pages, $records['rows']));
+    $average = $site['score'];
     $base = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/';
     $rows = array();
 

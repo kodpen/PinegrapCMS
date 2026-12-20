@@ -225,7 +225,7 @@ function pg_dashboard_v2_greeting($user)
                 $figure = pg_dashboard_v2_figure($key, $user);
                 $output .= '<li><a class="pg-dash-tile" data-figure="' . h($key) . '" href="' . h($figure['url']) . '">'
                     . '<span class="pg-dash-tile-label">' . h($figure['label']) . '</span>'
-                    . '<span class="pg-dash-tile-value">' . h(pg_format_number($figure['value'], 0)) . '</span>'
+                    . '<span class="pg-dash-tile-value">' . h(pg_dashboard_v2_tile_value($figure['value'])) . '</span>'
                     . (($figure['note'] !== '') ? '<span class="pg-dash-tile-note" data-tone="' . h($figure['tone']) . '">' . h($figure['note']) . '</span>' : '')
                     . '</a></li>';
             }

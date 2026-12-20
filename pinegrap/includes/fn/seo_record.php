@@ -863,6 +863,28 @@ function pg_seo_record_summary()
 }
 
 /**
+ * The site's SEO score as the dashboard shows it: the pages the Pages
+ * screen's SEO summary reads (pg_seo_pages_summary_rows(): archived folders
+ * and the Recycle Bin out) and the scored public records, averaged by
+ * pg_seo_pages_average(). The SEO health card and the greeting's Average SEO
+ * score tile both read it, so their figures agree.
+ *
+ * @return array 'pages' => the page rows, 'records' => pg_seo_record_summary(),
+ *               'score' => pg_seo_pages_average() over pages and records
+ */
+function pg_seo_site_score()
+{
+    $pages = pg_seo_pages_summary_rows();
+    $records = pg_seo_record_summary();
+
+    return array(
+        'pages'   => $pages,
+        'records' => $records,
+        'score'   => pg_seo_pages_average(array_merge($pages, $records['rows'])),
+    );
+}
+
+/**
  * What Analyze HTML does with a record: audit it when the site map lists it,
  * else clear its stored audit, as the next pass's clean-up would
  * (pg_seo_record_clean()); a record made private after its audit would
