@@ -1326,6 +1326,7 @@
     "{var:1} document(s) {var:2}; {var:3} skipped because the action does not apply to them.": "{var:1} belge {var:2}; {var:3} belge işlem uygulanmadığı için atlandı.",
     "{var:1} documents": "{var:1} belge",
     "{var:1} does not carry the option this category uses to tell the variants apart.": "{var:1}, bu kategorinin varyantları ayırt etmek için kullandığı seçeneği taşımıyor.",
+    "{var:1} does not collect cash on delivery. This package will be delivered without collecting {var:2}.": "{var:1} kapıda ödeme tahsil etmez. Bu paket {var:2} tahsil edilmeden teslim edilecek.",
     "{var:1} does not exist, skipped": "{var:1} yok, atlandı",
     "{var:1} does not exist, so it cannot be changed": "{var:1} yok, bu yüzden değiştirilemez",
     "{var:1} does not hand over incoming invoices through this screen yet.": "{var:1} gelen faturaları henüz bu ekrana vermiyor.",

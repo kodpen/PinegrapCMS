@@ -2341,7 +2341,8 @@ function api_order_label_refusal($result) {
 		'label_exists'  => array(409, 'label_exists'),
 		'busy'          => array(409, 'label_busy'),
 		'no_driver'     => array(409, 'no_label_service'),
-		'not_packed'    => array(409, 'pack_not_checked')
+		'not_packed'    => array(409, 'pack_not_checked'),
+		'cod_not_collected' => array(409, 'cod_not_collected')
 	);
 
 	if (isset($map[$code])) {
@@ -2411,8 +2412,11 @@ function api_orders_label_create($params) {
 	}
 
 	$return = !empty($params['is_return']);
+	// A cash-on-delivery order whose label service does not collect is
+	// created only with this confirmation; never for a return label.
+	$confirmed = !$return && !empty($params['confirm_no_collection']);
 
-	$check = pg_shipment_label_create_check($ship_to_id, $return);
+	$check = pg_shipment_label_create_check($ship_to_id, $return, '', $confirmed);
 
 	if (!$check['ok']) {
 
@@ -2431,7 +2435,7 @@ function api_orders_label_create($params) {
 
 	$app = api_current_app();
 
-	$result = pg_shipment_label_create($ship_to_id, (int)$app['owner']['id'], $return);
+	$result = pg_shipment_label_create($ship_to_id, (int)$app['owner']['id'], $return, '', $confirmed);
 
 	if (!$result['ok']) {
 
