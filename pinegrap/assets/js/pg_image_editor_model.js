@@ -7279,7 +7279,9 @@
     // (one warped layer), s.svg (one imported SVG), s.count (the layers),
     // s.imports (the Import button is there) and s.site (Import from the
     // site), s.canvas (the Canvas tool is offered), s.attach (the targets
-    // one free layer may attach to) and s.attached (it is attached).
+    // one free layer may attach to) and s.attached (it is attached),
+    // s.styleCopy (a selected layer has a look, styleOf()) and s.stylePaste
+    // (a look is copied and a selected layer may take it).
     // On a clip's row of the tracks s.clipRow { sound } adds Split clip and,
     // with a sound track, Detach sound before the stage's items.
     // On a rail item: s.modes, its tools, and s.tool; one mode has no menu.
@@ -7337,6 +7339,13 @@
             item('cut', !s.free);
             item('copyLayers');
             item('paste', !s.clip);
+
+            // A layer with a look: its style copied and laid on others.
+            if (s.styleCopy || s.stylePaste) {
+                item('copyStyle', !s.styleCopy);
+                item('pasteStyle', !s.stylePaste);
+            }
+
             acts.forEach(function (a) { item(a.name, a.off); });
             sep();
 
@@ -18758,6 +18767,254 @@
         lookFromSite: lookFromSite, lookColors: lookColors, lookMap: lookMap, lookApply: lookApply
     };
 
+    // ---- style: copy and paste a layer's look (pg_image_editor_style.js) ----
+
+    // Two families of layers share a look: drawn layers, paths and elements
+    // (shape), and texts (text). Each family's own fields, then the ones
+    // both carry; a style passes only the shared ones across.
+    var STYLE_SHAPE = ['color', 'stroke', 'ink', 'fill', 'grad', 'glass', 'dash', 'radius'];
+    var STYLE_TEXT = ['font', 'size', 'weight', 'italic', 'spacing', 'lineHeight', 'color', 'grad', 'hollow', 'outline', 'echo', 'splice'];
+    var STYLE_SHARED = ['color', 'grad', 'shadow', 'blend', 'texture', 'opacity'];
+
+    function styleRound(n) {
+        return Math.round(n * 1e6) / 1e6;
+    }
+
+    // An element placed from the Elements set: one path whose paint the
+    // markup holds.
+    function styleElement(l) {
+        return !!l && (l.type === 'svg') && !!l.element && !!elementPaint(l.markup);
+    }
+
+    // The family of l: 'shape', 'text' or null (a picture, a sticker, an
+    // icon, a frame, a video: they give and take no style).
+    function styleFamily(l) {
+        if (!l || (typeof l !== 'object')) {
+            return null;
+        }
+
+        if (l.type === 'text') {
+            return 'text';
+        }
+
+        return ((DRAW_KINDS.indexOf(l.type) >= 0) || (l.type === 'path') || styleElement(l)) ? 'shape' : null;
+    }
+
+    // A shadow scaled by k (a text's em to px and back).
+    function styleShadow(s, k) {
+        var n = shadowNorm(s);
+
+        return n ? { color: n.color, blur: styleRound(n.blur * k), dx: styleRound(n.dx * k), dy: styleRound(n.dy * k) } : null;
+    }
+
+    // The look of layer l, never its text, its box or a picture: null for a
+    // layer without one. { family, ... } with every field of its family; a
+    // field it lacks is null (none). The shadow is kept in px, a text's em
+    // times its size, so it passes between the families.
+    function styleOf(l) {
+        var family = styleFamily(l), out, size, paint;
+
+        if (!family) {
+            return null;
+        }
+
+        out = { family: family, shadow: null, blend: blendOf(l) || null, texture: textureNorm(l.texture) ? clone(l.texture) : null,
+            opacity: (l.opacity === undefined) ? 1 : clamp(Number(l.opacity) || 0, 0, 1) };
+
+        if (family === 'text') {
+            size = Math.max(0.5, Number(l.size) || 1);
+            out.shadow = styleShadow(l.shadow, size);
+            STYLE_TEXT.forEach(function (k) {
+                out[k] = (l[k] === undefined) ? null : clone(l[k]);
+            });
+            out.grad = gradNorm(l.grad) ? clone(l.grad) : null;
+            out.hollow = (l.hollow === true) || null;
+
+            return out;
+        }
+
+        out.shadow = styleShadow(l.shadow, 1);
+
+        if (styleElement(l)) {
+            paint = elementPaint(l.markup);
+            out.color = paint.color;
+            out.element = true;
+
+            return out;
+        }
+
+        STYLE_SHAPE.forEach(function (k) {
+            out[k] = (l[k] === undefined) ? null : clone(l[k]);
+        });
+        out.grad = ((l.fill === 'gradient') && gradNorm(l.grad)) ? clone(l.grad) : null;
+        out.glass = ((l.fill === 'glass') && l.glass) ? clone(l.glass) : null;
+        // Only a closed shape or path carries a fill; a line's is no word on
+        // the target's.
+        out.fill = isClosed(l) ? (l.fill || 'none') : undefined;
+        out.radius = (['rect', 'bubble'].indexOf(l.type) >= 0) ? (Number(l.radius) || 0) : undefined;
+        out.ink = (l.type === 'path') ? (l.ink || null) : undefined;
+
+        return out;
+    }
+
+    function styleSet(l, k, v) {
+        if ((v === null) || (v === undefined) || (v === false)) {
+            delete l[k];
+        } else {
+            l[k] = clone(v);
+        }
+    }
+
+    // A line's box again from its ends after its stroke changed: as thick
+    // as the stroke and its head (the Draw tool's refit).
+    function styleRefitLine(l) {
+        var ends = lineEnds(l), b = lineBox(ends[0], ends[1], false, { kind: l.type, stroke: l.stroke, head: l.head });
+
+        l.x = b.x;
+        l.y = b.y;
+        l.w = b.w;
+        l.h = b.h;
+        l.rot = b.rot;
+        delete l.mirror;
+    }
+
+    // A copy of layer l with style laid on: its family's fields when the
+    // families match, else only the shared ones (colour, gradient, shadow,
+    // blend, texture, opacity). The text, the box and a picture stay; a
+    // field the target's kind cannot take is left as it is.
+    function styleOnto(l, style) {
+        var out = clone(l), family = styleFamily(l), same, size, closed, grad;
+
+        if (!family || !style || (typeof style !== 'object') || ((style.family !== 'shape') && (style.family !== 'text'))) {
+            return out;
+        }
+
+        same = (style.family === family);
+        grad = style.grad && gradNorm(style.grad) ? style.grad : null;
+
+        styleSet(out, 'blend', (BLEND_MODES.indexOf(style.blend) >= 0) ? style.blend : null);
+        styleSet(out, 'texture', textureNorm(style.texture) ? style.texture : null);
+        out.opacity = clamp((style.opacity === undefined || style.opacity === null) ? 1 : Number(style.opacity) || 0, 0, 1);
+
+        if (family === 'text') {
+            size = Math.max(0.5, Number(same && style.size ? style.size : out.size) || 1);
+
+            if (same) {
+                ['font', 'size', 'weight', 'italic', 'spacing', 'lineHeight', 'outline', 'echo', 'splice'].forEach(function (k) {
+                    if (style[k] !== undefined) {
+                        styleSet(out, k, style[k]);
+                    }
+                });
+            }
+
+            if (style.color) {
+                out.color = style.color;
+            }
+
+            // One fill: the style's gradient, its hollow, else its colour.
+            delete out.pic;
+            styleSet(out, 'grad', grad);
+            styleSet(out, 'hollow', same && (style.hollow === true) && !grad);
+            out.shadow = styleShadow(style.shadow, 1 / size);
+
+            if (out.shadow) {
+                // An echo or a splice is one effect with the shadow: the
+                // shadow passed across takes their place.
+                if (!same) {
+                    delete out.echo;
+                    delete out.splice;
+                }
+            } else {
+                delete out.shadow;
+            }
+
+            return out;
+        }
+
+        styleSet(out, 'shadow', styleShadow(style.shadow, 1));
+
+        if (styleElement(out)) {
+            if (style.color) {
+                out.markup = elementRepaint(out.markup, style.color);
+            }
+
+            return out;
+        }
+
+        closed = isClosed(out);
+
+        if (style.color) {
+            out.color = style.color;
+        }
+
+        if (!same || style.element) {
+            // Across the families (or from an element), a gradient is the
+            // shared fill: a text's gradient fills a closed shape, and a
+            // plain colour takes a gradient's place.
+            if (grad && closed) {
+                out.fill = 'gradient';
+                out.grad = clone(grad);
+                delete out.glass;
+            } else if (out.fill === 'gradient') {
+                out.fill = 'solid';
+                delete out.grad;
+            }
+
+            return out;
+        }
+
+        if (typeof style.stroke === 'number') {
+            out.stroke = style.stroke;
+
+            if (LINE_KINDS.indexOf(out.type) >= 0) {
+                styleRefitLine(out);
+            }
+        }
+
+        styleSet(out, 'dash', (style.dash && (style.dash !== 'solid')) ? style.dash : null);
+
+        if ((out.type === 'path') && (style.ink !== undefined)) {
+            styleSet(out, 'ink', style.ink);
+        }
+
+        if (closed && (typeof style.fill === 'string')) {
+            out.fill = style.fill;
+            delete out.grad;
+            delete out.glass;
+
+            if (style.fill === 'gradient') {
+                if (grad) {
+                    out.grad = clone(grad);
+                } else {
+                    out.fill = 'solid';
+                }
+            } else if (style.fill === 'glass') {
+                if ((GLASS_KINDS.indexOf(out.type) >= 0) && style.glass) {
+                    out.glass = clone(style.glass);
+                } else {
+                    out.fill = 'solid';
+                }
+            }
+        }
+
+        if ((typeof style.radius === 'number') && (['rect', 'bubble'].indexOf(out.type) >= 0)) {
+            out.radius = Math.round(clamp(style.radius, 0, maxRadius(out)) * 100) / 100;
+        }
+
+        return out;
+    }
+
+    // The eyedropper's colour: a pixel's red, green and blue as #rrggbb.
+    function styleHex(r, g, b) {
+        return '#' + [r, g, b].map(function (n) {
+            var v = clamp(Math.round(Number(n) || 0), 0, 255);
+
+            return (v < 16 ? '0' : '') + v.toString(16);
+        }).join('');
+    }
+
+    var STYLE = { STYLE_SHARED: STYLE_SHARED, styleFamily: styleFamily, styleOf: styleOf, styleOnto: styleOnto, styleHex: styleHex };
+
     var api = {
         mul: mul, inv: inv, apply: apply, translate: translate, scale: scale, rotate: rotate, clamp: clamp,
         flipRot: flipRot, coverScale: coverScale, fitZoom: fitZoom, centred: centred, fitView: fitView, zoomAt: zoomAt,
@@ -18776,7 +19033,7 @@
 
     // A name taken twice would hide a function: the model refuses to load,
     // so the tests stop it.
-    [DRAW, TEXT, STICKER, REDACT, VERSIONS, ARTBOARD, EXPORT, VECTOR, SVG, MOTION, KEYS, RECORD, FOLLOW, TRACKS, RENDER, ANIMSAVE, SVGMOTION, ACCESS, GFONTS, GLYPH, WARP, PUPPET, SCENES, PRESENT, OUTLINE, BUILDER, SELECTION, ACTIONS, MENU, VIDEO, SOUND, CLIP, MIX, UPLOAD, PHONE, GROUP, BLEND, CLIPMASK, ATTACH, DATA, SEND, SITECOLORS, TEXTSTYLES, ELEMENTS, TABLER, STARTS, RESIZE, FRAMES, UNSPLASH, OPENVERSE, ASSIST, PANEL, FILL, TEXTURE, SHADOW, GLASS, LOOKS].forEach(function (part) {
+    [DRAW, TEXT, STICKER, REDACT, VERSIONS, ARTBOARD, EXPORT, VECTOR, SVG, MOTION, KEYS, RECORD, FOLLOW, TRACKS, RENDER, ANIMSAVE, SVGMOTION, ACCESS, GFONTS, GLYPH, WARP, PUPPET, SCENES, PRESENT, OUTLINE, BUILDER, SELECTION, ACTIONS, MENU, VIDEO, SOUND, CLIP, MIX, UPLOAD, PHONE, GROUP, BLEND, CLIPMASK, ATTACH, DATA, SEND, SITECOLORS, TEXTSTYLES, ELEMENTS, TABLER, STARTS, RESIZE, FRAMES, UNSPLASH, OPENVERSE, ASSIST, PANEL, FILL, TEXTURE, SHADOW, GLASS, LOOKS, STYLE].forEach(function (part) {
         Object.keys(part).forEach(function (name) {
             if (api.hasOwnProperty(name)) {
                 throw new Error('PgImageEditorModel: ' + name + ' is named twice');

@@ -31,7 +31,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 function pg_image_editor_parts()
 {
-    return array('core', 'crop', 'adjust', 'layers', 'draw', 'fill', 'text', 'sticker', 'redact', 'area', 'versions', 'artboard', 'texture', 'glass', 'langview', 'export', 'vector', 'svg', 'motion', 'tracks', 'sound', 'keyframes', 'render', 'scenes', 'present', 'access', 'record', 'follow', 'fonts', 'textstyles', 'glyph', 'elements', 'tabler', 'starts', 'resize', 'looks', 'frames', 'unsplash', 'openverse', 'layercrop', 'layeradjust', 'data', 'warp', 'puppet', 'outline', 'builder', 'video', 'clip', 'mix', 'upload', 'phone', 'colors', 'actions', 'assistant', 'shadow', 'menu');
+    return array('core', 'crop', 'adjust', 'layers', 'draw', 'fill', 'text', 'sticker', 'redact', 'area', 'versions', 'artboard', 'texture', 'glass', 'langview', 'export', 'vector', 'svg', 'motion', 'tracks', 'sound', 'keyframes', 'render', 'scenes', 'present', 'access', 'record', 'follow', 'fonts', 'textstyles', 'glyph', 'elements', 'tabler', 'starts', 'resize', 'looks', 'frames', 'unsplash', 'openverse', 'layercrop', 'layeradjust', 'data', 'warp', 'puppet', 'outline', 'builder', 'video', 'clip', 'mix', 'upload', 'phone', 'colors', 'actions', 'assistant', 'shadow', 'style', 'menu');
 }
 
 /**
@@ -7563,6 +7563,25 @@ function pg_image_editor_strings_menu()
         'ctxPaste'      => lang('Paste'),
         'ctxExpandWarp' => lang('Expand warp'),
         'ctxImportFile' => lang('Import from this computer'),
+    );
+}
+
+// -- Copy and paste style, the eyedropper (pg_image_editor_style.js) --
+
+/**
+ * The style keys' menu rows and their note, and the eyedropper's button
+ * and hint.
+ *
+ * @return array key => translated text
+ */
+function pg_image_editor_strings_style()
+{
+    return array(
+        'styleCopy'   => lang('Copy style'),
+        'stylePaste'  => lang('Paste style'),
+        'styleCopied' => lang('Style copied'),
+        'eyedropper'  => lang('Pick a color from the canvas'),
+        'eyedropHint' => lang('Click a color. Esc to leave.'),
     );
 }
 

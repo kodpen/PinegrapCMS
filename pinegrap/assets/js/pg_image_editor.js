@@ -281,14 +281,19 @@
     // pick, and answers an element or null.
     var swatchRows = [];
 
+    // Buttons a part puts at the end of the palette's row, after the colour
+    // input (the eyedropper of pg_image_editor_style.js): each is called
+    // with the chosen colour and pick, and answers an element or null.
+    var swatchTools = [];
+
     // The colour control, a part: the site's colours (swatchRows) and the
     // shared palette as two rows of dots at the same spacing, the chosen
     // one ringed, the last dot the colour input; the colour's code can be
     // typed in the head. value is the chosen colour.
     // pick(color, live): live is true while the colour input moves (one undo
     // step), false for a dot, the input's change or a typed code.
-    // opts.custom (default true) adds the colour input; opts.transparent
-    // puts a transparent dot (none) first.
+    // opts.custom (default true) adds the colour input and the tools after
+    // it (swatchTools); opts.transparent puts a transparent dot (none) first.
     function swatches(label, value, pick, opts) {
         var now = String(value || '').toLowerCase(), list = COLORS.slice(), known = false;
         var row = el('div', { class: 'pgie-colors-row', role: 'group', 'aria-label': label });
@@ -335,6 +340,14 @@
             input.addEventListener('input', function () { pick(input.value, true); });
             input.addEventListener('change', function () { pick(input.value, false); });
             row.appendChild(input);
+
+            swatchTools.forEach(function (make) {
+                var tool = make(now, pick);
+
+                if (tool) {
+                    row.appendChild(tool);
+                }
+            });
         }
 
         code.addEventListener('change', typed);
@@ -3210,7 +3223,7 @@
         // For the tool files: the editor and the helpers they build with.
         parts: {
             Editor: Editor, M: M, SVGNS: SVGNS, icons: ICONS, config: config, find: find, t: t, el: el, icon: icon,
-            section: section, tile: tile, decimal: decimal, pct: pct, shapeRadius: shapeRadius, button: button, colors: COLORS, swatches: swatches, swatchRows: swatchRows,
+            section: section, tile: tile, decimal: decimal, pct: pct, shapeRadius: shapeRadius, button: button, colors: COLORS, swatches: swatches, swatchRows: swatchRows, swatchTools: swatchTools,
             arrowKeys: arrowKeys, part: part, tabLine: tabLine, ratioTile: ratioTile, ratioTiles: ratioTiles, iconRow: iconRow, choice: choice, numField: numField, slideRow: slideRow, ruler: ruler, footBar: footBar
         }
     };
