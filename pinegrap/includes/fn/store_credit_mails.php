@@ -142,8 +142,10 @@ function pg_credit_expiring_due(array $card, $last, $now)
 
 /**
  * The start of the window a pass reads (pure): the stored pass time, no
- * further back than two days after a long stop; a first pass looks back one
- * job tick.
+ * further back than the notice period after a long stop (a job stopped or
+ * maintenance mode holding the notices, pg_credit_mails_run()), so a notice
+ * whose card is still open is not lost; a first pass looks back one job
+ * tick.
  *
  * @param string $stored  config_text credit_mails_at
  * @param int    $now
@@ -153,7 +155,7 @@ function pg_credit_mail_window_start($stored, $now)
 {
     $now = (int) $now;
 
-    return ((string) $stored !== '') ? max((int) $stored, $now - 2 * 86400) : $now - 900;
+    return ((string) $stored !== '') ? max((int) $stored, $now - PG_CREDIT_EXPIRING_DAYS * 86400) : $now - 900;
 }
 
 /**
@@ -313,6 +315,11 @@ function pg_credit_expire_card(array $card, $now)
  * notices rather than sending them twice, and only while it still holds the
  * time this pass read, so two overlapping runs never both send.
  *
+ * While maintenance mode holds the notices wait (pg_cron_waits()): the pass
+ * time is neither claimed nor moved, so the first pass after maintenance
+ * reads the notices whose moment fell meanwhile. Ended cards are still
+ * closed.
+ *
  * @param int $now
  * @return array  notified, expired
  */
@@ -330,7 +337,7 @@ function pg_credit_mails_run($now)
 
     // Claimed against the value read: of two general job runs that read the
     // same pass time, only the one whose write changed the row sends.
-    if (pg_config_text_claim('credit_mails_at', $stored, (string) $now)) {
+    if (!pg_cron_waits('store_credit_notice') && pg_config_text_claim('credit_mails_at', $stored, (string) $now)) {
         $days = PG_CREDIT_EXPIRING_DAYS * 86400;
         $rows = db_items(
             "SELECT id, balance, expires_at, expiration_date, created_timestamp FROM gift_cards

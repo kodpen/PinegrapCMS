@@ -191,7 +191,8 @@ function test_store_credit_mails_window_start()
 
 	pg_assert_same($now - 900, pg_credit_mail_window_start('', $now), 'first pass looks back one tick');
 	pg_assert_same($now - 600, pg_credit_mail_window_start((string) ($now - 600), $now), 'from the last pass');
-	pg_assert_same($now - 2 * 86400, pg_credit_mail_window_start((string) ($now - 10 * 86400), $now), 'no further than two days');
+	pg_assert_same($now - 10 * 86400, pg_credit_mail_window_start((string) ($now - 10 * 86400), $now), 'from the last pass inside the notice period');
+	pg_assert_same($now - PG_CREDIT_EXPIRING_DAYS * 86400, pg_credit_mail_window_start((string) ($now - 40 * 86400), $now), 'no further than the notice period');
 }
 
 function test_store_credit_mails_profile_actions()

@@ -17,11 +17,13 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/whatsapp.php');
+
 // The sends that call a customer or visitor to the site wait.
 function test_cron_maintenance_waiting_list()
 {
 	pg_assert_same(
-		array('email_campaign_job', 'membership_job', 'erp_overdue_job', 'sms_marketing', 'site_push'),
+		array('email_campaign_job', 'membership_job', 'erp_overdue_job', 'sms_marketing', 'site_push', 'whatsapp_marketing', 'store_credit_notice'),
 		pg_cron_maintenance_waiting());
 
 	foreach (pg_cron_maintenance_waiting() as $name) {
@@ -151,4 +153,65 @@ function test_cron_maintenance_sms_and_site_push()
 		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
 		pg_assert_same(1, preg_match("/if \(pg_site_push_ready\(\) && pg_site_push_switch_on\(\) && !pg_cron_waits\('site_push'\)\) \{\s*(\\\$woken \+= )?pg_site_push_queue_run\(/", $source), $file . ': visitor notifications wait');
 	}
+}
+
+// The WhatsApp pass leaves marketing rows queued while maintenance holds:
+// queued as MARKETING, a template Meta has moved to MARKETING, a key made for
+// an offer code or a template with an offer. Service rows and answers go.
+function test_cron_maintenance_whatsapp_marketing_waits()
+{
+	pg_assert_same('', pg_whatsapp_queue_due_condition(true), 'outside maintenance every due row is picked');
+
+	$lane = pg_whatsapp_queue_due_condition(false);
+
+	foreach (array(
+		"UPPER(whatsapp_outbox.category) <> 'MARKETING'",
+		'whatsapp_outbox.key_code_id = 0',
+		"UPPER(COALESCE(whatsapp_templates.category, '')) <> 'MARKETING'",
+		"COALESCE(whatsapp_templates.offer, '') = ''",
+		"whatsapp_outbox.kind = 'reply'",
+	) as $part) {
+		pg_assert_contains($part, $lane, 'the service lane names ' . $part);
+	}
+
+	// The run picks through that condition, asked of pg_cron_waits(), with
+	// the template joined for its category and offer.
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/whatsapp.php');
+	$start = strpos($source, 'function pg_whatsapp_queue_run(');
+	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
+
+	pg_assert_contains("\$due = pg_whatsapp_queue_due_condition(!pg_cron_waits('whatsapp_marketing'));", $body);
+	pg_assert_contains('LEFT JOIN whatsapp_templates ON whatsapp_templates.id = whatsapp_outbox.template_id', $body);
+	pg_assert_contains('. $due . "', $body);
+
+	// A row's own expiry is not moved: the run writes no expires_at.
+	pg_assert_false(strpos($body, 'expires_at =') !== false, 'a waiting row keeps its expiry');
+}
+
+// The credit_expiring notices wait while maintenance holds, the closing of
+// ended cards does not; the pass time is not moved, so the notices whose
+// moment fell meanwhile go at the first pass after.
+function test_cron_maintenance_store_credit_notice_waits()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/store_credit_mails.php');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/store_credit_mails.php');
+	$start = strpos($source, 'function pg_credit_mails_run(');
+	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
+
+	$wait = strpos($body, "pg_cron_waits('store_credit_notice')");
+	pg_assert_true($wait !== false, 'the notice pass asks pg_cron_waits()');
+	pg_assert_true($wait < strpos($body, "pg_config_text_claim('credit_mails_at'"), 'asked before the pass time is claimed');
+	pg_assert_true($wait < strpos($body, "'credit_expiring'"), 'asked before a notice is sent');
+	pg_assert_true(strpos($body, 'pg_credit_expire_card(') !== false, 'ended cards are still closed');
+
+	// Maintenance from day 0 to day 5; a card whose notice falls on day 1.
+	$day = 86400;
+	$start_at = 1760000000;
+	$card = array('balance' => 500, 'expires_at' => $start_at + $day + PG_CREDIT_EXPIRING_DAYS * $day, 'expiration_date' => '0000-00-00', 'created_timestamp' => $start_at - 30 * $day);
+	$after = $start_at + 5 * $day;
+
+	$last = pg_credit_mail_window_start((string) $start_at, $after);
+	pg_assert_true(pg_credit_expiring_due($card, $last, $after), 'the notice goes at the first pass after maintenance');
+	pg_assert_false(pg_credit_expiring_due($card, $after, $after + 60), 'and once');
 }
