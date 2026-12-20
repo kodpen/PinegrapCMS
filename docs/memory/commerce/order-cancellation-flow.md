@@ -22,9 +22,7 @@ description: process_order_cancellation as the only cancel path, admin cancel UI
 - The detail-page cancel button must not depend on `ECOMMERCE_PAYMENT_GATEWAY == 'Iyzipay' && $transaction_id` (it hid the button for bank transfer / cash on delivery).
 
 ## Restore
-- One path: `pg_order_restore_cancelled($order_id, $status)` (ecommerce.php), called by the order screen's Restore, `POST /orders/{id}` (#877, PR #1258) and the Workspace (PR #1500) moving a cancelled order to `complete`/`exported`. One guarded statement (`pg_order_restore_sql()`, `status = 'cancelled'`, false otherwise) moves it and CLEARS the cancel columns and (unless refunded) the refund columns (PR #17079).
-- It gives back the gift cards' dates and the voided commissions. Callers write the audit row and announce `order.status_changed`.
-- Before, the API wrote the status alone: the order timeline kept "Order Cancelled", the refund banner stayed and the gift cards stayed expired.
+- One path, `pg_order_restore_cancelled()`, and its refusal of an order refunded in full: docs/memory/commerce/order-restore.md
 
 - The status rule the API and the Workspace follow: docs/memory/commerce/order-status-moves.md
 
