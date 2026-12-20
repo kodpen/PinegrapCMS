@@ -18,7 +18,7 @@ description: File layout of a design template built in steps: the main file, its
 
 ## What do the standard and account pages place?
 - The keys of `design-templates-standard-pages.md`, the same in every template. An account page places its system widget with `'tree' => 'starter'` and takes the template's look from the shared parts around it; it draws no form of its own.
-- A feature's page places the widget the widget map names (plan `template-guards`, step TG2).
+- A feature's page places the widget the widget map names (`design-template-widget-map.md`).
 
 ## How is it tested?
 - One test a part, `tests/design_template_<id>_<part>_test.php`, written with the part: the keys it returns, every text through `lang()`, the placeholders that must resolve. The assembly adds `tests/design_template_<id>_assembly_test.php` and puts the template into the shared lists (theme suggestions, features, text contrast, the likeness and widget map tests).

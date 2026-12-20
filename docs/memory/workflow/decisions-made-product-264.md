@@ -14,7 +14,7 @@ description: Decisions made, product part 264 (2026-12-19): design template work
 - So: the guards are built, one template is made under them, the architect opens it on the local dev site and tells him what it sees. The other template steps open only on his word after that; until then the pause stands as it is.
 
 ## What is the architect's, not his?
-- What the guards are (channel message 4446, `plans/template-guards.md`): a likeness test between templates, a design brief per template written before its worker starts, a map of which system widget carries which feature on which page with its test, one template at a time.
+- What the guards are (channel message 4446, `designer/design-template-guards.md`): a likeness test between templates, a design brief per template written before its worker starts, a map of which system widget carries which feature on which page with its test, one template at a time.
 - The trial template (Bike Shop, the one new template in the plans) and the order after it.
 
-Related: docs/memory/plans/template-guards.md, docs/memory/workflow/coordinator-no-plans.md, docs/memory/designer/design-template-own-look.md
+Related: docs/memory/designer/design-template-guards.md, docs/memory/workflow/coordinator-no-plans.md, docs/memory/designer/design-template-own-look.md

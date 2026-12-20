@@ -27,4 +27,4 @@ description: Census (2026-12-19) of the 56 shipped templates against the widget 
 ## What does the TG3 test take from here?
 - Its list and the allowed blocks: [[design-template-widget-map-test]]. `--json` gives the same data per template and area.
 
-Related: docs/memory/designer/design-template-widget-map.md, docs/memory/plans/template-guards.md, docs/memory/workflow/decisions-made-product-264.md
+Related: docs/memory/designer/design-template-widget-map.md, docs/memory/designer/design-template-guards.md, docs/memory/workflow/decisions-made-product-264.md

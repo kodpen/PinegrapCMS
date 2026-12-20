@@ -14,7 +14,7 @@ description: What a design template's brief holds and who writes it: first scree
 - Signature pages: the sector's own pages, each as its sections in order. The plan names them in the template file's signature key, which `tests/design_template_likeness_test.php` reads.
 - Type: the heading and body fonts, and what the headings do (condensed, caps, size).
 - Motion: what moves and when, from the interactions on nodes only, or "still" for a quiet sector.
-- Widgets: each feature of the template with its system widget, page and place, by the widget map (plan `template-guards`, step TG2). Content a widget carries is never drawn by hand beside it.
+- Widgets: each feature of the template with its system widget, page and place, by the widget map (`design-template-widget-map.md`). Content a widget carries is never drawn by hand beside it.
 - Pictures: each drawing a page's text needs (a marked frame, a seating plan), drawn as the template's own inline SVG; no sentence says what a sample picture shows ([[design-template-sample-pictures]]).
 - Listings: which words of a card come from the record. A card inside a listing writes no sample sentence of its own (`tests/design_template_loop_text_test.php`).
 - Unlike: the two or three shipped templates nearest in trade or layout, and how this one differs from each on the first screen and the home's order.
