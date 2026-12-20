@@ -512,6 +512,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-265.md: Does the other design template work open after the trial? (owner, 2026-12-20, agent channel poll 330, channel message 4602)
 - decisions-made-product-266.md: In which language does a back-in-stock notice go out? (owner, 2026-12-20, agent channel poll 328, channel message 4573)
 - decisions-made-product-267.md: Can a cancelled order whose money went back be restored? (owner, 2026-12-20, agent channel poll 329, channel message 4591)
+- decisions-made-product-268.md: What happens when a cash-on-delivery order's label is made with a connection that cannot collect? (owner, 2026-12-20, agent channel poll 331, channel message 4633)
+- decisions-made-product-268.md: Is it built?
 - decisions-made-product-27.md: Image editor: rail groups, Import, context menu (2026-11-04)
 - decisions-made-product-27.md: Contact group filled by rules: "joined a group" starts flows and campaign profiles once per contact (#6599, owner, 2026-11-04)
 - decisions-made-product-27.md: May a store credit card be deleted from the gift card screen? (#6688)
