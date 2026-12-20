@@ -16,7 +16,7 @@ module: order_completion
 ## How is the language switched and given back?
 - `FRONTEND_LANGUAGE` is a constant and cannot be taken back, so `includes/fn/translate.php` holds one: `pg_tr_in_language($code, $build)` checks the code with `pg_tr_request_language()` (the rule `pg_tr_define_from_request()` applies to a posted `pg_lang`, pure part `pg_tr_served_code()`), then `pg_tr_hold_language()` sets `pg_tr_held_language()` and restores the earlier value in `finally`.
 - `pg_tr_language()`, `pg_tr_active()` and `lang()` (through `pg_lang_frontend_language()`) read the held language first; `pg_tr_suspend()` still wins for staff text.
-- Only the store is held: the receipt on this path keeps the request's words (out of scope of #15973).
+- The receipt of this path is drawn in the same held language (`pg_order_complete_customer_language()`, `order-completion-hunt.md`).
 
 ## What is not done?
 - Copies kept before #15973 are not redrawn.
