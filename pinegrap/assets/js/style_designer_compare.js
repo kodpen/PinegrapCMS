@@ -396,9 +396,16 @@ StyleDesigner.definePart('compare', function (K) {
         el.querySelectorAll('.sd-cmp-seg button').forEach(function (b) {
             b.addEventListener('click', function () {
                 var seg = b.parentNode.dataset.seg;
+                var scroll = w.q('.sd-cmp-scroll');
+                var top = scroll.scrollTop, height = scroll.scrollHeight;
                 w.prefs[seg] = b.dataset.v;
                 keepPrefs();
                 layout();
+                // Another form or width draws the pictures at another scale:
+                // the chosen row's element is scrolled to again, else the
+                // same part of the page stays in view.
+                if (w.chosen) marks(true);
+                else scroll.scrollTop = L.keepScroll(top, height, scroll.scrollHeight);
             });
         });
         var loadBtn = w.q('[data-cmp="load"]');
@@ -465,7 +472,9 @@ StyleDesigner.definePart('compare', function (K) {
             w.got.after = trees[1];
             w.html = {};
             w.code = false;
-            w.read = C.read(trees[0], trees[1], texts());
+            // A stored left side that could not be read (a deleted
+            // revision) is unreadable, not a page never published.
+            w.read = C.read(L.readable(w.sides.before, trees[0], hasLive()), trees[1], texts());
             // A proposal that cannot be applied has no After to read.
             if (w.refused) w.read = { state: 'refused', changes: [] };
             w.rows = (w.read.state === 'changed') ? C.rows(w.read.changes, texts()) : [];
@@ -548,6 +557,14 @@ StyleDesigner.definePart('compare', function (K) {
     function draw(k) {
         var seq = w.seq, s = w.sides[k], t = w.got[k], pic = w.pics[k];
         reset(k, '');
+        // A side whose tree could not be read has no picture to draw: an
+        // empty frame would stand for it.
+        if (!t) {
+            pic.status = 'failed';
+            state(k, 'is-failed', '<span>' + esc(failedText(s)) + '</span>');
+            settled(k);
+            return;
+        }
         pic.status = 'loading';
         state(k, 'is-loading', esc(drawingText(s)));
         pic.timer = setTimeout(function () { fail(k, seq); }, WAIT_MS);
