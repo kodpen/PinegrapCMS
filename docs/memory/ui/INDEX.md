@@ -578,6 +578,7 @@
 - image-editor-text-fill.md: A text's own fill on the Artifact Canvas (ML9): grad, pic and hollow in place of color, M.textFill(), the clip path on the stage, source-in on the canvas, the Text color part's tiles
 - image-editor-text-highlight.md: Text highlight on the Artifact Canvas (ML11): the marks field, marksRects() from the layout's character edges, marksAfterEdit() while typing, the seeded brushPath(), the Text panel's Highlight part
 - image-editor-text-styles.md: The Artifact Canvas's text styles and font pairs at the top of the Text panel (AC5): the three Add buttons, the twelve pairs file, their sizes, the group a pair makes, the textstyles part
+- image-editor-text-units.md: Canvas text appearing or leaving by word or letter (ML12): unit and gap, motionUnits(), unit time in motionAt(), the layout cut, the Motion popover row
 - image-editor-text.md: The Artifact Canvas's text layers: fields, the one line layout the stage and the save share, typing in place, system and site fonts, resize scaling the letters, the panel
 - image-editor-texture.md: Artifact Canvas texture (ML5): l.texture, doc.artboard.texture, M.textureTile() from a seed, soft light cut to the layer's shape, the premix, the Texture part
 - image-editor-touch.md: The Artifact Canvas on touch: two-finger twist, 44 px targets, the finger's reach (M.touchReach()), nudge arrows, groups and Attach to, a typed text Animate did not pick [decision: here]
@@ -1181,9 +1182,9 @@
 - submitted-forms-quick-edit-hunt.md: Bug hunt of the Submitted Forms list's quick edit (includes/fn/submitted_form_list_edit.php), 2026-12-19, #17012: what was fixed, what read clean, what was left [decision: here]
 - suggestion-lists.md: Search-as-you-type lists the screens build themselves (ERP account contact, product bundle, Create Order, ERP lines): keyboard, focus after a pick, how an empty or failed answer is said
 - system-status-gauge-flow.md: System Status gauge's flow, the animation of its bar on both dashboards (pg_health_flow.js): data drifting under a slit, pace by score, red on a failed security check, light by card style, cost [decision: decisions-made-product-150.md]
-- system-status-gauge-hunt.md: Bug hunt of the System Status gauge and chips (health_gauge.php, widget 2, the new dashboard's card): the Software Update link on hosting fixed, what read clean, three issues left
+- system-status-gauge-hunt.md: Bug hunt of the System Status gauge and chips (health_gauge.php, widget 2, the new dashboard's card): the one link gate for reader and host, what read clean, the grey-cost follow-up
 - system-status-gauge-layers.md: System Status gauge (widget 2) as five stacked SVGs: paint order, which layer animates, will-change, the off-screen pause and its redraw guard, reduced motion [decision: decisions-made-product-150.md]
-- system-status-hunt.md: Bug hunt of the System Status gauge, its chips and the checks behind them (2026-12-17): SSL read in a scheduled run, switched-off jobs read Off, what read clean, what was left
+- system-status-hunt.md: Bug hunt of the System Status gauge, its chips and the checks behind them (2026-12-17): SSL read in a scheduled run, switched-off jobs read Off, what read clean, what was left [decision: here]
 - system-styles-hunt.md: Bug hunt of the System Styles screens (add, edit, list, View Source) and their save and delete (2026-12-18): a name cut by the column, Delete of a classic style, what read clean, what is left
 - tax-zone-no-country-mark.md: Tax zone form: fields named Countries and States; a zone with no country is marked No country on the form, warned once on All Tax Zones after a save and pilled on the list
 - tax-zone-overlap-notice.md: The tax zone form warns of a country or state another tax zone covers on the same level, and which is charged; the list's notices after Create, Save and Delete [decision: decisions-made-product-147.md]

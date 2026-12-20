@@ -30,12 +30,12 @@ Orders, cart, checkout, shipping, products and variants, express order.
 - `counter-sale-*`: 11 files; start at `counter-sale-overview.md`.
 - `customer-rhythm-*`: 10 files; start at `customer-rhythm.md`.
 - `delivery-tower-*`: 9 files; start at `delivery-tower.md`.
-- `event-tickets-*`: 11 files; start at `event-tickets.md`.
+- `event-tickets-*`: 12 files; start at `event-tickets.md`.
 - `express-order-*`: 11 files; start at `express-order-overview.md`.
 - `gift-card-*`: 15 files; start at `gift-card-overview.md`.
 - `marketplace-order-*`: 6 files.
-- `order-cancel-*`: 8 files.
-- `order-completion-*`: 10 files; start at `order-completion.md`.
+- `order-cancel-*`: 9 files.
+- `order-completion-*`: 11 files; start at `order-completion.md`.
 - `order-report-*`: 6 files.
 - `order-returns-*`: 15 files; start at `order-returns.md`.
 - `order-screen-*`: 8 files.
