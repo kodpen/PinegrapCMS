@@ -1,0 +1,17 @@
+{
+ "id": "sale-price-tag",
+ "width": 1080,
+ "height": 1350,
+ "background": "#e7f5ff",
+ "layers": [
+  {"type": "ellipse", "x": 700, "y": -120, "w": 520, "h": 520, "color": "#a5d8ff", "site": 2},
+  {"type": "triangle", "x": -120, "y": 510, "w": 640, "h": 220, "color": "#1971c2", "rot": -90},
+  {"type": "rect", "x": 300, "y": 300, "w": 680, "h": 640, "color": "#1971c2", "radius": 36, "shadow": {"color": "rgba(25,113,194,0.35)", "blur": 50, "dx": 0, "dy": 24}},
+  {"type": "ellipse", "x": 230, "y": 585, "w": 70, "h": 70, "color": "#e7f5ff"},
+  {"type": "rect", "x": 330, "y": 330, "w": 620, "h": 580, "color": "#ffffff", "radius": 24, "fill": "none", "stroke": 4, "dash": "dashed", "opacity": 0.6},
+  {"type": "text", "text": "startTagSmall", "font": "g:Montserrat", "size": 44, "weight": 800, "color": "#ffffff", "align": "center", "x": 640, "y": 400, "maxW": 560, "spacing": 0.2},
+  {"type": "text", "text": "startTagBig", "font": "g:Anton", "size": 230, "weight": 400, "color": "#ffffff", "align": "center", "x": 640, "y": 480, "maxW": 580, "lineHeight": 1},
+  {"type": "text", "text": "startTagOff", "font": "g:Montserrat", "size": 44, "weight": 700, "color": "#d0ebff", "align": "center", "x": 640, "y": 760, "maxW": 560},
+  {"type": "text", "text": "startTagWhen", "font": "g:Montserrat", "size": 46, "weight": 700, "color": "#1864ab", "align": "center", "x": 540, "y": 1080, "maxW": 920}
+ ]
+}

@@ -81,14 +81,28 @@
 
     // A design's board and layers: texts in the panel's words, made smaller
     // when a translation is wider than its room, placed at their anchors;
-    // "Your picture" boxes as svg slot layers; each layer its own id.
+    // "Your picture" boxes as svg slot layers; a device as an empty device
+    // frame, a layout as a laid group of empty frames; each layer its own
+    // id.
     Editor.prototype.startDocument = function (design) {
         var self = this, doc = { layers: [] };
 
         design.layers.forEach(function (d) {
-            var l, lay, size, at;
+            var l, lay, size, at, def;
 
-            if (d.type === 'text') {
+            if (d.type === 'layout') {
+                M.startLayoutLayers(d, Math.min(design.width, design.height), M.groupNewId(doc), t('framePicture')).forEach(function (f) {
+                    f.id = M.newId(doc);
+                    doc.layers.push(f);
+                });
+
+                return;
+            }
+
+            if (d.type === 'device') {
+                def = M.DEVICES.filter(function (x) { return x.id === d.kind; })[0];
+                l = M.startDeviceLayer(d, def ? t(def.label) : '');
+            } else if (d.type === 'text') {
                 l = M.startText(d, t(d.text));
                 lay = self.textLayout(l);
                 size = M.startTextFit(l.size, lay.w, d.maxW);

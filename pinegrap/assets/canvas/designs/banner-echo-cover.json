@@ -1,0 +1,13 @@
+{
+ "id": "banner-echo-cover",
+ "width": 1920,
+ "height": 600,
+ "background": "#0b0b0f",
+ "texture": {"kind": "grain", "amount": 30, "size": 1, "seed": 8},
+ "layers": [
+  {"type": "ellipse", "x": 1380, "y": -160, "w": 700, "h": 700, "color": "#e64980", "blend": "screen", "opacity": 0.5, "site": 1},
+  {"type": "text", "text": "startEchoSmall", "font": "g:Space Grotesk", "size": 36, "weight": 700, "color": "#fcc2d7", "align": "left", "x": 120, "y": 120, "maxW": 1200, "spacing": 0.25},
+  {"type": "text", "text": "startEchoHead", "font": "g:Syne", "size": 190, "weight": 800, "color": "#ffffff", "align": "left", "x": 110, "y": 180, "maxW": 1300, "lineHeight": 1, "echo": {"count": 4, "dx": 0.03, "dy": 0.03, "color": "#e64980"}},
+  {"type": "text", "text": "startEchoLine", "font": "g:Inter", "size": 40, "weight": 500, "color": "#dee2e6", "align": "left", "x": 120, "y": 440, "maxW": 1200}
+ ]
+}

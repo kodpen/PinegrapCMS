@@ -36,6 +36,13 @@
   {"id": "announce-big-type", "purpose": "announcement", "label": "startDesignBigType"},
   {"id": "sale-curved-badge", "purpose": "sale", "label": "startDesignBadge"},
   {"id": "event-glass", "purpose": "event", "label": "startDesignGlass"},
-  {"id": "story-blobs", "purpose": "story", "label": "startDesignBlobs"}
+  {"id": "story-blobs", "purpose": "story", "label": "startDesignBlobs"},
+  {"id": "announce-app-launch", "purpose": "announcement", "label": "startDesignAppLaunch"},
+  {"id": "post-mood-board", "purpose": "post", "label": "startDesignMoodBoard"},
+  {"id": "post-highlight-headline", "purpose": "post", "label": "startDesignHighlight"},
+  {"id": "banner-echo-cover", "purpose": "banner", "label": "startDesignEchoCover"},
+  {"id": "sale-price-tag", "purpose": "sale", "label": "startDesignPriceTag"},
+  {"id": "invite-paper", "purpose": "invitation", "label": "startDesignPaperInvite"},
+  {"id": "story-word-by-word", "purpose": "story", "label": "startDesignWordByWord"}
  ]
 }

@@ -1,0 +1,17 @@
+{
+ "id": "story-word-by-word",
+ "width": 1080,
+ "height": 1920,
+ "background": "#2b2d42",
+ "grad": {"kind": "linear", "angle": 180, "stops": [{"at": 0, "color": "#2b2d42"}, {"at": 1, "color": "#8d99ae"}]},
+ "texture": {"kind": "grain", "amount": 20, "size": 2, "seed": 9},
+ "layers": [
+  {"type": "ellipse", "x": 700, "y": 120, "w": 260, "h": 260, "color": "#ef233c", "site": 1},
+  {"type": "text", "text": "startWordsSmall", "font": "g:Space Grotesk", "size": 40, "weight": 700, "color": "#edf2f4", "align": "left", "x": 90, "y": 620, "maxW": 900, "spacing": 0.2, "anim": {"in": {"kind": "fade", "unit": "word", "gap": 0.1, "ms": 600}}},
+  {"type": "text", "text": "startWordsHead1", "font": "g:Anton", "size": 160, "weight": 400, "color": "#ffffff", "align": "left", "x": 90, "y": 700, "maxW": 900, "lineHeight": 1, "anim": {"in": {"kind": "rise", "unit": "word", "gap": 0.2, "ms": 700, "delay": 400}}},
+  {"type": "text", "text": "startWordsHead2", "font": "g:Anton", "size": 160, "weight": 400, "color": "#ffffff", "align": "left", "x": 90, "y": 870, "maxW": 900, "lineHeight": 1, "anim": {"in": {"kind": "rise", "unit": "word", "gap": 0.2, "ms": 700, "delay": 1000}}},
+  {"type": "text", "text": "startWordsLine", "font": "g:Inter", "size": 44, "weight": 500, "color": "#edf2f4", "align": "left", "x": 90, "y": 1100, "maxW": 900, "anim": {"in": {"kind": "fade", "unit": "word", "gap": 0.08, "ms": 500, "delay": 1800}}},
+  {"type": "rect", "x": 290, "y": 1620, "w": 500, "h": 120, "color": "#ffffff", "radius": 60},
+  {"type": "text", "text": "startStorySwipe", "font": "g:Space Grotesk", "size": 44, "weight": 700, "color": "#2b2d42", "align": "center", "x": 540, "y": 1653, "maxW": 460}
+ ]
+}

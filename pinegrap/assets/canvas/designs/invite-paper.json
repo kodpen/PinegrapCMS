@@ -1,0 +1,18 @@
+{
+ "id": "invite-paper",
+ "width": 1080,
+ "height": 1350,
+ "background": "#f1e9da",
+ "texture": {"kind": "paper", "amount": 70, "size": 3, "seed": 6},
+ "layers": [
+  {"type": "rect", "x": 60, "y": 60, "w": 960, "h": 1230, "color": "#8c6d46", "radius": 8, "fill": "none", "stroke": 3},
+  {"type": "rect", "x": 80, "y": 80, "w": 920, "h": 1190, "color": "#8c6d46", "radius": 4, "fill": "none", "stroke": 1},
+  {"type": "text", "text": "startPaperSmall", "font": "g:Montserrat", "size": 32, "weight": 600, "color": "#8c6d46", "align": "center", "x": 540, "y": 260, "maxW": 800, "spacing": 0.3},
+  {"type": "text", "text": "startPaperHead1", "font": "g:Playfair Display", "size": 110, "weight": 700, "color": "#3b2f22", "align": "center", "x": 540, "y": 380, "maxW": 840, "lineHeight": 1, "italic": true},
+  {"type": "text", "text": "startPaperHead2", "font": "g:Playfair Display", "size": 110, "weight": 700, "color": "#3b2f22", "align": "center", "x": 540, "y": 500, "maxW": 840, "lineHeight": 1, "italic": true},
+  {"type": "rect", "x": 480, "y": 680, "w": 120, "h": 4, "color": "#b08d57", "site": 1},
+  {"type": "text", "text": "startPaperWhen", "font": "g:Montserrat", "size": 40, "weight": 600, "color": "#3b2f22", "align": "center", "x": 540, "y": 760, "maxW": 840},
+  {"type": "text", "text": "startPaperTime", "font": "g:Montserrat", "size": 36, "weight": 400, "color": "#5c4a36", "align": "center", "x": 540, "y": 830, "maxW": 840},
+  {"type": "text", "text": "startPaperReply", "font": "g:Playfair Display", "size": 36, "weight": 400, "color": "#8c6d46", "align": "center", "x": 540, "y": 1080, "maxW": 840, "italic": true}
+ ]
+}

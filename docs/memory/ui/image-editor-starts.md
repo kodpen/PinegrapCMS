@@ -9,6 +9,7 @@ module: image_editor
 - Picking a design hides the sizes, the custom size and the backgrounds; Create opens the design as the new canvas. Blank, or closing the row, brings back the blank board; so does a purpose chip that hides the picked design (`M.startPickAfter()`, since the 2026-11-29 hunt: before, Create opened a design no tile showed). A chip with no design yet says "No design for this purpose yet."; an unreadable index says "The designs could not be loaded.".
 - A design's texts are ordinary text layers in the panel's language (`lang()` words, `pg_image_editor_strings_starts()`); a translation wider than its room is made smaller (`M.startTextFit()`, never under 8 px), then placed at its anchor (`M.startTextPlace()`: x by the align, y the top).
 - Create puts the design's ground gradient and texture on the board (`closeNewImage()`; the texture since ML18, #17151).
+- A design's device and layout open as empty photo frames, filled as any frame (ML19).
 - A design opened counts as a change (the opening document is its empty board), so a save over an address keeps it.
 
 ## What is the "Your picture" box?

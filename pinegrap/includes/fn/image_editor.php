@@ -9268,7 +9268,7 @@ function pg_image_editor_strings_starts()
         'startInviteOpenHead'     => lang('Our grand opening'),
         'startInviteOpenWhen'     => lang('Friday evening at seven'),
         'startInviteOpenNote'     => lang('Drinks and music'),
-    ) + pg_image_editor_strings_starts_modern();
+    ) + pg_image_editor_strings_starts_modern() + pg_image_editor_strings_starts_more();
 }
 
 /**
@@ -9315,6 +9315,58 @@ function pg_image_editor_strings_starts_modern()
         'startBlobsHead1'        => lang('Hello,'),
         'startBlobsHead2'        => lang('weekend'),
         'startBlobsLine'         => lang('Slow mornings and fresh ideas'),
+    );
+}
+
+/**
+ * The words of the designs drawn with the canvas's layout, device, text
+ * and motion looks (a device mockup, a collage, a highlighted headline, an
+ * echo title, a price tag, a paper invitation, a title appearing word by
+ * word): their names and their texts.
+ *
+ * @return array key => translated text
+ */
+function pg_image_editor_strings_starts_more()
+{
+    return array(
+        'startDesignAppLaunch'   => lang('App launch on a phone'),
+        'startDesignMoodBoard'   => lang('Collage mood board'),
+        'startDesignHighlight'   => lang('Highlighted headline'),
+        'startDesignEchoCover'   => lang('Echo title cover'),
+        'startDesignPriceTag'    => lang('Price tag sale'),
+        'startDesignPaperInvite' => lang('Invitation on paper'),
+        'startDesignWordByWord'  => lang('Word by word story'),
+        'startLaunchSmall'       => lang('Now on your phone'),
+        'startLaunchHead1'       => lang('Our app'),
+        'startLaunchHead2'       => lang('is here'),
+        'startLaunchLine'        => lang('Order, track and pay in a few taps'),
+        'startLaunchButton'      => lang('Download now'),
+        'startLaunchNote'        => lang('Free on iPhone and Android'),
+        'startMoodSmall'         => lang('Mood board'),
+        'startMoodHead'          => lang('Autumn notes'),
+        'startMoodLine'          => lang('Warm tones, soft light, slow days'),
+        'startMarkSmall'         => lang('Tip of the week'),
+        'startMarkHead1'         => lang('Small steps,'),
+        'startMarkHead2'         => lang('big changes'),
+        'startMarkHead3'         => lang('every day.'),
+        'startMarkLine'          => lang('Start with ten minutes a day'),
+        'startEchoSmall'         => lang('The podcast'),
+        'startEchoHead'          => lang('Season two'),
+        'startEchoLine'          => lang('New episodes every Monday'),
+        'startTagSmall'          => lang('Big sale'),
+        'startTagBig'            => lang('-40%'),
+        'startTagOff'            => lang('on the whole store'),
+        'startTagWhen'           => lang('This weekend only'),
+        'startPaperSmall'        => lang('You are invited to'),
+        'startPaperHead1'        => lang('Our garden'),
+        'startPaperHead2'        => lang('party'),
+        'startPaperWhen'         => lang('Saturday, the twelfth of July'),
+        'startPaperTime'         => lang('Four in the afternoon'),
+        'startPaperReply'        => lang('Kindly reply by the first of July'),
+        'startWordsSmall'        => lang('Our year in review'),
+        'startWordsHead1'        => lang('Three things'),
+        'startWordsHead2'        => lang('we learned'),
+        'startWordsLine'         => lang('What worked, what did not, what comes next'),
     );
 }
 
