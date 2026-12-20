@@ -12,6 +12,8 @@ module: forms
 ## Which other screens are kept to the panel?
 - Every software-directory screen that draws the site's page of its type: registration and membership entrance, registration and membership confirmation, logout (and `logout.php`'s redirect to the designed logout page), email preferences, view order, my account profile, update address book, affiliate sign up form and confirmation.
 - Each asks `pg_page_type_screen_kept_to_panel()` (`includes/fn/forms.php`) before `pg_page_type_live_row()` and, while it answers true, draws its default form in `output_header_secure()` … `output_footer_secure()` (issue #17083).
+- The error screen (`get_error_screen()`) prints its message in the panel frame too, never the site's designed or legacy error page.
+- The form handlers `email_preferences.php`, `my_account_profile.php` and `update_address_book.php` send the visitor back to their own screen, not to the site's page of the type (which would answer 503 after the save).
 - Before, an anonymous visitor got 200 and the site's full page from `/pinegrap/registration_entrance.php` while `/` answered 503.
 - Email preferences keeps working: every mail links to `email_preferences.php`, and unsubscribing is a right.
 
@@ -24,4 +26,6 @@ module: forms
 
 ## What stays held?
 - A member (role 3) who signs in this way still gets the maintenance screen on the site's pages. After a sign-in, a user's home page is skipped while the mode holds (the panel's next screen answers), as for the country restriction.
-- Tested: `tests/maintenance_mode_test.php` (`test_maintenance_sign_in_kept_to_panel`: on, on with a future end, off, past its end); `tests/maintenance_entrance_screens_test.php` (the gate, a source check over the `get_*_screen()` functions, the mail calls, logout). Sandbox with a designed login-widget page: before, `/pinegrap/` 302 to `/user-login`, 503; after, 200 with the panel's form, a wrong password back to the same form, `admin` signed in and opened Site Settings.
+- Tested: `tests/maintenance_mode_test.php` (`test_maintenance_sign_in_kept_to_panel`: on, on with a future end, off, past its end).
+- Tested: `tests/maintenance_entrance_screens_test.php` (the gate, a source check over the `get_*_screen()` functions and the error screen, the mail calls, logout, the form handlers).
+- Sandbox: unsubscribing from a signed link while the mode holds saved and came back to `email_preferences.php`. Sandbox with a designed login-widget page: before, `/pinegrap/` 302 to `/user-login`, 503; after, 200 with the panel's form, a wrong password back to the same form, `admin` signed in and opened Site Settings.

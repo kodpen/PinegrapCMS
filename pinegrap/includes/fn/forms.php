@@ -1349,8 +1349,9 @@ function get_error_screen($content)
     // falls back to the legacy screens below instead of trying it again.
     static $designed_rendering = false;
 
-    // if the connection to the database was successful
-    if (defined('DB_CONNECTED') and DB_CONNECTED == true) {
+    // if the connection to the database was successful; a visitor kept off
+    // the site's pages gets the message in the panel's frame below.
+    if (defined('DB_CONNECTED') and DB_CONNECTED == true and !pg_page_type_screen_kept_to_panel()) {
         // A designed page carrying the error page widget comes first. The
         // starter sites ship a legacy error page, so the other order would
         // never show the one an operator built in the editor.

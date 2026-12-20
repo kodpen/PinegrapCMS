@@ -71,7 +71,9 @@ if (!$_POST) {
     
     // get my account profile page, if one exists
     // (a page in the Recycle Bin keeps its type and is not counted)
-    $row = pg_page_type_live_row('my account profile');
+    // A visitor kept off the site's pages (maintenance mode) comes back to
+    // the default screen, which get_*_screen() draws for them.
+    $row = pg_page_type_screen_kept_to_panel() ? null : pg_page_type_live_row('my account profile');
 
     // if there is a my account profile page, prepare path with page name
     if ($row !== null) {
