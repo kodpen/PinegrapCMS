@@ -30,4 +30,4 @@ description: A whole site from one brief, the "Describe it" start: what it may a
 - Set-up card line: `pg_launch_journey_describe_line()`; test `tests/launch_journey_test.php`.
 
 ## Was it tried live?
-- Tried live on 2026-12-20 (token counts above). The texts read generic and leave the brief's facts out (#17153); a plan's page names can clash with the site's own (#17154). Plan `plans/pinegrap-ai-dev-trial.md`.
+- Tried live on 2026-12-20 (token counts above). The texts read generic and leave the brief's facts out (#17153); a plan's page names can clash with the site's own (#17154); a heading that mentions products places the whole catalog (#17165); the pages are mostly plain text bands with no picture in the intro (#17166). Plan `plans/pinegrap-ai-dev-trial.md`.
