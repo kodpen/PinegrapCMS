@@ -5,7 +5,7 @@ description: Start file of the workspace-ai-* cluster: Pinegrap AI in the Worksp
 
 ## What is the cluster about?
 - Pinegrap AI answering in the Workspace: a person asks it in a channel, a discussion, on a task or a note; `ws_ai_step()` in `includes/workspace/ai.php` runs the model's turns with the tools of `ws_ai_tool_names()`. Model assistants added to a channel run the same loop with the same list.
-- Beside it: "Rewrite with AI" in the composer and the licence's token counter.
+- Beside it: "Rewrite with AI" in the composer and the licence's token counter; a used-up allowance (`workspace-ai-allowance-refusal.md`) and the asker's mention on a channel answer (`workspace-ai-answer-mention.md`).
 
 ## What binds every part?
 - A tool answers only what the person who asked may read, checked with the function the API route uses, and in a channel `ws_ai_channel_allowed()` and `ws_ai_loop_channel_allowed()` too: a channel closed to Pinegrap AI stays closed (`workflow/decisions-made-workspace-9.md`).

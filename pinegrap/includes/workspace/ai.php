@@ -425,6 +425,14 @@ function ws_ai_http_error($response)
         return ws_model_http_error($running, $response);
     }
 
+    // A refusal for the licence's allowance in Pinegrap's own words; the
+    // gateway's English goes to the Site Log (ws_ai_quota_problem()).
+    $refusal = ws_ai_quota_refusal($response);
+
+    if ($refusal['reason'] !== '') {
+        return ws_ai_quota_sentence($refusal['reason'], $refusal['retry_after'], time());
+    }
+
     $http = (int) $response['http'];
 
     if ($http > 0) {
@@ -1176,13 +1184,22 @@ function ws_ai_react($message_id, $emoji, $on)
 function ws_ai_request_state($viewer, $row)
 {
     $status = (string) $row['status'];
-    $hold = ws_ai_config()['hold_until'];
+    $config = ws_ai_config();
+    $hold = $config['hold_until'];
+    $label = null;
+
+    // While every request is held, a waiting one says why, the one taken
+    // before the hold included (the licence's other calls still running).
+    if (in_array($status, array('queued', 'sent', 'running'), true) && ($hold > time())) {
+        $label = ($config['error'] !== '')
+            ? lang(array('string' => 'Waiting: {var:1} Next try: {var:2}.', 'vars' => array(rtrim($config['error'], '. ') . '.', date('H:i', $hold))))
+            : lang(array('string' => 'Waiting: Pinegrap AI could not be reached. Next try: {var:1}.', 'vars' => date('H:i', $hold)));
+        $status = 'queued';
+    }
 
     switch ($status) {
         case 'queued':
-            $label = ($hold > time())
-                ? lang(array('string' => 'Waiting: Pinegrap AI could not be reached. Next try: {var:1}.', 'vars' => date('H:i', $hold)))
-                : lang('Waiting for Pinegrap AI');
+            $label = $label ?? lang('Waiting for Pinegrap AI');
             $icon = 'bi-hourglass-split';
             break;
 
@@ -1654,6 +1671,12 @@ function ws_ai_step($row)
         return ws_ai_final($row, $state, $model);
     }
 
+    $closed = ws_ai_quota_step_end($row, $state, $problem);
+
+    if ($closed !== '') {
+        return $closed;
+    }
+
     if ($problem !== '') {
         if ($problem === 'error') {
             ws_ai_hold_form_hint($row, ($response['http'] === 0) || ($response['http'] >= 500));
@@ -2005,9 +2028,219 @@ function ws_ai_response_problem($response)
         ws_ai_config(true);
     }
 
+    // The licence's allowance refused the call: the gateway names why and
+    // until when (ws_ai_quota_refusal()).
+    $refusal = ws_ai_quota_refusal($response);
+
+    if ($refusal['reason'] !== '') {
+        return ws_ai_quota_problem($response, $refusal);
+    }
+
     ws_ai_hold((($response['http'] === 0) || ($response['http'] >= 500) || ($response['http'] === 429)) ? 60 : 15, ws_ai_http_error($response));
 
     return 'error';
+}
+
+/**
+ * How a step ends after a refusal for the licence's allowance. Too large:
+ * this request alone is closed, with an answer an earlier step wrote or
+ * with the reason. Calls running: the attempt counted for the call is given
+ * back, so waiting for the licence's other calls never gives the request up.
+ *
+ * @param array  $row
+ * @param array  $state   the conversation as the step began
+ * @param string $problem ws_ai_response_problem()
+ * @return string done | held, '' for any other problem (a used-up
+ *                allowance closed the waiting requests already and is held
+ *                like any other)
+ */
+function ws_ai_quota_step_end($row, $state, $problem)
+{
+    if ($problem === 'too_large') {
+        $row['ai_state'] = json_encode($state);
+        ws_ai_quota_close($row, ws_ai_quota_sentence('call_too_large', 0, time()));
+        return 'done';
+    }
+
+    if ($problem === 'busy') {
+        db("UPDATE ws_ai_requests SET ai_attempts = GREATEST(ai_attempts - 1, 0) WHERE id = '" . (int) $row['id'] . "'");
+        return 'held';
+    }
+
+    return '';
+}
+
+/**
+ * What a refusal for the licence's allowance does. The day's tokens or the
+ * month's budget used up: every request is held until the gateway's
+ * Retry-After, and the ones waiting are closed at once, with an answer an
+ * earlier step already wrote or with the reason; trying them again before
+ * the renewal would only be refused again. A call too large: that request
+ * alone fails. Calls still running on the licence: a short hold, not counted
+ * as an attempt.
+ *
+ * @param array $response ws_ai_http()
+ * @param array $refusal  ws_ai_quota_refusal()
+ * @return string quota (the waiting requests are closed) | too_large | busy
+ */
+function ws_ai_quota_problem($response, $refusal)
+{
+    $sentence = ws_ai_quota_sentence($refusal['reason'], $refusal['retry_after'], time());
+
+    if ($refusal['reason'] === 'calls_running') {
+        ws_ai_hold(min(60, max(5, $refusal['retry_after'])), $sentence);
+        return 'busy';
+    }
+
+    // The gateway's own words stay in the Site Log; the asker reads
+    // Pinegrap's.
+    $said = is_array($response['json'] ?? null) ? ($response['json']['error']['message'] ?? '') : '';
+    ws_ai_log(lang(array('string' => 'Pinegrap AI refused a call for the licence\'s allowance: {var:1}', 'vars' => mb_substr(trim(is_string($said) ? $said : '') . ' (' . $refusal['reason'] . ')', 0, 200))));
+
+    if ($refusal['reason'] === 'call_too_large') {
+        return 'too_large';
+    }
+
+    ws_ai_hold(($refusal['retry_after'] > 0) ? $refusal['retry_after'] : 3600, $sentence);
+    ws_ai_quota_close_waiting($sentence);
+
+    return 'quota';
+}
+
+/**
+ * The gateway's refusal for the licence's allowance: HTTP 429 with
+ * error.code quota_exceeded and a reason it names, and how many seconds
+ * until it renews (its Retry-After header, at most 31 days). Pure.
+ *
+ * @param array $response ws_ai_http()
+ * @return array reason (daily_tokens_used | month_budget | call_too_large |
+ *               calls_running, '' for no such refusal), retry_after (0 when
+ *               not given)
+ */
+function ws_ai_quota_refusal($response)
+{
+    $none = array('reason' => '', 'retry_after' => 0);
+
+    if (!is_array($response) || ((int) ($response['http'] ?? 0) !== 429) || !is_array($response['json'] ?? null)) {
+        return $none;
+    }
+
+    $error = (isset($response['json']['error']) && is_array($response['json']['error'])) ? $response['json']['error'] : array();
+    $reason = (string) ($error['reason'] ?? '');
+
+    if ((($error['code'] ?? '') !== 'quota_exceeded') || !in_array($reason, array('daily_tokens_used', 'month_budget', 'call_too_large', 'calls_running'), true)) {
+        return $none;
+    }
+
+    // The last header block is the answer's own (a redirect's comes first).
+    $blocks = preg_split('/\r?\n\r?\n/', trim((string) ($response['headers'] ?? '')));
+    $retry = 0;
+
+    if (preg_match('/^retry-after:\s*([0-9]+)\s*$/mi', (string) end($blocks), $match)) {
+        $retry = min(31 * 86400, (int) $match[1]);
+    }
+
+    return array('reason' => $reason, 'retry_after' => $retry);
+}
+
+/**
+ * The reason a refusal for the licence's allowance gives the asker, in the
+ * panel's language: never the gateway's English. Pure but for lang().
+ *
+ * @param string $reason      ws_ai_quota_refusal()
+ * @param int    $retry_after seconds until the renewal, 0 when not known
+ * @param int    $now
+ * @return string '' for no such reason
+ */
+function ws_ai_quota_sentence($reason, $retry_after, $now)
+{
+    $renews = (int) $now + (int) $retry_after;
+
+    switch ((string) $reason) {
+        case 'daily_tokens_used':
+            return ((int) $retry_after > 0)
+                ? lang(array('string' => 'Today\'s Pinegrap AI allowance is used up. It renews at {var:1}.', 'vars' => date('H:i', $renews)))
+                : lang('Today\'s Pinegrap AI allowance is used up.');
+
+        case 'month_budget':
+            return ((int) $retry_after > 0)
+                ? lang(array('string' => 'This month\'s Pinegrap AI budget is used up. It renews on {var:1}.', 'vars' => date('d.m.Y H:i', $renews)))
+                : lang('This month\'s Pinegrap AI budget is used up.');
+
+        case 'call_too_large':
+            return lang('This request is too large for Pinegrap AI\'s allowance. Ask in fewer words or about fewer records.');
+
+        case 'calls_running':
+            return lang('Pinegrap AI is answering other requests of this licence. This one is tried again in a moment.');
+    }
+
+    return '';
+}
+
+/**
+ * The answer an earlier step of a request already wrote: the words of the
+ * conversation's last model turn, unless they are tool calls written out.
+ * Pure.
+ *
+ * @param mixed $state the request's ai_state
+ * @return string '' when none was written
+ */
+function ws_ai_written_answer($state)
+{
+    $messages = (is_array($state) && isset($state['messages']) && is_array($state['messages'])) ? $state['messages'] : array();
+
+    for ($index = count($messages) - 1; $index >= 0; $index--) {
+        if (!is_array($messages[$index]) || (($messages[$index]['role'] ?? '') !== 'assistant')) {
+            continue;
+        }
+
+        $content = is_string($messages[$index]['content'] ?? null) ? $messages[$index]['content'] : '';
+
+        if (ws_ai_mentions_tools($content) || !empty(ws_ai_text_calls($content))) {
+            return '';
+        }
+
+        return ws_ai_strip_text_calls(ws_ai_text_answer(ws_ai_clean($content)));
+    }
+
+    return '';
+}
+
+/**
+ * Closes every waiting request after the licence's allowance was used up:
+ * an answer an earlier step wrote is delivered, the others fail with the
+ * reason.
+ *
+ * @param string $reason ws_ai_quota_sentence()
+ */
+function ws_ai_quota_close_waiting($reason)
+{
+    foreach ((array) db_items("SELECT * FROM ws_ai_requests WHERE agent = 'ai' AND status IN ('queued', 'sent', 'running') LIMIT 100") as $row) {
+        ws_ai_quota_close($row, $reason);
+    }
+}
+
+/**
+ * Closes one request refused for the licence's allowance: with the answer
+ * an earlier step wrote, or with the reason.
+ *
+ * @param array  $row
+ * @param string $reason
+ */
+function ws_ai_quota_close($row, $reason)
+{
+    $state = json_decode((string) ($row['ai_state'] ?? ''), true);
+    $text = ws_ai_written_answer($state);
+
+    if ($text !== '') {
+        $done = ws_ai_deliver($row, ws_ai_proposed_words($text, $state), (array) ($state['proposals'] ?? array()));
+
+        if ($done['ok']) {
+            return;
+        }
+    }
+
+    ws_ai_finish_fail($row, $reason);
 }
 
 /**
@@ -2041,6 +2274,12 @@ function ws_ai_final($row, $state, $model)
     if ($problem === 'format') {
         ws_ai_finish_fail($row, ws_ai_loop_sentence('unfinished'));
         return 'done';
+    }
+
+    $closed = ws_ai_quota_step_end($row, $state, $problem);
+
+    if ($closed !== '') {
+        return $closed;
     }
 
     if ($problem !== '') {
@@ -2795,6 +3034,35 @@ function ws_ai_drafts_input($tasks)
 }
 
 /**
+ * An answer without a leading plain "@name" that is the asker's user name or
+ * name (any case, followed by a space, a comma or a colon): the answer is
+ * posted under the asker's mention already. Someone else's name, a tag and
+ * a name further in stay. Pure.
+ *
+ * @param string $text
+ * @param array  $asker username, name (ws_people())
+ * @return string
+ */
+function ws_ai_drop_asker_name($text, $asker)
+{
+    $text = (string) $text;
+
+    foreach (array((string) ($asker['username'] ?? ''), (string) ($asker['name'] ?? '')) as $name) {
+        $name = trim($name);
+
+        if ($name === '') {
+            continue;
+        }
+
+        if (preg_match('/^@' . preg_quote($name, '/') . '[\s,:]+(?=\S)/iu', $text, $match)) {
+            return mb_substr($text, mb_strlen($match[0]));
+        }
+    }
+
+    return $text;
+}
+
+/**
  * Writes the answer under the request, as ws_api_claude_answer() does for
  * Claude: the person who asked is mentioned, the proposed tasks wait as
  * drafts and the proposed changes among the channel's proposals.
@@ -2966,9 +3234,11 @@ function ws_ai_deliver($row, $text, $proposals)
     $mention = '<@user:' . (int) $row['requested_by'] . '>';
 
     // A talk's answer is its next line, for its person alone: no mention
-    // (ws_talk_answer_send()).
+    // (ws_talk_answer_send()). An answer that opens with the asker's name
+    // written as text would show it twice beside the mention.
     if (!ws_channel_is_assistant_talk($channel) && (strpos($text, $mention) === false)) {
-        $text = $mention . ' ' . $text;
+        $asker = ws_people(array((int) $row['requested_by']));
+        $text = $mention . ' ' . ws_ai_drop_asker_name($text, $asker[(int) $row['requested_by']] ?? array());
     }
 
     $sent = ws_talk_answer_send($writer, $channel, $row, $text, array(
@@ -3946,6 +4216,7 @@ function ws_ai_system_prompt($row, $asker, $readable)
         '- Finish with one call of answer, or of fail when you cannot do the request.',
         '- Write in the language of the request (on this site usually ' . ws_ai_language_name() . '), short and concrete, to the person who asked. ' . ws_writing_rules_short() . ' Do not repeat the request and add no titles such as "Answer": say what was asked for in a few sentences or a short list.',
         '- Mention people as <@user:ID> and records as tags such as <#order:ID>, <#product:ID> or <#task:ID>. A tag is shown with its name, so do not write the name again next to it. Use only IDs you have read; never make one up.',
+        '- In a channel your answer is posted under the mention of the person who asked, so never open it with their name.',
         '- ' . ws_message_ref_agent_rule() . ' A message\'s id is the first number of its line in the context.',
         '- When the answer holds figures that follow from other figures (totals, sums, differences, shares, percentages), do not work them out yourself: the site does. In a Markdown table a cell that starts with = is a formula: columns are letters, rows are numbers, the header is row 1 (=B2*C2, =SUM(D2:D5)). Or use a ```hesap block: one value a line, "Name = expression"; a later line may use an earlier name (Total = Rent + Dues). Both know + - * / ^, brackets, percentages (18%), SUM, AVERAGE, MIN, MAX, COUNT, ROUND(x; places) and ABS; arguments are separated by ;. Write the figures you were given as they are.',
     ));
