@@ -4457,8 +4457,8 @@ function output_menu($properties = false)
     }
 
 
-    // The menu links of Calendars, also drawn for My desk alone.
-    $calendars_link_class = 'btn btn-link pg-link-body-emphasis text-start text-decoration-none text-truncate bi ';
+    // The menu's link look, followed by each entry's icon.
+    $menu_link_class = 'btn btn-link pg-link-body-emphasis text-start text-decoration-none text-truncate bi ';
 
     // The calendar screens also need at least one calendar assigned to a role 3
     // user (validate_calendars_access()); without one every entry is refused.
@@ -4481,13 +4481,9 @@ function output_menu($properties = false)
         }
         // CALENDARS > Bookings: once a booking service exists, for those the
         // agenda opens to (includes/fn/booking_agenda.php).
-        if (pg_booking_ready() && ((int) db_value("SELECT COUNT(*) FROM booking_services") > 0)) {
-            require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');
-
-            if (pg_booking_agenda_user_scope($user) !== false) {
-                $menu_items[4]['data-bs-content'] .= '<hr class=\'divider my-3\' />';
-                $menu_items[4]['data-bs-content'] .= '<a href=\'' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_bookings.php\'' . $output_parent_target . ' class=\'' . $calendars_link_class . 'bi-calendar-check bi-me-2\'>' . lang('Bookings') . '</a>';
-            }
+        if (pg_menu_bookings_open($user)) {
+            $menu_items[4]['data-bs-content'] .= '<hr class=\'divider my-3\' />';
+            $menu_items[4]['data-bs-content'] .= '<a href=\'' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_bookings.php\'' . $output_parent_target . ' class=\'' . $menu_link_class . 'bi-calendar-check bi-me-2\'>' . lang('Bookings') . '</a>';
         }
         // CALENDARS > Queue: the walk-in queue's places, roles 0-2
         // (view_queue_places.php).
@@ -4497,8 +4493,16 @@ function output_menu($properties = false)
                 $menu_items[4]['data-bs-content'] .= '<hr class=\'divider my-3\' />';
             }
 
-            $menu_items[4]['data-bs-content'] .= '<a href=\'' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_queue_places.php\'' . $output_parent_target . ' class=\'' . $calendars_link_class . 'bi-people bi-me-2\'>' . lang('Queue') . '</a>';
+            $menu_items[4]['data-bs-content'] .= '<a href=\'' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_queue_places.php\'' . $output_parent_target . ' class=\'' . $menu_link_class . 'bi-people bi-me-2\'>' . lang('Queue') . '</a>';
         }
+    }
+
+    // CALENDARS > Bookings for a role 3 staff member without calendars of
+    // their own: view_bookings.php admits them by their staff link alone
+    // (pg_booking_agenda_user_scope()), so the row is built for that entry.
+    if ((CALENDARS === true) && empty($menu_items[4]) && ((int) $user['role'] === 3) && pg_menu_bookings_open($user)) {
+        $menu_items[4] = pg_menu_row_add_entries(null, array('id' => 4, 'href' => 'view_bookings.php', 'menu_icon' => 'calendars', 'color_class' => 'calendars-color', 'title' => 'Calendars'),
+            '<a href=\'' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_bookings.php\'' . $output_parent_target . ' class=\'' . $menu_link_class . 'bi-calendar-check bi-me-2\'>' . lang('Bookings') . '</a>');
     }
 
     // CALENDARS > My desk: a role-3 user on a queue place's staff list
@@ -4507,16 +4511,14 @@ function output_menu($properties = false)
         $desk_scope = pg_waiting_user_desk_scope($user);
 
         if (is_array($desk_scope)) {
-            if (empty($menu_items[4])) {
-                $menu_items[4] = array('id' => 4, 'href' => 'queue_desk.php?place=' . $desk_scope[0], 'menu_icon' => 'calendars', 'color_class' => 'calendars-color', 'title' => 'Calendars', 'context' => true, 'data-bs-content' => '');
-            } else {
-                $menu_items[4]['data-bs-content'] .= '<hr class=\'divider my-3\' />';
-            }
+            $desk_entries = '';
 
             foreach ((array) db_items("SELECT id, name FROM waiting_places WHERE id IN (" . implode(', ', array_map('intval', $desk_scope)) . ") ORDER BY name") as $desk_place) {
                 $desk_label = (count($desk_scope) > 1) ? lang('My desk') . ' · ' . $desk_place['name'] : lang('My desk');
-                $menu_items[4]['data-bs-content'] .= '<a href=\'' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/queue_desk.php?place=' . (int) $desk_place['id'] . '\'' . $output_parent_target . ' class=\'' . $calendars_link_class . 'bi-person-workspace bi-me-2\'>' . h($desk_label) . '</a>';
+                $desk_entries .= '<a href=\'' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/queue_desk.php?place=' . (int) $desk_place['id'] . '\'' . $output_parent_target . ' class=\'' . $menu_link_class . 'bi-person-workspace bi-me-2\'>' . h($desk_label) . '</a>';
             }
+
+            $menu_items[4] = pg_menu_row_add_entries(isset($menu_items[4]) ? $menu_items[4] : null, array('id' => 4, 'href' => 'queue_desk.php?place=' . $desk_scope[0], 'menu_icon' => 'calendars', 'color_class' => 'calendars-color', 'title' => 'Calendars'), $desk_entries);
         }
     }
 
@@ -4667,6 +4669,12 @@ function output_menu($properties = false)
                 $menu_items[7]['data-bs-content'] .= '<a href=\'' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' . $privacy_screen . '\'' . $output_parent_target . ' class=\'' . $contacts_link_class . $privacy_link[0] . ' bi-me-2\'>' . $privacy_link[1] . '</a>';
             }
         }
+    } elseif (((int) $user['role'] === 3) && pg_volunteer_coordinator((int) $user['id'])) {
+        // CONTACTS > Volunteers for a programme's coordinator without contacts:
+        // view_volunteer_programmes.php admits them by membership alone, so
+        // the row is built for that entry.
+        $menu_items[7] = pg_menu_row_add_entries(null, array('id' => 7, 'href' => 'view_volunteer_programmes.php', 'menu_icon' => 'contacts', 'color_class' => 'contacts-color', 'title' => 'Contacts'),
+            '<a href=\'' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_volunteer_programmes.php\'' . $output_parent_target . ' class=\'' . $menu_link_class . 'bi-person-heart bi-me-2\'>' . lang('Volunteers') . '</a>');
     }
 
     if ($user['role'] < 3) {
@@ -4727,6 +4735,21 @@ function output_menu($properties = false)
         }
     }
 
+    // The order reports' Customers and Referrals screens admit everyone with
+    // the reports right: in the Visitors panel, or, for a person without that
+    // row, beside All Order Reports in the store row that holds them
+    // (pg_menu_customer_reports_row()). Given a row, the entries when that row
+    // holds them, else ''.
+    $customer_reports_row = pg_menu_customer_reports_row(isset($menu_items[6]['id']), (bool) USER_MANAGE_ECOMMERCE);
+    $customer_reports_entries = function ($row) use ($customer_reports_row, $output_parent_target, $menu_link_class) {
+        if ($row !== $customer_reports_row) {
+            return '';
+        }
+
+        return '<a href=\'' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_customer_report.php\'' . $output_parent_target . ' class=\'' . $menu_link_class . 'bi-people bi-me-2\'>' . lang('Customers Report') . '</a>'
+            . '<a href=\'' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_referral_report.php\'' . $output_parent_target . ' class=\'' . $menu_link_class . 'bi-person-plus bi-me-2\'>' . lang('Referrals Report') . '</a>';
+    };
+
     // ECOMMERCE
     if (((ECOMMERCE === true) and (($user['role'] < 3) or USER_MANAGE_ECOMMERCE or USER_MANAGE_ECOMMERCE_REPORTS))) {
 
@@ -4777,6 +4800,7 @@ function output_menu($properties = false)
                 $menu_items[10]['data-bs-content'] .= '<hr class=\'divider my-3\' />';
                 $menu_items[10]['data-bs-content'] .= '<a href=\'' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order_reports.php\'' . $output_parent_target . ' class=\'btn btn-link pg-link-body-emphasis text-start text-decoration-none text-truncate bi bi-graph-up-arrow bi-me-2\'>' . lang('All Order Reports') . '</a>';
                 $menu_items[10]['data-bs-content'] .= '<a href=\'' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order_report.php\'' . $output_parent_target . ' class=\'btn btn-link pg-link-body-emphasis text-start text-decoration-none text-truncate bi bi-plus-lg bi-me-2\'>' . lang(array('string' => 'Create {var:1}', 'vars' => lang('Order Report'))) . '</a>';
+                $menu_items[10]['data-bs-content'] .= $customer_reports_entries(10);
             }
             if (USER_MANAGE_ECOMMERCE_REPORTS and ECOMMERCE_SHIPPING) {
                 // ECOMMERCE > Shipping Reports
@@ -4956,7 +4980,7 @@ function output_menu($properties = false)
             $menu_items[15]['title'] = 'Order Reports';
             // ECOMMERCE > Order Reports
             $menu_items[15]['data-bs-content'] .= '<a href=\'' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order_reports.php\'' . $output_parent_target . ' class=\'btn btn-link pg-link-body-emphasis text-start text-decoration-none text-truncate bi bi-graph-up-arrow bi-me-2\'>' . lang('All Order Reports') . '</a>';
-            $menu_items[15]['data-bs-content'] .= '<a href=\'' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order_report.php\'' . $output_parent_target . ' class=\'btn btn-link pg-link-body-emphasis text-start text-decoration-none text-truncate bi bi-plus-lg bi-me-2\'>' . lang(array('string' => 'Create {var:1}', 'vars' => lang('Order Report'))) . '</a>';
+            $menu_items[15]['data-bs-content'] .= '<a href=\'' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order_report.php\'' . $output_parent_target . ' class=\'btn btn-link pg-link-body-emphasis text-start text-decoration-none text-truncate bi bi-plus-lg bi-me-2\'>' . lang(array('string' => 'Create {var:1}', 'vars' => lang('Order Report'))) . '</a>';            $menu_items[15]['data-bs-content'] .= $customer_reports_entries(15);
         }
 
         if (USER_MANAGE_ECOMMERCE_REPORTS and ECOMMERCE_SHIPPING) {
@@ -5462,10 +5486,6 @@ function output_menu($properties = false)
         case 'view_visitor_reports.php':
         case 'view_visitor_report.php':
         case 'lead_sources.php':
-        // The order reports' Customers and Referrals screens are entries of
-        // the Visitors panel only.
-        case 'view_customer_report.php':
-        case 'view_referral_report.php':
         case 'view_visitor.php':
         case 'search_console.php':
         case 'visitor_search.php':
@@ -5632,6 +5652,11 @@ function output_menu($properties = false)
             // A reports-only user has them in the store's last row instead.
             $active_menu = USER_MANAGE_ECOMMERCE ? 10 : 15;
             break;
+        case 'view_customer_report.php':
+        case 'view_referral_report.php':
+            // The Visitors panel, else the store row beside the order reports.
+            $active_menu = pg_menu_customer_reports_row(isset($menu_items[6]['id']), (bool) USER_MANAGE_ECOMMERCE);
+            break;
         case 'view_products.php':
         case 'add_product.php':
         case 'edit_product.php':
@@ -5773,13 +5798,16 @@ function output_menu($properties = false)
 
         case 'view_fields.php':
         case 'add_field.php':
-        case 'edit_field.php':
         case 'preview_form.php':
-            if (isset($_GET['product_id']) == true) {
-                $active_menu = 5;
-            } else {
-                $active_menu = 2;
-            }
+            // A form's fields: a page's form (Pages), a product's (Products)
+            // or a variant set's template (Catalog Manager), named in the
+            // address or the form sent.
+            $active_menu = pg_menu_form_fields_row($_REQUEST['page_id'] ?? '', $_REQUEST['product_id'] ?? '', $_REQUEST['product_group_id'] ?? '');
+            break;
+        case 'edit_field.php':
+            // One field, by its id: its form says whose it is.
+            $menu_field = db_item("SELECT page_id, product_id, form_type FROM form_fields WHERE id = '" . e((string) ($_REQUEST['id'] ?? '')) . "'");
+            $active_menu = is_array($menu_field) ? pg_menu_form_fields_row($menu_field['page_id'], $menu_field['product_id'], '', $menu_field['form_type']) : 2;
             break;
 
         // The pages of Site Settings (settings_<category>.php) have no row
@@ -6325,6 +6353,112 @@ function pg_menu_row_panel_id($options, $entries, $drawn)
     }
 
     return pg_menu_row_has_panel($options, $entries) ? 'menu_panel_' . (int) $options['id'] : '';
+}
+
+/**
+ * The row whose panel holds the store's Customers and Referrals reports
+ * (view_customer_report.php, view_referral_report.php), which admit everyone
+ * with the reports right: the Visitors row (6) when it is built, else the
+ * Orders row (10) of a store user, else the Order Reports row (15) a
+ * reports-only user gets.
+ *
+ * @param bool $visitors_row     the Visitors row is built for the person
+ * @param bool $manage_ecommerce the person has the store right (USER_MANAGE_ECOMMERCE)
+ * @return int the row's slot
+ */
+function pg_menu_customer_reports_row($visitors_row, $manage_ecommerce)
+{
+    if ($visitors_row) {
+        return 6;
+    }
+
+    return $manage_ecommerce ? 10 : 15;
+}
+
+/**
+ * Adds entries to a row of the main menu, building the row from $defaults
+ * when it is not there: a screen that admits a person without the row it
+ * usually sits in (a role 3 booking staff member without calendars, a
+ * volunteer coordinator without contacts) still has its way from the menu.
+ * Entries after others go under a divider.
+ *
+ * @param array|null $row      the row as output_menu() built it so far, or null
+ * @param array      $defaults id, href, menu_icon, color_class, title of a new row
+ * @param string     $entries  the entries' markup
+ * @return array the row
+ */
+function pg_menu_row_add_entries($row, $defaults, $entries)
+{
+    if (empty($row) || !isset($row['id'])) {
+        $row = $defaults;
+        $row['context'] = true;
+        $row['data-bs-content'] = '';
+    }
+
+    $content = isset($row['data-bs-content']) ? (string) $row['data-bs-content'] : '';
+
+    if ($content !== '') {
+        $content .= '<hr class=\'divider my-3\' />';
+    }
+
+    $row['data-bs-content'] = $content . $entries;
+
+    return $row;
+}
+
+/**
+ * The row a form field screen (view_fields.php, add_field.php,
+ * edit_field.php, preview_form.php) marks: the row of the form's owner. A
+ * page's form is in Pages (2), a product's in Products (11), a variant set's
+ * form template in the Catalog Manager (12). The ids are read in the order
+ * the screens read them: a page first, then a product, then a variant set;
+ * a field read by its id names its form type, which tells a template
+ * (product_group) from a product's copy of it.
+ *
+ * @param mixed  $page_id
+ * @param mixed  $product_id
+ * @param mixed  $product_group_id
+ * @param string $form_type the field's form_type, '' when not read
+ * @return int the row's slot
+ */
+function pg_menu_form_fields_row($page_id, $product_id, $product_group_id, $form_type = '')
+{
+    $given = function ($id) {
+        return is_scalar($id) && ((string) $id !== '') && ((string) $id !== '0');
+    };
+
+    if ($given($page_id)) {
+        return 2;
+    }
+
+    if ($form_type === 'product_group') {
+        return 12;
+    }
+
+    if ($given($product_id)) {
+        return 11;
+    }
+
+    return $given($product_group_id) ? 12 : 2;
+}
+
+/**
+ * Whether the main menu draws the Bookings entry for a person: once a booking
+ * service exists, for those the agenda opens to (view_bookings.php,
+ * pg_booking_agenda_user_scope()).
+ *
+ * @param array $user the row validate_user() returned
+ * @return bool
+ */
+function pg_menu_bookings_open($user)
+{
+    if (!pg_booking_ready() || ((int) db_value("SELECT COUNT(*) FROM booking_services") === 0)) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');
+
+    return pg_booking_agenda_user_scope($user) !== false;
 }
 
 /**

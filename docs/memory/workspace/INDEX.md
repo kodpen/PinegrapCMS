@@ -337,6 +337,7 @@
 - flow-assist-box-hunt.md: Bug hunt of the flow box "Complete with an assistant" (flow_assist_box.php): what was fixed, what was read and found sound
 - flow-catalogue-no-order-hunt.md: Bug hunt of the flow box catalogue and the "not ordered for N days" start, 2026-12-08, #14485: three catalogue faults fixed, the scan read clean, what was left
 - flow-disabled-owner-hunt.md: Bug hunt of a disabled owner's flows on every start path and in open runs: ws_flow_owner_disabled(), where it is asked, what was fixed, what holds, what is left [decision: here]
+- flow-drafts-hunt.md: Bug hunt of Workspace flow drafts (proposal card, card picture and canvas, opening, API patch, Pinegrap AI drafts; PR #17101): what was fixed, what read clean, what was left
 - flow-for-each-values-hunt.md: Bug hunt of the flow For each loop and value boxes (flow_loops.php, flow_values.php): what was fixed, what read clean, what was left
 - flow-mail-campaign-hunt.md: Bug hunt of a flow e-mail box sent as a campaign (2026-12-19): whole addresses in a page body, a plain body's footer, a group e-mail's values and start fields
 - flow-quick-setup-hunt.md: Bug hunt of Flows quick setup's server side (includes/workspace/flow_quick.php): what was fixed, what read clean, what was left open
@@ -1253,6 +1254,7 @@
 - workspace-user-email-change.md: A user's e-mail changed from the Workspace is refused when it is another account's e-mail or username
 - workspace-variant-set-change.md: A variant set added from a change card (variant_set, PR #1943): fields, variants and price_rules values, checks, writer, events, matrix card, proposers
 - workspace-visit-contact.md: A customer visit on the Work Calendar names its contact (ws_events.contact_id, 11.0.118, #3517): pick check, card, history, holder, erasure, API field (#3796) [decision: decisions-made-workspace-4.md]
+- workspace-voice-answer-sound-wait.md: An answer to a recording drawn before its sound waits for it (#17089): channel.voice_speaks, speakAnswer()'s 12 s wait, heardAnswer() on the redraw, words read once
 - workspace-voice-asks.md: A voice message that asks Claude, Pinegrap AI or an MCP server (V4c): tags beside the mic, a voice answer, asked once transcribed (ws_voice_posted(), ws_voice_ask())
 - workspace-voice-assistants.md: Voice transcripts the assistants, recaps, bells, banners and search read (V4a #2798, V4b): ws_voice_transcripts(), ws_voice_with_transcript(), ws_voice_excerpt(), ws_voice_search_or()
 - workspace-voice-browser-route.md: Voice to assistants (#5390, VA1-VA6) and VA2: without a site key the sender's browser writes a recording out before the upload, kept as a done ws_voice row with provider browser; what is still open [decision: decisions-made-product-20.md]

@@ -14,7 +14,8 @@
  *   change reader (PgCompareChanges.read()), or 'refused' (a proposal that
  *   cannot be applied: Now alone): one picture or two, the handle,
  *   which choosers are offered and the note over the picture.
- * - key(), clamp(), width(), scale(): the handle and the picture's size.
+ * - key(), clamp(), width(), scale(): the handle and the picture's size;
+ *   keepScroll(): the scroll's top kept across a change of scale.
  * - side(), sideValue(), sideValues(), sameSide(): a side of the compare
  *   ("now", "live" or "rev:<no>") and the values of its chooser.
  * - given(), hasGiven(), pictureKey(), footOf(): a side handed to the
@@ -23,6 +24,8 @@
  *   under; such a pair's foot sentence and its one action button.
  * - fields(): the details rows a given pair brings (a field's name, before
  *   and after), drawn first in "What changed".
+ * - readable(): the left tree as the reader takes it, false for a stored
+ *   side that could not be read.
  * - foot(state, count, live): the code of the foot's sentence.
  * - withBase(html, base): a server-drawn page's addresses resolved against
  *   the site.
@@ -230,6 +233,25 @@
         return (sides.before && sides.before.kind === 'rev') ? 'before' : '';
     }
 
+    // The left tree the reader is handed: a stored side that should have
+    // one (a revision, the page on the site while it is there) but could
+    // not be read is unreadable (false), never "the page is new" (null).
+    // A given side or the page on the site of a page never published
+    // keeps its null.
+    function readable(s, tree, live) {
+        if (tree !== null && tree !== undefined) return tree;
+        if (s && (s.kind === 'rev' || (s.kind === 'live' && live) || s.kind === 'now')) return false;
+        return null;
+    }
+
+    // The scroll box's top after the pictures are drawn at another scale:
+    // the same share of the scroll's height, so the same part stays in view.
+    function keepScroll(top, oldHeight, newHeight) {
+        var t = Number(top), o = Number(oldHeight), n = Number(newHeight);
+        if (!isFinite(t) || !isFinite(o) || !isFinite(n) || t <= 0 || o <= 0 || n <= 0) return 0;
+        return Math.round(t / o * n);
+    }
+
     // `live` says the two sides are the page on the site and the draft.
     function foot(state, count, live) {
         if (state === 'same' || state === 'new' || state === 'unreadable') return state;
@@ -348,6 +370,8 @@
         footOf: footOf,
         fields: fields,
         loadSide: loadSide,
+        readable: readable,
+        keepScroll: keepScroll,
         foot: foot,
         withBase: withBase,
         icon: icon,

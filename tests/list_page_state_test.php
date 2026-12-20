@@ -36,10 +36,10 @@ function test_command_palette_load_more_failure_recovers()
 {
 	$js = list_page_state_script();
 
-	pg_assert_contains('function loadMoreFailed() {', $js, 'a later page that fails has its own path');
+	pg_assert_contains('function loadMoreFailed(resp) {', $js, 'a later page that fails has its own path');
 	pg_assert_contains('currentOffset -= 20;', $js, 'the offset goes back so the same page can be asked again');
-	pg_assert_contains("if (offset > 0 && !(resp && resp.status === 'success')) {\n                        loadMoreFailed();\n                        return;", $js, 'a non-success answer at offset > 0 reaches the failure path');
-	pg_assert_contains("if (offset > 0) { loadMoreFailed(); } else {", $js, 'a network failure at offset > 0 reaches the failure path');
+	pg_assert_contains("if (offset > 0 && !(resp && resp.status === 'success')) {\n                        loadMoreFailed(resp);\n                        return;", $js, 'a non-success answer at offset > 0 reaches the failure path');
+	pg_assert_contains("if (offset > 0) { loadMoreFailed(xhr.responseJSON); } else {", $js, 'a network failure at offset > 0 reaches the failure path');
 }
 
 // The box keeps its last query when it closes; on reopening the query is

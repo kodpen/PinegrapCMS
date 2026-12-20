@@ -14,6 +14,6 @@ description: Decisions made, product part 258 (2026-12-19): the Geliver driver s
   - The amount is turned from integer minor units with `round()`. An order in a currency Geliver cannot collect is refused with a sentence.
   - An order paid on delivery is never sent silently without collection: with no collecting offer the label is not made and says why.
   - An order split into several shipments is collected once, on the first label. A column to keep what was collected is a schema question and comes back to the architect.
-  - Basit Kargo stays as it is: every order goes as paid.
+  - Basit Kargo does not collect. What a label of an order paid on delivery does with a connection that cannot collect is the owner's decision in `decisions-made-product-268.md`: a confirmation first.
 
 Related: docs/memory/commerce/geliver-basitkargo-drivers-hunt.md

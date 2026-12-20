@@ -980,11 +980,14 @@ function pg_label_sendcloud_return_body($shipment, $sender, $option)
     $text = 'pg_label_sendcloud_text';
     $state = strtoupper($text($sender, 'state_province_code'));
     $parcel = pg_label_sendcloud_parcel(isset($shipment['parcel']) ? $shipment['parcel'] : array());
+    // The Returns API requires to_address.name; a sender address may be
+    // kept with its company only.
+    $name = ($text($sender, 'name') !== '') ? $text($sender, 'name') : $text($sender, 'company_name');
 
     $body = array(
         'from_address' => pg_label_sendcloud_recipient_address(isset($shipment['recipient']) ? $shipment['recipient'] : array()),
         'to_address'   => array_filter(array(
-            'name'                => mb_substr($text($sender, 'name'), 0, 75, 'UTF-8'),
+            'name'                => mb_substr($name, 0, 75, 'UTF-8'),
             'company_name'        => $text($sender, 'company_name'),
             'address_line_1'      => $text($sender, 'address_line_1'),
             'house_number'        => $text($sender, 'house_number'),
@@ -1443,6 +1446,18 @@ function pg_label_sendcloud_cancel($reference, $account)
     // cancels it while the carrier has not scanned it. A 409 (already
     // cancelled, delivered, older than 42 days) refuses.
     $read = pg_label_sendcloud_api('POST', '/shipments/' . rawurlencode($id) . '/cancel', $account, array());
+
+    // A 409 also answers a shipment already cancelled at Sendcloud (in its
+    // panel, or by an earlier request): its parcel then reads CANCELLED and
+    // the label is done here too. Any other 409 refuses.
+    if ($read['status'] === 409) {
+        $shipment = pg_label_sendcloud_shipment($id, $account);
+        $first = $shipment['ok'] ? pg_label_sendcloud_first_parcel($shipment['data']) : array();
+
+        if (isset($first['status']) && (strtoupper(pg_label_sendcloud_text($first['status'], 'code')) === 'CANCELLED')) {
+            return array('success' => true, 'reference' => $id, 'log' => array('Sendcloud shipment ' . $id . ' was already cancelled.'));
+        }
+    }
 
     if (!$read['ok']) {
         return pg_label_sendcloud_failure($read, true);

@@ -2005,7 +2005,18 @@ function ws_flow_patch_apply($graph, $ops, $keys)
                 return $fail($where . 'from and to are ids of boxes in the flow.');
             }
 
-            $edge = ws_flow_ai_edge_outcome($edge, (string) $graph['nodes'][$index_of($edge['from'])]['kind']);
+            $kind = (string) $graph['nodes'][$index_of($edge['from'])]['kind'];
+            $edge = ws_flow_ai_edge_outcome($edge, $kind);
+
+            // No outcome is the box's first, as ws_flow_graph_normalize()
+            // reads it: compared as sent, the arrow there already on that
+            // outcome was not found and a second one was laid over it.
+            $outcomes = (array) (ws_flow_kinds()[$kind]['outcomes'] ?? array());
+
+            if (($edge['on'] === '') && !empty($outcomes)) {
+                $edge['on'] = (string) $outcomes[0];
+            }
+
             $same = -1;
 
             foreach ($graph['edges'] as $at => $line) {
@@ -2046,6 +2057,13 @@ function ws_flow_patch_apply($graph, $ops, $keys)
 
             $edge = ws_flow_ai_edge($op);
             unset($edge['back']);
+
+            // next after a step is read as a connect reads it (any outcome
+            // here): the arrow it named is stored on the box's own outcome.
+            if ($index_of($edge['from']) >= 0) {
+                $edge = ws_flow_ai_edge_outcome($edge, (string) $graph['nodes'][$index_of($edge['from'])]['kind']);
+            }
+
             $left = array_values(array_filter($graph['edges'], function ($line) use ($edge) {
                 return !(($line['from'] === $edge['from']) && ($line['to'] === $edge['to']) && (($edge['on'] === '') || ($line['on'] === $edge['on'])));
             }));
@@ -2440,12 +2458,7 @@ function ws_flow_ai_propose($row, &$state, $args)
     }
 
     if ($flow === null) {
-        $made = ws_flow_draft_proposal_row((int) $asker['id'], array(
-            'type'   => 'flow',
-            'action' => 'draft',
-            'data'   => array('name' => is_scalar($args['name'] ?? null) ? (string) $args['name'] : '', 'nodes' => $graph['nodes'], 'edges' => $graph['edges']),
-            'reason' => $reason,
-        ), (int) $row['channel_id']);
+        $made = ws_flow_draft_proposal_row((int) $asker['id'], ws_flow_ai_proposal_change(array('name' => $args['name'] ?? '', 'reason' => $reason), $graph), (int) $row['channel_id']);
 
         if (!$made['ok']) {
             return array('error' => $made['error']);
@@ -2485,6 +2498,30 @@ function ws_flow_ai_propose($row, &$state, $args)
         'drafted'  => $said,
         'problems' => $problems,
         'note'     => 'Drafted. It waits under your answer; the person who asked opens it on the Flows canvas and publishes it there. Say that you drafted it, never that it is set up or running.',
+    );
+}
+
+/**
+ * A new flow Pinegrap AI drafted, as the flow change an application proposes
+ * (pure): its name, boxes, arrows and the variables its boxes read, so the
+ * card opens as the flow whose problems were checked.
+ *
+ * @param array $args  name, reason
+ * @param array $graph ws_flow_ai_graph()
+ * @return array {type: flow, action: draft, data, reason}
+ */
+function ws_flow_ai_proposal_change($args, $graph)
+{
+    return array(
+        'type'   => 'flow',
+        'action' => 'draft',
+        'data'   => array(
+            'name'      => is_scalar($args['name'] ?? null) ? (string) $args['name'] : '',
+            'nodes'     => $graph['nodes'],
+            'edges'     => $graph['edges'],
+            'variables' => (array) ($graph['variables'] ?? array()),
+        ),
+        'reason' => is_scalar($args['reason'] ?? null) ? (string) $args['reason'] : '',
     );
 }
 

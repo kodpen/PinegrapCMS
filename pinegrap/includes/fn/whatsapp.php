@@ -1385,6 +1385,36 @@ function pg_whatsapp_queue_stuck_outcomes($rows, $now, $reason)
 }
 
 /**
+ * The extra condition of the queue pass's row pick (pure): none while
+ * marketing may go; while it waits (maintenance mode, pg_cron_waits()) only
+ * the rows that are not gated as marketing at the send
+ * (pg_whatsapp_queue_row_marketing(): queued as MARKETING, a template Meta
+ * has moved to MARKETING, a key made for an offer code) and whose template
+ * carries no offer, plus every answer to a customer (kind reply). The pick
+ * joins whatsapp_templates for the template's category and offer. A waiting
+ * row stays queued with its own expiry, as the SMS queue's marketing lane.
+ *
+ * @param bool $marketing false while marketing waits
+ * @return string SQL starting with " AND ", or ''
+ */
+function pg_whatsapp_queue_due_condition($marketing)
+{
+    if ($marketing) {
+        return '';
+    }
+
+    return " AND (
+                (whatsapp_outbox.kind = 'reply')
+                OR (
+                    (UPPER(whatsapp_outbox.category) <> 'MARKETING')
+                    AND (whatsapp_outbox.key_code_id = 0)
+                    AND (UPPER(COALESCE(whatsapp_templates.category, '')) <> 'MARKETING')
+                    AND (COALESCE(whatsapp_templates.offer, '') = '')
+                )
+            )";
+}
+
+/**
  * Sends what is due in the queue. Called by job.php on every run. Bounded by
  * a row count and wall-clock time: Meta not answering costs its timeout per
  * message, and this must not hold the general job past its next tick.
@@ -1453,15 +1483,20 @@ function pg_whatsapp_queue_run($limit = 10, $seconds = 15)
 
     $deadline = microtime(true) + $seconds;
 
+    // While maintenance mode holds, marketing rows wait in the queue; the
+    // service rows and answers keep going.
+    $due = pg_whatsapp_queue_due_condition(!pg_cron_waits('whatsapp_marketing'));
+
     for ($looked = 0; ($looked < (int) $limit) && (microtime(true) < $deadline); $looked++) {
 
         $id = (int) db_value(
-            "SELECT id
+            "SELECT whatsapp_outbox.id
             FROM whatsapp_outbox
+            LEFT JOIN whatsapp_templates ON whatsapp_templates.id = whatsapp_outbox.template_id
             WHERE
-                (status = 'queued')
-                AND (send_after <= UNIX_TIMESTAMP())
-            ORDER BY send_after, id
+                (whatsapp_outbox.status = 'queued')
+                AND (whatsapp_outbox.send_after <= UNIX_TIMESTAMP())" . $due . "
+            ORDER BY whatsapp_outbox.send_after, whatsapp_outbox.id
             LIMIT 1");
 
         if (!$id) {

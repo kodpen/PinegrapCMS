@@ -8,7 +8,7 @@ description: What Compare's change reader (pg_compare_changes.js) does not count
 - Before #13148 these were listed as "Other changes": a style edit on an element with an old inline style gave "Text look changed" and "Text changed".
 
 ## How are a text's words read?
-- `plain()`: markup dropped, runs of spaces made one; numeric entities and the common named ones of imported text (`&rsquo;`, `&mdash;`, `&eacute;`, Turkish letters) read as their characters, `&amp;` last (#13148).
+- `plain()`: a block tag (`p`, `div`, `li`, `h1`-`h6`, `td`…) or `<br>` parts words with a space; any other tag is inline and joins them, as a browser draws them (`<b>Hel</b>lo` reads "Hello"; #17094, before every tag was a space, so "Hello world" to "Hello<b>world</b>" read as a look change). Runs of spaces made one; numeric entities and the common named ones of imported text (`&rsquo;`, `&mdash;`, `&eacute;`, Turkish letters) read as their characters, `&amp;` last (#13148).
 - So the same words written with entities and with characters are a look change, not a words change, and "Before" never shows `&rsquo;`.
 
 ## Why does the window say "Page header"?

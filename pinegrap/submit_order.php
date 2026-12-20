@@ -2097,19 +2097,22 @@ function submit_order($type) {
                         'checkout_page_id' => $page_id,
                         // The boxes the visitor ticked, with their address
                         // and browser, for the documents a later completion
-                        // keeps.
-                        'legal_acceptance' => (pg_legal_documents_enabled() || pg_legal_kvkk_enabled())
-                            ? pg_order_legal_acceptance_json(
-                                array_keys(array_filter(array(
-                                    'preinfo'  => pg_legal_document_ticked($liveform->get_field_value('legal_preinfo')),
-                                    'contract' => pg_legal_document_ticked($liveform->get_field_value('legal_contract')),
-                                    'kvkk'     => pg_legal_document_ticked($liveform->get_field_value('legal_kvkk')),
-                                ))),
-                                pg_auth_request_address(),
-                                $_SERVER['HTTP_USER_AGENT'] ?? '',
-                                time(),
-                                pg_tr_active() ? pg_tr_language() : '')
-                            : null,
+                        // keeps, and the language the checkout was served
+                        // in, which that completion mails the receipt in.
+                        // Written on every store: with the documents and the
+                        // KVKK notice off it keeps only the language and
+                        // marks that no document was shown.
+                        'legal_acceptance' => pg_order_legal_acceptance_json(
+                            array_keys(array_filter(array(
+                                'preinfo'  => pg_legal_document_ticked($liveform->get_field_value('legal_preinfo')),
+                                'contract' => pg_legal_document_ticked($liveform->get_field_value('legal_contract')),
+                                'kvkk'     => pg_legal_document_ticked($liveform->get_field_value('legal_kvkk')),
+                            ))),
+                            pg_auth_request_address(),
+                            $_SERVER['HTTP_USER_AGENT'] ?? '',
+                            time(),
+                            pg_tr_active() ? pg_tr_language() : '',
+                            pg_legal_documents_enabled() || pg_legal_kvkk_enabled()),
                     ),
                     array_values(array_filter(array('checkout_page_id', 'legal_acceptance'), function ($column) {
                         return pg_schema_has('orders', $column);

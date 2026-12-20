@@ -385,3 +385,44 @@ function test_compare_look_fields()
 	pg_assert_same(array(), $res[2], 'not a list: no rows');
 }
 
+
+// A revision that could not be read (deleted, refused) is an unreadable
+// side, not a page never published: "This page is not on the site yet"
+// is said only of the page on the site of a page that has none.
+function test_compare_look_readable_side()
+{
+	$res = compare_look_test_node('var t = { _id: "r", type: "root" };'
+		. ' out = [L.readable({ kind: "rev", no: 4 }, null, true), L.readable({ kind: "live", no: 0 }, null, true),'
+		. ' L.readable({ kind: "live", no: 0 }, null, false), L.readable({ kind: "given", tree: null }, null, true),'
+		. ' L.readable({ kind: "rev", no: 4 }, t, true)._id, L.readable({ kind: "now", no: 0 }, null, true)];');
+
+	if ($res === null) {
+		return;
+	}
+
+	pg_assert_same(false, $res[0], 'a revision not read is unreadable');
+	pg_assert_same(false, $res[1], 'the page on the site not read, while it is there, is unreadable');
+	pg_assert_same(null, $res[2], 'a page never published: no tree, the page is new');
+	pg_assert_same(null, $res[3], 'a given side without a tree keeps its null');
+	pg_assert_same('r', $res[4], 'a tree read is the tree');
+	pg_assert_same(false, $res[5], 'the draft missing on the left is unreadable');
+}
+
+// Slider / Side by side and Desktop / Phone redraw the pictures at another
+// scale: the scroll box keeps the same part of the page in view.
+function test_compare_look_keep_scroll()
+{
+	$res = compare_look_test_node('out = [L.keepScroll(500, 1000, 3000), L.keepScroll(0, 1000, 3000), L.keepScroll(800, 2000, 400),'
+		. ' L.keepScroll(300, 0, 900), L.keepScroll(-5, 1000, 900), L.keepScroll(500, 1000, "x")];');
+
+	if ($res === null) {
+		return;
+	}
+
+	pg_assert_same(1500, $res[0], 'halfway down stays halfway down in a taller scroll');
+	pg_assert_same(0, $res[1], 'the top stays the top');
+	pg_assert_same(160, $res[2], 'a shorter scroll keeps the same share');
+	pg_assert_same(0, $res[3], 'no height before: the top');
+	pg_assert_same(0, $res[4], 'never above the top');
+	pg_assert_same(0, $res[5], 'no height after: the top');
+}

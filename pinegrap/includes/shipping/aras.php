@@ -459,21 +459,28 @@ function pg_label_aras_failure($read, $changing)
 
 /**
  * A phone number as Turkish carriers write it: eleven digits with the
- * leading zero (05321234567), the country code dropped; another number is
- * passed on as its digits. Pure.
+ * leading zero (05321234567), the country code dropped, also when it is
+ * typed with the zero (+90 0532 …). A field holding two numbers gives its
+ * first Turkish one; another number is passed on as its digits. Pure.
  *
  * @param string $phone
  * @return string
  */
 function pg_label_aras_phone($phone)
 {
-    $digits = preg_replace('/\D+/', '', (string) $phone);
+    $phone = (string) $phone;
 
-    if (preg_match('/^(?:0090|90)(\d{10})$/', $digits, $match) || preg_match('/^0?(\d{10})$/', $digits, $match)) {
-        return '0' . $match[1];
+    // The whole field first, then each number of a field holding several
+    // ("0532 … / 0212 …"), whose digits joined are no number.
+    foreach (array_merge(array($phone), preg_split('/[\/,;|]+/', $phone)) as $piece) {
+        $digits = preg_replace('/\D+/', '', $piece);
+
+        if (preg_match('/^(?:0090|90)?0?(\d{10})$/', $digits, $match) === 1) {
+            return '0' . $match[1];
+        }
     }
 
-    return $digits;
+    return preg_replace('/\D+/', '', $phone);
 }
 
 /**

@@ -11,7 +11,9 @@ A row whose cleaned translation is the stored text, byte for byte (`pg_tr_csv_im
 Export CSV lists every text with its translation, so a file sent back after a few fixes carries every other row untouched. Before, the import wrote them all: by default every unread machine translation became reviewed (the Machine filter emptied), with the box ticked every reviewed one went back to machine, and all were relabelled as imported. "Approve all" is the way to mark many reviewed. (PR #10372)
 
 ## Which files does Import CSV read?
-- `pg_tr_csv_import_open()` steps over the byte order mark, reads a file whose first line break is a lone CR as lines, reads a line that is not UTF-8 as Windows-1254 (`pg_csv_utf8_handle()`, Excel's Turkish "CSV (Comma delimited)") and takes the separator of the header line with `pg_csv_read_separator()`: semicolon, comma or tab. Rows are read with the backslash escape (`core/csv-escape-argument.md`).
+- `pg_tr_csv_import_open()` first converts a UTF-16 LE or BE file with a byte order mark (Excel's "Unicode Text", tab separated) to UTF-8 with `pg_csv_utf16_mark_encoding()` and `pg_csv_utf16_handle()` (`core/csv-line-endings.md`).
+- It then steps over the UTF-8 byte order mark, reads a file whose first line break is a lone CR as lines, reads a line that is not UTF-8 as Windows-1254 (`pg_csv_utf8_handle()`, Excel's Turkish "CSV (Comma delimited)") and takes the separator of the header line with `pg_csv_read_separator()`: semicolon, comma or tab. Rows are read with the backslash escape (`core/csv-escape-argument.md`).
+- Before #17099 a UTF-16 file was refused as having no hash column: the CR fix even split its code units (`\r\0\n\0`). Tests: `tests/translations_csv_utf16_test.php`.
 - Before #17064 a Windows-1254 file wrote every Turkish translation cut at its first letter outside ASCII, as reviewed, and a tab or CR file was refused as having no hash column.
 
 ## How does the export write a cell?

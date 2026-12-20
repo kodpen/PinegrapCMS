@@ -18,9 +18,10 @@
  * and the cart show one amount. A bike is built, checked and collected in
  * the shop and a voucher comes by e-mail, so neither is shipped; parts and
  * accessories are posted, and the checkout asks for a delivery address
- * when the cart holds one. A bike in another frame size is another product
- * (the store keeps one row per size; a template's catalog makes no variant
- * set), named "<bike>, <size>" with its own code.
+ * when the cart holds one. A bike is one product in every frame size (a
+ * template's catalog makes no variant set): its words list the sizes with
+ * the riders each fits, its page links the size chart, and the workshop
+ * settles the size with the buyer before it builds the bike.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -37,40 +38,35 @@ $shop_pages = array();
 // ── The catalog ─────────────────────────────────────────────────────────
 // Made once when the template is first opened (_pg_tpl_catalog()): four
 // groups under the site's top group, each product found again by its SKU,
-// in the order of the data. A bike's code ends with its frame size
-// (BKS-BIKE-TARMAC-M); its words say the riders the size fits.
+// in the order of the data. A bike's words end with its frame sizes and
+// the riders each fits.
 $shop_keywords = array(
     'bikes'       => lang('bike, bicycle, road bike, gravel bike, mountain bike, e-bike, frame size'),
     'parts'       => lang('spare parts, inner tube, chain, brake pads, tyre'),
     'accessories' => lang('accessories, helmet, bike lights, lock, pump'),
     'vouchers'    => lang('workshop voucher, gift, present, service, bike fit'),
 );
+$shop_size_words = array();
+foreach ($frame_sizes as $size => $riders) $shop_size_words[] = sprintf(lang('%1$s: %2$s'), $size, $riders);
+$shop_size_text = sprintf(lang('Frame sizes: %s.'), implode('; ', $shop_size_words)) . ' '
+    . lang('The workshop writes after your order to settle your size before it builds the bike.');
 $shop_groups = array();
 foreach ($product_groups as $group_key => $g) {
     $shop_groups[$group_key] = array();
 }
 foreach ($products as $key => $p) {
     $group_key = $p['group'];
-    $item = array(
+    $description = $p['summary'] . ' ' . implode('. ', $p['details']) . '.';
+    $shop_groups[$group_key][] = array(
+        'sku'         => $product_sku($key),
         'title'       => $p['title'],
-        'description' => $p['summary'] . ' ' . implode('. ', $p['details']) . '.',
+        'description' => $group_key === 'bikes' ? $description . ' ' . $shop_size_text : $description,
         'price'       => $product_prices[$key],
         'shippable'   => $product_groups[$group_key]['shippable'],
         'keywords'    => $shop_keywords[$group_key],
+        // The newest bikes of the home.
+        'featured'    => $group_key === 'bikes' && !empty($p['featured']),
     );
-    if ($group_key !== 'bikes') {
-        $shop_groups[$group_key][] = array_merge($item, array('sku' => $product_sku($key), 'featured' => false));
-        continue;
-    }
-    foreach ($frame_sizes as $size => $riders) {
-        $shop_groups[$group_key][] = array_merge($item, array(
-            'sku'         => $product_sku($key) . '-' . $size,
-            'title'       => sprintf(lang('%1$s, size %2$s'), $p['title'], $size),
-            'description' => $item['description'] . ' ' . sprintf(lang('Frame size %1$s: %2$s.'), $size, $riders),
-            // The newest bikes of the home, in the middle size.
-            'featured'    => !empty($p['featured']) && $size === 'M',
-        ));
-    }
 }
 // The featured bikes lead their group, so a listing in the group's order
 // (the home's newest bikes, the shop's Bikes) starts with them.
@@ -137,7 +133,7 @@ $shop_pages[] = array(
     'meta_description' => lang('Buy a road, gravel, mountain or electric bike in your frame size, parts, accessories and workshop vouchers online.'),
     'tree'             => $page(array(
         $page_header(lang('Bikes and Parts'), lang('Bikes built and checked by our mechanics, the parts we fit every day and the kit to ride with.')),
-        $shop_section('bikes', lang('Every bike in four frame sizes: pick the size the chart gives you.'), 'bike_catalog',
+        $shop_section('bikes', lang('Every bike comes in four frame sizes: the chart gives yours, and the workshop settles it with you before the build.'), 'bike_catalog',
             lang('buy bike, road bike, gravel bike, mountain bike, e-bike, frame size, price'), '', array(
                 $el('p', 'd-flex flex-wrap align-items-center gap-3 mt-4 mb-0', lang('Size Note'), array(
                     $span(lang('Not sure of your size?'), 'text-body-secondary', lang('Text')),
@@ -187,8 +183,28 @@ $shop_page = function ($key, $name, $title, $widget_key) use ($page, $widget) {
         'tree'     => $page(array($widget($widget_key))),
     );
 };
+// A product's page: the product, then the way to the frame sizes, since a
+// bike is one product in every size.
 $shop_pages[] = array_merge($shop_page('product', lang('product-detail'), lang('Product'), 'product_detail'),
-    array('search' => true, 'sitemap' => true, 'noindex' => false, 'meta_description' => lang('Product details, options and price.')));
+    array('search' => true, 'sitemap' => true, 'noindex' => false, 'meta_description' => lang('Product details, options and price.'),
+        'tree' => $page(array(
+            $widget('product_detail'),
+            $el('section', 'py-5 bg-body-tertiary border-top border-4 border-primary', lang('Frame Sizes'), array(
+                $container(array(
+                    $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-3', lang('Size Note'), array(
+                        $el('div', '', lang('Text'), array(
+                            $heading('h2', lang('Buying a bike?'), 'pbs-display h4 text-uppercase mb-1'),
+                            $para(sprintf(lang('Every bike comes in frame sizes %s: the size chart gives yours from your height, and the workshop settles it with you before it builds the bike.'),
+                                implode(', ', array_keys($frame_sizes))), 'text-body-secondary mb-0'),
+                        )),
+                        $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
+                            $link(lang('Find Your Frame Size'), '{{page:sizes}}', 'btn btn-secondary'),
+                            $link(lang('Ask for a Bike Fit'), '{{page:fit_request}}', 'btn btn-outline-secondary'),
+                        )),
+                    )),
+                )),
+            )),
+        ))));
 $shop_pages[] = $shop_page('cart', lang('cart'), lang('Shopping Cart'), 'cart');
 $shop_pages[] = $shop_page('checkout', lang('checkout'), lang('Checkout'), 'checkout');
 $shop_pages[] = $shop_page('order', lang('order-summary'), lang('Order Summary'), 'order_view');
@@ -212,9 +228,10 @@ $shop_button = function ($text, $variant, $class = '', $extra = array()) {
 };
 
 // A product's card of a listing: the group's steel tile, its name (the
-// link to its page), the sample's words, its price and Add to cart, on a
-// graphite edge like the workshop's job cards.
-$shop_card = function ($group_key, $title, $summary, $price, $lg) use ($el, $link, $span, $para, $col, $bind, $icon_tile, $shop_button, $product_groups) {
+// link to its page), its own description (rich text, a raw token, cut to
+// three lines; the sample's words show only on the canvas), its price and
+// Add to cart, on a graphite edge like the workshop's job cards.
+$shop_card = function ($group_key, $title, $summary, $price, $lg) use ($el, $link, $span, $col, $bind, $icon_tile, $shop_button, $product_groups) {
     return $col(array(
         $el('article', 'card h-100 rounded-0 border-0 border-top border-4 border-dark shadow-sm', lang('Product Card'), array(
             $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array(
@@ -223,7 +240,8 @@ $shop_card = function ($group_key, $title, $summary, $price, $lg) use ($el, $lin
                     $link($title, '#', 'stretched-link link-body-emphasis text-decoration-none', array(),
                         array('_bindings' => array('text' => '__short_description', 'href' => '__detail_url'))),
                 )),
-                $para($summary, 'small text-body-secondary mb-0'),
+                $el('div', 'pbs-card-text small text-body-secondary', lang('Description'), array(),
+                    array('text' => $summary, '_bindings' => array('text' => '__description'))),
                 $el('div', 'd-flex align-items-center justify-content-between gap-3 mt-auto pt-3', lang('Buy Line'), array(
                     $span($price, 'pbs-price pg-bike-num fw-bold fs-5', lang('Price'), $bind('__price_formatted')),
                     $shop_button(lang('Add to cart'), 'primary', 'position-relative z-2 text-nowrap',
@@ -236,7 +254,7 @@ $shop_card = function ($group_key, $title, $summary, $price, $lg) use ($el, $lin
 
 // The listing of one group: every product on one page, the notice after an
 // add names this shop's cart. The sample card is the group's first item.
-$shop_listing = function ($slug, $group_key, $empty, $lg) use ($widget_root, $row, $loop, $shop_card, $products, $product_prices, $money, $frame_sizes) {
+$shop_listing = function ($slug, $group_key, $empty, $lg) use ($widget_root, $row, $loop, $shop_card, $products, $product_prices, $money) {
     $first = '';
     foreach ($products as $key => $p) {
         if ($p['group'] === $group_key) {
@@ -245,10 +263,6 @@ $shop_listing = function ($slug, $group_key, $empty, $lg) use ($widget_root, $ro
         }
     }
     $title = $products[$first]['title'];
-    if ($group_key === 'bikes') {
-        $sizes = array_keys($frame_sizes);
-        $title = sprintf(lang('%1$s, size %2$s'), $title, $sizes[1]);
-    }
     return array(
         'page'     => 'shop',
         'requires' => 'ecommerce',
@@ -279,6 +293,41 @@ $shop_total_row = function ($name, $label, $token, $flag = '', $class = '', $sty
     ), $flag !== '' ? $show_when($flag) : array());
 };
 
+// The home's parts strip (home_parts): a tile per group but the bikes,
+// each naming what it holds; the Parts tile names the listing's products.
+$home_group_tiles = array();
+foreach ($product_groups as $group_key => $g) {
+    if ($group_key === 'bikes') continue;
+    $names = array();
+    foreach ($products as $key => $p) {
+        if ($p['group'] === $group_key) $names[] = $p['title'];
+    }
+    // One name a line: a product's name may hold a comma of its own.
+    $items = array();
+    foreach ($names as $name) $items[] = $el('li', '', lang('Name'), array(), array('text' => $name));
+    $holds = ($group_key === 'parts')
+        ? $el('ul', 'list-unstyled small text-body-secondary mb-0', lang('Names'), array($loop(array(
+            $el('li', '', lang('Name'), array(), array('text' => $names[0], '_bindings' => array('text' => '__short_description'))),
+        ))))
+        : $el('ul', 'list-unstyled small text-body-secondary mb-0', lang('Names'), $items);
+    $home_group_tiles[] = $col(array(
+        $el('article', 'h-100 p-4 bg-body border-top border-4 border-dark', lang('Group Card'), array(
+            $el('div', 'd-flex align-items-center gap-3 mb-3', lang('Card Head'), array(
+                $icon_tile($g['icon']),
+                $heading('h3', $g['title'], 'pbs-display h5 text-uppercase mb-0'),
+            )),
+            $holds,
+        )),
+    ), '6', '4');
+}
+$home_parts_section = $el('section', 'py-5', lang('Parts and Accessories'), array(
+    $container(array(
+        $section_header(lang('Parts and accessories'), lang('Tubes, chains, pads, lights and locks on the shelf; posted or collected.'),
+            lang('Visit the Shop'), '{{page:shop}}'),
+        $rise($row($home_group_tiles, '4')),
+    )),
+), $searchable('bikeshop-home-parts', lang('spare parts, tube, chain, brake pads, helmet, lights, lock, voucher')));
+
 $shop_widgets = array(
 
     // The four groups on sale on the shop page.
@@ -287,10 +336,12 @@ $shop_widgets = array(
     'accessory_catalog' => $shop_listing(lang('accessory-catalog'), 'accessories', lang('No accessories on sale online right now: ask in the shop.'), '3'),
     'voucher_catalog'   => $shop_listing(lang('voucher-catalog'), 'vouchers', lang('No vouchers on sale online right now: ask in the shop.'), '4'),
 
-    // The home's newest bikes: the first three of the Bikes group (the
-    // featured ones lead it), each a row of the group's steel tile, name,
-    // price and sizes beside the workshop's week, as the shop's cards mark
-    // their group. Left out without the shop.
+    // The home's newest bikes: the workbench's shop column, its title, the
+    // first three of the Bikes group (the featured ones lead it), each a row
+    // of the group's steel tile, name, price and sizes, and the way to the
+    // shop and the size chart. The whole column is the listing, so with the
+    // shop switched off it draws nothing and the workshop's week takes the
+    // row ('pbs-bench-shop').
     'home_bikes' => array(
         'page'     => 'home',
         'requires' => 'ecommerce',
@@ -307,12 +358,16 @@ $shop_widgets = array(
             'empty_message'      => lang('No bikes on sale online right now: come and see them in the shop.'),
         ),
         'tree'     => $widget_root(array(
-            $el('ul', 'list-unstyled mb-0', lang('Bikes'), array($loop(array(
+            $el('div', 'pbs-mark border-start border-4 border-primary ps-3 mb-2', lang('Section Title'), array(
+                $heading('h2', lang('Newest bikes'), 'pbs-display h2 text-uppercase mb-1'),
+                $para($shop['collect'] . '.', 'text-body-secondary mb-0'),
+            )),
+            $el('ul', 'list-unstyled mb-4', lang('Bikes'), array($loop(array(
                 $el('li', 'd-flex gap-3 py-3 border-bottom position-relative', lang('Bike'), array(
                     $icon_tile($product_groups['bikes']['icon'], 'flex-shrink-0 align-self-start'),
                     $el('div', 'flex-grow-1', lang('Bike Details'), array(
                         $el('h3', 'pbs-display h5 text-uppercase mb-1', lang('Product Name'), array(
-                            $link(sprintf(lang('%1$s, size %2$s'), $products['tarmac']['title'], 'M'), '#', 'stretched-link link-body-emphasis text-decoration-none', array(),
+                            $link($products['tarmac']['title'], '#', 'stretched-link link-body-emphasis text-decoration-none', array(),
                                 array('_bindings' => array('text' => '__short_description', 'href' => '__detail_url'))),
                         )),
                         $el('p', 'd-flex flex-wrap align-items-baseline gap-3 small mb-0', lang('Price and Sizes'), array(
@@ -322,7 +377,33 @@ $shop_widgets = array(
                     )),
                 )),
             )))),
+            $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
+                $link(lang('All Bikes'), '{{page:shop}}', 'btn btn-secondary'),
+                $link(lang('Find Your Frame Size'), '{{page:sizes}}', 'btn btn-outline-secondary'),
+            )),
         )),
+    ),
+
+    // The home's parts and accessories: the whole section is the listing of
+    // the Parts group, so with the shop switched off it draws nothing. Its
+    // tiles say in words what each group holds (the parts from the listing,
+    // the others from the sample); the prices stand in the shop's listings.
+    'home_parts' => array(
+        'page'     => 'home',
+        'requires' => 'ecommerce',
+        'slug'     => lang('home-parts'),
+        'config'   => array(
+            'regionType'         => 'catalog_listing',
+            'product_group_id'   => '{{product_group:parts}}',
+            'group_navigation'   => 'none',
+            'items_per_page'     => 12,
+            'max_results'        => 12,
+            'order_by_field'     => 'sort_order',
+            'order_by_direction' => 'ASC',
+            'detail_page_id'     => '{{tab:product}}',
+            'empty_message'      => lang('Ask at the workshop for the parts we fit.'),
+        ),
+        'tree'     => $widget_root(array($home_parts_section)),
     ),
 
     // The way to the cart, beside the login region; left out without the

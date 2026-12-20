@@ -647,7 +647,7 @@ function pg_order_complete_from_payment($order_id, $status, array $paid = array(
             'created_user_id' => 0,
             'actor' => '',
             'visitor_id' => 0,
-            'legal_acceptance' => array('ip' => $legal['ip'], 'user_agent' => $legal['user_agent'], 'at' => $legal['at'], 'language' => $legal['language']),
+            'legal_acceptance' => array('ip' => $legal['ip'], 'user_agent' => $legal['user_agent'], 'at' => $legal['at'], 'language' => $legal['language'], 'shown' => $legal['shown']),
         )
     );
 
@@ -733,24 +733,37 @@ function pg_order_checkout_page_id($page_id)
  * accepted before being sent to the payment service: the types (preinfo,
  * contract, kvkk), the visitor's address and browser, when, and the language
  * the checkout was served in (pg_lang; '' for the site's own), so a later
- * completion keeps the texts the visitor read. Pure.
+ * completion keeps the texts the visitor read and mails the receipt in that
+ * language. Written on every store: while the documents and the KVKK notice
+ * are off ($shown false) it keeps no type, no address and no browser, and
+ * "shown": false, so a later completion reads no acceptance and keeps no
+ * copies: with nothing accepted there is no consent to record. Pure.
  *
  * @param string[] $types
  * @param string   $ip
  * @param string   $user_agent
  * @param int      $at
  * @param string   $language   the checkout's pg_lang, '' for the site's own
+ * @param bool     $shown      whether the checkout showed any document
  * @return string JSON
  */
-function pg_order_legal_acceptance_json(array $types, $ip, $user_agent, $at, $language = '')
+function pg_order_legal_acceptance_json(array $types, $ip, $user_agent, $at, $language = '', $shown = true)
 {
-    return (string) json_encode(array(
-        'types' => array_values(array_intersect(array('preinfo', 'contract', 'kvkk'), $types)),
+    $data = array(
+        'types' => $shown ? array_values(array_intersect(array('preinfo', 'contract', 'kvkk'), $types)) : array(),
         'ip' => substr((string) $ip, 0, 45),
         'user_agent' => mb_substr((string) $user_agent, 0, 255),
         'at' => (int) $at,
         'pg_lang' => substr((string) $language, 0, 16),
-    ));
+    );
+
+    if (!$shown) {
+        $data['ip'] = '';
+        $data['user_agent'] = '';
+        $data['shown'] = false;
+    }
+
+    return (string) json_encode($data);
 }
 
 /**
@@ -761,22 +774,26 @@ function pg_order_legal_acceptance_json(array $types, $ip, $user_agent, $at, $la
  * order's IPv4 address ('' for none), no browser, now, the site's own
  * language. The language is the checkout's while the site still serves it
  * ($served), else '' (the site's own): a row written before the key has
- * none. Pure.
+ * none. shown is false only for a JSON written while the checkout showed no
+ * document ("shown": false): no type is accepted and no copy is kept; NULL
+ * and every other row are shown. Pure.
  *
  * @param string|null $json        orders.legal_acceptance
  * @param string      $order_ip    the order's address as text ('' for none)
  * @param int         $now
  * @param string[]    $served      the languages the site serves besides its
  *                                 own (pg_tr_served_languages())
- * @return array types, ip, user_agent, at, language
+ * @return array types, ip, user_agent, at, language, shown
  */
 function pg_order_legal_acceptance_read($json, $order_ip, $now, array $served = array())
 {
     $data = is_string($json) ? json_decode($json, true) : null;
 
     if (!is_array($data) || !isset($data['types']) || !is_array($data['types'])) {
-        return array('types' => array('preinfo', 'contract'), 'ip' => (string) $order_ip, 'user_agent' => '', 'at' => (int) $now, 'language' => '');
+        return array('types' => array('preinfo', 'contract'), 'ip' => (string) $order_ip, 'user_agent' => '', 'at' => (int) $now, 'language' => '', 'shown' => true);
     }
+
+    $shown = !(array_key_exists('shown', $data) && ($data['shown'] === false));
 
     $language = (isset($data['pg_lang']) && is_string($data['pg_lang'])) ? $data['pg_lang'] : '';
 
@@ -786,7 +803,7 @@ function pg_order_legal_acceptance_read($json, $order_ip, $now, array $served = 
 
     $types = array();
 
-    foreach ($data['types'] as $type) {
+    foreach ($shown ? $data['types'] : array() as $type) {
         if (is_string($type) && in_array($type, array('preinfo', 'contract', 'kvkk'), true) && !in_array($type, $types, true)) {
             $types[] = $type;
         }
@@ -798,6 +815,7 @@ function pg_order_legal_acceptance_read($json, $order_ip, $now, array $served = 
         'user_agent' => (isset($data['user_agent']) && is_string($data['user_agent'])) ? mb_substr($data['user_agent'], 0, 255) : '',
         'at' => (isset($data['at']) && is_int($data['at']) && ($data['at'] > 0)) ? $data['at'] : (int) $now,
         'language' => $language,
+        'shown' => $shown,
     );
 }
 
@@ -806,8 +824,8 @@ function pg_order_legal_acceptance_read($json, $order_ip, $now, array $served = 
  * checkout settled when the visitor is sent to the payment service: the
  * payment's id, the amount it was started for, the payment method, the
  * figures the total is made of and, once their steps have run, the
- * checkout page (11.0.120) and the legal acceptance (11.0.121; null when the
- * documents are off). A payment service's message that completes the order
+ * checkout page (11.0.120) and the legal acceptance (11.0.121; with the
+ * documents off it keeps only the checkout's language, "shown": false). A payment service's message that completes the order
  * after the visitor left reads them back instead of the visitor's request.
  * Figures are integer minor units. Pure.
  *
@@ -908,13 +926,20 @@ function pg_order_complete_query($order_id, array $values)
  * Whether a completion keeps copies of the legal documents with the order.
  * The copies show what was in front of the customer at checkout; a
  * subscription renewal had no checkout, so it keeps none and the first
- * order's copies stand.
+ * order's copies stand. A payment message's completion of a checkout that
+ * showed no document (legal_acceptance shown false: the documents and the
+ * KVKK notice were off at the redirect) keeps none either, even when the
+ * store has switched them on since.
  *
  * @param array $context pg_order_complete()'s context
  * @return bool
  */
 function pg_order_complete_keeps_legal_documents(array $context)
 {
+    if (isset($context['legal_acceptance']['shown']) && ($context['legal_acceptance']['shown'] === false)) {
+        return false;
+    }
+
     return empty($context['renewal']);
 }
 
@@ -974,7 +999,8 @@ function pg_order_complete_customer_language(array $context)
  * - actor: the signed-in user's name for the log ('' for none)
  * - visitor_id: the visit that placed the order (0 for none)
  * - legal_acceptance: ip, user_agent, at the documents were accepted with
- *   (none: this request's own, now)
+ *   (none: this request's own, now), language the checkout was served in,
+ *   shown (false: the checkout showed no document, none is kept)
  * - renewal: true for a subscription renewal, which keeps no legal
  *   document copies (pg_order_complete_keeps_legal_documents())
  *

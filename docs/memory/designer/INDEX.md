@@ -273,6 +273,7 @@
 - design-template-bakery-ratings-workshops.md: Bakery template 1.2.0 (TR22): reviews with stars under every product, the Workshop Calendar page (upcoming dates of the site's calendars) with a page per date, its links and motion, its features
 - design-template-bakery.md: Bakery template (pinegrap-bakery): daily bake and cakes as page content, cake orders and wholesale enquiries as requests, baking classes collection, pickup shop, pbk- look, tests.
 - design-template-bikeshop-account.md: Bike Shop template's account part (pinegrap-bikeshop/account.php): sign-in, My Account, settings, staff and account e-mail pages, the widget each places, the forms and where the assembly takes it
+- design-template-bikeshop-shop.md: Bike Shop template's shop (#17102): one product per bike in every frame size, the card bound to the product's description, the home's shop sections as listings so a shop switched off draws none
 - design-template-bikeshop-tests.md: Bike Shop template's tests: what the likeness and widget map tests measured (TG5 trial), why the home's bikes are a catalog listing, the shared lists it is on
 - design-template-bikeshop-trial.md: What the architect saw on the installed Bike Shop template (2026-12-20, the trial of plan template-guards): what held, the two kinds of fault no test caught, what was not looked at [decision: decisions-made-product-265.md]
 - design-template-bikeshop.md: Bike Shop template (pinegrap-bikeshop, 1.0.0): a bike shop with a workshop; order 147, its parts, what it reuses and does not build, look, fonts and colours
@@ -680,9 +681,11 @@
 - designer-compare-changes.md: Compare's change reader (pg_compare_changes.js, PgCompareChanges): two designer trees in, plain-words changes with their place out; matching, kinds, order, rows, texts
 - designer-compare-code-tab.md: Compare's Code tab (the line diff of the two sides' markup): a long line wraps inside the window with its +/- mark at the line's start; the header's title is cut, the tabs and close button stay inside
 - designer-compare-given-side.md: Compare's given side (#15373): a side that is a tree handed to _sdCompareOpen, its name, second line and widgets, the pair's foot sentence and one action button, no choosers
+- designer-compare-hunt.md: Bug hunt of the designer's Compare window (#17094): what was fixed, what read clean, what was left
 - designer-compare-live-drawing.md: The drawing of "Compare with the live page" (plan designer-compare-live, CL2 and CL3): boards L1 what opens it, L2 the Look tab's slider, L3 side by side and phone, L6 from History [decision: here]
 - designer-compare-live-list-drawing.md: The drawing of Compare's "What changed" list joined to the two pictures, the window's states and its narrow form: boards L4, L5 and L6 of the compare-live sheet
 - designer-compare-look-tab.md: Compare's Look tab (part compare, CL2): its sides, what Load this revision loads, the pictures drawn by compare_render, the slider, Side by side, the width, the states, History's choosers [decision: decisions-made-product-108.md, decisions-made-product-225.md]
+- designer-compare-overview.md: Start file for the designer-compare-* files: what the Compare window is, what opens it, its parts by their labels, which file holds what, how a part is added
 - designer-compare-reader-skips.md: What Compare's change reader (pg_compare_changes.js) does not count as a change, how it reads a text's words under Before and Now, and why the window says "Page header"
 - designer-compare-row-focus.md: Compare's "What changed" rows by keyboard and mouse: the focus after a row is chosen, the open row that closes, and the outline's tag at the picture's top
 - designer-compare-what-changed.md: Compare's "What changed" column joined to the pictures (CL3, #11707), and the three rows that open Compare with the live page: tab menu, command palette, Publish sheet icon

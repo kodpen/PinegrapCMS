@@ -411,14 +411,18 @@ function pg_panel_dashboard_layout_save($request, $action)
     $row = pg_dashboard_v2_row($user['id']);
     $old = json_decode((string) ($row['layout'] ?? ''), true);
 
-    $layout = pg_dashboard_v2_layout_clean(
-        $request['layout'] ?? null,
-        $old,
-        array_keys(pg_dashboard_v2_cards_for($user)),
-        pg_dashboard_v2_shortcuts_allowed($user),
-        pg_dashboard_v2_figures_allowed($user),
-        defined('ECOMMERCE') && (ECOMMERCE === true)
-    );
+    $visible = array_keys(pg_dashboard_v2_cards_for($user));
+    $shortcuts = pg_dashboard_v2_shortcuts_allowed($user);
+    $figures = pg_dashboard_v2_figures_allowed($user);
+    $shop = defined('ECOMMERCE') && (ECOMMERCE === true);
+
+    // A card's own save (its period, Card settings, Remove, Undo) changes
+    // only that card, so a tab opened earlier never puts back the layout
+    // another tab saved since; edit mode's Save stores the whole layout.
+    $layout = (isset($request['card']) && is_string($request['card']))
+        ? pg_dashboard_v2_layout_card_save($request['layout'] ?? null, $old, $request['card'], $visible, $shortcuts, $figures, $shop)
+        : pg_dashboard_v2_layout_clean($request['layout'] ?? null, $old, $visible, $shortcuts, $figures, $shop,
+            array_keys(pg_dashboard_v2_shortcuts()), array_keys(pg_dashboard_v2_figures()));
 
     if ($layout === null) {
         $refused(lang('The change could not be saved.'));
@@ -482,7 +486,8 @@ function pg_panel_dashboard_role_default($request, $action)
 
     $json = json_encode($layout, JSON_UNESCAPED_UNICODE);
     $look = isset($request['look']) ? json_encode(pg_dashboard_v2_look_clean($request['look'])) : '';
-    $locked = !empty($request['locked']);
+    // A lock on administrators or designers would bind nobody.
+    $locked = !empty($request['locked']) && pg_dashboard_v2_share_lockable((int) $role);
 
     if (($json === false) || (strlen($json) > PG_DASHBOARD_V2_MAX_LAYOUT) || !pg_dashboard_v2_role_default_write((int) $role, $json, (string) $look, $locked, $user['id'])) {
         $refused(lang('The change could not be saved.'));

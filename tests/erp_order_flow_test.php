@@ -152,3 +152,24 @@ function test_erp_order_flow_readonly_step()
 	pg_assert_same('get_erp_invoice_pdf.php?id=3', $step['print']['url'], 'print stays');
 	pg_assert_same(array('edit_erp_invoice.php?id=3', 'get_erp_invoice_pdf.php?id=3'), array_column($step['links'], 'url'), 'only the reading links');
 }
+
+// The refund step opens the payment form, which takes the cash right: a
+// clerk without it is told so on the card instead of being sent to a refusal.
+function test_erp_order_flow_refund_refusal()
+{
+	pg_assert_same('', erp_order_flow_refund_refusal(true), 'the cash right');
+	pg_assert_true(erp_order_flow_refund_refusal(false) !== '', 'without the cash right');
+}
+
+// The account's credit stands in for an order whose money is tied to nothing,
+// but the sale can owe back no more than it was worth: a walk-in account
+// holds the credit of every counter sale.
+function test_erp_order_flow_guessed_owed()
+{
+	pg_assert_same(10000, erp_order_flow_guessed_owed(-10000, 10000), 'the credit is the sale');
+	pg_assert_same(4000, erp_order_flow_guessed_owed(-4000, 10000), 'less credit than the sale');
+	pg_assert_same(10000, erp_order_flow_guessed_owed(-500000, 10000), 'other sales\' credit is left out');
+	pg_assert_same(0, erp_order_flow_guessed_owed(0, 10000), 'no credit');
+	pg_assert_same(0, erp_order_flow_guessed_owed(2500, 10000), 'the account owes');
+	pg_assert_same(0, erp_order_flow_guessed_owed('-3000', 0), 'a 0.00 sale took nothing');
+}

@@ -154,10 +154,14 @@
         return Object.prototype.hasOwnProperty.call(ENTITIES, name) ? ENTITIES[name] : m;
     }
 
+    // Tags that part the words around them; any other tag is inline and
+    // joins them ("<b>Hel</b>lo" reads "Hello").
+    var BLOCK_TAG = /<\/?(?:br|hr|p|div|li|ul|ol|dl|dt|dd|h[1-6]|table|thead|tbody|tfoot|tr|td|th|caption|blockquote|pre|figure|figcaption|section|article|aside|header|footer|nav|address|main|form|fieldset)\b[^>]*>/gi;
+
     // Words without markup, entities and runs of spaces. `&amp;` goes last,
     // so "&amp;lt;" reads "&lt;", as a browser shows it.
     function plain(v) {
-        return str(v).replace(/<[^>]*>/g, ' ')
+        return str(v).replace(BLOCK_TAG, ' ').replace(/<[^>]*>/g, '')
             .replace(/&(#\d{1,7}|#[xX][0-9a-fA-F]{1,6}|[a-zA-Z]{2,8});/g, function (m, name) {
                 return name === 'amp' ? m : entity(m, name);
             })
@@ -185,6 +189,7 @@
         var map = {};
         var order = [];
         var seen = {};
+        var top = [];
 
         function walk(n, parent, path, i, section) {
             var id = str(n._id);
@@ -210,7 +215,8 @@
         }
 
         for (var t = 0; t < list.length; t++) {
-            walk(list[t], '', list.length > 1 ? String(t) : '', t, '');
+            var topEntry = walk(list[t], '', list.length > 1 ? String(t) : '', t, '');
+            top.push(topEntry.key);
         }
         // An element outside any section belongs to its block under the top.
         for (var o = 0; o < order.length; o++) {
@@ -219,7 +225,7 @@
             while (up.parent !== '' && map[up.parent].parent !== '') up = map[up.parent];
             order[o].section = up.key;
         }
-        return { map: map, order: order };
+        return { map: map, order: order, top: top };
     }
 
     function kindOf(n) {
@@ -344,19 +350,25 @@
                 add('moved', 'moved_into', e, 'both', { where: where }, {});
             }
         });
-        now.order.forEach(function (e) {
-            var po = old.map[e.key];
-            if (!po || e.kids.length < 2) return;
-            var keys = e.kids.filter(function (k) { return old.map[k] && old.map[k].parent === po.key; });
+        // Siblings that kept their parent: the ones out of the kept order.
+        // A list's top nodes are siblings under no parent ('').
+        function reordered(kids, oldKids, parentKey) {
+            var keys = kids.filter(function (k) { return old.map[k] && old.map[k].parent === parentKey; });
             if (keys.length < 2) return;
             var oldAt = {};
-            var oldKeys = po.kids.filter(function (k) { return keys.indexOf(k) !== -1; });
+            var oldKeys = oldKids.filter(function (k) { return keys.indexOf(k) !== -1; });
             oldKeys.forEach(function (k, i) { oldAt[k] = i; });
             var kept = keptOrder(keys, oldAt);
             keys.forEach(function (k, i) {
                 if (kept[k]) return;
                 add('moved', i < oldAt[k] ? 'moved_up' : 'moved_down', now.map[k], 'both', {}, {});
             });
+        }
+        reordered(now.top, old.top, '');
+        now.order.forEach(function (e) {
+            var po = old.map[e.key];
+            if (!po || e.kids.length < 2) return;
+            reordered(e.kids, po.kids, po.key);
         });
 
         // Prop changes of every element on both sides.

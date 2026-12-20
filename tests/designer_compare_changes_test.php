@@ -331,3 +331,41 @@ function test_compare_changes_words_entities()
 	pg_assert_same(array('look:h1:Heading look changed'), $res[0], 'the same words written with entities are no words change');
 	pg_assert_same("Don\u{2019}t wait \u{2013} caf\u{e9} \u{2014} \u{2026}", $res[1], 'the old words read as characters');
 }
+
+// Inline markup joins the words around it, as a browser draws them: a
+// space taken out before new bold words is a words change, and "Before"
+// never shows a space the page does not have. A block tag or <br> still
+// parts its words.
+function test_compare_changes_inline_markup_words()
+{
+	$res = compare_changes_test_node('function P(id, html) { return N(id, "content", { contentType: "paragraph", html: html }); }'
+		. ' out = [brief(C.read(T([P("p", "Hello world")]), T([P("p", "Hello<b>world</b>")]))),'
+		. ' C.read(T([P("p", "<b>Hel</b>lo")]), T([P("p", "<b>Hel</b>lo there")])).changes[0],'
+		. ' brief(C.read(T([P("p", "one<br>two")]), T([P("p", "one two")]))),'
+		. ' brief(C.read(T([P("p", "<p>one</p><p>two</p>")]), T([P("p", "<p>one</p> <p>two</p>")])))];');
+
+	if ($res === null) {
+		return;
+	}
+
+	pg_assert_same(array('words:p:Text text changed'), $res[0], 'a space taken out around new markup is a words change');
+	pg_assert_same('Hello', $res[1]['before'], 'Before: inline markup inside a word adds no space');
+	pg_assert_same('Hello there', $res[1]['after'], 'Now: inline markup inside a word adds no space');
+	pg_assert_same(array('look:p:Text look changed'), $res[2], 'a line break parts its words');
+	pg_assert_same(array('look:p:Text look changed'), $res[3], 'block tags part their words');
+}
+
+// A tree handed as a list of top nodes: a top node moved among them is a
+// move, as among any parent's children.
+function test_compare_changes_top_list_moved()
+{
+	$res = compare_changes_test_node('out = [brief(C.read([S("a", "A", []), S("b", "B", []), S("c", "C", [])], [S("c", "C", []), S("a", "A", []), S("b", "B", [])])),'
+		. ' brief(C.read([S("a", "A", []), S("b", "B", [])], [S("a", "A", []), S("b", "B", [])]))];');
+
+	if ($res === null) {
+		return;
+	}
+
+	pg_assert_same(array('moved:c:Section moved up'), $res[0], 'a top node moved up among the list');
+	pg_assert_same(array(), $res[1], 'the same list: nothing moved');
+}

@@ -4,9 +4,9 @@
  *
  * Tests for the Bike Shop design template's shop
  * (includes/design_templates/pinegrap-bikeshop/shop.php): the catalog has
- * the four groups of the data with a product for each part, accessory and
- * voucher and a bike once per frame size, at the prices the public pages
- * show; only parts and accessories are posted; every page and widget needs
+ * the four groups of the data with one product for each item, a bike in
+ * every frame size, at the prices the public pages show; a card prints its
+ * product's own description; the home's shop sections are listings; only parts and accessories are posted; every page and widget needs
  * the shop, the listings and the shop pages point at each other, every
  * link names a page of the finished template, the ids and classes are the
  * template's own, no fixed date and every literal has its Turkish.
@@ -64,13 +64,9 @@ function test_bikeshop_shop_catalog_follows_the_data()
 		foreach ($d['products'] as $key => $p) {
 			if ($p['group'] !== $g) continue;
 			$code = call_user_func($d['sku'], $key);
-			if ($g === 'bikes') {
-				// The featured bikes, in the middle size, lead the group.
-				if (!empty($p['featured'])) $lead[$code . '-M'] = $d['product_prices'][$key];
-				foreach (array_keys($d['frame_sizes']) as $size) $expect[$code . '-' . $size] = $d['product_prices'][$key];
-			} else {
-				$expect[$code] = $d['product_prices'][$key];
-			}
+			// The featured bikes lead the group.
+			if ($g === 'bikes' && !empty($p['featured'])) $lead[$code] = $d['product_prices'][$key];
+			$expect[$code] = $d['product_prices'][$key];
 		}
 		$got = array();
 		foreach ($group['products'] as $p) {
@@ -84,22 +80,24 @@ function test_bikeshop_shop_catalog_follows_the_data()
 			pg_assert_true(empty($p['donation']), $p['sku'] . ': a voucher has its price');
 		}
 		$expect = array_merge($lead, array_diff_key($expect, $lead));
-		pg_assert_same($expect, $got, "$g: a product per item (a bike per size) in the data's order, the featured bikes first, at its prices");
+		pg_assert_same($expect, $got, "$g: one product per item in the data's order, the featured bikes first, at its prices");
 	}
-	// A bike's size is in its name and its words; the newest bikes of the
-	// home are featured once, in the middle size.
+	// A bike is one product: its name is the bike's, its words list every
+	// frame size with its riders; the newest bikes of the home are featured.
 	$featured = array();
 	foreach ($catalog['groups']['bikes']['products'] as $p) {
-		$size = substr($p['sku'], strrpos($p['sku'], '-') + 1);
-		pg_assert_contains($size, $p['title'], $p['sku'] . ': the size in the name');
-		pg_assert_contains($d['frame_sizes'][$size], $p['description'], $p['sku'] . ': the riders of the size');
+		pg_assert_false((bool)preg_match('/-(S|M|L|XL)$/', $p['sku']), $p['sku'] . ': no size in the code');
+		foreach ($d['frame_sizes'] as $size => $riders) pg_assert_contains(sprintf(lang('%1$s: %2$s'), $size, $riders), $p['description'], $p['sku'] . ": size $size and its riders");
 		if (!empty($p['featured'])) $featured[] = $p['sku'];
 	}
 	$want = array();
 	foreach ($d['products'] as $key => $p) {
-		if ($p['group'] === 'bikes' && !empty($p['featured'])) $want[] = call_user_func($d['sku'], $key) . '-M';
+		if ($p['group'] === 'bikes' && !empty($p['featured'])) $want[] = call_user_func($d['sku'], $key);
 	}
-	pg_assert_same($want, $featured, 'the newest bikes featured in size M');
+	pg_assert_same($want, $featured, 'the newest bikes featured');
+	$titles = array();
+	foreach ($catalog['groups'] as $group) foreach ($group['products'] as $p) $titles[] = $p['title'];
+	pg_assert_same(count($titles), count(array_unique($titles)), 'no two products share a name');
 	foreach (array('parts', 'accessories', 'vouchers') as $g) {
 		foreach ($catalog['groups'][$g]['products'] as $p) pg_assert_true(empty($p['featured']), $p['sku'] . ': not featured');
 	}
@@ -129,7 +127,7 @@ function test_bikeshop_shop_widgets_point_at_each_other()
 {
 	$d = _test_bikeshops_load();
 	$w = $d['part']['widgets'];
-	pg_assert_same(array('bike_catalog', 'part_catalog', 'accessory_catalog', 'voucher_catalog', 'home_bikes', 'cart_link', 'product_detail', 'cart', 'checkout', 'order_view', 'email_order'), array_keys($w));
+	pg_assert_same(array('bike_catalog', 'part_catalog', 'accessory_catalog', 'voucher_catalog', 'home_bikes', 'home_parts', 'cart_link', 'product_detail', 'cart', 'checkout', 'order_view', 'email_order'), array_keys($w));
 	$placed = array();
 	foreach ($d['pages'] as $p) {
 		preg_match_all('/"templateWidget":"([a-z_]+)"/', json_encode($p['tree']), $m);
@@ -137,7 +135,7 @@ function test_bikeshop_shop_widgets_point_at_each_other()
 	}
 	$slugs = array();
 	foreach ($w as $wk => $def) {
-		// The home's newest bikes are placed by pages_public.php.
+		// The home's listings are placed by pages_public.php.
 		if ($def['page'] !== '' && $def['page'] !== 'home') pg_assert_same($def['page'], $placed[$wk] ?? '', "widget $wk sits on its page");
 		$slugs[$def['slug']][] = $wk;
 	}
@@ -152,7 +150,8 @@ function test_bikeshop_shop_widgets_point_at_each_other()
 		pg_assert_same('{{tab:cart}}', $c['add_to_cart_next_page_id'], 'the notice names this shop\'s cart');
 		pg_assert_true($c['empty_message'] !== '', "$wk: words for an empty group");
 		$tree = json_encode($w[$wk]['tree']);
-		foreach (array('"catalog_add_to_cart"', '"__detail_url"', '"__price_formatted"', '"__short_description"') as $t) pg_assert_contains($t, $tree, "$wk card: $t");
+		foreach (array('"catalog_add_to_cart"', '"__detail_url"', '"__price_formatted"', '"__short_description"', '"__description"') as $t) pg_assert_contains($t, $tree, "$wk card: $t");
+		pg_assert_false(strpos($tree, '"contentType":"paragraph"') !== false, "$wk card: no unbound paragraph repeats one product's words");
 		foreach ($d['products'] as $key => $p) {
 			if ($p['group'] !== $group) continue;
 			pg_assert_contains(json_encode(call_user_func($d['money'], $d['product_prices'][$key])), $tree, "$wk: the sample card's price from the table");
@@ -237,4 +236,58 @@ function test_bikeshop_shop_turkish_words()
 		if (preg_match('/\bworkshop\b/i', $key)) pg_assert_true(mb_strpos($tr, 'atölye', 0, 'UTF-8') !== false, "'$key' says atölye");
 		if (preg_match('/\bparts?\b/i', $key)) pg_assert_true(mb_strpos($tr, 'parça', 0, 'UTF-8') !== false, "'$key' says parça");
 	}
+}
+
+// A card's words are its product's own description: the paragraph the
+// loop repeats is bound to the description token, and the sample's words
+// are the canvas's only.
+function test_bikeshop_shop_card_prints_its_products_description()
+{
+	$d = _test_bikeshops_load();
+	foreach (array('bike_catalog', 'part_catalog', 'accessory_catalog', 'voucher_catalog') as $wk) {
+		$texts = array();
+		$nodes = array();
+		_test_bikeshop_nodes($d['part']['widgets'][$wk]['tree'], $nodes);
+		foreach ($nodes as $n) {
+			if (($n['props']['_label'] ?? '') !== lang('Description')) continue;
+			pg_assert_same('__description', $n['props']['_bindings']['text'] ?? '', "$wk: the description is bound");
+			pg_assert_contains('pbs-card-text', $n['props']['cssClass'], "$wk: cut to three lines");
+			$texts[] = $n['props']['text'];
+		}
+		pg_assert_same(1, count($texts), "$wk: one description per card");
+	}
+}
+
+// The home's two shop sections are listings, so a site whose shop is
+// switched off draws neither: the newest bikes with their buttons, and the
+// parts strip with its way to the shop. Each holds every link to the shop.
+function test_bikeshop_shop_home_sections_are_listings()
+{
+	$d = _test_bikeshops_load();
+	$w = $d['part']['widgets'];
+	foreach (array('home_bikes' => 'bikes', 'home_parts' => 'parts') as $wk => $group) {
+		pg_assert_same('home', $w[$wk]['page'], "$wk sits on the home");
+		pg_assert_same('ecommerce', $w[$wk]['requires'], "$wk needs the shop");
+		pg_assert_same('catalog_listing', $w[$wk]['config']['regionType'], "$wk is a listing: it draws nothing with the shop off");
+		pg_assert_same('{{product_group:' . $group . '}}', $w[$wk]['config']['product_group_id'], "$wk lists its group");
+		$tree = json_encode($w[$wk]['tree'], JSON_UNESCAPED_UNICODE);
+		pg_assert_contains('"type":"loop_area"', $tree, "$wk: a loop of the group's products");
+		pg_assert_contains('{{page:shop}}', $tree, "$wk: its way to the shop goes with it");
+	}
+	pg_assert_contains('{{page:sizes}}', json_encode($w['home_bikes']['tree']), 'the newest bikes lead to the sizes page');
+	pg_assert_contains('"_label":"' . lang('Section Title') . '"', json_encode($w['home_bikes']['tree'], JSON_UNESCAPED_UNICODE), 'the newest bikes\' title is the listing\'s');
+	pg_assert_contains('"tag":"section"', json_encode($w['home_parts']['tree']), 'the parts strip is the listing\'s whole section');
+	pg_assert_contains('"id":"bikeshop-home-parts"', json_encode($w['home_parts']['tree']), 'the parts strip keeps its anchor');
+}
+
+// A bike is one product in every size, so its page leads to the size chart
+// and to a fit.
+function test_bikeshop_shop_product_page_leads_to_the_sizes()
+{
+	$d = _test_bikeshops_load();
+	$tree = json_encode($d['pages']['product']['tree'], JSON_UNESCAPED_UNICODE);
+	pg_assert_contains('"templateWidget":"product_detail"', $tree, 'the product');
+	pg_assert_contains('{{page:sizes}}', $tree, 'the size chart');
+	pg_assert_contains('{{page:fit_request}}', $tree, 'a fit');
+	foreach (array_keys($d['frame_sizes']) as $size) pg_assert_contains($size, $tree, "size $size named");
 }

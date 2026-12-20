@@ -1135,7 +1135,8 @@ function select_selection_type($selected_selection_type = '')
 function get_registration_entrance_screen()
 {
     // The site's registration entrance page, if it has one outside the Recycle Bin.
-    $row = pg_page_type_live_row('registration entrance');
+    // A visitor kept off the site's pages gets the default screen below.
+    $row = pg_page_type_screen_kept_to_panel() ? null : pg_page_type_live_row('registration entrance');
     if ($row !== null) {
         require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
         // get page content
@@ -1152,7 +1153,8 @@ function get_membership_entrance_screen()
 {
     // find if there is a membership entrance page
     // A page in the Recycle Bin keeps its type and is not counted.
-    $row = pg_page_type_live_row('membership entrance');
+    // A visitor kept off the site's pages gets the default screen below.
+    $row = pg_page_type_screen_kept_to_panel() ? null : pg_page_type_live_row('membership entrance');
     // if there is a membership entrance page
     if ($row !== null) {
         require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
@@ -1178,7 +1180,8 @@ function get_registration_confirmation_screen($host = null)
 {
     // find if there is a registration confirmation page
     // A page in the Recycle Bin keeps its type and is not counted.
-    $row = pg_page_type_live_row('registration confirmation');
+    // A visitor kept off the site's pages gets the default screen below.
+    $row = pg_page_type_screen_kept_to_panel($host !== null) ? null : pg_page_type_live_row('registration confirmation');
     // if there is a registration confirmation page
     if ($row !== null) {
         require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
@@ -1250,7 +1253,8 @@ function get_membership_confirmation_screen($host = null)
 {
     // find if there is a membership confirmation page
     // A page in the Recycle Bin keeps its type and is not counted.
-    $row = pg_page_type_live_row('membership confirmation');
+    // A visitor kept off the site's pages gets the default screen below.
+    $row = pg_page_type_screen_kept_to_panel($host !== null) ? null : pg_page_type_live_row('membership confirmation');
     // if there is a membership confirmation page
     if ($row !== null) {
         require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
@@ -1271,7 +1275,8 @@ function get_my_account_profile_screen()
 {
     // find if there is a my account profile page
     // A page in the Recycle Bin keeps its type and is not counted.
-    $row = pg_page_type_live_row('my account profile');
+    // A visitor kept off the site's pages gets the default screen below.
+    $row = pg_page_type_screen_kept_to_panel() ? null : pg_page_type_live_row('my account profile');
     // if there is a my account profile page
     if ($row !== null) {
         require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
@@ -1288,7 +1293,8 @@ function get_email_preferences_screen()
 {
     // find if there is an e-mail preferences page
     // A page in the Recycle Bin keeps its type and is not counted.
-    $row = pg_page_type_live_row('email preferences');
+    // A visitor kept off the site's pages gets the default screen below.
+    $row = pg_page_type_screen_kept_to_panel() ? null : pg_page_type_live_row('email preferences');
     // if there is an e-mail preferences page
     if ($row !== null) {
         require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
@@ -1305,7 +1311,8 @@ function get_view_order_screen()
 {
     // find if there is a view order page
     // A page in the Recycle Bin keeps its type and is not counted.
-    $row = pg_page_type_live_row('view order');
+    // A visitor kept off the site's pages gets the default screen below.
+    $row = pg_page_type_screen_kept_to_panel() ? null : pg_page_type_live_row('view order');
     // if there is a view order page
     if ($row !== null) {
         require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
@@ -1322,7 +1329,8 @@ function get_update_address_book_screen()
 {
     // find if there is an update address book page
     // A page in the Recycle Bin keeps its type and is not counted.
-    $row = pg_page_type_live_row('update address book');
+    // A visitor kept off the site's pages gets the default screen below.
+    $row = pg_page_type_screen_kept_to_panel() ? null : pg_page_type_live_row('update address book');
     // if there is an update address book page
     if ($row !== null) {
         require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
@@ -1341,8 +1349,9 @@ function get_error_screen($content)
     // falls back to the legacy screens below instead of trying it again.
     static $designed_rendering = false;
 
-    // if the connection to the database was successful
-    if (defined('DB_CONNECTED') and DB_CONNECTED == true) {
+    // if the connection to the database was successful; a visitor kept off
+    // the site's pages gets the message in the panel's frame below.
+    if (defined('DB_CONNECTED') and DB_CONNECTED == true and !pg_page_type_screen_kept_to_panel()) {
         // A designed page carrying the error page widget comes first. The
         // starter sites ship a legacy error page, so the other order would
         // never show the one an operator built in the editor.
@@ -1390,6 +1399,17 @@ function pg_sign_in_kept_to_panel($maintenance = null, $now = null)
     }
 
     return function_exists('waf_country_keeps_to_panel') && waf_country_keeps_to_panel();
+}
+// Whether a screen of the software directory that draws the site's page of
+// its type (registration and membership entrance, email preferences, view
+// order, ...) draws its built-in form in the panel's frame instead: the page
+// is a page of the site, which a visitor kept to the panel
+// (pg_sign_in_kept_to_panel(): maintenance mode, the country restriction)
+// must not see. A mail body ($for_mail) is no visit and keeps the page.
+// $maintenance and $now are passed on to pg_sign_in_kept_to_panel().
+function pg_page_type_screen_kept_to_panel($for_mail = false, $maintenance = null, $now = null)
+{
+    return !$for_mail && pg_sign_in_kept_to_panel($maintenance, $now);
 }
 // The address of a sign-in screen for this visitor: the site's page of
 // $page_type ('forgot password', 'set password'), or the software
@@ -1465,7 +1485,8 @@ function get_login_screen()
 function get_logout_screen()
 {
     // The site's logout page, if it has one outside the Recycle Bin.
-    $row = pg_page_type_live_row('logout');
+    // A visitor kept off the site's pages gets the default screen below.
+    $row = pg_page_type_screen_kept_to_panel() ? null : pg_page_type_live_row('logout');
     if ($row !== null) {
         require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
         // get page content
@@ -1488,7 +1509,8 @@ function get_affiliate_sign_up_form_screen()
 {
     // find if there is an affiliate sign up form page
     // A page in the Recycle Bin keeps its type and is not counted.
-    $row = pg_page_type_live_row('affiliate sign up form');
+    // A visitor kept off the site's pages gets the default screen below.
+    $row = pg_page_type_screen_kept_to_panel() ? null : pg_page_type_live_row('affiliate sign up form');
     // if there is an affiliate sign up form page
     if ($row !== null) {
         require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
@@ -1510,11 +1532,19 @@ function get_affiliate_sign_up_form_screen()
     }
     return $output;
 }
-function get_affiliate_sign_up_confirmation_screen()
+/**
+ * The affiliate sign up confirmation screen.
+ *
+ * @param bool $for_mail true when the screen is the confirmation mail's body,
+ *        which keeps the site's page whatever holds the visitor
+ * @return string
+ */
+function get_affiliate_sign_up_confirmation_screen($for_mail = false)
 {
     // check if there is a affiliate sign up confirmation page
     // A page in the Recycle Bin keeps its type and is not counted.
-    $row = pg_page_type_live_row('affiliate sign up confirmation');
+    // A visitor kept off the site's pages gets the default screen below.
+    $row = pg_page_type_screen_kept_to_panel($for_mail) ? null : pg_page_type_live_row('affiliate sign up confirmation');
     // if there is an affiliate sign up confirmation page
     if ($row !== null) {
         require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');

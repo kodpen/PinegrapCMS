@@ -18,5 +18,5 @@ module: order_completion
 - The API's POST /orders and the counter sale (`includes/fn/local_order.php`) and marketplace imports do not call `pg_order_complete()`, so they keep no copies.
 
 ## What is the known limit?
-- A NULL `orders.legal_acceptance` is read as preinfo and contract accepted, kvkk not (#3001, decisions-made-schema-3.md). The column is written at the redirect only while the documents are on.
-- So an order at the payment service when the store switches the documents on keeps copies as accepted though its checkout did not show them. Kept as is: closing it needs a mark at every redirect or risks losing a real acceptance (decisions-made-product-83.md).
+- A NULL `orders.legal_acceptance` is read as preinfo and contract accepted, kvkk not (#3001, decisions-made-schema-3.md); NULL is now only a row from before #17085 or a path that never redirected.
+- Since #17085 every redirect writes the column; with the documents and KVKK off it holds `"shown": false` and no type, and the payment message keeps no copies for it (`pg_order_complete_keeps_legal_documents()`), so an order at the payment service when the store switches the documents on no longer keeps copies as accepted. Orders redirected before #17085 keep the old limit (decisions-made-product-83.md).

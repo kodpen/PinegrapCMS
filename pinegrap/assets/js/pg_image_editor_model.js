@@ -7554,7 +7554,9 @@
     // (one warped layer), s.svg (one imported SVG), s.count (the layers),
     // s.imports (the Import button is there) and s.site (Import from the
     // site), s.canvas (the Canvas tool is offered), s.attach (the targets
-    // one free layer may attach to) and s.attached (it is attached).
+    // one free layer may attach to) and s.attached (it is attached),
+    // s.styleCopy (a selected layer has a look, styleOf()) and s.stylePaste
+    // (a look is copied and a selected layer may take it).
     // On a clip's row of the tracks s.clipRow { sound } adds Split clip and,
     // with a sound track, Detach sound before the stage's items.
     // On a rail item: s.modes, its tools, and s.tool; one mode has no menu.
@@ -7612,6 +7614,13 @@
             item('cut', !s.free);
             item('copyLayers');
             item('paste', !s.clip);
+
+            // A layer with a look: its style copied and laid on others.
+            if (s.styleCopy || s.stylePaste) {
+                item('copyStyle', !s.styleCopy);
+                item('pasteStyle', !s.stylePaste);
+            }
+
             acts.forEach(function (a) { item(a.name, a.off); });
             sep();
 
@@ -13875,8 +13884,11 @@
             var stale = l.gfx ? Object.keys(l.gfx).filter(function (g) { return path.indexOf(g) < 0; }) : [];
             // A clipping mask's mark goes with its group (clipMaskTidy()).
             var unclip = !!l.clipMask && !clipMarkOn(l, path);
+            // A laid frame's layout goes with its group: an ungrouped one is
+            // a plain frame.
+            var unlay = !!l.layout && (path.indexOf(l.layout.g) < 0);
 
-            if ((!l.grp || (path.length && (path.length === l.grp.length))) && !stale.length && !unclip) {
+            if ((!l.grp || (path.length && (path.length === l.grp.length))) && !stale.length && !unclip && !unlay) {
                 return l;
             }
 
@@ -13884,6 +13896,10 @@
 
             if (unclip) {
                 delete c.clipMask;
+            }
+
+            if (unlay) {
+                delete c.layout;
             }
 
             if (path.length) {
@@ -14011,6 +14027,14 @@
 
             if (o.clipMask && names[o.clipMask]) {
                 c.clipMask = names[o.clipMask];
+            }
+
+            // A laid frame's layout under its group's new id; none for a
+            // group left behind.
+            delete c.layout;
+
+            if (o.layout && names[o.layout.g]) {
+                c.layout = Object.assign(clone(o.layout), { g: names[o.layout.g] });
             }
 
             // The look of a copied group under its new id; the groups
@@ -16933,6 +16957,269 @@
         return { zoom: clamp(Number(zoom) || 1, FRAME_ZOOM[0], FRAME_ZOOM[1]) };
     }
 
+    // ---- LAYOUT: layout grids (pg_image_editor_frames.js, the Layouts chip) ----
+    //
+    // A grid is a list of cells, each [x, y, w, h] as fractions of a box
+    // (assets/canvas/layouts.json, six bento and six collage grids). A press
+    // lays a group of photo frames over the canvas inside a margin. Each
+    // frame keeps layout: { g, id, cell, gap, radius, margin }: g its group,
+    // id the grid, cell its own fractions, and gap, radius (the corners)
+    // and margin in thousandths of the canvas's shorter side, the same on
+    // every member. The frames hold their cells, so a saved canvas needs no
+    // grids file; the group is laid again from them.
+
+    var LAYOUT_KINDS = ['bento', 'collage'];
+    var LAYOUT_MAX = 24;
+    var LAYOUT_CELLS = [2, 9];
+    var LAYOUT_GAP = [0, 100];
+    var LAYOUT_RADIUS = [0, 200];
+    var LAYOUT_MARGIN = [0, 200];
+    var LAYOUT_START = { gap: 16, radius: 24, margin: 40 };
+
+    function layoutRound(v) {
+        return Math.round(v * 100) / 100;
+    }
+
+    // A cell: four numbers 0-1, at least 0.05 wide and high, inside the box.
+    function layoutCellOk(c) {
+        return Array.isArray(c) && (c.length === 4) && c.every(function (n) { return (typeof n === 'number') && isFinite(n) && (n >= 0) && (n <= 1); })
+            && (c[2] >= 0.05) && (c[3] >= 0.05) && (c[0] + c[2] <= 1.0001) && (c[1] + c[3] <= 1.0001);
+    }
+
+    // The checked grids of the layouts file: an id [a-z0-9-] once, a kind
+    // of LAYOUT_KINDS, LAYOUT_CELLS cells each layoutCellOk(); LAYOUT_MAX at
+    // most. [] for anything else.
+    function layoutGrids(data) {
+        var out = [], seen = {};
+
+        ((data && Array.isArray(data.layouts)) ? data.layouts : []).forEach(function (g) {
+            if ((out.length >= LAYOUT_MAX) || !g || (typeof g.id !== 'string') || !/^[a-z0-9-]{1,40}$/.test(g.id) || seen[g.id]
+                || (LAYOUT_KINDS.indexOf(g.kind) < 0) || !Array.isArray(g.cells)
+                || (g.cells.length < LAYOUT_CELLS[0]) || (g.cells.length > LAYOUT_CELLS[1]) || !g.cells.every(layoutCellOk)) {
+                return;
+            }
+
+            seen[g.id] = true;
+            out.push({ id: g.id, kind: g.kind, cells: g.cells.map(function (c) { return c.slice(); }) });
+        });
+
+        return out;
+    }
+
+    // Gap, radius and margin held to their ranges, whole thousandths.
+    function layoutValues(o) {
+        var v = function (key, range) {
+            var n = Number(o && o[key]);
+
+            return isFinite(n) && (o[key] !== null) && (o[key] !== '') ? clamp(Math.round(n), range[0], range[1]) : LAYOUT_START[key];
+        };
+
+        return { gap: v('gap', LAYOUT_GAP), radius: v('radius', LAYOUT_RADIUS), margin: v('margin', LAYOUT_MARGIN) };
+    }
+
+    // The cells of layout ({ cells, gap, radius, margin, side }) laid in
+    // box: the margin taken off each side, gap between neighbouring cells
+    // (none on the inner box's edge), each { x, y, w, h, r } with its
+    // corner radius held to half its shorter side. side is the canvas's
+    // shorter side the thousandths are of (the box's when not given).
+    function layoutCells(box, layout) {
+        var o = layout || {}, v = layoutValues(o), side = (Number(o.side) > 0) ? Number(o.side) : Math.min(box.w, box.h), u = side / 1000;
+        var g = v.gap * u, r = v.radius * u, m = Math.min(v.margin * u, Math.max(0, Math.min(box.w, box.h) / 2 - 1));
+        var iw = box.w - 2 * m, ih = box.h - 2 * m, ix = box.x + m, iy = box.y + m;
+
+        return (Array.isArray(o.cells) ? o.cells : []).filter(layoutCellOk).map(function (c) {
+            var w = Math.max(1, c[2] * (iw + g) - g), h = Math.max(1, c[3] * (ih + g) - g);
+
+            return { x: layoutRound(ix + c[0] * (iw + g)), y: layoutRound(iy + c[1] * (ih + g)), w: layoutRound(w), h: layoutRound(h),
+                r: layoutRound(Math.min(r, w / 2, h / 2)) };
+        });
+    }
+
+    // A rounded rectangle's path in its own w x h box (lines and cubic
+    // curves only, as a frame's shapes).
+    function layoutPath(w, h, r) {
+        var k = 0.5523, c = r * (1 - k), n = layoutRound;
+
+        if (!(r > 0)) {
+            return 'M0 0 H' + n(w) + ' V' + n(h) + ' H0 Z';
+        }
+
+        return 'M' + n(r) + ' 0 H' + n(w - r) + ' C' + n(w - c) + ' 0 ' + n(w) + ' ' + n(c) + ' ' + n(w) + ' ' + n(r)
+            + ' V' + n(h - r) + ' C' + n(w) + ' ' + n(h - c) + ' ' + n(w - c) + ' ' + n(h) + ' ' + n(w - r) + ' ' + n(h)
+            + ' H' + n(r) + ' C' + n(c) + ' ' + n(h) + ' 0 ' + n(h - c) + ' 0 ' + n(h - r)
+            + ' V' + n(r) + ' C0 ' + n(c) + ' ' + n(c) + ' 0 ' + n(r) + ' 0 Z';
+    }
+
+    // Frame l laid on cell c ({ x, y, w, h, r }), its picture kept: the
+    // photo covers the new box from the same place (frameFit()).
+    function layoutPut(l, c, layout) {
+        var n = clone(l);
+
+        n.x = c.x;
+        n.y = c.y;
+        n.w = c.w;
+        n.h = c.h;
+        n.rot = 0;
+        n.d = layoutPath(c.w, c.h, c.r);
+        n.vw = c.w;
+        n.vh = c.h;
+        n.shape = 'cell';
+        n.layout = layout;
+
+        return n;
+    }
+
+    // The empty frames of grid laid in box (values: gap, radius, margin),
+    // bottom first, grouped as gid; no ids yet.
+    function layoutFrames(grid, box, values, side, gid) {
+        var v = layoutValues(values);
+
+        return layoutCells(box, { cells: grid.cells, gap: v.gap, radius: v.radius, margin: v.margin, side: side }).map(function (c, i) {
+            return layoutPut({ type: 'frame', opacity: 1, grp: [gid] }, c,
+                { g: gid, id: grid.id, cell: grid.cells[i].slice(), gap: v.gap, radius: v.radius, margin: v.margin });
+        });
+    }
+
+    // Whether l is a laid frame of group gid.
+    function layoutMember(l, gid) {
+        return !!l && (l.type === 'frame') && !!l.layout && (l.layout.g === gid) && layoutCellOk(l.layout.cell) && (groupPath(l).indexOf(gid) >= 0);
+    }
+
+    // Group gid's layout: { id, gap, radius, margin }; null when no frame
+    // of it is laid.
+    function layoutOf(layers, gid) {
+        var l = (layers || []).filter(function (o) { return layoutMember(o, gid); })[0];
+
+        return l ? Object.assign({ id: String(l.layout.id || '') }, layoutValues(l.layout)) : null;
+    }
+
+    // The laid group ids pick (M.groupPicked(), each member laid); ''
+    // otherwise.
+    function layoutPicked(layers, ids) {
+        var gid = groupPicked(layers, ids);
+
+        return (gid && (layers || []).every(function (l) { return (groupPath(l).indexOf(gid) < 0) || layoutMember(l, gid); })) ? gid : '';
+    }
+
+    // The inner box (the margin's inside) group gid's frames are laid in,
+    // found from their boxes and their cells: a moved group, or one with a
+    // frame deleted, is laid again where it is.
+    function layoutInner(layers, gid, side) {
+        var list = (layers || []).filter(function (l) { return layoutMember(l, gid); }), now = layoutOf(layers, gid);
+        var g, x0, y0, x1, y1, u0, v0, u1, v1, sx, sy;
+
+        if (!list.length) {
+            return null;
+        }
+
+        g = now.gap * side / 1000;
+        x0 = Math.min.apply(null, list.map(function (l) { return l.x; }));
+        y0 = Math.min.apply(null, list.map(function (l) { return l.y; }));
+        x1 = Math.max.apply(null, list.map(function (l) { return l.x + l.w; }));
+        y1 = Math.max.apply(null, list.map(function (l) { return l.y + l.h; }));
+        u0 = Math.min.apply(null, list.map(function (l) { return l.layout.cell[0]; }));
+        v0 = Math.min.apply(null, list.map(function (l) { return l.layout.cell[1]; }));
+        u1 = Math.max.apply(null, list.map(function (l) { return l.layout.cell[0] + l.layout.cell[2]; }));
+        v1 = Math.max.apply(null, list.map(function (l) { return l.layout.cell[1] + l.layout.cell[3]; }));
+        sx = (x1 - x0 + g) / Math.max(0.05, u1 - u0);
+        sy = (y1 - y0 + g) / Math.max(0.05, v1 - v0);
+
+        return { x: x0 - u0 * sx, y: y0 - v0 * sy, w: Math.max(1, sx - g), h: Math.max(1, sy - g) };
+    }
+
+    // The layers with group gid laid again: patch changes its gap, radius
+    // or margin (the outer box stays, so a margin grows inward); inner, a
+    // new inner box (a resized group), else the one it has. Each frame
+    // keeps its cell and its picture. side: the canvas's shorter side.
+    function layoutLay(layers, gid, patch, side, inner) {
+        var now = layoutOf(layers, gid), from = inner || layoutInner(layers, gid, side), u = side / 1000, m, outer, v;
+
+        if (!now || !from) {
+            return layers;
+        }
+
+        m = now.margin * u;
+        outer = { x: from.x - m, y: from.y - m, w: from.w + 2 * m, h: from.h + 2 * m };
+        v = layoutValues(Object.assign({}, now, patch || {}));
+
+        return layers.map(function (l) {
+            if (!layoutMember(l, gid)) {
+                return l;
+            }
+
+            return layoutPut(l, layoutCells(outer, { cells: [l.layout.cell], gap: v.gap, radius: v.radius, margin: v.margin, side: side })[0],
+                { g: gid, id: now.id, cell: l.layout.cell.slice(), gap: v.gap, radius: v.radius, margin: v.margin });
+        });
+    }
+
+    // The layers with group gid laid on another grid in the same box. Its
+    // frames take the new cells in reading order, filled ones first, so
+    // pictures stay; a missing cell gets an empty frame on top of the
+    // group, a frame past the new count leaves the group (empty ones go).
+    function layoutChange(layers, gid, grid, side) {
+        var now = layoutOf(layers, gid), from = layoutInner(layers, gid, side), u = side / 1000, m, outer, cells, order, out, take = {}, add = [];
+
+        if (!now || !from || !grid || !Array.isArray(grid.cells)) {
+            return layers;
+        }
+
+        m = now.margin * u;
+        outer = { x: from.x - m, y: from.y - m, w: from.w + 2 * m, h: from.h + 2 * m };
+        cells = layoutCells(outer, { cells: grid.cells, gap: now.gap, radius: now.radius, margin: now.margin, side: side });
+        order = layers.filter(function (l) { return layoutMember(l, gid); }).sort(function (a, b) {
+            return ((b.src ? 1 : 0) - (a.src ? 1 : 0)) || (a.layout.cell[1] - b.layout.cell[1]) || (a.layout.cell[0] - b.layout.cell[0]);
+        });
+
+        order.forEach(function (l, i) {
+            take[l.id] = i;
+        });
+
+        var layout = function (i) {
+            return { g: gid, id: grid.id, cell: grid.cells[i].slice(), gap: now.gap, radius: now.radius, margin: now.margin };
+        };
+
+        out = [];
+        layers.forEach(function (l) {
+            var i = layoutMember(l, gid) ? take[l.id] : -1, c;
+
+            if (i < 0) {
+                out.push(l);
+
+                return;
+            }
+
+            if (i < cells.length) {
+                out.push(layoutPut(l, cells[i], layout(i)));
+            } else if (l.src) {
+                c = clone(l);
+                c.grp = groupPath(l).filter(function (g) { return g !== gid; });
+                delete c.layout;
+                out.push(c);
+            }
+        });
+
+        for (var i = order.length; i < cells.length; i++) {
+            add.push(layoutPut({ type: 'frame', opacity: 1, grp: groupPath(order[0]).slice(0, groupPath(order[0]).indexOf(gid) + 1) }, cells[i], layout(i)));
+        }
+
+        add.forEach(function (l) {
+            l.id = newId({ layers: out.concat(add.filter(function (o) { return o.id; })) });
+        });
+
+        // The new frames go right after the group's topmost frame.
+        var last = -1;
+
+        out.forEach(function (l, at) {
+            if (layoutMember(l, gid)) {
+                last = at;
+            }
+        });
+
+        Array.prototype.splice.apply(out, [last + 1, 0].concat(add));
+
+        return groupTidy(out);
+    }
+
     // ---- a picture cropped on a canvas (the crop part's canvas mode) ----
     //
     // The cut is kept as fields, never in the pixels: Apply turns the
@@ -17071,7 +17358,10 @@
     var FRAMES = { FRAME_ZOOM: FRAME_ZOOM, frameShapes: frameShapes, frameLayer: frameLayer, frameClear: frameClear, frameFill: frameFill,
         frameFit: frameFit, frameMove: frameMove, frameZoom: frameZoom,
         cropRefusal: cropRefusal, cropPhoto: cropPhoto, cropPoint: cropPoint, cropPlace: cropPlace, cropHeld: cropHeld, cropLayer: cropLayer,
-        layerAdjustable: layerAdjustable, layerColor: layerColor };
+        layerAdjustable: layerAdjustable, layerColor: layerColor,
+        LAYOUT_KINDS: LAYOUT_KINDS, LAYOUT_GAP: LAYOUT_GAP, LAYOUT_RADIUS: LAYOUT_RADIUS, LAYOUT_MARGIN: LAYOUT_MARGIN, LAYOUT_START: LAYOUT_START,
+        layoutGrids: layoutGrids, layoutValues: layoutValues, layoutCells: layoutCells, layoutPath: layoutPath, layoutFrames: layoutFrames,
+        layoutOf: layoutOf, layoutPicked: layoutPicked, layoutInner: layoutInner, layoutLay: layoutLay, layoutChange: layoutChange };
 
     // ---- From Unsplash (pg_image_editor_unsplash.js) ----
 
@@ -19033,6 +19323,254 @@
         lookFromSite: lookFromSite, lookColors: lookColors, lookMap: lookMap, lookApply: lookApply
     };
 
+    // ---- style: copy and paste a layer's look (pg_image_editor_style.js) ----
+
+    // Two families of layers share a look: drawn layers, paths and elements
+    // (shape), and texts (text). Each family's own fields, then the ones
+    // both carry; a style passes only the shared ones across.
+    var STYLE_SHAPE = ['color', 'stroke', 'ink', 'fill', 'grad', 'glass', 'dash', 'radius'];
+    var STYLE_TEXT = ['font', 'size', 'weight', 'italic', 'spacing', 'lineHeight', 'color', 'grad', 'hollow', 'outline', 'echo', 'splice'];
+    var STYLE_SHARED = ['color', 'grad', 'shadow', 'blend', 'texture', 'opacity'];
+
+    function styleRound(n) {
+        return Math.round(n * 1e6) / 1e6;
+    }
+
+    // An element placed from the Elements set: one path whose paint the
+    // markup holds.
+    function styleElement(l) {
+        return !!l && (l.type === 'svg') && !!l.element && !!elementPaint(l.markup);
+    }
+
+    // The family of l: 'shape', 'text' or null (a picture, a sticker, an
+    // icon, a frame, a video: they give and take no style).
+    function styleFamily(l) {
+        if (!l || (typeof l !== 'object')) {
+            return null;
+        }
+
+        if (l.type === 'text') {
+            return 'text';
+        }
+
+        return ((DRAW_KINDS.indexOf(l.type) >= 0) || (l.type === 'path') || styleElement(l)) ? 'shape' : null;
+    }
+
+    // A shadow scaled by k (a text's em to px and back).
+    function styleShadow(s, k) {
+        var n = shadowNorm(s);
+
+        return n ? { color: n.color, blur: styleRound(n.blur * k), dx: styleRound(n.dx * k), dy: styleRound(n.dy * k) } : null;
+    }
+
+    // The look of layer l, never its text, its box or a picture: null for a
+    // layer without one. { family, ... } with every field of its family; a
+    // field it lacks is null (none). The shadow is kept in px, a text's em
+    // times its size, so it passes between the families.
+    function styleOf(l) {
+        var family = styleFamily(l), out, size, paint;
+
+        if (!family) {
+            return null;
+        }
+
+        out = { family: family, shadow: null, blend: blendOf(l) || null, texture: textureNorm(l.texture) ? clone(l.texture) : null,
+            opacity: (l.opacity === undefined) ? 1 : clamp(Number(l.opacity) || 0, 0, 1) };
+
+        if (family === 'text') {
+            size = Math.max(0.5, Number(l.size) || 1);
+            out.shadow = styleShadow(l.shadow, size);
+            STYLE_TEXT.forEach(function (k) {
+                out[k] = (l[k] === undefined) ? null : clone(l[k]);
+            });
+            out.grad = gradNorm(l.grad) ? clone(l.grad) : null;
+            out.hollow = (l.hollow === true) || null;
+
+            return out;
+        }
+
+        out.shadow = styleShadow(l.shadow, 1);
+
+        if (styleElement(l)) {
+            paint = elementPaint(l.markup);
+            out.color = paint.color;
+            out.element = true;
+
+            return out;
+        }
+
+        STYLE_SHAPE.forEach(function (k) {
+            out[k] = (l[k] === undefined) ? null : clone(l[k]);
+        });
+        out.grad = ((l.fill === 'gradient') && gradNorm(l.grad)) ? clone(l.grad) : null;
+        out.glass = ((l.fill === 'glass') && l.glass) ? clone(l.glass) : null;
+        // Only a closed shape or path carries a fill; a line's is no word on
+        // the target's.
+        out.fill = isClosed(l) ? (l.fill || 'none') : undefined;
+        out.radius = (['rect', 'bubble'].indexOf(l.type) >= 0) ? (Number(l.radius) || 0) : undefined;
+        out.ink = (l.type === 'path') ? (l.ink || null) : undefined;
+
+        return out;
+    }
+
+    function styleSet(l, k, v) {
+        if ((v === null) || (v === undefined) || (v === false)) {
+            delete l[k];
+        } else {
+            l[k] = clone(v);
+        }
+    }
+
+    // A line's box again from its ends after its stroke changed: as thick
+    // as the stroke and its head (the Draw tool's refit).
+    function styleRefitLine(l) {
+        var ends = lineEnds(l), b = lineBox(ends[0], ends[1], false, { kind: l.type, stroke: l.stroke, head: l.head });
+
+        l.x = b.x;
+        l.y = b.y;
+        l.w = b.w;
+        l.h = b.h;
+        l.rot = b.rot;
+        delete l.mirror;
+    }
+
+    // A copy of layer l with style laid on: its family's fields when the
+    // families match, else only the shared ones (colour, gradient, shadow,
+    // blend, texture, opacity). The text, the box and a picture stay; a
+    // field the target's kind cannot take is left as it is.
+    function styleOnto(l, style) {
+        var out = clone(l), family = styleFamily(l), same, size, closed, grad;
+
+        if (!family || !style || (typeof style !== 'object') || ((style.family !== 'shape') && (style.family !== 'text'))) {
+            return out;
+        }
+
+        same = (style.family === family);
+        grad = style.grad && gradNorm(style.grad) ? style.grad : null;
+
+        styleSet(out, 'blend', (BLEND_MODES.indexOf(style.blend) >= 0) ? style.blend : null);
+        styleSet(out, 'texture', textureNorm(style.texture) ? style.texture : null);
+        out.opacity = clamp((style.opacity === undefined || style.opacity === null) ? 1 : Number(style.opacity) || 0, 0, 1);
+
+        if (family === 'text') {
+            size = Math.max(0.5, Number(same && style.size ? style.size : out.size) || 1);
+
+            if (same) {
+                ['font', 'size', 'weight', 'italic', 'spacing', 'lineHeight', 'outline', 'echo', 'splice'].forEach(function (k) {
+                    if (style[k] !== undefined) {
+                        styleSet(out, k, style[k]);
+                    }
+                });
+            }
+
+            if (style.color) {
+                out.color = style.color;
+            }
+
+            // One fill: the style's gradient, its hollow, else its colour.
+            delete out.pic;
+            styleSet(out, 'grad', grad);
+            styleSet(out, 'hollow', same && (style.hollow === true) && !grad);
+            out.shadow = styleShadow(style.shadow, 1 / size);
+
+            if (out.shadow) {
+                // An echo or a splice is one effect with the shadow: the
+                // shadow passed across takes their place.
+                if (!same) {
+                    delete out.echo;
+                    delete out.splice;
+                }
+            } else {
+                delete out.shadow;
+            }
+
+            return out;
+        }
+
+        styleSet(out, 'shadow', styleShadow(style.shadow, 1));
+
+        if (styleElement(out)) {
+            if (style.color) {
+                out.markup = elementRepaint(out.markup, style.color);
+            }
+
+            return out;
+        }
+
+        closed = isClosed(out);
+
+        if (style.color) {
+            out.color = style.color;
+        }
+
+        if (!same || style.element) {
+            // Across the families (or from an element), a gradient is the
+            // shared fill: a text's gradient fills a closed shape, and a
+            // plain colour takes a gradient's place.
+            if (grad && closed) {
+                out.fill = 'gradient';
+                out.grad = clone(grad);
+                delete out.glass;
+            } else if (out.fill === 'gradient') {
+                out.fill = 'solid';
+                delete out.grad;
+            }
+
+            return out;
+        }
+
+        if (typeof style.stroke === 'number') {
+            out.stroke = style.stroke;
+
+            if (LINE_KINDS.indexOf(out.type) >= 0) {
+                styleRefitLine(out);
+            }
+        }
+
+        styleSet(out, 'dash', (style.dash && (style.dash !== 'solid')) ? style.dash : null);
+
+        if ((out.type === 'path') && (style.ink !== undefined)) {
+            styleSet(out, 'ink', style.ink);
+        }
+
+        if (closed && (typeof style.fill === 'string')) {
+            out.fill = style.fill;
+            delete out.grad;
+            delete out.glass;
+
+            if (style.fill === 'gradient') {
+                if (grad) {
+                    out.grad = clone(grad);
+                } else {
+                    out.fill = 'solid';
+                }
+            } else if (style.fill === 'glass') {
+                if ((GLASS_KINDS.indexOf(out.type) >= 0) && style.glass) {
+                    out.glass = clone(style.glass);
+                } else {
+                    out.fill = 'solid';
+                }
+            }
+        }
+
+        if ((typeof style.radius === 'number') && (['rect', 'bubble'].indexOf(out.type) >= 0)) {
+            out.radius = Math.round(clamp(style.radius, 0, maxRadius(out)) * 100) / 100;
+        }
+
+        return out;
+    }
+
+    // The eyedropper's colour: a pixel's red, green and blue as #rrggbb.
+    function styleHex(r, g, b) {
+        return '#' + [r, g, b].map(function (n) {
+            var v = clamp(Math.round(Number(n) || 0), 0, 255);
+
+            return (v < 16 ? '0' : '') + v.toString(16);
+        }).join('');
+    }
+
+    var STYLE = { STYLE_SHARED: STYLE_SHARED, styleFamily: styleFamily, styleOf: styleOf, styleOnto: styleOnto, styleHex: styleHex };
+
     var api = {
         mul: mul, inv: inv, apply: apply, translate: translate, scale: scale, rotate: rotate, clamp: clamp,
         flipRot: flipRot, coverScale: coverScale, fitZoom: fitZoom, centred: centred, fitView: fitView, zoomAt: zoomAt,
@@ -19051,7 +19589,7 @@
 
     // A name taken twice would hide a function: the model refuses to load,
     // so the tests stop it.
-    [DRAW, TEXT, STICKER, REDACT, VERSIONS, ARTBOARD, EXPORT, VECTOR, SVG, MOTION, KEYS, RECORD, FOLLOW, TRACKS, RENDER, ANIMSAVE, SVGMOTION, ACCESS, GFONTS, GLYPH, WARP, PUPPET, SCENES, PRESENT, OUTLINE, BUILDER, SELECTION, ACTIONS, MENU, VIDEO, SOUND, CLIP, MIX, UPLOAD, PHONE, GROUP, BLEND, CLIPMASK, ATTACH, DATA, SEND, SITECOLORS, TEXTSTYLES, ELEMENTS, TABLER, STARTS, RESIZE, FRAMES, UNSPLASH, OPENVERSE, ASSIST, PANEL, FILL, TEXTURE, SHADOW, GLASS, LOOKS].forEach(function (part) {
+    [DRAW, TEXT, STICKER, REDACT, VERSIONS, ARTBOARD, EXPORT, VECTOR, SVG, MOTION, KEYS, RECORD, FOLLOW, TRACKS, RENDER, ANIMSAVE, SVGMOTION, ACCESS, GFONTS, GLYPH, WARP, PUPPET, SCENES, PRESENT, OUTLINE, BUILDER, SELECTION, ACTIONS, MENU, VIDEO, SOUND, CLIP, MIX, UPLOAD, PHONE, GROUP, BLEND, CLIPMASK, ATTACH, DATA, SEND, SITECOLORS, TEXTSTYLES, ELEMENTS, TABLER, STARTS, RESIZE, FRAMES, UNSPLASH, OPENVERSE, ASSIST, PANEL, FILL, TEXTURE, SHADOW, GLASS, LOOKS, STYLE].forEach(function (part) {
         Object.keys(part).forEach(function (name) {
             if (api.hasOwnProperty(name)) {
                 throw new Error('PgImageEditorModel: ' + name + ' is named twice');

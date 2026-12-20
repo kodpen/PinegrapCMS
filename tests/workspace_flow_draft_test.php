@@ -1433,3 +1433,53 @@ function test_ws_flow_card_pane_looks_like_the_canvas()
 	pg_assert_contains('background-image: ' . ($dots[1] ?? '?') . ';', $pane, 'the pane the same dots');
 	pg_assert_contains('background-attachment: local;', $pane, 'moving with the drawing');
 }
+
+// An arrow connected again with no outcome, or on next after a step, is the
+// arrow there already (its box's first outcome), never a second one over
+// it; removed on next, it is the arrow between the two boxes, as the
+// connect reads it.
+function test_ws_flow_patch_reads_the_outcome_as_the_graph_does()
+{
+	$keys = workspace_flow_draft_keys();
+	$graph = ws_flow_graph_normalize(array(
+		'nodes' => array(
+			array('id' => 'start', 'kind' => 'manual', 'x' => 400, 'y' => 32),
+			array('id' => 'one', 'kind' => 'task', 'x' => 700, 'y' => 32, 'config' => array('title' => 'One')),
+			array('id' => 'two', 'kind' => 'task', 'x' => 1000, 'y' => 32, 'config' => array('title' => 'Two')),
+		),
+		'edges' => array(array('from' => 'start', 'to' => 'one', 'on' => 'next'), array('from' => 'one', 'to' => 'two', 'on' => 'done')),
+	));
+
+	foreach (array('no outcome' => array(), 'next' => array('on' => 'next'), 'its outcome' => array('on' => 'done')) as $case => $on) {
+		$made = ws_flow_patch_apply($graph, array(array('op' => 'connect', 'from' => 'one', 'to' => 'two') + $on), $keys);
+		pg_assert_true($made['ok'], $case . ': made');
+		pg_assert_same($graph['edges'], $made['graph']['edges'], $case . ': the arrow there, not a second one');
+	}
+
+	$made = ws_flow_patch_apply($graph, array(array('op' => 'remove', 'from' => 'one', 'to' => 'two', 'on' => 'next')), $keys);
+	pg_assert_true($made['ok'], 'an arrow removed on next: ' . $made['error']);
+	pg_assert_same(1, count($made['graph']['edges']), 'the arrow between the two boxes went');
+
+	$start = ws_flow_patch_apply($graph, array(array('op' => 'remove', 'from' => 'start', 'to' => 'one', 'on' => 'next')), $keys);
+	pg_assert_true($start['ok'] && (count($start['graph']['edges']) === 1), 'a start box\'s arrow on next is still removed');
+}
+
+// Pinegrap AI's new flow keeps the variables its boxes read when it becomes
+// the card: the card opens as the flow that was checked.
+function test_ws_flow_ai_proposal_keeps_variables()
+{
+	$made = ws_flow_ai_graph(array(
+		'boxes'     => array(array('id' => 'start', 'kind' => 'manual'), array('id' => 'one', 'kind' => 'task', 'settings' => array('title' => 'One'))),
+		'arrows'    => array(array('from' => 'start', 'to' => 'one')),
+		'variables' => array(array('name' => 'count', 'kind' => 'number', 'start' => 1)),
+	), workspace_flow_draft_keys());
+	pg_assert_true($made['ok'], 'made');
+
+	$change = ws_flow_ai_proposal_change(array('name' => 'Weekly', 'reason' => 'Why'), $made['graph']);
+	$input = ws_flow_draft_proposal_input($change);
+	pg_assert_true($input['ok'], 'read as a proposal');
+	pg_assert_same('Weekly', $input['data']['name'], 'its name');
+	pg_assert_same($made['graph']['variables'], ws_flow_graph_normalize($input['data']['graph'])['variables'], 'its variables kept');
+	pg_assert_same(array_column($made['graph']['nodes'], 'x'), array_column(ws_flow_graph_normalize($input['data']['graph'])['nodes'], 'x'), 'its places kept');
+	pg_assert_contains('ws_flow_ai_proposal_change(', workspace_flow_draft_code('ws_flow_ai_propose'), 'the tool proposes it so');
+}

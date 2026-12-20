@@ -65,7 +65,7 @@ Workspace module: channels, tasks, plan board, rights, Claude in channels.
 - `workspace-personal-*`: 14 files; start at `workspace-personal-overview.md`.
 - `workspace-rounder-*`: 9 files; start at `workspace-rounder-overview.md`.
 - `workspace-task-*`: 28 files; start at `workspace-task-overview.md`.
-- `workspace-voice-*`: 15 files; start at `workspace-voice-overview.md`.
+- `workspace-voice-*`: 16 files; start at `workspace-voice-overview.md`.
 
 ## Files
 

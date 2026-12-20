@@ -20,3 +20,6 @@ module: stock_notify
 
 ## Why?
 - Architect (2026-12-12): channel request 1102, options 1 + 2 of #15090; the inline cap of 10 stays. Symptom fixed: after a restock, rows past the first batch or with a failed mail waited until staff changed the product's stock by hand, because sales were never heard.
+
+## And in maintenance mode?
+- No row is claimed, by the listener or this pass; the first pass after sends them, and the event dates freed meanwhile (`platform/maintenance-mode-jobs-wait-parts.md`, #17082).
