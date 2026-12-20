@@ -904,9 +904,11 @@
 
     // ---- the Devices chip and a device's panel ----
 
-    // A device drawn at its own size in the panel's ink, its screen faint.
+    // A device drawn at its own size in the panel's ink, its screen faint,
+    // centred in a square view so a tall device does not stretch its row.
     function devicePreview(def) {
-        var n = svg('svg', { viewBox: '0 0 ' + def.w + ' ' + def.h, 'aria-hidden': 'true', focusable: 'false' }), p = M.devicePath(def.id, { x: 0, y: 0, w: def.w, h: def.h });
+        var m = Math.max(def.w, def.h), p = M.devicePath(def.id, { x: 0, y: 0, w: def.w, h: def.h });
+        var n = svg('svg', { viewBox: ((def.w - m) / 2) + ' ' + ((def.h - m) / 2) + ' ' + m + ' ' + m, 'aria-hidden': 'true', focusable: 'false' });
 
         n.appendChild(svg('path', { d: p.clip, fill: 'currentColor', opacity: 0.25 }));
         p.parts.forEach(function (part) {
@@ -992,7 +994,7 @@
             return;
         }
 
-        input = el('input', { type: 'text', class: 'pgie-input', maxlength: String(M.DEVICE_ADDRESS_MAX), value: n.address || '', 'aria-label': t('deviceAddress'),
+        input = el('input', { type: 'text', class: 'pgie-input pgie-devaddress', maxlength: String(M.DEVICE_ADDRESS_MAX), value: n.address || '', 'aria-label': t('deviceAddress'),
             autocomplete: 'off', spellcheck: 'false' });
         input.addEventListener('input', function () {
             self.deviceSet(l.id, { address: input.value }, true);
