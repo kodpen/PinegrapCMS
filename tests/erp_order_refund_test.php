@@ -388,3 +388,83 @@ function test_erp_order_refund_noted_shipping_and_surcharge()
 	$both = erp_order_refund_order_lines($built, array(), erp_order_refund_lines_noted(array('lines:-1=1', 'lines:-2=1')));
 	pg_assert_same(0.0, (float) $both[1]['remaining_qty']);
 }
+
+// One note may carry all three markers; each reader takes its own only.
+function test_erp_order_refund_three_markers_in_one_note()
+{
+	$note = 'Reward points taken back: 10 lines:101=1,-1=1 lines@77:501=2 points-lines:102=3';
+
+	pg_assert_same(array(101 => 1.0, -1 => 1.0), erp_order_refund_lines_noted(array($note)), 'lines: alone');
+	pg_assert_same(array(501 => 2.0), erp_order_refund_lines_noted(array($note), 77), 'lines@77: alone');
+	pg_assert_same(array(), erp_order_refund_lines_noted(array($note), 78), 'another invoice');
+	pg_assert_same(array(102 => 3), pg_credit_points_screen_noted(array($note)), 'points-lines: alone');
+	pg_assert_same(array(101 => 1), pg_credit_points_screen_noted(array('lines@77:501=2 lines:101=1')), 'without points-lines the order lines, never lines@');
+	pg_assert_same(array(77, 9), erp_order_refund_noted_invoices(array($note, 'lines@9:1=1 lines@77:3=1', 'points-lines:5=1')), 'each invoice once');
+}
+
+// An invoice's lines stand for the order's lines when they line up: as many,
+// each the same product, goods first and the charges after them.
+function test_erp_order_refund_align()
+{
+	$order_lines = array(array('id' => 100, 'product_id' => 10), array('id' => 101, 'product_id' => 11), array('id' => -1, 'product_id' => 0));
+
+	pg_assert_same(array(501 => 100, 502 => 101, 503 => -1), erp_order_refund_align(array(
+		array('id' => '501', 'product_id' => '10'), array('id' => '502', 'product_id' => '11'), array('id' => '503', 'product_id' => '0')), $order_lines));
+	pg_assert_same(null, erp_order_refund_align(array(array('id' => 501, 'product_id' => 10), array('id' => 502, 'product_id' => 11)), $order_lines), 'a line short');
+	pg_assert_same(null, erp_order_refund_align(array(
+		array('id' => 501, 'product_id' => 11), array('id' => 502, 'product_id' => 10), array('id' => 503, 'product_id' => 0)), $order_lines), 'written by hand in another order');
+}
+
+// The order and its first invoice (77, lines 501-503), cancelled after a
+// refund of one of line 100's piece noted on it.
+function pg_test_erp_order_refund_reinvoiced()
+{
+	list($order, $items) = pg_test_erp_order_refund_cart(array(array(1, 10000), array(3, 10000)), 0);
+	$built = erp_order_lines($order, $items);
+	$order_lines = erp_order_refund_order_lines($built['lines'], $items);
+	$first = array(array('id' => 501, 'product_id' => 10), array('id' => 502, 'product_id' => 11));
+
+	return array($built, $items, $order_lines, $first);
+}
+
+// The invoice cancelled: the order's own lines again, and the refund noted on
+// the cancelled invoice still counts on its order line.
+function test_erp_order_refund_noted_on_a_cancelled_invoice_counts_on_the_order()
+{
+	list($built, $items, $order_lines, $first) = pg_test_erp_order_refund_reinvoiced();
+	$notes = array('lines@77:501=1,502=1', 'lines:101=1');
+
+	$noted = erp_order_refund_noted_lines($notes, $order_lines, array(77 => $first));
+	pg_assert_same(array(101 => 2.0, 100 => 1.0), $noted);
+
+	$lines = erp_order_refund_order_lines($built['lines'], $items, $noted);
+	$source = array('source' => 'order', 'invoice_id' => 0, 'invoice_number' => '', 'lines' => $lines);
+	pg_assert_true(erp_order_refund_amount($source, array(100 => 1))['error'] !== '', 'line 100 was given back on the cancelled invoice');
+	pg_assert_same(1.0, (float) $lines[1]['remaining_qty']);
+
+	// A cancelled invoice that does not line up with the order counts nothing.
+	pg_assert_same(array(101 => 1.0), erp_order_refund_noted_lines($notes, $order_lines, array(77 => array(array('id' => 501, 'product_id' => 10)))));
+}
+
+// Invoiced again (88, lines 601-602): what was noted on the cancelled
+// invoice and on the order's own lines lands on the new invoice's lines.
+function test_erp_order_refund_noted_on_a_cancelled_invoice_counts_on_the_new_one()
+{
+	list($built, $items, $order_lines, $first) = pg_test_erp_order_refund_reinvoiced();
+	$second = pg_test_erp_order_refund_invoice_lines($built['lines']);
+	foreach ($second as $index => $line) {
+		$second[$index]['id'] = 601 + $index;
+	}
+	$notes = array('lines@77:501=1', 'lines:101=1', 'lines@88:602=1');
+
+	$noted = erp_order_refund_noted_lines($notes, $order_lines, array(77 => $first, 88 => $second), 88, $second);
+	pg_assert_same(array(602 => 2.0, 601 => 1.0), $noted);
+
+	$lines = erp_order_refund_invoice_lines($second, $noted);
+	$source = array('source' => 'invoice', 'invoice_id' => 88, 'invoice_number' => 'PGF2', 'lines' => $lines);
+	pg_assert_true(erp_order_refund_amount($source, array(601 => 1))['error'] !== '', 'not refunded a second time on the new invoice');
+	pg_assert_same(1.0, (float) $lines[1]['remaining_qty']);
+
+	// The new invoice does not line up: only its own notes count.
+	pg_assert_same(array(602 => 1.0), erp_order_refund_noted_lines($notes, $order_lines, array(77 => $first), 88, array(array('id' => 601, 'product_id' => 99))));
+}

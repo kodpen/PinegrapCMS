@@ -79,22 +79,149 @@ function erp_order_refund_lines($order_id)
             WHERE order_id = '" . $order_id . "' AND refund_type = 'refund'"), 'notes');
     }
 
+    $built = erp_order_lines($order, $charged);
+    $order_lines = erp_order_refund_order_lines($built['lines'], $charged);
+
+    // The lines of every invoice of this order that a note names, so what was
+    // refunded on an invoice since cancelled still counts on the order's line.
+    $noted_invoices = array();
+    foreach (erp_order_refund_noted_invoices($notes) as $noted_id) {
+        $noted_invoices[$noted_id] = (array) db_items("SELECT i.id, i.product_id FROM erp_invoice_items i
+            INNER JOIN erp_invoices d ON i.invoice_id = d.id
+            WHERE i.invoice_id = '" . (int) $noted_id . "' AND d.order_id = '" . $order_id . "'
+            ORDER BY i.line_no ASC, i.id ASC");
+    }
+
     if (is_array($invoice) && ((string) $invoice['doc_type'] === 'invoice') && !in_array((string) $invoice['status'], array('draft', 'cancelled'), true)) {
+        $invoice_lines = erp_returnable_lines((int) $invoice['id']);
+
         return array(
             'source' => 'invoice',
             'invoice_id' => (int) $invoice['id'],
             'invoice_number' => (string) $invoice['full_number'],
-            'lines' => erp_order_refund_invoice_lines(erp_returnable_lines((int) $invoice['id']),
-                erp_order_refund_lines_noted($notes, (int) $invoice['id'])),
+            'lines' => erp_order_refund_invoice_lines($invoice_lines,
+                erp_order_refund_noted_lines($notes, $order_lines, $noted_invoices, (int) $invoice['id'], $invoice_lines)),
             'left_out' => $left_out,
         );
     }
 
-    $built = erp_order_lines($order, $charged);
-
     return array('source' => 'order', 'invoice_id' => 0, 'invoice_number' => '',
-        'lines' => erp_order_refund_order_lines($built['lines'], $charged, erp_order_refund_lines_noted($notes)),
+        'lines' => erp_order_refund_order_lines($built['lines'], $charged, erp_order_refund_noted_lines($notes, $order_lines, $noted_invoices)),
         'left_out' => $left_out);
+}
+
+/**
+ * The invoices whose lines the notes name (lines@<invoice id>:). Pure.
+ *
+ * @param array $notes  order_refunds.notes values
+ * @return int[]
+ */
+function erp_order_refund_noted_invoices(array $notes)
+{
+    $ids = array();
+
+    foreach ($notes as $note) {
+        if (preg_match_all('/(?:^|\s)lines@(\d+):/', (string) $note, $found)) {
+            foreach ($found[1] as $id) {
+                $ids[(int) $id] = (int) $id;
+            }
+        }
+    }
+
+    return array_values($ids);
+}
+
+/**
+ * Which order line each line of an invoice stands for: an invoice made from
+ * the order lists the goods in the order's line order and the charges after
+ * them (erp_order_lines()), so the n-th invoice line is the n-th order line.
+ * Each pair is checked by product; an invoice that does not line up (written
+ * or changed by hand, or the order changed since) gives none. Pure.
+ *
+ * @param array $invoice_lines  id, product_id, in line order
+ * @param array $order_lines    erp_order_refund_order_lines(): id, product_id
+ * @return array|null  invoice line id => order line id
+ */
+function erp_order_refund_align(array $invoice_lines, array $order_lines)
+{
+    $invoice_lines = array_values($invoice_lines);
+    $order_lines = array_values($order_lines);
+
+    if (!$invoice_lines || (count($invoice_lines) !== count($order_lines))) {
+        return null;
+    }
+
+    $map = array();
+
+    foreach ($invoice_lines as $index => $line) {
+        if ((int) $line['product_id'] !== (int) $order_lines[$index]['product_id']) {
+            return null;
+        }
+        $map[(int) $line['id']] = (int) $order_lines[$index]['id'];
+    }
+
+    return $map;
+}
+
+/**
+ * What the notes of an order's refunds by lines gave back, on the lines a
+ * refund is chosen from now. The order's own lines ($invoice_id 0) or the
+ * invoice's ($invoice_id with its $target_lines).
+ *
+ * Per order line, what was noted on the order's own lines and on every other
+ * invoice of the order (one since cancelled: its notes are carried over by
+ * erp_order_refund_align()) is added up: each is a refund of its own. On an
+ * invoice that order-level count lands on the invoice line that stands for
+ * the order line, beside what was noted on the invoice itself. A cancelled
+ * invoice or a current one that does not line up with the order carries
+ * nothing over. Pure.
+ *
+ * @param array $notes         order_refunds.notes values
+ * @param array $order_lines   erp_order_refund_order_lines(): id, product_id
+ * @param array $invoices      invoice id => its lines (id, product_id), for the invoices the notes name
+ * @param int   $invoice_id    The invoice refunded from now; 0 for the order's own lines
+ * @param array $target_lines  That invoice's lines (id, product_id)
+ * @return array  line id => quantity
+ */
+function erp_order_refund_noted_lines(array $notes, array $order_lines, array $invoices, $invoice_id = 0, array $target_lines = array())
+{
+    $invoice_id = (int) $invoice_id;
+    $order_noted = erp_order_refund_lines_noted($notes);
+
+    foreach ($invoices as $noted_id => $lines) {
+        if ((int) $noted_id === $invoice_id) {
+            continue;
+        }
+
+        $map = erp_order_refund_align((array) $lines, $order_lines);
+
+        if ($map === null) {
+            continue;
+        }
+
+        foreach (erp_order_refund_lines_noted($notes, (int) $noted_id) as $line_id => $quantity) {
+            if (isset($map[$line_id])) {
+                $order_noted[$map[$line_id]] = (isset($order_noted[$map[$line_id]]) ? $order_noted[$map[$line_id]] : 0) + $quantity;
+            }
+        }
+    }
+
+    if ($invoice_id <= 0) {
+        return $order_noted;
+    }
+
+    $noted = erp_order_refund_lines_noted($notes, $invoice_id);
+    $map = erp_order_refund_align($target_lines, $order_lines);
+
+    if ($map !== null) {
+        foreach ($map as $line_id => $order_line_id) {
+            if (isset($order_noted[$order_line_id])) {
+                $noted[$line_id] = (isset($noted[$line_id]) ? $noted[$line_id] : 0) + $order_noted[$order_line_id];
+            }
+        }
+    }
+
+    return $noted;
 }
 
 /**
@@ -103,8 +230,9 @@ function erp_order_refund_lines($order_id)
  * returned. On an order without an invoice the ids are the order's
  * (order_items ids, -1 shipping, -2 surcharge): 'lines:12=1,-1=1'. On an
  * invoiced order they are the invoice's lines, noted under that invoice
- * ('lines@77:501=1'), so they are never read as the order's own lines nor as
- * another invoice's after a cancel and a new invoice. Pure.
+ * ('lines@77:501=1'), so they are never taken for the order's own lines nor
+ * for another invoice's; once that invoice is cancelled they are carried to
+ * the order's lines (erp_order_refund_noted_lines()). Pure.
  *
  * @param array $quantities  refund line id => quantity (erp_order_refund_amount())
  * @param int   $invoice_id  The invoice the lines are of; 0 for the order's own
