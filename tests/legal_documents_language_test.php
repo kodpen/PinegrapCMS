@@ -41,7 +41,7 @@ function test_legal_documents_language_kept_at_the_redirect()
 	pg_assert_same('', $json['pg_lang'], 'the site\'s own language: empty');
 
 	$submit = (string) file_get_contents(PG_FUNCTIONS_DIR . '/submit_order.php');
-	pg_assert_contains("time(),\n                                pg_tr_active() ? pg_tr_language() : '')", $submit, 'the redirect writes the language the checkout was served in');
+	pg_assert_contains("time(),\n                            pg_tr_active() ? pg_tr_language() : '',", $submit, 'the redirect writes the language the checkout was served in');
 }
 
 // Read back: the key when the site still serves the language, else ''.
