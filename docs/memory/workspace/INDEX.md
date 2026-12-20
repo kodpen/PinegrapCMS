@@ -602,6 +602,8 @@
 - workspace-agent-replies.md: Replies over the API (parent_id on workspace.messages.create, parent_id on the message object) and "no answer needed" on Claude's answer route (no_answer): what each takes and refuses
 - workspace-agent-settings-hunt.md: First bug hunt of the Agents card: revoked application kept on its agent, Delete closes open requests, model summary bytes; what read clean
 - workspace-agent-settings.md: Workspace agents card in Site Settings (Assistants and agents): rows, drawers, field and button names, form by kind, what a save keeps, check and write [decision: decisions-made-panel-9.md]
+- workspace-ai-allowance-refusal.md: What a Pinegrap AI request does when the gateway refuses a call for the licence's allowance (429 quota_exceeded): each reason, the hold, the translated sentence, the answer already written (#17155)
+- workspace-ai-answer-mention.md: The asker's mention in front of Pinegrap AI's channel answer, and why a leading plain "@name" of the asker is dropped (#17156)
 - workspace-ai-call-timeout.md: How long one Pinegrap AI model call may take (500 s, PG_AI_CALL_TIMEOUT 20-600), why it is no longer 55 s, what still cuts a call off, the levers to measure before changing limits [decision: here]
 - workspace-ai-flow-runs-waiting.md: Pinegrap AI's read_flow_runs (a flow's last runs, the failed box and its sentence) and list_waiting (open approvals, agent questions, unread inbox lines; read only) (agent-reach AR6)
 - workspace-ai-overview.md: Start file of the workspace-ai-* cluster: Pinegrap AI in the Workspace (tool loop, agent-reach reading tools, Rewrite with AI, timeouts, token counter), which file holds each
