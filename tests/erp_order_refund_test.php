@@ -266,3 +266,125 @@ function test_erp_order_refund_noted_lines_are_not_refunded_again()
 	pg_assert_same(3.0, (float) $fresh[1]['remaining_qty']);
 	pg_assert_same(0, $fresh[1]['returned_tax']);
 }
+
+// An invoice's lines as erp_returnable_lines() hands them back: invoice line
+// ids from 501, and what return invoices that stand gave back of each
+// ($returned: line id => quantity), its figures in proportion.
+function pg_test_erp_order_refund_invoice_lines($built_lines, $returned = array())
+{
+	$lines = array();
+
+	foreach (array_values($built_lines) as $index => $line) {
+		$line['id'] = 501 + $index;
+		$given = isset($returned[$line['id']]) ? (float) $returned[$line['id']] : 0.0;
+		$share = ((float) $line['quantity'] > 0) ? $given / (float) $line['quantity'] : 0;
+		$line['returned_qty'] = $given;
+		$line['returned_line_total'] = (int) round((int) $line['line_total'] * $share);
+		$line['returned_discount'] = (int) round((int) ($line['discount_amount'] ?? 0) * $share);
+		$line['returned_tax'] = (int) round((int) $line['tax_total'] * $share);
+		$line['remaining_qty'] = (float) $line['quantity'] - $given;
+		$lines[] = $line;
+	}
+
+	return $lines;
+}
+
+// A refund by lines of an invoiced order notes the invoice's lines under that
+// invoice; the order's own lines and the reward points marker are read apart.
+function test_erp_order_refund_invoice_lines_note_round_trip()
+{
+	pg_assert_same('lines@77:501=1,503=0.5', erp_order_refund_lines_note(array(501 => 1, 502 => 0, 503 => '0.5'), 77));
+	pg_assert_same('', erp_order_refund_lines_note(array(501 => 0), 77));
+
+	$notes = array(
+		'Reward points taken back: 40 lines@77:501=1 points-lines:101=1',
+		'lines@77:501=1,502=2',
+		'lines@78:501=5',
+		'lines:101=1,-1=1',
+		'points-lines:501=9',
+	);
+	pg_assert_same(array(501 => 2.0, 502 => 2.0), erp_order_refund_lines_noted($notes, 77), 'only this invoice\'s lines');
+	pg_assert_same(array(101 => 1.0, -1 => 1.0), erp_order_refund_lines_noted($notes), 'the order\'s own lines leave the invoice\'s out');
+	pg_assert_same(array(), erp_order_refund_lines_noted(array('points-lines:501=9 Reward points taken back: 10'), 77), 'the points marker is no refund line');
+	pg_assert_same(array(101 => 1), pg_credit_points_screen_noted(array('lines@77:501=1 points-lines:101=1')), 'the points count reads its own marker only');
+}
+
+// Refunded, the return invoice not saved yet: a second request for the same
+// line is refused, as it is once the return stands.
+function test_erp_order_refund_invoice_noted_line_is_not_refunded_again()
+{
+	list($order, $items) = pg_test_erp_order_refund_cart(array(array(1, 10000), array(3, 10000)), 0);
+	$built = erp_order_lines($order, $items);
+	$lines = erp_order_refund_invoice_lines(pg_test_erp_order_refund_invoice_lines($built['lines']), array(501 => 1));
+	$source = array('source' => 'invoice', 'invoice_id' => 77, 'invoice_number' => 'PGF1', 'lines' => $lines);
+
+	pg_assert_same(0.0, (float) $lines[0]['remaining_qty']);
+	pg_assert_same('You cannot return more than was sold.', erp_order_refund_amount($source, array(501 => 1))['error']);
+
+	// The return saved: both say the same piece, which is counted once.
+	$both = erp_order_refund_invoice_lines(pg_test_erp_order_refund_invoice_lines($built['lines'], array(501 => 1)), array(501 => 1));
+	pg_assert_same(1.0, (float) $both[0]['returned_qty']);
+	pg_assert_same(3.0, (float) $both[1]['remaining_qty']);
+}
+
+// A cancelled return gives its quantity back to the invoice; the money of
+// the noted refund went to the card all the same, so the line stays given back.
+function test_erp_order_refund_invoice_noted_line_outlives_a_cancelled_return()
+{
+	list($order, $items) = pg_test_erp_order_refund_cart(array(array(2, 10000)), 0);
+	$built = erp_order_lines($order, $items);
+	// The return of both pieces cancelled: the invoice reads nothing returned.
+	$lines = erp_order_refund_invoice_lines(pg_test_erp_order_refund_invoice_lines($built['lines'], array()), array(501 => 2));
+
+	pg_assert_same(2.0, (float) $lines[0]['returned_qty']);
+	pg_assert_same(0.0, (float) $lines[0]['remaining_qty']);
+	pg_assert_true(erp_order_refund_amount(array('source' => 'invoice', 'invoice_id' => 77, 'invoice_number' => 'PGF1', 'lines' => $lines), array(501 => 1))['error'] !== '');
+}
+
+// A piece noted: the rest is given back at the line's rate, never with the
+// whole line's figures; the larger count wins whichever side holds it.
+function test_erp_order_refund_invoice_partial_quantities()
+{
+	list($order, $items) = pg_test_erp_order_refund_cart(array(array(3, 10000)), 0);
+	$built = erp_order_lines($order, $items);
+
+	$noted = erp_order_refund_invoice_lines(pg_test_erp_order_refund_invoice_lines($built['lines']), array(501 => 1));
+	pg_assert_same(2.0, (float) $noted[0]['remaining_qty']);
+	pg_assert_false(isset($noted[0]['returned_tax']), 'the taxes given back are not known for the noted piece');
+	$source = array('source' => 'invoice', 'invoice_id' => 77, 'invoice_number' => 'PGF1', 'lines' => $noted);
+	pg_assert_same(24000, erp_order_refund_amount($source, array(501 => 2))['amount']);
+	pg_assert_true(erp_order_refund_amount($source, array(501 => 3))['error'] !== '');
+
+	// The returns took more than the notes say: they stand, with their figures.
+	$returned = erp_order_refund_invoice_lines(pg_test_erp_order_refund_invoice_lines($built['lines'], array(501 => 2)), array(501 => 1));
+	pg_assert_same(2.0, (float) $returned[0]['returned_qty']);
+	pg_assert_same(1.0, (float) $returned[0]['remaining_qty']);
+	pg_assert_same(4000, $returned[0]['returned_tax']);
+
+	// More noted than sold stops at what was sold.
+	$over = erp_order_refund_invoice_lines(pg_test_erp_order_refund_invoice_lines($built['lines']), array(501 => 9));
+	pg_assert_same(0.0, (float) $over[0]['remaining_qty']);
+}
+
+// Shipping (-1) and the surcharge (-2) of an order without an invoice are
+// noted like any line and are not given back twice.
+function test_erp_order_refund_noted_shipping_and_surcharge()
+{
+	$charge = function ($description, $net, $tax) {
+		return array('product_id' => 0, 'description' => $description, 'quantity' => 1, 'unit_code' => 'C62',
+			'unit_price' => $net, 'discount_amount' => 0, 'tax_rate' => 20.0, 'tax_total' => $tax, 'line_total' => $net);
+	};
+	$built = array($charge('Shipping', 3333, 666), $charge('Surcharge', 1000, 200));
+
+	pg_assert_same('lines:-1=1,-2=1', erp_order_refund_lines_note(array(-1 => 1, -2 => 1)));
+
+	$lines = erp_order_refund_order_lines($built, array(), erp_order_refund_lines_noted(array('lines:-1=1')));
+	$source = array('source' => 'order', 'invoice_id' => 0, 'invoice_number' => '', 'lines' => $lines);
+	pg_assert_same(-1, $lines[0]['id']);
+	pg_assert_same(-2, $lines[1]['id']);
+	pg_assert_true(erp_order_refund_amount($source, array(-1 => 1))['error'] !== '', 'shipping given back already');
+	pg_assert_same(1200, erp_order_refund_amount($source, array(-2 => 1))['amount'], 'the surcharge is left');
+
+	$both = erp_order_refund_order_lines($built, array(), erp_order_refund_lines_noted(array('lines:-1=1', 'lines:-2=1')));
+	pg_assert_same(0.0, (float) $both[1]['remaining_qty']);
+}

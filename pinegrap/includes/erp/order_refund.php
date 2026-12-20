@@ -69,43 +69,48 @@ function erp_order_refund_lines($order_id)
         ? db_item("SELECT id, full_number, status, doc_type FROM erp_invoices WHERE id = '" . (int) $order['erp_invoice_id'] . "' LIMIT 1")
         : null;
 
+    // What earlier refunds by lines noted on their order_refunds rows
+    // (erp_order_refund_lines_note()): the order's own lines, or an invoice's
+    // under its id. Older rows carry no note.
+    $notes = array();
+    if (pg_schema_has('order_refunds', 'notes')) {
+        $notes = array_column((array) db_items(
+            "SELECT notes FROM order_refunds
+            WHERE order_id = '" . $order_id . "' AND refund_type = 'refund'"), 'notes');
+    }
+
     if (is_array($invoice) && ((string) $invoice['doc_type'] === 'invoice') && !in_array((string) $invoice['status'], array('draft', 'cancelled'), true)) {
         return array(
             'source' => 'invoice',
             'invoice_id' => (int) $invoice['id'],
             'invoice_number' => (string) $invoice['full_number'],
-            'lines' => erp_returnable_lines((int) $invoice['id']),
+            'lines' => erp_order_refund_invoice_lines(erp_returnable_lines((int) $invoice['id']),
+                erp_order_refund_lines_noted($notes, (int) $invoice['id'])),
             'left_out' => $left_out,
         );
     }
 
     $built = erp_order_lines($order, $charged);
 
-    // What earlier refunds by lines gave back: noted on their order_refunds
-    // rows (erp_order_refund_lines_note()). Older rows carry no note.
-    $returned = array();
-    if (pg_schema_has('order_refunds', 'notes')) {
-        $returned = erp_order_refund_lines_noted(array_column((array) db_items(
-            "SELECT notes FROM order_refunds
-            WHERE order_id = '" . $order_id . "' AND refund_type = 'refund'"), 'notes'));
-    }
-
     return array('source' => 'order', 'invoice_id' => 0, 'invoice_number' => '',
-        'lines' => erp_order_refund_order_lines($built['lines'], $charged, $returned),
+        'lines' => erp_order_refund_order_lines($built['lines'], $charged, erp_order_refund_lines_noted($notes)),
         'left_out' => $left_out);
 }
 
 /**
- * The note a refund by lines of an order without an invoice leaves on its
- * order_refunds row: the refund line ids (order_items ids, -1 shipping, -2
- * surcharge) and the quantities given back, so the next refund counts them
- * as returned. An invoice keeps that count through its return invoices, so
- * only the order's own lines are noted. Pure.
+ * The note a refund by lines leaves on its order_refunds row: the refund line
+ * ids and the quantities given back, so the next refund counts them as
+ * returned. On an order without an invoice the ids are the order's
+ * (order_items ids, -1 shipping, -2 surcharge): 'lines:12=1,-1=1'. On an
+ * invoiced order they are the invoice's lines, noted under that invoice
+ * ('lines@77:501=1'), so they are never read as the order's own lines nor as
+ * another invoice's after a cancel and a new invoice. Pure.
  *
  * @param array $quantities  refund line id => quantity (erp_order_refund_amount())
- * @return string  'lines:12=1,-1=1'; '' for none
+ * @param int   $invoice_id  The invoice the lines are of; 0 for the order's own
+ * @return string  '' for none
  */
-function erp_order_refund_lines_note(array $quantities)
+function erp_order_refund_lines_note(array $quantities, $invoice_id = 0)
 {
     $parts = array();
 
@@ -115,22 +120,30 @@ function erp_order_refund_lines_note(array $quantities)
         }
     }
 
-    return $parts ? 'lines:' . implode(',', $parts) : '';
+    if (!$parts) {
+        return '';
+    }
+
+    return (((int) $invoice_id > 0) ? 'lines@' . (int) $invoice_id . ':' : 'lines:') . implode(',', $parts);
 }
 
 /**
  * The quantities the notes of an order's refunds gave back per refund line
- * (erp_order_refund_lines_note()), summed. Pure.
+ * (erp_order_refund_lines_note()), summed: the order's own lines, or with
+ * $invoice_id that invoice's. The reward points marker (points-lines:) is
+ * neither. Pure.
  *
- * @param array $notes  order_refunds.notes values
+ * @param array $notes       order_refunds.notes values
+ * @param int   $invoice_id  0 for the order's own lines
  * @return array  refund line id => quantity
  */
-function erp_order_refund_lines_noted(array $notes)
+function erp_order_refund_lines_noted(array $notes, $invoice_id = 0)
 {
     $returned = array();
+    $marker = ((int) $invoice_id > 0) ? 'lines@' . (int) $invoice_id . ':' : 'lines:';
 
     foreach ($notes as $note) {
-        if (!preg_match_all('/(?:^|\s)lines:(-?\d+=\d+(?:\.\d+)?(?:,-?\d+=\d+(?:\.\d+)?)*)/', (string) $note, $found)) {
+        if (!preg_match_all('/(?:^|\s)' . preg_quote($marker, '/') . '(-?\d+=\d+(?:\.\d+)?(?:,-?\d+=\d+(?:\.\d+)?)*)/', (string) $note, $found)) {
             continue;
         }
 
@@ -143,6 +156,49 @@ function erp_order_refund_lines_noted(array $notes)
     }
 
     return $returned;
+}
+
+/**
+ * An invoice's returnable lines (erp_returnable_lines()) with what refunds by
+ * lines noted on them ($noted, erp_order_refund_lines_noted()). Per line the
+ * larger of the two counts is what has been given back: in the usual flow the
+ * refund and the return invoice that follows it name the same pieces, so they
+ * are never added. A cancelled return no longer counts on the invoice; the
+ * noted refund still does, as its money went to the card.
+ *
+ * Where the notes say more than the returns, the figures given back so far
+ * are not known for the noted pieces: they are left out, so the rest is
+ * worked out at the line's rate (as on an order's own lines). The limit: a
+ * noted refund still without its return and a return written for other
+ * pieces of the same line count as the larger of the two, not their sum.
+ * Pure.
+ *
+ * @param array $lines  erp_returnable_lines()
+ * @param array $noted  invoice line id => quantity
+ * @return array
+ */
+function erp_order_refund_invoice_lines($lines, $noted)
+{
+    foreach ((array) $lines as $index => $line) {
+        $id = (int) $line['id'];
+
+        if (!isset($noted[$id])) {
+            continue;
+        }
+
+        $given = max(0, min((float) $line['quantity'], (float) $noted[$id]));
+
+        if ($given <= (float) $line['returned_qty'] + 0.00001) {
+            continue;
+        }
+
+        $line['returned_qty'] = $given;
+        $line['remaining_qty'] = (float) $line['quantity'] - $given;
+        unset($line['returned_line_total'], $line['returned_discount'], $line['returned_tax'], $line['returned_withholding'], $line['returned_tax2']);
+        $lines[$index] = $line;
+    }
+
+    return $lines;
 }
 
 /**
