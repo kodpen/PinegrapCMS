@@ -1,10 +1,10 @@
 ---
 name: order-cancel-hunt
-description: Bug hunt of an order's cancel and Restore (2026-12-20, PR #PRNUM): what was fixed, what read clean, what was left
+description: Bug hunt of an order's cancel and Restore (2026-12-20, PR #17079): what was fixed, what read clean, what was left
 module: ecommerce
 ---
 
-## What was fixed? (PR #PRNUM)
+## What was fixed? (PR #17079)
 - Restore wrote the status, then the cancel columns, then the refund columns in three UPDATEs; a cancel landing between them stayed cancelled with no date, reason or refund flag. Now one guarded statement, `pg_order_restore_sql()`.
 - The `REFUND ACTION REQUIRED … Amount:` line and its "refunded before" line named a market order's amount with the base symbol; now `pg_order_money()`.
 - Bulk Cancel Selected added the gift card parts of orders in different currencies as one figure with the base symbol, and the row Cancel's notice printed the order's figure with the base symbol; now base money at each order's rate, `pg_order_gift_card_owed_base()`.

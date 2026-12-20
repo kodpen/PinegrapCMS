@@ -5,7 +5,7 @@ description: Gift cards on cancel and restore, REFUND ACTION REQUIRED for cards 
 
 ## What happens to the gift cards an order issued when it is cancelled?
 - `process_order_cancellation()` sets each card's `expiration_date` to yesterday when it had none or a later one; cards already expired stay as they are. Yesterday is counted from the same `time()` that is written to `cancelled_at` (one clock read), so restore finds the cards even when the cancel runs at midnight (#962).
-- Each expired card gets a note line naming the order and the date it had: "…because order #1042 was cancelled. Its expiration date was 2027-01-31." / "…It had no expiration date." (`pg_log_lang()`; `lang()` before PR #PRNUM).
+- Each expired card gets a note line naming the order and the date it had: "…because order #1042 was cancelled. Its expiration date was 2027-01-31." / "…It had no expiration date." (`pg_log_lang()`; `lang()` before PR #17079).
 
 ## What does restoring the order do to them?
 - `pg_order_restore_gift_cards($order_id, $order_number, $cancelled_at)` (view_order.php restore) puts back the date from the note (`pg_gift_card_expiration_before_cancel()`), only for cards whose expiration is still the day before `cancelled_at`.
