@@ -18,8 +18,9 @@ description: How a cancelled or refunded order reaches the ERP: the order card's
 
 ## How much money goes back?
 - Per order, never from the account balance: a walk-in account is shared by every counter sale. `erp_order_flow_money()`: in = settlements on the invoice (gift card excluded) + receipts recorded from the order's card (`erp_cash_transactions.order_id`, step 4.66) not allocated to it; worth = 0 for a cancelled invoice, else the invoice less its returns; owed = in − worth − payments already recorded from the card.
-- Only when nothing tied to the order says what came in does the account's credit stand in, flagged as a guess on the form; never for a 0.00 invoice, which took no money.
+- Only when nothing tied to the order says what came in does the account's credit stand in, flagged as a guess on the form, and never above the invoice's `grand_total_base` (`erp_order_flow_guessed_owed()`, #17066: a walk-in account's credit of other sales was proposed whole); never for a 0.00 invoice, which took no money.
 - The step opens `add_erp_receipt.php?direction=payment` with the amount and `back_order`; the operator picks the till or bank the money left.
+- It takes the cash right, as the payment form does: without it the step is `blocked` with the amount and the reason (`erp_order_flow_refund_refusal()`, #17066).
 
 ## How is a card refund chosen with the ERP on?
 - By line and quantity (`includes/erp/order_refund.php`): the server works the amount out with `erp_return_build()` (through `erp_order_refund_amount()`), the function the return invoice uses; an amount posted by the page is never trusted. The refund stops at what is left on the card.
