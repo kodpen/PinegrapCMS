@@ -9345,7 +9345,7 @@ function pg_image_editor_strings_looks()
  */
 function pg_image_editor_strings_frames()
 {
-    return pg_image_editor_strings_layouts() + array(
+    return pg_image_editor_strings_layouts() + pg_image_editor_strings_devices() + array(
         'elementSet_frames' => lang('Picture frames'),
         'frameCircle'       => lang('Circle'),
         'frameRounded'      => lang('Rounded square'),
@@ -9397,6 +9397,31 @@ function pg_image_editor_strings_layouts()
 function pg_image_editor_layouts_url()
 {
     return OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/canvas/layouts.json?v=' . (int) @filemtime(PG_FUNCTIONS_DIR . '/assets/canvas/layouts.json');
+}
+
+// -- Device frames (pg_image_editor_frames.js, the Devices chip) --
+
+/**
+ * The device frames of the frames part: the Devices chip among the elements,
+ * each device's name, and a device's Tone part and address field.
+ *
+ * @return array key => translated text
+ */
+function pg_image_editor_strings_devices()
+{
+    return array(
+        'elementSet_devices' => lang('Devices'),
+        'devicePhone'        => lang('Phone'),
+        'deviceTablet'       => lang('Tablet'),
+        'deviceLaptop'       => lang('Laptop'),
+        'deviceDesktop'      => lang('Desktop screen'),
+        'deviceBrowser'      => lang('Browser window'),
+        'deviceTone'         => lang('Tone'),
+        'deviceDark'         => lang('Dark'),
+        'deviceLight'        => lang('Light'),
+        'deviceColor'        => lang('Color'),
+        'deviceAddress'      => lang('Address text'),
+    );
 }
 
 // -- From Unsplash (pg_image_editor_unsplash.js) --

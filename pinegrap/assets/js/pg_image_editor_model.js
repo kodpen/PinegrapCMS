@@ -16921,9 +16921,18 @@
         return n;
     }
 
-    // The photo's size in the frame's units: covering it, times the zoom.
+    // The box the photo covers, unturned, in the layers' units: the frame's
+    // box, or a device's screen (devicePath()).
+    function frameWindow(l) {
+        var kind = deviceKind(l), s = kind ? devicePath(kind, l).screen : null;
+
+        return s ? { x: s.x, y: s.y, w: s.w, h: s.h } : { x: l.x, y: l.y, w: l.w, h: l.h };
+    }
+
+    // The photo's size in the frame's units: covering its window, times the
+    // zoom.
     function frameScaled(l) {
-        var s = Math.max(l.w / l.pw, l.h / l.ph) * clamp(Number(l.zoom) || 1, FRAME_ZOOM[0], FRAME_ZOOM[1]);
+        var b = frameWindow(l), s = Math.max(b.w / l.pw, b.h / l.ph) * clamp(Number(l.zoom) || 1, FRAME_ZOOM[0], FRAME_ZOOM[1]);
 
         return { w: l.pw * s, h: l.ph * s };
     }
@@ -16935,21 +16944,21 @@
             return null;
         }
 
-        var p = frameScaled(l), fx = clamp(Number(l.fx) || 0, -1, 1), fy = clamp(Number(l.fy) || 0, -1, 1);
+        var b = frameWindow(l), p = frameScaled(l), fx = clamp(Number(l.fx) || 0, -1, 1), fy = clamp(Number(l.fy) || 0, -1, 1);
 
-        return { x: l.x + (l.w - p.w) / 2 + fx * (p.w - l.w) / 2, y: l.y + (l.h - p.h) / 2 + fy * (p.h - l.h) / 2, w: p.w, h: p.h };
+        return { x: b.x + (b.w - p.w) / 2 + fx * (p.w - b.w) / 2, y: b.y + (b.h - p.h) / 2 + fy * (p.h - b.h) / 2, w: p.w, h: p.h };
     }
 
     // The photo's place after a move by dx, dy (layers' units, on screen),
     // taken along the frame's own axes; it never shows the frame's ground.
     function frameMove(l, dx, dy) {
-        var p = frameScaled(l), a = -(l.rot || 0) * Math.PI / 180;
+        var b = frameWindow(l), p = frameScaled(l), a = -(l.rot || 0) * Math.PI / 180;
         var lx = dx * Math.cos(a) - dy * Math.sin(a), ly = dx * Math.sin(a) + dy * Math.cos(a);
         var share = function (now, d, room) {
             return (room > 1e-9) ? Math.round(clamp((Number(now) || 0) + 2 * d / room, -1, 1) * 1e6) / 1e6 : 0;
         };
 
-        return { fx: share(l.fx, lx, p.w - l.w), fy: share(l.fy, ly, p.h - l.h) };
+        return { fx: share(l.fx, lx, p.w - b.w), fy: share(l.fy, ly, p.h - b.h) };
     }
 
     // A zoom held to FRAME_ZOOM; the place stays the same share.
@@ -17220,6 +17229,210 @@
         return groupTidy(out);
     }
 
+    // ---- DEVICES: device frames (pg_image_editor_frames.js, the Devices chip) ----
+    //
+    // A device is a photo frame whose shape names it: phone, tablet,
+    // laptop, desktop (a screen on a stand) or browser (a window). Its body
+    // is drawn from the box by devicePath(), so a resized device keeps its
+    // bezels; the photo covers the screen's rectangle (frameWindow()). The
+    // layer keeps tone ('dark', 'light' or '#rrggbb') and, for the browser,
+    // address (the address line's text). Its d, vw and vh are the screen at
+    // the device's own size, so a drawer that knows no devices still cuts
+    // the photo to about the screen.
+
+    var DEVICES = [
+        { id: 'phone', label: 'devicePhone', w: 100, h: 204, tone: 'dark' },
+        { id: 'tablet', label: 'deviceTablet', w: 150, h: 200, tone: 'dark' },
+        { id: 'laptop', label: 'deviceLaptop', w: 200, h: 128, tone: 'dark' },
+        { id: 'desktop', label: 'deviceDesktop', w: 200, h: 170, tone: 'dark' },
+        { id: 'browser', label: 'deviceBrowser', w: 200, h: 140, tone: 'light' }
+    ];
+    var DEVICE_KINDS = DEVICES.map(function (d) { return d.id; });
+    var DEVICE_ADDRESS_MAX = 120;
+    var DEVICE_COLOR = '#3b5bdb';
+    var DEVICE_TONES = {
+        dark: { body: '#1d1f23', detail: '#0b0c0e', field: '#34383e', ink: '#d0d4d9' },
+        light: { body: '#e6e8eb', detail: '#b8bec5', field: '#ffffff', ink: '#495057' }
+    };
+    // The browser window's three dots, the same in every tone.
+    var DEVICE_DOTS = ['#ff5f57', '#febc2e', '#28c840'];
+
+    // The device a layer is, or ''.
+    function deviceKind(l) {
+        return (!!l && (l.type === 'frame') && (DEVICE_KINDS.indexOf(l.shape) >= 0)) ? l.shape : '';
+    }
+
+    // A tone as stored: 'dark', 'light' or a '#rrggbb' colour; anything
+    // else is dark.
+    function deviceToneValue(tone) {
+        return ((tone === 'dark') || (tone === 'light')) ? tone : (hexParse(tone) || 'dark');
+    }
+
+    // The colours a tone draws with: body, detail (camera, notch, stand),
+    // field (the address line) and ink (its text). A colour tone darkens
+    // for the details and lightens for the field.
+    function deviceTone(tone) {
+        var v = deviceToneValue(tone);
+
+        if (DEVICE_TONES[v]) {
+            return clone(DEVICE_TONES[v]);
+        }
+
+        return { body: v, detail: hexMix(v, '#000000', 0.45), field: hexMix(v, '#ffffff', 0.75), ink: '#343a40' };
+    }
+
+    function devNum(v) {
+        return String(Math.round(v * 100) / 100);
+    }
+
+    // A rectangle's path with its corners rounded by r (one number, or
+    // [top left, top right, bottom right, bottom left]), each held to half
+    // the shorter side.
+    function devRect(x, y, w, h, r) {
+        var m = Math.max(0, Math.min(w, h) / 2), c = (Array.isArray(r) ? r : [r, r, r, r]).map(function (v) { return clamp(Number(v) || 0, 0, m); });
+        var arc = function (rad, tx, ty) {
+            return rad ? ' A' + devNum(rad) + ' ' + devNum(rad) + ' 0 0 1 ' + devNum(tx) + ' ' + devNum(ty) : '';
+        };
+
+        return 'M' + devNum(x + c[0]) + ' ' + devNum(y) + ' H' + devNum(x + w - c[1]) + arc(c[1], x + w, y + c[1])
+            + ' V' + devNum(y + h - c[2]) + arc(c[2], x + w - c[2], y + h)
+            + ' H' + devNum(x + c[3]) + arc(c[3], x, y + h - c[3])
+            + ' V' + devNum(y + c[0]) + arc(c[0], x + c[0], y) + ' Z';
+    }
+
+    function devCircle(cx, cy, r) {
+        return 'M' + devNum(cx - r) + ' ' + devNum(cy) + ' A' + devNum(r) + ' ' + devNum(r) + ' 0 1 1 ' + devNum(cx + r) + ' ' + devNum(cy)
+            + ' A' + devNum(r) + ' ' + devNum(r) + ' 0 1 1 ' + devNum(cx - r) + ' ' + devNum(cy) + ' Z';
+    }
+
+    // The device of kind drawn in box ({ x, y, w, h }): screen, the
+    // rectangle the photo covers ({ x, y, w, h, r }); clip, the screen's
+    // path; parts, [{ role, d }] drawn over the photo in order, role body
+    // (filled even-odd, the screen a hole in it), detail, field or dot0 to
+    // dot2; field, the browser's address line ({ x, y, w, h }), else null.
+    // Every length is a share of the box's shorter side, so a stretched
+    // device keeps its bezels. null for an unknown kind.
+    function devicePath(kind, box) {
+        var x = Number(box.x) || 0, y = Number(box.y) || 0, w = Math.max(1e-6, Number(box.w) || 0), h = Math.max(1e-6, Number(box.h) || 0);
+        var s = Math.min(w, h), parts = [], field = null, sc, r, b, lid, hb, hm, hf, bar, d, fx, fy, fw, fh, cx = x + w / 2;
+        var screen = function (sx, sy, sw, sh, corners) {
+            sc = { x: sx, y: sy, w: Math.max(1e-6, sw), h: Math.max(1e-6, sh), r: corners };
+        };
+
+        if (kind === 'phone') {
+            r = 0.17 * s;
+            b = 0.045 * s;
+            screen(x + b, y + b, w - 2 * b, h - 2 * b, Math.max(0, r - b));
+            parts.push({ role: 'body', d: devRect(x, y, w, h, r) });
+            parts.push({ role: 'detail', d: devRect(cx - 0.15 * sc.w, sc.y + 0.035 * s, 0.3 * sc.w, 0.075 * s, 0.0375 * s) });
+        } else if (kind === 'tablet') {
+            r = 0.08 * s;
+            b = 0.06 * s;
+            screen(x + b, y + b, w - 2 * b, h - 2 * b, Math.max(0, 0.4 * (r - b)));
+            parts.push({ role: 'body', d: devRect(x, y, w, h, r) });
+            parts.push({ role: 'detail', d: devCircle(cx, y + b / 2, 0.012 * s) });
+        } else if (kind === 'laptop') {
+            hb = 0.07 * h;
+            lid = { x: x + 0.09 * w, y: y, w: 0.82 * w, h: h - hb };
+            b = 0.03 * s;
+            screen(lid.x + b, lid.y + b, lid.w - 2 * b, lid.h - 2.6 * b, 0);
+            parts.push({ role: 'body', d: devRect(lid.x, lid.y, lid.w, lid.h, [0.035 * s, 0.035 * s, 0, 0]) });
+            parts.push({ role: 'body', d: devRect(x, y + h - hb, w, hb, [0, 0, 0.6 * hb, 0.6 * hb]) });
+            parts.push({ role: 'detail', d: devRect(cx - 0.08 * w, y + h - hb, 0.16 * w, 0.35 * hb, [0, 0, 0.17 * hb, 0.17 * hb]) });
+        } else if (kind === 'desktop') {
+            hm = 0.8 * h;
+            hf = 0.05 * h;
+            b = 0.03 * s;
+            screen(x + b, y + b, w - 2 * b, hm - 3.2 * b, 0);
+            parts.push({ role: 'body', d: devRect(x, y, w, hm, 0.03 * s) });
+            parts.push({ role: 'detail', d: devRect(cx - 0.05 * w, y + hm, 0.1 * w, h - hm - hf, 0) });
+            parts.push({ role: 'body', d: devRect(cx - 0.18 * w, y + h - hf, 0.36 * w, hf, [0.4 * hf, 0.4 * hf, 0.2 * hf, 0.2 * hf]) });
+        } else if (kind === 'browser') {
+            r = 0.035 * s;
+            bar = Math.min(0.13 * s, 0.4 * h);
+            screen(x, y + bar, w, h - bar, [0, 0, r, r]);
+            parts.push({ role: 'body', d: devRect(x, y, w, h, r) });
+            d = 0.13 * bar;
+            [0, 1, 2].forEach(function (i) {
+                parts.push({ role: 'dot' + i, d: devCircle(x + 0.45 * bar + d + i * 3.2 * d, y + bar / 2, d) });
+            });
+            fx = x + 0.45 * bar + 8.4 * d + 0.45 * bar;
+            fh = 0.52 * bar;
+            fy = y + (bar - fh) / 2;
+            fw = Math.max(0, x + w - 0.45 * bar - fx);
+            field = { x: fx, y: fy, w: fw, h: fh };
+            parts.push({ role: 'field', d: devRect(fx, fy, fw, fh, fh / 2) });
+        } else {
+            return null;
+        }
+
+        var clip = devRect(sc.x, sc.y, sc.w, sc.h, sc.r);
+
+        parts[0].d += ' ' + clip;
+
+        return { kind: kind, screen: sc, clip: clip, parts: parts, field: field };
+    }
+
+    // The fill of a part's role in a tone's colours.
+    function deviceFill(role, colors) {
+        var dot = /^dot([0-2])$/.exec(role);
+
+        return dot ? DEVICE_DOTS[Number(dot[1])] : (colors[role] || colors.body);
+    }
+
+    // The address text as the field shows it: one line, at most as many
+    // letters as fit in a field w x h (a letter about half its size wide),
+    // cut with an ellipsis; '' without one.
+    function deviceAddressFit(text, w, h) {
+        var s = String(text || '').replace(/\s+/g, ' ').trim(), room = Math.floor(Math.max(0, w - 1.2 * h) / (0.5 * 0.55 * h));
+
+        if (!s || (room < 1)) {
+            return '';
+        }
+
+        return (s.length <= room) ? s : s.slice(0, Math.max(0, room - 1)).replace(/\s+$/, '') + '\u2026';
+    }
+
+    // A device's own fields made sound: tone one of the three, the address
+    // one line of at most DEVICE_ADDRESS_MAX letters on a browser (gone
+    // when empty, and on any other device). Any other layer as it is.
+    function deviceNorm(l) {
+        var kind = deviceKind(l), n, a;
+
+        if (!kind) {
+            return l;
+        }
+
+        n = clone(l);
+        n.tone = deviceToneValue(n.tone);
+        a = (kind === 'browser') ? String(n.address || '').replace(/\s+/g, ' ').trim().slice(0, DEVICE_ADDRESS_MAX) : '';
+
+        if (a) {
+            n.address = a;
+        } else {
+            delete n.address;
+        }
+
+        return n;
+    }
+
+    // The empty device of kind, its proportions fitted into FRAME_SHARE of
+    // the visible board, its middle on the point given; null for an
+    // unknown kind.
+    function deviceLayer(kind, vr, centre) {
+        var def = DEVICES.filter(function (d) { return d.id === kind; })[0], p, l;
+
+        if (!def) {
+            return null;
+        }
+
+        p = devicePath(kind, { x: 0, y: 0, w: def.w, h: def.h });
+        l = frameLayer({ id: def.id, w: def.w, h: def.h, d: p.clip }, vr, centre);
+        l.tone = def.tone;
+
+        return l;
+    }
+
     // ---- a picture cropped on a canvas (the crop part's canvas mode) ----
     //
     // The cut is kept as fields, never in the pixels: Apply turns the
@@ -17361,7 +17574,10 @@
         layerAdjustable: layerAdjustable, layerColor: layerColor,
         LAYOUT_KINDS: LAYOUT_KINDS, LAYOUT_GAP: LAYOUT_GAP, LAYOUT_RADIUS: LAYOUT_RADIUS, LAYOUT_MARGIN: LAYOUT_MARGIN, LAYOUT_START: LAYOUT_START,
         layoutGrids: layoutGrids, layoutValues: layoutValues, layoutCells: layoutCells, layoutPath: layoutPath, layoutFrames: layoutFrames,
-        layoutOf: layoutOf, layoutPicked: layoutPicked, layoutInner: layoutInner, layoutLay: layoutLay, layoutChange: layoutChange };
+        layoutOf: layoutOf, layoutPicked: layoutPicked, layoutInner: layoutInner, layoutLay: layoutLay, layoutChange: layoutChange,
+        DEVICES: DEVICES, DEVICE_KINDS: DEVICE_KINDS, DEVICE_ADDRESS_MAX: DEVICE_ADDRESS_MAX, DEVICE_COLOR: DEVICE_COLOR, frameWindow: frameWindow,
+        deviceKind: deviceKind, deviceTone: deviceTone, devicePath: devicePath, deviceFill: deviceFill, deviceAddressFit: deviceAddressFit,
+        deviceNorm: deviceNorm, deviceLayer: deviceLayer };
 
     // ---- From Unsplash (pg_image_editor_unsplash.js) ----
 
