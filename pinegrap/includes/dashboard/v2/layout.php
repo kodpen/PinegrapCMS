@@ -502,9 +502,8 @@ function pg_dashboard_v2_share_lockable($role)
 }
 
 /**
- * The default row for a role: its own, else the one for everyone. A locked
- * row wins over an unlocked one, so the lock that pg_dashboard_v2_role_locked()
- * reports is also the layout drawn.
+ * The default row for a role: its own, else the one for everyone
+ * (pg_dashboard_v2_role_default_pick()).
  *
  * @param int $role
  * @return array|null
@@ -512,18 +511,68 @@ function pg_dashboard_v2_share_lockable($role)
 function pg_dashboard_v2_role_default($role)
 {
     $result = db_q(
-        "SELECT layout, look, locked FROM dashboard_layout
-        WHERE user_id = 0 AND role IN (?, 9)
-        ORDER BY locked DESC, (role = 9) ASC LIMIT 1",
+        "SELECT role, layout, look, locked FROM dashboard_layout WHERE user_id = 0 AND role IN (?, 9)",
         array((string) (int) $role));
 
     if (!$result) {
         return null;
     }
 
-    $row = mysqli_fetch_assoc($result);
+    $rows = array();
+    while ($row = mysqli_fetch_assoc($result)) {
+        $rows[] = $row;
+    }
 
-    return is_array($row) ? $row : null;
+    return pg_dashboard_v2_role_default_pick($rows, $role);
+}
+
+/**
+ * Which of a role's default rows (its own, the one for everyone) is drawn
+ * for it. For a manager or user a locked row wins over an unlocked one, so
+ * the lock that pg_dashboard_v2_role_locked() reports is also the layout
+ * drawn; between rows alike the role's own wins. Administrators and
+ * designers are never bound by a lock (pg_dashboard_v2_locked_for()): the
+ * default made for their own role comes first and is unlocked for them.
+ * Pure.
+ *
+ * @param array $rows role, layout, look, locked
+ * @param int   $role
+ * @return array|null layout, look, locked
+ */
+function pg_dashboard_v2_role_default_pick($rows, $role)
+{
+    $own = null;
+    $everyone = null;
+
+    foreach ((array) $rows as $row) {
+        if (!is_array($row) || !isset($row['role'])) {
+            continue;
+        }
+        if ((int) $row['role'] === 9) {
+            $everyone = $row;
+        } elseif ((int) $row['role'] === (int) $role) {
+            $own = $row;
+        }
+    }
+
+    if (pg_dashboard_v2_can_share((int) $role)) {
+        $pick = ($own !== null) ? $own : $everyone;
+        if ($pick !== null) {
+            $pick['locked'] = 0;
+        }
+    } elseif (($everyone !== null) && !empty($everyone['locked']) && (($own === null) || empty($own['locked']))) {
+        $pick = $everyone;
+    } else {
+        $pick = ($own !== null) ? $own : $everyone;
+    }
+
+    if ($pick === null) {
+        return null;
+    }
+
+    unset($pick['role']);
+
+    return $pick;
 }
 
 /**
@@ -564,12 +613,8 @@ function pg_dashboard_v2_row_effective($own, $default)
  */
 function pg_dashboard_v2_row_for($user)
 {
+    // The lock does not bind those who set it: the pick unlocks it for them.
     $default = pg_dashboard_v2_role_default((int) $user['role']);
-
-    // The lock does not bind those who set it (pg_dashboard_v2_locked_for()).
-    if (is_array($default) && pg_dashboard_v2_can_share((int) $user['role'])) {
-        $default['locked'] = 0;
-    }
 
     return pg_dashboard_v2_row_effective(pg_dashboard_v2_row($user['id']), $default);
 }
