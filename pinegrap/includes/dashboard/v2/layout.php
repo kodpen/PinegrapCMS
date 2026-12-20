@@ -288,6 +288,87 @@ function pg_dashboard_v2_layout_clean($layout, $old, $visible, $shortcuts, $figu
 }
 
 /**
+ * A save of one card's settings (the period pill, Card settings outside edit
+ * mode, Remove from dashboard and its Undo), cleaned for storing. Only that
+ * card's entry is taken from what the page sent: the page may be a tab
+ * opened before another tab saved a new arrangement, and sending its whole
+ * layout would put the old one back. The stored order, the other cards, the
+ * preset, the top section, the shortcuts and the tiles stay as stored (a
+ * shortcut or tile of a module switched off for now included). A card the
+ * page no longer shows leaves; one the stored layout lacks goes before the
+ * next stored card the page shows after it, else last. With no cards list
+ * stored, the page's whole layout is cleaned as a full save. Pure.
+ *
+ * @param mixed    $layout    the decoded layout the page sent
+ * @param mixed    $old       the decoded stored layout, null when none
+ * @param string   $id        the card whose settings changed
+ * @param string[] $visible   ids of the cards the person may see
+ * @param string[] $shortcuts shortcut keys the person may use
+ * @param string[] $figures   figure keys the person may see
+ * @param bool     $shop      the ECOMMERCE switch is on
+ * @return array|null null when $layout is not a layout at all
+ */
+function pg_dashboard_v2_layout_card_save($layout, $old, $id, $visible, $shortcuts, $figures, $shop)
+{
+    if (!is_array($old) || !isset($old['cards']) || !is_array($old['cards'])
+        || !is_array($layout) || !isset($layout['cards']) || !is_array($layout['cards'])) {
+        return pg_dashboard_v2_layout_clean($layout, $old, $visible, $shortcuts, $figures, $shop);
+    }
+
+    $sent = array_values(array_filter($layout['cards'], function ($entry) {
+        return is_array($entry) && isset($entry['id']) && is_string($entry['id']);
+    }));
+    $sent_ids = array_map(function ($entry) {
+        return $entry['id'];
+    }, $sent);
+    $at = array_search($id, $sent_ids, true);
+
+    $cards = array();
+    foreach (array_values($old['cards']) as $entry) {
+        if (!(is_array($entry) && isset($entry['id']) && ($entry['id'] === $id))) {
+            $cards[] = $entry;
+        }
+    }
+
+    if ($at !== false) {
+        $place = count($cards);
+        for ($next = $at + 1; $next < count($sent_ids); $next++) {
+            foreach ($cards as $i => $entry) {
+                if (is_array($entry) && isset($entry['id']) && ($entry['id'] === $sent_ids[$next])) {
+                    $place = $i;
+                    break 2;
+                }
+            }
+        }
+
+        // A card that was stored keeps its place.
+        foreach (array_values($old['cards']) as $i => $entry) {
+            if (is_array($entry) && isset($entry['id']) && ($entry['id'] === $id)) {
+                $place = min($i, count($cards));
+                break;
+            }
+        }
+
+        array_splice($cards, $place, 0, array($sent[$at]));
+    }
+
+    $merged = $old;
+    $merged['cards'] = $cards;
+
+    $clean = pg_dashboard_v2_layout_clean($merged, $old, $visible, $shortcuts, $figures, $shop);
+
+    // The greeting is not what changed: its stored shortcuts and tiles
+    // stay, those of a module switched off for now with them.
+    foreach (array('actions' => 6, 'tiles' => 4) as $name => $most) {
+        if (isset($old[$name]) && is_array($old[$name])) {
+            $clean[$name] = array_slice(array_values(array_unique(array_filter($old[$name], 'is_string'))), 0, $most);
+        }
+    }
+
+    return $clean;
+}
+
+/**
  * A look sent by the page, cleaned: a value outside its choices (the eight
  * styles of pg_dashboard_v2_styles(), the site's backdrops) is left out, so
  * the site's Appearance value stands for it. Pure.

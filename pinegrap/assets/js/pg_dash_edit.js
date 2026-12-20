@@ -115,7 +115,36 @@
         return editing && (greetingDirty || (panelLook() !== null) || (JSON.stringify(current()) !== JSON.stringify(snapshot)));
     }
 
-    function save(quiet, saveButton, onFail, onDone) {
+    // The saves in the order they were made: a second choice sent while
+    // the first is under way waits for its answer, so the server never
+    // stores the earlier one last.
+    var saving = null;
+
+    function post(data) {
+        var send = function () {
+            return $.ajax({
+                contentType: "application/json",
+                url: "api.php",
+                data: JSON.stringify(data),
+                type: "POST",
+                dataType: "json"
+            });
+        };
+        var request = saving ? saving.then(send, send) : send();
+        saving = request;
+        request.always(function () {
+            if (saving === request) {
+                saving = null;
+            }
+        });
+        return request;
+    }
+
+    // card: the one card whose settings changed outside edit mode (its
+    // period, Card settings, Remove, Undo). The server then changes only
+    // that card in the stored layout, so a tab opened before another one
+    // saved never puts its old arrangement back.
+    function save(quiet, saveButton, onFail, onDone, card) {
         if (saveButton) {
             saveButton.disabled = true;
         }
@@ -123,19 +152,17 @@
         var data = {action: "dashboard_layout_save", token: software_token, layout: current()};
         var look = editing ? panelLook() : null;
 
+        if (card && !editing) {
+            data.card = card;
+        }
+
         // The look is sent only once the person picked one; until then the
         // site's Appearance values keep reaching them.
         if (look) {
             data.look = look;
         }
 
-        $.ajax({
-            contentType: "application/json",
-            url: "api.php",
-            data: JSON.stringify(data),
-            type: "POST",
-            dataType: "json"
-        }).done(function (answer) {
+        post(data).done(function (answer) {
             if (!answer || answer.status !== "success") {
                 failed(answer && answer.message);
                 if (onFail) {
@@ -659,7 +686,7 @@
         };
 
         pgDash.place(rest);
-        save(true, null, back);
+        save(true, null, back, null, id);
 
         var next = rest[Math.min(index, rest.length - 1)];
         var target = next ? pgDash.frame(next.id).box.querySelector(".pg-dash-card-title") : document.getElementById("pg_dash_edit_btn");
@@ -672,7 +699,7 @@
             back();
             save(true, null, function () {
                 pgDash.place(rest);
-            });
+            }, null, id);
         });
     }
 
@@ -1000,7 +1027,7 @@
                 status.textContent = "";
                 status.appendChild(icon("bi-check2"));
                 status.appendChild(document.createTextNode(S.saved));
-            });
+            }, item.entry.id);
         });
 
         node.addEventListener("keydown", function (event) {
@@ -1359,9 +1386,9 @@
         };
 
         // Outside edit mode a changed period is kept at once.
-        pgDash.periodChanged = function () {
+        pgDash.periodChanged = function (entry) {
             if (!editing && !config.edit.locked) {
-                save(true);
+                save(true, null, null, null, entry && entry.id);
             }
         };
 
