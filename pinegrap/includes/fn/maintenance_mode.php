@@ -222,13 +222,20 @@ function pg_maintenance_until_parse($posted, $timezone)
         $zone = new DateTimeZone(date_default_timezone_get());
     }
 
-    $parsed = DateTime::createFromFormat('!Y-m-d\TH:i', $value, $zone);
+    // Whether it is a date and time is asked in UTC, which skips no hour: in
+    // the site's zone the hour the clocks jump over on the spring change
+    // (02:30 in Berlin) is moved on by an hour and no longer reads back as
+    // typed, and a night window ending then was refused as not a date and time.
+    $check = DateTime::createFromFormat('!Y-m-d\TH:i', $value, new DateTimeZone('UTC'));
 
-    if (($parsed === false) || ($parsed->format('Y-m-d\TH:i') !== $value)) {
+    if (($check === false) || ($check->format('Y-m-d\TH:i') !== $value)) {
         return false;
     }
 
-    return $parsed->getTimestamp();
+    // A skipped wall time is the moment an hour later, as PHP reads it.
+    $parsed = DateTime::createFromFormat('!Y-m-d\TH:i', $value, $zone);
+
+    return ($parsed === false) ? false : $parsed->getTimestamp();
 }
 
 /**
