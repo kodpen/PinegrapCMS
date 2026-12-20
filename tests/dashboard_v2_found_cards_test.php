@@ -96,7 +96,7 @@ function test_dashboard_v2_sitesearch_rows()
 	pg_assert_same(array('delivery', 'return', 'gift wrap', 'teak', 'elm'), array_column($rows, 'term'), 'top three, then found nothing');
 	pg_assert_same(array(false, false, true, true, true), array_column($rows, 'nothing'), 'marked');
 	pg_assert_same(64, $rows[0]['searches'], 'searches as a number');
-	pg_assert_same(array('term', 'searches', 'nothing'), array_keys($rows[0]), 'shape');
+	pg_assert_same(array('term', 'searches', 'zero_results', 'nothing'), array_keys($rows[0]), 'shape');
 
 	$few = pg_dashboard_v2_sitesearch_rows($top, array());
 	pg_assert_same(array('delivery', 'return', 'gift wrap', 'oak', 'pine'), array_column($few, 'term'), 'the next most searched fill the room');

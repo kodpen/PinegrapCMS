@@ -2540,6 +2540,8 @@
     "{var:1} score{suffix:1} under 30 on SEO, and the fix is usually a title and a description.": "{var:1} SEO'da 30 puanın altında; çaresi çoğu zaman bir başlık ve bir açıklama.",
     "{var:1} screens; the most often slow: {var:2}": "{var:1} ekran; en sık yavaşlayan: {var:2}",
     "{var:1} searches": "{var:1} arama",
+    "{var:1} search{suffix:1}": "{var:1} arama",
+    "{var:1} search{suffix:1}, {var:2} found nothing": "{var:1} arama, {var:2} tanesinde sonuç yok",
     "{var:1} seconds": "{var:1} sn",
     "{var:1} seconds per step": "adım başına {var:1} saniye",
     "{var:1} second{suffix:1}": "{var:1} saniye",
