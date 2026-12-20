@@ -373,7 +373,7 @@ description: Generated from the module field of the memory files: each includes/
 - `mailchimp_sync`: [[mailchimp-sync-hunt]], [[mailchimp-sync-lists-and-orders]]
 - `maintenance_cron_list`: [[maintenance-cron-list-hunt]], [[settings-maintenance-cron]]
 - `maintenance_mode`: [[maintenance-mode-hunt]]
-- `maintenance_scan`: [[maintenance-scan-hunt]], [[settings-maintenance-scan]], [[settings-maintenance-scan-schedule]]
+- `maintenance_scan`: [[maintenance-scan-hunt]], [[settings-maintenance-scan]], [[settings-maintenance-scan-alert]], [[settings-maintenance-scan-schedule]]
 - `maintenance_scan_fix`: [[maintenance-scan-hunt]], [[settings-maintenance-scan-fix]], [[settings-maintenance-scan-fix-database]]
 - `maintenance_scan_pane`: [[maintenance-scan-hunt]], [[settings-maintenance-scan-pane]], [[settings-maintenance-scan-schedule]], [[settings-maintenance-scan-ways]]
 - `maintenance_settings_fold`: [[settings-folds-hunt-2]], [[settings-maintenance]]
