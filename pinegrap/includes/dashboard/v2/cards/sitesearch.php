@@ -38,17 +38,19 @@ if (!defined('PG_DASHBOARD_V2_SITESEARCH_TOP')) {
  * The card's terms, at most PG_DASHBOARD_V2_SITESEARCH_ROWS: the most
  * searched first (PG_DASHBOARD_V2_SITESEARCH_TOP of them), then the terms
  * that found nothing most often and are not listed yet, then the next most
- * searched while there is room. A term is marked "nothing" when it comes
- * from the second list, or when every search of it found nothing. Pure.
+ * searched while there is room. A term is marked "nothing" only when every
+ * search of it found nothing, whichever list it comes from: the second list
+ * holds every term that found nothing at least once, so a term found on 49
+ * of its 50 searches is in it too. Pure.
  *
  * @param array[] $top  pg_site_search_figures()['top']
  * @param array[] $zero pg_site_search_figures()['zero']
- * @return array[] term, searches, nothing
+ * @return array[] term, searches, zero_results, nothing
  */
 function pg_dashboard_v2_sitesearch_rows(array $top, array $zero)
 {
     $out = array();
-    $add = function ($row, $nothing) use (&$out) {
+    $add = function ($row) use (&$out) {
         $term = (string) $row['term'];
 
         if (($term === '') || isset($out[$term]) || (count($out) >= PG_DASHBOARD_V2_SITESEARCH_ROWS)) {
@@ -56,26 +58,50 @@ function pg_dashboard_v2_sitesearch_rows(array $top, array $zero)
         }
 
         $searches = (int) $row['searches'];
+        $zero = min($searches, (int) $row['zero_results']);
         $out[$term] = array(
-            'term'     => $term,
-            'searches' => $searches,
-            'nothing'  => $nothing || (($searches > 0) && ((int) $row['zero_results'] >= $searches)),
+            'term'         => $term,
+            'searches'     => $searches,
+            'zero_results' => $zero,
+            'nothing'      => ($searches > 0) && ($zero >= $searches),
         );
     };
 
     foreach (array_slice($top, 0, PG_DASHBOARD_V2_SITESEARCH_TOP) as $row) {
-        $add($row, false);
+        $add($row);
     }
 
     foreach ($zero as $row) {
-        $add($row, true);
+        $add($row);
     }
 
     foreach (array_slice($top, PG_DASHBOARD_V2_SITESEARCH_TOP) as $row) {
-        $add($row, false);
+        $add($row);
     }
 
     return array_values($out);
+}
+
+/**
+ * The title of a term's count or "Found nothing" tag: its searches ("1
+ * search", "12 searches"), and how many of them found nothing while some
+ * did and some did not. Pure apart from lang().
+ *
+ * @param int $searches
+ * @param int $zero     of them, how many found nothing
+ * @return string
+ */
+function pg_dashboard_v2_sitesearch_label($searches, $zero)
+{
+    $searches = (int) $searches;
+    $zero = (int) $zero;
+    $suffix = array(($searches === 1) ? '' : 'es');
+
+    if (($zero > 0) && ($zero < $searches)) {
+        return lang(array('string' => '{var:1} search{suffix:1}, {var:2} found nothing', 'vars' => array(pg_format_number($searches, 0), pg_format_number($zero, 0)), 'suffix' => $suffix));
+    }
+
+    return lang(array('string' => '{var:1} search{suffix:1}', 'vars' => array(pg_format_number($searches, 0)), 'suffix' => $suffix));
 }
 
 /**
@@ -114,7 +140,7 @@ function pg_dashboard_v2_card_sitesearch($user, $period, $compare)
             'text'    => $row['term'],
             'value'   => pg_format_number($row['searches'], 0),
             'nothing' => $row['nothing'],
-            'label'   => lang(array('string' => '{var:1} searches', 'vars' => array(pg_format_number($row['searches'], 0)))),
+            'label'   => pg_dashboard_v2_sitesearch_label($row['searches'], $row['zero_results']),
         );
     }
 
