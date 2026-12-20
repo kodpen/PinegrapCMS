@@ -5798,13 +5798,16 @@ function output_menu($properties = false)
 
         case 'view_fields.php':
         case 'add_field.php':
-        case 'edit_field.php':
         case 'preview_form.php':
-            if (isset($_GET['product_id']) == true) {
-                $active_menu = 5;
-            } else {
-                $active_menu = 2;
-            }
+            // A form's fields: a page's form (Pages), a product's (Products)
+            // or a variant set's template (Catalog Manager), named in the
+            // address or the form sent.
+            $active_menu = pg_menu_form_fields_row($_REQUEST['page_id'] ?? '', $_REQUEST['product_id'] ?? '', $_REQUEST['product_group_id'] ?? '');
+            break;
+        case 'edit_field.php':
+            // One field, by its id: its form says whose it is.
+            $menu_field = db_item("SELECT page_id, product_id, form_type FROM form_fields WHERE id = '" . e((string) ($_REQUEST['id'] ?? '')) . "'");
+            $active_menu = is_array($menu_field) ? pg_menu_form_fields_row($menu_field['page_id'], $menu_field['product_id'], '', $menu_field['form_type']) : 2;
             break;
 
         // The pages of Site Settings (settings_<category>.php) have no row
@@ -6401,6 +6404,42 @@ function pg_menu_row_add_entries($row, $defaults, $entries)
     $row['data-bs-content'] = $content . $entries;
 
     return $row;
+}
+
+/**
+ * The row a form field screen (view_fields.php, add_field.php,
+ * edit_field.php, preview_form.php) marks: the row of the form's owner. A
+ * page's form is in Pages (2), a product's in Products (11), a variant set's
+ * form template in the Catalog Manager (12). The ids are read in the order
+ * the screens read them: a page first, then a product, then a variant set;
+ * a field read by its id names its form type, which tells a template
+ * (product_group) from a product's copy of it.
+ *
+ * @param mixed  $page_id
+ * @param mixed  $product_id
+ * @param mixed  $product_group_id
+ * @param string $form_type the field's form_type, '' when not read
+ * @return int the row's slot
+ */
+function pg_menu_form_fields_row($page_id, $product_id, $product_group_id, $form_type = '')
+{
+    $given = function ($id) {
+        return is_scalar($id) && ((string) $id !== '') && ((string) $id !== '0');
+    };
+
+    if ($given($page_id)) {
+        return 2;
+    }
+
+    if ($form_type === 'product_group') {
+        return 12;
+    }
+
+    if ($given($product_id)) {
+        return 11;
+    }
+
+    return $given($product_group_id) ? 12 : 2;
 }
 
 /**

@@ -68,3 +68,21 @@ function test_menu_single_screen_rows_reach_their_role_3_users()
 	pg_assert_contains("\$menu_items[4] = pg_menu_row_add_entries(", $menu, 'a booking staff member without calendars gets the Calendars row');
 	pg_assert_contains("\$menu_items[7] = pg_menu_row_add_entries(", $menu, 'a coordinator without contacts gets the Contacts row');
 }
+
+function test_menu_form_field_screens_mark_the_form_owner_row()
+{
+	pg_assert_same(2, pg_menu_form_fields_row('12', '', ''), 'a page form: Pages');
+	pg_assert_same(11, pg_menu_form_fields_row('', '7', ''), 'a product form: Products');
+	pg_assert_same(12, pg_menu_form_fields_row('', '', '3'), "a variant set's form template: Catalog Manager");
+	pg_assert_same(12, pg_menu_form_fields_row('0', '0', '3', 'product_group'), 'a template field read by its id');
+	pg_assert_same(11, pg_menu_form_fields_row('0', '7', '3', 'product'), "a product's copy of the template: Products");
+	pg_assert_same(2, pg_menu_form_fields_row(null, null, null), 'nothing given: Pages, as before');
+}
+
+function test_menu_form_field_screens_use_it()
+{
+	$menu = pg_test_function_source('output_menu');
+
+	pg_assert_contains('$active_menu = pg_menu_form_fields_row(', $menu, 'the form field screens ask the form they belong to');
+	pg_assert_false(strpos($menu, "if (isset(\$_GET['product_id']) == true) {\n                \$active_menu = 5;") !== false, 'a product form no longer marks Forms');
+}
