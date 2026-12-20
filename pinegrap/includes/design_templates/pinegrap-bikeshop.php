@@ -72,15 +72,19 @@ foreach ($bikeshop_pages as &$p) {
 unset($p);
 
 // The template's own rules: the condensed display face on headings and the
-// brand, the orange edge of the workbench, prices in tabular figures and
-// the ride card's top rule. The two fonts are declared only under the
+// brand, the orange edge of the workbench, prices in tabular figures, the
+// ride card's top rule, a product card's description cut to three lines,
+// and the workbench's shop column hidden when the shop leaves it empty. The two fonts are declared only under the
 // template's own look and with no look chosen: another look brings its own.
 $bikeshop_css = '[data-pg-look="technical"], [data-pg-look="technical"] [data-bs-theme], [data-pg-look=""], [data-pg-look=""] [data-bs-theme] {
   --pg-font-heading: "Saira Condensed", "Arial Narrow", sans-serif;
   --pg-font-body: "Schibsted Grotesk", system-ui, sans-serif;
 }
 .pbs-display, .pbs-brand { font-family: var(--pg-font-heading); letter-spacing: .02em; }
+.pbs-bench-shop:not(:has(*)) { display: none; }
 .pbs-brand { font-weight: 800; line-height: 1; }
+.pbs-card-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
+.pbs-card-text > :last-child { margin-bottom: 0; }
 .pbs-display { font-weight: 700; line-height: 1.05; }
 .pbs-eyebrow { letter-spacing: .12em; }
 .pbs-hero .breadcrumb { --bs-breadcrumb-divider: "/"; }
