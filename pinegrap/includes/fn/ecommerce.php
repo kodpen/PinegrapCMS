@@ -13485,6 +13485,9 @@ function process_order_cancellation($order_id, $reason = '', $is_admin = false, 
     // expiration to yesterday (immediately invalid) and leave an audit note.
     // The note names the order and the date the card had, which is what a
     // restore of the order puts back (pg_gift_card_expiration_before_cancel()).
+    // It is written in the software language, as the site log is: a
+    // customer's own cancel on the site would otherwise write it in the
+    // visitor's language, which a restore from the panel does not read.
     // Rows that already expired earlier are left untouched.
     $yesterday = date('Y-m-d', strtotime('-1 day', $now));
     $gift_card_campaigns = pg_schema_has('gift_cards', 'email_campaign_id');
@@ -13496,11 +13499,11 @@ function process_order_cancellation($order_id, $reason = '', $is_admin = false, 
     );
     foreach ((array) $expiring_gift_cards as $expiring_gift_card) {
         if ($expiring_gift_card['expiration_date'] === '0000-00-00') {
-            $cancel_note = lang(array(
+            $cancel_note = pg_log_lang(array(
                 'string' => 'This gift card was automatically expired because order #{var:1} was cancelled. It had no expiration date.',
                 'vars'   => array($order['order_number'])));
         } else {
-            $cancel_note = lang(array(
+            $cancel_note = pg_log_lang(array(
                 'string' => 'This gift card was automatically expired because order #{var:1} was cancelled. Its expiration date was {var:2}.',
                 'vars'   => array($order['order_number'], $expiring_gift_card['expiration_date'])));
         }
@@ -13651,6 +13654,8 @@ function process_order_cancellation($order_id, $reason = '', $is_admin = false, 
         $refund_reference      = $cancel_outcome['refund_reference'];
     } elseif ($payment_plan['action'] === 'manual') {
         // No auto-refund — but money did change hands, so flag for the operator.
+        // The amounts are named in the currency the order was charged in
+        // (pg_order_money()): a market order's figures are not base money.
         $refund_status_outcome = 'manual_required';
         // A bank transfer has no gateway to refund in: the money goes back
         // by another transfer.
@@ -13658,11 +13663,11 @@ function process_order_cancellation($order_id, $reason = '', $is_admin = false, 
             'string' => ((string) $order['payment_method'] === 'Offline Payment')
                 ? 'REFUND ACTION REQUIRED — order #{var:1} was cancelled. Payment method: {var:2}. Amount: {var:3}. Send the amount back to the customer by bank transfer.'
                 : 'REFUND ACTION REQUIRED — order #{var:1} was cancelled. Payment method: {var:2}. Amount: {var:3}. Process refund in the gateway dashboard.',
-            'vars'   => array($order_log_number, (string) $order['payment_method'], pg_order_log_money($payment_plan['remaining'])))));
+            'vars'   => array($order_log_number, (string) $order['payment_method'], pg_order_money($order, $payment_plan['remaining'])))));
         if ($payment_plan['refunded'] > 0) {
             log_activity(pg_log_lang(array(
                 'string' => 'Order #{var:1}: {var:2} of the payment was refunded before the cancellation, so the payment was not voided; only the amount above is still to return.',
-                'vars'   => array($order_log_number, pg_order_log_money($payment_plan['refunded'])))));
+                'vars'   => array($order_log_number, pg_order_money($order, $payment_plan['refunded'])))));
         }
     }
 
@@ -13862,7 +13867,9 @@ function pg_order_refund_instruction($payment_method)
 // numbers (pg_order_log_number()) whose payment was refunded ('refunded'),
 // whose payment must go back by bank transfer ('transfer') or in the payment
 // provider's dashboard ('provider'), and that gift cards paid part of
-// ('gift_card'), with that part's sum in minor units ('gift_card_amount').
+// ('gift_card'), with that part's sum in base minor units ('gift_card_amount',
+// pg_order_gift_card_owed_base(): orders charged in different currencies add
+// up in the money the cards hold).
 function pg_order_bulk_cancel_refunds(array $cancelled)
 {
     $groups = array('refunded' => array(), 'transfer' => array(), 'provider' => array(), 'gift_card' => array(), 'gift_card_amount' => 0);
@@ -13882,11 +13889,24 @@ function pg_order_bulk_cancel_refunds(array $cancelled)
 
         if ($owed['gift_card'] > 0) {
             $groups['gift_card'][] = $number;
-            $groups['gift_card_amount'] += $owed['gift_card'];
+            $groups['gift_card_amount'] += pg_order_gift_card_owed_base($order, $owed['gift_card']);
         }
     }
 
     return $groups;
+}
+
+// The gift card part $cents (minor units of the order's currency) a cancelled
+// order owes, in base minor units, the money the cards hold: converted at the
+// order's rate (pg_order_card_rate(), charged_currency and charged_rate of
+// $order), as the site log line names it (pg_order_gift_card_refund_line());
+// as it is when the rate is not known. Pure.
+function pg_order_gift_card_owed_base(array $order, $cents)
+{
+    $cents = max(0, (int) round((float) $cents));
+    $base  = pg_order_card_to_base($cents, pg_order_card_rate($order));
+
+    return ($base === null) ? $cents : $base;
 }
 
 // The base currency symbol as plain text: the currencies table keeps it as an
@@ -14035,20 +14055,11 @@ function pg_order_restore_cancelled($order_id, $status = 'complete')
         return false;
     }
 
-    db("UPDATE orders SET status = '" . $status . "', " . pg_order_touch_sql() . " WHERE id = '" . $order_id . "' AND status = 'cancelled'");
+    // One statement, guarded by the status: a cancel landing between a status
+    // write and a later clearing lost its date, reason and refund flag.
+    db(pg_order_restore_sql($order_id, $status, $has_cancel_columns, _orders_has_refund_columns()));
     if (mysqli_affected_rows(db::$con) < 1) {
         return false;
-    }
-
-    // Columns are 2026.1.26 / 2026.1.27 additions, so both groups are probed.
-    // A refund that went through stays on the record.
-    if ($has_cancel_columns) {
-        db("UPDATE orders SET cancelled_at = NULL, cancelled_by = 0, cancellation_reason = '', " . pg_order_touch_sql() . "
-            WHERE id = '" . $order_id . "'");
-    }
-    if (_orders_has_refund_columns()) {
-        db("UPDATE orders SET refund_status = '', refunded_at = NULL, refund_reference = '', " . pg_order_touch_sql() . "
-            WHERE id = '" . $order_id . "' AND refund_status != 'refunded'");
     }
 
     pg_order_restore_gift_cards($order_id, (string) $cancelled_order['order_number'], $cancelled_order['cancelled_at'] ?? 0);
@@ -14085,6 +14096,34 @@ function pg_order_restore_cancelled($order_id, $status = 'complete')
     log_activity(pg_log_lang(array('string' => 'Restored cancelled order #{var:1} to {var:2}.', 'vars' => array(pg_order_log_number($cancelled_order), pg_order_log_status($status)))));
 
     return true;
+}
+
+// The UPDATE that takes cancelled order $order_id back to $status ('complete'
+// or 'exported', anything else is complete) and clears the cancellation's
+// bookkeeping (cancelled_at, cancelled_by, the reason; the 2026.1.26 columns,
+// $has_cancel_columns) and a refund flag that did not end in a refund (the
+// 2026.1.27 columns, $has_refund_columns), in one statement that lands only
+// while the order is cancelled, with its change stamp. Pure.
+function pg_order_restore_sql($order_id, $status, $has_cancel_columns, $has_refund_columns)
+{
+    $status = ($status === 'exported') ? 'exported' : 'complete';
+    $set = array("status = '" . $status . "'");
+
+    if ($has_cancel_columns) {
+        $set[] = 'cancelled_at = NULL';
+        $set[] = 'cancelled_by = 0';
+        $set[] = "cancellation_reason = ''";
+    }
+
+    // A refund that went through stays on the record. refunded_at and
+    // refund_reference are set before refund_status, which they read.
+    if ($has_refund_columns) {
+        $set[] = "refunded_at = IF(refund_status = 'refunded', refunded_at, NULL)";
+        $set[] = "refund_reference = IF(refund_status = 'refunded', refund_reference, '')";
+        $set[] = "refund_status = IF(refund_status = 'refunded', refund_status, '')";
+    }
+
+    return "UPDATE orders SET " . implode(', ', $set) . ", " . pg_order_touch_sql() . " WHERE id = '" . (int) $order_id . "' AND status = 'cancelled'";
 }
 
 // Cancelling an order voids the affiliate commissions it earned: a pending or
@@ -14321,8 +14360,9 @@ function pg_gift_card_campaign_cancel_sql($gift_card_id)
 // The note templates a cancellation writes on the gift cards it expires
 // (process_order_cancellation()), as pairs of 'dated' ({var:1} the order
 // number, {var:2} the old date) and 'none' ({var:1} the order number): the
-// English source and its wording in the current language and in Turkish, so a
-// note written under another panel language is still recognised.
+// English source and its wording in the current language, in Turkish and in
+// the software language (pg_gift_card_cancel_note_languages()), so a note
+// written under another panel language is still recognised.
 function pg_gift_card_cancel_note_templates()
 {
     $dated = 'This gift card was automatically expired because order #{var:1} was cancelled. Its expiration date was {var:2}.';
@@ -14330,10 +14370,11 @@ function pg_gift_card_cancel_note_templates()
 
     $templates = array(array('dated' => $dated, 'none' => $none));
 
-    foreach (array_unique(array((string) lang(array('info' => true)), 'tr')) as $language) {
-        if ($language === '' || $language === 'en') {
-            continue;
-        }
+    $software = (defined('ENFORCEMENT_SOFTWARE_LANGUAGE') && ENFORCEMENT_SOFTWARE_LANGUAGE)
+        ? ENFORCEMENT_SOFTWARE_LANGUAGE
+        : ((defined('SOFTWARE_LANGUAGE') && SOFTWARE_LANGUAGE) ? SOFTWARE_LANGUAGE : 'en');
+
+    foreach (pg_gift_card_cancel_note_languages((string) lang(array('info' => true)), (string) $software) as $language) {
         $dated_translated = lang(array('string' => 'This gift card was automatically expired because order #{var:1} was cancelled. Its expiration date was {var:2}.', 'language' => $language, 'if_known' => true));
         $none_translated  = lang(array('string' => 'This gift card was automatically expired because order #{var:1} was cancelled. It had no expiration date.', 'language' => $language, 'if_known' => true));
         if (is_string($dated_translated) && is_string($none_translated)) {
@@ -14342,6 +14383,23 @@ function pg_gift_card_cancel_note_templates()
     }
 
     return $templates;
+}
+
+// The languages besides the English source a cancellation's gift card note
+// may be written in: the current one ($current), Turkish, and the software
+// language ($software) the note is written in now (pg_log_lang()); a note
+// written before was in the canceller's language. Pure.
+function pg_gift_card_cancel_note_languages($current, $software)
+{
+    $languages = array();
+
+    foreach (array((string) $current, 'tr', (string) $software) as $language) {
+        if (($language !== '') && ($language !== 'en') && !in_array($language, $languages, true)) {
+            $languages[] = $language;
+        }
+    }
+
+    return $languages;
 }
 
 // The expiration date a gift card had before the cancellation of order
