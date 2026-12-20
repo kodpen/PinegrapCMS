@@ -20,7 +20,7 @@ description: Bug hunt of the new dashboard's visitor and site cards (2026-12-20,
 - Every visitor-typed text (term, address, city) is written with `textContent`; no console error or PHP notice on the sandbox.
 
 ## What was left?
-- #17121: the greeting card's "Average SEO score" tile (`figures.php`) shows 0 with no page scored and counts other pages than the SEO health card.
+- #17121 (fixed by #17146): the greeting card's "Average SEO score" tile showed 0 with no page scored and counted other pages than the SEO health card; it now reads `pg_seo_site_score()` (`dashboard-v2-seo-tile.md`).
 - #17122: the Visitor map drops Turkish districts (Gebze, Bodrum, Alanya) that match no province, and a foreign city with a province's name lands on the Turkish map.
 - Not changed (as written in the card's memory): the 404 card keeps an address a short link now answers until it ages out of the 7 days, with its "Short link" state.
 

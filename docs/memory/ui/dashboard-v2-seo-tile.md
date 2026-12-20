@@ -7,7 +7,7 @@ module: seo
 ## What does the tile read?
 - Figure `seo` of `includes/dashboard/v2/figures.php`, gate `staff`, list `view_pages.php`. Default tile of the presets' greetings (`page_greeting.php`).
 - `pg_dashboard_v2_figure_raw('seo')` calls `pg_seo_site_score()` (`includes/fn/seo_record.php`), the function the SEO health card reads (`dashboard-v2-seo-card.md`): the Pages screen's rows (`pg_seo_pages_summary_rows()`: archived folders and the Recycle Bin out) and the scored public records, averaged by `pg_seo_pages_average()`. Tile and card show the same number.
-- Before #17121 the tile ran its own `AVG(seo_score) … WHERE seo_analysis_current = 1` on `page`: it counted Recycle Bin and archived pages, left records out, and showed 0 with nothing scored.
+- Before #17146 (issue #17121) the tile ran its own `AVG(seo_score) … WHERE seo_analysis_current = 1` on `page`: it counted Recycle Bin and archived pages, left records out, and showed 0 with nothing scored.
 
 ## What does it show with no page scored?
 - No number: the value is null and the tile draws "–" (`pg_dashboard_v2_tile_value()`), with the card's wording "No page is scored yet" as its note, tone plain. A real average of 0 still shows 0.
