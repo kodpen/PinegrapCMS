@@ -172,6 +172,36 @@ window.pgCtrlShortcut = function (event) {
     return String.fromCharCode(event.which || event.keyCode || 0).toLowerCase();
 };
 
+// Whether a Ctrl key (not Cmd) edits the text the focus is in: on a Mac
+// Ctrl+D deletes the next character, Ctrl+E goes to the line's end in every
+// text field, and the panel's shortcuts there are Cmd's. `mac` says the
+// keyboard is a Mac's (pgIsMacKeyboard()).
+window.pgCtrlKeyEdits = function (event, mac) {
+    var target = event && event.target;
+
+    if (!mac || !event || !event.ctrlKey || event.metaKey || !target || (target.nodeType !== 1)) {
+        return false;
+    }
+
+    if (target.isContentEditable) {
+        return true;
+    }
+
+    var tag = String(target.tagName || '').toLowerCase();
+
+    if (tag === 'textarea') {
+        return true;
+    }
+
+    return (tag === 'input') && /^(text|search|email|url|tel|password|number|)$/.test(String(target.type || '').toLowerCase());
+};
+
+window.pgIsMacKeyboard = function () {
+    var nav = window.navigator || {};
+
+    return /Mac|iPhone|iPad|iPod/.test(String((nav.userAgentData && nav.userAgentData.platform) || nav.platform || ''));
+};
+
 // Whether a Site Settings card drawer opens again on the pane read back after
 // a save made from it. Not after a button that takes the record away (named
 // ..._delete, ..._remove, ..._archive): its drawer has nothing left to show.
@@ -1409,6 +1439,11 @@ $(document).ready(function () {
                 // Add keyboard shortcut (Ctrl+D) for fullscreen toggle
                 // for when focus is on the toolbar.
                 case 'd':
+                    // Ctrl+D in a Mac's text field deletes forward.
+                    if (window.pgCtrlKeyEdits(event, window.pgIsMacKeyboard())) {
+                        break;
+                    }
+
                     event.preventDefault();
                     var fullscreen_toggle = $(parent.document).find('#software_fullscreen_toggle');
 
