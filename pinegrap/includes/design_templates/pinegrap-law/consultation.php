@@ -419,7 +419,7 @@ $consultation_row = function ($staff = false) use ($el, $span, $icon, $bind, $pe
     return $el('a', 'list-group-item list-group-item-action p-3', lang('Consultation'), array(
         $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-1', lang('Top Line'), array(
             $title,
-            $span(lang('Received'), 'badge rounded-pill bg-primary-subtle text-primary-emphasis', lang('Status'), $bind('status')),
+            $span(lang('Received'), 'badge bg-primary-subtle text-primary-emphasis', lang('Status'), $bind('status')),
         )),
         $el('div', 'd-flex flex-wrap column-gap-3 row-gap-1 small text-body-secondary', lang('Details'), $details),
     ), array('href' => '#', '_bindings' => array('href' => 'form_item_view')));
@@ -433,7 +433,7 @@ $application_row = function () use ($el, $span, $icon, $bind, $person_name) {
                 $span(' · ', 'text-body-secondary', lang('Text')),
                 $span(lang('Legal Intern'), 'text-body-secondary fw-normal', lang('Position'), $bind('position')),
             ))),
-            $span(lang('Received'), 'badge rounded-pill bg-primary-subtle text-primary-emphasis', lang('Status'), $bind('status')),
+            $span(lang('Received'), 'badge bg-primary-subtle text-primary-emphasis', lang('Status'), $bind('status')),
         )),
         $el('div', 'd-flex flex-wrap column-gap-3 row-gap-1 small text-body-secondary', lang('Details'), array(
             $el('span', 'd-inline-flex align-items-center gap-1', lang('Sent'), array($icon('bi-calendar3'), $span(lang('Date'), '', lang('Date'), $bind('submitted_date_and_time')))),
@@ -509,7 +509,7 @@ $record_title = function ($kind, $sample, $field) use ($el, $heading, $para, $sp
             $para($kind, 'small text-uppercase fw-semibold text-primary mb-1'),
             $heading('h1', $sample, 'h3 fw-semibold mb-0', $bind($field)),
         )),
-        $span(lang('Received'), 'badge rounded-pill bg-primary-subtle text-primary-emphasis fs-6', lang('Status'), $bind('status')),
+        $span(lang('Received'), 'badge bg-primary-subtle text-primary-emphasis fs-6', lang('Status'), $bind('status')),
     ));
 };
 // A long text the record carries, in a soft box that leaves when empty.

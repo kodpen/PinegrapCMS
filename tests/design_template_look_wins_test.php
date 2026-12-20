@@ -29,15 +29,14 @@ function _tlw_pending()
 	return array(
 		'pinegrap-appstudio', 'pinegrap-architecture', 'pinegrap-bakery', 'pinegrap-brewery',
 		'pinegrap-campsite', 'pinegrap-carrental', 'pinegrap-charity', 'pinegrap-cityhall',
-		'pinegrap-clinic', 'pinegrap-construction', 'pinegrap-courses', 'pinegrap-coworking',
-		'pinegrap-dealership', 'pinegrap-drivingschool', 'pinegrap-events', 'pinegrap-ferry',
-		'pinegrap-filmstudio', 'pinegrap-florist', 'pinegrap-forum', 'pinegrap-gallery',
-		'pinegrap-gym', 'pinegrap-homeservices', 'pinegrap-hotel', 'pinegrap-launch',
-		'pinegrap-law', 'pinegrap-library', 'pinegrap-magazine', 'pinegrap-marina',
-		'pinegrap-market', 'pinegrap-museum', 'pinegrap-music', 'pinegrap-news',
-		'pinegrap-pharmacy', 'pinegrap-photo', 'pinegrap-planetarium', 'pinegrap-playground',
-		'pinegrap-podcast', 'pinegrap-portfolio', 'pinegrap-realestate', 'pinegrap-recruitment',
-		'pinegrap-restaurant', 'pinegrap-salon', 'pinegrap-school', 'pinegrap-skiresort',
+		'pinegrap-clinic', 'pinegrap-construction', 'pinegrap-coworking', 'pinegrap-dealership',
+		'pinegrap-drivingschool', 'pinegrap-ferry', 'pinegrap-filmstudio', 'pinegrap-florist',
+		'pinegrap-forum', 'pinegrap-gallery', 'pinegrap-gym', 'pinegrap-homeservices',
+		'pinegrap-hotel', 'pinegrap-launch', 'pinegrap-library', 'pinegrap-magazine',
+		'pinegrap-marina', 'pinegrap-market', 'pinegrap-museum', 'pinegrap-music',
+		'pinegrap-news', 'pinegrap-pharmacy', 'pinegrap-photo', 'pinegrap-planetarium',
+		'pinegrap-playground', 'pinegrap-podcast', 'pinegrap-portfolio', 'pinegrap-realestate',
+		'pinegrap-recruitment', 'pinegrap-restaurant', 'pinegrap-school', 'pinegrap-skiresort',
 		'pinegrap-social', 'pinegrap-sportsclub', 'pinegrap-theatre', 'pinegrap-travel',
 		'pinegrap-veterinary', 'pinegrap-wedding', 'pinegrap-zoo',
 	);
@@ -144,7 +143,7 @@ function test_design_template_look_wins_shipped_templates()
 	foreach (array_keys($pending) as $id) {
 		pg_assert_true(isset($seen[$id]), $id . ': a pending template is a shipped one');
 	}
-	pg_assert_true(count($pending) <= 51, 'the pending list only shrinks');
+	pg_assert_true(count($pending) <= 47, 'the pending list only shrinks');
 }
 
 function test_design_template_look_wins_finders()

@@ -464,7 +464,7 @@ $public_pages[] = array(
 $member_profiles = array();
 foreach ($team as $key => $t) {
     $tags = array();
-    foreach ($t['categories'] as $c) $tags[] = $span($categories[$c]['title'], 'badge rounded-pill bg-primary-subtle text-primary-emphasis', lang('Badge'));
+    foreach ($t['categories'] as $c) $tags[] = $span($categories[$c]['title'], 'badge bg-primary-subtle text-primary-emphasis', lang('Badge'));
     $member_profiles[] = $col(array(
         $el('article', 'card h-100 border-0 shadow-sm rounded-4 overflow-hidden', $t['name'], array(
             $el('div', 'row g-0 h-100', lang('Card Row'), array(

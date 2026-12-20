@@ -97,7 +97,7 @@ $second_button = function ($text, $href, $size = '') use ($link) {
 // colour never names the track alone.
 $track_pill = function ($key, $tag = 'span') use ($el, $icon, $span, $tracks) {
     $t = $tracks[$key];
-    return $el($tag, 'badge rounded-pill bg-' . $t['color'] . '-subtle text-' . $t['color'] . '-emphasis text-wrap fw-semibold d-inline-flex align-items-center gap-1 px-3 py-2', $t['title'], array(
+    return $el($tag, 'badge ' . $t['badge'] . ' text-wrap fw-semibold d-inline-flex align-items-center gap-1 px-3 py-2', $t['title'], array(
         $icon($t['icon']),
         $span($t['title'], '', lang('Text')),
     ));
@@ -131,7 +131,7 @@ $conference_hero = function () use ($el, $heading, $para, $link, $span, $icon, $
         ), array('href' => '{{page:tickets}}')),
     )), array('effect' => 'slide-up', 'trigger' => 'load', 'duration' => 800));
     $chip = function ($text) use ($el, $span) {
-        return $el('li', 'badge rounded-pill border text-body-emphasis fw-semibold text-wrap', $text, array($span($text, '', lang('Text'))));
+        return $el('li', 'badge border text-body-emphasis fw-semibold text-wrap', $text, array($span($text, '', lang('Text'))));
     };
     $badge = $fx($el('div', 'pg-conference-lanyard', lang('Lanyard'), array(
         $el('div', 'pg-conference-badge bg-body text-body rounded-4 shadow-lg', lang('Attendee Badge'), array(

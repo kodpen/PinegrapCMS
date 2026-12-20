@@ -102,7 +102,7 @@ $event_card = function () use ($el, $span, $para, $icon, $col, $image, $bind, $b
                 )),
             )),
             $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array(
-                $span(lang('Meetup'), 'badge rounded-pill bg-primary-subtle text-primary-emphasis align-self-start mb-2', lang('Kind'), $bind('kind')),
+                $span(lang('Meetup'), 'badge bg-primary-subtle text-primary-emphasis align-self-start mb-2', lang('Kind'), $bind('kind')),
                 $el('h3', 'h5 fw-bold mb-2', lang('Event Title'), array(
                     $link(lang('Product Night: Design Systems in Practice'), '#', 'link-body-emphasis text-decoration-none', array(),
                         array('_bindings' => array('text' => 'title', 'href' => 'form_item_view'))),
@@ -438,7 +438,7 @@ $registration_row = function ($staff = false) use ($el, $span, $icon, $bind) {
     return $el('a', 'list-group-item list-group-item-action p-3', lang('Registration'), array(
         $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-1', lang('Top Line'), array(
             $title,
-            $span(lang('Registered'), 'badge rounded-pill bg-primary-subtle text-primary-emphasis', lang('Status'), $bind('status')),
+            $span(lang('Registered'), 'badge bg-primary-subtle text-primary-emphasis', lang('Status'), $bind('status')),
         )),
         $el('div', 'd-flex flex-wrap column-gap-3 row-gap-1 small text-body-secondary', lang('Details'), $details),
     ), array('href' => '#', '_bindings' => array('href' => 'form_item_view')));
@@ -528,7 +528,7 @@ $event_widgets = array(
                         $col(array(
                             $optional_image('image', 'title', 'object-fit-cover', 'ratio ratio-16x9 rounded-4 overflow-hidden bg-body-tertiary mb-4',
                                 'https://picsum.photos/seed/pinegrap-events-event-meetup/1200/675', lang('Event picture')),
-                            $span(lang('Meetup'), 'badge rounded-pill bg-primary-subtle text-primary-emphasis mb-2', lang('Kind'), $bind('kind')),
+                            $span(lang('Meetup'), 'badge bg-primary-subtle text-primary-emphasis mb-2', lang('Kind'), $bind('kind')),
                             $heading('h1', lang('Product Night: Design Systems in Practice'), 'display-6 fw-bold mb-3', $bind('title')),
                             $el('div', 'pg-field-value lead text-body-secondary', lang('Summary'), array(), array_merge(
                                 array('text' => lang('Two short talks on design systems that teams actually use, then pizza and questions.')), $bind('summary'))),
@@ -669,7 +669,7 @@ $event_widgets = array(
                                             $para(lang('Registration'), 'small text-uppercase fw-semibold text-primary mb-1'),
                                             $heading('h1', lang('The Annual Conference'), 'h3 fw-bold mb-0', $bind('event')),
                                         )),
-                                        $span(lang('Registered'), 'badge rounded-pill bg-primary-subtle text-primary-emphasis fs-6', lang('Status'), $bind('status')),
+                                        $span(lang('Registered'), 'badge bg-primary-subtle text-primary-emphasis fs-6', lang('Status'), $bind('status')),
                                     )),
                                     $el('dl', 'row small mb-0', lang('Details'), array_merge(
                                         $detail(lang('Pass'), 'fw-semibold', lang('Pass'), array_merge(array('text' => lang('Conference Pass')), $bind('pass'))),
