@@ -148,6 +148,7 @@
 - assistant-talk-ask-hunt.md: Bug hunt of asking in an assistant talk: the fault fixed (Pinegrap AI answered a talk's later question first), what is sound, the Studio tab's bell question answered [decision: here]
 - assistant-talk-ask.md: Asking in a person's talk with an assistant: the talk's own assistant asked with no name, refusals, the answer as the next line through its person, one question at a time, the place tag and its words [decision: here]
 - assistant-talk-canvas-files.md: The pictures of Files an assistant puts on a canvas in a talk: one reader for the open canvas and the talk's designs, and a size never stored measured, never 1 x 1 (#16579) [decision: here]
+- assistant-talk-canvas-looks.md: change_canvas's modern looks: the looks on add and style, the ground's gradient and texture, add device and layout, the look op, and what the assistants are told of when each serves
 - assistant-talk-canvas-picture-ratio.md: A picture of Files added by a talk's design edit with only w or only h keeps its own ratio; both sides are kept as given
 - assistant-talk-canvas.md: The canvas outline a talk line from the Artifact Canvas's Assistant tab carries, and change_canvas, the operations Pinegrap AI answers with
 - assistant-talk-cards-hunt.md: Bug hunt of what stands under an assistant answer (work list, proposal cards, Apply all, link buttons): what was read, what was fixed, what holds
@@ -228,6 +229,7 @@
 - canvas-data-follow.md: A channel's canvas card with data layers follows its tables (DV4, #11120): drawn again in the reader's browser from the rows they may read, nothing kept; the canvas_data action, the marks, the viewer
 - canvas-data-label-sort.md: How a canvas data layer sorted by its label orders number and word labels (both twins, the shared fixture's label_sort), and the row-order fault it fixed (#13710)
 - canvas-data-views.md: A Data table on a canvas as a chart or table (data layer, DV1-DV6): owner decisions, where it follows its rows or is a still, its rules, which file holds each part [decision: decisions-made-workspace-41.md]
+- canvas-look-fields.md: The modern looks an assistant's change_canvas or an agent's style and background give a canvas (canvas_look_fields.php): fields, ranges, null or "none" to take one away, the kinds, the patch
 - canvas-measures.md: What a live page's read of a bound table costs at the 5000-row limit (CO5, #9207): time, memory and answer size of the bridge's rows call, and the bounds kept from it
 - canvas-overview.md: The Workspace canvas as one thing (canvas-one, #8850 to #9361): a drawing, a live page and data on one card; the decisions that bind it, how a page reaches tables, which file holds each part [decision: decisions-made-schema-17.md, decisions-made-workspace-18.md, decisions-made-workspace-20.md, decisions-made-workspace-21.md, decisions-made-workspace-41.md]
 - canvas-parts.md: A canvas's second part (ws_canvas_parts, 11.0.194, #9258): the message's own file is the first part, a row names the other; who reads it as the part, adding one over the API, what the card shows yet
