@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Workspace: the task window, third look</title>
+<link rel="stylesheet" href="../../ui/look-sheet/sheet.css">
+<style>
+@font-face { font-family: Inter; src: url("../../../../pinegrap/assets/fonts/inter/InterVariable.woff2") format("woff2"); font-weight: 100 900; }
+body { background: radial-gradient(700px 420px at 20% -6%, var(--glow1), transparent 62%), radial-gradient(600px 380px at 100% -4%, var(--glow2), transparent 60%), var(--page); }
+.sheet-title { font: 650 24px/1.3 Inter, sans-serif; letter-spacing: -.02em; margin: 0 4px 4px; }
+.sheet-sub { color: var(--fg2); margin: 0 4px 26px; font-size: 14px; max-width: 1180px; }
+.row { display: flex; gap: 30px; align-items: flex-start; margin-bottom: 34px; }
+.board { flex: none; }
+.board img { display: block; border-radius: 18px; box-shadow: var(--shadow-card); }
+.cap b i { font-style: normal; display: inline-grid; place-items: center; width: 24px; height: 24px; margin-right: 8px; border-radius: 8px; font-size: 13px; color: var(--on-accent); background: linear-gradient(180deg, var(--a1), var(--a2)); }
+.cap.old b i { color: var(--fg2); background: var(--quiet); box-shadow: inset 0 0 0 1px var(--line); }
+.cap { max-width: 300px; min-height: 62px; }
+.wide .cap { max-width: 560px; }
+.chg { flex: 1; min-width: 0; max-width: 620px; border-radius: 16px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line), inset 0 1px 0 var(--hi); padding: 6px 18px; }
+.chg h3 { margin: 12px 0 4px; font: 650 15px/1.3 Inter, sans-serif; }
+.chg ol { margin: 0; padding: 0; list-style: none; counter-reset: n; }
+.chg li { counter-increment: n; display: grid; grid-template-columns: 26px 1fr; gap: 0 8px; padding: 10px 0; font-size: 13px; line-height: 1.5; color: var(--fg2); }
+.chg li + li { border-top: 1px solid var(--line); }
+.chg li::before { content: counter(n); width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 600; color: var(--fg); background: var(--quiet); box-shadow: inset 0 0 0 1px var(--line); }
+.chg li b { color: var(--fg); font-weight: 600; }
+.chg li em { font-style: normal; color: var(--fg3); }
+.chg .same { margin: 4px 0 12px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 13px; color: var(--fg2); }
+[lang-tr] { display: none; }
+html.tr [lang-tr] { display: revert; }
+html.tr [lang-en] { display: none; }
+</style>
+</head>
+<body>
+<div class="stage">
+<p class="sheet-title"><span lang-en>The task window: third look, phone and desktop</span><span lang-tr>Görev penceresi: üçüncü bakış, telefon ve masaüstü</span></p>
+<p class="sheet-sub"><span lang-en>The pictures are the real screen on a sandbox, with <code>overlay.css</code> laid over it: every rule there reads a class or a token of the look. Nothing a task holds changes; no table, column or API route is added. Boards A and F are the window as it stands.</span><span lang-tr>Görüntüler sandbox'taki gerçek ekrandır; üstüne yalnız görünümün kendi sınıf ve değişkenlerini okuyan küçük bir stil katmanı konuldu. Görevin tuttuğu hiçbir şey değişmez; tablo, sütun ya da API yolu eklenmez. A ve F bugünkü hâl.</span></p>
+
+<div class="row">
+  <div class="board"><p class="cap old"><b><i>A</i><span lang-en>Phone, today</span><span lang-tr>Telefon, bugün</span></b><span lang-en>The item's words get 75 px; a pill in words on every row.</span><span lang-tr>Maddenin metnine 75 px kalıyor; her satırda yazılı düğme.</span></p><img src="shots/phone-today-THEME.jpg" width="300" alt=""></div>
+  <div class="board"><p class="cap"><b><i>B</i><span lang-en>Phone: the top</span><span lang-tr>Telefon: üst kısım</span></b><span lang-en>Head, title, chips and the description as they are; the list under it.</span><span lang-tr>Baş, başlık, çipler ve açıklama yerinde; liste altında.</span></p><img src="shots/phone-top-THEME.jpg" width="300" alt=""></div>
+  <div class="board"><p class="cap"><b><i>C</i><span lang-en>Phone: the checklist</span><span lang-tr>Telefon: kontrol listesi</span></b><span lang-en>Words take the row; who and when under them; one "⋯" at the end.</span><span lang-tr>Metin satırı alır; kim ve ne zaman altında; sonda tek "⋯".</span></p><img src="shots/phone-list-THEME.jpg" width="300" alt=""></div>
+  <div class="board"><p class="cap"><b><i>D</i><span lang-en>Phone: an item's menu</span><span lang-tr>Telefon: maddenin menüsü</span></b><span lang-en>"⋯" opens the page's picker: the item's words, then "Make a task".</span><span lang-tr>"⋯" sayfanın seçicisini açar: maddenin sözleri, altında "Göreve dönüştür".</span></p><img src="shots/phone-menu-THEME.jpg" width="300" alt=""></div>
+  <div class="board"><p class="cap"><b><i>E</i><span lang-en>Phone: writing the description</span><span lang-tr>Telefon: açıklama yazılırken</span></b><span lang-en>Tools on one line; "Cancel" and "Save" under them, at the right.</span><span lang-tr>Araçlar tek satır; "İptal Et" ve "Kaydet" altında, sağda.</span></p><img src="shots/phone-edit-THEME.jpg" width="300" alt=""></div>
+</div>
+
+<div class="row wide">
+  <div class="board"><p class="cap old"><b><i>F</i><span lang-en>Desktop drawer, today</span><span lang-tr>Masaüstü çekmecesi, bugün</span></b><span lang-en>Three columns in a row: the words wrap at half the drawer.</span><span lang-tr>Satırda üç sütun: metin çekmecenin yarısında kırılıyor.</span></p><img src="shots/desk-today-THEME.jpg" width="480" alt=""></div>
+  <div class="board"><p class="cap"><b><i>G</i><span lang-en>Desktop drawer, drawn again</span><span lang-tr>Masaüstü çekmecesi, yeni</span></b><span lang-en>The same row; "Make a task" stays a pill in words under the pointer.</span><span lang-tr>Aynı satır; "Göreve dönüştür" imleç üstündeyken yazılı düğme olarak kalır.</span></p><img src="shots/desk-new-THEME.jpg" width="480" alt=""></div>
+  <div class="chg">
+    <h3><span lang-en>What changes, one line a part</span><span lang-tr>Ne değişiyor, parça parça</span></h3>
+    <ol>
+      <li><span lang-en><b>A checklist row</b> (both widths). Today: words, "who · when" and the button as three columns. New: the box, the words, one end part; the words take what is left of the row; the box sits at the first line. <em>C, G</em></span><span lang-tr><b>Kontrol listesi satırı</b> (iki genişlik). Bugün: metin, "kim · saat" ve düğme üç sütun. Yeni: kutu, metin ve sonda tek parça; metin satırda kalan genişliğin tamamını alır; kutu ilk satırın hizasında durur. <em>C, G</em></span></li>
+      <li><span lang-en><b>"Who · when"</b> of a ticked item. Today: a column in the middle of the row. New: a line of its own under the words, 11 px, the third text tone. <em>C, G</em></span><span lang-tr><b>"Kim · ne zaman"</b> (işaretlenmiş madde). Bugün: satırın ortasında ayrı sütun. Yeni: metnin altında kendi satırı, 11 px, üçüncü metin tonu. <em>C, G</em></span></li>
+      <li><span lang-en><b>"Make a task" on a phone</b> and any screen that cannot point. Today: a pill in words on every row. New: a 32 px "⋯" at the row's end, in the third text tone; it opens the task page's picker (a sheet from the bottom) with the item's words on one line and "Make a task" under them. <em>C, D</em></span><span lang-tr><b>Telefonda "Göreve dönüştür"</b> (ve imleçsiz her ekran). Bugün: her satırda yazılı düğme. Yeni: satır sonunda 32 px "⋯", üçüncü metin tonunda; görev sayfasının seçicisini (alttan açılan sayfa) açar: başta maddenin sözleri tek satır, altında "Göreve dönüştür". <em>C, D</em></span></li>
+      <li><span lang-en><b>"Make a task" on a desktop</b>: unchanged, the pill in words under the pointer or the focus, now level with the first line. <em>G</em></span><span lang-tr><b>Masaüstünde "Göreve dönüştür"</b>: değişmez; imleç ya da odak üstündeyken yazılı düğme, artık ilk satırın hizasında. <em>G</em></span></li>
+      <li><span lang-en><b>An item made into a task</b>: its tag at the row's end on a desktop, under the words on a phone. <em>C, G, "Kısa madde"</em></span><span lang-tr><b>Göreve dönüşmüş madde</b>: alt görevin etiketi masaüstünde satır sonunda, telefonda metnin altında. <em>C, G: "Kısa madde"</em></span></li>
+      <li><span lang-en><b>The row's gray ground</b> is drawn only under a pointer: a finger leaves none behind. <em>C</em></span><span lang-tr><b>Satırın gri zemini</b> yalnız imleç altında çizilir: parmak dokununca geride gri kutu kalmaz. <em>C</em></span></li>
+      <li><span lang-en><b>The description's writing box on a phone</b>. Today: tools and buttons on one line, "Save" off the screen. New: the tools on one line, "Cancel" and "Save" on the next, at the right. <em>E</em></span><span lang-tr><b>Telefonda açıklama yazma kutusu</b>. Bugün: araçlar ve düğmeler tek satırda, "Kaydet" ekranın dışında. Yeni: araçlar bir satır, "İptal Et" ve "Kaydet" alt satırda, sağda. <em>E</em></span></li>
+    </ol>
+    <p class="same"><span lang-en><b>Unchanged:</b> the head row, the title, the value chips and "Add", the parts, the notes, the foot, the task menu and the "Add to the task" sheet.</span><span lang-tr><b>Değişmeyenler:</b> baş satırı, başlık, değer çipleri ve "Ekle", bölümler, notlar, alt çubuk, görev menüsü ve "Göreve ekle" sayfası.</span></p>
+  </div>
+</div>
+</div>
+<script>
+var q = new URLSearchParams(location.search), theme = q.get('theme') === 'light' ? 'light' : 'dark';
+document.documentElement.setAttribute('data-theme', theme);
+if (q.get('lang') === 'tr') document.documentElement.classList.add('tr');
+document.querySelectorAll('img').forEach(function (i) { i.src = i.getAttribute('src').replace('THEME', theme); });
+</script>
+</body>
+</html>
