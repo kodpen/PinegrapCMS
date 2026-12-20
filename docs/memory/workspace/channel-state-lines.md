@@ -24,4 +24,4 @@ description: The system lines a channel writes when the channel itself changes: 
 ## Are they quiet?
 - Yes, as every channel event line (`channel-event-lines-rule.md`). Test: `tests/workspace_channel_state_lines_test.php`.
 
-Related: docs/memory/workspace/channel-event-lines-rule.md, docs/memory/workspace/channel-join-leave-lines.md, docs/memory/workspace/channel-tie-lines.md
+Related: docs/memory/workspace/channel-summary-live.md, docs/memory/workspace/channel-event-lines-rule.md, docs/memory/workspace/channel-join-leave-lines.md, docs/memory/workspace/channel-tie-lines.md

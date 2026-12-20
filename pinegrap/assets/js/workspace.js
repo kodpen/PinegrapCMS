@@ -5984,6 +5984,38 @@
         return { left: Math.round(left), top: Math.round(Math.max(8, top)) };
     }
 
+    // Whether a sync's answer may carry a changed channel summary: a new
+    // system line (the "changed the channel's summary" line is one), or the
+    // Summary tab's mark that turned on or off. Pure
+    // (tests/workspace_channel_summary_live_test.php).
+    function summaryLookDue(messages, counts, known) {
+        var line = (messages || []).some(function (message) {
+            return message && (message.kind === 'system') && !message.deleted;
+        });
+        var moved = !!counts && !!known && (!!counts.summary !== !!known.summary);
+
+        return line || moved;
+    }
+
+    // Takes the summary of a channel read again into the channel the screen
+    // holds, with the Summary tab's mark; answers whether its text changed.
+    // Pure (tests/workspace_channel_summary_live_test.php).
+    function summaryTake(channel, fresh) {
+        if (!channel || !fresh || (fresh.summary === undefined) || ((fresh.summary || '') === (channel.summary || ''))) {
+            return false;
+        }
+
+        ['summary', 'summary_html', 'summary_labels', 'summary_updated'].forEach(function (name) {
+            channel[name] = fresh[name];
+        });
+
+        if (channel.tab_counts) {
+            channel.tab_counts.summary = String(fresh.summary || '').trim() !== '';
+        }
+
+        return true;
+    }
+
     function agentCardRow(box, label, value) {
         var row = el('div', 'ws-agent-card-row');
 
@@ -17612,6 +17644,31 @@
             } else {
                 self.timelineGo(messageId);
             }
+        },
+
+        // The channel's summary read again after it may have changed: the
+        // Summary tab is drawn again when it is in front, unless its Edit
+        // summary box is open (the words being written are kept; Cancel
+        // shows the new text).
+        refreshSummary: function () {
+            var self = this;
+            var channel = self.channel;
+
+            if (!channel) {
+                return;
+            }
+
+            api('ws_channel_get', { channel_id: channel.id }).then(function (data) {
+                if (!data || (self.channel !== channel) || !summaryTake(channel, data.channel)) {
+                    return;
+                }
+
+                self.drawTabMarks();
+
+                if ((self.tab === 'summary') && self.pane && !self.pane.querySelector('.ws-summary-field')) {
+                    self.drawCenter();
+                }
+            }).catch(function () {});
         },
 
         // After a change made from the info panel: the channel read again
@@ -30235,6 +30292,12 @@
                 if ((data.scheduled_mine !== undefined) && self.channel && (data.scheduled_mine !== (self.channel.scheduled_mine || 0))) {
                     self.channel.scheduled_mine = data.scheduled_mine;
                     self.drawScheduledBar();
+                }
+
+                // The summary changed by another screen, an applied proposal
+                // or the API: read again for the Summary tab and its mark.
+                if (!self.isThread && !self.era && self.channel && summaryLookDue(data.messages, data.tab_counts, self.channel.tab_counts)) {
+                    self.refreshSummary();
                 }
 
                 if (data.tab_counts && self.channel && (JSON.stringify(data.tab_counts) !== JSON.stringify(self.channel.tab_counts || null))) {
