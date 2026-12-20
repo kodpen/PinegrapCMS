@@ -136,8 +136,12 @@ function pg_panel_backend_search($request, $action)
         exit();
     }
 
+    // Matched as the panel lists match (pg_list_search_where()): on a
+    // Turkish panel I, İ, ı and i are one letter, so "yildiz" finds "Yıldız";
+    // utf8mb4_unicode_ci alone pairs I with i only.
+    $turkish = pg_list_search_turkish_charset();
+
     $like = pg_list_like_pattern($search);
-    $s = escape($like);
     $s_exact = escape($search);
     $s_prefix = escape(substr($like, 1));
 
@@ -172,7 +176,7 @@ function pg_panel_backend_search($request, $action)
     $rows = db_items(
         "SELECT page_id AS id, page_name AS name, page_type AS type
          FROM page
-         WHERE page_name LIKE '$s'" . pg_panel_search_scope_sql('folder', $role, 'page_folder', $folder_ids) . pg_designer_not_binned_sql('page_folder') . "
+         WHERE " . pg_panel_search_match_sql(array('page_name'), $search, $turkish) . pg_panel_search_scope_sql('folder', $role, 'page_folder', $folder_ids) . pg_designer_not_binned_sql('page_folder') . "
          " . $rank('page_name', 'page_id') . "
          LIMIT $per_limit"
     );
@@ -198,7 +202,7 @@ function pg_panel_backend_search($request, $action)
     $rows = db_items(
         "SELECT id, name, folder AS folder_id, design
          FROM files
-         WHERE name LIKE '$s'" . $file_where . "
+         WHERE " . pg_panel_search_match_sql(array('name'), $search, $turkish) . $file_where . "
          " . $rank('name', 'id') . "
          LIMIT $per_limit"
     );
@@ -218,7 +222,7 @@ function pg_panel_backend_search($request, $action)
         $rows = db_items(
             "SELECT id, name
              FROM menus
-             WHERE name LIKE '$s'
+             WHERE " . pg_panel_search_match_sql(array('name'), $search, $turkish) . "
              " . $rank('name', 'id') . "
              LIMIT $per_limit"
         );
@@ -232,7 +236,7 @@ function pg_panel_backend_search($request, $action)
         $rows = db_items(
             "SELECT id, name
              FROM calendars
-             WHERE name LIKE '$s'
+             WHERE " . pg_panel_search_match_sql(array('name'), $search, $turkish) . "
              " . $rank('name', 'id') . "
              LIMIT $per_limit"
         );
@@ -246,7 +250,7 @@ function pg_panel_backend_search($request, $action)
         $rows = db_items(
             "SELECT id, name
              FROM email_campaign_profiles
-             WHERE name LIKE '$s'
+             WHERE " . pg_panel_search_match_sql(array('name'), $search, $turkish) . "
              " . $rank('name', 'id') . "
              LIMIT $per_limit"
         );
@@ -261,7 +265,7 @@ function pg_panel_backend_search($request, $action)
             "SELECT page_id AS id, page_name AS name
              FROM page
              WHERE " . pg_form_page_sql('page') . "
-               AND page_name LIKE '$s'" . pg_panel_search_scope_sql('folder', $role, 'page_folder', $folder_ids) . pg_designer_not_binned_sql('page_folder') . "
+               AND " . pg_panel_search_match_sql(array('page_name'), $search, $turkish) . pg_panel_search_scope_sql('folder', $role, 'page_folder', $folder_ids) . pg_designer_not_binned_sql('page_folder') . "
              " . $rank('page_name', 'page_id') . "
              LIMIT $per_limit"
         );
@@ -277,8 +281,7 @@ function pg_panel_backend_search($request, $action)
                     user_username AS name,
                     user_email AS sub
              FROM user
-             WHERE (user_username LIKE '$s'
-                OR user_email LIKE '$s')" . pg_panel_search_scope_sql('user_role', $role, 'user_role') . "
+             WHERE " . pg_panel_search_match_sql(array('user_username', 'user_email'), $search, $turkish) . pg_panel_search_scope_sql('user_role', $role, 'user_role') . "
              " . $rank('user_username', 'user_id') . "
              LIMIT $per_limit"
         );
@@ -294,7 +297,7 @@ function pg_panel_backend_search($request, $action)
         $rows = db_items(
             "SELECT id, name, short_description, image_name
              FROM products
-             WHERE (name LIKE '$s' OR short_description LIKE '$s')" . pg_catalog_bin_live_sql('products') . "
+             WHERE " . pg_panel_search_match_sql(array('name', 'short_description'), $search, $turkish) . pg_catalog_bin_live_sql('products') . "
              " . $rank('name', 'id') . "
              LIMIT $per_limit"
         );
@@ -313,7 +316,7 @@ function pg_panel_backend_search($request, $action)
         $rows = db_items(
             "SELECT id, name
              FROM product_groups
-             WHERE (name LIKE '$s')" . pg_catalog_bin_live_sql('product_groups') . "
+             WHERE " . pg_panel_search_match_sql(array('name'), $search, $turkish) . pg_catalog_bin_live_sql('product_groups') . "
              " . $rank('name', 'id') . "
              LIMIT $per_limit"
         );
@@ -325,7 +328,7 @@ function pg_panel_backend_search($request, $action)
         $rows = db_items(
             "SELECT id, code, description
              FROM offers
-             WHERE (code LIKE '$s' OR description LIKE '$s')
+             WHERE " . pg_panel_search_match_sql(array('code', 'description'), $search, $turkish) . "
              " . $rank('code', 'id') . "
              LIMIT $per_limit"
         );
@@ -353,9 +356,7 @@ function pg_panel_backend_search($request, $action)
              LEFT JOIN contacts ON orders.contact_id = contacts.id
              WHERE orders.status != 'incomplete'
                AND (orders.order_number LIKE '$s_order_num'
-                OR contacts.first_name LIKE '$s'
-                OR contacts.last_name  LIKE '$s'
-                OR contacts.email_address LIKE '$s')
+                OR " . pg_panel_search_match_sql(array('contacts.first_name', 'contacts.last_name', 'contacts.email_address'), $search, $turkish) . ")
              ORDER BY CASE WHEN orders.order_number = '$s_order_exact' THEN 0 WHEN orders.order_number LIKE '$s_order_prefix' THEN 1 ELSE 2 END, orders.order_date DESC, orders.id
              LIMIT $per_limit"
         );
@@ -375,7 +376,7 @@ function pg_panel_backend_search($request, $action)
         $rows = db_items(
             "SELECT style_id AS id, style_name AS name, style_type AS style_type
              FROM style
-             WHERE style_name LIKE '$s'
+             WHERE " . pg_panel_search_match_sql(array('style_name'), $search, $turkish) . "
              " . $rank('style_name', 'style_id') . "
              LIMIT $per_limit"
         );
@@ -397,10 +398,7 @@ function pg_panel_backend_search($request, $action)
                     COALESCE(NULLIF(f.name,''), NULLIF(c.image,'')) AS image
              FROM contacts c
              LEFT JOIN files f ON f.id = c.file_id AND c.file_id > 0
-             WHERE (c.first_name LIKE '$s'
-                OR c.last_name LIKE '$s'
-                OR c.email_address LIKE '$s'
-                OR c.company LIKE '$s')" . pg_panel_search_scope_sql('contact_group', $role, 'c.id', $contact_group_ids) . "
+             WHERE " . pg_panel_search_match_sql(array('c.first_name', 'c.last_name', 'c.email_address', 'c.company'), $search, $turkish) . pg_panel_search_scope_sql('contact_group', $role, 'c.id', $contact_group_ids) . "
              " . $rank("TRIM(CONCAT(c.first_name, ' ', c.last_name))", 'c.id') . "
              LIMIT $per_limit"
         );
@@ -423,7 +421,7 @@ function pg_panel_backend_search($request, $action)
             "SELECT cregion_id AS id, cregion_name AS name
              FROM cregion
              WHERE cregion_designer_type = 'no'
-               AND cregion_name LIKE '$s'
+               AND " . pg_panel_search_match_sql(array('cregion_name'), $search, $turkish) . "
              " . $rank('cregion_name', 'cregion_id') . "
              LIMIT $per_limit"
         );
@@ -435,7 +433,7 @@ function pg_panel_backend_search($request, $action)
             "SELECT cregion_id AS id, cregion_name AS name
              FROM cregion
              WHERE cregion_designer_type = 'yes'
-               AND cregion_name LIKE '$s'
+               AND " . pg_panel_search_match_sql(array('cregion_name'), $search, $turkish) . "
              " . $rank('cregion_name', 'cregion_id') . "
              LIMIT $per_limit"
         );
@@ -446,7 +444,7 @@ function pg_panel_backend_search($request, $action)
         $rows = db_items(
             "SELECT id, name
              FROM login_regions
-             WHERE name LIKE '$s'
+             WHERE " . pg_panel_search_match_sql(array('name'), $search, $turkish) . "
              " . $rank('name', 'id') . "
              LIMIT $per_limit"
         );
@@ -460,7 +458,7 @@ function pg_panel_backend_search($request, $action)
         $rows = db_items(
             "SELECT id, name, destination_type
              FROM short_links
-             WHERE name LIKE '$s' AND name <> ''
+             WHERE " . pg_panel_search_match_sql(array('name'), $search, $turkish) . " AND name <> ''
              " . $rank('name', 'id') . "
              LIMIT $per_limit"
         );
@@ -481,7 +479,7 @@ function pg_panel_backend_search($request, $action)
                 "SELECT bookings.id, bookings.name, bookings.email, bookings.start_at
                  FROM bookings
                  WHERE bookings.status <> 'held'
-                   AND (bookings.name LIKE '$s' OR bookings.email LIKE '$s')" . pg_booking_agenda_scope_sql($booking_scope) . "
+                   AND " . pg_panel_search_match_sql(array('bookings.name', 'bookings.email'), $search, $turkish) . pg_booking_agenda_scope_sql($booking_scope) . "
                  " . $rank('bookings.name', 'bookings.start_at DESC, bookings.id') . "
                  LIMIT $per_limit"
             );
@@ -496,6 +494,23 @@ function pg_panel_backend_search($request, $action)
 
     echo encode_json(array('status' => 'success', 'results' => $page['results'], 'actions' => $actions, 'has_more' => $page['has_more']));
     exit();
+}
+
+// The WHERE condition of one record type: the query found in any of
+// $columns under the panel lists' rule (pg_list_search_where(), one word:
+// the query as it is typed), its values written in as escaped literals for
+// db_items(). $columns are SQL expressions of this file, never a request's.
+// $turkish: the connection charset when I and ı fold (Turkish panel), ''
+// when not, null to ask pg_list_search_turkish_charset().
+function pg_panel_search_match_sql($columns, $search, $turkish = null)
+{
+    $where = pg_list_search_where(array((string) $search), $columns, array(), $turkish);
+    $params = $where['params'];
+    $i = 0;
+
+    return preg_replace_callback('/\?/', function () use ($params, &$i) {
+        return "'" . escape((string) $params[$i++]) . "'";
+    }, $where['sql']);
 }
 
 // Results read per type on every call, Load More or not.
