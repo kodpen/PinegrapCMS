@@ -7654,7 +7654,11 @@ button.pgie-sndfile:hover {
 /* Copy and paste style: the shortcut at a context menu row's end. */
 .pgie-ctx .pgie-ctxkey {
   margin-left: auto;
-  padding-left: 16px;
+  padding: 0 0 0 16px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
   color: var(--pgie-muted);
   font: inherit;
   font-size: 12px;
