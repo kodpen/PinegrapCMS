@@ -2976,6 +2976,9 @@ if (!$_POST) {
         $output_erp_forms .
         $output_parasut_forms .
         (!empty($shipment_label_chooser_shown) ? pg_shipment_label_chooser_dialog() : '') .
+        // Create Label refused for a carrier that does not collect cash on
+        // delivery: asked again here, sent with the confirmation on a yes.
+        (pg_shipment_labels_ready() ? pg_shipment_label_confirm_markup(pg_shipment_label_confirm_take($id), get_token_field(), pg_send_to_url('')) : '') .
         '<form method="post" action="shipment_label.php" id="shipment-label-form" class="d-none">
             ' . get_token_field() . '
             <input type="hidden" name="send_to" value="' . h(pg_send_to_url('')) . '" />

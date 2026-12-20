@@ -130,8 +130,8 @@ function test_carrier_labels_info_keeps_known_carriers_and_formats()
 {
 	carrier_labels_test_register();
 
-	pg_assert_same(array('carriers' => array('yurtici', 'aras'), 'formats' => array('pdf', 'zpl'), 'services' => array('ARAS_STD' => 'Aras Standard'), 'rates' => 'address'), pg_label_info('pgtestship'));
-	pg_assert_same(array('carriers' => array(), 'formats' => array(), 'services' => array(), 'rates' => 'address'), pg_label_info('nodriver'));
+	pg_assert_same(array('carriers' => array('yurtici', 'aras'), 'formats' => array('pdf', 'zpl'), 'services' => array('ARAS_STD' => 'Aras Standard'), 'rates' => 'address', 'collects' => false), pg_label_info('pgtestship'));
+	pg_assert_same(array('carriers' => array(), 'formats' => array(), 'services' => array(), 'rates' => 'address', 'collects' => false), pg_label_info('nodriver'));
 	pg_assert_same('national', pg_label_info_normalize(array('rates' => 'national'))['rates']);
 	pg_assert_same('address', pg_label_info_normalize(array('rates' => 'city'))['rates']);
 }

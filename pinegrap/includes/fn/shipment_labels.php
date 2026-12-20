@@ -2786,3 +2786,101 @@ function pg_shipment_label_pickup_dialog($id, $form, $request, $note = '')
             </div>
         </dialog>';
 }
+
+/**
+ * Keeps, for the order screen's next load, the Create Label request that
+ * was refused with cod_not_collected, so the screen asks whether to create
+ * the label anyway. One per session; a later refusal replaces it.
+ *
+ * @param int    $order_id
+ * @param string $request  create-<ship_to_id>
+ * @param string $chosen   the carrier chooser's driver, '' for none
+ * @param string $question the refusal's sentence
+ * @return void
+ */
+function pg_shipment_label_confirm_keep($order_id, $request, $chosen, $question)
+{
+    $_SESSION['software']['shipment_label_confirm'] = array(
+        'order_id' => (int) $order_id,
+        'request'  => (string) $request,
+        'driver'   => (string) $chosen,
+        'question' => (string) $question,
+    );
+}
+
+/**
+ * The kept Create Label request of an order, taken out of the session so
+ * the question is asked once; null when none was kept for this order.
+ *
+ * @param int $order_id
+ * @return array|null order_id, request, driver, question
+ */
+function pg_shipment_label_confirm_take($order_id)
+{
+    $kept = $_SESSION['software']['shipment_label_confirm'] ?? null;
+
+    if (!is_array($kept) || ((int) ($kept['order_id'] ?? 0) !== (int) $order_id)) {
+        return null;
+    }
+
+    unset($_SESSION['software']['shipment_label_confirm']);
+
+    return $kept;
+}
+
+/**
+ * The order screen's question for a kept Create Label request: a hidden
+ * form that sends the same request with confirm_no_collection, and the
+ * script that asks in the panel's confirm dialog and sends it on a yes. ''
+ * for no request or one of another shape. Pure but for the token field.
+ *
+ * @param array|null $kept  pg_shipment_label_confirm_take()
+ * @param string     $token get_token_field()
+ * @param string     $send_to
+ * @return string
+ */
+function pg_shipment_label_confirm_markup($kept, $token, $send_to)
+{
+    if (!is_array($kept) || !preg_match('/^create-[1-9][0-9]*$/', (string) ($kept['request'] ?? ''))) {
+        return '';
+    }
+
+    $ask = array(
+        'title'       => lang('Create the label anyway?'),
+        'message'     => (string) ($kept['question'] ?? ''),
+        'confirmText' => lang('Create Label'),
+        'variant'     => 'warning',
+        'look'        => 'a',
+        'afterClose'  => true,
+    );
+
+    return '<form method="post" action="shipment_label.php" id="shipment-label-confirm-form" class="d-none">
+            ' . $token . '
+            <input type="hidden" name="send_to" value="' . h($send_to) . '">
+            <input type="hidden" name="label_request" value="' . h($kept['request']) . '">
+            <input type="hidden" name="label_driver" value="' . h((string) ($kept['driver'] ?? '')) . '">
+            <input type="hidden" name="confirm_no_collection" value="1">
+        </form>
+        <script>
+        (function () {
+            // A cash-on-delivery order whose carrier does not collect: the
+            // label is created only after a yes here.
+            var ask = ' . json_encode($ask, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ';
+            function run() {
+                var form = document.getElementById("shipment-label-confirm-form");
+                if (!form) { return; }
+                var answer = (typeof window.pgConfirm === "function")
+                    ? window.pgConfirm(ask)
+                    : Promise.resolve(window.confirm(ask.message + "\n\n" + ask.title));
+                answer.then(function (ok) {
+                    if (ok) { form.submit(); }
+                });
+            }
+            if (document.readyState === "loading") {
+                document.addEventListener("DOMContentLoaded", run);
+            } else {
+                run();
+            }
+        })();
+        </script>';
+}
