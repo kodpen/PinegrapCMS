@@ -2116,23 +2116,50 @@ function pg_system_status_forget()
  * Returns: array
  */
 
+/**
+ * Whether a cached get_system_status_checks() answer may still be served.
+ *
+ * A cache written by the version that stored rendered HTML has no 'checks'
+ * key, so it simply misses and the checks run once more. The shape version
+ * 'v': a cache written before a key was added to every check is not wrong, it
+ * is incomplete, and a reader that tests each key separately grows one test
+ * per release; bumping it costs one recompute on the first load after an
+ * update. The answer lives ten minutes, and never past 'stale_at': the moment
+ * a tile it holds changes by the clock alone (the end time of maintenance
+ * mode), which no save is there to drop the cache for. Pure.
+ *
+ * @param mixed $cached the decoded cache file
+ * @param int   $now    unix time
+ * @return bool
+ */
+function pg_system_status_cache_fresh($cached, $now)
+{
+    if (!is_array($cached) || !isset($cached['ts']) || !isset($cached['checks'])) {
+        return false;
+    }
+
+    if (!isset($cached['v']) || (int) $cached['v'] !== 6) {
+        return false;
+    }
+
+    if (((int) $now - (int) $cached['ts']) >= 600) {
+        return false;
+    }
+
+    if (!empty($cached['stale_at']) && (int) $now >= (int) $cached['stale_at']) {
+        return false;
+    }
+
+    return true;
+}
+
 function get_system_status_checks()
 {
     // Cache result for 10 minutes to avoid running all checks on every call
     $cache_file = PG_FUNCTIONS_DIR . '/data/temp/system_status_cache.json';
     if (file_exists($cache_file)) {
         $cached = json_decode(file_get_contents($cache_file), true);
-        // A cache written by the version that stored rendered HTML has no
-        // 'checks' key, so it simply misses and the checks run once more. No
-        // migration, and no risk of handing a string to a caller expecting an
-        // array.
-        if (is_array($cached) && isset($cached['ts']) && isset($cached['checks'])
-            // Shape version. A cache written before a key was added to every
-            // check is not wrong, it is incomplete, and a reader that tests
-            // each key separately grows one test per release. Bumping this
-            // costs one recompute on the first load after an update.
-            && (isset($cached['v']) && ((int) $cached['v'] === 6))
-            && ((time() - $cached['ts']) < 600)
+        if (pg_system_status_cache_fresh($cached, time())
             // The web server rules row is the one the operator acts on from
             // this screen, and the button that acts on it reads the file live.
             // A row saying "2 missing" beside a button that has nothing to do
@@ -4589,12 +4616,21 @@ function get_system_status_checks()
     // visitors is a decision, not a fault - and in the actions column, so the
     // operator who opened it for an hour sees on every dashboard that it is
     // still on.
+    //
+    // While the tile says "on" with an end time, that end time goes into the
+    // cache as 'stale_at': the mode ends by the clock, with no save to drop
+    // the cache, and the tile must turn to "Ended" when visitors see the
+    // site again, not up to ten minutes later.
+    $stale_at = 0;
+
     if (function_exists('pg_maintenance_settings') && pg_schema_has('config', 'maintenance_mode')) {
 
         $maintenance = pg_maintenance_settings();
         $maintenance_href = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/settings_maintenance.php#pgset-maintenance';
 
         if ($maintenance['on'] && pg_maintenance_holds(true, $maintenance['until'], time())) {
+
+            $stale_at = (int) $maintenance['until'];
 
             $output .= $makeIcon(
                 'bi-cone-striped',
@@ -5074,6 +5110,9 @@ function get_system_status_checks()
         // What the web server rules row was built from. Compared on the way
         // back in; see the cache read at the top of this function.
         'server_rules' => pg_server_rules_signature(),
+        // When a tile turns by the clock alone; 0 for never. See
+        // pg_system_status_cache_fresh().
+        'stale_at' => $stale_at,
     );
 
     // A scheduled run (the Maintenance scan of the general job) reads without
