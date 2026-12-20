@@ -35,14 +35,8 @@ function _test_dtlt_min_words()
 function _test_dtlt_known()
 {
 	$card = 'one product\'s description printed on every product card';
-	// Bike Shop's entries leave with issue #17102.
-	$bikeshop = 'one product\'s description printed on every product card (#17102)';
 	return array(
-		'pinegrap-bikeshop|accessory_catalog|A light, well-ventilated helmet with a'     => $bikeshop,
-		'pinegrap-bikeshop|bike_catalog|An aluminium road bike with a'                   => $bikeshop,
-		'pinegrap-bikeshop|home_bikes|Frame sizes S M L XL'                              => 'one bike\'s frame sizes printed for every bike (#17102)',
-		'pinegrap-bikeshop|part_catalog|A butyl tube with a 48'                          => $bikeshop,
-		'pinegrap-bikeshop|voucher_catalog|A full service in the workshop,'              => $bikeshop,
+		'pinegrap-bikeshop|home_bikes|Frame sizes S M L XL'                              => 'the template\'s frame sizes printed on every bike row, whatever the bike\'s own sizes',
 		'pinegrap-museum|gift_catalog|Any amount, typed in the cart'                     => $card,
 		'pinegrap-museum|membership_catalog|Two adults at the same address'              => $card,
 		'pinegrap-planetarium|membership_catalog|Two adults and their children under'    => $card,
@@ -57,10 +51,10 @@ function _test_dtlt_known()
 	);
 }
 
-// How many entries the list held when the test came in.
+// How many entries the list holds; lowered each time one leaves.
 function _test_dtlt_known_start()
 {
-	return 16;
+	return 12;
 }
 
 // The words of a node's own text: tags stripped, entities decoded, a piece

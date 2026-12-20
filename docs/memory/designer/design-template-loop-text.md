@@ -1,6 +1,6 @@
 ---
 name: design-template-loop-text
-description: The loop text test (TG8): inside a listing's loop a paragraph, heading, link or span of six words or more needs a text binding; the starting list (16 entries, 6 templates) may only shrink
+description: The loop text test (TG8): inside a listing's loop a paragraph, heading, link or span of six words or more needs a text binding; the known list (12 entries, 6 templates) may only shrink
 ---
 
 ## What does it check?
@@ -14,9 +14,9 @@ description: The loop text test (TG8): inside a listing's loop a paragraph, head
 - The longest labels in the shipped loops have four words: "Read on Google Maps", "Give to This Campaign", "Meet All the Members", "years in the trade". The shortest sample sentences six: "Two adults at the same address", "Every seat on the ground floor". No loop text has five.
 - Four-word sample texts pass unseen ("Ages 18 to 64", "Renews until you cancel."); a lower count would refuse the labels. The architect's look after a template lands catches those.
 
-## What was on the list when it came in?
-- `_test_dtlt_known()`, keyed "template|widget|first six words", `_test_dtlt_known_start()` 16. All are a catalog card whose paragraph is one product's description:
-- Bike Shop (5, until #17102 lands): bike, part, accessory and voucher catalogs, and the home bikes' frame sizes.
+## What is on the list?
+- `_test_dtlt_known()`, keyed "template|widget|first six words", `_test_dtlt_known_start()` 12 (16 when the test came in; Bike Shop's bike, part, accessory and voucher catalogs left with #17118). All but one are a catalog card whose paragraph is one product's description:
+- Bike Shop (1): `home_bikes`, the line "Frame sizes S · M · L · XL" built from the template's `$frame_sizes` and printed on every bike row, whatever the bike's own sizes. #17118 bound the card descriptions but left this span.
 - Theatre (4): ticket, gift card, gift and Friends catalogs. Museum (2): membership and gift catalogs. Skiresort (2): season pass and rental catalogs. Veterinary (2): plan and care catalogs. Planetarium (1): membership catalog.
 
 ## How does a template leave the list?
