@@ -59,6 +59,12 @@
         return reading;
     }
 
+    // The checked pairs once read (the Canvas tool's looks take the first
+    // ones for the site's colours).
+    X.fontPairs = function () {
+        return readPairs().then(function () { return pairs; });
+    };
+
     // Text layers of the given styles and words stacked in the board's
     // middle, two or more as one group; one undo step, the new layers
     // selected.

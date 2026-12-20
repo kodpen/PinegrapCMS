@@ -18558,12 +18558,13 @@
 
     // The document's colours ranked: { color, role, area } for each hex
     // colour once, its role (ground, text, accent) the one it covers most
-    // area in, largest first within a role. The board's fill is a ground;
+    // area in, largest first. The board's fill is a ground by the area the
+    // ground shapes over it leave shown;
     // a filled shape over half the board a ground, a smaller one an accent
     // (an open line a tenth of its box); a text's colour text, its
     // background an accent. Pictures and stickers keep theirs.
     function lookColors(doc) {
-        var size = docSize(doc), board = Math.max(1, (Number(size.w) || 0) * (Number(size.h) || 0)), seen = {}, order = [];
+        var size = docSize(doc), board = Math.max(1, (Number(size.w) || 0) * (Number(size.h) || 0)), seen = {}, order = [], covered = 0;
         var add = function (color, role, area) {
             var hex = hexParse(color), e;
 
@@ -18572,7 +18573,7 @@
             }
 
             if (!seen.hasOwnProperty(hex)) {
-                seen[hex] = { color: hex, areas: { ground: 0, text: 0, accent: 0 }, first: order.length };
+                seen[hex] = { color: hex, areas: { ground: 0, text: 0, accent: 0 }, role: role, first: order.length };
                 order.push(hex);
             }
 
@@ -18584,13 +18585,7 @@
 
             list.forEach(function (s) { add(s && s.color, role, area / list.length); });
         };
-        var art = doc.artboard || {};
-
-        if (art.grad) {
-            stops(art.grad, 'ground', board);
-        } else {
-            add(art.background, 'ground', board);
-        }
+        var art = doc.artboard || {}, shown;
 
         (doc.layers || []).forEach(function (l) {
             var area = lookArea(l), role;
@@ -18601,8 +18596,13 @@
             } else if (DRAW_KINDS.indexOf(l.type) >= 0) {
                 role = (lookFilled(l) && (area >= LOOK_GROUND_SHARE * board)) ? 'ground' : 'accent';
 
+                // An open line or an unfilled outline: about its stroke.
                 if (!lookFilled(l)) {
-                    area /= 10;
+                    area = (Math.abs(Number(l.w) || 0) + Math.abs(Number(l.h) || 0)) * 4;
+                }
+
+                if (role === 'ground') {
+                    covered += area;
                 }
 
                 if ((l.fill === 'gradient') && l.grad) {
@@ -18613,8 +18613,17 @@
             }
         });
 
+        // The board's fill counts by what the grounds over it leave shown.
+        shown = Math.max(0, board - covered);
+
+        if (art.grad) {
+            stops(art.grad, 'ground', shown);
+        } else {
+            add(art.background, 'ground', shown);
+        }
+
         return order.map(function (hex) {
-            var e = seen[hex], role = ['ground', 'text', 'accent'].reduce(function (best, r) { return (e.areas[r] > e.areas[best]) ? r : best; }, 'ground');
+            var e = seen[hex], role = ['ground', 'text', 'accent'].reduce(function (best, r) { return (e.areas[r] > e.areas[best]) ? r : best; }, e.role);
 
             return { color: hex, role: role, area: e.areas[role], first: e.first };
         }).sort(function (a, b) {
