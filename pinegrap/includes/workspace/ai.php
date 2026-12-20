@@ -2505,7 +2505,7 @@ function ws_ai_claims_done($text)
  */
 function ws_ai_tool_names()
 {
-    return array('answer', 'fail', 'load_tools', 'read_channel', 'read_task', 'search_records', 'read_record', 'propose_task', 'propose_change', 'propose_bulk_change', 'propose_scheduled_action', 'propose_flow', 'read_flow', 'add_task_note', 'send_voice_message', 'read_page', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_rewrite', 'draw_canvas', 'read_canvas', 'edit_canvas', 'make_live_page', 'read_live_page', 'edit_live_page', 'list_mail', 'read_mail_conversation', 'read_report', 'search_messages', 'read_flow_runs', 'list_waiting', 'read_talk', 'ask_page_design', 'change_canvas', 'find_photos');
+    return array('answer', 'fail', 'load_tools', 'read_channel', 'read_task', 'search_records', 'read_record', 'propose_task', 'propose_change', 'propose_bulk_change', 'propose_scheduled_action', 'propose_flow', 'read_flow', 'add_task_note', 'send_voice_message', 'read_page', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_rewrite', 'draw_canvas', 'read_canvas', 'edit_canvas', 'make_live_page', 'read_live_page', 'edit_live_page', 'list_mail', 'read_mail_conversation', 'read_report', 'search_messages', 'read_flow_runs', 'list_waiting', 'read_talk', 'ask_page_design', 'change_canvas', 'find_photos', 'find_screen');
 }
 
 /**
@@ -3101,6 +3101,9 @@ function ws_ai_deliver($row, $text, $proposals)
     }
 
     $text = ws_ai_clean((string) $text);
+    // A link to a screen the asker may not open, or a made-up panel
+    // address, stays text (assistant_talk_screens.php).
+    $text = ws_talk_screen_links_keep((int) $row['requested_by'], $text);
     $tasks = (isset($proposals['tasks']) && is_array($proposals['tasks'])) ? array_values($proposals['tasks']) : array();
     $changes = array();
 
@@ -4219,6 +4222,7 @@ function ws_ai_system_prompt($row, $asker, $readable)
         '- A tool the request needs and you were not given is named by load_tools, which loads it for the next step.',
         '- Write in the language of the request (on this site usually ' . ws_ai_language_name() . '), short and concrete, to the person who asked. ' . ws_writing_rules_short() . ' Do not repeat the request and add no titles such as "Answer": say what was asked for in a few sentences or a short list.',
         '- Mention people as <@user:ID> and records as tags such as <#order:ID>, <#product:ID> or <#task:ID>. A tag is shown with its name, so do not write the name again next to it. Use only IDs you have read; never make one up.',
+        '- A screen you name (a Workspace section, a panel screen) is written as a Markdown link to the address you were given; never make up an address.',
         '- In a channel your answer is posted under the mention of the person who asked, so never open it with their name.',
         '- ' . ws_message_ref_agent_rule() . ' A message\'s id is the first number of its line in the context.',
         '- When the answer holds figures that follow from other figures (totals, sums, differences, shares, percentages), do not work them out yourself: the site does. In a Markdown table a cell that starts with = is a formula: columns are letters, rows are numbers, the header is row 1 (=B2*C2, =SUM(D2:D5)). Or use a ```hesap block: one value a line, "Name = expression"; a later line may use an earlier name (Total = Rent + Dues). Both know + - * / ^, brackets, percentages (18%), SUM, AVERAGE, MIN, MAX, COUNT, ROUND(x; places) and ABS; arguments are separated by ;. Write the figures you were given as they are.',
@@ -4678,6 +4682,10 @@ function ws_ai_briefing($row, $asker, $agent = 'ai')
         $standing[] = pg_ai_data_block('people', ws_ai_team_text());
         $standing[] = '';
 
+        // The screens the asker may open, named as links
+        // (assistant_talk_screens.php).
+        $standing = array_merge($standing, ws_talk_screens_parts($asker, $claude));
+
         // The channel's memory as an index (an agent reads the entries it
         // needs through the API) and its decision lines.
         if ($claude) {
@@ -5111,6 +5119,12 @@ function ws_ai_tools($row)
     // Report figures, read through the API's report routes (report_ai.php).
     $tools = array_merge($tools, ws_report_ai_tools($tool, ws_report_ai_offered($row, $asker)));
 
+    // The screens the person who asked may open, to name as links
+    // (assistant_talk_screens.php): a request of a channel or a talk.
+    if (!$note && !$task && $asker) {
+        $tools[] = ws_talk_find_screen_tool($tool);
+    }
+
     // Messages of the channels, searched as workspace.search reads them
     // (search_ai.php).
     if (ws_search_ai_offered($row, $asker)) {
@@ -5321,6 +5335,11 @@ function ws_ai_tool_groups()
             'tools' => array('read_report'),
             'about' => 'read the figures of the site\'s reports (sales, visitors, sources...)',
             'words' => array('rapor', 'report', 'ziyaret', 'visit', 'trafik', 'traffic', 'satış', 'satis', 'sales', 'sold', 'sattı', 'ciro', 'revenue', 'gelir', 'kazan', 'kaç', 'how many', 'how much', 'toplam', 'total', 'ortalama', 'average', 'dönüşüm', 'donusum', 'conversion', 'kaynak', 'source', 'istatistik', 'statistic', 'analiz', 'analy', 'performans', 'performance', 'en çok', 'most', 'alacak', 'borç', 'aging', 'tıkla', 'click', 'arama', 'search term', 'hız', 'speed', 'vitals', 'sepet', 'cart'),
+        ),
+        'screen' => array(
+            'tools' => array('find_screen'),
+            'about' => 'find a screen of the panel or the Workspace and its address, to name it as a link',
+            'words' => array('ekran', 'screen', 'nerede', 'nereden', 'where', 'link', 'bağlantı', 'baglanti', 'adres', 'address', 'menü', 'menu', 'bölüm', 'section', 'ayar', 'setting', 'git', 'go to', 'open', 'açabilir', 'not al', 'note'),
         ),
         'messages' => array(
             'tools' => array('search_messages'),
@@ -5806,6 +5825,9 @@ function ws_ai_tool_run($row, &$state, $name, $args)
 
         case 'read_report':
             return ws_report_ai_read($row, $asker, $state, (array) $args);
+
+        case 'find_screen':
+            return (((int) ($row['note_id'] ?? 0) === 0) && ((int) ($row['task_id'] ?? 0) === 0)) ? ws_talk_find_screen_run($asker, (array) $args) : array('error' => 'Screens are not found here.');
 
         case 'search_messages':
             return ws_search_ai_offered($row, $asker) ? ws_search_ai_messages($asker, $state, (array) $args) : array('error' => 'Messages cannot be searched here.');

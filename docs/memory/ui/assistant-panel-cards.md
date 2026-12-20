@@ -21,8 +21,8 @@ module: assistant_panel
 - A bulk change, an MCP call, a scheduled draft or a flow draft shows its rows and "Decide it in the Workspace." with no buttons.
 
 ## What are the link buttons?
-- `ws_talk_link_buttons()`: first the panel screens of the reports the request read successfully (`ws_talk_report_screens()`: visitors, traffic, top content and page clicks open `visitors.php` as "Open visitors"; sales, search, not found, VAT, profit, aging their own), then the records the answer tags that resolve for the reader with an address (`ws_refs_resolve()`: known, not gone); people, groups, applications and messages give none. Each target once, at most 4, same tab.
-- A web address written in the answer is never a button: only tags and the work list are read.
+- `ws_talk_link_buttons()`: first the panel screens of the reports the request read (`ws_talk_report_screens()`: visitors, traffic, top content, page clicks open `visitors.php`; the others their own), then the reader's screens the answer links (`workspace/assistant-screen-links.md`), then the records the answer tags that resolve for the reader with an address (`ws_refs_resolve()`: known, not gone); people, groups, applications and messages give none. Each target once, at most 4, same tab.
+- Any other web address in the answer is never a button.
 
 ## How does the picker work?
 - With two assistants the writing box's picture and name is a button (`aria-haspopup="listbox"`) that opens a `listbox` upward: picture, name, "Last line 15:06" (`pg_assistant_panel_lasts()`, one query, only on `_open`), a check on the chosen; arrows, Home, End, Enter, Escape (taken there, so the column stays). With one assistant there is no caret.
