@@ -14079,11 +14079,14 @@ function pg_order_restore_cancelled($order_id, $status = 'complete')
     // The folder access the cancellation took back.
     pg_order_folder_access_restored($cancelled_order);
 
-    // The event tickets the cancellation voided.
+    // The event tickets the cancellation voided; the units whose ticket
+    // comes back are the ones whose places are taken again.
+    $void_before = pg_order_event_tickets_void_units($order_id);
     pg_event_tickets_order_restored($order_id);
+    $tickets_back = pg_order_event_tickets_restored_units($void_before, pg_order_event_tickets_void_units($order_id));
 
     // The event places the cancellation gave back are taken again.
-    pg_order_event_places_restored($order_id);
+    pg_order_event_places_restored($order_id, $tickets_back);
 
     // The stock the cancellation put back is taken again, as far as the
     // stock holds (pg_order_stock_take_again(): never more than went back).
@@ -16552,11 +16555,14 @@ function pg_order_event_places(array $lines, $on, $calendars = true)
 /**
  * Moves the places of an order's reservation lines (pg_order_event_places()).
  *
- * @param int    $order_id
- * @param string $direction give or take
+ * @param int        $order_id
+ * @param string     $direction    give or take
+ * @param array|null $tickets_back order item id => units whose ticket a
+ *                                 restore brought back; each line moves no
+ *                                 more than that (null: no limit)
  * @return array the dates moved, as array(calendar_event_id, recurrence_number)
  */
-function pg_order_event_places_move($order_id, $direction)
+function pg_order_event_places_move($order_id, $direction, $tickets_back = null)
 {
     $order_id = (int) $order_id;
     $on = function_exists('pg_event_tickets_on') && pg_event_tickets_on();
@@ -16582,6 +16588,9 @@ function pg_order_event_places_move($order_id, $direction)
     // Places a refunded return took gave themselves back with the refund
     // (pg_event_tickets_return_places()): only the rest moves here.
     $lines = pg_event_tickets_places_left((array) $lines, pg_event_tickets_refunded_units($order_id));
+    if (is_array($tickets_back)) {
+        $lines = pg_order_event_places_ticketed_lines($lines, $tickets_back);
+    }
     $moved = array();
 
     foreach (pg_order_event_places((array) $lines, $on) as $place) {
@@ -16615,12 +16624,88 @@ function pg_order_event_places_cancelled($order_id)
 /**
  * A restored order takes its event places again, with tickets on, never
  * below 0: a place taken meanwhile by someone on the waiting list stays
- * theirs.
+ * theirs. Only the units whose ticket the restore brought back from void:
+ * a cancel gives places back only with tickets on, and it voids the tickets
+ * then, so an order cancelled with tickets off (its places kept) takes none
+ * when tickets were switched on before the restore.
  *
- * @param int $order_id
+ * @param int   $order_id
+ * @param array $tickets_back order item id => units
+ *                            (pg_order_event_tickets_restored_units())
  * @return int the dates taken from
  */
-function pg_order_event_places_restored($order_id)
+function pg_order_event_places_restored($order_id, array $tickets_back = array())
 {
-    return count(pg_order_event_places_move($order_id, 'take'));
+    if (!$tickets_back) {
+        return 0;
+    }
+
+    return count(pg_order_event_places_move($order_id, 'take', $tickets_back));
+}
+
+/**
+ * The void event tickets of an order, per order line: order item id =>
+ * units; empty before the tickets table exists.
+ *
+ * @param int $order_id
+ * @return array
+ */
+function pg_order_event_tickets_void_units($order_id)
+{
+    if (((int) $order_id <= 0) || !function_exists('pg_event_tickets_ready') || !pg_event_tickets_ready()) {
+        return array();
+    }
+
+    $units = array();
+
+    foreach ((array) db_items("SELECT order_item_id, COUNT(*) AS units FROM event_tickets
+        WHERE (order_id = '" . (int) $order_id . "') AND (state = 'void')
+        GROUP BY order_item_id") as $row) {
+        $units[(int) $row['order_item_id']] = (int) $row['units'];
+    }
+
+    return $units;
+}
+
+/**
+ * The units per line whose ticket a restore brought back: void before less
+ * void after (a unit a refunded return took is voided again and does not
+ * count). Lines with none are left out. Pure.
+ *
+ * @param array $before order item id => void units before the restore
+ * @param array $after  the same after it
+ * @return array order item id => units
+ */
+function pg_order_event_tickets_restored_units(array $before, array $after)
+{
+    $back = array();
+
+    foreach ($before as $order_item_id => $units) {
+        $units = (int) $units - (int) ($after[$order_item_id] ?? 0);
+
+        if ($units > 0) {
+            $back[(int) $order_item_id] = $units;
+        }
+    }
+
+    return $back;
+}
+
+/**
+ * An order's reservation lines limited to the units whose ticket a restore
+ * brought back: each quantity is no more than those units, 0 for a line
+ * with none. Pure.
+ *
+ * @param array $lines        rows with order_item_id and quantity
+ * @param array $tickets_back order item id => units
+ * @return array
+ */
+function pg_order_event_places_ticketed_lines(array $lines, array $tickets_back)
+{
+    foreach ($lines as $index => $line) {
+        $units = (int) ($tickets_back[(int) ($line['order_item_id'] ?? 0)] ?? 0);
+        $lines[$index]['quantity'] = max(0, min((int) ($line['quantity'] ?? 0), $units));
+    }
+
+    return $lines;
 }
