@@ -5,8 +5,9 @@
  * Tests for the Bike Shop design template's public pages
  * (includes/design_templates/pinegrap-bikeshop/pages_public.php): the
  * pages of the plan in the public folder and without the shop, links that
- * name template pages, a shop page only from the home and only behind the
- * shop switch, anchors on their pages, the widgets only the home places,
+ * name template pages, no shop page linked from a page (the home's shop
+ * sections are listings that draw nothing with the shop off), anchors on
+ * their pages, the widgets only the home places,
  * the Bike Shop palette blocks drawn with their classes and rules, prices
  * from the one price table, request links in the lists' own words, the template's ids and
  * classes, heading levels, no fixed dates and every literal in Turkish.
@@ -107,21 +108,20 @@ function test_bikeshop_public_pages_are_the_plans()
 	}
 }
 
-// Links name template pages; only the home links a shop page, the
-// catalog's own, and only while the shop is on (bikes and parts lead to the
-// sizes page otherwise); an anchor a link names is a section of the page
-// it opens.
+// Links name template pages; no page links a shop page itself: the home's
+// way to the shop is inside its two listings (home_bikes, home_parts),
+// which draw nothing with the shop off; an anchor a link names is a
+// section of the page it opens.
 function test_bikeshop_public_links_name_template_pages()
 {
 	$known = array_flip(_test_bikeshop_page_keys());
 	$json = json_encode(_test_bikeshopp_pages());
 	preg_match_all('/\{\{(?:page|tab):([a-z0-9_]+)\}\}/', $json, $m);
-	pg_assert_true(count(array_unique($m[1])) > 10, 'links found');
+	pg_assert_true(count(array_unique($m[1])) >= 8, 'links found');
 	foreach (array_unique($m[1]) as $key) pg_assert_true(isset($known[$key]), "page link {{page:$key}} names a template page");
 	foreach (_test_bikeshopp_pages() as $page_key => $p) {
 		$page_json = json_encode($p['tree']);
 		foreach (_test_bikeshop_shop_keys() as $key) {
-			if ($page_key === 'home' && $key === 'shop') continue;
 			pg_assert_false(strpos($page_json, '{{page:' . $key . '}}') !== false, "$page_key does not link $key");
 		}
 		preg_match_all('/"href":"(?:\{\{page:([a-z_]+)\}\})?#([a-z0-9-]+)"/', $page_json, $a, PREG_SET_ORDER);
@@ -130,13 +130,10 @@ function test_bikeshop_public_links_name_template_pages()
 			pg_assert_contains('"id":"' . $hit[2] . '"', json_encode(_test_bikeshopp_pages()[$target]['tree']), "$page_key: #{$hit[2]} is on $target");
 		}
 	}
-	pg_assert_contains('{{page:sizes}}', json_encode(_test_bikeshopp_pages()['home']['tree']), 'the bikes lead to the sizes page');
-	// The source leads the home to the shop only behind the switch.
+	// The site's shop switch is read when the page is drawn, never when the
+	// template is built: the pages are the same with the shop on or off.
 	$src = file_get_contents(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-bikeshop/pages_public.php');
-	pg_assert_contains('$shop_on = defined(\'ECOMMERCE\') && ECOMMERCE;', $src, 'the shop switch');
-	preg_match_all('/\$shop_on \?[^\n]*\{\{page:shop\}\}|if \(\$shop_on\)[^\n]*\{\{page:shop\}\}/', $src, $guarded);
-	preg_match_all('/\{\{page:shop\}\}/', $src, $all);
-	pg_assert_same(count($all[0]), count($guarded[0]), 'every shop link is behind the switch');
+	pg_assert_false(strpos($src, 'ECOMMERCE') !== false, 'no build-time shop switch');
 }
 
 function test_bikeshop_public_home_widgets()
@@ -148,7 +145,7 @@ function test_bikeshop_public_home_widgets()
 			if (isset($n['props']['templateWidget'])) $widgets[$key][] = $n['props']['templateWidget'];
 		}
 	}
-	pg_assert_same(array('home' => array('home_bikes', 'home_rides', 'home_posts')), $widgets, 'only the home places widgets');
+	pg_assert_same(array('home' => array('home_bikes', 'home_rides', 'home_parts', 'home_posts')), $widgets, 'only the home places widgets');
 }
 
 // The pages place the palette blocks: the workshop board's load scale on
@@ -179,14 +176,14 @@ function test_bikeshop_public_places_the_palette_blocks()
 	$rows = 0;
 	foreach (_test_bikeshopp_nodes($sizes) as $n) if (($n['props']['_label'] ?? '') === lang('Size Row')) $rows++;
 	pg_assert_same(count($d['frame_sizes']), $rows, 'a row per frame size');
-	pg_assert_same(6, count(_test_bikeshopp_with_class(_test_bikeshopp_section($sizes, 'bikeshop-sizes-chart'), 'pg-bike-key')), 'four keyed heads and two keyed measures');
+	pg_assert_same(8, count(_test_bikeshopp_with_class(_test_bikeshopp_section($sizes, 'bikeshop-sizes-chart'), 'pg-bike-key')), 'four keyed heads and four keyed measures');
 	foreach ($d['frame_sizes'] as $riders) pg_assert_contains(json_encode($riders, JSON_UNESCAPED_UNICODE), json_encode($sizes, JSON_UNESCAPED_UNICODE), 'rider heights');
 	pg_assert_same(5, count(_test_bikeshopp_with_class(_test_bikeshopp_section($pages['fit']['tree'], 'bikeshop-fit-points'), 'pg-bike-key')), 'five fit points');
 	pg_assert_same(5, count(_test_bikeshopp_with_class(_test_bikeshopp_section($pages['home']['tree'], 'bikeshop-home-fit'), 'pg-bike-key')), 'the fit points on the home');
 	pg_assert_contains('"_label":"' . lang('Fit Sheet') . '"', json_encode($pages['fit']['tree'], JSON_UNESCAPED_UNICODE), 'the fit sheet on the fit page');
 	pg_assert_false(strpos(json_encode($pages['home']['tree'], JSON_UNESCAPED_UNICODE), '"_label":"' . lang('Fit Sheet') . '"') !== false, 'no fit sheet on the home');
 	$rules = _pg_designer_block_css_parse((string)file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_blocks_bikeshop.js'));
-	preg_match_all('/\bpg-[a-z0-9-]+/', json_encode($pages), $m);
+	preg_match_all('/(?<![\w-])pg-[a-z0-9-]+/', json_encode($pages), $m);
 	foreach (array_unique($m[0]) as $class) pg_assert_true(isset($rules['rules'][$class]), "$class is a rule of the Bike Shop family");
 	$fx = array('slide-up' => 0, 'fade' => 0);
 	foreach ($pages as $key => $p) {
@@ -197,8 +194,8 @@ function test_bikeshop_public_places_the_palette_blocks()
 			$fx[$kept['effect']]++;
 		}
 	}
-	pg_assert_true($fx['slide-up'] >= 6, 'lists rise on view');
-	pg_assert_same(2, $fx['fade'], 'the fit photo fades in, on the home and the fit page');
+	pg_assert_true($fx['slide-up'] >= 5, 'lists rise on view');
+	pg_assert_same(3, $fx['fade'], 'the drawings fade in: the fit on the home and the fit page, the frame on the sizes page');
 }
 
 // The prices are the one table's: the jobs' "from" prices on the workshop
@@ -307,4 +304,65 @@ function test_bikeshop_public_turkish_words()
 		if (preg_match('/\bGroup Rides?\b/', $key)) pg_assert_true(mb_stripos($tr, 'grup sürüş', 0, 'UTF-8') !== false, "'$key' says grup sürüşü");
 		if (preg_match('/\bBike Fit\b/', $key)) pg_assert_true(mb_stripos($tr, 'bike fit', 0, 'UTF-8') !== false, "'$key' says bike fit");
 	}
+}
+
+// The workbench: the workshop's week takes the row when the shop column is
+// empty (the shop off), so the column is the listing alone and its own
+// rule hides it.
+function test_bikeshop_public_workbench_without_the_shop()
+{
+	$pages = _test_bikeshopp_pages();
+	$shop_cols = _test_bikeshopp_with_class($pages['home']['tree'], 'pbs-bench-shop');
+	pg_assert_same(1, count($shop_cols), 'one shop column');
+	pg_assert_same(array(array('type' => 'shared_ref', 'props' => array('templateWidget' => 'home_bikes'), 'children' => array())), $shop_cols[0]['children'], 'the shop column holds the listing alone');
+	$row = array();
+	foreach (_test_bikeshopp_nodes($pages['home']['tree']) as $n) {
+		if (($n['type'] ?? '') === 'row' && in_array($shop_cols[0], $n['children'], true)) $row = $n;
+	}
+	pg_assert_same('col', $row['children'][0]['props']['lg'], 'the workshop\'s week fills what the shop column leaves');
+	$tpl = include PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-bikeshop.php';
+	pg_assert_contains('.pbs-bench-shop:not(:has(*)) { display: none; }', $tpl['assets']['css'], 'the empty shop column is hidden');
+	pg_assert_false(strpos(json_encode($pages['home']['tree'], JSON_UNESCAPED_UNICODE), '"_label":"' . lang('Parts and Accessories') . '"') !== false, 'the parts strip is the listing\'s, not the page\'s');
+}
+
+// The fit and the frame sizes are the template's own drawings, which carry
+// the marks their words name: no sample photo stands where a caption or a
+// key points at numbers or letters; every key of the size table is
+// explained under the drawing.
+function test_bikeshop_public_drawings_carry_their_marks()
+{
+	$pages = _test_bikeshopp_pages();
+	$checks = array(
+		'fit'   => array($pages['fit']['tree'], 'bikeshop-fit-points', array('1', '2', '3', '4', '5')),
+		'home'  => array($pages['home']['tree'], 'bikeshop-home-fit', array('1', '2', '3', '4', '5')),
+		'sizes' => array($pages['sizes']['tree'], 'bikeshop-sizes-chart', array('A', 'B', 'C', 'D')),
+	);
+	foreach ($checks as $key => $c) {
+		$section = _test_bikeshopp_section($c[0], $c[1]);
+		$svgs = array();
+		foreach (_test_bikeshopp_nodes($section) as $n) {
+			pg_assert_false(($n['props']['contentType'] ?? '') === 'image', "$key: no sample photo beside the marks");
+			if (($n['props']['contentType'] ?? '') === 'svg') $svgs[] = $n['props']['html'];
+		}
+		pg_assert_same(1, count($svgs), "$key: one drawing");
+		$clean = pg_designer_svg_markup($svgs[0]);
+		pg_assert_same(1, preg_match('~^<svg\b[^>]*role="img"~', $clean), "$key: the drawing is a picture with a name");
+		pg_assert_contains('<title>', $clean, "$key: its name");
+		pg_assert_contains('var(--bs-primary)', $clean, "$key: the palette's colour");
+		preg_match_all('~<text\b[^>]*>([^<]*)</text>~', $clean, $m);
+		pg_assert_same($c[2], $m[1], "$key: the drawing carries the marks of the list");
+	}
+	// The table's keyed heads and the measures explained under the drawing.
+	$heads = array();
+	$explained = array();
+	foreach (_test_bikeshopp_nodes(_test_bikeshopp_section($pages['sizes']['tree'], 'bikeshop-sizes-chart')) as $n) {
+		if (($n['props']['tag'] ?? '') === 'th') {
+			foreach (_test_bikeshopp_with_class($n, 'pg-bike-key') as $k) $heads[] = $k['props']['text'];
+		}
+		if (($n['props']['tag'] ?? '') === 'li') {
+			foreach (_test_bikeshopp_with_class($n, 'pg-bike-key') as $k) $explained[] = $k['props']['text'];
+		}
+	}
+	pg_assert_same(array('A', 'B', 'C', 'D'), $heads, 'the table keys its four measures');
+	pg_assert_same($heads, $explained, 'every key of the table is explained');
 }

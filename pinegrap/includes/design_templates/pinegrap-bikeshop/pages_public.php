@@ -12,9 +12,10 @@
  * frame size chart, the group rides' frame and the bike fit are drawn here
  * with the blocks' structure and classes, so the operator edits them as
  * the palette's own; their rules come with the template's styles. Every
- * price comes from parts.php's one price table, and only the home links a
- * shop page, and only while the shop is on: the template stands on a site
- * without it.
+ * price comes from parts.php's one price table. Only the home leads to
+ * the shop, through its two listings (home_bikes, home_parts in shop.php),
+ * which draw nothing while the shop is switched off: the template stands
+ * on a site without it.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -27,10 +28,6 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 $public_pages = array();
-
-// With the shop on, the home's bikes and parts lead to the catalog; without
-// it they lead to the pages that stand alone.
-$shop_on = defined('ECOMMERCE') && ECOMMERCE;
 
 // ── The palette blocks, with the shop's data ────────────────────────────
 
@@ -110,10 +107,54 @@ $jobs_column = function () use ($el, $heading, $para, $block_pill, $job_kinds, $
     );
 };
 
+// The template's own drawings, inline SVG in the palette's colours: the
+// lines in the text colour (currentColor), the marks on the primary colour
+// with its own text colour, so they follow every palette, look and theme.
+// They carry the marks the words beside them name, which a sample photo
+// cannot. $svg_mark draws a numbered or lettered disc.
+$svg_mark = function ($x, $y, $text) {
+    return '<circle cx="' . $x . '" cy="' . $y . '" r="17" fill="var(--bs-primary)" stroke="var(--bs-body-bg)" stroke-width="3"/>'
+        . '<text x="' . $x . '" y="' . $y . '" dy=".35em" text-anchor="middle" font-size="17" font-weight="700" font-family="system-ui, sans-serif" fill="var(--pg-on-primary, #fff)">' . $text . '</text>';
+};
+// A frame from the side with stack (A), reach (B), seat tube (C) and top
+// tube (D) measured, as the size chart's heads.
+$frame_drawing = '<svg viewBox="0 0 640 420" fill="none" role="img">'
+    . '<title>' . h(lang('Side view of a bike frame with stack, reach, seat tube and top tube marked A to D')) . '</title>'
+    . '<g stroke="currentColor" stroke-opacity=".3" stroke-width="5"><circle cx="150" cy="300" r="100"/><circle cx="490" cy="300" r="100"/></g>'
+    . '<g stroke="currentColor" stroke-width="11" stroke-linecap="round" stroke-linejoin="round">'
+    . '<path d="M290 310L240 110L450 125L470 175L290 310Z"/><path d="M290 310L150 300L245 130"/><path d="M450 125L470 175L490 300"/>'
+    . '</g>'
+    . '<g stroke="currentColor" stroke-opacity=".55" stroke-width="2" stroke-dasharray="6 6"><path d="M290 310H585M450 125H585M290 310V50M450 125V50"/></g>'
+    . '<g stroke="var(--bs-primary)" stroke-width="3"><path d="M570 310V125M290 64H450M262 317L212 117M248 140L446 154"/></g>'
+    . $svg_mark(570, 218, 'A') . $svg_mark(370, 64, 'B') . $svg_mark(237, 217, 'C') . $svg_mark(347, 147, 'D')
+    . '</svg>';
+// A rider on a bike from the side with the five contact points of the fit
+// numbered as the list: saddle height, saddle setback, reach to the bars,
+// bar drop and cleats.
+$fit_drawing = '<svg viewBox="0 0 640 440" fill="none" role="img">'
+    . '<title>' . h(lang('A rider on a bike from the side, the five contact points of a fit numbered 1 to 5')) . '</title>'
+    . '<g stroke="currentColor" stroke-opacity=".3" stroke-width="5"><circle cx="150" cy="330" r="95"/><circle cx="500" cy="330" r="95"/></g>'
+    . '<g stroke="currentColor" stroke-opacity=".45" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">'
+    . '<path d="M300 340L250 160L455 172L475 215L300 340Z"/><path d="M300 340L150 330L255 175"/><path d="M455 172L475 215L500 330"/>'
+    . '<path d="M228 150H282M455 172L470 150L505 152"/>'
+    . '</g>'
+    . '<g stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round">'
+    . '<path d="M255 140L380 80"/><path d="M380 80L440 120L500 148"/><path d="M255 140L360 215L320 340"/>'
+    . '</g>'
+    . '<circle cx="405" cy="52" r="26" fill="currentColor"/>'
+    . '<g stroke="var(--bs-primary)" stroke-width="3" stroke-dasharray="6 5"><path d="M300 340L255 150M210 150V340M255 112H505M505 112V150"/></g>'
+    . $svg_mark(250, 245, '1') . $svg_mark(210, 120, '2') . $svg_mark(380, 112, '3') . $svg_mark(560, 132, '4') . $svg_mark(345, 395, '5')
+    . '</svg>';
+// The node that draws one of them, fading in on view like the photo it
+// stands for.
+$drawing = function ($svg, $class = '') use ($fade_in) {
+    return $fade_in(array('type' => 'content', 'props' => array('contentType' => 'svg', 'html' => $svg, 'cssClass' => trim('d-block w-100 h-auto text-body-emphasis ' . $class)), 'children' => array()));
+};
+
 // The frame size chart (bikeshop-sizes): the lettered drawing, the two
 // measures that matter most, and a row per size of the shop's size option
 // with the rider heights from parts.php and the sample frame's geometry.
-$size_chart = function ($id) use ($el, $heading, $para, $span, $image, $link, $container, $row, $col, $attr, $searchable, $photo, $frame_sizes) {
+$size_chart = function ($id) use ($el, $heading, $para, $span, $link, $container, $row, $col, $attr, $searchable, $frame_sizes, $drawing, $frame_drawing) {
     $key = function ($mark) use ($span) {
         return $span($mark, 'pg-bike-key text-bg-primary', lang('Key'));
     };
@@ -124,7 +165,7 @@ $size_chart = function ($id) use ($el, $heading, $para, $span, $image, $link, $c
     $head = function ($mark, $text) use ($el, $span, $attr, $key) {
         $k = $key($mark);
         $k['props']['cssClass'] .= ' me-1';
-        return $el('th', 'text-nowrap', lang('Header Cell'), array($k, $span($text, '', lang('Text'))), array('_attrs' => array($attr('scope', 'col'))));
+        return $el('th', '', lang('Header Cell'), array($k, $span($text, '', lang('Text'))), array('_attrs' => array($attr('scope', 'col'))));
     };
     // Stack, reach, seat tube and top tube of the sample frame, in mm.
     $geometry = array(
@@ -157,8 +198,7 @@ $size_chart = function ($id) use ($el, $heading, $para, $span, $image, $link, $c
             $row(array(
                 $col(array(
                     $el('figure', 'mb-4', lang('Geometry Drawing'), array(
-                        $image($photo('geometry', 900, 600), lang('Side view of a frame with stack, reach, seat tube and top tube marked A to D'), 'img-fluid w-100 border',
-                            array('_attrs' => array($attr('loading', 'lazy')))),
+                        $el('div', 'p-3 bg-body border', lang('Drawing Frame'), array($drawing($frame_drawing))),
                         $el('figcaption', 'small text-body-secondary mt-2', lang('Drawing Caption'), array(
                             $span(lang('The letters on the drawing match the table.'), '', lang('Text')),
                         )),
@@ -166,6 +206,8 @@ $size_chart = function ($id) use ($el, $heading, $para, $span, $image, $link, $c
                     $el('ul', 'list-unstyled d-grid gap-3 mb-0', lang('Measures'), array(
                         $measure('A', lang('Stack'), lang('How high the bars sit: more stack, a more upright ride.')),
                         $measure('B', lang('Reach'), lang('How far forward the bars sit: more reach, a longer, lower ride.')),
+                        $measure('C', lang('Seat tube'), lang('From the crank axle to the top of the seat tube: it sets how far the saddle can come down.')),
+                        $measure('D', lang('Top tube'), lang('The level length from the seat tube to the head tube: the room you have between saddle and bars.')),
                     )),
                 ), '', '5', '', '12', 'mb-4 mb-lg-0'),
                 $col(array(
@@ -197,11 +239,11 @@ $size_chart = function ($id) use ($el, $heading, $para, $span, $image, $link, $c
     ), $searchable($id, lang('frame size, size chart, height, stack, reach, geometry, small, medium, large')));
 };
 
-// The bike fit (bikeshop-fit): the fit photo fading in, the five contact
-// points numbered as on the photo, on the fit page the fit sheet a rider
+// The bike fit (bikeshop-fit): the fit drawing fading in, the five contact
+// points numbered as on the drawing, on the fit page the fit sheet a rider
 // takes home, and the way on.
 $fit_block = function ($id, $with_sheet, $more_text, $more_href)
-    use ($el, $heading, $para, $span, $image, $link, $container, $row, $col, $attr, $searchable, $photo, $rise, $fade_in) {
+    use ($el, $heading, $para, $span, $link, $container, $row, $col, $searchable, $rise, $drawing, $fit_drawing) {
     $points = array();
     foreach (array(
         array(lang('Saddle height'), lang('Set from the knee angle at the bottom of the stroke.')),
@@ -244,11 +286,10 @@ $fit_block = function ($id, $with_sheet, $more_text, $more_href)
         $container(array(
             $row(array(
                 $col(array(
-                    $el('figure', 'mb-0', lang('Fit Photo'), array(
-                        $fade_in($image($photo('fit', 1000, 800), lang('A rider on a bike in the fit studio, the five contact points numbered'), 'img-fluid w-100 shadow',
-                            array('_attrs' => array($attr('loading', 'lazy'))))),
-                        $el('figcaption', 'small text-body-secondary mt-2', lang('Photo Caption'), array(
-                            $span(lang('The numbers on the photo match the list.'), '', lang('Text')),
+                    $el('figure', 'mb-0', lang('Fit Drawing'), array(
+                        $el('div', 'p-3 bg-body shadow', lang('Drawing Frame'), array($drawing($fit_drawing))),
+                        $el('figcaption', 'small text-body-secondary mt-2', lang('Drawing Caption'), array(
+                            $span(lang('The numbers on the drawing match the list.'), '', lang('Text')),
                         )),
                     )),
                 ), '', '6', '', '12', 'mb-4 mb-lg-0'),
@@ -261,38 +302,9 @@ $fit_block = function ($id, $with_sheet, $more_text, $more_href)
 // ── Home ────────────────────────────────────────────────────────────────
 // A workbench, not a slogan: the workshop's week on one side and the
 // newest bikes on the other, then the rides, the fit, the parts by group
-// and the news.
-
-// The newest bikes are the shop's listing (home_bikes, shop.php), left out
-// without the shop; the kinds of bike the workshop takes then stand in its
-// place.
-$new_bikes = array($widget('home_bikes'));
-if (!$shop_on) {
-    $new_bikes[] = $para(lang('Road, gravel, mountain, city and electric bikes: come and see them on the shop floor, or bring yours to the workshop.'), 'mb-3');
-    $new_bikes[] = $bike_kind_pills('d-flex flex-wrap gap-2 mb-0');
-}
-$bike_links = array($link(lang('Find Your Frame Size'), '{{page:sizes}}', 'btn btn-outline-secondary'));
-if ($shop_on) array_unshift($bike_links, $link(lang('All Bikes'), '{{page:shop}}', 'btn btn-secondary'));
-
-// The catalog's groups beside the bikes: what each holds, said in words;
-// the prices stand in the shop's listings.
-$group_tiles = array();
-foreach ($product_groups as $group_key => $g) {
-    if ($group_key === 'bikes') continue;
-    $names = array();
-    foreach ($products as $key => $p) {
-        if ($p['group'] === $group_key) $names[] = $p['title'];
-    }
-    $group_tiles[] = $col(array(
-        $el('article', 'h-100 p-4 bg-body border-top border-4 border-dark', lang('Group Card'), array(
-            $el('div', 'd-flex align-items-center gap-3 mb-3', lang('Card Head'), array(
-                $icon_tile($g['icon']),
-                $heading('h3', $g['title'], 'pbs-display h5 text-uppercase mb-0'),
-            )),
-            $para(implode(', ', $names), 'small text-body-secondary mb-0'),
-        )),
-    ), '6', '4');
-}
+// and the news. The newest bikes and the parts are the shop's listings:
+// with the shop off they draw nothing, the empty shop column is hidden
+// ('pbs-bench-shop') and the workshop's week takes the row.
 
 $public_pages[] = array(
     'key'              => 'home',
@@ -304,15 +316,8 @@ $public_pages[] = array(
         $el('section', 'pbs-workbench py-5 bg-body-tertiary border-bottom border-4 border-primary', lang('Workbench'), array(
             $container(array(
                 $row(array(
-                    $col($load_column('h1', lang('The workshop this week')), '', '5', '', '12', 'mb-4 mb-lg-0'),
-                    $col(array(
-                        $el('div', 'pbs-mark border-start border-4 border-primary ps-3 mb-2', lang('Section Title'), array(
-                            $heading('h2', lang('Newest bikes'), 'pbs-display h2 text-uppercase mb-1'),
-                            $para($shop['collect'] . '.', 'text-body-secondary mb-0'),
-                        )),
-                        $el('div', 'mb-4', lang('Bikes'), $new_bikes),
-                        $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), $bike_links),
-                    ), '', '7'),
+                    $col($load_column('h1', lang('The workshop this week')), '', 'col', '', '12', 'mb-4 mb-lg-0'),
+                    $col(array($widget('home_bikes')), '', '7', '', '12', 'pbs-bench-shop'),
                 ), '4', '', 'g-lg-5'),
             )),
         ), $searchable('bikeshop-home-workbench', lang('workshop, repair, service, drop-off, new bikes, road, gravel, mountain'))),
@@ -332,13 +337,7 @@ $public_pages[] = array(
             )),
         ), $searchable('bikeshop-home-rides', lang('group ride, club ride, cafe ride, pace, no-drop'))),
         $fit_block('bikeshop-home-fit', false, lang('Bike Fit Packages'), '{{page:fit}}'),
-        $el('section', 'py-5', lang('Parts and Accessories'), array(
-            $container(array(
-                $section_header(lang('Parts and accessories'), lang('Tubes, chains, pads, lights and locks on the shelf; posted or collected.'),
-                    $shop_on ? lang('Visit the Shop') : '', $shop_on ? '{{page:shop}}' : ''),
-                $rise($row($group_tiles, '4')),
-            )),
-        ), $searchable('bikeshop-home-parts', lang('spare parts, tube, chain, brake pads, helmet, lights, lock, voucher'))),
+        $widget('home_parts'),
         $el('section', 'py-5 bg-body-tertiary', lang('News'), array(
             $container(array(
                 $section_header(lang('News'), lang('From the workshop and the rides'), lang('All News'), '{{page:blog}}'),
