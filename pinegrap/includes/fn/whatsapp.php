@@ -1019,6 +1019,10 @@ define('PG_WHATSAPP_CATEGORIES', 'MARKETING,UTILITY,AUTHENTICATION');
 // The largest payload stored: the filled components of one template.
 define('PG_WHATSAPP_PAYLOAD_MAX', 65535);
 
+// How long a row may stay 'sending' before the next run takes its run for
+// stopped; far longer than a send takes.
+define('PG_WHATSAPP_QUEUE_STUCK', 900);
+
 /**
  * Whether the 2026.11.0 upgrade has created whatsapp_outbox.
  *
@@ -1342,6 +1346,45 @@ function pg_whatsapp_queue_sent_touch(array $row, array $outcome)
 }
 
 /**
+ * The Workspace answers among the rows the run's sweep turns uncertain (a
+ * row left in 'sending' longer than PG_WHATSAPP_QUEUE_STUCK seconds by a run
+ * that stopped mid-send), each with the outcome its item is told. Other
+ * kinds have no item to tell.
+ *
+ * @param array|null $rows   id, kind, status, claimed_at, reference
+ * @param int        $now
+ * @param string     $reason the sweep's last_error
+ * @return array of id, reference, status ('uncertain'), error
+ */
+function pg_whatsapp_queue_stuck_outcomes($rows, $now, $reason)
+{
+    $outcomes = array();
+
+    if (!is_array($rows)) {
+        return $outcomes;
+    }
+
+    foreach ($rows as $row) {
+        if (!is_array($row)
+            || (($row['kind'] ?? '') !== 'reply')
+            || (($row['status'] ?? '') !== 'sending')
+            || ((int) ($row['claimed_at'] ?? 0) >= ((int) $now - PG_WHATSAPP_QUEUE_STUCK))
+        ) {
+            continue;
+        }
+
+        $outcomes[] = array(
+            'id'        => (int) $row['id'],
+            'reference' => (string) ($row['reference'] ?? ''),
+            'status'    => 'uncertain',
+            'error'     => (string) $reason,
+        );
+    }
+
+    return $outcomes;
+}
+
+/**
  * Sends what is due in the queue. Called by job.php on every run. Bounded by
  * a row count and wall-clock time: Meta not answering costs its timeout per
  * message, and this must not hold the general job past its next tick.
@@ -1373,15 +1416,37 @@ function pg_whatsapp_queue_run($limit = 10, $seconds = 15)
 
     // A run that stopped while sending leaves its row in 'sending'. Meta may
     // have taken the message, so it is not queued again.
+    $now = time();
+    $stuck_before = $now - PG_WHATSAPP_QUEUE_STUCK;
+    $stuck_error = pg_mail_clip(lang('The run that was sending this message stopped before Meta\'s answer was recorded, so it may have been sent.'), 500);
+
+    // A Workspace answer among them learns it too, below: otherwise its item
+    // reads as waiting to be sent for good and Send again refuses it.
+    $stuck_replies = pg_whatsapp_queue_stuck_outcomes(db_items(
+        "SELECT id, kind, status, claimed_at, reference
+        FROM whatsapp_outbox
+        WHERE
+            (status = 'sending')
+            AND (kind = 'reply')
+            AND (claimed_at < " . $stuck_before . ")"), $now, $stuck_error);
+
     db(
         "UPDATE whatsapp_outbox
         SET
             status = 'uncertain',
             claimed_at = 0,
-            last_error = '" . e(pg_mail_clip(lang('The run that was sending this message stopped before Meta\'s answer was recorded, so it may have been sent.'), 500)) . "'
+            last_error = '" . e($stuck_error) . "'
         WHERE
             (status = 'sending')
-            AND (claimed_at < " . (time() - 900) . ")");
+            AND (claimed_at < " . $stuck_before . ")");
+
+    if ($stuck_replies) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/whatsapp_reply.php');
+
+        foreach ($stuck_replies as $stuck) {
+            pg_whatsapp_reply_outcome($stuck['id'], $stuck['reference'], $stuck['status'], $stuck['error']);
+        }
+    }
 
     $app = pg_whatsapp_app();
     $driver = false;
