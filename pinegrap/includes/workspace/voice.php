@@ -640,6 +640,12 @@ function ws_voice_settings_changed($input, $transcript, $speech)
  */
 function ws_voice_settings_write($input, $liveform, $refuse)
 {
+    // The speech key goes with the service it was entered for: a new
+    // address on another host without a new key removes it.
+    if (ws_voice_speech_key_moves($input, pg_config_text('ws_voice_speech_url'), pg_config_text('ws_voice_url'))) {
+        $input['speech_key_clear'] = true;
+    }
+
     $sealed = ws_voice_settings_seal($input['key'], $input['key_clear'], $refuse);
     $speech_sealed = ws_voice_settings_seal($input['speech_key'], $input['speech_key_clear'], $refuse);
 
@@ -1236,6 +1242,35 @@ function ws_voice_speech_key_shared($speech_url, $transcripts_url)
     $speech = $place($speech_url);
 
     return ($speech !== '') && ($speech === $place(($transcripts_url !== '') ? $transcripts_url : ws_voice_default_url()));
+}
+
+/**
+ * Does a posted card send the speech service's stored key to another host?
+ * The address the speech is called at (its own, else the transcripts', else
+ * OpenAI's) moves to another host or port and no new key is typed: the
+ * stored one is then removed, as a provider change removes the
+ * transcripts' key (ws_voice_settings_for_stored()). Pure.
+ *
+ * @param array  $input      ws_voice_settings_input()
+ * @param string $stored_speech ws_voice_speech_url as stored
+ * @param string $stored_url    ws_voice_url as stored
+ * @return bool
+ */
+function ws_voice_speech_key_moves($input, $stored_speech, $stored_url)
+{
+    if ((string) ($input['speech_key'] ?? '') !== '') {
+        return false;
+    }
+
+    $base = function ($speech, $url) {
+        $speech = trim((string) $speech);
+
+        return ($speech !== '') ? $speech : ((trim((string) $url) !== '') ? trim((string) $url) : ws_voice_default_url());
+    };
+
+    // The same host and port keeps the key: ws_voice_speech_key_shared()
+    // compares two addresses that way.
+    return !ws_voice_speech_key_shared($base($input['speech_url'] ?? '', $input['url'] ?? ''), $base($stored_speech, $stored_url));
 }
 
 /**

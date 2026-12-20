@@ -79,3 +79,20 @@ function test_ws_voice_hunt_two_browser_file_rule()
 
 	pg_assert_true(strpos($source, 'ws_voice_browser_file_rule(') !== false, 'the queue asks it before the browser\'s text is kept');
 }
+
+// A speech service moved to another host without a new key loses the
+// stored one, as a transcripts provider change does; the same host, or a
+// new key typed, keeps or replaces it.
+function test_ws_voice_hunt_two_speech_key_moves()
+{
+	$card = array('url' => '', 'speech_url' => 'https://tts.other.example/v1', 'speech_key' => '');
+
+	pg_assert_true(ws_voice_speech_key_moves($card, '', ''), 'from OpenAI\'s address to another host');
+	pg_assert_true(ws_voice_speech_key_moves(array_merge($card, array('speech_url' => '')), 'https://tts.other.example/v1', ''), 'from another host back to OpenAI\'s');
+	pg_assert_true(ws_voice_speech_key_moves(array_merge($card, array('speech_url' => '', 'url' => 'https://voice.example.com/v1')), '', ''), 'the transcripts\' address moves the speech with it');
+	pg_assert_false(ws_voice_speech_key_moves($card, 'https://tts.other.example/v2', ''), 'the same host');
+	pg_assert_false(ws_voice_speech_key_moves(array_merge($card, array('speech_key' => 'sk-new-key-123')), '', ''), 'a new key typed');
+	pg_assert_false(ws_voice_speech_key_moves(array_merge($card, array('speech_url' => 'https://api.openai.com/v1')), '', ''), 'OpenAI\'s address typed out');
+
+	pg_assert_true(strpos(pg_test_function_source('ws_voice_settings_write'), 'ws_voice_speech_key_moves(') !== false, 'the write asks it before the key is sealed');
+}
