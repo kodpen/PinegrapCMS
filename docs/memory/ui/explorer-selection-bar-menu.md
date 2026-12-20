@@ -16,4 +16,4 @@ description: The file manager's selection bar "More actions" menu is placed by F
 ## Rule for other menus?
 - A menu whose toggle sits in a bottom bar, or inside a box that clips its overflow, is placed by Floating UI (`data-bs-strategy="fixed"`), not static. Static display suits menus hanging down from a top toolbar whose CSS places them.
 - Checked (2026-11): no other panel toggle combined a `top` placement with static display.
-- A list row's three-dot menu is `pg_list_row_menu()` (`includes/fn/list_table.php`): fixed strategy and the `.menu-wrapper` lift over later rows; Surveys and Supplier feeds use it (#17188).
+- A list row's three-dot menu is `pg_list_row_menu()` (`includes/fn/list_table.php`): fixed strategy and the `.menu-wrapper` lift over later rows; Surveys and Supplier feeds use it (#17188, PR #17194).

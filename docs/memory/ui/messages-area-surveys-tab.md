@@ -15,7 +15,7 @@ module: feedback_surveys
 - Empty: one line on what a survey does and the Add survey button.
 
 ## How does the row's three-dot menu open?
-- Drawn by `pg_list_row_menu()` (`includes/fn/list_table.php`), shared with Supplier feeds: Floating UI, `data-bs-strategy="fixed"`, `bottom-end`; it opens whole below the button, above it on the last rows, at 1440 and 390 px (#17188).
+- Drawn by `pg_list_row_menu()` (`includes/fn/list_table.php`), shared with Supplier feeds: Floating UI, `data-bs-strategy="fixed"`, `bottom-end`; it opens whole below the button, above it on the last rows, at 1440 and 390 px (#17188, PR #17194).
 - Why: the actions cell (`overflow: hidden`), the list's scroll box and its card clip; the old absolutely placed menu showed only its top edge under the button and no row could be clicked.
 - The wrapper also carries `.menu-wrapper`: each sticky actions cell is a layer of its own, and the list's rule for a cell holding an open menu lifts it over the rows below (else row 2's buttons covered row 1's menu).
 - Campaigns, Automatic sends, Templates and Sends have no row menu.
