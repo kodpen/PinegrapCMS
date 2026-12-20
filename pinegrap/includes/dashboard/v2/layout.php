@@ -202,9 +202,13 @@ if (!defined('PG_DASHBOARD_V2_MAX_LAYOUT')) {
  * @param string[] $shortcuts shortcut keys the person may use
  * @param string[] $figures   figure keys the person may see
  * @param bool     $shop      the ECOMMERCE switch is on
+ * @param string[] $known_shortcuts every shortcut key there is; a stored one
+ *                 the person may not use now keeps its place (none kept
+ *                 when empty)
+ * @param string[] $known_figures   every figure key there is, the same for tiles
  * @return array|null null when $layout is not a layout at all
  */
-function pg_dashboard_v2_layout_clean($layout, $old, $visible, $shortcuts, $figures, $shop)
+function pg_dashboard_v2_layout_clean($layout, $old, $visible, $shortcuts, $figures, $shop, $known_shortcuts = array(), $known_figures = array())
 {
     if (!is_array($layout) || !isset($layout['cards']) || !is_array($layout['cards'])) {
         return null;
@@ -279,12 +283,83 @@ function pg_dashboard_v2_layout_clean($layout, $old, $visible, $shortcuts, $figu
         'preset'  => (isset($layout['preset']) && in_array($layout['preset'], $presets, true)) ? $layout['preset'] : pg_dashboard_v2_preset_first($shop),
         'cards'   => $list,
         'top'     => $top,
-        'actions' => $keys('actions', $shortcuts, 6),
-        'tiles'   => $keys('tiles', $figures, 4),
+        'actions' => pg_dashboard_v2_actions_kept($keys('actions', $shortcuts, 6), $old['actions'] ?? null, $shortcuts, $known_shortcuts),
+        'tiles'   => pg_dashboard_v2_tiles_kept($keys('tiles', $figures, 4), $old['tiles'] ?? null, $figures, $known_figures),
         'goals'   => (isset($old['goals']) && is_array($old['goals'])) ? $old['goals'] : array(),
         'pins'    => (isset($old['pins']) && is_array($old['pins'])) ? $old['pins'] : array(),
         'notes'   => (isset($old['notes']) && is_string($old['notes'])) ? $old['notes'] : '',
     );
+}
+
+/**
+ * The shortcuts to store: those sent, with the stored ones the person may
+ * not use now (a module switched off, a right taken away) back at their old
+ * places, as stored cards keep theirs; the page draws only those allowed.
+ * A key no longer known at all leaves; repeats leave. Pure.
+ *
+ * @param string[] $sent    the cleaned keys the page sent (6 at most)
+ * @param mixed    $old     the stored keys
+ * @param string[] $allowed keys the person may use
+ * @param string[] $known   every shortcut key there is
+ * @return string[]
+ */
+function pg_dashboard_v2_actions_kept($sent, $old, $allowed, $known)
+{
+    $out = array_values($sent);
+    $old = is_array($old) ? array_values(array_unique(array_filter($old, 'is_string'))) : array();
+
+    foreach ($old as $i => $key) {
+        if (in_array($key, (array) $known, true) && !in_array($key, $allowed, true) && !in_array($key, $out, true)) {
+            array_splice($out, min($i, count($out)), 0, array($key));
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * The tiles to store. A stored tile whose figure the person may not see now
+ * is drawn with a filler (pg_dashboard_v2_tiles_resolve()); while the page
+ * sends that very filler back the person left the tile alone, so the stored
+ * figure keeps its place and returns with its module. Any other figure sent
+ * there is the person's own pick and wins. A figure no longer known leaves.
+ * Pure.
+ *
+ * @param string[] $sent    the cleaned keys the page sent (4 at most)
+ * @param mixed    $old     the stored keys
+ * @param string[] $allowed figures the person may see
+ * @param string[] $known   every figure key there is
+ * @return string[]
+ */
+function pg_dashboard_v2_tiles_kept($sent, $old, $allowed, $known)
+{
+    if (!is_array($old) || empty($known)) {
+        return array_values($sent);
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/figures.php');
+
+    $old = array_values(array_filter($old, 'is_string'));
+    $filler = pg_dashboard_v2_tiles_resolve($old, $allowed);
+    $sent = array_values($sent);
+    $out = array();
+
+    for ($i = 0; $i < min(4, max(count($old), count($sent))); $i++) {
+        $stored = $old[$i] ?? null;
+        $hidden = ($stored !== null) && in_array($stored, $known, true) && !in_array($stored, $allowed, true);
+
+        if ($hidden && (!isset($sent[$i]) || ($sent[$i] === ($filler[$i] ?? null)))) {
+            $key = $stored;
+        } else {
+            $key = $sent[$i] ?? null;
+        }
+
+        if (($key !== null) && !in_array($key, $out, true)) {
+            $out[] = $key;
+        }
+    }
+
+    return $out;
 }
 
 /**

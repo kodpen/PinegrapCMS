@@ -168,3 +168,54 @@ function test_dashboard_v2_role_default_pick()
 	pg_assert_same(0, (int) pg_dashboard_v2_role_default_pick(array(array('role' => '9', 'layout' => 'e', 'look' => '', 'locked' => '1')), 1)['locked'], 'designer: everyone row unlocked for them');
 	pg_assert_same(null, pg_dashboard_v2_role_default_pick(array(), 2), 'none');
 }
+
+// Edit mode's Save keeps the greeting's shortcuts and tiles of a module
+// switched off for now at their stored places, as stored cards the person
+// may not see keep theirs; a tile the person changed takes their choice,
+// and a key no longer known at all leaves.
+function test_dashboard_v2_layout_clean_keeps_hidden_greeting_keys()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/figures.php');
+
+	$known_shortcuts = array('orders', 'products', 'forms', 'campaign', 'add_user', 'comments', 'write_post', 'newsletter');
+	$known_figures = array('orders', 'visits', 'online', 'seo', 'inbox', 'subscribers');
+	$allowed_shortcuts = array('forms', 'campaign', 'add_user', 'comments', 'write_post', 'newsletter');
+	$allowed_figures = array('visits', 'online', 'seo', 'inbox', 'subscribers');
+
+	$old = array(
+		'cards'   => array(),
+		'actions' => array('orders', 'forms', 'products', 'campaign', 'gone'),
+		'tiles'   => array('orders', 'visits', 'online', 'seo'),
+	);
+
+	// The page shows what it may: the hidden shortcuts left out, the hidden
+	// tile filled with the first spare figure.
+	$filler = pg_dashboard_v2_tiles_resolve($old['tiles'], $allowed_figures);
+	pg_assert_same(array('inbox', 'visits', 'online', 'seo'), $filler, 'the page draws a filler');
+
+	$sent = array('cards' => array(), 'actions' => array('forms', 'campaign', 'comments'), 'tiles' => $filler);
+	$got = pg_dashboard_v2_layout_clean($sent, $old, array(), $allowed_shortcuts, $allowed_figures, false, $known_shortcuts, $known_figures);
+	pg_assert_same(array('orders', 'forms', 'products', 'campaign', 'comments'), $got['actions'], 'hidden shortcuts at their places, a deleted key gone');
+	pg_assert_same(array('orders', 'visits', 'online', 'seo'), $got['tiles'], 'the filler left untouched keeps the stored tile');
+
+	// Back on: the stored ones are drawn where they were.
+	pg_assert_same(array('orders', 'forms', 'products', 'campaign', 'comments'), pg_dashboard_v2_shortcuts_pick($got['actions'], $known_shortcuts), 'shortcuts back');
+	pg_assert_same(array('orders', 'visits', 'online', 'seo'), pg_dashboard_v2_tiles_resolve($got['tiles'], $known_figures), 'tile back');
+
+	// The person changed the first tile while the shop was off: their choice stays.
+	$sent['tiles'] = array('subscribers', 'visits', 'online', 'seo');
+	$got = pg_dashboard_v2_layout_clean($sent, $old, array(), $allowed_shortcuts, $allowed_figures, false, $known_shortcuts, $known_figures);
+	pg_assert_same(array('subscribers', 'visits', 'online', 'seo'), $got['tiles'], 'the person\'s own pick wins');
+
+	// Six shortcuts the person may use, the hidden ones beside them: hidden
+	// ones do not count toward six; repeats are dropped.
+	$old['actions'] = array('orders', 'orders', 'products');
+	$sent['actions'] = array('forms', 'campaign', 'add_user', 'comments', 'write_post', 'newsletter', 'forms');
+	$got = pg_dashboard_v2_layout_clean($sent, $old, array(), $allowed_shortcuts, $allowed_figures, false, $known_shortcuts, $known_figures);
+	pg_assert_same(array('orders', 'products', 'forms', 'campaign', 'add_user', 'comments', 'write_post', 'newsletter'), $got['actions'], 'six drawn, two kept');
+	pg_assert_same(6, count(pg_dashboard_v2_shortcuts_pick($got['actions'], $allowed_shortcuts)), 'six drawn');
+
+	// Without the known pools nothing hidden is kept, as before.
+	$got = pg_dashboard_v2_layout_clean($sent, $old, array(), $allowed_shortcuts, $allowed_figures, false);
+	pg_assert_same(array('forms', 'campaign', 'add_user', 'comments', 'write_post', 'newsletter'), $got['actions'], 'no pools: allowed only');
+}

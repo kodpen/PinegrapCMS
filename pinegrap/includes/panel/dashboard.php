@@ -421,7 +421,8 @@ function pg_panel_dashboard_layout_save($request, $action)
     // another tab saved since; edit mode's Save stores the whole layout.
     $layout = (isset($request['card']) && is_string($request['card']))
         ? pg_dashboard_v2_layout_card_save($request['layout'] ?? null, $old, $request['card'], $visible, $shortcuts, $figures, $shop)
-        : pg_dashboard_v2_layout_clean($request['layout'] ?? null, $old, $visible, $shortcuts, $figures, $shop);
+        : pg_dashboard_v2_layout_clean($request['layout'] ?? null, $old, $visible, $shortcuts, $figures, $shop,
+            array_keys(pg_dashboard_v2_shortcuts()), array_keys(pg_dashboard_v2_figures()));
 
     if ($layout === null) {
         $refused(lang('The change could not be saved.'));
