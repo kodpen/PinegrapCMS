@@ -615,6 +615,7 @@
 - workspace-ai-reading-tools.md: What Pinegrap AI and the model assistants read beyond the asking channel (agent-reach AR1-AR7): mail, reports, notes, rows, site records, messages, flow runs, what waits, reach, the reply draft
 - workspace-ai-rewrite.md: "Rewrite with AI" in the Workspace composer (ai_write target ws_message): what the model reads, the button, Use as one undo step, tags kept, no AI mark
 - workspace-ai-search-messages.md: Pinegrap AI's search_messages across the channels and search_records' filters: tasks by assignee, status, due range; calendar events and plan items by date (agent-reach AR5)
+- workspace-ai-step-size.md: How big one step of Pinegrap AI's channel, talk, task or note request is: what each part cost, the tool groups a request's words call for, load_tools, where the changes guide went
 - workspace-ai-token-counter.md: Pinegrap AI's daily token counter of the licence under the licence card's days and on the Pinegrap AI settings row: where the figure comes from, when it is asked again, when the day ends [decision: here]
 - workspace-ai-turn-calls.md: How ws_ai_step() makes one model turn's tool calls: answer, fail and decide last; a failed canvas, live page or page tool holds the turn's answer back; why
 - workspace-api-bin-flow-blocks-followup.md: Workspace API routes of CA16 (#9831): a binned table row deleted for good (person only, no MCP tool), a draft flow from a table, titled blocks searched and read, a customer channel's follow-up
