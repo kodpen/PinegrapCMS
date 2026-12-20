@@ -21,7 +21,7 @@ description: A whole site from one brief, the "Describe it" start: what it may a
 
 ## What does a site cost?
 - One plan request, then one draft a page (its drawing) plus one a section (its texts), `pg_site_plan_cost()`; a page of 6 to 8 sections takes 7 to 9 of the 200 daily drafts.
-- Six pages: about 50 requests and, estimated from the prompts (not measured), 45,000 to 80,000 tokens of the licence's day; about three minutes at the Sketch tool's 20 a minute. The licence's daily token figure lives at the gateway, not in the code (`workspace/workspace-ai-token-counter.md`).
+- Six pages, measured on a test site (2026-12-20, two runs, a shop and a company site): 36 and 41 requests, 95,000 and 112,000 tokens of the licence's day, about three minutes each. Each request read 1,700 to 2,200 tokens and wrote 500 to 2,700; none was cut at its length. The licence's daily token figure lives at the gateway, not in the code (`workspace/workspace-ai-token-counter.md`).
 
 ## Which file holds each part?
 - Brief and its checks: `includes/fn/site_brief.php`, `assets/js/designer_describe.js`; tests `tests/site_brief_test.php`.
@@ -29,5 +29,5 @@ description: A whole site from one brief, the "Describe it" start: what it may a
 - Run: designer part `siterun` (`includes/designer_parts/siterun.php`, `assets/js/style_designer_siterun.js`), reusing the Sketch tool's draw, build and write; tests `tests/site_run_test.php`.
 - Set-up card line: `pg_launch_journey_describe_line()`; test `tests/launch_journey_test.php`.
 
-## What was never tried?
-- A run against a live Pinegrap AI: every step was tried with stand-in answers. Real token counts and the model's quality on a whole plan are the owner's first live try.
+## Was it tried live?
+- Tried live on 2026-12-20 (token counts above). The texts read generic and leave the brief's facts out (#17153); a plan's page names can clash with the site's own (#17154). Plan `plans/pinegrap-ai-dev-trial.md`.
