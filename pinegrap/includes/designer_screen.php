@@ -1020,7 +1020,7 @@ function pg_designer_list_designs()
  *
  * @param array $style_ids
  * @param array $user
- * @return array style_id => list of array(id, name, home, draft, locked, publish_at, unpublish_at)
+ * @return array style_id => list of array(id, name, home, draft, locked, stamp, publish_at, unpublish_at)
  */
 function pg_designer_list_pages($style_ids, $user)
 {
@@ -1030,7 +1030,7 @@ function pg_designer_list_pages($style_ids, $user)
     if (!$ids) return $out;
 
     $rows = db_items(
-        "SELECT page_id, page_name, page_style, page_home, page_folder
+        "SELECT page_id, page_name, page_style, page_home, page_folder, page_timestamp
          FROM page
          WHERE page_style IN (" . implode(',', $ids) . ") AND " . pg_page_visual_design_sql() . pg_designer_not_binned_sql() . "
          ORDER BY (page_home = 'yes') DESC, page_id ASC");
@@ -1044,6 +1044,7 @@ function pg_designer_list_pages($style_ids, $user)
             'home'   => ((string)$r['page_home'] === 'yes'),
             'draft'  => pg_page_is_draft($r['page_folder']),
             'locked' => ($access !== 'edit'),
+            'stamp'  => (int)$r['page_timestamp'],
             'publish_at'   => 0,
             'unpublish_at' => 0,
         );
@@ -1187,21 +1188,26 @@ function pg_designer_list_status_cell($d)
  */
 function pg_designer_list_thumb($d, $open = null)
 {
-    $src = pg_designer_design_picture_src($open);
+    $src = pg_designer_design_picture_src($open, $d);
     if ($src === '') return pg_designer_list_drawing($d, false);
     return pg_design_live_picture($src, array('fallback' => pg_designer_list_drawing($d, true)));
 }
 
 /**
  * The address of a design's picture: its page drawn by design_preview.php;
- * '' when there is no page to open. Pure.
+ * '' when there is no page to open. The browser keeps that answer five
+ * minutes, so the address carries the page's and the design's last change
+ * ($open['stamp'], $d['last_modified_timestamp']): a page saved, or put on
+ * or taken off the site, is drawn anew. Pure.
  */
-function pg_designer_design_picture_src($open)
+function pg_designer_design_picture_src($open, $d = null)
 {
     $id = (is_array($open) && isset($open['id'])) ? (int)$open['id'] : 0;
     if ($id <= 0) return '';
     $base = (defined('PATH') && defined('SOFTWARE_DIRECTORY')) ? PATH . SOFTWARE_DIRECTORY . '/' : '';
-    return $base . 'design_preview.php?page_id=' . $id;
+    $page = isset($open['stamp']) ? (int)$open['stamp'] : 0;
+    $style = (is_array($d) && isset($d['last_modified_timestamp'])) ? (int)$d['last_modified_timestamp'] : 0;
+    return $base . 'design_preview.php?page_id=' . $id . (($page > 0 || $style > 0) ? '&v=' . $page . '-' . $style : '');
 }
 
 /**

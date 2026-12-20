@@ -498,3 +498,17 @@ function test_designer_home_card_marks_a_classic_style()
 	$list = (string)file_get_contents(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
 	pg_assert_contains('style.style_layout', $list, 'the list reads the layout');
 }
+
+// design_preview.php answers a design page with five minutes of browser
+// cache: the picture's address carries the page's and the design's last
+// change, so a page saved or put on the site is drawn anew on the home.
+function test_designer_home_design_picture_address_changes_with_the_page()
+{
+	$a = pg_designer_design_picture_src(array('id' => 12, 'stamp' => 1700000000), array('last_modified_timestamp' => 1690000000));
+	$b = pg_designer_design_picture_src(array('id' => 12, 'stamp' => 1700000500), array('last_modified_timestamp' => 1690000000));
+	$c = pg_designer_design_picture_src(array('id' => 12, 'stamp' => 1700000000), array('last_modified_timestamp' => 1690000900));
+	pg_assert_contains('design_preview.php?page_id=12&v=', $a);
+	pg_assert_true($a !== $b, 'the page saved');
+	pg_assert_true($a !== $c, 'the design saved');
+	pg_assert_contains('design_preview.php?page_id=12', pg_designer_design_picture_src(array('id' => 12)), 'no stamp known: the plain address');
+}
