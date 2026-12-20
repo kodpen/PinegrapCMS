@@ -6,6 +6,7 @@ module: design_previews
 
 ## What does a design's card show?
 - A design's large card and tile: the page the card's Edit opens (home first, else the first page the operator may open) as a first-time visitor sees it, `design_preview.php?page_id=` in a live picture (`pg_designer_list_thumb($d, $open)`, `design-preview-address.md`). Until it arrives, or when it cannot be drawn: the template's drawing in the design's theme, else the blank outline. No page to open: the blank outline alone. The browser bar's address stays.
+- The address carries `&v=<page_timestamp>-<style_timestamp>` (`pg_designer_design_picture_src($open, $d)`): `design_preview.php` lets the browser keep a design page five minutes, so before #17092 a page saved or put on the site kept its old picture on the home for up to five minutes.
 
 ## What does Choose a Template show?
 - Choose a Template: each card the template's home page (`&still=1`: no script), the version badge on it; a template with no page a preview can show keeps its drawing. "Preview" (an `<a target="_blank">`) opens the tour in the card's theme; "Use this theme" is gone (owner 2026-11-05, `workflow/decisions-made-product-35.md`).

@@ -480,3 +480,35 @@ function test_designer_template_theme_row()
 	pg_assert_same($want, pg_designer_template_theme_dots($catalog));
 	pg_assert_same('', pg_designer_template_theme_dots(array()), 'no catalogue, no dots');
 }
+
+// A classic style listed as a design carries data-classic: its menu leaves
+// out Rename, Turn into a template and Delete, which the server refuses for
+// a style that is not a visual design. A visual design carries none.
+function test_designer_home_card_marks_a_classic_style()
+{
+	$row = _test_designer_home_card_row(2, 0);
+	$row['style_layout'] = 'visual_designer';
+	$pages = array(_test_designer_home_page(8, 'a'));
+	pg_assert_false(strpos(pg_designer_home_design_card($row, $pages, array('folders' => 0)), 'data-classic') !== false, 'a visual design');
+
+	$row['style_layout'] = 'two_column';
+	pg_assert_contains(' data-classic="1"', pg_designer_home_design_card($row, $pages, array('folders' => 0)), 'a tile');
+	pg_assert_contains(' data-classic="1"', pg_designer_home_design_card($row, $pages, array('featured' => true, 'folders' => 0)), 'the large card');
+
+	$list = (string)file_get_contents(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
+	pg_assert_contains('style.style_layout', $list, 'the list reads the layout');
+}
+
+// design_preview.php answers a design page with five minutes of browser
+// cache: the picture's address carries the page's and the design's last
+// change, so a page saved or put on the site is drawn anew on the home.
+function test_designer_home_design_picture_address_changes_with_the_page()
+{
+	$a = pg_designer_design_picture_src(array('id' => 12, 'stamp' => 1700000000), array('last_modified_timestamp' => 1690000000));
+	$b = pg_designer_design_picture_src(array('id' => 12, 'stamp' => 1700000500), array('last_modified_timestamp' => 1690000000));
+	$c = pg_designer_design_picture_src(array('id' => 12, 'stamp' => 1700000000), array('last_modified_timestamp' => 1690000900));
+	pg_assert_contains('design_preview.php?page_id=12&v=', $a);
+	pg_assert_true($a !== $b, 'the page saved');
+	pg_assert_true($a !== $c, 'the design saved');
+	pg_assert_contains('design_preview.php?page_id=12', pg_designer_design_picture_src(array('id' => 12)), 'no stamp known: the plain address');
+}

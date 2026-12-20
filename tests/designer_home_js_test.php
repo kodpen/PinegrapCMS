@@ -179,3 +179,66 @@ function test_designer_home_confirm_body_scrolls()
 	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
 	pg_assert_true((bool) preg_match('/\.pg-confirm-body\s*\{[^}]*white-space:\s*pre-line/', $css), 'the message keeps its lines');
 }
+
+// The rows of a design's menu: a classic style listed as a design is opened,
+// viewed and put on or taken off the site, but never renamed, turned into a
+// template or deleted here (the server refuses each of them for a style
+// that is not a visual design); a content role gets no design row at all.
+function test_designer_home_js_design_acts_classic_style()
+{
+	$res = designer_home_js_test_node('out = typeof H.designActs !== "function" ? "missing" : ['
+		. ' H.designActs({ canChange: true, canDraft: true, canTemplate: true, classic: false, view: true, pages: 3, drafts: 1, offable: 1 }),'
+		. ' H.designActs({ canChange: true, canDraft: true, canTemplate: true, classic: true, view: true, pages: 3, drafts: 1, offable: 1 }),'
+		. ' H.designActs({ canChange: false, canDraft: false, canTemplate: false, classic: false, view: true, pages: 3, drafts: 1, offable: 1 }),'
+		. ' H.designActs({ canChange: true, canDraft: true, canTemplate: true, classic: false, view: false, pages: 0, drafts: 0, offable: 0 })];');
+
+	if ($res === null) {
+		return;
+	}
+
+	pg_assert_same(array(
+		array(array('open', 'newtab', 'add'), array('view', 'on', 'off'), array('rename', 'template'), array('delete')),
+		array(array('open', 'newtab', 'add'), array('view', 'on', 'off'), array(), array()),
+		array(array('open', 'newtab'), array('view'), array(), array()),
+		array(array('open', 'newtab', 'add'), array(), array('rename'), array('delete')),
+	), $res);
+}
+
+// A name put into a message is put in as typed: "$&", "$'" and "$$" are
+// not the replacement patterns of String.prototype.replace.
+function test_designer_home_js_fill_keeps_dollar_signs()
+{
+	$res = designer_home_js_test_node('out = typeof H.fill !== "function" ? "missing" : ['
+		. ' H.fill("The design \"{name}\" will be deleted.", "{name}", "Shop $& co"),'
+		. ' H.fill("No design matches “{var}”.", "{var}", "$\'x$$"),'
+		. ' H.fill("{n} page(s)", "{n}", 4)];');
+
+	if ($res === null) {
+		return;
+	}
+
+	pg_assert_same(array('The design "Shop $& co" will be deleted.', 'No design matches “$\'x$$”.', '4 page(s)'), $res);
+}
+
+// A row chosen from the menu hands the focus back to the card, the chip or
+// the ⋯ button before it runs: the menu it was in is hidden, and the
+// keyboard would otherwise start again at the page's top.
+function test_designer_home_js_menu_row_returns_the_focus()
+{
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/designer_home.js');
+	$at = strpos($js, "menu.addEventListener('click'");
+	pg_assert_true($at !== false, 'the menu click handler is found');
+	$fn = substr($js, $at, 900);
+	pg_assert_true((bool) preg_match('/closeMenu\(true\);\s*run\(button\.dataset\.act, target\);/', $fn), 'the focus returns before the row runs');
+}
+
+// A design renamed while a search is typed is searched again under its new
+// name, as a deleted one is: a tile the search no longer matches leaves.
+function test_designer_home_js_rename_runs_the_search_again()
+{
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/designer_home.js');
+	$at = strpos($js, "sub_action: 'design_rename'");
+	pg_assert_true($at !== false, 'the rename request is found');
+	$fn = substr($js, $at, 1800);
+	pg_assert_true((bool) preg_match("/column\\.dataset\\.name = res\\.name;[\\s\\S]*filter\\.dispatchEvent\\(new Event\\('input'\\)\\)/", $fn), 'the search runs again after a rename');
+}

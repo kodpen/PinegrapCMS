@@ -4,7 +4,13 @@ description: The Page Design Studio home script's pure rules (window.PgDesignerH
 ---
 
 ## Which rules does `assets/js/designer_home.js` keep apart, and where are they tested?
-- `window.PgDesignerHome` (top of the script, before it stops on a page without `#sdh-config`): `chipDraft()`, `renameStep()`, `nextShown()`, `withoutStart()`. Tests: `tests/designer_home_js_test.php`, run in Node.
+- `window.PgDesignerHome` (top of the script, before it stops on a page without `#sdh-config`): `chipDraft()`, `renameStep()`, `nextShown()`, `withoutStart()`, `usageLine()`, `designActs()` (the design menu's rows), `fill()`.
+
+## How does a name go into a message?
+- With `fill(text, token, value)` (split and join), never `String.replace` with a string: a design named "Shop $& co" was shown with `$&` replaced by the token in the delete confirmation and "No design matches" (#17092).
+
+## What happens to a search after a rename?
+- It runs again on the new name, as after a delete: a tile it no longer matches leaves the list (#17092). Tests: `tests/designer_home_js_test.php`, run in Node.
 
 ## How are the page chips painted after "Put on the site" or "Take off the site"?
 - `designer/design_publish` answers `draft_ids`, the design's pages still drafts after the move; a chip is a draft when its page is listed. A draft a prototype link holds stays a draft, so its chip keeps the dashed outline. An answer without the list paints every chip the way the move went.
