@@ -52,8 +52,22 @@ $widget_refresh_time = pg_dashboard_refresh_seconds($_SESSION['software']['welco
 include_once('liveform.class.php');
 $liveform = new liveform('welcome');
 
-// if the user has a user role and the user does not have edit access to any folders and the user does not have access to control panels, then deny access to software welcome screen
-if (($user['role'] == 3) && (no_acl_check($user['id']) == false) && ($user['manage_calendars'] == false) && ($user['manage_forms'] == false) && ($user['manage_visitors'] == false) && ($user['manage_contacts'] == false) && ($user['manage_emails'] == false) && ($user['manage_ecommerce'] == false) && ($user['manage_ecommerce_reports'] == false) && (empty($user['manage_erp'])) && (empty($user['manage_workspace'])) && (empty($user['manage_packing'])) && !pg_waiting_user_is_staff($user) && (count(get_items_user_can_edit('ad_regions', $user['id'])) == 0))
+// A User-role person with no folder to edit, no control panel right and no
+// other way into the panel is refused the welcome screen. The other ways are
+// the ones the main menu draws a row for on their own (output_menu()): a
+// queue desk, an enabled booking staff row (Calendars > Bookings), a
+// volunteer programme they coordinate (Contacts > Volunteers) and an
+// application programme they review (My reviews). The booking module is not
+// loaded by functions.php and its tables may wait for the upgrade, so it is
+// loaded and asked only once its schema is there, as the menu does.
+$welcome_booking_staff = false;
+
+if (($user['role'] == 3) && pg_booking_ready()) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');
+    $welcome_booking_staff = (pg_booking_agenda_user_scope($user) !== false);
+}
+
+if (($user['role'] == 3) && (no_acl_check($user['id']) == false) && ($user['manage_calendars'] == false) && ($user['manage_forms'] == false) && ($user['manage_visitors'] == false) && ($user['manage_contacts'] == false) && ($user['manage_emails'] == false) && ($user['manage_ecommerce'] == false) && ($user['manage_ecommerce_reports'] == false) && (empty($user['manage_erp'])) && (empty($user['manage_workspace'])) && (empty($user['manage_packing'])) && !pg_waiting_user_is_staff($user) && !$welcome_booking_staff && !pg_volunteer_coordinator((int) $user['id']) && !pg_application_review_member((int) $user['id']) && (count(get_items_user_can_edit('ad_regions', $user['id'])) == 0))
 {
     log_activity(lang('access denied to welcome screen'), $_SESSION['sessionusername']);
     output_error(lang('Access denied.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
