@@ -120,13 +120,21 @@ function pg_maintenance_tool_job($action, $icon, $label, $busy, $failed, $confir
  * label; kind list, Clean Up's list opened in place, href its row for the
  * widget; or kind push for the browser's notification switch).
  *
- * @param array $facts pg_maintenance_tools_facts()
- * @param int   $role  the user's role, 0 administrator ... 3 basic user
+ * A check's link is gated as its chip's is (pg_system_status_href_for()):
+ * the checks are cached for every reader, so a screen that would refuse
+ * this one is not offered.
+ *
+ * @param array     $facts     pg_maintenance_tools_facts()
+ * @param int       $role      the user's role, 0 administrator ... 3 basic user
+ * @param bool|null $hosted    pg_hosted(), read when null
+ * @param bool      $mailboxes whether the user may open the Mailboxes card
+ *                             (pg_system_status_mailboxes_open())
  * @return array[]
  */
-function pg_maintenance_tools_list($facts, $role)
+function pg_maintenance_tools_list($facts, $role, $hosted = null, $mailboxes = true)
 {
     $role = (int) $role;
+    $hosted = ($hosted === null) ? pg_hosted() : (bool) $hosted;
     $lines = array();
     $ranks = array('fail' => 0, 'warn' => 1, 'ok' => 3, 'info' => 3);
 
@@ -166,12 +174,13 @@ function pg_maintenance_tools_list($facts, $role)
                 $tool = true;
             }
 
-        } elseif (isset($check['href']) && ($check['href'] !== '') && (($key !== 'Last Backup') || pg_backup_role_allowed($role))) {
+        } elseif (pg_system_status_href_for(isset($check['href']) ? $check['href'] : '', $role, $hosted, $mailboxes) !== '') {
 
             // The verb belongs to the state: with nothing to do the line
             // still opens its screen, and the word for that is neutral.
-            // The Backup Manager opens for the Designer and the Administrator
-            // (pg_backup_role_allowed()); anybody else reads the line.
+            // A screen that would refuse this user (the Backup Manager below
+            // the Designer, Software Update on a hosted site, Mailboxes
+            // without the Workspace settings right) leaves the line to read.
             if (($state === 'ok') || ($state === 'info')) {
                 $label = lang('View');
             } elseif ($key === 'Last Backup') {

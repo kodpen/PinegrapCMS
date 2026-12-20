@@ -2256,8 +2256,9 @@ function get_system_status_checks()
         'Webhooks'                 => $weights['webhooks'],
     );
 
-    // Colour and cost have to agree. Red takes the whole weight, yellow takes
-    // half of it, grey takes nothing; a finer fraction (0.3) is for the cases
+    // Colour and cost have to agree, so every charge below is read from the
+    // chip's colour (pg_system_status_cost_share()). Red takes the whole
+    // weight, yellow takes half of it, grey takes nothing; a finer fraction (0.3) is for the cases
     // where the answer really is "barely worth mentioning" -- a certificate
     // that exists while the site is served over http, a PHP version that is
     // old but still supported, a rules file missing only its recommended
@@ -2473,7 +2474,7 @@ function get_system_status_checks()
             'Directory File Integrity',
             'This feature cannot be used in development mode. For security, disable development mode if it is not required.'
         );
-        $score -= $weights['file_integrity'] * 0.5;
+        $score -= $weights['file_integrity'] * pg_system_status_cost_share('fg-secondary');
     } else {
         $file_integrity = function_exists('check_directory_file_integrity') ? check_directory_file_integrity() : 'unable_to_resolve_directory';
         switch ($file_integrity) {
@@ -2484,7 +2485,7 @@ function get_system_status_checks()
                     'Directory File Integrity',
                     'Unable to resolve directory for file integrity check.'
                 );
-                $score -= $weights['file_integrity'] * 0.5;
+                $score -= $weights['file_integrity'] * pg_system_status_cost_share('fg-warning');
                 break;
             case 'unable_to_fetch_reference':
                 // Nothing to compare with is not evidence of tampering: the
@@ -2496,7 +2497,7 @@ function get_system_status_checks()
                     'Directory File Integrity',
                     'The integrity reference for this version could not be retrieved from GitHub. The version may not be released yet, or GitHub may be unreachable from this server.'
                 );
-                $score -= $weights['file_integrity'] * 0.5;
+                $score -= $weights['file_integrity'] * pg_system_status_cost_share('fg-warning');
                 break;
             case 'missing_or_tampered_files':
                 $output .= $makeIcon(
@@ -2507,7 +2508,7 @@ function get_system_status_checks()
                     '',
                     'software_repair.php'
                 );
-                $score -= $weights['file_integrity'];
+                $score -= $weights['file_integrity'] * pg_system_status_cost_share('fg-danger');
                 break;
             case 'success':
                 $output .= $makeIcon(
@@ -2530,7 +2531,7 @@ function get_system_status_checks()
             'SSL Status',
             'SSL is active but URL scheme is not HTTPS. Please enable Security Mode from Site Settings.'
         );
-        $score -= $weights['ssl'] * 0.3;
+        $score -= $weights['ssl'] * pg_system_status_cost_share('fg-warning', 0.3);
     } elseif ($ssl_status === 'success') {
         $output .= $makeIcon(
             'bi-lock-fill',
@@ -2545,7 +2546,7 @@ function get_system_status_checks()
             'SSL Status',
             'SSL is not active. Your connection may not be secure.'
         );
-        $score -= $weights['ssl'];
+        $score -= $weights['ssl'] * pg_system_status_cost_share('fg-danger');
     }
 
     // 🔗 Certificate chain -- the keys of the certificate authorities the
@@ -2655,7 +2656,7 @@ function get_system_status_checks()
                     ($ca_choice['file'] !== '') ? lang('the bundled data/cacert.pem') : lang('the server\'s own certificate store'),
                 ),
             );
-            $score -= $weights['ca_setting'];
+            $score -= $weights['ca_setting'] * pg_system_status_cost_share('fg-danger');
         } elseif ($ca_store['state'] === 'needed') {
             $ca_store_color = 'fg-danger';
             $ca_store_value = lang('No store');
@@ -2667,7 +2668,7 @@ function get_system_status_checks()
             } else {
                 $ca_store_message = 'PHP has no certificate store of its own on this server and the bundled data/cacert.pem is missing: outbound HTTPS calls - updates, Pinegrap AI, payments, webhooks - fail. Update the CA certificate bundle.';
             }
-            $score -= $weights['ca_setting'];
+            $score -= $weights['ca_setting'] * pg_system_status_cost_share('fg-danger');
         } elseif ($ca_choice['reason'] === 'override') {
             $ca_store_value = lang('Override');
             $ca_store_message = array(
@@ -2769,7 +2770,7 @@ function get_system_status_checks()
                     'string' => 'The bundled CA certificate file is more than two years old: Mozilla data as of {var:1}, {var:2} months old. Outbound TLS verification may fail against current certificates; update cacert.pem.',
                     'vars'   => array($ca_bundle_date, $ca_bundle_months),
                 );
-                $score -= $weights['ca_bundle'];
+                $score -= $weights['ca_bundle'] * pg_system_status_cost_share('fg-danger');
             } elseif ($ca_bundle_months > 12) {
                 $ca_bundle_icon = 'bi-patch-exclamation-fill';
                 $ca_bundle_color = 'fg-warning';
@@ -2777,7 +2778,7 @@ function get_system_status_checks()
                     'string' => 'The bundled CA certificate file is more than a year old: Mozilla data as of {var:1}, {var:2} months old. Update cacert.pem.',
                     'vars'   => array($ca_bundle_date, $ca_bundle_months),
                 );
-                $score -= $weights['ca_bundle'] * 0.5;
+                $score -= $weights['ca_bundle'] * pg_system_status_cost_share('fg-warning');
             } else {
                 $ca_bundle_icon = 'bi-patch-check-fill';
                 $ca_bundle_color = 'fg-success';
@@ -2813,7 +2814,7 @@ function get_system_status_checks()
                 'Password Hint',
                 'Password hint is enabled. This may reduce security.'
             );
-            $score -= $weights['password'];
+            $score -= $weights['password'] * pg_system_status_cost_share('fg-danger');
         } else {
             $output .= $makeIcon(
                 'bi-eye-slash-fill',
@@ -2840,7 +2841,7 @@ function get_system_status_checks()
                 'CAPTCHA Protection',
                 'CAPTCHA protection is disabled.'
             );
-            $score -= $weights['captcha'];
+            $score -= $weights['captcha'] * pg_system_status_cost_share('fg-danger');
         }
     }
 
@@ -2860,7 +2861,7 @@ function get_system_status_checks()
                 'Strong Password',
                 'Strong password enforcement is disabled.'
             );
-            $score -= $weights['strong_password'];
+            $score -= $weights['strong_password'] * pg_system_status_cost_share('fg-danger');
         }
     }
 
@@ -2884,7 +2885,7 @@ function get_system_status_checks()
             'Web Application Firewall',
             'The firewall is in monitor mode: it records attacks but does not block them.'
         );
-        $score -= $weights['waf'] * 0.5;
+        $score -= $weights['waf'] * pg_system_status_cost_share('fg-warning');
     } else {
         $output .= $makeIcon(
             'bi-shield-slash-fill',
@@ -2892,7 +2893,7 @@ function get_system_status_checks()
             'Web Application Firewall',
             'The firewall is disabled. No requests are being filtered.'
         );
-        $score -= $weights['waf'];
+        $score -= $weights['waf'] * pg_system_status_cost_share('fg-danger');
     }
 
     // 🤖 Unknown bot filtering
@@ -2906,7 +2907,7 @@ function get_system_status_checks()
             'Unknown Bot Filtering',
             'Unknown bots are not being blocked, because the firewall is disabled.'
         );
-        $score -= $weights['bot_filter'];
+        $score -= $weights['bot_filter'] * pg_system_status_cost_share('fg-danger');
     } elseif (defined('BLOCK_UNKNOWN_BOTS') && BLOCK_UNKNOWN_BOTS && $waf_current_mode === 'monitor') {
         // waf_deny() refuses nothing in monitor mode: the bot filter only
         // logs would-block rows, so this is not an all clear either.
@@ -2916,7 +2917,7 @@ function get_system_status_checks()
             'Unknown Bot Filtering',
             'Unknown bots are only being recorded, not blocked, because the firewall is in monitor mode.'
         );
-        $score -= $weights['bot_filter'] * 0.5;
+        $score -= $weights['bot_filter'] * pg_system_status_cost_share('fg-warning');
     } elseif (defined('BLOCK_UNKNOWN_BOTS') && BLOCK_UNKNOWN_BOTS) {
         $output .= $makeIcon(
             'bi-robot',
@@ -2931,7 +2932,7 @@ function get_system_status_checks()
             'Unknown Bot Filtering',
             'Unknown bots are not being blocked.'
         );
-        $score -= $weights['bot_filter'] * 0.5;
+        $score -= $weights['bot_filter'] * pg_system_status_cost_share('fg-warning');
     }
 
     // 🖧 Unlisted proxy (waf_unlisted_proxy_record()): signed-in staff came
@@ -2988,7 +2989,7 @@ function get_system_status_checks()
                 'IndexNow',
                 'Warning: IndexNow key is set but the verification file is missing.'
             );
-            $score -= $weights['indexnow'] * 0.5;
+            $score -= $weights['indexnow'] * pg_system_status_cost_share('fg-warning');
         }
     } else {
         $output .= $makeIcon(
@@ -2997,7 +2998,7 @@ function get_system_status_checks()
             'IndexNow',
             'Warning: IndexNow has not been configured yet.'
         );
-        $score -= $weights['indexnow'] * 0.5;
+        $score -= $weights['indexnow'] * pg_system_status_cost_share('fg-warning');
     }
 
     $group = 'server';
@@ -3011,7 +3012,7 @@ function get_system_status_checks()
             'PHP Version',
             'Your PHP version is outdated and insecure. Upgrade to PHP 8.3 or higher immediately.'
         );
-        $score -= $weights['php_version'];
+        $score -= $weights['php_version'] * pg_system_status_cost_share('fg-danger');
     } elseif (version_compare($php_version, '8.3.0', '<')) {
         $output .= $makeIcon(
             'bi-terminal-dash',
@@ -3019,7 +3020,7 @@ function get_system_status_checks()
             'PHP Version',
             'Your PHP version is supported but may lack full compatibility. Please upgrade to PHP 8.3 or higher.'
         );
-        $score -= $weights['php_version'] * 0.3;
+        $score -= $weights['php_version'] * pg_system_status_cost_share('fg-warning', 0.3);
     } else {
         $output .= $makeIcon(
             'bi-terminal-fill',
@@ -3051,7 +3052,7 @@ function get_system_status_checks()
                 'vars'   => array(PHP_VERSION, $php2shell['fixed_in']),
             )) . $php2shell_upload_note
         );
-        $score -= $weights['php_security'];
+        $score -= $weights['php_security'] * pg_system_status_cost_share('fg-danger');
     } elseif ($php2shell['state'] === 'unknown') {
         $output .= $makeIcon(
             'bi-bug-fill',
@@ -3062,7 +3063,7 @@ function get_system_status_checks()
                 'vars'   => array(PHP_VERSION, $php2shell['fixed_in']),
             )) . $php2shell_upload_note
         );
-        $score -= $weights['php_security'] * 0.5;
+        $score -= $weights['php_security'] * pg_system_status_cost_share('fg-warning');
     } elseif ($php2shell['state'] === 'likely_fixed') {
         // Grey, with no points off (the row counts as passed in the score):
         // an older number built after the fixes were published is a
@@ -3124,7 +3125,7 @@ function get_system_status_checks()
             '',
             $db_detail
         );
-        $score -= $weights['database'];
+        $score -= $weights['database'] * pg_system_status_cost_share('fg-danger');
     } elseif ($repairs > 0) {
         $output .= $makeIcon(
             'bi-database-exclamation',
@@ -3135,7 +3136,7 @@ function get_system_status_checks()
             '',
             $db_detail
         );
-        $score -= $weights['database'] * 0.5;
+        $score -= $weights['database'] * pg_system_status_cost_share('fg-warning');
     } else {
         $output .= $makeIcon(
             'bi-database-check',
@@ -3371,7 +3372,7 @@ function get_system_status_checks()
             'PHP Extensions',
             rtrim(lang('Missing extension(s): ')) . ' ' . implode(', ', $missing_ext)
         );
-        $score -= $weights['extensions'];
+        $score -= $weights['extensions'] * pg_system_status_cost_share('fg-danger');
     } elseif (!empty($missing_optional_ext)) {
         // Grey, not yellow: nothing is broken here. imagick is genuinely optional
         // and GD covers the same work, so a warning colour would sit on this icon
@@ -3420,7 +3421,7 @@ function get_system_status_checks()
             'PHP Directives',
             rtrim(lang('Disabled directive(s): ')) . ' ' . implode(', ', $disabled)
         );
-        $score -= $weights['directives'];
+        $score -= $weights['directives'] * pg_system_status_cost_share('fg-danger');
     }
 
     // 🧾 Web server rules — the web.config / .htaccess in the web root
@@ -3495,7 +3496,7 @@ function get_system_status_checks()
             '',
             $server_rules_detail
         );
-        $score -= $weights['server_rules'];
+        $score -= $weights['server_rules'] * pg_system_status_cost_share('fg-danger');
 
     } elseif (!$server_rules['valid']) {
         // A web.config IIS cannot parse answers 500.19 to every request. The
@@ -3509,7 +3510,7 @@ function get_system_status_checks()
             '',
             array()
         );
-        $score -= $weights['server_rules'];
+        $score -= $weights['server_rules'] * pg_system_status_cost_share('fg-danger');
 
     } elseif ($server_rules_required > 0 || $server_rules_core > 0 || $server_rules['stale_path']) {
         $output .= $makeIcon(
@@ -3524,7 +3525,7 @@ function get_system_status_checks()
             '',
             $server_rules_detail
         );
-        $score -= $weights['server_rules'];
+        $score -= $weights['server_rules'] * pg_system_status_cost_share('fg-danger');
 
     } elseif ($server_rules_recommended > 0) {
         // Nothing is exposed; a header is absent. Worth a nudge, not a red tile.
@@ -3540,7 +3541,7 @@ function get_system_status_checks()
             '',
             $server_rules_detail
         );
-        $score -= $weights['server_rules'] * 0.3;
+        $score -= $weights['server_rules'] * pg_system_status_cost_share('fg-warning', 0.3);
 
     } else {
         $output .= $makeIcon(
@@ -3624,7 +3625,7 @@ function get_system_status_checks()
             '',
             $permissions_detail
         );
-        $score -= $weights['permissions'];
+        $score -= $weights['permissions'] * pg_system_status_cost_share('fg-danger');
 
     } elseif ($permissions['files_count'] > 0) {
         // Every folder takes new files, so the updater can delete and rewrite
@@ -3641,7 +3642,7 @@ function get_system_status_checks()
             '',
             $permissions_detail
         );
-        $score -= $weights['permissions'] * 0.3;
+        $score -= $weights['permissions'] * pg_system_status_cost_share('fg-warning', 0.3);
 
     } elseif ($permissions['truncated']) {
         // Nothing it reached refuses, but it did not reach everything (its
@@ -3889,45 +3890,22 @@ function get_system_status_checks()
     $auto_backup_off = (defined('SOFTWARE_AUTO_BACKUP') && (SOFTWARE_AUTO_BACKUP == false));
 
     // The age is judged by pg_backup_age_state(), the rule the operations
-    // alert follows too: none at all is red and costs the whole weight; more
-    // than a month old is yellow and costs half; anything newer is green and
-    // costs nothing, so a weekly schedule a few days on is not a warning.
+    // alert follows too; colour and cost come from
+    // pg_system_status_backup_reading(): a missing backup is red, one more
+    // than a month old amber, a switched-off schedule grey and free, and a
+    // failed remote copy amber at half the weight.
     $backup_age_state = pg_backup_age_state($backup_newest, time());
     $backup_icon = 'bi-hdd-network-fill';
-
-    if ($backup_age_state === 'fail') {
-        $backup_color = 'fg-danger';
-        $backup_value = lang('Never');
-        $backup_message = 'No backup has ever been taken of this site.';
-        $score -= $weights['backup'];
-    } else {
-        $backup_value = get_relative_time(array('timestamp' => $backup_newest, 'format' => 'plain_text'));
-
-        if ($backup_age_state === 'warn') {
-            $backup_color = 'fg-warning';
-            $backup_message = 'The most recent backup is more than a month old.';
-            $score -= $weights['backup'] * 0.5;
-        } else {
-            $backup_color = 'fg-success';
-            $backup_message = 'A recent backup exists.';
-        }
-    }
-
-    // A switched-off schedule is not a stale backup. Scoring it as one would
-    // train the operator who turned it off deliberately to ignore the number,
-    // so a missing or month-old backup then costs half and reads grey.
-    if ($auto_backup_off && ($backup_age_state !== 'pass')) {
-        $score += ($backup_age_state === 'fail') ? $weights['backup'] * 0.5 : 0;
-        $backup_color = 'fg-secondary';
-        $backup_message = 'Automatic backup is turned off.';
-    }
+    $backup_value = ($backup_age_state === 'fail')
+        ? lang('Never')
+        : get_relative_time(array('timestamp' => $backup_newest, 'format' => 'plain_text'));
 
     // The remote copy of the automatic backup (FTP, S3 or a cloud drive). A
     // backup that exists only on the server it protects is lost with that
     // server, so a failed copy is worth a warning even while the local backup
-    // is fresh. It costs half the weight, never more than the check is worth
-    // in total.
+    // is fresh, and is listed as a row.
     $backup_detail = array();
+    $backup_remote_failed = false;
 
     if (pg_backup_settings_ready()) {
 
@@ -3935,22 +3913,21 @@ function get_system_status_checks()
 
         if (($backup_settings['backup_remote_type'] !== '') && ($backup_settings['backup_remote_error'] !== '')) {
 
+            $backup_remote_failed = true;
             $backup_detail[] = array(
                 'label' => $backup_settings['backup_remote_error'],
                 'state' => 'fail',
                 'when'  => lang('Remote copy'),
             );
-
-            if ($backup_color == 'fg-success') {
-                $backup_color = 'fg-warning';
-                $backup_message = 'The last remote backup copy failed.';
-                $score -= $weights['backup'] * 0.5;
-            } elseif ($backup_color == 'fg-warning') {
-                $backup_message = rtrim(lang($backup_message)) . ' ' . lang('The last remote backup copy failed.');
-                $score -= $weights['backup'] * 0.5;
-            }
         }
     }
+
+    $backup_reading = pg_system_status_backup_reading($backup_age_state, $auto_backup_off, $backup_remote_failed);
+    $backup_color = $backup_reading['color'];
+    $backup_message = $backup_reading['remote_note']
+        ? rtrim(lang($backup_reading['message'])) . ' ' . lang('The last remote backup copy failed.')
+        : $backup_reading['message'];
+    $score -= $weights['backup'] * $backup_reading['share'];
 
     $output .= $makeIcon(
         $backup_icon,
@@ -3995,7 +3972,7 @@ function get_system_status_checks()
             'software_update.php',
             $update_detail
         );
-        $score -= $weights['update'] * 0.5;
+        $score -= $weights['update'] * pg_system_status_cost_share('fg-warning');
     } elseif ($update_state === 'off') {
         $output .= $makeIcon(
             'bi-arrow-up-circle',
@@ -4006,7 +3983,7 @@ function get_system_status_checks()
             'software_update.php',
             $update_detail
         );
-        $score -= $weights['update'] * 0.5;
+        $score -= $weights['update'] * pg_system_status_cost_share('fg-warning');
     } elseif ($update_state === 'never') {
         $output .= $makeIcon(
             'bi-arrow-up-circle',
@@ -4017,7 +3994,7 @@ function get_system_status_checks()
             'software_update.php',
             $update_detail
         );
-        $score -= $weights['update'] * 0.5;
+        $score -= $weights['update'] * pg_system_status_cost_share('fg-warning');
     } elseif ($update_state === 'failed') {
         $output .= $makeIcon(
             'bi-arrow-up-circle',
@@ -4028,7 +4005,7 @@ function get_system_status_checks()
             'software_update.php',
             $update_detail
         );
-        $score -= $weights['update'] * 0.5;
+        $score -= $weights['update'] * pg_system_status_cost_share('fg-warning');
     } elseif ($update_state === 'stale') {
         $output .= $makeIcon(
             'bi-arrow-up-circle',
@@ -4039,7 +4016,7 @@ function get_system_status_checks()
             'software_update.php',
             $update_detail
         );
-        $score -= $weights['update'] * 0.5;
+        $score -= $weights['update'] * pg_system_status_cost_share('fg-warning');
     } else {
         $output .= $makeIcon(
             'bi-check-circle-fill',
@@ -4198,7 +4175,7 @@ function get_system_status_checks()
                 $checks[count($checks) - 1]['lead'] = $cron_lead;
             }
 
-            $score -= $weights['cron'] + $cron_charge['extra'];
+            $score -= ($weights['cron'] + $cron_charge['extra']) * pg_system_status_cost_share('fg-danger');
             $possible += $cron_charge['extra'];
         } elseif ($cron_ok > 0) {
             $output .= $makeIcon(
@@ -4375,7 +4352,7 @@ function get_system_status_checks()
                     $webhook_detail
                 );
 
-                $score -= $weights['webhooks'];
+                $score -= $weights['webhooks'] * pg_system_status_cost_share('fg-danger');
 
             } elseif ($webhook_stuck > 0) {
 
@@ -4392,7 +4369,7 @@ function get_system_status_checks()
                     $webhook_detail
                 );
 
-                $score -= ($weights['webhooks'] / 2);
+                $score -= $weights['webhooks'] * pg_system_status_cost_share('fg-warning');
 
             } elseif ($webhook_active > 0) {
 
@@ -5116,6 +5093,81 @@ function get_system_status_checks()
     return $result;
 }
 
+
+/**
+ * What a chip's colour costs, as a share of its check's weight: red the
+ * whole weight, amber half or the finer share given (0.3, "barely worth
+ * mentioning"), grey and green nothing. Every charge of the System Status
+ * figure is read through this, so a chip never costs what its colour does
+ * not show. Pure.
+ *
+ * @param string     $color the chip's colour class (fg-danger, fg-warning,
+ *                          fg-secondary, fg-success)
+ * @param float|null $fine  amber's share when it is not half
+ * @return float
+ */
+function pg_system_status_cost_share($color, $fine = null)
+{
+    if ($color === 'fg-danger') {
+        return 1.0;
+    }
+
+    if ($color === 'fg-warning') {
+        return ($fine === null) ? 0.5 : (float) $fine;
+    }
+
+    return 0.0;
+}
+
+/**
+ * The Last Backup chip's colour, message and cost share. A missing backup is
+ * red, one more than a month old amber, a fresh one green
+ * (pg_backup_age_state()). A switched-off schedule is not a stale backup: a
+ * missing or old one then reads grey and costs nothing. A failed remote copy
+ * turns a green chip amber, or adds its half to an amber one; a grey one
+ * stays grey. Pure.
+ *
+ * @param string $age_state     pg_backup_age_state(): fail, warn or pass
+ * @param bool   $auto_off      SOFTWARE_AUTO_BACKUP is off
+ * @param bool   $remote_failed the last remote copy failed
+ * @return array color, message (untranslated), remote_note (the remote
+ *               copy's sentence is added to the message), share (of the
+ *               check's weight)
+ */
+function pg_system_status_backup_reading($age_state, $auto_off, $remote_failed)
+{
+    if ($age_state === 'fail') {
+        $color = 'fg-danger';
+        $backup_message = 'No backup has ever been taken of this site.';
+    } elseif ($age_state === 'warn') {
+        $color = 'fg-warning';
+        $backup_message = 'The most recent backup is more than a month old.';
+    } else {
+        $color = 'fg-success';
+        $backup_message = 'A recent backup exists.';
+    }
+
+    if ($auto_off && ($age_state !== 'pass')) {
+        $color = 'fg-secondary';
+        $backup_message = 'Automatic backup is turned off.';
+    }
+
+    $share = pg_system_status_cost_share($color);
+    $remote_note = false;
+
+    if ($remote_failed) {
+        if ($color === 'fg-success') {
+            $color = 'fg-warning';
+            $backup_message = 'The last remote backup copy failed.';
+            $share = pg_system_status_cost_share($color);
+        } elseif ($color === 'fg-warning') {
+            $remote_note = true;
+            $share += pg_system_status_cost_share($color);
+        }
+    }
+
+    return array('color' => $color, 'message' => $backup_message, 'remote_note' => $remote_note, 'share' => $share);
+}
 
 /**
  * The System Status figure: the share of the weight that ran which is not

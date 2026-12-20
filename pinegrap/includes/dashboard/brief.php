@@ -679,7 +679,7 @@ function pg_dashboard_brief($user, $changelog_sections, $view = array())
         // Neither sentence points back at a score, because the reading above is
         // about something else as often as not, and a sentence that refers to
         // something nobody said is a sentence you have to work out.
-        foreach (pg_dashboard_brief_health_advice($sig['health_checks'] ?? null, $user['role'], pg_hosted()) as $greeting_health_text) {
+        foreach (pg_dashboard_brief_health_advice($sig['health_checks'] ?? null, $user['role'], pg_hosted(), pg_system_status_mailboxes_open($user)) as $greeting_health_text) {
             $greeting_options[] = array('tier' => 1, 'topic' => 'health', 'text' => $greeting_health_text);
         }
     }
@@ -2039,17 +2039,19 @@ function pg_dashboard_brief_backup_advice($state, $copy_failed, $href)
  * The low system health advice: the worst check of the System Status cache,
  * in the System Status card's chip order (pg_system_status_order()), named by
  * its own label and linked to its own screen. A check without a screen, or
- * one whose screen the reader may not open (Repair Software and the Backup
- * Manager, as the chips drop them), is passed over for the next. Nothing is said when no failing or
+ * one whose screen the reader may not open (as the chips drop it,
+ * pg_system_status_href_for()), is passed over for the next. Nothing is said when no failing or
  * warning check is left: a sentence with a wrong link is worse than none.
  * Pure but for lang().
  *
  * @param array|null $checks the cache's 'checks'; null for an older shape
  * @param int|string $role   the reader's role
- * @param bool       $hosted pg_hosted()
+ * @param bool       $hosted    pg_hosted()
+ * @param bool       $mailboxes whether the reader may open the Mailboxes card
+ *                              (pg_system_status_mailboxes_open())
  * @return array escaped sentences, one of which is said
  */
-function pg_dashboard_brief_health_advice($checks, $role, $hosted)
+function pg_dashboard_brief_health_advice($checks, $role, $hosted, $mailboxes = true)
 {
     if (!is_array($checks) || !$checks) {
         return array();
@@ -2065,18 +2067,10 @@ function pg_dashboard_brief_health_advice($checks, $role, $hosted)
             break;
         }
 
-        $href  = (string) ($check['href'] ?? '');
+        $href  = pg_system_status_href_for($check['href'] ?? '', $role, $hosted, $mailboxes);
         $label = (string) ($check['label'] ?? '');
 
         if (($href === '') || ($label === '')) {
-            continue;
-        }
-
-        if (($href === 'software_repair.php') && !pg_software_repair_open_to($role, $hosted)) {
-            continue;
-        }
-
-        if (($href === 'backups.php') && !pg_backup_role_allowed($role)) {
             continue;
         }
 

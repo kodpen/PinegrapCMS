@@ -11,8 +11,10 @@ module: backup
 
 ## How does the System Status tile score it?
 - `Last Backup` check in `includes/fn/system_status.php`: `'fail'` red "No backup has ever been taken of this site.", whole weight (5); `'warn'` yellow "The most recent backup is more than a month old.", half; `'pass'` green "A recent backup exists.", nothing. The value is the relative time ("3 days ago"): information, not a warning.
-- `SOFTWARE_AUTO_BACKUP == false` with a non-pass age: grey "Automatic backup is turned off.", half the weight. With a passing age the tile stays green.
-- A failed remote copy (`backup_remote_error`) still turns a green tile yellow (half) or adds half to a yellow one, and lists the error as a `detail` row.
+- Colour, message and cost come from `pg_system_status_backup_reading($age_state, $auto_off, $remote_failed)` (pure), the share through `pg_system_status_cost_share()`.
+- `SOFTWARE_AUTO_BACKUP == false` with a non-pass age: grey "Automatic backup is turned off.", costs nothing. With a passing age the tile stays green.
+- Architect (2026-12-20, agent channel message 4542): a grey chip costs nothing. Before (#17033) the grey tile charged half the weight, and the gauge dropped with no warning chip.
+- A failed remote copy (`backup_remote_error`) still turns a green tile yellow (half) or adds half to a yellow one, and lists the error as a `detail` row; a grey tile stays grey. Tests: `tests/system_status_grey_cost_test.php`.
 
 ## Who reads the state?
 - The tile writes `state` into `data/temp/system_status_cache.json` (key `Last Backup`). Readers: `widget_2.php` (Backup button on warn/fail), `health_gauge.php` and `v2/page_status.php` (chips), `api/resources/system.php` (`GET /system/status`, also the MCP tool `system.status`), `dashboard/brief.php` (greeting).
