@@ -10,7 +10,7 @@ description: Pasting into a Workspace writing box (#2018): HTML mapped to the bo
 
 ## How is HTML read, and why is it safe?
 - `pasteHtml()`: `DOMParser` 'text/html' builds a detached, inert document (no script runs, nothing loads), never put in the page; `pasteMarkup(body, headings)` walks it and answers stored markup text. Only that text reaches the box, through `parseBlocks()`/`inlineNodes()`: no element, attribute, style or class of the source survives, and nothing on this path uses `innerHTML` or `insertHTML` (the test checks).
-- A link keeps only an `http(s)://` or `mailto:` address matching `PASTE_LINK` (no `javascript:`, `data:`, relative or a `)`); otherwise its words stay.
+- A link keeps only an `http(s)://` or `mailto:` address matching `PASTE_LINK` (no `javascript:`, `data:` or relative); otherwise its words stay. Brackets in the address are written `%28`/`%29` first (`urlParens()`, since PR #17093), as the link tip and a URL pasted over words do: the markup's address ends at a `)`.
 - Dropped whole (`PASTE_DROP`): script, style, template, iframe, object, svg, img, media, form controls, head. Comments go (Word's conditional parts).
 
 ## What is mapped?

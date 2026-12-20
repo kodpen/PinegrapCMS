@@ -9,7 +9,7 @@ description: The link tip's Text field (linkText()), the Ctrl+/ shortcut sheet (
 - `shortcut()` catches Ctrl/Cmd+/ (`key === '/'`, a shifted key on Turkish Q, or the keypad's /) on every surface and opens `openKeys()`: a sheet in the `tip` slot (`ws-link-tip ws-keys-sheet`, `role="dialog"`) listing `shortcutRows()`: B, I, Shift+X, Shift+H, E, K, Z, Y, then Enter/Shift+Enter (Enter sends where the Editor has `onEnter` and no touch screen; none on table cells).
 - After them: Ctrl+F in an Editor (the channel's search in a message box) and find and replace on Ctrl+H, Cmd+Option+F on a Mac (`workspace-editor-find-replace.md`), then Ctrl+/.
 - Keys written by `keyLabel()` as the toolbar titles (⌘ and ⌥ on a Mac). Escape or its close button puts the focus and caret back on the surface; a click outside closes it. Labels `keys_*` in `ws_editor_js_strings()`.
-- Ctrl/Cmd+B, I, Shift+X, Shift+H, E, K, the selection bar, the browser's `formatBold/Italic/StrikeThrough` and table and checklist cells go through `formatSurface()`.
+- Ctrl/Cmd+B, I, E, K without Shift and Shift+X, Shift+H (`markKey()`; Ctrl+Shift+B, I, E, K stay the browser's: bookmarks bar, developer tools, console; PR #17093), the selection bar, the browser's `formatBold/Italic/StrikeThrough` and table and checklist cells go through `formatSurface()`.
 
 ## When does a tool on the selection bar act?
 - On click (`showBar()` in `workspace_editor.js`); its mousedown is only prevented, so the selection stays where it is, as on the row under the box. Before, the mark or link tip ran inside mousedown: a press could not be slid off and a click-only activation (a screen reader's) did nothing (#3297).
