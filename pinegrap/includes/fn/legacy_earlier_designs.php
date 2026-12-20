@@ -5,7 +5,8 @@
  * Designs moved earlier: the Legacy designs already in the Page Design
  * Studio, on the move screen (legacy_to_designer.php). Each with how many of
  * its pages are fully editable (pg_classic_closed_census()), its dry run and
- * a run of the move's page_parts and types steps on its pages alone
+ * a run of the move's frame step on the frame parts its pages place, then
+ * its page_parts and types steps on its pages alone
  * (legacy_to_designer_run.php), the design's row left as it is. A design
  * moved before the frame split keeps its page content inside one shared
  * component: it is sent back to classic and moved again instead.
@@ -161,10 +162,14 @@ function pg_lte_row($rows, $design_id)
 /**
  * An earlier design's dry run entry, in the shape of a style's pg_ltd_plan()
  * entry, so pg_ltd_plan_groups() and pg_ltd_plan_type_kinds() read it: the
- * region nodes its pages' trees still hold that the page_parts step makes
- * components and widgets of, the page types the types step converts, what
- * stays code and the held pages. No page content moves: it is in the trees
- * already.
+ * region nodes the frame step makes components and widgets of in the frame
+ * parts every page places (a held page's too: a part is shared,
+ * pg_ltd_placed_frame_rows()) and the page_parts step in the pages' trees,
+ * the page types the types step converts, what stays code, the held pages
+ * and, under Skipped, each other component reached that holds region nodes:
+ * the run does not enter a component made before it. So every node the
+ * census counts on a page not held is in one group. No page content moves:
+ * it is in the trees already.
  *
  * Pure: no query.
  *
@@ -173,24 +178,36 @@ function pg_lte_row($rows, $design_id)
  *                             holder (null when nobody holds the page)
  * @param array $types         pg_ltd_type_target() of the pages not held
  * @param array $designer_php  designer regions among the targets holding PHP
- * @return array
+ * @param array $components    id => array('name', 'category', 'widget' (bool),
+ *                             'tree'): the components the pages place, at
+ *                             any depth (pg_lte_components())
+ * @return array  with 'frames' (the frame part ids) and 'skipped' (list of
+ *                array('label', 'reason')) beside a style entry's keys
  */
-function pg_lte_plan_entry($design, $pages, $types, $designer_php)
+function pg_lte_plan_entry($design, $pages, $types, $designer_php, $components = array())
 {
     $entry = array('kind' => 'design', 'id' => (int)$design['id'], 'name' => (string)$design['name'],
                    'skip' => !empty($design['before_split']) ? 'before_split' : '',
                    'pages' => array(), 'components' => array(), 'widgets' => array(),
                    'parts' => pg_ltd_part_targets(array()), 'stays' => array(), 'designer_php' => array(),
-                   'custom_layouts' => 0, 'types' => array());
+                   'custom_layouts' => 0, 'types' => array(), 'frames' => array(), 'skipped' => array());
     if ($entry['skip'] !== '') return $entry;
     $trees = array();
+    $frames = array();
     foreach ((array)$pages as $p) {
         $held = isset($p['holder']) && $p['holder'] !== null;
         $entry['pages'][] = array('page_id' => (int)$p['page_id'], 'page_name' => (string)$p['page_name'],
                                   'action' => $held ? 'held' : 'kept', 'holder' => $held ? (string)$p['holder'] : '');
-        if (!$held && is_array($p['tree'] ?? null)) $trees[] = $p['tree'];
+        if (!is_array($p['tree'] ?? null)) continue;
+        if (!$held) $trees[] = $p['tree'];
+        foreach (pg_ltd_shared_ids($p['tree']) as $sid) {
+            $c = $components[$sid] ?? null;
+            if (is_array($c) && empty($c['widget']) && is_array($c['tree'] ?? null) && pg_ltd_frame_category((string)($c['category'] ?? ''))) $frames[(int)$sid] = $c['tree'];
+        }
     }
-    $root = array('type' => 'root', 'props' => array(), 'children' => $trees);
+    $entry['frames'] = array_keys($frames);
+    $entry['skipped'] = pg_lte_untouched_components(array_merge($trees, array_values($frames)), $components, $entry['frames']);
+    $root = array('type' => 'root', 'props' => array(), 'children' => array_merge($trees, array_values($frames)));
     $entry['parts'] = pg_ltd_part_targets($root);
     $entry['stays'] = pg_ltd_stay_targets($root);
     $entry['designer_php'] = array_values(array_map('strval', (array)$designer_php));
@@ -202,6 +219,69 @@ function pg_lte_plan_entry($design, $pages, $types, $designer_php)
         }
     }
     return $entry;
+}
+
+/**
+ * The components reached from the given trees, at any depth, other than the
+ * frame parts the run works, whose own tree holds a region node the census
+ * counts (pg_classic_closed_census()): a Skipped row each, as the run does
+ * not enter a component made before it.
+ *
+ * Pure: no query.
+ *
+ * @param array $trees       the trees the run works
+ * @param array $components  pg_lte_plan_entry()'s $components
+ * @param array $frames      the frame part ids
+ * @return array  list of array('label', 'reason')
+ */
+function pg_lte_untouched_components($trees, $components, $frames)
+{
+    $frames = array_flip(array_map('intval', (array)$frames));
+    $want = array();
+    foreach ((array)$trees as $t) $want = array_merge($want, pg_ltd_shared_ids($t));
+    $seen = array();
+    $out = array();
+    while ($want) {
+        $sid = (int)array_shift($want);
+        if (isset($seen[$sid])) continue;
+        $seen[$sid] = true;
+        $c = $components[$sid] ?? null;
+        if (!is_array($c) || !is_array($c['tree'] ?? null)) continue;
+        $want = array_merge($want, pg_ltd_shared_ids($c['tree']));
+        if (isset($frames[$sid]) || pg_classic_closed_census($c['tree'])['total'] === 0) continue;
+        $out[] = array('label' => (string)($c['name'] ?? ''), 'reason' => lang('A shared component made before: its regions are left as they are. Convert them in the Page Design Studio.'));
+    }
+    return $out;
+}
+
+/**
+ * The components the given trees place, at any depth, read level by level,
+ * each row once: id => array('name', 'category', 'widget', 'tree').
+ *
+ * @param array $trees
+ * @return array
+ */
+function pg_lte_components($trees)
+{
+    $out = array();
+    $want = array();
+    foreach ((array)$trees as $t) $want = array_merge($want, pg_ltd_shared_ids($t));
+    while ($want) {
+        $ids = array();
+        foreach ($want as $id) {
+            if ((int)$id > 0 && !array_key_exists((int)$id, $out)) $ids[(int)$id] = (int)$id;
+        }
+        $want = array();
+        if (!$ids) break;
+        foreach ($ids as $id) $out[$id] = null;
+        foreach (db_items("SELECT id, name, category, system_region_config, tree_json FROM shared_components WHERE id IN (" . implode(',', $ids) . ")") as $r) {
+            $tree = json_decode((string)$r['tree_json'], true);
+            $out[(int)$r['id']] = array('name' => (string)$r['name'], 'category' => (string)$r['category'],
+                                        'widget' => (string)$r['system_region_config'] !== '', 'tree' => is_array($tree) ? $tree : null);
+            if (is_array($tree)) $want = array_merge($want, pg_ltd_shared_ids($tree));
+        }
+    }
+    return array_filter($out, 'is_array');
 }
 
 /**
@@ -243,7 +323,7 @@ function pg_lte_plan($design)
             $types[] = pg_ltd_type_target($own_system[$page_id], $facts, $hosted);
         }
     }
-    $entry = pg_lte_plan_entry($design, $pages, $types, array());
+    $entry = pg_lte_plan_entry($design, $pages, $types, array(), pg_lte_components(array_column($pages, 'tree')));
     $designer = $entry['parts']['designer'];
     if ($designer) {
         $entry['designer_php'] = array_map('strval', db_values("SELECT cregion_name FROM cregion WHERE cregion_designer_type = 'yes'
@@ -253,8 +333,9 @@ function pg_lte_plan($design)
 }
 
 /**
- * Starts the run of one earlier design: the page_parts and types steps on
- * its pages (pg_ltd_steps(false, true)), its row left as it is. Refused for
+ * Starts the run of one earlier design: the frame step on the frame parts
+ * its pages place, the page_parts and types steps on its pages
+ * (pg_ltd_steps(false, true)), its row left as it is. Refused for
  * a role above 1, while a move runs, for a design the card does not list
  * and for one moved before the frame split.
  *
@@ -278,7 +359,7 @@ function pg_lte_run_start($design_id, $user, $starters = array())
 
 /**
  * A run's cursor for one earlier design: the design listed as its one
- * "style" and in 'earlier', so the cursor walks its two steps.
+ * "style" and in 'earlier', so the cursor walks its three steps.
  *
  * Pure: no query.
  *

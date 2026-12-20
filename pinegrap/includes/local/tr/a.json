@@ -3566,6 +3566,7 @@
     "A share lets a person view the flow, run it or edit it.": "Bir paylaşım, kişinin akışı görmesini, çalıştırmasını ya da düzenlemesini sağlar.",
     "A share of every ticket, membership and adoption goes to the field teams we work with.": "Her bilet, üyelik ve sahiplenmenin bir payı birlikte çalıştığımız saha ekiplerine gider.",
     "A shared component cannot be placed inside itself.": "Paylaşılan bir bileşen kendi içine yerleştirilemez.",
+    "A shared component made before: its regions are left as they are. Convert them in the Page Design Studio.": "Daha önce yapılmış bir paylaşılan bileşen: içindeki bölgeler olduğu gibi kalır. Onları Sayfa Tasarım Stüdyosu'nda dönüştürün.",
     "A shared component, a region or a main loop cannot be a part.": "Ortak bileşen, bölge veya ana döngü parça olamaz.",
     "A sheet has at most 26 columns and 200 rows.": "Bir tabloda en fazla 26 sütun ve 200 satır olur.",
     "A sheet name is 1 to 31 characters long, without \\ / ? * [ ] : and not starting or ending with an apostrophe.": "Sayfa adı 1 ile 31 karakter arasında olur; \\ / ? * [ ] : içermez, kesme işaretiyle başlayamaz ve bitemez.",

@@ -10,7 +10,7 @@ description: The move run's page_parts step (LE2, #11159): region nodes in moved
 
 ## Which components does it enter?
 - After the pages, the common and designer components the frame and the pages place, then the ones those place, one level a pass, at most `PG_LTD_PART_LEVELS` (6) levels (`pg_ltd_run_component_parts()`).
-- Only a component made since the run started (`created_at`), told by its category (`pg_ltd_component_region()`: `common_region:<id>`, `cregion:<id>`). A widget and a frame part are not entered.
+- Only a component made since the run started (`created_at`), told by its category (`pg_ltd_component_region()`: `common_region:<id>`, `cregion:<id>`). A widget and a frame part are not entered (a design moved earlier has its frame parts worked by its frame step, `legacy-earlier-designs-frame.md`).
 - No loop: a node naming the component or one above it on the way is left (`pg_ltd_part_targets($tree, $skip)`), and so is one whose component places the component being written (`pg_ltd_component_reaches()`).
 
 ## How are Login, Cart and Comments Block made widgets?
