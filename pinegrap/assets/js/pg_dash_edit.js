@@ -145,6 +145,10 @@
     // that card in the stored layout, so a tab opened before another one
     // saved never puts its old arrangement back.
     function save(quiet, saveButton, onFail, onDone, card) {
+        // Save rests while its request runs, which drops the focus to the
+        // page; a failed save gives it back.
+        var had = !!saveButton && (document.activeElement === saveButton);
+
         if (saveButton) {
             saveButton.disabled = true;
         }
@@ -181,6 +185,9 @@
         }).always(function () {
             if (saveButton) {
                 saveButton.disabled = false;
+                if (had && saveButton.isConnected && (!document.activeElement || (document.activeElement === document.body))) {
+                    saveButton.focus();
+                }
             }
         });
     }
