@@ -156,7 +156,15 @@
             url = 'https://' + url;
         }
 
-        return /^https?:\/\/[^\s<>"']+$/i.test(url) ? url : '';
+        return /^https?:\/\/[^\s<>"']+$/i.test(url) ? urlParens(url) : '';
+    }
+
+    // An address with its brackets written as %28 and %29, the same address
+    // to a browser: the markup's [text](address) ends at the first ")" on
+    // the server and in the box (ws_text_address_char('()')), so a page like
+    // .../wiki/Mercury_(planet) would leave "[text](" on screen.
+    function urlParens(url) {
+        return String(url).replace(/\(/g, '%28').replace(/\)/g, '%29');
     }
 
     // ── Markup → nodes ─────────────────────────────────────────────────
@@ -1160,7 +1168,7 @@
         var children = Array.prototype.slice.call(node.childNodes || []);
 
         if (name === 'A') {
-            var href = String(node.getAttribute('href') || '').trim();
+            var href = urlParens(String(node.getAttribute('href') || '').trim());
 
             inner.href = PASTE_LINK.test(href) ? href : ctx.href;
         }
@@ -1502,7 +1510,7 @@
     // A pasted text that is one address alone, which links the words it is
     // pasted over; '' for any other text.
     function pastedUrl(text) {
-        var url = String(text || '').trim();
+        var url = urlParens(String(text || '').trim());
 
         return PASTE_LINK.test(url) ? url : '';
     }
@@ -1564,16 +1572,65 @@
         return !!headingLevel(node) || (!!node && (node.nodeType === 1) && (node.tagName === 'HR'));
     }
 
-    // The words of an element as markup. Emphasis wraps each line on its
-    // own, since the markup does not carry it across a line break.
-    function wrapLines(text, mark) {
-        return text.split('\n').map(function (line) {
-            var lead = /^\s*/.exec(line)[0];
-            var trail = /\s*$/.exec(line.slice(lead.length))[0];
-            var core = line.slice(lead.length, line.length - trail.length);
+    // The length of words once the server has escaped them (h()), which its
+    // 300-character limits of a mark, a code and a link's words count.
+    function escapedLength(text) {
+        return String(text).replace(/&/g, '&amp;').replace(/[<>]/g, '&lt;').replace(/["']/g, '&quot;').length;
+    }
 
-            return (core === '') ? line : lead + mark + core + mark + trail;
+    // The words of an element as markup. Emphasis wraps each line on its
+    // own, since the markup does not carry it across a line break, and each
+    // run between tags on its own: the server draws a tag apart from the
+    // words around it (ws_render_inline()), so signs around one would show
+    // as characters. A run longer than the server reads stays without them.
+    // close: the closing signs when they differ from the opening ones.
+    function wrapLines(text, mark, close) {
+        var end = (close === undefined) ? mark : close;
+
+        return text.split('\n').map(function (line) {
+            return line.split(/(<[@#][a-z_]+:[0-9]{1,10}>)/).map(function (piece, index) {
+                var lead = /^\s*/.exec(piece)[0];
+                var trail = /\s*$/.exec(piece.slice(lead.length))[0];
+                var core = piece.slice(lead.length, piece.length - trail.length);
+
+                return ((index % 2 === 1) || (core === '') || (escapedLength(core) > 300)) ? piece : lead + mark + core + end + trail;
+            }).join('');
         }).join('\n');
+    }
+
+    // A mark's words with its signs, or without them when its own sign is in
+    // the words: "**5*3**" or "_snake_case_" cannot be read back as one mark
+    // and would show its signs as characters.
+    function markWords(inner, mark) {
+        return (inner.indexOf(mark.charAt(0)) === -1) ? wrapLines(inner, mark) : inner;
+    }
+
+    // Whether an italic's underscores can stand around its words: the server
+    // reads them only with no letter, figure or underscore touching them
+    // outside (un_believ_able stays text). sofar: what its parent has
+    // written before it; the next node's markup gives the character after.
+    function italicFits(node, sofar, inner, singleLine) {
+        var word = /[\p{L}\p{N}_]/u;
+
+        if (inner.indexOf('_') !== -1) {
+            return false;
+        }
+
+        if (/^\S/.test(inner) && word.test(sofar.slice(-1))) {
+            return false;
+        }
+
+        if (!/\S$/.test(inner)) {
+            return true;
+        }
+
+        var next = node.nextSibling;
+
+        while (next && (((next.nodeType === 3) && (next.nodeValue.replace(/\u200b/g, '') === '')) || ((next.nodeType === 1) && next.hasAttribute('data-ws-skip')))) {
+            next = next.nextSibling;
+        }
+
+        return !next || !word.test(serializeNode(next, sofar + inner, singleLine).charAt(0));
     }
 
     function serializeChildren(node, singleLine) {
@@ -1656,21 +1713,19 @@
         var inner = serializeChildren(node, singleLine);
 
         if (tag === 'B' || tag === 'STRONG') {
-            return wrapLines(inner, '**');
+            return markWords(inner, '**');
         }
 
         if (tag === 'I' || tag === 'EM') {
-            return wrapLines(inner, '_');
+            return italicFits(node, sofar, inner, singleLine) ? wrapLines(inner, '_') : inner;
         }
 
         if (tag === 'S' || tag === 'STRIKE' || tag === 'DEL') {
-            return wrapLines(inner, '~~');
+            return markWords(inner, '~~');
         }
 
-        // Words holding a = cannot be read back as one highlight: they are
-        // written without its signs.
         if (tag === 'MARK') {
-            return (inner.indexOf('=') === -1) ? wrapLines(inner, '==') : inner;
+            return markWords(inner, '==');
         }
 
         // Spaces at either end stay outside the marks, as with emphasis.
@@ -1678,19 +1733,20 @@
             var code = (node.textContent || '').replace(/[\n\u00a0]/g, ' ').replace(/\u200b/g, '').replace(/`/g, '\'');
             var codeCore = code.trim();
 
-            return (codeCore === '') ? code : /^\s*/.exec(code)[0] + '`' + codeCore + '`' + /\s*$/.exec(code)[0];
+            return ((codeCore === '') || (escapedLength(codeCore) > 300)) ? code : /^\s*/.exec(code)[0] + '`' + codeCore + '`' + /\s*$/.exec(code)[0];
         }
 
+        // A code inside a link's words ends the link on the server, which
+        // sets code aside first: its words stay in the link without the code.
         if (tag === 'A') {
             var url = cleanUrl(node.getAttribute('href'));
             var words = inner.replace(/\n/g, ' ').replace(/[\[\]]/g, '');
-            var wordsCore = words.trim();
 
-            if (!url || wordsCore === '') {
+            if (!url || words.trim() === '' || url.length > 1000) {
                 return inner;
             }
 
-            return /^\s*/.exec(words)[0] + '[' + wordsCore + '](' + url + ')' + /\s*$/.exec(words)[0];
+            return wrapLines(words.replace(/`([^`\n]{1,300})`/g, '$1'), '[', '](' + url + ')');
         }
 
         if (!singleLine && BLOCKS.test(tag)) {
@@ -4367,6 +4423,16 @@
         return !!event.ctrlKey && !event.altKey && !event.shiftKey && !event.metaKey && (key === 'h');
     }
 
+    // The mark a Ctrl (Cmd) key gives, or '': B, I, E (code) and K (link)
+    // without Shift, X (strike) and H (highlight) with it. Ctrl+Shift+B,
+    // I, E and K stay the browser's own (bookmarks bar, developer tools,
+    // the console).
+    function markKey(key, shift) {
+        var keys = shift ? { x: 'strike', h: 'highlight' } : { b: 'bold', i: 'italic', e: 'code', k: 'link' };
+
+        return Object.prototype.hasOwnProperty.call(keys, key) ? keys[key] : '';
+    }
+
     // Keyboard shortcuts in any writing surface: Ctrl+B, Ctrl+I,
     // Ctrl+Shift+X, Ctrl+Shift+H (highlight), Ctrl+E (code), Ctrl+K (link),
     // Ctrl+/ (the shortcut sheet) and, in a writing box, Ctrl+F (the
@@ -4415,8 +4481,7 @@
             return true;
         }
 
-        var keys = { b: 'bold', i: 'italic', e: 'code', k: 'link' };
-        var name = Object.prototype.hasOwnProperty.call(keys, key) ? keys[key] : (((key === 'x') && event.shiftKey) ? 'strike' : (((key === 'h') && event.shiftKey) ? 'highlight' : ''));
+        var name = markKey(key, !!event.shiftKey);
 
         if (!name) {
             return false;
@@ -4523,6 +4588,47 @@
         command('insertHTML', '<br>');
     }
 
+    // The caret where a text is dropped: the browser shows it there while
+    // dragging, but the selection stays where it was, and a dropped text
+    // went in there, over the words selected. Not inside a tag or a card.
+    function dropCaret(surface, event) {
+        var range = null;
+
+        try {
+            if (document.caretPositionFromPoint) {
+                var at = document.caretPositionFromPoint(event.clientX, event.clientY);
+
+                if (at && at.offsetNode) {
+                    range = document.createRange();
+                    range.setStart(at.offsetNode, at.offset);
+                }
+            } else if (document.caretRangeFromPoint) {
+                range = document.caretRangeFromPoint(event.clientX, event.clientY);
+            }
+        } catch (error) {
+            range = null;
+        }
+
+        var node = range ? range.startContainer : null;
+        var inside = node && ((node.nodeType === 1) ? node : node.parentNode);
+
+        var locked = (inside && inside.closest) ? inside.closest('[contenteditable="false"]') : null;
+
+        if (!inside || !surface.contains(inside) || (locked && surface.contains(locked))) {
+            return false;
+        }
+
+        surface.focus();
+        range.collapse(true);
+
+        var selection = window.getSelection();
+
+        selection.removeAllRanges();
+        selection.addRange(range);
+
+        return true;
+    }
+
     // Any contenteditable surface of this file: shortcuts, plain paste,
     // double-click on a link.
     function bindSurface(surface, singleLine) {
@@ -4579,11 +4685,29 @@
             paste(surface, event, singleLine);
         });
 
+        // A drag that starts in the box itself is the box's own words: their
+        // plain text would replace them where they stand, losing their marks
+        // and tags, so that drop changes nothing.
+        surface.addEventListener('dragstart', function () {
+            surface.wsDragging = true;
+        });
+
+        surface.addEventListener('dragend', function () {
+            surface.wsDragging = false;
+        });
+
         surface.addEventListener('drop', function (event) {
             var data = event.dataTransfer;
 
             if (data && !(data.files && data.files.length) && data.getData('text/plain')) {
                 event.preventDefault();
+
+                if (surface.wsDragging) {
+                    surface.wsDragging = false;
+                    return;
+                }
+
+                dropCaret(surface, event);
                 command('insertText', String(data.getData('text/plain')).replace(/\s*\n\s*/g, singleLine ? ' ' : '\n'));
             }
         });
