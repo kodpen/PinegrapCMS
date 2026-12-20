@@ -1157,7 +1157,7 @@ function ws_voice_speech_config($fresh = false)
             'url'      => $url,
             'base'     => $base,
             'own_key'  => $own_key,
-            'key_set'  => $own_key || ($on_connection ? pg_ai_connection_ready('openai') : $transcripts['key_set']),
+            'key_set'  => $own_key || ($on_connection ? pg_ai_connection_ready('openai') : (ws_voice_speech_key_shared($url, $transcripts['url']) && $transcripts['key_set'])),
             'model'    => pg_config_text('ws_voice_speech_model'),
             'voice'    => pg_config_text('ws_voice_speech_voice'),
             'error'    => pg_config_text('ws_voice_speech_error'),
@@ -1186,6 +1186,12 @@ function ws_voice_speech_key()
             return pg_ai_connection_key('openai');
         }
 
+        // A speech service at another address has no key unless one of its
+        // own is entered: the transcripts' key is never sent to it.
+        if (ws_voice_schema_ready() && !ws_voice_speech_key_shared(pg_config_text('ws_voice_speech_url'), pg_config_text('ws_voice_url'))) {
+            return '';
+        }
+
         return ws_voice_key();
     }
 
@@ -1196,6 +1202,40 @@ function ws_voice_speech_key()
     list($cipher, $iv) = explode(':', $sealed, 2);
 
     return (string) decode_ssl_keys($cipher, $iv);
+}
+
+/**
+ * May the speech service be called with the transcripts' key? Only when it
+ * is the same service: no address of its own, or one on the transcripts'
+ * host and port (OpenAI's for an empty transcripts address). A key of one
+ * service is never sent to another, as a provider change on the card
+ * removes the transcripts' key. Pure.
+ *
+ * @param string $speech_url      ws_voice_speech_url, '' for none
+ * @param string $transcripts_url ws_voice_url, '' for OpenAI's
+ * @return bool
+ */
+function ws_voice_speech_key_shared($speech_url, $transcripts_url)
+{
+    $speech_url = trim((string) $speech_url);
+
+    if ($speech_url === '') {
+        return true;
+    }
+
+    $transcripts_url = trim((string) $transcripts_url);
+    $place = function ($url) {
+        $parts = parse_url($url);
+
+        if (!is_array($parts) || empty($parts['host'])) {
+            return '';
+        }
+
+        return strtolower((string) $parts['host']) . ':' . (int) ($parts['port'] ?? 443);
+    };
+    $speech = $place($speech_url);
+
+    return ($speech !== '') && ($speech === $place(($transcripts_url !== '') ? $transcripts_url : ws_voice_default_url()));
 }
 
 /**
@@ -1725,6 +1765,25 @@ function ws_voice_answer_spoken($channel, $message_id, $parent_id, $text, $user_
         return $out;
     }
 
+    // Read before the service is called: an answer that could not keep the
+    // sound, or whose assistant already posted a voice message for the
+    // request (send_voice_message, POST /workspace/messages/voice), is not
+    // spoken, so the person hears one voice message and the service is paid
+    // once.
+    $answer = ws_message((int) $message_id);
+
+    if (!$answer || (ws_voice_speak_keep_refusal($answer) !== '')) {
+        return $out;
+    }
+
+    $siblings = ((string) $answer['sender_kind'] === 'app') ? (array) db_items("SELECT id, sender_kind, sender_id, file_id, file_name, deleted_at FROM ws_messages
+        WHERE parent_id = '" . (int) $parent_id . "' AND channel_id = '" . (int) $answer['channel_id'] . "' AND id <> '" . (int) $answer['id'] . "'
+            AND sender_kind = 'app' AND sender_id = '" . (int) $answer['sender_id'] . "' AND file_id > 0 AND deleted_at = 0") : array();
+
+    if (ws_voice_answer_spoken_already($answer, $siblings)) {
+        return $out;
+    }
+
     $spoken = ws_voice_speak($words, ws_voice_answer_locale($words));
 
     if (!$spoken['ok']) {
@@ -1744,6 +1803,36 @@ function ws_voice_answer_spoken($channel, $message_id, $parent_id, $text, $user_
     $out['error'] = $kept['error'];
 
     return $out;
+}
+
+/**
+ * Has the assistant that wrote an answer already posted a voice message for
+ * the same request? An assistant asked by a recording to send a voice
+ * message posts one and then answers; the answer then stays words. Only an
+ * application's answer counts (an MCP agent's is kept in the asker's name,
+ * so the asker's own recordings answering the request are no voice of the
+ * agent's). Pure.
+ *
+ * @param array   $answer   the answer, ws_messages row
+ * @param array[] $siblings the other messages answering the same request
+ * @return bool
+ */
+function ws_voice_answer_spoken_already($answer, $siblings)
+{
+    if (!is_array($answer) || ((string) ($answer['sender_kind'] ?? '') !== 'app')) {
+        return false;
+    }
+
+    foreach ((array) $siblings as $row) {
+        if (is_array($row) && ((int) ($row['id'] ?? 0) !== (int) ($answer['id'] ?? 0))
+            && ((string) ($row['sender_kind'] ?? '') === 'app') && ((int) ($row['sender_id'] ?? 0) === (int) ($answer['sender_id'] ?? 0))
+            && ((int) ($row['file_id'] ?? 0) > 0) && ((int) ($row['deleted_at'] ?? 0) === 0)
+            && ws_voice_is_recording((string) ($row['file_name'] ?? ''))) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 /* ---------------------------------------------------------------------------
@@ -2023,7 +2112,19 @@ function ws_voice_queue($channel, $message_id, $file_id, $name, $measure = array
 
     // The sender's browser wrote it out where no service would: kept done,
     // so the assistants its words ask hear it at once.
+    // Only for a file the service would have taken: a sound, within a
+    // recording's size (ws_voice_run()).
     $heard = ws_voice_browser_rule(true, $enabled, $allowed) ? ws_voice_browser_transcript($measure['transcript'] ?? '', $name) : '';
+
+    if ($heard !== '') {
+        $path = ws_voice_file_path($file_id);
+        $size = ($path !== '') ? @filesize($path) : false;
+        $head = ($path !== '') ? @file_get_contents($path, false, null, 0, 16) : '';
+
+        if (!ws_voice_browser_file_rule(is_string($head) ? $head : '', ($size === false) ? 0 : (int) $size)) {
+            $heard = '';
+        }
+    }
 
     if ($heard !== '') {
         db("INSERT IGNORE INTO ws_voice (file_id, message_id, channel_id, duration_ms, peaks, status, transcript, provider, created_at, updated_at, transcribed_at)
@@ -2365,6 +2466,33 @@ function ws_voice_run($row)
         default:
             return ws_voice_finish($row, 'failed', $outcome['error']);
     }
+}
+
+/**
+ * Where a recording's file is kept on the disk, '' when it has no row.
+ *
+ * @param int $file_id
+ * @return string
+ */
+function ws_voice_file_path($file_id)
+{
+    $stored = (string) db_value("SELECT name FROM files WHERE id = '" . (int) $file_id . "'");
+
+    return ($stored !== '') ? (string) pg_file_reader_path(basename($stored)) : '';
+}
+
+/**
+ * May the text a sender's browser wrote be kept for this file? Only where
+ * the transcription service would have been sent it (ws_voice_run()): bytes
+ * that start as a sound, within WS_VOICE_MAX_BYTES. Pure.
+ *
+ * @param string $head the file's first bytes
+ * @param int    $size its size in bytes
+ * @return bool
+ */
+function ws_voice_browser_file_rule($head, $size)
+{
+    return ((int) $size > 0) && ((int) $size <= WS_VOICE_MAX_BYTES) && ws_voice_sound_rule((string) $head);
 }
 
 /**
