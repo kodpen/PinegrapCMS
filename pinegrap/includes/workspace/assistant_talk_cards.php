@@ -234,7 +234,7 @@ function ws_talk_work_label($tool)
         return lang('Asked for a page change');
     }
 
-    if (in_array($tool, array('search_records', 'search_messages', 'list_mail', 'list_waiting'), true)) {
+    if (in_array($tool, array('search_records', 'search_messages', 'list_mail', 'list_waiting', 'find_screen'), true)) {
         return lang('Searched');
     }
 
@@ -363,8 +363,9 @@ function ws_talk_report_link($screen, $read)
 
 /**
  * The link buttons under an answer: first the reports its request read,
- * each opening its panel screen, then the records its words tag, each
- * opening the record's own screen. A record the reader may not open (not
+ * each opening its panel screen, then the screens its words link that the
+ * reader may open (ws_talk_screen_link_buttons()), then the records its
+ * words tag, each opening the record's own screen. A record the reader may not open (not
  * known to them, gone, or with no screen) gives none; a web address the
  * model wrote is never one: only tags and reports are read. Each target
  * once, at most WS_TALK_LINKS. Pure.
@@ -376,9 +377,10 @@ function ws_talk_report_link($screen, $read)
  * @param array    $refs    ws_refs_resolve() of those tokens
  * @param array    $screens ws_talk_report_screens()
  * @param string   $base    the panel's address, ending in /
+ * @param array[]  $named   ws_talk_screen_link_buttons() of the answer
  * @return array[] text, url, icon
  */
-function ws_talk_link_buttons($reports, $tokens, $refs, $screens, $base)
+function ws_talk_link_buttons($reports, $tokens, $refs, $screens, $base, $named = array())
 {
     $out = array();
     $seen = array();
@@ -393,7 +395,17 @@ function ws_talk_link_buttons($reports, $tokens, $refs, $screens, $base)
         }
 
         $seen[$link] = true;
+        $seen[$base . $link] = true;
         $out[] = array('text' => $screen['text'], 'url' => $base . $link, 'icon' => $screen['icon']);
+    }
+
+    foreach ((array) $named as $button) {
+        if (isset($seen[$button['url']])) {
+            continue;
+        }
+
+        $seen[$button['url']] = true;
+        $out[] = $button;
     }
 
     foreach ((array) $tokens as $token) {
@@ -598,6 +610,11 @@ function ws_talk_extras($viewer, $rows, $changes, $lines)
     $icons = empty($changes) ? array() : ws_talk_change_icons($viewer);
     $screens = ws_talk_report_screens();
     $base = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/';
+    // The screens the reader may open, read only when an answer links into
+    // the panel (assistant_talk_screens.php).
+    $full = ws_talk_screens_base();
+    $path = (string) (parse_url($full, PHP_URL_PATH) ?: '/');
+    $mine = null;
 
     foreach ($lines as $index => $line) {
         $id = (int) $line['id'];
@@ -630,7 +647,18 @@ function ws_talk_extras($viewer, $rows, $changes, $lines)
         $lines[$index]['bulk'] = ws_talk_bulk($cards);
         $lines[$index]['leave'] = $leaves[$id]['leave'] ?? null;
         $lines[$index]['go_on'] = (int) ($leaves[$id]['go_on'] ?? 0);
-        $lines[$index]['links'] = ws_talk_link_buttons($reports, $tokens[$id], $refs, $screens, $base);
+        $named = array();
+
+        if (($path !== '/') && (strpos($bodies[$id] ?? '', $path) !== false)) {
+            if ($mine === null) {
+                $of = ws_talk_screens_of($viewer);
+                $mine = $of['sections'] + $of['panel'];
+            }
+
+            $named = ws_talk_screen_link_buttons($bodies[$id], $mine, $full, $base);
+        }
+
+        $lines[$index]['links'] = ws_talk_link_buttons($reports, $tokens[$id], $refs, $screens, $base, $named);
         $lines[$index]['pictures'] = (array) ($pictures[$requests[$id] ?? 0] ?? array());
         $lines[$index]['videos'] = (array) ($results[$id]['videos'] ?? array());
         $lines[$index]['documents'] = (array) ($results[$id]['documents'] ?? array());

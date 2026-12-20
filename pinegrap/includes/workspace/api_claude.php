@@ -1973,7 +1973,9 @@ function ws_api_claude_answer($params)
     // The person who asked is told, whatever the answer says; nobody asked
     // for the daily summary, so it mentions nobody.
     $summary = ws_claude_is_summary_request($row);
-    $text = trim((string) $params['text']);
+    // A link to a screen the asker may not open, or a made-up panel
+    // address, stays text (assistant_talk_screens.php).
+    $text = ws_talk_screen_links_keep((int) $row['requested_by'], trim((string) $params['text']));
     $mention = '<@user:' . (int) $row['requested_by'] . '>';
     // A talk's answer is its next line, for its person alone: no mention
     // (ws_talk_answer_send()).
