@@ -678,17 +678,28 @@ function pg_order_history_next_page_form($page_id)
 /**
  * The Restore Order button of the order screen's save bar: only for a
  * cancelled order, whether or not the order has a shipping address. Its
- * confirm names the units the restore takes from the stock again.
+ * confirm names the units the restore takes from the stock again. An order
+ * refunded in full gets it disabled, saying why (pg_order_refunded_in_full()).
  *
  * @param string $status         orders.status
  * @param int    $stock_returned the units the cancel put back
  *                               (pg_order_stock_returned_units())
+ * @param bool   $refunded       its money went back in full
+ *                               (pg_order_restore_refused())
  * @return string
  */
-function pg_order_view_restore_button($status, $stock_returned = 0)
+function pg_order_view_restore_button($status, $stock_returned = 0, $refunded = false)
 {
     if ((string) $status !== 'cancelled') {
         return '';
+    }
+
+    // Money that went back in full is not taken again by a restore
+    // (pg_order_refunded_in_full()): the button stays, disabled, with why.
+    if ($refunded) {
+        $why = pg_order_restore_refunded_message();
+
+        return '<button type="button" class="btn my-1 btn-solid theme-warning" disabled title="' . h($why) . '"><i class="bi bi-arrow-counterclockwise me-3" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Restore Order') . '</span><span class="visually-hidden"> ' . h($why) . '</span></button>';
     }
 
     // The restore takes again what the cancel put back

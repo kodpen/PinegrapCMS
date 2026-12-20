@@ -1984,7 +1984,10 @@ if (!$_POST) {
     // A cancelled order goes back to complete with or without a shipping
     // address: built after both branches above, so an order of downloads,
     // gift cards or a counter sale without shipping gets the button too.
-    $output_restore_button = pg_order_view_restore_button($status, $order_stock_returned);
+    // An order whose money went back in full is not restored: the button
+    // says why instead (pg_order_restore_refused()).
+    $order_restore_refused = ($status === 'cancelled') && pg_order_restore_refused($id);
+    $output_restore_button = pg_order_view_restore_button($status, $order_stock_returned, $order_restore_refused);
 
     // if multi currency is enabled, output miscellaneous fieldset with currency information
     if ((ECOMMERCE_MULTICURRENCY === true) || ($charged_code !== '')) {
@@ -2228,6 +2231,12 @@ if (!$_POST) {
     // From the copy taken next to the main order query; see the note there.
     $refund_state = $order_refund_status;
 
+    // Why Restore Order is disabled, where the refund is read: a disabled
+    // button shows no tooltip.
+    $restore_refused_note = $order_restore_refused
+        ? '<div class="small">' . h(pg_order_restore_refunded_message()) . '</div>'
+        : '';
+
     // The money still to return is the payment money left and the gift card
     // part (pg_order_cancel_refund_owed()): an order cancelled before its
     // transfer or pending payment arrived owes only the gift card part. Each
@@ -2324,7 +2333,17 @@ if (!$_POST) {
         $output_refund_banner =
             '<div class="alert theme-success d-flex align-items-center gap-3 pg-print-none" role="alert">
                 <i class="bi bi-check2-circle"></i>
-                <div><strong>' . lang('Refunded') . '</strong>' . $refund_done_when . $refund_done_reference . '</div>
+                <div><strong>' . lang('Refunded') . '</strong>' . $refund_done_when . $refund_done_reference . $restore_refused_note . '</div>
+            </div>';
+    }
+
+    // An order refunded in full some other way (a refund or returns before
+    // the cancellation) has no refund banner to carry the note.
+    if (($restore_refused_note !== '') && ($output_refund_banner === '')) {
+        $output_refund_banner =
+            '<div class="alert theme-info d-flex align-items-center gap-3 pg-print-none" role="alert">
+                <i class="bi bi-info-circle" aria-hidden="true"></i>
+                <div>' . $restore_refused_note . '</div>
             </div>';
     }
     if ($status != 'cancelled' && $status != 'incomplete') {
@@ -3036,7 +3055,7 @@ if (!$_POST) {
         if ($cancelled_gift_card_cents > 0) {
             $liveform->add_notice(lang(array(
                 'string' => 'Gift cards paid {var:1} of this order. Return the amounts to the cards; the site log names them.',
-                'vars'   => array(pg_format_money($cancelled_gift_card_cents / 100, BASE_CURRENCY_SYMBOL)))));
+                'vars'   => array(pg_format_money(pg_order_gift_card_owed_base($cancelled_order_row, $cancelled_gift_card_cents) / 100, BASE_CURRENCY_SYMBOL)))));
         }
 
         go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $order_id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
@@ -3326,9 +3345,11 @@ if (!$_POST) {
         // Status, the cancellation bookkeeping, an unfinished refund flag and
         // the gift cards the cancellation expired: one path with the external
         // API's status change (pg_order_restore_cancelled()). False when
-        // another request restored the order in the meantime.
-        if (!pg_order_restore_cancelled($order_id, 'complete')) {
-            $liveform->mark_error('_error', lang('Only cancelled orders can be restored.'));
+        // another request restored the order in the meantime, or when its
+        // money went back in full ($restore_refusal 'refunded').
+        $restore_refusal = '';
+        if (!pg_order_restore_cancelled($order_id, 'complete', $restore_refusal)) {
+            $liveform->mark_error('_error', ($restore_refusal === 'refunded') ? h(pg_order_restore_refunded_message()) : lang('Only cancelled orders can be restored.'));
             go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $order_id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
         }
 

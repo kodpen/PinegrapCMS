@@ -31,7 +31,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 function pg_image_editor_parts()
 {
-    return array('core', 'crop', 'adjust', 'layers', 'draw', 'fill', 'text', 'sticker', 'redact', 'area', 'versions', 'artboard', 'texture', 'glass', 'langview', 'export', 'vector', 'svg', 'motion', 'tracks', 'sound', 'keyframes', 'render', 'scenes', 'present', 'access', 'record', 'follow', 'fonts', 'textstyles', 'glyph', 'elements', 'tabler', 'starts', 'resize', 'looks', 'frames', 'unsplash', 'openverse', 'layercrop', 'layeradjust', 'data', 'warp', 'puppet', 'outline', 'builder', 'video', 'clip', 'mix', 'upload', 'phone', 'colors', 'actions', 'assistant', 'shadow', 'menu');
+    return array('core', 'crop', 'adjust', 'layers', 'draw', 'fill', 'text', 'sticker', 'redact', 'area', 'versions', 'artboard', 'texture', 'glass', 'langview', 'export', 'vector', 'svg', 'motion', 'tracks', 'sound', 'keyframes', 'render', 'scenes', 'present', 'access', 'record', 'follow', 'fonts', 'textstyles', 'glyph', 'elements', 'tabler', 'starts', 'resize', 'looks', 'frames', 'unsplash', 'openverse', 'layercrop', 'layeradjust', 'data', 'warp', 'puppet', 'outline', 'builder', 'video', 'clip', 'mix', 'upload', 'phone', 'colors', 'actions', 'assistant', 'shadow', 'style', 'menu');
 }
 
 /**
@@ -209,6 +209,8 @@ function pg_image_editor_config()
         'fontPairs' => pg_image_editor_font_pairs_url(),
         // The Sticker tool's element sets, read when the panel first opens.
         'elements' => pg_image_editor_elements_url(),
+        // The Layouts chip's grids, read when that chip is first picked.
+        'layouts' => pg_image_editor_layouts_url(),
         // The Sticker tool's Tabler Icons, read when that set is first picked.
         'tabler' => pg_image_editor_tabler_url(),
         // The New image dialog's designs, read when its row first opens.
@@ -7584,6 +7586,25 @@ function pg_image_editor_strings_menu()
     );
 }
 
+// -- Copy and paste style, the eyedropper (pg_image_editor_style.js) --
+
+/**
+ * The style keys' menu rows and their note, and the eyedropper's button
+ * and hint.
+ *
+ * @return array key => translated text
+ */
+function pg_image_editor_strings_style()
+{
+    return array(
+        'styleCopy'   => lang('Copy style'),
+        'stylePaste'  => lang('Paste style'),
+        'styleCopied' => lang('Style copied'),
+        'eyedropper'  => lang('Pick a color from the canvas'),
+        'eyedropHint' => lang('Click a color. Esc to leave.'),
+    );
+}
+
 // -- Area selection (pg_image_editor_area.js) --
 
 /**
@@ -9324,7 +9345,7 @@ function pg_image_editor_strings_looks()
  */
 function pg_image_editor_strings_frames()
 {
-    return array(
+    return pg_image_editor_strings_layouts() + array(
         'elementSet_frames' => lang('Picture frames'),
         'frameCircle'       => lang('Circle'),
         'frameRounded'      => lang('Rounded square'),
@@ -9342,6 +9363,40 @@ function pg_image_editor_strings_frames()
         'frameError'        => lang('The picture could not be put in the frame.'),
         'frameFor'          => lang('Pick a picture to fill the frame.'),
     );
+}
+
+// -- Layout grids (pg_image_editor_frames.js, the Layouts chip) --
+
+/**
+ * The layout grids of the frames part: the Layouts chip among the elements,
+ * a grid tile's name, and a laid group's Layout part.
+ *
+ * @return array key => translated text
+ */
+function pg_image_editor_strings_layouts()
+{
+    return array(
+        'elementSet_layouts' => lang('Layouts'),
+        'layoutBento'        => lang('Bento grid'),
+        'layoutCollage'      => lang('Collage'),
+        'layoutHead'         => lang('Layout'),
+        'layoutGap'          => lang('Gap'),
+        'layoutCorners'      => lang('Corners'),
+        'layoutMargin'       => lang('Margin'),
+        'layoutChange'       => lang('Change layout'),
+        'layoutError'        => lang('The layouts could not be loaded.'),
+    );
+}
+
+/**
+ * The layout grids file of the Layouts chip; the address carries the file's
+ * time so a changed file is fetched again.
+ *
+ * @return string address
+ */
+function pg_image_editor_layouts_url()
+{
+    return OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/canvas/layouts.json?v=' . (int) @filemtime(PG_FUNCTIONS_DIR . '/assets/canvas/layouts.json');
 }
 
 // -- From Unsplash (pg_image_editor_unsplash.js) --

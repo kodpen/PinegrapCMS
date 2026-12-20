@@ -27,23 +27,29 @@ if (!defined('PG_DASHBOARD_V2')) {
  * midnight to midnight; days are stepped with strtotime() so a clock change
  * does not shift them.
  *
- * @param int $period   0 today, 1 last 7 days, 2 last 30 days
- * @param int $compare  0 the period before, 1 last year, 2 off (no change figure)
- * @param int $midnight today's midnight
+ * With $now the window compared with stops at the same time of day as the
+ * period has reached: the period runs up to this moment, so a whole last day
+ * there would read every morning as a fall.
+ *
+ * @param int      $period   0 today, 1 last 7 days, 2 last 30 days
+ * @param int      $compare  0 the period before, 1 last year, 2 off (no change figure)
+ * @param int      $midnight today's midnight
+ * @param int|null $now      the current time; null compares whole days
  * @return array name => array(from, to)
  */
-function pg_dashboard_v2_shop_windows($period, $compare, $midnight)
+function pg_dashboard_v2_shop_windows($period, $compare, $midnight, $now = null)
 {
     $days = pg_dashboard_v2_shop_days($period);
     $tomorrow = (int) strtotime('+1 day', $midnight);
     $from = (int) strtotime('-' . ($days - 1) . ' days', $midnight);
 
     $windows = array('now' => array($from, $tomorrow));
+    $end = ($now === null) ? $tomorrow : min($tomorrow, max((int) $midnight, (int) $now));
 
     if ($compare === 1) {
-        $windows['before'] = array((int) strtotime('-1 year', $from), (int) strtotime('-1 year', $tomorrow));
+        $windows['before'] = array((int) strtotime('-1 year', $from), (int) strtotime('-1 year', $end));
     } else {
-        $windows['before'] = array((int) strtotime('-' . $days . ' days', $from), $from);
+        $windows['before'] = array((int) strtotime('-' . $days . ' days', $from), (int) strtotime('-' . $days . ' days', $end));
     }
 
     for ($i = 0; $i < 7; $i++) {
@@ -171,8 +177,9 @@ function pg_dashboard_v2_card_shop($user, $period, $compare, $parts = array())
     require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/widgets.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/widgets/widget_3.php');
 
-    $midnight = (int) strtotime(date('Y-m-d'));
-    $windows = pg_dashboard_v2_shop_windows($period, $compare, $midnight);
+    $time = time();
+    $midnight = (int) strtotime(date('Y-m-d', $time));
+    $windows = pg_dashboard_v2_shop_windows($period, $compare, $midnight, $time);
     $earliest = min(array_map(function ($window) {
         return $window[0];
     }, $windows));

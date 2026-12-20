@@ -29,9 +29,14 @@
     // A touch held this long without moving opens the menu.
     var LONG_PRESS = 550, LONG_SLOP = 10;
 
+    // A Mac's keys: Control and Option in a shortcut's hint (Cmd+Option+C
+    // is the browser's own there).
+    var MAC = (typeof navigator !== 'undefined') && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || '');
+
     // A command: its label's key, what it does (this is the editor; ctx the
-    // place the menu was opened for) and whether it removes something (drawn
-    // in the danger colour). Items with a submenu have no action.
+    // place the menu was opened for), whether it removes something (drawn
+    // in the danger colour) and the letter of its Ctrl+Alt shortcut, shown
+    // at the row's end. Items with a submenu have no action.
     var COMMANDS = {
         cut: ['ctxCut', function () {
             this.clip = this.selected().map(M.clone);
@@ -42,6 +47,9 @@
             this.toSelect();
             this.addLayers(this.clip, 10);
         }],
+        // Their keys are shown at the row's end (pg_image_editor_style.js).
+        copyStyle: ['styleCopy', function () { this.copyStyle(); }, false, 'C'],
+        pasteStyle: ['stylePaste', function () { this.pasteStyle(); }, false, 'V'],
         duplicate: ['duplicate', function () { this.addLayers(this.selected(), 10); }],
         remove: ['delete', function () { this.removeLayers(); }, true],
         group: ['groupLayers', function () { this.groupLayers(); }],
@@ -207,6 +215,11 @@
         s.site = s.imports && this.importApi();
         s.canvas = this.tools.list.indexOf('artboard') >= 0;
 
+        if (picked.length && this.styleState) {
+            s.styleCopy = this.styleState().copy;
+            s.stylePaste = this.styleState().paste;
+        }
+
         return s;
     };
 
@@ -324,6 +337,11 @@
 
             if (it.mode) {
                 b.setAttribute('aria-checked', it.on ? 'true' : 'false');
+            }
+
+            if (c[3]) {
+                b.setAttribute('aria-keyshortcuts', 'Control+Alt+' + c[3]);
+                b.appendChild(el('kbd', { class: 'pgie-ctxkey', 'aria-hidden': 'true', text: (MAC ? '\u2303\u2325' : 'Ctrl+Alt+') + c[3] }));
             }
 
             if (it.off) {

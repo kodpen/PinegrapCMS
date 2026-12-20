@@ -10,7 +10,10 @@ description: The new dashboard's dashboard_layout table (step 11.0.143), the sig
 
 ## What is in the layout and look?
 - Layout: `{"v":1,"preset","cards":[{"id","w":"S|M|L","per":0-2,"cmp":0-2,"badge":0|1}],"top":{since,actions,tiles,status,brief},"actions","tiles","goals","pins","notes"}`, at most 64 KB (`PG_DASHBOARD_V2_MAX_LAYOUT`; a longer save is refused). Look: `{"style","backdrop","dense","calm"}`; a value outside the Appearance choices is left out, so the site's value stands.
-- `pg_dashboard_v2_layout_clean()` drops unknown ids, repeats and keys; bad values take the default. Cards the person may not see stay in the stored list at their old index and are skipped when drawn, so a module switched off and on keeps its cards' places (the lesson of `dashboard.order_widgets`). No layout: the role default, else the first preset (`dashboard-v2-edit-mode.md`).
+- `pg_dashboard_v2_layout_clean()` drops unknown ids, repeats and keys; bad values take the default. Cards the person may not see stay in the stored list at their old index and are skipped when drawn, so a module switched off and on keeps its cards' places (the lesson of `dashboard.order_widgets`).
+- Architect (2026-12-20, agent channel message 4634): shortcuts and tiles keep places alike (#17113). A hidden shortcut is skipped when drawn and not counted in the six (`pg_dashboard_v2_actions_kept()`).
+- A hidden tile is drawn with a filler and keeps its figure while Save sends that filler back; another figure sent there is the person's pick (`pg_dashboard_v2_tiles_kept()`). An unknown key or a repeat leaves.
+- No layout: the role default, else the first preset (`dashboard-v2-edit-mode.md`).
 
 ## Which panel actions? (`includes/panel/dashboard.php`)
 - `dashboard_switch` {on} and `dashboard_layout_save` {layout, look}: exempt from the general gate, token, the caller's own row; the save is refused while the role is locked.
@@ -23,5 +26,5 @@ description: The new dashboard's dashboard_layout table (step 11.0.143), the sig
 - Tile and goal figures: `pg_dashboard_v2_figure($key, $user)`; chips: `pg_dashboard_v2_chip_count($key, $user, $since)` (`figures.php`), each with its gate.
 
 ## What was rejected?
-- Browser storage only: the layout would not follow the person to another device; role defaults and sign-in times impossible.
+- Browser storage only: no other device, no role defaults or sign-in times.
 - Columns on `user`: one per setting, still a schema change.

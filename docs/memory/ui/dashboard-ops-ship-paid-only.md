@@ -20,4 +20,4 @@ description: The Operations Desk's To ship lane leaves out an unpaid bank transf
 - Architect (2026-12-19, agent channel message 4374): the lane reads the one COD rule; nothing is marked on the order, so switching the event changes how waiting orders count.
 - The orders list's To ship pill (`pg_order_list_quick_sql()`) leaves out every order awaiting payment, those included; the unshipped filter behind "All Orders" still lists an unpaid transfer, so that list can hold more than the lane counts.
 
-Related: docs/memory/ui/dashboard-operations-desk-hunt.md, docs/memory/ui/dashboard-v2-shop-cards.md, docs/memory/ui/dashboard-v2-queue-card.md
+Related: docs/memory/ui/dashboard-operations-desk-hunt.md, docs/memory/ui/dashboard-v2-ops-card.md, docs/memory/ui/dashboard-v2-queue-card.md

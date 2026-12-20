@@ -46,3 +46,15 @@ function test_panel_search_orders_score_without_the_hash()
 	pg_assert_contains("escape(pg_list_like_pattern(\$order_query))", $php, 'order number pattern escaped');
 	pg_assert_contains("pg_panel_search_score(\$r['order_number'], \$order_query, \$r['customer'])", $php, 'order scored without the #');
 }
+
+// The database finds "Çerez" for "cerez" (utf8mb4_unicode_ci ignores the
+// marks); the score must read it as the same word, or the exact record
+// sank below every weaker match.
+function test_panel_search_score_ignores_marks()
+{
+	pg_assert_same(100, pg_panel_search_score('Sipariş', 'siparis'), 'ş typed as s');
+	pg_assert_same(60, pg_panel_search_score('Çerez Politikası', 'cerez'), 'ç typed as c');
+	pg_assert_same(30, pg_panel_search_score('Yeni Ürünler', 'urun'), 'ü typed as u');
+	pg_assert_same(100, pg_panel_search_score('Bahce', 'bahçe'), 'mark in the query');
+	pg_assert_same(15, pg_panel_search_score('Ayşe Kaya', 'sube', 'İstanbul şubesi'), 'secondary line too');
+}

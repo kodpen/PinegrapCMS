@@ -14028,6 +14028,73 @@ function pg_order_gift_card_refund_line($order_number, $applied_gift_cards, $owe
         'vars'   => array((string) $order_number, pg_order_log_money($total), implode(', ', $parts))));
 }
 
+// Whether a cancelled order's money went back in full, so Restore refuses it
+// (pg_order_restore_cancelled()). Refunded in full is either of:
+//  - refund_status 'refunded': the cancellation voided the payment (a void
+//    reverses the whole of it), or the operator recorded with "Mark refund as
+//    processed" that what the order owed went back (the dialog names the
+//    payment money and the gift card part), or it was given as store credit;
+//  - nothing is owed any more (pg_order_cancel_refund_owed() 'total' is 0)
+//    and something did go back: refunded_amount above 0 (a refund or a
+//    return's refund before the cancellation), or a gift card part returned
+//    (gift_card_redeemed above gift_card_owed: order_refunds rows of type
+//    return_gift_card).
+// An order whose payment never arrived (bank transfer or pending payment
+// with paid_at 0) and no gift card part, or a free order, owes nothing yet
+// had nothing go back: it is restored, as is one still owing any money.
+// $order is the orders row with gift_card_redeemed
+// (pg_order_gift_card_redeemed_sql()) and gift_card_owed
+// (pg_order_gift_card_owed_sql()); a missing key counts as 0. Pure.
+function pg_order_refunded_in_full(array $order)
+{
+    if ((string) ($order['refund_status'] ?? '') === 'refunded') {
+        return true;
+    }
+
+    $order += array('gift_card_redeemed' => 0, 'gift_card_owed' => 0);
+    $owed = pg_order_cancel_refund_owed($order);
+    if ($owed['total'] > 0) {
+        return false;
+    }
+
+    $refunded = (int) round((float) ($order['refunded_amount'] ?? 0));
+    $gift_card_returned = (int) round((float) $order['gift_card_redeemed']) - (int) round((float) $order['gift_card_owed']);
+
+    return ($refunded > 0) || ($gift_card_returned > 0);
+}
+
+// pg_order_refunded_in_full() for cancelled order $order_id, read from the
+// database; false when the order is not there or not cancelled.
+function pg_order_restore_refused($order_id)
+{
+    $order_id = (int) $order_id;
+    $columns  = array('id', 'total', 'payment_method', 'transaction_id');
+
+    foreach (array('refund_status', 'refunded_amount', 'paid_at') as $column) {
+        if (pg_schema_has('orders', $column)) {
+            $columns[] = $column;
+        }
+    }
+
+    $has_order_refunds = pg_schema_has('order_refunds', 'refund_type');
+    $row = db_item(
+        "SELECT " . implode(', ', $columns) . ",
+            " . pg_order_gift_card_redeemed_sql("'" . $order_id . "'") . " AS gift_card_redeemed,
+            " . pg_order_gift_card_owed_sql("'" . $order_id . "'", $has_order_refunds) . " AS gift_card_owed
+         FROM orders
+         WHERE id = '" . $order_id . "' AND status = 'cancelled'
+         LIMIT 1");
+
+    return is_array($row) && pg_order_refunded_in_full($row);
+}
+
+// What Restore answers on a cancelled order refunded in full, on the order
+// screen, in the API and in the Workspace.
+function pg_order_restore_refunded_message()
+{
+    return lang('The payment of this order was refunded in full, so it cannot be restored. Open a new order to sell it again.');
+}
+
 // Taking a cancelled order back to $status ('complete' or 'exported'): the
 // cancellation's bookkeeping (cancelled_at, cancelled_by, the reason) is
 // cleared, a refund flag that did not end in a refund is dropped, and the gift
@@ -14036,12 +14103,24 @@ function pg_order_gift_card_refund_line($order_number, $applied_gift_cards, $owe
 // write kept the cancellation line and the refund banner on a completed order
 // and left its gift cards expired. Only a cancelled order moves: the status
 // UPDATE carries status = 'cancelled', so of two restores at once one does the
-// work. Returns false when the order was not cancelled (or is not there).
-// The caller records the audit row and announces the status change.
-function pg_order_restore_cancelled($order_id, $status = 'complete')
+// work. Returns false when the order was not cancelled (or is not there), or
+// when its money went back in full (pg_order_restore_refused()): then
+// $refusal is 'refunded' and nothing is written, and the caller answers with
+// pg_order_restore_refunded_message(). The caller records the audit row and
+// announces the status change.
+function pg_order_restore_cancelled($order_id, $status = 'complete', &$refusal = null)
 {
     $order_id = (int) $order_id;
     $status   = ($status === 'exported') ? 'exported' : 'complete';
+    $refusal  = '';
+
+    // A cancelled order whose money went back in full is not completed
+    // again: the stock, tickets, access and commissions would come back while
+    // the payment stays refunded. A new order sells it again.
+    if (pg_order_restore_refused($order_id)) {
+        $refusal = 'refunded';
+        return false;
+    }
 
     // Read before the bookkeeping is cleared: the gift cards step needs the
     // order number and the time of the cancellation.

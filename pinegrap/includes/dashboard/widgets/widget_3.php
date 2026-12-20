@@ -275,31 +275,15 @@ function pg_dashboard_widget_3($request, $user)
 /**
  * The products that sold the most units since a moment, with what they took.
  *
- * Rows with equal quantities come back in no defined order, so the product id
- * breaks the tie; without it the list could reorder itself on every load.
- *
  * @param int $since a timestamp, or 0 for all time
  * @param int $limit
- * @return array[] id, name, image_name, qty, revenue (minor units)
+ * @return array[] id, name, image_name, qty, revenue (base minor units)
  */
 function pg_dashboard_best_sellers($since, $limit)
 {
     $out = array();
 
-    foreach (db_items("SELECT
-            p.id,
-            MAX(COALESCE(NULLIF(p.short_description, ''), p.name)) AS product_name,
-            MAX(p.image_name) AS image_name,
-            SUM(oi.quantity) AS total_qty,
-            SUM(oi.price * oi.quantity) AS total_revenue
-        FROM order_items oi
-        JOIN orders o ON oi.order_id = o.id
-        JOIN products p ON p.id = oi.product_id
-        WHERE o.status IN ('complete', 'exported')
-        " . (((int) $since > 0) ? "AND o.order_date >= " . (int) $since : '') . "
-        GROUP BY p.id
-        ORDER BY total_qty DESC, p.id ASC
-        LIMIT " . (int) $limit) as $row) {
+    foreach (db_items(pg_dashboard_best_sellers_sql($since, $limit, pg_order_base_sql('(oi.price * oi.quantity)', 'o'))) as $row) {
 
         $out[] = array(
             'id'         => (int) $row['id'],
@@ -311,4 +295,36 @@ function pg_dashboard_best_sellers($since, $limit)
     }
 
     return $out;
+}
+
+/**
+ * The best sellers query. Pure.
+ *
+ * order_items.price is in the order's charged currency, so each line is
+ * summed through $line_base, pg_order_base_sql() over the line amount:
+ * base minor units at the order's charged_rate, 0 where the rate is unknown.
+ * Rows with equal quantities come back in no defined order, so the product
+ * id breaks the tie; without it the list could reorder itself on every load.
+ *
+ * @param int    $since      a timestamp, or 0 for all time
+ * @param int    $limit
+ * @param string $line_base  SQL of one line's amount in base minor units
+ * @return string
+ */
+function pg_dashboard_best_sellers_sql($since, $limit, $line_base)
+{
+    return "SELECT
+            p.id,
+            MAX(COALESCE(NULLIF(p.short_description, ''), p.name)) AS product_name,
+            MAX(p.image_name) AS image_name,
+            SUM(oi.quantity) AS total_qty,
+            COALESCE(SUM(" . $line_base . "), 0) AS total_revenue
+        FROM order_items oi
+        JOIN orders o ON oi.order_id = o.id
+        JOIN products p ON p.id = oi.product_id
+        WHERE o.status IN ('complete', 'exported')
+        " . (((int) $since > 0) ? "AND o.order_date >= " . (int) $since : '') . "
+        GROUP BY p.id
+        ORDER BY total_qty DESC, p.id ASC
+        LIMIT " . (int) $limit;
 }

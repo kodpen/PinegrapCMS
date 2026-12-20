@@ -2,7 +2,7 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * Tests for the Zoo block family (assets/js/style_designer_blocks_bikeshop.js):
+ * Tests for the Bike Shop block family (assets/js/style_designer_blocks_bikeshop.js):
  * the core's registration call and helper kit are cut out of
  * style_designer.src.js and run under Node with the family file (skipped on
  * a machine without Node). Every block draws a section with one h2 and no
@@ -68,8 +68,12 @@ function designer_blocks_bikeshop_test_run()
 		. "fam.items.forEach(function (it) {\n"
 		. "  var ct = it.extra.componentType, root = fam.build(ct);\n"
 		. "  var b = { root: [root.type, root.props.tag], attrs: root.props._attrs || [], classes: [], headings: [], texts: [], fx: [], badges: [], current: [], tags: [] };\n"
-		. "  (function walk(n) {\n"
+		. "  b.svgs = []; b.images = 0; b.keys = { th: [], li: [] };\n"
+		. "  (function walk(n, within) {\n"
 		. "    var p = n.props;\n"
+		. "    if (p.contentType === 'svg') b.svgs.push(p.html);\n"
+		. "    if (p.contentType === 'image') b.images++;\n"
+		. "    if (within && /(^| )pg-bike-key( |$)/.test(p.cssClass || '')) b.keys[within].push(p.text);\n"
 		. "    String(p.cssClass || '').split(/\\s+/).forEach(function (c) { if (c) b.classes.push(c); });\n"
 		. "    if (p.text) b.texts.push(p.text);\n"
 		. "    if (p.alt) b.texts.push(p.alt);\n"
@@ -81,8 +85,9 @@ function designer_blocks_bikeshop_test_run()
 		. "    if (/(^| )badge( |$)/.test(p.cssClass || '') && n.children.length) {\n"
 		. "      b.badges.push(n.children.map(function (k) { return k.props.contentType || k.props.tag; }).join('+'));\n"
 		. "    }\n"
-		. "    n.children.forEach(walk);\n"
-		. "  })(root);\n"
+		. "    var inner = (tag === 'th' || tag === 'li') ? tag : within;\n"
+		. "    n.children.forEach(function (k) { walk(k, inner); });\n"
+		. "  })(root, '');\n"
 		. "  report.blocks[ct] = b;\n"
 		. "});\n"
 		. "report.unknown = fam.build('bikeshop-none');\n"
@@ -143,7 +148,7 @@ function test_designer_blocks_bikeshop_blocks_draw_sound_trees()
 	$sizes = $got['blocks']['bikeshop-sizes'];
 	pg_assert_true(in_array('table', $sizes['tags'], true) && in_array('caption', $sizes['tags'], true), 'the size chart is a table with its caption');
 	pg_assert_same(4, count(array_keys($sizes['tags'], 'tr', true)) - 1, 'four sizes below the header row');
-	pg_assert_same(6, count(array_keys($sizes['classes'], 'pg-bike-key', true)), 'the drawing letters key the table heads and the measures');
+	pg_assert_same(8, count(array_keys($sizes['classes'], 'pg-bike-key', true)), 'the drawing letters key the table heads and the measures');
 	pg_assert_true(in_array('167–178 cm', $sizes['texts'], true), 'a rider height range fills both numbers');
 	pg_assert_true(in_array('table-responsive', $sizes['classes'], true), 'the table scrolls sideways on a phone');
 
@@ -154,9 +159,43 @@ function test_designer_blocks_bikeshop_blocks_draw_sound_trees()
 	pg_assert_same(3, count(array_keys($rides['tags'], 'dl', true)), 'a fact list per ride');
 
 	$fit = $got['blocks']['bikeshop-fit'];
-	pg_assert_same(array('fade', 'slide-up'), $fit['fx'], 'the photo fades in and the points rise');
+	pg_assert_same(array('fade', 'slide-up'), $fit['fx'], 'the drawing fades in and the points rise');
 	pg_assert_same(5, count(array_keys($fit['classes'], 'pg-bike-key', true)), 'five numbered contact points');
 	pg_assert_same(4, count(array_keys($fit['tags'], 'dt', true)), 'four readings on the fit sheet');
+}
+
+// The fit and the frame sizes draw their own picture carrying every mark
+// their words send the reader to, never a sample photo that cannot carry
+// them; the size legend explains every key of the table.
+function test_designer_blocks_bikeshop_drawings_carry_their_marks()
+{
+	$got = designer_blocks_bikeshop_test_run();
+	if ($got === null) {
+		pg_assert_true(true, 'Node is not installed: the run is skipped');
+		return;
+	}
+	$marks = array('bikeshop-fit' => array('1', '2', '3', '4', '5'), 'bikeshop-sizes' => array('A', 'B', 'C', 'D'));
+	foreach ($marks as $ctype => $want) {
+		$b = $got['blocks'][$ctype];
+		pg_assert_same(0, $b['images'], $ctype . ': no sample photo beside the marks');
+		pg_assert_same(1, count($b['svgs']), $ctype . ': one drawing');
+		$svg = (string) ($b['svgs'][0] ?? '');
+		$clean = pg_designer_svg_markup($svg);
+		pg_assert_same($svg, $clean, $ctype . ': the drawing passes the cleaner unchanged');
+		pg_assert_same(1, preg_match('~^<svg\b[^>]*role="img"~', $clean), $ctype . ': the drawing is a picture with a name');
+		pg_assert_same(1, preg_match('~<title>[^<]+</title>~', $clean), $ctype . ': its name');
+		pg_assert_contains('stroke="currentColor"', $clean, $ctype . ': lines in the text colour');
+		pg_assert_contains('fill="var(--bs-primary)"', $clean, $ctype . ': marks in the palette colour');
+		pg_assert_same(0, preg_match('~(fill|stroke)="#~', $clean), $ctype . ': no fixed colour');
+		preg_match_all('~<text\b[^>]*>([^<]*)</text>~', $clean, $m);
+		pg_assert_same($want, $m[1], $ctype . ': the drawing carries the marks of the list');
+		pg_assert_same(array(), array_values(preg_grep('~\bphoto\b~i', $b['texts'])), $ctype . ': no text sends the reader to a photo');
+	}
+	$fit = $got['blocks']['bikeshop-fit'];
+	pg_assert_same(array('1', '2', '3', '4', '5'), $fit['keys']['li'], 'the list numbers the five points of the drawing');
+	$sizes = $got['blocks']['bikeshop-sizes'];
+	pg_assert_same(array('A', 'B', 'C', 'D'), $sizes['keys']['th'], 'the table keys its four measures');
+	pg_assert_same($sizes['keys']['th'], $sizes['keys']['li'], 'every key of the table is explained');
 }
 
 // The rules the blocks need are read from the family file by the PHP

@@ -2268,7 +2268,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 9px calc((100% - 220px) / 9);
+  gap: 9px calc((100% - 242px) / 10);
 }
 
 .pgie-colors-row small {
@@ -2793,6 +2793,15 @@
   width: 100%;
   height: 100%;
   overflow: visible;
+}
+
+/* The Layouts chip's grids: three a row, each tile as wide as its grid. */
+.pgie-els.pgie-lays {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.pgie .pgie-lays .pgie-elb {
+  aspect-ratio: 3 / 2;
 }
 
 /* -- Stickers and frames (pg_image_editor_sticker.js) -- */
@@ -5317,7 +5326,7 @@ a.pgie-langthumb:focus-visible {
   }
 
   .pgie-colors-row {
-    gap: 9px calc((100% - 280px) / 9);
+    gap: 9px calc((100% - 308px) / 10);
   }
 
   .pgie-top {
@@ -7649,4 +7658,67 @@ button.pgie-sndfile:hover {
   .pgie-panel.pgie-assist-on {
     max-height: 70%;
   }
+}
+
+/* Copy and paste style: the shortcut at a context menu row's end. */
+.pgie-ctx .pgie-ctxkey {
+  margin-left: auto;
+  padding: 0 0 0 16px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--pgie-muted);
+  font: inherit;
+  font-size: 12px;
+}
+
+/* The eyedropper: the colour control's last dot, and the ring that follows
+   the pointer over the stage with the pixels under it enlarged. */
+.pgie-dot.pgie-eyedrop {
+  display: grid;
+  place-items: center;
+  background: var(--pgie-field);
+  color: var(--pgie-tx);
+}
+
+.pgie-dot.pgie-eyedrop .pgie-ic {
+  width: 14px;
+  height: 14px;
+}
+
+.pgie-stage.pgie-dropping,
+.pgie-stage.pgie-dropping * {
+  cursor: none;
+}
+
+.pgie-dropring {
+  position: absolute;
+  z-index: 30;
+  width: 88px;
+  height: 88px;
+  margin: -44px 0 0 -44px;
+  overflow: hidden;
+  border: 6px solid var(--pgie-surface);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--pgie-tx) 40%, transparent), 0 4px 14px color-mix(in srgb, var(--pgie-tx) 30%, transparent);
+  pointer-events: none;
+}
+
+.pgie-dropring::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 8px;
+  height: 8px;
+  margin: -4px 0 0 -4px;
+  box-shadow: 0 0 0 1px var(--pgie-surface), 0 0 0 2px var(--pgie-tx);
+}
+
+.pgie-droplens {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
 }

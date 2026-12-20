@@ -69,9 +69,11 @@ function pg_dashboard_v2_notfound_rows(array $rows, array $answers, $base, $log_
         $crawlers = (int) $row['crawler_hits'];
         $answer = isset($answers[$path]) ? $answers[$path] : null;
 
+        // An address asked for once reads "1 time".
+        $suffix = array(($hits === 1) ? '' : 's');
         $note = ($crawlers > 0)
-            ? lang(array('string' => '{var:1} times, {var:2} from search engines', 'vars' => array(pg_format_number($hits, 0), pg_format_number($crawlers, 0))))
-            : lang(array('string' => '{var:1} times', 'vars' => array(pg_format_number($hits, 0))));
+            ? lang(array('string' => '{var:1} time{suffix:1}, {var:2} from search engines', 'vars' => array(pg_format_number($hits, 0), pg_format_number($crawlers, 0)), 'suffix' => $suffix))
+            : lang(array('string' => '{var:1} time{suffix:1}', 'vars' => array(pg_format_number($hits, 0)), 'suffix' => $suffix));
 
         $out[] = array(
             'text'     => '/' . $path,

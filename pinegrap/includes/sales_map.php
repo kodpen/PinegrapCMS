@@ -158,6 +158,64 @@ function pg_sales_map_match_region($country, $value)
     return (($key !== '') && (isset($index[$country][$key]))) ? $index[$country][$key] : '';
 }
 
+// A place as typed -> ISO 3166-2 code of its region, or ''. The region's own
+// name and its known spellings win (pg_sales_map_match_region()); otherwise a
+// district of the country's place list (includes/geo/places/<CC>.json) names
+// the one region it belongs to. Cloudflare's CF-IPCity often names the
+// district (Gebze, Bodrum, Alanya), and billing states typed by hand do too.
+//
+// Kept apart from pg_sales_map_match_region() on purpose: shipping, labels and
+// the place list ask that one whether a value IS a province, and a district
+// must stay a "no" there.
+function pg_sales_map_match_place($country, $value)
+{
+    static $districts = array();
+
+    $region = pg_sales_map_match_region($country, $value);
+    $country = strtoupper((string) $country);
+
+    if (($region !== '') || !isset(pg_sales_map_region_maps()[$country])) {
+        return $region;
+    }
+
+    if (!isset($districts[$country])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/places.php');
+        $districts[$country] = pg_sales_map_district_index(pg_places_pack($country));
+    }
+
+    $key = pg_sales_map_normalize($value);
+
+    return (($key !== '') && isset($districts[$country][$key])) ? $districts[$country][$key] : '';
+}
+
+// Folded district name -> region code, out of a place pack (pg_places_parse()).
+// A name listed in more than one region (Gölbaşı, Kemer, Yenişehir, and
+// "Merkez" in every province that has one) belongs to none: guessing would put
+// visits on the wrong province. Pure.
+function pg_sales_map_district_index($pack)
+{
+    $index = array();
+    $shared = array();
+
+    foreach ((array) $pack as $code => $place) {
+        foreach ((array) ($place['districts'] ?? array()) as $name) {
+            $key = pg_sales_map_normalize($name);
+
+            if ($key === '') {
+                continue;
+            }
+
+            if (isset($index[$key]) && ($index[$key] !== $code)) {
+                $shared[$key] = true;
+            }
+
+            $index[$key] = (string) $code;
+        }
+    }
+
+    return array_diff_key($index, $shared);
+}
+
 // One region's own name, out of the table that belongs to its country's map.
 function pg_sales_map_region_name($country, $code)
 {
@@ -509,7 +567,7 @@ function pg_sales_map_state_names()
 function pg_sales_map_label($country, $state)
 {
     $state = trim((string) $state);
-    $region = pg_sales_map_match_region($country, $state);
+    $region = pg_sales_map_match_place($country, $state);
 
     if ($region !== '') {
         return pg_sales_map_region_name($country, $region);
@@ -628,7 +686,7 @@ function pg_sales_map_collect()
 
         // Kept on the row so the loops below do not resolve it again.
         $rows[$index]['pg_country'] = $country;
-        $rows[$index]['pg_region'] = pg_sales_map_match_region($country, $row['billing_state']);
+        $rows[$index]['pg_region'] = pg_sales_map_match_place($country, $row['billing_state']);
 
         if ($country !== '') {
             $by_country[$country] = ($by_country[$country] ?? 0) + (int) $row['all_count'];
@@ -763,7 +821,7 @@ function pg_sales_map_collect()
             }
 
             $country = pg_sales_map_country_code($row['billing_country'], $row['billing_state']);
-            $region = pg_sales_map_match_region($country, $row['billing_state']);
+            $region = pg_sales_map_match_place($country, $row['billing_state']);
             $state = trim((string) $row['billing_state']);
 
             $region_key = (($country === '') ? '?' : $country)

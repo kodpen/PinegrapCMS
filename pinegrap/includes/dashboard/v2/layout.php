@@ -202,9 +202,13 @@ if (!defined('PG_DASHBOARD_V2_MAX_LAYOUT')) {
  * @param string[] $shortcuts shortcut keys the person may use
  * @param string[] $figures   figure keys the person may see
  * @param bool     $shop      the ECOMMERCE switch is on
+ * @param string[] $known_shortcuts every shortcut key there is; a stored one
+ *                 the person may not use now keeps its place (none kept
+ *                 when empty)
+ * @param string[] $known_figures   every figure key there is, the same for tiles
  * @return array|null null when $layout is not a layout at all
  */
-function pg_dashboard_v2_layout_clean($layout, $old, $visible, $shortcuts, $figures, $shop)
+function pg_dashboard_v2_layout_clean($layout, $old, $visible, $shortcuts, $figures, $shop, $known_shortcuts = array(), $known_figures = array())
 {
     if (!is_array($layout) || !isset($layout['cards']) || !is_array($layout['cards'])) {
         return null;
@@ -279,12 +283,164 @@ function pg_dashboard_v2_layout_clean($layout, $old, $visible, $shortcuts, $figu
         'preset'  => (isset($layout['preset']) && in_array($layout['preset'], $presets, true)) ? $layout['preset'] : pg_dashboard_v2_preset_first($shop),
         'cards'   => $list,
         'top'     => $top,
-        'actions' => $keys('actions', $shortcuts, 6),
-        'tiles'   => $keys('tiles', $figures, 4),
+        'actions' => pg_dashboard_v2_actions_kept($keys('actions', $shortcuts, 6), $old['actions'] ?? null, $shortcuts, $known_shortcuts),
+        'tiles'   => pg_dashboard_v2_tiles_kept($keys('tiles', $figures, 4), $old['tiles'] ?? null, $figures, $known_figures),
         'goals'   => (isset($old['goals']) && is_array($old['goals'])) ? $old['goals'] : array(),
         'pins'    => (isset($old['pins']) && is_array($old['pins'])) ? $old['pins'] : array(),
         'notes'   => (isset($old['notes']) && is_string($old['notes'])) ? $old['notes'] : '',
     );
+}
+
+/**
+ * The shortcuts to store: those sent, with the stored ones the person may
+ * not use now (a module switched off, a right taken away) back at their old
+ * places, as stored cards keep theirs; the page draws only those allowed.
+ * A key no longer known at all leaves; repeats leave. Pure.
+ *
+ * @param string[] $sent    the cleaned keys the page sent (6 at most)
+ * @param mixed    $old     the stored keys
+ * @param string[] $allowed keys the person may use
+ * @param string[] $known   every shortcut key there is
+ * @return string[]
+ */
+function pg_dashboard_v2_actions_kept($sent, $old, $allowed, $known)
+{
+    $out = array_values($sent);
+    $old = is_array($old) ? array_values(array_unique(array_filter($old, 'is_string'))) : array();
+
+    foreach ($old as $i => $key) {
+        if (in_array($key, (array) $known, true) && !in_array($key, $allowed, true) && !in_array($key, $out, true)) {
+            array_splice($out, min($i, count($out)), 0, array($key));
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * The tiles to store. A stored tile whose figure the person may not see now
+ * is drawn with a filler (pg_dashboard_v2_tiles_resolve()); while the page
+ * sends that very filler back the person left the tile alone, so the stored
+ * figure keeps its place and returns with its module. Any other figure sent
+ * there is the person's own pick and wins. A figure no longer known leaves.
+ * Pure.
+ *
+ * @param string[] $sent    the cleaned keys the page sent (4 at most)
+ * @param mixed    $old     the stored keys
+ * @param string[] $allowed figures the person may see
+ * @param string[] $known   every figure key there is
+ * @return string[]
+ */
+function pg_dashboard_v2_tiles_kept($sent, $old, $allowed, $known)
+{
+    if (!is_array($old) || empty($known)) {
+        return array_values($sent);
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/figures.php');
+
+    $old = array_values(array_filter($old, 'is_string'));
+    $filler = pg_dashboard_v2_tiles_resolve($old, $allowed);
+    $sent = array_values($sent);
+    $out = array();
+
+    for ($i = 0; $i < min(4, max(count($old), count($sent))); $i++) {
+        $stored = $old[$i] ?? null;
+        $hidden = ($stored !== null) && in_array($stored, $known, true) && !in_array($stored, $allowed, true);
+
+        if ($hidden && (!isset($sent[$i]) || ($sent[$i] === ($filler[$i] ?? null)))) {
+            $key = $stored;
+        } else {
+            $key = $sent[$i] ?? null;
+        }
+
+        if (($key !== null) && !in_array($key, $out, true)) {
+            $out[] = $key;
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * A save of one card's settings (the period pill, Card settings outside edit
+ * mode, Remove from dashboard and its Undo), cleaned for storing. Only that
+ * card's entry is taken from what the page sent: the page may be a tab
+ * opened before another tab saved a new arrangement, and sending its whole
+ * layout would put the old one back. The stored order, the other cards, the
+ * preset, the top section, the shortcuts and the tiles stay as stored (a
+ * shortcut or tile of a module switched off for now included). A card the
+ * page no longer shows leaves; one the stored layout lacks goes before the
+ * next stored card the page shows after it, else last. With no cards list
+ * stored, the page's whole layout is cleaned as a full save. Pure.
+ *
+ * @param mixed    $layout    the decoded layout the page sent
+ * @param mixed    $old       the decoded stored layout, null when none
+ * @param string   $id        the card whose settings changed
+ * @param string[] $visible   ids of the cards the person may see
+ * @param string[] $shortcuts shortcut keys the person may use
+ * @param string[] $figures   figure keys the person may see
+ * @param bool     $shop      the ECOMMERCE switch is on
+ * @return array|null null when $layout is not a layout at all
+ */
+function pg_dashboard_v2_layout_card_save($layout, $old, $id, $visible, $shortcuts, $figures, $shop)
+{
+    if (!is_array($old) || !isset($old['cards']) || !is_array($old['cards'])
+        || !is_array($layout) || !isset($layout['cards']) || !is_array($layout['cards'])) {
+        return pg_dashboard_v2_layout_clean($layout, $old, $visible, $shortcuts, $figures, $shop);
+    }
+
+    $sent = array_values(array_filter($layout['cards'], function ($entry) {
+        return is_array($entry) && isset($entry['id']) && is_string($entry['id']);
+    }));
+    $sent_ids = array_map(function ($entry) {
+        return $entry['id'];
+    }, $sent);
+    $at = array_search($id, $sent_ids, true);
+
+    $cards = array();
+    foreach (array_values($old['cards']) as $entry) {
+        if (!(is_array($entry) && isset($entry['id']) && ($entry['id'] === $id))) {
+            $cards[] = $entry;
+        }
+    }
+
+    if ($at !== false) {
+        $place = count($cards);
+        for ($next = $at + 1; $next < count($sent_ids); $next++) {
+            foreach ($cards as $i => $entry) {
+                if (is_array($entry) && isset($entry['id']) && ($entry['id'] === $sent_ids[$next])) {
+                    $place = $i;
+                    break 2;
+                }
+            }
+        }
+
+        // A card that was stored keeps its place.
+        foreach (array_values($old['cards']) as $i => $entry) {
+            if (is_array($entry) && isset($entry['id']) && ($entry['id'] === $id)) {
+                $place = min($i, count($cards));
+                break;
+            }
+        }
+
+        array_splice($cards, $place, 0, array($sent[$at]));
+    }
+
+    $merged = $old;
+    $merged['cards'] = $cards;
+
+    $clean = pg_dashboard_v2_layout_clean($merged, $old, $visible, $shortcuts, $figures, $shop);
+
+    // The greeting is not what changed: its stored shortcuts and tiles
+    // stay, those of a module switched off for now with them.
+    foreach (array('actions' => 6, 'tiles' => 4) as $name => $most) {
+        if (isset($old[$name]) && is_array($old[$name])) {
+            $clean[$name] = array_slice(array_values(array_unique(array_filter($old[$name], 'is_string'))), 0, $most);
+        }
+    }
+
+    return $clean;
 }
 
 /**
@@ -408,9 +564,21 @@ function pg_dashboard_v2_can_share($role)
 }
 
 /**
- * The default row for a role: its own, else the one for everyone. A locked
- * row wins over an unlocked one, so the lock that pg_dashboard_v2_role_locked()
- * reports is also the layout drawn.
+ * Whether a lock on a role's default binds anyone: Everyone (for managers
+ * and users), Manager and User. Administrators and designers are never
+ * bound (pg_dashboard_v2_locked_for()), so their roles are not offered it.
+ *
+ * @param mixed $role
+ * @return bool
+ */
+function pg_dashboard_v2_share_lockable($role)
+{
+    return pg_dashboard_v2_share_role_valid($role) && !pg_dashboard_v2_can_share((int) $role);
+}
+
+/**
+ * The default row for a role: its own, else the one for everyone
+ * (pg_dashboard_v2_role_default_pick()).
  *
  * @param int $role
  * @return array|null
@@ -418,18 +586,68 @@ function pg_dashboard_v2_can_share($role)
 function pg_dashboard_v2_role_default($role)
 {
     $result = db_q(
-        "SELECT layout, look, locked FROM dashboard_layout
-        WHERE user_id = 0 AND role IN (?, 9)
-        ORDER BY locked DESC, (role = 9) ASC LIMIT 1",
+        "SELECT role, layout, look, locked FROM dashboard_layout WHERE user_id = 0 AND role IN (?, 9)",
         array((string) (int) $role));
 
     if (!$result) {
         return null;
     }
 
-    $row = mysqli_fetch_assoc($result);
+    $rows = array();
+    while ($row = mysqli_fetch_assoc($result)) {
+        $rows[] = $row;
+    }
 
-    return is_array($row) ? $row : null;
+    return pg_dashboard_v2_role_default_pick($rows, $role);
+}
+
+/**
+ * Which of a role's default rows (its own, the one for everyone) is drawn
+ * for it. For a manager or user a locked row wins over an unlocked one, so
+ * the lock that pg_dashboard_v2_role_locked() reports is also the layout
+ * drawn; between rows alike the role's own wins. Administrators and
+ * designers are never bound by a lock (pg_dashboard_v2_locked_for()): the
+ * default made for their own role comes first and is unlocked for them.
+ * Pure.
+ *
+ * @param array $rows role, layout, look, locked
+ * @param int   $role
+ * @return array|null layout, look, locked
+ */
+function pg_dashboard_v2_role_default_pick($rows, $role)
+{
+    $own = null;
+    $everyone = null;
+
+    foreach ((array) $rows as $row) {
+        if (!is_array($row) || !isset($row['role'])) {
+            continue;
+        }
+        if ((int) $row['role'] === 9) {
+            $everyone = $row;
+        } elseif ((int) $row['role'] === (int) $role) {
+            $own = $row;
+        }
+    }
+
+    if (pg_dashboard_v2_can_share((int) $role)) {
+        $pick = ($own !== null) ? $own : $everyone;
+        if ($pick !== null) {
+            $pick['locked'] = 0;
+        }
+    } elseif (($everyone !== null) && !empty($everyone['locked']) && (($own === null) || empty($own['locked']))) {
+        $pick = $everyone;
+    } else {
+        $pick = ($own !== null) ? $own : $everyone;
+    }
+
+    if ($pick === null) {
+        return null;
+    }
+
+    unset($pick['role']);
+
+    return $pick;
 }
 
 /**
@@ -470,12 +688,8 @@ function pg_dashboard_v2_row_effective($own, $default)
  */
 function pg_dashboard_v2_row_for($user)
 {
+    // The lock does not bind those who set it: the pick unlocks it for them.
     $default = pg_dashboard_v2_role_default((int) $user['role']);
-
-    // The lock does not bind those who set it (pg_dashboard_v2_locked_for()).
-    if (is_array($default) && pg_dashboard_v2_can_share((int) $user['role'])) {
-        $default['locked'] = 0;
-    }
 
     return pg_dashboard_v2_row_effective(pg_dashboard_v2_row($user['id']), $default);
 }
@@ -573,7 +787,8 @@ function pg_dashboard_v2_share_states($rows)
     foreach ((array) $rows as $row) {
         $role = isset($row['role']) ? (int) $row['role'] : -1;
         if (isset($states[$role])) {
-            $states[$role] = array('has_default' => true, 'locked' => !empty($row['locked']));
+            // A lock stored for administrators or designers binds nobody.
+            $states[$role] = array('has_default' => true, 'locked' => !empty($row['locked']) && pg_dashboard_v2_share_lockable($role));
         }
     }
 
@@ -645,5 +860,7 @@ function pg_dashboard_v2_share_config($user, $rows = null)
             'locked'  => lang('(locked default)'),
         ),
         'defaults' => pg_dashboard_v2_share_states(($rows === null) ? pg_dashboard_v2_share_rows() : $rows),
+        // The roles whose lock binds anyone; the Lock box rests for the rest.
+        'lockable' => array_values(array_filter(array_keys(pg_dashboard_v2_share_roles()), 'pg_dashboard_v2_share_lockable')),
     );
 }

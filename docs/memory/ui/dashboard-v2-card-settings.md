@@ -12,7 +12,7 @@ description: New dashboard's Card settings open on the card (DG3): a 312 px popo
 - `settingsGroups(item, holder, withWidth, changed)`: edit mode's settings button draws them under the tool row without Width (the tool row has it); the popover with Width and a `changed` that saves.
 
 ## What does a choice do?
-- It changes the entry, then `save(true, null, null, onDone)` sends the layout through `dashboard_layout_save` at once, as the period pill does; the foot then shows "Saved". A failed save shows the toast "The change could not be saved."
+- It changes the entry, then `save(true, null, null, onDone, id)` sends it through `dashboard_layout_save` at once, as the period pill does; only that card changes in the stored layout (`dashboard-v2-edit-mode.md`); the foot then shows "Saved". A failed save shows the toast "The change could not be saved."
 - Period, Compare and a part ask the card again (`pgDash.reload()`); Width sets `data-width` and the grid reflows without edit mode; the badge sets `data-badge`.
 
 ## How do focus and closing work?

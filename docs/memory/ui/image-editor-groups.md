@@ -10,7 +10,7 @@ module: image_editor
 ## Where does a group live?
 - On its layers: `l.grp` lists the groups a layer is in, the outermost first (`['g1', 'g2']`: g2 inside g1); a group's own look sits on its members too (`l.gfx`, `image-editor-groups-look.md`). No group entry elsewhere, so a scene's layers carry their groups and an older document opens unchanged. No schema.
 - Without a look of its own a group draws as its layers do ungrouped, on the stage, in an export and in the server's draw (`pg_image_draw_known()` takes `grp`). Group ids are `g<n>`, unique over every scene (`M.groupNewId()`).
-- Its members lie next to each other in `doc.layers`; `M.groupTidy()` gathers them where the topmost lies and ends a group of fewer than two layers (after a delete, a copy, an ungroup).
+- Its members lie next to each other in `doc.layers`; `M.groupTidy()` gathers them where the topmost lies and ends a group of fewer than two layers (after a delete, a copy, an ungroup). A laid frame's `layout` goes with its group (`image-editor-layouts.md`).
 - Code: the GROUP section of `pg_image_editor_model.js`; the editor side in `pg_image_editor_layers.js`; labels in `pg_image_editor_strings_layers()` (`keyGroup`, `keyUngroup` in access).
 
 ## What do Group and Ungroup do?
