@@ -119,3 +119,52 @@ function test_dashboard_v2_layout_card_save_without_stored_layout()
 	pg_assert_same($whole, pg_dashboard_v2_layout_card_save($sent, array('goals' => array()), 'visitors', array('visitors', 'firewall'), array('forms'), array('visits'), false), 'no cards stored');
 	pg_assert_same(null, pg_dashboard_v2_layout_card_save('x', null, 'visitors', array(), array(), array(), false), 'not a layout');
 }
+
+// The lock never binds administrators and designers, so Share with the
+// team offers it only for Everyone, Manager and User; a lock stored for
+// roles 0-1 before is shown as a plain default.
+function test_dashboard_v2_share_lock_only_where_it_binds()
+{
+	pg_assert_same(array(9, 2, 3), array_values(array_filter(array(9, 0, 1, 2, 3), 'pg_dashboard_v2_share_lockable')), 'lockable roles');
+	pg_assert_same(false, pg_dashboard_v2_share_lockable('x'), 'not a role');
+
+	$states = pg_dashboard_v2_share_states(array(
+		array('role' => '0', 'locked' => '1'),
+		array('role' => '1', 'locked' => '1'),
+		array('role' => '9', 'locked' => '1'),
+	));
+	pg_assert_same(array('has_default' => true, 'locked' => false), $states[0], 'administrator: never shown locked');
+	pg_assert_same(array('has_default' => true, 'locked' => false), $states[1], 'designer: never shown locked');
+	pg_assert_same(array('has_default' => true, 'locked' => true), $states[9], 'everyone: locked');
+
+	$config = pg_dashboard_v2_share_config(array('role' => 0), array());
+	pg_assert_same(array(9, 2, 3), $config['lockable'], 'the script is told where the lock binds');
+}
+
+// An administrator or designer is not bound by a locked Everyone default,
+// so the default made for their own role is the one drawn for them; for a
+// manager or user the locked one still wins.
+function test_dashboard_v2_role_default_pick()
+{
+	$rows = array(
+		array('role' => '9', 'layout' => 'everyone', 'look' => '', 'locked' => '1'),
+		array('role' => '0', 'layout' => 'admins', 'look' => '', 'locked' => '0'),
+	);
+	pg_assert_same('admins', pg_dashboard_v2_role_default_pick($rows, 0)['layout'], 'administrator: own role first');
+	pg_assert_same(0, (int) pg_dashboard_v2_role_default_pick($rows, 0)['locked'], 'not locked for them');
+
+	$rows = array(
+		array('role' => '9', 'layout' => 'everyone', 'look' => '', 'locked' => '1'),
+		array('role' => '3', 'layout' => 'users', 'look' => '', 'locked' => '0'),
+	);
+	pg_assert_same('everyone', pg_dashboard_v2_role_default_pick($rows, 3)['layout'], 'user: the locked one wins');
+
+	$rows = array(
+		array('role' => '9', 'layout' => 'everyone', 'look' => '', 'locked' => '0'),
+		array('role' => '3', 'layout' => 'users', 'look' => '', 'locked' => '0'),
+	);
+	pg_assert_same('users', pg_dashboard_v2_role_default_pick($rows, 3)['layout'], 'unlocked: the role\'s own first');
+	pg_assert_same('everyone', pg_dashboard_v2_role_default_pick(array($rows[0]), 1)['layout'], 'only everyone');
+	pg_assert_same(0, (int) pg_dashboard_v2_role_default_pick(array(array('role' => '9', 'layout' => 'e', 'look' => '', 'locked' => '1')), 1)['locked'], 'designer: everyone row unlocked for them');
+	pg_assert_same(null, pg_dashboard_v2_role_default_pick(array(), 2), 'none');
+}

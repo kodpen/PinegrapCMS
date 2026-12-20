@@ -489,6 +489,19 @@ function pg_dashboard_v2_can_share($role)
 }
 
 /**
+ * Whether a lock on a role's default binds anyone: Everyone (for managers
+ * and users), Manager and User. Administrators and designers are never
+ * bound (pg_dashboard_v2_locked_for()), so their roles are not offered it.
+ *
+ * @param mixed $role
+ * @return bool
+ */
+function pg_dashboard_v2_share_lockable($role)
+{
+    return pg_dashboard_v2_share_role_valid($role) && !pg_dashboard_v2_can_share((int) $role);
+}
+
+/**
  * The default row for a role: its own, else the one for everyone. A locked
  * row wins over an unlocked one, so the lock that pg_dashboard_v2_role_locked()
  * reports is also the layout drawn.
@@ -654,7 +667,8 @@ function pg_dashboard_v2_share_states($rows)
     foreach ((array) $rows as $row) {
         $role = isset($row['role']) ? (int) $row['role'] : -1;
         if (isset($states[$role])) {
-            $states[$role] = array('has_default' => true, 'locked' => !empty($row['locked']));
+            // A lock stored for administrators or designers binds nobody.
+            $states[$role] = array('has_default' => true, 'locked' => !empty($row['locked']) && pg_dashboard_v2_share_lockable($role));
         }
     }
 
@@ -726,5 +740,7 @@ function pg_dashboard_v2_share_config($user, $rows = null)
             'locked'  => lang('(locked default)'),
         ),
         'defaults' => pg_dashboard_v2_share_states(($rows === null) ? pg_dashboard_v2_share_rows() : $rows),
+        // The roles whose lock binds anyone; the Lock box rests for the rest.
+        'lockable' => array_values(array_filter(array_keys(pg_dashboard_v2_share_roles()), 'pg_dashboard_v2_share_lockable')),
     );
 }

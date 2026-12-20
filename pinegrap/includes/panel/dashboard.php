@@ -485,7 +485,8 @@ function pg_panel_dashboard_role_default($request, $action)
 
     $json = json_encode($layout, JSON_UNESCAPED_UNICODE);
     $look = isset($request['look']) ? json_encode(pg_dashboard_v2_look_clean($request['look'])) : '';
-    $locked = !empty($request['locked']);
+    // A lock on administrators or designers would bind nobody.
+    $locked = !empty($request['locked']) && pg_dashboard_v2_share_lockable((int) $role);
 
     if (($json === false) || (strlen($json) > PG_DASHBOARD_V2_MAX_LAYOUT) || !pg_dashboard_v2_role_default_write((int) $role, $json, (string) $look, $locked, $user['id'])) {
         $refused(lang('The change could not be saved.'));

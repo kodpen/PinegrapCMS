@@ -746,14 +746,22 @@
                 var mark = known.has_default ? (known.locked ? marks.locked : marks["default"]) : "";
                 select.options[index].textContent = mark ? pair[1] + " " + mark : pair[1];
             });
-            lock.checked = state(select.value).locked;
+            lockFor();
+        }
+
+        // The lock binds nobody in the Administrator and Designer roles, so
+        // the box rests unticked for them.
+        function lockFor() {
+            var lockable = (share.lockable || []).indexOf(parseInt(select.value, 10)) !== -1;
+            lock.disabled = !lockable;
+            lock.checked = lockable && state(select.value).locked;
         }
         refresh();
 
         // A new choice hides the last confirmation, which named another one.
         select.addEventListener("change", function () {
             done.hidden = true;
-            lock.checked = state(select.value).locked;
+            lockFor();
         });
         lock.addEventListener("change", function () {
             done.hidden = true;
