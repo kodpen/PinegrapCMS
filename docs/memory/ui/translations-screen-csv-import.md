@@ -10,5 +10,12 @@ A row whose cleaned translation is the stored text, byte for byte (`pg_tr_csv_im
 ## Why are untouched rows left alone?
 Export CSV lists every text with its translation, so a file sent back after a few fixes carries every other row untouched. Before, the import wrote them all: by default every unread machine translation became reviewed (the Machine filter emptied), with the box ticked every reviewed one went back to machine, and all were relabelled as imported. "Approve all" is the way to mark many reviewed. (PR #10372)
 
+## Which files does Import CSV read?
+- `pg_tr_csv_import_open()` steps over the byte order mark, reads a file whose first line break is a lone CR as lines, reads a line that is not UTF-8 as Windows-1254 (`pg_csv_utf8_handle()`, Excel's Turkish "CSV (Comma delimited)") and takes the separator of the header line with `pg_csv_read_separator()`: semicolon, comma or tab. Rows are read with the backslash escape (`core/csv-escape-argument.md`).
+- Before #17064 a Windows-1254 file wrote every Turkish translation cut at its first letter outside ASCII, as reviewed, and a tab or CR file was refused as having no hash column.
+
+## How does the export write a cell?
+- `pg_tr_csv_build()`: a byte order mark, then semicolon lines from `pg_sheet_import_csv_line()`, every cell quoted. Written by `fputcsv()` until #17064, a text ending in a backslash (`C:\`) ran into the next cell and row on import, and that row's translation was lost.
+
 ## What does the notice count?
 "CSV import: n translation(s) written, n unchanged, n empty row(s) skipped, n row(s) whose text has since changed, n row(s) rejected." (`translations_action.php`); the refused rows are listed under it (`content-translation-result-check.md`).
