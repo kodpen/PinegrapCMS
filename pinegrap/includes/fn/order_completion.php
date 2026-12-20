@@ -560,7 +560,15 @@ function pg_order_complete_from_payment($order_id, $status, array $paid = array(
         return array('status' => 'refused', 'reason' => pg_log_lang(array('string' => 'the order\'s items changed after the visitor was sent to pay')));
     }
 
-    $settings = pg_order_payment_page_settings(pg_order_checkout_page_row($page_column ? $order['checkout_page_id'] : 0));
+    $now = time();
+    $legal = pg_order_legal_acceptance_read($legal_column ? $order['legal_acceptance'] : null, (string) $order['ip_text'], $now, pg_tr_served_languages());
+
+    // Read in the language the visitor checked out in: the subject of a
+    // store without a checkout page is lang() text, and the receipt is
+    // mailed in that language (pg_order_complete_customer_language()).
+    $settings = pg_tr_in_language($legal['language'], function () use ($page_column, $order) {
+        return pg_order_payment_page_settings(pg_order_checkout_page_row($page_column ? $order['checkout_page_id'] : 0));
+    });
 
     // The checkout page's auto-registration switch holds whichever request
     // completes the order: a guest's order goes to the account with the
@@ -616,9 +624,6 @@ function pg_order_complete_from_payment($order_id, $status, array $paid = array(
             WHERE id = ? AND order_id = ? AND shipping_cost = ?",
             array((string) $shipping_step['to'], (string) $shipping_step['id'], (string) $order_id, (string) $shipping_step['from'])) or output_error('Query failed.');
     }
-
-    $now = time();
-    $legal = pg_order_legal_acceptance_read($legal_column ? $order['legal_acceptance'] : null, (string) $order['ip_text'], $now, pg_tr_served_languages());
 
     $order_number = pg_order_complete(
         $order_id,
@@ -914,6 +919,26 @@ function pg_order_complete_keeps_legal_documents(array $context)
 }
 
 /**
+ * The language a completion mails its customer in: the one the visitor
+ * checked out in, which a payment service's message carries in its legal
+ * acceptance (pg_order_legal_acceptance_read()); '' keeps the request's own
+ * language, as the visitor's own request has it. Pure.
+ *
+ * @param array $context pg_order_complete()'s context
+ * @return string a language code, '' for the request's own
+ */
+function pg_order_complete_customer_language(array $context)
+{
+    $legal = $context['legal_acceptance'] ?? null;
+
+    if (!is_array($legal) || !isset($legal['language']) || !is_string($legal['language'])) {
+        return '';
+    }
+
+    return $legal['language'];
+}
+
+/**
  * Completes an incomplete order: writes the settled values and the status,
  * takes off the lines saved for later, gives the order its number, keeps the
  * legal documents the customer accepted, queues order.created and the
@@ -1127,8 +1152,15 @@ function pg_order_complete($order_id, array $values, array $documents = array(),
         pg_referral_order_completed($order_id, $values['affiliate_code']);
     }
 
-    // The receipt, when the checkout page sends one.
-    pg_order_complete_receipt($order_id, $order_number, $context['receipt'], $billing_email_address, is_array($context['new_account']) ? $context['new_account'] : array());
+    // The receipt, when the checkout page sends one, in the language the
+    // visitor checked out in: a payment service's message has no page
+    // language and mailed it in the site's own. The visitor's own request
+    // keeps its language.
+    $customer_language = pg_order_complete_customer_language($context);
+
+    pg_tr_in_language($customer_language, function () use ($order_id, $order_number, $context, $billing_email_address) {
+        pg_order_complete_receipt($order_id, $order_number, $context['receipt'], $billing_email_address, is_array($context['new_account']) ? $context['new_account'] : array());
+    });
 
     // Each recipient's ship and delivery dates, and the address book of an
     // account auto-registration created or found.
@@ -1179,10 +1211,18 @@ function pg_order_complete($order_id, array $values, array $documents = array(),
     // Which touch of the left cart brought it back, if any.
     pg_cart_recovery_completed($order_id, $cart_started_at, $values['total']);
 
+    // A market order's figures are in the currency it was charged in: the
+    // log line and the notification name that currency, the visit counts
+    // the total in base like every other visit.
+    $charged = pg_order_charged_ready()
+        ? db_item("SELECT charged_currency, charged_rate FROM orders WHERE id = '" . (int) $order_id . "'")
+        : null;
+    $charged = is_array($charged) ? $charged : array();
+
     // The visit that placed the order, when visitor tracking keeps one.
     pg_order_complete_visitor(
         $context['visitor_id'],
-        $values['total'],
+        pg_order_base_amount((int) round((float) $values['total']), $charged),
         array('city' => $order['billing_city'], 'state' => $order['billing_state'], 'zip_code' => $order['billing_zip_code'], 'country' => $order['billing_country']));
 
     // The purchase for the ad services the shop connected: only queued, the
@@ -1209,7 +1249,8 @@ function pg_order_complete($order_id, array $values, array $documents = array(),
         $order_id,
         $order_number,
         $values['total'],
-        array('first_name' => $order['billing_first_name'], 'last_name' => $order['billing_last_name'], 'email_address' => $billing_email_address));
+        array('first_name' => $order['billing_first_name'], 'last_name' => $order['billing_last_name'], 'email_address' => $billing_email_address),
+        ($charged !== array()) ? pg_order_money_symbol($charged) : null);
 
     return $order_number;
 }
@@ -4223,6 +4264,23 @@ function pg_order_membership_renewal_until($member_id, $end, $days, $quantity, $
 }
 
 /**
+ * Whether an order's reward points took the balance to the program's goal:
+ * the balance its own add left reaches the goal and the balance before it
+ * did not. Pure.
+ *
+ * @param int $new_points the balance after this order's add
+ * @param int $added      the points this order added
+ * @param int $goal       ECOMMERCE_REWARD_PROGRAM_POINTS
+ * @return bool
+ */
+function pg_order_reward_goal_crossed($new_points, $added, $goal)
+{
+    $new_points = (int) $new_points;
+
+    return ($new_points >= (int) $goal) && (($new_points - (int) $added) < (int) $goal);
+}
+
+/**
  * Adds the order's reward points to its user and, when this order reaches
  * the program's goal for the first time, grants or extends the membership
  * (the order number becomes a member id the contact lacks) and e-mails the
@@ -4242,21 +4300,23 @@ function pg_order_complete_rewards($user_id, $contact_id, $reward_points, $order
         return false;
     }
 
-    $result = db_q("SELECT user_reward_points FROM user WHERE user_id = ?", array((string) $user_id)) or output_error('Query failed.');
-    $row = mysqli_fetch_assoc($result);
-    $old_reward_points = $row['user_reward_points'];
+    // Added in place, so a conversion to store credit running at the same
+    // moment is not overwritten. LAST_INSERT_ID() hands this request the
+    // balance its own add left: two orders of one account completing at
+    // once each see their own, so only one of them reaches the goal. A
+    // balance read before the add let both see the same old balance, and
+    // both granted the membership and mailed the reward page.
+    db_q("UPDATE user SET user_reward_points = LAST_INSERT_ID(user_reward_points + ?) WHERE user_id = ?", array((int) $reward_points, (string) $user_id)) or output_error('Query failed.');
 
-    $new_reward_points = $old_reward_points + $reward_points;
+    // The account is gone: no balance, no goal.
+    if (mysqli_affected_rows(db::$con) !== 1) {
+        return false;
+    }
 
-    // Added in place: a conversion to store credit running at the same
-    // moment must not be overwritten by the balance read above.
-    db_q("UPDATE user SET user_reward_points = user_reward_points + ? WHERE user_id = ?", array((int) $reward_points, (string) $user_id)) or output_error('Query failed.');
+    $new_reward_points = (int) db_value("SELECT LAST_INSERT_ID()");
 
     // Only the order that reaches the goal completes its actions.
-    if (
-        ($new_reward_points < ECOMMERCE_REWARD_PROGRAM_POINTS)
-        || ($old_reward_points >= ECOMMERCE_REWARD_PROGRAM_POINTS)
-    ) {
+    if (!pg_order_reward_goal_crossed($new_reward_points, $reward_points, ECOMMERCE_REWARD_PROGRAM_POINTS)) {
         return false;
     }
 
@@ -4406,29 +4466,55 @@ function pg_order_complete_visitor($visitor_id, $total, array $billing)
 }
 
 /**
+ * An order's amount as plain money text in the currency it is kept in: the
+ * order's symbol and suffix (pg_order_money_symbol()), the base symbol when
+ * none is given. The symbol is a character, never an HTML entity, which the
+ * Site Log would escape and show as it is. Pure but for the number format.
+ *
+ * @param int|float  $amount      minor units of the order's currency
+ * @param array|null $money       symbol and suffix (the suffix HTML-escaped
+ *                                as pg_order_money_symbol() gives it); null
+ *                                for the base currency
+ * @param string     $base_symbol BASE_CURRENCY_SYMBOL
+ * @return string
+ */
+function pg_order_complete_money_text($amount, $money, $base_symbol)
+{
+    $symbol = isset($money['symbol']) ? (string) $money['symbol'] : (string) $base_symbol;
+    $suffix = isset($money['suffix']) ? html_entity_decode((string) $money['suffix'], ENT_QUOTES | ENT_HTML5, 'UTF-8') : '';
+
+    return pg_money_text(((int) round((float) $amount)) / 100, html_entity_decode($symbol, ENT_QUOTES | ENT_HTML5, 'UTF-8'), $suffix);
+}
+
+/**
  * The activity log line and the panel's new_order notification of a
  * completed order.
  *
- * @param int    $order_id
- * @param string $order_number
- * @param int    $total      minor units
- * @param array  $billing    first_name, last_name, email_address
+ * @param int        $order_id
+ * @param string     $order_number
+ * @param int        $total      minor units of the order's currency
+ * @param array      $billing    first_name, last_name, email_address
+ * @param array|null $money      the order's symbol and suffix
+ *                               (pg_order_money_symbol()); null for the
+ *                               base currency
  * @return void
  */
-function pg_order_complete_announce($order_id, $order_number, $total, array $billing)
+function pg_order_complete_announce($order_id, $order_number, $total, array $billing, $money = null)
 {
     $customer = $billing['first_name'] . ' ' . $billing['last_name'] . ', ' . $billing['email_address'];
 
-    // Plain money text: prepare_amount() carries the symbol as an HTML entity,
-    // which the Site Log escapes and shows as it is.
-    log_activity(pg_log_lang(array('string' => 'Order was completed')) . ' (' . $order_number . ', ' . pg_order_log_money($total) . ', ' . $customer . ').');
+    // A market order's total in its own currency: the base symbol put the
+    // euros of a euro order down as lira.
+    $total_text = pg_order_complete_money_text($total, $money, defined('BASE_CURRENCY_SYMBOL') ? BASE_CURRENCY_SYMBOL : '');
+
+    log_activity(pg_log_lang(array('string' => 'Order was completed')) . ' (' . $order_number . ', ' . $total_text . ', ' . $customer . ').');
 
     create_notification(array(
         'action' => 'new_order',
         'type' => 'success',
         'title' => $order_number,
         'order_id' => $order_id,
-        'order_total' => prepare_amount($total / 100),
+        'order_total' => $total_text,
         'user' => ' ' . $customer . ' '));
 }
 
