@@ -3325,6 +3325,7 @@
     "of which {var:1} estimated at today's average cost": "{var:1} tutarı bugünkü ortalama maliyetle tahmin edildi",
     "of {var:1}": "/ {var:1}",
     "off": "kapalı",
+    "off everything": "her şeyde indirim",
     "off the order, by tier: {var:1}": "siparişe kademeli indirim: {var:1}",
     "off-topic, advertising, spam, self-promotion": "konu dışı, reklam, spam, kendini tanıtma",
     "off: the offer applies by itself once the conditions are met": "kapalı: koşullar sağlanınca kendiliğinden uygulanır",

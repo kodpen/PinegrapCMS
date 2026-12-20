@@ -8,6 +8,7 @@ module: image_editor
 - The New image dialog's first row is the button "Start from a design" (not on a caller's mini bar). Opened, it shows the purpose chips All, Post, Story, Banner, Announcement, Sale, Event, Quote, Invitation (one row that scrolls) and tiles, three a row, two under 600 px: "Blank" first, then each design drawn small by the canvas's own layer drawing, its name and size under it.
 - Picking a design hides the sizes, the custom size and the backgrounds; Create opens the design as the new canvas. Blank, or closing the row, brings back the blank board; so does a purpose chip that hides the picked design (`M.startPickAfter()`, since the 2026-11-29 hunt: before, Create opened a design no tile showed). A chip with no design yet says "No design for this purpose yet."; an unreadable index says "The designs could not be loaded.".
 - A design's texts are ordinary text layers in the panel's language (`lang()` words, `pg_image_editor_strings_starts()`); a translation wider than its room is made smaller (`M.startTextFit()`, never under 8 px), then placed at its anchor (`M.startTextPlace()`: x by the align, y the top).
+- Create puts the design's ground gradient and texture on the board (`closeNewImage()`; the texture since ML18, #17151).
 - A design opened counts as a change (the opening document is its empty board), so a save over an address keeps it.
 
 ## What is the "Your picture" box?
@@ -21,6 +22,6 @@ module: image_editor
 - Core hook (artboard part): `Editor.newImageHeads`, rows above the sizes, each `fn(api)` with `api.close()` and `api.choose(make)`; `make()` gives `{ artboard, layers }` and `closeNewImage()` opens it. Rows under the sizes stay `Editor.newImageRows` (`image-editor-design-chooser.md`).
 - The designs' files, checks and the set shipped: `image-editor-starts-designs.md`.
 - Model section `STARTS`; rules under "Start from a design" in `pg_image_editor.src.css`.
-- Tests: `tests/image_editor_starts_test.php` (model, the shipped thirty against labels, fonts and sizes, a box filled on an editor). Every shipped design is opened on an editor, its document kept by `pg_image_editor_canvas_doc_json()` as a canvas save in Files keeps it and opened again by `M.canvasOpenDoc()`. The dialog and a fill from Files were not run in a browser.
+- Tests: `tests/image_editor_starts_test.php` (model, the shipped designs against labels, fonts and sizes, a box filled on an editor). Every shipped design is opened on an editor, its document kept by `pg_image_editor_canvas_doc_json()` as a canvas save in Files keeps it and opened again by `M.canvasOpenDoc()`. The dialog and a fill from Files were not run in a browser.
 
 Related: docs/memory/ui/image-editor-starts-designs.md

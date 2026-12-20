@@ -29,6 +29,13 @@
   {"id": "quote-story", "purpose": "quote", "label": "startDesignQuoteStory"},
   {"id": "invite-square", "purpose": "invitation", "label": "startDesignInviteBirthday"},
   {"id": "invite-story", "purpose": "invitation", "label": "startDesignInviteDate"},
-  {"id": "invite-share", "purpose": "invitation", "label": "startDesignInviteOpening"}
+  {"id": "invite-share", "purpose": "invitation", "label": "startDesignInviteOpening"},
+  {"id": "post-grain-poster", "purpose": "post", "label": "startDesignGrainPoster"},
+  {"id": "post-bento", "purpose": "post", "label": "startDesignBento"},
+  {"id": "quote-duotone", "purpose": "quote", "label": "startDesignDuoQuote"},
+  {"id": "announce-big-type", "purpose": "announcement", "label": "startDesignBigType"},
+  {"id": "sale-curved-badge", "purpose": "sale", "label": "startDesignBadge"},
+  {"id": "event-glass", "purpose": "event", "label": "startDesignGlass"},
+  {"id": "story-blobs", "purpose": "story", "label": "startDesignBlobs"}
  ]
 }

@@ -1,0 +1,18 @@
+{
+ "id": "story-blobs",
+ "width": 1080,
+ "height": 1920,
+ "background": "#845ef7",
+ "grad": {"kind": "blobs", "seed": 7, "colors": ["#845ef7", "#ff8787", "#ffd43b", "#4dabf7"], "soft": 75},
+ "texture": {"kind": "grain", "amount": 30, "size": 2, "seed": 2},
+ "layers": [
+  {"type": "ellipse", "x": 620, "y": 180, "w": 300, "h": 300, "color": "#ffffff", "blend": "overlay", "opacity": 0.8},
+  {"type": "ellipse", "x": 120, "y": 1380, "w": 220, "h": 220, "color": "#ffffff", "blend": "soft-light", "site": 2},
+  {"type": "text", "text": "startBlobsSmall", "font": "g:Space Grotesk", "size": 40, "weight": 700, "color": "#ffffff", "align": "center", "x": 540, "y": 620, "maxW": 920, "spacing": 0.2},
+  {"type": "text", "text": "startBlobsHead1", "font": "g:Syne", "size": 150, "weight": 800, "color": "#ffffff", "align": "center", "x": 540, "y": 700, "maxW": 960, "lineHeight": 1, "echo": {"count": 3, "dx": 0.04, "dy": 0.04}},
+  {"type": "text", "text": "startBlobsHead2", "font": "g:Syne", "size": 150, "weight": 800, "color": "#ffffff", "align": "center", "x": 540, "y": 870, "maxW": 960, "lineHeight": 1, "echo": {"count": 3, "dx": 0.04, "dy": 0.04}},
+  {"type": "text", "text": "startBlobsLine", "font": "g:Inter", "size": 44, "weight": 500, "color": "#ffffff", "align": "center", "x": 540, "y": 1080, "maxW": 880, "shadow": {"color": "rgba(0,0,0,0.25)", "blur": 0.3, "dx": 0, "dy": 0.05}},
+  {"type": "rect", "x": 290, "y": 1620, "w": 500, "h": 120, "color": "#ffffff", "radius": 60},
+  {"type": "text", "text": "startStorySwipe", "font": "g:Space Grotesk", "size": 44, "weight": 700, "color": "#212529", "align": "center", "x": 540, "y": 1653, "maxW": 460}
+ ]
+}
