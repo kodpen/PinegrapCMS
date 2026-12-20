@@ -1,0 +1,16 @@
+{
+ "id": "event-glass",
+ "width": 1080,
+ "height": 1920,
+ "background": "#495057",
+ "layers": [
+  {"type": "slot", "x": 0, "y": 0, "w": 1080, "h": 1920},
+  {"type": "rect", "x": 90, "y": 1130, "w": 900, "h": 640, "color": "#ffffff", "radius": 48, "fill": "glass", "glass": {"blur": 24, "tint": {"color": "#ffffff", "amount": 45}, "edge": true}, "shadow": {"color": "rgba(0,0,0,0.25)", "blur": 50, "dx": 0, "dy": 20}},
+  {"type": "text", "text": "startGlassSmall", "font": "g:Space Grotesk", "size": 36, "weight": 700, "color": "#343a40", "align": "left", "x": 160, "y": 1200, "maxW": 760, "spacing": 0.15},
+  {"type": "text", "text": "startGlassHead", "font": "g:Fraunces", "size": 120, "weight": 700, "color": "#212529", "align": "left", "x": 160, "y": 1270, "maxW": 760, "lineHeight": 1},
+  {"type": "text", "text": "startGlassWhen", "font": "g:Inter", "size": 42, "weight": 600, "color": "#212529", "align": "left", "x": 160, "y": 1450, "maxW": 760},
+  {"type": "text", "text": "startGlassWhere", "font": "g:Inter", "size": 38, "weight": 400, "color": "#343a40", "align": "left", "x": 160, "y": 1520, "maxW": 760},
+  {"type": "rect", "x": 160, "y": 1630, "w": 380, "h": 90, "color": "#212529", "radius": 45},
+  {"type": "text", "text": "startEventBook", "font": "g:Space Grotesk", "size": 34, "weight": 700, "color": "#ffffff", "align": "center", "x": 350, "y": 1655, "maxW": 340}
+ ]
+}

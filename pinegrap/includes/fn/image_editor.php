@@ -9268,6 +9268,53 @@ function pg_image_editor_strings_starts()
         'startInviteOpenHead'     => lang('Our grand opening'),
         'startInviteOpenWhen'     => lang('Friday evening at seven'),
         'startInviteOpenNote'     => lang('Drinks and music'),
+    ) + pg_image_editor_strings_starts_modern();
+}
+
+/**
+ * The words of the designs drawn with the canvas's modern looks (grainy
+ * gradients, bento boards, duotone, big type, curved text, glass, colour
+ * blobs): their names and their texts.
+ *
+ * @return array key => translated text
+ */
+function pg_image_editor_strings_starts_modern()
+{
+    return array(
+        'startDesignGrainPoster' => lang('Grainy gradient poster'),
+        'startDesignBento'       => lang('Bento product board'),
+        'startDesignDuoQuote'    => lang('Duotone quote'),
+        'startDesignBigType'     => lang('Big type announcement'),
+        'startDesignBadge'       => lang('Curved sale badge'),
+        'startDesignGlass'       => lang('Glass card over a photo'),
+        'startDesignBlobs'       => lang('Colour blobs story'),
+        'startGrainPosterSmall'  => lang('Every Friday'),
+        'startGrainPosterHead1'  => lang('Summer'),
+        'startGrainPosterHead2'  => lang('sessions'),
+        'startGrainPosterLine'   => lang('Live music from eight until late'),
+        'startBentoSmall'        => lang('New in'),
+        'startBentoHead1'        => lang('The everyday'),
+        'startBentoHead2'        => lang('bag'),
+        'startBentoLine'         => lang('Soft leather, made to last'),
+        'startBentoPrice'        => lang('See the colours'),
+        'startDuoQuoteLine1'     => lang('Keep going,'),
+        'startDuoQuoteLine2'     => lang('you are closer than you think.'),
+        'startBigTypeHead1'      => lang('Something'),
+        'startBigTypeHead2'      => lang('new is'),
+        'startBigTypeHead3'      => lang('coming'),
+        'startBigTypeLine'       => lang('A new look, a new place, the same team'),
+        'startBigTypeWhen'       => lang('From the first of June'),
+        'startBadgeArc'          => lang('Limited time only'),
+        'startBadgeBig'          => lang('30%'),
+        'startBadgeOff'          => lang('off everything'),
+        'startGlassSmall'        => lang('Join us for a'),
+        'startGlassHead'         => lang('Photo walk'),
+        'startGlassWhen'         => lang('Sunday, nine in the morning'),
+        'startGlassWhere'        => lang('We meet at the park gate'),
+        'startBlobsSmall'        => lang('New this week'),
+        'startBlobsHead1'        => lang('Hello,'),
+        'startBlobsHead2'        => lang('weekend'),
+        'startBlobsLine'         => lang('Slow mornings and fresh ideas'),
     );
 }
 

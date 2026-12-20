@@ -1669,6 +1669,7 @@
     "yes": "evet",
     "yesterday": "dün",
     "yesterday {var:1}": "dün {var:1}",
+    "you are closer than you think.": "sandığından daha yakınsın.",
     "you owe": "siz borçlusunuz",
     "your deployment name": "dağıtımınızın adı",
     "your own address is banned": "kendi adresiniz yasaklı",

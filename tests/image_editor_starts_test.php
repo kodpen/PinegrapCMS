@@ -149,7 +149,7 @@ function test_image_editor_starts_layers()
 	pg_assert_same(array('sx' => 25, 'sy' => 0, 'sw' => 50, 'sh' => 100, 'w' => 50, 'h' => 100), $r['cover'][2], 'never more pixels than the picture has');
 }
 
-// The shipped designs: thirty, each in the index, passing the check with
+// The shipped designs: thirty-seven, each in the index, passing the check with
 // its fonts in the catalogue, every text and name a label, the size a preset
 // of the dialog; every purpose has three or more, in sizes that fit it, and
 // every size is used.
@@ -168,8 +168,8 @@ function test_image_editor_starts_shipped()
 	}
 
 	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
-	pg_assert_same(30, $r['raw'], 'thirty designs in the index');
-	pg_assert_same(30, count($r['list']), 'every entry passes the check');
+	pg_assert_same(37, $r['raw'], 'thirty-seven designs in the index');
+	pg_assert_same(37, count($r['list']), 'every entry passes the check');
 
 	$strings = pg_image_editor_strings_starts();
 	$presets = array();
@@ -308,7 +308,7 @@ function test_image_editor_starts_each_opened_and_saved()
 		. 'console.log(JSON.stringify(M.startIndex(I).map(function (entry) { var design = M.startDesign(D(entry.id), entry, known);' . "\n"
 		. ' if (!design) { return { id: entry.id, doc: null }; }' . "\n"
 		. ' var doc = M.newDocument({ blank: { width: 1080, height: 1080 } }), made = e.startDocument(design);' . "\n"
-		. ' doc.artboard.width = made.artboard.width; doc.artboard.height = made.artboard.height; doc.artboard.background = made.artboard.background; doc.layers = made.layers;' . "\n"
+		. ' Object.keys(made.artboard).forEach(function (k) { doc.artboard[k] = made.artboard[k]; }); doc.layers = made.layers;' . "\n"
 		. ' return { id: entry.id, doc: doc }; })));'
 	);
 
@@ -330,7 +330,8 @@ function test_image_editor_starts_each_opened_and_saved()
 
 	$back = image_editor_starts_node('var K = ' . json_encode($kept) . ', out = {};' . "\n"
 		. 'Object.keys(K).forEach(function (id) { var doc = M.canvasOpenDoc(JSON.parse(K[id]));' . "\n"
-		. ' out[id] = doc ? { board: [doc.artboard.width, doc.artboard.height, doc.artboard.background], types: doc.layers.map(function (l) { return l.type; }),'
+		. ' out[id] = doc ? { board: [doc.artboard.width, doc.artboard.height, doc.artboard.background], ground: [doc.artboard.grad || null, doc.artboard.texture || null], types: doc.layers.map(function (l) { return l.type; }),'
+		. ' looks: doc.layers.map(function (l) { var o = {}; ' . json_encode(image_editor_starts_look_keys()) . '.forEach(function (k) { if (l[k] !== undefined && l[k] !== null) { o[k] = l[k]; } }); return o; }),'
 		. ' texts: doc.layers.filter(function (l) { return l.type === "text"; }).map(function (l) { return l.text; }), slots: doc.layers.filter(function (l) { return l.slot; }).length } : null; });' . "\n"
 		. 'console.log(JSON.stringify(out));'
 	);
@@ -342,6 +343,8 @@ function test_image_editor_starts_each_opened_and_saved()
 		pg_assert_true(is_array($o), $d['id'] . ': opens again');
 		pg_assert_same(array($d['doc']['artboard']['width'], $d['doc']['artboard']['height'], $d['doc']['artboard']['background']), $o['board'], $d['id'] . ': the same board');
 		pg_assert_same(array_map(function ($l) { return $l['type']; }, $d['doc']['layers']), $o['types'], $d['id'] . ': every layer back in its order');
+		pg_assert_same(array(isset($d['doc']['artboard']['grad']) ? $d['doc']['artboard']['grad'] : null, isset($d['doc']['artboard']['texture']) ? $d['doc']['artboard']['texture'] : null), $o['ground'], $d['id'] . ': the ground\'s gradient and texture kept');
+		pg_assert_same(array_map(function ($l) { return image_editor_starts_looks_of($l); }, $d['doc']['layers']), $o['looks'], $d['id'] . ': every layer\'s looks kept');
 		pg_assert_same(array_values(array_map(function ($l) { return $l['text']; }, array_filter($d['doc']['layers'], function ($l) { return $l['type'] === 'text'; }))), $o['texts'], $d['id'] . ': the texts as words');
 		pg_assert_same(count(array_filter($d['doc']['layers'], function ($l) { return !empty($l['slot']); })), $o['slots'], $d['id'] . ': the "Your picture" boxes kept');
 	}
@@ -425,4 +428,162 @@ function test_image_editor_starts_slot_keeps_motion()
 	pg_assert_same(0.8, $r['opacity'], 'its opacity');
 	pg_assert_same(array(10, 20, 300, 200), $r['box'], 'its place and size');
 	pg_assert_same(array(false, false, false, false, false), $r['svg'], 'nothing of the box\'s drawing');
+}
+
+// The look fields a design's layer may carry, in the order they are read.
+function image_editor_starts_look_keys()
+{
+	return array('fill', 'grad', 'glass', 'texture', 'blend', 'shadow', 'hollow', 'arc', 'echo', 'splice', 'filter', 'duo');
+}
+
+// A layer's look fields as set, in that order.
+function image_editor_starts_looks_of($l)
+{
+	$o = array();
+
+	foreach (image_editor_starts_look_keys() as $k) {
+		if (isset($l[$k])) {
+			$o[$k] = $l[$k];
+		}
+	}
+
+	return $o;
+}
+
+// The looks a design's layer may carry: each checked by the norm the
+// canvas draws it with and kept in that form; one not usable refuses the
+// design; a ground's gradient, blobs and texture; a Site colour's place.
+function test_image_editor_starts_looks()
+{
+	$r = image_editor_starts_node(
+		'var e = { id: "x", purpose: "post", label: "startX" };'
+		. 'var text = function (o) { return Object.assign({ type: "text", text: "startHead", font: "g:Montserrat", size: 60, color: "#ffffff", x: 100, y: 100 }, o || {}); };'
+		. 'var box = function (o) { return Object.assign({ type: "rect", x: 10, y: 10, w: 200, h: 100, color: "#123456" }, o || {}); };'
+		. 'var f = function (layers, o) { return Object.assign({ id: "x", width: 1000, height: 800, background: "#000000", layers: layers }, o || {}); };'
+		. 'var one = function (layer, o) { var d = M.startDesign(f([layer], o), e, known); return d ? d.layers[0] : null; };'
+		. 'var grad = { kind: "linear", angle: 90, stops: [{ at: 0, color: "#FF0000" }, { at: 1, color: "#0000ff" }] };'
+		. 'var shadow = { color: "rgba(0,0,0,0.3)", blur: 20, dx: 0, dy: 8 };'
+		. 'console.log(JSON.stringify({'
+		. ' shape: one(box({ blend: "multiply", shadow: shadow, texture: { kind: "dots", amount: 30 }, fill: "gradient", grad: grad })),'
+		. ' glass: one(box({ type: "ellipse", fill: "glass" })).glass, glassOwn: one(box({ fill: "glass", glass: { blur: 99, tint: { color: "#ffffff", amount: 45 }, edge: true } })).glass,'
+		. ' text: one(text({ grad: grad, arc: 120, echo: { count: 3, dx: 0.04, dy: 0.04 }, shadow: { color: "#000000", blur: 0.2, dy: 0.05 } })),'
+		. ' splice: one(text({ splice: { dx: 0.04, dy: 0.04, color: "#4DABF7" }, hollow: true })),'
+		. ' slot: one({ type: "slot", x: 0, y: 0, w: 100, h: 100, filter: "duotone", duo: ["#1B1B5E", "#ff8fab"] }),'
+		. ' site: one(box({ site: 2 })).site,'
+		. ' bad: [one(box({ blend: "darken" })), one(box({ shadow: { color: "#000000" } })), one(box({ texture: { kind: "wood" } })), one(box({ fill: "gradient" })),'
+		. '  one(box({ type: "star", fill: "glass" })), one(box({ site: 4 })), one(box({ site: 1, fill: "gradient", grad: grad })), one(text({ arc: 0 })), one(text({ arc: 400 })),'
+		. '  one(text({ echo: { count: 2 } })), one(text({ echo: { dx: 0.1 }, splice: { dx: 0.1 } })), one(text({ grad: grad, hollow: true })), one(text({ grad: { stops: [] } })),'
+		. '  one({ type: "slot", x: 0, y: 0, w: 9, h: 9, filter: "sepia" }), one({ type: "slot", x: 0, y: 0, w: 9, h: 9, filter: "duotone", duo: ["#000000"] })],'
+		. ' ground: M.startDesign(f([box()], { grad: grad, texture: { kind: "grain" } }), e, known),'
+		. ' blobs: M.startDesign(f([box()], { grad: { kind: "blobs", seed: 7, colors: ["#845ef7", "#ff8787", "#ffd43b"] } }), e, known).grad,'
+		. ' groundBad: [M.startDesign(f([box()], { grad: { kind: "blobs", colors: ["#000000"] } }), e, known), M.startDesign(f([box()], { texture: { kind: "grain", amount: 0 } }), e, known),'
+		. '  M.startDesign(f([box()], { background: "transparent", texture: { kind: "grain" } }), e, known)],'
+		. ' plain: Object.keys(one(box())).sort(),'
+		. ' siteColor: [M.startSiteColor({ color: "#123456", site: 2 }, [{ color: "#111111" }, { color: "#ABCDEF" }]), M.startSiteColor({ color: "#123456", site: 3 }, [{ color: "#111111" }]),'
+		. '  M.startSiteColor({ color: "#123456" }, [{ color: "#111111" }]), M.startSiteColor({ color: "#123456", site: 1 }, [{ color: "red" }])] }));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	$g = array('kind' => 'linear', 'angle' => 90, 'stops' => array(array('at' => 0, 'color' => '#ff0000'), array('at' => 1, 'color' => '#0000ff')));
+	pg_assert_same(array('multiply', 'gradient', $g, 'dots', 30), array($r['shape']['blend'], $r['shape']['fill'], $r['shape']['grad'], $r['shape']['texture']['kind'], $r['shape']['texture']['amount']), 'a shape\'s blend, gradient and texture');
+	pg_assert_same(array('color' => 'rgba(0,0,0,0.3)', 'blur' => 20, 'dx' => 0, 'dy' => 8), $r['shape']['shadow'], 'a shape\'s shadow');
+	pg_assert_same(array('blur' => 12, 'tint' => array('color' => '#ffffff', 'amount' => 20), 'edge' => true), $r['glass'], 'a glass fill with no value takes the default');
+	pg_assert_same(array('blur' => 40, 'tint' => array('color' => '#ffffff', 'amount' => 45), 'edge' => true), $r['glassOwn'], 'a glass value cut to its range');
+	pg_assert_same(array($g, 120, array('count' => 3, 'dx' => 0.04, 'dy' => 0.04)), array($r['text']['grad'], $r['text']['arc'], $r['text']['echo']), 'a text\'s gradient, curve and echo');
+	pg_assert_same(array(array('dx' => 0.04, 'dy' => 0.04, 'color' => '#4dabf7'), true), array($r['splice']['splice'], $r['splice']['hollow']), 'a hollow text\'s splice');
+	pg_assert_same(array('duotone', array('#1b1b5e', '#ff8fab')), array($r['slot']['filter'], $r['slot']['duo']), 'a box\'s duotone');
+	pg_assert_same(2, $r['site'], 'a Site colour\'s place');
+
+	foreach ($r['bad'] as $i => $bad) {
+		pg_assert_same(null, $bad, 'bad look ' . $i . ' refuses the design');
+	}
+
+	pg_assert_same(array($g, 'grain'), array($r['ground']['grad'], $r['ground']['texture']['kind']), 'a ground\'s gradient and texture');
+	pg_assert_same(array('kind' => 'blobs', 'seed' => 7, 'colors' => array('#845ef7', '#ff8787', '#ffd43b'), 'soft' => 70), $r['blobs'], 'colour blobs');
+	pg_assert_same(array(null, null, null), $r['groundBad'], 'a ground look not usable, or a texture on a transparent board, refuses the design');
+	pg_assert_same(array('color', 'dash', 'fill', 'h', 'opacity', 'radius', 'rot', 'stroke', 'type', 'w', 'x', 'y'), $r['plain'], 'a shape without looks keeps none');
+	pg_assert_same(array('#abcdef', '#123456', '#123456', '#123456'), $r['siteColor'], 'the site\'s colour at its place, else the design\'s');
+}
+
+// A design opened: a shape naming a Site colour takes it and drops the
+// place; the ground's gradient and texture reach the board; a "Your
+// picture" box's duotone, blend and shadow go to the picture filling it.
+function test_image_editor_starts_looks_opened()
+{
+	if (!function_exists('exec')) {
+		return;
+	}
+
+	$js = PG_FUNCTIONS_DIR . '/assets/js/';
+	$head = 'global.document = { activeElement: null, addEventListener: function () {} }; global.navigator = { platform: "Linux" };' . "\n"
+		. 'window.PgImageEditorModel = M;' . "\n";
+
+	foreach (array('', '_layers', '_sticker', '_artboard', '_svg', '_starts') as $part) {
+		$head .= 'require(' . json_encode($js . 'pg_image_editor' . $part . '.js') . ');' . "\n";
+	}
+
+	$r = image_editor_starts_node($head
+		. 'var X = window.PgImageEditor.parts, Editor = X.Editor, none = function () {};' . "\n"
+		. 'X.t = function (k) { return "[" + k + "]"; }; X.siteColorList = function () { return [{ color: "#2f9e44", name: "Brand" }]; };' . "\n"
+		. 'var e = Object.create(Editor.prototype); e.opts = {}; e.tools = { list: ["select", "image"] };' . "\n"
+		. 'Editor.inits.forEach(function (fn) { try { fn.call(e); } catch (err) {} });' . "\n"
+		. 'e.textLayout = function (l) { return { w: l.text.length * l.size * 0.5, h: l.size * 1.2 }; };' . "\n"
+		. 'var open = function (id) { var entry = M.startIndex(I).filter(function (x) { return x.id === id; })[0]; return e.startDocument(M.startDesign(D(id), entry, known)); };' . "\n"
+		. 'var bento = open("post-bento"), blobs = open("story-blobs"), duo = open("quote-duotone");' . "\n"
+		. 'var tile = bento.layers.filter(function (l) { return l.texture; })[0], pill = blobs.layers.filter(function (l) { return l.type === "rect"; })[0];' . "\n"
+		. 'var slot = duo.layers.filter(function (l) { return l.slot; })[0];' . "\n"
+		. 'e.doc = M.newDocument({ blank: { width: 1080, height: 1080 } }); e.doc.layers = duo.layers; e.sel = []; e.change = function (fn) { fn(this.doc); }; e.select = function (s) { this.sel = s; }; e.render = e.renderPanel = none;' . "\n"
+		. 'e.slotPut(slot.id, "data:image/png;base64,AAAA", "photo.png"); var put = e.doc.layers.filter(function (l) { return l.id === slot.id; })[0];' . "\n"
+		. 'console.log(JSON.stringify({ tile: [tile.color, tile.hasOwnProperty("site")], pill: [pill.color, pill.hasOwnProperty("site")],'
+		. ' ground: [blobs.artboard.grad.kind, blobs.artboard.texture.kind, bento.artboard.hasOwnProperty("grad"), bento.artboard.hasOwnProperty("texture")],'
+		. ' put: [put.type, put.filter, put.duo], colored: !!M.layerColor(put) }));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_same(array('#2f9e44', false), $r['tile'], 'the first Site colour on the tile naming it');
+	pg_assert_same(array('#ffffff', false), $r['pill'], 'a place the site has no colour for keeps the design\'s');
+	pg_assert_same(array('blobs', 'grain', false, false), $r['ground'], 'the ground\'s blobs and texture, none where the design names none');
+	pg_assert_same(array('image', 'duotone', array('#1b1b5e', '#ff8fab')), $r['put'], 'the picture filling the box takes its duotone');
+	pg_assert_true($r['colored'], 'and is drawn in it');
+}
+
+// The seven designs drawn with the modern looks each use the look they
+// are named for.
+function test_image_editor_starts_modern_designs()
+{
+	$r = image_editor_starts_node(
+		'var out = {}; M.startIndex(I).forEach(function (e) { var d = M.startDesign(D(e.id), e, known); out[e.id] = d ? { grad: d.grad ? d.grad.kind : "", texture: d.texture ? d.texture.kind : "",'
+		. ' layers: d.layers.map(function (l) { return [l.type, l.fill || "", l.blend || "", l.shadow ? 1 : 0, l.texture ? 1 : 0, l.grad ? 1 : 0, l.arc || 0, l.echo ? 1 : 0, l.splice ? 1 : 0, l.hollow ? 1 : 0, l.filter || "", l.site || 0].join(","); }) } : null; });'
+		. 'console.log(JSON.stringify(out));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+
+	$has = function ($id, $pattern) use ($r) {
+		return (bool) preg_grep($pattern, $r[$id]['layers']);
+	};
+
+	pg_assert_same(array('linear', 'grain'), array($r['post-grain-poster']['grad'], $r['post-grain-poster']['texture']), 'the poster: a grainy gradient ground');
+	pg_assert_true($has('post-grain-poster', '/^ellipse,[a-z]*,(overlay|soft-light),/'), 'the poster: a blended circle');
+	pg_assert_true(count(preg_grep('/^slot,/', $r['post-bento']['layers'])) === 2 && $has('post-bento', '/^rect,solid,,1,1,/'), 'the bento board: two picture cells, a textured tile with a shadow');
+	pg_assert_true($has('post-bento', '/,1$/'), 'the bento board: a Site colour');
+	pg_assert_true($has('quote-duotone', '/^slot,.*,duotone,0$/') && $has('quote-duotone', '/^rect,solid,multiply,/'), 'the quote: a duotone picture under a multiply tint');
+	pg_assert_true($has('announce-big-type', '/^text,.*,0,1,,0$/') && $has('announce-big-type', '/^text,.*,1,0,,0$/') && $has('announce-big-type', '/^text,[^,]*,,0,0,1,/'), 'big type: a splice, a hollow line and a gradient fill');
+	pg_assert_same('grain', $r['announce-big-type']['texture'], 'big type: a grainy ground');
+	pg_assert_true($has('sale-curved-badge', '/^text,,,0,0,0,120,/') && $has('sale-curved-badge', '/^star,solid,,1,/'), 'the badge: curved words on a star with a shadow');
+	pg_assert_true($has('event-glass', '/^rect,glass,,1,/') && $has('event-glass', '/^slot,/'), 'the glass card over a picture');
+	pg_assert_same(array('blobs', 'grain'), array($r['story-blobs']['grad'], $r['story-blobs']['texture']), 'the story: grainy colour blobs');
+	pg_assert_true($has('story-blobs', '/^text,.*,1,0,0,,0$/'), 'the story: an echoed title');
 }

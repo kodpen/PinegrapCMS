@@ -1,0 +1,16 @@
+{
+ "id": "sale-curved-badge",
+ "width": 1080,
+ "height": 1080,
+ "background": "#fff4e6",
+ "layers": [
+  {"type": "ellipse", "x": -160, "y": 700, "w": 560, "h": 560, "color": "#ffd8a8"},
+  {"type": "ellipse", "x": 760, "y": -180, "w": 480, "h": 480, "color": "#ffd8a8"},
+  {"type": "star", "x": 190, "y": 150, "w": 700, "h": 700, "color": "#e8590c", "points": 12, "inner": 0.84, "shadow": {"color": "rgba(135,41,0,0.3)", "blur": 40, "dx": 0, "dy": 18}},
+  {"type": "ellipse", "x": 300, "y": 260, "w": 480, "h": 480, "color": "#ffffff", "fill": "none", "stroke": 5, "dash": "dotted"},
+  {"type": "text", "text": "startBadgeArc", "font": "g:Montserrat", "size": 42, "weight": 800, "color": "#ffffff", "align": "center", "x": 540, "y": 305, "maxW": 420, "spacing": 0.12, "arc": 120},
+  {"type": "text", "text": "startBadgeBig", "font": "g:Anton", "size": 170, "weight": 400, "color": "#ffffff", "align": "center", "x": 540, "y": 400, "maxW": 440, "lineHeight": 1},
+  {"type": "text", "text": "startBadgeOff", "font": "g:Montserrat", "size": 44, "weight": 800, "color": "#ffffff", "align": "center", "x": 540, "y": 590, "maxW": 400, "spacing": 0.1},
+  {"type": "text", "text": "startSaleWhen", "font": "g:Montserrat", "size": 44, "weight": 700, "color": "#d9480f", "align": "center", "x": 540, "y": 920, "maxW": 900}
+ ]
+}

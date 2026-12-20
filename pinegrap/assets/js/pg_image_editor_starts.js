@@ -76,6 +76,9 @@
 
     // ---- the document a design opens as ----
 
+    // The looks a design's "Your picture" box may carry (M.startDesign()).
+    var SLOT_LOOKS = ['blend', 'shadow', 'filter', 'duo'];
+
     // A design's board and layers: texts in the panel's words, made smaller
     // when a translation is wider than its room, placed at their anchors;
     // "Your picture" boxes as svg slot layers; each layer its own id.
@@ -102,16 +105,42 @@
                 l.h = lay.h;
             } else if (d.type === 'slot') {
                 l = M.startSlotLayer(d, t('startPicture'));
+
+                // Its looks: drawn on the box, kept by the picture filling it.
+                SLOT_LOOKS.forEach(function (k) {
+                    if (d[k] !== undefined) {
+                        l[k] = M.clone(d[k]);
+                    }
+                });
             } else {
                 l = M.clone(d);
+
+                if (l.site) {
+                    l.color = M.startSiteColor(l, X.siteColorList ? X.siteColorList() : []);
+                    delete l.site;
+                }
             }
 
             l.id = M.newId(doc);
             doc.layers.push(l);
         });
 
-        return { artboard: { width: design.width, height: design.height, background: design.background }, layers: doc.layers };
+        return { artboard: startGround(design), layers: doc.layers };
     };
+
+    // A design's board: its size and colour, its gradient or colour blobs
+    // and its texture when it names them.
+    function startGround(design) {
+        var a = { width: design.width, height: design.height, background: design.background };
+
+        ['grad', 'texture'].forEach(function (k) {
+            if (design[k]) {
+                a[k] = M.clone(design[k]);
+            }
+        });
+
+        return a;
+    }
 
     // A design's faces, asked for as its tile is drawn so the canvas opens
     // with them; the stage refits the texts when a face comes later.
@@ -135,6 +164,12 @@
         bg.setAttribute('height', String(design.height));
         bg.setAttribute('fill', (design.background === 'transparent') ? '#ffffff' : design.background);
         svg.appendChild(bg);
+
+        // A gradient or colour blobs over the board, drawn as a scene's
+        // thumbnail draws its ground.
+        if (design.grad && X.groundSvg) {
+            svg.appendChild(X.groundSvg(startGround(design)));
+        }
 
         var layers = this.startDocument(design).layers;
 
@@ -304,8 +339,9 @@
 
     // What a filled box keeps beside its place, size, turn and opacity: its
     // groups and their look and motion (gfx, kept on each layer), its own
-    // motion, a hidden state.
-    var SLOT_KEEP = ['grp', 'gfx', 'anim', 'hidden'];
+    // motion, a hidden state, and the looks a design gave it (a blend, a
+    // shadow, a duotone the picture is drawn in).
+    var SLOT_KEEP = ['grp', 'gfx', 'anim', 'hidden', 'blend', 'shadow', 'filter', 'duo'];
 
     // The box replaced by a picture layer in its place, its size and turn;
     // one undo step, the picture selected.

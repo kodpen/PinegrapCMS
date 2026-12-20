@@ -16378,6 +16378,9 @@
     var START_SHAPES = ['rect', 'ellipse', 'triangle', 'polygon', 'star'];
     var START_KEY = /^start[A-Z][A-Za-z0-9]*$/;
     var START_HEX = /^#[0-9a-f]{6}$/;
+    var START_FILLS = ['solid', 'soft', 'none', 'gradient', 'glass'];
+    var START_SITE = [1, 2, 3];
+    var START_TEXT_LOOKS = ['blend', 'shadow', 'grad', 'hollow', 'arc', 'echo', 'splice'];
 
     function startNumber(n, lo, hi) {
         return (typeof n === 'number') && isFinite(n) && (n >= lo) && (n <= hi);
@@ -16424,6 +16427,125 @@
         return Math.max(1, room);
     }
 
+    // The looks a design's layer may carry beside its drawing, each checked
+    // by the norm the canvas draws it with and kept in that form: on every
+    // layer a blend mode and a shadow; on a shape a texture, the gradient
+    // or glass its fill names and a Site colour's place (site, 1-3); on a
+    // text a gradient fill, hollow letters, a curve, an echo or a splice;
+    // on a "Your picture" box a duotone the picture filling it takes.
+    // False when a look is given and not usable: the design is refused, as
+    // for any bad layer.
+    function startLooks(d, l) {
+        var v, shape = START_SHAPES.indexOf(l.type) >= 0;
+
+        if (d.blend !== undefined) {
+            if (!blendOf(d)) {
+                return false;
+            }
+
+            l.blend = d.blend;
+        }
+
+        if (d.shadow !== undefined) {
+            if (!(v = shadowNorm(d.shadow))) {
+                return false;
+            }
+
+            l.shadow = v;
+        }
+
+        if (shape) {
+            if (d.texture !== undefined) {
+                if (!(v = textureNorm(d.texture))) {
+                    return false;
+                }
+
+                l.texture = v;
+            }
+
+            if (l.fill === 'gradient') {
+                if (!(v = gradNorm(d.grad))) {
+                    return false;
+                }
+
+                l.grad = v;
+            } else if (l.fill === 'glass') {
+                if (GLASS_KINDS.indexOf(l.type) < 0) {
+                    return false;
+                }
+
+                l.glass = glassNorm((d.glass && (typeof d.glass === 'object')) ? d.glass : GLASS_DEFAULT);
+            }
+
+            if (d.site !== undefined) {
+                if ((START_SITE.indexOf(d.site) < 0) || (l.fill === 'gradient') || (l.fill === 'glass')) {
+                    return false;
+                }
+
+                l.site = d.site;
+            }
+        } else if (l.type === 'text') {
+            if (d.grad !== undefined) {
+                if (!(v = gradNorm(d.grad)) || (d.hollow === true)) {
+                    return false;
+                }
+
+                l.grad = v;
+            }
+
+            if (d.hollow === true) {
+                l.hollow = true;
+            }
+
+            if (d.arc !== undefined) {
+                if (!startNumber(d.arc, -360, 360) || !d.arc) {
+                    return false;
+                }
+
+                l.arc = d.arc;
+            }
+
+            if ((d.echo !== undefined) && (d.splice !== undefined)) {
+                return false;
+            }
+
+            if (d.echo !== undefined) {
+                if (!(v = textEcho(d.echo))) {
+                    return false;
+                }
+
+                l.echo = v.color ? v : { count: v.count, dx: v.dx, dy: v.dy };
+            }
+
+            if (d.splice !== undefined) {
+                if (!(v = textSplice(d.splice))) {
+                    return false;
+                }
+
+                l.splice = v.color ? v : { dx: v.dx, dy: v.dy };
+            }
+        } else if (d.filter !== undefined) {
+            if ((d.filter !== 'duotone') || !Array.isArray(d.duo) || (d.duo.length !== 2) || !startColor(d.duo[0]) || !startColor(d.duo[1])) {
+                return false;
+            }
+
+            l.filter = 'duotone';
+            l.duo = [d.duo[0].toLowerCase(), d.duo[1].toLowerCase()];
+        }
+
+        return true;
+    }
+
+    // A shape's colour on the board: the site's colour at its place (site,
+    // 1-3) when the site has one, else the design's own.
+    function startSiteColor(l, colors) {
+        var c = (l && l.site && Array.isArray(colors)) ? colors[l.site - 1] : null;
+
+        c = (c && (typeof c === 'object')) ? c.color : c;
+
+        return startColor(c) ? c.toLowerCase() : l.color;
+    }
+
     // One layer of a design checked, or null. A text keeps a label key as
     // its words, a font (sans, serif or a family `known` accepts), its
     // anchor (x by its align, y its top) and the widest it may be (maxW); a
@@ -16444,10 +16566,12 @@
                 return null;
             }
 
-            return { type: 'text', text: d.text, font: font, size: d.size, weight: (TEXT_WEIGHTS.indexOf(d.weight) >= 0) ? d.weight : 400,
+            l = { type: 'text', text: d.text, font: font, size: d.size, weight: (TEXT_WEIGHTS.indexOf(d.weight) >= 0) ? d.weight : 400,
                 italic: d.italic === true, align: (['left', 'center', 'right'].indexOf(d.align) >= 0) ? d.align : 'left', color: d.color.toLowerCase(),
                 lineHeight: startNumber(d.lineHeight, 0.8, 3) ? d.lineHeight : 1.2, spacing: startNumber(d.spacing, -0.2, 1) ? d.spacing : 0,
                 x: d.x, y: d.y, maxW: startNumber(d.maxW, 1, W) ? d.maxW : startRoom(d.align, d.x, W), opacity: startNumber(d.opacity, 0, 1) ? d.opacity : 1 };
+
+            return startLooks(d, l) ? l : null;
         }
 
         box = startBox(d, W, H);
@@ -16460,7 +16584,7 @@
             box.type = 'slot';
             box.radius = startNumber(d.radius, 0, Math.min(d.w, d.h) / 2) ? d.radius : 0;
 
-            return box;
+            return startLooks(d, box) ? box : null;
         }
 
         if ((START_SHAPES.indexOf(d.type) < 0) || !startColor(d.color)) {
@@ -16470,7 +16594,7 @@
         l = box;
         l.type = d.type;
         l.color = d.color.toLowerCase();
-        l.fill = (['solid', 'soft', 'none'].indexOf(d.fill) >= 0) ? d.fill : 'solid';
+        l.fill = (START_FILLS.indexOf(d.fill) >= 0) ? d.fill : 'solid';
         l.stroke = startNumber(d.stroke, 0, 200) ? d.stroke : 0;
         l.dash = (['solid', 'dashed', 'dotted'].indexOf(d.dash) >= 0) ? d.dash : 'solid';
 
@@ -16487,7 +16611,7 @@
             l.inner = startNumber(d.inner, 0.1, 0.9) ? d.inner : 0.48;
         }
 
-        return l;
+        return startLooks(d, l) ? l : null;
     }
 
     // A design file checked against its index entry: the same id, the
@@ -16495,7 +16619,7 @@
     // colour or transparent, its layers (bottom first) each well formed;
     // null when the file is not the design or keeps no layer.
     function startDesign(data, entry, known) {
-        var W, H, layers = [];
+        var W, H, out, layers = [];
 
         if (!data || !entry || (data.id !== entry.id) || !startNumber(data.width, 16, 8000) || !startNumber(data.height, 16, 8000)
             || !Array.isArray(data.layers) || (data.layers.length > START_LAYER_MAX)) {
@@ -16515,8 +16639,28 @@
             layers.push(l);
         }
 
-        return layers.length ? { id: entry.id, purpose: entry.purpose, label: entry.label, width: W, height: H,
-            background: (data.background === 'transparent') ? 'transparent' : (startColor(data.background) ? data.background.toLowerCase() : '#ffffff'), layers: layers } : null;
+        if (!layers.length) {
+            return null;
+        }
+
+        out = { id: entry.id, purpose: entry.purpose, label: entry.label, width: W, height: H,
+            background: (data.background === 'transparent') ? 'transparent' : (startColor(data.background) ? data.background.toLowerCase() : '#ffffff'), layers: layers };
+
+        // The ground's gradient or colour blobs and its texture, checked as
+        // the Canvas tool keeps them on a blank canvas.
+        if (data.grad !== undefined) {
+            if (!(out.grad = blobsNorm(data.grad) || gradNorm(data.grad))) {
+                return null;
+            }
+        }
+
+        if (data.texture !== undefined) {
+            if (!(out.texture = textureNorm(data.texture)) || (out.background === 'transparent')) {
+                return null;
+            }
+        }
+
+        return out;
     }
 
     // The designs a purpose chip shows, in their order.
@@ -16532,6 +16676,11 @@
 
         ['font', 'size', 'weight', 'italic', 'align', 'color', 'lineHeight', 'spacing', 'opacity'].forEach(function (k) {
             l[k] = d[k];
+        });
+        START_TEXT_LOOKS.forEach(function (k) {
+            if (d[k] !== undefined) {
+                l[k] = clone(d[k]);
+            }
         });
         l.type = 'text';
         l.text = String(words || '');
@@ -16604,7 +16753,7 @@
 
     var STARTS = { START_PURPOSES: START_PURPOSES, START_MAX: START_MAX, START_PICTURE_SIDE: START_PICTURE_SIDE, startIndex: startIndex, startDesign: startDesign,
         startPurposeList: startPurposeList, startText: startText, startTextFit: startTextFit, startTextPlace: startTextPlace, startSlotLayer: startSlotLayer, startCover: startCover,
-        startPictureType: startPictureType, startPickAfter: startPickAfter };
+        startPictureType: startPictureType, startPickAfter: startPickAfter, startSiteColor: startSiteColor };
 
     // -- resize to other sizes (pg_image_editor_resize.js) --
 
