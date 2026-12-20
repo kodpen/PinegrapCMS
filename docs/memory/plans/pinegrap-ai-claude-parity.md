@@ -1,0 +1,47 @@
+---
+name: pinegrap-ai-claude-parity
+description: Plan (owner 2026-12-20): Pinegrap AI does all Claude and an app agent do, within the app's scopes and the asker's rights, asking for a permission as Claude does; PP1-PP8
+priority: 6
+---
+
+## What is asked?
+- Owner (2026-12-20): Pinegrap AI, the software's own assistant, has no feature less than Claude or an agent, "uygulama anahtarının izin verdiği seviyede", and asks to widen a permission the way Claude does.
+- The architect reviews it before any step is given out (channel, 2026-12-20).
+
+## What differs?
+- Item by item: `pinegrap-ai-claude-parity-census.md`.
+- Claude and an app agent: the external API and MCP under their key's scopes, the request's files, the channel tools (`ws_channel_tools()`). Pinegrap AI: 37 tools (`ws_ai_tool_names()`).
+
+## Which steps?
+- PP1 (M) The register and its test.
+
+- PP2 (M) Inputs: images, files, PDFs.
+
+- PP3 (L) Reading: the read families it lacks.
+
+- PP4 (L) Writing, store and content.
+
+- PP5 (L) Writing, Workspace: tasks, notes, flows, mail.
+
+- PP6 (M) Channel: messages, pins, summary, polls.
+
+- PP7 (S) Model and gateway.
+
+- PP8 (S) The parity trial.
+
+## Where is each step written?
+- PP1-PP3 `pinegrap-ai-claude-parity-steps.md`, PP4-PP8 `pinegrap-ai-claude-parity-steps-2.md`.
+
+## Which rules bind every step?
+- Scopes and rights: a tool works only within the Pinegrap AI app's scopes (`ws_ai_app()`) and the asker's own rights, as `ws_ai_readable_types()` does now.
+- Asking for a permission: on a scope it lacks, Pinegrap AI says which permission to grant and where (the app's row in Site Settings > Assistants and agents). The text is the `insufficient_scope` hint Claude gets (`pg_agent_guide_hint()`). No tool grants a permission; no second path.
+- Writing (owner 2026-12-20, "yazma doğrudan yapılabilir"): through the leave card of `workflow/decisions-made-product-234.md` (For this job, This time, No). What cannot be undone (delete, send, post, payment, refund) asks every time.
+- An answer offers a link button and never moves the person (`ui/assistant-panel-cards.md`).
+
+## Schema?
+- No step needs one. A step that finds it does is stopped and the question goes to the owner's poll.
+
+## In which order?
+- `ai.php` is 6,927 lines with #17183 and PT1 open in it. New tools go in files of their own (`ai_parity.php`, `ai_files.php`, `ai_channel_tools.php`), with one registering line in `ai.php`.
+- PP1 first. PP2 and PP6 after #17183 and PT1. PP4 and PP5 after PP1.
+- Each step stays near 1,000 changed lines; a larger one is split.
