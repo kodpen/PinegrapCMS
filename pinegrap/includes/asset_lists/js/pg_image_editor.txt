@@ -41,6 +41,7 @@ assets/js/pg_image_editor_elements.js
 assets/js/pg_image_editor_tabler.js
 assets/js/pg_image_editor_starts.js
 assets/js/pg_image_editor_resize.js
+assets/js/pg_image_editor_looks.js
 assets/js/pg_image_editor_frames.js
 assets/js/pg_image_editor_unsplash.js
 assets/js/pg_image_editor_openverse.js

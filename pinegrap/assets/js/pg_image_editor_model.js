@@ -18429,6 +18429,335 @@
         glassCut: glassCut, boxBlurRadius: boxBlurRadius, boxBlur: boxBlur, glassBlurPixels: glassBlurPixels
     };
 
+    // ---- LOOKS (pg_image_editor_looks.js, the Canvas tool's panel) ----
+
+    // A look is a palette of five colours (ground, text, three accents)
+    // and a font pair (head, body: a Google family and a weight). Applying
+    // one changes the document's colours and the texts' fonts; it stores
+    // nothing of its own, so a saved document draws as any other.
+    function lookFont(family, weight) {
+        return { family: family, weight: weight };
+    }
+
+    var LOOKS_READY = [
+        { id: 'sunset', colors: ['#fff4e8', '#2b1d1a', '#ff6b4a', '#ffb547', '#c2416b'], head: lookFont('Playfair Display', 700), body: lookFont('Source Sans 3', 400) },
+        { id: 'ocean', colors: ['#eaf4f8', '#0d2b3e', '#1f7a9c', '#46c2cb', '#f2a541'], head: lookFont('Montserrat', 700), body: lookFont('Merriweather', 400) },
+        { id: 'forest', colors: ['#f3f1e7', '#1f2d24', '#2f6b4f', '#9bbf6a', '#d98c3f'], head: lookFont('DM Serif Display', 400), body: lookFont('DM Sans', 400) },
+        { id: 'night', colors: ['#12131a', '#f4f1ea', '#7c5cff', '#2ee6c5', '#ff5c8a'], head: lookFont('Bebas Neue', 400), body: lookFont('Open Sans', 400) },
+        { id: 'pastel', colors: ['#fdf6fb', '#3a2e3f', '#f5a3c7', '#a8d8f0', '#c3b5f5'], head: lookFont('Fraunces', 700), body: lookFont('Nunito', 400) },
+        { id: 'mono', colors: ['#ffffff', '#111111', '#e63946', '#6c757d', '#dee2e6'], head: lookFont('Space Grotesk', 700), body: lookFont('IBM Plex Mono', 400) }
+    ];
+
+    // The contrast a text must keep against its ground (WCAG AA).
+    var LOOK_CONTRAST = 4.5;
+
+    // A shape covering this share of the board or more is a ground.
+    var LOOK_GROUND_SHARE = 0.5;
+
+    // A hex colour's relative luminance (WCAG), 0 to 1; null for anything
+    // else.
+    function lookLum(color) {
+        var hex = hexParse(color);
+
+        if (!hex) {
+            return null;
+        }
+
+        return [1, 3, 5].reduce(function (sum, at, i) {
+            var c = parseInt(hex.substr(at, 2), 16) / 255;
+
+            c = (c <= 0.03928) ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+
+            return sum + c * [0.2126, 0.7152, 0.0722][i];
+        }, 0);
+    }
+
+    // The contrast ratio of two hex colours, 1 to 21; 1 when one is not a
+    // hex colour.
+    function lookContrast(a, b) {
+        var la = lookLum(a), lb = lookLum(b);
+
+        if ((la === null) || (lb === null)) {
+            return 1;
+        }
+
+        return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+    }
+
+    // A look as applied: five hex colours and two fonts; null when it has
+    // fewer than three usable colours or no fonts.
+    function lookNorm(look) {
+        var colors, font = function (f) {
+            return (f && (typeof f === 'object') && f.family) ? { family: textFamilyName(f.family), weight: (TEXT_WEIGHTS.indexOf(Number(f.weight)) >= 0) ? Number(f.weight) : 400 } : null;
+        };
+
+        if (!look || (typeof look !== 'object') || !Array.isArray(look.colors)) {
+            return null;
+        }
+
+        colors = look.colors.map(hexParse).filter(Boolean).slice(0, 5);
+
+        if ((colors.length < 3) || !font(look.head) || !font(look.body)) {
+            return null;
+        }
+
+        return { id: String(look.id || ''), colors: colors, head: font(look.head), body: font(look.body), shuffle: Math.max(0, Math.floor(Number(look.shuffle) || 0)) };
+    }
+
+    // A look from the site's colours (X.siteColorList(): { color, name })
+    // and a font pair (assets/canvas/font-pairs.json): the lightest light
+    // colour is the ground (else white), the darkest dark one the text
+    // (else near black), the rest in their order the accents. Null without
+    // an accent.
+    function lookFromSite(colors, pair, id) {
+        var list = [], ground = null, text = null, accents, n;
+
+        (colors || []).forEach(function (c) {
+            var hex = hexParse(c && (typeof c === 'object') ? c.color : c);
+
+            if (hex && (list.indexOf(hex) < 0)) {
+                list.push(hex);
+            }
+        });
+
+        list.forEach(function (hex) {
+            var lum = lookLum(hex);
+
+            if ((lum >= 0.8) && (!ground || (lum > lookLum(ground)))) {
+                ground = hex;
+            }
+
+            if ((lum <= 0.05) && (!text || (lum < lookLum(text)))) {
+                text = hex;
+            }
+        });
+
+        accents = list.filter(function (hex) { return (hex !== ground) && (hex !== text); }).slice(0, 3);
+
+        if (!accents.length || !pair || !pair.head || !pair.line) {
+            return null;
+        }
+
+        for (n = accents.length; accents.length < 3;) {
+            accents.push(accents[accents.length % n]);
+        }
+
+        return lookNorm({ id: id || ('site-' + (pair.id || '')), colors: [ground || '#ffffff', text || '#1b1b1f'].concat(accents), head: pair.head, body: pair.line });
+    }
+
+    // The area of a layer's box (an ellipse its own).
+    function lookArea(l) {
+        var a = Math.abs(Number(l.w) || 0) * Math.abs(Number(l.h) || 0);
+
+        return (l.type === 'ellipse') ? a * Math.PI / 4 : a;
+    }
+
+    function lookFilled(l) {
+        return (CLOSED_KINDS.indexOf(l.type) >= 0) && ['solid', 'soft', 'gradient'].indexOf(l.fill) >= 0;
+    }
+
+    // The document's colours ranked: { color, role, area } for each hex
+    // colour once, its role (ground, text, accent) the one it covers most
+    // area in, largest first. The board's fill is a ground by the area the
+    // ground shapes over it leave shown;
+    // a filled shape over half the board a ground, a smaller one an accent
+    // (an open line a tenth of its box); a text's colour text, its
+    // background an accent. Pictures and stickers keep theirs.
+    function lookColors(doc) {
+        var size = docSize(doc), board = Math.max(1, (Number(size.w) || 0) * (Number(size.h) || 0)), seen = {}, order = [], covered = 0;
+        var add = function (color, role, area) {
+            var hex = hexParse(color), e;
+
+            if (!hex) {
+                return;
+            }
+
+            if (!seen.hasOwnProperty(hex)) {
+                seen[hex] = { color: hex, areas: { ground: 0, text: 0, accent: 0 }, role: role, first: order.length };
+                order.push(hex);
+            }
+
+            e = seen[hex];
+            e.areas[role] += area;
+        };
+        var stops = function (grad, role, area) {
+            var list = (grad && Array.isArray(grad.stops)) ? grad.stops : [];
+
+            list.forEach(function (s) { add(s && s.color, role, area / list.length); });
+        };
+        var art = doc.artboard || {}, shown;
+
+        (doc.layers || []).forEach(function (l) {
+            var area = lookArea(l), role;
+
+            if (l.type === 'text') {
+                add(l.color, 'text', area);
+                add(l.bg, 'accent', area);
+            } else if (DRAW_KINDS.indexOf(l.type) >= 0) {
+                role = (lookFilled(l) && (area >= LOOK_GROUND_SHARE * board)) ? 'ground' : 'accent';
+
+                // An open line or an unfilled outline: about its stroke.
+                if (!lookFilled(l)) {
+                    area = (Math.abs(Number(l.w) || 0) + Math.abs(Number(l.h) || 0)) * 4;
+                }
+
+                if (role === 'ground') {
+                    covered += area;
+                }
+
+                if ((l.fill === 'gradient') && l.grad) {
+                    stops(l.grad, role, area);
+                } else {
+                    add(l.color, role, area);
+                }
+            }
+        });
+
+        // The board's fill counts by what the grounds over it leave shown.
+        shown = Math.max(0, board - covered);
+
+        if (art.grad) {
+            stops(art.grad, 'ground', shown);
+        } else {
+            add(art.background, 'ground', shown);
+        }
+
+        return order.map(function (hex) {
+            var e = seen[hex], role = ['ground', 'text', 'accent'].reduce(function (best, r) { return (e.areas[r] > e.areas[best]) ? r : best; }, e.role);
+
+            return { color: hex, role: role, area: e.areas[role], first: e.first };
+        }).sort(function (a, b) {
+            return (b.area - a.area) || (a.first - b.first);
+        }).map(function (e) {
+            return { color: e.color, role: e.role, area: e.area };
+        });
+    }
+
+    // Each document colour's palette colour: the largest ground the look's
+    // ground, every text colour its text, the other grounds and the
+    // accents by area in turn over the look's accents, started shuffle
+    // places on.
+    function lookMap(doc, look) {
+        var map = {}, accents = look.colors.slice(2), n = 0, groundTaken = false;
+
+        lookColors(doc).forEach(function (e) {
+            if ((e.role === 'ground') && !groundTaken) {
+                map[e.color] = look.colors[0];
+                groundTaken = true;
+            } else if (e.role === 'text') {
+                map[e.color] = look.colors[1];
+            } else {
+                map[e.color] = accents[(n + look.shuffle) % accents.length];
+                n += 1;
+            }
+        });
+
+        return map;
+    }
+
+    // What a text stands on after the look: its own background, else the
+    // top filled solid or gradient shape under it holding its centre, else
+    // the board's fill (a gradient's first stop).
+    function lookGroundOf(doc, index) {
+        var l = doc.layers[index], cx = l.x + l.w / 2, cy = l.y + l.h / 2, i, s, art = doc.artboard || {};
+
+        if (hexParse(l.bg)) {
+            return hexParse(l.bg);
+        }
+
+        for (i = index - 1; i >= 0; i -= 1) {
+            s = doc.layers[i];
+
+            if (!s.hidden && lookFilled(s) && (s.fill !== 'soft') && (cx >= s.x) && (cx <= s.x + s.w) && (cy >= s.y) && (cy <= s.y + s.h)) {
+                return (s.fill === 'gradient') ? hexParse(s.grad && s.grad.stops && s.grad.stops[0] && s.grad.stops[0].color) : hexParse(s.color);
+            }
+        }
+
+        return art.grad ? hexParse(art.grad.stops && art.grad.stops[0] && art.grad.stops[0].color) : hexParse(art.background);
+    }
+
+    // The document with a look applied (a new document; doc is not
+    // changed): its colours mapped to the palette (lookMap()); a text that
+    // falls under 4.5:1 against its ground takes the palette's darkest or
+    // lightest colour, whichever stands out more; the texts of the largest
+    // size take the pair's heading font, the others its body font.
+    function lookApply(doc, look) {
+        var out = clone(doc), map, swap, swapStops, pal, darkest, lightest, top = 0;
+
+        look = lookNorm(look);
+
+        if (!look || !out) {
+            return out;
+        }
+
+        map = lookMap(doc, look);
+        swap = function (c) {
+            var hex = hexParse(c);
+
+            return (hex && map.hasOwnProperty(hex)) ? map[hex] : c;
+        };
+        swapStops = function (grad) {
+            if (grad && Array.isArray(grad.stops)) {
+                grad.stops.forEach(function (s) {
+                    if (s && s.color) {
+                        s.color = swap(s.color);
+                    }
+                });
+            }
+        };
+        pal = look.colors.slice().sort(function (a, b) { return lookLum(a) - lookLum(b); });
+        darkest = pal[0];
+        lightest = pal[pal.length - 1];
+
+        if (out.artboard) {
+            if (out.artboard.grad) {
+                swapStops(out.artboard.grad);
+            } else if (hexParse(out.artboard.background)) {
+                out.artboard.background = swap(out.artboard.background);
+            }
+        }
+
+        out.layers = out.layers || [];
+        out.layers.forEach(function (l) {
+            if (l.type === 'text') {
+                top = Math.max(top, Number(l.size) || 0);
+                l.color = swap(l.color);
+
+                if (hexParse(l.bg)) {
+                    l.bg = swap(l.bg);
+                }
+            } else if (DRAW_KINDS.indexOf(l.type) >= 0) {
+                l.color = swap(l.color);
+                swapStops(l.grad);
+            }
+        });
+
+        out.layers.forEach(function (l, i) {
+            var ground, font;
+
+            if (l.type !== 'text') {
+                return;
+            }
+
+            ground = lookGroundOf(out, i);
+
+            if (ground && hexParse(l.color) && (lookContrast(l.color, ground) < LOOK_CONTRAST)) {
+                l.color = (lookContrast(darkest, ground) >= lookContrast(lightest, ground)) ? darkest : lightest;
+            }
+
+            font = ((Number(l.size) || 0) === top) ? look.head : look.body;
+            l.font = 'g:' + font.family;
+            l.weight = font.weight;
+        });
+
+        return out;
+    }
+
+    var LOOKS = {
+        LOOKS_READY: LOOKS_READY, LOOK_CONTRAST: LOOK_CONTRAST, lookLum: lookLum, lookContrast: lookContrast, lookNorm: lookNorm,
+        lookFromSite: lookFromSite, lookColors: lookColors, lookMap: lookMap, lookApply: lookApply
+    };
+
     var api = {
         mul: mul, inv: inv, apply: apply, translate: translate, scale: scale, rotate: rotate, clamp: clamp,
         flipRot: flipRot, coverScale: coverScale, fitZoom: fitZoom, centred: centred, fitView: fitView, zoomAt: zoomAt,
@@ -18447,7 +18776,7 @@
 
     // A name taken twice would hide a function: the model refuses to load,
     // so the tests stop it.
-    [DRAW, TEXT, STICKER, REDACT, VERSIONS, ARTBOARD, EXPORT, VECTOR, SVG, MOTION, KEYS, RECORD, FOLLOW, TRACKS, RENDER, ANIMSAVE, SVGMOTION, ACCESS, GFONTS, GLYPH, WARP, PUPPET, SCENES, PRESENT, OUTLINE, BUILDER, SELECTION, ACTIONS, MENU, VIDEO, SOUND, CLIP, MIX, UPLOAD, PHONE, GROUP, BLEND, CLIPMASK, ATTACH, DATA, SEND, SITECOLORS, TEXTSTYLES, ELEMENTS, TABLER, STARTS, RESIZE, FRAMES, UNSPLASH, OPENVERSE, ASSIST, PANEL, FILL, TEXTURE, SHADOW, GLASS].forEach(function (part) {
+    [DRAW, TEXT, STICKER, REDACT, VERSIONS, ARTBOARD, EXPORT, VECTOR, SVG, MOTION, KEYS, RECORD, FOLLOW, TRACKS, RENDER, ANIMSAVE, SVGMOTION, ACCESS, GFONTS, GLYPH, WARP, PUPPET, SCENES, PRESENT, OUTLINE, BUILDER, SELECTION, ACTIONS, MENU, VIDEO, SOUND, CLIP, MIX, UPLOAD, PHONE, GROUP, BLEND, CLIPMASK, ATTACH, DATA, SEND, SITECOLORS, TEXTSTYLES, ELEMENTS, TABLER, STARTS, RESIZE, FRAMES, UNSPLASH, OPENVERSE, ASSIST, PANEL, FILL, TEXTURE, SHADOW, GLASS, LOOKS].forEach(function (part) {
         Object.keys(part).forEach(function (name) {
             if (api.hasOwnProperty(name)) {
                 throw new Error('PgImageEditorModel: ' + name + ' is named twice');

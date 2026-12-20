@@ -2216,6 +2216,49 @@
   -webkit-box-orient: vertical;
 }
 
+/* The Canvas tool's Looks: tiles two a row, "Aa" in the head font over the
+   palette's five dots. */
+.pgie-looks {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.pgie .pgie-look {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  height: 66px;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--pgie-field);
+  color: var(--pgie-tx);
+  text-align: left;
+  cursor: pointer;
+}
+
+.pgie-look:hover {
+  background: var(--pgie-field-h);
+}
+
+.pgie-look b {
+  font-size: 18px;
+  line-height: 1.1;
+}
+
+.pgie-look-dots {
+  display: flex;
+  gap: 4px;
+}
+
+.pgie-look-dots i {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pgie-tx) 18%, transparent);
+}
+
 .pgie-colors {
   display: grid;
   gap: 9px;

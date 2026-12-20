@@ -31,7 +31,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 function pg_image_editor_parts()
 {
-    return array('core', 'crop', 'adjust', 'layers', 'draw', 'fill', 'text', 'sticker', 'redact', 'area', 'versions', 'artboard', 'texture', 'glass', 'langview', 'export', 'vector', 'svg', 'motion', 'tracks', 'sound', 'keyframes', 'render', 'scenes', 'present', 'access', 'record', 'follow', 'fonts', 'textstyles', 'glyph', 'elements', 'tabler', 'starts', 'resize', 'frames', 'unsplash', 'openverse', 'layercrop', 'layeradjust', 'data', 'warp', 'puppet', 'outline', 'builder', 'video', 'clip', 'mix', 'upload', 'phone', 'colors', 'actions', 'assistant', 'shadow', 'menu');
+    return array('core', 'crop', 'adjust', 'layers', 'draw', 'fill', 'text', 'sticker', 'redact', 'area', 'versions', 'artboard', 'texture', 'glass', 'langview', 'export', 'vector', 'svg', 'motion', 'tracks', 'sound', 'keyframes', 'render', 'scenes', 'present', 'access', 'record', 'follow', 'fonts', 'textstyles', 'glyph', 'elements', 'tabler', 'starts', 'resize', 'looks', 'frames', 'unsplash', 'openverse', 'layercrop', 'layeradjust', 'data', 'warp', 'puppet', 'outline', 'builder', 'video', 'clip', 'mix', 'upload', 'phone', 'colors', 'actions', 'assistant', 'shadow', 'menu');
 }
 
 /**
@@ -9271,6 +9271,28 @@ function pg_image_editor_strings_resize()
         'resizeSmall'    => lang('Text smaller than {floor} px: {list}'),
         'resizeShow'     => lang('Show'),
         'resizeNoFiles'  => lang('Save this canvas in Files to make other sizes.'),
+    );
+}
+
+// -- Looks (pg_image_editor_looks.js) --
+
+/**
+ * The Looks part of the Canvas tool's panel: its name, Shuffle and the
+ * fixed looks' names.
+ *
+ * @return array key => translated text
+ */
+function pg_image_editor_strings_looks()
+{
+    return array(
+        'looks'       => lang('Looks'),
+        'lookShuffle' => lang('Shuffle'),
+        'lookSunset'  => lang('Sunset'),
+        'lookOcean'   => lang('Ocean'),
+        'lookForest'  => lang('Forest'),
+        'lookNight'   => lang('Night'),
+        'lookPastel'  => lang('Pastel'),
+        'lookMono'    => lang('Monochrome'),
     );
 }
 
