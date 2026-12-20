@@ -276,7 +276,7 @@
 - design-template-bikeshop-shop.md: Bike Shop template's shop (#17102): one product per bike in every frame size, the card bound to the product's description, the home's shop sections as listings so a shop switched off draws none
 - design-template-bikeshop-tests.md: Bike Shop template's tests: what the likeness and widget map tests measured (TG5 trial), why the home's bikes are a catalog listing, the shared lists it is on
 - design-template-bikeshop-trial.md: What the architect saw on the installed Bike Shop template (2026-12-20, two looks): what held, the two kinds of fault no test caught, what the second look found, what was not looked at [decision: decisions-made-product-265.md]
-- design-template-bikeshop.md: Bike Shop template (pinegrap-bikeshop, 1.0.0): a bike shop with a workshop; order 147, its parts, what it reuses and does not build, look, fonts and colours
+- design-template-bikeshop.md: Bike Shop template (pinegrap-bikeshop, 1.0.1): a bike shop with a workshop; order 147, its parts, what it reuses and does not build, look, fonts and colours
 - design-template-blog-cover.md: A design template's blog or article Cover Image input takes image/* and carries _cf.kind = image; templates whose $file helper defaults to documents pass it explicitly (#7513)
 - design-template-booking.md: A template's `booking` key (TF2): sample services and weekly hours, Publish making them when Settings › Bookings has no service, the publisher as staff, the journey's "Booking hours" step [decision: decisions-made-product-154.md]
 - design-template-bookshop-events.md: Bookshop template (1.3.0) events as records of a collection form, the Café way: New Event page, sample events dated from today, home and events lists from today on, no fixed dates [decision: here]
