@@ -2834,7 +2834,8 @@
 }
 
 .pgie .pgie-stklabel,
-.pgie .pgie-stkfind {
+.pgie .pgie-stkfind,
+.pgie .pgie-devaddress {
   width: 100%;
 }
 

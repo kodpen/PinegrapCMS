@@ -263,7 +263,7 @@ function test_image_editor_layout_editor()
 		. 'e.change = function (fn, key) { if (!key || key !== this.history.key) { this.steps++; } this.history.key = key || null; fn(this.doc); };' . "\n"
 		. 'e.select = function (ids) { this.sel = ids; }; e.stickerCentre = function () { return [500, 250]; };' . "\n"
 		. 'e.layer = function (id) { return this.doc.layers.filter(function (l) { return l.id === id; })[0] || null; };' . "\n"
-		. 'var out = { sets: e.elementSets().slice(-2) };' . "\n"
+		. 'var out = { sets: e.elementSets().slice(-3) };' . "\n"
 		. 'e.addLayout(M.layoutGrids(L)[1]);' . "\n"
 		. 'var gid = M.layoutPicked(e.doc.layers, e.sel);' . "\n"
 		. 'out.add = { steps: e.steps, count: e.doc.layers.length, sel: e.sel.length, gid: gid !== "", names: e.doc.layers.map(function (l) { return l.name; }), x: e.doc.layers[0].x, gap: e.doc.layers[0].layout.gap };' . "\n"
@@ -281,7 +281,7 @@ function test_image_editor_layout_editor()
 	}
 
 	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
-	pg_assert_same(array('frames', 'layouts'), $r['sets'], 'the Layouts chip follows Picture frames');
+	pg_assert_same(array('frames', 'devices', 'layouts'), $r['sets'], 'the Layouts chip follows Picture frames and Devices');
 	pg_assert_same(1, $r['add']['steps'], 'a grid is one undo step');
 	pg_assert_same(3, $r['add']['count'], 'a frame a cell');
 	pg_assert_same(3, $r['add']['sel'], 'all picked');

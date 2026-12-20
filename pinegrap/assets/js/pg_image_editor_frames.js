@@ -10,6 +10,9 @@
  * Escape or a press outside the frame ends that. A chip "Layouts" lays a
  * grid of frames over the canvas as one group, laid again by its panel's
  * Gap, Corners and Margin and by a resize (the model's layout section).
+ * A chip "Devices" puts a phone, tablet, laptop, desktop screen or browser
+ * window: a frame whose photo is cut to the screen, its body drawn from
+ * the box in a tone (the model's device section).
  *
  * The frame is a layer type of its own (type 'frame'): the shape's path is
  * kept in the layer, the photo as a picture layer keeps it (src, fileId or
@@ -64,6 +67,10 @@
     function frameNode(l) {
         var g = svg('g'), fit = M.frameFit(l), id, clip, img, shape, words;
 
+        if (M.deviceKind(l)) {
+            return deviceNode.call(this, l);
+        }
+
         if (l.rot) {
             g.setAttribute('transform', 'rotate(' + l.rot + ' ' + (l.x + l.w / 2) + ' ' + (l.y + l.h / 2) + ')');
         }
@@ -107,8 +114,15 @@
     // On the save's canvas, from the same numbers: the photo clipped to the
     // shape, or the empty shape with its words.
     function framePaint(g, l) {
-        var fit = M.frameFit(l), img = fit ? this.pictures[l.src] : null, sx = l.w / l.vw, sy = l.h / l.vh, path = new Path2D(l.d);
+        var fit = M.frameFit(l), img = fit ? this.pictures[l.src] : null, sx = l.w / l.vw, sy = l.h / l.vh, path;
 
+        if (M.deviceKind(l)) {
+            devicePaint.call(this, g, l);
+
+            return;
+        }
+
+        path = new Path2D(l.d);
         g.translate(l.x + l.w / 2, l.y + l.h / 2);
         g.rotate((l.rot || 0) * Math.PI / 180);
         g.translate(-l.w / 2, -l.h / 2);
@@ -133,6 +147,106 @@
         g.textAlign = 'center';
         g.textBaseline = 'middle';
         g.fillText(t('framePicture'), l.w / 2, l.h / 2);
+    }
+
+    // ---- device frames ----
+    //
+    // A frame whose shape names a device (M.deviceKind()): the photo cut to
+    // the screen, then the body's parts from M.devicePath() in the tone's
+    // colours, and on a browser window the address text. The same numbers
+    // on the stage and on the save's canvas.
+
+    // The empty screen's ground and words, the device's numbers and its
+    // tone's colours.
+    function deviceParts(l, box) {
+        var n = M.deviceNorm(l), p = M.devicePath(n.shape, box);
+
+        return { n: n, p: p, colors: M.deviceTone(n.tone), text: (p.field && n.address) ? M.deviceAddressFit(n.address, p.field.w, p.field.h) : '' };
+    }
+
+    function deviceNode(l) {
+        var g = svg('g'), fit = M.frameFit(l), d = deviceParts(l, l), sc = d.p.screen, id, clip, words, f;
+
+        if (l.rot) {
+            g.setAttribute('transform', 'rotate(' + l.rot + ' ' + (l.x + l.w / 2) + ' ' + (l.y + l.h / 2) + ')');
+        }
+
+        if ((l.opacity !== undefined) && (l.opacity < 1)) {
+            g.setAttribute('opacity', l.opacity);
+        }
+
+        if (fit) {
+            if (this.frameStage && (this.frameEdit === l.id)) {
+                g.appendChild(svg('image', { href: l.src, x: fit.x, y: fit.y, width: fit.w, height: fit.h, preserveAspectRatio: 'none', opacity: 0.35 }));
+            }
+
+            id = 'pgie-frame-' + (++clips);
+            clip = svg('clipPath', { id: id });
+            clip.appendChild(svg('path', { d: d.p.clip }));
+            g.appendChild(clip);
+            g.appendChild(svg('image', { href: l.src, x: fit.x, y: fit.y, width: fit.w, height: fit.h, preserveAspectRatio: 'none', 'clip-path': 'url(#' + id + ')' }));
+        } else {
+            g.appendChild(svg('path', { d: d.p.clip, fill: '#e9ecef' }));
+            words = svg('text', { x: sc.x + sc.w / 2, y: sc.y + sc.h / 2, 'text-anchor': 'middle', 'dominant-baseline': 'middle',
+                'font-family': 'system-ui, sans-serif', 'font-size': Math.max(1, Math.min(sc.w, sc.h) * 0.1), fill: '#495057' });
+            words.textContent = t('framePicture');
+            g.appendChild(words);
+        }
+
+        d.p.parts.forEach(function (part) {
+            g.appendChild(svg('path', { d: part.d, fill: M.deviceFill(part.role, d.colors), 'fill-rule': (part.role === 'body') ? 'evenodd' : 'nonzero' }));
+        });
+
+        if (d.text) {
+            f = d.p.field;
+            words = svg('text', { x: f.x + 0.6 * f.h, y: f.y + f.h / 2, 'dominant-baseline': 'middle', 'font-family': 'system-ui, sans-serif',
+                'font-size': 0.5 * f.h, fill: d.colors.ink });
+            words.textContent = d.text;
+            g.appendChild(words);
+        }
+
+        return g;
+    }
+
+    // On the save's canvas, in the device's own box from its top left.
+    function devicePaint(g, l) {
+        var fit = M.frameFit(l), img = fit ? this.pictures[l.src] : null, d = deviceParts(l, { x: 0, y: 0, w: l.w, h: l.h }), sc = d.p.screen, f;
+
+        g.translate(l.x + l.w / 2, l.y + l.h / 2);
+        g.rotate((l.rot || 0) * Math.PI / 180);
+        g.translate(-l.w / 2, -l.h / 2);
+        g.save();
+
+        if (fit) {
+            g.clip(new Path2D(d.p.clip));
+
+            if (img && img.complete) {
+                g.drawImage(img, fit.x - l.x, fit.y - l.y, fit.w, fit.h);
+            }
+        } else {
+            g.fillStyle = '#e9ecef';
+            g.fill(new Path2D(d.p.clip));
+            g.fillStyle = '#495057';
+            g.font = Math.max(1, Math.min(sc.w, sc.h) * 0.1) + 'px system-ui, sans-serif';
+            g.textAlign = 'center';
+            g.textBaseline = 'middle';
+            g.fillText(t('framePicture'), sc.x + sc.w / 2, sc.y + sc.h / 2);
+        }
+
+        g.restore();
+        d.p.parts.forEach(function (part) {
+            g.fillStyle = M.deviceFill(part.role, d.colors);
+            g.fill(new Path2D(part.d), (part.role === 'body') ? 'evenodd' : 'nonzero');
+        });
+
+        if (d.text) {
+            f = d.p.field;
+            g.fillStyle = d.colors.ink;
+            g.font = (0.5 * f.h) + 'px system-ui, sans-serif';
+            g.textAlign = 'left';
+            g.textBaseline = 'middle';
+            g.fillText(d.text, f.x + 0.6 * f.h, f.y + f.h / 2);
+        }
     }
 
     Editor.layerTypes.frame = {
@@ -484,6 +598,12 @@
             return;
         }
 
+        if (this.elementSet === 'devices') {
+            deviceTiles(holder, function (kind) { self.addDevice(kind); });
+
+            return;
+        }
+
         if (this.elementSet !== 'frames') {
             elementTiles.call(this, holder);
 
@@ -498,11 +618,11 @@
         });
     };
 
-    // "Picture frames" and "Layouts" after the element sets.
+    // "Picture frames", "Devices" and "Layouts" after the element sets.
     var elementSets = Editor.prototype.elementSets;
 
     Editor.prototype.elementSets = function () {
-        return elementSets.call(this).concat(['frames', 'layouts']);
+        return elementSets.call(this).concat(['frames', 'devices', 'layouts']);
     };
 
     // The Sticker tool shows a selected frame's controls after Elements.
@@ -780,6 +900,125 @@
                 });
             });
         }, 'drag', true);
+    };
+
+    // ---- the Devices chip and a device's panel ----
+
+    // A device drawn at its own size in the panel's ink, its screen faint,
+    // centred in a square view so a tall device does not stretch its row.
+    function devicePreview(def) {
+        var m = Math.max(def.w, def.h), p = M.devicePath(def.id, { x: 0, y: 0, w: def.w, h: def.h });
+        var n = svg('svg', { viewBox: ((def.w - m) / 2) + ' ' + ((def.h - m) / 2) + ' ' + m + ' ' + m, 'aria-hidden': 'true', focusable: 'false' });
+
+        n.appendChild(svg('path', { d: p.clip, fill: 'currentColor', opacity: 0.25 }));
+        p.parts.forEach(function (part) {
+            var a = { d: part.d, fill: 'currentColor', 'fill-rule': (part.role === 'body') ? 'evenodd' : 'nonzero' };
+
+            if ((part.role === 'field') || /^dot/.test(part.role)) {
+                a.class = 'pgie-frpic';
+            }
+
+            n.appendChild(svg('path', a));
+        });
+
+        return n;
+    }
+
+    // The five devices as tiles; pick(kind) on a press.
+    function deviceTiles(holder, pick) {
+        holder.textContent = '';
+        M.DEVICES.forEach(function (def) {
+            holder.appendChild(el('button', { type: 'button', class: 'pgie-elb', title: t(def.label), 'aria-label': t(def.label), onclick: function () {
+                pick(def.id);
+            } }, [devicePreview(def)]));
+        });
+    }
+
+    // An empty device in the middle of what the stage shows, selected; one
+    // undo step.
+    Editor.prototype.addDevice = function (kind) {
+        var l = M.deviceLayer(kind, this.viewRect(), this.stickerCentre()), def = M.DEVICES.filter(function (d) { return d.id === kind; })[0];
+
+        if (!l) {
+            return;
+        }
+
+        l.name = t(def.label);
+        this.frameEditEnd();
+        this.addLayers([l], 0);
+    };
+
+    // A device's tone or address changed (patch { tone } or { address });
+    // one undo step, or one a typing or a colour drag when live.
+    Editor.prototype.deviceSet = function (id, patch, live) {
+        this.change(function (doc) {
+            doc.layers = doc.layers.map(function (l) {
+                return (l.id === id) ? M.deviceNorm(Object.assign({}, l, patch)) : l;
+            });
+        }, live ? 'device-' + Object.keys(patch).join('') : null, !!live);
+    };
+
+    // The part "Devices": Tone as tiles Dark, Light, Color (Color opens the
+    // colour control); a browser window's "Address text".
+    Editor.prototype.devicePanel = function (body, l) {
+        var self = this, n = M.deviceNorm(l), own = /^#/.test(n.tone), rows = [], input;
+        var tile = function (value, label, fill) {
+            var on = own ? (value === 'color') : (value === n.tone);
+
+            return el('button', { type: 'button', class: 'pgie-ratio' + (on ? ' on' : ''), 'aria-pressed': on ? 'true' : 'false', 'data-tone': value, onclick: function () {
+                if (!on) {
+                    self.deviceSet(l.id, { tone: (value === 'color') ? M.DEVICE_COLOR : value });
+                }
+            } }, [el('span', { class: 'pgie-ratio-shape' }, [el('i', { class: 'pgie-fk', style: 'background: ' + fill })]), el('span', { text: label })]);
+        };
+
+        rows.push(X.ratioTiles(t('deviceTone'), [tile('dark', t('deviceDark'), M.deviceTone('dark').body), tile('light', t('deviceLight'), M.deviceTone('light').body),
+            tile('color', t('deviceColor'), own ? n.tone : M.DEVICE_COLOR)], true));
+        body.appendChild(X.part(t('deviceTone'), rows));
+
+        if (own) {
+            body.appendChild(X.swatches(t('deviceColor'), n.tone, function (c, live) {
+                var hex = M.hexParse(c);
+
+                if (hex) {
+                    self.deviceSet(l.id, { tone: hex }, live);
+                }
+
+                if (!live) {
+                    self.history.key = null;
+                }
+            }));
+        }
+
+        if (n.shape !== 'browser') {
+            return;
+        }
+
+        input = el('input', { type: 'text', class: 'pgie-input pgie-devaddress', maxlength: String(M.DEVICE_ADDRESS_MAX), value: n.address || '', 'aria-label': t('deviceAddress'),
+            autocomplete: 'off', spellcheck: 'false' });
+        input.addEventListener('input', function () {
+            self.deviceSet(l.id, { address: input.value }, true);
+        });
+        input.addEventListener('change', function () { self.history.key = null; });
+        input.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                self.history.key = null;
+                self.stage.focus({ preventScroll: true });
+            }
+        });
+        body.appendChild(X.part(t('deviceAddress'), [input]));
+    };
+
+    // A device's panel shows its part after the picture's.
+    var framePanelOwn = Editor.prototype.framePanel;
+
+    Editor.prototype.framePanel = function (body, l) {
+        framePanelOwn.call(this, body, l);
+
+        if (M.deviceKind(l)) {
+            this.devicePanel(body, l);
+        }
     };
 
     Editor.inits.push(function () {

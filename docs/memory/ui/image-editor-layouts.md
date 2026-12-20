@@ -5,7 +5,7 @@ module: image_editor
 ---
 
 ## What does a person see?
-- Elements' last chip "Layouts" (after "Picture frames"): twelve tiles, three a row, each drawing its grid ("Bento grid n" six times, then "Collage n").
+- Elements' last chip "Layouts" (after "Picture frames" and "Devices"): twelve tiles, three a row, each drawing its grid ("Bento grid n" six times, then "Collage n").
 - A press lays a group of empty photo frames (`image-editor-frames.md`) over the canvas (`viewRect()`) inside a margin, the group picked; one undo step.
 - A picked laid group's part "Layout" (Select's and the Sticker panel): Gap, Corners, Margin slider rows (one undo step a drag), a "Change layout" row button opening the tiles.
 - A corner of the group's box lays the frames again in the new box, its proportions free, the gap and corners unscaled; other groups still scale (`image-editor-groups-look.md`).
