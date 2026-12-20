@@ -264,6 +264,10 @@ function pg_tr_tokens_of($text)
  * as whole words; a term the glossary spells with capitals is matched as
  * spelled, the others in any case. For a /u pattern with the / delimiter.
  *
+ * Inline texts are stored as HTML, so the term's &, < and > also match their
+ * entities and each space also matches a no-break space (&nbsp;, &#160; or
+ * the character): "Ben & Jerry" is found in "Ben &amp; Jerry".
+ *
  * @param array $keep_terms array of term, or of array(term, case_sensitive)
  * @return array of pattern fragments
  */
@@ -279,7 +283,22 @@ function pg_tr_keep_patterns($keep_terms)
             continue;
         }
 
-        $quoted = preg_quote($term, '/');
+        $quoted = '';
+
+        foreach (preg_split('/([&<> ])/', $term, -1, PREG_SPLIT_DELIM_CAPTURE | PREG_SPLIT_NO_EMPTY) as $part) {
+            if ($part === '&') {
+                $quoted .= '(?:&|&amp;|&#0*38;)';
+            } elseif ($part === '<') {
+                $quoted .= '(?:<|&lt;|&#0*60;)';
+            } elseif ($part === '>') {
+                $quoted .= '(?:>|&gt;|&#0*62;)';
+            } elseif ($part === ' ') {
+                $quoted .= '(?: |&nbsp;|&#0*160;|\x{00A0})';
+            } else {
+                $quoted .= preg_quote($part, '/');
+            }
+        }
+
         $patterns[] = '(?<![\p{L}\p{N}])' . ($case_sensitive ? $quoted : '(?i:' . $quoted . ')') . '(?![\p{L}\p{N}])';
     }
 

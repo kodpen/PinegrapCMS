@@ -46,6 +46,35 @@ function test_translate_engines_google_protect_skips_tags()
 	pg_assert_same('Hello <span class="notranslate">{var:1}</span>', pg_tr_google_protect('Hello {var:1}'), 'a plain text');
 }
 
+// A kept term is found in stored inline HTML, where its ampersand is &amp;
+// and a space may be a no-break space, as well as in plain text.
+function test_translate_engines_google_protect_kept_term_in_entity_form()
+{
+	$keep = array(array('Ben & Jerry', false), array('Kodpen CMS', false));
+
+	pg_assert_same('I like <span class="notranslate">Ben &amp; Jerry</span> and <span class="notranslate">Kodpen&nbsp;CMS</span>',
+		pg_tr_google_protect('I like Ben &amp; Jerry and Kodpen&nbsp;CMS', $keep), 'entity forms');
+	pg_assert_same('<span class="notranslate">Ben & Jerry</span>, <span class="notranslate">Kodpen CMS</span>',
+		pg_tr_google_protect('Ben & Jerry, Kodpen CMS', $keep), 'plain forms');
+	pg_assert_same('<span class="notranslate">Kodpen&#160;CMS</span> or <span class="notranslate">Kodpen' . "\u{00A0}" . 'CMS</span> or <span class="notranslate">Kodpen CMS</span>',
+		pg_tr_google_protect("Kodpen&#160;CMS or Kodpen\u{00A0}CMS or Kodpen CMS", $keep), 'the term twice and more');
+	pg_assert_same('Ben &amp; Jerrys', pg_tr_google_protect('Ben &amp; Jerrys', $keep), 'still a whole word');
+}
+
+// The runs splitter and the same-as-source check see a kept term in entity
+// form as a fixed piece.
+function test_translate_engines_kept_term_in_entity_form_is_fixed()
+{
+	$keep = array(array('Ben & Jerry', false));
+	$pieces = pg_tr_runs_split('<b>Ben &amp; Jerry</b> ice cream and Ben &amp; Jerry', 'inline', $keep);
+
+	pg_assert_same(array('ice cream and'), pg_tr_runs_only($pieces), 'only the words around the term are runs');
+	pg_assert_same('<b>Ben &amp; Jerry</b> Eis und Ben &amp; Jerry', pg_tr_runs_join($pieces, array('Eis und'), 'inline'), 'joined back');
+
+	$check = pg_tr_result_check('<b>Ben &amp; Jerry</b>', '<b>Ben &amp; Jerry</b>', 'inline', $keep);
+	pg_assert_true(empty($check['suspicious']), 'a text that is only the kept term is not suspicious');
+}
+
 // What the protection wraps comes back as it was.
 function test_translate_engines_google_unprotect_round_trip()
 {
