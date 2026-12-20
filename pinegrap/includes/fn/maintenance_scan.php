@@ -41,6 +41,10 @@ define('PG_MAINTENANCE_SCAN_GROUP_OVER', 3);
 // a write, the tables that need repair) keeps this many rows.
 define('PG_MAINTENANCE_SCAN_ROWS', 12);
 
+// A line the scan no longer sees keeps its first sighting this long after it
+// was last seen, so one that comes back within it is not new again.
+define('PG_MAINTENANCE_SCAN_REMEMBER', 30 * 86400);
+
 /**
  * The severities of a line, worst first.
  *
@@ -568,17 +572,53 @@ function pg_maintenance_scan_counts(array $lines, $checks_read, $checks_wrong)
 }
 
 /**
- * The first sighting of each line of this scan: kept from the run before,
- * now for a new one; an id not seen again is dropped.
+ * When each line was last seen: now for the lines of this scan, the time
+ * before for one not seen again, dropped once it is older than
+ * PG_MAINTENANCE_SCAN_REMEMBER. Pure.
+ *
+ * @param array[] $lines
+ * @param array   $seen id => time, from the run before
+ * @param int     $now
+ * @return array id => time
+ */
+function pg_maintenance_scan_last_seen(array $lines, array $seen, $now)
+{
+    $kept = array();
+
+    foreach ($seen as $id => $time) {
+        if ((int) $now - (int) $time <= PG_MAINTENANCE_SCAN_REMEMBER) {
+            $kept[(string) $id] = (int) $time;
+        }
+    }
+
+    foreach ($lines as $line) {
+        $kept[$line['id']] = (int) $now;
+    }
+
+    return $kept;
+}
+
+/**
+ * The first sighting of each line: kept from the run before, now for a new
+ * one. A line not seen by this scan keeps its first sighting while it is in
+ * the last-seen map (pg_maintenance_scan_last_seen()), so it comes back
+ * with its old found_at; once dropped there, it is forgotten here. Pure.
  *
  * @param array[] $lines
  * @param array   $before id => time
  * @param int     $now
+ * @param array   $seen   pg_maintenance_scan_last_seen() of this run
  * @return array id => time
  */
-function pg_maintenance_scan_found_at(array $lines, array $before, $now)
+function pg_maintenance_scan_found_at(array $lines, array $before, $now, array $seen = array())
 {
     $found = array();
+
+    foreach ($before as $id => $time) {
+        if (isset($seen[$id])) {
+            $found[(string) $id] = (int) $time;
+        }
+    }
 
     foreach ($lines as $line) {
         $found[$line['id']] = isset($before[$line['id']]) ? (int) $before[$line['id']] : (int) $now;
@@ -591,7 +631,8 @@ function pg_maintenance_scan_found_at(array $lines, array $before, $now)
  * A fresh state, or the stored one with its defaults filled in.
  *
  * @param mixed $stored decoded JSON of the config_text row
- * @return array schedule, started, phase, finished, counts, lines, found_at, work
+ * @return array schedule, started, phase, finished, counts, lines, found_at,
+ *               seen, work, told
  */
 function pg_maintenance_scan_state($stored)
 {
@@ -603,6 +644,8 @@ function pg_maintenance_scan_state($stored)
         'counts'   => pg_maintenance_scan_counts(array(), 0, 0),
         'lines'    => array(),
         'found_at' => array(),
+        // id => when the scan last saw the line (pg_maintenance_scan_last_seen()).
+        'seen'     => array(),
         // What a run cut short carries to its next call.
         'work'     => array(),
         // Lines first seen up to this time were told by the scheduled
@@ -633,9 +676,17 @@ function pg_maintenance_scan_state($stored)
         $state['phase'] = $stored['phase'];
     }
 
-    foreach (array('counts', 'lines', 'found_at', 'work') as $key) {
+    foreach (array('counts', 'lines', 'found_at', 'seen', 'work') as $key) {
         if (isset($stored[$key]) && is_array($stored[$key])) {
             $state[$key] = ($key === 'counts') ? array_merge($state['counts'], $stored['counts']) : $stored[$key];
+        }
+    }
+
+    // A row written before the last-seen map: its lines were seen by the run
+    // before.
+    if (!isset($stored['seen'])) {
+        foreach ($state['found_at'] as $id => $time) {
+            $state['seen'][(string) $id] = $state['finished'];
         }
     }
 
@@ -748,11 +799,36 @@ function pg_maintenance_scan_due(array $state, $now)
 }
 
 /**
+ * The lines the maintenance_scan alert never tells, by id. Software Update
+ * comes and goes at every release, Operations Alerts is only the record of
+ * alerts already sent, and the rest are facts with an operations alert of
+ * their own (backup_stale, cron_stalled, storage_unreachable, integrity,
+ * cert_expiring, webhook_failing). They stay on the list and in its counts.
+ * Pure.
+ *
+ * @return string[]
+ */
+function pg_maintenance_scan_untold_ids()
+{
+    return array(
+        'check:Software Update',
+        'check:Operations Alerts',
+        'check:Last Backup',
+        'check:Scheduled Tasks',
+        'check:Object Storage',
+        'check:Directory File Integrity',
+        'check:SSL Status',
+        'check:Webhooks',
+    );
+}
+
+/**
  * The lines a scheduled run tells: those first seen after the last time the
  * lines were told or looked at. A high or critical finding is left to the
  * security_finding alert, which tells each one once by its own told set
  * (pg_ops_alerts_check_security()), so the same finding never reaches the
- * operator twice. Pure.
+ * operator twice; the lines of pg_maintenance_scan_untold_ids() are never
+ * told here. Pure.
  *
  * @param array[] $lines all lines of the run
  * @param int     $told  the state's told time
@@ -761,8 +837,13 @@ function pg_maintenance_scan_due(array $state, $now)
 function pg_maintenance_scan_new_lines(array $lines, $told)
 {
     $new = array();
+    $untold = pg_maintenance_scan_untold_ids();
 
     foreach ($lines as $line) {
+        if (in_array($line['id'], $untold, true)) {
+            continue;
+        }
+
         if (($line['source'] === 'security') && in_array($line['severity'], array('critical', 'high'), true)) {
             continue;
         }
@@ -1036,7 +1117,8 @@ function pg_maintenance_scan_run($budget, $scheduled = false)
 
         $state['counts'] = pg_maintenance_scan_counts($lines, isset($work['checks_read']) ? (int) $work['checks_read'] : 0, count($checks));
         $state['lines'] = $kept;
-        $state['found_at'] = pg_maintenance_scan_found_at($kept, $state['found_at'], $now);
+        $state['seen'] = pg_maintenance_scan_last_seen($kept, $state['seen'], $now);
+        $state['found_at'] = pg_maintenance_scan_found_at($kept, $state['found_at'], $now, $state['seen']);
         $state['told'] = pg_maintenance_scan_report($lines, $state, $now, $scheduled);
         $state['finished'] = $now;
         $state['started'] = 0;
