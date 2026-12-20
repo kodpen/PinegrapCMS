@@ -1179,10 +1179,18 @@ function pg_order_complete($order_id, array $values, array $documents = array(),
     // Which touch of the left cart brought it back, if any.
     pg_cart_recovery_completed($order_id, $cart_started_at, $values['total']);
 
+    // A market order's figures are in the currency it was charged in: the
+    // log line and the notification name that currency, the visit counts
+    // the total in base like every other visit.
+    $charged = pg_order_charged_ready()
+        ? db_item("SELECT charged_currency, charged_rate FROM orders WHERE id = '" . (int) $order_id . "'")
+        : null;
+    $charged = is_array($charged) ? $charged : array();
+
     // The visit that placed the order, when visitor tracking keeps one.
     pg_order_complete_visitor(
         $context['visitor_id'],
-        $values['total'],
+        pg_order_base_amount((int) round((float) $values['total']), $charged),
         array('city' => $order['billing_city'], 'state' => $order['billing_state'], 'zip_code' => $order['billing_zip_code'], 'country' => $order['billing_country']));
 
     // The purchase for the ad services the shop connected: only queued, the
@@ -1209,7 +1217,8 @@ function pg_order_complete($order_id, array $values, array $documents = array(),
         $order_id,
         $order_number,
         $values['total'],
-        array('first_name' => $order['billing_first_name'], 'last_name' => $order['billing_last_name'], 'email_address' => $billing_email_address));
+        array('first_name' => $order['billing_first_name'], 'last_name' => $order['billing_last_name'], 'email_address' => $billing_email_address),
+        ($charged !== array()) ? pg_order_money_symbol($charged) : null);
 
     return $order_number;
 }
@@ -4425,29 +4434,55 @@ function pg_order_complete_visitor($visitor_id, $total, array $billing)
 }
 
 /**
+ * An order's amount as plain money text in the currency it is kept in: the
+ * order's symbol and suffix (pg_order_money_symbol()), the base symbol when
+ * none is given. The symbol is a character, never an HTML entity, which the
+ * Site Log would escape and show as it is. Pure but for the number format.
+ *
+ * @param int|float  $amount      minor units of the order's currency
+ * @param array|null $money       symbol and suffix (the suffix HTML-escaped
+ *                                as pg_order_money_symbol() gives it); null
+ *                                for the base currency
+ * @param string     $base_symbol BASE_CURRENCY_SYMBOL
+ * @return string
+ */
+function pg_order_complete_money_text($amount, $money, $base_symbol)
+{
+    $symbol = isset($money['symbol']) ? (string) $money['symbol'] : (string) $base_symbol;
+    $suffix = isset($money['suffix']) ? html_entity_decode((string) $money['suffix'], ENT_QUOTES | ENT_HTML5, 'UTF-8') : '';
+
+    return pg_money_text(((int) round((float) $amount)) / 100, html_entity_decode($symbol, ENT_QUOTES | ENT_HTML5, 'UTF-8'), $suffix);
+}
+
+/**
  * The activity log line and the panel's new_order notification of a
  * completed order.
  *
- * @param int    $order_id
- * @param string $order_number
- * @param int    $total      minor units
- * @param array  $billing    first_name, last_name, email_address
+ * @param int        $order_id
+ * @param string     $order_number
+ * @param int        $total      minor units of the order's currency
+ * @param array      $billing    first_name, last_name, email_address
+ * @param array|null $money      the order's symbol and suffix
+ *                               (pg_order_money_symbol()); null for the
+ *                               base currency
  * @return void
  */
-function pg_order_complete_announce($order_id, $order_number, $total, array $billing)
+function pg_order_complete_announce($order_id, $order_number, $total, array $billing, $money = null)
 {
     $customer = $billing['first_name'] . ' ' . $billing['last_name'] . ', ' . $billing['email_address'];
 
-    // Plain money text: prepare_amount() carries the symbol as an HTML entity,
-    // which the Site Log escapes and shows as it is.
-    log_activity(pg_log_lang(array('string' => 'Order was completed')) . ' (' . $order_number . ', ' . pg_order_log_money($total) . ', ' . $customer . ').');
+    // A market order's total in its own currency: the base symbol put the
+    // euros of a euro order down as lira.
+    $total_text = pg_order_complete_money_text($total, $money, defined('BASE_CURRENCY_SYMBOL') ? BASE_CURRENCY_SYMBOL : '');
+
+    log_activity(pg_log_lang(array('string' => 'Order was completed')) . ' (' . $order_number . ', ' . $total_text . ', ' . $customer . ').');
 
     create_notification(array(
         'action' => 'new_order',
         'type' => 'success',
         'title' => $order_number,
         'order_id' => $order_id,
-        'order_total' => prepare_amount($total / 100),
+        'order_total' => $total_text,
         'user' => ' ' . $customer . ' '));
 }
 
