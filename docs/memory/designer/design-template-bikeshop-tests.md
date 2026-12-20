@@ -8,7 +8,7 @@ description: Bike Shop template's tests: what the likeness and widget map tests 
 - The parts strip is `home_parts`, a listing of the Parts group holding the whole section: the Parts tile names the listing's products, the other tiles the sample's; no prices, they stand in the shop's listings.
 
 ## Why does a home bike row show its description, not its sizes?
-- A product has no field for its frame sizes (they end its description). Until the fix the row printed "Frame sizes S · M · L · XL" from the template's `$frame_sizes`, the same on every row, and `home_bikes` was on the loop text test's known list ([[design-template-loop-text]]); now the row's words come from each product and it is off the list.
+- A product has no field for its frame sizes (they end its description). Until #17161 the row printed "Frame sizes S · M · L · XL" from the template's `$frame_sizes`, the same on every row, and `home_bikes` was on the loop text test's known list ([[design-template-loop-text]]); now the row's words come from each product and it is off the list.
 
 ## How does it pass the guard tests?
 - Likeness ([[design-template-likeness]], TG5 trial, 2026-12-19): home 3 runs and 22 sentences, signature pages 7 runs and 80 sentences, both 10 and 86; it shares no run and no sentence with any of the 56 other templates in any profile. Nothing was changed for it.
