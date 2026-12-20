@@ -31,6 +31,8 @@ function workspace_channel_sync_js_test_method()
 function workspace_channel_sync_js_test_run($method, $switch)
 {
 	$body = preg_replace('/^\s*sync: function/', 'var sync = function', rtrim($method, ",\n")) . ";\n";
+	// The pure helpers sync() calls, from workspace.js itself.
+	$body = workspace_agent_card_js_test_function('summaryLookDue') . $body;
 
 	return workspace_agent_card_js_test_node('
 var CFG = { calls: false, api_url: "", me: 0 };
