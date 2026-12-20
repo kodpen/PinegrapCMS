@@ -4,7 +4,8 @@
  *
  * The maintenance scan's schedule (includes/fn/maintenance_scan.php): when a
  * scheduled run is due for each choice, the month's last day included; which
- * lines are new against what was told before; the operations alert's text
+ * lines are new against what was told before, a line that comes back
+ * included, and which lines this alert never tells; the operations alert's text
  * for none, one and several new lines; what a run leaves as told; the
  * Schedule row, the head's "No scheduled scan", the job that took the
  * Security Scan's place.
@@ -85,7 +86,7 @@ function test_maintenance_scan_schedule_new_lines()
 {
 	$lines = array(
 		maintenance_scan_schedule_test_line('check:PHP Version', 'warning', 900),
-		maintenance_scan_schedule_test_line('check:SSL Status', 'high', 2000),
+		maintenance_scan_schedule_test_line('check:Write Permissions', 'high', 2000),
 		maintenance_scan_schedule_test_line('security:file_php_unknown:a.php', 'high', 2100, 'security'),
 		maintenance_scan_schedule_test_line('security:file_server_config:.htaccess', 'medium', 2200, 'security'),
 		maintenance_scan_schedule_test_line('tool:clean_up', 'warning', 1000, 'tool'),
@@ -98,9 +99,90 @@ function test_maintenance_scan_schedule_new_lines()
 		$ids[] = $line['id'];
 	}
 
-	pg_assert_same(array('check:SSL Status', 'security:file_server_config:.htaccess'), $ids, 'found after the told time; high and critical findings are the security alert\'s');
+	pg_assert_same(array('check:Write Permissions', 'security:file_server_config:.htaccess'), $ids, 'found after the told time; high and critical findings are the security alert\'s');
 	pg_assert_same(array(), pg_maintenance_scan_new_lines($lines, 5000), 'nothing new');
 	pg_assert_same(4, count(pg_maintenance_scan_new_lines($lines, 0)), 'never told: every line but the serious findings');
+}
+
+function test_maintenance_scan_schedule_line_back_after_one_scan_is_not_new()
+{
+	$day = 86400;
+	$line = maintenance_scan_schedule_test_line('check:PHP Version', 'warning', 0);
+
+	// Seen at 1000, told at 1000; gone at the next scan, back at the one after.
+	$seen = pg_maintenance_scan_last_seen(array($line), array(), 1000);
+	$found = pg_maintenance_scan_found_at(array($line), array(), 1000, $seen);
+
+	$seen = pg_maintenance_scan_last_seen(array(), $seen, 1000 + $day);
+	$found = pg_maintenance_scan_found_at(array(), $found, 1000 + $day, $seen);
+	pg_assert_same(array('check:PHP Version' => 1000), $found, 'a line gone for one scan keeps its first sighting');
+
+	$back = 1000 + 2 * $day;
+	$merged = pg_maintenance_scan_merge(array(array('key' => 'PHP Version', 'state' => 'warn', 'title' => 'PHP Version', 'message' => '', 'value' => '', 'href' => '', 'detail' => array())), array(), array(), array(), $found, $back);
+	pg_assert_same(1000, $merged[0]['found_at'], 'back with its old found_at');
+	pg_assert_same(array(), pg_maintenance_scan_new_lines($merged, 1000 + $day), 'so it is not new');
+}
+
+function test_maintenance_scan_schedule_line_back_after_31_days_is_new()
+{
+	$day = 86400;
+	$line = maintenance_scan_schedule_test_line('check:PHP Version', 'warning', 0);
+
+	$seen = pg_maintenance_scan_last_seen(array($line), array(), 1000);
+	$found = pg_maintenance_scan_found_at(array($line), array(), 1000, $seen);
+
+	$at = 1000 + 30 * $day;
+	$seen30 = pg_maintenance_scan_last_seen(array(), $seen, $at);
+	pg_assert_same(array('check:PHP Version' => 1000), pg_maintenance_scan_found_at(array(), $found, $at, $seen30), 'still remembered on the 30th day');
+
+	$at = 1000 + 31 * $day;
+	$seen = pg_maintenance_scan_last_seen(array(), $seen, $at);
+	$found = pg_maintenance_scan_found_at(array(), $found, $at, $seen);
+	pg_assert_same(array(), $seen, 'last seen pruned after 30 days');
+	pg_assert_same(array(), $found, 'first sighting forgotten with it');
+
+	$merged = pg_maintenance_scan_merge(array(array('key' => 'PHP Version', 'state' => 'warn', 'title' => 'PHP Version', 'message' => '', 'value' => '', 'href' => '', 'detail' => array())), array(), array(), array(), $found, $at);
+	pg_assert_same(1, count(pg_maintenance_scan_new_lines($merged, $at - 1)), 'back after 31 days: new');
+}
+
+function test_maintenance_scan_schedule_last_seen_seeded_from_the_run_before()
+{
+	$state = pg_maintenance_scan_state(array('finished' => 3000, 'found_at' => array('check:PHP Version' => 1000)));
+	pg_assert_same(array('check:PHP Version' => 3000), $state['seen'], 'a row from before: its lines were seen by the run before');
+	pg_assert_same(array('a' => 5), pg_maintenance_scan_state(array('seen' => array('a' => 5)))['seen'], 'kept');
+}
+
+function test_maintenance_scan_schedule_software_update_alone_sends_nothing()
+{
+	$lines = array(
+		maintenance_scan_schedule_test_line('check:Software Update', 'warning', 2000),
+		maintenance_scan_schedule_test_line('check:PHP Version', 'warning', 900),
+	);
+
+	pg_assert_same(array(), pg_maintenance_scan_new_lines($lines, 1000), 'Software Update is never told');
+	pg_assert_same(5000, pg_maintenance_scan_report($lines, pg_maintenance_scan_state(array('told' => 1000, 'finished' => 1000)), 5000, true), 'told moves as for a run with nothing new');
+}
+
+function test_maintenance_scan_schedule_facts_with_their_own_alert_are_not_told()
+{
+	$ids = pg_maintenance_scan_untold_ids();
+
+	foreach (array('Software Update', 'Operations Alerts', 'Last Backup', 'Scheduled Tasks', 'Object Storage', 'Directory File Integrity', 'SSL Status', 'Webhooks') as $key) {
+		pg_assert_true(in_array('check:' . $key, $ids, true), $key . ' is not told by this alert');
+	}
+
+	$lines = array();
+
+	foreach ($ids as $id) {
+		$lines[] = maintenance_scan_schedule_test_line($id, 'high', 2000);
+	}
+
+	pg_assert_same(array(), pg_maintenance_scan_new_lines($lines, 1000), 'none of them is new');
+
+	$lines[] = maintenance_scan_schedule_test_line('check:Write Permissions', 'high', 2000);
+	$new = pg_maintenance_scan_new_lines($lines, 1000);
+	pg_assert_same(1, count($new), 'a new Write Permissions line is still told');
+	pg_assert_same('check:Write Permissions', $new[0]['id'], 'by its id');
 }
 
 function test_maintenance_scan_schedule_alert_text()
@@ -115,7 +197,7 @@ function test_maintenance_scan_schedule_alert_text()
 	pg_assert_contains('Site Settings > Maintenance scan', $one, 'where to look');
 
 	$several = pg_maintenance_scan_alert_text(array(
-		maintenance_scan_schedule_test_line('check:SSL Status', 'high', 2000),
+		maintenance_scan_schedule_test_line('check:Write Permissions', 'high', 2000),
 		maintenance_scan_schedule_test_line('check:PHP Version', 'warning', 2000),
 	), $counts);
 	pg_assert_contains('2 new problems', $several, 'several are counted');

@@ -20,12 +20,9 @@ module: maintenance_scan, maintenance_scan_pane
 - A run cut short goes on at the next tick, but not under By hand only (Scan now carries it on). A run by hand moves `finished`, so the schedule counts from it; the card's own Scan now (Security Scan only) does not.
 
 ## When is the alert sent?
-- Code `maintenance_scan` (warning, opens `#pgset-scan`), sent by `pg_maintenance_scan_report()` at the end of a scheduled run only; a run by hand never sends it. Silenced in development mode (`pg_ops_alert_silenced()`), as `integrity` and `security_finding`.
-- New lines (`pg_maintenance_scan_new_lines()`): `found_at` after the state's `told` time. High and critical findings are left out: `security_finding` tells each once by its told set `security_alert_told` (`waf/security-scan-card.md`), so nothing is told twice and no second told set exists.
-- `told` (`pg_maintenance_scan_told_after()`): the run's end after a run by hand, a scheduled run with nothing new, or a sent alert; kept when not sent (the code's 23 h rule, development mode, alerts off), so those lines are told later. A row from before the schedule: `told` = `finished`.
-- Text (`pg_maintenance_scan_alert_text()`): one new line by its title, several by their count, then "Open now: N (1 high, 2 warning)." and "Review them under Site Settings > Maintenance scan."; '' with nothing new.
+- At the end of a scheduled run with lines new since `told`, by the operations alert `maintenance_scan`; which lines count as new, which are never told, and how `told` moves: `settings-maintenance-scan-alert.md` (#17141, issue #17140).
 
 ## Why?
 - Owner (2026-12-13, `workflow/decisions-made-product-228.md`): daily, weekly, monthly or by hand; "Yalnız tarasın ve bildirsin". Plan maintenance-scan MS5 (#15424).
 
-Tests: `tests/maintenance_scan_schedule_test.php`. Related: `settings-maintenance-scan.md`, `settings-maintenance-scan-pane.md`, `platform/ops-alerts.md`.
+Tests: `tests/maintenance_scan_schedule_test.php`. Related: `settings-maintenance-scan-alert.md`, `settings-maintenance-scan.md`, `settings-maintenance-scan-pane.md`, `platform/ops-alerts.md`.
