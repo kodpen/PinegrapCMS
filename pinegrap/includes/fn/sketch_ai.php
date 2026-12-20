@@ -22,6 +22,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_brief.php');
+
 // Requests a person may make in a minute: one section's texts are one
 // request, so a page of ten sections fits.
 define('PG_SKETCH_AI_PER_MINUTE', 20);
@@ -189,11 +191,43 @@ function pg_sketch_ai_texts($answer, $items)
 }
 
 /**
+ * The brief of a "Describe it" run sent with a section's texts, checked
+ * and cut with the brief's own limits (pg_site_brief_limits()); null when
+ * there is none, or it has neither a name nor a description. Pure.
+ *
+ * @param mixed $brief {name, what, customers, tone}
+ * @return array|null name, what, customers, tone ('' when not one of
+ *                    pg_site_brief_tones())
+ */
+function pg_sketch_ai_brief($brief)
+{
+    if (!is_array($brief)) {
+        return null;
+    }
+
+    $limits = pg_site_brief_limits();
+    $out = array(
+        'name'      => pg_sketch_ai_plain($brief['name'] ?? '', $limits['name']),
+        'what'      => pg_sketch_ai_plain($brief['what'] ?? '', $limits['what']),
+        'customers' => pg_sketch_ai_plain($brief['customers'] ?? '', $limits['customers']),
+        'tone'      => '',
+    );
+    $tone = is_scalar($brief['tone'] ?? null) ? (string) $brief['tone'] : '';
+
+    if (in_array($tone, pg_site_brief_tones(), true)) {
+        $out['tone'] = $tone;
+    }
+
+    return ($out['name'] === '' && $out['what'] === '') ? null : $out;
+}
+
+/**
  * What a request may send, checked and cut: error '' when it can be asked.
  *
  * @param array $request
  * @return array mode, error, and words (describe) or kind, heading, items,
- *               page (texts)
+ *               page, brief (null without one) and others, the headings of
+ *               the page's other sections (texts)
  */
 function pg_sketch_ai_input($request)
 {
@@ -222,6 +256,15 @@ function pg_sketch_ai_input($request)
     }
 
     $page = (isset($request['page']) && is_array($request['page'])) ? $request['page'] : array();
+    $others = array();
+
+    foreach ((isset($request['others']) && is_array($request['others'])) ? $request['others'] : array() as $other) {
+        $other = pg_sketch_ai_plain($other, 80);
+
+        if ($other !== '' && count($others) < PG_SKETCH_AI_ITEMS) {
+            $others[] = $other;
+        }
+    }
 
     return array(
         'mode'    => $mode,
@@ -233,6 +276,8 @@ function pg_sketch_ai_input($request)
             'title'       => pg_sketch_ai_plain($page['title'] ?? '', 255),
             'description' => pg_sketch_ai_plain($page['description'] ?? '', 255),
         ),
+        'brief'   => pg_sketch_ai_brief($request['brief'] ?? null),
+        'others'  => $others,
         'error'   => $items ? '' : lang('This section has no texts to write.'),
     );
 }
@@ -274,9 +319,34 @@ function pg_sketch_ai_messages($in, $language)
         'Use the page\'s name, title, description and the section\'s heading. Plain text, no markup.',
         'Never invent prices, discounts, specifications, delivery times, guarantees, names of people or contact details.',
     );
+    $page = $in['page'];
+    $brief = $in['brief'] ?? null;
+    $business = null;
+
+    // A "Describe it" run: the business is the brief's, its description
+    // the only facts the texts may state, and the page's other sections
+    // are named so two sections do not say the same thing.
+    if ($brief) {
+        $site = ($brief['name'] !== '') ? $brief['name'] : $site;
+        if ($site !== '') {
+            $rules[] = 'The business is "' . $site . '": name it only so, never by another name.';
+        }
+
+        $rules[] = 'business.facts is the owner\'s own description and holds the only facts you may state. Where the section is about one of them (delivery, shipping, returns, certificates, figures, branches, hours), state it plainly with its numbers and words; never only say that the section shares or explains it. Invent no fact that is not there.';
+        $rules[] = 'page.other_sections are the headings of the page\'s other sections: do not repeat what they cover; write what this section alone says.';
+        $business = array('name' => $site, 'facts' => $brief['what'], 'customers' => $brief['customers'], 'tone' => $brief['tone']);
+        $page['other_sections'] = $in['others'] ?? array();
+    }
+
     $rules = array_merge($rules, pg_ai_prompt_rules('writer', ''));
     $rules[] = 'Answer only with JSON: {"texts": [...]}, exactly ' . $count . ' strings, the n-th replacing the n-th sample text and of its type.';
-    $data = array('site' => $site, 'page' => $in['page'], 'section' => array('kind' => $in['kind'], 'heading' => $in['heading'], 'samples' => $in['items']));
+    $data = array('site' => $site);
+
+    if ($business) {
+        $data['business'] = $business;
+    }
+
+    $data += array('page' => $page, 'section' => array('kind' => $in['kind'], 'heading' => $in['heading'], 'samples' => $in['items']));
 
     return array(
         array('role' => 'system', 'content' => implode("\n", $rules)),

@@ -110,6 +110,98 @@ function test_sketch_ai_messages()
 }
 
 /**
+ * A run's brief is checked with the brief's own limits; a brief without a
+ * name or a description, or none at all, is no brief.
+ */
+function test_sketch_ai_input_brief()
+{
+	$base = array('mode' => 'texts', 'items' => array(array('type' => 'heading', 'text' => 'H')));
+	pg_assert_same(null, pg_sketch_ai_input($base)['brief'], 'no brief');
+	pg_assert_same(null, pg_sketch_ai_input($base + array('brief' => array('name' => ' ', 'what' => '')))['brief'], 'an empty brief is none');
+	pg_assert_same(null, pg_sketch_ai_input($base + array('brief' => 'Fish'))['brief'], 'a brief that is no object is none');
+
+	$in = pg_sketch_ai_input($base + array(
+		'brief'  => array('name' => str_repeat('n', 200), 'what' => str_repeat('w ', 1500), 'customers' => str_repeat('c', 500), 'tone' => 'loud'),
+		'others' => array('About us', '<b>Delivery</b>', '', str_repeat('x', 100)),
+	));
+	$limits = pg_site_brief_limits();
+	pg_assert_same($limits['name'], mb_strlen($in['brief']['name']), 'name cut to the brief\'s limit');
+	pg_assert_true(mb_strlen($in['brief']['what']) <= $limits['what'], 'description cut to the brief\'s limit');
+	pg_assert_same($limits['customers'], mb_strlen($in['brief']['customers']), 'customers cut to the brief\'s limit');
+	pg_assert_same('', $in['brief']['tone'], 'an unknown tone is dropped');
+	pg_assert_same(array('About us', 'Delivery', str_repeat('x', 80)), $in['others'], 'the other headings, plain and cut');
+
+	$in = pg_sketch_ai_input($base + array('brief' => array('name' => 'Fish', 'what' => '', 'tone' => 'formal')));
+	pg_assert_same(array('name' => 'Fish', 'what' => '', 'customers' => '', 'tone' => 'formal'), $in['brief'], 'a brief with a name only');
+}
+
+/**
+ * With a brief the texts name the business with the brief's name, get its
+ * description as the facts they may use and the page's other headings;
+ * without one they get the site's registered name, as before.
+ */
+function test_sketch_ai_messages_brief()
+{
+	$in = pg_sketch_ai_input(array(
+		'mode'   => 'texts',
+		'heading' => 'Delivery',
+		'items'  => array(array('type' => 'heading', 'text' => 'H'), array('type' => 'paragraph', 'text' => 'P')),
+		'page'   => array('name' => 'Shop'),
+		'brief'  => array('name' => 'Deniz Fish', 'what' => 'Fresh fish. Delivery in 2 days; free shipping over 500 TL.', 'customers' => 'Families', 'tone' => 'friendly'),
+		'others' => array('Our story', 'Delivery'),
+	));
+	$m = pg_sketch_ai_messages($in, 'English');
+	$data = json_decode($m[1]['content'], true);
+	pg_assert_same('Deniz Fish', $data['site'], 'the brief\'s name names the business');
+	pg_assert_same('Fresh fish. Delivery in 2 days; free shipping over 500 TL.', $data['business']['facts'], 'the description as the facts');
+	pg_assert_same('Families', $data['business']['customers'], 'the customers');
+	pg_assert_same('friendly', $data['business']['tone'], 'the tone');
+	pg_assert_same(array('Our story', 'Delivery'), $data['page']['other_sections'], 'the other headings');
+	pg_assert_true(strpos($m[0]['content'], 'facts') !== false && strpos($m[0]['content'], 'Deniz Fish') !== false, 'the rules name the facts and the business');
+
+	unset($in['brief']);
+	$in['brief'] = null;
+	$m = pg_sketch_ai_messages($in, 'English');
+	$data = json_decode($m[1]['content'], true);
+	pg_assert_same(defined('ORGANIZATION_NAME') ? (string) ORGANIZATION_NAME : '', $data['site'], 'without a brief the registered name');
+	pg_assert_true(!isset($data['business']) && !isset($data['page']['other_sections']), 'without a brief nothing more is sent');
+	pg_assert_true(strpos($m[0]['content'], 'facts') === false, 'without a brief the rules are as before');
+}
+
+/**
+ * The site's run hands the brief to "Write the texts": each section's
+ * request carries it and the page's other section headings; by hand,
+ * neither is sent.
+ */
+function test_sketch_ai_write_sends_the_brief()
+{
+	$out = sketch_ai_test_node(array('status' => 'success', 'texts' => array('Fresh fish')), 'out = { run: sent[0], hand: hand };', <<<'JS'
+var hand = null;
+var sent = [];
+var post0 = host.post;
+host.post = function (b) { if (hand === null) { hand = b; } else { sent.push(b); } return post0(b); };
+part.texts(host, 1);
+setTimeout(function () {
+    // Back to the sample, then the run's writing with the brief.
+    sec.children[0].props.text = 'Your heading here';
+    tab.tree.props._sketch.secs[2].fp = host.fp(sec);
+    tab.tree.children.push({ _id: 'sd_8', type: 'semantic', props: { customName: 'Delivery' }, children: [] });
+    tab.tree.children.push({ _id: 'sd_9', type: 'shared_ref', props: { customName: 'Header' }, children: [] });
+    part.write(host, 1, { name: 'Fish', what: 'Fresh fish daily.', customers: '', tone: 'plain' });
+}, 5);
+JS
+	);
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_true(!isset($out['hand']['brief']) && !isset($out['hand']['others']), 'by hand: no brief, no headings');
+	pg_assert_same(array('name' => 'Fish', 'what' => 'Fresh fish daily.', 'customers' => '', 'tone' => 'plain'), $out['run']['brief'], 'the run: the brief');
+	pg_assert_same(array('Delivery'), $out['run']['others'], 'the run: the other sections\' headings, not the shared ones');
+}
+
+/**
  * The endpoint is wired, cached as read-only for designers, and the part
  * and its rows exist.
  */
@@ -179,7 +271,7 @@ JS;
 // and a fake host for one built sketch page (frame 1, one section whose
 // node is `sec`); `out` comes back decoded, null when Node cannot run. The
 // code runs after `go()` (the part's texts()) and its answers settle.
-function sketch_ai_test_node($answer, $code)
+function sketch_ai_test_node($answer, $code, $start = 'part.texts(host, 1);')
 {
 	if (!function_exists('exec')) {
 		return null;
@@ -245,10 +337,9 @@ function frame(extra) {
 }
 function foots(node) { return node.querySelectorAll('.sd-sketch-foot').map(function (f) { var t = f.querySelector('.sd-sketch-foot-text'); return { cls: f.className, text: t ? t.innerHTML : '', acts: f.querySelectorAll('.sd-sketch-act').map(function (b) { return b.textContent; }) }; }); }
 var out = null;
-part.texts(host, 1);
-setTimeout(function () {
 JS;
-	$script .= $code . "\nconsole.log(JSON.stringify(out));\n}, 20);\n";
+	$script .= $start . "\nsetTimeout(function () {\n";
+	$script .= $code . "\nconsole.log(JSON.stringify(out));\n}, 40);\n";
 
 	$file = @tempnam(sys_get_temp_dir(), 'pgskai');
 

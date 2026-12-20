@@ -61,6 +61,16 @@ StyleDesigner.definePart('siterun', function (K) {
         return (head ? head + '\n' : '') + tail;
     }
 
+    // The brief as "Write the texts" sends it: name, description,
+    // customers and tone; null when it has neither a name nor a
+    // description.
+    function texts(brief) {
+        var clean = function (v) { return String(v == null ? '' : v).replace(/\s+/g, ' ').trim(); };
+        var b = brief || {};
+        var out = { name: clean(b.name), what: clean(b.what), customers: clean(b.customers), tone: clean(b.tone) };
+        return (out.name || out.what) ? out : null;
+    }
+
     // The header's and the footer's pages from the plan: the main menu's
     // pages above, the main and the footer's below, in the plan's order.
     function menus(pages) {
@@ -200,7 +210,7 @@ StyleDesigner.definePart('siterun', function (K) {
         var write = function () {
             run.step = 'write';
             draw();
-            host.part('sketchai').then(function (api) { return api.write(host.ai(), c.frame); }).then(function (r) {
+            host.part('sketchai').then(function (api) { return api.write(host.ai(), c.frame, texts(run.plan.brief)); }).then(function (r) {
                 if (!settle(r, _sdT('The texts of {var:1} could not be written.', host.name(c.page)))) return;
                 run.i++;
                 next();
@@ -332,6 +342,6 @@ StyleDesigner.definePart('siterun', function (K) {
         stop: stop,
         place: place,
         running: function () { return !!(run && !run.end); },
-        pure: { words: words, menus: menus, pair: pair, stepOf: stepOf, percent: percent }
+        pure: { words: words, texts: texts, menus: menus, pair: pair, stepOf: stepOf, percent: percent }
     };
 });
