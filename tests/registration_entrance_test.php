@@ -87,7 +87,7 @@ function test_registration_entrance_send_to_list_counts_as_none()
 
 	pg_assert_false(strpos($html, 'STOPPED') !== false, 'the screen is drawn');
 	pg_assert_contains('id="register-form"', $html, 'the register form is drawn');
-	pg_assert_contains('<input type="hidden" name="send_to" value="" />', $html, 'a list is no address to go on to');
+	pg_assert_contains('<input type="hidden" name="send_to" value="">', $html, 'a list is no address to go on to');
 
 	$html = registration_entrance_test_draw(array('send_to' => '/shop?a=1&b=2'));
 	pg_assert_contains('name="send_to" value="/shop?a=1&amp;b=2"', $html, 'a single address is kept, escaped');
@@ -131,7 +131,7 @@ function test_registration_entrance_login_field_takes_a_username()
 	}
 
 	pg_assert_true((bool) preg_match('/<input type="text" name="email" id="login_email"[^>]*autocomplete="username"/', $html), 'a text field password managers fill with the account name');
-	pg_assert_contains('<label for="login_email">Email or username:</label>', $html, 'the label names both');
+	pg_assert_contains('<label class="pg-field-label" for="login_email">Email or username</label>', $html, 'the label names both');
 	pg_assert_true((bool) preg_match('/<input type="email" name="email" id="register_email"[^>]*autocomplete="email"/', $html), 'the register form still asks for an address');
 
 	$template = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/templates/registration_entrance.php');

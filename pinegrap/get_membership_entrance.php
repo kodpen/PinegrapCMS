@@ -64,6 +64,14 @@ function get_membership_entrance($properties = array()) {
         $action_url = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/membership_entrance.php';
     }
 
+    // A refused submit comes back with what was typed, but never with a
+    // password: it would be printed into the page source as the field's value.
+    if ($form->field_in_session('token')) {
+        foreach (array('p', 'password', 'password_verify') as $password_field) {
+            $form->assign_field_value($password_field, '');
+        }
+    }
+
     // If the form has not been submitted yet, then prefill values.
     if (!$form->field_in_session('token')) {
 
@@ -145,7 +153,20 @@ function get_membership_entrance($properties = array()) {
 
         $output = '';
 
-        if ($device_type == 'mobile') {
+        // No membership entrance page: the default screen, two cards in
+        // output_header_secure()'s frame on look A's field and button
+        // recipes. The field names stay those of the system layout, which
+        // membership_entrance.php reads and prepare() fills.
+        if (!$page_id) {
+            $output = pg_membership_entrance_default_cards(array(
+                'form' => $form,
+                'action_url' => $action_url,
+                'send_to' => (isset($_GET['send_to']) && is_string($_GET['send_to'])) ? $_GET['send_to'] : '',
+                'password_required' => $password_required,
+                'forgot_password_link' => (FORGOT_PASSWORD_LINK == true),
+                'signin_buttons' => $signin_buttons));
+
+        } elseif ($device_type == 'mobile') {
             // output tableless version for wrapping
             $output .=
                 $form->output_errors() . '

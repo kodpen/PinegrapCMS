@@ -5767,6 +5767,336 @@ function pg_secure_card($icon, $title, $body)
 }
 
 /**
+ * Two or more cards side by side (one under the other below lg) inside
+ * output_header_secure(), for a screen without a site page that offers more
+ * than one form: the registration and membership entrance's sign-in and
+ * sign-up. $cards is a list of array($icon, $title, $body) as pg_secure_card()
+ * takes them; the first title is the page's h1. $messages (HTML) stands above
+ * the cards, as both forms' answers do.
+ */
+function pg_secure_cards(array $cards, $messages = '')
+{
+    $columns = '';
+    $level = 1;
+
+    foreach ($cards as $card) {
+        $columns .=
+            '<div class="lg:col-6">
+                <div class="card shadow-sm h-100">
+                    <div class="card-body p-7">
+                        <h' . $level . ' class="h4 mb-5"><i class="bi ' . h($card[0]) . ' me-3" aria-hidden="true"></i>' . h($card[1]) . '</h' . $level . '>
+                        ' . $card[2] . '
+                    </div>
+                </div>
+            </div>';
+        $level = 2;
+    }
+
+    return
+        '<main class="container py-7 md:py-12">
+            <div class="mx-auto" style="max-width: 60rem;">
+                ' . $messages . '
+                <div class="row g-7">
+                    ' . $columns . '
+                </div>
+            </div>
+        </main>';
+}
+
+/**
+ * The form rows the default entrance and email preferences screens draw in
+ * pg_secure_card() / pg_secure_cards(), on look A's field recipes. $field is
+ * the input's HTML (liveform::field() keeps the posted value and marks an
+ * error); $id the input's id; $help a line under it (HTML), tied to the input
+ * by aria-describedby. Pure but for h().
+ */
+function pg_secure_field_row($label, $id, $field, $help = '')
+{
+    $help_id = $id . '_help';
+
+    if ($help !== '') {
+        $field = preg_replace('/^(\s*<input)\b/', '$1 aria-describedby="' . h($help_id) . '"', (string) $field, 1);
+    }
+
+    return
+        '<div class="mb-5">
+            <label class="pg-field-label" for="' . h($id) . '">' . $label . '</label>
+            ' . $field
+            . (($help === '') ? '' : '<div class="pg-field-help" id="' . h($help_id) . '">' . $help . '</div>') . '
+        </div>';
+}
+
+/**
+ * A checkbox row on look A's checkbox recipe; $box is the input's HTML with
+ * class pg-checkbox, $label its text (HTML).
+ */
+function pg_secure_check_row($id, $box, $label)
+{
+    return
+        '<div class="d-flex align-items-start gap-3 mb-5">
+            ' . $box . '
+            <label class="pg-text-2" for="' . h($id) . '">' . $label . '</label>
+        </div>';
+}
+
+/**
+ * The "Forgot password?" link of a default entrance screen, carrying the
+ * address the visitor goes on to.
+ */
+function pg_secure_forgot_password_link($send_to)
+{
+    $query = ((string) $send_to !== '') ? '?send_to=' . urlencode((string) $send_to) : '';
+
+    return '<a class="forgot_button" href="' . h(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/forgot_password.php' . $query) . '">' . h(lang('Forgot password?')) . '</a>';
+}
+
+/**
+ * The strong password rules under a sign-up's password field, '' while the
+ * site does not ask for a strong password.
+ */
+function pg_secure_password_rules()
+{
+    return (STRONG_PASSWORD == true) ? get_strong_password_requirements() : '';
+}
+
+/**
+ * The registration entrance's default screen (a site without a Registration
+ * Entrance page, get_registration_entrance()): Login and Register cards
+ * (pg_secure_cards()). $args: login_form, register_form (liveforms),
+ * action_url, send_to, allow_guest_hidden_field (HTML), guest (bool: "Continue
+ * as a Guest" is offered), forgot_password_link (bool), captcha_fields (HTML).
+ * The names, ids and hidden fields are the system layout's.
+ */
+function pg_registration_entrance_default_cards(array $args)
+{
+    $login_form = $args['login_form'];
+    $register_form = $args['register_form'];
+    $action = h($args['action_url']);
+    $send_to = h($args['send_to']);
+    $guest_field = $args['allow_guest_hidden_field'];
+
+    $login =
+        '<form action="' . $action . '" method="post" id="login-form">
+            ' . get_token_field() . '
+            <input type="hidden" name="login" value="true">
+            <input type="hidden" name="send_to" value="' . $send_to . '">
+            <input type="hidden" name="require_cookies" value="true">
+            ' . $guest_field
+        . pg_secure_field_row(h(lang('Email or username')), 'login_email', $login_form->field(array(
+            'type' => 'text',
+            'id' => 'login_email',
+            'name' => 'email',
+            'class' => 'pg-input',
+            'required' => 'true',
+            'autocomplete' => 'username',
+            'spellcheck' => 'false')))
+        . pg_secure_field_row(h(lang('Password')), 'login_password', $login_form->field(array(
+            'type' => 'password',
+            'id' => 'login_password',
+            'name' => 'password',
+            'class' => 'pg-input',
+            'required' => 'true',
+            'autocomplete' => 'current-password',
+            'spellcheck' => 'false')))
+        . ((REMEMBER_ME == true) ? pg_secure_check_row('login_remember_me', $login_form->field(array(
+            'type' => 'checkbox',
+            'id' => 'login_remember_me',
+            'name' => 'login_remember_me',
+            'value' => '1',
+            'class' => 'pg-checkbox')), h(lang('Remember Me'))) : '') . '
+            <button type="submit" name="submit_login" value="Login" class="pg-button pg-button-fill w-100 login_button">' . h(lang('Login')) . '</button>
+        </form>'
+        . ($args['forgot_password_link'] ? '<p class="mt-5 mb-0 text-center">' . pg_secure_forgot_password_link($args['send_to']) . '</p>' : '');
+
+    // A visitor sent here from the checkout may go on without an account.
+    if ($args['guest']) {
+        $login .=
+            '<hr class="my-7">
+            <form action="' . h(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/registration_entrance.php') . '" method="post" id="guest-form">
+                ' . get_token_field() . '
+                <input type="hidden" name="continue" value="true">
+                <input type="hidden" name="send_to" value="' . $send_to . '">
+                ' . $guest_field . '
+                <p class="pg-text-2 mb-3">' . h(lang('Continue as a Guest')) . '</p>
+                <button type="submit" name="submit_continue" value="Continue" class="pg-button pg-button-quiet w-100 guest_button">' . h(lang('Continue')) . '</button>
+            </form>';
+    }
+
+    $rules = pg_secure_password_rules();
+
+    $register =
+        '<form action="' . $action . '" method="post" id="register-form">
+            ' . get_token_field() . '
+            <input type="hidden" name="register" value="true">
+            <input type="hidden" name="send_to" value="' . $send_to . '">
+            <input type="hidden" name="require_cookies" value="true">
+            ' . $guest_field;
+
+    foreach (array(
+        array('first_name', 'first_name', 'text', lang('First Name'), 'given-name'),
+        array('last_name', 'last_name', 'text', lang('Last Name'), 'family-name'),
+        array('username', 'username', 'text', lang('Username'), 'username'),
+        array('register_email', 'email', 'email', lang('Email'), 'email'),
+        array('register_password', 'password', 'password', lang('Password'), 'new-password'),
+        array('password_verify', 'password_verify', 'password', lang('Confirm Password'), 'new-password')) as $field) {
+
+        $register .= pg_secure_field_row(h($field[3]), $field[0], $register_form->field(array(
+            'type' => $field[2],
+            'id' => $field[0],
+            'name' => $field[1],
+            'class' => 'pg-input',
+            'required' => 'true',
+            'autocomplete' => $field[4],
+            'spellcheck' => 'false')), ($field[0] === 'register_password') ? $rules : '');
+    }
+
+    if (PASSWORD_HINT == true) {
+        $register .= pg_secure_field_row(h(lang('Password Hint')), 'password_hint', $register_form->field(array(
+            'type' => 'text',
+            'id' => 'password_hint',
+            'name' => 'password_hint',
+            'maxlength' => '100',
+            'class' => 'pg-input')));
+    }
+
+    if (REMEMBER_ME == true) {
+        $register .= pg_secure_check_row('register_remember_me', $register_form->field(array(
+            'type' => 'checkbox',
+            'id' => 'register_remember_me',
+            'name' => 'register_remember_me',
+            'value' => '1',
+            'class' => 'pg-checkbox')), h(lang('Remember Me')));
+    }
+
+    $register .= pg_secure_check_row('opt_in', $register_form->field(array(
+            'type' => 'checkbox',
+            'id' => 'opt_in',
+            'name' => 'opt_in',
+            'value' => '1',
+            'class' => 'pg-checkbox')), h(OPT_IN_LABEL))
+        . $args['captcha_fields'] . '
+            <button type="submit" name="submit_register" value="Register" class="pg-button pg-button-fill w-100 register_button">' . h(lang('Register')) . '</button>
+            ' . pg_signin_buttons($args['send_to']) . '
+        </form>';
+
+    return pg_secure_cards(array(
+        array('bi-box-arrow-in-right', lang('Login'), $login),
+        array('bi-person-plus', lang('Register'), $register)),
+        $login_form->get_messages() . $register_form->get_messages());
+}
+
+/**
+ * The membership entrance's default screen (a site without a Membership
+ * Entrance page, get_membership_entrance()): Login and Register cards on one
+ * liveform. $args: form (liveform), action_url, send_to, password_required
+ * ('true', or '' after a provider sign-in that proved who this is),
+ * forgot_password_link (bool), signin_buttons (HTML). The names and hidden
+ * fields are the system layout's.
+ */
+function pg_membership_entrance_default_cards(array $args)
+{
+    $form = $args['form'];
+    $action = h($args['action_url']);
+    $send_to = h($args['send_to']);
+    $hidden =
+        '<input type="hidden" name="send_to" value="' . $send_to . '">
+        <input type="hidden" name="require_cookies" value="true">';
+
+    $login =
+        '<form action="' . $action . '" method="post" id="login-form">
+            ' . get_token_field() . '
+            <input type="hidden" name="login" value="true">
+            ' . $hidden
+        . pg_secure_field_row(h(lang('Email')), 'login_email_address', $form->field(array(
+            'type' => 'text',
+            'id' => 'login_email_address',
+            'name' => 'u',
+            'class' => 'pg-input',
+            'required' => 'true',
+            'autocomplete' => 'username',
+            'spellcheck' => 'false')))
+        . pg_secure_field_row(h(lang('Password')), 'login_password', $form->field(array(
+            'type' => 'password',
+            'id' => 'login_password',
+            'name' => 'p',
+            'class' => 'pg-input',
+            'required' => 'true',
+            'autocomplete' => 'current-password',
+            'spellcheck' => 'false')))
+        . ((REMEMBER_ME == true) ? pg_secure_check_row('login_remember_me', $form->field(array(
+            'type' => 'checkbox',
+            'id' => 'login_remember_me',
+            'name' => 'login_remember_me',
+            'value' => '1',
+            'class' => 'pg-checkbox')), h(lang('Remember Me'))) : '') . '
+            <button type="submit" name="submit_login" value="Login" class="pg-button pg-button-fill w-100 login_button">' . h(lang('Login')) . '</button>
+        </form>'
+        . ($args['forgot_password_link'] ? '<p class="mt-5 mb-0 text-center">' . pg_secure_forgot_password_link($args['send_to']) . '</p>' : '');
+
+    $rules = pg_secure_password_rules();
+
+    $register =
+        '<form action="' . $action . '" method="post" id="register-form">
+            ' . get_token_field() . '
+            <input type="hidden" name="register" value="true">
+            ' . $hidden;
+
+    foreach (array(
+        array('member_id', 'text', MEMBER_ID_LABEL, 'off', 'true'),
+        array('first_name', 'text', lang('First Name'), 'given-name', 'true'),
+        array('last_name', 'text', lang('Last Name'), 'family-name', 'true'),
+        array('username', 'text', lang('Username'), 'username', 'true'),
+        array('email_address', 'email', lang('Email'), 'email', 'true'),
+        array('password', 'password', lang('Password'), 'new-password', $args['password_required']),
+        array('password_verify', 'password', lang('Confirm Password'), 'new-password', $args['password_required'])) as $field) {
+
+        $register .= pg_secure_field_row(h($field[2]), $field[0], $form->field(array(
+            'type' => $field[1],
+            'id' => $field[0],
+            'name' => $field[0],
+            'class' => 'pg-input',
+            'required' => $field[4],
+            'autocomplete' => $field[3],
+            'spellcheck' => 'false')), ($field[0] === 'password') ? $rules : '');
+    }
+
+    if (PASSWORD_HINT == true) {
+        $register .= pg_secure_field_row(h(lang('Password Hint')), 'password_hint', $form->field(array(
+            'type' => 'text',
+            'id' => 'password_hint',
+            'name' => 'password_hint',
+            'maxlength' => '100',
+            'class' => 'pg-input')));
+    }
+
+    if (REMEMBER_ME == true) {
+        $register .= pg_secure_check_row('register_remember_me', $form->field(array(
+            'type' => 'checkbox',
+            'id' => 'register_remember_me',
+            'name' => 'register_remember_me',
+            'value' => '1',
+            'class' => 'pg-checkbox')), h(lang('Remember Me')));
+    }
+
+    $register .= pg_secure_check_row('opt_in', $form->field(array(
+            'type' => 'checkbox',
+            'id' => 'opt_in',
+            'name' => 'opt_in',
+            'value' => '1',
+            'class' => 'pg-checkbox')), h(OPT_IN_LABEL)) . '
+            <button type="submit" name="submit_register" value="Register" class="pg-button pg-button-fill w-100 register_button">' . h(lang('Register')) . '</button>
+            ' . $args['signin_buttons'] . '
+        </form>';
+
+    // Every message, the notice of a provider sign-in that matched no
+    // account among them: output_errors() alone left that notice unseen.
+    return pg_secure_cards(array(
+        array('bi-box-arrow-in-right', lang('Login'), $login),
+        array('bi-person-vcard', lang('Register'), $register)),
+        $form->get_messages());
+}
+
+/**
  * Render the question screen and end the request.
  *
  * The form asks for the account and the password again - the password is
