@@ -2795,6 +2795,15 @@
   overflow: visible;
 }
 
+/* The Layouts chip's grids: three a row, each tile as wide as its grid. */
+.pgie-els.pgie-lays {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.pgie .pgie-lays .pgie-elb {
+  aspect-ratio: 3 / 2;
+}
+
 /* -- Stickers and frames (pg_image_editor_sticker.js) -- */
 
 .pgie-stk {

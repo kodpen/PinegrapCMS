@@ -5790,6 +5790,7 @@
     "The layout template builder function was not found.": "Düzen şablonu üretici fonksiyon bulunamadı.",
     "The layout was kept. Undo (Ctrl+Z) brings the previous one back.": "Düzen tutuldu. Geri al (Ctrl+Z) öncekini getirir.",
     "The layout was rebuilt from the fields of the chosen form. Undo (Ctrl+Z) brings the previous one back.": "Düzen, seçilen formun alanlarından yeniden kuruldu. Geri al (Ctrl+Z) öncekini geri getirir.",
+    "The layouts could not be loaded.": "Düzenler yüklenemedi.",
     "The layouts pages are built on, opened in the designer": "Sayfaların üzerine kurulduğu düzenler, tasarımcıda açılır",
     "The lead of the department": "Departmanın lideri",
     "The lead source \"{var:1}\" is not one of the referral sources.": "\"{var:1}\" potansiyel müşteri kaynağı, yönlendirme kaynaklarından biri değil.",

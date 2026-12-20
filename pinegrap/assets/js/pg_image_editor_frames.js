@@ -7,7 +7,9 @@
  * "Your picture". A picture dropped on it, or picked through its panel from
  * Files or this computer, fills it, cut to the shape. A double press on a
  * filled frame moves the photo inside it (Zoom in its panel scales it);
- * Escape or a press outside the frame ends that.
+ * Escape or a press outside the frame ends that. A chip "Layouts" lays a
+ * grid of frames over the canvas as one group, laid again by its panel's
+ * Gap, Corners and Margin and by a resize (the model's layout section).
  *
  * The frame is a layer type of its own (type 'frame'): the shape's path is
  * kept in the layer, the photo as a picture layer keeps it (src, fileId or
@@ -476,6 +478,12 @@
     Editor.prototype.elementTiles = function (holder) {
         var self = this;
 
+        if (this.elementSet === 'layouts') {
+            showGrids(holder, function (g) { self.addLayout(g); });
+
+            return;
+        }
+
         if (this.elementSet !== 'frames') {
             elementTiles.call(this, holder);
 
@@ -490,11 +498,11 @@
         });
     };
 
-    // "Picture frames" after the element sets.
+    // "Picture frames" and "Layouts" after the element sets.
     var elementSets = Editor.prototype.elementSets;
 
     Editor.prototype.elementSets = function () {
-        return elementSets.call(this).concat(['frames']);
+        return elementSets.call(this).concat(['frames', 'layouts']);
     };
 
     // The Sticker tool shows a selected frame's controls after Elements.
@@ -542,11 +550,244 @@
         }
     });
 
+    // ---- layout grids ----
+    //
+    // The chip "Layouts" after "Picture frames": twelve grids (six bento,
+    // six collage) from assets/canvas/layouts.json (config layouts, checked
+    // by M.layoutGrids()). A press lays a group of empty frames over the
+    // canvas inside a margin (M.layoutFrames()); with that group picked, its
+    // panel's Gap, Corners and Margin rows and "Change layout" lay the
+    // frames again with their pictures kept (M.layoutLay(),
+    // M.layoutChange()), and a corner of the group's box lays them again in
+    // the new box instead of scaling them.
+
+    // The checked grids: null until read, then a list (empty when the file
+    // could not be read); one read a page.
+    var grids = null, gridsReading = null;
+
+    function readGrids() {
+        var url = X.config().layouts;
+
+        if (!gridsReading) {
+            gridsReading = (url && window.fetch) ? window.fetch(url, { credentials: 'same-origin' }).then(function (r) {
+                if (!r.ok) {
+                    throw new Error('layouts');
+                }
+
+                return r.json();
+            }).then(function (data) {
+                grids = M.layoutGrids(data);
+            }, function () {
+                grids = [];
+            }) : Promise.resolve().then(function () { grids = []; });
+        }
+
+        return gridsReading;
+    }
+
+    // The canvas's shorter side, the unit of gap, corners and margin.
+    Editor.prototype.layoutSide = function () {
+        var vr = this.viewRect();
+
+        return Math.max(1, Math.min(vr.w, vr.h));
+    };
+
+    // A grid's name: its kind and its place among that kind's grids.
+    function gridName(grid) {
+        var n = 0;
+
+        (grids || []).some(function (g) {
+            if (g.kind === grid.kind) {
+                n++;
+            }
+
+            return g === grid;
+        });
+
+        return t((grid.kind === 'collage') ? 'layoutCollage' : 'layoutBento') + ' ' + n;
+    }
+
+    // A grid drawn as its cells in a 3:2 box, in the panel's ink.
+    function gridPreview(grid) {
+        var n = svg('svg', { viewBox: '0 0 60 40', 'aria-hidden': 'true', focusable: 'false' });
+
+        M.layoutCells({ x: 0, y: 0, w: 60, h: 40 }, { cells: grid.cells, gap: 60, radius: 50, margin: 0, side: 40 }).forEach(function (c) {
+            n.appendChild(svg('rect', { x: c.x, y: c.y, width: c.w, height: c.h, rx: c.r, fill: 'currentColor' }));
+        });
+
+        return n;
+    }
+
+    // The grids as tiles, three a row; pick(grid) on a press.
+    function gridTiles(holder, pick) {
+        holder.textContent = '';
+        holder.classList.add('pgie-lays');
+
+        if (!grids.length) {
+            holder.appendChild(el('p', { class: 'pgie-note', text: t('layoutError') }));
+
+            return;
+        }
+
+        grids.forEach(function (g) {
+            holder.appendChild(el('button', { type: 'button', class: 'pgie-elb', title: gridName(g), 'aria-label': gridName(g), onclick: function () {
+                pick(g);
+            } }, [gridPreview(g)]));
+        });
+    }
+
+    // The grids into holder, read first when need be.
+    function showGrids(holder, pick) {
+        if (grids) {
+            gridTiles(holder, pick);
+
+            return;
+        }
+
+        readGrids().then(function () {
+            if (holder.isConnected) {
+                gridTiles(holder, pick);
+            }
+        });
+    }
+
+    // A grid laid over the canvas inside its margin: a group of empty
+    // frames, picked; one undo step.
+    Editor.prototype.addLayout = function (grid) {
+        var list = M.layoutFrames(grid, this.viewRect(), M.LAYOUT_START, this.layoutSide(), M.groupNewId(this.doc));
+
+        list.forEach(function (l, i) {
+            l.name = t('framePicture') + ' ' + (i + 1);
+        });
+        this.frameEditEnd();
+        this.layoutChoosing = false;
+        this.addLayers(list, 0);
+    };
+
+    // Group gid laid again with patch ({ gap, radius, margin }); one undo
+    // step, or one a slider drag when live.
+    Editor.prototype.layoutSet = function (gid, patch, live) {
+        var side = this.layoutSide();
+
+        this.change(function (doc) {
+            doc.layers = M.layoutLay(doc.layers, gid, patch, side);
+        }, live ? 'layout-' + Object.keys(patch).join('') : null, !!live);
+    };
+
+    // Group gid laid on another grid; its frames stay picked. One undo
+    // step.
+    Editor.prototype.layoutSwap = function (gid, grid) {
+        var side = this.layoutSide();
+
+        this.layoutChoosing = false;
+        this.change(function (doc) {
+            doc.layers = M.layoutChange(doc.layers, gid, grid, side);
+        });
+        this.select(M.groupMembers(this.doc.layers, gid));
+        this.render();
+    };
+
+    // A laid group's part: Gap, Corners and Margin, then "Change layout",
+    // which opens the grids.
+    Editor.prototype.layoutPanel = function (body, gid) {
+        var self = this, now = M.layoutOf(this.doc.layers, gid), rows, tiles;
+        var slide = function (key, label, range) {
+            var patch = function (v) { var p = {}; p[key] = v; return p; };
+
+            return X.slideRow({ label: t(label), min: range[0], max: range[1], step: 1, value: now[key],
+                input: function (v) { self.layoutSet(gid, patch(v), true); },
+                change: function () { self.history.key = null; } });
+        };
+
+        rows = [slide('gap', 'layoutGap', M.LAYOUT_GAP), slide('radius', 'layoutCorners', M.LAYOUT_RADIUS), slide('margin', 'layoutMargin', M.LAYOUT_MARGIN),
+            el('button', { type: 'button', class: 'pgie-btn' + (this.layoutChoosing ? ' pgie-primary' : ''), 'aria-expanded': this.layoutChoosing ? 'true' : 'false', onclick: function () {
+                self.layoutChoosing = !self.layoutChoosing;
+                self.renderPanel();
+            } }, [el('span', { text: t('layoutChange') })])];
+
+        if (this.layoutChoosing) {
+            tiles = el('div', { class: 'pgie-els', role: 'group', 'aria-label': t('layoutChange') });
+            showGrids(tiles, function (g) { self.layoutSwap(gid, g); });
+            rows.push(tiles);
+        }
+
+        body.appendChild(X.part(t('layoutHead'), rows));
+    };
+
+    // Select's panel for a picked laid group: its part.
+    var framePanelOf = Editor.layerTypes.frame.panel;
+
+    Editor.layerTypes.frame.panel = function (body, layers) {
+        var gid = M.layoutPicked(this.doc.layers, layers.map(function (l) { return l.id; }));
+
+        if (gid) {
+            this.layoutPanel(body, gid);
+        } else {
+            framePanelOf.call(this, body, layers);
+        }
+    };
+
+    // The Sticker tool shows a picked laid group's part after Elements.
+    var layoutStickerPanel = Editor.panels.sticker;
+
+    Editor.panels.sticker = function (body) {
+        var gid = M.layoutPicked(this.doc.layers, this.sel), own = el('div'), at;
+
+        layoutStickerPanel.call(this, body);
+
+        if (gid) {
+            this.layoutPanel(own, gid);
+            at = body.querySelector('.pgie-els');
+            at = at ? at.closest('.pgie-part') : null;
+
+            while (own.lastChild) {
+                body.insertBefore(own.lastChild, at ? at.nextSibling : body.firstChild);
+            }
+        }
+    };
+
+    // "Change layout" closes once its group is no longer picked.
+    Editor.views.unshift(function () {
+        if (this.layoutChoosing && !M.layoutPicked(this.doc.layers, this.sel)) {
+            this.layoutChoosing = false;
+        }
+    });
+
+    // A corner of a laid group's box lays its frames again in the new box,
+    // which keeps no proportions; other groups scale as before.
+    var groupHandleMove = Editor.prototype.groupHandleMove;
+
+    Editor.prototype.groupHandleMove = function (e, p) {
+        var d = this.drag, gid = (d && (d.kind === 'gsize')) ? M.layoutPicked(this.doc.layers, this.sel) : '', side, b, nb, inner, sx, sy, list;
+
+        if (!gid) {
+            return groupHandleMove.call(this, e, p);
+        }
+
+        side = this.layoutSide();
+        b = d.box;
+        nb = M.resizeBox({ x: b.x, y: b.y, w: b.w, h: b.h, rot: 0 }, d.h, p[0], p[1], false, 4 / this.view.k);
+        inner = M.layoutInner(d.start, gid, side);
+        sx = nb.w / Math.max(1e-9, b.w);
+        sy = nb.h / Math.max(1e-9, b.h);
+        list = M.layoutLay(d.start, gid, {}, side, { x: nb.x + (inner.x - b.x) * sx, y: nb.y + (inner.y - b.y) * sy, w: inner.w * sx, h: inner.h * sy });
+        this.change(function (doc) {
+            list.forEach(function (o) {
+                doc.layers.forEach(function (l) {
+                    if (l.id === o.id) {
+                        Object.keys(o).forEach(function (key) { l[key] = o[key]; });
+                    }
+                });
+            });
+        }, 'drag', true);
+    };
+
     Editor.inits.push(function () {
         this.frameTarget = null;
         this.frameDrop = null;
         this.frameEdit = null;
         this.frameDrag = null;
         this.frameStage = false;
+        this.layoutChoosing = false;
     });
 }(window.PgImageEditor.parts));
