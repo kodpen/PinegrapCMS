@@ -231,3 +231,14 @@ function test_designer_home_js_menu_row_returns_the_focus()
 	$fn = substr($js, $at, 900);
 	pg_assert_true((bool) preg_match('/closeMenu\(true\);\s*run\(button\.dataset\.act, target\);/', $fn), 'the focus returns before the row runs');
 }
+
+// A design renamed while a search is typed is searched again under its new
+// name, as a deleted one is: a tile the search no longer matches leaves.
+function test_designer_home_js_rename_runs_the_search_again()
+{
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/designer_home.js');
+	$at = strpos($js, "sub_action: 'design_rename'");
+	pg_assert_true($at !== false, 'the rename request is found');
+	$fn = substr($js, $at, 1800);
+	pg_assert_true((bool) preg_match("/column\\.dataset\\.name = res\\.name;[\\s\\S]*filter\\.dispatchEvent\\(new Event\\('input'\\)\\)/", $fn), 'the search runs again after a rename');
+}

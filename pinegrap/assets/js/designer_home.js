@@ -966,6 +966,11 @@
                     }
 
                     finish();
+                    // The search typed above the tiles is asked again of the
+                    // new name: a design it no longer matches leaves the list.
+                    if (column && filter && filter.value.trim() !== '') {
+                        filter.dispatchEvent(new Event('input'));
+                    }
                     toast(res.message, 'success');
                 })
                 .catch(function () {
