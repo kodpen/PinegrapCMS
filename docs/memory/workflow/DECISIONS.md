@@ -514,6 +514,10 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-267.md: Can a cancelled order whose money went back be restored? (owner, 2026-12-20, agent channel poll 329, channel message 4591)
 - decisions-made-product-268.md: What happens when a cash-on-delivery order's label is made with a connection that cannot collect? (owner, 2026-12-20, agent channel poll 331, channel message 4633)
 - decisions-made-product-268.md: Is it built?
+- decisions-made-product-269.md: What does Delete do on a part its system widget cannot do without? (owner, 2026-12-20, agent channel message 4724)
+- decisions-made-product-269.md: Where are a system widget's options while one of its parts is selected? (owner, 2026-12-20, the same message)
+- decisions-made-product-269.md: Is a system widget's part that is drawn as one placeholder left so? (owner, 2026-12-20, agent channel message 4725)
+- decisions-made-product-269.md: Is it built?
 - decisions-made-product-27.md: Image editor: rail groups, Import, context menu (2026-11-04)
 - decisions-made-product-27.md: Contact group filled by rules: "joined a group" starts flows and campaign profiles once per contact (#6599, owner, 2026-11-04)
 - decisions-made-product-27.md: May a store credit card be deleted from the gift card screen? (#6688)

@@ -262,6 +262,7 @@
 - decisions-made-product-266.md: Decisions made, product part 266 (2026-12-20): a back-in-stock notice and a waiting list mail go out in the language of the visitor who asked; schema approved: stock_notify.language
 - decisions-made-product-267.md: Decisions made, product part 267 (2026-12-20): Restore Order is refused for a cancelled order whose money went back in full; a new order is opened instead
 - decisions-made-product-268.md: Decisions made, product part 268 (2026-12-20): a cash-on-delivery order's label with a carrier connection that cannot collect asks for a confirmation first, then is made and says so
+- decisions-made-product-269.md: Decisions made, product part 269 (2026-12-20): Delete on a required widget part offers to delete the widget; a part's panel reaches the widget's options; one-piece widget parts are opened
 - decisions-made-product-27.md: Decisions list, product part 27 (2026-11-04 midday on): image editor rail groups, Import, SVG layer, context menu; group-join triggers; no Delete for a store credit card on the gift card screen
 - decisions-made-product-28.md: Decisions list, product part 28 (2026-11-04 afternoon on): expense repeats, duplicated campaign profiles, the new logo, the image editor's selection bar and Cut to a layer
 - decisions-made-product-29.md: Decisions list, product part 29 (2026-11-04 evening on): the external API does not delete a store credit card; a gift card line takes at most 100 units
