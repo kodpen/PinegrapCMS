@@ -34,8 +34,10 @@
  *
  * A line of the person or the assistant (not a quiet one) stands in a
  * .pg-assistant-line: a reply's box over it (the answered line's name and
- * words, hooked to the bubble), its reactions under it and a short bar on
- * hover, on focus and under a tapped line on a phone: the reaction picker,
+ * words, hooked to the bubble), its reactions under it and a short bar in
+ * the room above it while the pointer is on it or keyboard focus is in it
+ * (a click never pins it), and under a tapped line on a screen without
+ * hover, closed by a tap elsewhere or Escape: the reaction picker,
  * Reply, Copy and, on the person's own line, Edit. The same entries, the
  * emoji row on top, open as a menu on a right click, a long press and the
  * menu key. A reaction is the Workspace's (ws_react) and asks nobody;
@@ -279,6 +281,8 @@
         var menuOpener = null;
         var menuAt = 0;
         var keyAt = 0;
+        // A screen without hover: there a tap shows a line's bar under it.
+        var noHover = window.matchMedia ? window.matchMedia("(hover: none)") : null;
         // The line being edited ({id, item, form, area, save, error, beat:
         // when the hold was last beaten}), and the name of the assistant
         // waiting while a line that asked it is edited (the server's).
@@ -471,6 +475,30 @@
                     keyAt = Date.now();
                 }
             }, true);
+
+            // Escape closes a shown bar and leaves the focus on the line; it
+            // comes back once the pointer or the focus has left the line.
+            wrap.addEventListener("keydown", function (event) {
+                var bar = wrap.querySelector(":scope > .pg-assistant-tools");
+
+                if ((event.key !== "Escape") || event.defaultPrevented || !bar || event.target.closest(".pg-assistant-edit") || (window.getComputedStyle(bar).display === "none")) {
+                    return;
+                }
+                event.preventDefault();
+                wrap.classList.remove("is-active");
+                wrap.classList.add("is-hushed");
+                if (bar.contains(document.activeElement)) {
+                    wrap.focus();
+                }
+            });
+            wrap.addEventListener("mouseleave", function () {
+                wrap.classList.remove("is-hushed");
+            });
+            wrap.addEventListener("focusout", function (event) {
+                if (!event.relatedTarget || !wrap.contains(event.relatedTarget)) {
+                    wrap.classList.remove("is-hushed");
+                }
+            });
             wrap.addEventListener("contextmenu", function (event) {
                 var keyed = (Date.now() - keyAt < 400) || (!event.clientX && !event.clientY);
 
@@ -505,9 +533,11 @@
                 }, {passive: true});
             });
 
-            // A tap on a phone shows the bar under the line.
+            // A tap on a screen without hover shows the bar under the line;
+            // with a pointer a click does nothing to it, so the bar goes
+            // with the pointer.
             wrap.addEventListener("click", function (event) {
-                if (event.target.closest("a, button, input, textarea, select")) {
+                if (!noHover || !noHover.matches || event.target.closest("a, button, input, textarea, select")) {
                     return;
                 }
                 var on = !wrap.classList.contains("is-active");
@@ -988,6 +1018,17 @@
             event.stopPropagation();
             event.preventDefault();
             items[(next + items.length) % items.length].focus();
+        }, true);
+
+        // A tap outside a tapped line, on empty space too, closes its bar.
+        document.addEventListener("click", function (event) {
+            var line = event.target.closest ? event.target.closest(".pg-assistant-line") : null;
+
+            Array.prototype.forEach.call(log.querySelectorAll(".pg-assistant-line.is-active"), function (other) {
+                if (other !== line) {
+                    other.classList.remove("is-active");
+                }
+            });
         }, true);
 
         window.addEventListener("mousedown", function (event) {
