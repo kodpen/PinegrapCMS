@@ -223,3 +223,56 @@ function test_waf_list_entries()
 		pg_waf_own_address_blocks('203.0.113.7', pg_waf_list_entries('203.0.113.0 / 24'), array())
 	);
 }
+
+// The addresses a firewall save is judged by: the one this request comes
+// from and the one the next request will, under the Trusted Proxies list as
+// the save stores it.
+function test_waf_save_own_addresses()
+{
+	$server = array('REMOTE_ADDR' => '10.0.0.5', 'HTTP_X_FORWARDED_FOR' => '203.0.113.7');
+
+	// A proxy listed in this save: the next request comes from the visitor.
+	pg_assert_same(array('10.0.0.5', '203.0.113.7'), pg_waf_save_own_addresses('10.0.0.5', $server, '10.0.0.5 x-forwarded-for'));
+
+	// A proxy removed in this save: the next request comes from the proxy.
+	pg_assert_same(array('203.0.113.7', '10.0.0.5'), pg_waf_save_own_addresses('203.0.113.7', $server, ''));
+
+	// Proxies unchanged: one address, as before.
+	pg_assert_same(array('203.0.113.7'), pg_waf_save_own_addresses('203.0.113.7', $server, '10.0.0.0/8'));
+	pg_assert_same(array('10.0.0.5'), pg_waf_save_own_addresses('10.0.0.5', $server, ''));
+
+	// In one written form, so a mapped spelling is not a second address.
+	pg_assert_same(array('203.0.113.7'), pg_waf_save_own_addresses('203.0.113.7', array('REMOTE_ADDR' => '::ffff:203.0.113.7'), ''));
+
+	// No list column yet (null): the current address alone.
+	pg_assert_same(array('10.0.0.5'), pg_waf_save_own_addresses('10.0.0.5', $server, null));
+}
+
+// The refusal names the address a block entry covers and the entries.
+function test_waf_own_address_refusal()
+{
+	// A proxy listed in this save, a block entry covering the visitor behind it.
+	pg_assert_same(
+		array('ip' => '203.0.113.7', 'entries' => array('203.0.113.0/24')),
+		pg_waf_own_address_refusal(array('10.0.0.5', '203.0.113.7'), array('198.51.100.0/24', '203.0.113.0/24'), array())
+	);
+
+	// A proxy removed in this save while a block entry covers the proxy.
+	pg_assert_same(
+		array('ip' => '10.0.0.5', 'entries' => array('10.0.0.0/8')),
+		pg_waf_own_address_refusal(array('203.0.113.7', '10.0.0.5'), array('10.0.0.0/8'), array())
+	);
+
+	// Both covered: the current address is named first.
+	pg_assert_same(
+		array('ip' => '10.0.0.5', 'entries' => array('*.*.*.*')),
+		pg_waf_own_address_refusal(array('10.0.0.5', '203.0.113.7'), array('*.*.*.*'), array())
+	);
+
+	// An allow entry covering the address makes it safe.
+	pg_assert_same(array(), pg_waf_own_address_refusal(array('10.0.0.5', '203.0.113.7'), array('203.0.113.0/24'), array('203.0.113.7')));
+
+	// Unchanged proxies, nothing covering: nothing refused.
+	pg_assert_same(array(), pg_waf_own_address_refusal(array('203.0.113.7'), array('198.51.100.0/24'), array()));
+	pg_assert_same(array(), pg_waf_own_address_refusal(array(), array('0.0.0.0/0'), array()));
+}

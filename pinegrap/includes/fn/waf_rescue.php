@@ -66,6 +66,65 @@ function pg_waf_own_address_blocks($ip, array $block, array $allow)
 }
 
 /**
+ * The addresses a Settings › Firewall save is judged by: the one this request
+ * comes from (waf_client_ip(), under the stored Trusted Proxies) and the one
+ * the next request will come from, under the list as the save stores it.
+ * Listing a proxy turns the next request's address from the proxy into the
+ * visitor behind it, and removing one turns it back, so a block entry that
+ * misses this request's address can still shut the operator out.
+ *
+ * @param string      $current the address this request comes from
+ * @param array       $server  the request's server variables ($_SERVER)
+ * @param string|null $proxies the Trusted Proxies list as the save stores it
+ *                             (waf_proxy_list_on_save()); null when the save
+ *                             does not write the list
+ * @return array distinct addresses in one written form, the current first
+ */
+function pg_waf_save_own_addresses($current, array $server, $proxies)
+{
+    $addresses = array();
+
+    $current = waf_ip_normalize(trim((string) $current));
+
+    if ($current !== '') {
+        $addresses[] = $current;
+    }
+
+    if ($proxies !== null) {
+        $next = waf_ip_normalize(trim(waf_client_ip_resolve_with($server, (string) $proxies)));
+
+        if (($next !== '') && !in_array($next, $addresses, true)) {
+            $addresses[] = $next;
+        }
+    }
+
+    return $addresses;
+}
+
+/**
+ * The first of the operator's addresses a block entry covers, with the
+ * covering entries (pg_waf_own_address_blocks()), for the save's refusal.
+ *
+ * @param array $addresses pg_waf_save_own_addresses() result
+ * @param array $block     block entries as submitted
+ * @param array $allow     allow entries as submitted
+ * @return array array('ip' => string, 'entries' => array), or an empty array
+ *               when the save is safe
+ */
+function pg_waf_own_address_refusal(array $addresses, array $block, array $allow)
+{
+    foreach ($addresses as $ip) {
+        $entries = pg_waf_own_address_blocks($ip, $block, $allow);
+
+        if ($entries) {
+            return array('ip' => (string) $ip, 'entries' => $entries);
+        }
+    }
+
+    return array();
+}
+
+/**
  * The arguments of waf_unban.php, without the script name.
  *
  * One address lifts every block row covering it; one range or wildcard lifts

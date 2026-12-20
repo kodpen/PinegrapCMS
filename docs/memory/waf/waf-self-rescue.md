@@ -16,7 +16,7 @@ module: waf_rescue
 - The single-ban e-mail names the command with the banned subject (`pg_waf_unban_command()`, `waf-ban-notice.md`).
 
 ## What does Site Settings › Firewall and HTTPS refuse?
-- A save whose block entries cover `waf_client_ip()` while no allow entry as submitted does (`pg_waf_own_address_blocks()`): "Nothing was saved", the covering entries named, checked before anything is written, like the country guard. Both lists are read by `pg_waf_list_entries()`, the save's own split (spaces around a range's slash removed, so the ban mirror reads the range the firewall enforces). Matching is `waf_ip_matches()`, so wildcards, CIDR, `*.*.*.*` (covers IPv6 too) and `::/0` count.
+- A save whose block entries cover the operator's own address, now or under the Trusted Proxies being saved: `waf-save-own-address-guard.md`.
 
 ## Does the sign-in lock honour the allow list?
 - Yes: `pg_login_throttle_address_subject()` returns no address subject for an address the allow list covers (`waf_ip_lists()`, read with the firewall off too); the account subject still counts (`waf-login-throttle.md`).
