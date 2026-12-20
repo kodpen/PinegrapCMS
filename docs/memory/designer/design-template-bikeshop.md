@@ -26,4 +26,4 @@ description: Bike Shop template (pinegrap-bikeshop, 1.0.0): a bike shop with a w
 ## How is it tested?
 - Its guard tests, the home's bikes listing and its shared lists: [[design-template-bikeshop-tests]].
 
-Related: docs/memory/designer/design-template-bikeshop-shop.md, docs/memory/designer/design-template-bikeshop-tests.md, docs/memory/designer/design-template-bikeshop-account.md, docs/memory/designer/designer-blocks-bikeshop.md, docs/memory/plans/template-guards.md
+Related: docs/memory/designer/design-template-bikeshop-shop.md, docs/memory/designer/design-template-bikeshop-tests.md, docs/memory/designer/design-template-bikeshop-account.md, docs/memory/designer/designer-blocks-bikeshop.md, docs/memory/designer/design-template-guards.md

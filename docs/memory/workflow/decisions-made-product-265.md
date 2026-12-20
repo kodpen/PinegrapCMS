@@ -14,6 +14,6 @@ description: Decisions made, product part 265 (2026-12-20): after the Bike Shop 
 - Until both guards have landed the pause stands as it is (`coordinator-no-plans.md`).
 
 ## What is the architect's, not his?
-- What the two guards are and how each is tested (`plans/template-guards.md`, TG8 and TG9), and the order of the groups after them.
+- What the two guards are and how each is tested (`designer/design-template-guards.md`, TG8 and TG9), and the order of the groups after them.
 
-Related: docs/memory/plans/template-guards.md, docs/memory/workflow/decisions-made-product-264.md, docs/memory/workflow/coordinator-no-plans.md
+Related: docs/memory/designer/design-template-guards.md, docs/memory/workflow/decisions-made-product-264.md, docs/memory/workflow/coordinator-no-plans.md

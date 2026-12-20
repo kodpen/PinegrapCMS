@@ -4,7 +4,7 @@ description: Which system widget or block carries each design template feature (
 ---
 
 ## What is this map for?
-- Owner (2026-12-19, `workflow/decisions-made-product-264.md`): a template's content was not blended with the system widgets. This map names the part that carries each feature; the TG3 test (`plans/template-guards.md`) checks against it. Today's state: [[design-template-widget-census]]; standard pages: [[design-template-widget-map-standard]].
+- Owner (2026-12-19, `workflow/decisions-made-product-264.md`): a template's content was not blended with the system widgets. This map names the part that carries each feature; the TG3 test (`designer/design-template-guards.md`) checks against it. Today's state: [[design-template-widget-census]]; standard pages: [[design-template-widget-map-standard]].
 - Kinds are `pg_sw_widget_kind()` names. A page places a widget with `props.templateWidget` ([[design-templates-file-format]]).
 
 ## How does a carrier take the template's look?
@@ -27,4 +27,4 @@ description: Which system widget or block carries each design template feature (
 ## Where on the page does a carrier sit?
 - In the main content under the page's heading band; a detail page's widget is the page body. `cart_link`, `login_region` and the search form sit in the shared header or account bar; a newsletter band above the footer.
 
-Related: docs/memory/designer/design-template-widget-map-standard.md, docs/memory/designer/design-template-widget-census.md, docs/memory/plans/template-guards.md, docs/memory/designer/design-template-refresh-rules.md
+Related: docs/memory/designer/design-template-widget-map-standard.md, docs/memory/designer/design-template-widget-census.md, docs/memory/designer/design-template-guards.md, docs/memory/designer/design-template-refresh-rules.md
