@@ -2458,12 +2458,7 @@ function ws_flow_ai_propose($row, &$state, $args)
     }
 
     if ($flow === null) {
-        $made = ws_flow_draft_proposal_row((int) $asker['id'], array(
-            'type'   => 'flow',
-            'action' => 'draft',
-            'data'   => array('name' => is_scalar($args['name'] ?? null) ? (string) $args['name'] : '', 'nodes' => $graph['nodes'], 'edges' => $graph['edges']),
-            'reason' => $reason,
-        ), (int) $row['channel_id']);
+        $made = ws_flow_draft_proposal_row((int) $asker['id'], ws_flow_ai_proposal_change(array('name' => $args['name'] ?? '', 'reason' => $reason), $graph), (int) $row['channel_id']);
 
         if (!$made['ok']) {
             return array('error' => $made['error']);
@@ -2503,6 +2498,30 @@ function ws_flow_ai_propose($row, &$state, $args)
         'drafted'  => $said,
         'problems' => $problems,
         'note'     => 'Drafted. It waits under your answer; the person who asked opens it on the Flows canvas and publishes it there. Say that you drafted it, never that it is set up or running.',
+    );
+}
+
+/**
+ * A new flow Pinegrap AI drafted, as the flow change an application proposes
+ * (pure): its name, boxes, arrows and the variables its boxes read, so the
+ * card opens as the flow whose problems were checked.
+ *
+ * @param array $args  name, reason
+ * @param array $graph ws_flow_ai_graph()
+ * @return array {type: flow, action: draft, data, reason}
+ */
+function ws_flow_ai_proposal_change($args, $graph)
+{
+    return array(
+        'type'   => 'flow',
+        'action' => 'draft',
+        'data'   => array(
+            'name'      => is_scalar($args['name'] ?? null) ? (string) $args['name'] : '',
+            'nodes'     => $graph['nodes'],
+            'edges'     => $graph['edges'],
+            'variables' => (array) ($graph['variables'] ?? array()),
+        ),
+        'reason' => is_scalar($args['reason'] ?? null) ? (string) $args['reason'] : '',
     );
 }
 

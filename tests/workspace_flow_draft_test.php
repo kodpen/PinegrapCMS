@@ -1464,3 +1464,22 @@ function test_ws_flow_patch_reads_the_outcome_as_the_graph_does()
 	pg_assert_true($start['ok'] && (count($start['graph']['edges']) === 1), 'a start box\'s arrow on next is still removed');
 }
 
+// Pinegrap AI's new flow keeps the variables its boxes read when it becomes
+// the card: the card opens as the flow that was checked.
+function test_ws_flow_ai_proposal_keeps_variables()
+{
+	$made = ws_flow_ai_graph(array(
+		'boxes'     => array(array('id' => 'start', 'kind' => 'manual'), array('id' => 'one', 'kind' => 'task', 'settings' => array('title' => 'One'))),
+		'arrows'    => array(array('from' => 'start', 'to' => 'one')),
+		'variables' => array(array('name' => 'count', 'kind' => 'number', 'start' => 1)),
+	), workspace_flow_draft_keys());
+	pg_assert_true($made['ok'], 'made');
+
+	$change = ws_flow_ai_proposal_change(array('name' => 'Weekly', 'reason' => 'Why'), $made['graph']);
+	$input = ws_flow_draft_proposal_input($change);
+	pg_assert_true($input['ok'], 'read as a proposal');
+	pg_assert_same('Weekly', $input['data']['name'], 'its name');
+	pg_assert_same($made['graph']['variables'], ws_flow_graph_normalize($input['data']['graph'])['variables'], 'its variables kept');
+	pg_assert_same(array_column($made['graph']['nodes'], 'x'), array_column(ws_flow_graph_normalize($input['data']['graph'])['nodes'], 'x'), 'its places kept');
+	pg_assert_contains('ws_flow_ai_proposal_change(', workspace_flow_draft_code('ws_flow_ai_propose'), 'the tool proposes it so');
+}
