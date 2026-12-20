@@ -1549,6 +1549,7 @@
     "That line is no longer in the cart.": "Bu satır artık sepette değil.",
     "That line is not on this invoice.": "Bu satır bu faturada yok.",
     "That link could not be found.": "Bu bağlantı bulunamadı.",
+    "That look does not fit this layer, or a value is out of its range: see Looks in GET /workspace/canvas/guide.": "Bu görünüm bu katmana uymuyor ya da bir değer aralığının dışında: GET /workspace/canvas/guide içindeki Looks bölümüne bakın.",
     "That mailbox could not be found.": "Bu e-posta kutusu bulunamadı.",
     "That many points is under the smallest conversion.": "Bu kadar puan en küçük çevirme tutarının altında.",
     "That marketplace account no longer exists.": "O pazaryeri hesabı artık yok.",

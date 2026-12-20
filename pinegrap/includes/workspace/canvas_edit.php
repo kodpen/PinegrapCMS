@@ -26,6 +26,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_groups.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_chart.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_data_write.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_keys.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_look_fields.php');
 
 /**
  * The operations an edit takes.
@@ -613,13 +614,20 @@ function ws_canvas_edit_apply($doc, $operations, $resolve = null, $file = null, 
         }
 
         if ($kind === 'style') {
+            // The modern looks (canvas_look_fields.php) beside the plain style.
+            $looks = ws_canvas_look_fields($op, (string) ($layer['type'] ?? ''));
+
+            if (!$looks['ok']) {
+                return $fail('look', $i);
+            }
+
             $fields = ws_canvas_write_style_fields($layer, $op, ws_canvas_split_google_fonts() + ws_canvas_split_site_fonts());
 
-            if (!is_array($fields) || ($fields === array())) {
+            if (!is_array($fields) || (($fields === array()) && ($looks['looks'] === array()))) {
                 return $fail(is_array($fields) ? 'style' : $fields, $i);
             }
 
-            $styled = ws_canvas_edit_text_refit(array_merge($layer, $fields));
+            $styled = ws_canvas_edit_text_refit(ws_canvas_look_patch(array_merge($layer, $fields), $looks['looks']));
             $doc['layers'][$at] = array_key_exists('stroke', $fields) ? ws_canvas_write_line_refit($styled) : $styled;
             continue;
         }
@@ -856,6 +864,8 @@ function ws_canvas_edit_error_text($error)
             return lang('That font is not offered: see GET /workspace/canvas/fonts.');
         case 'style':
             return lang('That style does not fit this layer, or a value is out of its range.');
+        case 'look':
+            return lang('That look does not fit this layer, or a value is out of its range: see Looks in GET /workspace/canvas/guide.');
         case 'order':
             return lang('to is front, back, above or below; above and below take a target layer.');
         case 'name':

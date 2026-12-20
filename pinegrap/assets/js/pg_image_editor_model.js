@@ -18170,7 +18170,7 @@
     // The operations an answer carries to the open canvas (the server
     // checks their shape, assistant_talk_canvas.php) and order's words as
     // reorder()'s.
-    var ASSIST_OPS = ['add', 'remove', 'text', 'box', 'style', 'order', 'name', 'lock', 'size', 'background', 'scene'];
+    var ASSIST_OPS = ['add', 'remove', 'text', 'box', 'style', 'order', 'name', 'lock', 'size', 'background', 'scene', 'look'];
     var ASSIST_ORDER = { front: 'top', back: 'bottom', forward: 'up', backward: 'down' };
 
     function assistColor(v) {
@@ -18311,7 +18311,227 @@
             n++;
         }
 
+        return n + assistLooks(l, op);
+    }
+
+    // The looks a layer of a type takes (the server's
+    // ws_canvas_look_kind_keys(), canvas_look_fields.php).
+    function assistLookKeys(type) {
+        var keys = ['blend', 'texture'];
+
+        if (type === 'text') {
+            return keys.concat(['gradient', 'shadow', 'arc', 'hollow', 'echo', 'splice', 'marks']);
+        }
+
+        if ((type === 'rect') || (type === 'ellipse')) {
+            return keys.concat(['gradient', 'glass', 'shadow']);
+        }
+
+        if (['triangle', 'polygon', 'star', 'bubble'].indexOf(type) >= 0) {
+            return keys.concat(['gradient', 'shadow']);
+        }
+
+        if (['line', 'arrow', 'pen', 'path', 'sticker', 'glyph', 'svg'].indexOf(type) >= 0) {
+            return keys.concat(['shadow']);
+        }
+
+        return ((type === 'image') || (type === 'frame')) ? keys.concat(['shadow', 'duotone']) : keys;
+    }
+
+    // An operation's looks written as the layer's own fields, as the
+    // panels write them (the server checked their ranges and wrote "none"
+    // as null): a gradient or glass fill (the other fill's value gone), a
+    // text's gradient in place of a picture or hollow letters, one text
+    // effect at a time, a text's shadow in parts of its size, duotone as
+    // the filter. How many applied; a look the type does not take is
+    // left out.
+    function assistLooks(l, op) {
+        var keys = assistLookKeys(l.type), text = (l.type === 'text'), n = 0;
+        var has = function (k) { return (keys.indexOf(k) >= 0) && Object.prototype.hasOwnProperty.call(op, k) && (op[k] !== undefined); };
+        var unit, v;
+
+        if (has('gradient')) {
+            v = op.gradient ? gradNorm(op.gradient) : null;
+
+            if (text) {
+                delete l.pic;
+                delete l.hollow;
+            } else {
+                delete l.glass;
+                l.fill = v ? 'gradient' : ((l.fill === 'gradient') ? 'solid' : l.fill);
+            }
+
+            if (v) {
+                l.grad = v;
+            } else {
+                delete l.grad;
+            }
+            n++;
+        }
+
+        if (has('glass')) {
+            v = op.glass ? glassNorm(op.glass) : null;
+            delete l.grad;
+            l.fill = v ? 'glass' : ((l.fill === 'glass') ? 'solid' : l.fill);
+
+            if (v) {
+                l.glass = v;
+            } else {
+                delete l.glass;
+            }
+            n++;
+        }
+
+        if (has('blend')) {
+            v = blendOf({ blend: op.blend });
+
+            if (v) {
+                l.blend = v;
+            } else {
+                delete l.blend;
+            }
+            n++;
+        }
+
+        if (has('texture')) {
+            v = textureNorm(op.texture);
+
+            if (v) {
+                l.texture = v;
+            } else {
+                delete l.texture;
+            }
+            n++;
+        }
+
+        if (has('shadow')) {
+            v = op.shadow;
+            unit = text ? Math.max(1, Number(l.size) || 16) : 1;
+            v = (v && (typeof v === 'object')) ? shadowNorm({ color: shadowColor(v.color, (v.alpha === undefined) ? 0.35 : v.alpha),
+                blur: (Number(v.blur) || 0) / unit, dx: (Number(v.dx) || 0) / unit, dy: (Number(v.dy) || 0) / unit }) : null;
+
+            if (v) {
+                l.shadow = v;
+
+                if (text) {
+                    delete l.echo;
+                    delete l.splice;
+                }
+            } else {
+                delete l.shadow;
+            }
+            n++;
+        }
+
+        if (has('duotone')) {
+            v = Array.isArray(op.duotone) ? op.duotone.map(function (c) { return assistColor(c); }) : null;
+
+            if (v && (v.length === 2) && v[0] && v[1] && (v[0].length === 7) && (v[1].length === 7)) {
+                l.filter = 'duotone';
+                l.duo = v;
+            } else if (l.filter === 'duotone') {
+                delete l.filter;
+                delete l.duo;
+            }
+            n++;
+        }
+
+        if (has('arc')) {
+            v = textArc(op.arc);
+
+            if (v) {
+                l.arc = v;
+            } else {
+                delete l.arc;
+            }
+            n++;
+        }
+
+        if (has('hollow')) {
+            delete l.hollow;
+
+            if (op.hollow === true) {
+                delete l.grad;
+                delete l.pic;
+                l.hollow = true;
+            }
+            n++;
+        }
+
+        ['echo', 'splice'].forEach(function (k) {
+            if (has(k)) {
+                v = (k === 'echo') ? textEcho(op.echo) : textSplice(op.splice);
+                delete l[k];
+
+                if (v) {
+                    delete l.echo;
+                    delete l.splice;
+                    delete l.shadow;
+                    l[k] = op[k];
+                }
+                n++;
+            }
+        });
+
+        if (has('marks')) {
+            v = textMarks(op.marks, Array.from(String(l.text || '')).length);
+
+            if (v.length) {
+                l.marks = v;
+            } else {
+                delete l.marks;
+            }
+            n++;
+        }
+
         return n;
+    }
+
+    // A device frame (device, tone, address) or a layout's group of empty
+    // frames (cells, written by the server from the Layouts chip's file;
+    // gap, corners, margin) as new layers; null when it cannot be made.
+    function assistFrames(doc, op, size) {
+        var box = { x: 0, y: 0, w: size.w, h: size.h }, l, k, side = Math.max(1, Math.min(size.w, size.h));
+
+        if (op.type === 'device') {
+            l = deviceLayer(op.device, box, [size.w / 2, size.h / 2]);
+
+            if (!l) {
+                return null;
+            }
+
+            if ((assistNumber(op.w) !== null) && (op.w > 0)) {
+                k = op.w / l.w;
+                l.x += (l.w - op.w) / 2;
+                l.y += (l.h - l.h * k) / 2;
+                l.w = op.w;
+                l.h *= k;
+            }
+
+            if (op.tone) {
+                l.tone = op.tone;
+            }
+
+            if (op.address) {
+                l.address = op.address;
+            }
+
+            return [deviceNorm(l)];
+        }
+
+        if (!Array.isArray(op.cells) || !op.cells.length) {
+            return null;
+        }
+
+        ['x', 'y', 'w', 'h'].forEach(function (key) {
+            if ((assistNumber(op[key]) !== null) && (((key !== 'w') && (key !== 'h')) || (op[key] > 0))) {
+                box[key] = op[key];
+            }
+        });
+
+        return layoutFrames({ id: String(op.grid || ''), cells: op.cells }, box,
+            { gap: (op.gap !== undefined) ? op.gap : LAYOUT_START.gap, radius: (op.corners !== undefined) ? op.corners : LAYOUT_START.radius, margin: (op.margin !== undefined) ? op.margin : LAYOUT_START.margin },
+            side, groupNewId(doc));
     }
 
     // An svg (make.svg(text): the editor's layer of a sanitized svg, as
@@ -18403,6 +18623,34 @@
                 if (!l) {
                     return res(false, 'nofit', 'add', '');
                 }
+            } else if ((op.type === 'device') || (op.type === 'layout')) {
+                l = assistFrames(doc, op, size);
+
+                if (!l) {
+                    return res(false, 'nofit', 'add', '');
+                }
+
+                // A device's x and y place its box; a layout's are its box.
+                l.forEach(function (o, i) {
+                    if (op.type === 'device') {
+                        ['x', 'y'].forEach(function (k) {
+                            if (assistNumber(op[k]) !== null) {
+                                o[k] = op[k];
+                            }
+                        });
+                    }
+
+                    assistLooks(o, op);
+
+                    if ((typeof op.name === 'string') && op.name.trim()) {
+                        o.name = assistWords(op.name, 80) + ((l.length > 1) ? ' ' + (i + 1) : '');
+                    }
+
+                    o.id = newId(doc);
+                    doc.layers.push(o);
+                });
+
+                return res(true, '', 'add', name(l[0]));
             } else {
                 return res(false, 'unknown', 'add', '');
             }
@@ -18442,6 +18690,27 @@
             return res(true, '', 'add', name(l));
         }
 
+        // A ready look of the Canvas tool: the document's colours and fonts
+        // mapped to it, on a blank canvas only.
+        if (op.op === 'look') {
+            v = LOOKS_READY.filter(function (o) { return o.id === op.look; })[0];
+
+            if (!doc.artboard) {
+                return res(false, 'noboard', op.op, '');
+            }
+
+            if (!v) {
+                return res(false, 'nofit', op.op, '');
+            }
+
+            l = lookApply(doc, v);
+            Object.keys(l).forEach(function (k) {
+                doc[k] = l[k];
+            });
+
+            return res(true, '', op.op, op.look);
+        }
+
         if ((op.op === 'background') || (op.op === 'scene') || (op.op === 'size')) {
             if (!doc.artboard) {
                 return res(false, 'noboard', op.op, '');
@@ -18459,13 +18728,39 @@
                 return res(true, '', op.op, '');
             }
 
+            // The ground: a colour (a flat one drops the gradient), a
+            // gradient or blobs, a texture; null takes either away.
             if (op.op === 'background') {
-                if (!(v = assistColor(op.color))) {
+                v = assistColor(op.color);
+
+                if (!v && (op.gradient === undefined) && (op.texture === undefined)) {
                     return res(false, 'nofit', op.op, '');
                 }
 
-                doc.artboard.background = v;
-                delete doc.artboard.grad;
+                if (v) {
+                    doc.artboard.background = v;
+                    delete doc.artboard.grad;
+                }
+
+                if (op.gradient !== undefined) {
+                    v = op.gradient ? (blobsNorm(op.gradient) || gradNorm(op.gradient)) : null;
+
+                    if (v) {
+                        doc.artboard.grad = v;
+                    } else {
+                        delete doc.artboard.grad;
+                    }
+                }
+
+                if (op.texture !== undefined) {
+                    v = textureNorm(op.texture);
+
+                    if (v) {
+                        doc.artboard.texture = v;
+                    } else {
+                        delete doc.artboard.texture;
+                    }
+                }
 
                 return res(true, '', op.op, '');
             }

@@ -9639,6 +9639,7 @@ function pg_image_editor_strings_assistant()
         'assistDidBackground' => lang('Set the background'),
         'assistDidScene'      => lang('Added a scene'),
         'assistDidSize'       => lang('Changed the canvas size'),
+        'assistDidLook'       => lang('Applied a look'),
         'assistGone'          => lang(array('string' => 'Not done: {var:1} is no longer on the canvas.', 'vars' => '{name}')),
         'assistOutside'       => lang(array('string' => 'Not done: {var:1} is outside the layers chosen.', 'vars' => '{name}')),
         'assistLocked'        => lang(array('string' => 'Not done: {var:1} is locked.', 'vars' => '{name}')),
