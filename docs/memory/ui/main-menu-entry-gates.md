@@ -13,6 +13,8 @@ description: Main menu entries follow the gate of the screen they open: the scre
 - `view_ship_date_adjustments.php`: it needs `validate_ecommerce_access()` only, so its entries moved from under the reports right to the shipping block of row 15.
 - `view_order_reports.php` for a role 3 user with the reports right only: row 15 becomes their "Order Reports" row (its own address, the orders icon, All Order Reports and Create Order Report, then Shipping Report). Its address was `view_shipping_methods.php`, which refuses them.
 
+- Customers and Referrals reports, Bookings, Volunteers, for those without the usual row: `main-menu-hunt.md`.
+
 ## Which entries were taken away from people the screen refuses?
 - Calendars row: `validate_calendars_access($user, true)`; Contacts row: `validate_contacts_access($user, true)`. A role 3 user with the right but no calendar or contact group assigned is refused by every screen of the row.
 - Create Contact Group: role < 3 (`add_contact_group.php` refuses role 3, decisions-made-access.md). Create Page: role < 3 or `create_pages`.
@@ -22,7 +24,7 @@ description: Main menu entries follow the gate of the screen they open: the scre
 - Links inside screens follow the same rule: Create Order's "Sales settings" item (Accounting's Sales row, `pgset-erp-sales`) is role < 3 only (the ERP settings right does not open the commerce settings screen); ERP Settings prints its three "Site Settings › …" places as plain text for role 3 (no settings dialog above role 2); the Dynamic Regions Create button is drawn only with the list, for administrators (`add_dynamic_region.php`). Pinned by `tests/settings_links_by_role_test.php`.
 
 ## How was it checked?
-- Ten sandbox users (roles 0-3, mixed rights, a calendar and a contact group assigned to one, read-only accountant with the settings right) on the old and new menu: every row equal except these changes, then every link of the menu opened as its user. Before: 10 refused links; after: none.
+- Ten sandbox users (roles 0-3, mixed rights, read-only accountant) on the old and new menu, every link opened as its user. Before: 10 refused links; after: none.
 
 ## What was left for the owner?
 - `duplicate_products.php` (site-specific option ids, untranslated labels), `view_system_style_source.php` (needs a style id), the menu item and ad region screens managers reach only from the site (their lists are designer-gated). The Ctrl+K chips follow these gates (`command-palette-chips.md`).
