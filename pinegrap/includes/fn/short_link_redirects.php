@@ -2028,13 +2028,9 @@ function pg_short_link_csv_expiry_read($text)
 function pg_short_link_csv_text($bytes)
 {
     $bytes = (string) $bytes;
-    $utf16 = '';
+    $utf16 = pg_csv_utf16_mark_encoding($bytes);
 
-    if (substr($bytes, 0, 2) === "\xFF\xFE") {
-        $utf16 = 'UTF-16LE';
-    } elseif (substr($bytes, 0, 2) === "\xFE\xFF") {
-        $utf16 = 'UTF-16BE';
-    } elseif (strpos($bytes, "\0") !== false) {
+    if (($utf16 === '') && (strpos($bytes, "\0") !== false)) {
         // ASCII in UTF-16LE puts the NUL after each letter, in UTF-16BE before.
         $sample = substr($bytes, 0, 4096);
         $odd = 0;
