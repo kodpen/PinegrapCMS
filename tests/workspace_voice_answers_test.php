@@ -76,6 +76,8 @@ function test_ws_voice_answers_are_wired()
 	pg_assert_contains("asked = !!(parent && parent.mine) && this.answersRecording(parent)", $read('assets/js/workspace.js'), 'the screen knows an answer to a recording');
 	pg_assert_contains("(!asked && !voice.speakOn(CFG.api_url, CFG.me))", $read('assets/js/workspace.js'), 'the switch only decides other answers');
 	pg_assert_contains("window.PGWsVoice.isVoice(file.name)", $read('assets/js/workspace.js'), 'a recording by name');
+	pg_assert_contains("\$brief['voice_speaks'] = function_exists('ws_voice_speech_ready') && ws_voice_channel_allowed(\$channel) && ws_voice_speech_ready();", $read('includes/workspace/channels.php'), 'the channel says whether its answers get a sound');
+	pg_assert_contains("self.replaceMessage(message, true);\n                        self.heardAnswer(message);", $read('assets/js/workspace.js'), 'a redraw with the sound plays it');
 }
 
 // speakAnswer() as the screen runs it, under Node with stubs: an answer to
@@ -93,7 +95,7 @@ function test_ws_voice_answers_read_aloud()
 
 	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 	$from = strpos($screen, 'speakAnswer: function (message, node) {');
-	$to = strpos($screen, "\n        },", $from);
+	$to = strpos($screen, "\n        voiceAnswers: function", $from);
 	$recording_from = strpos($screen, 'answersRecording: function (message) {');
 	$recording_to = strpos($screen, "\n        },", $recording_from);
 
@@ -104,7 +106,7 @@ function test_ws_voice_answers_read_aloud()
 
 	$methods = ($decides[0] ?? '') . "\n"
 		. 'var screen = { channel: { agents: [] }, findMessage: function (id) { return parents[id]; }, '
-		. substr($screen, $from, $to - $from) . "\n        }, "
+		. substr($screen, $from, $to - $from) . "\n        "
 		. substr($screen, $recording_from, $recording_to - $recording_from) . "\n        } };";
 	$file = tempnam(sys_get_temp_dir(), 'pgspeak') . '.js';
 	$probe = 'var CFG = { api_url: "s", me: 3, locale: "tr" }; var on = false; var spoken = []; var played = 0;' . "\n"
@@ -140,4 +142,46 @@ function test_ws_voice_answers_read_aloud()
 	pg_assert_same(1, $result['others'], 'never somebody else\'s answer');
 	pg_assert_same(2, $result['words_on'], 'an answer to my words is read with the switch on');
 	pg_assert_same(2, $result['hidden'], 'nothing while the tab is out of sight');
+
+	// Where the channel's speech service is ready, the words drawn before
+	// their sound wait for it (#17089): the sound that comes with a redraw
+	// is played and the words are not read; none within the wait, the words
+	// are read once; a sound after that is not played as well.
+	$wait = 'var CFG = { api_url: "s", me: 3, locale: "tr" }; var spoken = []; var played = 0; var timers = []; var cleared = 0;' . "\n"
+		. 'global.setTimeout = function (fn) { timers.push(fn); return timers.length; }; global.clearTimeout = function () { cleared++; };' . "\n"
+		. 'global.document = { hidden: false, documentElement: { lang: "tr" } };' . "\n"
+		. 'global.window = { PGWsVoice: { speakSupported: function () { return true; }, speakOn: function () { return false; }, speak: function (text) { spoken.push(text); }, isVoice: function (name) { return /^voice-/.test(name); } } };' . "\n"
+		. 'var parents = { 1: { id: 1, mine: true, file: { kind: "audio", name: "voice-20261102-101500.weba" } } };' . "\n"
+		. 'function node(withAudio, text) { var audio = withAudio ? { play: function () { played++; return { catch: function () {} }; } } : null;'
+		. ' var body = { cloneNode: function () { return { querySelectorAll: function () { return { forEach: function () {} }; }, textContent: text }; } };'
+		. ' return { querySelector: function (sel) { return (sel === "audio") ? audio : ((sel === ".ws-msg-body") ? body : null); } }; }' . "\n"
+		. 'var nodes = {};' . "\n"
+		. str_replace('channel: { agents: [] }', 'channel: { agents: [], voice_speaks: true }, center: { querySelector: function (sel) { return nodes[sel.replace(/[^0-9]/g, "")] || null; } }', $methods) . "\n"
+		. 'function answer(id, file) { return { id: id, sender_kind: "app", sender: { claude: true }, parent_id: 1, file: file || null }; }' . "\n"
+		. 'var sound = { kind: "audio", name: "voice-20261102-101501.mp3" }; var out = {};' . "\n"
+		. 'nodes[10] = node(false, "Ten."); screen.speakAnswer(answer(10), nodes[10]); out.drawn_spoken = spoken.length; out.drawn_timers = timers.length;' . "\n"
+		. 'nodes[10] = node(true, "Ten."); screen.heardAnswer(answer(10, sound)); out.heard_played = played; out.heard_cleared = cleared;' . "\n"
+		. 'nodes[11] = node(false, "Eleven."); screen.speakAnswer(answer(11), nodes[11]); timers[1](); out.late_spoken = spoken.slice();' . "\n"
+		. 'nodes[11] = node(true, "Eleven."); screen.heardAnswer(answer(11, sound)); out.late_played = played;' . "\n"
+		. 'screen.heardAnswer(answer(12, sound)); out.unasked_played = played;' . "\n"
+		. 'screen.channel.voice_speaks = false; nodes[13] = node(false, "Thirteen."); screen.speakAnswer(answer(13), nodes[13]); out.not_ready = spoken.slice(); out.not_ready_timers = timers.length;' . "\n"
+		. 'console.log(JSON.stringify(out));';
+
+	file_put_contents($file, $wait);
+	$lines = array();
+	@exec('node ' . escapeshellarg($file) . ' 2>&1', $lines, $code);
+	@unlink($file);
+
+	pg_assert_same(0, $code, implode("\n", $lines));
+	$result = json_decode(implode("\n", $lines), true);
+
+	pg_assert_same(0, $result['drawn_spoken'], 'words drawn before their sound are not read at once');
+	pg_assert_same(1, $result['drawn_timers'], 'they wait for the sound');
+	pg_assert_same(1, $result['heard_played'], 'the sound that comes with the redraw is played');
+	pg_assert_same(1, $result['heard_cleared'], 'and the wait ends');
+	pg_assert_same(array('Eleven.'), $result['late_spoken'], 'no sound within the wait: the words are read');
+	pg_assert_same(1, $result['late_played'], 'a sound after that is not played as well');
+	pg_assert_same(1, $result['unasked_played'], 'a redraw of an answer that waits for nothing plays nothing');
+	pg_assert_same(array('Eleven.', 'Thirteen.'), $result['not_ready'], 'without a ready speech service the words are read at once');
+	pg_assert_same(2, $result['not_ready_timers'], 'and nothing waits');
 }

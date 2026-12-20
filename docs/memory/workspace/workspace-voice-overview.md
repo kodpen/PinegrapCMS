@@ -18,7 +18,7 @@ description: Workspace voice messages as a whole: the microphone, Reply with voi
 - The settings card "Voice message transcripts" (`#ws-voice`), the `ws_voice` table and which channels may send: `workspace-voice-transcripts.md`; the queue, retries, delete for everyone, `file.voice` and the transcribed event: `workspace-voice-transcript-job.md`.
 - The recorder's hint when nobody will hear it, and the assistants' "not transcribed" line: `workspace-voice-unheard.md`. The sender's browser writing it out: `workspace-voice-browser-route.md`.
 - Assistants, recaps, bells and search reading transcripts: `workspace-voice-assistants.md`; a recording with a tag asks the assistant: `workspace-voice-asks.md`, an MCP agent: `workspace-voice-mcp-agents.md`.
-- The card's "Spoken answers" part and the speech service (`ws_voice_speak()`): `workspace-voice-speech.md`; an assistant's answer to a recording heard back: `workspace-voice-spoken-answers.md`; "Send a voice message" from a text (`POST /workspace/messages/voice`): `workspace-voice-message-route.md`.
+- The card's "Spoken answers" part and the speech service (`ws_voice_speak()`): `workspace-voice-speech.md`; an assistant's answer to a recording heard back: `workspace-voice-spoken-answers.md`, the screen waiting for its sound: `workspace-voice-answer-sound-wait.md`; "Send a voice message" from a text (`POST /workspace/messages/voice`): `workspace-voice-message-route.md`.
 - The channel menu's "Read assistant answers to me aloud", the browser's own speech: `workspace-voice-read-aloud.md`.
 
 ## Where is each part?
