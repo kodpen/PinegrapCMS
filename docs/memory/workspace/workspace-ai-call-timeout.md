@@ -15,7 +15,7 @@ description: How long one Pinegrap AI model call may take (500 s, PG_AI_CALL_TIM
 - A request with no step for `WS_AI_STALE` (900 s) is given up by the watchdog.
 
 ## What does a model server error do?
-- A tool call the server could not read (HTTP 400 "does not match the expected peg-native format") is `format` in `ws_ai_response_problem()`: the request is answered in words (`ws_ai_final()`), no draft card. Other errors hold requests 15 or 60 s (`ws_ai_hold()`), three failed tries give the request up.
+- A tool call the server could not read (HTTP 400 "does not match the expected peg-native format") is `format` in `ws_ai_response_problem()`: the request is answered in words (`ws_ai_final()`), no draft card. Other errors hold requests 15 or 60 s (`ws_ai_hold()`), three failed tries give the request up. A 429 for the licence's allowance is not such an error: `workspace-ai-allowance-refusal.md`.
 
 ## What could make Pinegrap AI slow, and what is measured first?
 - Owner (2026-10-24, after long tests ran inefficiently): measure first, change limits after. Not the key.

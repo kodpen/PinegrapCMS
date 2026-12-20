@@ -12,7 +12,7 @@ module: ai_quota
 
 ## Whose tokens are counted?
 - The licence's, every site and key of it together, as the gateway (ai.pinegrap.com) counts them: prompt and completion tokens added up. This site's own count stays the 7/30 day line (`ws_ai_tokens_line()`).
-- Owner (2026-11-27): one count per licence, the numbers are totals, the day follows Istanbul time, a daily limit of 0 means no limit (calls are still counted). Over the limit the gateway answers 429; AI not in the licence, 403.
+- Owner (2026-11-27): one count per licence, the numbers are totals, the day follows Istanbul time, a daily limit of 0 means no limit (calls are still counted). Over the limit the gateway answers 429 (what a request does then: `workspace-ai-allowance-refusal.md`); AI not in the licence, 403.
 
 ## Where does the figure come from?
 - The gateway's `GET /v1/license` answer carries an `ai` block: `enabled`, `daily_tokens` (0 = no limit), `used`, `remaining`, `day`, `resets_at` (ISO, +03:00). `pg_ai_quota_from()` keeps enabled, limit, used, resets_at and the check time.
