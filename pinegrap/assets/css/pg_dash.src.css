@@ -2800,6 +2800,13 @@
     cursor: pointer;
   }
 
+  /* A box that rests (the Lock for Administrator and Designer) reads so
+     with its label. */
+  .pg-dash .pg-dash-check > input:disabled + label {
+    opacity: .65;
+    cursor: default;
+  }
+
   .pg-dash-dragging {
     opacity: .4;
   }

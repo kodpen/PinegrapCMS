@@ -9,7 +9,8 @@ description: New dashboard edit mode (#4856): presets.php, dashboard_layout_save
 
 ## What does dashboard_layout_save check?
 - `pg_panel_dashboard_layout_save()` (`includes/panel/dashboard.php`, exempt, token): signed in, token, not locked (`pg_dashboard_v2_locked_for()`: a role row with `user_id` 0, role = the person's or 9, `locked` 1; never roles 0-1, `dashboard-v2-share.md`).
-- `pg_dashboard_v2_layout_clean()` (`layout.php`, pure): only cards the person may see, once each; width S/M/L, period and compare 0-2 (0 previous period, 1 last year, 2 off; every card reads it so, `tests/dashboard_v2_pipeline_test.php`), badge 0/1; shortcuts and tiles only from the allowed pools (6 and 4 at most); top since/actions/tiles/status 0/1. Stored cards the person may not see go back at their old index. Goals, pins and notes are always taken from the stored layout (the edit mode does not send them). JSON over 64 KB is refused. A look, when sent, goes through `pg_dashboard_v2_look_clean()`.
+- `pg_dashboard_v2_layout_clean()` (`layout.php`, pure): only cards the person may see, once each; width S/M/L, period and compare 0-2 (0 previous period, 1 last year, 2 off), badge 0/1; shortcuts and tiles sent only from the allowed pools (6, 4; hidden stored ones kept, `-storage.md`); top since/actions/tiles/status 0/1.
+- Stored cards the person may not see go back at their old index. Goals, pins and notes are always taken from the stored layout (the edit mode does not send them). JSON over 64 KB is refused. A look, when sent, goes through `pg_dashboard_v2_look_clean()`.
 - An entry's `parts` keeps only the card's keys the person switched (`dashboard-v2-card-parts.md`).
 
 ## How does the script work?
@@ -18,9 +19,9 @@ description: New dashboard edit mode (#4856): presets.php, dashboard_layout_save
 - Cancel places the entries copied on entry and puts back the greeting's clone. Save posts the layout; when the greeting changed (preset, shortcuts, tiles, a top switch) the page loads again, since its figures are drawn by the server; else edit mode closes and a "Saved" chip shows for 4 s.
 - Grip: arrows move one place and announce "Moved to place n of m" (`pgAnnounce`); drag uses pointer events with pointer capture: a mouse after 5 px, touch after a 200 ms hold (`touch-action: none` on the grip). Bodies are `inert` in edit mode.
 - System Status: `top.status` 0 draws the card `hidden` with `data-off`; edit mode shows it dimmed with Show/Hide.
-- Tile pickers sit two by two (`.pg-dash-editing .pg-dash-tiles`): four in a row cut the figure names once the side panel narrows the greeting (#12590).
-- Outside edit mode the period pill and Card settings save the layout at once (`save(true)`).
+- Tile pickers sit two by two: four in a row cut the figure names beside the side panel (#12590).
+- Outside edit mode the period pill, Card settings, Remove and Undo save at once and name their card: only that card changes in the stored layout (`pg_dashboard_v2_layout_card_save()`, `dashboard-v2-edit-mode-hunt.md`).
 - A card's settings offer Period for a card with a period, and Compare only where the card's `compare` is true (pipeline, visitors, shop, recovery; `pg_dashboard_v2_cards()`, #12538): on Firewall, Google Search and Visitor map it changed nothing.
 
 ## What was checked?
-- `tests/dashboard_v2_layout_test.php` (presets, clean-up, look, the script's texts and bundle order).
+- `tests/dashboard_v2_layout_test.php`, `…_edit_mode_hunt_test.php`.
