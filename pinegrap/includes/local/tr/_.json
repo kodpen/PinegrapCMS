@@ -2717,6 +2717,8 @@
     "{var:1} time entries, {var:2} hours → invoice draft {var:3}": "{var:1} kayıt, {var:2} saat → fatura taslağı {var:3}",
     "{var:1} times": "{var:1} kez",
     "{var:1} times, {var:2} from search engines": "{var:1} kez, {var:2} tanesi arama motorlarından",
+    "{var:1} time{suffix:1}": "{var:1} kez",
+    "{var:1} time{suffix:1}, {var:2} from search engines": "{var:1} kez, {var:2} tanesi arama motorlarından",
     "{var:1} to bring up to date": "{var:1} güncellenecek",
     "{var:1} to check": "{var:1} kontrol edilecek",
     "{var:1} to check out how to use it.": "Nasıl kullanılacağını kontrol etmek için {var:1}.",
