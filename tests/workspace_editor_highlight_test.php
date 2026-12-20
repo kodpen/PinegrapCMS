@@ -103,7 +103,7 @@ function workspace_editor_highlight_test_run($steps)
 		$script .= $part;
 	}
 
-	foreach (array('el', 'cleanUrl', 'inlineNodes', 'wrapLines', 'serializeChildren', 'serializeNode', 'headingLevel', 'lineBlock', 'listKind', 'isFormula') as $name) {
+	foreach (array('el', 'urlParens', 'cleanUrl', 'inlineNodes', 'escapedLength', 'wrapLines', 'markWords', 'italicFits', 'serializeChildren', 'serializeNode', 'headingLevel', 'lineBlock', 'listKind', 'isFormula') as $name) {
 		$part = workspace_editor_highlight_test_function($name);
 		pg_assert_true($part !== '', $name . ' is found');
 		$script .= $part;
@@ -221,7 +221,7 @@ function test_workspace_editor_highlight_tool()
 	pg_assert_contains("'highlight'", workspace_editor_highlight_test_var('TYPED_MARKS'), 'it waits at a caret like bold');
 	pg_assert_contains("highlight: { icon: 'bi-highlighter', label: 'tool_highlight', keys: 'Control+Shift+H', mark: 'highlight' }", workspace_editor_highlight_test_var('TOOLS'), 'a tool');
 	pg_assert_contains("['highlight', 'bi-highlighter', t('fmt_highlight')]", $source, 'on the selection bar');
-	pg_assert_contains("(key === 'h') && event.shiftKey", workspace_editor_highlight_test_function('shortcut'), 'Ctrl+Shift+H');
+	pg_assert_contains("shift ? { x: 'strike', h: 'highlight' }", workspace_editor_highlight_test_function('markKey'), 'Ctrl+Shift+H');
 	pg_assert_contains('highlight: false', workspace_editor_highlight_test_function('marksAt'), 'its pressed state');
 	pg_assert_contains("'tool_highlight'            => lang('Highlight (Ctrl+Shift+H)')", $screen, 'the tool label is sent');
 	pg_assert_contains("'fmt_highlight'             => lang('Highlight')", $screen, 'the bar label is sent');
