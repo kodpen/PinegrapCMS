@@ -237,6 +237,10 @@ function test_picture_motion_held()
 	pg_assert_same('field', pg_picture_motion_held($doc(array($rect + array('anim' => array('path' => array()))))), 'a field it does not know');
 	pg_assert_same('video', pg_picture_motion_held($doc(array($rect), array('scene' => 's1', 'scenes' => array(array('id' => 's1'), array('id' => 's2', 'layers' => array(array('id' => 'v', 'type' => 'video'))))))), 'a closed scene is read');
 	pg_assert_same('kind', pg_picture_motion_held(json_decode(json_encode($doc(array($rect + array('anim' => array('out' => array('kind' => 'x')))))))), 'objects are read');
+	$text = array('id' => 't', 'type' => 'text', 'text' => 'ab cd', 'x' => 0, 'y' => 0, 'w' => 50, 'h' => 10);
+	pg_assert_same('unit', pg_picture_motion_held($doc(array($text + array('anim' => array('in' => array('kind' => 'rise', 'unit' => 'word', 'gap' => 0.12)))))), 'a text rising by word');
+	pg_assert_same('unit', pg_picture_motion_held($doc(array($text + array('anim' => array('out' => array('kind' => 'fade', 'unit' => 'letter')))))), 'a text leaving by letter');
+	pg_assert_same('', pg_picture_motion_held($doc(array($text + array('anim' => array('in' => array('kind' => 'rise', 'unit' => 'whole')))))), 'a text rising whole');
 }
 
 // The server's verdict on an animation's frames leaves a motion the twin

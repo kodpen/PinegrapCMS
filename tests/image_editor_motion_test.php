@@ -262,3 +262,81 @@ function test_image_editor_motion_labels_and_rails()
 	pg_assert_same('motion', end($r['canvas']), 'the canvas rail ends with Animate');
 	pg_assert_true(in_array('motion', $r['tools'], true), 'a caller may name it');
 }
+
+// A text's units (ML12): words are runs between blanks, letters every
+// character not blank, a new line counted as one; each unit's box lies
+// between its edges on its line, and on a curved text round its letters.
+function test_image_editor_motion_units_of_a_text()
+{
+	$r = image_editor_motion_node('var measure = function (font, s) { return Array.from(s).length * 10; };
+		var anim = { "in": { kind: "rise", unit: "word" } };
+		var l = { type: "text", text: "ab cd\nef", size: 10, lineHeight: 1, anim: anim };
+		var lay = M.textLayout(l, measure);
+		var curved = M.textLayout(Object.assign({}, l, { arc: 90 }), measure);
+		console.log(JSON.stringify({
+			words: M.textUnitRanges("ab cd\nef", "word"), letters: M.textUnitRanges(" a b\n", "letter"), whole: M.textUnitRanges("ab", "whole"),
+			units: M.motionUnits(lay, "word"), byLetter: M.motionUnits(lay, "letter").map(function (u) { return [u.from, u.box.x, u.box.y]; }),
+			none: M.motionUnits(lay, "whole"), curved: M.motionUnits(curved, "word").map(function (u) { return u.box.w > 0 && u.box.h > 0; }),
+			cut: M.textLayout(Object.assign({}, l, { cut: [3, 5] }), measure).lines.map(function (line) { return [line.text, line.x]; }),
+			cutCurve: M.textLayout(Object.assign({}, l, { arc: 90, cut: [6, 8] }), measure).curve.letters.map(function (c) { return c.c; }),
+			split: M.motionSplit(l), notText: M.motionSplit(Object.assign({}, l, { type: "rect" })), wipe: M.motionSplit(Object.assign({}, l, { anim: { "in": { kind: "wipe", unit: "word" } } }))
+		}));');
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_same(array(array(0, 2), array(3, 5), array(6, 8)), $r['words'], 'words between blanks and lines');
+	pg_assert_same(array(array(1, 2), array(3, 4)), $r['letters'], 'letters skip blanks');
+	pg_assert_same(array(), $r['whole'], 'a whole text has no units');
+	pg_assert_same(array('i' => 1, 'unit' => 'word', 'from' => 3, 'to' => 5, 'box' => array('x' => 30, 'y' => 0, 'w' => 20, 'h' => 10)), $r['units'][1], 'the second word on the first line');
+	pg_assert_same(array('x' => 0, 'y' => 10, 'w' => 20, 'h' => 10), $r['units'][2]['box'], 'the word on the second line');
+	pg_assert_same(array(array(0, 0, 0), array(1, 10, 0), array(3, 30, 0), array(4, 40, 0), array(6, 0, 10), array(7, 10, 10)), $r['byLetter'], 'a box per letter');
+	pg_assert_same(array(), $r['none'], 'no units for the whole text');
+	pg_assert_same(array(true, true, true), $r['curved'], 'a curved text has a box per word');
+	pg_assert_same(array(array('cd', 30), array('', 0)), $r['cut'], 'a cut draws one word where the whole text has it');
+	pg_assert_same(array('e', 'f'), $r['cutCurve'], 'a curved cut keeps its letters');
+	pg_assert_same('word', $r['split'], 'a text rising by word');
+	pg_assert_same(null, $r['notText'], 'only a text plays by units');
+	pg_assert_same(null, $r['wipe'], 'a wipe plays whole');
+}
+
+// The unit's own time inside M.motionAt(): unit i starts gap seconds
+// after unit i - 1, the phase lasts until the last unit ends, and the
+// whole layer's state leaves the units' phase out.
+function test_image_editor_motion_unit_timing()
+{
+	$r = image_editor_motion_node('var l = { type: "text", text: "ab cd ef", x: 0, y: 0, w: 80, h: 10,
+			anim: { "in": { kind: "fade", ms: 400, delay: 100, ease: "linear", unit: "word", gap: 0.2 }, out: { kind: "fade", ms: 400, ease: "linear", unit: "word", gap: 0.2 } } };
+		var end = 5000;
+		console.log(JSON.stringify({
+			spans: M.motionSpans(l, end),
+			at: [100, 300, 500, 900].map(function (t) { return [0, 1, 2].map(function (i) { return r(M.motionAt(l, t, end, i).opacity); }); }),
+			whole: s(M.motionAt(l, 300, end)),
+			out: [4200, 4400, 4999].map(function (t) { return [0, 1, 2].map(function (i) { return r(M.motionAt(l, t, end, i).opacity); }); }),
+			splitAt: [50, 600, 2000, 4500, null].map(function (t) { return M.motionSplitAt(l, t, end); }),
+			gaps: [M.motionGap({ unit: "word" }), M.motionGap({ unit: "letter" }), M.motionGap({ unit: "word", gap: 0 }), M.motionGap({ unit: "word", gap: 9 })],
+			rise: s(M.motionAt(Object.assign({}, l, { anim: { "in": { kind: "rise", ms: 400, ease: "linear", unit: "word", gap: 0.2, dir: "up" } } }), 0, end, { i: 0, unit: "word", box: { x: 0, y: 0, w: 20, h: 8 } })),
+			other: s(M.motionAt(l, 300, end, { i: 0, unit: "letter" }))
+		}));');
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_same(100, $r['spans']['inStart'], 'the in starts at its delay');
+	pg_assert_same(900, $r['spans']['inEnd'], 'the in ends when its third word has had its 400 ms');
+	pg_assert_same(4200, $r['spans']['outStart'], 'the out starts so its last word ends at the end');
+	pg_assert_same(array(0, 0, 0), $r['at'][0], 'at the in start every word is hidden');
+	pg_assert_same(array(0.5, 0, 0), $r['at'][1], 'the first word half in, the others waiting');
+	pg_assert_same(array(1, 0.5, 0), $r['at'][2], 'each word 200 ms after the one before');
+	pg_assert_same(array(1, 1, 1), $r['at'][3], 'every word in');
+	pg_assert_same(1, $r['whole']['o'], 'the layer as a whole stays at rest');
+	pg_assert_same(array(1, 1, 1), $r['out'][0], 'the out starts with every word');
+	pg_assert_same(array(0.5, 1, 1), $r['out'][1], 'the first word leaves first');
+	pg_assert_same(0, $r['out'][2][0], 'the first word gone at the end');
+	pg_assert_same(array('word', 'word', null, 'word', null), $r['splitAt'], 'drawn by words before and while a phase by words runs');
+	pg_assert_same(array(120, 40, 0, 2000), $r['gaps'], 'the units\' own gaps, 0 kept, at most 2 s');
+	pg_assert_same(2, $r['rise']['y'], 'a rise moves by a quarter of the unit\'s height');
+	pg_assert_same(1, $r['other']['o'], 'a unit of another kind stays at rest');
+}

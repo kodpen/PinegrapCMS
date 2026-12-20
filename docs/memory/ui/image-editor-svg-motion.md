@@ -7,6 +7,7 @@ module: image_editor
 ## What does the browser send?
 - `svgText()` (`pg_image_editor_svg.js`) puts a moving layer's node in `<g class="pgm-n">`, n its place among the saved nodes, and `svg_save` carries `motion` from `M.svgMotion(doc, layers)`: duration, plays, and per layer its centre and 51 samples `[percent, opacity, x, y, scale, rot]` from `M.motionAt()` (presets and keyframes), a frame equal to both neighbours dropped.
 - A wipe, a drawn stroke or typed letters become the share shown, as opacity: a style sheet cannot cut them. Redactions never move.
+- A text by word or by letter (`image-editor-text-units.md`) stays at rest: `M.motionAt()` without a unit leaves those phases out, and the save's line says so.
 
 ## What does the server write?
 - After `pg_svg_sanitize()`, `pg_image_editor_svg_motion_add()` gives the root an id when it has none (`pgsvg-` and ten hex of the SHA-1) and puts one `<style>` first, a CDATA section (its `>` stays raw), from `pg_image_editor_svg_motion_css()`.

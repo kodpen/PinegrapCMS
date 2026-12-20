@@ -1993,8 +1993,9 @@
         var m = metrics ? metrics(font, size) : null;
         var asc = (m && m.ascent > 0) ? m.ascent : size * 0.8, desc = (m && m.descent >= 0) ? m.descent : size * 0.2;
         var lines = String(l.text || '').split('\n'), widest = 0, arc = textArc(l.arc), start = 0;
-        // A highlighted straight text measures every character's edges.
-        var marked = !arc && Array.isArray(l.marks) && (l.marks.length > 0);
+        // A highlighted straight text, or one that appears by word or by
+        // letter, measures every character's edges.
+        var marked = !arc && ((Array.isArray(l.marks) && (l.marks.length > 0)) || !!motionSplit(l));
 
         var out = lines.map(function (text, i) {
             var chars = null, width, stops = null, from = start;
@@ -2052,10 +2053,77 @@
                 lay.curve.letters = lay.curve.letters.filter(function (c) { return c.n < Math.max(0, Math.floor(l.typed) || 0); });
             }
 
+            // One unit of a text that appears by word or by letter.
+            if (textCutRange(l.cut)) {
+                lay.curve.letters = lay.curve.letters.filter(function (c) { return (c.n >= l.cut[0]) && (c.n < l.cut[1]); });
+            }
+
             return lay;
         }
 
+        if (textCutRange(l.cut)) {
+            return textCut(lay, l.cut[0], l.cut[1]);
+        }
+
         return (typeof l.typed === 'number') ? textTyped(lay, l.typed, measure, spacing) : lay;
+    }
+
+    // Whether cut is a [from, to) range of a text's characters.
+    function textCutRange(cut) {
+        return Array.isArray(cut) && (cut.length === 2) && isFinite(cut[0]) && isFinite(cut[1]);
+    }
+
+    // Where character j of a layout's line begins, from the line's start:
+    // its stops when measured, its spaced x, else a share of the width.
+    function textStopAt(line, j) {
+        var n = Array.from(line.text).length;
+
+        if (line.stops) {
+            return line.stops[Math.min(j, line.stops.length - 1)];
+        }
+
+        if (line.chars) {
+            return (j < line.chars.length) ? line.chars[j][1] : line.width;
+        }
+
+        return n ? line.width * j / n : 0;
+    }
+
+    // A straight layout with only the characters from to to (a new line
+    // counts as one, as the motion counts them) drawn, each where the
+    // whole text has it: one unit of a text that appears by word or by
+    // letter (motionUnits()). The box (w, h) stays the whole one; back is
+    // the background's box round the cut.
+    function textCut(lay, from, to) {
+        var start = 0, x0 = Infinity, x1 = -Infinity, i0 = Infinity, i1 = -Infinity;
+        var lines = lay.lines.map(function (line, i) {
+            var list = Array.from(line.text), a = clamp(from - start, 0, list.length), b = clamp(to - start, 0, list.length), left, cut;
+
+            start += list.length + 1;
+
+            if (b <= a) {
+                return { text: '', width: 0, chars: null, base: line.base, x: line.x };
+            }
+
+            left = textStopAt(line, a);
+            cut = { text: list.slice(a, b).join(''), width: textRound(textStopAt(line, b) - left), base: line.base, x: textRound(line.x + left),
+                chars: line.chars ? line.chars.slice(a, b).map(function (c) { return [c[0], textRound(c[1] - left)].concat(c.slice(2)); }) : null };
+
+            if (line.stops) {
+                cut.stops = line.stops.slice(a, b + 1).map(function (x) { return textRound(x - left); });
+                cut.start = line.start + a;
+            }
+
+            x0 = Math.min(x0, cut.x);
+            x1 = Math.max(x1, cut.x + cut.width);
+            i0 = Math.min(i0, i);
+            i1 = Math.max(i1, i);
+
+            return cut;
+        });
+        var back = (x1 > x0) ? { x: textRound(x0 - lay.pad), y: textRound(i0 * lay.lineHeight), w: textRound(x1 - x0 + 2 * lay.pad), h: textRound((i1 - i0 + 1) * lay.lineHeight + 2 * lay.pad) } : { x: 0, y: 0, w: 0, h: 0 };
+
+        return Object.assign({}, lay, { lines: lines, back: back });
     }
 
     // The x of each character's edge on a line of text, from the line's
@@ -5523,6 +5591,12 @@
     var MOTION_BASES = ['none', 'zoomin', 'zoomout', 'panleft', 'panright'];
     var MOTION_MIN = 1000, MOTION_MAX = 60000, MOTION_DEFAULT = 5000;
 
+    // A text's in or out may play its kind word by word or letter by
+    // letter (unit), each unit gap seconds after the one before it.
+    var MOTION_UNITS = ['whole', 'word', 'letter'];
+    var MOTION_UNIT_KINDS = ['fade', 'slide', 'rise', 'pop'];
+    var MOTION_GAP = { word: 0.12, letter: 0.04 }, MOTION_GAP_MAX = 2;
+
     // A direction as the unit step it moves by.
     var MOTION_STEP = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] };
     // The side a wipe moving that way starts its reveal from.
@@ -5615,6 +5689,68 @@
         return (at === null) ? end : Math.min(at, end);
     }
 
+    // The unit a phase a of layer l plays by: 'word' or 'letter' on a text
+    // whose kind can, else null (the whole layer).
+    function motionUnit(l, a) {
+        return (l && (l.type === 'text') && a && (MOTION_UNIT_KINDS.indexOf(a.kind) >= 0) && ((a.unit === 'word') || (a.unit === 'letter'))) ? a.unit : null;
+    }
+
+    // The unit a text appears or leaves by: its in's, else its out's; null
+    // when it moves as a whole.
+    function motionSplit(l) {
+        var a = l && l.anim;
+
+        return a ? (motionUnit(l, a['in']) || motionUnit(l, a.out)) : null;
+    }
+
+    // The ms between two units' starts: gap seconds, 0 to 2, else the
+    // unit's own.
+    function motionGap(a) {
+        var g = Number(a && a.gap);
+
+        return Math.round(1000 * (((a && (a.gap !== undefined) && (a.gap !== null) && (a.gap !== '')) && isFinite(g)) ? clamp(g, 0, MOTION_GAP_MAX) : (MOTION_GAP[a && a.unit] || 0)));
+    }
+
+    // A text's units as [from, to) ranges of its characters (code points; a
+    // new line counts as one, as typing and the marks count): a word is a
+    // run of characters between blanks, a letter one character not blank.
+    function textUnitRanges(text, unit) {
+        var list = Array.from(String(text || '')), out = [], from = -1;
+
+        list.forEach(function (c, i) {
+            var blank = /\s/.test(c);
+
+            if (unit === 'letter') {
+                if (!blank) {
+                    out.push([i, i + 1]);
+                }
+
+                return;
+            }
+
+            if (!blank && (from < 0)) {
+                from = i;
+            } else if (blank && (from >= 0)) {
+                out.push([from, i]);
+                from = -1;
+            }
+        });
+
+        if ((unit === 'word') && (from >= 0)) {
+            out.push([from, list.length]);
+        }
+
+        return (unit === 'word') || (unit === 'letter') ? out : [];
+    }
+
+    // A phase's whole length in ms: its own, and for a phase by units the
+    // gaps before its last unit starts.
+    function motionPhaseMs(l, a) {
+        var unit = motionUnit(l, a), n = unit ? textUnitRanges(l.text, unit).length : 0;
+
+        return motionMs(a, 800) + ((n > 1) ? (n - 1) * motionGap(a) : 0);
+    }
+
     // When each phase runs on a timeline of end ms; null for a phase the
     // layer does not have.
     function motionSpans(l, end) {
@@ -5622,12 +5758,12 @@
 
         if (a['in'] && a['in'].kind) {
             sp.inStart = motionDelay(a['in']);
-            sp.inEnd = sp.inStart + motionMs(a['in'], 800);
+            sp.inEnd = sp.inStart + motionPhaseMs(l, a['in']);
         }
 
         if (a.out && a.out.kind) {
             sp.outEnd = (motionAt0(a) === null) ? Math.max(0, end - motionDelay(a.out)) : layerUntil(l, end);
-            sp.outStart = Math.max(0, sp.outEnd - motionMs(a.out, 800));
+            sp.outStart = Math.max(0, sp.outEnd - motionPhaseMs(l, a.out));
         }
 
         if (a.loop && a.loop.kind) {
@@ -5732,7 +5868,10 @@
 
     // The layer at playhead t (ms) on a timeline of end ms: in, then the
     // loop between the end of in and the start of out, then out; composed.
-    function motionAt(l, t, end) {
+    // An in or out played by units (motionUnit()) is left out here: it is
+    // each unit's own, unit (a motionUnits() entry or an index) asks for
+    // that unit's state alone, around the unit's middle.
+    function motionAt(l, t, end, unit) {
         var st = motionRest(), a = l && l.anim, sp, p;
 
         if ((t === null) || (t === undefined) || !a) {
@@ -5741,12 +5880,16 @@
 
         sp = motionSpans(l, end);
 
+        if ((unit !== undefined) && (unit !== null)) {
+            return motionUnitAt(l, t, sp, unit);
+        }
+
         // Past its own end a layer is not drawn.
         if ((motionAt0(a) !== null) && (t >= sp.outEnd)) {
             return Object.assign(st, { opacity: 0 });
         }
 
-        if ((sp.inStart !== null) && (t < sp.inEnd)) {
+        if ((sp.inStart !== null) && (t < sp.inEnd) && !motionUnit(l, a['in'])) {
             p = (t - sp.inStart) / (sp.inEnd - sp.inStart);
             st = motionCompose(st, motionEnter(l, a['in'].kind, easeAt(a['in'].ease, p), a['in'].dir, t > sp.inStart));
         }
@@ -5756,7 +5899,7 @@
             st = motionCompose(st, motionLoop(l, a.loop.kind, p, a.loop.dir));
         }
 
-        if ((sp.outStart !== null) && (t >= sp.outStart)) {
+        if ((sp.outStart !== null) && (t >= sp.outStart) && !motionUnit(l, a.out)) {
             p = (sp.outEnd > sp.outStart) ? (t - sp.outStart) / (sp.outEnd - sp.outStart) : 1;
             st = motionCompose(st, motionEnter(l, a.out.kind, 1 - easeAt(a.out.ease, p), MOTION_BACK[a.out.dir] || 'down', p < 1));
         }
@@ -5769,6 +5912,136 @@
         }
 
         return st;
+    }
+
+    // Unit i of a text at playhead t, the phases' spans sp: unit i starts
+    // its in i gaps after the in's start and its out i gaps after the
+    // out's start, each running the phase's own ms. A slide or a rise moves
+    // by the unit's box (unit.box) when given. A phase played by another
+    // unit than unit.unit leaves it at rest.
+    function motionUnitAt(l, t, sp, unit) {
+        var st = motionRest(), a = l.anim, i = (typeof unit === 'number') ? unit : (Number(unit.i) || 0);
+        var box = (typeof unit === 'object') && unit.box, size = box ? { w: box.w, h: box.h } : l;
+        var own = function (ph) {
+            var u = motionUnit(l, ph);
+
+            return !!u && ((typeof unit === 'number') || !unit.unit || (unit.unit === u));
+        };
+        var s, ms, p;
+
+        if ((sp.inStart !== null) && own(a['in'])) {
+            ms = motionMs(a['in'], 800);
+            s = sp.inStart + i * motionGap(a['in']);
+
+            if (t < s + ms) {
+                st = motionCompose(st, motionEnter(size, a['in'].kind, easeAt(a['in'].ease, (t - s) / ms), a['in'].dir, t > s));
+            }
+        }
+
+        if ((sp.outStart !== null) && own(a.out)) {
+            ms = motionMs(a.out, 800);
+            s = sp.outStart + i * motionGap(a.out);
+
+            if (t >= s) {
+                p = (t - s) / ms;
+                st = motionCompose(st, motionEnter(size, a.out.kind, 1 - easeAt(a.out.ease, p), MOTION_BACK[a.out.dir] || 'down', p < 1));
+            }
+        }
+
+        return st;
+    }
+
+    // The unit a text is drawn by at playhead t: its in's while the in
+    // runs (and before it, every unit still hidden), its out's once the
+    // out starts; null while it stands whole (at rest, or a null t).
+    function motionSplitAt(l, t, end) {
+        var a = l && l.anim, sp;
+
+        if ((t === null) || (t === undefined) || !motionSplit(l)) {
+            return null;
+        }
+
+        sp = motionSpans(l, end);
+
+        if ((sp.inStart !== null) && (t < sp.inEnd) && motionUnit(l, a['in'])) {
+            return motionUnit(l, a['in']);
+        }
+
+        if ((sp.outStart !== null) && (t >= sp.outStart) && motionUnit(l, a.out)) {
+            return motionUnit(l, a.out);
+        }
+
+        return null;
+    }
+
+    // A text's units in its layout (textLayout()): [{ i, unit, from, to,
+    // box }], from and to its characters (motionAt()'s count), box { x, y,
+    // w, h } in the layout's frame: a straight line's band between the
+    // unit's edges, a curved text's bounds of its letters' turned cells.
+    // [] for the whole unit or no layout.
+    function motionUnits(lay, unit) {
+        if (!lay || !Array.isArray(lay.lines) || ((unit !== 'word') && (unit !== 'letter'))) {
+            return [];
+        }
+
+        var text = lay.lines.map(function (line) { return line.text; }).join('\n'), starts = [], at = 0;
+
+        lay.lines.forEach(function (line) {
+            starts.push(at);
+            at += Array.from(line.text).length + 1;
+        });
+
+        return textUnitRanges(text, unit).map(function (r, i) {
+            var box = null;
+
+            if (lay.curve) {
+                var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, size = lay.size;
+
+                lay.curve.letters.forEach(function (c) {
+                    if ((c.n < r[0]) || (c.n >= r[1])) {
+                        return;
+                    }
+
+                    var a = c.a * Math.PI / 180, cos = Math.cos(a), sin = Math.sin(a);
+
+                    [[-c.w / 2, -0.8 * size], [c.w / 2, -0.8 * size], [c.w / 2, 0.2 * size], [-c.w / 2, 0.2 * size]].forEach(function (p) {
+                        var px = c.x + p[0] * cos - p[1] * sin, py = c.y + p[0] * sin + p[1] * cos;
+
+                        x0 = Math.min(x0, px);
+                        x1 = Math.max(x1, px);
+                        y0 = Math.min(y0, py);
+                        y1 = Math.max(y1, py);
+                    });
+                });
+
+                box = (x1 >= x0) ? { x: textRound(x0), y: textRound(y0), w: textRound(x1 - x0), h: textRound(y1 - y0) } : null;
+            } else {
+                lay.lines.forEach(function (line, k) {
+                    var n = Array.from(line.text).length, a = r[0] - starts[k], b = r[1] - starts[k], left;
+
+                    if (box || (a < 0) || (a >= n)) {
+                        return;
+                    }
+
+                    b = Math.min(b, n);
+                    left = textStopAt(line, a);
+                    box = { x: textRound(line.x + left), y: textRound(lay.pad + k * lay.lineHeight), w: textRound(textStopAt(line, b) - left), h: textRound(lay.lineHeight) };
+                });
+            }
+
+            return { i: i, unit: unit, from: r[0], to: r[1], box: box || { x: 0, y: 0, w: 0, h: 0 } };
+        });
+    }
+
+    // The point unit u (motionUnits()) of text l turns and grows about, in
+    // the rotated space: its box's middle, turned with the text about the
+    // text's box (l.x, l.y, l.w, l.h fitted to the layout, as textNode()
+    // and textPaint() place it).
+    function motionUnitPivot(l, u) {
+        var w = Number(l.w) || 0, h = Number(l.h) || 0, a = (Number(l.rot) || 0) * Math.PI / 180, b = (u && u.box) || { x: 0, y: 0, w: w, h: h };
+        var dx = b.x + b.w / 2 - w / 2, dy = b.y + b.h / 2 - h / 2;
+
+        return [(Number(l.x) || 0) + w / 2 + dx * Math.cos(a) - dy * Math.sin(a), (Number(l.y) || 0) + h / 2 + dx * Math.sin(a) + dy * Math.cos(a)];
     }
 
     // The document's motion with its defaults: 5 s, repeat forever, no base move.
@@ -5838,7 +6111,9 @@
     var MOTION = {
         MOTION_IN: MOTION_IN, MOTION_LOOP: MOTION_LOOP, MOTION_DIRS: MOTION_DIRS, MOTION_EASES: MOTION_EASES, MOTION_BASES: MOTION_BASES,
         MOTION_MIN: MOTION_MIN, MOTION_MAX: MOTION_MAX, easeAt: easeAt, newMotion: newMotion, motionSpans: motionSpans, motionAt: motionAt, layerUntil: layerUntil,
-        docMotion: docMotion, baseAt: baseAt, hasMotion: hasMotion, restPoint: restPoint
+        docMotion: docMotion, baseAt: baseAt, hasMotion: hasMotion, restPoint: restPoint,
+        MOTION_UNITS: MOTION_UNITS, MOTION_UNIT_KINDS: MOTION_UNIT_KINDS, MOTION_GAP: MOTION_GAP, MOTION_GAP_MAX: MOTION_GAP_MAX, motionUnit: motionUnit, motionSplit: motionSplit,
+        motionGap: motionGap, textUnitRanges: textUnitRanges, motionSplitAt: motionSplitAt, motionUnits: motionUnits, motionUnitPivot: motionUnitPivot
     };
 
     // -- keyframes (pg_image_editor_keyframes.js) --

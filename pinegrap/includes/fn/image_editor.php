@@ -5709,6 +5709,24 @@ function pg_image_editor_strings_motion()
         'motionPause'          => lang('Pause (K)'),
         'motionScrub'          => lang('Playhead'),
         'motionRepeat'         => lang('Repeat the preview'),
+    ) + pg_image_editor_strings_motion_units();
+}
+
+/**
+ * A text appearing or leaving by word or by letter: the Motion popover's
+ * unit row and its delay, and the note of an SVG save that keeps it still.
+ *
+ * @return array key => translated text
+ */
+function pg_image_editor_strings_motion_units()
+{
+    return array(
+        'motionUnits'       => lang('Text appears'),
+        'motionUnit_whole'  => lang('Whole text'),
+        'motionUnit_word'   => lang('By word'),
+        'motionUnit_letter' => lang('By letter'),
+        'motionGap'         => lang('Delay between'),
+        'motionUnitsSvg'    => lang('Words and letters that appear one by one stay still in an SVG file.'),
     );
 }
 
