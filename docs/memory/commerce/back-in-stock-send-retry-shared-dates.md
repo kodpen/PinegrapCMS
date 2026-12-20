@@ -8,6 +8,8 @@ module: stock_notify
 - Both senders (`pg_stock_notify_send_rows()`, `pg_stock_notify_event_send()`) claim a row, then mail. When `email()` sent in the request (no mail job) and failed, the row goes back to waiting (`pg_stock_notify_unclaim()`): for a product, the general job's pass or the next announcement tries it again ([[back-in-stock-leftover-pass]]); for an event, the next freed place.
 - Not when the failure is for good (`pg_mail_last_error_permanent()`, e.g. no way to send at all), and, for a product, not when a device notification or a WhatsApp message already told the visitor (`pg_stock_notify_mail_unsent()`).
 - Symptom fixed (#10712): the row stayed claimed, so the visitor was never told.
+- A failure that throws past the claim (the mail or text queue, a device message could not be written): each claimed row is told inside `pg_stock_notify_guarded()`, which puts it back unless a device, WhatsApp, the text or the mail already told the visitor, then lets the failure go on (the listener logs it).
+- The general job's pass (`pg_stock_notify_send_waiting()`) runs with `pg_error_throws(true)` and catches, so a failed query no longer ends the job with the row claimed. Symptom fixed (PR #17065): such a row stayed claimed and was never sent.
 
 ## How is a series sharing its places read?
 - A recurring event with separate reservations off (`pg_stock_notify_event_shared()`) keeps its waiting rows on date 0, which names no date.

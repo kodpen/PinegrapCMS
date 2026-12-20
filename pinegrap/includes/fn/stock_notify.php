@@ -64,8 +64,8 @@ define('PG_STOCK_NOTIFY_PENDING_LIMIT', 50);
 define('PG_STOCK_NOTIFY_SEND_QUEUED', 500);
 define('PG_STOCK_NOTIFY_SEND_INLINE', 10);
 
-// How long a sent notice is kept (it answers "already" until then), how long
-// a request waits, and the trim's batches.
+// How long a sent notice is kept (only a waiting request answers
+// "already"), how long a request waits, and the trim's batches.
 define('PG_STOCK_NOTIFY_KEEP_SENT', 2592000);
 define('PG_STOCK_NOTIFY_KEEP_WAITING', 31536000);
 define('PG_STOCK_NOTIFY_TRIM_ROWS', 1000);
