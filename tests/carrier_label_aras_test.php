@@ -646,3 +646,20 @@ function test_carrier_label_aras_town_is_the_district_else_the_city()
 
 	pg_assert_true(pg_label_aras_needs_district());
 }
+
+// A number typed with the country code and the trunk zero together, or a
+// field holding two numbers, goes as one Turkish number of eleven digits:
+// before, the digits were sent joined (13 or 22 of them).
+function test_carrier_label_aras_phone_with_country_code_and_zero()
+{
+	pg_label_load('aras');
+	pg_assert_same('05321234567', pg_label_aras_phone('+90 0532 123 45 67'));
+	pg_assert_same('05321234567', pg_label_aras_phone('0090 (0532) 123 45 67'));
+	pg_assert_same('05321234567', pg_label_aras_phone('0532 123 45 67 / 0212 555 11 22'));
+	pg_assert_same('02125551122', pg_label_aras_phone('Ev: 212 555 11 22, cep: 0532 123 45 67'));
+	pg_assert_same('09012345678', pg_label_aras_phone('9012345678'), 'ten digits starting 90 are the number itself');
+	pg_assert_same('123', pg_label_aras_phone('123'));
+
+	$order = pg_label_aras_order(carrier_label_aras_test_shipment(array('recipient' => array_merge(carrier_label_aras_test_shipment()['recipient'], array('phone' => '+90 0532 123 45 67')))), carrier_label_aras_test_account(), 'C1');
+	pg_assert_same('05321234567', $order['ReceiverPhone1']);
+}
