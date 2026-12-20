@@ -4,7 +4,7 @@ description: The Bike Shop block family (bikeshop- prefix, its own palette group
 ---
 
 ## Where does it live?
-- `assets/js/style_designer_blocks_bikeshop.js`, one `StyleDesigner.registerBlockFamily()` call ([[designer-block-family-files]]); prefix `bikeshop-`, palette group "Bike Shop" (`bi-bicycle`). Built for the Bike Shop template ([[design-template-bikeshop-design]]), usable by any bicycle shop, repair workshop or cycling club.
+- `assets/js/style_designer_blocks_bikeshop.js`, one `StyleDesigner.registerBlockFamily()` call ([[designer-block-family-files]]); prefix `bikeshop-`, palette group "Bike Shop" (`bi-bicycle`). Built for the Bike Shop template ([[design-template-bikeshop]]), usable by any bicycle shop, repair workshop or cycling club.
 
 ## Which blocks does it hold?
 - `bikeshop-workshop`: the workshop's load this week as an `ol` of four words (Quiet, Steady, Busy, Full; this week's `aria-current="true"`), the load said in a sentence, a next-free-drop-off card with what to bring and a Request a service link, and the jobs as a list (`h3`, what is done, a turnaround pill of icon plus words: Same day, 1 day, 3 days…).
@@ -26,4 +26,4 @@ description: The Bike Shop block family (bikeshop- prefix, its own palette group
 ## How is it tested?
 - `tests/designer_blocks_test.php` checks the file like every family file; `tests/designer_blocks_bikeshop_test.php` runs it under Node: one `h2` and no skipped level per block, no fixed colour or `pbs-`/`bikeshop-` class, `{var}` filled, no year or month, interactions kept by `_sdFxNormalize()`, the current load and next ride, the size table and its keys, the ride times and facts, the fit points and readings, the rules reaching the block stylesheet.
 
-Related: docs/memory/designer/design-template-own-look.md, docs/memory/plans/design-template-bikeshop.md
+Related: docs/memory/designer/design-template-own-look.md, docs/memory/designer/design-template-bikeshop.md

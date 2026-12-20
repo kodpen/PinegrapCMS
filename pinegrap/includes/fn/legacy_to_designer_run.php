@@ -38,8 +38,9 @@
  *   5. page_parts    as above, on the pages the style moved to the design
  *   6. types         as above
  *
- * A design moved earlier (legacy_earlier_designs.php) gets only the
- * page_parts and types steps, on its own pages.
+ * A design moved earlier (legacy_earlier_designs.php) gets the frame step
+ * on the frame parts its pages place (pg_ltd_placed_frame_rows()), then the
+ * page_parts and types steps on its own pages.
  *
  * The cursor is data/temp/legacy_to_designer.json, written after every
  * step; a lost one ends the run (every step skips what an earlier run
@@ -73,7 +74,8 @@ define('PG_LTD_STEP_TRIES', 3);
 
 /**
  * The steps of one style, in order: a style moving alone, one of a set, or
- * a design moved earlier (its pages' region nodes and page types only).
+ * a design moved earlier (the region nodes of the frame parts its pages
+ * place, of its pages, and its page types).
  *
  * @param bool $set
  * @param bool $earlier
@@ -81,7 +83,7 @@ define('PG_LTD_STEP_TRIES', 3);
  */
 function pg_ltd_steps($set = false, $earlier = false)
 {
-    if ($earlier) return array('page_parts', 'types');
+    if ($earlier) return array('frame', 'page_parts', 'types');
     return $set ? array('set_design', 'regions', 'set_pages', 'frame', 'page_parts', 'types') : array('regions', 'design', 'page_regions', 'frame', 'page_parts', 'types');
 }
 
@@ -147,6 +149,20 @@ function pg_ltd_state_steps($state)
     $id = pg_ltd_state_progress($state)['style'];
     $earlier = $id > 0 && in_array($id, array_map('intval', (array)($state['earlier'] ?? array())), true);
     return pg_ltd_steps(pg_ltd_state_set($state) >= 0, $earlier);
+}
+
+/**
+ * Whether the cursor works this style as a design moved earlier.
+ *
+ * Pure: no query.
+ *
+ * @param array $state
+ * @param int   $style_id
+ * @return bool
+ */
+function pg_ltd_state_is_earlier($state, $style_id)
+{
+    return in_array((int)$style_id, array_map('intval', (array)($state['earlier'] ?? array())), true);
 }
 
 /**
@@ -721,7 +737,7 @@ function pg_ltd_run_step($state, $user)
     }
     $designed = (string)$row['style_layout'] === 'visual_designer';
     // A design moved earlier is worked only while it is still a design.
-    if (!$designed && in_array($style_id, array_map('intval', (array)($state['earlier'] ?? array())), true)) {
+    if (!$designed && pg_ltd_state_is_earlier($state, $style_id)) {
         $state = pg_ltd_state_line($state, 'skipped', lang('The design is not a Legacy design with pages any more.'));
         return pg_ltd_state_advance($state, true);
     }
@@ -768,7 +784,9 @@ function pg_ltd_run_step($state, $user)
             break;
 
         case 'frame':
-            $state = pg_ltd_run_frame($state, $row, $user);
+            $state = pg_ltd_state_is_earlier($state, $style_id)
+                ? pg_ltd_run_frame($state, $row, $user, pg_ltd_placed_frame_rows($style_id))
+                : pg_ltd_run_frame($state, $row, $user);
             break;
 
         case 'page_parts':
@@ -968,19 +986,33 @@ function pg_ltd_shared_ids($tree)
  * The frame components are the parts of a split frame (pg_ltd_frame_rows()),
  * else the whole frame. A frame already done has no such nodes left, so
  * nothing is made twice.
+ *
+ * A design moved earlier passes the frame parts its pages place
+ * (pg_ltd_placed_frame_rows()): the operator may have edited them since, so
+ * each stored tree is read as it is and only its region nodes are replaced
+ * (pg_ltd_frame_splice()); no tree comes from the classic style and the
+ * design row is not touched. No regions step ran before it, so its common
+ * regions are placed as their components here too (pg_ltd_run_part_rows()).
+ *
+ * @param array|null $rows  the frame rows of a design moved earlier, null
+ *                          for the style's own (pg_ltd_frame_rows())
  */
-function pg_ltd_run_frame($state, $row, $user)
+function pg_ltd_run_frame($state, $row, $user, $rows = null)
 {
     $frames = array();
-    foreach (pg_ltd_frame_rows((int)$row['style_id']) as $frame_row) {
+    foreach (($rows !== null ? $rows : pg_ltd_frame_rows((int)$row['style_id'])) as $frame_row) {
         $tree = json_decode((string)$frame_row['tree_json'], true);
         if (is_array($tree)) $frames[(int)$frame_row['id']] = $tree;
     }
     if (!$frames) return $state;
 
     require_once(PG_FUNCTIONS_DIR . '/includes/designer_region_import.php');
-    $targets = pg_ltd_frame_targets(pg_di_root(array_values($frames)));
     $made = array();
+    if ($rows !== null) {
+        $state = pg_ltd_run_part_rows($state, pg_ltd_part_targets(pg_di_root(array_values($frames))), $row, $user, $made);
+        return pg_ltd_frame_rows_write($state, $frames, $made);
+    }
+    $targets = pg_ltd_frame_targets(pg_di_root(array_values($frames)));
     foreach ($targets['designer'] as $name) {
         $warnings = array();
         $c = pg_designer_region_component($name, $user, $warnings);
@@ -992,8 +1024,19 @@ function pg_ltd_run_frame($state, $row, $user)
         foreach ($warnings as $w) $state = pg_ltd_state_line($state, 'skipped', $w);
     }
     $state = pg_ltd_run_widgets($state, $targets['widgets'], $row, $user, $made);
-    if (!$made) return $state;
+    return pg_ltd_frame_rows_write($state, $frames, $made);
+}
 
+/**
+ * Each frame row's tree with its region nodes replaced by what was made
+ * (pg_ltd_frame_splice()), written back only when a node changed.
+ *
+ * @param array $frames  row id => its stored tree (decoded)
+ * @param array $made    "<regionType>\n<regionName>" => array('id', 'name')
+ */
+function pg_ltd_frame_rows_write($state, $frames, $made)
+{
+    if (!$made) return $state;
     foreach ($frames as $id => $frame) {
         $count = 0;
         $frame = pg_ltd_frame_splice($frame, $made, $count);
@@ -1109,7 +1152,10 @@ function pg_ltd_run_page_parts($state, $row, $user, $set_at)
     require_once(PG_FUNCTIONS_DIR . '/includes/designer_region_import.php');
     $made = array();
     $placed = array();
-    foreach (pg_ltd_frame_rows($style_id) as $frame) $placed = array_merge($placed, pg_ltd_shared_ids(json_decode((string)$frame['tree_json'], true)));
+    // A design moved earlier: the frame parts its pages place, which its
+    // frame step has just worked.
+    $frames = pg_ltd_state_is_earlier($state, $style_id) ? pg_ltd_placed_frame_rows($design_id) : pg_ltd_frame_rows($style_id);
+    foreach ($frames as $frame) $placed = array_merge($placed, pg_ltd_shared_ids(json_decode((string)$frame['tree_json'], true)));
     foreach (pg_designer_load_pages($design_id, '', true) as $page) {
         // In a set the design holds every style's pages: this style's only.
         if ($set_at >= 0 && (int)($state['origins'][(string)(int)$page['page_id']][0] ?? 0) !== $style_id) continue;
@@ -1421,6 +1467,46 @@ function pg_ltd_frame_rows($style_id)
     $whole = db_item("SELECT id, tree_json FROM shared_components
                       WHERE category = '" . e(pg_classic_style_component_category((int)$style_id)) . "' AND $no_widget ORDER BY id ASC LIMIT 1");
     return is_array($whole) ? array($whole) : array();
+}
+
+/**
+ * Whether a shared component's category marks a classic style's frame: a
+ * part of a split frame ("classic_style:<id>:<part>") or the whole frame
+ * ("classic_style:<id>").
+ *
+ * Pure: no query.
+ *
+ * @param string $category
+ * @return bool
+ */
+function pg_ltd_frame_category($category)
+{
+    return (bool)preg_match('/^classic_style:[1-9][0-9]*(:.+)?$/', (string)$category);
+}
+
+/**
+ * The frame rows the pages of a design place directly, the way the dry run
+ * of a design moved earlier reads them (pg_lte_plan_entry()): in a set's
+ * design each page places its own classic style's parts, so they are read
+ * from the pages, not by the design's id. A held page's parts are included:
+ * a part is shared, not the page's.
+ *
+ * @param int $design_id
+ * @return array  rows: id, tree_json, category
+ */
+function pg_ltd_placed_frame_rows($design_id)
+{
+    $ids = array();
+    foreach (pg_designer_load_pages((int)$design_id, '', true) as $page) {
+        foreach (pg_ltd_shared_ids(json_decode((string)$page['tree_json'], true)) as $sid) $ids[(int)$sid] = (int)$sid;
+    }
+    if (!$ids) return array();
+    $out = array();
+    foreach (db_items("SELECT id, tree_json, category FROM shared_components WHERE id IN (" . implode(',', $ids) . ")
+                       AND category LIKE 'classic\\_style:%' AND (system_region_config IS NULL OR system_region_config = '') ORDER BY id ASC") as $r) {
+        if (pg_ltd_frame_category((string)$r['category'])) $out[] = $r;
+    }
+    return $out;
 }
 
 // ── A set ───────────────────────────────────────────────────────────────

@@ -13,7 +13,8 @@ module: stock_notify
 - A product: `product_id`. An event's date: `product_id` 0, `calendar_event_id`, `recurrence_number` (the date is worked out as for a request, `pg_stock_notify_event_date()`). A request for an event still goes through `reserve_calendar_event.php`.
 
 ## Which row goes?
-- `pg_stock_notify_withdraw_status()` (pure) picks the ids: the waiting rows of that product or date made with the address typed (any account's), and, signed in, the account's rows too, whatever address they carry. Signed in with no address typed, the account's address is used, as a request does. Only `sent_at = 0`; a sent row, another product, another date stay.
+- `pg_stock_notify_withdraw_status()` (pure) picks the ids: the waiting rows of that product or date made with the address typed (any account's), of the mobile number typed (a product's, `pg_stock_notify_phone_kept()`, any address's), and, signed in, the account's rows too, whatever address they carry. Signed in with no address typed, the account's address is used, as a request does. Only `sent_at = 0`; a sent row, another product, another date stay.
+- The number (PR #17065): a request answers `already` when its number waits, whatever address comes with it; "Stop waiting" said no message would come and the text still went. The stop form posts the number back (`phone`, kept in the session offer); the JSON path posts the same request again with it. A guest still types the address.
 - Why both: they are the rows that answer a request `already` (address or account). Before the bug hunt fix, signed in took the account's rows only: a request made as a guest with the same address answered `already`, "Stop waiting" said no message would come, and the mail still went.
 - The delete repeats `AND (sent_at = 0)`, so a row the sender claimed meanwhile stays; the row's device waits (`site_push_watch`, kind 2) go first.
 

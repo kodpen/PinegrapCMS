@@ -90,3 +90,28 @@ function test_waf_proxy_shield_lines()
 	// Only forwarding headers are read, whatever the file says.
 	pg_assert_same(array(), pg_ban_shield_proxy_headers(array('198.51.100.7 REMOTE_ADDR'), '198.51.100.7'));
 }
+
+// The visitor's address under a given proxy list: the answers
+// waf_client_ip_resolve() gives under the stored list.
+function test_waf_client_ip_resolve_with()
+{
+	$server = array('REMOTE_ADDR' => '10.0.0.5', 'HTTP_X_FORWARDED_FOR' => '198.51.100.20, 203.0.113.7');
+
+	// A peer that is not listed is the visitor; its headers are not read.
+	pg_assert_same('10.0.0.5', waf_client_ip_resolve_with($server, ''));
+	pg_assert_same('10.0.0.5', waf_client_ip_resolve_with($server, '192.0.2.0/24'));
+
+	// A listed peer: X-Forwarded-For walked from the right.
+	pg_assert_same('203.0.113.7', waf_client_ip_resolve_with($server, '10.0.0.0/8'));
+
+	// A vendor header only from the proxy whose entry names it.
+	$vendor = $server + array('HTTP_TRUE_CLIENT_IP' => '192.0.2.44');
+	pg_assert_same('192.0.2.44', waf_client_ip_resolve_with($vendor, '10.0.0.5 true-client-ip'));
+	pg_assert_same('203.0.113.7', waf_client_ip_resolve_with($vendor, '10.0.0.5 x-forwarded-for'));
+
+	// A Cloudflare edge names the visitor whatever the list says.
+	pg_assert_same('192.0.2.9', waf_client_ip_resolve_with(array('REMOTE_ADDR' => '173.245.48.1', 'HTTP_CF_CONNECTING_IP' => '192.0.2.9'), ''));
+
+	// No peer, no address.
+	pg_assert_same('', waf_client_ip_resolve_with(array(), '10.0.0.0/8'));
+}

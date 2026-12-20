@@ -68,8 +68,8 @@ define('PG_STOCK_NOTIFY_SEND_INLINE', 10);
 // (pg_stock_notify_event_hold()).
 define('PG_STOCK_NOTIFY_EVENT_HELD', 500);
 
-// How long a sent notice is kept (it answers "already" until then), how long
-// a request waits, and the trim's batches.
+// How long a sent notice is kept (only a waiting request answers
+// "already"), how long a request waits, and the trim's batches.
 define('PG_STOCK_NOTIFY_KEEP_SENT', 2592000);
 define('PG_STOCK_NOTIFY_KEEP_WAITING', 31536000);
 define('PG_STOCK_NOTIFY_TRIM_ROWS', 1000);
@@ -215,6 +215,25 @@ function pg_stock_notify_phone_asked()
 }
 
 /**
+ * The digits a request keeps of a mobile number typed: '' when none was
+ * typed, the form asks for none (pg_stock_notify_phone_asked()), or it is
+ * no number the notice can reach. Asked for WhatsApp alone, the number is
+ * any mobile number WhatsApp can take; the SMS provider's own limit applies
+ * only while it texts.
+ *
+ * @param mixed $value
+ * @return string
+ */
+function pg_stock_notify_phone_kept($value)
+{
+    if (!is_string($value) || (trim($value) === '') || !pg_stock_notify_phone_asked()) {
+        return '';
+    }
+
+    return pg_stock_notify_sms_on() ? pg_stock_notify_phone($value) : pg_sms_number($value);
+}
+
+/**
  * Whether a notice goes out as a text message now: the SMS event is on and
  * the general job sends the SMS queue (pg_sms_job_alive()). Without the job
  * the text would only wait there and expire, so the sender mails instead,
@@ -346,10 +365,7 @@ function pg_stock_notify_request($product_id, $email, $user_id, $phone = '', $pu
     $product_id = (int) $product_id;
     $user_id = max(0, (int) $user_id);
     $typed = is_string($phone) && (trim($phone) !== '') && pg_stock_notify_phone_asked();
-
-    // Asked for WhatsApp alone, the number is any mobile number WhatsApp can
-    // take; the SMS provider's own limit applies only while it texts.
-    $phone = $typed ? (pg_stock_notify_sms_on() ? pg_stock_notify_phone($phone) : pg_sms_number($phone)) : '';
+    $phone = $typed ? pg_stock_notify_phone_kept($phone) : '';
 
     if (!pg_stock_notify_ready()) {
         return 'unavailable';
@@ -384,10 +400,17 @@ function pg_stock_notify_request($product_id, $email, $user_id, $phone = '', $pu
         // them one number, typed beside a fresh address each time, could wait
         // on every product and be texted for each.
         if ($phone !== '') {
-            $number['already'] = db_value(
+            $number_id = (int) db_value(
                 "SELECT id FROM stock_notify
                 WHERE (product_id = '" . $product_id . "') AND (sent_at = 0) AND (phone = '" . e($phone) . "')
-                LIMIT 1") !== null;
+                LIMIT 1");
+            $number['already'] = ($number_id > 0);
+
+            // The device asked from waits for the number's row when the
+            // address has none.
+            if ($already_id === 0) {
+                $already_id = $number_id;
+            }
 
             $number['waiting'] = (int) db_value("SELECT COUNT(*) FROM stock_notify WHERE (phone = '" . e($phone) . "') AND (sent_at = 0)");
         }
@@ -562,6 +585,21 @@ function pg_stock_notify_url($base_url, $detail_page, $address_name)
     }
 
     return rtrim((string) $base_url, '/') . '/' . encode_url_path($detail_page) . '/' . encode_url_path($address_name);
+}
+
+/**
+ * Runs $build in the site's source language and gives the request its own
+ * language back after. A notice is written for whoever asked, not for the
+ * request that brought the stock back (a staff save in the panel, another
+ * shopper's checkout on a translated page, the general job), so its words
+ * and its link never take that request's language.
+ *
+ * @param callable $build
+ * @return mixed what $build returns
+ */
+function pg_stock_notify_in_source_language(callable $build)
+{
+    return pg_tr_hold_language(function_exists('pg_tr_source_language') ? pg_tr_source_language() : '', $build);
 }
 
 /**
@@ -762,9 +800,15 @@ function pg_stock_notify_send_rows($product_id, array $product, $queued, $limit)
     }
 
     $name = ((string) $product['short_description'] !== '') ? (string) $product['short_description'] : (string) $product['name'];
-    $detail_page = function_exists('pg_sw_catalog_detail_page_name') ? (string) pg_sw_catalog_detail_page_name(0) : '';
-    $url = pg_stock_notify_url(URL_SCHEME . HOSTNAME_SETTING . PATH, $detail_page, $product['address_name']);
-    $mail = pg_stock_notify_mail($name, $url);
+
+    // The words and the link in the source language (the text message's
+    // link too), whatever language the announcing request speaks.
+    list($url, $mail) = pg_stock_notify_in_source_language(function () use ($name, $product) {
+        $detail_page = function_exists('pg_sw_catalog_detail_page_name') ? (string) pg_sw_catalog_detail_page_name(0) : '';
+        $url = pg_stock_notify_url(URL_SCHEME . HOSTNAME_SETTING . PATH, $detail_page, $product['address_name']);
+
+        return array($url, pg_stock_notify_mail($name, $url));
+    });
     $sms_on = pg_stock_notify_sms_sends();
     $provider = $sms_on ? pg_sms_provider() : '';
 
@@ -784,81 +828,93 @@ function pg_stock_notify_send_rows($product_id, array $product, $queued, $limit)
             continue;
         }
 
-        // The devices that asked are told beside the mail or the text,
-        // never instead: a notification unseen for a day is dropped.
-        $pushed = $push_on ? pg_stock_notify_push_send((int) $row['id'], $name, $path) : 0;
+        $row_id = (int) $row['id'];
 
-        $to = pg_stock_notify_email((string) $row['email_address']);
+        // A failure past the claim (the mail or text queue, a device
+        // message) puts the row back to waiting unless the visitor was told
+        // already; the failure goes on to the caller.
+        $sent += pg_stock_notify_guarded(function (&$told) use ($row, $row_id, $name, $url, $path, $mail, $queued, $provider, $push_on, $whatsapp_on, &$mailed, &$whatsapped) {
+            // The devices that asked are told beside the mail or the text,
+            // never instead: a notification unseen for a day is dropped.
+            $pushed = $push_on ? pg_stock_notify_push_send($row_id, $name, $path) : 0;
+            $told = ($pushed > 0);
 
-        if ($to === '') {
-            $to = pg_stock_notify_email((string) $row['user_email']);
-        }
+            $to = pg_stock_notify_email((string) $row['email_address']);
 
-        // Kept as E.164 digits: read back with the plus, or a foreign number
-        // could pass for a Turkish one. The provider is asked again: it may
-        // have changed since the request.
-        $phone = ($provider !== '') ? pg_stock_notify_phone(pg_sms_dial((string) $row['phone']), $provider) : '';
-
-        // The WhatsApp message goes once per number, beside the text or the
-        // mail and never in place of the mail.
-        $whatsapp = $whatsapp_on ? pg_sms_number(pg_sms_dial((string) $row['phone'])) : '';
-        $told = false;
-
-        if (($whatsapp !== '') && !isset($whatsapped[$whatsapp])) {
-            $whatsapped[$whatsapp] = true;
-            $told = pg_whatsapp_message_queue('stock_back', pg_sms_dial($whatsapp), pg_stock_notify_sms_fields($name, $url), 'stock:' . (int) $row['id']);
-        }
-
-        if ((($to === '') && ($phone === '')) || (($to !== '') && isset($mailed[strtolower($to)])) || (($phone !== '') && isset($mailed[$phone]))) {
-            $sent += $told ? 1 : 0;
-            continue;
-        }
-
-        if ($to !== '') {
-            $mailed[strtolower($to)] = true;
-        }
-
-        if ($phone !== '') {
-            $mailed[$phone] = true;
-
-            if (pg_sms_message_queue('stock_back', pg_sms_dial($phone), pg_stock_notify_sms_fields($name, $url), 'stock:' . (int) $row['id'])) {
-                $sent++;
-                continue;
+            if ($to === '') {
+                $to = pg_stock_notify_email((string) $row['user_email']);
             }
-        }
 
-        if ($to === '') {
-            $sent += $told ? 1 : 0;
-            continue;
-        }
+            // Kept as E.164 digits: read back with the plus, or a foreign
+            // number could pass for a Turkish one. The provider is asked
+            // again: it may have changed since the request.
+            $phone = ($provider !== '') ? pg_stock_notify_phone(pg_sms_dial((string) $row['phone']), $provider) : '';
 
-        $went = email(array(
-            'to'                 => $to,
-            'from_name'          => ORGANIZATION_NAME,
-            'from_email_address' => EMAIL_ADDRESS,
-            'subject'            => $mail['subject'],
-            'format'             => 'html',
-            'body'               => $mail['body'],
-            'queue'              => $queued,
-        ));
+            // The WhatsApp message goes once per number, beside the text or
+            // the mail and never in place of the mail.
+            $whatsapp = $whatsapp_on ? pg_sms_number(pg_sms_dial((string) $row['phone'])) : '';
+            $whatsapp_told = false;
 
-        // A mail that failed told nobody: the row waits for the general
-        // job's pass or the product's next announcement, unless a device or WhatsApp
-        // message told the visitor already.
-        if (!$told && ($pushed === 0) && pg_stock_notify_mail_unsent($went, function_exists('pg_mail_last_error_permanent') && pg_mail_last_error_permanent())) {
-            pg_stock_notify_unclaim((int) $row['id']);
-            unset($mailed[strtolower($to)]);
+            if (($whatsapp !== '') && !isset($whatsapped[$whatsapp])) {
+                $whatsapped[$whatsapp] = true;
+                $whatsapp_told = (bool) pg_whatsapp_message_queue('stock_back', pg_sms_dial($whatsapp), pg_stock_notify_sms_fields($name, $url), 'stock:' . (int) $row['id']);
+                $told = $told || $whatsapp_told;
+            }
 
-            // Its number was told nothing either: a later row with the same
-            // number is not passed over as told in this pass.
+            if ((($to === '') && ($phone === '')) || (($to !== '') && isset($mailed[strtolower($to)])) || (($phone !== '') && isset($mailed[$phone]))) {
+                return $whatsapp_told ? 1 : 0;
+            }
+
+            if ($to !== '') {
+                $mailed[strtolower($to)] = true;
+            }
+
             if ($phone !== '') {
-                unset($mailed[$phone]);
+                $mailed[$phone] = true;
+
+                if (pg_sms_message_queue('stock_back', pg_sms_dial($phone), pg_stock_notify_sms_fields($name, $url), 'stock:' . (int) $row['id'])) {
+                    $told = true;
+
+                    return 1;
+                }
             }
 
-            continue;
-        }
+            if ($to === '') {
+                return $whatsapp_told ? 1 : 0;
+            }
 
-        $sent++;
+            $went = email(array(
+                'to'                 => $to,
+                'from_name'          => ORGANIZATION_NAME,
+                'from_email_address' => EMAIL_ADDRESS,
+                'subject'            => $mail['subject'],
+                'format'             => 'html',
+                'body'               => $mail['body'],
+                'queue'              => $queued,
+            ));
+
+            // A mail that failed told nobody: the row waits for the general
+            // job's pass or the product's next announcement, unless a device
+            // or WhatsApp message told the visitor already.
+            if (!$told && pg_stock_notify_mail_unsent($went, function_exists('pg_mail_last_error_permanent') && pg_mail_last_error_permanent())) {
+                pg_stock_notify_unclaim($row_id);
+                unset($mailed[strtolower($to)]);
+
+                // Its number was told nothing either: a later row with the
+                // same number is not passed over as told in this pass.
+                if ($phone !== '') {
+                    unset($mailed[$phone]);
+                }
+
+                return 0;
+            }
+
+            $told = true;
+
+            return 1;
+        }, function () use ($row_id) {
+            pg_stock_notify_unclaim($row_id);
+        });
     }
 
     return array('rows' => count($rows), 'sent' => $sent);
@@ -949,22 +1005,37 @@ function pg_stock_notify_send_waiting()
     }
 
     $plan = pg_stock_notify_send_plan('job', true);
-    $product_ids = db_values(pg_stock_notify_pass_products_sql($plan['limit']));
 
-    if (!is_array($product_ids) || !$product_ids) {
-        return $held;
-    }
+    // A failed query throws here, so a row it broke off is put back to
+    // waiting (pg_stock_notify_guarded()) and the rest of the job runs,
+    // instead of the process ending with the row claimed.
+    $throws = pg_error_throws();
+    pg_error_throws(true);
 
-    $result = pg_stock_notify_pass_run(
-        $product_ids,
-        $plan['limit'],
-        'pg_stock_notify_send_product',
-        function ($product_id, $product, $limit) use ($plan) {
-            return pg_stock_notify_send_rows($product_id, $product, $plan['queue'], $limit);
+    try {
+        $product_ids = db_values(pg_stock_notify_pass_products_sql($plan['limit']));
+
+        if (!is_array($product_ids) || !$product_ids) {
+            return $held;
         }
-    );
 
-    return $held + $result['sent'];
+        $result = pg_stock_notify_pass_run(
+            $product_ids,
+            $plan['limit'],
+            'pg_stock_notify_send_product',
+            function ($product_id, $product, $limit) use ($plan) {
+                return pg_stock_notify_send_rows($product_id, $product, $plan['queue'], $limit);
+            }
+        );
+
+        return $held + $result['sent'];
+    } catch (Throwable $error) {
+        error_log('Pinegrap back-in-stock pass: ' . $error->getMessage());
+
+        return $held;
+    } finally {
+        pg_error_throws($throws);
+    }
 }
 
 /**
@@ -1571,8 +1642,14 @@ function pg_stock_notify_event_send($event_id, $date)
     // Shared places were asked for on no single date: the mail names the
     // event alone.
     $start = $shared ? false : strtotime((string) $event['start_date_and_time']);
-    $when = ($start !== false) ? (function_exists('get_absolute_time') ? get_absolute_time(array('timestamp' => $start, 'size' => 'long')) : date('Y-m-d H:i', $start)) : '';
-    $mail = pg_stock_notify_event_mail((string) $event['name'], (string) $when, URL_SCHEME . HOSTNAME_SETTING . PATH);
+
+    // The words and the date in the source language, whatever language the
+    // request that freed the place speaks.
+    $mail = pg_stock_notify_in_source_language(function () use ($start, $event) {
+        $when = ($start !== false) ? (function_exists('get_absolute_time') ? get_absolute_time(array('timestamp' => $start, 'size' => 'long')) : date('Y-m-d H:i', $start)) : '';
+
+        return pg_stock_notify_event_mail((string) $event['name'], (string) $when, URL_SCHEME . HOSTNAME_SETTING . PATH);
+    });
     $mailed = array();
     $sent = 0;
 
@@ -1581,37 +1658,48 @@ function pg_stock_notify_event_send($event_id, $date)
             continue;
         }
 
-        $to = pg_stock_notify_email((string) $row['email_address']);
+        $row_id = (int) $row['id'];
 
-        if ($to === '') {
-            $to = pg_stock_notify_email((string) $row['user_email']);
-        }
+        // A failure past the claim (the mail queue) puts the row back to
+        // waiting; the failure goes on to the caller.
+        $sent += pg_stock_notify_guarded(function (&$told) use ($row, $row_id, $mail, $queued, &$mailed) {
+            $to = pg_stock_notify_email((string) $row['email_address']);
 
-        if (($to === '') || isset($mailed[strtolower($to)])) {
-            continue;
-        }
+            if ($to === '') {
+                $to = pg_stock_notify_email((string) $row['user_email']);
+            }
 
-        $mailed[strtolower($to)] = true;
+            if (($to === '') || isset($mailed[strtolower($to)])) {
+                return 0;
+            }
 
-        $went = email(array(
-            'to'                 => $to,
-            'from_name'          => ORGANIZATION_NAME,
-            'from_email_address' => EMAIL_ADDRESS,
-            'subject'            => $mail['subject'],
-            'format'             => 'html',
-            'body'               => $mail['body'],
-            'queue'              => $queued,
-        ));
+            $mailed[strtolower($to)] = true;
 
-        // A mail that failed in the request told nobody: the row waits for
-        // the next freed place.
-        if (pg_stock_notify_mail_unsent($went, function_exists('pg_mail_last_error_permanent') && pg_mail_last_error_permanent())) {
-            pg_stock_notify_unclaim((int) $row['id']);
-            unset($mailed[strtolower($to)]);
-            continue;
-        }
+            $went = email(array(
+                'to'                 => $to,
+                'from_name'          => ORGANIZATION_NAME,
+                'from_email_address' => EMAIL_ADDRESS,
+                'subject'            => $mail['subject'],
+                'format'             => 'html',
+                'body'               => $mail['body'],
+                'queue'              => $queued,
+            ));
 
-        $sent++;
+            // A mail that failed in the request told nobody: the row waits
+            // for the next freed place.
+            if (pg_stock_notify_mail_unsent($went, function_exists('pg_mail_last_error_permanent') && pg_mail_last_error_permanent())) {
+                pg_stock_notify_unclaim($row_id);
+                unset($mailed[strtolower($to)]);
+
+                return 0;
+            }
+
+            $told = true;
+
+            return 1;
+        }, function () use ($row_id) {
+            pg_stock_notify_unclaim($row_id);
+        });
     }
 
     return $sent;
@@ -1657,6 +1745,36 @@ function pg_stock_notify_unclaim($row_id)
 function pg_stock_notify_mail_unsent($sent, $permanent)
 {
     return !$sent && !$permanent;
+}
+
+/**
+ * Runs the telling of one claimed row. When it fails part-way (the mail or
+ * text queue, a device message could not be written), the row is put back
+ * to waiting unless $tell had already told the visitor (set $told), and the
+ * failure goes on to the caller. A put-back that fails too is dropped so the
+ * first failure is the one reported. Pure but for the two callbacks.
+ *
+ * @param callable $tell     function (&$told): int, the notices handed on
+ * @param callable $put_back function (): void, pg_stock_notify_unclaim()
+ * @return int what $tell answers
+ */
+function pg_stock_notify_guarded(callable $tell, callable $put_back)
+{
+    $told = false;
+
+    try {
+        return (int) $tell($told);
+    } catch (Throwable $error) {
+        if (!$told) {
+            try {
+                $put_back();
+            } catch (Throwable $ignored) {
+                // The row stays claimed; the first failure is the one to log.
+            }
+        }
+
+        throw $error;
+    }
 }
 
 /**
@@ -1812,9 +1930,11 @@ function pg_stock_notify_export_event_dates(array $rows, $start)
 /**
  * Which waiting rows a withdraw removes: the rows of the address typed, since
  * a request is kept without proof of the address and taking one back asks
- * for no more, and, signed in, the account's rows too, whatever address they
- * were made with. Those are the rows that answer a request "already", so a
- * request made as a guest before signing in is taken back as well. Only waiting rows (sent_at 0) of that product, or of that
+ * for no more, the rows of the mobile number typed, and, signed in, the
+ * account's rows too, whatever address they were made with. Those are the
+ * rows that answer a request "already", so a request made as a guest before
+ * signing in, or with the same number beside another address, is taken back
+ * as well. Only waiting rows (sent_at 0) of that product, or of that
  * event's date, are taken: a sent row is never touched. Whether a row was
  * there changes nothing in the answer. Pure.
  *
@@ -1827,13 +1947,16 @@ function pg_stock_notify_export_event_dates(array $rows, $start)
  * @param int    $user_id the signed-in account, 0 for a guest
  * @param array  $rows    candidate stock_notify rows (id, product_id,
  *                        calendar_event_id, recurrence_number,
- *                        email_address, user_id, sent_at)
+ *                        email_address, user_id, sent_at, phone)
+ * @param string $phone   pg_stock_notify_phone_kept() of the number typed,
+ *                        '' for none
  * @return array status (withdrawn, email, unavailable), ids (to delete)
  */
-function pg_stock_notify_withdraw_status($ready, $kind, $id, $date, $email, $user_id, array $rows)
+function pg_stock_notify_withdraw_status($ready, $kind, $id, $date, $email, $user_id, array $rows, $phone = '')
 {
     $user_id = max(0, (int) $user_id);
     $email = (string) $email;
+    $phone = (string) $phone;
 
     if (!$ready) {
         return array('status' => 'unavailable', 'ids' => array());
@@ -1862,7 +1985,8 @@ function pg_stock_notify_withdraw_status($ready, $kind, $id, $date, $email, $use
         }
 
         $owner = (($user_id > 0) && ((int) ($row['user_id'] ?? 0) === $user_id))
-            || (($email !== '') && (strcasecmp((string) ($row['email_address'] ?? ''), $email) === 0));
+            || (($email !== '') && (strcasecmp((string) ($row['email_address'] ?? ''), $email) === 0))
+            || (($phone !== '') && ((string) ($row['phone'] ?? '') === $phone));
 
         if ($same && $owner && ((int) ($row['id'] ?? 0) > 0)) {
             $ids[] = (int) $row['id'];
@@ -1895,12 +2019,15 @@ function pg_stock_notify_withdraw_message($kind)
  * @param string $email      the address typed; '' takes the signed-in
  *                           account's, as a request does
  * @param int    $user_id    the signed-in account, 0 for a guest
+ * @param string $phone      the mobile number typed, '' for none: its
+ *                           requests for the product go too
  * @return string withdrawn, email, unavailable
  */
-function pg_stock_notify_withdraw($kind, $id, $recurrence, $email, $user_id)
+function pg_stock_notify_withdraw($kind, $id, $recurrence, $email, $user_id, $phone = '')
 {
     $id = (int) $id;
     $user_id = max(0, (int) $user_id);
+    $phone = ($kind === 'product') ? pg_stock_notify_phone_kept($phone) : '';
 
     if (((string) $email === '') && ($user_id > 0) && defined('USER_EMAIL_ADDRESS')) {
         $email = (string) USER_EMAIL_ADDRESS;
@@ -1921,17 +2048,18 @@ function pg_stock_notify_withdraw($kind, $id, $recurrence, $email, $user_id)
 
         if ($where !== '') {
             $rows = db_items(
-                "SELECT id, product_id, " . (($kind === 'event') ? 'calendar_event_id, recurrence_number' : "0 AS calendar_event_id, 0 AS recurrence_number") . ", email_address, user_id, sent_at
+                "SELECT id, product_id, " . (($kind === 'event') ? 'calendar_event_id, recurrence_number' : "0 AS calendar_event_id, 0 AS recurrence_number") . ", email_address, user_id, sent_at, phone
                 FROM stock_notify
                 WHERE " . $where . "
                 AND (" . implode(' OR ', array_filter(array(
                     ($user_id > 0) ? "(user_id = '" . $user_id . "')" : '',
                     ($email !== '') ? "(email_address = '" . e($email) . "')" : '',
+                    ($phone !== '') ? "(phone = '" . e($phone) . "')" : '',
                 ))) . ")");
         }
     }
 
-    $result = pg_stock_notify_withdraw_status($ready, $kind, $id, $date, $email, $user_id, is_array($rows) ? $rows : array());
+    $result = pg_stock_notify_withdraw_status($ready, $kind, $id, $date, $email, $user_id, is_array($rows) ? $rows : array(), $phone);
 
     if ($result['ids']) {
         $list = implode(', ', array_map('intval', $result['ids']));
@@ -1959,15 +2087,17 @@ function pg_stock_notify_withdraw($kind, $id, $recurrence, $email, $user_id)
  * @param int    $id
  * @param int    $recurrence the event's occurrence, 0 for a product
  * @param string $email      the address typed
+ * @param string $phone      the mobile number typed, '' for none
  * @return void
  */
-function pg_stock_notify_withdraw_offer($kind, $id, $recurrence, $email)
+function pg_stock_notify_withdraw_offer($kind, $id, $recurrence, $email, $phone = '')
 {
     $_SESSION['software']['stock_notify_stop'] = array(
         'kind'       => ($kind === 'event') ? 'event' : 'product',
         'id'         => (int) $id,
         'recurrence' => max(0, (int) $recurrence),
         'email'      => pg_stock_notify_email($email),
+        'phone'      => ($kind === 'event') ? '' : pg_stock_notify_phone_kept($phone),
     );
 }
 
@@ -2021,6 +2151,7 @@ function pg_stock_notify_withdraw_form_html($action, $token, $send_to, $offer)
                 . '<input type="hidden" name="recurrence_number" value="' . max(0, (int) ($offer['recurrence'] ?? 0)) . '">'
             : '')
         . '<input type="hidden" name="email_address" value="' . h((string) ($offer['email'] ?? '')) . '">'
+        . (((string) ($offer['phone'] ?? '') !== '') ? '<input type="hidden" name="phone" value="' . h(pg_sms_dial((string) $offer['phone'])) . '">' : '')
         . '<input type="hidden" name="send_to" value="' . h($send_to) . '">'
         . '</form>';
 }

@@ -1,6 +1,6 @@
 ---
 name: design-template-bikeshop-account
-description: Bike Shop template's account part (pinegrap-bikeshop/account.php): sign-in, My Account, settings, staff and account e-mail pages, the widget each places, the forms and what assembly must list
+description: Bike Shop template's account part (pinegrap-bikeshop/account.php): sign-in, My Account, settings, staff and account e-mail pages, the widget each places, the forms and where the assembly takes it
 ---
 
 ## What does account.php hold?
@@ -24,8 +24,7 @@ description: Bike Shop template's account part (pinegrap-bikeshop/account.php): 
 - `staff_entry`: form "Staff Directory", `collection => 1`, fields name, role, area (`$staff_areas`), phone, email, bio, photo (image, folder `public`); sample records from `$people`.
 - `blog_new`: form "News", `collection => 1`, fields title, summary, content, cover_image (image, `share_image_field`); four `$sample_posts`, none dated. These are the fields `blog_post`, `blog_list` and `home_posts` of standard.php bind.
 
-## What must step 10 (assembly) do with it?
-- Include `account.php` last and merge its pages and widgets; add `pinegrap-bikeshop` to the shared lists: collection-form (`blog_new`, `ride_new`, `staff_entry`), account-email, submitter-name, faded-text and the likeness and widget map tests (on neither list).
-- The folders `public`, `registration`, `private` are declared there.
+## Where does the assembly take it?
+- `pinegrap-bikeshop.php` includes `account.php` last and merges its pages and widgets; the folders `public`, `registration`, `private` are declared there. `staff_entry` presets `schema_type` ItemPage; the template's shared lists: [[design-template-bikeshop]].
 
-Related: docs/memory/designer/design-template-widget-map-standard.md, docs/memory/designer/designer-blocks-bikeshop.md
+Related: docs/memory/designer/design-template-bikeshop.md, docs/memory/designer/design-template-widget-map-standard.md, docs/memory/designer/designer-blocks-bikeshop.md

@@ -28,7 +28,7 @@ No. `glossary_save` looks for the same term with `pg_tr_glossary_duplicate()`: c
 To the view it was posted from: each form carries `$view_fields` (page_id, group, filter, q) and `translations_action.php` builds `$back` with `pg_tr_screen_view_query()`. (#5997)
 
 ## Are the CSV cells guarded?
-`pg_tr_csv_export()` writes source and translation through `pg_csv_formula_guard()` (hash, format, status as they are); `pg_tr_csv_import()` reads the translation through `pg_csv_formula_unguard()`, so an unchanged export imports without a leading apostrophe. (#5995)
+`pg_tr_csv_build()` (called by `pg_tr_csv_export()`) writes source and translation through `pg_csv_formula_guard()` (hash, format, status as they are); `pg_tr_csv_import()` reads the translation through `pg_csv_formula_unguard()`, so an unchanged export imports without a leading apostrophe. (#5995) How a cell is quoted: `translations-screen-csv-import.md`.
 
 ## How tall is a translation box, and what is it called?
 `rows` comes from `pg_tr_screen_target_rows()` (one row per 50 characters of each line, 1 to 12); `field-sizing: content` with `max-height: 24rem` grows it while typing where supported (`translations-screen-row.md`). The box and the Save button are described by the source text (`aria-describedby="pg_tr_source_<id>"`). (#5998)

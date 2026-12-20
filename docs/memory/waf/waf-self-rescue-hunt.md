@@ -1,6 +1,6 @@
 ---
 name: waf-self-rescue-hunt
-description: Firewall self-rescue and self-lockout guards hunt (#17019): unban range key masked, unban address normalised, list entries without spaces around the slash; what read clean; issue left open
+description: Firewall self-rescue and self-lockout guards hunt (#17019): unban range key masked, unban address normalised, list entries without spaces around the slash; what read clean
 module: waf_rescue
 ---
 
@@ -17,4 +17,4 @@ module: waf_rescue
 - The save refreshes the mirror after writing (`pg_waf_save_refresh_mirror()`); a refused save writes nothing.
 
 ## What was left open?
-- #17014: the guard judges the address the request came from under the stored Trusted Proxies; a save that lists a proxy (or removes one) changes which address the next request is judged by, and a block entry covering that new address passes.
+- Nothing: #17014 (the guard ignored a Trusted Proxies change in the same save) is fixed, see `waf-save-own-address-guard.md`.

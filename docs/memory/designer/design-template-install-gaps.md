@@ -30,6 +30,5 @@ description: What Publish of a design template sets up and leaves undone: featur
 
 ## What is still open?
 - The walk-in queue and live chat are in no template: `queue.php` needs a place id a template cannot name (`design-template-salon-shop-map.md`).
-- `includes/design_templates/pinegrap-bikeshop/` is a folder without its main file: the template is not offered.
 
 Related: docs/memory/designer/design-template-refresh-rules.md, docs/memory/designer/booking-templates.md, docs/memory/platform/design-template-install-at-setup.md, docs/memory/workflow/decisions-made-product-154.md

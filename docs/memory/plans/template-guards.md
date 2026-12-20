@@ -9,7 +9,7 @@ priority: 6
 - The rule against look-alikes is of 2026-11-07 (`designer/design-template-own-look.md`) and was words only; a plan sent its worker to another template for the file layout. Here the rules become tests and a brief.
 
 ## What template work is there to open?
-- Bike Shop, steps 9 and 10 (`plans/design-template-bikeshop.md`): the only new template in the plans. It is the trial.
+- Bike Shop, steps 9 and 10 (`designer/design-template-bikeshop.md`): the only new template in the plans. It is the trial.
 - The second round, TS2 to TS15 and TF2 to TF15 (`plans/template-second-round-steps.md`): the TF steps place widgets in every shipped template, so they wait for the widget map.
 - The polishing round has finished (last #14266); the architect closes its two plan files out apart.
 
@@ -39,4 +39,4 @@ priority: 6
 - If he opens the rest: the second round one group at a time, a new template only with a brief, the architect's look after each (`workflow/architect-looks-at-landed-screen.md`). A template on the widget map test's list gets its hand-drawn cards turned into the listing in its TF step; a pair on the likeness list leaves it by a step of one of the two.
 - Close-out: the rules are in `designer/`; `workflow/coordinator-no-plans.md` is corrected.
 
-Related: docs/memory/workflow/decisions-made-product-264.md, docs/memory/designer/design-template-own-look.md, docs/memory/plans/design-template-bikeshop.md
+Related: docs/memory/workflow/decisions-made-product-264.md, docs/memory/designer/design-template-own-look.md, docs/memory/designer/design-template-bikeshop.md

@@ -111,6 +111,7 @@ function _test_bikeshop_page_keys()
 		'home', 'workshop', 'sizes', 'fit', 'about',
 		'service_request', 'service_view', 'my_services', 'staff_services',
 		'fit_request', 'fit_view', 'my_fits', 'staff_fits', 'book_online', 'privacy', 'email_reply',
+		'email_service_new', 'email_service_received', 'email_fit_new', 'email_fit_received',
 		'rides', 'ride', 'ride_new',
 		'contact', 'inbox', 'conversation', 'newsletter', 'blog', 'blog_post', 'search', 'error',
 		'email_new_message', 'email_message_received', 'email_welcome', 'email_account_welcome', 'email_password_reset',

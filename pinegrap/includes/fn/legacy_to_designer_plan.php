@@ -1224,6 +1224,8 @@ function pg_ltd_plan_groups($p)
                     'reason' => lang(array('string' => 'Being edited by {var:1}: it is left as it is.', 'vars' => array((string)$page['holder']))));
             }
         }
+        // A design moved earlier lists the components its run does not enter.
+        foreach ((array)($s['skipped'] ?? array()) as $k) $out['skipped'][] = array('label' => (string)$k['label'], 'reason' => (string)$k['reason']);
         foreach ((array)$s['components'] as $c) {
             if (!$c['exists']) $editable[$c['kind'] === 'common' ? 'common' : 'designer'][] = (string)$c['name'];
         }

@@ -972,25 +972,33 @@ function pg_tr_csv_export($language, $scope = 'all', $only_pending = false)
                       WHERE u.string_id > 0" . ($where !== '' ? " AND ($where)" : '') . ($only_pending ? ' AND t.id IS NULL' : '') . "
                       ORDER BY s.id");
 
-    $handle = fopen('php://temp', 'r+');
-    fwrite($handle, "\xEF\xBB\xBF");
-    fputcsv($handle, array('hash', 'format', 'status', 'source', 'translation'), ';', '"', '\\');
+    return pg_tr_csv_build(is_array($rows) ? $rows : array());
+}
 
-    if (is_array($rows)) {
-        foreach ($rows as $row) {
-            fputcsv($handle, array(
-                $row['hash'],
-                $row['format'],
-                ($row['text'] === null) ? 'pending' : $row['status'],
-                pg_csv_formula_guard($row['source_text']),
-                ($row['text'] === null) ? '' : pg_csv_formula_guard($row['text']),
-            ), ';', '"', '\\');
-        }
+/**
+ * The export file of a set of rows (hash, format, source_text, text,
+ * status; text null for a text not translated yet): a byte order mark, then
+ * semicolon lines. Every cell is quoted by pg_sheet_import_csv_line(), so a
+ * cell ending in a backslash ends there when the import reads it back with
+ * its backslash escape; written by fputcsv(), "C:\" ran into the next cell
+ * and row, and that row's translation was lost.
+ *
+ * @param array $rows
+ * @return string
+ */
+function pg_tr_csv_build($rows)
+{
+    $csv = "\xEF\xBB\xBF" . pg_sheet_import_csv_line(array('hash', 'format', 'status', 'source', 'translation'), ';');
+
+    foreach ((array) $rows as $row) {
+        $csv .= pg_sheet_import_csv_line(array(
+            $row['hash'],
+            $row['format'],
+            ($row['text'] === null) ? 'pending' : $row['status'],
+            pg_csv_formula_guard($row['source_text']),
+            ($row['text'] === null) ? '' : pg_csv_formula_guard($row['text']),
+        ), ';');
     }
-
-    rewind($handle);
-    $csv = stream_get_contents($handle);
-    fclose($handle);
 
     return $csv;
 }
@@ -1016,31 +1024,14 @@ function pg_tr_csv_import($language, $csv, $user_id = 0, $as_machine = false)
 {
     $summary = array('written' => 0, 'unchanged' => 0, 'skipped' => 0, 'stale' => 0, 'rejected' => 0, 'problems' => array(), 'error' => '');
     $missing_columns = lang('The file has no hash and translation columns. Import a file the Export CSV button wrote.');
-    $csv = (string) $csv;
-
-    if (substr($csv, 0, 3) === "\xEF\xBB\xBF") {
-        $csv = substr($csv, 3);
-    }
-
-    $handle = fopen('php://temp', 'r+');
-    fwrite($handle, $csv);
-    rewind($handle);
-
-    $header = fgetcsv($handle, 0, ';', '"', '\\');
+    $delimiter = ';';
+    $handle = pg_tr_csv_import_open($csv, $delimiter);
+    $header = fgetcsv($handle, 0, $delimiter, '"', '\\');
 
     if (!is_array($header)) {
         fclose($handle);
         $summary['error'] = $missing_columns;
         return $summary;
-    }
-
-    // Accept a comma-separated file too.
-    $delimiter = ';';
-
-    if ((count($header) === 1) && (strpos((string) $header[0], ',') !== false)) {
-        $delimiter = ',';
-        rewind($handle);
-        $header = fgetcsv($handle, 0, ',', '"', '\\');
     }
 
     $columns = array_flip(array_map('strtolower', array_map('trim', array_map('strval', $header))));
@@ -1110,6 +1101,45 @@ function pg_tr_csv_import($language, $csv, $user_id = 0, $as_machine = false)
     fclose($handle);
 
     return $summary;
+}
+
+/**
+ * A read handle on an imported translations file, at its header line, and
+ * the separator that line uses ($delimiter: the semicolon, the comma or the
+ * tab, pg_csv_separator()). The byte order mark is stepped over, a file
+ * whose first line break is a lone CR has its CRs read as line breaks, and
+ * a line that is not UTF-8 is read as Windows-1254 (pg_csv_utf8_handle()),
+ * as the other importers read a file Excel saved. Before, such a file wrote
+ * each Turkish translation cut at its first letter outside ASCII, and a tab
+ * or CR file was refused as having no hash column.
+ *
+ * @param string $csv
+ * @param string $delimiter set to the separator
+ * @return resource
+ */
+function pg_tr_csv_import_open($csv, &$delimiter)
+{
+    $csv = (string) $csv;
+
+    if (substr($csv, 0, 3) === "\xEF\xBB\xBF") {
+        $csv = substr($csv, 3);
+    }
+
+    $cr = strpos($csv, "\r");
+    $lf = strpos($csv, "\n");
+
+    if (($cr !== false) && (($lf === false) || ($lf > $cr + 1))) {
+        $csv = (string) preg_replace('/\r(?!\n)/', "\n", $csv);
+    }
+
+    $handle = fopen('php://temp', 'r+');
+    fwrite($handle, $csv);
+    rewind($handle);
+
+    $handle = pg_csv_utf8_handle($handle);
+    $delimiter = pg_csv_read_separator($handle);
+
+    return $handle;
 }
 
 /**

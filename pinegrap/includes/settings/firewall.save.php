@@ -115,23 +115,62 @@ if (!defined('PG_SETTINGS_ENTRY')) {
         }
     }
 
+    // ── The Trusted Proxies list as this save stores it ─────────────────
+    //
+    // Worked out before the own-address check below, which judges the address
+    // the next request will come from under this list. Null when the
+    // firewall's columns are not there yet and the list is not written.
+    $waf_post_proxies = null;
+
+    if (function_exists('waf_table_has_column') && waf_table_has_column('config', 'waf_enabled')) {
+        // A proxy added or edited here reads X-Forwarded-For only unless its
+        // vendor header is named; one already stored keeps its reading.
+        $waf_post_proxies = trim((string) post_value('waf_trusted_proxies'));
+
+        // The peer the Secure Mode offer above listed goes in with the list.
+        if ($waf_secure_mode_entries) {
+            $waf_post_proxies = trim($waf_post_proxies . ',' . implode(',', $waf_secure_mode_entries), ',');
+        }
+
+        // The unlisted public proxies the Trusted Proxies card offered, worked
+        // out again here from this request and the recorded findings: the
+        // posted form never names an address to trust.
+        if (post_value('waf_trust_unlisted_proxy') && function_exists('waf_unlisted_proxy_offer')) {
+            $waf_unlisted_offer = waf_unlisted_proxy_offer(
+                waf_unlisted_proxy_finding($_SERVER, waf_proxy_ranges((string) db_value("SELECT waf_trusted_proxies FROM config")), waf_cloudflare_ranges()),
+                waf_unlisted_proxies());
+
+            if ($waf_unlisted_offer) {
+                $waf_post_proxies = trim($waf_post_proxies . ',' . implode(',', $waf_unlisted_offer), ',');
+                $waf_unlisted_entries = array_values($waf_unlisted_offer);
+            }
+        }
+
+        if (function_exists('waf_proxy_list_on_save')) {
+            $waf_post_proxies = waf_proxy_list_on_save($waf_post_proxies, (string) db_value("SELECT waf_trusted_proxies FROM config"));
+        }
+    }
+
     // ── The operator's own address ──────────────────────────────────────
     //
     // Checked before anything is written: a block entry covering the address
     // this request comes from (a mistyped range, an ISP's /8, 0.0.0.0/0 left
     // from a test) shuts the operator out of this screen in every mode and at
     // the ban shield, and never expires. An allow entry covering the address
-    // wins at request time, so it makes the save safe.
-    $waf_own_ip = function_exists('waf_client_ip') ? waf_client_ip() : '';
-    $waf_own_blocks = pg_waf_own_address_blocks(
-        $waf_own_ip,
-        pg_waf_list_entries(isset($_POST['banned_ip_addresses']) ? $_POST['banned_ip_addresses'] : ''),
-        pg_waf_list_entries(isset($_POST['allowed_ip_addresses']) ? $_POST['allowed_ip_addresses'] : ''));
+    // wins at request time, so it makes the save safe. The address the next
+    // request comes from under the Trusted Proxies list being saved is
+    // checked too: listing or removing a proxy changes it.
+    $waf_own_refusal = function_exists('waf_client_ip')
+        ? pg_waf_own_address_refusal(
+            pg_waf_save_own_addresses(waf_client_ip(), $_SERVER, $waf_post_proxies),
+            pg_waf_list_entries(isset($_POST['banned_ip_addresses']) ? $_POST['banned_ip_addresses'] : ''),
+            pg_waf_list_entries(isset($_POST['allowed_ip_addresses']) ? $_POST['allowed_ip_addresses'] : ''))
+        : array();
 
-    if ($waf_own_blocks) {
+    if ($waf_own_refusal) {
         $liveform->mark_error('banned_ip_addresses', lang(array(
             'string' => 'Nothing was saved: these blocked IP addresses cover your own address {var:1}: {var:2}. Remove them, or add your address to the allowed IP addresses.',
-            'vars'   => array(h($waf_own_ip), h(implode(', ', $waf_own_blocks))))));
+            'vars'   => array(h($waf_own_refusal['ip']), h(implode(', ', $waf_own_refusal['entries']))))));
 
         return;
     }
@@ -268,33 +307,6 @@ if (!defined('PG_SETTINGS_ENTRY')) {
         $waf_post_minutes   = max(1,  min(43200, pg_parse_whole_number(post_value('waf_auto_ban_minutes'), 43200)));
         $waf_post_retention = max(1,  min(3650,  pg_parse_whole_number(post_value('waf_log_retention_days'), 3650)));
         $waf_post_max_rows  = max(500, min(5000000, pg_parse_whole_number(post_value('waf_log_max_rows'), 5000000)));
-
-        // A proxy added or edited here reads X-Forwarded-For only unless its
-        // vendor header is named; one already stored keeps its reading.
-        $waf_post_proxies = trim((string) post_value('waf_trusted_proxies'));
-
-        // The peer the Secure Mode offer above listed goes in with the list.
-        if ($waf_secure_mode_entries) {
-            $waf_post_proxies = trim($waf_post_proxies . ',' . implode(',', $waf_secure_mode_entries), ',');
-        }
-
-        // The unlisted public proxies the Trusted Proxies card offered, worked
-        // out again here from this request and the recorded findings: the
-        // posted form never names an address to trust.
-        if (post_value('waf_trust_unlisted_proxy') && function_exists('waf_unlisted_proxy_offer')) {
-            $waf_unlisted_offer = waf_unlisted_proxy_offer(
-                waf_unlisted_proxy_finding($_SERVER, waf_proxy_ranges((string) db_value("SELECT waf_trusted_proxies FROM config")), waf_cloudflare_ranges()),
-                waf_unlisted_proxies());
-
-            if ($waf_unlisted_offer) {
-                $waf_post_proxies = trim($waf_post_proxies . ',' . implode(',', $waf_unlisted_offer), ',');
-                $waf_unlisted_entries = array_values($waf_unlisted_offer);
-            }
-        }
-
-        if (function_exists('waf_proxy_list_on_save')) {
-            $waf_post_proxies = waf_proxy_list_on_save($waf_post_proxies, (string) db_value("SELECT waf_trusted_proxies FROM config"));
-        }
 
         $sql_waf_settings =
             "waf_enabled = '" . escape(post_value('waf_enabled') ? 1 : 0) . "',

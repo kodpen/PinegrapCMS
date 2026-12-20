@@ -201,6 +201,7 @@ function test_design_template_cafe_clinic_privacy_page()
 		'pinegrap-podcast' => array('pd-se-consent', 'pd-gp-consent'),
 		'pinegrap-planetarium' => array('plm-vr-consent'),
 		'pinegrap-zoo' => array('zoo-vr-consent'),
+		'pinegrap-bikeshop' => array('bikeshop-sr-consent', 'bikeshop-fr-consent'),
 	);
 	foreach ($consents as $id => $boxes) {
 		$tpl = _test_tpl_cafe_load($id);

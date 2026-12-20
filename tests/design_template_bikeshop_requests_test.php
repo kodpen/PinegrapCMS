@@ -79,10 +79,11 @@ function _test_bikeshopr_controls($tree)
 	return $out;
 }
 
-// The page keys this part carries: the plan's pages and the request e-mails.
+// The page keys this part may link: the finished template's, the request
+// e-mails among them.
 function _test_bikeshopr_keys()
 {
-	return array_merge(_test_bikeshop_page_keys(), array('email_service_new', 'email_service_received', 'email_fit_new', 'email_fit_received'));
+	return _test_bikeshop_page_keys();
 }
 
 function test_bikeshop_requests_pages_and_widgets()

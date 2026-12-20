@@ -1,0 +1,215 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for the Artifact Canvas's looks (the LOOKS section of
+ * assets/js/pg_image_editor_model.js, run under Node): the document's
+ * colours ranked by area and role, the mapping to a palette, the 4.5:1
+ * fallback of a text, the heading and body fonts, the shuffle of the
+ * accents, a look from the site's colours, and the part's labels.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+// Runs $script with the model as M and a sample document as doc; answers
+// its JSON, null without Node.
+function image_editor_look_node($script)
+{
+	if (!function_exists('exec')) {
+		return null;
+	}
+
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+
+	if ($code !== 0) {
+		return null;
+	}
+
+	$file = @tempnam(sys_get_temp_dir(), 'pgielook');
+
+	if ($file === false) {
+		return null;
+	}
+
+	$head = 'global.window = global;' . "\n"
+		. 'var M = require(' . json_encode(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_model.js') . ');' . "\n"
+		. 'var doc = { artboard: { width: 1000, height: 600, background: "#ffffff" }, layers: [' . "\n"
+		. ' { id: 1, type: "rect", x: 0, y: 0, w: 400, h: 200, fill: "solid", color: "#ff0000" },' . "\n"
+		. ' { id: 2, type: "ellipse", x: 600, y: 300, w: 100, h: 100, fill: "solid", color: "#00ff00" },' . "\n"
+		. ' { id: 3, type: "line", x: 0, y: 500, w: 900, h: 0, color: "#0000ff" },' . "\n"
+		. ' { id: 4, type: "text", x: 500, y: 20, w: 300, h: 80, size: 60, color: "#000000", font: "sans", weight: 700, text: "Hi" },' . "\n"
+		. ' { id: 5, type: "text", x: 500, y: 400, w: 300, h: 40, size: 20, color: "#333333", font: "sans", weight: 400, text: "x" },' . "\n"
+		. ' { id: 6, type: "image", x: 0, y: 0, w: 10, h: 10, src: "a.png" }' . "\n"
+		. ']};' . "\n"
+		. 'var look = { id: "t", colors: ["#fafafa", "#101010", "#aa0000", "#00aa00", "#0000aa"], head: { family: "Playfair Display", weight: 700 }, body: { family: "Open Sans", weight: 400 } };' . "\n";
+
+	file_put_contents($file, $head . $script);
+	$out = array();
+	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	@unlink($file);
+
+	return ($code === 0) ? json_decode(implode("\n", $out), true) : array('error' => implode("\n", $out));
+}
+
+// lookColors(): each colour once, with the role it covers most, largest
+// first; a picture keeps its own.
+function test_image_editor_look_colors_ranked()
+{
+	$r = image_editor_look_node('console.log(JSON.stringify(M.lookColors(doc)));');
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_true(!isset($r['error']), isset($r['error']) ? $r['error'] : 'runs');
+	pg_assert_same(array('#ffffff', '#ff0000', '#000000', '#333333', '#00ff00', '#0000ff'), array_column($r, 'color'), 'ranked by area');
+	pg_assert_same(array('ground', 'accent', 'text', 'text', 'accent', 'accent'), array_column($r, 'role'), 'roles');
+}
+
+// A shape over half the board is a ground and takes the palette's ground;
+// the board's fill counts by what it leaves shown, here nothing.
+function test_image_editor_look_big_shape_ground()
+{
+	$r = image_editor_look_node('var d = M.clone(doc); d.layers[0].w = 1000; d.layers[0].h = 600;' . "\n"
+		. 'var out = M.lookApply(d, look);' . "\n"
+		. 'console.log(JSON.stringify({ roles: M.lookColors(d).map(function (e) { return e.role; }), board: out.artboard.background, rect: out.layers[0].color }));');
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_true(!isset($r['error']), isset($r['error']) ? $r['error'] : 'runs');
+	pg_assert_same('ground', $r['roles'][0], 'a shape filling the board is a ground');
+	pg_assert_same('#0000aa', $r['board'], 'a board hidden by a ground shape ranks last among the accents');
+	pg_assert_same('#fafafa', $r['rect'], 'the largest ground takes the palette ground');
+}
+
+// lookApply(): grounds, texts and accents mapped; the document given is
+// not changed; a picture and the ids stay.
+function test_image_editor_look_apply_maps()
+{
+	$r = image_editor_look_node('var before = JSON.stringify(doc), out = M.lookApply(doc, look);' . "\n"
+		. 'console.log(JSON.stringify({ same: JSON.stringify(doc) === before, board: out.artboard.background, colors: out.layers.map(function (l) { return l.color || null; }), image: out.layers[5], ids: out.layers.map(function (l) { return l.id; }) }));');
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_true(!isset($r['error']), isset($r['error']) ? $r['error'] : 'runs');
+	pg_assert_true($r['same'], 'the given document is not changed');
+	pg_assert_same('#fafafa', $r['board'], 'the board takes the ground');
+	pg_assert_same(array('#aa0000', '#00aa00', '#0000aa', '#101010', '#101010', null), $r['colors'], 'accents by area in turn, texts the text colour');
+	pg_assert_same(array('id' => 6, 'type' => 'image', 'x' => 0, 'y' => 0, 'w' => 10, 'h' => 10, 'src' => 'a.png'), $r['image'], 'a picture keeps its own');
+	pg_assert_same(array(1, 2, 3, 4, 5, 6), $r['ids'], 'layers and ids stay');
+}
+
+// A text under 4.5:1 against its ground takes the palette's darkest or
+// lightest, whichever stands out more.
+function test_image_editor_look_contrast_fallback()
+{
+	$r = image_editor_look_node('var dark = { id: "d", colors: ["#111111", "#222222", "#eeeeee", "#cccccc", "#ffffff"], head: look.head, body: look.body };' . "\n"
+		. 'var onShape = M.clone(doc); onShape.layers[3].x = 10; onShape.layers[3].y = 10;' . "\n"
+		. 'var light = { id: "l", colors: ["#ffffff", "#000000", "#ffee00", "#00aa00", "#0000aa"], head: look.head, body: look.body };' . "\n"
+		. 'console.log(JSON.stringify({' . "\n"
+		. ' ratio: Math.round(M.lookContrast("#000000", "#ffffff") * 10) / 10,' . "\n"
+		. ' darkText: M.lookApply(doc, dark).layers[3].color,' . "\n"
+		. ' onYellow: M.lookApply(onShape, light).layers[3].color,' . "\n"
+		. ' kept: M.lookApply(doc, look).layers[3].color' . "\n"
+		. '}));');
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_true(!isset($r['error']), isset($r['error']) ? $r['error'] : 'runs');
+	pg_assert_true($r['ratio'] == 21, 'black on white is 21:1');
+	pg_assert_same('#ffffff', $r['darkText'], 'a dark text on a dark ground takes the lightest');
+	pg_assert_same('#000000', $r['onYellow'], 'a text on a light accent shape keeps a dark colour');
+	pg_assert_same('#101010', $r['kept'], 'a text that keeps 4.5:1 stays the text colour');
+}
+
+// The texts of the largest size take the heading font, the others the
+// body font.
+function test_image_editor_look_fonts()
+{
+	$r = image_editor_look_node('var out = M.lookApply(doc, look);' . "\n"
+		. 'console.log(JSON.stringify([out.layers[3].font, out.layers[3].weight, out.layers[4].font, out.layers[4].weight]));');
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_true(!isset($r['error']), isset($r['error']) ? $r['error'] : 'runs');
+	pg_assert_same(array('g:Playfair Display', 700, 'g:Open Sans', 400), $r, 'heading and body fonts');
+}
+
+// Shuffle starts the accents a place on; grounds and texts stay.
+function test_image_editor_look_shuffle()
+{
+	$r = image_editor_look_node('var colors = function (n) { var out = M.lookApply(doc, Object.assign({}, look, { shuffle: n })); return [out.artboard.background].concat(out.layers.slice(0, 5).map(function (l) { return l.color; })); };' . "\n"
+		. 'console.log(JSON.stringify([colors(1), colors(3)]));');
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_true(!isset($r['error']), isset($r['error']) ? $r['error'] : 'runs');
+	pg_assert_same(array('#fafafa', '#00aa00', '#0000aa', '#aa0000', '#101010', '#101010'), $r[0], 'one place on');
+	pg_assert_same(array('#fafafa', '#aa0000', '#00aa00', '#0000aa', '#101010', '#101010'), $r[1], 'three places on is round again');
+}
+
+// A look from the site's colours: the lightest light one the ground, the
+// darkest dark one the text, the rest the accents; none without an accent;
+// a bad look leaves the document as it is.
+function test_image_editor_look_from_site()
+{
+	$r = image_editor_look_node('var pair = { id: "classic", head: { family: "Playfair Display", weight: 700 }, line: { family: "Source Sans 3", weight: 400 } };' . "\n"
+		. 'console.log(JSON.stringify({' . "\n"
+		. ' site: M.lookFromSite([{ color: "#0d6efd" }, { color: "#fff" }, { color: "#212529" }, { color: "#6610f2" }, { color: "url(x)" }], pair),' . "\n"
+		. ' noAccent: M.lookFromSite([{ color: "#ffffff" }, { color: "#000000" }], pair),' . "\n"
+		. ' bad: JSON.stringify(M.lookApply(doc, { colors: ["#ffffff"] })) === JSON.stringify(doc),' . "\n"
+		. ' ready: M.LOOKS_READY.filter(function (l) { return !!M.lookNorm(l); }).length' . "\n"
+		. '}));');
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_true(!isset($r['error']), isset($r['error']) ? $r['error'] : 'runs');
+	pg_assert_same(array('#ffffff', '#212529', '#0d6efd', '#6610f2', '#0d6efd'), $r['site']['colors'], 'ground, text, accents filled round');
+	pg_assert_same('site-classic', $r['site']['id'], 'named by its pair');
+	pg_assert_same('Source Sans 3', $r['site']['body']['family'], 'the pair\'s line is the body');
+	pg_assert_same(null, $r['noAccent'], 'no look without an accent');
+	pg_assert_true($r['bad'], 'an unusable look changes nothing');
+	pg_assert_same(6, $r['ready'], 'six fixed looks');
+}
+
+// The part's labels belong to the looks part, the fixed looks' fonts are
+// in the Google Fonts catalogue.
+function test_image_editor_look_labels()
+{
+	require_once PG_FUNCTIONS_DIR . '/includes/fn/image_editor.php';
+
+	$strings = pg_image_editor_strings_looks();
+	$model = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_model.js');
+	$script = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_looks.js');
+
+	pg_assert_true(in_array('looks', pg_image_editor_parts(), true), 'a part of the editor');
+
+	foreach (array('sunset', 'ocean', 'forest', 'night', 'pastel', 'mono') as $id) {
+		pg_assert_true(strpos($model, "id: '" . $id . "'") !== false, 'the model has ' . $id);
+		pg_assert_true(isset($strings['look' . ucfirst($id)]), 'named: ' . $id);
+	}
+
+	pg_assert_true(isset($strings['looks'], $strings['lookShuffle']), 'the part and Shuffle are named');
+	pg_assert_true(strpos($script, "t('lookShuffle')") !== false, 'Shuffle is in the part');
+}

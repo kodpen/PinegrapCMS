@@ -504,7 +504,9 @@ if ($plan !== null) {
             <a class="pg-button pg-button-quiet" href="legacy_to_designer.php">' . h(lang('Cancel')) . '</a>
             <span class="small fg-secondary" id="ltd_convert_note" aria-live="polite">' . h(lang('Writes what is listed above. A page somebody holds is skipped; undo is a page\'s revision history and deleting a shared component.')) . '</span>
         </form>';
-            if ($convert_kinds) $output_convert .= pg_ltd_convert_script();
+            // Always, page types or none: with no kinds the script sends at
+            // once and disables the button, so a second press posts nothing.
+            $output_convert .= pg_ltd_convert_script();
         }
     }
     $output_plan = '
