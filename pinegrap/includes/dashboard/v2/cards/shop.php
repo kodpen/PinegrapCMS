@@ -61,6 +61,22 @@ function pg_dashboard_v2_shop_windows($period, $compare, $midnight, $now = null)
 }
 
 /**
+ * pg_dashboard_v2_shop_windows() from the current moment: the period up to
+ * now and the window compared with it up to the same time of day. Every card
+ * that sets a period so far against an earlier one reads its windows here.
+ * Pure.
+ *
+ * @param int $period
+ * @param int $compare
+ * @param int $now the current time
+ * @return array name => array(from, to)
+ */
+function pg_dashboard_v2_shop_windows_at($period, $compare, $now)
+{
+    return pg_dashboard_v2_shop_windows($period, $compare, (int) strtotime(date('Y-m-d', (int) $now)), (int) $now);
+}
+
+/**
  * The number of days a period counts, today included. Pure.
  *
  * @param int $period 0 today, 1 last 7 days, 2 last 30 days
@@ -178,8 +194,7 @@ function pg_dashboard_v2_card_shop($user, $period, $compare, $parts = array())
     require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/widgets/widget_3.php');
 
     $time = time();
-    $midnight = (int) strtotime(date('Y-m-d', $time));
-    $windows = pg_dashboard_v2_shop_windows($period, $compare, $midnight, $time);
+    $windows = pg_dashboard_v2_shop_windows_at($period, $compare, $time);
     $earliest = min(array_map(function ($window) {
         return $window[0];
     }, $windows));
@@ -230,7 +245,7 @@ function pg_dashboard_v2_card_shop($user, $period, $compare, $parts = array())
     $data = array(
         'figure'     => $money($total),
         'sub'        => $period_names[$period] . ' · ' . lang(array('string' => '{var:1} order{suffix:1}', 'vars' => pg_format_number($count, 0), 'suffix' => ($count == 1) ? '' : 's')),
-        'change'     => ($change === null) ? '' : $change['text'],
+        'change'     => pg_dashboard_v2_change_text($change, $period, $compare, $time),
         'tone'       => ($change === null) ? '' : $change['tone'],
         'bars'       => $bars,
         'days'       => $day_names,

@@ -62,7 +62,10 @@ function pg_dashboard_v2_card_recovery($user, $period, $compare)
         return array('status' => 'success', 'data' => array('empty' => lang('Recovered carts are counted once the software update has run.'), 'rows' => array(), 'url' => ''));
     }
 
-    $windows = pg_dashboard_v2_shop_windows($period, $compare, (int) strtotime(date('Y-m-d')));
+    // The window compared with stops at the same time of day as now, so
+    // today so far is not set against the whole of yesterday.
+    $time = time();
+    $windows = pg_dashboard_v2_shop_windows_at($period, $compare, $time);
     $now = pg_cart_recovery_period($windows['now'][0], $windows['now'][1]);
     $before = ($compare !== 2) ? pg_cart_recovery_period($windows['before'][0], $windows['before'][1]) : null;
 
@@ -74,7 +77,7 @@ function pg_dashboard_v2_card_recovery($user, $period, $compare)
     return array('status' => 'success', 'data' => array(
         'figure' => pg_dashboard_v2_money($now['revenue']),
         'sub'    => $period_name . ' · ' . lang(array('string' => '{var:1} of {var:2} reached carts recovered', 'vars' => array(pg_format_number($now['recovered'], 0), pg_format_number($now['reached'], 0)))),
-        'change' => ($change === null) ? '' : $change['text'],
+        'change' => pg_dashboard_v2_change_text($change, $period, $compare, $time),
         'tone'   => ($change === null) ? '' : $change['tone'],
         'rows'   => pg_dashboard_v2_recovery_rows($now['channels']),
         'empty'  => ($now['left'] < 1) ? lang('No cart was left in this period.') : '',

@@ -27,6 +27,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/run.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards/shop.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards/orders.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards/recovery.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards/forms.php');
 
 // Today at 10:30 against the whole of yesterday read every morning as a
 // fall; the window compared with stops at the same time of day.
@@ -101,4 +103,53 @@ function test_dashboard_v2_shop_hunt_order_with_nothing_to_ship()
 	pg_assert_same('bad', pg_dashboard_v2_order_row($order, true)['tone'], 'cancelled is still said');
 
 	pg_assert_same(array(), pg_dashboard_v2_orders_shipping(array()), 'no orders, no query');
+}
+
+// The Recovered carts card set today so far against the whole of yesterday
+// and read "down" every morning; it now takes its windows from the moment,
+// as the Ecommerce Summary does.
+function test_dashboard_v2_shop_hunt_windows_from_the_moment()
+{
+	$now = mktime(10, 30, 0, 3, 10, 2026);
+	$midnight = mktime(0, 0, 0, 3, 10, 2026);
+
+	pg_assert_same(pg_dashboard_v2_shop_windows(0, 0, $midnight, $now), pg_dashboard_v2_shop_windows_at(0, 0, $now), 'today from the moment');
+	pg_assert_same(array(mktime(0, 0, 0, 3, 9, 2026), mktime(10, 30, 0, 3, 9, 2026)), pg_dashboard_v2_shop_windows_at(0, 0, $now)['before'], 'yesterday up to 10:30');
+	pg_assert_same(array(mktime(0, 0, 0, 2, 9, 2025), mktime(10, 30, 0, 3, 10, 2025)), pg_dashboard_v2_shop_windows_at(2, 1, $now)['before'], 'a year back, up to 10:30');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards/recovery.php');
+	pg_assert_true(strpos($source, 'pg_dashboard_v2_shop_windows_at(') !== false, 'the card reads its windows from the moment');
+}
+
+// The change says what it is set against, so "down 12%" at 10:30 reads as
+// against yesterday up to 10:30, not the whole day.
+function test_dashboard_v2_shop_hunt_compared_text()
+{
+	$now = mktime(10, 30, 0, 3, 10, 2026);
+	$time = get_absolute_time(array('timestamp' => $now, 'type' => 'time', 'format' => 'plain_text', 'timezone_type' => 'site'));
+
+	pg_assert_same(lang(array('string' => 'vs. yesterday until {var:1}', 'vars' => $time)), pg_dashboard_v2_compared_text(0, 0, $now));
+	pg_assert_same(lang(array('string' => 'vs. a year ago until {var:1}', 'vars' => $time)), pg_dashboard_v2_compared_text(0, 1, $now));
+	pg_assert_same(lang(array('string' => 'vs. the {var:1} days before', 'vars' => '7')), pg_dashboard_v2_compared_text(1, 0, $now));
+	pg_assert_same(lang('vs. the same days last year'), pg_dashboard_v2_compared_text(2, 1, $now));
+	pg_assert_same('', pg_dashboard_v2_compared_text(0, 2, $now), 'no compare, no words');
+
+	pg_assert_same('', pg_dashboard_v2_change_text(null, 0, 0, $now), 'no change figure, no words');
+	pg_assert_same(lang(array('string' => 'down {var:1}%', 'vars' => '12')) . ' ' . pg_dashboard_v2_compared_text(0, 0, $now), pg_dashboard_v2_change_text(pg_dashboard_v2_change(88, 100), 0, 0, $now));
+}
+
+// The Form submissions card had the same fault: today so far against the
+// whole of yesterday. The period before now stops at the same time of day.
+function test_dashboard_v2_shop_hunt_forms_compare_up_to_now()
+{
+	$midnight = mktime(0, 0, 0, 6, 15, 2026);
+	$now = mktime(9, 15, 0, 6, 15, 2026);
+
+	$day = pg_dashboard_v2_forms_window(0, $midnight, $now);
+	pg_assert_same(array(mktime(0, 0, 0, 6, 14, 2026), mktime(9, 15, 0, 6, 14, 2026)), array($day['before'], $day['before_to']), 'yesterday up to 09:15');
+
+	$week = pg_dashboard_v2_forms_window(1, $midnight, $now);
+	pg_assert_same(mktime(9, 15, 0, 6, 8, 2026), $week['before_to'], 'the week before, its last day up to 09:15');
+
+	pg_assert_same(mktime(0, 0, 0, 6, 15, 2026), pg_dashboard_v2_forms_window(0, $midnight)['before_to'], 'without a time, whole days as before');
 }
