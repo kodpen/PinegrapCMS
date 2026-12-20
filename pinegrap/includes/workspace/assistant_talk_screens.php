@@ -47,7 +47,8 @@ function ws_talk_screens_base()
 /**
  * The Workspace's sections in ws_nav_groups() as screens: the address under
  * the software folder (what follows the folder's path), the label as the
- * main menu draws it, its English key and icon. Pure but for lang().
+ * main menu draws it (with its short name, for the brief), its name alone
+ * (for a button), its English key and icon. Pure but for lang().
  *
  * @param array  $groups ws_nav_groups()
  * @param string $folder the address prefix ws_nav_groups() was given
@@ -74,6 +75,7 @@ function ws_talk_screens_from_nav($groups, $folder)
 
             $out[$url] = array(
                 'label'   => (($short !== '') && ($short !== $label)) ? $label . ' (' . $short . ')' : $label,
+                'name'    => $label,
                 'english' => (string) ($item['key'] ?? ''),
                 'icon'    => (string) ($item['icon'] ?? 'bi-box-arrow-up-right'),
                 'keys'    => array(),
@@ -106,6 +108,7 @@ function ws_talk_screens_from_panel($screens, $gate)
         $action = pg_panel_search_screen_action($screen, '');
         $out[$url] = array(
             'label'   => (string) $action['label'],
+            'name'    => (string) $action['label'],
             'english' => pg_panel_search_screen_label($screen),
             'icon'    => (string) $screen['icon'],
             'keys'    => array_merge(array((string) $screen['group']), (array) $screen['keys']),
@@ -426,7 +429,7 @@ function ws_talk_screen_links_keep($user_id, $text)
  * Pure.
  *
  * @param string $body    the answer's words
- * @param array  $screens relative address => label, icon: the reader's
+ * @param array  $screens relative address => label, name, icon: the reader's
  * @param string $base    ws_talk_screens_base()
  * @param string $open    the panel's address the buttons open, ending in /
  * @return array[] text, url, icon
@@ -441,7 +444,7 @@ function ws_talk_screen_link_buttons($body, $screens, $base, $open)
     $out = array();
 
     foreach ($checked['links'] as $rel) {
-        $out[] = array('text' => (string) $screens[$rel]['label'], 'url' => $open . $rel, 'icon' => ((string) $screens[$rel]['icon'] !== '') ? (string) $screens[$rel]['icon'] : 'bi-box-arrow-up-right');
+        $out[] = array('text' => (string) ($screens[$rel]['name'] ?? $screens[$rel]['label']), 'url' => $open . $rel, 'icon' => ((string) $screens[$rel]['icon'] !== '') ? (string) $screens[$rel]['icon'] : 'bi-box-arrow-up-right');
     }
 
     return $out;

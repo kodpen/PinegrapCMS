@@ -134,19 +134,19 @@ function test_assistant_screen_links_check()
 function test_assistant_screen_links_buttons()
 {
 	$mine = array(
-		'workspace_notes.php' => array('label' => 'My Notes (Notes)', 'icon' => 'bi-journal-text'),
+		'workspace_notes.php' => array('label' => 'My Notes (Notes)', 'name' => 'My Notes', 'icon' => 'bi-journal-text'),
 		'view_orders.php'     => array('label' => 'Orders', 'icon' => ''),
 	);
 	$body = 'Take notes in [Notes](https://example.com/pg/workspace_notes.php) or [here](https://example.com/pg/workspace_notes.php); not [Users](https://example.com/pg/view_users.php). Also [Orders](https://example.com/pg/view_orders.php).';
 	$named = ws_talk_screen_link_buttons($body, $mine, 'https://example.com/pg/', '/pg/');
 
 	pg_assert_same(array(
-		array('text' => 'My Notes (Notes)', 'url' => '/pg/workspace_notes.php', 'icon' => 'bi-journal-text'),
+		array('text' => 'My Notes', 'url' => '/pg/workspace_notes.php', 'icon' => 'bi-journal-text'),
 		array('text' => 'Orders', 'url' => '/pg/view_orders.php', 'icon' => 'bi-box-arrow-up-right'),
 	), $named);
 
 	$links = ws_talk_link_buttons(array('visitors'), array(), array(), ws_talk_report_screens(), '/pg/', array_merge($named, array(array('text' => 'Again', 'url' => '/pg/visitors.php', 'icon' => 'x'))));
-	pg_assert_same(array('Open visitors', 'My Notes (Notes)', 'Orders'), array_column($links, 'text'), 'reports first, then the screens, each target once');
+	pg_assert_same(array('Open visitors', 'My Notes', 'Orders'), array_column($links, 'text'), 'reports first, then the screens, each target once');
 }
 
 // The brief, the rule, the tool and both answer roads.
