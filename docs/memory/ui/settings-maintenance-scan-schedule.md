@@ -20,7 +20,7 @@ module: maintenance_scan, maintenance_scan_pane
 - A run cut short goes on at the next tick, but not under By hand only (Scan now carries it on). A run by hand moves `finished`, so the schedule counts from it; the card's own Scan now (Security Scan only) does not.
 
 ## When is the alert sent?
-- At the end of a scheduled run with lines new since `told`, by the operations alert `maintenance_scan`; which lines count as new, which are never told, and how `told` moves: `settings-maintenance-scan-alert.md` (#17140).
+- At the end of a scheduled run with lines new since `told`, by the operations alert `maintenance_scan`; which lines count as new, which are never told, and how `told` moves: `settings-maintenance-scan-alert.md` (#17141, issue #17140).
 
 ## Why?
 - Owner (2026-12-13, `workflow/decisions-made-product-228.md`): daily, weekly, monthly or by hand; "Yalnız tarasın ve bildirsin". Plan maintenance-scan MS5 (#15424).
