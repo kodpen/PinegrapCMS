@@ -1,6 +1,6 @@
 ---
 name: decisions-made-product-269
-description: Decisions made, product part 269 (2026-12-20): Delete on a part a system widget cannot do without offers to delete the widget; a selected part's panel reaches the widget's options, kept apart
+description: Decisions made, product part 269 (2026-12-20): Delete on a required widget part offers to delete the widget; a part's panel reaches the widget's options; one-piece widget parts are opened
 ---
 
 ## Where are the rules and the earlier parts?
@@ -16,10 +16,16 @@ description: Decisions made, product part 269 (2026-12-20): Delete on a part a s
 - Owner: "widget içindeki … içerikleri seçiliyken … widgetin option ları da panelde görünürse iyi olur … o parçanın ayarları ile karışmamalı".
 - So: from a selected part the panel reaches the widget's options, for every system widget, and the two sets of options are never drawn mixed.
 
+## Is a system widget's part that is drawn as one placeholder left so? (owner, 2026-12-20, agent channel message 4725)
+- Before: the Data widget (#15984) draws its chart or table into one part, "Data view", picked only as a whole; other parts added after the closed blocks were opened (2026-11) were not measured against that work.
+- Owner: "her bir parçası overview html ve tıklama yoluyla seçilebilir olmalıydı. şu anda tek parçalık bir yer tutucu mantığıyla orada. bu ve bunun gibi sistem widgetları tespit edilip gerekli düzeltme yapılsın".
+- So: such parts are found and opened into elements picked in the Overview tree, in the HTML view and by a click, the Data view first. What stays closed by the earlier decisions stays (`designer/canvas-closed-blocks.md`, product-48 and product-54).
+
 ## What is the architect's, not his?
 - Architect (2026-12-20): how each is built is the plan `plans/widget-options-beside-part.md`: the confirm and where it is not asked (WB1, issue #17193); a two-button switch under the identity row that shows either the part's options or the widget's and remembers the part (WB2).
+- Architect (2026-12-20): the finding and the opening are the plan `plans/widget-parts-selectable.md`: a census first (WS1), then each part by its own step; a saved page keeps its output until it is converted.
 
 ## Is it built?
 - Not yet (2026-12-20).
 
-Related: docs/memory/plans/widget-options-beside-part.md, docs/memory/designer/bound-section-part-canvas.md
+Related: docs/memory/plans/widget-options-beside-part.md, docs/memory/plans/widget-parts-selectable.md, docs/memory/designer/bound-section-part-canvas.md
