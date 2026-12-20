@@ -272,7 +272,7 @@
 - maintenance-mode-health.md: Maintenance mode (503 + Retry-After on page renders only, who passes, end time) and health.php for uptime monitors (statuses, no session); settings, status tile, API field [decision: decisions-made-product-122.md]
 - maintenance-mode-hunt.md: Bug hunt of maintenance mode and health.php (2026-12-20, #17080): end time in the skipped spring hour; what read clean; what was left as issues
 - maintenance-mode-jobs-wait.md: Maintenance mode holds the scheduled sends that call customers to the site (campaigns, marketing SMS, membership and overdue reminders, visitor push); what keeps running; nothing marked
-- maintenance-mode-sign-in.md: While maintenance mode holds, the panel's sign-in, forgot password and set password screens keep everyone on the panel's own forms, never the site's sign-in pages; why, and what stays held
+- maintenance-mode-sign-in.md: While maintenance mode holds, the sign-in screens and every software-directory screen drawing a page of a type keep everyone on built-in forms in the panel frame; why, what stays held
 - messages-area-census-addresses.md: MA0 census (2026-11-13): addresses never moved (web version, preferences, cron jobs, API), old panel addresses and the tab each leads to, and every link in the code to them
 - messages-area-census-screens.md: MA0 census (2026-11-13): today's campaign, campaign profile, SMS campaign and mail queue screens, their files, menu place and the right each asks, before the messages area replaces My Campaigns
 - messages-area-census-sends.md: MA0 proposal (2026-11-13, open on #9081): the one Sends list reads the queues and campaigns with no new table (a UNION source on the list table driver): ids, period, states, rights
