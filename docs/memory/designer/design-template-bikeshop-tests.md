@@ -4,8 +4,11 @@ description: Bike Shop template's tests: what the likeness and widget map tests 
 ---
 
 ## Why is the home's bike list a listing?
-- The widget map test refused hand-drawn bike rows with their prices on the home. The home's "Newest bikes" is `home_bikes` (shop.php): a `catalog_listing` of the Bikes group in sort order, three items, each row the group's steel tile, name, price and sizes (the sample bikes have no picture), with the column's title and buttons in the widget so the shop off draws none of it (#17102).
+- The widget map test refused hand-drawn bike rows with their prices on the home. The home's "Newest bikes" is `home_bikes` (shop.php): a `catalog_listing` of the Bikes group in sort order, three items, each row the group's steel tile, name, the product's own description (`__description`, cut to three lines by `pbs-card-text`) and price (the sample bikes have no picture), with the column's title and buttons in the widget so the shop off draws none of it (#17102).
 - The parts strip is `home_parts`, a listing of the Parts group holding the whole section: the Parts tile names the listing's products, the other tiles the sample's; no prices, they stand in the shop's listings.
+
+## Why does a home bike row show its description, not its sizes?
+- A product has no field for its frame sizes (they end its description). Until the fix the row printed "Frame sizes S · M · L · XL" from the template's `$frame_sizes`, the same on every row, and `home_bikes` was on the loop text test's known list ([[design-template-loop-text]]); now the row's words come from each product and it is off the list.
 
 ## How does it pass the guard tests?
 - Likeness ([[design-template-likeness]], TG5 trial, 2026-12-19): home 3 runs and 22 sentences, signature pages 7 runs and 80 sentences, both 10 and 86; it shares no run and no sentence with any of the 56 other templates in any profile. Nothing was changed for it.

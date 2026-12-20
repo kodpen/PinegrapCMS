@@ -338,8 +338,9 @@ $shop_widgets = array(
 
     // The home's newest bikes: the workbench's shop column, its title, the
     // first three of the Bikes group (the featured ones lead it), each a row
-    // of the group's steel tile, name, price and sizes, and the way to the
-    // shop and the size chart. The whole column is the listing, so with the
+    // of the group's steel tile, name, its own description (cut to three
+    // lines; a row never prints the template's sizes, which are not the
+    // bike's) and price, and the way to the shop and the size chart. The whole column is the listing, so with the
     // shop switched off it draws nothing and the workshop's week takes the
     // row ('pbs-bench-shop').
     'home_bikes' => array(
@@ -370,9 +371,10 @@ $shop_widgets = array(
                             $link($products['tarmac']['title'], '#', 'stretched-link link-body-emphasis text-decoration-none', array(),
                                 array('_bindings' => array('text' => '__short_description', 'href' => '__detail_url'))),
                         )),
-                        $el('p', 'd-flex flex-wrap align-items-baseline gap-3 small mb-0', lang('Price and Sizes'), array(
+                        $el('div', 'pbs-card-text small text-body-secondary mb-2', lang('Description'), array(),
+                            array('text' => $products['tarmac']['summary'], '_bindings' => array('text' => '__description'))),
+                        $el('p', 'small mb-0', lang('Price Row'), array(
                             $span($money($product_prices['tarmac']), 'pbs-price pg-bike-num fw-bold fs-5', lang('Price'), $bind('__price_formatted')),
-                            $span(sprintf(lang('Frame sizes %s'), implode(' · ', array_keys($frame_sizes))), 'text-body-secondary', lang('Sizes')),
                         )),
                     )),
                 )),
