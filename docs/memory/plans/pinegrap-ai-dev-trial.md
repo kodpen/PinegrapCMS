@@ -1,6 +1,6 @@
 ---
 name: pinegrap-ai-dev-trial
-description: Plan (owner 2026-12-20): what a day of Pinegrap AI on a test site showed beyond its eight issues: each step's size against the daily tokens, shop questions search_records cannot answer; PT1-PT2
+description: Plan (owner 2026-12-20): what a day of Pinegrap AI on a test site showed beyond its nine issues: each step's size against the daily tokens, shop questions search_records cannot answer; PT1-PT2
 priority: 6
 ---
 
@@ -24,6 +24,8 @@ priority: 6
 - #17168 Describe it: the contact page's form saves and sends nothing.
 
 - #17170 Describe it: no product detail, cart, checkout or account pages, so a made site cannot work alone.
+
+- #17190 Pinegrap AI: images attached in a channel never reach the model.
 
 ## Can Pinegrap AI make a whole site from a description?
 - Yes, one run each with no "go on": a shop and a company site, about three minutes and 95,000 to 112,000 tokens each (`designer/site-from-brief.md`). The texts are the weak part: about 45 words a section, and five of thirteen of the brief's facts on no page (#17153). What a complete site needs, and the steps: `plans/site-complete.md`.
