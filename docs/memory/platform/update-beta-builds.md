@@ -17,6 +17,7 @@ description: Beta builds of one version over the Kodpen API (PR #3755): data/upd
 
 ## How do the screens name a build?
 - `pg_update_version_label($version, $build)`: `2026.11.0 (<build>)`, the bare version for a stable release. The Software Updater names both sides with it, the installed side from the build file, so the stable release over a beta build reads `2026.11.0 (<build>) -> 2026.11.0`; before, it showed `2026.11.0 -> 2026.11.0`.
+- "There is no update available. Installed version: 2026.11.0 (bbd8a88.202612181245)" and the Update Channel card's "Installed version: …" line use the same label (#17145, issue #16345): one look tells a site that took the new beta from one on the old build or with no build file (bare version).
 
 ## Backup, rollback, integrity?
 - Backup `manifest.json` carries `build` and `git_ref`; rollback restores the file or deletes it (`update-backup-rollback.md`).

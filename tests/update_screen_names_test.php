@@ -137,3 +137,13 @@ function test_backup_row_badges_come_before_the_name()
 	pg_assert_true(strpos($cell, "lang('Incomplete')") < strpos($cell, 'h($backup_folder)'), 'Incomplete before the name');
 	pg_assert_true(strpos($cell, "lang('Archive')") < strpos($cell, 'h($backup_folder)'), 'kind before the name');
 }
+
+// "There is no update available." and the Update Channel card name the
+// installed version with its beta build, so a look tells which build runs.
+function test_update_screens_name_the_installed_build()
+{
+	pg_assert_contains("lang(array('string' => 'There is no update available. Installed version: {var:1}', 'vars' => array(h(\$old_version))))", update_screen_names_source('software_update.php'));
+	pg_assert_contains("\$old_version = pg_update_version_label(VERSION, pg_update_build_read()['build']);", update_screen_names_source('software_update.php'));
+	pg_assert_contains("'Installed version: {var:1}', 'vars' => array(pg_update_version_label(VERSION, pg_update_build_read()['build']))", update_screen_names_source('includes/settings/maintenance.php'));
+	pg_assert_same('2026.11.0 (bbd8a88.202612181245)', pg_update_version_label('2026.11.0', 'bbd8a88.202612181245'));
+}
