@@ -102,6 +102,64 @@ function test_site_plan_pages_empty_address()
 }
 
 /**
+ * An address the site already uses (a page of the live design, of another
+ * design, of a site made earlier; a file or short link) is never given:
+ * it gets -2, -3, … as a repeat within the plan does, and the next free
+ * one is checked with the site too.
+ */
+function test_site_plan_pages_site_names_taken()
+{
+	$site = array('hakkimizda' => true, 'iletisim' => true, 'iletisim-2' => true, 'anasayfa' => true);
+	$asked = array();
+	$taken = function ($name) use ($site, &$asked) {
+		$asked[] = $name;
+		return isset($site[$name]);
+	};
+	$pages = pg_site_plan_pages(array('pages' => array(
+		array('name' => 'Anasayfa', 'address' => '/', 'sections' => array('Intro')),
+		array('name' => 'Hakkımızda', 'address' => '/hakkimizda', 'sections' => array('Story')),
+		array('name' => 'İletişim', 'address' => '/iletisim', 'sections' => array('Form')),
+		array('name' => 'Kargo', 'address' => '/kargo-ve-iade', 'sections' => array('Terms')),
+		array('name' => 'Kargo again', 'address' => '/kargo-ve-iade', 'sections' => array('Terms')),
+	)), 0, array(), $taken);
+	$addresses = array_column($pages, 'address');
+	pg_assert_same(array('anasayfa-2', 'hakkimizda-2', 'iletisim-3', 'kargo-ve-iade', 'kargo-ve-iade-2'), $addresses, 'a site name gets the next free ending');
+	foreach ($addresses as $a) {
+		pg_assert_true(!isset($site[$a]), 'never an address the site has: ' . $a);
+	}
+	pg_assert_true(in_array('iletisim-2', $asked, true), 'the next ending is checked with the site too');
+
+	$none = pg_site_plan_pages(array('pages' => array(array('name' => 'About', 'address' => '/about', 'sections' => array('Story')))), 0, array(), null);
+	pg_assert_same('about', $none[0]['address'], 'no site check: the address as before');
+}
+
+/**
+ * The request checks the plan's addresses with the names the site uses
+ * (check_name_availability(): pages of every design, files, short links,
+ * folders, reserved addresses).
+ */
+function test_site_plan_request_reads_site_names()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/site_plan.php');
+	pg_assert_contains('pg_site_plan_site_taken()', $source, 'the request passes the site\'s names');
+	pg_assert_contains("check_name_availability(array('name' => \$name))", $source, 'read with the site\'s own name check');
+}
+
+/**
+ * The editor's side of a "Describe it" site: the blank start tab gives way
+ * to the plan's pages (its empty name stopped Save), the pages keep the
+ * plan's order, and the design is named after the brief's business.
+ */
+function test_site_plan_editor_start_tab_and_name()
+{
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	pg_assert_contains('if (siteRun && _pgDropBlankStartTab(p.key)) _pgTabsSwitch(p.key);', $js, 'the blank start tab is dropped when the run adds a page');
+	pg_assert_contains("if (p.key === keep || p.page_id || p.page_name) return true;", $js, 'only an unsaved, unnamed tab is dropped');
+	pg_assert_contains("_sdSiteRunName();\n        _sdPartCall('siterun', 'start'", $js, 'the design is named before the run starts');
+	pg_assert_contains("plan.brief.name.trim().slice(0, 100)", $js, 'named after the brief\'s business, within style_name\'s 100 characters');
+}
+
+/**
  * The plan holds no page the brief did not ask for: pages past the
  * brief's count are dropped.
  */

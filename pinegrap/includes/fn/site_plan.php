@@ -105,19 +105,22 @@ function pg_site_plan_fold($text)
 
 /**
  * $base, or when it is taken, $base with -2, -3, … that is not; the base
- * is cut so the ending stays within $max characters. The plan screen's
- * twin is sdStartParts.describe.unique(). Pure.
+ * is cut so the ending stays within $max characters. $site, when given,
+ * says whether the site already uses a name (a page of any design, a
+ * file, a short link): such a name is taken too. The plan screen's twin
+ * is sdStartParts.describe.unique(). Pure apart from what $site reads.
  *
- * @param string $base  pg_site_plan_address()
- * @param array  $taken address => true
- * @param int    $max   the address's length limit
+ * @param string        $base  pg_site_plan_address()
+ * @param array         $taken address => true
+ * @param int           $max   the address's length limit
+ * @param callable|null $site  function (string $name): bool, true when taken
  * @return string
  */
-function pg_site_plan_unique($base, $taken, $max)
+function pg_site_plan_unique($base, $taken, $max, $site = null)
 {
     $address = (string) $base;
 
-    for ($n = 2; isset($taken[$address]); $n++) {
+    for ($n = 2; isset($taken[$address]) || ($site !== null && call_user_func($site, $address)); $n++) {
         $end = '-' . $n;
         $cut = rtrim(substr((string) $base, 0, max(1, (int) $max - strlen($end))), '-');
         $address = ($cut === '' ? 'page' : $cut) . $end;
@@ -136,15 +139,19 @@ function pg_site_plan_unique($base, $taken, $max)
  * each. The pages the brief asked for ($asked, matched by name folded as
  * pg_site_plan_fold() folds it, each once) are kept first; a page it did
  * not ask for fills only the room left. Kept pages stay in the answer's
- * order. Pure.
+ * order. An address the site already uses ($site, see
+ * pg_site_plan_site_taken()) is never given: it gets -2, -3, … as a repeat
+ * does, or Save would refuse the page's name. Pure apart from $site.
  *
- * @param mixed    $answer {"pages": [{name, address, purpose, sections, menu}]}
- * @param int      $most   the brief's pages, 0 for PG_SITE_PLAN_PAGES
- * @param string[] $asked  the brief's page names, none to keep the first rows
+ * @param mixed         $answer {"pages": [{name, address, purpose, sections, menu}]}
+ * @param int           $most   the brief's pages, 0 for PG_SITE_PLAN_PAGES
+ * @param string[]      $asked  the brief's page names, none to keep the first rows
+ * @param callable|null $site   function (string $name): bool, true when the site uses it
  * @return array
  */
-function pg_site_plan_pages($answer, $most = 0, $asked = array())
+function pg_site_plan_pages($answer, $most = 0, $asked = array(), $site = null)
 {
+    $site = is_callable($site) ? $site : null;
     $limits = pg_site_plan_limits();
     $menus = pg_site_plan_menus();
     $rows = array();
@@ -216,7 +223,7 @@ function pg_site_plan_pages($answer, $most = 0, $asked = array())
             $address = (string) parse_url(trim($address), PHP_URL_PATH);
         }
         $address = pg_site_plan_fold($address);
-        $address = pg_site_plan_unique($address !== '' ? $address : pg_site_plan_address($row['name']), $taken, $limits['address']);
+        $address = pg_site_plan_unique($address !== '' ? $address : pg_site_plan_address($row['name']), $taken, $limits['address'], $site);
         $taken[$address] = true;
         $menu = (isset($p['menu']) && is_string($p['menu']) && in_array($p['menu'], $menus, true)) ? $p['menu'] : $menus[0];
 
@@ -230,6 +237,21 @@ function pg_site_plan_pages($answer, $most = 0, $asked = array())
     }
 
     return $out;
+}
+
+/**
+ * Whether the site already uses a name, as pg_site_plan_pages() asks it:
+ * the page names of every design (the live one, other designs, sites made
+ * earlier), files, short links, root folders and the addresses the router
+ * keeps, through check_name_availability(), the check a page's Save makes.
+ *
+ * @return callable function (string $name): bool
+ */
+function pg_site_plan_site_taken()
+{
+    return function ($name) {
+        return !check_name_availability(array('name' => $name));
+    };
 }
 
 /**
@@ -487,7 +509,7 @@ function pg_site_plan_request($request, $user)
     }
 
     $answer = pg_sketch_ai_json($reply['text']);
-    $pages = pg_site_plan_pages($answer, count($in['brief']['pages']), $in['brief']['pages']);
+    $pages = pg_site_plan_pages($answer, count($in['brief']['pages']), $in['brief']['pages'], pg_site_plan_site_taken());
 
     if (!$pages) {
         return pg_site_plan_unread(!empty($reply['cut']));

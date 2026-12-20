@@ -88318,6 +88318,7 @@ const StyleDesigner = (function () {
     function _sdSiteRun() {
         if (!_design || !_design.siteRun || _sdProto.siteRun) return;
         _sdProto.siteRun = true;
+        _sdSiteRunName();
         _sdPartCall('siterun', 'start', [_sdSiteRunHost()]).catch(_sdPartFailed);
     }
 
@@ -89628,8 +89629,16 @@ const StyleDesigner = (function () {
                 };
                 p.nodeIdCounter = reindex(p.tree);
                 p.baseline = _pgBaselineOf(p);
-                _pgTabsInsertAfterActive(p);
-                _pgTabsRender();
+                // A site made from "Describe it" in the New design window:
+                // its pages follow each other in the plan's order, and the
+                // blank tab the new design opened with makes room for them,
+                // as a template's pages do; left, its empty name would stop
+                // Save.
+                var siteRun = !!(_design && _design.siteRun);
+                if (siteRun) _pgTabsInsertAfter(p, _pages.length ? _pages[_pages.length - 1].key : '');
+                else _pgTabsInsertAfterActive(p);
+                if (siteRun && _pgDropBlankStartTab(p.key)) _pgTabsSwitch(p.key);
+                else _pgTabsRender();
                 return p.key;
             },
             // A History entry of the page as it is now, on the page's own
@@ -89664,6 +89673,37 @@ const StyleDesigner = (function () {
                 if (p.key !== _activeKey) _pgTabsSwitch(p.key);
             }
         };
+    }
+
+    // The untouched blank tab a new design opens with (no id, no name, an
+    // empty canvas), taken out beside the tab `keep`; true when it was the
+    // active tab, so the caller opens another one.
+    function _pgDropBlankStartTab(keep) {
+        _pgTabsPersistActive();
+        var wasActive = false;
+        _pages = _pages.filter(function (p) {
+            if (p.key === keep || p.page_id || p.page_name) return true;
+            var pt = _pgTreeOf(p);
+            if (pt && pt.children && pt.children.length) return true;
+            if (p.key === _activeKey) wasActive = true;
+            return false;
+        });
+        return wasActive;
+    }
+
+    // "Describe it" names the new design after the brief's business, unless
+    // a name is typed: the plan waits in this browser (designer_describe.js)
+    // until the part 'siterun' takes it. Without it Save would give the
+    // design the active tab's name.
+    function _sdSiteRunName() {
+        var field = document.getElementById('sd-style-name');
+        if (!field || field.value.trim()) return;
+        var plan = null;
+        try { plan = JSON.parse(window.localStorage.getItem('pg_site_plan') || 'null'); } catch (e) { plan = null; }
+        var name = (plan && plan.brief && typeof plan.brief.name === 'string') ? plan.brief.name.trim().slice(0, 100) : '';
+        if (!name) return;
+        field.value = name;
+        field.dispatchEvent(new Event('input', { bubbles: true }));
     }
 
     // A sketch page taken out, as Delete on a selected frame does.
