@@ -18,4 +18,4 @@ description: Bug hunt of the Translations screen's Glossary tab and its CSV impo
 
 ## What was left?
 - Google's keep protection (`pg_tr_keep_patterns()`) misses a kept term with `&` or `&nbsp;` in inline markup: issue #17068.
-- A UTF-16 file (Excel "Unicode Text") is refused as having no hash column; the shared reader's UTF-16 work (#17058) does not reach this import's string reader.
+- A UTF-16 file (Excel "Unicode Text") was refused as having no hash column; fixed by issue #17099 (`translations-screen-csv-import.md`).

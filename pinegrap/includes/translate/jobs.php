@@ -1106,7 +1106,9 @@ function pg_tr_csv_import($language, $csv, $user_id = 0, $as_machine = false)
 /**
  * A read handle on an imported translations file, at its header line, and
  * the separator that line uses ($delimiter: the semicolon, the comma or the
- * tab, pg_csv_separator()). The byte order mark is stepped over, a file
+ * tab, pg_csv_separator()). A UTF-16 file with a byte order mark (Excel's
+ * "Unicode Text") is converted to UTF-8 first (pg_csv_utf16_handle()). The
+ * byte order mark is stepped over, a file
  * whose first line break is a lone CR has its CRs read as line breaks, and
  * a line that is not UTF-8 is read as Windows-1254 (pg_csv_utf8_handle()),
  * as the other importers read a file Excel saved. Before, such a file wrote
@@ -1120,6 +1122,17 @@ function pg_tr_csv_import($language, $csv, $user_id = 0, $as_machine = false)
 function pg_tr_csv_import_open($csv, &$delimiter)
 {
     $csv = (string) $csv;
+
+    // Excel's "Unicode Text" is UTF-16 with a byte order mark: it becomes
+    // UTF-8 first, since the CR fix below would split its code units.
+    if (pg_csv_utf16_mark_encoding($csv) !== '') {
+        $utf16 = fopen('php://temp', 'r+');
+        fwrite($utf16, $csv);
+        rewind($utf16);
+        $utf16 = pg_csv_utf16_handle($utf16);
+        $csv = (string) stream_get_contents($utf16);
+        fclose($utf16);
+    }
 
     if (substr($csv, 0, 3) === "\xEF\xBB\xBF") {
         $csv = substr($csv, 3);
