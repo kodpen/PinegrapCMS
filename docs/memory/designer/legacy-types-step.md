@@ -13,6 +13,7 @@ module: legacy_to_designer_run, legacy_to_designer_plan
 
 ## Where do the starter layouts come from?
 - Architect's answer: `legacy-run-starters.md`. The Convert form (`#ltd_convert`, `data-kinds` = `pg_ltd_plan_type_kinds()`) loads `style_designer.min.js` only when pressed, asks the editor's texts (`ajax=1`, `step=i18n`, token checked, `pg_designer_i18n_map()`), calls `StyleDesigner.starterTree(kind)` and posts the trees as `starters` (`pg_ltd_convert_script()`).
+- The dry run prints `pg_ltd_convert_script()` whenever Convert shows, page types or none. With no kinds it sends at once, and its `send` disables the button. Before #17061 it printed only with kinds: the form posted natively, and a double press came back with "A move is already under way." although the run had started.
 - The screen keeps only the kinds its dry run converts and trees rooted at `root` placing no shared component, 8 MB at most (`pg_ltd_starters_clean()`); `pg_ltd_run_start()` passes each through `_validate_and_clean_tree_json()`.
 - Kept in `data/temp/legacy_to_designer_starters.json` (`pg_ltd_starters_path()`) beside the cursor; removed when the run ends or the next starts.
 
