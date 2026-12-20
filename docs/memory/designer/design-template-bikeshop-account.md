@@ -17,7 +17,8 @@ description: Bike Shop template's account part (pinegrap-bikeshop/account.php): 
 - `email_account_welcome` / `email_password_reset`: `account_welcome_email` / `password_reset_email` (`account_email`, own tree; the reset button bound to `__set_password_url`, the welcome's to `__my_account_url`).
 
 ## How are the pages laid out?
-- Sign-in pages: no page header; the widget's own h1 card sits on the steel `pbs-workbench` band with an orange edge; `login` and `register` add the "What your account keeps" aside.
+- Sign-in pages: no page header; the widget sits straight in the steel `pbs-workbench pbs-sign-in` section, its starter drawing the column and h1 card (`.pbs-sign-in .card`: square, orange top edge); `login` and `register` add the "What your account keeps" aside under it.
+- Before #17178 a template column around it nested the starter's: the form about 100 px wide (#17158).
 - Settings pages: `$page_header` (the h1) with "Back to My Account", the starter widget in the reading column (their starters title in h4).
 
 ## What are the forms?
