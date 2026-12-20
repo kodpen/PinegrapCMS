@@ -106,7 +106,46 @@
         return shown.join(', ');
     }
 
-    window.PgDesignerHome = { chipDraft: chipDraft, renameStep: renameStep, nextShown: nextShown, withoutStart: withoutStart, usageLine: usageLine };
+    // The rows of a design's menu by group (work on it; the site; the design
+    // itself; Delete alone), a row that does not apply left out. o: canChange,
+    // canDraft, canTemplate (the screen's), classic (a classic style listed
+    // as a design: the server renames, turns into a template and deletes
+    // visual designs only), view (an address to view), pages, drafts,
+    // offable.
+    function designActs(o) {
+        var work = ['open', 'newtab'];
+        var site = [];
+        var self = [];
+        var own = o.canChange && !o.classic;
+
+        if (o.canChange) {
+            work.push('add');
+        }
+        if (o.view) {
+            site.push('view');
+        }
+        if (o.canDraft && o.drafts > 0) {
+            site.push('on');
+        }
+        if (o.canDraft && o.offable > 0) {
+            site.push('off');
+        }
+        if (own) {
+            self.push('rename');
+        }
+        if (own && o.canTemplate && o.pages > 0) {
+            self.push('template');
+        }
+        return [work, site, self, own ? ['delete'] : []];
+    }
+
+    // text with every `token` replaced by value as typed: split and joined,
+    // so "$&" or "$$" in a name is not read as a replacement pattern.
+    function fill(text, token, value) {
+        return String(text).split(token).join(String(value));
+    }
+
+    window.PgDesignerHome = { chipDraft: chipDraft, renameStep: renameStep, nextShown: nextShown, withoutStart: withoutStart, usageLine: usageLine, designActs: designActs, fill: fill };
 
     var configElement = document.getElementById('sdh-config');
     var menu = document.getElementById('sdh-menu');
@@ -273,30 +312,27 @@
     // Work on it; the site; the design itself; Delete alone.
     function designEntries(card) {
         var state = stateOf(card);
-        var data = card.dataset;
-        var work = [entry('open', say('edit'), 'Enter'), entry('newtab', say('newTab'))];
-        var site = [];
-        var self = [];
+        var labels = { open: 'edit', newtab: 'newTab', add: 'addPage', view: 'view', on: 'on', off: 'off', rename: 'rename', template: 'template', 'delete': 'delete' };
+        var keys = { open: 'Enter', rename: 'F2', 'delete': 'Delete' };
+        var groups = designActs({
+            canChange: !!C.canChange,
+            canDraft: !!C.canDraft,
+            canTemplate: !!C.canTemplate,
+            classic: isClassic(card),
+            view: !!card.dataset.viewUrl,
+            pages: state.pages,
+            drafts: state.drafts,
+            offable: state.offable
+        });
 
-        if (C.canChange) {
-            work.push(entry('add', say('addPage')));
-        }
-        if (data.viewUrl) {
-            site.push(entry('view', say('view')));
-        }
-        if (C.canDraft && state.drafts > 0) {
-            site.push(entry('on', say('on')));
-        }
-        if (C.canDraft && state.offable > 0) {
-            site.push(entry('off', say('off')));
-        }
-        if (C.canChange) {
-            self.push(entry('rename', say('rename'), 'F2'));
-        }
-        if (C.canTemplate && state.pages > 0) {
-            self.push(entry('template', say('template')));
-        }
-        return grouped([work, site, self, C.canChange ? [entry('delete', say('delete'), 'Delete')] : []]);
+        return grouped(groups.map(function (group) {
+            return group.map(function (act) { return entry(act, say(labels[act]), keys[act]); });
+        }));
+    }
+
+    // A classic style listed as a design (pg_designer_home_design_card()).
+    function isClassic(card) {
+        return card.dataset.classic === '1';
     }
 
     // The page in the editor; the page on the site.
@@ -696,10 +732,10 @@
         if ((event.key === 'Enter') && (event.target === card)) {
             event.preventDefault();
             run('open', { el: card, card: card, page: false, opener: null });
-        } else if ((event.key === 'F2') && C.canChange) {
+        } else if ((event.key === 'F2') && C.canChange && !isClassic(card)) {
             event.preventDefault();
             run('rename', { el: card, card: card, page: false, opener: null });
-        } else if ((event.key === 'Delete') && C.canChange) {
+        } else if ((event.key === 'Delete') && C.canChange && !isClassic(card)) {
             event.preventDefault();
             run('delete', { el: card, card: card, page: false, opener: card });
         }
@@ -846,7 +882,7 @@
     // The name becomes a text box where it stands. Enter or leaving the box
     // saves, Escape puts the name back.
     function beginRename(card) {
-        if (!C.canChange) {
+        if (!C.canChange || isClassic(card)) {
             return;
         }
 
@@ -1558,7 +1594,7 @@
     // Delete a design: its pages go to the recycle bin, and the design with
     // them once the bin holds styles (api.php designer/design_delete).
     function deleteDesign(card) {
-        if (!C.canChange) {
+        if (!C.canChange || isClassic(card)) {
             return;
         }
 
@@ -1569,8 +1605,8 @@
         // a neighbour once it is gone.
         var hadFocus = card.contains(document.activeElement);
         var message = C.styleBin
-            ? (pages > 0 ? say('delBinPages').replace('{n}', pages) : say('delBin')).replace('{name}', name)
-            : say('delPlain').replace('{name}', name) + ' ' + (pages > 0 ? say('delPlainPages').replace('{n}', pages) : say('delPlainNone'));
+            ? fill(pages > 0 ? fill(say('delBinPages'), '{n}', pages) : say('delBin'), '{name}', name)
+            : fill(say('delPlain'), '{name}', name) + ' ' + (pages > 0 ? fill(say('delPlainPages'), '{n}', pages) : say('delPlainNone'));
 
         if ((pages > 0) && (card.dataset.home === '1')) {
             message += ' ' + say('delHome');
@@ -1664,7 +1700,7 @@
                 none.classList.toggle('d-none', (needle === '') || (shown > 0));
             }
             if (words) {
-                words.textContent = say('noMatch').replace('{var}', filter.value.trim());
+                words.textContent = fill(say('noMatch'), '{var}', filter.value.trim());
             }
         });
 

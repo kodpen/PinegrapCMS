@@ -940,7 +940,7 @@ function pg_designer_screen_render($ctx)
 function pg_designer_list_designs()
 {
     $rows = db_items(
-        "SELECT style.style_id, style.style_name, style.style_timestamp AS last_modified_timestamp,
+        "SELECT style.style_id, style.style_name, style.style_layout, style.style_timestamp AS last_modified_timestamp,
                 user.user_username AS last_modified_username, files.name AS theme_name,
                 (SELECT COUNT(*) FROM page WHERE page.page_style = style.style_id AND " . pg_page_visual_design_sql() . pg_designer_not_binned_sql() . ") AS page_count
          FROM style
@@ -1093,6 +1093,17 @@ function pg_designer_list_folder_counts($style_ids)
         }
     }
     return $out;
+}
+
+/**
+ * A pg_designer_list_designs() row that is a classic style listed while a
+ * tree page of it is outside the Recycle Bin, not a visual design: the
+ * server renames, deletes and turns into a template visual designs only.
+ * Pure.
+ */
+function pg_designer_home_is_classic($d)
+{
+    return isset($d['style_layout']) && (string)$d['style_layout'] !== 'visual_designer';
 }
 
 /**
@@ -1433,6 +1444,9 @@ function pg_designer_home_design_card($d, $pages, $ctx)
     $name = h($d['style_name']);
     $attrs = ' data-style-id="' . $id . '" data-name="' . $name . '" data-pages="' . $count . '" data-home="' . ($home ? '1' : '0') . '"'
            . ' data-folders="' . (int)$ctx['folders'] . '"'
+           // A classic style listed as a design: opened and viewed here, never
+           // renamed, turned into a template or deleted (the script's menu).
+           . (pg_designer_home_is_classic($d) ? ' data-classic="1"' : '')
            . ' data-tpl-components="' . (isset($ctx['parts']['components']) ? count($ctx['parts']['components']) : 0) . '"'
            . ' data-tpl-folders="' . (isset($ctx['parts']['folder_count']) ? (int)$ctx['parts']['folder_count'] : 0) . '" data-edit-url="' . h($edit_url) . '" data-add-url="' . h($add_url) . '" data-view-url="' . h($view_url) . '"';
     $more = '<button type="button" class="pg-icon-button pg-icon-button-sm sdh-more no-popover" data-bs-toggle="tooltip" title="' . h(lang('More actions')) . '" aria-label="' . h(lang('More actions')) . '" aria-haspopup="menu" aria-expanded="false"><i class="bi bi-three-dots" aria-hidden="true"></i></button>';
