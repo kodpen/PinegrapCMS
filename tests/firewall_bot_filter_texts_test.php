@@ -42,7 +42,7 @@ function test_system_status_bot_filter_has_a_monitor_branch()
 	$source = firewall_bot_texts_source('includes/fn/system_status.php');
 	$message = 'Unknown bots are only being recorded, not blocked, because the firewall is in monitor mode.';
 
-	pg_assert_true(preg_match("/\\\$waf_current_mode === 'monitor'\\)\\s*\\{(?:\\s*\/\/[^\\n]*)*\\s*\\\$output \\.= \\\$makeIcon\\(\\s*'bi-robot',\\s*'fg-warning',\\s*'Unknown Bot Filtering',\\s*'" . preg_quote($message, '/') . "'\\s*\\);\\s*\\\$score -= \\\$weights\\['bot_filter'\\] \\* 0\\.5;/", $source) === 1, 'Monitor mode with Block Unknown Bots on is a warning with the half-weight deduction');
+	pg_assert_true(preg_match("/\\\$waf_current_mode === 'monitor'\\)\\s*\\{(?:\\s*\/\/[^\\n]*)*\\s*\\\$output \\.= \\\$makeIcon\\(\\s*'bi-robot',\\s*'fg-warning',\\s*'Unknown Bot Filtering',\\s*'" . preg_quote($message, '/') . "'\\s*\\);\\s*\\\$score -= \\\$weights\\['bot_filter'\\] \\* pg_system_status_cost_share\\('fg-warning'\\);/", $source) === 1, 'Monitor mode with Block Unknown Bots on is a warning with the half-weight deduction');
 }
 
 function test_firewall_bot_filter_texts_are_keys()

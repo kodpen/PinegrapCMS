@@ -789,17 +789,24 @@ function pg_system_status_detail_for($detail_row, $role)
  * The checks are cached for every reader, so the gate is applied when they
  * are drawn: Repair Software opens for an administrator off hosting
  * (pg_software_repair_open_to()), the Backup Manager for the roles of
- * pg_backup_role_allowed(), and Software Update for no hosted site, whose
- * code the platform replaces. Pure.
+ * pg_backup_role_allowed(), Software Update for no hosted site, whose
+ * code the platform replaces, and the Mailboxes card for a holder of the
+ * Workspace settings right (pg_system_status_mailboxes_open()). Pure.
  *
- * @param string|null $href   the check's href
- * @param int|string  $role   the reader's role
- * @param bool        $hosted pg_hosted()
+ * @param string|null $href      the check's href
+ * @param int|string  $role      the reader's role
+ * @param bool        $hosted    pg_hosted()
+ * @param bool        $mailboxes whether the reader may open Site Settings ›
+ *                               E-mail › Mailboxes
  * @return string
  */
-function pg_system_status_href_for($href, $role, $hosted)
+function pg_system_status_href_for($href, $role, $hosted, $mailboxes = true)
 {
     $href = (string) $href;
+
+    if (!$mailboxes && pg_system_status_mailboxes_href($href)) {
+        return '';
+    }
 
     if (($href === 'software_repair.php') && !pg_software_repair_open_to($role, $hosted)) {
         return '';
@@ -814,6 +821,45 @@ function pg_system_status_href_for($href, $role, $hosted)
     }
 
     return $href;
+}
+
+/**
+ * Whether a check's href is the Mailboxes card of Site Settings › E-mail
+ * (the Incoming E-mail check), whose tab is gated by the Workspace settings
+ * right rather than by a role. Pure.
+ *
+ * @param string|null $href
+ * @return bool
+ */
+function pg_system_status_mailboxes_href($href)
+{
+    $href = (string) $href;
+    $fragment = strpos($href, '#');
+
+    return ($fragment !== false) && (substr($href, $fragment + 1) === 'pgset-ws-mail');
+}
+
+/**
+ * Whether a reader may open the Mailboxes tab of Site Settings › E-mail:
+ * its gate is 'mail' (includes/settings/registry.php), the Workspace
+ * settings right, held by role or not.
+ *
+ * @param array $user the row validate_user() returned
+ * @return bool
+ */
+function pg_system_status_mailboxes_open($user)
+{
+    if (!is_array($user)) {
+        return false;
+    }
+
+    if (!defined('PG_SETTINGS_MENU')) {
+        define('PG_SETTINGS_MENU', true);
+    }
+
+    include_once(PG_FUNCTIONS_DIR . '/includes/settings/registry.php');
+
+    return pg_settings_gate_open('mail', pg_settings_reader($user));
 }
 
 /**
@@ -873,9 +919,11 @@ function pg_system_status_order($reading_checks)
  * @param array  $fixes          check key => the markup of the tool that
  *                               repairs it, put at the foot of its panel; a
  *                               chip with one opens a panel even without rows
+ * @param bool   $mailboxes      whether the reader may open the Mailboxes
+ *                               card (pg_system_status_mailboxes_open())
  * @return string HTML
  */
-function pg_system_status_chips($reading_checks, $role, $detail_prefix = 'system_status_detail_', $fixes = array())
+function pg_system_status_chips($reading_checks, $role, $detail_prefix = 'system_status_detail_', $fixes = array(), $mailboxes = true)
 {
     // A chip each, not a tile each. Twelve tiles across half a
     // card put the label at nine pixels with the value at nine
@@ -936,7 +984,7 @@ function pg_system_status_chips($reading_checks, $role, $detail_prefix = 'system
 
         // The checks are cached for every reader, so a link is dropped
         // here for whoever its screen would refuse.
-        $health_check['href'] = pg_system_status_href_for(isset($health_check['href']) ? $health_check['href'] : '', $role, pg_hosted());
+        $health_check['href'] = pg_system_status_href_for(isset($health_check['href']) ? $health_check['href'] : '', $role, pg_hosted(), $mailboxes);
 
         $check_key = isset($health_check['key']) ? (string) $health_check['key'] : '';
         $check_fix = (($check_key !== '') && isset($fixes[$check_key])) ? (string) $fixes[$check_key] : '';
