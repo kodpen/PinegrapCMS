@@ -4,9 +4,9 @@ description: Steps PP4-PP7 of plans/pinegrap-ai-claude-parity.md: writing as pro
 ---
 
 ## What does PP4 change?
-- Each write family of PP1 gets a proposal kind (`propose_change`, `propose_bulk_change`): Pinegrap AI writes what Claude would write, and a person applies it, as now.
-- The owner may list families written directly within the asker's own rights: proposed for the first, pins, the channel summary and topic, the asker's own notes, a task note.
-- A delete is always a proposal.
+- Owner (2026-12-20): "yazma doğrudan yapılabilir kritik bir değişiklik değil bu". Pinegrap AI writes what Claude would write directly, within the asker's own rights and the app's scopes, and says what it wrote.
+- Each write family of PP1 gets a write tool, or a field of an existing one; `propose_change` stays for what the asker may not write.
+- A delete stays a proposal a person applies, until the owner says otherwise.
 
 ## What does PP5 change?
 - Pins (#17192): `pin_message` / `unpin_message` through `ws_channel_pin_message()`, only when the asking message asks and the asker may pin; the line names Pinegrap AI and the asker. The API's pin routes take only a person's own session (`ws_api_own_words_only()`), so the @Claude routine gets the same rule as a route of its key.

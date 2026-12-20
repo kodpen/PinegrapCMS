@@ -20,7 +20,7 @@ priority: 6
 
 - PP3 (M) Reading: every read family Claude has.
 
-- PP4 (L) Writing: every write family as a proposal, or direct where the owner allows.
+- PP4 (L) Writing: every write family written directly (owner), a delete as a proposal.
 
 - PP5 (M) Channel: pins, summary, notes, the agent question.
 
@@ -36,4 +36,4 @@ priority: 6
 - How well it does it: not by a test. Haiku answers faster and cheaper than Opus or Sonnet but reasons less; PP6 sends the hard jobs to a larger model within the month budget, and PP7 measures it.
 
 ## What waits for the owner?
-- Proposals or direct writes (PP4), the agent question (PP5), web search and the model per job (PP6).
+- The agent question (PP5) and web search (PP6). Decided: direct writes (PP4); Haiku 5.5 for every job for now (PP6, owner 2026-12-20).
