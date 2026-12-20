@@ -55,7 +55,7 @@ $request_aside = function ($steps, $link_text, $link_href) use ($el, $heading, $
     $items = array();
     foreach ($steps as $n => $text) {
         $items[] = $el('li', 'd-flex gap-3' . ($n < count($steps) - 1 ? ' mb-3' : ''), lang('Step'), array(
-            $span((string)($n + 1), 'pbs-display pg-bike-num badge rounded-0 text-bg-dark flex-shrink-0', lang('Step Number')),
+            $span((string)($n + 1), 'pbs-display pg-bike-num badge rounded-0 text-bg-secondary flex-shrink-0', lang('Step Number')),
             $span($text, 'small', lang('Text')),
         ));
     }
@@ -77,7 +77,7 @@ $switch_box = function ($title, $text, $button, $href) use ($el, $heading, $para
     return $el('div', 'p-4 border border-2 border-primary mb-4', $title, array(
         $heading('h2', $title, 'pbs-display h5 text-uppercase mb-2'),
         $para($text, 'small text-body-secondary mb-3'),
-        $link($button, $href, 'btn btn-sm btn-outline-dark rounded-0 px-3'),
+        $link($button, $href, 'btn btn-sm btn-outline-secondary px-3'),
     ));
 };
 
@@ -144,7 +144,7 @@ $my_list_page = function ($key, $name, $title, $lead, $widget_key, $box_icon, $b
                                     $span($box_title, '', lang('Text')),
                                 )),
                                 $para($box_text, 'small text-body-secondary mb-3'),
-                                $link($box_button, $box_href, 'btn btn-sm btn-primary rounded-0 px-3'),
+                                $link($box_button, $box_href, 'btn btn-sm btn-primary px-3'),
                             )),
                         ), '', '4'),
                     ), '4', '', 'g-lg-5'),
@@ -316,7 +316,7 @@ $request_detail = function ($back_text, $back_key, $missing, $not_found_title, $
                         $icon('bi-wrench-adjustable-circle', 'display-5 text-body-tertiary'),
                         $heading('h2', $not_found_title, 'pbs-display h3 text-uppercase mt-3'),
                         $para($missing, 'text-body-secondary mb-4', $bind('not_found')),
-                        $link($back_text, '{{page:' . $back_key . '}}', 'btn btn-primary rounded-0 px-4'),
+                        $link($back_text, '{{page:' . $back_key . '}}', 'btn btn-primary px-4'),
                     ), $show_when('record_not_found')),
                     $el('div', '', lang('Record'), array_merge(array(
                         $el('div', 'alert alert-success rounded-0 d-flex gap-2', lang('Sent Notice'), array(
@@ -331,7 +331,7 @@ $request_detail = function ($back_text, $back_key, $missing, $not_found_title, $
                             )),
                             // The single-use set password link, for the person who sent the form
                             // while it is live; the sentence below covers a used or expired link.
-                            $link(lang('Set your password'), '#', 'btn btn-sm btn-primary rounded-0', array(),
+                            $link(lang('Set your password'), '#', 'btn btn-sm btn-primary', array(),
                                 array('_bindings' => array('href' => '__new_account_set_password_url', 'eo_visible_if' => 'has_set_password_link'))),
                             $para(lang('You can set a password with "Forgot password" on the sign-in page.'), 'small mt-2 mb-0'),
                         ), $show_when('has_new_account')),
@@ -349,7 +349,7 @@ $request_detail = function ($back_text, $back_key, $missing, $not_found_title, $
                                         $para($eyebrow, 'pbs-eyebrow small text-uppercase fw-semibold text-primary mb-1'),
                                         $heading('h1', $title_sample, 'pbs-display h2 text-uppercase mb-0', $bind($title_field)),
                                     )),
-                                    $status_badge($status, 'badge rounded-0 text-bg-dark text-wrap fs-6'),
+                                    $status_badge($status, 'badge rounded-0 text-bg-secondary text-wrap fs-6'),
                                 )),
                                 $facts,
                                 $el('p', 'd-flex flex-wrap gap-3 small text-body-secondary border-top pt-3 mt-4 mb-0', lang('Ticket Line'), array(
@@ -424,7 +424,7 @@ $contact_fields = function ($p) use ($row, $col, $field, $input) {
 // The send area at the end of a request form.
 $send_area = function ($button, $note) use ($el, $para, $submit) {
     return $el('div', 'd-flex flex-wrap align-items-center gap-3', lang('Send Area'), array(
-        $submit($button, 'btn btn-primary btn-lg rounded-0 text-uppercase px-4'),
+        $submit($button, 'btn btn-primary btn-lg text-uppercase px-4'),
         $para($note, 'small text-body-secondary mb-0'),
     ));
 };

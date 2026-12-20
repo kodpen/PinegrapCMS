@@ -26,6 +26,6 @@ module: design_template_widget_map
 
 ## How does a template leave the list?
 - Its TF step turns the cards and prices into the `catalog_listing`'s tree (`plans/template-guards.md`). The test then fails with "is no longer drawn: take it off": the same PR removes the entries and lowers `_test_dtwm_known_start()`. Nothing is ever added.
-- A new template (Bike Shop first) is on no list.
+- A new template is on no list. Bike Shop, the first, failed once on a bike's price written on its home and passed with a catalog listing there ([[design-template-bikeshop-tests]]).
 
 Related: docs/memory/designer/design-template-widget-map.md, docs/memory/designer/design-template-widget-census.md

@@ -30,4 +30,4 @@ module: design_template_likeness
 
 ## How does a pair leave the list?
 - One of the two templates gets its own section order on the pages of the profile that finds the pair (its home page, or its signature pages rebuilt), until no profile does. The test then fails with "is no longer alike: take it off": the same PR removes the pair and lowers `_test_dtl_known_pairs_start()` to the new count.
-- A new template (Bike Shop first, TG5) is on no list: its PR passes the test in all three profiles or changes its home and signature pages until it does.
+- A new template is on no list; it changes its home and signature pages until it passes ([[design-template-bikeshop-tests]]).

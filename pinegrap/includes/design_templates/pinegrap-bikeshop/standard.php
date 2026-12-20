@@ -34,7 +34,7 @@ $contact_line = function ($icon_name, $child, $name, $class = 'mb-2') use ($el, 
 
 // A box beside the main column: a steel surface with the orange edge, an
 // icon and a title, one sentence and a square button.
-$side_box = function ($name, $icon_name, $title, $text, $button, $href, $class = 'mb-4', $button_class = 'btn btn-sm btn-primary rounded-0 px-3')
+$side_box = function ($name, $icon_name, $title, $text, $button, $href, $class = 'mb-4', $button_class = 'btn btn-sm btn-primary px-3')
     use ($el, $icon, $span, $para, $link) {
     return $el('div', 'p-4 bg-body-tertiary border-start border-4 border-primary ' . $class, $name, array(
         $el('p', 'd-flex align-items-center gap-2 fw-semibold mb-2', lang('Title'), array(
@@ -96,7 +96,7 @@ $standard_pages[] = array(
                         )),
                         $side_box(lang('Inbox Note'), 'bi-inbox', lang('Follow the answer in your inbox'),
                             lang('Your message becomes a conversation: the page that opens after you send it, and your inbox, show our answers, and you can write back there. If you have no account yet, one is opened for you.'),
-                            lang('Open my inbox'), '{{page:inbox}}', 'mt-4 mb-0', 'btn btn-sm btn-outline-dark rounded-0 px-3'),
+                            lang('Open my inbox'), '{{page:inbox}}', 'mt-4 mb-0', 'btn btn-sm btn-outline-secondary px-3'),
                     ), '', '5'),
                 ), '4', '', 'g-lg-5'),
             )),
@@ -199,7 +199,7 @@ $standard_pages[] = array(
                             lang('New message'), '{{page:contact}}'),
                         $side_box(lang('Requests Note'), 'bi-wrench-adjustable', lang('Messages about a repair'),
                             lang('Messages about a service or a bike fit are written under the request itself.'),
-                            lang('My Service Requests'), '{{page:my_services}}', 'mb-0', 'btn btn-sm btn-outline-dark rounded-0 px-3'),
+                            lang('My Service Requests'), '{{page:my_services}}', 'mb-0', 'btn btn-sm btn-outline-secondary px-3'),
                     ), '', '4'),
                 ), '4', '', 'g-lg-5'),
             )),
@@ -260,7 +260,7 @@ $standard_pages[] = array(
                         $el('div', 'p-4 border', lang('Still Need Help'), array(
                             $heading('h2', lang('Still need help?'), 'pbs-display h5 text-uppercase mb-2'),
                             $para(lang('Write to us from the contact page; the answer comes to your inbox on this site.'), 'small text-body-secondary mb-3'),
-                            $link(lang('Write to Us'), '{{page:contact}}', 'btn btn-sm btn-primary rounded-0 px-3'),
+                            $link(lang('Write to Us'), '{{page:contact}}', 'btn btn-sm btn-primary px-3'),
                         )),
                     ), '', '4'),
                 ), '4', '', 'g-lg-5'),
@@ -430,7 +430,7 @@ $standard_widgets = array(
                             $icon('bi-journal-x', 'display-5 text-body-secondary'),
                             $heading('h2', lang('Post not found'), 'h3 fw-semibold mt-3'),
                             $para(lang('This post could not be found. It may have been removed.'), 'text-body-secondary mb-4', $bind('not_found')),
-                            $link(lang('Back to the news'), '{{page:blog}}', 'btn btn-primary rounded-0 px-4'),
+                            $link(lang('Back to the news'), '{{page:blog}}', 'btn btn-primary px-4'),
                         ), $show_when('record_not_found')),
                         $el('article', '', lang('Post'), array(
                             $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-3', lang('Toolbar'), array(
@@ -557,7 +557,7 @@ $standard_widgets = array(
                             $icon('bi-chat-left-dots', 'display-5 text-body-secondary'),
                             $heading('h2', lang('Conversation not found'), 'h3 fw-semibold mt-3'),
                             $para(lang('This conversation could not be found, or it is not yours to read.'), 'text-body-secondary mb-4', $bind('not_found')),
-                            $link(lang('Back to the inbox'), '{{page:inbox}}', 'btn btn-primary rounded-0 px-4'),
+                            $link(lang('Back to the inbox'), '{{page:inbox}}', 'btn btn-primary px-4'),
                         ), $show_when('record_not_found')),
                         $el('div', '', lang('Conversation'), array(
                             $el('div', 'alert alert-success rounded-0 d-flex gap-2', lang('Sent Notice'), array(
@@ -572,7 +572,7 @@ $standard_widgets = array(
                                 )),
                                 // The single-use set password link, for the person who sent the form
                                 // while it is live; the sentence below covers a used or expired link.
-                                $link(lang('Set your password'), '#', 'btn btn-sm btn-primary rounded-0', array(),
+                                $link(lang('Set your password'), '#', 'btn btn-sm btn-primary', array(),
                                     array('_bindings' => array('href' => '__new_account_set_password_url', 'eo_visible_if' => 'has_set_password_link'))),
                                 $para(lang('You can set a password with "Forgot password" on the sign-in page.'), 'small mt-2 mb-0'),
                             ), $show_when('has_new_account')),
@@ -658,7 +658,7 @@ $standard_widgets = array(
                         '_attrs'    => array($attr('type', 'search'), $attr('placeholder', lang('Search the site…')), $attr('aria-label', lang('Search the site'))),
                         '_bindings' => array('value' => 'search_query'),
                     )),
-                    $el('button', 'btn btn-primary rounded-0 px-4', lang('Search Button'), array($icon('bi-search')), array(
+                    $el('button', 'btn btn-primary px-4', lang('Search Button'), array($icon('bi-search')), array(
                         '_attrs'    => array($attr('type', 'submit'), $attr('aria-label', lang('Search'))),
                         '_bindings' => array('action' => 'submit_search'),
                     )),

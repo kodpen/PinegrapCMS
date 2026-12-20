@@ -48,7 +48,7 @@ $mail_para = function ($text, $class = 'mb-3', $style = 'margin:0 0 16px') use (
 };
 $mail_button = function ($text, $href, $extra = array()) use ($el, $link, $mail_style, $attr) {
     return $el('p', 'my-4', lang('Button'), array(
-        $link($text, $href, 'btn btn-primary rounded-0 px-4', array($attr('style',
+        $link($text, $href, 'btn btn-primary px-4', array($attr('style',
             'display:inline-block;padding:10px 22px;border-radius:0;font-weight:600;text-transform:uppercase;letter-spacing:.04em;text-decoration:none;'
             . 'background-color:#c2410c;background-color:var(--bs-primary,#c2410c);color:#ffffff;color:var(--pg-on-primary,#ffffff)')), $extra),
     ), $mail_style('margin:24px 0'));
@@ -116,8 +116,8 @@ $mail_settings = array('folder' => 'private', 'search' => false, 'sitemap' => fa
 
 // The header and footer of every e-mail, each one shared component.
 $email_header_tree = function () use ($el, $link, $attr, $mail_style) {
-    return $el('div', 'px-4 py-3 text-bg-dark border-bottom border-4 border-primary', lang('E-mail Header'), array(
-        $link('{{site_name}}', '{{page:home}}', 'fs-5 fw-bold text-uppercase text-decoration-none link-light',
+    return $el('div', 'px-4 py-3 text-bg-secondary border-bottom border-4 border-primary', lang('E-mail Header'), array(
+        $link('{{site_name}}', '{{page:home}}', 'fs-5 fw-bold text-uppercase text-decoration-none',
             array($attr('style', 'font-size:20px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:#ffffff;text-decoration:none'))),
     ), $mail_style('padding:16px 24px;background:#1f2937;border-bottom:4px solid #c2410c'));
 };
