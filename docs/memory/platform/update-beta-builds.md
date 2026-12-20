@@ -20,7 +20,7 @@ description: Beta builds over the Kodpen API (#3755): data/update_build.json, sa
 - "There is no update available. Installed version: 2026.11.0 (bbd8a88.202612181245)" and the Update Channel card's "Installed version: …" line use the same label (#17145, issue #16345): one look tells which build a site runs, or that it has none (bare version).
 
 ## What does the "no update" notice add on a beta site without a build record?
-- On the beta channel with no `data/update_build.json`, or one naming another version (`pg_update_no_update_names_repair()`), the "no update" notice of Software Update adds: "This site has no record of a beta build of this version, so the beta build is not offered as an update. Repair Software installs the latest beta build and records it." A link for an administrator on a self-hosted site.
+- On the beta channel with no `data/update_build.json`, or one naming another version (`pg_update_no_update_names_repair()`), the "no update" notice of Software Update adds: "This site has no record of a beta build of this version, so the beta build is not offered as an update. Repair Software installs the latest beta build and records it." Plain text: the settings dialog strips markup; Repair Software is a row of that pane for an administrator.
 - Why: without the record #3204 offers no same-version build, so such a site saw only "no update" and missed that Repair Software is its way onto the beta build. Offers are unchanged.
 
 ## Backup, rollback, integrity?

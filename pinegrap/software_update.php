@@ -180,15 +180,11 @@ if($software_update_available == 0){
 
 	// A beta site with no build record of this version is not offered the
 	// beta build of its own version; Repair Software installs it and writes
-	// the record. Linked only where the user may open that screen.
+	// the record. Plain words: the settings dialog that shows this notice
+	// drops markup (settings_pane.php), and Repair Software is a row of the
+	// same pane for an administrator.
 	if (pg_update_no_update_names_repair(pg_update_channel(), pg_update_build_read()['build'])) {
-		$repair_name = h(lang('Repair Software'));
-
-		if (((int) $user['role'] === 0) && !pg_hosted()) {
-			$repair_name = '<a class="alert-link" href="software_repair.php">' . $repair_name . '</a>';
-		}
-
-		$no_update_notice .= ' ' . lang(array('string' => 'This site has no record of a beta build of this version, so the beta build is not offered as an update. {var:1} installs the latest beta build and records it.', 'vars' => array($repair_name)));
+		$no_update_notice .= '. ' . lang('This site has no record of a beta build of this version, so the beta build is not offered as an update. Repair Software installs the latest beta build and records it.');
 	}
 
 	$liveform->add_notice($no_update_notice);

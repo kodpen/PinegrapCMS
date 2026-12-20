@@ -11956,7 +11956,7 @@
     "This site has no encryption key, so the settings were not saved.": "Bu sitenin şifreleme anahtarı olmadığı için ayarlar kaydedilmedi.",
     "This site has no encryption key, so the storage settings were not saved.": "Bu sitenin şifreleme anahtarı yok, bu yüzden depolama ayarları kaydedilmedi.",
     "This site has no encryption key, so the token cannot be kept. Reset the encryption key first.": "Bu sitenin şifreleme anahtarı yok, bu yüzden token saklanamaz. Önce şifreleme anahtarını sıfırlayın.",
-    "This site has no record of a beta build of this version, so the beta build is not offered as an update. {var:1} installs the latest beta build and records it.": "Bu sitede bu sürümün bir beta derlemesinin kaydı yok, bu yüzden beta derlemesi güncelleme olarak sunulmuyor. {var:1} en son beta derlemesini kurar ve kaydeder.",
+    "This site has no record of a beta build of this version, so the beta build is not offered as an update. Repair Software installs the latest beta build and records it.": "Bu sitede bu sürümün bir beta derlemesinin kaydı yok, bu yüzden beta derlemesi güncelleme olarak sunulmuyor. Yazılımı Onar en son beta derlemesini kurar ve kaydeder.",
     "This site has no recycle bin for short links. Send permanent=true to delete the short link outright.": "Bu sitede kısa bağlantılar için Geri Dönüşüm Kutusu yok. Kısa bağlantıyı doğrudan silmek için permanent=true gönderin.",
     "This site has no recycle bin, so a file cannot be removed through the API.": "Bu sitede geri dönüşüm kutusu yok, bu yüzden API üzerinden dosya kaldırılamaz.",
     "This site has no recycle bin, so a file is not deleted from here.": "Bu sitede geri dönüşüm kutusu yok; dosya buradan silinmez.",
