@@ -302,11 +302,14 @@ foreach ($product_groups as $group_key => $g) {
     foreach ($products as $key => $p) {
         if ($p['group'] === $group_key) $names[] = $p['title'];
     }
+    // One name a line: a product's name may hold a comma of its own.
+    $items = array();
+    foreach ($names as $name) $items[] = $el('li', '', lang('Name'), array(), array('text' => $name));
     $holds = ($group_key === 'parts')
-        ? $el('ul', 'list-inline small text-body-secondary mb-0', lang('Names'), array($loop(array(
-            $el('li', 'list-inline-item', lang('Name'), array(), array('text' => $names[0], '_bindings' => array('text' => '__short_description'))),
+        ? $el('ul', 'list-unstyled small text-body-secondary mb-0', lang('Names'), array($loop(array(
+            $el('li', '', lang('Name'), array(), array('text' => $names[0], '_bindings' => array('text' => '__short_description'))),
         ))))
-        : $para(implode(', ', $names), 'small text-body-secondary mb-0');
+        : $el('ul', 'list-unstyled small text-body-secondary mb-0', lang('Names'), $items);
     $home_group_tiles[] = $col(array(
         $el('article', 'h-100 p-4 bg-body border-top border-4 border-dark', lang('Group Card'), array(
             $el('div', 'd-flex align-items-center gap-3 mb-3', lang('Card Head'), array(

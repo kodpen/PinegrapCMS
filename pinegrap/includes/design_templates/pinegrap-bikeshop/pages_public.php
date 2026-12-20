@@ -125,8 +125,8 @@ $frame_drawing = '<svg viewBox="0 0 640 420" fill="none" role="img">'
     . '<path d="M290 310L240 110L450 125L470 175L290 310Z"/><path d="M290 310L150 300L245 130"/><path d="M450 125L470 175L490 300"/>'
     . '</g>'
     . '<g stroke="currentColor" stroke-opacity=".55" stroke-width="2" stroke-dasharray="6 6"><path d="M290 310H585M450 125H585M290 310V50M450 125V50"/></g>'
-    . '<g stroke="var(--bs-primary)" stroke-width="3"><path d="M570 310V125M290 64H450M205 300L160 125M262 92L452 106"/></g>'
-    . $svg_mark(570, 218, 'A') . $svg_mark(370, 64, 'B') . $svg_mark(182, 212, 'C') . $svg_mark(352, 72, 'D')
+    . '<g stroke="var(--bs-primary)" stroke-width="3"><path d="M570 310V125M290 64H450M262 317L212 117M248 140L446 154"/></g>'
+    . $svg_mark(570, 218, 'A') . $svg_mark(370, 64, 'B') . $svg_mark(237, 217, 'C') . $svg_mark(347, 147, 'D')
     . '</svg>';
 // A rider on a bike from the side with the five contact points of the fit
 // numbered as the list: saddle height, saddle setback, reach to the bars,
@@ -165,7 +165,7 @@ $size_chart = function ($id) use ($el, $heading, $para, $span, $link, $container
     $head = function ($mark, $text) use ($el, $span, $attr, $key) {
         $k = $key($mark);
         $k['props']['cssClass'] .= ' me-1';
-        return $el('th', 'text-nowrap', lang('Header Cell'), array($k, $span($text, '', lang('Text'))), array('_attrs' => array($attr('scope', 'col'))));
+        return $el('th', '', lang('Header Cell'), array($k, $span($text, '', lang('Text'))), array('_attrs' => array($attr('scope', 'col'))));
     };
     // Stack, reach, seat tube and top tube of the sample frame, in mm.
     $geometry = array(
