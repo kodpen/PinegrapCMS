@@ -116,18 +116,19 @@ $account_aside = function () use ($el, $heading, $para, $check_list) {
     ));
 };
 
-// A sign-in page: the widget on a square card with an orange top edge on
-// the steel surface, with the account's contents beside it where $aside.
-// The widget's card title is the page's h1.
+// A sign-in page: the widget on the steel surface, with the account's
+// contents under it where $aside. The widget's starter layout brings its own
+// container, centred column and card (its title is the page's h1), so the
+// widget is placed straight in the section: inside a column of the page it
+// drew a second column inside the first and the form was squeezed to about
+// 100 px. 'pbs-sign-in' squares the widget's card and gives it the orange
+// top edge; the aside takes the width of the sign-in column under it.
 $sign_in_page = function ($key, $name, $title, $widget_key, $meta, $aside = false) use ($page, $el, $container, $row, $col, $widget, $account_aside) {
-    $cols = array(
-        $col(array(
-            $el('div', 'card rounded-0 border-0 border-top border-4 border-primary shadow-sm', lang('Form Card'), array(
-                $el('div', 'card-body p-4 p-lg-5', lang('Card Body'), array($widget($widget_key))),
-            )),
-        ), '8', '5'),
-    );
-    if ($aside) $cols[] = $col(array($account_aside()), '8', '4');
+    $children = array($widget($widget_key));
+    if ($aside) {
+        $wide = ($widget_key === 'registration');
+        $children[] = $container(array($row(array($col(array($account_aside()), $wide ? '8' : '6', $wide ? '6' : '5')), '', 'center')), 'pb-4');
+    }
     return array(
         'key'              => $key,
         'name'             => $name,
@@ -138,9 +139,7 @@ $sign_in_page = function ($key, $name, $title, $widget_key, $meta, $aside = fals
         'sitemap'          => false,
         'noindex'          => true,
         'tree'             => $page(array(
-            $el('section', 'pbs-workbench py-5 bg-body-tertiary border-bottom border-4 border-primary', lang('Content'), array(
-                $container(array($row($cols, '4', 'center', 'g-lg-5'))),
-            )),
+            $el('section', 'pbs-workbench pbs-sign-in py-4 bg-body-tertiary border-bottom border-4 border-primary', lang('Content'), $children),
         )),
     );
 };

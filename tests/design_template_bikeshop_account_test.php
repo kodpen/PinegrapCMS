@@ -94,6 +94,31 @@ function test_bikeshop_account_pages_and_widgets()
 // password and settings pages the editor's layout, My Account, the lists,
 // the forms and the e-mails a tree of their own; every widget sits on its
 // page, the login region in the account bar of every page.
+// A sign-in widget's starter brings its own container, centred column and
+// card: placed inside a column of the page it drew a column inside a column
+// and the form was squeezed to about 100 px. So the widget sits straight in
+// the page's section, and the aside follows it in a row of its own.
+function test_bikeshop_account_sign_in_widget_carries_its_layout()
+{
+	$d = _test_bikeshopa_load();
+	foreach (array('login' => 'login', 'register' => 'registration', 'forgot_password' => 'forgot_password', 'set_password' => 'set_password', 'logout' => 'logout') as $key => $wk) {
+		pg_assert_same('starter', $d['widgets'][$wk]['tree'], "$wk: the widget's own layout");
+		$section = null;
+		foreach (_test_bikeshopr_nodes($d['pages'][$key]['tree']) as $n) {
+			if (($n['props']['tag'] ?? '') === 'section' && strpos((string)($n['props']['cssClass'] ?? ''), 'pbs-sign-in') !== false) $section = $n;
+		}
+		pg_assert_true($section !== null, "$key: the sign-in section");
+		pg_assert_same('shared_ref', $section['children'][0]['type'], "$key: the widget is the section's first child");
+		pg_assert_same($wk, $section['children'][0]['props']['templateWidget'], "$key: places $wk");
+		foreach (_test_bikeshopr_nodes($section) as $n) {
+			if (($n['props']['templateWidget'] ?? '') === $wk) continue;
+			pg_assert_false(in_array($n['type'], array('col', 'row', 'container'), true) && strpos(json_encode($n), '"templateWidget":"' . $wk . '"') !== false, "$key: no column around the widget");
+		}
+		pg_assert_same(in_array($key, array('login', 'register'), true) ? 2 : 1, count($section['children']), "$key: the aside only where the page has one");
+	}
+	pg_assert_contains('.pbs-sign-in .card', file_get_contents(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-bikeshop.php'), 'the widget\'s card gets the orange edge');
+}
+
 function test_bikeshop_account_widget_map()
 {
 	$d = _test_bikeshopa_load();
