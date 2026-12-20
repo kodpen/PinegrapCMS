@@ -1,6 +1,6 @@
 ---
 name: cart-checkout-wording
-description: The saved-cart sentence above the ?r= link (no cart label in it) and the cart starter's "Order summary" card heading (#17159).
+description: The saved-cart sentence above the ?r= link (no cart label in it) and the cart starter's "Order summary" card heading (#17159, PR #17175).
 module: widgets_express_order
 ---
 
