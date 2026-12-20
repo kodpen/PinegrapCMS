@@ -535,8 +535,12 @@ function pg_panel_software_update($request, $action)
             // files back and the installation screen can restore the
             // database. A backup that cannot be written stops the update
             // before anything is replaced: the operator asked for one. The
-            // setting is the way past it, for a site too large to back up
-            // within one request.
+            // setting is the way past it.
+            //
+            // A call works for pg_update_backup_step_seconds() and answers
+            // done false with the run id while there is more to do; the
+            // screen then calls the step again with that id, so no request
+            // runs long enough for a proxy in front of the site to cut it.
             if (!pg_update_backup_enabled()) {
                 respond(array(
                     'status' => 'success',
@@ -547,7 +551,16 @@ function pg_panel_software_update($request, $action)
             // The verified package of the pin.
             $update_package = pg_vendor_update_package_path(pg_panel_software_update_pin()['package_file']);
 
-            $update_backup = pg_update_backup_create($update_package);
+            $backup_run = isset($request['run']) ? pg_update_backup_run_id($request['run']) : '';
+
+            if (isset($request['run']) && ($backup_run === '')) {
+                respond(array(
+                    'status' => 'error',
+                    'message' => lang('The backup was stopped and cannot go on. Start the update again.')
+                ));
+            }
+
+            $update_backup = pg_update_backup_create($update_package, $backup_run, pg_update_backup_step_seconds());
 
             if (!$update_backup['ok']) {
                 pg_vendor_update_forget();
@@ -557,6 +570,15 @@ function pg_panel_software_update($request, $action)
                 respond(array(
                     'status' => 'error',
                     'message' => lang(array('string' => 'The backup before the update could not be written: {var:1} Nothing was changed. Free some disk space and try again, or switch off "Back up before updating" under Site Settings › Updates and maintenance › Update Channel to update without it.', 'vars' => array($update_backup['error'])))
+                ));
+            }
+
+            if (!$update_backup['done']) {
+                respond(array(
+                    'status' => 'success',
+                    'done' => false,
+                    'run' => $update_backup['run'],
+                    'message' => $update_backup['progress']
                 ));
             }
 

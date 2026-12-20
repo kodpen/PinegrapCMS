@@ -3761,6 +3761,123 @@ function pg_update_permissions_block($user)
 }
 
 /**
+ * The script that runs the four steps of the software_update action for
+ * Software Update and Repair Software: window.pgUpdateRunSteps(options)
+ * calls each step when the one before it answered success, calls a step
+ * again with its run id while it answers done false (the backup, a unit at
+ * a time), and on a request that got no JSON answer shows why
+ * (window.pgUpdateFailureText()).
+ *
+ * options: steps (array of {step, width}), repair (bool), button, progress,
+ * log (jQuery objects), done_url, done_delay (ms), backup_failed (text).
+ *
+ * @return string a <script> element
+ */
+function pg_update_steps_script()
+{
+    return '
+<script>
+    window.pgUpdateFailureText = function(xhr, base) {
+        var status = (xhr && xhr.status) ? xhr.status : 0;
+        var body = (xhr && (typeof xhr.responseText == "string")) ? xhr.responseText : "";
+        var title = body.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+        var line = "";
+
+        // An HTML error page from a proxy names the fault in its title;
+        // anything else is read as text, its first line that is not blank.
+        if (title) {
+            line = title[1];
+        } else {
+            body = body.replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/gi, "").replace(/<(br|\/?(p|div|h[1-6]|li|tr|body|head|html))\b[^>]*>/gi, "\n").replace(/<[^>]*>/g, "");
+            line = body.split(/\r?\n/).map(function(part) { return part.trim(); }).filter(function(part) { return part !== ""; })[0] || "";
+        }
+
+        line = line.replace(/\s+/g, " ").trim();
+
+        if (line.length > 200) {
+            line = line.substr(0, 200) + "…";
+        }
+
+        if (!status) {
+            return base + " " + "' . escape_javascript(lang('The connection closed before the server answered.')) . '";
+        }
+
+        return base + " " + (line
+            ? "' . escape_javascript(lang('The server answered with HTTP {var:1}: {var:2}')) . '".replace("{var:1}", status).replace("{var:2}", line)
+            : "' . escape_javascript(lang('The server answered with HTTP {var:1}.')) . '".replace("{var:1}", status));
+    };
+
+    window.pgUpdateRunSteps = function(options) {
+        var generic = "' . escape_javascript(lang('An error occurred.')) . '";
+
+        function set_width(width) {
+            options.progress.css("width", width + "%").attr("aria-valuenow", width);
+        }
+
+        function fail(message) {
+            options.progress.addClass("bg-danger").removeClass("progress-bar-animated");
+            set_width(100);
+            options.log.text(message || generic);
+            options.button.prop("disabled", false);
+        }
+
+        function run(index, run_id) {
+            var request = {
+                action: "software_update",
+                token: software_token,
+                step: options.steps[index].step
+            };
+
+            if (options.repair) {
+                request.repair = true;
+            }
+
+            if (run_id) {
+                request.run = run_id;
+            }
+
+            $.ajax({
+                contentType: "application/json",
+                url: "api.php",
+                type: "POST",
+                data: JSON.stringify(request),
+                success: function(response) {
+                    if (!response || (response.status != "success")) {
+                        fail(response ? response.message : "");
+                        return;
+                    }
+                    options.log.text(response.message);
+                    if (response.done === false) {
+                        run(index, response.run);
+                        return;
+                    }
+                    set_width(options.steps[index].width);
+                    if (index + 1 < options.steps.length) {
+                        run(index + 1, "");
+                    } else {
+                        // The replace step wrote the Site Log line; the code is
+                        // ahead of the database now, so the upgrade comes next.
+                        window.setTimeout(function(){
+                            window.location.replace(options.done_url);
+                        }, options.done_delay);
+                    }
+                },
+                error: function(xhr) {
+                    fail(window.pgUpdateFailureText(xhr, (options.steps[index].step == "backup") ? options.backup_failed : generic));
+                }
+            });
+        }
+
+        options.button.prop("disabled", true);
+        options.progress.addClass("progress-bar-animated").removeClass("bg-danger");
+        set_width(20);
+        options.log.text("' . escape_javascript(lang('Starting')) . '...");
+        run(0, "");
+    };
+</script>';
+}
+
+/**
  * The script behind the button of pg_update_permissions_block(): opens the
  * folders, then reads the screen again - the list and the screen's own
  * button are rendered from the scan, so a reload is what turns the button
@@ -4343,22 +4460,270 @@ function pg_update_backup_prune($keep = 3, $protect = '')
 }
 
 /**
- * Back up the files an update package is about to replace, and the database,
- * into one archive in the backup folder.
+ * How long one call of the backup step works before it answers. A proxy in
+ * front of the site cuts a request it has waited on for 60 to 100 seconds,
+ * so one call stays well inside that and the screen calls again.
  *
- * Built in a working folder under data/temp and moved into the backup folder
- * only when complete, so a failed run leaves no half archive behind it. The
- * database goes first: of the two it is what cannot be fetched again.
+ * @return int seconds
+ */
+function pg_update_backup_step_seconds()
+{
+    return 20;
+}
+
+/**
+ * How many files one unit of the backup adds to software.zip before the
+ * state is saved again.
+ *
+ * @return int
+ */
+function pg_update_backup_file_batch()
+{
+    return 250;
+}
+
+/**
+ * A run id as pg_update_backup_create() hands it to the screen, or '' when
+ * the value is not one. The id names the working folder
+ * data/temp/update_backup_<id>, so nothing else may pass.
+ *
+ * @param mixed $value
+ * @return string
+ */
+function pg_update_backup_run_id($value)
+{
+    return (is_string($value) && (preg_match('/^\d{14}_[0-9a-f]{8}$/', $value) === 1)) ? $value : '';
+}
+
+/**
+ * The state a resumable backup starts with.
+ *
+ * @param string $version      the installed version
+ * @param int    $now
+ * @param string $package      the package's file name
+ * @param string $package_hash its SHA-256
+ * @param array  $tables       the tables to dump, in dump order
+ * @param array  $sources      package entries that exist on disk, to save
+ * @param array  $added        package entries the update adds
+ * @return array
+ */
+function pg_update_backup_state_start($version, $now, $package, $package_hash, array $tables, array $sources, array $added)
+{
+    return array(
+        'version'      => (string) $version,
+        'created'      => (int) $now,
+        'name'         => pg_update_backup_name($version, $now),
+        'package'      => (string) $package,
+        'package_hash' => (string) $package_hash,
+        'tables'       => array_values(array_map('strval', $tables)),
+        'table_next'   => 0,
+        'objects_done' => false,
+        'sources'      => array_values(array_map('strval', $sources)),
+        'file_next'    => 0,
+        'added'        => array_values(array_map('strval', $added)),
+        'packed'       => false,
+    );
+}
+
+/**
+ * The next unit of work of a resumable backup: one table's dump, then the
+ * views and triggers, then a batch of files into software.zip, then the
+ * archive itself. The database goes first: of the two it is what cannot be
+ * fetched again.
+ *
+ * @param array $state pg_update_backup_state_start(), advanced
+ * @param int   $batch files a unit adds
+ * @return array array('kind' => 'table', 'index' => int, 'table' => string)
+ *               | array('kind' => 'objects')
+ *               | array('kind' => 'files', 'from' => int, 'to' => int)
+ *               | array('kind' => 'pack') | array('kind' => 'done')
+ */
+function pg_update_backup_state_next(array $state, $batch)
+{
+    $batch = max(1, (int) $batch);
+    $tables = isset($state['tables']) && is_array($state['tables']) ? $state['tables'] : array();
+    $sources = isset($state['sources']) && is_array($state['sources']) ? $state['sources'] : array();
+    $table_next = isset($state['table_next']) ? max(0, (int) $state['table_next']) : 0;
+    $file_next = isset($state['file_next']) ? max(0, (int) $state['file_next']) : 0;
+
+    if ($table_next < count($tables)) {
+        return array('kind' => 'table', 'index' => $table_next, 'table' => (string) $tables[$table_next]);
+    }
+
+    if (empty($state['objects_done'])) {
+        return array('kind' => 'objects');
+    }
+
+    if ($file_next < count($sources)) {
+        return array('kind' => 'files', 'from' => $file_next, 'to' => min(count($sources), $file_next + $batch));
+    }
+
+    if (empty($state['packed'])) {
+        return array('kind' => 'pack');
+    }
+
+    return array('kind' => 'done');
+}
+
+/**
+ * The state once a unit of pg_update_backup_state_next() has been written.
+ * Saved after every unit, so a call the server stops goes on from the last
+ * unit it finished.
+ *
+ * @param array $state
+ * @param array $unit
+ * @return array
+ */
+function pg_update_backup_state_advance(array $state, array $unit)
+{
+    $kind = isset($unit['kind']) ? $unit['kind'] : '';
+
+    if ($kind === 'table') {
+        $state['table_next'] = (int) $unit['index'] + 1;
+    } elseif ($kind === 'objects') {
+        $state['objects_done'] = true;
+    } elseif ($kind === 'files') {
+        $state['file_next'] = (int) $unit['to'];
+    } elseif ($kind === 'pack') {
+        $state['packed'] = true;
+    }
+
+    return $state;
+}
+
+/**
+ * Where a resumable backup stands, for the screen's log line.
+ *
+ * @param array $state
+ * @return string
+ */
+function pg_update_backup_progress_text(array $state)
+{
+    $tables = count($state['tables']);
+
+    if ((int) $state['table_next'] < $tables) {
+        return lang(array('string' => 'Backing up the database: {var:1} of {var:2} tables...', 'vars' => array((int) $state['table_next'], $tables)));
+    }
+
+    return lang(array('string' => 'Backing up the files: {var:1} of {var:2}...', 'vars' => array(min((int) $state['file_next'], count($state['sources'])), count($state['sources']))));
+}
+
+/**
+ * The working folders a backup leaves under data/temp, by run id.
+ *
+ * @return array run id => path
+ */
+function pg_update_backup_work_folders()
+{
+    $folders = array();
+
+    foreach ((array) glob(PG_FUNCTIONS_DIR . '/data/temp/update_backup_*', GLOB_ONLYDIR) as $path) {
+        $folders[substr(basename((string) $path), strlen('update_backup_'))] = (string) $path;
+    }
+
+    return $folders;
+}
+
+/**
+ * Dump one unit of the database into $file: one table, or with $table ''
+ * the views and triggers alone (every table left out). The parts are joined
+ * into sql.sql when the archive is packed.
+ *
+ * @param string $file
+ * @param string $table
+ * @param array  $tables every table of the dump
+ * @throws Exception when the dump fails
+ */
+function pg_update_backup_dump_unit($file, $table, array $tables)
+{
+    include_once(PG_FUNCTIONS_DIR . '/mysqldump.php');
+
+    $settings = pg_backup_dump_settings();
+
+    if ($table !== '') {
+        $settings['include-tables'] = array($table);
+        $settings['skip-triggers'] = true;
+    } else {
+        $settings['exclude-tables'] = array_merge($settings['exclude-tables'], $tables);
+    }
+
+    try {
+        $dump = new \Ifsnop\Mysqldump\Mysqldump('mysql:host=' . DB_HOST . ';dbname=' . DB_DATABASE, DB_USERNAME, DB_PASSWORD, $settings);
+        $dump->start($file);
+    } catch (\Exception $e) {
+        @unlink($file);
+        throw $e;
+    }
+}
+
+/**
+ * Join the note and the dumped parts into sql.sql, in dump order.
+ *
+ * @param string $work  the working folder
+ * @param int    $count tables dumped
+ * @return bool
+ */
+function pg_update_backup_join_dump($work, $count)
+{
+    $out = @fopen($work . '/sql.sql', 'wb');
+
+    if ($out === false) {
+        return false;
+    }
+
+    $note = pg_backup_dump_note();
+    $ok = (@fwrite($out, $note) === strlen($note));
+    $parts = array();
+
+    for ($i = 0; $i < $count; $i++) {
+        $parts[] = $work . '/sql/' . $i . '.sql';
+    }
+
+    $parts[] = $work . '/sql/objects.sql';
+
+    foreach ($parts as $part) {
+        clearstatcache(true, $part);
+        $size = @filesize($part);
+        $in = $ok ? @fopen($part, 'rb') : false;
+
+        // A short copy is what a full disk gives, not false.
+        $ok = ($in !== false) && ($size !== false) && (@stream_copy_to_stream($in, $out) === $size);
+
+        if ($in !== false) {
+            fclose($in);
+        }
+    }
+
+    return @fclose($out) && $ok;
+}
+
+/**
+ * Back up the files an update package is about to replace, and the database,
+ * into one archive in the backup folder, a unit at a time.
+ *
+ * A call without a run id starts a backup: it removes the working folders
+ * an earlier call left (a request the server cut), and either reuses an
+ * archive of the same package (pg_update_backup_reusable()) or writes the
+ * state of a new one into data/temp/update_backup_<id>/state.json. Every
+ * call then works unit by unit (pg_update_backup_state_next()) until the
+ * backup is done or $seconds have passed, saving the state after each unit,
+ * and answers 'done' false with the run id when there is more to do. The
+ * archive is moved into the backup folder only when whole, so a stopped
+ * backup leaves no half archive behind it.
  *
  * @param string $package path of the downloaded package
- * @return array array('ok' => bool, 'error' => string, 'name' => string,
+ * @param string $run     the run id of an earlier call, '' to start
+ * @param int    $seconds working time of this call, 0 for no limit
+ * @return array array('ok' => bool, 'error' => string, 'done' => bool,
+ *               'run' => string, 'progress' => string, 'name' => string,
  *               'size' => float, 'files' => int, 'added' => int[,
  *               'reused' => true when an earlier archive of the same day and
  *               package was kept instead])
  */
-function pg_update_backup_create($package)
+function pg_update_backup_create($package, $run = '', $seconds = 0)
 {
-    $result = array('ok' => false, 'error' => '', 'name' => '', 'size' => 0, 'files' => 0, 'added' => 0);
+    $result = array('ok' => false, 'error' => '', 'done' => false, 'run' => '', 'progress' => '', 'name' => '', 'size' => 0, 'files' => 0, 'added' => 0);
+    $started = microtime(true);
 
     if (!class_exists('ZipArchive')) {
         $result['error'] = lang('The ZipArchive extension of PHP is not available on this server.');
@@ -4370,6 +4735,144 @@ function pg_update_backup_create($package)
     if (!extension_loaded('pdo_mysql')) {
         $result['error'] = lang('The PHP extension pdo_mysql is not available, so the database cannot be backed up.');
         return $result;
+    }
+
+    if ($run === '') {
+        $begun = pg_update_backup_begin($package);
+
+        if (!$begun['ok'] || !empty($begun['reused'])) {
+            return array_merge($result, $begun, array('done' => $begun['ok']));
+        }
+
+        $run = $begun['run'];
+    }
+
+    $work = PG_FUNCTIONS_DIR . '/data/temp/update_backup_' . pg_update_backup_run_id($run);
+    $state = (pg_update_backup_run_id($run) !== '') ? json_decode((string) @file_get_contents($work . '/state.json'), true) : null;
+
+    if (!is_array($state) || !isset($state['package'], $state['tables'], $state['sources']) || ($state['package'] !== basename((string) $package))) {
+        $result['error'] = lang('The backup was stopped and cannot go on. Start the update again.');
+        return $result;
+    }
+
+    $fail = function ($error) use (&$result, $work) {
+        pg_backup_delete_tree($work);
+        $result['error'] = (string) $error;
+        return $result;
+    };
+
+    $root = dirname(PG_FUNCTIONS_DIR);
+
+    while (true) {
+
+        $unit = pg_update_backup_state_next($state, pg_update_backup_file_batch());
+
+        if ($unit['kind'] === 'done') {
+            break;
+        }
+
+        if (($seconds > 0) && ((microtime(true) - $started) >= $seconds)) {
+            $result['ok'] = true;
+            $result['run'] = $run;
+            $result['progress'] = pg_update_backup_progress_text($state);
+            return $result;
+        }
+
+        if (($unit['kind'] === 'table') || ($unit['kind'] === 'objects')) {
+            try {
+                pg_update_backup_dump_unit($work . '/sql/' . (($unit['kind'] === 'table') ? $unit['index'] : 'objects') . '.sql', ($unit['kind'] === 'table') ? $unit['table'] : '', $state['tables']);
+            } catch (\Throwable $e) {
+                return $fail($e->getMessage());
+            }
+        } elseif ($unit['kind'] === 'files') {
+            $zip = new ZipArchive();
+
+            if ($zip->open($work . '/software.zip', ZipArchive::CREATE) !== true) {
+                return $fail(lang(array('string' => 'The archive {var:1} could not be written.', 'vars' => array('software.zip'))));
+            }
+
+            for ($i = $unit['from']; $i < $unit['to']; $i++) {
+                // Checked at the start too; a file that turned unreadable
+                // since would be left out of a rollback without a word.
+                if (!is_readable($root . '/' . $state['sources'][$i]) || !$zip->addFile($root . '/' . $state['sources'][$i], $state['sources'][$i])) {
+                    @$zip->close();
+                    return $fail(lang(array('string' => 'These files cannot be read by the web server, so they cannot be backed up: {var:1}', 'vars' => array($state['sources'][$i]))));
+                }
+            }
+
+            // A failed close() also raises a warning; the return value is what counts.
+            if (!@$zip->close()) {
+                return $fail(lang(array('string' => 'The archive {var:1} could not be written.', 'vars' => array('software.zip'))));
+            }
+        } else {
+            $packed = pg_update_backup_pack($work, $state);
+
+            if ($packed !== '') {
+                return $fail($packed);
+            }
+        }
+
+        $state = pg_update_backup_state_advance($state, $unit);
+
+        if (@file_put_contents($work . '/state.json', json_encode($state), LOCK_EX) === false) {
+            return $fail(lang(array('string' => '{var:1} could not be written to disk.', 'vars' => array('state.json'))));
+        }
+    }
+
+    pg_backup_delete_tree($work);
+
+    $directory = pg_backup_directory();
+    $records = pg_update_backup_records();
+
+    $records[$state['name']] = array(
+        'sha256'  => (string) hash_file('sha256', $directory . '/' . $state['name']),
+        'version' => $state['version'],
+        'created' => $state['created'],
+        'files'   => count($state['sources']),
+        'added'   => count($state['added']),
+        'package' => $state['package_hash'],
+        'replaced' => 0,
+    );
+
+    // Without its record the archive can still be restored as a database
+    // backup, but never rolled back to; an update that cannot be undone is
+    // not what the operator asked for.
+    if (!pg_update_backup_records_write($records)) {
+        @unlink($directory . '/' . $state['name']);
+        $result['error'] = lang(array('string' => '{var:1} could not be written to disk.', 'vars' => array('data/update_backups.json')));
+        return $result;
+    }
+
+    foreach (pg_update_backup_prune(3, $state['name']) as $old) {
+        log_activity(lang(array('string' => 'Old backup taken before an update {var:1} was deleted.', 'vars' => array($old))), 'SYSTEM');
+    }
+
+    $result['ok'] = true;
+    $result['done'] = true;
+    $result['name'] = $state['name'];
+    $result['size'] = (float) @filesize($directory . '/' . $state['name']);
+    $result['files'] = count($state['sources']);
+    $result['added'] = count($state['added']);
+
+    return $result;
+}
+
+/**
+ * The first call of a backup: clears what earlier calls left, reuses the
+ * archive of a retry, or lists what to save and writes the starting state.
+ *
+ * @param string $package
+ * @return array array('ok' => bool, 'error' => string, 'run' => string[,
+ *               'reused' => true, 'name', 'size', 'files', 'added'])
+ */
+function pg_update_backup_begin($package)
+{
+    $result = array('ok' => false, 'error' => '', 'run' => '');
+
+    // A working folder is left behind only by a request the server stopped:
+    // nothing ever goes on from one started before this try.
+    foreach (pg_update_backup_work_folders() as $path) {
+        pg_backup_delete_tree($path);
     }
 
     $listed = pg_update_package_entries($package);
@@ -4395,13 +4898,16 @@ function pg_update_backup_create($package)
     $recorded_name = pg_update_backup_reusable($recorded_all, (string) VERSION, $package_hash, $now);
 
     if ($recorded_name !== '') {
-        $result['ok'] = true;
-        $result['reused'] = true;
-        $result['name'] = $recorded_name;
-        $result['size'] = (float) @filesize(pg_backup_directory() . '/' . $recorded_name);
-        $result['files'] = $recorded_all[$recorded_name]['files'];
-        $result['added'] = $recorded_all[$recorded_name]['added'];
-        return $result;
+        return array(
+            'ok'     => true,
+            'error'  => '',
+            'run'    => '',
+            'reused' => true,
+            'name'   => $recorded_name,
+            'size'   => (float) @filesize(pg_backup_directory() . '/' . $recorded_name),
+            'files'  => $recorded_all[$recorded_name]['files'],
+            'added'  => $recorded_all[$recorded_name]['added'],
+        );
     }
 
     $root = dirname(PG_FUNCTIONS_DIR);
@@ -4417,14 +4923,14 @@ function pg_update_backup_create($package)
             if (!is_readable($path)) {
                 $unreadable[] = $entry;
             }
-            $sources[] = array('path' => $path, 'local' => $entry);
+            $sources[] = $entry;
         } elseif (!file_exists($path)) {
             $added[] = $entry;
         }
     }
 
-    // The archive writer skips a file it cannot read, which would leave that
-    // file out of a rollback without a word.
+    // The archive writer would skip a file it cannot read, which would leave
+    // that file out of a rollback without a word.
     if ($unreadable) {
         $result['error'] = lang(array(
             'string' => 'These files cannot be read by the web server, so they cannot be backed up: {var:1}',
@@ -4433,39 +4939,64 @@ function pg_update_backup_create($package)
         return $result;
     }
 
-    $name = pg_update_backup_name(VERSION, $now);
-    $work = PG_FUNCTIONS_DIR . '/data/temp/update_backup_' . date('YmdHis', $now) . '_' . substr(md5(uniqid('', true)), 0, 8);
+    // The tables in the order one dump of the whole database writes them,
+    // without the ones it leaves out.
+    $tables = array();
 
-    if (!@mkdir($work, 0755, true)) {
+    foreach (db_items("SHOW FULL TABLES WHERE Table_type = 'BASE TABLE'") as $row) {
+        $table = (string) reset($row);
+
+        if (!in_array($table, pg_backup_skipped_tables(), true)) {
+            $tables[] = $table;
+        }
+    }
+
+    $run = date('YmdHis', $now) . '_' . substr(md5(uniqid('', true)), 0, 8);
+    $work = PG_FUNCTIONS_DIR . '/data/temp/update_backup_' . $run;
+
+    if (!@mkdir($work . '/sql', 0755, true)) {
         $result['error'] = lang(array('string' => 'The folder {var:1} could not be created.', 'vars' => array('data/temp/' . basename($work))));
         return $result;
     }
 
-    $fail = function ($error) use (&$result, $work) {
+    $state = pg_update_backup_state_start((string) VERSION, $now, basename((string) $package), $package_hash, $tables, $sources, $added);
+
+    if (@file_put_contents($work . '/state.json', json_encode($state), LOCK_EX) === false) {
         pg_backup_delete_tree($work);
-        $result['error'] = (string) $error;
+        $result['error'] = lang(array('string' => '{var:1} could not be written to disk.', 'vars' => array('state.json')));
         return $result;
-    };
-
-    try {
-        pg_backup_dump_database($work . '/sql.sql');
-    } catch (\Throwable $e) {
-        return $fail($e->getMessage());
     }
 
-    if (!pg_backup_zip_create($work . '/software.zip', $sources)) {
-        return $fail(lang(array('string' => 'The archive {var:1} could not be written.', 'vars' => array('software.zip'))));
+    $result['ok'] = true;
+    $result['run'] = $run;
+
+    return $result;
+}
+
+/**
+ * The last unit of a backup: sql.sql from its parts, manifest.json, the
+ * archive of the three, moved into the backup folder.
+ *
+ * @param string $work
+ * @param array  $state
+ * @return string '' when done, else the error
+ */
+function pg_update_backup_pack($work, array $state)
+{
+    if (!pg_update_backup_join_dump($work, count($state['tables']))) {
+        return lang(array('string' => '{var:1} could not be written to disk.', 'vars' => array('sql.sql')));
     }
 
-    $manifest = pg_update_backup_manifest((string) VERSION, $now, basename((string) $package), count($sources), $added, pg_update_build_read());
+    $manifest = pg_update_backup_manifest($state['version'], $state['created'], $state['package'], count($state['sources']), $state['added'], pg_update_build_read());
 
     if (@file_put_contents($work . '/manifest.json', json_encode($manifest, JSON_PRETTY_PRINT)) === false) {
-        return $fail(lang(array('string' => '{var:1} could not be written to disk.', 'vars' => array('manifest.json'))));
+        return lang(array('string' => '{var:1} could not be written to disk.', 'vars' => array('manifest.json')));
     }
 
+    $name = $state['name'];
     $archive = $work . '/' . $name;
 
-    $packed = pg_backup_zip_create($archive, array(
+    $packed = is_file($work . '/software.zip') && pg_backup_zip_create($archive, array(
         array('path' => $work . '/sql.sql', 'local' => 'sql.sql'),
         array('path' => $work . '/software.zip', 'local' => 'software.zip'),
         array('path' => $work . '/manifest.json', 'local' => 'manifest.json'),
@@ -4478,43 +5009,10 @@ function pg_update_backup_create($package)
     }
 
     if (!$packed || !@rename($archive, $directory . '/' . $name)) {
-        return $fail(lang(array('string' => 'The archive {var:1} could not be written.', 'vars' => array($name))));
+        return lang(array('string' => 'The archive {var:1} could not be written.', 'vars' => array($name)));
     }
 
-    pg_backup_delete_tree($work);
-
-    $records = pg_update_backup_records();
-
-    $records[$name] = array(
-        'sha256'  => (string) hash_file('sha256', $directory . '/' . $name),
-        'version' => (string) VERSION,
-        'created' => $now,
-        'files'   => count($sources),
-        'added'   => count($added),
-        'package' => $package_hash,
-        'replaced' => 0,
-    );
-
-    // Without its record the archive can still be restored as a database
-    // backup, but never rolled back to; an update that cannot be undone is
-    // not what the operator asked for.
-    if (!pg_update_backup_records_write($records)) {
-        @unlink($directory . '/' . $name);
-        $result['error'] = lang(array('string' => '{var:1} could not be written to disk.', 'vars' => array('data/update_backups.json')));
-        return $result;
-    }
-
-    foreach (pg_update_backup_prune(3, $name) as $old) {
-        log_activity(lang(array('string' => 'Old backup taken before an update {var:1} was deleted.', 'vars' => array($old))), 'SYSTEM');
-    }
-
-    $result['ok'] = true;
-    $result['name'] = $name;
-    $result['size'] = (float) @filesize($directory . '/' . $name);
-    $result['files'] = count($sources);
-    $result['added'] = count($added);
-
-    return $result;
+    return '';
 }
 
 /**

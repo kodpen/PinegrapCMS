@@ -174,7 +174,9 @@ if($software_update_available == 0){
     $result = mysqli_query(db::$con, $query) or output_error(lang('Query failed.'));
 
 	$liveform = new liveform('settings');
-	$liveform->add_notice(lang('There is no update available.'));
+	// The installed version with its beta build, so one look tells which
+	// build a site runs, or that it has no build record.
+	$liveform->add_notice(lang(array('string' => 'There is no update available. Installed version: {var:1}', 'vars' => array(h($old_version)))));
 	header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/' . pg_settings_return_url('maintenance', 'pgset-channel'));
 	exit();
 }
@@ -205,77 +207,34 @@ pg_page_shell([
 <script>
     $(function(){
         var update_button = $("#update");
-        var progress = $(".progress .progress-bar");
-        var log_box = $(".logbox");
 
         // The four steps of the update; each starts when the one before it
         // answered with success. The backup step writes the files about to be
-        // replaced and the database to a pre-update archive first.
-        var steps = [
-            { step: "check", width: 40 },
-            { step: "download", width: 60 },
-            { step: "backup", width: 80 },
-            { step: "replace", width: 100 }
-        ];
-
-        function set_width(width) {
-            progress.css("width", width + "%").attr("aria-valuenow", width);
-        }
-
-        function fail(message) {
-            progress.addClass("bg-danger").removeClass("progress-bar-animated");
-            set_width(100);
-            log_box.text(message || "' . escape_javascript(lang('An error occurred.')) . '");
-            update_button.prop("disabled", false);
-        }
-
-        function run(index) {
-            $.ajax({
-                contentType: "application/json",
-                url: "api.php",
-                type: "POST",
-                data: JSON.stringify({
-                    action: "software_update",
-                    token: software_token,
-                    step: steps[index].step
-                }),
-                success: function(response) {
-                    if (!response || (response.status != "success")) {
-                        fail(response ? response.message : "");
-                        return;
-                    }
-                    set_width(steps[index].width);
-                    log_box.text(response.message);
-                    if (index + 1 < steps.length) {
-                        run(index + 1);
-                    } else {
-                        // The replace step wrote the Site Log line; the code is
-                        // ahead of the database now, so the upgrade comes next.
-                        window.setTimeout(function(){
-                            window.location.replace("' . escape_javascript($software_upgrade_url) . '");
-                        }, 3000);
-                    }
-                },
-                error: function() {
-                    fail(steps[index].step == "backup"
-                        ? "' . escape_javascript(lang('The backup before the update could not be written. Nothing was changed.')) . '"
-                        : "' . escape_javascript(lang('An error occurred.')) . '");
-                }
-            });
-        }
-
+        // replaced and the database to a pre-update archive first, a part
+        // per call.
         update_button.click(function(){
             if (update_button.prop("disabled")) {
                 return;
             }
-            update_button.prop("disabled", true);
-            progress.addClass("progress-bar-animated").removeClass("bg-danger");
-            set_width(20);
-            log_box.text("' . escape_javascript(lang('Starting')) . '...");
-            run(0);
+            window.pgUpdateRunSteps({
+                steps: [
+                    { step: "check", width: 40 },
+                    { step: "download", width: 60 },
+                    { step: "backup", width: 80 },
+                    { step: "replace", width: 100 }
+                ],
+                repair: false,
+                button: update_button,
+                progress: $(".progress .progress-bar"),
+                log: $(".logbox"),
+                done_url: "' . escape_javascript($software_upgrade_url) . '",
+                done_delay: 3000,
+                backup_failed: "' . escape_javascript(lang('The backup before the update could not be written. Nothing was changed.')) . '"
+            });
         });
     });
 </script>
+' . pg_update_steps_script() . '
 ' . pg_update_permissions_script() . '
     <div class="row">
       <div class="col-12">

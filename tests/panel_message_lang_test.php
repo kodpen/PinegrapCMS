@@ -34,10 +34,11 @@ function test_panel_message_lang_software_update_steps()
 	$source = panel_message_lang_source('includes/fn/update.php');
 	pg_assert_true(!preg_match("/\\\$failure\\['message'\\] = (?!lang\\()/", $source), 'update.php: an extraction failure message outside lang()');
 
-	// A step's message may carry server file names: every step prints it as text.
-	$source = panel_message_lang_source('software_update.php');
-	pg_assert_same(1, substr_count($source, 'log_box.text(response.message);'), 'software_update.php: the step messages printed as text');
-	pg_assert_true(strpos($source, '.html(response.message') === false, 'software_update.php: no step message printed as HTML');
+	// A step's message may carry server file names: every step prints it as
+	// text (the runner both screens share, pg_update_steps_script()).
+	$source = pg_update_steps_script();
+	pg_assert_same(1, substr_count($source, 'options.log.text(response.message);'), 'the step messages printed as text');
+	pg_assert_true(strpos($source, '.html(') === false, 'no step message printed as HTML');
 }
 
 function test_panel_message_lang_barcode_and_backups()

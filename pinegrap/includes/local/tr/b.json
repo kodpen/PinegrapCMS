@@ -123,6 +123,8 @@
     "Background layers, {var}": "Arka plan katmanları, {var}",
     "Background, Borders and Spacing": "Arka Plan, Kenarlıklar ve Boşluklar",
     "Backing up": "Yedekleniyor",
+    "Backing up the database: {var:1} of {var:2} tables...": "Veritabanı yedekleniyor: {var:1} / {var:2} tablo...",
+    "Backing up the files: {var:1} of {var:2}...": "Dosyalar yedekleniyor: {var:1} / {var:2}...",
     "Backorder": "Ön Sipariş",
     "Backstage Tour": "Kulis Turu",
     "Backstage: a night with the stage crew": "Kulis: sahne ekibiyle bir gece",

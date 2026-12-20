@@ -25,14 +25,16 @@ function update_screen_names_source($path)
 function test_update_screen_steps_each_have_an_error_path()
 {
 	$source = update_screen_names_source('software_update.php');
+	$runner = pg_update_steps_script();
 
-	pg_assert_contains('function fail(message)', $source, 'update fail()');
-	pg_assert_contains('function run(index)', $source, 'update run()');
+	pg_assert_contains('window.pgUpdateRunSteps({', $source, 'update runs the shared steps');
+	pg_assert_contains('function fail(message)', $runner, 'runner fail()');
+	pg_assert_contains('function run(index, run_id)', $runner, 'runner run()');
 	foreach (array('check', 'download', 'backup', 'replace') as $step) {
 		pg_assert_contains('{ step: "' . $step . '"', $source, 'update step ' . $step);
 	}
-	pg_assert_same(1, substr_count($source, 'action: "software_update"'), 'one request for every step');
-	pg_assert_same(1, substr_count($source, 'error: function()'), 'the one request has an error path');
+	pg_assert_same(1, substr_count($runner, 'action: "software_update"'), 'one request for every step');
+	pg_assert_same(1, substr_count($runner, 'error: function(xhr)'), 'the one request has an error path');
 }
 
 function test_update_screen_button_keeps_label_and_icon()
@@ -42,7 +44,7 @@ function test_update_screen_button_keeps_label_and_icon()
 	pg_assert_false(strpos($source, 'update_btn.html(') !== false, 'update button markup not replaced');
 	pg_assert_false(strpos($source, 'update_btn.text(') !== false, 'update button label not replaced');
 	pg_assert_false(strpos($source, 'Retry Update') !== false, 'no Retry Update label');
-	pg_assert_contains('update_button.prop("disabled", false)', $source, 'update button enabled again');
+	pg_assert_contains('options.button.prop("disabled", false)', pg_update_steps_script(), 'update button enabled again');
 
 	$repair = update_screen_names_source('software_repair.php');
 	pg_assert_false(strpos($repair, "lang('Repairing')") !== false, 'repair label kept while it works');
@@ -65,8 +67,10 @@ function test_update_screen_step_text_below_the_bar()
 			(bool) preg_match('/<div class="logbox[^"]*" role="status"><\/div>/', $source),
 			$path . ' log line is a status'
 		);
-		pg_assert_contains('.attr("aria-valuenow", ', $source, $path . ' aria-valuenow follows the width');
+		pg_assert_contains('pg_update_steps_script()', $source, $path . ' loads the shared runner');
 	}
+
+	pg_assert_contains('.attr("aria-valuenow", ', pg_update_steps_script(), 'aria-valuenow follows the width');
 
 	$backend = update_screen_names_source('assets/js/backend.src.js');
 	pg_assert_contains('Progress.attr("style", "width: " + percent + "%").attr("aria-valuenow", percent)', $backend, 'backup bar value');
