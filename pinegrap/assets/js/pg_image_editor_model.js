@@ -16380,7 +16380,8 @@
     var START_HEX = /^#[0-9a-f]{6}$/;
     var START_FILLS = ['solid', 'soft', 'none', 'gradient', 'glass'];
     var START_SITE = [1, 2, 3];
-    var START_TEXT_LOOKS = ['blend', 'shadow', 'grad', 'hollow', 'arc', 'echo', 'splice'];
+    var START_TEXT_LOOKS = ['blend', 'shadow', 'grad', 'hollow', 'arc', 'echo', 'splice', 'anim'];
+    var START_GRID = /^[a-z0-9-]{1,40}$/;
 
     function startNumber(n, lo, hi) {
         return (typeof n === 'number') && isFinite(n) && (n >= lo) && (n <= hi);
@@ -16524,6 +16525,24 @@
 
                 l.splice = v.color ? v : { dx: v.dx, dy: v.dy };
             }
+
+            // A highlight over the whole text (a curved text has none): its
+            // kind and colour, the range set once the words are known.
+            if (d.mark !== undefined) {
+                if (!d.mark || (TEXT_MARK_KINDS.indexOf(d.mark.kind) < 0) || ((d.mark.color !== undefined) && !startColor(d.mark.color)) || (l.arc !== undefined)) {
+                    return false;
+                }
+
+                l.mark = { kind: d.mark.kind, color: (d.mark.color !== undefined) ? d.mark.color.toLowerCase() : TEXT_MARK_COLORS[d.mark.kind] };
+            }
+
+            if (d.anim !== undefined) {
+                if (!(v = startMotion(d.anim))) {
+                    return false;
+                }
+
+                l.anim = v;
+            }
         } else if (d.filter !== undefined) {
             if ((d.filter !== 'duotone') || !Array.isArray(d.duo) || (d.duo.length !== 2) || !startColor(d.duo[0]) || !startColor(d.duo[1])) {
                 return false;
@@ -16534,6 +16553,31 @@
         }
 
         return true;
+    }
+
+    // A design text's entrance: { in: { kind, unit, gap, ms, delay, ease,
+    // dir } } with a kind that can play by units (Fade, Slide, Rise, Pop),
+    // by word or by letter; what it leaves out is the panel's own start.
+    // null for anything else (the design is refused).
+    function startMotion(a) {
+        var p = a && (typeof a === 'object') && a['in'], m;
+
+        if (!p || (typeof p !== 'object') || (Object.keys(a).length !== 1) || (MOTION_UNIT_KINDS.indexOf(p.kind) < 0) || (MOTION_UNITS.indexOf(p.unit) < 1)
+            || ((p.gap !== undefined) && !startNumber(p.gap, 0, MOTION_GAP_MAX)) || ((p.ms !== undefined) && !startNumber(p.ms, 100, 10000))
+            || ((p.delay !== undefined) && !startNumber(p.delay, 0, MOTION_MAX)) || ((p.ease !== undefined) && (MOTION_EASES.indexOf(p.ease) < 0))
+            || ((p.dir !== undefined) && (MOTION_DIRS.indexOf(p.dir) < 0))) {
+            return null;
+        }
+
+        m = newMotion('in', p.kind);
+        m.unit = p.unit;
+        ['gap', 'ms', 'delay', 'ease', 'dir'].forEach(function (k) {
+            if (p[k] !== undefined) {
+                m[k] = p[k];
+            }
+        });
+
+        return { 'in': m };
     }
 
     // A shape's colour on the board: the site's colour at its place (site,
@@ -16583,6 +16627,38 @@
         if (d.type === 'slot') {
             box.type = 'slot';
             box.radius = startNumber(d.radius, 0, Math.min(d.w, d.h) / 2) ? d.radius : 0;
+
+            return startLooks(d, box) ? box : null;
+        }
+
+        // An empty device frame of a kind, its tone dark, light or a colour.
+        if (d.type === 'device') {
+            if ((DEVICE_KINDS.indexOf(d.kind) < 0) || ((d.tone !== undefined) && (d.tone !== 'dark') && (d.tone !== 'light') && !startColor(d.tone))) {
+                return null;
+            }
+
+            box.type = 'device';
+            box.kind = d.kind;
+
+            if (d.tone !== undefined) {
+                box.tone = d.tone.toLowerCase();
+            }
+
+            return startLooks(d, box) ? box : null;
+        }
+
+        // A layout grid's empty frames in the box, upright: the grid's id and
+        // its cells (as the layouts file has them), gap, corners and margin.
+        if (d.type === 'layout') {
+            if ((typeof d.grid !== 'string') || !START_GRID.test(d.grid) || (box.rot !== 0) || !Array.isArray(d.cells)
+                || (d.cells.length < LAYOUT_CELLS[0]) || (d.cells.length > LAYOUT_CELLS[1]) || !d.cells.every(layoutCellOk)) {
+                return null;
+            }
+
+            box.type = 'layout';
+            box.grid = d.grid;
+            box.cells = d.cells.map(function (c) { return c.slice(); });
+            Object.assign(box, layoutValues(d));
 
             return startLooks(d, box) ? box : null;
         }
@@ -16686,7 +16762,49 @@
         l.text = String(words || '');
         l.rot = 0;
 
+        // The highlight covers the words in the panel's language.
+        if (d.mark && l.text) {
+            l.marks = [{ from: 0, to: Array.from(l.text).length, kind: d.mark.kind, color: d.mark.color }];
+        }
+
         return l;
+    }
+
+    // A design's device as an empty device frame layer in its box (as the
+    // Devices chip adds one), named, with its blend and shadow.
+    function startDeviceLayer(d, name) {
+        var def = DEVICES.filter(function (x) { return x.id === d.kind; })[0], l;
+
+        if (!def) {
+            return null;
+        }
+
+        l = { type: 'frame', shape: def.id, d: devicePath(def.id, { x: 0, y: 0, w: def.w, h: def.h }).clip, vw: def.w, vh: def.h,
+            x: d.x, y: d.y, w: d.w, h: d.h, rot: d.rot || 0, opacity: (d.opacity === undefined) ? 1 : d.opacity, tone: d.tone || def.tone, name: String(name || '') };
+        startLookCopy(d, l);
+
+        return deviceNorm(l);
+    }
+
+    // A design's layout as the laid group gid of empty frames in its box
+    // (as the Layouts chip lays one), each named "<name> n", bottom first;
+    // side is the board's shorter side the thousandths are of.
+    function startLayoutLayers(d, side, gid, name) {
+        return layoutFrames({ id: d.grid, cells: d.cells }, { x: d.x, y: d.y, w: d.w, h: d.h }, d, side, gid).map(function (l, i) {
+            l.name = String(name || '') + ' ' + (i + 1);
+            startLookCopy(d, l);
+
+            return l;
+        });
+    }
+
+    // A frame's looks from its design layer: a blend and a shadow.
+    function startLookCopy(d, l) {
+        ['blend', 'shadow'].forEach(function (k) {
+            if (d[k] !== undefined) {
+                l[k] = clone(d[k]);
+            }
+        });
     }
 
     // The size a text of width w at `size` takes so it is no wider than
@@ -16753,7 +16871,8 @@
 
     var STARTS = { START_PURPOSES: START_PURPOSES, START_MAX: START_MAX, START_PICTURE_SIDE: START_PICTURE_SIDE, startIndex: startIndex, startDesign: startDesign,
         startPurposeList: startPurposeList, startText: startText, startTextFit: startTextFit, startTextPlace: startTextPlace, startSlotLayer: startSlotLayer, startCover: startCover,
-        startPictureType: startPictureType, startPickAfter: startPickAfter, startSiteColor: startSiteColor };
+        startPictureType: startPictureType, startPickAfter: startPickAfter, startSiteColor: startSiteColor, startDeviceLayer: startDeviceLayer,
+        startLayoutLayers: startLayoutLayers };
 
     // -- resize to other sizes (pg_image_editor_resize.js) --
 

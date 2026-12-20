@@ -1,0 +1,15 @@
+{
+ "id": "post-highlight-headline",
+ "width": 1080,
+ "height": 1080,
+ "background": "#fffaf0",
+ "layers": [
+  {"type": "rect", "x": 80, "y": 120, "w": 230, "h": 60, "color": "#212529", "radius": 30},
+  {"type": "text", "text": "startMarkSmall", "font": "g:Space Grotesk", "size": 28, "weight": 700, "color": "#ffffff", "align": "center", "x": 195, "y": 135, "maxW": 200},
+  {"type": "text", "text": "startMarkHead1", "font": "g:DM Serif Display", "size": 120, "weight": 400, "color": "#212529", "align": "left", "x": 80, "y": 300, "maxW": 920, "lineHeight": 1.05},
+  {"type": "text", "text": "startMarkHead2", "font": "g:DM Serif Display", "size": 120, "weight": 400, "color": "#212529", "align": "left", "x": 80, "y": 440, "maxW": 920, "lineHeight": 1.05, "mark": {"kind": "marker", "color": "#ffe066"}},
+  {"type": "text", "text": "startMarkHead3", "font": "g:DM Serif Display", "size": 120, "weight": 400, "color": "#212529", "align": "left", "x": 80, "y": 580, "maxW": 920, "lineHeight": 1.05},
+  {"type": "text", "text": "startMarkLine", "font": "g:Inter", "size": 38, "weight": 500, "color": "#495057", "align": "left", "x": 80, "y": 800, "maxW": 920, "mark": {"kind": "underline", "color": "#ff8787"}},
+  {"type": "ellipse", "x": 900, "y": 900, "w": 100, "h": 100, "color": "#ffe066", "site": 1}
+ ]
+}

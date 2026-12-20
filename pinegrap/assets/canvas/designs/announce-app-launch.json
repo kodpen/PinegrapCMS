@@ -1,0 +1,18 @@
+{
+ "id": "announce-app-launch",
+ "width": 1080,
+ "height": 1350,
+ "background": "#1c2541",
+ "grad": {"kind": "linear", "angle": 135, "stops": [{"at": 0, "color": "#1c2541"}, {"at": 1, "color": "#3a506b"}]},
+ "layers": [
+  {"type": "ellipse", "x": 520, "y": 180, "w": 620, "h": 620, "color": "#5bc0be", "opacity": 0.35, "site": 1},
+  {"type": "device", "kind": "phone", "x": 600, "y": 250, "w": 420, "h": 857, "tone": "dark", "shadow": {"color": "rgba(0,0,0,0.45)", "blur": 60, "dx": 0, "dy": 30}},
+  {"type": "text", "text": "startLaunchSmall", "font": "g:Space Grotesk", "size": 34, "weight": 700, "color": "#5bc0be", "align": "left", "x": 80, "y": 300, "maxW": 480, "spacing": 0.15},
+  {"type": "text", "text": "startLaunchHead1", "font": "g:Archivo Black", "size": 96, "weight": 400, "color": "#ffffff", "align": "left", "x": 80, "y": 370, "maxW": 480, "lineHeight": 1},
+  {"type": "text", "text": "startLaunchHead2", "font": "g:Archivo Black", "size": 96, "weight": 400, "color": "#ffffff", "align": "left", "x": 80, "y": 475, "maxW": 480, "lineHeight": 1},
+  {"type": "text", "text": "startLaunchLine", "font": "g:Inter", "size": 36, "weight": 400, "color": "#d6e2ee", "align": "left", "x": 80, "y": 640, "maxW": 480},
+  {"type": "rect", "x": 80, "y": 760, "w": 380, "h": 96, "color": "#5bc0be", "radius": 48},
+  {"type": "text", "text": "startLaunchButton", "font": "g:Space Grotesk", "size": 36, "weight": 700, "color": "#1c2541", "align": "center", "x": 270, "y": 786, "maxW": 340},
+  {"type": "text", "text": "startLaunchNote", "font": "g:Inter", "size": 30, "weight": 500, "color": "#ffffff", "align": "left", "x": 80, "y": 1200, "maxW": 920}
+ ]
+}

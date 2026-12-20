@@ -1,0 +1,14 @@
+{
+ "id": "post-mood-board",
+ "width": 1080,
+ "height": 1080,
+ "background": "#f3ece1",
+ "texture": {"kind": "paper", "amount": 45, "size": 2, "seed": 4},
+ "layers": [
+  {"type": "layout", "grid": "collage-mosaic", "cells": [[0, 0, 0.4, 0.4], [0.4, 0, 0.6, 0.25], [0.4, 0.25, 0.3, 0.35], [0.7, 0.25, 0.3, 0.35], [0, 0.4, 0.4, 0.6], [0.4, 0.6, 0.6, 0.4]], "x": 0, "y": 0, "w": 1080, "h": 860, "gap": 14, "radius": 10, "margin": 40},
+  {"type": "rect", "x": 40, "y": 900, "w": 16, "h": 140, "color": "#b5651d", "site": 1},
+  {"type": "text", "text": "startMoodSmall", "font": "g:Space Grotesk", "size": 28, "weight": 700, "color": "#7a5c3e", "align": "left", "x": 84, "y": 900, "maxW": 600, "spacing": 0.2},
+  {"type": "text", "text": "startMoodHead", "font": "g:Fraunces", "size": 64, "weight": 700, "color": "#3d2b1f", "align": "left", "x": 84, "y": 938, "maxW": 600, "lineHeight": 1},
+  {"type": "text", "text": "startMoodLine", "font": "g:Inter", "size": 26, "weight": 400, "color": "#5c4636", "align": "right", "x": 1040, "y": 1000, "maxW": 360}
+ ]
+}

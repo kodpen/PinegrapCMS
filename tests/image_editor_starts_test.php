@@ -149,7 +149,7 @@ function test_image_editor_starts_layers()
 	pg_assert_same(array('sx' => 25, 'sy' => 0, 'sw' => 50, 'sh' => 100, 'w' => 50, 'h' => 100), $r['cover'][2], 'never more pixels than the picture has');
 }
 
-// The shipped designs: thirty-seven, each in the index, passing the check with
+// The shipped designs: forty-four, each in the index, passing the check with
 // its fonts in the catalogue, every text and name a label, the size a preset
 // of the dialog; every purpose has three or more, in sizes that fit it, and
 // every size is used.
@@ -168,8 +168,8 @@ function test_image_editor_starts_shipped()
 	}
 
 	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
-	pg_assert_same(37, $r['raw'], 'thirty-seven designs in the index');
-	pg_assert_same(37, count($r['list']), 'every entry passes the check');
+	pg_assert_same(44, $r['raw'], 'forty-four designs in the index');
+	pg_assert_same(44, count($r['list']), 'every entry passes the check');
 
 	$strings = pg_image_editor_strings_starts();
 	$presets = array();
@@ -433,7 +433,7 @@ function test_image_editor_starts_slot_keeps_motion()
 // The look fields a design's layer may carry, in the order they are read.
 function image_editor_starts_look_keys()
 {
-	return array('fill', 'grad', 'glass', 'texture', 'blend', 'shadow', 'hollow', 'arc', 'echo', 'splice', 'filter', 'duo');
+	return array('fill', 'grad', 'glass', 'texture', 'blend', 'shadow', 'hollow', 'arc', 'echo', 'splice', 'filter', 'duo', 'marks', 'anim', 'shape', 'tone', 'layout', 'grp');
 }
 
 // A layer's look fields as set, in that order.
@@ -594,3 +594,106 @@ function test_image_editor_starts_modern_designs()
 	pg_assert_same(array('blobs', 'grain'), array($r['story-blobs']['grad'], $r['story-blobs']['texture']), 'the story: grainy colour blobs');
 	pg_assert_true($has('story-blobs', '/^text,.*,1,0,0,,0$/'), 'the story: an echoed title');
 }
+
+// The layout, device, text and motion looks a design may carry: a device
+// frame of a kind and tone, a layout grid's cells and values, a highlight
+// over the whole text, an entrance by word or letter; one not usable
+// refuses the design.
+function test_image_editor_starts_more_looks()
+{
+	$r = image_editor_starts_node(
+		'var e = { id: "x", purpose: "post", label: "startX" };'
+		. 'var text = function (o) { return Object.assign({ type: "text", text: "startHead", font: "g:Montserrat", size: 60, color: "#ffffff", x: 100, y: 100 }, o || {}); };'
+		. 'var dev = function (o) { return Object.assign({ type: "device", kind: "phone", x: 10, y: 10, w: 200, h: 408 }, o || {}); };'
+		. 'var cells = [[0, 0, 0.5, 1], [0.5, 0, 0.5, 1]];'
+		. 'var lay = function (o) { return Object.assign({ type: "layout", grid: "collage-strips", cells: cells, x: 0, y: 0, w: 1000, h: 800 }, o || {}); };'
+		. 'var f = function (layers) { return { id: "x", width: 1000, height: 800, background: "#000000", layers: layers }; };'
+		. 'var one = function (layer) { var d = M.startDesign(f([layer]), e, known); return d ? d.layers[0] : null; };'
+		. 'var marked = one(text({ mark: { kind: "brush" } })), moving = one(text({ anim: { "in": { kind: "rise", unit: "word", gap: 0.2, delay: 400 } } }));'
+		. 'console.log(JSON.stringify({'
+		. ' device: one(dev({ tone: "#3B5BDB", shadow: { color: "rgba(0,0,0,0.3)", blur: 20, dx: 0, dy: 8 } })), plainDevice: one(dev()),'
+		. ' layout: one(lay({ gap: 500, radius: 10 })), mark: [marked.mark, one(text({ mark: { kind: "underline", color: "#FF0000" } })).mark],'
+		. ' anim: moving.anim, words: M.startText(marked, "Big news").marks, none: M.startText(marked, "").marks || null,'
+		. ' frames: M.startLayoutLayers(one(lay({ shadow: { color: "#000000", blur: 10 } })), 800, "g1", "Your picture").map(function (l) { return [l.type, l.name, l.grp, l.layout.id, l.layout.cell, l.x, l.w, !!l.shadow]; }),'
+		. ' phone: (function (l) { return [l.type, l.shape, l.tone, l.name, l.x, l.w, l.vw, l.vh, !!l.d, M.deviceKind(l)]; })(M.startDeviceLayer(one(dev()), "Phone")),'
+		. ' bad: [one(dev({ kind: "watch" })), one(dev({ tone: "blue" })), one(lay({ grid: "Bad Id" })), one(lay({ cells: [[0, 0, 1, 1]] })), one(lay({ cells: [[0, 0, 0.5, 1], [0.6, 0, 0.5, 1]] })),'
+		. '  one(lay({ rot: 10 })), one(text({ mark: { kind: "neon" } })), one(text({ mark: { kind: "marker", color: "yellow" } })), one(text({ mark: { kind: "marker" }, arc: 90 })),'
+		. '  one(text({ anim: { "in": { kind: "spin", unit: "word" } } })), one(text({ anim: { "in": { kind: "rise", unit: "whole" } } })), one(text({ anim: { "in": { kind: "rise", unit: "word", gap: 3 } } })),'
+		. '  one(text({ anim: { "in": { kind: "rise", unit: "word" }, loop: { kind: "pulse" } } })), one(text({ anim: { "in": { kind: "rise", unit: "word", ease: "jump" } } }))] }));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_same(array('device', 'phone', '#3b5bdb', array('color' => 'rgba(0,0,0,0.3)', 'blur' => 20, 'dx' => 0, 'dy' => 8)), array($r['device']['type'], $r['device']['kind'], $r['device']['tone'], $r['device']['shadow']), 'a device, its tone and shadow');
+	pg_assert_false(isset($r['plainDevice']['tone']), 'a device without a tone takes its own on opening');
+	pg_assert_same(array('layout', 'collage-strips', array(array(0, 0, 0.5, 1), array(0.5, 0, 0.5, 1)), 100, 10, 40), array($r['layout']['type'], $r['layout']['grid'], $r['layout']['cells'], $r['layout']['gap'], $r['layout']['radius'], $r['layout']['margin']), 'a layout\'s grid, cells and values held to their ranges');
+	pg_assert_same(array(array('kind' => 'brush', 'color' => '#ff8fab'), array('kind' => 'underline', 'color' => '#ff0000')), $r['mark'], 'a highlight, its kind\'s colour when it names none');
+	pg_assert_same(array('kind' => 'rise', 'ms' => 800, 'delay' => 400, 'ease' => 'out', 'dir' => 'up', 'unit' => 'word', 'gap' => 0.2), $r['anim']['in'], 'an entrance by word on the panel\'s start');
+	pg_assert_same(array(array('from' => 0, 'to' => 8, 'kind' => 'brush', 'color' => '#ff8fab')), $r['words'], 'the highlight covers the words');
+	pg_assert_same(null, $r['none'], 'no highlight on no words');
+	pg_assert_same(array(array('frame', 'Your picture 1', array('g1'), 'collage-strips', array(0, 0, 0.5, 1), 32, 461.6, true), array('frame', 'Your picture 2', array('g1'), 'collage-strips', array(0.5, 0, 0.5, 1), 506.4, 461.6, true)), $r['frames'], 'the layout as a laid group of named frames with the shadow');
+	pg_assert_same(array('frame', 'phone', 'dark', 'Phone', 10, 200, 100, 204, true, 'phone'), $r['phone'], 'the device as an empty device frame');
+
+	foreach ($r['bad'] as $i => $bad) {
+		pg_assert_same(null, $bad, 'bad look ' . $i . ' refuses the design');
+	}
+}
+
+// The seven designs drawn with layout, device, text and motion looks each
+// use the look they are named for; opened, the device is a device frame,
+// the collage a laid group of a shipped grid, the highlight covers the
+// words, the title appears word by word.
+function test_image_editor_starts_more_designs()
+{
+	if (!function_exists('exec')) {
+		return;
+	}
+
+	$js = PG_FUNCTIONS_DIR . '/assets/js/';
+	$head = 'global.document = { activeElement: null, addEventListener: function () {} }; global.navigator = { platform: "Linux" };' . "\n"
+		. 'window.PgImageEditorModel = M;' . "\n";
+
+	foreach (array('', '_layers', '_sticker', '_artboard', '_svg', '_starts') as $part) {
+		$head .= 'require(' . json_encode($js . 'pg_image_editor' . $part . '.js') . ');' . "\n";
+	}
+
+	$r = image_editor_starts_node($head
+		. 'var X = window.PgImageEditor.parts, Editor = X.Editor;' . "\n"
+		. 'X.t = function (k) { return "[" + k + "]"; };' . "\n"
+		. 'var e = Object.create(Editor.prototype); e.opts = {}; e.tools = { list: ["select", "image"] };' . "\n"
+		. 'Editor.inits.forEach(function (fn) { try { fn.call(e); } catch (err) {} });' . "\n"
+		. 'e.textLayout = function (l) { return { w: l.text.length * l.size * 0.5, h: l.size * 1.2 }; };' . "\n"
+		. 'var grids = M.layoutGrids(JSON.parse(fs.readFileSync(' . json_encode(PG_FUNCTIONS_DIR . '/assets/canvas/layouts.json') . ', "utf8")));' . "\n"
+		. 'var open = function (id) { var entry = M.startIndex(I).filter(function (x) { return x.id === id; })[0]; return e.startDocument(M.startDesign(D(id), entry, known)); };' . "\n"
+		. 'var launch = open("announce-app-launch"), mood = open("post-mood-board"), mark = open("post-highlight-headline"), echo = open("banner-echo-cover"),'
+		. ' tag = open("sale-price-tag"), paper = open("invite-paper"), words = open("story-word-by-word");' . "\n"
+		. 'var frames = mood.layers.filter(function (l) { return l.type === "frame"; }), grid = grids.filter(function (g) { return g.id === frames[0].layout.id; })[0];' . "\n"
+		. 'var phone = launch.layers.filter(function (l) { return l.type === "frame"; })[0], marked = mark.layers.filter(function (l) { return l.marks; });' . "\n"
+		. 'var moving = words.layers.filter(function (l) { return M.motionSplit(l) === "word"; });' . "\n"
+		. 'console.log(JSON.stringify({ phone: [M.deviceKind(phone), phone.tone, !!phone.shadow, phone.name],'
+		. ' mood: [frames.length, frames.every(function (l) { return l.grp && l.grp[0] === frames[0].grp[0] && l.layout.g === l.grp[0]; }), grid ? grid.kind : "", grid ? JSON.stringify(grid.cells) === JSON.stringify(frames.map(function (l) { return l.layout.cell; })) : false, mood.artboard.texture.kind],'
+		. ' layoutOf: M.layoutOf(mood.layers, frames[0].grp[0]),'
+		. ' marks: marked.map(function (l) { return [l.marks.length, l.marks[0].from, l.marks[0].to === Array.from(l.text).length, l.marks[0].kind]; }),'
+		. ' echo: echo.layers.filter(function (l) { return l.echo; }).length, tag: tag.layers.filter(function (l) { return l.type === "triangle" || (l.type === "rect" && l.shadow); }).length,'
+		. ' paper: [paper.artboard.texture.kind, paper.layers.filter(function (l) { return l.type === "text"; }).length],'
+		. ' words: [moving.length, words.artboard.grad.kind, M.motionSpans(moving[1], 5000).inStart] }));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_same(array('phone', 'dark', true, '[devicePhone]'), $r['phone'], 'the launch: a dark phone with a shadow, named');
+	pg_assert_same(array(6, true, 'collage', true, 'paper'), $r['mood'], 'the mood board: six frames laid as one group of a shipped collage grid on paper');
+	pg_assert_same(array('id' => 'collage-mosaic', 'gap' => 14, 'radius' => 10, 'margin' => 40), $r['layoutOf'], 'the mood board: its layout for Gap, Corners and Margin');
+	pg_assert_same(array(array(1, 0, true, 'marker'), array(1, 0, true, 'underline')), $r['marks'], 'the headline: a marker and an underline over whole lines');
+	pg_assert_same(1, $r['echo'], 'the cover: an echoed title');
+	pg_assert_same(2, $r['tag'], 'the tag: a point and a body with a shadow');
+	pg_assert_same(array('paper', 6), $r['paper'], 'the invitation: on paper texture');
+	pg_assert_same(array(4, 'linear', 400), $r['words'], 'the story: four texts appearing word by word, the title after the small line');
+}
+
