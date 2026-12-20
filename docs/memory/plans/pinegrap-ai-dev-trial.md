@@ -26,7 +26,7 @@ priority: 6
 - #17170 Describe it: no product detail, cart, checkout or account pages, so a made site cannot work alone.
 
 ## Can Pinegrap AI make a whole site from a description?
-- Yes, one run each with no "go on": a shop and a company site, about three minutes and 95,000 to 112,000 tokens each (`designer/site-from-brief.md`). The texts are the weak part: about 45 words a section, and five of thirteen of the brief's facts on no page (#17153). The pages look plain and use none of Free photos, the Artifact Canvas or a slider (#17166), and the pages a site needs to work are missing (#17170).
+- Yes, one run each with no "go on": a shop and a company site, about three minutes and 95,000 to 112,000 tokens each (`designer/site-from-brief.md`). The texts are the weak part: about 45 words a section, and five of thirteen of the brief's facts on no page (#17153). What a complete site needs, and the steps: `plans/site-complete.md`.
 
 ## Which steps?
 - PT1 (M) A smaller step for a question with @ai.
