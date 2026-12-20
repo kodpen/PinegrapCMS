@@ -152,6 +152,15 @@ window.pgFoldTR = function (s) {
         .replace(/\u0131/g, 'i').replace(/\u00f6/g, 'o').replace(/\u00e7/g, 'c');
 };
 
+// The line the panel search box shows when a request fails: the reason the
+// server answered with (an ended session says how to sign in again), else
+// the fallback. An answer that is no object (an HTML page, null) has none.
+window.pgPanelSearchFailText = function (resp, fallback) {
+    var message = (resp && (typeof resp === 'object') && (typeof resp.message === 'string')) ? resp.message : '';
+
+    return (message !== '') ? message : fallback;
+};
+
 // The letter of a panel Ctrl (Cmd) shortcut in lower case, or '' for a key
 // that is none. Windows reports AltGr as Ctrl+Alt, and AltGr types a
 // character on many keyboards (Turkish Q: AltGr+Q is "@", AltGr+E is "€"),
@@ -3356,11 +3365,18 @@ $(document).ready(function () {
 
         // A later page that failed: the same page can be asked again, with
         // the reason above the button that takes the focus back.
-        function loadMoreFailed() {
+        function loadMoreFailed(resp) {
             currentOffset -= 20;
             var $more = loadMoreButton();
-            $results.append($('<p class="srch-more-error fg-danger my-3" role="alert"></p>').text(t('An error occurred.')), $more);
+            $results.append($('<p class="srch-more-error fg-danger my-3" role="alert"></p>').text(window.pgPanelSearchFailText(resp, t('An error occurred.'))), $more);
             $more.trigger('focus');
+        }
+
+        // A first page that failed: the reason in place of the results, and
+        // the text is forgotten so typing it again sends it again.
+        function firstPageFailed(resp) {
+            currentQuery = '';
+            $results.empty().append($('<p class="fg-danger my-3" role="alert"></p>').text(window.pgPanelSearchFailText(resp, t('An error occurred.'))));
         }
 
         function runSearch(query, offset) {
@@ -3401,14 +3417,14 @@ $(document).ready(function () {
 
                     // Only the first page's branch below reads the status.
                     if (offset > 0 && !(resp && resp.status === 'success')) {
-                        loadMoreFailed();
+                        loadMoreFailed(resp);
                         return;
                     }
 
                     if (offset === 0) {
                         $results.empty();
-                        if (resp.status !== 'success') {
-                            $results.append('<p class="fg-danger my-3">' + t('An error occurred.') + '</p>');
+                        if (!resp || resp.status !== 'success') {
+                            firstPageFailed(resp);
                             return;
                         }
                         if (resp.actions) cachedActions = resp.actions;
@@ -3514,15 +3530,13 @@ $(document).ready(function () {
                         }
                     }
                 },
-                error: function () {
+                error: function (xhr) {
                     // An aborted or older request: a newer one owns the list.
                     if (seq !== searchSeq) return;
                     searchXhr = null;
                     loading = false;
                     $results.find('.srch-load-more').remove();
-                    if (offset > 0) { loadMoreFailed(); } else {
-                        $results.empty().append('<p class="fg-danger my-3">' + t('An error occurred.') + '</p>');
-                    }
+                    if (offset > 0) { loadMoreFailed(xhr.responseJSON); } else { firstPageFailed(xhr.responseJSON); }
                 }
             });
         }
