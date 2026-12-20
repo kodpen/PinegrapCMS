@@ -628,3 +628,73 @@ function test_stock_notify_withdraw_endpoint()
 	pg_assert_contains('pg_stock_notify_withdraw_form_once(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_catalog.php'), 'the item view prints the stop form');
 	pg_assert_contains('pg_stock_notify_withdraw_form_html(', pg_test_function_source('pg_stock_notify_withdraw_form_once'), 'once, from the pure builder');
 }
+
+// A row claimed and then broken off by a failure (the mail queue, the text
+// queue or a device message could not be written) told nobody: it goes back
+// to waiting before the failure goes on, unless the visitor was already told
+// another way. Without it the row stayed claimed and was never sent.
+function test_stock_notify_guarded_puts_back_a_failed_row()
+{
+	$back = 0;
+	$put_back = function () use (&$back) {
+		$back++;
+	};
+
+	pg_assert_same(1, pg_stock_notify_guarded(function (&$told) {
+		$told = true;
+		return 1;
+	}, $put_back), 'what the telling answers');
+	pg_assert_same(0, $back, 'a row told stays claimed');
+
+	$thrown = '';
+
+	try {
+		pg_stock_notify_guarded(function (&$told) {
+			throw new RuntimeException('queue');
+		}, $put_back);
+	} catch (RuntimeException $error) {
+		$thrown = $error->getMessage();
+	}
+
+	pg_assert_same('queue', $thrown, 'the failure goes on to the caller');
+	pg_assert_same(1, $back, 'a row that told nobody waits again');
+
+	try {
+		pg_stock_notify_guarded(function (&$told) {
+			$told = true;
+			throw new RuntimeException('mail');
+		}, $put_back);
+	} catch (RuntimeException $error) {
+	}
+
+	pg_assert_same(1, $back, 'a row a device or a message already told is not sent again');
+
+	$thrown = '';
+
+	try {
+		pg_stock_notify_guarded(function (&$told) {
+			throw new RuntimeException('mail');
+		}, function () {
+			throw new RuntimeException('put back');
+		});
+	} catch (RuntimeException $error) {
+		$thrown = $error->getMessage();
+	}
+
+	pg_assert_same('mail', $thrown, 'a put-back that fails too hides nothing of the first failure');
+
+	foreach (array('pg_stock_notify_send_rows', 'pg_stock_notify_event_send') as $function) {
+		$source = pg_test_function_source($function);
+		$claim = strpos($source, ($function === 'pg_stock_notify_event_send') ? 'pg_stock_notify_claim(' : 'AND (sent_at = 0)');
+		$guard = strpos($source, 'pg_stock_notify_guarded(');
+
+		pg_assert_true(($guard !== false) && ($claim !== false) && ($claim < $guard), $function . ': each claimed row is guarded');
+	}
+
+	// The general job's pass runs with failed queries thrown, so the guard
+	// sees them instead of the process ending with the row claimed.
+	$pass = pg_test_function_source('pg_stock_notify_send_waiting');
+	pg_assert_contains('pg_error_throws(true)', $pass, 'the pass: a failed query throws');
+	pg_assert_contains('catch (Throwable', $pass, 'and is caught');
+	pg_assert_contains('finally', $pass, 'the old setting comes back');
+}
