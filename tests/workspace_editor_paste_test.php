@@ -88,7 +88,7 @@ function workspace_editor_paste_test_run($steps)
 		$script .= $part;
 	}
 
-	foreach (array('fenceParts', 'fenceOpen', 'fenceInfo', 'fenceClose', 'tableRow', 'tableAlignments', 'tableCells', 'startsBlock', 'headingLine', 'ruleLine', 'listLine', 'textBlocks', 'parseBlocks', 'wrapLines',
+	foreach (array('fenceParts', 'fenceOpen', 'fenceInfo', 'fenceClose', 'tableRow', 'tableAlignments', 'tableCells', 'startsBlock', 'headingLine', 'ruleLine', 'listLine', 'textBlocks', 'parseBlocks', 'escapedLength', 'wrapLines', 'urlParens',
 		'pasteStyle', 'pasteMarks', 'pasteWords', 'pasteRunsMarkup', 'pasteRunMarkup', 'pasteLink', 'pasteFlush', 'pasteOut', 'pasteLine', 'pasteHeading', 'pasteWalk', 'pasteItems',
 		'pasteItem', 'pasteCheck', 'pasteRows', 'pasteTableRows', 'pasteShared', 'pasteMarkup', 'tableClipboardRows', 'pasteSheet', 'pastedUrl', 'pastedFiles') as $name) {
 		$part = workspace_editor_lists_test_function($name);
@@ -224,7 +224,7 @@ function test_workspace_editor_paste_dangerous()
 		array('<p onclick="alert(1)" style="color:red">safe</p>', 'safe'),
 		array('<p><a href="javascript:alert(1)">click</a></p>', 'click'),
 		array('<p><a href=" JavaScript:alert(1)">click</a></p>', 'click'),
-		array('<p><a href="data:text/html,x">data</a> <a href="/relative">rel</a> <a href="https://a.co/x)y">paren</a></p>', 'data rel paren'),
+		array('<p><a href="data:text/html,x">data</a> <a href="/relative">rel</a> <a href="https://a.co/x)y">paren</a></p>', 'data rel [paren](https://a.co/x%29y)'),
 		array('<p><img src="x" onerror="alert(1)">pic</p>', 'pic'),
 		array('<iframe src="https://evil.example"></iframe><p>after</p>', 'after'),
 		array('<p><span onmouseover="x()">hover</span></p>', 'hover'),
@@ -381,7 +381,7 @@ function test_workspace_editor_paste_url()
 		array('https://a.co and more', ''),
 		array('see https://a.co', ''),
 		array('ftp://a.co/file', ''),
-		array('https://a.co/x(y)', ''),
+		array('https://a.co/x(y)', 'https://a.co/x%28y%29'),
 		array('', ''),
 	);
 	$steps = array();

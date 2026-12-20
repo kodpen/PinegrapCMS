@@ -52,7 +52,7 @@ function workspace_editor_links_test_run($steps)
 	pg_assert_true($part !== '', 'PASTE_LINK is found');
 	$script .= $part;
 
-	foreach (array('el', 'cleanUrl', 'inlineNodes', 'pastedUrl') as $name) {
+	foreach (array('el', 'urlParens', 'cleanUrl', 'inlineNodes', 'pastedUrl') as $name) {
 		$part = workspace_editor_highlight_test_function($name);
 		pg_assert_true($part !== '', $name . ' is found');
 		$script .= $part;
