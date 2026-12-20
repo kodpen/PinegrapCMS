@@ -742,6 +742,23 @@ function pg_explorer_handle_catalog_paste($type, $request, $user)
 
     $tag_cloud_pages = pg_catalog_search_pages_for_groups($tag_cloud_groups);
 
+    // A variant set takes only products that fit it (one option of each set
+    // attribute, a combination no other member has), held in the order they
+    // are pasted: a product that does not fit is refused alone, left where
+    // it was, and named in the answer.
+    $set_refusals = array();
+    $pasted_products = array();
+
+    foreach ($items as $item) {
+        if ((isset($item['kind']) ? (string) $item['kind'] : '') === 'product') {
+            $pasted_products[] = (int) (isset($item['id']) ? $item['id'] : 0);
+        }
+    }
+
+    foreach (pg_variant_set_group_add_problems($target_id, $pasted_products) as $problem) {
+        $set_refusals[$problem['product_id']] = $problem;
+    }
+
     foreach ($items as $item) {
 
         $item_id = (int) (isset($item['id']) ? $item['id'] : 0);
@@ -797,6 +814,10 @@ function pg_explorer_handle_catalog_paste($type, $request, $user)
                 continue;
             }
 
+            if (isset($set_refusals[$item_id])) {
+                continue;
+            }
+
             // Already here: nothing to add, and a cut from the same
             // group would only remove and re-add the same row.
             $exists = db_value(
@@ -834,16 +855,22 @@ function pg_explorer_handle_catalog_paste($type, $request, $user)
             $tag_cloud_pages + pg_catalog_search_pages_for_groups($tag_cloud_groups));
     }
 
+    $message = ($moved > 0)
+        ? (($mode == 'cut')
+            ? lang(array('string' => '{var:1} item(s) were moved.', 'vars' => $moved))
+            : lang(array('string' => '{var:1} item(s) were pasted.', 'vars' => $moved)))
+        : '';
+
+    if ($set_refusals) {
+        $message = trim($message . ' ' . pg_variant_set_switch_sentence(array_values($set_refusals), 'db_value', lang('These products were not added to the variant set, because they do not fit its other products:')));
+    }
+
     respond(array(
         'status' => ($moved > 0) ? 'success' : 'error',
         'request' => $type,
         'count' => $moved,
         'undo_steps' => $undo_steps,
-        'message' => ($moved > 0)
-            ? (($mode == 'cut')
-                ? lang(array('string' => '{var:1} item(s) were moved.', 'vars' => $moved))
-                : lang(array('string' => '{var:1} item(s) were pasted.', 'vars' => $moved)))
-            : lang('Sorry, we could not accept your request.')));
+        'message' => ($message !== '') ? $message : lang('Sorry, we could not accept your request.')));
 }
 
 // ── Move a group or a product to the recycle bin ─────────────────

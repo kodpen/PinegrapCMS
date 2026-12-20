@@ -3185,6 +3185,12 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
                             : lang('None of those products is in this group.'));
                     }
 
+                    // A variant set takes only products that fit it, as the
+                    // group screens and the API hold them.
+                    if (($action === 'add') && ($problem = ws_change_group_add_refusal($record_id, $to))) {
+                        return $refuse($problem);
+                    }
+
                     $list[] = array('name' => $name, 'from' => null, 'to' => $to);
                     continue;
                 }
@@ -5932,6 +5938,22 @@ function ws_change_write_erp_quote($viewer, $action, $record, $values)
 }
 
 /**
+ * Why products cannot be put into a group, or '': when the group is a
+ * variant set, the first product that does not fit it, by name, with the
+ * product screen's sentence (pg_variant_set_member_sentence()).
+ *
+ * @param int   $group_id
+ * @param array $product_ids
+ * @return string
+ */
+function ws_change_group_add_refusal($group_id, $product_ids)
+{
+    $problems = pg_variant_set_group_add_problems((int) $group_id, (array) $product_ids);
+
+    return $problems ? pg_variant_set_member_sentence($problems[0]['product_id'], $problems[0]['fit']) : '';
+}
+
+/**
  * A product group: made, changed, deleted, or products put into it or taken
  * out of it, the way the product group screens do it.
  *
@@ -5999,6 +6021,12 @@ function ws_change_write_product_group($viewer, $action, $record, $values)
     $id = (int) $record['id'];
 
     if (($action === 'add') || ($action === 'remove')) {
+        // Held again when approved: the set may have changed since the
+        // change was proposed.
+        if (($action === 'add') && ($problem = ws_change_group_add_refusal($id, (array) ($values['product_ids'] ?? array())))) {
+            return array('ok' => false, 'error' => $problem, 'id' => $id);
+        }
+
         $members = ws_change_group_members($id);
 
         foreach ((array) ($values['product_ids'] ?? array()) as $product_id) {

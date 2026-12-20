@@ -241,65 +241,17 @@ function pg_pb_variant_group_id($product_id)
 
 /**
  * Whether a variant set member's posted attribute choice still fits its set:
- * every attribute must be one of the set's and every set attribute must be
- * chosen (when the set names any), and no other member may already hold the
- * same combination. Two members of one
- * combination cannot be told apart by the storefront picker, and the
- * combination they replaced can no longer be bought.
+ * the module's answer (pg_variant_set_member_fit()), kept under this name
+ * for the screen's tests.
  *
  * @param array $attributes      Posted pairs: array(array('attribute_id' => , 'option_id' => ), ...)
  * @param array $set_attributes  The set's attribute ids
  * @param array $siblings        Other members: product id => array(attribute id => option id)
- * @return array  array() when it fits; array('outside' => attribute id),
- *                array('missing' => attribute id) or array('clash' => product id)
+ * @return array  array() when it fits; array('missing' => attribute id) or array('clash' => product id)
  */
 function pg_pb_variant_set_clash($attributes, $set_attributes, $siblings)
 {
-    $posted = array();
-
-    foreach ($attributes as $attribute) {
-        $posted[(int) $attribute['attribute_id']] = (int) $attribute['option_id'];
-    }
-
-    if (!$posted) {
-        return array();
-    }
-
-    $set_attributes = array_map('intval', $set_attributes);
-
-    if ($set_attributes) {
-        foreach (array_keys($posted) as $attribute_id) {
-            if (!in_array($attribute_id, $set_attributes, true)) {
-                return array('outside' => $attribute_id);
-            }
-        }
-
-        // The storefront picker asks for one option of every set attribute,
-        // so a member missing one can no longer be picked or bought.
-        foreach ($set_attributes as $attribute_id) {
-            if (!isset($posted[$attribute_id])) {
-                return array('missing' => $attribute_id);
-            }
-        }
-    }
-
-    ksort($posted);
-
-    foreach ($siblings as $product_id => $options) {
-        $map = array();
-
-        foreach ($options as $attribute_id => $option_id) {
-            $map[(int) $attribute_id] = (int) $option_id;
-        }
-
-        ksort($map);
-
-        if ($map === $posted) {
-            return array('clash' => (int) $product_id);
-        }
-    }
-
-    return array();
+    return pg_variant_set_member_fit($attributes, $set_attributes, $siblings);
 }
 
 

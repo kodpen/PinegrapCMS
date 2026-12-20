@@ -12067,11 +12067,11 @@ function pg_duplicate_products_address_source($short_description, $product_name,
 
 /**
  * Whether a bulk copy (duplicate_products.php) of a variant set member must
- * leave that set: its combination is empty, uses an attribute outside the
- * set, misses one of the set's attributes, or equals another member's (the
+ * leave that set: its combination is empty, misses one of the set's
+ * attributes, or equals another member's on the set's attributes (the
  * original's, when no option was chosen). The storefront picker could not
  * tell two members of one combination apart, nor reach one without a full
- * combination (the same rule as pg_pb_variant_set_clash()).
+ * combination (pg_variant_set_member_fit()).
  *
  * @param array $copy           attribute id => option id of the copy
  * @param array $set_attributes the set's attribute ids (empty: any)
@@ -12080,49 +12080,17 @@ function pg_duplicate_products_address_source($short_description, $product_name,
  */
 function pg_duplicate_products_leaves_set($copy, $set_attributes, $members)
 {
-    $combination = array();
+    $pairs = array();
 
     foreach ((array) $copy as $attribute_id => $option_id) {
-        $combination[(int) $attribute_id] = (int) $option_id;
+        $pairs[] = array('attribute_id' => (int) $attribute_id, 'option_id' => (int) $option_id);
     }
 
-    if (!$combination) {
+    if (!$pairs) {
         return true;
     }
 
-    $set_attributes = array_map('intval', (array) $set_attributes);
-
-    if ($set_attributes) {
-        foreach (array_keys($combination) as $attribute_id) {
-            if (!in_array($attribute_id, $set_attributes, true)) {
-                return true;
-            }
-        }
-
-        foreach ($set_attributes as $attribute_id) {
-            if (!isset($combination[$attribute_id])) {
-                return true;
-            }
-        }
-    }
-
-    ksort($combination);
-
-    foreach ((array) $members as $options) {
-        $map = array();
-
-        foreach ((array) $options as $attribute_id => $option_id) {
-            $map[(int) $attribute_id] = (int) $option_id;
-        }
-
-        ksort($map);
-
-        if ($map === $combination) {
-            return true;
-        }
-    }
-
-    return false;
+    return (bool) pg_variant_set_member_fit($pairs, (array) $set_attributes, (array) $members);
 }
 
 /**

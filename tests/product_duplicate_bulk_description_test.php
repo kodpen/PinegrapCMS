@@ -67,7 +67,9 @@ function test_duplicate_products_leaves_set()
 	pg_assert_true(pg_duplicate_products_leaves_set(array(1 => 10, 2 => 20), array(1, 2), $members), 'same as the original');
 	pg_assert_true(pg_duplicate_products_leaves_set(array(2 => 21, 1 => 10), array(1, 2), $members), 'same as another member, keys in another order');
 	pg_assert_false(pg_duplicate_products_leaves_set(array(1 => 11, 2 => 20), array(1, 2), $members), 'a new combination stays');
-	pg_assert_true(pg_duplicate_products_leaves_set(array(1 => 11, 3 => 30), array(1, 2), $members), 'an attribute outside the set');
+	pg_assert_true(pg_duplicate_products_leaves_set(array(1 => 11, 3 => 30), array(1, 2), $members), 'a set attribute missing beside one outside the set');
+	pg_assert_false(pg_duplicate_products_leaves_set(array(1 => 11, 2 => 20, 3 => 30), array(1, 2), $members), 'an option outside the set beside a combination of its own');
+	pg_assert_true(pg_duplicate_products_leaves_set(array(1 => 10, 2 => 20, 3 => 30), array(1, 2), $members), 'the original\'s combination with an option outside the set');
 	pg_assert_true(pg_duplicate_products_leaves_set(array(1 => 11), array(1, 2), $members), 'a set attribute missing');
 	pg_assert_true(pg_duplicate_products_leaves_set(array(), array(1, 2), $members), 'no combination at all');
 	pg_assert_false(pg_duplicate_products_leaves_set(array(1 => 12), array(), $members), 'a set naming no attributes: only the clash counts');
