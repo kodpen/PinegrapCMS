@@ -585,7 +585,7 @@ description: Generated from the module field of the memory files: each includes/
 - `site_search_stats`: [[dashboard-v2-sitesearch-card]], [[site-search-rollup]], [[site-search-stats-hunt]], [[site-search-term-turkish-i]]
 - `site_search_tuning`: [[search-synonyms-promoted]], [[site-search-hunt]]
 - `site_time_sql`: [[measure-units-shipping-tests-hunt]], [[visitor-report-site-time]]
-- `sketch_ai`: [[ai-answer-cut]], [[bug-hunt-sketch]], [[sketch-ai]]
+- `sketch_ai`: [[ai-answer-cut]], [[bug-hunt-sketch]], [[sketch-ai]], [[sketch-texts-brief]]
 - `slh_dsa`: [[release-signature-slh-dsa-verifier]]
 - `sms`: [[connections-refused-save-kept]], [[connections-sms-providers-page]], [[iys-hunt]]
 - `sms_campaigns`: [[sms-campaign-limit-and-labels]], [[sms-campaign-pace]], [[sms-campaign-screen-layout]], [[sms-campaigns]], [[sms-campaigns-hunt]], [[sms-campaigns-module-load]]
