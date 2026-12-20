@@ -137,7 +137,7 @@ $law_fonts = array(
 // any palette in both themes; a tint mixed with color-mix() comes after a
 // plain fallback.
 $law_css = implode("\n", array(
-    ':root,[data-bs-theme]{--pg-font-heading:"Source Serif 4",Georgia,"Times New Roman",serif;'
+    '[data-pg-look="corporate"],[data-pg-look="corporate"] [data-bs-theme],[data-pg-look=""],[data-pg-look=""] [data-bs-theme]{--pg-font-heading:"Source Serif 4",Georgia,"Times New Roman",serif;'
         . '--pg-font-body:"Public Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;'
         . '--pg-heading-weight:600;--pg-display-weight:600;--pg-heading-tracking:0;--pg-heading-line-height:1.2}',
     'h1,h2,h3,h4,h5,h6,.h1,.h2,.h3,.h4,.h5,.h6,.display-1,.display-2,.display-3,.display-4,.display-5,.display-6{font-family:var(--pg-font-heading)}',
@@ -185,7 +185,7 @@ $law_css = implode("\n", array(
 
 return array(
     'name'        => lang('Law Firm'),
-    'version'     => '1.3.1',
+    'version'     => '1.3.2',
     // Switched on at the first Publish where they are off: the forms the
     // consultation, careers and contact pages are, and the map of the
     // contact page.

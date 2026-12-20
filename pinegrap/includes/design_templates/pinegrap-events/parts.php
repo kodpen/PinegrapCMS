@@ -144,20 +144,20 @@ $figures = array(
     array('value' => lang('1,200'), 'label' => lang('attendees last time')),
 );
 
-// The tracks, in the order the programme lists them. Each has its section
-// on the about page's track list (#track-<key>) and the words a visitor may
-// search for.
+// The tracks, in the order the programme lists them, each with its badge
+// classes from the palette. Each has its section on the about page's track
+// list (#track-<key>) and the words a visitor may search for.
 $tracks = array(
-    'product'     => array('icon' => 'bi-bezier2', 'title' => lang('Product & Design'), 'color' => 'primary',
+    'product'     => array('icon' => 'bi-bezier2', 'title' => lang('Product & Design'), 'badge' => 'bg-primary-subtle text-primary-emphasis',
         'text'   => lang('Research, design systems and the decisions that shape what teams build.'),
         'topics' => lang('product, design, UX, research, design system')),
-    'engineering' => array('icon' => 'bi-cpu', 'title' => lang('Engineering'), 'color' => 'success',
+    'engineering' => array('icon' => 'bi-cpu', 'title' => lang('Engineering'), 'badge' => 'bg-secondary-subtle text-secondary-emphasis',
         'text'   => lang('Architecture, reliability and the tools that let small teams ship safely.'),
         'topics' => lang('engineering, software, architecture, cloud, AI')),
-    'growth'      => array('icon' => 'bi-graph-up-arrow', 'title' => lang('Growth & Marketing'), 'color' => 'warning',
+    'growth'      => array('icon' => 'bi-graph-up-arrow', 'title' => lang('Growth & Marketing'), 'badge' => 'bg-body-secondary text-body-emphasis',
         'text'   => lang('Brand, content and the numbers behind a product people recommend.'),
         'topics' => lang('marketing, growth, brand, content, analytics')),
-    'leadership'  => array('icon' => 'bi-people', 'title' => lang('Leadership'), 'color' => 'danger',
+    'leadership'  => array('icon' => 'bi-people', 'title' => lang('Leadership'), 'badge' => 'bg-body text-body-emphasis border',
         'text'   => lang('Hiring, culture and leading teams through change.'),
         'topics' => lang('leadership, management, culture, hiring, teams')),
 );
@@ -501,7 +501,7 @@ $icon_tile = function ($name, $class = '') use ($el, $icon) {
 // A track's badge: its name on the track's own soft colour.
 $track_badge = function ($key) use ($span, $tracks) {
     $t = $tracks[$key];
-    return $span($t['title'], 'badge rounded-pill bg-' . $t['color'] . '-subtle text-' . $t['color'] . '-emphasis', lang('Track'));
+    return $span($t['title'], 'badge ' . $t['badge'], lang('Track'));
 };
 
 // A check list: a tick and the words on each line.
@@ -679,10 +679,10 @@ $comment_thread = function ($w) use ($el, $heading, $para, $link, $span, $attr, 
     $badges = array(
         $span(lang('Jane Cooper'), 'fw-semibold', lang('Name'), $bind('__comment_name')),
         $span('jane', 'small text-body-secondary', lang('User Name'), array('_bindings' => array('text' => '__comment_staff_name', 'eo_visible_if' => 'is_staff'))),
-        $span(lang('Badge'), 'badge rounded-pill text-bg-secondary', lang('Badge'), array('_bindings' => array('text' => '__comment_badge', 'eo_visible_if' => 'comment_has_badge'))),
+        $span(lang('Badge'), 'badge text-bg-secondary', lang('Badge'), array('_bindings' => array('text' => '__comment_badge', 'eo_visible_if' => 'comment_has_badge'))),
     );
     if ($w['reply']) {
-        $badges[] = $span(lang('Featured'), 'badge rounded-pill text-bg-primary', lang('Featured'), $show_when('comment_is_featured'));
+        $badges[] = $span(lang('Featured'), 'badge text-bg-primary', lang('Featured'), $show_when('comment_is_featured'));
     }
     $card = $el('div', 'card border-0 shadow-sm rounded-4 flex-grow-1', lang('Comment Card'), array(
         $el('div', 'card-body p-4', lang('Card Body'), array(
@@ -761,7 +761,7 @@ $comment_thread = function ($w) use ($el, $heading, $para, $link, $span, $attr, 
     ));
 
     $small_button = function ($text, $action) use ($el, $attr) {
-        return $el('button', 'btn btn-sm btn-outline-secondary rounded-pill', lang('Send Button'), array(), array('text' => $text, '_attrs' => array($attr('type', 'submit')), '_bindings' => array('action' => $action)));
+        return $el('button', 'btn btn-sm btn-outline-secondary', lang('Send Button'), array(), array('text' => $text, '_attrs' => array($attr('type', 'submit')), '_bindings' => array('action' => $action)));
     };
 
     $children = array(
@@ -817,7 +817,7 @@ $staff_bar = function () use ($el, $link, $span) {
     };
     return $el('div', 'border-bottom small', lang('Staff Bar'), array(
         $el('div', 'container d-flex flex-wrap align-items-center gap-4 py-2', lang('Staff Bar Container'), array(
-            $span(lang('Staff'), 'badge rounded-pill text-bg-primary', lang('Staff Badge')),
+            $span(lang('Staff'), 'badge text-bg-primary', lang('Staff Badge')),
             $el('nav', 'nav nav-underline gap-4', lang('Staff Links'), array(
                 $item('staff', lang('Staff Area')),
                 $item('my_registrations', lang('All Registrations')),
@@ -895,7 +895,7 @@ $post_card = function () use ($el, $para, $span, $link, $col, $optional_image, $
 // anybody may open.
 $ai_summary = function () use ($el, $link, $icon, $span, $attr, $bind, $show_when) {
     $assistant = function ($text, $token) use ($link, $attr) {
-        return $link($text, '#', 'btn btn-sm btn-outline-primary rounded-pill', array($attr('rel', 'noopener nofollow')),
+        return $link($text, '#', 'btn btn-sm btn-outline-primary', array($attr('rel', 'noopener nofollow')),
             array('target' => '_blank', '_bindings' => array('href' => $token)));
     };
     return $el('aside', 'p-3 rounded-4 bg-body-tertiary mb-4', lang('AI Summary'), array(
@@ -906,7 +906,7 @@ $ai_summary = function () use ($el, $link, $icon, $span, $attr, $bind, $show_whe
             $assistant('Claude', '__ai_claude_url'),
             $assistant('Perplexity', '__ai_perplexity_url'),
             $assistant('Google AI', '__ai_google_url'),
-            $el('button', 'btn btn-sm btn-primary rounded-pill', lang('Summarize Here Button'), array(), array(
+            $el('button', 'btn btn-sm btn-primary', lang('Summarize Here Button'), array(), array(
                 'text' => lang('Summarize here'), '_bindings' => array('action' => 'ai_summarize'))),
         )),
         $el('div', 'small mt-3', lang('Summary Box'), array(), array_merge(

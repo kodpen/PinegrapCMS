@@ -1,13 +1,17 @@
 ---
 name: design-template-courses-theme
-description: Online Courses template 1.2.1 (courses-1): what was fixed so its pages follow the palette and the look, what keeps a fixed colour and why, what was opened on a sandbox, the tests
+description: Online Courses template 1.2.1 and 1.3.1 (fonts under its own look only, no pill buttons or badges): what follows the palette and the look, fixed colours, what was opened
 ---
 
 ## What was fixed?
 - The subject badges were `bg-success-subtle` (Data & Analytics) and `bg-danger-subtle` (Design): green and red in every palette. Each subject now carries its badge classes (`badge` in `$subjects`, `parts.php`): Web Development `bg-primary-subtle text-primary-emphasis`, Data & Analytics `bg-secondary-subtle text-secondary-emphasis`, Design `bg-body-secondary text-body-emphasis`; the level badge stays `bg-body … border`.
 - "Free preview" (the course page's curriculum and the lesson sidebar) was `text-bg-success`; now `bg-primary-subtle text-primary-emphasis`.
-- Three small buttons (the comment form's Send, the AI summary's two) lost `rounded-pill`: the look gives the corner. Badges keep their pill.
+- Three small buttons (the comment form's Send, the AI summary's two) lost `rounded-pill`: the look gives the corner.
 - Sample portraits went from green `dcfce7/166534` to the neutral `f1f5f9/334155`.
+
+## What did the second round change (1.3.1)?
+- Its fonts and heading tokens (`--pg-font-heading`, `--pg-font-body`, weights, tracking) are declared only under `[data-pg-look="modern-soft"]` and `[data-pg-look=""]` with their `[data-bs-theme]` descendants: any other look gives its own type ([[design-template-look-wins]]).
+- No `btn` or `badge` node keeps `rounded-pill`: the look's `--pg-radius-*` gives the corner. The step numbers are badges too: their corner is the look's. It left the look-wins test's pending list.
 
 ## What keeps a fixed colour, and why?
 - "Mark as done" (`btn-success`) is the member blocks' button ([[design-template-courses-blocks]]), left as the Courses family draws it. The Google rating stars keep `text-warning`, with the rating in words. The e-mail pages keep their inline teal: a mail client reads no theme.

@@ -311,7 +311,7 @@ $record_row = function ($title, $status, $details) use ($el, $span, $bind) {
     return $el('a', 'list-group-item list-group-item-action p-3', lang('Record'), array(
         $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-1', lang('Top Line'), array(
             $title,
-            $span($status, 'badge rounded-pill bg-primary-subtle text-primary-emphasis', lang('Status'), $bind('status')),
+            $span($status, 'badge bg-primary-subtle text-primary-emphasis', lang('Status'), $bind('status')),
         )),
         $el('div', 'd-flex flex-wrap column-gap-3 row-gap-1 small text-body-secondary', lang('Details'), $details),
     ), array('href' => '#', '_bindings' => array('href' => 'form_item_view')));
@@ -486,7 +486,7 @@ $record_card = function ($eyebrow, $details) use ($el, $para, $heading, $span, $
                     $para($eyebrow, 'small text-uppercase fw-semibold text-primary mb-1'),
                     $heading('h1', $first_course['title'], 'h3 fw-bold mb-0', $bind('course')),
                 )),
-                $span(lang('Submitted'), 'badge rounded-pill bg-primary-subtle text-primary-emphasis fs-6', lang('Status'), $bind('status')),
+                $span(lang('Submitted'), 'badge bg-primary-subtle text-primary-emphasis fs-6', lang('Status'), $bind('status')),
             )),
             $el('dl', 'row small mb-0', lang('Details'), $details),
         )),

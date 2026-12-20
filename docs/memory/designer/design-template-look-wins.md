@@ -20,5 +20,5 @@ module: design_themes
 ## What does the test check?
 - `tests/design_template_look_wins_test.php`: in every shipped template's pages, shared components and widget trees (e-mail pages and `email_*` components left out) no `btn` node with `rounded-pill` / `rounded-0`, and in its User Styles no `--pg-font-*` declared outside a rule under `[data-pg-look`.
 - `_tlw_pending()` lists the templates not moved yet; a template on it that already passes fails the test, so a theme step takes its templates off. Nothing is added to it.
-- Started with 51: the 49 of steps TS2 to TS15 (`plans/template-second-round-steps.md`) and clinic (4 pill buttons) and playground (28), which the plan had read as already following the look: their fonts do, their buttons do not.
+- Started with 51 (47 after TS2 took salon, events, courses and law off): the 49 of steps TS2 to TS15 (`plans/template-second-round-steps.md`) and clinic (4 pill buttons) and playground (28), which the plan had read as already following the look: their fonts do, their buttons do not.
 - hello, store, boutique, bookshop and cafe passed from the start.

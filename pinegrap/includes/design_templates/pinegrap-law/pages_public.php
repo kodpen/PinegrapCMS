@@ -259,7 +259,7 @@ foreach ($practice_areas as $key => $a) {
 $lawyer_profiles = array();
 foreach ($lawyers as $key => $l) {
     $tags = array();
-    foreach ($l['areas'] as $a) $tags[] = $span($practice_areas[$a]['title'], 'badge rounded-pill bg-primary-subtle text-primary-emphasis', lang('Badge'));
+    foreach ($l['areas'] as $a) $tags[] = $span($practice_areas[$a]['title'], 'badge bg-primary-subtle text-primary-emphasis', lang('Badge'));
     $facts = array();
     foreach (array(
         array('bi-mortarboard', lang('Education'), $l['education']),

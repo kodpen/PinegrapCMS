@@ -271,7 +271,7 @@ $appointment_row = function ($staff = false) use ($el, $span, $icon, $bind) {
     return $el('a', 'list-group-item list-group-item-action p-3', lang('Booking'), array(
         $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-1', lang('Top Line'), array(
             $title,
-            $span(lang('Requested'), 'badge rounded-pill bg-primary-subtle text-primary-emphasis', lang('Status'), $bind('status')),
+            $span(lang('Requested'), 'badge bg-primary-subtle text-primary-emphasis', lang('Status'), $bind('status')),
         )),
         $el('div', 'd-flex flex-wrap column-gap-3 row-gap-1 small text-body-secondary', lang('Details'), $details),
     ), array('href' => '#', '_bindings' => array('href' => 'form_item_view')));
@@ -405,7 +405,7 @@ $booking_widgets = array(
                                             $para(lang('Booking'), 'small text-uppercase fw-semibold text-primary mb-1'),
                                             $heading('h1', lang('Cut & Blow-dry'), 'h3 fw-semibold mb-0', $bind('service')),
                                         )),
-                                        $span(lang('Requested'), 'badge rounded-pill bg-primary-subtle text-primary-emphasis fs-6', lang('Status'), $bind('status')),
+                                        $span(lang('Requested'), 'badge bg-primary-subtle text-primary-emphasis fs-6', lang('Status'), $bind('status')),
                                     )),
                                     $el('dl', 'row small mb-0', lang('Details'), array_merge(
                                         $detail(lang('Preferred Date'), 'fw-semibold', lang('Date'), array_merge(array('text' => '2026-11-20'), $bind('preferred_date'))),
