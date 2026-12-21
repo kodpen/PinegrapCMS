@@ -55,6 +55,7 @@
     var nextBtn = null;
     var openedAt = 0;
     var opener  = null;     // element that had focus before the viewer opened
+    var loadSeq = 0;        // number of the last picture asked for; older loads are dropped
 
     // Per-image transform state (rebuilt on each navigation)
     var scale = 1;
@@ -425,9 +426,13 @@
         // Stage rect for fit calculation
         var sRect = stage.getBoundingClientRect();
         stageRect = { w: sRect.width, h: sRect.height };
-        // Load via a fresh Image() so we know the natural size before display
+        // Load via a fresh Image() so we know the natural size before display.
+        // A quick Next press asks for another picture before this one has
+        // loaded; whichever finishes last must not replace the newer one.
+        var seq = ++loadSeq;
         var probe = new Image();
         probe.onload = function () {
+            if (seq !== loadSeq) return;
             stage.classList.remove('pgl-loading');
             imgNatural = { w: probe.naturalWidth || 1, h: probe.naturalHeight || 1 };
             // Fit calculation: contain image inside stage
@@ -450,6 +455,7 @@
             applyTransform();
         };
         probe.onerror = function () {
+            if (seq !== loadSeq) return;
             stage.classList.remove('pgl-loading');
             stage.classList.add('pgl-error');
         };
