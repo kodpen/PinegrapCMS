@@ -111,10 +111,19 @@
 
     // ---- drawing a path ----
 
+    // How far apart, in screen px, two taps of a finger still make a double
+    // tap (the core's onTap()).
+    var DOUBLE_TAP_PX = 30;
+
     // The points of the path being drawn, without a last one a double click
-    // put on top of the one before.
-    function draftKnots(draft, k) {
+    // put on top of the one before; slack (screen px) is how far the second
+    // press of the double click or tap may have landed from the first.
+    function draftKnots(draft, k, slack) {
         var ks = draft.knots.slice();
+
+        if (slack && (ks.length > 1) && (Math.hypot(ks[ks.length - 1].x - ks[ks.length - 2].x, ks[ks.length - 1].y - ks[ks.length - 2].y) * k < slack)) {
+            ks.pop();
+        }
 
         while ((ks.length > 1) && (Math.hypot(ks[ks.length - 1].x - ks[ks.length - 2].x, ks[ks.length - 1].y - ks[ks.length - 2].y) * k < 4)) {
             ks.pop();
@@ -124,9 +133,9 @@
     }
 
     // The path being drawn becomes a layer in the tool's style; fewer than
-    // two points draw nothing.
-    Editor.prototype.finishPath = function (closed, draft) {
-        var self = this, d = draft || this.vdraft, knots = d ? draftKnots(d, this.view.k) : [], id = null;
+    // two points draw nothing. slack: see draftKnots().
+    Editor.prototype.finishPath = function (closed, draft, slack) {
+        var self = this, d = draft || this.vdraft, knots = d ? draftKnots(d, this.view.k, slack) : [], id = null;
 
         this.vdraft = null;
 
@@ -251,8 +260,10 @@
     Editor.prototype.vectorDouble = function (e) {
         var self = this, p = this.toDoc(e.clientX, e.clientY), k = this.view.k, l;
 
+        // Both presses of a double click or tap placed a point; a finger's
+        // second tap lands up to a double tap's reach from its first.
         if (this.vdraft) {
-            this.finishPath(false);
+            this.finishPath(false, null, (e.pointerType === 'touch') ? DOUBLE_TAP_PX : 0);
             return true;
         }
 

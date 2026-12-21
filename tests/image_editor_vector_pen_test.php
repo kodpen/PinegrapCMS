@@ -1,0 +1,108 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for the image editor's vector pen as a person uses it
+ * (assets/js/pg_image_editor_vector.js with the core and tool parts, run
+ * under Node on an editor without a page): presses, taps and fingers
+ * placing points, the keys while a path is drawn or its points edited,
+ * undo under Edit points and the scissors on a path of many contours.
+ * Skipped where there is no Node.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+// Runs $script with the model as M, the editor's core and tool parts
+// loaded, Editor its class, fake() a bare editor in the Vector tool on a
+// 200 x 100 canvas at 1:1, ev() a pointer event, tap() and click() a press
+// and its release, line() three corner points placed with the mouse.
+// Answers the script's JSON, null without Node.
+function image_editor_vector_pen_node($script)
+{
+	if (!function_exists('exec')) {
+		return null;
+	}
+
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+
+	if ($code !== 0) {
+		return null;
+	}
+
+	$file = @tempnam(sys_get_temp_dir(), 'pgiepen');
+
+	if ($file === false) {
+		return null;
+	}
+
+	$js = PG_FUNCTIONS_DIR . '/assets/js/';
+	$head = 'global.window = global; global.document = { activeElement: null, addEventListener: function () {} }; global.navigator = { platform: "Linux" };' . "\n"
+		. 'var M = require(' . json_encode($js . 'pg_image_editor_model.js') . '); window.PgImageEditorModel = window.PgImageEditorModel || M;' . "\n";
+
+	foreach (array('', '_layers', '_draw', '_text', '_area', '_artboard', '_vector') as $part) {
+		$head .= 'require(' . json_encode($js . 'pg_image_editor' . $part . '.js') . ');' . "\n";
+	}
+
+	$head .= 'var Editor = window.PgImageEditor.parts.Editor, none = function () {};' . "\n"
+		. 'window.cancelAnimationFrame = none;' . "\n"
+		. 'function fake() {' . "\n"
+		. ' var e = Object.create(Editor.prototype);' . "\n"
+		. ' Editor.inits.forEach(function (fn) { try { fn.call(e); } catch (err) {} });' . "\n"
+		. ' e.doc = M.newDocument({ width: 200, height: 100 }); e.doc.layers = [];' . "\n"
+		. ' e.tool = "vector"; e.sel = []; e.pointers = {}; e.view = { k: 1, x: 0, y: 0 }; e.history = {}; e.ready = true; e.board = {}; e.steps = 0;' . "\n"
+		. ' e.stage = { setPointerCapture: none, classList: { add: none, remove: none } }; e.toDoc = function (x, y) { return [x, y]; };' . "\n"
+		. ' e.render = e.renderView = e.renderLayers = e.renderPanel = e.applyMotion = e.updateBar = e.startPan = none;' . "\n"
+		. ' e.change = function (fn) { this.steps++; fn(this.doc); }; e.select = function (ids) { this.sel = ids; };' . "\n"
+		. ' return e;' . "\n"
+		. '}' . "\n"
+		. 'function ev(type, x, y, keys) {' . "\n"
+		. ' var o = { type: type, clientX: x, clientY: y, button: 0, pointerId: 1, pointerType: "mouse", shiftKey: false, altKey: false, ctrlKey: false, metaKey: false, target: { getAttribute: function () { return null; } }, preventDefault: none };' . "\n"
+		. ' Object.keys(keys || {}).forEach(function (k) { o[k] = keys[k]; });' . "\n"
+		. ' return o;' . "\n"
+		. '}' . "\n"
+		. 'var FINGER = { pointerType: "touch" };' . "\n"
+		. 'function click(e, x, y, keys) { e.onDown(ev("pointerdown", x, y, keys)); e.onUp(ev("pointerup", x, y, keys)); return e; }' . "\n"
+		. 'function tap(e, x, y) { click(e, x, y, FINGER); return e; }' . "\n"
+		. 'function line(e) { click(e, 10, 10); click(e, 110, 10); click(e, 110, 60); return e; }' . "\n";
+
+	file_put_contents($file, $head . $script);
+
+	$out = array();
+	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	@unlink($file);
+
+	return ($code === 0) ? json_decode(implode("\n", $out), true) : array('error' => implode("\n", $out));
+}
+
+// A double tap ends a path where its first tap put the last point: the
+// second tap, a finger's width beside it, adds none. Two mouse clicks a
+// few pixels apart stay two points.
+function test_image_editor_vector_pen_double_tap_ends()
+{
+	$r = image_editor_vector_pen_node(
+		'var e = fake();' . "\n"
+		. '[[10, 10], [60, 10], [60, 60]].forEach(function (p) { tap(e, p[0], p[1]); e.tap = null; });' . "\n"
+		. 'tap(e, 100, 60); tap(e, 112, 66);' . "\n"
+		. 'var l = e.doc.layers[0], last = M.pathKnots(l).pop();' . "\n"
+		. 'var m = fake(); click(m, 10, 10); click(m, 60, 10); click(m, 70, 10); m.vectorDouble(ev("dblclick", 70, 10));' . "\n"
+		. 'console.log(JSON.stringify({ knots: l ? l.knots.length : 0, last: [Math.round(last.x + l.x), Math.round(last.y + l.y)], mouse: m.doc.layers[0].knots.length }));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_same(4, $r['knots'], 'the double tap\'s second tap adds no point');
+	pg_assert_same(array(100, 60), $r['last'], 'the path ends where the first tap was');
+	pg_assert_same(3, $r['mouse'], 'a mouse keeps points 10 px apart');
+}
