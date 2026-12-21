@@ -248,6 +248,72 @@
         document.addEventListener('hidden.bs.' + kind, clearOpening);
     });
 
+    // The windows that cover the page: every dialog or drawer between its
+    // 'show' and 'hidden' events. Each element counts once, so a second
+    // window, or one shown twice, does not clear the mark when the first
+    // closes; one taken out of the page without its 'hidden' event drops out
+    // at the next change.
+    function coverSet() {
+        var open = [];
+        function alive(el) {
+            return !!el && el.isConnected !== false;
+        }
+        return {
+            add: function (el) {
+                open = open.filter(alive);
+                if (alive(el) && open.indexOf(el) === -1) {
+                    open.push(el);
+                }
+                return open.length;
+            },
+            remove: function (el) {
+                open = open.filter(function (one) { return one !== el && alive(one); });
+                return open.length;
+            },
+            count: function () {
+                return open.length;
+            }
+        };
+    }
+
+    // While a window covers the page <html> carries pg-page-covered: the
+    // page behind pauses its endless animations and draws no
+    // backdrop-filter (backend.src.css), so a browser drawing without a
+    // graphics card does not redraw blurred cards under the window.
+    var COVERED_CLASS = 'pg-page-covered';
+    var covers = coverSet();
+
+    function markCovered(count) {
+        var root = document.documentElement;
+        if (!root || !root.classList) {
+            return;
+        }
+        if (count > 0) {
+            root.classList.add(COVERED_CLASS);
+        } else {
+            root.classList.remove(COVERED_CLASS);
+        }
+    }
+
+    function coverShow(event) {
+        if (event && event.target && !event.defaultPrevented) {
+            markCovered(covers.add(event.target));
+        }
+    }
+
+    function coverHidden(event) {
+        if (event && event.target) {
+            markCovered(covers.remove(event.target));
+        }
+    }
+
+    ['dialog', 'drawer'].forEach(function (kind) {
+        [KINDS[kind].ev6, KINDS[kind].ev5].forEach(function (ev) {
+            document.addEventListener('show.bs.' + ev, coverShow);
+            document.addEventListener('hidden.bs.' + ev, coverHidden);
+        });
+    });
+
     // 'opening' or 'hiding' while a v6 <dialog> is on its way, else ''.
     function moving(el) {
         if (!el || el.tagName !== 'DIALOG' || !el.open) {
@@ -704,6 +770,8 @@
         isOpen: isOpen,
         anyOpen: anyOpen,
         on: on,
+        coverSet: coverSet,
+        covered: function () { return covers.count(); },
         overlayHost: overlayHost,
         hostLayer: hostLayer,
         show: function (kind, target, opts) { return run(kind, target, 'show', opts); },
