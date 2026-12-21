@@ -668,7 +668,8 @@ function pg_db_answer_day_range($record, $now)
 
 /**
  * The day's range as the Database Engine screen prints it beside the measure
- * of the moment: "last 24 hours 4.1–22 ms". No database access.
+ * of the moment: "last 24 hours 4.1–22 ms", or "last 24 hours 6.2 ms" when
+ * the lowest and highest print alike. No database access.
  *
  * @param array|null $range pg_db_answer_day_range()
  * @return string '' without a range
@@ -679,9 +680,21 @@ function pg_db_answer_day_label($range)
         return '';
     }
 
+    $low = pg_db_answer_ms($range['low']);
+    $high = pg_db_answer_ms($range['high']);
+
+    // One run, or runs that print alike, is one figure: "6.2–6.2 ms" reads
+    // as a mistake.
+    if ($low === $high) {
+        return lang(array(
+            'string' => 'last 24 hours {var:1} ms',
+            'vars' => array($low),
+        ));
+    }
+
     return lang(array(
         'string' => 'last 24 hours {var:1}–{var:2} ms',
-        'vars' => array(pg_db_answer_ms($range['low']), pg_db_answer_ms($range['high'])),
+        'vars' => array($low, $high),
     ));
 }
 

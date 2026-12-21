@@ -106,3 +106,13 @@ function test_db_answer_day_label()
 	pg_assert_contains('–22 ms', pg_db_answer_day_label(array('low' => 4.1, 'high' => 22.0, 'runs' => 3)));
 	pg_assert_contains('4.1', pg_db_answer_day_label(array('low' => 4.1, 'high' => 22.0, 'runs' => 3)));
 }
+
+function test_db_answer_day_label_one_figure()
+{
+	$one = pg_db_answer_day_label(array('low' => 6.2, 'high' => 6.2, 'runs' => 1));
+	pg_assert_contains(pg_db_answer_ms(6.2) . ' ms', $one, 'one run prints its figure');
+	pg_assert_false(strpos($one, '–') !== false, 'one run is no range: ' . $one);
+
+	$same = pg_db_answer_day_label(array('low' => 6.21, 'high' => 6.24, 'runs' => 2));
+	pg_assert_false(strpos($same, '–') !== false, 'two runs that print alike are no range: ' . $same);
+}
