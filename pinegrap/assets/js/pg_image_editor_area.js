@@ -318,26 +318,32 @@
         var key = JSON.stringify([sel.ops, sel.invert, this.doc.geometry, M.picturePlace(this.doc), this.img ? this.img.src : '']);
 
         if (!this.areaCache || (this.areaCache.key !== key)) {
-            var px = null, wands = (sel.ops || []).map(function (o) {
-                if (o.kind !== 'wand') {
-                    return null;
-                }
-
-                px = px || this.areaPixels() || false;
-
-                if (!px) {
-                    return null;
-                }
-
-                var at = M.apply(M.inv(px.m), o.at[0], o.at[1]);
-
-                return M.mapRings(M.maskRings(M.wandMask(px.data, px.w, px.h, at[0], at[1], o.tolerance, o.contiguous !== false), px.w, px.h), px.m);
-            }, this);
-
-            this.areaCache = { key: key, rings: M.selectionRings(sel, wands, M.pictureBox(this.doc)) };
+            this.areaCache = { key: key, rings: this.areaRingsOf(sel) };
         }
 
         return this.areaCache.rings;
+    };
+
+    // The area of the selection sel in the turned space, its wands worked
+    // out from the picture.
+    Editor.prototype.areaRingsOf = function (sel) {
+        var px = null, wands = (sel.ops || []).map(function (o) {
+            if (o.kind !== 'wand') {
+                return null;
+            }
+
+            px = px || this.areaPixels() || false;
+
+            if (!px) {
+                return null;
+            }
+
+            var at = M.apply(M.inv(px.m), o.at[0], o.at[1]);
+
+            return M.mapRings(M.maskRings(M.wandMask(px.data, px.w, px.h, at[0], at[1], o.tolerance, o.contiguous !== false), px.w, px.h), px.m);
+        }, this);
+
+        return M.selectionRings(sel, wands, M.pictureBox(this.doc));
     };
 
     // Whether the selection holds any area.
@@ -1198,8 +1204,12 @@
     Editor.prototype.areaRemoveBackground = function () {
         var self = this, px;
 
+        // An inverted selection holds the background: the subject is the
+        // same selection with the invert off.
         if (this.subjectOp()) {
-            this.areaEraseRest(this.areaRings(), M.selectionMatte(this.doc.selection));
+            var sel = this.doc.selection;
+
+            this.areaEraseRest(sel.invert ? this.areaRingsOf({ ops: sel.ops, invert: false }) : this.areaRings(), M.selectionMatte(sel));
             return;
         }
 

@@ -96,3 +96,32 @@ function test_image_editor_area_brush_without_subject_draws_shape()
 	pg_assert_true(!empty($r['stroke']), 'with a subject the brush still paints a stroke');
 	pg_assert_same('remove', $r['kept'], 'with a subject the brush stays picked');
 }
+
+// Remove background on a subject selection that was inverted (the
+// background selected) still keeps the subject as the piece, not the
+// background.
+function test_image_editor_area_remove_background_inverted_keeps_subject()
+{
+	$r = image_editor_area_tools_node(
+		'var out = {}, e = fake();' . "\n"
+		. 'e.doc.selection = { ops: [{ op: "add", kind: "subject", rings: [M.areaRect([20, 20], [70, 70])], box: [1, 1, 9, 9], edge: 4 }], invert: true, feather: 0 };' . "\n"
+		. 'e.areaCutout = function (rings, soft) { out.area = M.ringsArea(rings); out.soft = soft; return { type: "image", src: "data:", x: 0, y: 0, w: 1, h: 1, rot: 0, opacity: 1 }; };' . "\n"
+		. 'e.areaRemoveBackground();' . "\n"
+		. 'out.selection = !!e.doc.selection; out.layers = e.doc.layers.map(function (l) { return l.type; });' . "\n"
+		. 'e = fake(); e.doc.selection = { ops: [{ op: "add", kind: "subject", rings: [M.areaRect([20, 20], [70, 70])], box: [1, 1, 9, 9], edge: 4 }], invert: false, feather: 0 };' . "\n"
+		. 'e.areaCutout = function (rings) { out.plain = M.ringsArea(rings); return { type: "image", src: "data:", x: 0, y: 0, w: 1, h: 1, rot: 0, opacity: 1 }; };' . "\n"
+		. 'e.areaRemoveBackground();' . "\n"
+		. 'console.log(JSON.stringify(out));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_true(abs($r['area'] - 2500) < 1, 'the inverted selection\'s subject is the piece, not the background (' . $r['area'] . ')');
+	pg_assert_same(4, $r['soft'], 'the piece keeps the subject\'s soft edge');
+	pg_assert_false($r['selection'], 'the selection goes');
+	pg_assert_same(array('erase', 'image'), $r['layers'], 'the picture erased whole under the piece');
+	pg_assert_true(abs($r['plain'] - 2500) < 1, 'a plain subject selection is the piece as before');
+}
