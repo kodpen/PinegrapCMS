@@ -509,7 +509,8 @@ function pg_site_plan_request($request, $user)
     }
 
     $answer = pg_sketch_ai_json($reply['text']);
-    $pages = pg_site_plan_pages($answer, count($in['brief']['pages']), $in['brief']['pages'], pg_site_plan_site_taken());
+    $site = pg_site_plan_site_taken();
+    $pages = pg_site_plan_pages($answer, count($in['brief']['pages']), $in['brief']['pages'], $site);
 
     if (!$pages) {
         return pg_site_plan_unread(!empty($reply['cut']));
@@ -517,7 +518,14 @@ function pg_site_plan_request($request, $user)
 
     return array(
         'status' => 'success',
-        'plan'   => array('brief' => $in['brief'], 'pages' => $pages, 'theme' => pg_site_plan_theme($answer, $in['brief']['colour'])),
+        'plan'   => array(
+            'brief' => $in['brief'],
+            'pages' => $pages,
+            'theme' => pg_site_plan_theme($answer, $in['brief']['colour']),
+            // The pages the site needs to work: added by rule, never by
+            // the model; not drawn, so they take no draft.
+            'kit'   => pg_site_plan_kit($in['brief'], $pages, $site),
+        ),
         'drafts' => array(
             'cap'  => $cap,
             'left' => max(0, $cap - (int) $take['count']),
@@ -551,6 +559,28 @@ function pg_site_plan_texts()
         'remove'    => lang('Remove {var:1}'),
         'add'       => lang('Add a page'),
         'newPage'   => lang('New page'),
+        'kit'       => lang('Pages the site needs to work'),
+        'kitLead'   => lang('Added from your plan so the site works on its own. A page can be renamed, not removed.'),
+        'parts'     => array(
+            'account' => lang('Member accounts'),
+            'inbox'   => lang('Messages'),
+            'staff'   => lang('Staff area'),
+            'blog'    => lang('Blog'),
+            'shop'    => lang('Shop'),
+            'search'  => lang('Search'),
+            'error'   => lang('Error page'),
+        ),
+        'who'       => array(
+            'everyone' => lang('Everyone may open it'),
+            'members'  => lang('Members only'),
+            'staff'    => lang('Staff only'),
+        ),
+        'stands'    => array(
+            'contact' => lang('The contact form goes on this page.'),
+            'blog'    => lang('The blog\'s posts are listed on this page.'),
+            'shop'    => lang('The shop\'s products are listed on this page.'),
+        ),
+        'elsewhere' => lang('The site has such a page in another design; this design makes its own.'),
         'theme'     => lang('Theme'),
         'themeLead' => lang('Pinegrap AI answered the five questions for you. Every answer can be changed later in Settings, Theme, Variables.'),
         'unset'     => lang('Not chosen'),
@@ -615,4 +645,224 @@ function pg_site_plan_screen($from_pages)
         . ' data-theme="' . h(json_encode(pg_site_plan_theme_choices(), $flags)) . '"'
         . ' data-limits="' . h(json_encode(array('pages' => PG_SITE_PLAN_PAGES, 'name' => $limits['name'], 'address' => $limits['address'], 'guess' => PG_SITE_PLAN_GUESS))) . '"'
         . ' data-href="' . h(pg_designer_start_go_href('describe', 'bootstrap5', $from_pages)) . '"></section>';
+}
+
+/**
+ * The kind of kit page a plan's page stands for, read from its name and
+ * address: 'contact', 'blog' (a blog or news page) or 'shop' (products,
+ * a shop or a store), '' for any other. A word of the name or the address
+ * folded as an address counts, and so does the whole name of the brief's
+ * chip of that kind in the panel's language. Pure.
+ *
+ * @param string $name    the page's name
+ * @param string $address its address
+ * @return string
+ */
+function pg_site_plan_kit_role($name, $address)
+{
+    $words = array(
+        'contact' => array('contact', 'iletisim', 'ulasin'),
+        'blog'    => array('blog', 'news', 'haber', 'haberler', 'duyuru', 'duyurular'),
+        'shop'    => array('shop', 'store', 'products', 'urunler', 'magaza', 'catalog', 'katalog'),
+    );
+    $chips = array('contact' => 'contact', 'blog' => 'blog', 'shop' => 'products');
+    $names = function_exists('pg_site_brief_page_names') ? pg_site_brief_page_names() : array();
+    $key = pg_site_plan_name_key($name);
+    $tokens = array_merge(explode('-', pg_site_plan_fold($name)), explode('-', pg_site_plan_fold($address)));
+
+    foreach ($words as $role => $list) {
+        if (array_intersect($tokens, $list)) {
+            return $role;
+        }
+        if ($key !== '' && isset($names[$chips[$role]]) && pg_site_plan_name_key($names[$chips[$role]]) === $key) {
+            return $role;
+        }
+    }
+
+    return '';
+}
+
+/**
+ * The kit's parts a plan adds, by rule and never by the model: the account
+ * always; the shop when the shop is switched on and the brief sells (a
+ * shop site, or a page of products); the blog, with the staff area it
+ * needs, when a page is a blog or news; the inbox with a contact page;
+ * search and error always. Resolved (pg_site_kit_resolve_parts()). Pure.
+ *
+ * @param array $brief   pg_site_brief_check()'s brief
+ * @param array $pages   pg_site_plan_pages()
+ * @param bool  $shop_on the shop is switched on (ECOMMERCE)
+ * @return string[] part names
+ */
+function pg_site_plan_kit_parts($brief, $pages, $shop_on)
+{
+    $roles = array();
+
+    foreach (is_array($pages) ? $pages : array() as $p) {
+        $role = pg_site_plan_kit_role(isset($p['name']) ? $p['name'] : '', isset($p['address']) ? $p['address'] : '');
+        if ($role !== '') {
+            $roles[$role] = true;
+        }
+    }
+
+    $parts = array('account', 'search', 'error');
+    $sells = (is_array($brief) && isset($brief['kind']) && $brief['kind'] === 'shop') || isset($roles['shop']);
+
+    if ($shop_on && $sells) {
+        $parts[] = 'shop';
+    }
+    if (isset($roles['blog'])) {
+        $parts[] = 'blog';
+    }
+    if (isset($roles['contact'])) {
+        $parts[] = 'inbox';
+    }
+
+    return pg_site_kit_resolve_parts($parts);
+}
+
+/**
+ * Who may open a kit page, from its template folder: 'everyone' (public),
+ * 'members' (registration) or 'staff' (private, and any other). Pure.
+ *
+ * @param string $folder a template folder key
+ * @return string
+ */
+function pg_site_plan_kit_access($folder)
+{
+    $who = array('public' => 'everyone', 'registration' => 'members');
+
+    return isset($who[$folder]) ? $who[$folder] : 'staff';
+}
+
+// The kit pages' names in the panel's language, by key: the template's
+// titles, which the rows of the plan screen start with.
+function pg_site_plan_kit_names()
+{
+    return array(
+        'login'                  => lang('Log In'),
+        'register'               => lang('Sign Up'),
+        'forgot_password'        => lang('Forgot Password'),
+        'set_password'           => lang('Set Password'),
+        'logout'                 => lang('Log Out'),
+        'my_account'             => lang('My Account'),
+        'profile'                => lang('My Profile'),
+        'change_password'        => lang('Change Password'),
+        'email_preferences'      => lang('Email Preferences'),
+        'email_account_welcome'  => lang('Account Welcome E-mail'),
+        'email_password_reset'   => lang('Password Reset E-mail'),
+        'contact'                => lang('Contact us'),
+        'inbox'                  => lang('Inbox'),
+        'conversation'           => lang('Conversation'),
+        'email_new_message'      => lang('New Message E-mail'),
+        'email_message_received' => lang('Message Received E-mail'),
+        'email_reply'            => lang('New Reply E-mail'),
+        'staff'                  => lang('Staff Area'),
+        'staff_entry'            => lang('Add to the Staff Directory'),
+        'staff_directory'        => lang('Staff Directory'),
+        'blog'                   => lang('Blog'),
+        'blog_post'              => lang('Blog Post'),
+        'blog_new'               => lang('New Blog Post'),
+        'blog_category_new'      => lang('Blog Categories'),
+        'shop'                   => lang('Shop'),
+        'product'                => lang('Product'),
+        'cart'                   => lang('Shopping Cart'),
+        'checkout'               => lang('Checkout'),
+        'order'                  => lang('Order Summary'),
+        'address_book'           => lang('Address Book'),
+        'favourites'             => lang('Favourites'),
+        'email_order'            => lang('Order Receipt E-mail'),
+        'search'                 => lang('Support Center'),
+        'error'                  => lang('Page Not Found'),
+    );
+}
+
+/**
+ * The kit's rows on the plan screen ("Pages the site needs to work"): a
+ * kit page a row, with its part, name, address, who may open it and
+ * whether the site already has a page at its address. A plan page that
+ * stands for a kit page (pg_site_plan_kit_role(): the contact page, the
+ * blog, the shop) is that page: the first such plan page is named under
+ * 'stands' by its address, and the kit's row waits behind it (the screen
+ * shows it again when that plan page is removed). Addresses are unique
+ * against the plan's and against the site's (#17154): the template's
+ * address, or with -2, -3 (pg_site_plan_unique()); 'elsewhere' says the
+ * site already used the template's. Pure apart from $site.
+ *
+ * @param array         $kit   pg_site_kit_template()
+ * @param array         $pages pg_site_plan_pages()
+ * @param callable|null $site  function (string $name): bool, true when the site uses it
+ * @return array parts, rows (key, part, name, address, who, elsewhere), stands (kit key => plan address)
+ */
+function pg_site_plan_kit_rows($kit, $pages, $site = null)
+{
+    $site = is_callable($site) ? $site : null;
+    $max = pg_site_plan_limits()['address'];
+    $names = pg_site_plan_kit_names();
+    $parts = (is_array($kit) && isset($kit['kit_parts'])) ? (array) $kit['kit_parts'] : array();
+    $part_of = array();
+    $all = pg_site_kit_parts();
+
+    foreach ($parts as $part) {
+        foreach ($all[$part]['pages'] as $key) {
+            if (!isset($part_of[$key])) {
+                $part_of[$key] = $part;
+            }
+        }
+    }
+
+    $taken = array();
+    $stands = array();
+
+    foreach (is_array($pages) ? $pages : array() as $p) {
+        $address = isset($p['address']) ? (string) $p['address'] : '';
+        $taken[$address] = true;
+        $role = pg_site_plan_kit_role(isset($p['name']) ? $p['name'] : '', $address);
+        if ($role !== '' && isset($part_of[$role]) && !isset($stands[$role])) {
+            $stands[$role] = $address;
+        }
+    }
+
+    $rows = array();
+
+    foreach ((is_array($kit) && isset($kit['pages'])) ? $kit['pages'] : array() as $p) {
+        $key = isset($p['key']) ? (string) $p['key'] : '';
+        if (!isset($part_of[$key])) {
+            continue;
+        }
+        $base = pg_site_plan_fold(isset($p['name']) ? $p['name'] : $key);
+        $base = $base !== '' ? $base : pg_site_plan_address($key);
+        $address = pg_site_plan_unique($base, $taken, $max, $site);
+        $taken[$address] = true;
+        $title = isset($names[$key]) ? $names[$key] : (isset($p['title']) ? (string) $p['title'] : $key);
+
+        $rows[] = array(
+            'key'       => $key,
+            'part'      => $part_of[$key],
+            'name'      => pg_sketch_ai_plain($title, pg_site_plan_limits()['name']),
+            'address'   => $address,
+            'who'       => pg_site_plan_kit_access(isset($p['folder']) ? (string) $p['folder'] : ''),
+            'elsewhere' => $site !== null && call_user_func($site, $base),
+        );
+    }
+
+    return array('parts' => $parts, 'rows' => $rows, 'stands' => $stands);
+}
+
+/**
+ * The kit a plan adds, as the plan's answer carries it
+ * (pg_site_plan_request()): the parts by rule and their rows, the
+ * addresses checked with the site; null when the template the kit is cut
+ * from is not there.
+ *
+ * @param array         $brief pg_site_brief_check()'s brief
+ * @param array         $pages pg_site_plan_pages()
+ * @param callable|null $site  pg_site_plan_site_taken()
+ * @return array|null pg_site_plan_kit_rows()
+ */
+function pg_site_plan_kit($brief, $pages, $site = null)
+{
+    $kit = pg_site_kit(pg_site_plan_kit_parts($brief, $pages, defined('ECOMMERCE') && ECOMMERCE));
+
+    return is_array($kit) ? pg_site_plan_kit_rows($kit, $pages, $site) : null;
 }
