@@ -128,3 +128,28 @@ function test_designer_ai_talk_js_context()
 	pg_assert_true($res[4]);
 	pg_assert_same(0, $res[5], 'nothing asked: 0 %');
 }
+
+// The pieces an answer asked elsewhere made are named in the tab, each kind
+// once, one or many, in a fixed order; none gives no words.
+function test_designer_ai_talk_pieces_text()
+{
+	pg_assert_same('', pg_design_ai_tab_pieces_text(array()));
+	pg_assert_same('', pg_design_ai_tab_pieces_text(array('pictures' => 0, 'links' => -2)));
+	pg_assert_same('1 picture', pg_design_ai_tab_pieces_text(array('pictures' => 1)));
+	pg_assert_same('2 pictures · 1 document · 3 links', pg_design_ai_tab_pieces_text(array('links' => 3, 'documents' => 1, 'pictures' => 2)));
+	pg_assert_same('1 video · 4 designs', pg_design_ai_tab_pieces_text(array('designs' => 4, 'videos' => '1')));
+}
+
+// A line keeps the words of its pieces; a line without any has none.
+function test_designer_ai_talk_lines_carry_pieces()
+{
+	$rows = array(
+		designer_ai_talk_test_row(20, 'user', 3, 'workspace'),
+		array_merge(designer_ai_talk_test_row(21, 'app', 0, 'workspace'), array('pieces' => '1 picture')),
+		designer_ai_talk_test_row(22, 'app', 0, 'workspace'),
+	);
+	$lines = pg_design_ai_tab_lines($rows, 3, 'studio:7', 0, array(), array(), array());
+
+	pg_assert_same('1 picture', $lines[1]['pieces']);
+	pg_assert_same('', $lines[2]['pieces']);
+}

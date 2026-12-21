@@ -184,7 +184,7 @@ function pg_design_ai_tab_answer($row, $text)
  * @param array   $requests  question message id => request id, design requests only
  * @param int[]   $merged    answer ids a card of the page shows
  * @param int[]   $marks     system line ids that start a conversation
- * @return array[] id, from (me | ai | note), text, at, place, label, here, past, request, mark, cards
+ * @return array[] id, from (me | ai | note), text, at, place, label, here, past, request, mark, cards, pieces
  */
 function pg_design_ai_tab_lines($rows, $person_id, $here, $floor, $requests, $merged, $marks)
 {
@@ -221,6 +221,7 @@ function pg_design_ai_tab_lines($rows, $person_id, $here, $floor, $requests, $me
             'request' => $request,
             'mark'    => ($kind === 'system') && isset($marks[$id]),
             'cards'   => array_values((array) ($row['cards'] ?? array())),
+            'pieces'  => (string) ($row['pieces'] ?? ''),
         );
     }
 
@@ -251,7 +252,7 @@ function pg_design_ai_tab_marks($channel_id)
  *
  * @param int[]   $answer_ids
  * @param array[] $designs answer id => ws_ai_requests row of a design request
- * @return array answer id => [title, state, rows]
+ * @return array answer id => [title, state, waiting, rows]
  */
 function pg_design_ai_tab_cards($answer_ids, $designs)
 {
@@ -261,6 +262,7 @@ function pg_design_ai_tab_cards($answer_ids, $designs)
     foreach ($answer_ids ? (array) db_items("SELECT message_id, record_type, action, record_id, fields, status FROM ws_ai_changes
         WHERE message_id IN (" . implode(',', array_map('intval', $answer_ids)) . ") ORDER BY id") : array() as $change) {
         $card = ws_talk_card($change);
+        $card['waiting'] = ($card['state'] === 'pending');
         $card['state'] = $states[$card['state']] ?? $card['state'];
         $card['rows'] = array_slice($card['rows'], 0, PG_DESIGN_AI_TAB_CARD_ROWS);
         $cards[(int) $change['message_id']][] = $card;
@@ -278,6 +280,7 @@ function pg_design_ai_tab_cards($answer_ids, $designs)
         $cards[(int) $answer_id][] = array(
             'title' => lang(array('string' => 'Design proposal · {var:1}', 'vars' => $page ? (string) $page['page_name'] : (string) $request['page_id'])),
             'state' => $states[(string) $rows[0]['status']] ?? (string) $rows[0]['status'],
+            'waiting' => ((string) $rows[0]['status'] === 'pending'),
             'rows'  => array_map(function ($row) {
                 return pg_design_ai_first_words((string) $row['summary'], 160);
             }, $rows),
@@ -285,6 +288,79 @@ function pg_design_ai_tab_cards($answer_ids, $designs)
     }
 
     return $cards;
+}
+
+/**
+ * The pieces each answer made that the tab does not draw: its pictures,
+ * videos, documents, designs and link buttons, read as the Workspace's talk
+ * reads them (ws_talk_extras()), counted by kind.
+ *
+ * @param array   $viewer  ws_viewer()
+ * @param array[] $rows    ws_messages rows (id, body)
+ * @param int[]   $answers the answers' ids
+ * @return array answer id => kind => count, only answers with any
+ */
+function pg_design_ai_tab_piece_counts($viewer, $rows, $answers)
+{
+    if (!$answers || !function_exists('ws_talk_extras')) {
+        return array();
+    }
+
+    $lines = array();
+
+    foreach ($answers as $id) {
+        $lines[] = array('id' => (int) $id, 'mine' => false, 'quiet' => false);
+    }
+
+    $out = array();
+
+    foreach (ws_talk_extras($viewer, $rows, array(), $lines) as $line) {
+        $counts = array();
+
+        foreach (array('pictures', 'videos', 'documents', 'designs', 'links') as $kind) {
+            $counts[$kind] = count((array) ($line[$kind] ?? array()));
+        }
+
+        if (array_sum($counts) > 0) {
+            $out[(int) $line['id']] = $counts;
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * The words naming an answer's pieces the tab does not draw ("2 pictures
+ * · 1 link"); '' with none. Pure.
+ *
+ * @param array $counts kind => count (pictures, videos, documents, designs, links)
+ * @return string
+ */
+function pg_design_ai_tab_pieces_text($counts)
+{
+    $n = array();
+
+    foreach (array('pictures', 'videos', 'documents', 'designs', 'links') as $kind) {
+        $n[$kind] = max(0, (int) ($counts[$kind] ?? 0));
+    }
+
+    // Each kind's words written out, so the translation check finds them.
+    $words = array(
+        'pictures'  => ($n['pictures'] === 1) ? lang('1 picture') : lang(array('string' => '{var:1} pictures', 'vars' => (string) $n['pictures'])),
+        'videos'    => ($n['videos'] === 1) ? lang('1 video') : lang(array('string' => '{var:1} videos', 'vars' => (string) $n['videos'])),
+        'documents' => ($n['documents'] === 1) ? lang('1 document') : lang(array('string' => '{var:1} documents', 'vars' => (string) $n['documents'])),
+        'designs'   => ($n['designs'] === 1) ? lang('1 design') : lang(array('string' => '{var:1} designs', 'vars' => (string) $n['designs'])),
+        'links'     => ($n['links'] === 1) ? lang('1 link') : lang(array('string' => '{var:1} links', 'vars' => (string) $n['links'])),
+    );
+    $out = array();
+
+    foreach ($words as $kind => $text) {
+        if ($n[$kind] > 0) {
+            $out[] = $text;
+        }
+    }
+
+    return implode(' · ', $out);
 }
 
 /**
@@ -357,6 +433,7 @@ function pg_design_ai_tab_page($viewer, $talk, $page_id, $before = 0, $past = fa
     }
 
     $cards = pg_design_ai_tab_cards($answers, $designs);
+    $pieces = pg_design_ai_tab_piece_counts($viewer, $rows, $answers);
     $requests = array();
 
     foreach ($rows as &$row) {
@@ -382,6 +459,7 @@ function pg_design_ai_tab_page($viewer, $talk, $page_id, $before = 0, $past = fa
         }
 
         $row['cards'] = $cards[(int) $row['id']] ?? array();
+        $row['pieces'] = isset($pieces[(int) $row['id']]) ? pg_design_ai_tab_pieces_text($pieces[(int) $row['id']]) : '';
     }
 
     unset($row);
