@@ -91,6 +91,16 @@ function ws_webhook_event_payloads()
 		'workspace.task.created'   => array('fields' => $task, 'sample' => $task_sample('todo')),
 		'workspace.task.completed' => array('fields' => $task, 'sample' => $task_sample('done')),
 
+		'workspace.task.deleted' => array(
+			'fields' => $task + array('by' => array('integer', 'Who deleted it.')),
+			'sample' => $task_sample('todo') + array('by' => 12)
+		),
+
+		'workspace.task.restored' => array(
+			'fields' => $task + array('by' => array('integer', 'Who brought it back.')),
+			'sample' => $task_sample('todo') + array('by' => 12)
+		),
+
 		'workspace.task.assigned' => array(
 			'fields' => $task + array('added' => array('integer[]', 'The people added.')),
 			'sample' => $task_sample('todo') + array('added' => array(15))

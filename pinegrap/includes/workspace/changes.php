@@ -550,12 +550,14 @@ function ws_change_types()
         ),
         // A task of the workspace (tasks.php): its words, its state and its
         // dates. Who is on it and its channel stay on the task's own screen.
+        // A delete puts it in the bin (ws_task_bin.php); as a deletion it is
+        // asked every time, under a leave too (ws_change_tier()).
         'task' => array(
             'label'   => lang('Task'),
             'right'   => '',
             'tag'     => 'task',
             'table'   => 'ws_tasks',
-            'actions' => array('update'),
+            'actions' => array('update', 'delete'),
             'names'   => array('title'),
             'fields'  => array(
                 'title'       => array('text', 255, lang('Title'), 'title'),
@@ -2716,6 +2718,14 @@ function ws_change_check($viewer, $type, $action, $record, $values)
             return ws_change_calendar_event_room_refusal($record, $values);
 
         case 'task':
+            // Deleting is for the task's maker or whoever manages its
+            // channel, as the task menu's Delete.
+            if ($action === 'delete') {
+                $check = ws_task_delete_check($viewer, $record);
+
+                return $check['ok'] ? '' : $check['error'];
+            }
+
             if (!ws_can_edit_task($viewer, $record)) {
                 return lang('You cannot change this task.');
             }
@@ -6658,6 +6668,14 @@ function ws_change_write_task($viewer, $action, $record, $values)
 
     if (!$task) {
         return array('ok' => false, 'error' => lang('That task could not be found.'), 'id' => 0);
+    }
+
+    // Into the bin, where it can be brought back; the bin writes its own
+    // Site Log line and announces workspace.task.deleted.
+    if ($action === 'delete') {
+        $done = ws_task_delete($viewer, $task);
+
+        return array('ok' => (bool) $done['ok'], 'error' => (string) $done['error'], 'id' => (int) $task['id'], 'binned' => (bool) $done['ok']);
     }
 
     $done = ws_task_update($viewer, $task, $values);

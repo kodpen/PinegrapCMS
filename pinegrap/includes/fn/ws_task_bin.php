@@ -264,6 +264,12 @@ function ws_task_delete($viewer, $task)
 
     ws_task_bin_history($viewer, $task, 'deleted');
 
+    // Announced to the webhook subscribers in the shape of the other task
+    // events, with who deleted it.
+    if (function_exists('pg_announce') && function_exists('ws_task_event_payload')) {
+        pg_announce('workspace.task.deleted', ws_task_event_payload($task, ws_task_assignee_ids($task['id'])) + array('by' => (int) $viewer['id']));
+    }
+
     return $check;
 }
 
@@ -319,6 +325,10 @@ function ws_task_restore($viewer, $task)
     }
 
     ws_task_bin_history($viewer, $task, 'restored');
+
+    if (function_exists('pg_announce') && function_exists('ws_task_event_payload')) {
+        pg_announce('workspace.task.restored', ws_task_event_payload($task, ws_task_assignee_ids($task['id'])) + array('by' => (int) $viewer['id']));
+    }
 
     return $check;
 }
