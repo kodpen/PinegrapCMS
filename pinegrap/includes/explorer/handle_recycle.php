@@ -594,6 +594,13 @@ function pg_explorer_handle_recycle_restore($type, $request, $user)
             continue;
         }
 
+        // Its row left the bin another way: moving it now would take a live
+        // page or file out of the folder it was put in. Only the record goes.
+        if (!pg_recycle_entry_in_bin($item_kind, $item_id, $folder_map)) {
+            db("DELETE FROM recycle_bin WHERE id = '" . e($entry['id']) . "'");
+            continue;
+        }
+
         // A short link comes back by clearing its flag; there is no
         // folder to put it back into. Everything below this point is
         // about moving a row between folders, which is why it takes
@@ -957,10 +964,18 @@ function pg_explorer_handle_hard_delete($type, $request, $user)
         $items = array();
         // Only what this bin holds: the store's rows live in the
         // same table and are emptied from its own screen.
-        $rows = db_items("SELECT item_type, item_id FROM recycle_bin WHERE item_type IN (" . pg_recycle_item_types_sql($user) . ")");
+        $rows = db_items("SELECT id, item_type, item_id FROM recycle_bin WHERE item_type IN (" . pg_recycle_item_types_sql($user) . ")");
 
         if ($rows) {
             foreach ($rows as $row) {
+
+                // A row that left the bin another way keeps living; only
+                // its stale record goes.
+                if (!pg_recycle_entry_in_bin($row['item_type'], $row['item_id'])) {
+                    db("DELETE FROM recycle_bin WHERE id = '" . e($row['id']) . "'");
+                    continue;
+                }
+
                 $items[] = array('kind' => $row['item_type'], 'id' => $row['item_id']);
             }
         }
