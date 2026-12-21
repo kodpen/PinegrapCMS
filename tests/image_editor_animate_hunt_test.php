@@ -65,3 +65,31 @@ function test_image_editor_animate_hunt_follow_group()
 	pg_assert_same(null, $r['withClip'], 'a group holding the clip is not offered: the clip would move with it');
 	pg_assert_same('a', $r['alone'], 'a single layer still follows');
 }
+
+// Record armed on a small layer: a finger pressed just outside its box,
+// inside the reach a key drag takes (keyHit() with the pointer, #10500),
+// starts the take. Before, Record asked for a press 4 px inside the box
+// whatever the pointer, so the press fell through to a key drag.
+function test_image_editor_animate_hunt_record_touch_reach()
+{
+	$r = image_editor_animate_hunt_node(
+		'var e = anim(fake([L("a", null, 0), L("c", null, 8)])), out = {}, p;' . "\n"
+		. 'e.time = 1000; e.sel = ["c"]; e.recArm();' . "\n"
+		. 'p = ev(93, 15, null, { pointerType: "mouse" }); out.mouse = e.recDown(p);' . "\n"
+		. 'p = ev(93, 15, null, { pointerType: "touch" }); out.touch = e.recDown(p); out.id = e.recording ? e.recording.id : null;' . "\n"
+		. 'e.recCancel(); e.recArm(); p = ev(85, 15, null, { pointerType: "mouse" }); out.inside = e.recDown(p);' . "\n"
+		. 'e.recCancel(); e.recArm(); p = ev(140, 15, null, { pointerType: "touch" }); out.far = e.recDown(p);' . "\n"
+		. 'console.log(JSON.stringify(out));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_false($r['mouse'], 'a mouse 3 px outside the box does not start the take');
+	pg_assert_true($r['touch'], 'a finger within reach of the armed layer starts the take');
+	pg_assert_same('c', $r['id'], 'the armed layer is the one recorded');
+	pg_assert_true($r['inside'], 'a mouse inside the box still starts it');
+	pg_assert_false($r['far'], 'a finger far from the layer does not');
+}
