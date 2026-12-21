@@ -85,11 +85,11 @@ function test_workspace_agent_inventory_scheduled_count_condition()
 function test_workspace_agent_inventory_week_minutes_narrow()
 {
 	pg_assert_same(array('join' => '', 'where' => ''), ws_task_time_week_narrow(0, ''), 'no condition: every minute');
-	pg_assert_same(array('join' => " INNER JOIN ws_tasks t ON t.id = tt.task_id AND t.channel_id = '5'", 'where' => ''), ws_task_time_week_narrow(5, 't.channel_id NOT IN (5)'), 'a named channel wins');
+	pg_assert_same(array('join' => " INNER JOIN ws_tasks t ON t.id = tt.task_id AND t.channel_id = '5' AND " . ws_task_live_sql('t'), 'where' => ''), ws_task_time_week_narrow(5, 't.channel_id NOT IN (5)'), 'a named channel wins');
 
 	$out = ws_task_time_week_narrow(0, ws_tasks_agent_sql(ws_tasks_agent_rule(workspace_agent_inventory_agents(), ''), 't.channel_id'));
 	pg_assert_same(' LEFT JOIN ws_tasks t ON t.id = tt.task_id', $out['join'], 'joined loosely');
-	pg_assert_same(' AND (t.id IS NULL OR t.channel_id NOT IN (5,7,11))', $out['where'], 'agent channels left out, minutes of a gone task kept');
+	pg_assert_same(' AND (t.id IS NULL OR (' . ws_task_live_sql('t') . ' AND t.channel_id NOT IN (5,7,11)))', $out['where'], 'agent channels left out, minutes of a gone task kept');
 }
 
 function test_workspace_agent_inventory_team_count_sql()
