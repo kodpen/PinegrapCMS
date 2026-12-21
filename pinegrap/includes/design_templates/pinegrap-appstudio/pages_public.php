@@ -49,7 +49,7 @@ $service_card = function ($key, $lg = '4') use ($el, $heading, $para, $link, $ic
                 $para($s['text'], 'text-body-secondary mb-3'),
                 $check_list($s['points'], 'list-unstyled small mb-4'),
                 $link(lang('Ask about this'), '{{page:hire}}?' . $query(array('type' => $project_types[$s['type']])),
-                    'btn btn-outline-primary rounded-pill align-self-start mt-auto'),
+                    'btn btn-outline-primary align-self-start mt-auto'),
             )),
         ), $searchable('service-' . $key)),
     ), '6', $lg);
@@ -66,7 +66,7 @@ $process_list = function ($class = 'list-unstyled mb-0') use ($el, $heading, $pa
             $el('div', '', lang('Text'), array(
                 $el('div', 'd-flex flex-wrap align-items-baseline gap-2 mb-1', lang('Step Title'), array(
                     $heading('h3', ($n + 1) . '. ' . $p['title'], 'h6 fw-bold mb-0'),
-                    $span($p['time'], 'badge rounded-pill bg-body text-body-emphasis border', lang('Time')),
+                    $span($p['time'], 'badge bg-body text-body-emphasis border', lang('Time')),
                 )),
                 $para($p['text'], 'text-body-secondary mb-0'),
             )),
@@ -85,7 +85,7 @@ $phone_shot = function ($seed, $alt, $class = '') use ($el, $image, $attr, $phot
 
 // The tools the apps are made with, as badges (the services and about pages).
 $tool_list = array();
-foreach ($tools as $t) $tool_list[] = $span($t, 'badge rounded-pill bg-body text-body-emphasis border fw-normal pma-mono', lang('Tool'));
+foreach ($tools as $t) $tool_list[] = $span($t, 'badge bg-body text-body-emphasis border fw-normal pma-mono', lang('Tool'));
 
 $package_cards = array();
 foreach (array_keys($packages) as $key) $package_cards[] = $package_card($key);
@@ -134,7 +134,7 @@ $local_bar = $fx($el('nav', 'bg-body border-bottom z-3', lang('Local Bar'), arra
             $link(lang('Apps'), '{{page:apps}}', 'd-none d-md-inline small link-body-emphasis text-decoration-none'),
             $link(lang('Releases'), '{{page:releases}}', 'd-none d-md-inline small link-body-emphasis text-decoration-none'),
             $link(lang('Services'), '{{page:services}}', 'd-none d-md-inline small link-body-emphasis text-decoration-none'),
-            $link(lang('Start a Project'), '{{page:hire}}', 'btn btn-primary btn-sm rounded-pill px-3'),
+            $link(lang('Start a Project'), '{{page:hire}}', 'btn btn-primary btn-sm px-3'),
         )),
     )),
 ), array('_attrs' => array($attr('aria-label', lang('Home sections'))))), array('effect' => 'sticky', 'offset' => 0));
@@ -147,8 +147,8 @@ $home_hero = $el('section', 'pt-5 bg-body text-body text-center overflow-hidden 
             $heading('h1', lang('Apps that do one thing, and do it well'), 'pma-display pg-appstudio-tight fw-bold mb-4'),
             $para($developer['bio'], 'lead text-body-secondary mx-auto mb-4 col-lg-8'),
             $el('div', 'd-flex flex-wrap justify-content-center gap-3 mb-3', lang('Buttons'), array(
-                $link(lang('See My Apps'), '{{page:apps}}', 'btn btn-primary btn-lg rounded-pill px-4'),
-                $link(lang('Start a Project'), '{{page:hire}}', 'btn btn-secondary btn-lg rounded-pill px-4'),
+                $link(lang('See My Apps'), '{{page:apps}}', 'btn btn-primary btn-lg px-4'),
+                $link(lang('Start a Project'), '{{page:hire}}', 'btn btn-secondary btn-lg px-4'),
             )),
             $el('p', 'd-flex justify-content-center align-items-center gap-2 small text-body-secondary mb-0', lang('Availability'), array(
                 $icon('bi-circle-fill', 'text-success small'),
@@ -212,7 +212,7 @@ foreach (array('tally', 'stride', 'wayfarer') as $n => $key) {
     if ($i === 1) $input_attrs[] = $attr('checked', 'checked');
     $switch_tabs[] = $el('div', 'pg-appstudio-tab', lang('App Choice'), array(
         $el('input', 'btn-check pg-appstudio-pick-' . $i, lang('Choice'), array(), array('id' => $id, '_attrs' => $input_attrs)),
-        $el('label', 'btn btn-outline-primary rounded-pill px-4', lang('Choice Label'), array($span($apps[$key]['name'], '', lang('Text'))),
+        $el('label', 'btn btn-outline-primary px-4', lang('Choice Label'), array($span($apps[$key]['name'], '', lang('Text'))),
             array('_attrs' => array($attr('for', $id)))),
     ));
     $switch_screens[] = $as_phone('switch-' . $key, $apps[$key]['name'] . ': ' . $apps[$key]['tagline'], 'pg-appstudio-screen pg-appstudio-shows-' . $i);
@@ -223,7 +223,7 @@ foreach (array('tally', 'stride', 'wayfarer') as $n => $key) {
 }
 $kind_links = array($span(lang('Browse by kind'), 'small text-body-secondary me-1', lang('Text')));
 foreach ($categories as $c) {
-    $kind_links[] = $link($c['title'], '{{page:apps}}?' . $query(array('category' => $c['title'])), 'btn btn-sm btn-outline-secondary rounded-pill');
+    $kind_links[] = $link($c['title'], '{{page:apps}}?' . $query(array('category' => $c['title'])), 'btn btn-sm btn-outline-secondary');
 }
 $home_switch = $el('section', 'py-5 text-center pg-appstudio-switch', lang('App Switch'), array(
     $container(array(
@@ -242,7 +242,7 @@ $release = $releases[0];
 $release_app = $apps[$release['app']];
 $change = function ($tag, $tag_class, $text) use ($el, $span) {
     return $el('li', 'd-flex align-items-start gap-3 mb-3', lang('Change'), array(
-        $span($tag, 'badge rounded-pill flex-shrink-0 mt-1 ' . $tag_class, lang('Tag')),
+        $span($tag, 'badge flex-shrink-0 mt-1 ' . $tag_class, lang('Tag')),
         $span($text, 'text-body', lang('Text')),
     ));
 };
@@ -260,8 +260,8 @@ $home_release = $el('section', 'py-5 bg-body text-body overflow-hidden', lang('R
                     $change(lang('Bug fix'), 'bg-body-secondary text-body-emphasis border', lang('Runs from the watch come in again after a system update.')),
                 )), array('effect' => 'slide-up', 'trigger' => 'view', 'duration' => 600, 'stagger' => 120)),
                 $el('div', 'd-flex flex-wrap gap-3', lang('Buttons'), array(
-                    $link(lang('All release notes'), '{{page:releases}}', 'btn btn-primary btn-lg rounded-pill px-4'),
-                    $link(lang('Join the Beta'), '{{page:beta}}', 'btn btn-secondary btn-lg rounded-pill px-4'),
+                    $link(lang('All release notes'), '{{page:releases}}', 'btn btn-primary btn-lg px-4'),
+                    $link(lang('Join the Beta'), '{{page:beta}}', 'btn btn-secondary btn-lg px-4'),
                 )),
             ), '', '6', '', '12', 'order-2 order-lg-1'),
             $col(array(
@@ -277,7 +277,7 @@ $home_release = $el('section', 'py-5 bg-body text-body overflow-hidden', lang('R
 // out of the card.
 $platform_card = function ($icon_name, $title, $text, $tool_names, $seed, $alt) use ($el, $heading, $para, $span, $icon, $col, $as_phone) {
     $tool_items = array();
-    foreach ($tool_names as $t) $tool_items[] = $el('li', 'badge rounded-pill bg-body text-body-emphasis border fw-normal pma-mono', lang('Tool'), array($span($t, '', lang('Text'))));
+    foreach ($tool_names as $t) $tool_items[] = $el('li', 'badge bg-body text-body-emphasis border fw-normal pma-mono', lang('Tool'), array($span($t, '', lang('Text'))));
     return $col(array(
         $el('div', 'h-100 d-flex flex-column align-items-center pt-5 px-4 text-center bg-body-tertiary rounded-4 overflow-hidden', lang('Platform Card'), array(
             $icon($icon_name, 'fs-1 mb-3 text-body-emphasis'),
@@ -373,8 +373,8 @@ $public_pages[] = array(
     'tree'             => $page(array(
         $page_header(lang('Services'), lang('The same care my own apps get, for yours: from a clickable prototype to an app in both stores.'), array(
             $el('div', 'd-flex flex-wrap gap-2 mt-4', lang('Buttons'), array(
-                $link(lang('Start a Project'), '{{page:hire}}', 'btn btn-primary rounded-pill px-4'),
-                $link(lang('How I Work'), '{{page:process}}', 'btn btn-outline-secondary rounded-pill px-4'),
+                $link(lang('Start a Project'), '{{page:hire}}', 'btn btn-primary px-4'),
+                $link(lang('How I Work'), '{{page:process}}', 'btn btn-outline-secondary px-4'),
             )),
         )),
         $el('section', 'py-5', lang('Services'), array(
@@ -387,7 +387,7 @@ $public_pages[] = array(
             $container(array(
                 $section_header(lang('Packages'), lang('Three ways to start')),
                 $row($package_cards, '4'),
-                $el('div', 'alert alert-light border d-flex gap-2 mt-4 mb-0', lang('Note'), array(
+                $el('div', 'alert bg-body text-body border d-flex gap-2 mt-4 mb-0', lang('Note'), array(
                     $icon('bi-info-circle', 'mt-1'),
                     $span(lang('Every project gets a fixed price in writing after the first conversation. The prices above are where most projects start.'), '', lang('Text')),
                 )),
@@ -434,7 +434,7 @@ $public_pages[] = array(
                                     lang('The store accounts in your name, not mine'),
                                     lang('A month of fixes after the launch'),
                                 ), 'list-unstyled small mb-4'),
-                                $link(lang('Start a Project'), '{{page:hire}}', 'btn btn-primary rounded-pill w-100'),
+                                $link(lang('Start a Project'), '{{page:hire}}', 'btn btn-primary w-100'),
                             )),
                         )),
                     ), '', '5'),
@@ -476,7 +476,7 @@ foreach ($experience as $n => $x) {
     ));
 }
 $skill_badges = array();
-foreach ($skills as $s) $skill_badges[] = $span($s, 'badge rounded-pill text-bg-primary-subtle text-primary-emphasis fw-normal fs-6', lang('Skill'));
+foreach ($skills as $s) $skill_badges[] = $span($s, 'badge bg-primary-subtle text-primary-emphasis fw-normal fs-6', lang('Skill'));
 
 $public_pages[] = array(
     'key'              => 'about',
@@ -500,8 +500,8 @@ $public_pages[] = array(
                         $para(lang('I wrote my first iPhone app in 2012 to count the laps of my morning swim. Ten years at an agency and a ride-sharing company taught me how apps are built for millions of people; my own studio lets me build them for one person at a time.'), 'text-body-secondary'),
                         $para(lang('My apps are small on purpose. They ask for no account they do not need, collect no data they do not use, and still work when the signal drops. I build client apps the same way.'), 'text-body-secondary mb-4'),
                         $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                            $link(lang('Start a Project'), '{{page:hire}}', 'btn btn-primary rounded-pill px-4'),
-                            $link(lang('Press Kit'), '{{page:press}}', 'btn btn-outline-secondary rounded-pill px-4'),
+                            $link(lang('Start a Project'), '{{page:hire}}', 'btn btn-primary px-4'),
+                            $link(lang('Press Kit'), '{{page:press}}', 'btn btn-outline-secondary px-4'),
                         )),
                     ), '', '7'),
                 ), '4', '', 'g-lg-5 align-items-center'),
@@ -641,7 +641,7 @@ $public_pages[] = array(
     'tree'             => $page(array(
         $page_header(lang('Press Kit'), lang('Facts, icons and screenshots, free to use when you write about the apps.'), array(
             $el('div', 'd-flex flex-wrap gap-2 mt-4', lang('Buttons'), array(
-                $link(lang('Write to the press contact'), 'mailto:' . $developer['email'] . '?subject=' . rawurlencode(lang('Press request')), 'btn btn-primary rounded-pill px-4'),
+                $link(lang('Write to the press contact'), 'mailto:' . $developer['email'] . '?subject=' . rawurlencode(lang('Press request')), 'btn btn-primary px-4'),
             )),
         )),
         $el('section', 'py-5', lang('Facts'), array(

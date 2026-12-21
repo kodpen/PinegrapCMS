@@ -76,10 +76,10 @@ $rel_list_tree = function () use ($widget_root, $el, $loop, $release_card) {
 $rel_filter_bar = function () use ($el, $link, $span, $attr, $query, $app_names) {
     $children = array(
         $span(lang('App'), 'small fw-semibold text-body-secondary me-1', lang('Label')),
-        $link(lang('All Apps'), '{{page:releases}}', 'btn btn-sm btn-outline-secondary rounded-pill'),
+        $link(lang('All Apps'), '{{page:releases}}', 'btn btn-sm btn-outline-secondary'),
     );
     foreach ($app_names as $app_name) {
-        $children[] = $link($app_name, '{{page:releases}}?' . $query(array('app' => $app_name)), 'btn btn-sm btn-outline-secondary rounded-pill');
+        $children[] = $link($app_name, '{{page:releases}}?' . $query(array('app' => $app_name)), 'btn btn-sm btn-outline-secondary');
     }
     return $el('nav', 'd-flex flex-wrap align-items-center gap-2 mb-4', lang('Filters'), $children,
         array('_attrs' => array($attr('aria-label', lang('Filter by app')))));
@@ -97,7 +97,7 @@ $beta_box = function ($with_button) use ($el, $heading, $para, $link, $icon, $sp
         $check_list(array(lang('Free, and you can leave at any time'), lang('A short question after each beta'), lang('Your name in the release notes, if you like')), 'list-unstyled small mb-0'),
     );
     if ($with_button) {
-        $children[] = $link(lang('Join the Beta'), '{{page:beta}}', 'btn btn-sm btn-primary rounded-pill px-3 mt-3');
+        $children[] = $link(lang('Join the Beta'), '{{page:beta}}', 'btn btn-sm btn-primary px-3 mt-3');
     }
     return $el('div', 'p-4 rounded-4 bg-body-tertiary', lang('Beta'), $children);
 };
@@ -271,7 +271,7 @@ $beta_row = function () use ($el, $span, $icon, $bind, $beta_name, $beta_sample,
                 $span(' · ', 'text-body-secondary', lang('Text')),
                 $span($beta_sample['app'], 'text-body-secondary fw-normal', lang('App'), $bind('app')),
             ))),
-            $span($beta_statuses[0], 'badge rounded-pill bg-primary-subtle text-primary-emphasis', lang('Status'), $bind('status')),
+            $span($beta_statuses[0], 'badge bg-primary-subtle text-primary-emphasis', lang('Status'), $bind('status')),
         )),
         $el('div', 'd-flex flex-wrap column-gap-3 row-gap-1 small text-body-secondary', lang('Details'), array(
             $item('bi-phone', lang('Platform'), $beta_sample['platform'], 'platform'),
@@ -359,7 +359,7 @@ $release_widgets = array(
             $agree('ma-beta-consent', 'consent', lang('I agree that the developer keeps these details to send me beta invitations and ask about them, as the privacy notice explains.'), true),
             $captcha(),
             $el('div', 'd-flex flex-wrap align-items-center gap-3', lang('Send Area'), array(
-                $submit(lang('Join the Beta'), 'btn btn-primary btn-lg rounded-pill px-4'),
+                $submit(lang('Join the Beta'), 'btn btn-primary btn-lg px-4'),
                 $para(lang('The invitation comes with the next beta.'), 'small text-body-secondary mb-0'),
             )),
             $loop(array()),
@@ -385,7 +385,7 @@ $release_widgets = array(
                             $icon('bi-question-circle', 'display-5 text-body-tertiary'),
                             $heading('h2', lang('Sign-up not found'), 'h3 fw-semibold mt-3'),
                             $para($beta_missing, 'text-body-secondary mb-4', $bind('not_found')),
-                            $link(lang('Join the Beta'), '{{page:beta}}', 'btn btn-primary rounded-pill px-4'),
+                            $link(lang('Join the Beta'), '{{page:beta}}', 'btn btn-primary px-4'),
                         ), $show_when('record_not_found')),
                         $el('div', '', lang('Record'), array(
                             $el('div', 'alert alert-success d-flex gap-2', lang('Sent Notice'), array(
@@ -418,7 +418,7 @@ $release_widgets = array(
                                             $para(lang('Beta Sign-up'), 'small text-uppercase fw-semibold text-primary mb-1'),
                                             $heading('h1', $beta_sample['app'], 'h3 fw-semibold mb-0', $bind('app')),
                                         )),
-                                        $span($beta_statuses[0], 'badge rounded-pill bg-primary-subtle text-primary-emphasis fs-6', lang('Status'), $bind('status')),
+                                        $span($beta_statuses[0], 'badge bg-primary-subtle text-primary-emphasis fs-6', lang('Status'), $bind('status')),
                                     )),
                                     $el('dl', 'row small mb-0', lang('Details'), array_merge(
                                         $beta_detail_row(lang('Platform'), '', lang('Platform'), $beta_bound($beta_sample['platform'], 'platform')),
