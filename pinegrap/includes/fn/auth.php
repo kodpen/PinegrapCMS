@@ -3666,6 +3666,54 @@ function pg_folder_options_keep_binned($options_html, $folder_id, $name, array $
 }
 
 /**
+ * Whether a page or file was sent to the Recycle Bin itself, by the folder
+ * it is stored in: such a row sits in the bin folder, under a parked name
+ * ("pgbin_<id>_...") and with a recycle_bin record, so a save of its folder
+ * alone would put it on the site under that name. Only a restore, or the
+ * File Manager's move, takes it out. One carried in with its folder sits in
+ * that folder under its own name and has no record of its own. Pure.
+ *
+ * @param mixed $folder_id the folder the row is stored in
+ * @param int   $bin_id    the Recycle Bin folder, 0 when there is none
+ * @return bool
+ */
+function pg_folder_holds_binned_row($folder_id, $bin_id)
+{
+    return ((int) $bin_id > 0) && ((int) $folder_id === (int) $bin_id);
+}
+
+/**
+ * The name an edit form draws again after a refused save. A form opened
+ * before its row went to the Recycle Bin still holds the row's own name;
+ * drawn beside the parked one, the next Save would rename the row in the
+ * bin. That name gives way to the stored one, any other typed name stays.
+ * Pure.
+ *
+ * @param string $typed  the name the form would draw
+ * @param string $stored the row's stored name
+ * @param int    $id     the page's or file's id
+ * @return string
+ */
+function pg_binned_row_form_name($typed, $stored, $id)
+{
+    $prefix = defined('PG_RECYCLE_PARK_PREFIX') ? PG_RECYCLE_PARK_PREFIX : 'pgbin_';
+
+    return ((string) $stored === $prefix . (int) $id . '_' . $typed) ? (string) $stored : (string) $typed;
+}
+
+/**
+ * The options of the Folder field of such a page or file: the bin alone,
+ * selected, as the save takes no other folder. Pure.
+ *
+ * @param int $bin_id the Recycle Bin folder
+ * @return string
+ */
+function pg_folder_options_bin_only($bin_id)
+{
+    return '<option value="' . (int) $bin_id . '" selected>' . h(lang('Recycle Bin')) . '</option>';
+}
+
+/**
  * The options of a page folder picker (Add Page, Edit Page, the Pages
  * list's move picker): select_folder() without the Workspace's folder and
  * what is below it. A page already filed there keeps its folder, added
@@ -3673,7 +3721,8 @@ function pg_folder_options_keep_binned($options_html, $folder_id, $name, array $
  *
  * A page already in the Recycle Bin, or in a folder inside it, keeps that
  * folder when $stored_folder_id names it (Edit Page), so a Save that changes
- * another field does not bring the page out of the bin.
+ * another field does not bring the page out of the bin. A page sent to the
+ * bin itself is offered the bin alone: it leaves by a restore.
  *
  * @param int $folder_id        the choice to select, 0 for none
  * @param int $stored_folder_id the folder the page is in, 0 on a new page
@@ -3682,6 +3731,12 @@ function pg_folder_options_keep_binned($options_html, $folder_id, $name, array $
 function pg_page_select_folder($folder_id = 0, $stored_folder_id = 0)
 {
     $folder_id = (int) $folder_id;
+    $bin_id = (int) pg_recycle_bin_folder_id();
+
+    if (pg_folder_holds_binned_row($stored_folder_id, $bin_id)) {
+        return pg_folder_options_bin_only($bin_id);
+    }
+
     $workspace = (int) pg_workspace_folder_id();
     $output = select_folder($folder_id, 0, $workspace);
 

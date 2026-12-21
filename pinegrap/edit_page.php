@@ -345,6 +345,7 @@ if (!$_POST) {
         ),
         $posted,
         $form_check_boxes);
+    $form_values['name'] = pg_binned_row_form_name($form_values['name'], $page_name, $page_id);
 
     $page_title = $form_values['title'];
     $page_meta_description = $form_values['meta_description'];
@@ -904,6 +905,7 @@ if (!$_POST) {
                                                     <select class="form-control" id="folder" name="folder">' . pg_page_select_folder($form_values['folder'], $stored_form_folder) . '</select>
                                                     <div class="form-text">' . lang('Page Access Control, Design &amp; Common Content') . '</div>
                                                     ' . (pg_page_is_draft($page_folder) ? '<div class="form-text">' . lang('This page is a draft. It goes to this folder when it is published.') . '</div>' : '') . '
+                                                    ' . (pg_folder_holds_binned_row($page_folder, pg_recycle_bin_folder_id()) ? '<div class="form-text">' . h(pg_page_form_binned_text()) . '</div>' : '') . '
                                                 </div>
                                             </div>
                                             <div class="row mt-7">

@@ -43,9 +43,12 @@ function pg_theme_file_form_validate($liveform)
         $posted_folder,
         $stored_folder,
         ((int) $posted_folder > 0) && (bool) db_value("SELECT COUNT(*) FROM folder WHERE folder_id = '" . (int) $posted_folder . "'"),
-        pg_recycle_bin_folder_ids());
+        pg_recycle_bin_folder_ids(),
+        pg_recycle_bin_folder_id());
 
-    if ($folder_refusal === 'missing') {
+    if ($folder_refusal === 'binned') {
+        $liveform->mark_error('folder', pg_theme_file_binned_text());
+    } elseif ($folder_refusal === 'missing') {
         $liveform->mark_error('folder', lang('The folder you selected no longer exists. Please select another folder.'));
     } elseif ($folder_refusal === 'bin') {
         $liveform->mark_error('folder', lang('A folder in the recycle bin cannot be used here.'));
@@ -80,17 +83,33 @@ function pg_theme_file_form_validate($liveform)
  * the browser would select the first folder and a Save that changed only
  * another field would move the theme out of the bin. The folder is appended
  * selected and marked; the save keeps it (pg_theme_file_folder_refusal()).
- * Pure.
+ * A theme sent to the bin itself is offered the bin alone. Pure.
  *
  * @param string $options_html   the <option> tags select_folder() gave
  * @param int    $folder_id      the folder the theme is in, 0 for none
  * @param string $name           that folder's name
  * @param array  $bin_folder_ids the Recycle Bin and every folder inside it
+ * @param int    $bin_id         the Recycle Bin folder, 0 when there is none
  * @return string
  */
-function pg_theme_file_folder_options($options_html, $folder_id, $name, array $bin_folder_ids)
+function pg_theme_file_folder_options($options_html, $folder_id, $name, array $bin_folder_ids, $bin_id = 0)
 {
+    if (pg_folder_holds_binned_row($folder_id, $bin_id)) {
+        return pg_folder_options_bin_only($bin_id);
+    }
+
     return pg_folder_options_keep_binned($options_html, $folder_id, $name, $bin_folder_ids);
+}
+
+/**
+ * Why a theme in the Recycle Bin takes no other folder: the refusal of a
+ * save and the hint under Edit Theme's Folder field.
+ *
+ * @return string
+ */
+function pg_theme_file_binned_text()
+{
+    return lang('This theme is in the Recycle Bin. To move it to another folder, restore it in the File Manager first.');
 }
 
 /**
@@ -100,15 +119,21 @@ function pg_theme_file_folder_options($options_html, $folder_id, $name, array $b
  * @param int    $stored         the folder the theme is in now
  * @param bool   $exists         whether a folder with the posted id exists
  * @param array  $bin_folder_ids the Recycle Bin and every folder inside it
+ * @param int    $bin_id         the Recycle Bin folder, 0 when there is none
  * @return string '' (allowed: the stored folder, or one that exists outside
- *                the bin), 'missing' or 'bin'
+ *                the bin), 'binned' (the theme was sent to the bin itself and
+ *                leaves it by a restore), 'missing' or 'bin'
  */
-function pg_theme_file_folder_refusal($posted, $stored, $exists, array $bin_folder_ids)
+function pg_theme_file_folder_refusal($posted, $stored, $exists, array $bin_folder_ids, $bin_id = 0)
 {
     $folder_id = (int) $posted;
 
     if (($folder_id > 0) && ($folder_id === (int) $stored)) {
         return '';
+    }
+
+    if (pg_folder_holds_binned_row($stored, $bin_id)) {
+        return 'binned';
     }
 
     if (($folder_id <= 0) || !$exists) {
