@@ -272,6 +272,8 @@
 - decisions-made-product-272.md: Decisions made, product part 272 (2026-12-21): what is built for Pinegrap AI holds for the Claude assistant too, both ways and for good; a record is dragged into a talk
 - decisions-made-product-273.md: Decisions made, product part 273 (2026-12-21): no router or relay on pinegrap.com for a site's MCP traffic; a box on pinegrap.com/claude takes the person to Claude with their own site's address
 - decisions-made-product-274.md: Decisions made, product part 274 (2026-12-21): a "Think deeply" toggle in the assistant's writing box; Pinegrap AI answers such a line with Haiku 5.5 and thinking on
+- decisions-made-product-275.md: Decisions made, product part 275 (2026-12-21): the daily digest says what needs somebody and why; a count the dashboard shows is never a line of it; a quiet day spends no credit
+- decisions-made-product-276.md: Decisions made, product part 276 (2026-12-21): Pinegrap AI reads a person's own plans only with that person's own permission and only in their own talk with the assistant
 - decisions-made-product-28.md: Decisions list, product part 28 (2026-11-04 afternoon on): expense repeats, duplicated campaign profiles, the new logo, the image editor's selection bar and Cut to a layer
 - decisions-made-product-29.md: Decisions list, product part 29 (2026-11-04 evening on): the external API does not delete a store credit card; a gift card line takes at most 100 units
 - decisions-made-product-3.md: Decisions list, product part 3 (2026-10-29 on): SVG and ZPL labels, the first international label driver, get_catalog.php's dead top-item block, the PHP 5 remnants, converted common regions' rows
@@ -426,6 +428,7 @@
 - decisions-made-schema-75.md: Decisions list, schema part 75 (2026-12-17): five site access columns on ws_wtables and the table ws_wtable_site_people for a Data table's site access, as the owner allowed them
 - decisions-made-schema-76.md: Decisions made, schema part 76 (2026-12-18): currencies.exchange_rate is widened from DECIMAL(10,5) to DECIMAL(18,8), as the rate table and the ERP documents keep it (poll 303)
 - decisions-made-schema-77.md: Decisions made, schema part 77 (2026-12-19): marketplace_categories gets one column for the moment a category's attributes were read, so "read, none" differs from "not read yet" (poll 318)
+- decisions-made-schema-78.md: Decisions made, schema part 78 (2026-12-21): a Board card keeps the place it is dropped at; two columns hold it, ws_tasks.board_position and ws_task_assignees.position, no new table
 - decisions-made-schema-8.md: Decisions list, schema part 8 (2026-11-02 on): tables and columns of the 2026-11 feature plans (#5032-#5042) and the Assistant card summary columns (#5014, #5227)
 - decisions-made-schema-9.md: Decisions list, schema part 9 (2026-11-03 on): columns of the external API coverage steps, the designer form fee, the booking slot key, the disabled user stamp
 - decisions-made-schema.md: Decisions list, schema part: steps approved in advance (ENUM appends in the 4.48 shape), the tables and columns approved on 2026-10-27 and 2026-10-28, who decides schema
@@ -521,6 +524,7 @@
 - decisions-made-workspace-88.md: Decisions made, workspace part 88 (2026-12-21): a Workspace task can be deleted and brought back for 30 days; one column on ws_tasks is approved for it
 - decisions-made-workspace-89.md: Decisions made, workspace part 89 (2026-12-21): a channel's own task fields stand on the task as controls in place, not as chips behind "Add"
 - decisions-made-workspace-9.md: Decisions list, workspace part 9 (2026-11-08 on): agent channels by slash command, decisions apart; markable agent messages; memory by title; GitHub OAuth; SVG canvases; model assistant vs ai_access
+- decisions-made-workspace-90.md: Decisions made, workspace part 90 (2026-12-21): My Tasks opens as a Board with a channel Board's cards, a count on every view, agent channels' tasks shown until switched off
 - decisions-made-workspace.md: Decisions list, workspace part: a typed @username in /task, a flow change box's rights, bulk product cards, model assistants, the Workspace list, the retired scheduled form
 - decisions-made.md: The decisions list: places reviewed and kept as they are on purpose; how to treat it and who adds to it, then the code and files that look dead or wrong but stay.
 - design-template-owner-line.md: Owner (2026-11-11): during the template pause his own line polishes the shipped templates, bolder and with motion, appstudio and dealership first; two workers of one more coordinator take the rest [decision: here]
@@ -559,7 +563,7 @@
 - large-file-growth-check.md: The no-growth rule for the six very large files many PRs hold at once: a new feature goes to a file of its own; tools/check_pr.php warns above 50 added-minus-deleted lines (PR LF2)
 - large-files-census.md: Census of the largest source files over November 2026 (style_designer.src.js, backend.src.css, style_designer.css, workspace.js, output.php): pull requests, growth, open at once, seams, readers
 - large-files-proposal.md: The no-growth arrangement for the very large files: the files listed, the 50-line warning figure, where a new feature goes instead, the seams LF3 to LF5 built [decision: here]
-- launch-order-before-new-year.md: Order of work for the launch before New Year (owner 2026-12-21): bug issues, begun plans, then the small plans raised to priority 7; the large new plans stay 6 and do not hold the launch [decision: here]
+- launch-order-before-new-year.md: Order of work for the launch before New Year (owner 2026-12-21): bug issues, begun plans, then the small plans raised to priority 7; the large new plans stay 6 and do not hold the launch [decision: decisions-made-product-275.md]
 - logic-walk.md: A logic walk (owner 2026-11-29): one screen opened on a sandbox with seeded data and walked as a person's task, held against six questions; areas named by the architect; the first four on Welcome [decision: here]
 - look-narrowest-column.md: A step that draws in a message row, a card, a toolbar or a side panel checks the part in its narrowest column with its longest content (owner's words 2026-11-16); what a good narrow part does [decision: decisions-made-product-68.md, decisions-made-workspace-38.md]
 - memory-cluster-check.md: The memory index tool refuses a cluster of ten memory files or more with no start file (<prefix>-overview.md or <prefix>.md); plans left out; what to do when it fails

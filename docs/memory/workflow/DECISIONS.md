@@ -532,6 +532,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-273.md: What stays open?
 - decisions-made-product-274.md: Is there a "Think deeply" button? (owner, 2026-12-21, agent channel message 4844)
 - decisions-made-product-274.md: Which model answers a "Think deeply" line? (owner, 2026-12-21, agent channel poll, message 4845)
+- decisions-made-product-275.md: What does the daily digest say? (owner, 2026-12-21, agent channel message 4927)
+- decisions-made-product-276.md: May Pinegrap AI read a person's own plans? (owner, 2026-12-21, agent channel poll, message 4934)
 - decisions-made-product-28.md: Does a changed expense update its active repeat? (#6687)
 - decisions-made-product-28.md: Does a duplicated campaign profile start enabled? (#6706)
 - decisions-made-product-28.md: A selection bar in the image editor on a phone (owner, 2026-11-04)
@@ -961,6 +963,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-schema-75.md: May a Data table's site access get five columns and a table? (owner, 2026-12-17, poll of agent channel message 3120)
 - decisions-made-schema-76.md: How many decimals does a store currency's exchange rate keep? (owner, 2026-12-18, agent channel poll 303, channel message 3468)
 - decisions-made-schema-77.md: Does a marketplace category record that its attributes were read? (owner, 2026-12-19, agent channel poll 318, channel message 4317)
+- decisions-made-schema-78.md: Does a Board card keep the place it is dropped at? (owner, 2026-12-21, to the architect)
+- decisions-made-schema-78.md: How did the architect settle the rest? (architect, 2026-12-21)
 - decisions-made-schema-8.md: The Assistant card's daily summary (architect, 2026-11-02, #5014, #5227)
 - decisions-made-schema-8.md: The 2026-11 feature plans (architect, 2026-11-02; shapes in the issues)
 - decisions-made-schema-9.md: Which columns were approved?
@@ -1214,6 +1218,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-workspace-9.md: How do users connect GitHub to a channel? (owner, 2026-11-08, in the architect's window)
 - decisions-made-workspace-9.md: How do agents make and change canvases? (owner, 2026-11-08, in the architect's window)
 - decisions-made-workspace-9.md: Does a channel closed to Pinegrap AI keep a model assistant out? (owner, 2026-11-10, #8413)
+- decisions-made-workspace-90.md: What does My Tasks show of cards, counts and agent channels? (owner, 2026-12-21, to the architect)
 - decisions-made-workspace.md: Does a typed @name in /task assign?
 - decisions-made-workspace.md: Whose rights does a flow's change box write with?
 - decisions-made-workspace.md: How big is a bulk product card, and what does it announce?
