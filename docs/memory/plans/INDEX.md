@@ -77,7 +77,7 @@
 - pinegrap-ai-claude-parity-steps-3.md: Steps PP9-PP12 of plans/pinegrap-ai-claude-parity.md: the census of what an answer leaves unfinished, "Watch my screen" as text, looking again while working, the screen as a picture
 - pinegrap-ai-claude-parity-steps-4.md: Steps PP13-PP14 of plans/pinegrap-ai-claude-parity.md: Pinegrap AI finds where a site keeps its posts, reads the earlier ones and drafts a post there; article pages and the document card
 - pinegrap-ai-claude-parity-steps-5.md: Steps PP15-PP19 of plans/pinegrap-ai-claude-parity.md: an assistant reads back what it made in a talk, a record dropped into the writing box, Claude's missing halves of the talk tools, Think deeply
-- pinegrap-ai-claude-parity-steps-6.md: Step PP20 of the plan pinegrap-ai-claude-parity: Pinegrap AI reads a person's own plans only in that person's own talk and only while they have switched it on
+- pinegrap-ai-claude-parity-steps-6.md: Steps PP20 and PP4f of the plan pinegrap-ai-claude-parity: Pinegrap AI reads a person's own plans only in that person's own talk and only while they have switched it on
 - pinegrap-ai-claude-parity-steps.md: Steps PP1-PP3 of plans/pinegrap-ai-claude-parity.md: the register held by a test, the inputs (images, files, PDFs), the read families Pinegrap AI lacks
 - pinegrap-ai-claude-parity.md: Plan (owner 2026-12-20): Pinegrap AI does all Claude and an app agent do, within the app's scopes and the asker's rights, asking for a permission as Claude does; PP1-PP20
 - pinegrap-ai-dev-trial.md: Plan (owner 2026-12-20): what a day of Pinegrap AI on a test site showed beyond its eight issues: each step's size against the daily tokens, shop questions search_records cannot answer; PT1-PT2
@@ -91,7 +91,7 @@
 - site-complete-kits.md: Plan site-complete, SC1-SC3: the site kit taken from the templates (account, inbox, staff, blog, shop, search, error, e-mail pages, folders), when the plan adds each part, how the run builds it
 - site-complete-legal.md: Plan site-complete, SC4: the legal check of "Describe it" (Turkey first): what Pinegrap already has, what the plan screen asks for each missing part, why no legal text is written by a model
 - site-complete-studio.md: Plan site-complete, SC5-SC8: capabilities from the brief (member posting, collections, booking), content and pictures, the completeness check, the Studio assistant's tools to do the same later
-- site-complete.md: Plan (owner 2026-12-20): "Describe it" and the Studio assistant make a site that works alone: its required pages, folders and forms, legal pages checked, edge requests done or asked; SC1-SC8
+- site-complete.md: Plan (owner 2026-12-20): "Describe it" and the Studio assistant make a site that works alone: its required pages, folders and forms, legal pages checked, edge requests done or asked; SC1-SC8b
 - storefront-api-acp-ucp.md: Storefront API design note: OpenAI ACP checkout_sessions mapped onto the storefront routes, the UCP manifest after checkout exists, MCP tools under the customer's consent, WAF agent verification
 - storefront-api-agentic-commerce.md: Plan (approved 2026-10-19; design note first, code after 2026.11.0 ships, #3798): public storefront API (cart, checkout, customer auth), base for OpenAI ACP and Google UCP bindings
 - storefront-api-callers.md: Storefront API design note: who calls it (application key + optional cart or customer token), the storefront:* scopes, rate buckets, Idempotency-Key and dry-run rules shared by every route
