@@ -139,8 +139,10 @@ function pg_product_group_form_row($item, $in_group, $image_cell)
         '</span></td>' .
         '<td class="text-start pg-embedded-table-tight"><a class="pg-icon-button pg-icon-button-sm" href="' . h($edit_url) . '" title="' . h(lang('Edit')) . '" aria-label="' . h(lang('Edit') . ': ' . $item['name']) . '"><i class="bi bi-pencil" aria-hidden="true"></i></a></td>' .
         $image_cell .
-        '<td class="chart_label pg-embedded-table-text ' . $status_class . '">' . h($item['name']) . (($item['enabled'] == 1) ? '' : pg_list_status_word(lang('Disabled'))) . '</td>' .
-        '<td class="pg-embedded-table-text ' . $status_class . '">' . h($item['short_description']) . '</td>' .
+        // A long word (an ID / SKU code) breaks, so it does not widen the
+        // table past its card and push the other columns out of view.
+        '<td class="chart_label pg-embedded-table-text text-break ' . $status_class . '">' . h($item['name']) . (($item['enabled'] == 1) ? '' : pg_list_status_word(lang('Disabled'))) . '</td>' .
+        '<td class="pg-embedded-table-text text-break ' . $status_class . '">' . h($item['short_description']) . '</td>' .
         $price .
         '<td class="pg-embedded-table-tight"><span class="pg-order-cell">' .
             '<span class="pg-order-place pg-tabular" data-pg-order-place></span>' .
