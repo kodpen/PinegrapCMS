@@ -818,7 +818,7 @@ function pg_explorer_handle_move($type, $request, $user)
                     (check_edit_access($file['folder']) == false)
                     || (($file['design'] == 1) && ($user['role'] > 1))
                 ) {
-                    $errors[] = lang(array('string' => 'Access denied for {var:1}.', 'vars' => $file['name']));
+                    $errors[] = lang(array('string' => 'Access denied for {var:1}.', 'vars' => pg_explorer_own_name($file['name'], $item_id)));
                     break;
                 }
 
@@ -851,19 +851,19 @@ function pg_explorer_handle_move($type, $request, $user)
                 }
 
                 if (check_edit_access($page['page_folder']) == false) {
-                    $errors[] = lang(array('string' => 'Access denied for {var:1}.', 'vars' => $page['page_name']));
+                    $errors[] = lang(array('string' => 'Access denied for {var:1}.', 'vars' => pg_explorer_own_name($page['page_name'], $item_id)));
                     break;
                 }
 
                 $refusal = pg_explorer_move_page_refusal($page['page_folder'], $target_id, pg_page_draft_folder_id(false));
 
                 if ($refusal === 'draft') {
-                    $errors[] = lang(array('string' => '{var:1} is a draft. A draft is published in the Page Design Studio.', 'vars' => array($page['page_name'])));
+                    $errors[] = lang(array('string' => '{var:1} is a draft. A draft is published in the Page Design Studio.', 'vars' => array(pg_explorer_own_name($page['page_name'], $item_id))));
                     break;
                 }
 
                 if ($refusal === 'into_drafts') {
-                    $errors[] = lang(array('string' => '{var:1} was not moved to the Drafts folder. A page becomes a draft in the Page Design Studio.', 'vars' => array($page['page_name'])));
+                    $errors[] = lang(array('string' => '{var:1} was not moved to the Drafts folder. A page becomes a draft in the Page Design Studio.', 'vars' => array(pg_explorer_own_name($page['page_name'], $item_id))));
                     break;
                 }
 
@@ -906,14 +906,14 @@ function pg_explorer_handle_move($type, $request, $user)
                 }
 
                 if (check_edit_access($item_id) == false) {
-                    $errors[] = lang(array('string' => 'Access denied for {var:1}.', 'vars' => $folder['folder_name']));
+                    $errors[] = lang(array('string' => 'Access denied for {var:1}.', 'vars' => pg_explorer_own_name($folder['folder_name'], $item_id)));
                     break;
                 }
 
                 // A folder cannot move into itself or its own subtree,
                 // that would detach the branch from the tree.
                 if (pg_explorer_is_self_or_descendant($item_id, $target_id)) {
-                    $errors[] = lang(array('string' => 'A folder cannot be moved into itself ({var:1}).', 'vars' => $folder['folder_name']));
+                    $errors[] = lang(array('string' => 'A folder cannot be moved into itself ({var:1}).', 'vars' => pg_explorer_own_name($folder['folder_name'], $item_id)));
                     break;
                 }
 
