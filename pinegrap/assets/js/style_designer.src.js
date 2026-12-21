@@ -20053,7 +20053,12 @@ const StyleDesigner = (function () {
             st.at = Date.now();
             st.ready = !!(res && res.status === 'success' && res.ready);
             st.tables = (res && res.status === 'success' && Array.isArray(res.tables)) ? res.tables : [];
-            if (JSON.stringify([st.ready, st.tables]) !== before && typeof renderProperties === 'function') renderProperties();
+            if (JSON.stringify([st.ready, st.tables]) !== before) {
+                if (typeof renderProperties === 'function') renderProperties();
+                // Designed rows' parts reading a column closed meanwhile fade
+                // (_sdDataViewBindingOff()).
+                if (typeof renderCanvas === 'function') renderCanvas();
+            }
         }).catch(function () {
             st.loading = false;
             st.at = Date.now();
@@ -20316,16 +20321,26 @@ const StyleDesigner = (function () {
     }
 
     // The loop band of designed rows turns amber, with the reason, while a
-    // part of the layout reads a column closed to the site.
+    // part of the layout reads a column closed to the site; a table cell,
+    // its own wrapper and so not faded by the wrapper pass, fades here.
     function _sdDataViewMarkBand(inner, tree, cfg) {
         var table = _sdDataViewTableOf(cfg.table);
-        var bad = false;
+        var bad = [];
         (function walk(n) {
-            if (bad || !n) return;
-            if (n.props && _sdDataViewClosedRead(n.props._bindings, table)) { bad = true; return; }
+            if (!n) return;
+            if (n.props && n._id && _sdDataViewClosedRead(n.props._bindings, table)) bad.push(n._id);
             (n.children || []).forEach(walk);
         })(tree);
-        if (!bad) return;
+        if (!bad.length) return;
+        bad.forEach(function (id) {
+            inner.querySelectorAll('.sd-wrap[data-sd-id="' + id + '"]').forEach(function (el) {
+                if (el.classList.contains('sd-binding-off')) return;
+                el.classList.add('sd-binding-off');
+                el.setAttribute('data-sd-binding-off', '1');
+                el.setAttribute('data-sd-off-reason', _sdT('Off — this column is closed to the site'));
+                el.title = _sdT('Off — this column is closed to the site');
+            });
+        });
         var band = inner.querySelector('.sd-loop-area:not(.sd-list-area) > .sd-loop-band') ||
             inner.querySelector('.sd-loop-band-row:not(.sd-list-band-row) .sd-loop-band-cell');
         if (!band || band.classList.contains('sd-dv-closed')) return;
@@ -55481,6 +55496,8 @@ const StyleDesigner = (function () {
             if (cfg && cfg.regionType === 'calendar_event_view') return 'calendar_event_view';
             if (cfg && _SW_ACCOUNT_TYPES[cfg.regionType] === 1) return cfg.regionType;
             if (cfg && cfg.regionType === 'error_page')        return 'error_page';
+            // A Data widget: its designed rows bind to the table's columns.
+            if (cfg && cfg.regionType === 'data_view')         return 'data_view';
             // A comments widget: a thread, or in the recent mode a list.
             if (cfg && cfg.regionType === 'comments')          return _swKindOf(cfg);
             // login_region, cart_link, language_switcher: a palette of their own.

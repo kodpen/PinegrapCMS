@@ -607,4 +607,5 @@ function test_data_view_rows_binding_list_wired()
 	pg_assert_contains('addColumn: addColumn', $part, 'the part answers it');
 	pg_assert_contains("_sdT('A part reads a column closed to the site')", $src, 'the amber band\'s words');
 	pg_assert_contains("regionType === 'data_view'", $src, 'Bind Data has a branch for the Data widget');
+	pg_assert_contains("if (cfg && cfg.regionType === 'data_view')         return 'data_view';", $src, 'a part of a Data widget is known as one, not as a form list');
 }

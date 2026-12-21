@@ -5,7 +5,7 @@ module: widgets_data_view
 ---
 
 ## What does the canvas draw?
-- Designed rows whose layout holds a main loop get no box: the layout is the view (real rows on the card come with step DR4).
+- Designed rows whose layout holds a main loop get no box: the layout is the view (real rows on the card come with step DR4). A part reading a closed column fades and the loop band turns amber (`data-view-widget-binding-list.md`).
 - `_sdAppendDataView()` after the ghost records: inside the bound part, an inert `sd-ghost` box holding what `designer/preview_widgets` returns with `canvas: true` for the widget's settings and an empty layout (so only the view comes back), fetched 400 ms after the settings change and cached per widget by its settings.
 - With no table, or until the answer arrives, a sample bar chart with "Sample chart: the chosen Data table is drawn here as the site shows it." Never in the tree JSON.
 - Only JSON: the answer's script element is dropped, so the canvas shows the staff line "This Data view is added to the page as JSON only." and who sees it; before the answer a box "Only JSON: the rows are added to the page's source for tools to read; nothing is drawn here." Owner (2026-12-19): `data-view-widget-json.md`.
