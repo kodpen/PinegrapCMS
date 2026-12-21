@@ -19,8 +19,13 @@ description: The muted and camera-off marks on every Workspace call tile and the
 - A tile of a voice call with `camon` is `is-camera-on`: its picture shows in place of the icon (both stylesheets). The call keeps its kind in its lines; nobody accepts the picture.
 - A browser with the script before #15982 in the same call takes the camera line for the screen's: only while a release rolls out.
 
+## Why does a tile have an element for the sound alone?
+- Each other member's tile holds a silent `<video>` (the picture) and an `<audio>` (`.ws-call-sound`); `trackPlace()` (pure) sends a track to `sound`, `picture` or `screen`, `trackPut()` puts it there alone.
+- Symptom (#17384): nobody was heard in a voice call until a camera was turned on once, then that member only; the speaking ring moved all the while. The camera line's track has no frame before that, and an element holding such a track beside the sound plays nothing (`readyState` 0, though `paused` is false).
+- To measure sound, record the browser's output (a PulseAudio null sink, no `--mute-audio`); `captureStream()` and the speaking ring show sound where none is played.
+
 ## How was it checked?
 - Unit tests: `tests/workspace_calls_marks_test.php` (kinds, whose marks hold, one query, the call part, texts, the pure browser parts under node, wiring, both stylesheets).
-- Screen check (sandbox, Chromium with fake devices, three accounts in one channel): a voice and a video call at 1440 px, a voice call at 390 px; marks, pictures and their undo seen from all three sides.
+- Screen check (sandbox, Chromium with fake devices, three accounts in one channel): a voice and a video call at 1440 px, a voice call at 390 px.
 
 Related: docs/memory/workspace/calls-hand.md, docs/memory/workspace/calls-share.md, docs/memory/workspace/calls-comforts.md
