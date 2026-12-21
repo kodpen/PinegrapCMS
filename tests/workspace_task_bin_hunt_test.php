@@ -32,3 +32,15 @@ function test_workspace_task_bin_hunt_reminder_sent_stays_sent()
 	pg_assert_contains('ws_task_reminder_sync(', workspace_task_bin_hunt_body('/includes/fn/ws_task_bin.php', 'ws_task_restore'), 'a restore works the moment out again');
 	pg_assert_contains('ws_task_live_sql()', workspace_task_bin_hunt_body('/includes/workspace/reminders.php', 'ws_task_reminders_run'), 'the run reads no binned task');
 }
+
+function test_workspace_task_bin_hunt_bin_read_holds_only_ones_own()
+{
+	pg_assert_same("(creator_id = '7')", ws_task_bin_mine_sql_for(7, array()), 'manages no channel');
+	pg_assert_same("(t.creator_id = '7' OR t.channel_id IN (3,5))", ws_task_bin_mine_sql_for(7, array('3', 0, 5), 't'), 'the channels they manage');
+
+	foreach (array('ws_task_bin_list', 'ws_task_bin_count') as $function) {
+		pg_assert_contains('ws_task_bin_mine_sql(', workspace_task_bin_hunt_body('/includes/fn/ws_task_bin.php', $function), $function . ' narrows the read itself');
+	}
+
+	pg_assert_contains('ws_task_bin_mine_sql(', workspace_task_bin_hunt_body('/includes/workspace/api_task_bin.php', 'ws_api_tasks_binned_list'), 'GET /workspace/tasks?deleted=1 too');
+}

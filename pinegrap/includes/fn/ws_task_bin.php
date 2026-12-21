@@ -236,9 +236,47 @@ function ws_task_can_delete($viewer, $task)
 }
 
 /**
- * How many tasks "Deleted tasks" lists for the person (ws_task_bin_list()),
- * read as one grouped query: their own binned tasks, and every binned task
- * of a channel they manage.
+ * The condition that narrows a read of the bin to the tasks the person may
+ * bring back: their own, and every one of a channel they manage. In the read
+ * itself, so other people's binned tasks never fill its limit.
+ *
+ * @param array  $viewer
+ * @param string $alias the table's alias in the query, '' for none
+ * @return string SQL
+ */
+function ws_task_bin_mine_sql($viewer, $alias = '')
+{
+    $managed = array();
+
+    foreach ((array) db_values("SELECT DISTINCT channel_id FROM ws_tasks WHERE deleted_at > 0 AND channel_id > 0") as $channel_id) {
+        if (ws_task_can_delete($viewer, array('creator_id' => 0, 'channel_id' => (int) $channel_id))) {
+            $managed[] = (int) $channel_id;
+        }
+    }
+
+    return ws_task_bin_mine_sql_for((int) $viewer['id'], $managed, $alias);
+}
+
+/**
+ * ws_task_bin_mine_sql() with the channels the person manages handed in. Pure.
+ *
+ * @param int    $user_id
+ * @param int[]  $managed
+ * @param string $alias
+ * @return string SQL
+ */
+function ws_task_bin_mine_sql_for($user_id, $managed, $alias = '')
+{
+    $prefix = ($alias !== '') ? $alias . '.' : '';
+    $managed = array_values(array_filter(array_map('intval', (array) $managed)));
+
+    return '(' . $prefix . "creator_id = '" . (int) $user_id . "'"
+        . (empty($managed) ? '' : ' OR ' . $prefix . 'channel_id IN (' . implode(',', $managed) . ')') . ')';
+}
+
+/**
+ * How many tasks "Deleted tasks" lists for the person (ws_task_bin_list()):
+ * their own binned tasks, and every binned task of a channel they manage.
  *
  * @param array $viewer
  * @return int
@@ -249,18 +287,8 @@ function ws_task_bin_count($viewer)
         return 0;
     }
 
-    $me = (int) $viewer['id'];
-    $count = 0;
-
-    foreach ((array) db_items("SELECT channel_id, SUM(creator_id = '" . $me . "') AS own, COUNT(*) AS n
-        FROM ws_tasks WHERE deleted_at > 0 GROUP BY channel_id") as $row) {
-        $channel_id = (int) $row['channel_id'];
-        $manages = ($channel_id > 0) && ws_task_can_delete($viewer, array('creator_id' => 0, 'channel_id' => $channel_id));
-        $count += $manages ? (int) $row['n'] : (int) $row['own'];
-    }
-
     // The view lists at most 200 tasks.
-    return min(200, $count);
+    return min(200, (int) db_value("SELECT COUNT(*) FROM ws_tasks WHERE deleted_at > 0 AND " . ws_task_bin_mine_sql($viewer)));
 }
 
 /**
@@ -283,7 +311,7 @@ function ws_task_bin_list($viewer, $channel_id = 0)
     $now = time();
     $out = array();
 
-    foreach ((array) db_items("SELECT * FROM ws_tasks WHERE deleted_at > 0" . $where . " ORDER BY deleted_at DESC, id DESC LIMIT 500") as $task) {
+    foreach ((array) db_items("SELECT * FROM ws_tasks WHERE deleted_at > 0 AND " . ws_task_bin_mine_sql($viewer) . $where . " ORDER BY deleted_at DESC, id DESC LIMIT 500") as $task) {
         if (!ws_task_restore_check($viewer, $task)['ok']) {
             continue;
         }
