@@ -4,7 +4,7 @@ description: A channel's own task fields on screen: the part "Fields" with contr
 ---
 
 ## Where are the parts?
-- `assets/js/workspace_task_fields.js` (`PGWsTaskFields.part`, `.addForm`, `.open`, `.cardLine`), bundled in `workspace.min.js`; words `ws_task_field_js_strings()` (`tf_*`).
+- `assets/js/workspace_task_fields.js` (`PGWsTaskFields.part`, `.addForm`, `.open`, `.cardLine`) in `workspace.min.js`; words `ws_task_field_js_strings()` (`tf_*`).
 - Server: `task_fields.php` under "The screens" (`ws_task_field_drawer()` gives `field_drawer`: rows, manage); tests `tests/workspace_task_fields_test.php`.
 
 ## What does the task page show?
@@ -13,7 +13,7 @@ description: A channel's own task fields on screen: the part "Fields" with contr
 - A cell: the 12 px quiet name (an ellipsis when long) over the 36 px control; two columns in the drawer and on the page, one and 44 px under 576 px.
 - Text, number, money: a `pg-input` box (figures `inputmode="decimal"`, money's currency after it). Enter or leaving it saves; Esc puts the stored value back.
 - Status: the head's choice pill (`ws-tr-status`) in the choice's tone; it opens the menu of choices with "None". Person: a button with the face and first name, or "Nobody" quiet; it opens the people picker. Date: a button with the date, or "No date" quiet; it opens the page's month (`pickDate()`, `own`) with "Clear"; "With the time": the date box. Checkbox: the look's switch, saved at once.
-- One value a post: `ws_task_field_value`, written by `ws_task_update()`. A save draws the page again with the head's "Saved"; a refusal stands under its control (`.ws-tr-why` in the cell) and the stored value comes back.
+- One value a post: `ws_task_field_value`, written by `ws_task_update()`. A save draws the page again with "Saved"; a refusal stands under its control (`.ws-tr-why`) and the stored value comes back. A box typed in meanwhile keeps its text and focus (`typedBox()`); a picker opened meanwhile opens again (#17354).
 - Who may not change the task reads the values as text, an empty one as "—". No field is a chip or a tile of "Add". "New task": `workspace-task-fields-new-task.md`.
 
 ## How is a field made from the task?
@@ -23,8 +23,8 @@ description: A channel's own task fields on screen: the part "Fields" with contr
 
 ## What does the window "Task fields" do?
 - A 520 px dialog (bottom sheet below 768 px): "4 of 10" by the title, a row a field (type tile, name, type, "On the card", "⋯").
-- With no field it says "No fields yet. A field is a value of your own on every task of this channel, such as a budget, a stage or a customer."
-- The switch saves at once; a third is refused. "⋯": Rename, Choices (status), Move up/down, Delete the field (asks).
+- With no field it says "No fields yet. A field is a value of your own …".
+- The switch saves at once; a third is refused. "⋯": Rename, Choices (status), Move up/down, Delete the field (asks); the open menu scrolled into view.
 - The foot: "Add a field" (the task page's form, `newFieldFields()`, `formNode()`) and "2 fields can be on the card."; at ten fields the limit's line.
 
 ## What else shows them?
@@ -32,6 +32,5 @@ description: A channel's own task fields on screen: the part "Fields" with contr
 
 ## Why?
 - Owner (2026-12-21, `workflow/decisions-made-workspace-89.md`): one value took ten presses and nothing on the task said fields exist. TF1 (#17315) page, TF2 (#17330) "New task".
-- Unchanged: the card line, limits, types, API, value writes (`workspace-task-fields.md`).
 
 Related: docs/memory/workspace/workspace-task-fields.md, docs/memory/workspace/workspace-task-page-top.md, docs/memory/workspace/workspace-board-depth-fields-share-drawing.md

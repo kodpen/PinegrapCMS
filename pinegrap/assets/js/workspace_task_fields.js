@@ -74,6 +74,24 @@
 
     // ── The part "Fields" on the task page ───────────────────────────────
 
+    // The field's text box being typed in as the part is drawn again after
+    // another value's save: { key, value } for the new box, null for none
+    // or for the box of the value saved (saved: its key), which shows the
+    // value as stored. The box is marked so its blur, as the drawing
+    // removes it, saves nothing.
+    function typedBox(saved) {
+        var box = document.activeElement;
+
+        if (!box || !box.classList || !box.classList.contains('ws-tf-input') || (box.type !== 'text') || !box.getAttribute('data-ws-tr-key')
+            || (box.getAttribute('data-ws-tr-key') === saved)) {
+            return null;
+        }
+
+        box.wsTfStay = true;
+
+        return { key: box.getAttribute('data-ws-tr-key'), value: box.value };
+    }
+
     // Writes one value, then draws the page again from the stored task with
     // its "Saved" mark; a refusal stands under the field's control in the
     // store's words and the stored value comes back. focus: the control
@@ -89,12 +107,18 @@
         var task = ctx.task;
         var drawer = ctx.drawer;
         var key = rowKey(row);
+        var next = (focus === undefined) ? key : focus;
 
         h.api('ws_task_field_value', { task_id: task.id, field_id: row.id, value: value }).then(function () {
             return h.api('ws_task_get', { task_id: task.id });
         }).then(function (got) {
+            // A box left by a press on another field's picker: that picker
+            // opened meanwhile and opens again over the new drawing. A box
+            // typed in meanwhile keeps its text and the focus.
             if (parts.stillShown(drawer, task.id)) {
-                parts.redraw(ctx, got.task, { saved: true, focus: (focus === undefined) ? key : focus });
+                var typed = typedBox(key);
+
+                parts.redraw(ctx, got.task, { saved: true, focus: typed ? typed.key : next, reopen: parts.pickerOn(next) ? 'field' : '', typed: typed });
             }
 
             drawer.changed();
@@ -220,9 +244,10 @@
         var h = ctx.h;
         var field = h.el('input', 'pg-input ws-tf-input' + ((row.type === 'text') ? '' : ' is-figure'));
         var sent = false;
+        var typed = ctx.state && ctx.state.typed;
 
         field.type = 'text';
-        field.value = row.form;
+        field.value = (typed && (typed.key === rowKey(row))) ? typed.value : row.form;
         field.setAttribute('aria-label', row.name);
         field.setAttribute('data-ws-tr-key', rowKey(row));
         field.inputMode = (row.type === 'text') ? 'text' : 'decimal';
@@ -257,6 +282,10 @@
         // there once the page is drawn again.
         field.addEventListener('blur', function (event) {
             var next = event.relatedTarget && event.relatedTarget.getAttribute && event.relatedTarget.getAttribute('data-ws-tr-key');
+
+            if (field.wsTfStay) {
+                return;
+            }
 
             commit(next || '');
         });
@@ -771,6 +800,9 @@
             });
 
             row.appendChild(menu);
+            // Under the last rows the menu runs past the window's foot: the
+            // list scrolls it into view.
+            menu.scrollIntoView({ block: 'nearest' });
             button.setAttribute('aria-expanded', 'true');
             state.menu = { button: button, node: menu };
             state.menu.outside = function (event) {
@@ -959,5 +991,5 @@
         return line;
     }
 
-    window.PGWsTaskFields = { part: part, addForm: addForm, open: open, cardLine: cardLine };
+    window.PGWsTaskFields = { part: part, addForm: addForm, open: open, cardLine: cardLine, typedBox: typedBox };
 })();

@@ -429,3 +429,58 @@ function test_workspace_task_fields_new_task_values()
 	pg_assert_true(strpos($actions, "ws_task_field_new_check((int) \$fields['channel_id'], (string) \$request['field_values'])") !== false, 'ws_task_save checks the values before the task is made');
 	pg_assert_true(strpos($actions, "ws_task_update(\$viewer, \$made, array('fields' => \$field_values));") !== false, 'and writes them on the task\'s own write path');
 }
+
+// The window's row menu opens under its "⋯": for the last fields of a long
+// list it stood past the window's foot, "Delete the field" out of sight
+// until the list was scrolled. The opened menu is brought into view.
+function test_workspace_task_fields_row_menu_in_view()
+{
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_task_fields.js');
+	$menu = substr($source, strpos($source, 'function menuOpen('));
+	$menu = substr($menu, 0, strpos($menu, "\n        function ", 10) ?: strlen($menu));
+
+	pg_assert_true(strpos($menu, "menu.scrollIntoView({ block: 'nearest' });") !== false, 'the opened menu is scrolled into the window\'s view');
+}
+
+// A text box typed in and left by a press on another field's picker (the
+// choice pill, the people picker, the month): the picker opened, then
+// closed when the box's save came back and the part was drawn again. The
+// picker open on the control focused after the drawing opens again, on the
+// task page and in New task.
+function test_workspace_task_fields_picker_stays_after_save()
+{
+	$fields = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_task_fields.js');
+	$read = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_task_read.js');
+	$save = substr($fields, strpos($fields, 'function save(ctx, parts, row, value, focus)'));
+	$save = substr($save, 0, strpos($save, "\n    function ", 10) ?: strlen($save));
+	$draw = substr($read, strpos($read, 'function newFieldsDraw(ctx, state)'));
+	$draw = substr($draw, 0, strpos($draw, "\n    function ", 10) ?: strlen($draw));
+	$hold = substr($read, strpos($read, 'function newFieldParts(ctx)'));
+	$hold = substr($hold, 0, strpos($hold, "\n    function ", 10) ?: strlen($hold));
+
+	pg_assert_true(strpos($read, 'function pickerOn(key)') !== false, 'the task page tells whether a control\'s picker is open');
+	pg_assert_true(strpos($save, 'reopen: parts.pickerOn(next)') !== false, 'the task page opens the picker again after a save');
+	pg_assert_true(strpos($hold, 'reopen: pickerOn(focus)') !== false, 'New task opens the picker again after a value is held');
+	pg_assert_true(strpos($draw, "if (target && state.reopen && (target.tagName === 'BUTTON'))") !== false, 'New task\'s part opens it with a press on its control');
+}
+
+// A box typed in while the save of the box before it is on its way (Tab,
+// then typing): the drawing that followed the save removed the box, its
+// blur saved the half typed so far, and that save's drawing took the
+// focus away, so the rest of the typing was lost. The box being typed in
+// keeps its text and the focus over the drawing, and its removal saves
+// nothing.
+function test_workspace_task_fields_typing_survives_a_save()
+{
+	$fields = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_task_fields.js');
+	$read = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_task_read.js');
+	$text = substr($fields, strpos($fields, 'function textControl('));
+	$text = substr($text, 0, strpos($text, "\n    function ", 10) ?: strlen($text));
+
+	pg_assert_true(strpos($fields, 'function typedBox(saved)') !== false, 'the box being typed in is read before the drawing');
+	pg_assert_true(strpos($fields, 'var typed = typedBox(key);') !== false, 'the box of the value saved shows it as stored');
+	pg_assert_true(strpos($text, 'if (field.wsTfStay) {') !== false, 'its blur as it is removed saves nothing');
+	pg_assert_true(strpos($text, 'field.value = (typed && (typed.key === rowKey(row))) ? typed.value : row.form;') !== false, 'the new box holds what was typed');
+	pg_assert_true(strpos($fields, 'typed: typed') !== false, 'the task page carries it');
+	pg_assert_true(strpos($read, "window.PGWsTaskFields.typedBox('tf-' + row.id)") !== false, 'New task carries it');
+}
