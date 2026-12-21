@@ -28,6 +28,6 @@ module: image_editor
 - Sandbox (2026-12-19), 1200 x 800 blank canvas, a glass box (blur 20) over three shapes and a glass ellipse turned 20°: stage at 100 % and the saved PNG within 2 levels at twelve points; the PNG without canvas `filter` (box blurs) within 3. A 350 px photo with a glass box: the premixed overlay laid on the base equals the painted picture within 1 level at every pixel. Panel at 1440 (light, dark) and 390.
 
 ## Where did it come from?
-- Plan `plans/canvas-modern-looks.md`, step ML17.
+- Plan `image-editor-modern-looks.md`, step ML17.
 
-Related: docs/memory/ui/image-editor-fill.md, docs/memory/ui/image-editor-blend-photo.md, docs/memory/plans/canvas-modern-looks-premix.md
+Related: docs/memory/ui/image-editor-fill.md, docs/memory/ui/image-editor-blend-photo.md, docs/memory/ui/image-editor-modern-looks.md

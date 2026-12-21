@@ -24,4 +24,4 @@ module: image_editor
 - `tests/image_editor_adjust_test.php`: duotone cases in the model-versus-server matrix test, a pixel at its luma, mono equality, refused pairs, the area refusing it; Imagick's colour against the browser's for a duotone where Imagick is loaded.
 - `tests/image_editor_canvas_adjust_test.php`: a duotone layer's stage filter values and saved pixel, the server's drawing leaving it to a browser, the panel (tiles, Custom's controls, another filter and Reset dropping `duo`).
 
-Related: docs/memory/ui/image-editor-adjust.md, docs/memory/ui/image-editor-canvas-adjust.md, docs/memory/plans/canvas-modern-looks-steps.md
+Related: docs/memory/ui/image-editor-adjust.md, docs/memory/ui/image-editor-canvas-adjust.md, docs/memory/ui/image-editor-modern-looks.md

@@ -22,4 +22,4 @@ module: image_editor
 ## What does not follow the curve yet?
 - Text to outlines (`outlineText()`) and a scene saved as PowerPoint's own boxes lay out the straight lines.
 
-Related: docs/memory/ui/image-editor-text.md, docs/memory/plans/canvas-modern-looks-steps-2.md
+Related: docs/memory/ui/image-editor-text.md, docs/memory/ui/image-editor-modern-looks.md

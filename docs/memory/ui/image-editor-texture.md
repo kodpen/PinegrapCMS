@@ -36,6 +36,6 @@ module: image_editor
 - Sandbox (2026-12-19): a grainy gradient ground, a box with paper, an ellipse with dots: stage and `renderFrame()` within 1 level; a slide-in ellipse keeps its dots in frames; over a photo the premixed overlay laid on the base within 1 level. Panel at 1440 and 390, light and dark.
 
 ## Where did it come from?
-- Plan `plans/canvas-modern-looks.md`, ML5.
+- Plan `image-editor-modern-looks.md`, ML5.
 
 Related: docs/memory/ui/image-editor-blend-photo.md, docs/memory/ui/image-editor-fill-grounds.md, docs/memory/platform/image-server-draw.md

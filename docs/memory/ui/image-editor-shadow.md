@@ -29,6 +29,6 @@ module: image_editor
 - `tests/image_editor_shadow_test.php`: norm, tiles of the Text panel's saved shadows, units, colour parts, distance and angle, the filter's region.
 
 ## Where did it come from?
-- Plan `plans/canvas-modern-looks.md`, ML6. The Text panel's three shadow buttons became the shared part; its labels moved to `pg_image_editor_strings_shadow()`.
+- Plan `image-editor-modern-looks.md`, ML6. The Text panel's three shadow buttons became the shared part; its labels moved to `pg_image_editor_strings_shadow()`.
 
 Related: docs/memory/ui/image-editor-texture.md, docs/memory/ui/image-editor-draw.md, docs/memory/ui/image-editor-text.md

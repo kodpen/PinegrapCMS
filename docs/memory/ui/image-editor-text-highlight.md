@@ -27,6 +27,6 @@ module: image_editor
 
 ## What does not follow it?
 - The server's drawing leaves a text with `marks` to a browser (an unknown field; `tests/image_editor_text_test.php`). A .pptx scene and text to outlines show the plain text.
-- Added by plan `plans/canvas-modern-looks.md`, step ML11.
+- Added by plan `image-editor-modern-looks.md`, step ML11.
 
 Related: docs/memory/ui/image-editor-text.md, docs/memory/ui/image-editor-text-curve.md, docs/memory/ui/image-editor-text-echo-splice.md

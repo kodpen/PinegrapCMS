@@ -1,11 +1,11 @@
 ---
 name: image-editor-fill-drawing
-description: The drawing of the Artifact Canvas's Fill part and gradient bar (plan canvas-modern-looks, ML1 and ML2): where it is, what each board shows, which step builds which line
+description: The drawing of the Artifact Canvas's Fill part and gradient bar (ML1 and ML2), removed at the plan's close-out: in git at 352d88f7cd, what each board showed, which step built which line
 ---
 
 ## Where is the drawing, and whose is it?
-- `docs/memory/ui/image-editor-fill-drawing/`: the sheet `fill.html`, its board pages, `board.css`, `theme.js`, and the sheet rendered dark and light (`fill-dark.jpg`, `fill-light.jpg`, 1850 px wide).
-- The architect's, for the plan `plans/canvas-modern-looks.md`: the one part of its own kind that plan adds, the gradient bar, with the Fill part around it. It asks nothing of the owner (his choice of the packages is `workflow/decisions-made-product-251.md`), so it was not posted for him.
+- Removed once ML1 and ML2 landed (`workflow/drawing-leaves-repo.md`): in git at `352d88f7cd`, `docs/memory/ui/image-editor-fill-drawing/`: the sheet `fill.html`, its board pages, `board.css`, `theme.js`, and the sheet rendered dark and light (`fill-dark.jpg`, `fill-light.jpg`, 1850 px wide).
+- The architect's, for the plan `image-editor-modern-looks.md`: the one part of its own kind that plan adds, the gradient bar, with the Fill part around it. It asks nothing of the owner (his choice of the packages is `workflow/decisions-made-product-251.md`), so it was not posted for him.
 - A board is the panel itself, drawn by the editor's stylesheet in a page of its own; the sheet shows each in a frame. Opened from a checkout the pages need the built `pg_image_editor.min.css`.
 
 ## Which board shows what?
@@ -21,8 +21,8 @@ description: The drawing of the Artifact Canvas's Fill part and gradient bar (pl
 - The sheet's table names each part's markup: `div.pgie-part.pgie-fill`, `div.pgie-gbar` with `div.pgie-gbar-track` and a `button.pgie-gstop[role=slider]` per stop, `div.pgie-gway`, `div.pgie-grads` of `button.pgie-grad`.
 - The rules under "The Fill part's own rules" in `board.css` are the product's to take; the rules above them are the side panel's kit, which that panel's plan builds first.
 
-## How does a step use it?
-- It builds what its lines say, opens the canvas on a sandbox in both themes and lays its panel beside its board; where the screens file (`plans/canvas-modern-looks-screens.md`) and the drawing differ, the drawing wins.
+## How was it used?
+- Each step built what its lines said and laid its panel beside its board; where the plan's screens file and the drawing differed, the drawing won. The built Fill part is the reference now.
 - The Draw panel's other parts on boards 2 and 3 only show where Fill sits; they are turned by the side panel's plan, not by ML1.
 - A new class is checked against the editor's stylesheet before it is used: `.pgie-hint` is the editor's own (the Select tool's hint, hidden on a short window) and hid a head's note on a board until the note was renamed `.pgie-aside`.
 
@@ -32,4 +32,4 @@ description: The drawing of the Artifact Canvas's Fill part and gradient bar (pl
 ## Where does it go when the work is done?
 - The folder leaves the repository at the plan's close-out (ML21), `workflow/drawing-leaves-repo.md`; what the parts are then stands in the Fill part's own memory file.
 
-Related: docs/memory/plans/canvas-modern-looks.md, docs/memory/plans/canvas-modern-looks-screens.md, docs/memory/workflow/drawing-leaves-repo.md
+Related: docs/memory/ui/image-editor-modern-looks.md, docs/memory/ui/image-editor-modern-looks.md, docs/memory/workflow/drawing-leaves-repo.md

@@ -29,6 +29,6 @@ module: image_editor
 ## What does not follow it?
 - The server's drawing leaves a text with `echo` or `splice` to a browser (unknown fields; `tests/image_editor_text_test.php`). A .pptx scene keeps such a text as a picture (`slideBox()` answers null).
 - Text to outlines and the typing box show the plain text.
-- Added by plan `plans/canvas-modern-looks.md`, step ML10.
+- Added by plan `image-editor-modern-looks.md`, step ML10.
 
 Related: docs/memory/ui/image-editor-text.md, docs/memory/ui/image-editor-shadow.md, docs/memory/ui/image-editor-text-fill.md
