@@ -124,7 +124,7 @@ $photo = function ($seed, $width, $height) {
 $portrait = function ($name, $size = 480) {
     $initials = '';
     foreach (array_slice(preg_split('/\s+/u', trim($name)), 0, 2) as $w) $initials .= mb_strtoupper(mb_substr($w, 0, 1, 'UTF-8'), 'UTF-8');
-    return 'https://placehold.co/' . (int)$size . 'x' . (int)$size . '/1e1b4b/e0e7ff?text=' . rawurlencode($initials !== '' ? $initials : 'M');
+    return 'https://placehold.co/' . (int)$size . 'x' . (int)$size . '/f1f5f9/334155?text=' . rawurlencode($initials !== '' ? $initials : 'M');
 };
 
 // ── The artist: the band, the records, the shows and the merch ──────────
@@ -704,7 +704,7 @@ $list_band = function () use ($el, $heading, $para, $link, $container, $row, $co
 $release_card = function ($sample_key = 'nightbus') use ($el, $para, $span, $link, $image, $col, $bind, $releases, $formats, $length_text, $photo, $attr) {
     $r = $releases[$sample_key];
     return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm rounded-4 overflow-hidden pmu-lift', lang('Release Card'), array(
+        $el('article', 'card h-100 shadow-sm rounded-4 overflow-hidden pmu-lift', lang('Release Card'), array(
             $el('span', 'pg-field-value d-block ratio ratio-1x1 bg-body-tertiary', lang('Picture Frame'), array(
                 $image($photo('cover-' . $sample_key, 600, 600), $r['title'], 'w-100 h-100 object-fit-cover',
                     array('_bindings' => array('src' => 'cover', 'alt' => 'title'), '_attrs' => array($attr('loading', 'lazy')))),
@@ -787,7 +787,7 @@ $member_card = function ($key) use ($el, $heading, $para, $image, $col, $attr, $
 $press_quote_card = function ($n) use ($el, $para, $span, $col, $press_quotes, $releases) {
     $q = $press_quotes[$n];
     return $col(array(
-        $el('figure', 'card h-100 border-0 shadow-sm rounded-4 p-4 mb-0', lang('Press Quote'), array(
+        $el('figure', 'card h-100 shadow-sm rounded-4 p-4 mb-0', lang('Press Quote'), array(
             $el('blockquote', 'mb-4', lang('Quote'), array($para($q['quote'], 'pmu-quote mb-0'))),
             $el('figcaption', 'mt-auto', lang('Source'), array(
                 $span($q['source'], 'd-block fw-semibold', lang('Name')),
@@ -1148,7 +1148,7 @@ $optional_image = function ($token, $alt_token, $class, $frame, $sample, $alt) u
 // A blog post card of the lists (the blog page and the home page).
 $post_card = function () use ($el, $para, $span, $link, $col, $optional_image, $bind, $photo) {
     return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm overflow-hidden', lang('Post Card'), array(
+        $el('article', 'card h-100 shadow-sm overflow-hidden', lang('Post Card'), array(
             $optional_image('cover_image', 'title', 'card-img-top object-fit-cover', 'ratio ratio-16x9 bg-body-tertiary',
                 $photo('post', 800, 450), lang('Cover Image')),
             $el('div', 'card-body d-flex flex-column', lang('Card Body'), array(

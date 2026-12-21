@@ -112,7 +112,7 @@ $enquiry_aside = function () use ($el, $heading, $link, $check_list, $artist) {
 $bio_cols = array();
 foreach ($press_bios as $key => $b) {
     $bio_cols[] = $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm rounded-4', $b['title'], array(
+        $el('article', 'card h-100 shadow-sm rounded-4', $b['title'], array(
             $el('div', 'card-body p-4', lang('Card Body'), array(
                 $heading('h3', $b['title'], 'pmu-display h5 mb-2'),
                 $para($b['text'], 'small text-body-secondary mb-0'),
@@ -228,7 +228,7 @@ $press_pages[] = array(
             $container(array(
                 $row(array(
                     $col(array(
-                        $el('div', 'card border-0 shadow-sm rounded-4', lang('Form Card'), array(
+                        $el('div', 'card shadow-sm rounded-4', lang('Form Card'), array(
                             $el('div', 'card-body p-4 p-lg-5', lang('Card Body'), array($widget('booking_form'))),
                         )),
                     ), '', '8'),
@@ -363,7 +363,7 @@ $press_pages[] = array_merge($mail_settings, array(
 $press_file_card = function () use ($el, $span, $para, $icon, $col, $link, $bind, $press_samples) {
     $s = $press_samples[0];
     return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm rounded-4', lang('Press File Card'), array(
+        $el('article', 'card h-100 shadow-sm rounded-4', lang('Press File Card'), array(
             $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array(
                 $el('p', 'd-flex align-items-center gap-2 small fw-semibold text-primary mb-2', lang('Kind'), array(
                     $icon('bi-file-earmark-arrow-down'),
@@ -650,7 +650,7 @@ $press_widgets = array(
                                 ), array('href' => '{{page:my_bookings}}')),
                                 $edit_button(lang('Change Status')),
                             )),
-                            $el('div', 'card border-0 shadow-sm rounded-4 mb-4', lang('Enquiry Card'), array(
+                            $el('div', 'card shadow-sm rounded-4 mb-4', lang('Enquiry Card'), array(
                                 $el('div', 'card-body p-4', lang('Card Body'), array(
                                     $el('div', 'd-flex flex-wrap align-items-start justify-content-between gap-2 mb-3', lang('Title'), array(
                                         $el('div', '', lang('Words'), array(

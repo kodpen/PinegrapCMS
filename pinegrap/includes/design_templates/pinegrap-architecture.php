@@ -152,13 +152,13 @@ $architecture_fonts = array(
 // descendants and pseudo-classes only, so they hold on the editor's canvas
 // too. Colours are tokens only, so they follow any palette in both themes.
 $architecture_css = implode("\n", array(
-    '[data-pg-look="minimal"],[data-pg-look="minimal"] [data-bs-theme],[data-pg-look=""],[data-pg-look=""] [data-bs-theme]{--pg-font-heading:"Jost",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;'
+    '[data-pg-look="modern-sharp"],[data-pg-look="modern-sharp"] [data-bs-theme],[data-pg-look=""],[data-pg-look=""] [data-bs-theme]{--pg-font-heading:"Jost",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;'
         . '--pg-font-body:"Karla",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;'
         . '--pg-heading-weight:500;--pg-display-weight:500;--pg-heading-tracking:-.01em;--pg-heading-line-height:1.15}',
     'h1,h2,h3,h4,h5,h6,.h1,.h2,.h3,.h4,.h5,.h6,.display-1,.display-2,.display-3,.display-4,.display-5,.display-6{font-family:var(--pg-font-heading)}',
     'body{font-family:var(--pg-font-body)}',
-    // Titles: the geometric face, light and a little tighter.
-    '.pai-display{font-family:var(--pg-font-heading);font-weight:500;letter-spacing:-.01em}',
+    // Titles: the heading face, in the look's weight and spacing.
+    '.pai-display{font-family:var(--pg-font-heading);font-weight:var(--pg-heading-weight,500);letter-spacing:var(--pg-heading-tracking,-.01em)}',
     // The small line over a title: widely spaced capitals, as on a drawing.
     '.pai-eyebrow{letter-spacing:.18em;font-size:.75rem}',
     // The studio's name in the header and the footer: spaced capitals.
@@ -176,6 +176,9 @@ $architecture_css = implode("\n", array(
     '.pai-lift{transition:transform .2s ease,box-shadow .2s ease}',
     '.pai-lift:hover,.pai-lift:focus-visible,.pai-lift:focus-within{transform:translateY(-3px);box-shadow:var(--bs-box-shadow)}',
     '@media (prefers-reduced-motion:reduce){.pai-lift{transition:none}.pai-lift:hover,.pai-lift:focus-visible,.pai-lift:focus-within{transform:none}}',
+    // A long studio name ends with an ellipsis instead of pushing the menu
+    // button to a second line: the brand leaves room for it on a phone.
+    '.navbar-brand{min-width:0;max-width:calc(100% - 5rem)}',
     // Grey sections (the account bar, page headers, grey bands) and cards
     // tinted with the primary (the account card): the palette's primary and
     // second colours are made readable on the page background only, and
@@ -195,6 +198,9 @@ $architecture_css = implode("\n", array(
     ':is(.bg-body-tertiary,.bg-primary-subtle) .nav{--bs-nav-link-color:var(--tpl-tinted-fg);--bs-nav-link-hover-color:var(--bs-emphasis-color)}',
     ':is(.bg-body-tertiary,.bg-primary-subtle) :is(.text-secondary,.link-secondary){color:var(--bs-secondary-color)!important}',
     ':is(.bg-body-tertiary,.bg-primary-subtle) .btn-outline-secondary{--bs-btn-color:var(--bs-secondary-color)}',
+    // The rule beside a client's words, on a dark ground: the palette's
+    // readable shade, as several palettes' colours are as dark as the ground.
+    '[data-bs-theme=dark] .border-primary{border-color:var(--pg-primary-fg,var(--bs-primary))!important}',
 ));
 
 return array(
@@ -229,12 +235,13 @@ return array(
     // The theme the template is made for; the operator can pick another
     // before opening it, and change it later in the editor. The e-mails'
     // inline colours are this palette's graphite, readable as white button
-    // text. The template's own look travels in its User Styles ('assets'),
-    // so it holds under any look and palette.
-    'look'        => 'minimal',
+    // text. The template's own classes travel in its User Styles ('assets');
+    // its fonts are worn under this look and with no look, another look
+    // brings its own.
+    'look'        => 'modern-sharp',
     'palette'     => 'graphite',
     'palettes'    => array('ink-sand', 'warm-mono', 'graphite'),
-    'looks'       => array('minimal', 'paper'),
+    'looks'       => array('modern-sharp', 'paper'),
 
     // What the installer lists on the template's card, after the points
     // every template shares.

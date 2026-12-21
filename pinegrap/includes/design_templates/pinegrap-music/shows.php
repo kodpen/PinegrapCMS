@@ -308,7 +308,7 @@ $show_widgets['show_detail'] = array(
                         $show_fact('bi-people', lang('Support act'), 'support', $show_sample['support']),
                     ), '', '7'),
                     $col(array(
-                        $el('aside', 'card border-0 shadow-sm rounded-4', lang('Tickets'), array(
+                        $el('aside', 'card shadow-sm rounded-4', lang('Tickets'), array(
                             $el('div', 'card-body p-4', lang('Card Body'), array(
                                 $span($ticket_states[$show_sample['state']]['title'], 'badge ' . $ticket_states[$show_sample['state']]['badge'] . ' mb-3', lang('Ticket State'), $bind('ticket_state')),
                                 $para(lang('Tickets are sold by the venue or a ticket service; the button opens its page.'), 'small text-body-secondary mb-3'),

@@ -213,7 +213,7 @@ $learning_pages[] = array(
                         $hl_list('ul', lang('Course name')),
                         $para(lang('You have no courses yet.'), 'text-body-secondary mb-0', array('_attrs' => array($hl_mark('empty'), $attr('hidden', '')))),
                     )),
-                    $el('article', 'card border-0 shadow-sm rounded-4 psh-lift', lang('Course Card'), array(
+                    $el('article', 'card shadow-sm rounded-4 psh-lift', lang('Course Card'), array(
                         $el('div', 'card-body p-4', lang('Card Body'), array(
                             $heading('h2', $hl_course['title'], 'psh-display h5 mb-2'),
                             $para($hl_course['summary'], 'text-body-secondary mb-3'),

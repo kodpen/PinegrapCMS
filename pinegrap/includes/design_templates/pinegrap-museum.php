@@ -167,8 +167,8 @@ $museum_css = implode("\n", array(
         . '--pg-heading-weight:600;--pg-display-weight:600;--pg-heading-tracking:-.01em;--pg-heading-line-height:1.15}',
     'h1,h2,h3,h4,h5,h6,.h1,.h2,.h3,.h4,.h5,.h6,.display-1,.display-2,.display-3,.display-4,.display-5,.display-6{font-family:var(--pg-font-heading)}',
     'body{font-family:var(--pg-font-body)}',
-    // Titles: the serif face, a little tighter.
-    '.pmz-display{font-family:var(--pg-font-heading);font-weight:600;letter-spacing:-.01em}',
+    // Titles: the heading face, in the look's weight and spacing.
+    '.pmz-display{font-family:var(--pg-font-heading);font-weight:var(--pg-heading-weight,600);letter-spacing:var(--pg-heading-tracking,-.01em)}',
     // The small line over a title: spaced capitals, as on a gallery label.
     '.pmz-eyebrow{letter-spacing:.16em;font-size:.75rem}',
     // The museum's name in the header and the footer, in the serif face.
@@ -248,8 +248,9 @@ return array(
     // The theme the template is made for; the operator can pick another
     // before opening it, and change it later in the editor. The e-mails'
     // inline colours are this palette's burgundy, readable as white button
-    // text. The template's own look travels in its User Styles ('assets'),
-    // so it holds under any look and palette.
+    // text. The template's own classes travel in its User Styles ('assets');
+    // its fonts are worn under this look and with no look, another look
+    // brings its own.
     'look'        => 'editorial',
     'palette'     => 'burgundy',
     'palettes'    => array('plum', 'ink-sand', 'burgundy'),

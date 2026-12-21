@@ -373,7 +373,7 @@ $event_widgets['event_detail'] = array(
                         )),
                     ), '', '8'),
                     $col(array(
-                        $el('aside', 'card border-0 shadow-sm rounded-4', lang('Event Card'), array(
+                        $el('aside', 'card shadow-sm rounded-4', lang('Event Card'), array(
                             $el('div', 'card-body p-4', lang('Card Body'), array(
                                 $heading('h2', lang('New to the school?'), 'psh-display h5 mb-2'),
                                 $para(lang('Come and see us on an ordinary school day, or send an application and we will call you within a week.'), 'small text-body-secondary mb-3'),

@@ -308,7 +308,7 @@ $public_widgets = array(
                         )),
                     )), array('effect' => 'fade', 'trigger' => 'view', 'duration' => 800)),
                     $rise($row(array($loop(array($col(array(
-                        $el('figure', 'card h-100 border-0 shadow-sm rounded-4 p-4 mb-0 pmu-lift', lang('Review Card'), array(
+                        $el('figure', 'card h-100 shadow-sm rounded-4 p-4 mb-0 pmu-lift', lang('Review Card'), array(
                             $el('p', 'd-flex align-items-center gap-1 text-warning mb-2', lang('Review rating'), array(
                                 $icon('bi-star-fill'),
                                 $span('5', 'fw-semibold text-body', lang('Rating'), $bind('__review_rating')),

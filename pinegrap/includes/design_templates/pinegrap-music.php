@@ -154,7 +154,7 @@ foreach ($pages as $i => $p) {
 // name and the show dates, a plain sans for the rest.
 $music_fonts = array(
     array('family' => 'Bebas Neue', 'weights' => array('400'), 'enabled' => true),
-    array('family' => 'Inter', 'weights' => array('400', '600', '700'), 'enabled' => true),
+    array('family' => 'Inter', 'weights' => array('400', '500', '600', '700', '800'), 'enabled' => true),
 );
 
 // The template's own CSS in User Styles. Every class is named pmu- (the
@@ -164,19 +164,20 @@ $music_fonts = array(
 $music_css = implode("\n", array(
     '[data-pg-look="bold"],[data-pg-look="bold"] [data-bs-theme],[data-pg-look=""],[data-pg-look=""] [data-bs-theme]{--pg-font-heading:"Bebas Neue",Impact,"Arial Narrow",sans-serif;'
         . '--pg-font-body:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;'
-        . '--pg-heading-weight:400;--pg-display-weight:400;--pg-heading-tracking:.02em;--pg-heading-line-height:1.05}',
+        . '--pg-heading-weight:400;--pg-display-weight:400;--pg-heading-tracking:.02em;--pg-heading-line-height:1.05;--pmu-brand-tracking:.06em;--pmu-date-tracking:.04em}',
     'h1,h2,h3,h4,h5,h6,.h1,.h2,.h3,.h4,.h5,.h6,.display-1,.display-2,.display-3,.display-4,.display-5,.display-6{font-family:var(--pg-font-heading)}',
     'body{font-family:var(--pg-font-body)}',
-    // Titles: the display face, spaced a little, never bold (it has one weight).
-    '.pmu-display{font-family:var(--pg-font-heading);font-weight:400;letter-spacing:.02em;line-height:1.05}',
+    // Titles: the look's heading weight and spacing; the display face has one
+    // weight and is spaced a little.
+    '.pmu-display{font-family:var(--pg-font-heading);font-weight:var(--pg-heading-weight,400);letter-spacing:var(--pg-heading-tracking,.02em);line-height:1.05}',
     // The small line over a title: spaced capitals.
     '.pmu-eyebrow{letter-spacing:.16em;font-size:.75rem}',
     // The band's name in the header and the footer, in the display face.
-    '.pmu-brand{font-family:var(--pg-font-heading);font-weight:400;letter-spacing:.06em}',
+    '.pmu-brand{font-family:var(--pg-font-heading);font-weight:var(--pg-heading-weight,400);letter-spacing:var(--pmu-brand-tracking,0)}',
     // The home page's dark band: a glow of the palette's main colour behind the photo.
     '.pmu-hero{background-image:radial-gradient(circle at 85% 25%,rgba(var(--bs-primary-rgb),.35),transparent 55%)}',
     // A show's date: the display face with figures of one width, so a list of dates lines up.
-    '.pmu-date{font-family:var(--pg-font-heading);font-weight:400;letter-spacing:.04em;font-variant-numeric:tabular-nums}',
+    '.pmu-date{font-family:var(--pg-font-heading);font-weight:var(--pg-heading-weight,400);letter-spacing:var(--pmu-date-tracking,0);font-variant-numeric:tabular-nums}',
     // A track list: one track a line, as the staff wrote it.
     '.pmu-tracks{white-space:pre-line;font-variant-numeric:tabular-nums;line-height:1.9}',
     // What the press says: a little larger, in italics.
@@ -227,9 +228,9 @@ return array(
 
     // The theme the template is made for; the operator can pick another
     // before opening it, and change it later in the editor. The e-mails'
-    // inline colours are this palette's blue. The template's own look
-    // travels in its User Styles ('assets'), so it holds under any look and
-    // palette.
+    // inline colours are this palette's blue. The template's own classes
+    // travel in its User Styles ('assets'); its fonts are worn under this
+    // look and with no look, another look brings its own.
     'look'        => 'bold',
     'palette'     => 'midnight',
     'palettes'    => array('plum', 'berry', 'midnight'),

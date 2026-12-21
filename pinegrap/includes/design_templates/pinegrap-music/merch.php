@@ -200,7 +200,7 @@ $merch_button = function ($text, $variant, $class = '', $extra = array()) {
 // page), its price and Add to cart.
 $merch_card = function ($m) use ($el, $link, $span, $col, $bind, $icon_tile, $merch_button, $money) {
     return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm rounded-4 pmu-lift', lang('Product Card'), array(
+        $el('article', 'card h-100 shadow-sm rounded-4 pmu-lift', lang('Product Card'), array(
             $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array(
                 $icon_tile($m['icon'], 'align-self-start mb-3'),
                 $el('h3', 'pmu-display h5 mb-2 position-static', lang('Product Name'), array(
