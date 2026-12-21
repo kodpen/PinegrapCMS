@@ -347,8 +347,8 @@ function api_store_arrival_dates_get($params) {
 }
 
 // The checked arrival date of a create or an update, before anything is
-// written.
-function api_store_arrival_date_prepare($params, $row) {
+// written; $user_id is the person it is saved as.
+function api_store_arrival_date_prepare($params, $row, $user_id) {
 
 	api_store_lookup_check_dates($params, array('arrival_date', 'start_date', 'end_date', 'custom_maximum_arrival_date'));
 
@@ -369,12 +369,10 @@ function api_store_arrival_date_prepare($params, $row) {
 
 	}
 
-	$app = api_current_app();
-
 	return array(
 		'id'      => ($row === null) ? 0 : (int)$row['id'],
 		'name'    => trim($post['name']),
-		'values'  => pg_arrival_date_form_values($post, (int)$app['owner']['id']),
+		'values'  => pg_arrival_date_form_values($post, (int)$user_id),
 		'cutoffs' => api_store_arrival_date_cutoffs($params, $post, $row)
 	);
 
@@ -402,7 +400,7 @@ function api_store_arrival_date_commit($prepared) {
 // POST /store/arrival-dates
 function api_store_arrival_dates_create($params) {
 
-	$prepared = api_store_arrival_date_prepare($params, null);
+	$prepared = api_store_arrival_date_prepare($params, null, api_current_app()['owner']['id']);
 
 	api_dry_run_stop('created', 'arrival_date', array('name' => $prepared['name']));
 
@@ -413,7 +411,7 @@ function api_store_arrival_dates_create($params) {
 // POST /store/arrival-dates/{id}
 function api_store_arrival_dates_update($params) {
 
-	$prepared = api_store_arrival_date_prepare($params, api_store_arrival_date_load_or_fail($params['id']));
+	$prepared = api_store_arrival_date_prepare($params, api_store_arrival_date_load_or_fail($params['id']), api_current_app()['owner']['id']);
 
 	api_dry_run_stop('updated', 'arrival_date', array('id' => $prepared['id'], 'name' => $prepared['name']));
 
