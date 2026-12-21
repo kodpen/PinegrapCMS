@@ -554,8 +554,8 @@
 - table-window-sheet-paste-quotes.md: The table window and the writing box read a sheet's quoted cells on paste (#16401); a shut item of a letter's or number's menu is dimmed (#16402)
 - tags-neutral-in-shared-texts.md: Texts read by others than their writer (a discussion's title, a task made of a reply, webhook and flow texts) read a # tag as a neutral word, a message tag as its number (PR #16901) [decision: here]
 - task-app-mark.md: Task application mark (ws_tasks.app_id, #9994): routes that write it, "Made by <application>", the "Made by agents" filter on My Tasks, created_by_app and made_by in the API [decision: decisions-made-schema-23.md]
-- task-bin-screens.md: The screens of the Workspace task bin (TD2): Delete in the task menu, the confirm, the Undo toast, the Deleted tasks view of the Tasks screen and a channel's list, Restore and Delete for good
-- task-bin.md: The bin of Workspace tasks (11.0.338, TD1): ws_tasks.deleted_at, the one gate ws_task_live_sql() every reader adds, who may delete, what a deleted task stops, the sweep, the census test
+- task-bin-screens.md: The screens of the Workspace task bin (PR #17274): Delete in the task menu, the confirm, the Undo toast, the Deleted tasks view of the Tasks screen and a channel's list, Restore and Delete for good [decision: decisions-made-workspace-88.md]
+- task-bin.md: The bin of Workspace tasks (11.0.338, PR #17253): ws_tasks.deleted_at, the one gate ws_task_live_sql() every reader adds, who may delete, what a deleted task stops, the sweep, the census test [decision: decisions-made-workspace-88.md]
 - task-delegation-hunt.md: Hunt of the area task-delegation (bug-hunt-areas-13, 2026-11-29, PR #12500): includes/workspace/delegation.php and its API doors; what it fixed, what read clean
 - task-label-names-hunt.md: Task label names: taken case not counted by the general and the Turkish rule (ws_label_names_same(), task field names too, bringing a label back); a refused label write answers save_failed
 - task-links-hunt.md: Hunt of Workspace task links (#14354, 2026-12-08): stale "Start anyway?" after a drawer link change, a half-written blocked_by over the limit, the self-link text; what was left
@@ -661,7 +661,7 @@
 - workspace-api-person-card.md: GET /workspace/channels/{id}/members/{user_id}, the person card of a channel in the API and MCP (api_person_card.php): what it returns, who may call it, seen only for a manager [decision: here]
 - workspace-api-plan.md: GET /workspace/plan: what a cell and a row carry (task entries with their flags, plan items, the undated count), where they come from, agent channels' tasks left out
 - workspace-api-sync-inbox.md: Keeping a Workspace app current through the API: GET /workspace/sync cursor marks, inbox deletions and reach changes for changed_since, hidden messages and touched_at, assistants carried on [decision: here]
-- workspace-api-task-bin.md: Tasks bin in the API, MCP, webhooks and assistants (TD3): DELETE and restore, deleted=1 on the list, two events, a delete proposed as a task change, asked every time
+- workspace-api-task-bin.md: Tasks bin in the API, MCP, webhooks and assistants (PR #17275): DELETE and restore, deleted=1 on the list, two events, a delete proposed as a task change, asked every time [decision: decisions-made-workspace-88.md]
 - workspace-api-task-links.md: A task's links over the Workspace API (#10343): links on GET /workspace/tasks/{id} in the task drawer's shape, bare ids on the lists, null without the table
 - workspace-api-task-reminder.md: A task's due time and e-mail reminder over the Workspace API and MCP (PR #1742): due_time, remind_minutes on the task writes and answers, how null clears them, the drawer's checks they go through
 - workspace-api-task-time.md: Task time over the Workspace API (PR #2288): GET /workspace/time (own rows across tasks, range, hidden task, running timer, total) and POST /workspace/tasks/{id}/time/{entry_id}/update
