@@ -1222,11 +1222,31 @@ function pg_panel_designer($request, $action)
         // missing, so a second run does nothing.
         case 'template_setup':
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/design_template_publish.php');
+            $ts_run = !empty($request['run']);
+            // The site kit a "Describe it" run added (`kit`, its parts):
+            // the switches its pages need, and no page is replaced, as the
+            // kit's names are unique against the site's.
+            if (isset($request['kit']) && is_array($request['kit'])) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_kit.php');
+                $ts_kit = pg_site_kit(array_filter($request['kit'], 'is_string'));
+                if (is_array($ts_kit) && !(defined('ECOMMERCE') && ECOMMERCE)) {
+                    $ts_kit['kit_parts'] = array_values(array_diff($ts_kit['kit_parts'], array('shop')));
+                }
+                $ts_items = is_array($ts_kit) ? ($ts_run
+                    ? pg_design_template_publish_run(pg_site_kit_setup_template($ts_kit), $user)
+                    : pg_design_template_publish_preview(pg_site_kit_setup_template($ts_kit), $user)) : array();
+                respond(array(
+                    'status'  => 'success',
+                    'items'   => $ts_items,
+                    'heading' => $ts_run ? lang('Set up on the site') : lang('Publish also sets up the site'),
+                    'note'    => $ts_run ? '' : pg_design_template_publish_note($ts_items),
+                    'replace' => null,
+                ));
+            }
             $ts_tpl = (isset($request['template']) && is_scalar($request['template'])) ? pg_design_template((string)$request['template']) : null;
             if (!$ts_tpl) {
                 respond(array('status' => 'error', 'message' => lang('The template could not be found.')));
             }
-            $ts_run = !empty($request['run']);
             // A site with a home page or a page of a name the template
             // brings: the sheet asks first, and "Make this the site's
             // design" (`replace`) moves those pages to the Recycle Bin

@@ -143,6 +143,6 @@ function test_site_kit_publish_wiring()
 	$pub = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_designer_publish.js');
 	pg_assert_true(strpos($pub, 'bridge.kit') !== false, 'the Publish sheet asks the editor for the kit');
 	$core = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
-	pg_assert_true(strpos($core, '.pure.headerPlace(') !== false && strpos($core, '.pure.formPlace(') !== false, 'the run places the header widgets and the contact form');
+	pg_assert_true(strpos($core, 'api.headerPlace(hc.tree, refs, wrap)') !== false && strpos($core, 'api.formPlace(pt, ') !== false, 'the run places the header widgets and the contact form');
 	pg_assert_true(strpos($core, 'kit: function () { return _sdSiteKitParts') !== false, 'the bridge hands the kit\'s parts to Publish');
 }

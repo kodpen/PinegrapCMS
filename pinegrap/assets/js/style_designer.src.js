@@ -99288,9 +99288,16 @@ const StyleDesigner = (function () {
     // Pinegrap AI. The kit holds every feature page, so the first save
     // writes none of them again (#sd-feature-starters goes). Answers
     // { ok, count } or { ok: false, message }.
+    var _sdSiteKitParts = null;
     function _sdSiteRunKit(plan, shared) {
         if (!plan || !plan.kit || !Array.isArray(plan.kit.parts) || !plan.kit.parts.length) return Promise.resolve({ ok: true, count: 0 });
-        var pages = (Array.isArray(plan.pages) ? plan.pages : []).map(function (p) { return { name: String((p && p.name) || ''), address: String((p && p.address) || '') }; });
+        // Each plan page with the draft tab the run built for it (named by
+        // its address): a kit setting naming a page it stands for names it.
+        var pages = (Array.isArray(plan.pages) ? plan.pages : []).map(function (p) {
+            var address = String((p && p.address) || '');
+            var tab = address ? _pages.filter(function (t) { return !(t.page_id > 0) && t.page_name === address; })[0] : null;
+            return { name: String((p && p.name) || ''), address: address, tab: tab ? String(tab.key) : '' };
+        });
         return _pgApiPost('site_kit', { kit: plan.kit, pages: pages }).then(function (res) {
             if (!res || res.status !== 'success' || !Array.isArray(res.pages)) {
                 return { ok: false, message: (res && res.message) || _sdT('The pages the site needs could not be added.') };
@@ -99308,12 +99315,56 @@ const StyleDesigner = (function () {
                 if (foot) tree.children.push(foot);
                 return tree;
             } });
+            _sdSiteRunKitPlace(res, shared);
+            if (Array.isArray(res.kit_parts) && res.kit_parts.length) _sdSiteKitParts = res.kit_parts.slice();
             var field = document.getElementById('sd-feature-starters');
             if (field && res.pages.length && field.parentNode) field.parentNode.removeChild(field);
             return { ok: true, count: res.pages.length };
         }, function () {
             return { ok: false, message: _sdT('Network error.') };
         });
+    }
+
+    // What the kit adds beyond its tabs: the sign-in region and the cart
+    // link in the run's header, and the kit's contact form (with the
+    // contact page's form settings) on the plan page standing for it, in
+    // place of its Form band. The tree work is the part 'siterun''s.
+    /* @pg-site-output */
+    function _sdSiteRunKitPlace(res, shared) {
+        var api = _sdPartApis.siterun && _sdPartApis.siterun.pure;
+        if (!api || typeof api.headerPlace !== 'function') return;
+        var wrap = function (kids) {
+            return { _id: gid(), type: 'semantic', props: { tag: 'div', cssClass: 'd-flex align-items-center gap-2 ms-lg-3', customName: _sdT('Account') }, children: kids };
+        };
+        var head = shared && shared.header ? (parseInt(shared.header.id, 10) || 0) : 0;
+        var hc = head ? _sharedCache[head] : null;
+        var refs = (Array.isArray(res.header_widgets) ? res.header_widgets : []).map(function (w) { return _sdSketchRef(parseInt(w.id, 10) || 0, w.name || ''); })
+            .filter(function (r) { return r.props.sharedId > 0; });
+        if (hc && hc.tree && refs.length && api.headerPlace(hc.tree, refs, wrap)) {
+            _backfillIds(hc.tree);
+            _sharedDirty[head] = true;
+        }
+        var foot = shared && shared.footer ? (parseInt(shared.footer.id, 10) || 0) : 0;
+        var isForm = function (n) {
+            var sid = (n && n.type === 'shared_ref' && n.props) ? (parseInt(n.props.sharedId, 10) || 0) : 0;
+            var c = sid ? _sharedCache[sid] : null;
+            var cfg = null;
+            try { cfg = c && c.system_region_config ? JSON.parse(c.system_region_config) : null; } catch (e) { cfg = null; }
+            return !!cfg && _swKindOf(cfg) === 'custom_form';
+        };
+        (Array.isArray(res.stood) ? res.stood : []).forEach(function (st) {
+            var page = st && st.tab ? _pgPageByKey(String(st.tab)) : null;
+            var sid = st && st.widget ? (parseInt(st.widget.id, 10) || 0) : 0;
+            var pt = page ? _pgTreeOf(page) : null;
+            if (!pt || !(sid > 0)) return;
+            if (!api.formPlace(pt, _sdSketchRef(sid, st.widget.name || ''), isForm, function (kids) {
+                return { _id: gid(), type: 'semantic', props: { tag: 'section', cssClass: 'py-5', customName: _sdT('Form') },
+                         children: [{ _id: gid(), type: 'container', props: { fluid: false, cssClass: '' }, children: kids }] };
+            }, foot)) return;
+            _backfillIds(pt);
+            if (st.formSettings && typeof st.formSettings === 'object') page.formSettings = st.formSettings;
+        });
+        render();
     }
 
     // add_system_style.php?start=figma&import=<id>: the pages a Figma import
@@ -100995,6 +101046,10 @@ const StyleDesigner = (function () {
             compare: function (key) {
                 _sdCompareLive(_pgPageByKey(key));
             },
+            // The parts of a "Describe it" run's site kit: Publish switches
+            // on what its pages need (designer/template_setup), once.
+            kit: function () { return _sdSiteKitParts ? _sdSiteKitParts.slice() : null; },
+            kitDone: function () { _sdSiteKitParts = null; },
             // A design opened from a template, published as the site's
             // design: the never-saved tabs and the template's rows the
             // server is told of, and its answer applied before the save.

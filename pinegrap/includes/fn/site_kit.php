@@ -325,18 +325,26 @@ function pg_site_kit_for_plan($kit, $plan_kit, $plan_pages)
     }
     $plan_pages = is_array($plan_pages) ? array_values($plan_pages) : array();
     $stands = array();
+    $tabs = array();
     foreach ((is_array($plan_kit) && isset($plan_kit['stands']) && is_array($plan_kit['stands'])) ? $plan_kit['stands'] : array() as $key => $i) {
         $i = is_numeric($i) ? (int)$i : -1;
         $to = ($i >= 0 && isset($plan_pages[$i]['address'])) ? $address($plan_pages[$i]['address']) : '';
-        if ($to !== '') $stands[(string)$key] = $to;
+        if ($to === '') continue;
+        $stands[(string)$key] = $to;
+        // The editor's tab of the plan page, which a setting names until
+        // Publish gives the page its id.
+        $tab = isset($plan_pages[$i]['tab']) && is_string($plan_pages[$i]['tab']) ? $plan_pages[$i]['tab'] : '';
+        if (preg_match('/^[A-Za-z0-9_-]{1,64}$/', $tab)) $tabs[(string)$key] = $tab;
     }
 
     $pages = array();
     $links = array();
+    $forms = array();
     foreach ((isset($kit['pages']) && is_array($kit['pages'])) ? $kit['pages'] : array() as $p) {
         $key = isset($p['key']) ? (string)$p['key'] : '';
         if (isset($stands[$key])) {
             $links[$key] = $stands[$key];
+            if (isset($p['form']) && is_array($p['form'])) $forms[$key] = $p['form'];
             continue;
         }
         if (isset($rows[$key])) {
@@ -347,13 +355,82 @@ function pg_site_kit_for_plan($kit, $plan_kit, $plan_pages)
     }
     $widgets = array();
     foreach ((isset($kit['widgets']) && is_array($kit['widgets'])) ? $kit['widgets'] : array() as $wkey => $w) {
-        if (isset($w['page']) && isset($stands[(string)$w['page']])) continue;
+        $wpage = isset($w['page']) ? (string)$w['page'] : '';
+        if ($wpage !== '' && isset($stands[$wpage])) {
+            // A stood-for page's form goes on the plan page: its widget is
+            // made on no page and marked with the page it stood on.
+            $kind = function_exists('pg_sw_widget_kind') ? pg_sw_widget_kind(isset($w['config']) ? $w['config'] : array())
+                : (isset($w['config']['regionType']) ? (string)$w['config']['regionType'] : '');
+            if (!isset($forms[$wpage]) || $kind !== 'custom_form') continue;
+            $w['page'] = '';
+            $w['stood'] = $wpage;
+        }
         $widgets[$wkey] = $w;
     }
     $kit['pages'] = $pages;
     $kit['widgets'] = $widgets;
     $kit['page_links'] = $links;
+    $kit['tab_links'] = $tabs;
+    $kit['stood_forms'] = $forms;
     return $kit;
+}
+
+/**
+ * The switches of Site Settings > Features the kit's pages need, in the
+ * order of pg_design_template_feature_names(): forms for a page with a
+ * form (the contact form, the blog's), commerce for the shop. Pure.
+ *
+ * @param array $kit pg_site_kit_template()
+ * @return string[]
+ */
+function pg_site_kit_features($kit)
+{
+    if (!is_array($kit)) return array();
+    $need = array();
+    if (isset($kit['kit_parts']) && is_array($kit['kit_parts']) && in_array('shop', $kit['kit_parts'], true)) $need['commerce'] = true;
+    foreach ((isset($kit['pages']) && is_array($kit['pages'])) ? $kit['pages'] : array() as $p) {
+        if (isset($p['form']) && is_array($p['form'])) $need['forms'] = true;
+    }
+    return array_values(array_filter(array('commerce', 'forms'), function ($n) use ($need) { return isset($need[$n]); }));
+}
+
+/**
+ * What the Publish sheet sets up for a design that holds a run's kit
+ * (designer/template_setup with `kit`): a template of no list, named for
+ * the activity log, whose `features` are the kit's switches. Pure but for
+ * lang().
+ *
+ * @param array $kit pg_site_kit_template()
+ * @return array a template for pg_design_template_publish_preview() / _run()
+ */
+function pg_site_kit_setup_template($kit)
+{
+    return array(
+        'name'     => lang('The pages the site needs to work'),
+        'features' => pg_site_kit_features($kit),
+        'pages'    => array(),
+    );
+}
+
+/**
+ * The template's widget rows by their key, read from the template_origin
+ * of their settings (pg_design_template_prepare_from()'s widgets). Pure.
+ *
+ * @param array  $rows   id, name, system_region_config (JSON)
+ * @param string $tpl_id the template the rows were made from
+ * @return array key => array('id' => int, 'name' => string)
+ */
+function pg_site_kit_rows_by_key($rows, $tpl_id)
+{
+    $out = array();
+    $prefix = (string)$tpl_id . '/';
+    foreach (is_array($rows) ? $rows : array() as $r) {
+        $cfg = isset($r['system_region_config']) && is_string($r['system_region_config']) ? json_decode($r['system_region_config'], true) : null;
+        $origin = is_array($cfg) && isset($cfg['template_origin']) ? (string)$cfg['template_origin'] : '';
+        if (strpos($origin, $prefix) !== 0) continue;
+        $out[substr($origin, strlen($prefix))] = array('id' => (int)$r['id'], 'name' => isset($r['name']) ? (string)$r['name'] : '');
+    }
+    return $out;
 }
 
 /**
@@ -383,7 +460,36 @@ function pg_site_kit_prepare($plan_kit, $plan_pages, $user)
     $tp = pg_design_template_prepare_from($kit, $user);
     if (empty($tp['ok'])) return $tp;
     $tp['home_key'] = '';
-    $tp['header_widgets'] = $kit['header_widgets'];
     $tp['email_pages'] = pg_site_kit_email_pages();
+    $tp['kit_parts'] = $kit['kit_parts'];
+    // The header's widgets as rows, for the run's header to place.
+    $rows = pg_site_kit_rows_by_key($tp['widgets'], $kit['id']);
+    $tp['header_widgets'] = array();
+    foreach ($kit['header_widgets'] as $wkey) {
+        if (isset($rows[$wkey])) $tp['header_widgets'][] = $rows[$wkey] + array('key' => $wkey);
+    }
+    // A stood-for page's form for the plan page's tab: its widget row and
+    // the page's form settings, filled as the kit's pages were.
+    $tp['stood'] = array();
+    $tabs = array();
+    foreach ($tp['pages'] as $p) $tabs[(string)$p['key']] = (string)$p['tab_key'];
+    $vars = array(
+        'tabs'       => $tabs + $kit['tab_links'],
+        'pages'      => array(),
+        'page_names' => array(),
+        'site_name'  => (defined('ORGANIZATION_NAME') && trim((string)ORGANIZATION_NAME) !== '') ? (string)ORGANIZATION_NAME : lang('My Site'),
+        'site_email' => defined('EMAIL_ADDRESS') ? (string)EMAIL_ADDRESS : '',
+        'year'       => date('Y'),
+    );
+    foreach ($kit['widgets'] as $wkey => $w) {
+        $key = isset($w['stood']) ? (string)$w['stood'] : '';
+        if ($key === '' || !isset($rows[$wkey]) || !isset($kit['tab_links'][$key]) || !isset($kit['stood_forms'][$key])) continue;
+        $tp['stood'][] = array(
+            'key'          => $key,
+            'tab'          => $kit['tab_links'][$key],
+            'widget'       => $rows[$wkey],
+            'formSettings' => _pg_tpl_fill($kit['stood_forms'][$key], $vars),
+        );
+    }
     return $tp;
 }
