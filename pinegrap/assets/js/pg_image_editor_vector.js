@@ -188,7 +188,8 @@
                 return;
             }
 
-            if (l && M.hitLayer({ layers: [l] }, p[0], p[1], 4 / k, function (o, q, slack) { return M.hitShape(o, q, slack); })) {
+            // A finger reaches further than a mouse (M.touchReach()).
+            if (l && M.hitLayer({ layers: [l] }, p[0], p[1], M.touchReach(e.pointerType, 4) / k, function (o, q, slack) { return M.hitShape(o, q, slack); })) {
                 this.startDrag(e);
                 return;
             }
@@ -209,8 +210,9 @@
 
         var ks = this.vdraft.knots;
 
-        // A press on the first point closes the path.
-        if ((ks.length > 2) && (Math.hypot(p[0] - ks[0].x, p[1] - ks[0].y) * k < 10)) {
+        // A press on the first point closes the path; a finger reaches it
+        // further off.
+        if ((ks.length > 2) && (Math.hypot(p[0] - ks[0].x, p[1] - ks[0].y) * k < M.touchReach(e.pointerType, 10))) {
             this.finishPath(true);
             return;
         }
@@ -285,7 +287,7 @@
 
             var q = l ? M.drawnLocal(l, p[0], p[1]) : null, knots = l ? M.pathKnots(l) : [], near = l ? M.nearestOnPath(knots, !!l.closed, q) : null;
 
-            if (near && (near.seg >= 0) && (near.d * k < 8)) {
+            if (near && (near.seg >= 0) && (near.d * k < M.touchReach(e.pointerType, 8))) {
                 this.change(function (doc) {
                     var o = find(doc, l.id), fit = M.refitPath(o, M.splitAt(knots, !!l.closed, near.seg, near.t));
 
@@ -298,7 +300,7 @@
             return true;
         }
 
-        l = M.hitLayer(this.doc, p[0], p[1], 4 / k, function (o, q, slack) { return (o.type === 'path') && M.hitShape(o, q, slack); });
+        l = M.hitLayer(this.doc, p[0], p[1], M.touchReach(e.pointerType, 4) / k, function (o, q, slack) { return (o.type === 'path') && M.hitShape(o, q, slack); });
 
         if (l) {
             self.editPoints(l.id);

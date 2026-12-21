@@ -159,3 +159,35 @@ function test_image_editor_vector_pen_enter_on_a_button()
 	pg_assert_false($r['cTaken'], 'Enter on a focused button while editing points is the button\'s');
 	pg_assert_true($r['cEditing'], 'the editing goes on');
 }
+
+// A finger reaches as far as M.touchReach() gives it: a tap 14 px from the
+// first point closes the path; under Edit points a press 10 px off the
+// line holds the editing and a double tap there adds a point; a double tap
+// 10 px off a path starts editing it. A mouse keeps its own reach.
+function test_image_editor_vector_pen_finger_reach()
+{
+	$r = image_editor_vector_pen_node(
+		'var a = fake(); [[10, 10], [60, 10], [60, 60]].forEach(function (p) { tap(a, p[0], p[1]); a.tap = null; }); tap(a, 22, 18);' . "\n"
+		. 'var am = fake(); [[10, 10], [60, 10], [60, 60]].forEach(function (p) { click(am, p[0], p[1]); }); click(am, 22, 18);' . "\n"
+		. 'var b = line(fake()); b.finishPath(false); b.editPoints(b.doc.layers[0].id); b.startDrag = function () { this.dragged = true; };' . "\n"
+		. 'b.onDown(ev("pointerdown", 60, 20, FINGER));' . "\n"
+		. 'var bm = line(fake()); bm.finishPath(false); bm.editPoints(bm.doc.layers[0].id); bm.onDown(ev("pointerdown", 60, 20));' . "\n"
+		. 'var c = line(fake()); c.finishPath(false); c.editPoints(c.doc.layers[0].id); var n = c.doc.layers[0].knots.length; c.vectorDouble(ev("pointerup", 60, 22, FINGER));' . "\n"
+		. 'var d = line(fake()); d.finishPath(false); d.editPoints(null); d.vectorDouble(ev("pointerup", 60, 20, FINGER));' . "\n"
+		. 'console.log(JSON.stringify({ closed: a.doc.layers.length ? a.doc.layers[0].closed : null, mouseDraft: am.vdraft ? am.vdraft.knots.length : 0,'
+		. ' held: !!b.nodeEdit, dragged: !!b.dragged, mouseHeld: !!bm.nodeEdit, added: c.doc.layers[0].knots.length - n, editing: d.nodeEdit === d.doc.layers[0].id }));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_true($r['closed'], 'a finger closes the path 14 px from its first point');
+	pg_assert_same(4, $r['mouseDraft'], 'a mouse there places a fourth point');
+	pg_assert_true($r['held'], 'a finger 10 px off the line keeps editing the points');
+	pg_assert_true($r['dragged'], 'and moves the path');
+	pg_assert_false($r['mouseHeld'], 'a mouse press there ends the editing');
+	pg_assert_same(1, $r['added'], 'a double tap 12 px off the line adds a point');
+	pg_assert_true($r['editing'], 'a double tap 10 px off a path edits its points');
+}
