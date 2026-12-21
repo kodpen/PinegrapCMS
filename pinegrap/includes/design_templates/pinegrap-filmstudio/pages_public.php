@@ -312,7 +312,7 @@ $public_pages[] = array(
 // reads the ratio in words), where it is shown and the lengths it is cut to.
 $format_card = function ($shape, $ratio, $use, $lengths) use ($el, $heading, $para, $attr) {
     $badges = array();
-    foreach ($lengths as $text) $badges[] = $el('li', 'badge rounded-pill text-bg-secondary fw-normal', $text, array(), array('text' => $text));
+    foreach ($lengths as $text) $badges[] = $el('li', 'badge text-bg-secondary fw-normal', $text, array(), array('text' => $text));
     return $el('li', 'col', $ratio, array(
         $el('div', 'h-100 p-3 rounded-4 border bg-body', lang('Card'), array(
             $el('div', 'pg-filmstudio-frame mb-3', lang('Drawing'), array(

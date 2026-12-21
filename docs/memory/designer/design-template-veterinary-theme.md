@@ -1,6 +1,6 @@
 ---
 name: design-template-veterinary-theme
-description: Veterinary template 1.2.0 (veterinary-1): what was fixed so its pages follow the palette and the look, what keeps Bootstrap's red and yellow and why, the test
+description: Veterinary template 1.2.0 and 1.3.1: what was fixed so its pages follow the palette and the look (fonts only under playful, no pill corner), what keeps Bootstrap's red and yellow and why, the test
 ---
 
 ## What was opened?
@@ -10,6 +10,10 @@ description: Veterinary template 1.2.0 (veterinary-1): what was fixed so its pag
 - Buttons carried `rounded-pill`, a corner no look changes: removed, the look gives the corner.
 - The emergency boxes (home band, the appointment and vet pages' side box) were `bg-danger-subtle text-danger-emphasis`, the same pink under every palette: now `bg-primary-subtle text-primary-emphasis`, the band's second button `btn-outline-primary` (the template's soft-tint rule gives it the emphasis colour). Their dead `.bg-danger-subtle .btn-outline-danger` rules left the User Styles.
 - A vet's sample portrait was `placehold.co` in emerald greens: now the neutral `f1f5f9/334155`.
+
+## What did 1.3.1 change?
+- Its fonts and heading tokens (Nunito / Nunito Sans) are declared only under `[data-pg-look="playful"]` and `[data-pg-look=""]` with their `[data-bs-theme]` descendants: any other look gives its own type ([[design-template-look-wins]]).
+- `rounded-pill` left the shop's Add to cart (missed in 1.2.0) and every badge: step numbers, species, Most chosen, opening days, state and life stage chips, statuses, the comment badges, the staff badges. The look's `--pg-radius-*` gives every corner; the template left the look-wins test's pending list.
 
 ## What keeps a fixed colour, and why?
 - The emergency call (the `btn-danger` button, the `text-danger` phone icon, the account bar's `link-danger` number) keeps Bootstrap's red as the urgent cue, always with the number in words; the rating stars keep `text-warning`, with the rating in words. The e-mails keep their inline colours (a mail client reads no theme).

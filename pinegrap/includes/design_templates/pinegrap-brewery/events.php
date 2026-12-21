@@ -154,7 +154,7 @@ $event_pages[] = array(
                         $heading('h2', lang('A tasting of your own?'), 'pbw-display h5 mb-1'),
                         $para(lang('Private tastings are booked at a free time, for a group of friends or a team.'), 'text-body-secondary mb-0'),
                     )),
-                    $link(lang('Book a Private Tasting'), '{{page:book_online}}', 'btn btn-primary rounded-pill px-4'),
+                    $link(lang('Book a Private Tasting'), '{{page:book_online}}', 'btn btn-primary px-4'),
                 ))),
                 $el('p', 'mt-4 mb-0', lang('Text'), array(
                     $link(lang('See the events as a list'), '{{page:events}}', 'fw-semibold link-primary'),
@@ -322,8 +322,8 @@ $event_widgets['event_detail'] = array(
                             $el('div', 'card-body p-4', lang('Card Body'), array(
                                 $heading('h2', lang('Coming along'), 'pbw-display h5 mb-2'),
                                 $para(lang('Most events are free to come in. When an event sells tickets, the button opens the seller\'s page.'), 'small text-body-secondary mb-3'),
-                                $bw_record_link(lang('Tickets'), 'ticket_url', 'btn btn-primary rounded-pill w-100 mb-2'),
-                                $link(lang('Opening Hours and Directions'), '{{page:taproom}}', 'btn btn-outline-primary rounded-pill w-100 mb-3'),
+                                $bw_record_link(lang('Tickets'), 'ticket_url', 'btn btn-primary w-100 mb-2'),
+                                $link(lang('Opening Hours and Directions'), '{{page:taproom}}', 'btn btn-outline-primary w-100 mb-3'),
                                 $para($brewery['adults'], 'small text-body-secondary mb-0'),
                             )),
                         )),

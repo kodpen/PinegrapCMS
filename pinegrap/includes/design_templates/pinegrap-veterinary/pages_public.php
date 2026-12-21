@@ -114,7 +114,7 @@ foreach ($first_visit as $n => $s) {
     $first_visit_cards[] = $col(array(
         $el('div', 'h-100 p-4 rounded-4 border bg-body', lang('Step Card'), array(
             $el('div', 'd-flex align-items-center gap-3 mb-3', lang('Step Head'), array(
-                $span((string)($n + 1), 'badge rounded-pill text-bg-primary fs-6 px-3 py-2', lang('Step Number')),
+                $span((string)($n + 1), 'badge text-bg-primary fs-6 px-3 py-2', lang('Step Number')),
                 $icon($s['icon'], 'fs-4 text-primary'),
             )),
             $heading('h3', $s['title'], 'h6 fw-bold mb-2'),
