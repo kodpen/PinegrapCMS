@@ -118,7 +118,15 @@ function api_form_reply_schema() {
 // GET /forms/{id}/submissions/{submission_id}/replies: newest first, one page.
 function api_form_submission_replies($params) {
 
-	$row = api_form_submission_owned($params['id'], $params['submission_id']);
+	api_form_submission_replies_for(api_current_app()['owner'], $params);
+
+}
+
+// api_form_submission_replies() for one owner: the calling application's, or the person
+// Pinegrap AI reads for, who has no application.
+function api_form_submission_replies_for($owner, $params) {
+
+	$row = api_form_submission_owned($params['id'], $params['submission_id'], $owner);
 
 	$out = array();
 
@@ -143,7 +151,7 @@ function api_form_submission_reply($params) {
 
 	}
 
-	$row = api_form_submission_owned($params['id'], $params['submission_id']);
+	$row = api_form_submission_owned($params['id'], $params['submission_id'], $app['owner']);
 
 	if (!api_form_reply_card_right($app['owner'])) {
 

@@ -289,11 +289,9 @@ function api_campaign_profile_values($row, $params) {
 
 }
 
-function api_campaign_profile_load_or_fail($id) {
+function api_campaign_profile_load_or_fail($id, $owner) {
 
-	$app = api_current_app();
-
-	$filter = api_campaign_profile_owner_filter($app['owner']);
+	$filter = api_campaign_profile_owner_filter($owner);
 
 	$row = api_row("SELECT email_campaign_profiles.*, created_user.user_username AS created_username
 		FROM email_campaign_profiles
@@ -311,20 +309,26 @@ function api_campaign_profile_load_or_fail($id) {
 
 }
 
-function api_campaign_profile_answer($id, $status_code = 200) {
+function api_campaign_profile_answer($id, $owner, $status_code = 200) {
 
-	api_ok(api_campaign_profile_present(api_campaign_profile_load_or_fail($id)), $status_code);
+	api_ok(api_campaign_profile_present(api_campaign_profile_load_or_fail($id, $owner)), $status_code);
 
 }
 
 // GET /campaigns/profiles: by id, newest first, cursor paged.
 function api_campaign_profiles_list($params) {
 
-	$app = api_current_app();
+	api_campaign_profiles_list_for(api_current_app()['owner'], $params);
+
+}
+
+// api_campaign_profiles_list() for one owner: the calling application's, or the person
+// Pinegrap AI reads for, who has no application.
+function api_campaign_profiles_list_for($owner, $params) {
 
 	$where = array();
 
-	$filter = api_campaign_profile_owner_filter($app['owner']);
+	$filter = api_campaign_profile_owner_filter($owner);
 
 	if ($filter !== '') {
 
@@ -400,7 +404,15 @@ function api_campaign_profiles_list($params) {
 // GET /campaigns/profiles/{id}
 function api_campaign_profiles_get($params) {
 
-	api_campaign_profile_answer((int)$params['id']);
+	api_campaign_profiles_get_for(api_current_app()['owner'], $params);
+
+}
+
+// api_campaign_profiles_get() for one owner: the calling application's, or the person
+// Pinegrap AI reads for, who has no application.
+function api_campaign_profiles_get_for($owner, $params) {
+
+	api_campaign_profile_answer((int)$params['id'], $owner);
 
 }
 
@@ -518,25 +530,25 @@ function api_campaign_profiles_create($params) {
 
 	api_dry_run_stop('created', 'campaign_profile', array('name' => $prepared['values']['name'], 'action' => $prepared['values']['action']));
 
-	api_campaign_profile_answer(api_campaign_profile_commit($prepared), 201);
+	api_campaign_profile_answer(api_campaign_profile_commit($prepared), api_current_app()['owner'], 201);
 
 }
 
 // POST /campaigns/profiles/{id}
 function api_campaign_profiles_update($params) {
 
-	$prepared = api_campaign_profile_prepare($params, api_campaign_profile_load_or_fail($params['id']));
+	$prepared = api_campaign_profile_prepare($params, api_campaign_profile_load_or_fail($params['id'], api_current_app()['owner']));
 
 	api_dry_run_stop('updated', 'campaign_profile', array('id' => $prepared['id'], 'name' => $prepared['values']['name'], 'action' => $prepared['values']['action']));
 
-	api_campaign_profile_answer(api_campaign_profile_commit($prepared));
+	api_campaign_profile_answer(api_campaign_profile_commit($prepared), api_current_app()['owner']);
 
 }
 
 // DELETE /campaigns/profiles/{id} and its POST twin
 function api_campaign_profiles_delete($params) {
 
-	$row = api_campaign_profile_load_or_fail($params['id']);
+	$row = api_campaign_profile_load_or_fail($params['id'], api_current_app()['owner']);
 
 	api_campaign_profile_converted_fail((int)$row['id']);
 

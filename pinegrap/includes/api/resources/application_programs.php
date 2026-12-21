@@ -212,10 +212,9 @@ function api_application_ready() {
 }
 
 // The programme of the path when the owner reaches its form, else 404.
-function api_application_program_reached($id) {
+function api_application_program_reached($id, $owner) {
 
-	$app = api_current_app();
-	$reach = api_form_owner_filter($app['owner'], 'application_programs.page_id');
+	$reach = api_form_owner_filter($owner, 'application_programs.page_id');
 	$found = (int)api_value("SELECT id FROM application_programs WHERE id = '" . (int)$id . "'" . (($reach !== '') ? ' AND ' . $reach : ''));
 	$program = ($found > 0) ? pg_application_program_get($found) : null;
 
@@ -231,12 +230,19 @@ function api_application_program_reached($id) {
 
 function api_application_programs_list($params) {
 
+	api_application_programs_list_for(api_current_app()['owner'], $params);
+
+}
+
+// api_application_programs_list() for one owner: the calling application's, or the person
+// Pinegrap AI reads for, who has no application.
+function api_application_programs_list_for($owner, $params) {
+
 	api_application_ready();
 
-	$app = api_current_app();
 	$limit = isset($params['limit']) ? (int)$params['limit'] : 50;
 	$where = array('1 = 1');
-	$reach = api_form_owner_filter($app['owner'], 'application_programs.page_id');
+	$reach = api_form_owner_filter($owner, 'application_programs.page_id');
 
 	if ($reach !== '') {
 
@@ -300,9 +306,17 @@ function api_application_programs_list($params) {
 
 function api_application_program_entries($params) {
 
+	api_application_program_entries_for(api_current_app()['owner'], $params);
+
+}
+
+// api_application_program_entries() for one owner: the calling application's, or the person
+// Pinegrap AI reads for, who has no application.
+function api_application_program_entries_for($owner, $params) {
+
 	api_application_ready();
 
-	$program = api_application_program_reached($params['id']);
+	$program = api_application_program_reached($params['id'], $owner);
 	$limit = isset($params['limit']) ? (int)$params['limit'] : 50;
 	$where = array("application_entries.program_id = '" . (int)$program['id'] . "'");
 

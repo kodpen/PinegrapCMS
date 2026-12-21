@@ -209,17 +209,15 @@ function api_campaign_schema() {
 
 }
 
-function api_campaign_load_or_fail($id) {
+function api_campaign_load_or_fail($id, $owner) {
 
 	$where = array("email_campaigns.id = '" . (int)$id . "'");
 
-	$app = api_current_app();
+	$filter = api_campaign_owner_filter($owner);
 
-	$owner = api_campaign_owner_filter($app['owner']);
+	if ($filter !== '') {
 
-	if ($owner !== '') {
-
-		$where[] = $owner;
+		$where[] = $filter;
 
 	}
 
@@ -235,9 +233,9 @@ function api_campaign_load_or_fail($id) {
 
 }
 
-function api_campaign_answer($id, $status_code = 200) {
+function api_campaign_answer($id, $owner, $status_code = 200) {
 
-	$row = api_campaign_load_or_fail($id);
+	$row = api_campaign_load_or_fail($id, $owner);
 
 	$counts = api_campaign_recipient_counts(array($row['id']));
 
@@ -268,15 +266,21 @@ function api_campaign_answer($id, $status_code = 200) {
 // Newest first.
 function api_campaigns_list($params) {
 
+	api_campaigns_list_for(api_current_app()['owner'], $params);
+
+}
+
+// api_campaigns_list() for one owner: the calling application's, or the person
+// Pinegrap AI reads for, who has no application.
+function api_campaigns_list_for($owner, $params) {
+
 	$where = array();
 
-	$app = api_current_app();
+	$filter = api_campaign_owner_filter($owner);
 
-	$owner = api_campaign_owner_filter($app['owner']);
+	if ($filter !== '') {
 
-	if ($owner !== '') {
-
-		$where[] = $owner;
+		$where[] = $filter;
 
 	}
 
@@ -365,7 +369,15 @@ function api_campaigns_list($params) {
 
 function api_campaigns_get($params) {
 
-	api_campaign_answer($params['id']);
+	api_campaigns_get_for(api_current_app()['owner'], $params);
+
+}
+
+// api_campaigns_get() for one owner: the calling application's, or the person
+// Pinegrap AI reads for, who has no application.
+function api_campaigns_get_for($owner, $params) {
+
+	api_campaign_answer($params['id'], $owner);
 
 }
 
@@ -433,7 +445,15 @@ function api_campaign_recipient_status_where($status, $retry) {
 // In the order the job sends them.
 function api_campaigns_recipients($params) {
 
-	$campaign = api_campaign_load_or_fail($params['id']);
+	api_campaigns_recipients_for(api_current_app()['owner'], $params);
+
+}
+
+// api_campaigns_recipients() for one owner: the calling application's, or the person
+// Pinegrap AI reads for, who has no application.
+function api_campaigns_recipients_for($owner, $params) {
+
+	$campaign = api_campaign_load_or_fail($params['id'], $owner);
 
 	$retry = pg_email_retry_ready();
 
@@ -520,7 +540,7 @@ function api_campaigns_update($params) {
 
 	$app = api_current_app();
 
-	$row = api_campaign_load_or_fail($params['id']);
+	$row = api_campaign_load_or_fail($params['id'], $app['owner']);
 
 	$id = (int)$row['id'];
 
@@ -629,7 +649,7 @@ function api_campaigns_update($params) {
 		'vars'   => array(isset($set['subject']) ? $set['subject'] : $row['subject'], $app['name'], $app['api_key'])
 	)), $app['owner']['username']);
 
-	api_campaign_answer($id);
+	api_campaign_answer($id, $app['owner']);
 
 }
 
@@ -639,7 +659,7 @@ function api_campaigns_delete($params) {
 
 	$app = api_current_app();
 
-	$row = api_campaign_load_or_fail($params['id']);
+	$row = api_campaign_load_or_fail($params['id'], $app['owner']);
 
 	$id = (int)$row['id'];
 
@@ -760,6 +780,14 @@ function api_sms_campaign_reference_id($reference) {
 
 function api_campaigns_sms_list($params) {
 
+	api_campaigns_sms_list_for(api_current_app()['owner'], $params);
+
+}
+
+// api_campaigns_sms_list() for one owner: the calling application's, or the person
+// Pinegrap AI reads for, who has no application.
+function api_campaigns_sms_list_for($owner, $params) {
+
 	// Not one of the modules functions.php loads: My SMS Campaigns and the
 	// general job require it the same way.
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/sms_campaigns.php');
@@ -772,13 +800,11 @@ function api_campaigns_sms_list($params) {
 
 	$where = array();
 
-	$app = api_current_app();
+	$filter = api_sms_campaign_owner_filter($owner);
 
-	$owner = api_sms_campaign_owner_filter($app['owner']);
+	if ($filter !== '') {
 
-	if ($owner !== '') {
-
-		$where[] = $owner;
+		$where[] = $filter;
 
 	}
 
@@ -1028,7 +1054,7 @@ function api_campaigns_create($params) {
 		'vars'   => array($values['subject'], $app['name'], $app['api_key'])
 	)), $owner['username']);
 
-	api_campaign_answer($id, 201);
+	api_campaign_answer($id, $app['owner'], 201);
 
 }
 
@@ -1038,7 +1064,7 @@ function api_campaigns_schedule($params) {
 
 	$app = api_current_app();
 
-	$row = api_campaign_load_or_fail($params['id']);
+	$row = api_campaign_load_or_fail($params['id'], $app['owner']);
 
 	$id = (int)$row['id'];
 
@@ -1061,6 +1087,6 @@ function api_campaigns_schedule($params) {
 		'vars'   => array((string)$row['subject'], $app['name'], $app['api_key'])
 	)), $app['owner']['username']);
 
-	api_campaign_answer($id);
+	api_campaign_answer($id, $app['owner']);
 
 }

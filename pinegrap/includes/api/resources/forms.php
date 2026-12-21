@@ -775,13 +775,19 @@ function api_form_submission_preview($record_url, $visible, $id, $panel_base = n
 // The pages that carry a form.
 function api_forms_list($params) {
 
-	$app = api_current_app();
+	api_forms_list_for(api_current_app()['owner'], $params);
+
+}
+
+// api_forms_list() for one owner: the calling application's, or the person
+// Pinegrap AI reads for, who has no application.
+function api_forms_list_for($owner, $params) {
 
 	$limit = isset($params['limit']) ? (int)$params['limit'] : 50;
 
 	$where = array();
 
-	$reach = api_form_owner_filter($app['owner'], 'form_fields.page_id');
+	$reach = api_form_owner_filter($owner, 'form_fields.page_id');
 
 	if ($reach !== '') {
 
@@ -866,7 +872,7 @@ function api_forms_list($params) {
 
 	$out = array();
 
-	foreach (api_form_rows_with_names($rows, $app['owner']) as $row) {
+	foreach (api_form_rows_with_names($rows, $owner) as $row) {
 
 		$out[] = api_form_present($row);
 
@@ -1008,11 +1014,17 @@ function api_form_rows_with_names($rows, $owner) {
 // One form, with its fields.
 function api_forms_get($params) {
 
-	$app = api_current_app();
+	api_forms_get_for(api_current_app()['owner'], $params);
+
+}
+
+// api_forms_get() for one owner: the calling application's, or the person
+// Pinegrap AI reads for, who has no application.
+function api_forms_get_for($owner, $params) {
 
 	$id = (int)$params['id'];
 
-	$reach = api_form_owner_filter($app['owner'], 'form_fields.page_id');
+	$reach = api_form_owner_filter($owner, 'form_fields.page_id');
 
 	$row = api_row("SELECT page.page_id, page.page_name, page.page_title, page.page_folder, page.page_style,
 			COUNT(form_fields.id) AS field_count
@@ -1037,7 +1049,7 @@ function api_forms_get($params) {
 
 	}
 
-	$row = api_form_rows_with_names(array($row), $app['owner'])[0];
+	$row = api_form_rows_with_names(array($row), $owner)[0];
 
 	$fields = api_form_fields_present($id);
 
@@ -1407,11 +1419,17 @@ function api_form_rows_refusal($answers, $names, $page_id, $form_id, $owner) {
 // What came in on one form.
 function api_form_submissions($params) {
 
-	$app = api_current_app();
+	api_form_submissions_for(api_current_app()['owner'], $params);
+
+}
+
+// api_form_submissions() for one owner: the calling application's, or the person
+// Pinegrap AI reads for, who has no application.
+function api_form_submissions_for($owner, $params) {
 
 	$id = (int)$params['id'];
 
-	$reach = api_form_owner_filter($app['owner'], 'form_fields.page_id');
+	$reach = api_form_owner_filter($owner, 'form_fields.page_id');
 
 	$exists = api_row("SELECT form_fields.page_id FROM form_fields
 		WHERE form_fields.page_id = '" . $id . "'" . (($reach !== '') ? " AND " . $reach : '') . "
@@ -1515,7 +1533,7 @@ function api_form_submissions($params) {
 
 		$row['seo_score'] = isset($seo_scores[$key]) ? $seo_scores[$key] : null;
 
-		$out[] = api_form_submission_present($row, api_form_submission_values_out($row, isset($values[$key]) ? $values[$key] : array(), false, $app['owner']));
+		$out[] = api_form_submission_present($row, api_form_submission_values_out($row, isset($values[$key]) ? $values[$key] : array(), false, $owner));
 
 	}
 
@@ -1574,11 +1592,9 @@ function api_form_submission_select() {
 // One submission of one form, or a 404. The form is part of the address so a
 // submission id cannot be read through a form it was not made on, and a form
 // the owner may not open hides its submissions the same way.
-function api_form_submission_owned($form_id, $submission_id) {
+function api_form_submission_owned($form_id, $submission_id, $owner) {
 
-	$app = api_current_app();
-
-	$reach = api_form_owner_filter($app['owner'], 'forms.page_id');
+	$reach = api_form_owner_filter($owner, 'forms.page_id');
 
 	$row = api_row(api_form_submission_select() . "
 		WHERE forms.id = '" . (int)$submission_id . "' AND forms.page_id = '" . (int)$form_id . "'" . (($reach !== '') ? " AND " . $reach : '') . "
@@ -1608,13 +1624,19 @@ function api_form_submission_owned($form_id, $submission_id) {
 
 function api_form_submission_get($params) {
 
-	$app = api_current_app();
+	api_form_submission_get_for(api_current_app()['owner'], $params);
 
-	$row = api_form_submission_owned($params['id'], $params['submission_id']);
+}
+
+// api_form_submission_get() for one owner: the calling application's, or the person
+// Pinegrap AI reads for, who has no application.
+function api_form_submission_get_for($owner, $params) {
+
+	$row = api_form_submission_owned($params['id'], $params['submission_id'], $owner);
 
 	$values = api_form_submission_values(array($row['id']));
 
-	api_ok(api_form_submission_present($row, api_form_submission_values_out($row, isset($values[(int)$row['id']]) ? $values[(int)$row['id']] : array(), true, $app['owner'])));
+	api_ok(api_form_submission_present($row, api_form_submission_values_out($row, isset($values[(int)$row['id']]) ? $values[(int)$row['id']] : array(), true, $owner)));
 
 }
 
@@ -1633,7 +1655,7 @@ function api_form_submission_update($params) {
 
 	$app = api_current_app();
 
-	$row = api_form_submission_owned($params['id'], $params['submission_id']);
+	$row = api_form_submission_owned($params['id'], $params['submission_id'], $app['owner']);
 
 	$id = (int)$row['id'];
 
@@ -1853,7 +1875,7 @@ function api_form_submission_update($params) {
 		'vars'   => array((string)$row['reference_code'], $app['name'], $app['api_key'])
 	)), $app['owner']['username']);
 
-	$row = api_form_submission_owned($params['id'], $id);
+	$row = api_form_submission_owned($params['id'], $id, $app['owner']);
 
 	// A key with forms:write over this form: the record's texts go to the
 	// languages that translate on save.
@@ -2073,7 +2095,15 @@ function api_form_revision_or_fail($row, $no) {
 // The History section of a collection item, newest first.
 function api_form_submission_revisions($params) {
 
-	$row = api_form_submission_owned($params['id'], $params['submission_id']);
+	api_form_submission_revisions_for(api_current_app()['owner'], $params);
+
+}
+
+// api_form_submission_revisions() for one owner: the calling application's, or the person
+// Pinegrap AI reads for, who has no application.
+function api_form_submission_revisions_for($owner, $params) {
+
+	$row = api_form_submission_owned($params['id'], $params['submission_id'], $owner);
 
 	api_form_revisions_ready($row);
 
@@ -2127,7 +2157,15 @@ function api_form_submission_revisions($params) {
 // shows it.
 function api_form_submission_revision_get($params) {
 
-	$row = api_form_submission_owned($params['id'], $params['submission_id']);
+	api_form_submission_revision_get_for(api_current_app()['owner'], $params);
+
+}
+
+// api_form_submission_revision_get() for one owner: the calling application's, or the person
+// Pinegrap AI reads for, who has no application.
+function api_form_submission_revision_get_for($owner, $params) {
+
+	$row = api_form_submission_owned($params['id'], $params['submission_id'], $owner);
 
 	api_form_revisions_ready($row);
 
@@ -2177,7 +2215,7 @@ function api_form_submission_revision_restore($params) {
 
 	$app = api_current_app();
 
-	$row = api_form_submission_owned($params['id'], $params['submission_id']);
+	$row = api_form_submission_owned($params['id'], $params['submission_id'], $app['owner']);
 
 	api_form_revisions_ready($row);
 
@@ -2236,7 +2274,7 @@ function api_form_submission_revision_restore($params) {
 
 	}
 
-	$row = api_form_submission_owned($params['id'], $id);
+	$row = api_form_submission_owned($params['id'], $id, $app['owner']);
 
 	$current = api_form_submission_values(array($id));
 
@@ -2254,11 +2292,17 @@ function api_form_submission_revision_restore($params) {
 // a submission. The same field objects GET /forms/{id} carries, one page.
 function api_form_fields($params) {
 
-	$app = api_current_app();
+	api_form_fields_for(api_current_app()['owner'], $params);
+
+}
+
+// api_form_fields() for one owner: the calling application's, or the person
+// Pinegrap AI reads for, who has no application.
+function api_form_fields_for($owner, $params) {
 
 	$id = (int)$params['id'];
 
-	$reach = api_form_owner_filter($app['owner'], 'form_fields.page_id');
+	$reach = api_form_owner_filter($owner, 'form_fields.page_id');
 
 	$exists = api_row("SELECT form_fields.page_id FROM form_fields
 		WHERE form_fields.page_id = '" . $id . "'" . (($reach !== '') ? " AND " . $reach : '') . "
@@ -3318,7 +3362,7 @@ function api_form_submission_create($params) {
 
 	}
 
-	$row = api_form_submission_owned($id, $created['id']);
+	$row = api_form_submission_owned($id, $created['id'], $app['owner']);
 
 	$values = api_form_submission_values(array($created['id']));
 
@@ -3337,7 +3381,7 @@ function api_form_submission_delete($params) {
 
 	$app = api_current_app();
 
-	$row = api_form_submission_owned($params['id'], $params['submission_id']);
+	$row = api_form_submission_owned($params['id'], $params['submission_id'], $app['owner']);
 
 	$id = (int)$row['id'];
 

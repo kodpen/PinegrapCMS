@@ -135,9 +135,21 @@ function erp_api_quote_template_row($template_id, $user_id)
 
 function erp_api_quote_templates_list($params)
 {
+    erp_api_quote_templates_list_for((array) (api_current_app()['owner'] ?? array()), $params);
+}
+
+/**
+ * erp_api_quote_templates_list() for one owner: the calling application's, or the person
+ * Pinegrap AI reads for, who has no application.
+ *
+ * @param array $owner api_load_owner()
+ * @param array $params
+ */
+function erp_api_quote_templates_list_for($owner, $params)
+{
     erp_api_quote_templates_ready();
 
-    $user_id = (int) erp_api_owner()['id'];
+    $user_id = (int) erp_api_owner_from($owner)['id'];
     $items = array();
 
     foreach (erp_quote_templates_for_user($user_id) as $row) {
@@ -149,9 +161,21 @@ function erp_api_quote_templates_list($params)
 
 function erp_api_quote_templates_get($params)
 {
+    erp_api_quote_templates_get_for((array) (api_current_app()['owner'] ?? array()), $params);
+}
+
+/**
+ * erp_api_quote_templates_get() for one owner: the calling application's, or the person
+ * Pinegrap AI reads for, who has no application.
+ *
+ * @param array $owner api_load_owner()
+ * @param array $params
+ */
+function erp_api_quote_templates_get_for($owner, $params)
+{
     erp_api_quote_templates_ready();
 
-    $user_id = (int) erp_api_owner()['id'];
+    $user_id = (int) erp_api_owner_from($owner)['id'];
 
     api_ok(erp_api_quote_template_present(erp_api_quote_template_row((int) $params['id'], $user_id), $user_id));
 }

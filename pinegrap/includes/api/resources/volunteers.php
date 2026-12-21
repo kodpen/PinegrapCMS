@@ -22,18 +22,16 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/volunteer_board.php');
 
-// The programmes the API caller may read, id => decoded programme; one
+// The programmes the owner may read, id => decoded programme; one
 // programme only when $programme_id is above 0. Empty before the update
 // with the volunteer tables.
-function api_volunteer_programmes_seen($programme_id = 0) {
+function api_volunteer_programmes_seen($owner, $programme_id = 0) {
 
 	if (!pg_volunteer_ready()) {
 
 		return array();
 
 	}
-
-	$owner = api_current_app()['owner'];
 
 	$list = array();
 
@@ -100,6 +98,14 @@ function api_volunteer_cursor($params) {
 // GET /volunteer/programmes
 function api_volunteer_programmes($params) {
 
+	api_volunteer_programmes_for(api_current_app()['owner'], $params);
+
+}
+
+// api_volunteer_programmes() for one owner: the calling application's, or the person
+// Pinegrap AI reads for, who has no application.
+function api_volunteer_programmes_for($owner, $params) {
+
 	$limit = (int)$params['limit'];
 
 	$state = isset($params['state']) ? (string)$params['state'] : 'all';
@@ -108,7 +114,7 @@ function api_volunteer_programmes($params) {
 
 	$counts = array();
 
-	$programmes = api_volunteer_programmes_seen();
+	$programmes = api_volunteer_programmes_seen($owner);
 
 	if ($programmes) {
 
@@ -220,6 +226,14 @@ function api_volunteer_programme_schema() {
 // GET /volunteer/shifts
 function api_volunteer_shifts($params) {
 
+	api_volunteer_shifts_for(api_current_app()['owner'], $params);
+
+}
+
+// api_volunteer_shifts() for one owner: the calling application's, or the person
+// Pinegrap AI reads for, who has no application.
+function api_volunteer_shifts_for($owner, $params) {
+
 	$limit = (int)$params['limit'];
 
 	$programme_id = isset($params['programme_id']) ? (int)$params['programme_id'] : 0;
@@ -230,7 +244,7 @@ function api_volunteer_shifts($params) {
 
 	list($after_start, $after_id) = api_volunteer_cursor($params);
 
-	$programmes = api_volunteer_programmes_seen($programme_id);
+	$programmes = api_volunteer_programmes_seen($owner, $programme_id);
 
 	if ($programme_id > 0 && !$programmes) {
 
@@ -373,6 +387,14 @@ function api_volunteer_shift_schema() {
 // GET /volunteer/hours
 function api_volunteer_hours($params) {
 
+	api_volunteer_hours_for(api_current_app()['owner'], $params);
+
+}
+
+// api_volunteer_hours() for one owner: the calling application's, or the person
+// Pinegrap AI reads for, who has no application.
+function api_volunteer_hours_for($owner, $params) {
+
 	$limit = (int)$params['limit'];
 
 	$programme_id = isset($params['programme_id']) ? (int)$params['programme_id'] : 0;
@@ -385,7 +407,7 @@ function api_volunteer_hours($params) {
 
 	list(, $before) = api_volunteer_cursor($params);
 
-	$programmes = api_volunteer_programmes_seen($programme_id);
+	$programmes = api_volunteer_programmes_seen($owner, $programme_id);
 
 	if ($programme_id > 0 && !$programmes) {
 
