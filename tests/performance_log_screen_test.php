@@ -4,7 +4,8 @@
  *
  * Tests for the Performance Log screen (view_performance_log.php): the clear
  * notice, the page names of the status buckets, the filter form keeping the
- * sort of both tables, a sort's tie-breaker and the rounding of averages.
+ * sort of both tables, the one read of perf_stats and the report made from
+ * it (pg_perf_report()), and the rounding of averages.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -62,17 +63,101 @@ function test_performance_log_filter_form_keeps_the_sort()
 	}
 }
 
-// Sorting by Area (two values) or Hits (many pages with the same count) left
-// MySQL free to pick any 25 rows among the ties, and the pick could change
-// from one load to the next. Each table orders ties by its own default key,
-// then by page and area.
-function test_performance_log_sort_breaks_ties()
+function performance_log_screen_test_group($label, $area, $hits, $total_ms, $max_ms, $total_kb, $max_kb, $extra = array())
+{
+	return array_merge(array(
+		'label' => $label, 'area' => $area, 'hits' => (string) $hits, 'slow_hits' => '0',
+		'total_ms' => (string) $total_ms, 'min_ms' => '1', 'max_ms' => (string) $max_ms,
+		'total_kb' => (string) $total_kb, 'max_kb' => (string) $max_kb, 'total_cpu_ms' => '0',
+	), $extra);
+}
+
+// The screen groups perf_stats once and makes the summary and both page
+// tables in PHP: three groupings took most of its time on a large table.
+function test_performance_log_reads_perf_stats_once()
 {
 	$source = performance_log_screen_test_source();
 
-	pg_assert_contains("\$slowest_order = \$slow_sort_columns[\$slow_sort] . ' ' . strtoupper(\$slow_dir) . ', avg_ms DESC, label ASC, area ASC';", $source, 'the slowest pages break ties');
-	pg_assert_contains("\$memory_order = \$mem_sort_columns[\$mem_sort] . ' ' . strtoupper(\$mem_dir) . ', max_kb DESC, label ASC, area ASC';", $source, 'the memory pages break ties');
+	pg_assert_same(1, substr_count($source, 'FROM perf_stats'), 'perf_stats is read once');
+	pg_assert_contains('pg_perf_report($groups_result', $source, 'the tables come from pg_perf_report()');
 	pg_assert_contains("ORDER BY duration_ms DESC, id DESC", $source, 'the slow requests break ties');
+}
+
+// The summary adds the groups up; an average is a sum over hits, never an
+// average of averages.
+function test_performance_log_report_summary()
+{
+	$report = pg_perf_report(array(
+		performance_log_screen_test_group('/a', 'frontend', 1, 1000, 1000, 100, 100, array('slow_hits' => '1', 'total_cpu_ms' => '30')),
+		performance_log_screen_test_group('/b', 'frontend', 3, 300, 200, 900, 500, array('total_cpu_ms' => '10')),
+	), 'avg_ms', 'desc', 'max_kb', 'desc');
+
+	$summary = $report['summary'];
+	pg_assert_same(4, $summary['total'], 'hits are added');
+	pg_assert_same(1, $summary['slow_total'], 'slow hits are added');
+	pg_assert_same(1000, $summary['max_duration'], 'the longest request is kept');
+	pg_assert_same(500, $summary['max_memory'], 'the largest memory is kept');
+	pg_assert_same(325.0, (float) $summary['avg_duration'], 'average time is total over hits');
+	pg_assert_same(250.0, (float) $summary['avg_memory'], 'average memory is total over hits');
+	pg_assert_same(10.0, (float) $summary['avg_cpu'], 'average CPU is total over hits');
+	pg_assert_same(100.0, $report['slowest'][1]['avg_ms'], 'a page average is its total over its hits');
+
+	$empty = pg_perf_report(array(), 'avg_ms', 'desc', 'max_kb', 'desc');
+	pg_assert_same(0, $empty['summary']['total'], 'an empty period sums to zero');
+	pg_assert_same(0, $empty['summary']['avg_duration'], 'an empty period has no average');
+	pg_assert_same(array(), $empty['slowest'], 'an empty period lists no page');
+}
+
+// Sorting by Area (two values) or Hits (many pages with the same count) left
+// the pick among ties free and it could change from one load to the next.
+// Each table orders ties by its own default key, then by page and area.
+function test_performance_log_report_sort_breaks_ties()
+{
+	$groups = array(
+		performance_log_screen_test_group('/c', 'frontend', 2, 200, 100, 20, 10),
+		performance_log_screen_test_group('/b', 'frontend', 2, 400, 300, 20, 30),
+		performance_log_screen_test_group('/A', 'frontend', 2, 400, 300, 20, 30),
+		performance_log_screen_test_group('/a', 'backend', 2, 400, 300, 20, 30),
+	);
+	$report = pg_perf_report($groups, 'hits', 'desc', 'area', 'asc');
+
+	$slowest = array();
+	foreach ($report['slowest'] as $row) {
+		$slowest[] = $row['area'] . ' ' . $row['label'];
+	}
+	pg_assert_same(array('backend /a', 'frontend /A', 'frontend /b', 'frontend /c'), $slowest, 'same hits: average time, then page and area');
+
+	$memory = array();
+	foreach ($report['memory'] as $row) {
+		$memory[] = $row['area'] . ' ' . $row['label'];
+	}
+	pg_assert_same(array('backend /a', 'frontend /A', 'frontend /b', 'frontend /c'), $memory, 'same area: largest memory, then page');
+}
+
+// Only the best rows of each table are kept while the groups stream in; the
+// trimmed lists must be the same as sorting every group at once.
+function test_performance_log_report_keeps_the_best_rows()
+{
+	$groups = array();
+	for ($i = 0; $i < 700; $i++) {
+		$groups[] = performance_log_screen_test_group('/p' . $i, ($i % 2) ? 'frontend' : 'backend', 1 + ($i * 7) % 13, (($i * 37) % 501) * 10, ($i * 53) % 997, 1000, ($i * 31) % 409, array(
+			'total_queries' => (string) (($i * 11) % 90), 'max_queries' => (string) (($i * 17) % 60),
+		));
+	}
+
+	foreach (array(array('avg_ms', 'desc'), array('max_queries', 'asc'), array('label', 'desc')) as $sort) {
+		$report = pg_perf_report($groups, $sort[0], $sort[1], 'hits', 'asc', 25);
+		$all = pg_perf_report($groups, $sort[0], $sort[1], 'hits', 'asc', 1000);
+
+		pg_assert_same(25, count($report['slowest']), 'the slowest list holds 25 rows');
+		pg_assert_same(array_slice($all['slowest'], 0, 25), $report['slowest'], 'the slowest list by ' . $sort[0] . ' is the full sort\'s top');
+		pg_assert_same(array_slice($all['memory'], 0, 25), $report['memory'], 'the memory list is the full sort\'s top');
+	}
+
+	pg_assert_true(isset($report['slowest'][0]['avg_queries']), 'query counts are carried when read');
+	$without = pg_perf_report(array(performance_log_screen_test_group('/x', 'frontend', 1, 1, 1, 1, 1)), 'avg_queries', 'desc', 'max_kb', 'desc');
+	pg_assert_false(isset($without['slowest'][0]['avg_queries']), 'no query count before the upgrade');
+	pg_assert_same('/x', $without['slowest'][0]['label'], 'an unknown sort column falls back to the default key');
 }
 
 // An average comes out of SUM / hits as a fraction. Cast with (int) it was
