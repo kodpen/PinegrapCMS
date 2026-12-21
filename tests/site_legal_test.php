@@ -203,7 +203,7 @@ function test_site_legal_screen_twin_unique()
 	$limits = pg_site_plan_limits();
 	$L = array('pages' => PG_SITE_PLAN_PAGES, 'name' => $limits['name'], 'address' => $limits['address'], 'guess' => PG_SITE_PLAN_GUESS);
 	$legal = pg_site_legal(array('account'), _site_legal_site());
-	$taken = array(pg_site_plan_address(lang('Privacy Policy')) => true);
+	$taken = array(pg_site_plan_address(lang('Privacy policy')) => true);
 	$body = 'var L = ' . json_encode($L) . '; var legal = d.legalOf(' . json_encode($legal) . ");\n"
 		. "legal.rows.forEach(function (r) { r.answer = r.status === 'missing' ? 'make' : ''; });\n"
 		. 'console.log(JSON.stringify(d.legalPlan(legal, ' . json_encode($taken) . ', L)));';
@@ -211,7 +211,7 @@ function test_site_legal_screen_twin_unique()
 	if ($r === null) {
 		return;
 	}
-	pg_assert_same(pg_site_plan_address(lang('Privacy Policy')) . '-2', $r[1]['address']);
+	pg_assert_same(pg_site_plan_address(lang('Privacy policy')) . '-2', $r[1]['address']);
 }
 
 // Node with the part's pure parts as `d`; null without Node.

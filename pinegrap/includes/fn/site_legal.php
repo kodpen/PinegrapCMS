@@ -63,7 +63,7 @@ function pg_site_legal_names()
 {
     return array(
         'kvkk'          => lang('KVKK Notice'),
-        'privacy'       => lang('Privacy Policy'),
+        'privacy'       => lang('Privacy policy'),
         'cookies'       => lang('Cookie Policy'),
         'documents'     => lang('Distance Sales Contract and Pre-Information Form'),
         'returns'       => lang('Returns and Withdrawal'),
