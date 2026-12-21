@@ -1053,7 +1053,9 @@
         return out;
     }
 
-    function pinSearch(body, data, entry) {
+    // saving.on while a pins save runs: each save sends the whole list, so a
+    // second one sent before the first answered wrote its pin back.
+    function pinSearch(body, data, entry, saving) {
         var el = pgDash.el;
         var L = data.labels;
         var box = el("div", "pg-dash-pin-search");
@@ -1092,10 +1094,15 @@
                     pick.appendChild(el("span", "pg-dash-pin-choice-note", choice.note));
                 }
                 pick.addEventListener("click", function () {
+                    if (saving.on) {
+                        return;
+                    }
+                    saving.on = true;
                     pick.disabled = true;
                     save("pins", (data.stored || []).concat([choice.pin]), function () {
                         pgDash.reload(entry);
                     }, function (message) {
+                        saving.on = false;
                         pick.disabled = false;
                         note.textContent = message || L.failed;
                     });
@@ -1147,6 +1154,8 @@
         var L = data.labels || {};
         var stored = data.stored || [];
         var note = status();
+        // One save at a time: the card is drawn anew once it is saved.
+        var saving = {on: false};
 
         if (!(data.pins || []).length) {
             body.appendChild(el("p", "pg-dash-item-none", L.none));
@@ -1166,12 +1175,17 @@
                 var remove = button("btn btn-icon btn-sm pg-dash-pin-remove", "", fill(L.remove, pin.text));
                 remove.appendChild(icon("bi-x-lg"));
                 remove.addEventListener("click", function () {
+                    if (saving.on) {
+                        return;
+                    }
+                    saving.on = true;
                     remove.disabled = true;
                     save("pins", stored.filter(function (_pin, i) {
                         return i !== index;
                     }), function () {
                         pgDash.reload(entry);
                     }, function (message) {
+                        saving.on = false;
                         remove.disabled = false;
                         note.textContent = message || L.failed;
                     });
@@ -1190,7 +1204,7 @@
                 var slot = (data.pins || []).length ? el("li", "pg-dash-pin-adder") : null;
                 add.addEventListener("click", function () {
                     (slot || add).remove();
-                    pinSearch(body, data, entry);
+                    pinSearch(body, data, entry, saving);
                 });
                 if (slot) {
                     slot.appendChild(add);
