@@ -48,7 +48,7 @@ function test_workspace_assistant_requests_registry_refused()
 function test_workspace_assistant_requests_reach()
 {
 	pg_assert_same("((channel_id = 0 AND requested_by = '5') OR channel_id IN (3,8))", ws_api_assistant_requests_reach(5, array(3, 8), ''));
-	pg_assert_same("((channel_id = 0 AND requested_by = '5' AND task_id = 0) OR (channel_id = 0 AND task_id IN (SELECT t.id FROM ws_tasks t WHERE t.x = 1)))", ws_api_assistant_requests_reach('5', array(), 't.x = 1'), 'no channel read: none listed');
+	pg_assert_same("((channel_id = 0 AND requested_by = '5' AND task_id = 0) OR (channel_id = 0 AND task_id IN (SELECT t.id FROM ws_tasks t WHERE " . ws_task_live_sql('t') . " AND t.x = 1)))", ws_api_assistant_requests_reach('5', array(), 't.x = 1'), 'no channel read: none listed');
 }
 
 function test_workspace_assistant_requests_registry_narrowed()

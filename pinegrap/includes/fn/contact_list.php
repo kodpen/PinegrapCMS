@@ -1319,7 +1319,7 @@ function pg_contact_list_followers(array $contact_ids, $workspace_on)
         INNER JOIN ws_task_assignees AS a ON a.task_id = t.id
         WHERE r.source_type = 'task' AND r.ref_type = 'contact'
             AND r.ref_id IN (" . implode(',', $ids) . ")
-            AND t.status IN ('todo', 'doing', 'waiting')
+            AND t.status IN ('todo', 'doing', 'waiting') AND " . ws_task_live_sql('t') . "
         ORDER BY t.id ASC");
 
     return pg_contact_list_followers_map(is_array($rows) ? $rows : array());

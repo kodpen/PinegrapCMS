@@ -419,7 +419,7 @@ function ws_checklist_tasks_map($viewer, $message_ids)
         return array();
     }
 
-    $rows = (array) db_items("SELECT * FROM ws_tasks WHERE checklist_message_id IN (" . implode(',', $message_ids) . ") ORDER BY id");
+    $rows = (array) db_items("SELECT * FROM ws_tasks WHERE checklist_message_id IN (" . implode(',', $message_ids) . ") AND " . ws_task_live_sql() . " ORDER BY id");
     $assignees = ws_task_assignees_map(array_map(function ($row) { return (int) $row['id']; }, $rows));
     $out = array();
 
@@ -585,7 +585,7 @@ function ws_checklist_item_tasks_map($rows)
 
     foreach ((array) db_items("SELECT id, source_message_id, description FROM ws_tasks
             WHERE channel_id IN (" . implode(',', $channels) . ") AND source_message_id IN (" . implode(',', array_keys($lists)) . ")
-                AND description <> ''
+                AND description <> '' AND " . ws_task_live_sql() . "
             ORDER BY id") as $task) {
         $tasks[(int) $task['source_message_id']][] = $task;
     }

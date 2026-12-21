@@ -100,7 +100,7 @@ function pg_dashboard_v2_card_mytasks($user, $period, $compare)
     // Done today among the reader's tasks due today, for "Today 1/4 done".
     $done_today = (int) db_value("SELECT COUNT(DISTINCT t.id) FROM ws_tasks t
         INNER JOIN ws_task_assignees a ON a.task_id = t.id AND a.user_id = '" . $me . "'
-        WHERE t.status = 'done' AND t.due_date = '" . e($today) . "'");
+        WHERE t.status = 'done' AND t.due_date = '" . e($today) . "' AND " . ws_task_live_sql('t'));
 
     $figures = pg_dashboard_v2_mytasks_today($tasks, $done_today, $today);
 

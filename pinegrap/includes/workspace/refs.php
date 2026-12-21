@@ -1777,7 +1777,7 @@ function ws_refs_resolve($viewer, $tokens)
     }
 
     if (!empty($ids['task'])) {
-        $rows = (array) db_items("SELECT * FROM ws_tasks WHERE id IN (" . $in('task') . ")");
+        $rows = (array) db_items("SELECT * FROM ws_tasks WHERE id IN (" . $in('task') . ") AND " . ws_task_live_sql());
         $assignees = ws_task_assignees_map(array_keys($ids['task']));
 
         foreach ($rows as $row) {
@@ -2076,7 +2076,7 @@ function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null)
                 ? "id = '" . (int) $number . "'"
                 : "title LIKE '%" . $like . "%'";
 
-            $found = db_values("SELECT id FROM ws_tasks WHERE " . $where . " ORDER BY (status IN ('done', 'cancelled')), id DESC LIMIT " . ($limit * 3));
+            $found = db_values("SELECT id FROM ws_tasks WHERE " . ws_task_live_sql() . " AND " . $where . " ORDER BY (status IN ('done', 'cancelled')), id DESC LIMIT " . ($limit * 3));
             break;
 
         case 'channel':
@@ -2367,7 +2367,7 @@ function ws_record_refs($viewer, $type, $id, $limit = 20)
     }
 
     if (!empty($task_ids)) {
-        $tasks = (array) db_items("SELECT * FROM ws_tasks WHERE id IN (" . implode(',', $task_ids) . ") ORDER BY (status IN ('done', 'cancelled')), due_date IS NULL, due_date, id DESC");
+        $tasks = (array) db_items("SELECT * FROM ws_tasks WHERE id IN (" . implode(',', $task_ids) . ") AND " . ws_task_live_sql() . " ORDER BY (status IN ('done', 'cancelled')), due_date IS NULL, due_date, id DESC");
         $assignees = ws_task_assignees_map(array_keys($task_ids));
 
         foreach ($tasks as $task) {

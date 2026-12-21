@@ -10,7 +10,7 @@ description: The new dashboard as a whole: the per-person switch beside the unto
 
 ## How does welcome.php reach the new page?
 - After the access check and before any output, `welcome.php` loads `includes/dashboard/v2/layout.php`; when `pg_dashboard_v2_enabled()` is true it requires `includes/dashboard/v2/page.php` and exits. Otherwise the old page draws with `pg_dashboard_v2_switch_row(false)` above `.pg-clockbar`.
-- `page.php` runs in `welcome.php`'s scope: the same `pg_page_shell()` title and heading, the switch row, greeting and status drawn on the server, the grid with each card's frame and skeleton, and one JSON config (`pg_dashboard_v2_config()`) for the script.
+- `page.php` runs in `welcome.php`'s scope: the same `pg_page_shell()` title and heading, the switch row and greeting drawn on the server, the System Status card drawn with the page only from its cache (else after it: `dashboard-v2-status-later.md`), the grid with each card's frame and skeleton, and one JSON config (`pg_dashboard_v2_config()`) for the script.
 - Without the table `pg_dashboard_v2_row()` answers null (the query fails without throwing), so the old page draws.
 
 ## Which files?

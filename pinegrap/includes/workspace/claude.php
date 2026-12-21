@@ -461,7 +461,7 @@ function ws_claude_channel_asker($channel)
     if (function_exists('ws_delegation_ready') && ws_delegation_ready()) {
         $rows = array_merge($rows, (array) db_items("SELECT r.id, r.requested_by, r.status FROM ws_ai_requests r
             INNER JOIN ws_tasks t ON t.id = r.task_id
-            WHERE r.task_id > 0 AND t.channel_id = '" . $channel_id . "' AND r.status IN ('queued', 'sent', 'running')" . ws_claude_only('r') . "
+            WHERE r.task_id > 0 AND t.channel_id = '" . $channel_id . "' AND " . ws_task_live_sql('t') . " AND r.status IN ('queued', 'sent', 'running')" . ws_claude_only('r') . "
             ORDER BY r.status = 'running' DESC, r.id
             LIMIT 20"));
     }

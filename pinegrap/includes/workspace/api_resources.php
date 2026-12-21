@@ -7924,7 +7924,7 @@ function ws_api_changes_reach_sql($viewer)
     }
 
     if (ws_delegation_ready()) {
-        $reach[] = "(c.channel_id = 0 AND c.task_id IN (SELECT t.id FROM ws_tasks t WHERE " . ws_api_task_seen_sql($viewer, 't') . "))";
+        $reach[] = "(c.channel_id = 0 AND c.task_id IN (SELECT t.id FROM ws_tasks t WHERE " . ws_task_live_sql('t') . " AND " . ws_api_task_seen_sql($viewer, 't') . "))";
     }
 
     return empty($reach) ? '0 = 1' : "(" . implode(' OR ', $reach) . ")";
@@ -8384,7 +8384,7 @@ function ws_api_assistant_requests_reach($viewer_id, $channel_ids, $task_seen_sq
     }
 
     if ($tasks) {
-        $reach[] = "(channel_id = 0 AND task_id IN (SELECT t.id FROM ws_tasks t WHERE " . $task_seen_sql . "))";
+        $reach[] = "(channel_id = 0 AND task_id IN (SELECT t.id FROM ws_tasks t WHERE " . ws_task_live_sql('t') . " AND " . $task_seen_sql . "))";
     }
 
     return "(" . implode(' OR ', $reach) . ")";

@@ -56788,6 +56788,10 @@ const StyleDesigner = (function () {
             ['has_tags',        _sdT('The search results page has a keyword to show')],
             ['no_tags',         _sdT('No page is chosen, or it has no keyword')]
         ],
+        data_view: [
+            ['has_data_rows', _sdT('The Data table has a row to show')],
+            ['no_data_rows',  _sdT('The Data table has no row to show')]
+        ],
         ad_region: [
             ['has_ads',         _sdT('The region has an ad to show')],
             ['no_ads',          _sdT('No region is chosen, or it has no ad')],

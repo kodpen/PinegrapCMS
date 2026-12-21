@@ -29,6 +29,7 @@
 - ascii-names-in-urls-iis.md: IIS hands non-ASCII paths over in the ANSI code page: file names made ASCII, the request address read back as UTF-8 (pg_request_uri_utf8); no stored file name ends in a dot
 - assistant-panel-about-strip.md: The Assistant column's About strip ("Asking about"): its own height above the talk, the bottom edge, three lines with More / Less, the overlap of #16869 and its cause
 - assistant-panel-cards-all.md: Under an answer in the Assistant, "Apply all (9)" and "Dismiss all" decide its waiting cards in one request; the line a card decision writes is not drawn in the talk [decision: here]
+- assistant-panel-cards-bulk-mcp.md: A bulk change's and an MCP call's card in a talk with an assistant (panel column, Workspace talk): Apply asked first with the number of records, the slices carried on, the account line
 - assistant-panel-cards.md: Under an answer in the panel's Assistant: the request's work list ("3 steps"), a proposal's card (Apply, Compare, Dismiss, Undo), the link buttons; the writing box's assistant picker
 - assistant-panel-context.md: The panel Assistant's Context row, the ring's popover, the More menu, the commands typed with / (assistant_talk_command) and New conversation's mark row with "Previous conversation" folded above it
 - assistant-panel-flow-draft-card.md: A flow draft's card under an answer of the panel's Assistant and the Workspace talk: Open as a flow, Dismiss, the opened line with Open the flow (#17206)
@@ -222,6 +223,7 @@
 - dashboard-card-figures.md: Dashboard card figures: rows counted like their lists, the brief's "this week", visitor "Last 12 Months", open-ended offers, currency rates, Activity job rows, job summaries kept out of the site log
 - dashboard-card-parts-drawing.md: The drawing of the new dashboard's card parts (2026-11-29): boards P1 to P3: Users on Online Engagement, Stock on Ecommerce Summary, the "Parts" group of a card's settings; where the sheet is
 - dashboard-engagement-card-hunt.md: Bug hunt of the new dashboard's Online Engagement card (2026-12-19): the home page split over its aliases, the newest second left off the bars, the figure and bar labels; what read clean
+- dashboard-first-paint-cost.md: What welcome.php's first paint costs, part by part, on a seeded sandbox (PF5, #17254): what was moved out, what is left with its figure, the products out_of_stock count without an index [decision: here]
 - dashboard-gallery-hunt.md: Bug hunt of the new dashboard's card gallery (add, remove, order) and its newer cards (#14995): the category and Recommended pills, the form rows' bar track, booking row titles; what read clean
 - dashboard-goals-pipeline-hunt.md: Bug hunt of the new dashboard's My goals and Pipeline cards (2026-12-19): Pipeline box fixes (Forms, Carts, Delivered links; Orders average currency), what read clean on both cards
 - dashboard-gsearch-card-hunt.md: Bug hunt of the dashboard's Google Search card (gsearch) and widget 31 (2026-12-19): the four faults fixed, what read clean
@@ -291,6 +293,7 @@
 - dashboard-v2-sitesearch-card.md: New dashboard Site search card (DG6): its gate, the two tiles, five terms (three most searched, then those that found nothing), the period, the foot to the Site Search section
 - dashboard-v2-sketches.md: The new dashboard's Add card sketches (DG4): twenty kinds drawn as inline SVG in pg_dash_panel.js, five palette tones, the 28 by 13 dot world of map and regions, which card takes which kind, the test
 - dashboard-v2-status-card-look.md: New dashboard System Status card's look (2026-11-10): dash palette, score in the arc's sweep, light by card style, lights off keeps the twinkle, only failed checks in sight, Changes button [decision: decisions-made-product-150.md, decisions-made-product-152.md, decisions-made-product-41.md]
+- dashboard-v2-status-later.md: The new dashboard's System Status card comes after the page when its ten-minute cache is stale: the frame and skeleton, api.php dashboard_status, what the answer keeps, Try again (PF5, #17254)
 - dashboard-v2-storage.md: The new dashboard's dashboard_layout table (step 11.0.143), the sign-in upsert, the layout and look JSON, the panel actions, the card function contract, the storage alternatives rejected [decision: here]
 - dashboard-v2-visitmap-card.md: New dashboard Visitor map card (cards/visitmap.php, #6464): data source, what it shows, bubbles by province, the world map; visit country and CF-IPCity city [decision: decisions-made-panel-5.md, decisions-made-product-199.md]
 - dashboard-v2-visitmap-cloudflare-city.md: Why the Visitor map card shows countries only behind Cloudflare: CF-IPCity needs the zone's visitor location headers on; Cloudflare Tunnel and Trusted Proxies

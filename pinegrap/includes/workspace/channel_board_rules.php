@@ -1094,7 +1094,7 @@ function ws_board_rule_last_runs($viewer, $channel, $rules, $flows)
 
     if ($task_ids) {
         foreach ((array) db_items("SELECT id, title FROM ws_tasks WHERE id IN (" . implode(',', array_unique($task_ids)) . ")
-            AND channel_id = '" . (int) $channel['id'] . "'") as $task) {
+            AND channel_id = '" . (int) $channel['id'] . "' AND " . ws_task_live_sql()) as $task) {
             $titles[(int) $task['id']] = (string) $task['title'];
         }
     }

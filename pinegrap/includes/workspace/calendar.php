@@ -131,12 +131,12 @@ function ws_calendar($viewer, $month, $person_id = 0, $department_id = 0, $agent
     // start, else creation.
 
     $rows = (array) db_items("SELECT * FROM ws_tasks
-        WHERE (due_date BETWEEN '" . e($from) . "' AND '" . e($to) . "')
+        WHERE " . ws_task_live_sql() . " AND ((due_date BETWEEN '" . e($from) . "' AND '" . e($to) . "')
         OR (start_date BETWEEN '" . e($from) . "' AND '" . e($to) . "')
         OR (due_date IS NULL AND start_date IS NULL AND created_at BETWEEN '" . (int) $from_ts . "' AND '" . (int) $to_ts . "')
         OR (start_date <= '" . e($to) . "' AND due_date >= '" . e($from) . "')
         OR ((COALESCE(start_date, due_date) <= '" . e($to) . "' OR (start_date IS NULL AND due_date IS NULL AND created_at <= '" . (int) $to_ts . "'))
-            AND ((status IN ('todo', 'doing', 'waiting') AND '" . e($today) . "' >= '" . e($from) . "') OR completed_at >= '" . (int) $from_ts . "'))
+            AND ((status IN ('todo', 'doing', 'waiting') AND '" . e($today) . "' >= '" . e($from) . "') OR completed_at >= '" . (int) $from_ts . "')))
         ORDER BY FIELD(priority, 'urgent', 'high', 'normal', 'low'), id
         LIMIT 3000");
 

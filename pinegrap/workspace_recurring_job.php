@@ -122,6 +122,13 @@ if ((ws_enabled() || pg_data_enabled()) && function_exists('ws_wtable_bin_purge'
     ws_wtable_bin_purge();
 }
 
+// Tasks binned longer than the Recycle Bin's days, deleted for good with
+// their rows a few at a time; one with time on an invoice stays
+// (includes/fn/ws_task_bin.php).
+if (ws_enabled()) {
+    ws_task_bin_purge();
+}
+
 // Applications' answers to a command's writer older than a day
 // (includes/workspace/app_answers.php).
 if (ws_enabled() && function_exists('ws_app_answers_sweep')) {

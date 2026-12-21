@@ -38,6 +38,10 @@ $dashboard_v2_top = pg_dashboard_v2_greeting_settings((string) ($dashboard_v2_ro
 $dashboard_v2_edit = pg_dashboard_v2_locked_for($user)
     ? ''
     : '<button type="button" class="pg-dash-btn" id="pg_dash_edit_btn"><i class="bi bi-pencil" aria-hidden="true"></i><span>' . h(lang('Edit dashboard')) . '</span></button>';
+// The System Status card is drawn with the page only from its ten-minute
+// cache; when that is stale its checks run in a request of their own after
+// the page (pg_dashboard_v2_status_later()).
+$dashboard_v2_status = pg_system_status_cache_read();
 $dashboard_v2_look = pg_dashboard_v2_look(is_array($dashboard_v2_row) && isset($dashboard_v2_row['look']) ? $dashboard_v2_row['look'] : '', is_array($dashboard_v2_site) ? $dashboard_v2_site : null);
 
 print
@@ -57,7 +61,9 @@ pg_page_shell(
     ' . $liveform->output_notices() . '
     <div class="pg-dash-top">
         ' . pg_dashboard_v2_greeting($user) . '
-        ' . pg_dashboard_v2_status($user, null, !$dashboard_v2_top['status']) . '
+        ' . (($dashboard_v2_status !== null)
+            ? pg_dashboard_v2_status($user, $dashboard_v2_status, !$dashboard_v2_top['status'])
+            : pg_dashboard_v2_status_later($user, !$dashboard_v2_top['status'])) . '
     </div>
     ' . pg_dashboard_v2_grid($user, $dashboard_v2_row, $dashboard_v2_look) . '
     ' . pg_js_bundle_tags('assets/js/pg_dash.min.js') . '

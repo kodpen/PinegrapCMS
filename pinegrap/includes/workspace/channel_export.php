@@ -718,7 +718,7 @@ function ws_channel_export_tasks($viewer, $messages)
     $tasks = array();
 
     foreach (array_chunk(array_values($ids), WS_CHANNEL_EXPORT_PAGE) as $chunk) {
-        foreach ((array) db_items("SELECT * FROM ws_tasks WHERE id IN (" . implode(',', $chunk) . ")") as $row) {
+        foreach ((array) db_items("SELECT * FROM ws_tasks WHERE id IN (" . implode(',', $chunk) . ") AND " . ws_task_live_sql()) as $row) {
             $tasks[(int) $row['id']] = $row;
         }
     }

@@ -448,7 +448,9 @@ function ws_talk_change_card($change, $icon)
 {
     $action = (string) ($change['action'] ?? 'update');
     $status = (string) ($change['status'] ?? 'pending');
-    $here = !in_array((string) ($change['type'] ?? ''), array('mcp_call', 'scheduled', 'flow'), true) && ($action !== 'bulk') && ($action !== 'draft');
+    $here = !in_array((string) ($change['type'] ?? ''), array('scheduled', 'flow'), true) && ($action !== 'draft');
+    $bulk = ($action === 'bulk') && is_array($change['bulk'] ?? null) ? $change['bulk'] : null;
+    $mcp = ((string) ($change['type'] ?? '') === 'mcp_call');
     $draft = ($action === 'draft') && in_array((string) ($change['type'] ?? ''), array('scheduled', 'flow'), true);
     // The draft's entry carries draft only for the person it waits for,
     // who may still post where it was asked and build flows.
@@ -485,24 +487,75 @@ function ws_talk_change_card($change, $icon)
     } elseif ($status === 'stale') {
         // Not written over: the record changed after the proposal.
         $line = lang('The record changed after the proposal, so it was not applied.');
+    } elseif ($status === 'applying') {
+        $line = lang('Being applied…');
+    }
+
+    $note = (string) ($change['note'] ?? '');
+    $more = max(0, count($rows) - WS_TALK_CARD_ROWS);
+    $progress = $bulk ? ($bulk['progress'] ?? null) : null;
+
+    // A bulk change's rows are a few of its records (its title names how
+    // many): "and N more" counts the records it reaches, and once applied
+    // the quiet line says how it went, as the channel's card does.
+    if ($bulk) {
+        $total = (int) ($bulk['total'] ?? 0);
+        $more = max(0, $total - min(count($rows), WS_TALK_CARD_ROWS));
+
+        if (is_array($progress) && ($status !== 'applying')) {
+            $note = lang(array(
+                'string' => !empty($bulk['create']) ? '{var:1} made · {var:2} left out · {var:3} could not be made' : '{var:1} changed · {var:2} left as they were · {var:3} could not be changed',
+                'vars'   => array((int) ($progress['done'] ?? 0), (int) ($progress['skipped'] ?? 0), (int) ($progress['failed'] ?? 0)),
+            ));
+        }
+
+        if (($status === 'applying') && is_array($progress)) {
+            $reached = (int) ($progress['done'] ?? 0) + (int) ($progress['skipped'] ?? 0) + (int) ($progress['failed'] ?? 0);
+            $line .= ' ' . lang(array('string' => '{var:1} of {var:2} done', 'vars' => array($reached, (int) ($progress['total'] ?? 0))));
+        }
+    }
+
+    // An MCP call runs with the asker's own account: which one, or what is
+    // missing before it can run.
+    if ($mcp && is_array($change['account'] ?? null)) {
+        $note = lang(array('string' => 'Runs with your own account on @{var:1}.', 'vars' => (string) ($change['account']['alias'] ?? '')));
+    }
+
+    // Apply asks first, naming how many records a bulk change reaches.
+    $confirm = '';
+
+    if ($bulk) {
+        $confirm = lang(array(
+            'string' => !empty($bulk['delete'])
+                ? 'This deletes {var:1} records at once. Records with a Recycle Bin go there; the others are deleted for good. Go on?'
+                : (!empty($bulk['create']) ? 'This makes {var:1} new records at once. Go on?' : 'This changes {var:1} records at once. Go on?'),
+            'vars'   => (int) ($bulk['total'] ?? 0),
+        ));
     }
 
     return array(
         'id'          => (int) ($change['id'] ?? 0),
         // A flow draft has no record kind's tag: the Flows icon.
-        'icon'        => ((string) ($change['icon'] ?? '') !== '') ? (string) $change['icon'] : (($icon !== '') ? $icon : ($draft ? 'bi-diagram-3' : 'bi-pencil-square')),
+        'icon'        => ((string) ($change['icon'] ?? '') !== '') ? (string) $change['icon'] : (($icon !== '') ? $icon : ($mcp ? 'bi-plug' : ($draft ? 'bi-diagram-3' : 'bi-pencil-square'))),
         'kind'        => (string) ($change['type_label'] ?? ''),
         'action'      => (string) ($change['action_label'] ?? ''),
         'name'        => $name,
         'record_html' => ($name === '') ? (string) ($change['record_html'] ?? '') : '',
         'rows'        => array_slice($rows, 0, WS_TALK_CARD_ROWS),
-        'more'        => max(0, count($rows) - WS_TALK_CARD_ROWS),
+        'more'        => $more,
         'hidden'      => !empty($change['hidden']),
         'warning'     => (string) ($change['warning'] ?? ''),
         // A quiet line under the rows (a settings change: "Changes the whole
         // site."), and a card that is applied by itself, never with others.
-        'note'        => (string) ($change['note'] ?? ''),
-        'alone'       => !empty($change['alone']),
+        'note'        => $note,
+        // A bulk change and an MCP call are each decided on their own card,
+        // never by "Apply all".
+        'alone'       => !empty($change['alone']) || $bulk || $mcp,
+        'confirm'     => ($status === 'pending') ? $confirm : '',
+        // The person who applied a bulk change carries it on a slice at a
+        // time while the card is open (ws_ai_bulk_step); the screens' tick
+        // and the Workspace job finish what a closed one left.
+        'step'        => $bulk && ($status === 'applying') && !empty($bulk['mine']),
         'status'      => $status,
         'line'        => $line,
         'can_apply'   => $here && !empty($change['can_apply']),
@@ -514,8 +567,11 @@ function ws_talk_change_card($change, $icon)
         'flow_url'    => (($status === 'applied') && ($flow_id > 0)) ? ws_talk_flow_url($flow_id) : '',
         'flow_link'   => (($status === 'applied') && ($flow_id > 0)) ? lang('Open the flow') : '',
         'no_right'    => !empty($change['no_right']) ? lang('You may not change a record of this kind, so this cannot be applied.') : '',
+        // Why an MCP call cannot run yet ("Connect your own account to @x
+        // to run it: the call runs with it.").
+        'blocked'     => (($status === 'pending') && $mcp) ? (string) ($change['blocked'] ?? '') : '',
         'elsewhere'   => (!$here && !$draft && ($status === 'pending')) ? lang('Decide it in the Workspace.') : '',
-        'compare'     => ($here && ($action !== 'create') && !empty($compare) && empty($change['hidden'])) ? $compare : array(),
+        'compare'     => ($here && !$bulk && !$mcp && ($action !== 'create') && !empty($compare) && empty($change['hidden'])) ? $compare : array(),
     );
 }
 
@@ -725,7 +781,8 @@ function ws_talk_work_running($open)
  * @param array  $viewer    ws_viewer()
  * @param array  $talk      the talk
  * @param int    $change_id
- * @param string $decision  apply | dismiss | undo | open
+ * @param string $decision  apply | dismiss | undo | open | step (the next
+ *                          slice of a bulk change the person applied)
  * @return array ok, error, card (ws_talk_change_card() as it stands after);
  *               after open also flow_url and left (what the flow did not
  *               keep of a drafted scheduled action)
@@ -771,7 +828,7 @@ function ws_talk_decide($viewer, $talk, $change_id, $decision)
  */
 function ws_talk_decide_actions()
 {
-    return array('apply' => 'ws_ai_change_apply', 'dismiss' => 'ws_ai_change_dismiss', 'undo' => 'ws_agent_change_undo', 'open' => 'ws_flow_from_draft');
+    return array('apply' => 'ws_ai_change_apply', 'dismiss' => 'ws_ai_change_dismiss', 'undo' => 'ws_agent_change_undo', 'open' => 'ws_flow_from_draft', 'step' => 'ws_ai_bulk_step');
 }
 
 /**

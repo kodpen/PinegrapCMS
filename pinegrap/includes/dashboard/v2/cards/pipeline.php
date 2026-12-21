@@ -387,7 +387,7 @@ function pg_dashboard_v2_pipeline_step($key, $user, $win)
             $mine = 'AND ' . pg_dashboard_v2_pipeline_tasks_sql($user_id, function_exists('ws_tasks_agent_out_sql') ? ws_tasks_agent_out_sql('ws_tasks.channel_id') : '');
             $signals = pg_dashboard_v2_ws_signals($user);
             return pg_dashboard_v2_pipeline_box($key, lang('Meetings'),
-                pg_dashboard_v2_pipeline_spans('ws_tasks', 'ws_tasks.created_at', "AND ws_tasks.status != 'cancelled' " . $mine, $edges),
+                pg_dashboard_v2_pipeline_spans('ws_tasks', 'ws_tasks.created_at', "AND ws_tasks.status != 'cancelled' AND " . ws_task_live_sql('ws_tasks') . ' ' . $mine, $edges),
                 lang('Opened as tasks'), 'workspace_tasks.php',
                 pg_dashboard_v2_pipeline_flag($signals['overdue'] ?? 0, '{var:1} overdue', 'bad'));
 

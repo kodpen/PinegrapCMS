@@ -72,7 +72,7 @@ function ws_home($viewer, $table_ids = array())
     // and high, due within a week or overdue), not only the five shown.
     $hot_count = (int) db_value("SELECT COUNT(DISTINCT t.id) FROM ws_tasks t
         INNER JOIN ws_task_assignees a ON a.task_id = t.id AND a.user_id = '" . $me . "'
-        WHERE t.status IN ('todo', 'doing', 'waiting') AND t.priority IN ('urgent', 'high')
+        WHERE t.status IN ('todo', 'doing', 'waiting') AND t.priority IN ('urgent', 'high') AND " . ws_task_live_sql('t') . "
         AND t.due_date IS NOT NULL AND t.due_date > '0000-00-00'
         AND t.due_date <= '" . e(date('Y-m-d', strtotime('+7 days'))) . "'");
 
