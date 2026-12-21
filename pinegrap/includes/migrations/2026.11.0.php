@@ -324,6 +324,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_bell_rows_reference_gone(); // 11.0.335
 	upgrade_2026_11_0_lead_repair();             // 11.0.336
 	upgrade_2026_11_0_mp_category_attributes_read(); // 11.0.337
+	upgrade_2026_11_0_ws_task_deleted_at();     // 11.0.338
 
 }
 
@@ -11537,5 +11538,27 @@ function upgrade_2026_11_0_mp_category_attributes_read() {
 	install_add_column('marketplace_categories', 'attributes_read_timestamp', "INT UNSIGNED NOT NULL DEFAULT 0");
 
 	install_note('Marketplaces: a category that asks for no attributes no longer leaves its articles waiting for answers.');
+
+}
+
+// 11.0.338 - A Workspace task goes to a bin before it is deleted for good
+// (includes/workspace/task_bin.php). ws_tasks.deleted_at holds when it was
+// deleted, 0 for a live task; every reader of the table adds
+// ws_task_live_sql(), and the workspace's recurring job deletes a binned
+// task for good after the site's Recycle Bin days. Existing tasks read 0 and
+// stay live; a column already there is left alone.
+function upgrade_2026_11_0_ws_task_deleted_at() {
+
+	if (!install_table_exists('ws_tasks')) {
+
+		install_skipped('ws_tasks does not exist, skipped');
+
+	} else {
+
+		install_add_column('ws_tasks', 'deleted_at', "INT UNSIGNED NOT NULL DEFAULT 0");
+
+	}
+
+	install_note('Workspace: a task can be deleted and brought back from the bin for the Recycle Bin days. Existing tasks stay as they are.');
 
 }
