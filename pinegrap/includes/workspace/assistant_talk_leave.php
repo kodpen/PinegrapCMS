@@ -100,6 +100,11 @@ function ws_talk_leave_kinds()
         // mails the customer (ai_agenda_kinds.php).
         'calendar'       => 'may',
         'booking'        => 'asks',
+        // A campaign made ready is sent (ai_campaign_kinds.php); a contact
+        // group and an event location go back as they came (a delete is asked).
+        'campaign'       => 'asks',
+        'contact_group'  => 'may',
+        'event_location' => 'may',
     );
 }
 

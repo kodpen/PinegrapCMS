@@ -244,7 +244,10 @@ function test_api_contact_groups_delete_removes_a_half_done_pass()
 	$body = substr($source, $start, $end - $start);
 
 	pg_assert_true(strpos($body, 'api_contact_group_holding_members_sql(') !== false, 'counts the members that hold it back');
-	pg_assert_true(strpos($body, 'pg_audience_state_write($id, null)') !== false, 'removes the state file of a pass under way');
+	pg_assert_true(strpos($body, 'pg_contact_group_delete($id)') !== false, 'deletes through the shared helper');
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/contacts.php');
+	preg_match('/^function pg_contact_group_delete\\(.*?^\\}/ms', $source, $match);
+	pg_assert_true(strpos($match[0] ?? '', 'pg_audience_state_write($id, null)') !== false, 'removes the state file of a pass under way');
 }
 
 function test_api_contact_groups_refresh_route_is_a_rehearsable_write()

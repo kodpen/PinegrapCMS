@@ -202,12 +202,18 @@ function test_minimum_order_market_cart_own_currency()
 // that new group the old group's minimum.
 function test_minimum_order_removed_with_the_group()
 {
-	foreach (array('edit_contact_group.php', 'includes/api/resources/contact_groups.php') as $file) {
-		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
-		$delete = strpos($source, 'DELETE FROM contact_groups WHERE id');
-		$removed = strpos($source, 'pg_minimum_order_save($id, 0)');
-		pg_assert_true(($delete !== false) && ($removed !== false) && ($removed > $delete), $file . ' removes the minimum when it deletes the group');
-	}
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_contact_group.php');
+	$delete = strpos($source, 'DELETE FROM contact_groups WHERE id');
+	$removed = strpos($source, 'pg_minimum_order_save($id, 0)');
+	pg_assert_true(($delete !== false) && ($removed !== false) && ($removed > $delete), 'edit_contact_group.php removes the minimum when it deletes the group');
+
+	// The API and the Workspace delete through pg_contact_group_delete().
+	$api = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/contact_groups.php');
+	pg_assert_contains('pg_contact_group_delete($id)', $api, 'the API deletes through the shared helper');
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/contacts.php');
+	preg_match('/^function pg_contact_group_delete\\(.*?^\\}/ms', $source, $match);
+	pg_assert_contains("'contact_groups'                      => 'id'", $match[0] ?? '', 'the helper deletes the group');
+	pg_assert_contains('pg_minimum_order_save($id, 0)', $match[0] ?? '', 'the helper removes the minimum');
 }
 
 // A page form that keeps its warnings until a messages box shows them.

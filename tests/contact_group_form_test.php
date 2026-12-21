@@ -206,7 +206,8 @@ function test_contact_group_references_cover_the_schema()
 	$edit = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_contact_group.php');
 	$api = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/contact_groups.php');
 	pg_assert_contains('pg_contact_group_release_references($id)', $edit, 'the screen clears them on delete');
-	pg_assert_contains('pg_contact_group_release_references($id)', $api, 'the API clears them on delete');
+	pg_assert_contains('pg_contact_group_delete($id)', $api, 'the API deletes through the shared helper');
+	pg_assert_contains('return pg_contact_group_release_references($id);', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/contacts.php'), 'the shared helper clears them');
 }
 
 // The rows that name a group only by their kind: a "joined a contact group"
