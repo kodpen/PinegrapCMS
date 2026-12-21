@@ -76,7 +76,7 @@ function test_workspace_task_filters_scope_buttons_pressed_and_in_step()
 	// The segment and the narrow window's select move together.
 	$views = workspace_task_filters_body('barViews', 'label, items, value, onPick');
 
-	pg_assert_contains("item.setAttribute('aria-pressed', (key === current) ? 'true' : 'false');", $views);
+	pg_assert_contains("seg.items[key].setAttribute('aria-pressed', (key === current) ? 'true' : 'false');", $views);
 	pg_assert_contains('choose.value = current;', $views);
 }
 
