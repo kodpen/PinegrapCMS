@@ -30,5 +30,5 @@ description: Steps PP1-PP3 of plans/pinegrap-ai-claude-parity.md: the register h
 - PP3c (#17339) reads forms, campaigns, volunteers, quote templates and the ERP reports in the asker's name. Left of the plans family: my day, time, departments, commands, the plan board, the meeting link.
 - The same way: the row function takes the viewer and the assistant passes the asker; scope first, then the asker's rights; nothing is written.
 - The meeting link (architect, 2026-12-21): the asker's own only, read through the module's read with the asker's id. It gives what the person's booking page already publishes. `ws_api_person_only()` stays on the route, so an application key is still refused; the link's writes stay the person's.
-- A person's own plans are not read: private is the owner's rule (`workspace/workspace-personal-calendar-rules.md`), and whether Pinegrap AI reads them for their owner is asked of him (agent channel message 4934). `ws_ai_parity()` names them as left out by that rule, not as PP3.
+- A person's own plans are not read in this step: they are read only in the person's own talk and by their own switch, step PP20 (owner 2026-12-21, `workflow/decisions-made-product-276.md`). `ws_ai_parity()` names them under PP20, not PP3.
 - About 400 lines; after PP3c.
