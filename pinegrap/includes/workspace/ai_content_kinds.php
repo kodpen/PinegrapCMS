@@ -572,7 +572,10 @@ function ws_ai_content_check($viewer, $type, $action, $record, $values)
             return lang('Access denied.');
         }
 
-        if (($action !== 'create') && (!is_array($record) || !empty($record['recycled']))) {
+        // A guest's way into the Workspace is made and ended there: the
+        // short links screen and the Site API do not reach it either.
+        if (($action !== 'create') && (!is_array($record) || !empty($record['recycled'])
+            || ((string) ($record['destination_type'] ?? '') === 'workspace_guest'))) {
             return lang('Record not found.');
         }
 
@@ -980,8 +983,9 @@ function ws_ai_content_rows($viewer, &$state, $kind, $try, $id = 0)
         }));
     } elseif ($kind === 'short_link') {
         $recycled = function_exists('pg_schema_has') && pg_schema_has('short_links', 'recycled') ? ' AND recycled = 0' : '';
-        $where = ($id > 0) ? "id = '" . (int) $id . "'" : (ctype_digit($try) ? "id = '" . (int) $try . "'"
-            : (($try !== '') ? "(name LIKE '%" . $like . "%' OR url LIKE '%" . $like . "%')" : '1 = 1'));
+        $where = (($id > 0) ? "id = '" . (int) $id . "'" : (ctype_digit($try) ? "id = '" . (int) $try . "'"
+            : (($try !== '') ? "(name LIKE '%" . $like . "%' OR url LIKE '%" . $like . "%')" : '1 = 1')))
+            . " AND destination_type <> 'workspace_guest'";
         $rows = (array) db_items("SELECT id, name, destination_type, page_id, product_group_id, product_id, url, " . (pg_schema_has('short_links', 'file_id') ? 'file_id' : '0 AS file_id') . ", tracking_code
             FROM short_links WHERE " . $where . $recycled . " ORDER BY id DESC LIMIT " . (int) WS_AI_CONTENT_MAX);
     } else {

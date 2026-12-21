@@ -11,6 +11,7 @@ description: Change kinds menu_item, short_link and folder of ai_content_kinds.p
 
 ## Who may propose and apply one?
 - Pinegrap AI through `propose_change` only while its application holds pages:read and pages:write: `ws_ai_store_scope_refusal()` asks `ws_ai_content_scopes()` too. Claude and an application through `workspace.changes.propose` (scope key pages:read); their direct routes stay `menus.*`, `short_links.*`, `folders.*`.
+- A guest's way into the Workspace (`destination_type` workspace_guest) is no short link here, as on the short links screen and the Site API: search_records leaves it out and a change of one is refused as not found (bug hunt, 2026-12-21; before, a proposal could redirect or delete it).
 - Applying: a menu item, a manager or a user the menu is given to; a short link, a manager (role 2) or above; a folder, whoever may edit it and its parent (`pg_folder_edit_access()`). Asked by `ws_ai_content_allowed()` from `ws_change_allowed()` and again in `ws_ai_content_check()`.
 
 ## How does Pinegrap AI find their ids?

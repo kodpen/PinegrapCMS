@@ -89,7 +89,7 @@ function ws_ai_campaign_kinds()
             'names'    => array('name'),
             'fields'   => array(
                 'name'               => array('text', 100, lang('Name'), 'name'),
-                'description'        => array('text', 255, lang('Description'), 'description'),
+                'description'        => array('long', 255, lang('Description'), 'description'),
                 'email_subscription' => array('bool', 0, lang('E-mail Subscription'), 'email_subscription'),
                 'subscription_type'  => array('enum', array('open', 'closed'), lang('Subscription Type'), 'email_subscription_type'),
             ),
@@ -154,7 +154,9 @@ function ws_ai_campaign_refusal($action, $record, $values)
     foreach (array('from_email', 'reply_to') as $key) {
         $address = trim((string) ($values[$key] ?? ''));
 
-        if (($address !== '') && !filter_var($address, FILTER_VALIDATE_EMAIL)) {
+        // The campaign screen's and the Site API's test, not PHP's filter,
+        // which takes an address at an IP or with a one-letter ending.
+        if (($address !== '') && !validate_email_address($address)) {
             return lang('That is not an e-mail address.');
         }
     }

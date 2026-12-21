@@ -166,3 +166,15 @@ function test_ws_ai_content_kinds_are_wired()
 	pg_assert_false(ws_record_site_right(array('role' => 3), 'short_link'), 'short links are a manager\'s');
 	pg_assert_true(ws_record_site_right(array('role' => 2), 'folder'), 'folders from the manager role up');
 }
+
+// A guest's way into the Workspace is the Workspace's own: the short links
+// screen and the Site API never list or change one, nor does an assistant.
+function test_ws_ai_content_guest_link_is_not_a_short_link()
+{
+	$viewer = array('id' => 1, 'role' => 0);
+	$guest = array('id' => 5, 'name' => '', 'destination_type' => 'workspace_guest', 'recycled' => 0);
+
+	pg_assert_same(lang('Record not found.'), ws_ai_content_check($viewer, 'short_link', 'delete', $guest, array()), 'a guest link is not deleted');
+	pg_assert_same(lang('Record not found.'), ws_ai_content_check($viewer, 'short_link', 'update', $guest, array('tracking_code' => 'x')), 'nor changed');
+	pg_assert_contains("destination_type <> 'workspace_guest'", pg_test_function_source('ws_ai_content_rows'), 'search_records leaves guest links out');
+}
