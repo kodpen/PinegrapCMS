@@ -82,11 +82,6 @@ foreach ($folded['accounts'] as $account) {
         </tr>';
 }
 
-// Nothing open on the date: a line that says so, kept in place by the sort.
-if ($output_rows === '') {
-    $output_rows = '<tr data-pg-sort-fixed><td colspan="' . (count($buckets) + 2) . '" class="text-center fg-secondary py-7">' . lang('No invoices were open on this date.') . '</td></tr>';
-}
-
 $output_total_cells = '';
 foreach (array_keys($buckets) as $key) {
     $output_total_cells .= '<td class="text-end">' . h(erp_money_out((int) $folded['totals']['buckets'][$key])) . '</td>';
@@ -107,6 +102,31 @@ foreach ($direction_titles as $key => $label) {
 $output_fx_note = erp_fx_enabled()
     ? '<p class="pg-report-frame-note px-7 py-5 mb-0">' . lang('Foreign-currency documents are counted at the rate they were booked at.') . '</p>'
     : '';
+
+// Nothing open on the date: a sentence in the table's place. A message row
+// spanning every column sat in the middle of a table wider than a phone
+// and was cut off at its edge.
+$output_table = ($output_rows === '')
+    ? '<p class="text-center fg-secondary py-7 px-7 mb-0">' . lang('No invoices were open on this date.') . '</p>'
+    : '
+                    <table class="pg-report-table" data-pg-sort>
+                        <thead>
+                            <tr>
+                                <th>' . lang('Account') . '</th>
+                                ' . $output_headings . '
+                                <th class="text-end">' . lang('Total') . '</th>
+                            </tr>
+                        </thead>
+                        <tbody>' . $output_rows . '</tbody>
+                        <tfoot>
+                            <tr class="pg-report-total">
+                                <th scope="row">' . lang('Total') . '</th>
+                                ' . $output_total_cells . '
+                                <td class="text-end">' . h(erp_money_out((int) $folded['totals']['total'])) . '</td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                    ';
 
 // The report named to the assistant: its side and the day it is read on.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
@@ -154,25 +174,7 @@ pg_page_shell(array(
                     <h3 class="pg-report-frame-title">' . h($direction_titles[$direction]) . '</h3>
                     <span class="pg-report-frame-note">' . h(prepare_form_data_for_output($as_of, 'date', false)) . '</span>
                 </div>
-                <div class="pg-report-frame-body">
-                    <table class="pg-report-table" data-pg-sort>
-                        <thead>
-                            <tr>
-                                <th>' . lang('Account') . '</th>
-                                ' . $output_headings . '
-                                <th class="text-end">' . lang('Total') . '</th>
-                            </tr>
-                        </thead>
-                        <tbody>' . $output_rows . '</tbody>
-                        <tfoot>
-                            <tr class="pg-report-total">
-                                <th scope="row">' . lang('Total') . '</th>
-                                ' . $output_total_cells . '
-                                <td class="text-end">' . h(erp_money_out((int) $folded['totals']['total'])) . '</td>
-                            </tr>
-                        </tfoot>
-                    </table>
-                </div>
+                <div class="pg-report-frame-body">' . $output_table . '</div>
                 ' . $output_fx_note . '
             </section>
         </div>

@@ -42,12 +42,25 @@ function test_erp_cashflow_screen_notes_a_trimmed_period()
 	pg_assert_contains("'The report covers at most {var:1} days at a time.'", $source, 'the note names the limit');
 }
 
-// An as-of date with nothing open says so in the table instead of drawing
-// headings over a row of zeros; the message row stays put when sorting.
+// An as-of date with nothing open says so instead of drawing headings over
+// a row of zeros. The sentence stands in the table's place: a message row
+// spanning every column sat in the middle of a table wider than a phone and
+// was cut off at its edge.
 function test_erp_aging_screen_says_nothing_is_open()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/erp_aging.php');
-	pg_assert_contains("if (\$output_rows === '')", $source, 'empty state');
+	pg_assert_contains("\$output_table = (\$output_rows === '')", $source, 'empty state replaces the table');
 	pg_assert_contains("lang('No invoices were open on this date.')", $source, 'empty message');
-	pg_assert_contains('<tr data-pg-sort-fixed><td colspan="' . "' . (count(\$buckets) + 2) . '" . '"', $source, 'spans every column and is not sorted');
+	pg_assert_same(false, strpos($source, 'colspan='), 'no message row inside the table');
+}
+
+// The cash flow's empty tables say so in the table's place too.
+function test_erp_cashflow_empty_tables_keep_their_message_in_view()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/erp_cashflow.php');
+	pg_assert_contains("(\$output_till_rows === '') ? \$output_empty(lang('There are no tills yet.'))", $source, 'by till');
+	pg_assert_contains("(\$output_method_rows === '') ? \$output_empty(lang('No movements in this period.'))", $source, 'by payment method');
+	pg_assert_contains("(\$output_item_rows === '')", $source, 'expected movements');
+	pg_assert_same(false, strpos($source, 'colspan="6"'), 'no message row in the expected movements');
+	pg_assert_same(false, strpos($source, 'colspan="8"'), 'no message row in the by-till table');
 }
