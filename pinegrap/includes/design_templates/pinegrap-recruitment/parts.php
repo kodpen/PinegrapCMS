@@ -139,7 +139,7 @@ $initials_badge = function ($name, $size_class) use ($el, $attr, $initials_of) {
 $portrait = function ($name, $size = 480) {
     $initials = '';
     foreach (array_slice(preg_split('/\s+/u', trim($name)), 0, 2) as $w) $initials .= mb_strtoupper(mb_substr($w, 0, 1, 'UTF-8'), 'UTF-8');
-    return 'https://placehold.co/' . (int)$size . 'x' . (int)$size . '/d1fae5/065f46?text=' . rawurlencode($initials !== '' ? $initials : 'R');
+    return 'https://placehold.co/' . (int)$size . 'x' . (int)$size . '/f1f5f9/334155?text=' . rawurlencode($initials !== '' ? $initials : 'R');
 };
 
 // ── The agency: its sectors, its cities, its jobs and its people ────────
@@ -434,7 +434,7 @@ $page_header = function ($title, $lead, $more = array()) use ($el, $heading, $pa
         $container(array_merge(array(
             $el('nav', '', lang('Breadcrumb'), array(
                 $el('ol', 'breadcrumb small mb-2', lang('Breadcrumb List'), array(
-                    $el('li', 'breadcrumb-item', lang('Breadcrumb Item'), array($link(lang('Homepage'), '{{page:home}}', 'link-secondary text-decoration-none'))),
+                    $el('li', 'breadcrumb-item', lang('Breadcrumb Item'), array($link(lang('Homepage'), '{{page:home}}', 'link-body-emphasis text-decoration-none'))),
                     $el('li', 'breadcrumb-item active', lang('Breadcrumb Item'), array(), array('text' => $title, '_attrs' => array($attr('aria-current', 'page')))),
                 )),
             ), array('_attrs' => array($attr('aria-label', lang('Breadcrumb'))))),
@@ -480,7 +480,7 @@ $step = function ($n, $title, $text) use ($el, $heading, $para, $span) {
     return $el('li', 'd-flex gap-3 mb-4', lang('Step'), array(
         $span((string)$n, 'badge text-bg-primary fs-6 align-self-start', lang('Step Number')),
         $el('div', '', lang('Text'), array(
-            $heading('h3', $title, 'h6 fw-bold mb-1'),
+            $heading('h3', $title, 'h6 mb-1'),
             $para($text, 'text-body-secondary mb-0'),
         )),
     ));
@@ -921,7 +921,7 @@ $hero_job_card = function ($sample_key = 'software_developer') use ($el, $span, 
 $sector_card = function ($key) use ($el, $para, $link, $col, $icon_tile, $sectors, $query) {
     $s = $sectors[$key];
     return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm rounded-4 prc-lift', lang('Sector Card'), array(
+        $el('article', 'card h-100 rounded-4 prc-lift', lang('Sector Card'), array(
             $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array(
                 $icon_tile($s['icon'], 'align-self-start mb-3'),
                 $el('h3', 'prc-display h5 mb-2', lang('Sector Name'), array(
@@ -956,7 +956,7 @@ $city_card = function ($key) use ($el, $para, $link, $icon, $col, $cities, $quer
 $service_card = function ($key) use ($el, $heading, $para, $col, $icon_tile, $check_list, $employer_services) {
     $s = $employer_services[$key];
     return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm rounded-4', lang('Service Card'), array(
+        $el('article', 'card h-100 rounded-4', lang('Service Card'), array(
             $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array(
                 $icon_tile($s['icon'], 'align-self-start mb-3'),
                 $heading('h3', $s['title'], 'prc-display h5 mb-2'),
@@ -973,7 +973,7 @@ $service_card = function ($key) use ($el, $heading, $para, $col, $icon_tile, $ch
 $consultant_card = function ($n, $md = '6', $lg = '4') use ($el, $heading, $para, $link, $col, $initials_badge, $consultants, $sectors, $query) {
     $c = $consultants[$n];
     return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm rounded-4 text-center p-4', lang('Consultant'), array(
+        $el('article', 'card h-100 rounded-4 text-center p-4', lang('Consultant'), array(
             $initials_badge($c['name'], 'prc-initials-lg fs-2 mx-auto mb-3'),
             $heading('h3', $c['name'], 'prc-display h5 mb-1'),
             $para($c['role'], 'small fw-semibold text-primary mb-2'),
@@ -989,7 +989,7 @@ $consultant_card = function ($n, $md = '6', $lg = '4') use ($el, $heading, $para
 $testimonial_card = function ($n) use ($el, $para, $span, $col, $initials_badge, $stars, $testimonials, $testimonial_kinds) {
     $t = $testimonials[$n];
     return $col(array(
-        $el('figure', 'card h-100 border-0 shadow-sm rounded-4 p-4 mb-0', lang('Testimonial'), array(
+        $el('figure', 'card h-100 rounded-4 p-4 mb-0', lang('Testimonial'), array(
             $el('div', 'd-flex justify-content-between align-items-start gap-2', lang('Card Top'), array(
                 $stars(),
                 $span($testimonial_kinds[$t['kind']], 'badge bg-body text-body-emphasis border', lang('Badge')),
@@ -1084,7 +1084,7 @@ $radios = function ($id, $name, $legend, $options, $checked) use ($el, $attr) {
 $form_step = function ($n, $title) use ($el, $span, $heading) {
     return $el('div', 'd-flex align-items-center gap-2 mt-2 mb-3', lang('Step'), array(
         $span((string)$n, 'badge rounded-circle text-bg-primary', lang('Step Number')),
-        $heading('h2', $title, 'h6 fw-bold mb-0'),
+        $heading('h2', $title, 'h6 mb-0'),
     ));
 };
 
@@ -1175,7 +1175,7 @@ $comment_thread = function ($w) use ($el, $heading, $para, $link, $span, $attr, 
         // The comment being answered. Reply shows the box by its hidden
         // attribute, so it takes no display utility (d-flex would keep it
         // on screen, empty).
-        $fields[] = $el('div', 'alert alert-secondary py-2 small', lang('Replying To'), array(
+        $fields[] = $el('div', 'alert bg-body-tertiary border py-2 small', lang('Replying To'), array(
             $span(lang('Replying to'), 'me-1', lang('Text')),
             $el('strong', '', lang('Name'), array(), array('text' => lang('Jane Cooper'), '_bindings' => array('text' => '__reply_to_name'))),
             $link(lang('Cancel'), '#', 'ms-3 alert-link', array(), array('_bindings' => array('action' => 'comment_reply_cancel'))),
@@ -1222,7 +1222,7 @@ $comment_thread = function ($w) use ($el, $heading, $para, $link, $span, $attr, 
     };
 
     $children = array(
-        $heading('h2', $w['title'], 'h4 fw-bold mb-3', array('_bindings' => array('text' => '__comments_title', 'eo_visible_if' => 'has_comments'))),
+        $heading('h2', $w['title'], 'h4 mb-3', array('_bindings' => array('text' => '__comments_title', 'eo_visible_if' => 'has_comments'))),
         $el('div', 'pg-hide-if-empty', lang('Comment List'), array(
             $loop(array($el('div', 'd-flex mb-3', lang('Comment'), array(
                 $el('div', 'flex-shrink-0 border-start border-2 ms-2 me-3', lang('Reply Indent'), array(), $show_when('comment_is_reply')),
@@ -1232,10 +1232,10 @@ $comment_thread = function ($w) use ($el, $heading, $para, $link, $span, $attr, 
         )),
         $para($w['empty'], 'text-body-secondary', $show_when('no_comments')),
         $el('div', 'mt-4', lang('Add a comment'), array(
-            $heading('h3', $w['heading'], 'h5 fw-bold mb-2', $show_when('comments_open')),
+            $heading('h3', $w['heading'], 'h5 mb-2', $show_when('comments_open')),
             $el('p', 'small text-body-secondary mb-3 pg-hide-if-empty', lang('Text'), array(), array('_bindings' => array('text' => '__comments_intro', 'eo_visible_if' => 'comments_open'))),
-            $el('div', 'alert alert-secondary', lang('Closed'), array(), array('_bindings' => array('text' => '__comments_closed_message', 'eo_visible_if' => 'comments_closed'))),
-            $el('div', 'alert alert-secondary d-flex flex-wrap align-items-center gap-2', lang('Sign in'), array(
+            $el('div', 'alert bg-body-tertiary border', lang('Closed'), array(), array('_bindings' => array('text' => '__comments_closed_message', 'eo_visible_if' => 'comments_closed'))),
+            $el('div', 'alert bg-body-tertiary border d-flex flex-wrap align-items-center gap-2', lang('Sign in'), array(
                 $span($w['sign_in'], '', lang('Text')),
                 $link(lang('Sign in'), '#', 'alert-link', array(), array('rel' => 'nofollow', '_bindings' => array('href' => '__login_url'))),
             ), $show_when('must_sign_in')),
@@ -1337,12 +1337,12 @@ $optional_image = function ($token, $alt_token, $class, $frame, $sample, $alt) u
 // A blog post card of the lists (the blog page and the home page).
 $post_card = function () use ($el, $para, $span, $link, $col, $optional_image, $bind, $photo) {
     return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm overflow-hidden', lang('Post Card'), array(
+        $el('article', 'card h-100 overflow-hidden', lang('Post Card'), array(
             $optional_image('cover_image', 'title', 'card-img-top object-fit-cover', 'ratio ratio-16x9 bg-body-tertiary',
                 $photo('post', 800, 450), lang('Cover Image')),
             $el('div', 'card-body d-flex flex-column', lang('Card Body'), array(
                 $para(lang('Date'), 'small text-uppercase fw-semibold text-primary mb-2', $bind('submitted_date_and_time')),
-                $el('h3', 'h5 card-title fw-bold position-static', lang('Post Title'), array(
+                $el('h3', 'prc-display h5 card-title position-static', lang('Post Title'), array(
                     $link(lang('How to write a CV that gets you an interview'), '#', 'stretched-link link-body-emphasis text-decoration-none', array(),
                         array('_bindings' => array('text' => 'title', 'href' => 'form_item_view'))),
                 )),

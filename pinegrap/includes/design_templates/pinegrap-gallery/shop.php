@@ -151,7 +151,7 @@ $shop_group_url = function ($key) {
 $shop_works_note = function () use ($el, $heading, $para, $link, $row, $col, $icon_tile) {
     $box = function ($icon_name, $title, $text, $link_text, $href) use ($el, $heading, $para, $link, $col, $icon_tile) {
         return $col(array(
-            $el('div', 'h-100 p-4 border bg-body', $title, array(
+            $el('div', 'h-100 p-4 rounded border bg-body', $title, array(
                 $icon_tile($icon_name, 'mb-3'),
                 $heading('h3', $title, 'pgl-display h5 mb-2'),
                 $para($text, 'small text-body-secondary mb-3'),

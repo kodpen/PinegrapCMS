@@ -232,8 +232,8 @@ $fleet_spec = function ($key) use ($el, $span, $heading, $bind, $cars, $classes,
         ));
     };
     return $el('div', 'mb-4', lang('Car Details'), array(
-        $heading('h2', lang('Car Details'), 'h5 fw-semibold mb-2'),
-        $el('div', 'row row-cols-1 row-cols-md-2 gx-5', lang('Details List'), array(
+        $heading('h2', lang('Car Details'), 'h5 mb-2'),
+        $el('div', 'row row-cols-1 row-cols-md-2 gx-4 gx-lg-5', lang('Details List'), array(
             $el('div', 'col', lang('Column'), array(
                 $line(lang('Car Class'), $classes[$s['class']]['title'], 'class'),
                 $line(lang('Gearbox'), $transmissions[$s['gearbox']], 'transmission'),
@@ -253,7 +253,7 @@ $fleet_spec = function ($key) use ($el, $span, $heading, $bind, $cars, $classes,
 // Beside the car's words: the rate and the way to book it, the deals and
 // the phone.
 $fleet_aside = function ($key) use ($el, $para, $link, $span, $icon, $bind, $fleet_page_link, $car_rate, $company) {
-    return $el('aside', 'card border-0 shadow-sm rounded-3', lang('Car Actions'), array(
+    return $el('aside', 'card rounded-3', lang('Car Actions'), array(
         $el('div', 'card-body p-4', lang('Card Body'), array(
             $para(lang('Daily rate'), 'small text-uppercase fw-semibold text-body-secondary mb-1'),
             $para($car_rate($key), 'pcr-price h3 fw-bold text-primary mb-3', $bind('rate_label')),
@@ -383,7 +383,7 @@ $fleet_widgets['car_detail'] = array(
         $container(array(
             $el('div', 'text-center py-5', lang('Not Found'), array(
                 $icon('bi-car-front', 'display-5 text-primary'),
-                $heading('h2', lang('Car not found'), 'h3 fw-semibold mt-3'),
+                $heading('h2', lang('Car not found'), 'h3 mt-3'),
                 $para(lang('This car could not be found. It may have left the fleet.'), 'text-body-secondary mb-4', $bind('not_found')),
                 $link(lang('See all cars'), '{{page:fleet}}', 'btn btn-primary px-4'),
             ), $show_when('record_not_found')),
@@ -399,7 +399,7 @@ $fleet_widgets['car_detail'] = array(
                     $span($classes[$fleet_sample['class']]['title'], 'badge text-bg-primary', lang('Car Class'), $bind('class')),
                     $span($fuels[$fleet_sample['fuel']]['title'], 'badge bg-primary-subtle text-primary-emphasis', lang('Fuel'), $bind('fuel')),
                 )),
-                $heading('h1', $car_title($fleet_sample_key), 'pcr-display display-6 fw-semibold mb-0', $bind('title')),
+                $heading('h1', $car_title($fleet_sample_key), 'pcr-display display-6 mb-0', $bind('title')),
                 $para(lang('or similar'), 'text-body-secondary mb-2'),
                 $para($fleet_sample['summary'], 'lead text-body-secondary mb-3 pg-hide-if-empty', $bind('summary')),
                 $el('div', 'mb-4', lang('Facts'), array($car_facts($fleet_sample_key))),
@@ -412,11 +412,11 @@ $fleet_widgets['car_detail'] = array(
                 $row(array(
                     $col(array(
                         $el('div', 'pg-hide-if-empty mb-4', lang('Description'), array(
-                            $heading('h2', lang('About this car'), 'h5 fw-semibold mb-2'),
+                            $heading('h2', lang('About this car'), 'h5 mb-2'),
                             $el('div', 'pg-field-value lh-lg', lang('Value'), array(), array_merge(array('text' => $fleet_sample['description']), $bind('description'))),
                         )),
                         $el('div', 'pg-hide-if-empty p-4 rounded-3 bg-body-tertiary mb-4', lang('Features'), array(
-                            $heading('h2', lang('Features'), 'h5 fw-semibold mb-2'),
+                            $heading('h2', lang('Features'), 'h5 mb-2'),
                             $el('div', 'pg-field-value lh-lg', lang('Value'), array(), array_merge(array('text' => implode("\n", $fleet_sample['features'])), $bind('features'))),
                         )),
                         $fleet_spec($fleet_sample_key),

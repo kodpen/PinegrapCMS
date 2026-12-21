@@ -302,7 +302,7 @@ $job_widgets['job_detail'] = array(
         $container(array(
             $el('div', 'text-center py-5', lang('Not Found'), array(
                 $icon('bi-briefcase', 'display-5 text-body-tertiary'),
-                $heading('h2', lang('Job not found'), 'h3 fw-semibold mt-3'),
+                $heading('h2', lang('Job not found'), 'h3 mt-3'),
                 $para($job_not_found, 'text-body-secondary mb-4', $bind('not_found')),
                 $link(lang('See the Open Jobs'), '{{page:jobs}}', 'btn btn-primary px-4'),
             ), $show_when('record_not_found')),
@@ -328,7 +328,7 @@ $job_widgets['job_detail'] = array(
                         $rc_lines(lang('What you need'), 'requirements', $requirements_text($job_sample_key)),
                     ), '', '8'),
                     $col(array(
-                        $fx($el('aside', 'card border-0 shadow-sm rounded-4', lang('Apply Card'), array(
+                        $fx($el('aside', 'card rounded-4', lang('Apply Card'), array(
                             $el('div', 'card-body p-4', lang('Card Body'), array(
                                 $heading('h2', lang('Interested?'), 'prc-display h5 mb-2'),
                                 $para(lang('Apply with your CV. A consultant reads every application and calls you back.'), 'small text-body-secondary mb-3'),

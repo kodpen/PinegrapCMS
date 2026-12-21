@@ -60,7 +60,7 @@ $story_band = function ($id, $eyebrow, $title, $texts, $picture, $alt, $flip = f
 // ways to reach it.
 $feature_tile = function ($icon_name, $title, $text, $lg = '4') use ($el, $heading, $para, $col, $icon_tile) {
     return $col(array(
-        $el('div', 'h-100 p-4 border', $title, array(
+        $el('div', 'h-100 p-4 rounded border', $title, array(
             $icon_tile($icon_name, 'mb-3'),
             $heading('h3', $title, 'pgl-display h5 mb-2'),
             $para($text, 'small text-body-secondary mb-0'),
@@ -289,7 +289,7 @@ $public_pages[] = array(
                                 $link($gallery['email'], 'mailto:' . $gallery['email'], 'link-body-emphasis text-decoration-none text-break'),
                             )),
                         )),
-                        $heading('h3', lang('Opening hours'), 'h6 fw-bold mb-2'),
+                        $heading('h3', lang('Opening hours'), 'h6 mb-2'),
                         $hours_list('list-unstyled mb-4'),
                         $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
                             $link(lang('Book a Private Viewing'), '{{page:viewing}}', 'btn btn-primary px-4'),
@@ -422,7 +422,7 @@ $public_widgets = array(
                     )),
                 )),
                 $row(array($loop(array($col(array(
-                    $el('article', 'h-100 p-4 border bg-body d-flex flex-column', lang('Review'), array(
+                    $el('article', 'h-100 p-4 rounded border bg-body d-flex flex-column', lang('Review'), array(
                         $el('div', 'd-flex align-items-center gap-3 mb-3', lang('Author'), array(
                             $image('', '', 'rounded-circle flex-shrink-0 object-fit-cover', array('width' => '44', 'height' => '44',
                                 '_attrs' => array($attr('referrerpolicy', 'no-referrer'), $attr('loading', 'lazy')),

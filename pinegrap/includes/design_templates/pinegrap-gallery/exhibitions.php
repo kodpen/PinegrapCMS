@@ -148,7 +148,7 @@ $exhibition_pages[] = array(
                         $el('div', '', lang('Month'), array($widget('exhibition_calendar')), array('_fx' => array('effect' => 'slide-up', 'trigger' => 'view'))),
                     ), '', '8'),
                     $col(array(
-                        $el('aside', 'border p-4', lang('Visit Note'), array(
+                        $el('aside', 'border p-4 rounded', lang('Visit Note'), array(
                             $icon('bi-door-open', 'd-block fs-2 text-primary mb-2'),
                             $heading('h2', lang('Coming to an event?'), 'pgl-display h4 mb-2'),
                             $para(lang('Opening nights start at six and need no ticket. For a quiet look before or after, book a private viewing.'), 'small text-body-secondary mb-3'),
@@ -225,7 +225,7 @@ $exhibition_pages[] = array(
             $container(array(
                 $row(array(
                     $col(array(
-                        $el('div', 'p-4 border', lang('Form Card'), array($widget('exhibition_form'))),
+                        $el('div', 'p-4 rounded border', lang('Form Card'), array($widget('exhibition_form'))),
                     ), '', '8'),
                 ), '', 'center'),
             )),
@@ -389,7 +389,7 @@ $exhibition_widgets['exhibition_detail'] = array(
                         $el('div', 'pg-field-value lh-lg mb-0', lang('Curator\'s Text'), array(), array_merge(array('text' => $exhibition_sample['text']), $bind('curator_text'))),
                     ), '', '7'),
                     $col(array(
-                        $el('aside', 'border border-2 p-4 text-center', lang('Opening Night Invitation'), array(
+                        $el('aside', 'border border-2 p-4 rounded text-center', lang('Opening Night Invitation'), array(
                             $icon('bi-stars', 'd-block fs-2 text-primary mb-2'),
                             $para(lang('You are invited'), 'pgl-eyebrow small text-uppercase fw-semibold text-body-secondary mb-2'),
                             $heading('h2', lang('Opening Night'), 'pgl-display h4 mb-2'),

@@ -97,7 +97,7 @@ $staff_shortcut = function ($icon_name, $title, $text, $href) use ($el, $heading
         $el('a', 'prc-lift d-flex align-items-start gap-3 h-100 p-4 rounded-4 bg-body-tertiary text-decoration-none link-body-emphasis', $title, array(
             $icon($icon_name, 'fs-3 text-primary'),
             $el('div', '', lang('Text'), array(
-                $heading('h3', $title, 'h6 fw-semibold mb-1'),
+                $heading('h3', $title, 'h6 mb-1'),
                 $para($text, 'small text-body-secondary mb-0'),
             )),
         ), array('href' => $href)),
@@ -149,7 +149,7 @@ $account_pages[] = array(
                     $staff_shortcut('bi-journal-plus', lang('New Article'), lang('Write a guide; it appears under Career Advice as soon as you send it.'), '{{page:blog_new}}'),
                     $staff_shortcut('bi-person-plus', lang('Add to the Staff Directory'), lang('Add a colleague to the directory members see.'), '{{page:staff_entry}}'),
                 ), '4'),
-                $el('div', 'alert alert-secondary d-flex gap-2 mt-4 mb-0', lang('Access Note'), array(
+                $el('div', 'alert bg-body-tertiary border d-flex gap-2 mt-4 mb-0', lang('Access Note'), array(
                     $icon('bi-info-circle', 'mt-1'),
                     $span(lang('Only the site staff and the users given access to the private folder see these pages. To let someone in, open their account under Users and tick the folder in Private Content Access.'), '', lang('Text')),
                 ), array('_attrs' => array($attr('role', 'note')))),
@@ -636,7 +636,7 @@ $account_widgets = array(
                         $optional_image('photo', 'full_name', 'rounded-circle object-fit-cover', 'flex-shrink-0',
                             $portrait($consultants[0]['name'], 128), lang('Photo')),
                         $el('div', 'min-w-0', lang('Details'), array(
-                            $heading('h2', $consultants[0]['name'], 'h6 fw-semibold mb-0', $bind('full_name')),
+                            $heading('h2', $consultants[0]['name'], 'h6 mb-0', $bind('full_name')),
                             $para($consultants[0]['role'], 'small text-primary fw-semibold mb-2', $bind('job_title')),
                             $el('p', 'pg-hide-if-empty small mb-1', lang('Sector'), array(
                                 $icon('bi-diagram-3', 'text-primary me-1'),

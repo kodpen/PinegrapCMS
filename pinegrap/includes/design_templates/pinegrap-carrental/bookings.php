@@ -62,11 +62,11 @@ $booking_aside = function () use ($el, $heading, $link, $check_list, $terms) {
     }
     return array(
         $el('div', 'p-4 rounded-4 bg-body-tertiary mb-4', lang('How It Works'), array(
-            $heading('h2', lang('What happens next'), 'h5 fw-semibold mb-3'),
+            $heading('h2', lang('What happens next'), 'h5 mb-3'),
             $el('ol', 'small text-body-secondary ps-3 mb-0', lang('List'), $items),
         )),
         $el('div', 'p-4 rounded-4 border', lang('Good to know'), array(
-            $heading('h2', lang('Good to know'), 'h5 fw-semibold mb-3'),
+            $heading('h2', lang('Good to know'), 'h5 mb-3'),
             $check_list(array($terms['age']['text'], $terms['deposit']['text'], $terms['cancel']['text']), 'list-unstyled small mb-3'),
             $link(lang('Read the rental terms'), '{{page:terms}}', 'fw-semibold link-primary text-decoration-none small'),
         )),
@@ -101,7 +101,7 @@ $booking_pages[] = array(
             $container(array(
                 $row(array(
                     $col(array(
-                        $el('div', 'card border-0 shadow-sm rounded-4', lang('Form Card'), array(
+                        $el('div', 'card rounded-4', lang('Form Card'), array(
                             $el('div', 'card-body p-4 p-lg-5', lang('Card Body'), array($widget('book_form'))),
                         )),
                     ), '', '8'),
@@ -188,11 +188,11 @@ $booking_pages[] = array(
         $page_header(lang('Privacy Policy'), lang('What the rental company keeps about you when you book a car or ask about a business rental, why, and what you can ask of us.')),
         $el('section', 'py-5', lang('Your Data'), array(
             $container(array($row(array($col(array(
-                $el('div', 'alert alert-secondary d-flex gap-2 small', lang('Sample Text Note'), array(
+                $el('div', 'alert bg-body-tertiary border d-flex gap-2 small', lang('Sample Text Note'), array(
                     $icon('bi-info-circle', 'mt-1'),
                     $span(lang('Sample text: adapt it to your company and to the data protection law that applies to you before you publish.'), '', lang('Text')),
                 ), array('_attrs' => array($attr('role', 'note')))),
-                $heading('h2', lang('Your data'), 'h4 fw-semibold mb-3'),
+                $heading('h2', lang('Your data'), 'h4 mb-3'),
                 $para(lang('When you book a car, ask about a business rental, join the newsletter or open an account, we keep your name, your contact details, your rental dates and desks and what you tell us about your trip, to answer you, hold a car for you and hand it over.'), 'mb-3'),
                 $para(lang('At the desk we see your driving licence and hold a deposit on your card for the rental contract; the site never asks for them. We keep your data as long as the law requires, never sell it and never give it to advertisers. You can see and change your account data from My Account, and ask us about the rest through the contact page.'), 'mb-0'),
             ), '', '8'))))),
@@ -483,7 +483,7 @@ $booking_widgets = array(
                     $col(array(
                         $el('div', 'text-center py-5', lang('Not Found'), array(
                             $icon('bi-calendar-x', 'display-5 text-body-tertiary'),
-                            $heading('h2', lang('Booking request not found'), 'h3 fw-semibold mt-3'),
+                            $heading('h2', lang('Booking request not found'), 'h3 mt-3'),
                             $para($booking_missing, 'text-body-secondary mb-4', $bind('not_found')),
                             $link(lang('My Bookings'), '{{page:my_bookings}}', 'btn btn-primary px-4'),
                         ), $show_when('record_not_found')),
@@ -511,7 +511,7 @@ $booking_widgets = array(
                                 ), array('href' => '{{page:my_bookings}}')),
                                 $edit_button(lang('Change Status')),
                             )),
-                            $el('div', 'card border-0 shadow-sm rounded-4 mb-4', lang('Booking Card'), array(
+                            $el('div', 'card rounded-4 mb-4', lang('Booking Card'), array(
                                 $el('div', 'card-body p-4', lang('Card Body'), array(
                                     $el('div', 'd-flex flex-wrap align-items-start justify-content-between gap-2 mb-3', lang('Title'), array(
                                         $el('div', '', lang('Words'), array(

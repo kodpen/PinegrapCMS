@@ -117,9 +117,9 @@ $slope_map = function () use ($el, $heading, $para, $span, $link, $image, $icon,
                 ), '', '8'),
                 $col(array(
                     $heading('h2', lang('Slope map'), 'psk-display h3 mb-3'),
-                    $heading('h3', lang('Difficulty'), 'h5 fw-bold mb-2'),
+                    $heading('h3', lang('Difficulty'), 'h5 mb-2'),
                     $el('ul', 'list-unstyled mb-4', lang('Difficulty Legend'), $grades),
-                    $heading('h3', lang('Areas'), 'h5 fw-bold mb-2'),
+                    $heading('h3', lang('Areas'), 'h5 mb-2'),
                     $el('ul', 'list-unstyled d-flex flex-wrap gap-2 mb-0', lang('Area List'), $area_links),
                 ), '', '4'),
             ), '4', '', 'g-lg-5'),
@@ -225,7 +225,7 @@ $slope_pages[] = array(
             $container(array(
                 $row(array(
                     $col(array(
-                        $el('div', 'card border-0 shadow-sm p-4', lang('Form Card'), array($widget('slope_form'))),
+                        $el('div', 'card p-4', lang('Form Card'), array($widget('slope_form'))),
                     ), '', '8'),
                 ), '', 'center'),
             )),
@@ -267,7 +267,7 @@ $slope_pages[] = array(
             $container(array(
                 $row(array(
                     $col(array(
-                        $el('div', 'card border-0 shadow-sm p-4', lang('Form Card'), array($widget('lift_form'))),
+                        $el('div', 'card p-4', lang('Form Card'), array($widget('lift_form'))),
                     ), '', '8'),
                 ), '', 'center'),
             )),
@@ -426,7 +426,7 @@ $slope_widgets['slope_detail'] = array(
                             $span($slope_difficulty($slope_sample_key), 'psk-eyebrow small text-uppercase fw-semibold text-primary', lang('Difficulty'), $bind('difficulty')),
                             $status_badge($slope_status($slope_sample_key)),
                         )),
-                        $heading('h1', $slope_sample['title'], 'psk-display display-5 fw-bold mb-3', $bind('title')),
+                        $heading('h1', $slope_sample['title'], 'psk-display display-5 mb-3', $bind('title')),
                         $para($slope_sample['summary'], 'lead text-body-secondary mb-4', $bind('summary')),
                         $slope_facts($slope_sample_key, 'list-unstyled mb-4'),
                         $link(lang('Today\'s Conditions'), '{{page:conditions}}', 'btn btn-primary px-4'),

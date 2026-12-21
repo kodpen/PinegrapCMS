@@ -62,11 +62,11 @@ $request_aside = function ($steps, $link_text, $link_href) use ($el, $heading, $
     $hours = array();
     foreach ($opening_hours as $h) $hours[] = $h['days'] . ': ' . $h['hours'];
     return array(
-        $el('div', 'p-4 bg-body-tertiary mb-4', lang('How It Works'), array(
+        $el('div', 'p-4 rounded bg-body-tertiary mb-4', lang('How It Works'), array(
             $heading('h2', lang('What happens next'), 'pgl-display h5 mb-3'),
             $el('ol', 'small text-body-secondary ps-3 mb-0', lang('List'), $items),
         )),
-        $el('div', 'p-4 border', lang('Opening Hours'), array(
+        $el('div', 'p-4 rounded border', lang('Opening Hours'), array(
             $heading('h2', lang('Opening hours'), 'pgl-display h5 mb-3'),
             $check_list($hours, 'list-unstyled small mb-3'),
             $link($link_text, $link_href, 'fw-semibold link-primary text-decoration-none small'),
@@ -82,7 +82,7 @@ $request_page = function ($title, $lead, $widget_key, $aside) use ($page, $page_
             $container(array(
                 $row(array(
                     $col(array(
-                        $el('div', 'border p-4 p-lg-5', lang('Form Card'), array($widget($widget_key))),
+                        $el('div', 'border p-4 rounded p-lg-5', lang('Form Card'), array($widget($widget_key))),
                     ), '', '8'),
                     $col($aside, '', '4'),
                 ), '4', '', 'g-lg-5'),
@@ -128,7 +128,7 @@ $my_list_page = function ($key, $name, $title, $lead, $widget_key, $box_icon, $b
                     $row(array(
                         $col(array($widget($widget_key)), '', '8'),
                         $col(array(
-                            $el('div', 'p-4 bg-body-tertiary', lang('New Request'), array(
+                            $el('div', 'p-4 rounded bg-body-tertiary', lang('New Request'), array(
                                 $el('p', 'd-flex align-items-center gap-2 fw-semibold mb-2', lang('Title'), array(
                                     $icon($box_icon, 'text-primary'),
                                     $span($box_title, '', lang('Text')),
@@ -279,7 +279,7 @@ $request_pages[] = array(
         $page_header(lang('Privacy Policy'), lang('What the gallery keeps about you when you ask about a work, book a private viewing or join the newsletter, why, and what you can ask of us.')),
         $el('section', 'py-5', lang('Your Data'), array(
             $container(array($row(array($col(array(
-                $el('div', 'alert alert-secondary d-flex gap-2 small', lang('Sample Text Note'), array(
+                $el('div', 'alert bg-body-tertiary border d-flex gap-2 small', lang('Sample Text Note'), array(
                     $icon('bi-info-circle', 'mt-1'),
                     $span(lang('Sample text: adapt it to your company and to the data protection law that applies to you before you publish.'), '', lang('Text')),
                 ), array('_attrs' => array($attr('role', 'note')))),
@@ -533,7 +533,7 @@ $request_detail = function ($back_text, $back_key, $missing, $not_found_title, $
                             ), array('href' => '{{page:' . $back_key . '}}')),
                             $edit_button(lang('Change Status')),
                         )),
-                        $el('div', 'border p-4 mb-4', lang('Request Card'), array(
+                        $el('div', 'border p-4 rounded mb-4', lang('Request Card'), array(
                             $el('div', 'd-flex flex-wrap align-items-start justify-content-between gap-2 mb-3', lang('Title'), array(
                                 $el('div', '', lang('Words'), array(
                                     $para($eyebrow, 'pgl-eyebrow small text-uppercase fw-semibold text-primary mb-1'),
@@ -543,7 +543,7 @@ $request_detail = function ($back_text, $back_key, $missing, $not_found_title, $
                             )),
                             $el('dl', 'row small mb-0', lang('Details'), $details),
                         )),
-                        $el('div', 'pg-hide-if-empty p-4 bg-body-tertiary mb-4', $text_label, array(
+                        $el('div', 'pg-hide-if-empty p-4 rounded bg-body-tertiary mb-4', $text_label, array(
                             $para($text_label, 'small fw-semibold text-body-secondary mb-2'),
                             $el('div', 'pg-field-value lh-lg', lang('Value'), array(), $bound($text_sample, $text_field)),
                         )),

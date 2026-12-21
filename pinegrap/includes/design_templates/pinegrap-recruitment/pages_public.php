@@ -176,7 +176,7 @@ $search_hero = function () use ($el, $heading, $para, $link, $span, $icon, $cont
                 ), '', '7'),
                 $col(array(
                     $fx($el('div', 'p-3 p-lg-4 rounded-4 bg-body-tertiary', lang('Job Stack'), array(
-                        $heading('h2', lang('Featured now'), 'h6 fw-bold text-uppercase mb-3'),
+                        $heading('h2', lang('Featured now'), 'h6 text-uppercase mb-3'),
                         $widget('home_jobs'),
                         $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mt-3', lang('Promise'), array(
                             $el('span', 'd-inline-flex align-items-center gap-2 small text-body-secondary', lang('Text'), array(
@@ -474,7 +474,7 @@ $employer_step_cards = function () use ($el, $heading, $para, $span, $icon, $col
                     $span((string)($n + 1), 'badge text-bg-primary fs-6 px-3 py-2', lang('Step Number')),
                     $icon($marks[$n], 'text-primary fs-4'),
                 )),
-                $heading('h3', $st['title'], 'h6 fw-bold mb-2'),
+                $heading('h3', $st['title'], 'h6 mb-2'),
                 $para($st['text'], 'small text-body-secondary mb-0'),
             )),
         ), '6', '3');

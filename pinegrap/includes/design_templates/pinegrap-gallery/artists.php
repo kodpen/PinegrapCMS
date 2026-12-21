@@ -235,7 +235,7 @@ $artist_pages[] = array(
             $container(array(
                 $row(array(
                     $col(array(
-                        $el('div', 'p-4 border', lang('Form Card'), array($widget('artist_form'))),
+                        $el('div', 'p-4 rounded border', lang('Form Card'), array($widget('artist_form'))),
                     ), '', '8'),
                 ), '', 'center'),
             )),
@@ -287,7 +287,7 @@ $artist_pages[] = array(
             $container(array(
                 $row(array(
                     $col(array(
-                        $el('div', 'p-4 border', lang('Form Card'), array($widget('work_form'))),
+                        $el('div', 'p-4 rounded border', lang('Form Card'), array($widget('work_form'))),
                     ), '', '8'),
                 ), '', 'center'),
             )),

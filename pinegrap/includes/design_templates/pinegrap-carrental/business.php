@@ -57,7 +57,7 @@ foreach ($business_included as $i) {
         $el('div', 'd-flex gap-3', $i[1], array(
             $icon_tile($i[0], 'flex-shrink-0'),
             $el('div', '', lang('Text'), array(
-                $heading('h3', $i[1], 'h6 fw-bold mb-1'),
+                $heading('h3', $i[1], 'h6 mb-1'),
                 $para($i[2], 'small text-body-secondary mb-0'),
             )),
         )),
@@ -106,11 +106,11 @@ $business_pages[] = array(
                         )),
                     ), '', '7'),
                     $col(array(
-                        $el('div', 'card border-0 shadow-sm rounded-4 pcr-lift', lang('Contact Card'), array(
+                        $el('div', 'card rounded-4 pcr-lift', lang('Contact Card'), array(
                             $el('div', 'card-body p-4 text-center', lang('Card Body'), array(
                                 $image($portrait($business_contact['name'], 192), $business_contact['name'], 'rounded-circle mb-3',
                                     array('width' => '96', 'height' => '96', '_attrs' => array($attr('loading', 'lazy')))),
-                                $heading('h3', $business_contact['name'], 'h5 fw-semibold mb-0'),
+                                $heading('h3', $business_contact['name'], 'h5 mb-0'),
                                 $para($business_contact['role'], 'small text-primary fw-semibold mb-2'),
                                 $para($business_contact['bio'], 'small text-body-secondary mb-3'),
                                 $link(lang('Ask for a quote'), '{{page:business_enquiry}}', 'btn btn-primary w-100'),
@@ -149,13 +149,13 @@ $business_pages[] = array(
             $container(array(
                 $row(array(
                     $col(array(
-                        $el('div', 'card border-0 shadow-sm rounded-4', lang('Form Card'), array(
+                        $el('div', 'card rounded-4', lang('Form Card'), array(
                             $el('div', 'card-body p-4 p-lg-5', lang('Card Body'), array($widget('enquiry_form'))),
                         )),
                     ), '', '8'),
                     $col(array(
                         $el('div', 'p-4 rounded-4 bg-body-tertiary', lang('What Is Included'), array(
-                            $heading('h2', lang('In every plan'), 'h5 fw-semibold mb-3'),
+                            $heading('h2', lang('In every plan'), 'h5 mb-3'),
                             $check_list(array($business_included[0][1], $business_included[1][1], $business_included[2][1], $business_included[3][1]),
                                 'list-unstyled small mb-3'),
                             $link(lang('See the plans'), '{{page:business}}', 'fw-semibold link-primary text-decoration-none small'),
@@ -405,7 +405,7 @@ $business_widgets = array(
                     $col(array(
                         $el('div', 'text-center py-5', lang('Not Found'), array(
                             $icon('bi-briefcase', 'display-5 text-body-tertiary'),
-                            $heading('h2', lang('Enquiry not found'), 'h3 fw-semibold mt-3'),
+                            $heading('h2', lang('Enquiry not found'), 'h3 mt-3'),
                             $para($enquiry_missing, 'text-body-secondary mb-4', $bind('not_found')),
                             $link(lang('My Business Enquiries'), '{{page:my_enquiries}}', 'btn btn-primary px-4'),
                         ), $show_when('record_not_found')),
@@ -433,7 +433,7 @@ $business_widgets = array(
                                 ), array('href' => '{{page:my_enquiries}}')),
                                 $edit_button(lang('Change Status')),
                             )),
-                            $el('div', 'card border-0 shadow-sm rounded-4 mb-4', lang('Enquiry Card'), array(
+                            $el('div', 'card rounded-4 mb-4', lang('Enquiry Card'), array(
                                 $el('div', 'card-body p-4', lang('Card Body'), array(
                                     $el('div', 'd-flex flex-wrap align-items-start justify-content-between gap-2 mb-3', lang('Title'), array(
                                         $el('div', '', lang('Words'), array(

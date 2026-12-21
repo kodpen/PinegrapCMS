@@ -149,7 +149,7 @@ foreach ($pages as $i => $p) {
 // and the gallery's name, a clean sans for the rest and the wall labels.
 $gallery_fonts = array(
     array('family' => 'DM Serif Display', 'weights' => array('400'), 'enabled' => true),
-    array('family' => 'Inter', 'weights' => array('400', '500', '600'), 'enabled' => true),
+    array('family' => 'Inter', 'weights' => array('400', '500', '600', '700', '800'), 'enabled' => true),
 );
 
 // The template's own CSS in User Styles. Every class is named pgl- (the
@@ -171,7 +171,7 @@ $gallery_css = implode("\n", array(
     // The small line over a title: spaced capitals.
     '.pgl-eyebrow{letter-spacing:.16em;font-size:.75rem}',
     // The gallery's name in the header and the footer.
-    '.pgl-brand{font-family:var(--pg-font-heading)}',
+    '.pgl-brand{font-family:var(--pg-font-heading);font-weight:var(--pg-brand-weight,400);letter-spacing:var(--pg-heading-tracking,normal)}',
     ':is([data-pg-look="precision"],[data-pg-look=""]) .pgl-brand{font-weight:400;letter-spacing:.01em}',
     // The home page's opening band: a white wall with a hairline under it.
     '.pgl-hero{background:var(--bs-body-bg);border-bottom:1px solid var(--bs-border-color)}',

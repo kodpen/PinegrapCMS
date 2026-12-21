@@ -79,7 +79,7 @@ $standard_pages[] = array(
                         $widget('contact_form'),
                     ), '', '7'),
                     $col(array(
-                        $el('div', 'p-4 border bg-body-tertiary', lang('Contact Details'), array(
+                        $el('div', 'p-4 rounded border bg-body-tertiary', lang('Contact Details'), array(
                             $heading('h2', lang('The Gallery'), 'pgl-display h4 mb-3'),
                             $contact_line(lang('Address'), 'bi-geo-alt', $span($gallery['address'], '', lang('Text'))),
                             $contact_line(lang('Phone'), 'bi-telephone',
@@ -89,8 +89,8 @@ $standard_pages[] = array(
                             $el('p', 'small text-uppercase fw-semibold text-body-secondary mb-1', lang('Label'), array(), array('text' => lang('Opening hours'))),
                             $el('ul', 'list-unstyled small mb-0', lang('Opening hours'), $hours_rows),
                         )),
-                        $el('div', 'p-4 border mt-4', lang('Inbox Note'), array(
-                            $heading('h2', lang('Follow the answer in your inbox'), 'h6 fw-semibold mb-2'),
+                        $el('div', 'p-4 rounded border mt-4', lang('Inbox Note'), array(
+                            $heading('h2', lang('Follow the answer in your inbox'), 'h6 mb-2'),
                             $para(lang('Your message becomes a conversation: the page that opens after you send it, and your inbox, show our answers, and you can write back there. If you have no account yet, one is opened for you.'), 'small text-body-secondary mb-3'),
                             $link(lang('Open my inbox'), '{{page:inbox}}', 'btn btn-sm btn-outline-primary'),
                         )),
@@ -124,10 +124,10 @@ $standard_pages[] = array(
             $container(array(
                 $row(array(
                     $col(array(
-                        $el('div', 'p-4 p-lg-5 border', lang('Form Card'), array($widget('newsletter_form'))),
+                        $el('div', 'p-4 rounded p-lg-5 border', lang('Form Card'), array($widget('newsletter_form'))),
                     ), '', '7'),
                     $col(array(
-                        $el('div', 'p-4 bg-body-tertiary', lang('What You Get'), array(
+                        $el('div', 'p-4 rounded bg-body-tertiary', lang('What You Get'), array(
                             $heading('h2', lang('In every letter'), 'pgl-display h4 mb-3'),
                             $check_list(array(
                                 lang('An invitation to every opening night'),
@@ -195,12 +195,12 @@ $standard_pages[] = array(
                 $row(array(
                     $col(array($widget('inbox_list')), '', '8'),
                     $col(array(
-                        $el('div', 'p-4 bg-body-tertiary mb-4', lang('Inbox Note'), array(
-                            $heading('h2', lang('A question for our team?'), 'h6 fw-semibold mb-2'),
+                        $el('div', 'p-4 rounded bg-body-tertiary mb-4', lang('Inbox Note'), array(
+                            $heading('h2', lang('A question for our team?'), 'h6 mb-2'),
                             $para(lang('Write to us from the contact page; your message and our answers stay here, in one conversation.'), 'small text-body-secondary mb-3'),
                             $link(lang('New message'), '{{page:contact}}', 'btn btn-sm btn-primary'),
                         )),
-                        $el('div', 'p-4 border', lang('Requests Note'), array(
+                        $el('div', 'p-4 rounded border', lang('Requests Note'), array(
                             $para(lang('Messages about a work you asked about or a private viewing are written under the request itself.'), 'small text-body-secondary mb-3'),
                             $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
                                 $link(lang('My Enquiries'), '{{page:my_enquiries}}', 'btn btn-sm btn-outline-primary'),
@@ -252,7 +252,7 @@ $standard_pages[] = array(
                 $row(array(
                     $col(array($widget('site_search')), '', '8'),
                     $col(array(
-                        $el('div', 'p-4 bg-body-tertiary mb-4', lang('Popular Topics'), array(
+                        $el('div', 'p-4 rounded bg-body-tertiary mb-4', lang('Popular Topics'), array(
                             $heading('h2', lang('Popular topics'), 'pgl-display h5 mb-3'),
                             $el('nav', 'list-group list-group-flush', lang('Topics'), array(
                                 $help_topic('bi-clock', lang('Visit'), '{{page:visit}}'),
@@ -263,8 +263,8 @@ $standard_pages[] = array(
                                 $help_topic('bi-question-circle', lang('Frequently Asked Questions'), '{{page:faq}}'),
                             ), array('_attrs' => array($attr('aria-label', lang('Popular topics'))))),
                         )),
-                        $el('div', 'p-4 border', lang('Still Need Help'), array(
-                            $heading('h2', lang('Still need help?'), 'h6 fw-semibold mb-2'),
+                        $el('div', 'p-4 rounded border', lang('Still Need Help'), array(
+                            $heading('h2', lang('Still need help?'), 'h6 mb-2'),
                             $para(lang('Write to us from the contact page; the answer comes to your inbox on this site.'), 'small text-body-secondary mb-3'),
                             $link(lang('Write to Us'), '{{page:contact}}', 'btn btn-sm btn-primary'),
                         )),

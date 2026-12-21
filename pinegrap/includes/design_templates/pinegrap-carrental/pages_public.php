@@ -29,7 +29,7 @@ $figure_row = function ($class = '') use ($el, $para, $row, $col, $figures) {
     foreach ($figures as $f) {
         $cols[] = $col(array(
             $el('div', 'text-center', $f['label'], array(
-                $para($f['value'], 'pcr-display display-6 fw-bold text-primary mb-1'),
+                $para($f['value'], 'pcr-display display-6 text-primary mb-1'),
                 $para($f['label'], 'small text-body-secondary mb-0'),
             )),
         ), '3', '', '', '6');
@@ -41,11 +41,11 @@ $figure_row = function ($class = '') use ($el, $para, $row, $col, $figures) {
 $team_card = function ($n) use ($el, $heading, $para, $image, $col, $attr, $portrait, $team) {
     $t = $team[$n];
     return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm text-center', lang('Team Member'), array(
+        $el('article', 'card h-100 text-center', lang('Team Member'), array(
             $el('div', 'card-body p-4', lang('Card Body'), array(
                 $image($portrait($t['name'], 192), $t['name'], 'rounded-circle mb-3',
                     array('width' => '96', 'height' => '96', '_attrs' => array($attr('loading', 'lazy')))),
-                $heading('h3', $t['name'], 'h5 fw-semibold mb-1'),
+                $heading('h3', $t['name'], 'h5 mb-1'),
                 $para($t['role'], 'small fw-semibold text-primary mb-2'),
                 $para($t['bio'], 'small text-body-secondary mb-0'),
             )),
@@ -58,7 +58,7 @@ $value = function ($icon_name, $title, $text) use ($el, $heading, $para, $icon_t
     return $col(array(
         $el('div', 'h-100', $title, array(
             $icon_tile($icon_name, 'mb-3'),
-            $heading('h3', $title, 'h5 fw-semibold mb-2'),
+            $heading('h3', $title, 'h5 mb-2'),
             $para($text, 'text-body-secondary mb-0'),
         )),
     ), '6', '3');
@@ -95,14 +95,14 @@ $hero = function () use ($el, $heading, $para, $link, $image, $span, $icon, $att
         $container(array(
             $fx($el('div', 'col-lg-10 mb-5', lang('Hero Text'), array(
                 $eyebrow(lang('Car rental · Izmir')),
-                $heading('h1', lang('Pick up at the airport, return wherever we are'), 'pcr-display display-2 fw-bold lh-1 mb-4'),
+                $heading('h1', lang('Pick up at the airport, return wherever we are'), 'pcr-display display-2 lh-1 mb-4'),
                 $para($company['tagline'], 'lead text-body-secondary mb-0'),
             )), array('effect' => 'slide-up', 'trigger' => 'load', 'duration' => 900)),
             $row(array(
                 $col(array(
-                    $fx($el('div', 'pg-carrental-slip card border-0 shadow-lg', lang('Trip Slip'), array(
+                    $fx($el('div', 'pg-carrental-slip pcr-slip card shadow-lg', lang('Trip Slip'), array(
                         $el('div', 'card-body p-3 p-sm-4 p-xl-5', lang('Card Body'), array(
-                            $heading('h2', lang('Plan your trip'), 'h5 fw-bold mb-4'),
+                            $heading('h2', lang('Plan your trip'), 'h5 mb-4'),
                             $el('div', 'pg-carrental-trip d-flex gap-3 mb-4', lang('Route'), array(
                                 $trip_end(lang('Pick-up desk'), $from, lang('Friday'), '10:00'),
                                 $el('div', 'pg-carrental-road', lang('Road'), array(
@@ -155,7 +155,7 @@ $lineup = function () use ($el, $heading, $para, $link, $attr, $container, $fx, 
             $fx($el('div', 'd-flex flex-wrap align-items-end justify-content-between gap-3 mb-4', lang('Section Header'), array(
                 $el('div', 'col-lg-7', lang('Text'), array(
                     $eyebrow(lang('The fleet')),
-                    $heading('h2', lang('Choose a car class'), 'pcr-display display-5 fw-bold mb-3'),
+                    $heading('h2', lang('Choose a car class'), 'pcr-display display-5 mb-3'),
                     $para(lang('You book a class, not a model: the car at the desk is the one shown or one just like it.'), 'lead text-body-secondary mb-0'),
                 )),
                 $link(lang('All cars'), '{{page:fleet}}', 'btn btn-outline-primary btn-lg'),
@@ -187,7 +187,7 @@ $cover_band = function ($more = false, $extra = array()) use ($el, $heading, $pa
     $n = 0;
     foreach ($covers as $c) {
         $n++;
-        $head = array($heading('h3', $c['title'], 'h4 fw-bold mb-0'));
+        $head = array($heading('h3', $c['title'], 'h4 mb-0'));
         if ($c['chosen']) $head[] = $span(lang('Most chosen'), 'badge text-bg-primary text-wrap', lang('Badge'));
         $meter = array();
         if ($c['meter'] !== '') {
@@ -195,7 +195,7 @@ $cover_band = function ($more = false, $extra = array()) use ($el, $heading, $pa
                 array('effect' => 'slide-right', 'trigger' => 'view', 'duration' => 1400, 'delay' => 300 + $n * 150, 'easing' => 'ease-in-out'));
         }
         $cards[] = $el('div', 'col', $c['title'], array(
-            $el('article', 'card h-100 p-4 ' . ($c['chosen'] ? 'border-primary border-2 shadow-lg' : 'border-0'), lang('Card'), array(
+            $el('article', 'card h-100 p-4 ' . ($c['chosen'] ? 'border-primary border-2 shadow-lg' : ''), lang('Card'), array(
                 $el('div', 'd-flex flex-wrap align-items-center gap-2 mb-2', lang('Title'), $head),
                 $para($c['text'], 'small text-body-secondary mb-4'),
                 $c['price'] !== null ? $day_rate($c['price'], 'fs-2')
@@ -231,7 +231,7 @@ $cover_band = function ($more = false, $extra = array()) use ($el, $heading, $pa
         $container(array_merge(array(
             $fx($el('div', 'col-lg-8 mb-5', lang('Section Header'), array(
                 $eyebrow(lang('Insurance')),
-                $heading('h2', lang('Choose your cover'), 'pcr-display display-5 fw-bold mb-3'),
+                $heading('h2', lang('Choose your cover'), 'pcr-display display-5 mb-3'),
                 $para(lang('Every rental is insured. The cover sets the excess: the most you pay if the car comes back damaged.'), 'lead text-body-secondary mb-0'),
             )), $fade_in),
             $fx($el('div', 'row row-cols-1 row-cols-lg-3 g-4 align-items-stretch', lang('Cards'), $cards),
@@ -270,7 +270,7 @@ $quote_band = function () use ($el, $heading, $para, $link, $span, $icon, $attr,
                 $col(array(
                     $fx($el('div', '', lang('Body'), array(
                         $eyebrow(lang('Sample quote'), 'text-body-emphasis'),
-                        $heading('h2', lang('What a week costs'), 'pcr-display display-5 fw-bold mb-3'),
+                        $heading('h2', lang('What a week costs'), 'pcr-display display-5 mb-3'),
                         $para(lang('A mid-size car for seven days with Full Cover: every line on the bill, nothing added at the desk.'), 'lead text-body-secondary mb-4'),
                         $el('ul', 'list-unstyled mb-4', lang('Facts'), array(
                             $tick('bi-infinity', lang('Unlimited mileage'), 'mb-2'),
@@ -325,7 +325,7 @@ $term_item = function ($key) use ($el, $heading, $para, $icon_tile, $col, $searc
         $el('div', 'd-flex gap-3 h-100', $t['title'], array(
             $icon_tile($t['icon'], 'flex-shrink-0 align-self-start'),
             $el('div', '', lang('Text'), array(
-                $heading('h2', $t['title'], 'h5 fw-semibold mb-2'),
+                $heading('h2', $t['title'], 'h5 mb-2'),
                 $para($t['text'], 'text-body-secondary mb-0'),
             )),
         ), $searchable('cr-term-' . $key)),
@@ -426,7 +426,7 @@ foreach ($locations as $key => $l) {
     ), '', '5');
     $text_col = $col(array(
         $para($l['kind'], 'pcr-eyebrow text-uppercase fw-semibold text-primary mb-1'),
-        $heading('h2', $l['title'], 'h3 fw-semibold mb-2'),
+        $heading('h2', $l['title'], 'h3 mb-2'),
         $para($l['address'], 'fw-semibold mb-3'),
         $para($l['text'], 'text-body-secondary mb-3'),
         $row(array(
@@ -551,7 +551,7 @@ $public_pages[] = array(
                 $row(array(
                     $col(array(
                         $para(lang('Good to know'), 'pcr-eyebrow text-uppercase fw-semibold text-primary mb-1'),
-                        $heading('h2', lang('How extras work'), 'h3 fw-semibold mb-3'),
+                        $heading('h2', lang('How extras work'), 'h3 mb-3'),
                         $check_list(array(
                             lang('Prices are per day unless they say per rental'),
                             lang('Extras are confirmed with your booking and paid at the desk'),
@@ -560,9 +560,9 @@ $public_pages[] = array(
                         )),
                     ), '', '7'),
                     $col(array(
-                        $el('aside', 'card border-0 shadow-sm', lang('Call to Action'), array(
+                        $el('aside', 'card', lang('Call to Action'), array(
                             $el('div', 'card-body p-4', lang('Card Body'), array(
-                                $heading('h2', lang('Ready to choose?'), 'h5 fw-semibold mb-2'),
+                                $heading('h2', lang('Ready to choose?'), 'h5 mb-2'),
                                 $para(lang('The booking request lists every extra as a box to tick.'), 'small text-body-secondary mb-3'),
                                 $link(lang('Book a Car'), '{{page:book}}', 'btn btn-primary w-100'),
                             )),
@@ -596,7 +596,7 @@ $public_pages[] = array(
                 $row(array(
                     $col(array(
                         $para(lang('For companies'), 'pcr-eyebrow text-uppercase fw-semibold text-primary mb-1'),
-                        $heading('h2', lang('Renting for a month or longer?'), 'h3 fw-semibold mb-2'),
+                        $heading('h2', lang('Renting for a month or longer?'), 'h3 mb-2'),
                         $para(lang('Monthly rentals, long-term leases and company accounts have their own prices.'), 'text-body-secondary mb-0'),
                     ), '', '8'),
                     $col(array(
@@ -632,7 +632,7 @@ $public_pages[] = array(
                 $row(array(
                     $col(array(
                         $para(lang('At the desk'), 'pcr-eyebrow text-uppercase fw-semibold text-primary mb-1'),
-                        $heading('h2', lang('What to bring'), 'h3 fw-semibold mb-3'),
+                        $heading('h2', lang('What to bring'), 'h3 mb-3'),
                         $check_list(array(
                             lang('The main driver\'s full driving licence'),
                             lang('A passport or ID card'),
@@ -642,9 +642,9 @@ $public_pages[] = array(
                         )),
                     ), '', '7'),
                     $col(array(
-                        $el('aside', 'card border-0 shadow-sm', lang('Questions'), array(
+                        $el('aside', 'card', lang('Questions'), array(
                             $el('div', 'card-body p-4', lang('Card Body'), array(
-                                $heading('h2', lang('Still have a question?'), 'h5 fw-semibold mb-2'),
+                                $heading('h2', lang('Still have a question?'), 'h5 mb-2'),
                                 $para(lang('Most answers are in our questions and answers; for anything else, write to us.'), 'small text-body-secondary mb-3'),
                                 $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
                                     $link(lang('Questions and Answers'), '{{page:faq}}', 'btn btn-sm btn-outline-primary'),
@@ -680,7 +680,7 @@ $public_pages[] = array(
                     ), '', '6'),
                     $col(array(
                         $para(lang('Our story'), 'pcr-eyebrow text-uppercase fw-semibold text-primary mb-1'),
-                        $heading('h2', lang('A local company, open when you land'), 'h3 fw-semibold mb-3'),
+                        $heading('h2', lang('A local company, open when you land'), 'h3 mb-3'),
                         $para($company['bio'], 'text-body-secondary'),
                         $para(lang('We keep a fleet small enough to know every car: each one is cleaned, checked and filled between rentals by our own team.'), 'text-body-secondary mb-0'),
                     ), '', '6'),

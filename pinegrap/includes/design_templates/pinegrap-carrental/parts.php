@@ -125,7 +125,7 @@ $photo = function ($seed, $width, $height) {
 $portrait = function ($name, $size = 480) {
     $initials = '';
     foreach (array_slice(preg_split('/\s+/u', trim($name)), 0, 2) as $w) $initials .= mb_strtoupper(mb_substr($w, 0, 1, 'UTF-8'), 'UTF-8');
-    return 'https://placehold.co/' . (int)$size . 'x' . (int)$size . '/fef3c7/92400e?text=' . rawurlencode($initials !== '' ? $initials : 'A');
+    return 'https://placehold.co/' . (int)$size . 'x' . (int)$size . '/f1f5f9/334155?text=' . rawurlencode($initials !== '' ? $initials : 'A');
 };
 
 // Motion from the interactions on the nodes (pg_fx; nothing moves under
@@ -470,11 +470,11 @@ $page_header = function ($title, $lead, $more = array()) use ($el, $heading, $pa
         $container(array_merge(array(
             $el('nav', '', lang('Breadcrumb'), array(
                 $el('ol', 'breadcrumb small mb-2', lang('Breadcrumb List'), array(
-                    $el('li', 'breadcrumb-item', lang('Breadcrumb Item'), array($link(lang('Homepage'), '{{page:home}}', 'link-secondary text-decoration-none'))),
+                    $el('li', 'breadcrumb-item', lang('Breadcrumb Item'), array($link(lang('Homepage'), '{{page:home}}', 'link-body-emphasis text-decoration-none'))),
                     $el('li', 'breadcrumb-item active', lang('Breadcrumb Item'), array(), array('text' => $title, '_attrs' => array($attr('aria-current', 'page')))),
                 )),
             ), array('_attrs' => array($attr('aria-label', lang('Breadcrumb'))))),
-            $heading('h1', $title, 'display-6 fw-semibold mb-2'),
+            $heading('h1', $title, 'display-6 mb-2'),
             $para($lead, 'lead text-body-secondary mb-0'),
         ), $more)),
     ));
@@ -485,7 +485,7 @@ $page_header = function ($title, $lead, $more = array()) use ($el, $heading, $pa
 $section_header = function ($eyebrow, $title, $more_text = '', $more_href = '') use ($el, $heading, $para, $icon, $span) {
     $children = array($el('div', '', lang('Section Title'), array(
         $para($eyebrow, 'pcr-eyebrow text-uppercase fw-semibold text-primary mb-1'),
-        $heading('h2', $title, 'h3 fw-semibold mb-0'),
+        $heading('h2', $title, 'h3 mb-0'),
     )));
     if ($more_text !== '') {
         $children[] = $el('a', 'd-inline-flex align-items-center gap-1 fw-semibold link-primary text-decoration-none text-nowrap', lang('Link'), array(
@@ -516,7 +516,7 @@ $step = function ($n, $title, $text) use ($el, $heading, $para, $span) {
     return $el('li', 'd-flex gap-3 mb-4', lang('Step'), array(
         $span((string)$n, 'badge text-bg-primary fs-6 align-self-start', lang('Step Number')),
         $el('div', '', lang('Text'), array(
-            $heading('h3', $title, 'h6 fw-bold mb-1'),
+            $heading('h3', $title, 'h6 mb-1'),
             $para($text, 'text-body-secondary mb-0'),
         )),
     ));
@@ -617,10 +617,10 @@ $header = function () use ($el, $link, $icon, $span, $attr) {
                     $attr('aria-label', lang('Toggle navigation')),
                 ))),
                 $el('div', 'collapse navbar-collapse', lang('Nav Links'), array(
-                    $el('ul', 'navbar-nav pcr-nav ms-xl-auto me-xl-2 me-xxl-3 column-gap-xxl-2 py-3 py-xl-0', lang('Nav Menu'), $items, array('smartActive' => true)),
+                    $el('ul', 'navbar-nav pcr-nav ms-xl-auto me-xl-2 py-3 py-xl-0', lang('Nav Menu'), $items, array('smartActive' => true)),
                     $el('div', 'd-flex flex-column flex-xl-row align-items-xl-center gap-2 pb-2 pb-xl-0', lang('Header Actions'), array(
                         $link(lang('My Bookings'), '{{page:my_bookings}}', 'btn btn-outline-primary text-nowrap'),
-                        $el('a', 'btn btn-primary d-inline-flex align-items-center justify-content-center gap-2 px-4 px-xl-3 px-xxl-4 text-nowrap', lang('Call to Action'), array(
+                        $el('a', 'btn btn-primary d-inline-flex align-items-center justify-content-center gap-2 px-4 px-xl-3 text-nowrap', lang('Call to Action'), array(
                             $icon('bi-key'),
                             $span(lang('Book a Car'), '', lang('Link Text')),
                         ), array('href' => '{{page:book}}')),
@@ -731,7 +731,7 @@ $booking_band = function () use ($el, $heading, $para, $link, $container, $row, 
         $container(array(
             $row(array(
                 $col(array(
-                    $heading('h2', lang('Ready for the road?'), 'pcr-display h2 fw-bold mb-2'),
+                    $heading('h2', lang('Ready for the road?'), 'pcr-display h2 mb-2'),
                     $para(lang('Tell us where and when; we confirm your car and its price within the hour.'), 'mb-0'),
                 ), '', '8'),
                 $col(array(
@@ -774,7 +774,7 @@ $car_card = function ($sample_key = 'lumo-five') use ($el, $para, $span, $link, 
     $s = $cars[$sample_key];
     $title = $car_title($sample_key);
     return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm overflow-hidden pcr-lift', lang('Car Card'), array(
+        $el('article', 'card h-100 overflow-hidden pcr-lift', lang('Car Card'), array(
             $el('div', 'position-relative', lang('Picture'), array(
                 $el('span', 'pg-field-value d-block ratio ratio-16x9 bg-body-tertiary', lang('Picture Frame'), array(
                     $image($photo($sample_key, 800, 450), $title, 'card-img-top object-fit-cover',
@@ -785,7 +785,7 @@ $car_card = function ($sample_key = 'lumo-five') use ($el, $para, $span, $link, 
                 )),
             )),
             $el('div', 'card-body d-flex flex-column', lang('Card Body'), array(
-                $el('h3', 'h5 card-title fw-semibold position-static mb-0', lang('Car Title'), array(
+                $el('h3', 'pcr-display h5 card-title position-static mb-0', lang('Car Title'), array(
                     $link($title, '#', 'stretched-link link-body-emphasis text-decoration-none', array(),
                         array('_bindings' => array('text' => 'title', 'href' => 'form_item_view'))),
                 )),
@@ -843,7 +843,7 @@ $class_tile = function ($key) use ($el, $link, $span, $image, $attr, $tick, $mod
     );
     if ($key === 'compact') $head[] = $span(lang('Most chosen'), 'badge text-bg-primary text-wrap', lang('Badge'));
     return $el('li', 'pg-carrental-class', $c['title'], array(
-        $el('article', 'card h-100 border-0 shadow-sm overflow-hidden', lang('Car Class'), array(
+        $el('article', 'card h-100 overflow-hidden', lang('Car Class'), array(
             $image($photo($car_key, 800, 450), $car_title($car_key), 'pg-ratio-16x9 w-100 object-fit-cover',
                 array('_attrs' => array($attr('loading', 'lazy')))),
             $el('div', 'card-body p-4 d-flex flex-column', lang('Card Body'), array(
@@ -876,12 +876,12 @@ $class_tile = function ($key) use ($el, $link, $span, $image, $attr, $tick, $mod
 $location_card = function ($key) use ($el, $heading, $para, $link, $span, $col, $icon_tile, $hours, $check_list, $locations, $query) {
     $l = $locations[$key];
     return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm', lang('Location Card'), array(
+        $el('article', 'card h-100', lang('Location Card'), array(
             $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array(
                 $el('div', 'd-flex align-items-center gap-3 mb-3', lang('Title'), array(
                     $icon_tile($l['icon']),
                     $el('div', '', lang('Name and Kind'), array(
-                        $heading('h3', $l['title'], 'h5 fw-bold mb-0'),
+                        $heading('h3', $l['title'], 'h5 mb-0'),
                         $span($l['kind'], 'small text-body-secondary', lang('Kind')),
                     )),
                 )),
@@ -903,7 +903,7 @@ $extra_card = function ($key) use ($el, $heading, $para, $col, $icon_tile, $extr
         $el('article', 'd-flex gap-3 h-100', lang('Extra'), array(
             $icon_tile($e['icon'], 'flex-shrink-0 align-self-start'),
             $el('div', '', lang('Text'), array(
-                $heading('h3', $e['title'], 'h6 fw-bold mb-1'),
+                $heading('h3', $e['title'], 'h6 mb-1'),
                 $para($extra_price($key), 'pcr-price small fw-semibold text-primary mb-1'),
                 $para($e['text'], 'small text-body-secondary mb-0'),
             )),
@@ -917,13 +917,13 @@ $extra_card = function ($key) use ($el, $heading, $para, $col, $icon_tile, $extr
 $deal_card = function ($key) use ($el, $heading, $para, $link, $span, $col, $icon, $check_list, $deals, $query) {
     $d = $deals[$key];
     return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm pcr-lift', lang('Deal Card'), array(
+        $el('article', 'card h-100 pcr-lift', lang('Deal Card'), array(
             $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array(
                 $el('div', 'd-flex align-items-center justify-content-between gap-2 mb-3', lang('Badges'), array(
                     $icon($d['icon'], 'fs-3 text-primary'),
                     $span($d['badge'], 'badge text-bg-primary text-wrap', lang('Badge')),
                 )),
-                $heading('h3', $d['title'], 'h5 fw-bold mb-2'),
+                $heading('h3', $d['title'], 'h5 mb-2'),
                 $para($d['text'], 'small text-body-secondary mb-3'),
                 $check_list($d['points'], 'list-unstyled small mb-4'),
                 $link(lang('Book with this deal'), '{{page:book}}?' . $query(array('deal' => $d['title'])), 'btn btn-primary mt-auto'),
@@ -938,13 +938,13 @@ $business_card = function ($key) use ($el, $heading, $para, $link, $span, $col, 
     $p = $business_plans[$key];
     $children = array();
     if ($p['featured']) $children[] = $span(lang('Most chosen'), 'badge text-bg-primary align-self-start mb-3', lang('Badge'));
-    $children[] = $heading('h3', $p['title'], 'h5 fw-bold mb-2');
+    $children[] = $heading('h3', $p['title'], 'h5 mb-2');
     $children[] = $para($p['text'], 'small text-body-secondary mb-3');
     $children[] = $check_list($p['points'], 'list-unstyled small mb-4');
     $children[] = $link(lang('Ask for a quote'), '{{page:business_enquiry}}?' . $query(array('plan' => $p['title'])),
         'btn ' . ($p['featured'] ? 'btn-primary' : 'btn-outline-primary') . ' mt-auto');
     return $col(array(
-        $el('article', 'card h-100 ' . ($p['featured'] ? 'border-primary border-2 shadow' : 'border-0 shadow-sm'), lang('Plan Card'), array(
+        $el('article', 'card h-100 ' . ($p['featured'] ? 'border-primary border-2 shadow' : ''), lang('Plan Card'), array(
             $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), $children),
         )),
     ), '6', '4');
@@ -954,7 +954,7 @@ $business_card = function ($key) use ($el, $heading, $para, $link, $span, $col, 
 $testimonial_card = function ($n) use ($el, $para, $span, $col, $image, $attr, $stars, $portrait, $testimonials) {
     $t = $testimonials[$n];
     return $col(array(
-        $el('figure', 'card h-100 border-0 shadow-sm p-4 mb-0', lang('Customer Quote'), array(
+        $el('figure', 'card h-100 p-4 mb-0', lang('Customer Quote'), array(
             $stars(),
             $el('blockquote', 'mb-4', lang('Quote'), array($para($t['quote'], 'mb-0'))),
             $el('figcaption', 'd-flex align-items-center gap-3 mt-auto', lang('Customer'), array(
@@ -1047,7 +1047,7 @@ $radios = function ($id, $name, $legend, $options, $checked) use ($el, $attr) {
 $form_step = function ($n, $title) use ($el, $span, $heading) {
     return $el('div', 'd-flex align-items-center gap-2 mt-2 mb-3', lang('Step'), array(
         $span((string)$n, 'badge rounded-circle text-bg-primary', lang('Step Number')),
-        $heading('h2', $title, 'h6 fw-bold mb-0'),
+        $heading('h2', $title, 'h6 mb-0'),
     ));
 };
 
@@ -1120,7 +1120,7 @@ $comment_thread = function ($w) use ($el, $heading, $para, $link, $span, $attr, 
             ), $show_when('comment_has_quote')),
             $el('div', 'mt-2', lang('Message'), array(), array('text' => lang('Comment text'), '_bindings' => array('text' => '__comment_message_html'))),
             $el('p', 'small mt-3 mb-0', lang('Attachment'), array(
-                $link('file.pdf', '#', 'me-2', array(), array('target' => '_blank', 'rel' => 'noopener', '_bindings' => array('href' => '__comment_file_url', 'text' => '__comment_file_name'))),
+                $link('file.pdf', '#', 'link-primary me-2', array(), array('target' => '_blank', 'rel' => 'noopener', '_bindings' => array('href' => '__comment_file_url', 'text' => '__comment_file_name'))),
                 $span('12 KB', 'text-body-secondary', lang('Value'), $bind('__comment_file_size')),
             ), $show_when('comment_has_file')),
             $el('div', 'd-flex flex-wrap gap-3 mt-3 small', lang('Comment Actions'), $actions),
@@ -1138,7 +1138,7 @@ $comment_thread = function ($w) use ($el, $heading, $para, $link, $span, $attr, 
         // The comment being answered. Reply shows the box by its hidden
         // attribute, so it takes no display utility (d-flex would keep it
         // on screen, empty).
-        $fields[] = $el('div', 'alert alert-secondary py-2 small', lang('Replying To'), array(
+        $fields[] = $el('div', 'alert bg-body-tertiary border py-2 small', lang('Replying To'), array(
             $span(lang('Replying to'), 'me-1', lang('Text')),
             $el('strong', '', lang('Name'), array(), array('text' => lang('Jane Cooper'), '_bindings' => array('text' => '__reply_to_name'))),
             $link(lang('Cancel'), '#', 'ms-3 alert-link', array(), array('_bindings' => array('action' => 'comment_reply_cancel'))),
@@ -1185,7 +1185,7 @@ $comment_thread = function ($w) use ($el, $heading, $para, $link, $span, $attr, 
     };
 
     $children = array(
-        $heading('h2', $w['title'], 'h4 fw-bold mb-3', array('_bindings' => array('text' => '__comments_title', 'eo_visible_if' => 'has_comments'))),
+        $heading('h2', $w['title'], 'h4 mb-3', array('_bindings' => array('text' => '__comments_title', 'eo_visible_if' => 'has_comments'))),
         $el('div', 'pg-hide-if-empty', lang('Comment List'), array(
             $loop(array($el('div', 'd-flex mb-3', lang('Comment'), array(
                 $el('div', 'flex-shrink-0 border-start border-2 ms-2 me-3', lang('Reply Indent'), array(), $show_when('comment_is_reply')),
@@ -1195,10 +1195,10 @@ $comment_thread = function ($w) use ($el, $heading, $para, $link, $span, $attr, 
         )),
         $para($w['empty'], 'text-body-secondary', $show_when('no_comments')),
         $el('div', 'mt-4', lang('Add a comment'), array(
-            $heading('h3', $w['heading'], 'h5 fw-bold mb-2', $show_when('comments_open')),
+            $heading('h3', $w['heading'], 'h5 mb-2', $show_when('comments_open')),
             $el('p', 'small text-body-secondary mb-3 pg-hide-if-empty', lang('Text'), array(), array('_bindings' => array('text' => '__comments_intro', 'eo_visible_if' => 'comments_open'))),
-            $el('div', 'alert alert-secondary', lang('Closed'), array(), array('_bindings' => array('text' => '__comments_closed_message', 'eo_visible_if' => 'comments_closed'))),
-            $el('div', 'alert alert-secondary d-flex flex-wrap align-items-center gap-2', lang('Sign in'), array(
+            $el('div', 'alert bg-body-tertiary border', lang('Closed'), array(), array('_bindings' => array('text' => '__comments_closed_message', 'eo_visible_if' => 'comments_closed'))),
+            $el('div', 'alert bg-body-tertiary border d-flex flex-wrap align-items-center gap-2', lang('Sign in'), array(
                 $span($w['sign_in'], '', lang('Text')),
                 $link(lang('Sign in'), '#', 'alert-link', array(), array('rel' => 'nofollow', '_bindings' => array('href' => '__login_url'))),
             ), $show_when('must_sign_in')),
@@ -1302,12 +1302,12 @@ $optional_image = function ($token, $alt_token, $class, $frame, $sample, $alt) u
 // A blog post card of the lists (the blog page and the home page).
 $post_card = function () use ($el, $para, $span, $link, $col, $optional_image, $bind, $photo) {
     return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm overflow-hidden', lang('Post Card'), array(
+        $el('article', 'card h-100 overflow-hidden', lang('Post Card'), array(
             $optional_image('cover_image', 'title', 'card-img-top object-fit-cover', 'ratio ratio-16x9 bg-body-tertiary',
                 $photo('post', 800, 450), lang('Cover Image')),
             $el('div', 'card-body d-flex flex-column', lang('Card Body'), array(
                 $para(lang('Date'), 'small text-uppercase fw-semibold text-primary mb-2', $bind('submitted_date_and_time')),
-                $el('h3', 'h5 card-title fw-bold position-static', lang('Post Title'), array(
+                $el('h3', 'pcr-display h5 card-title position-static', lang('Post Title'), array(
                     $link(lang('Five coast roads worth a day of driving'), '#', 'stretched-link link-body-emphasis text-decoration-none', array(),
                         array('_bindings' => array('text' => 'title', 'href' => 'form_item_view'))),
                 )),

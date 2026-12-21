@@ -96,7 +96,7 @@ $staff_shortcut = function ($icon_name, $title, $text, $href) use ($el, $heading
         $el('a', 'd-flex flex-column gap-3 h-100 p-4 rounded-4 border text-decoration-none link-body-emphasis', $title, array(
             $icon_tile($icon_name, 'fs-5 align-self-start'),
             $el('div', '', lang('Text'), array(
-                $heading('h3', $title, 'h6 fw-semibold mb-1'),
+                $heading('h3', $title, 'h6 mb-1'),
                 $para($text, 'small text-body-secondary mb-0'),
             )),
         ), array('href' => $href)),
@@ -125,7 +125,7 @@ $account_pages[] = array(
                     ), '', '7'),
                     $col(array(
                         $el('div', 'p-4 rounded-4 bg-body shadow-sm', lang('Morning Checklist'), array(
-                            $heading('h2', lang('Before the lifts open'), 'h6 fw-semibold mb-3'),
+                            $heading('h2', lang('Before the lifts open'), 'h6 mb-3'),
                             $check_list(array(
                                 lang('Set each slope and lift to Open, Closed or On Hold.'),
                                 lang('Write today\'s snow depth, wind and avalanche danger on the conditions page.'),
@@ -148,7 +148,7 @@ $account_pages[] = array(
                         $section_header(lang('Lodging'), lang('Stay Enquiries'), lang('All Stay Enquiries'), '{{page:staff_enquiries}}'),
                         $widget('staff_enquiries_new'),
                     ), '', '6'),
-                ), '5'),
+                ), '4', '', 'g-lg-5'),
             )),
         )),
         $el('section', 'pb-5', lang('Shortcuts'), array(
@@ -164,7 +164,7 @@ $account_pages[] = array(
                     $staff_shortcut('bi-person-plus', lang('Add to the Staff Directory'), lang('Add a colleague to the directory signed-in guests see.'), '{{page:staff_entry}}'),
                     $staff_shortcut('bi-person-lines-fill', lang('Staff Directory'), lang('The team as signed-in guests see it.'), '{{page:staff_directory}}'),
                 ), '4'),
-                $el('div', 'alert alert-secondary d-flex gap-2 mt-4 mb-0', lang('Access Note'), array(
+                $el('div', 'alert bg-body-tertiary border d-flex gap-2 mt-4 mb-0', lang('Access Note'), array(
                     $icon('bi-info-circle', 'mt-1'),
                     $span(lang('Only the site staff and the users given access to the private folder see these pages. To let someone in, open their account under Users and tick the folder in Private Content Access.'), '', lang('Text')),
                 )),
@@ -346,7 +346,7 @@ $account_request_card = function ($icon_name, $name, $title, $text, $list_text, 
             $el('div', 'd-flex align-items-center gap-3', lang('Words'), array(
                 $icon_tile($icon_name, 'fs-4'),
                 $el('div', '', lang('Text'), array(
-                    $heading('h2', $title, 'h5 fw-semibold mb-1'),
+                    $heading('h2', $title, 'h5 mb-1'),
                     $para($text, 'small text-body-secondary mb-0'),
                 )),
             )),
@@ -438,7 +438,7 @@ $account_widgets = array(
             $container(array(
                 $row(array(
                     $col(array(
-                        $el('div', 'psk-hero p-4 rounded-4 text-bg-primary mb-3', lang('Account Card'), array(
+                        $el('div', 'psk-hero p-4 rounded-4 border mb-3', lang('Account Card'), array(
                             $para(lang('Welcome back'), 'psk-eyebrow small text-uppercase fw-semibold mb-1'),
                             $heading('h1', lang('Jane Cooper'), 'psk-display h4 mb-1', $bind('__display_name')),
                             $para(lang('jane.cooper@example.com'), 'small mb-3', $bind('email_address')),
@@ -453,7 +453,7 @@ $account_widgets = array(
                         $account_request_card('bi-house-door', lang('Stay Card'), lang('Your stay enquiries'),
                             lang('Read the offers of guest services for your stay or your group, and answer them.'),
                             lang('My Enquiries'), 'my_enquiries', lang('Send an Enquiry'), 'group_enquiry'),
-                        $heading('h2', lang('My Orders'), 'h5 fw-semibold mb-3', $show_when('has_orders')),
+                        $heading('h2', lang('My Orders'), 'h5 mb-3', $show_when('has_orders')),
                         $el('div', 'mb-4', lang('Order History'), array(), array('_bindings' => array('section' => 'order_history'))),
                         $row(array(
                             $col(array(
@@ -665,7 +665,7 @@ $account_widgets = array(
                     $el('div', 'h-100 p-4 rounded-4 border text-center', lang('Person Card'), array(
                         $optional_image('photo', 'full_name', 'rounded-circle object-fit-cover', 'mx-auto mb-3',
                             $portrait(lang('Can Öztürk'), 128), lang('Photo')),
-                        $heading('h2', lang('Can Öztürk'), 'h6 fw-semibold mb-0', $bind('full_name')),
+                        $heading('h2', lang('Can Öztürk'), 'h6 mb-0', $bind('full_name')),
                         $para(lang('Mountain Operations Manager'), 'small text-primary fw-semibold mb-2', $bind('job_title')),
                         $el('p', 'pg-hide-if-empty small mb-1', lang('Department'), array(
                             $icon('bi-diagram-3', 'text-primary me-1'),

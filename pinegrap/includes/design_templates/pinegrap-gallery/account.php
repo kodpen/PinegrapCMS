@@ -93,10 +93,10 @@ $account_pages[] = array(
 // staff's shortcuts.
 $staff_shortcut = function ($icon_name, $title, $text, $href) use ($el, $heading, $para, $icon, $col) {
     return $col(array(
-        $el('a', 'd-flex align-items-start gap-3 h-100 p-4 border bg-body text-decoration-none link-body-emphasis pgl-lift', $title, array(
+        $el('a', 'd-flex align-items-start gap-3 h-100 p-4 rounded border bg-body text-decoration-none link-body-emphasis pgl-lift', $title, array(
             $icon($icon_name, 'fs-3 text-primary'),
             $el('div', '', lang('Text'), array(
-                $heading('h3', $title, 'h6 fw-semibold mb-1'),
+                $heading('h3', $title, 'h6 mb-1'),
                 $para($text, 'small text-body-secondary mb-0'),
             )),
         ), array('href' => $href)),
@@ -224,7 +224,7 @@ $staff_form_page = function ($key, $name, $title, $lead, $widget_key, $form) use
                 $container(array(
                     $row(array(
                         $col(array(
-                            $el('div', 'p-4 border', lang('Form Card'), array($widget($widget_key))),
+                            $el('div', 'p-4 rounded border', lang('Form Card'), array($widget($widget_key))),
                         ), '', '8'),
                     ), '', 'center'),
                 )),
@@ -328,7 +328,7 @@ $account_links[] = $account_link('bi-person-badge', lang('Staff Area'), '#', '__
 
 // A card of My Account: an icon, a title, a line and its buttons.
 $account_card = function ($name, $icon_name, $title, $text, $buttons) use ($el, $heading, $para, $icon) {
-    return $el('div', 'p-4 border mb-4', $name, array(
+    return $el('div', 'p-4 rounded border mb-4', $name, array(
         $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-3', lang('Title'), array(
             $el('div', 'd-flex align-items-center gap-3', lang('Words'), array(
                 $icon($icon_name, 'fs-2 text-primary'),
@@ -418,7 +418,7 @@ $account_widgets = array(
             $container(array(
                 $row(array(
                     $col(array(
-                        $el('div', 'p-4 bg-body-tertiary border mb-3', lang('Account Card'), array(
+                        $el('div', 'p-4 rounded bg-body-tertiary border mb-3', lang('Account Card'), array(
                             $para(lang('Welcome back'), 'small text-body-secondary mb-1'),
                             $heading('h1', lang('Jane Cooper'), 'pgl-display h3 mb-1', $bind('__display_name')),
                             $para(lang('jane.cooper@example.com'), 'small text-body-secondary mb-3', $bind('email_address')),
@@ -439,7 +439,7 @@ $account_widgets = array(
                             )),
                         $heading('h2', lang('My Orders'), 'pgl-display h5 mb-3', $show_when('has_orders')),
                         $el('div', 'mb-4', lang('Order History'), array(), array('_bindings' => array('section' => 'order_history'))),
-                        $el('div', 'p-4 bg-body-tertiary', lang('Inbox Card'), array(
+                        $el('div', 'p-4 rounded bg-body-tertiary', lang('Inbox Card'), array(
                             $el('p', 'd-flex align-items-center gap-2 fw-semibold mb-2', lang('Title'), array(
                                 $icon('bi-inbox', 'text-primary'),
                                 $span(lang('A question that is not about a work?'), '', lang('Text')),
@@ -633,11 +633,11 @@ $account_widgets = array(
         'tree'   => $widget_root(array(
             $row(array($loop(array(
                 $col(array(
-                    $el('div', 'd-flex align-items-start gap-3 h-100 p-4 border', lang('Person Card'), array(
+                    $el('div', 'd-flex align-items-start gap-3 h-100 p-4 rounded border', lang('Person Card'), array(
                         $optional_image('photo', 'full_name', 'rounded-circle object-fit-cover', 'flex-shrink-0',
                             $portrait(lang('Murat Şahin'), 128), lang('Photo')),
                         $el('div', 'min-w-0', lang('Details'), array(
-                            $heading('h2', lang('Murat Şahin'), 'h6 fw-semibold mb-0', $bind('full_name')),
+                            $heading('h2', lang('Murat Şahin'), 'h6 mb-0', $bind('full_name')),
                             $para(lang('Registrar'), 'small text-primary fw-semibold mb-2', $bind('job_title')),
                             $el('p', 'pg-hide-if-empty small mb-1', lang('Department'), array(
                                 $icon('bi-diagram-3', 'text-primary me-1'),

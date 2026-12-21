@@ -53,7 +53,7 @@ $standard_pages[] = array(
             $container(array(
                 $row(array(
                     $col(array(
-                        $el('div', 'alert alert-warning d-flex gap-2 mb-4', lang('Note'), array(
+                        $el('div', 'alert alert-primary d-flex gap-2 mb-4', lang('Note'), array(
                             $icon('bi-info-circle', 'mt-1'),
                             $el('span', '', lang('Text'), array(
                                 $span(lang('Looking for a lesson or a place to stay? Send a request, so the ski school or our lodging team can plan it with you.') . ' ', '', lang('Text')),
@@ -434,7 +434,7 @@ $standard_widgets = array(
                     $col(array(
                         $el('div', 'text-center py-5', lang('Not Found'), array(
                             $icon('bi-journal-x', 'display-5 text-body-tertiary'),
-                            $heading('h2', lang('Post not found'), 'h3 fw-semibold mt-3'),
+                            $heading('h2', lang('Post not found'), 'h3 mt-3'),
                             $para(lang('This post could not be found. It may have been removed.'), 'text-body-secondary mb-4', $bind('not_found')),
                             $link(lang('Back to the news'), '{{page:blog}}', 'btn btn-primary px-4'),
                         ), $show_when('record_not_found')),
@@ -462,7 +462,7 @@ $standard_widgets = array(
                             $para(lang('A short summary of the post. It is what makes a visitor open it, so two sentences are enough.'), 'lead mb-4', $bind('summary')),
                             $el('div', 'fs-6 lh-lg', lang('Post Content'), array(), array_merge(
                                 array('text' => lang('The body of the post. Write it on the staff page; line breaks are kept.')), $bind('content'))),
-                            $el('div', 'alert alert-secondary d-flex flex-wrap align-items-center gap-2 small mt-5 mb-0', lang('Note'), array(
+                            $el('div', 'alert bg-body-tertiary border d-flex flex-wrap align-items-center gap-2 small mt-5 mb-0', lang('Note'), array(
                                 $icon('bi-info-circle'),
                                 $span(lang('Heading up the mountain? See the snow, the weather and which slopes and lifts are open today.'), '', lang('Text')),
                                 $link(lang('Today\'s Conditions'), '{{page:conditions}}', 'alert-link'),
@@ -561,7 +561,7 @@ $standard_widgets = array(
                     $col(array(
                         $el('div', 'text-center py-5', lang('Not Found'), array(
                             $icon('bi-chat-left-dots', 'display-5 text-body-tertiary'),
-                            $heading('h2', lang('Conversation not found'), 'h3 fw-semibold mt-3'),
+                            $heading('h2', lang('Conversation not found'), 'h3 mt-3'),
                             $para(lang('This conversation could not be found, or it is not yours to read.'), 'text-body-secondary mb-4', $bind('not_found')),
                             $link(lang('Back to the inbox'), '{{page:inbox}}', 'btn btn-primary px-4'),
                         ), $show_when('record_not_found')),

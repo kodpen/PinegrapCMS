@@ -62,13 +62,13 @@ $event_list = function ($empty, $more) use ($skr_record_list, $skr_filter) {
 $event_line = function ($sample_key = 'torchlight') use ($el, $heading, $para, $span, $link, $icon, $bind, $bind_date, $events, $event_kinds, $event_on) {
     $e = $events[$sample_key];
     $date = $event_on($e['weekday'], $e['weeks']);
-    return $el('article', 'card border-0 shadow-sm psk-lift', lang('Event'), array(
+    return $el('article', 'card psk-lift', lang('Event'), array(
         $el('div', 'card-body d-flex flex-column flex-sm-row align-items-sm-center gap-3 gap-sm-4 p-4', lang('Event Body'), array(
             // A tile, not a <time>: the list cannot bind the datetime
             // attribute to each record's date.
             $el('div', 'flex-shrink-0 align-self-start align-self-sm-center text-center rounded-3 bg-primary-subtle text-primary-emphasis px-3 py-2', lang('Event Date'), array(
                 $span(date('m.Y', strtotime($date)), 'd-block small fw-semibold', lang('Month'), $bind_date('event_date', 'm.Y')),
-                $span(date('d', strtotime($date)), 'psk-display d-block fs-3 fw-bold lh-1', lang('Day'), $bind_date('event_date', 'd')),
+                $span(date('d', strtotime($date)), 'psk-display d-block fs-3 lh-1', lang('Day'), $bind_date('event_date', 'd')),
             )),
             $el('div', 'flex-grow-1', lang('Event Copy'), array(
                 $span($event_kinds[$e['kind']], 'psk-eyebrow d-block small text-uppercase fw-semibold text-primary mb-1', lang('Kind'), $bind('kind')),
@@ -171,7 +171,7 @@ $event_pages[] = array(
             $container(array(
                 $row(array(
                     $col(array(
-                        $el('div', 'card border-0 shadow-sm p-4', lang('Form Card'), array($widget('event_form'))),
+                        $el('div', 'card p-4', lang('Form Card'), array($widget('event_form'))),
                     ), '', '8'),
                 ), '', 'center'),
             )),
@@ -278,7 +278,7 @@ $event_widgets['event_detail'] = array(
                     ), '', '7'),
                     $col(array(
                         $span($event_kinds[$event_sample['kind']], 'psk-eyebrow d-block small text-uppercase fw-semibold text-primary mb-2', lang('Kind'), $bind('kind')),
-                        $heading('h1', $event_sample['title'], 'psk-display display-5 fw-bold mb-3', $bind('title')),
+                        $heading('h1', $event_sample['title'], 'psk-display display-5 mb-3', $bind('title')),
                         $el('ul', 'list-unstyled mb-4', lang('When and Where'), array(
                             $el('li', 'd-flex align-items-center gap-2 mb-2', lang('Date'), array(
                                 $icon('bi-calendar3', 'text-primary'),

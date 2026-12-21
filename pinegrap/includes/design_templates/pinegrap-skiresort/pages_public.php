@@ -44,7 +44,7 @@ $status_pill = function ($status) use ($el, $icon, $span, $run_statuses) {
         'closed'  => array('bg-danger-subtle text-danger-emphasis', 'bi-x-circle-fill'),
         'on_hold' => array('bg-warning-subtle text-warning-emphasis', 'bi-pause-circle-fill'),
     );
-    return $el('span', 'badge text-wrap ' . $look[$status][0], lang('Status Badge'), array(
+    return $el('span', 'badge text-nowrap flex-shrink-0 ' . $look[$status][0], lang('Status Badge'), array(
         $icon($look[$status][1], 'me-1'),
         $span($run_statuses[$status], '', lang('Text')),
     ));
@@ -83,7 +83,7 @@ $conditions_board = function ($id, $title, $lead, $links)
         $container(array(
             $el('div', 'd-flex flex-wrap align-items-end justify-content-between gap-3 mb-4', lang('Board Head'), array(
                 $el('div', '', lang('Board Title'), array(
-                    $heading('h2', $title, 'psk-display display-6 fw-bold mb-1'),
+                    $heading('h2', $title, 'psk-display display-6 mb-1'),
                     $para($lead, 'text-body-secondary mb-0'),
                 )),
                 $status_pill('open'),
@@ -108,7 +108,7 @@ $lift_status_block = function ($id) use ($el, $heading, $para, $span, $icon, $li
             $items[] = $el('li', 'list-group-item d-flex align-items-center gap-3 px-0 py-3', $l['title'], array(
                 $icon($kind_icons[$l['kind']], 'fs-4 text-primary flex-shrink-0'),
                 $el('div', 'flex-grow-1', lang('Lift Details'), array(
-                    $heading('h4', $l['title'], 'h6 fw-semibold mb-1'),
+                    $heading('h4', $l['title'], 'h6 mb-1'),
                     $para(sprintf(lang('%1$s · %2$s · %3$s'), $lift_kinds[$l['kind']], $l['ride'], $l['capacity']), 'small text-body-secondary mb-0'),
                 )),
                 $status_pill($l['status']),
@@ -116,9 +116,9 @@ $lift_status_block = function ($id) use ($el, $heading, $para, $span, $icon, $li
         }
         if (!$items) continue;
         $cols[] = $col(array(
-            $el('div', 'card h-100 border-0 shadow-sm', lang('Area Card'), array(
+            $el('div', 'card h-100', lang('Area Card'), array(
                 $el('div', 'card-body p-4', lang('Card Body'), array(
-                    $heading('h3', $a['title'], 'psk-display h5 fw-bold mb-1'),
+                    $heading('h3', $a['title'], 'psk-display h5 mb-1'),
                     $para($a['summary'], 'small text-body-secondary mb-2'),
                     $el('ul', 'list-group list-group-flush', lang('Lift List'), $items),
                 )),
@@ -129,7 +129,7 @@ $lift_status_block = function ($id) use ($el, $heading, $para, $span, $icon, $li
         $container(array(
             $el('div', 'd-flex flex-wrap align-items-end justify-content-between gap-3 mb-4', lang('Section Header'), array(
                 $el('div', '', lang('Section Title'), array(
-                    $heading('h2', lang('Lift status'), 'psk-display fw-bold mb-1'),
+                    $heading('h2', lang('Lift status'), 'psk-display mb-1'),
                     $para(lang('A lift on hold waits for the wind to drop; the ski patrol opens it again as soon as it is safe.'), 'text-body-secondary mb-0'),
                 )),
                 $el('div', 'd-flex flex-wrap align-items-center gap-3', lang('Lift Count'), array(
@@ -156,7 +156,7 @@ $snow_report = function ($id) use ($el, $heading, $para, $span, $container, $row
         $stations[] = $el('li', 'mb-4', lang('Station'), array(
             $el('div', 'd-flex justify-content-between gap-3 mb-2', lang('Station Head'), array(
                 $el('div', '', lang('Station Name'), array(
-                    $heading('h4', $s['name'], 'h6 fw-semibold mb-0'),
+                    $heading('h4', $s['name'], 'h6 mb-0'),
                     $span($s['height'], 'small text-body-secondary', lang('Height')),
                 )),
                 $span($s['depth'], 'psk-stat h4 fw-bold mb-0', lang('Depth')),
@@ -195,19 +195,19 @@ $snow_report = function ($id) use ($el, $heading, $para, $span, $container, $row
     return $el('section', 'py-5 bg-body-tertiary pg-ski-board', lang('Snow Report'), array(
         $container(array(
             $el('div', 'mb-4', lang('Section Header'), array(
-                $heading('h2', lang('Snow report'), 'psk-display fw-bold mb-1'),
+                $heading('h2', lang('Snow report'), 'psk-display mb-1'),
                 $para(lang('Measured at three stations every morning before the lifts open.'), 'text-body-secondary mb-0'),
             )),
             $row(array(
                 $col(array(
-                    $heading('h3', lang('Snow depth'), 'h5 fw-bold mb-3'),
+                    $heading('h3', lang('Snow depth'), 'h5 mb-3'),
                     $el('ul', 'list-unstyled mb-0', lang('Stations'), $stations),
                 ), '', '6'),
                 $col(array(
-                    $heading('h3', lang('New snow'), 'h5 fw-bold mb-3'),
+                    $heading('h3', lang('New snow'), 'h5 mb-3'),
                     $rise($el('div', 'row row-cols-3 g-2 mb-3', lang('New Snow Tiles'), $fresh)),
                     $para(lang('Light, dry snow overnight: powder on the upper slopes, packed snow below the forest.'), 'mb-4'),
-                    $heading('h3', lang('Avalanche danger'), 'h5 fw-bold mb-2'),
+                    $heading('h3', lang('Avalanche danger'), 'h5 mb-2'),
                     $el('ol', 'list-unstyled mb-2', lang('Danger Scale'), $levels),
                     $para(lang('Off-piste only with a guide, transceiver, probe and shovel.'), 'small text-body-secondary mb-0'),
                 ), '', '6'),
@@ -243,12 +243,12 @@ $pass_cards = function ($id, $title, $lead, $buttons)
     foreach ($cards as $n => $c) {
         $head = $c[4]
             ? $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-1', lang('Card Head'), array(
-                $heading('h3', $c[0], 'psk-display h4 fw-bold mb-0'),
+                $heading('h3', $c[0], 'psk-display h4 mb-0'),
                 $span(lang('Most chosen'), 'badge text-bg-primary', lang('Badge')),
             ))
-            : $heading('h3', $c[0], 'psk-display h4 fw-bold mb-1');
+            : $heading('h3', $c[0], 'psk-display h4 mb-1');
         $cols[] = $col(array(
-            $el('div', 'card h-100 ' . ($c[4] ? 'border-primary border-2 shadow' : 'border-0 shadow-sm'), lang('Pass Card'), array(
+            $el('div', 'card h-100 ' . ($c[4] ? 'border-primary border-2 shadow' : ''), lang('Pass Card'), array(
                 $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array(
                     $head,
                     $para($c[1], 'text-body-secondary mb-3'),
@@ -262,7 +262,7 @@ $pass_cards = function ($id, $title, $lead, $buttons)
     return $el('section', 'py-5', lang('Pass Cards'), array(
         $container(array(
             $el('div', 'text-center mb-5', lang('Section Header'), array(
-                $heading('h2', $title, 'psk-display fw-bold mb-2'),
+                $heading('h2', $title, 'psk-display mb-2'),
                 $para($lead, 'lead text-body-secondary mb-0'),
             )),
             $rise($row($cols, '4', 'center')),
@@ -286,7 +286,7 @@ $public_pages[] = array(
                 $row(array(
                     $col(array(
                         $para($resort['altitude'], 'psk-eyebrow text-uppercase fw-semibold text-primary mb-2'),
-                        $heading('h1', lang('Fresh tracks above the pine forest'), 'psk-display display-4 fw-bold mb-3'),
+                        $heading('h1', lang('Fresh tracks above the pine forest'), 'psk-display display-4 mb-3'),
                         $para($resort['tagline'], 'lead text-body-secondary mb-4'),
                         $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
                             $link(lang('Today\'s Conditions'), '{{page:conditions}}', 'btn btn-primary btn-lg px-4'),
@@ -641,7 +641,7 @@ $public_widgets = array(
                     $el('div', 'd-flex flex-wrap align-items-end justify-content-between gap-3 mb-4', lang('Section Header'), array(
                         $el('div', '', lang('Title'), array(
                             $para(lang('What skiers say'), 'psk-eyebrow text-uppercase fw-semibold text-primary mb-1'),
-                            $heading('h2', lang('Reviews on Google'), 'psk-display h2 fw-bold mb-0'),
+                            $heading('h2', lang('Reviews on Google'), 'psk-display h2 mb-0'),
                         )),
                         $el('p', 'd-flex flex-wrap align-items-center gap-2 mb-0', lang('Rating'), array(
                             $icon('bi-star-fill', 'text-warning'),
@@ -653,7 +653,7 @@ $public_widgets = array(
                         )),
                     )),
                     $rise($row(array($loop(array($col(array(
-                        $el('article', 'card h-100 border-0 shadow-sm psk-lift', lang('Review'), array(
+                        $el('article', 'card h-100 psk-lift', lang('Review'), array(
                             $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array(
                                 $el('div', 'd-flex align-items-center gap-3 mb-3', lang('Author'), array(
                                     $image('', '', 'rounded-circle flex-shrink-0 object-fit-cover', array('width' => '44', 'height' => '44',

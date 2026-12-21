@@ -205,13 +205,13 @@ $viewing_band = function () use ($el, $heading, $para, $link, $container, $row, 
                 $col(array(
                     $heading('h2', lang('See the works in a quiet room'), 'pgl-display h2 mb-2'),
                     $para(lang('Book a private viewing before or after opening hours, or ask us about any work you have seen here.'), 'mb-0'),
-                ), '', '8'),
+                ), '', '7'),
                 $col(array(
                     $el('div', 'd-flex flex-wrap gap-2 justify-content-lg-end', lang('Buttons'), array(
                         $link(lang('Book a Private Viewing'), '{{page:viewing}}', 'btn btn-secondary btn-lg px-4'),
                         $link(lang('Ask About a Work'), '{{page:enquire}}', 'btn btn-link btn-lg text-reset'),
                     )),
-                ), '', '4'),
+                ), '', '5'),
             ), '4', '', 'align-items-center'),
         )),
     ), array('_attrs' => array($attr('data-bs-theme', 'dark'))));
@@ -219,7 +219,7 @@ $viewing_band = function () use ($el, $heading, $para, $link, $container, $row, 
 
 // An icon in a square tile, the way the advisory services are marked.
 $icon_tile = function ($name, $class = '') use ($el, $icon) {
-    return $el('span', trim('d-inline-flex align-items-center justify-content-center border p-3 lh-1 ' . $class), lang('Icon Box'), array(
+    return $el('span', trim('d-inline-flex align-items-center justify-content-center border p-3 rounded lh-1 ' . $class), lang('Icon Box'), array(
         $icon($name, 'fs-4'),
     ));
 };
@@ -238,7 +238,7 @@ $icon_tile = function ($name, $class = '') use ($el, $icon) {
 $artist_card = function ($sample_key = 'lena') use ($el, $para, $span, $link, $image, $col, $bind, $artists, $mediums, $portrait, $attr) {
     $a = $artists[$sample_key];
     return $col(array(
-        $el('article', 'card h-100 border-0 bg-transparent pgl-lift', lang('Artist Card'), array(
+        $el('article', 'card h-100 border-0 bg-transparent shadow-none pgl-lift', lang('Artist Card'), array(
             $el('span', 'pg-field-value d-block ratio ratio-1x1 bg-body-tertiary mb-3 pgl-frame', lang('Picture Frame'), array(
                 $image($portrait($a['name'], 600), $a['name'], 'w-100 h-100 object-fit-cover',
                     array('_bindings' => array('src' => 'photo', 'alt' => 'name'), '_attrs' => array($attr('loading', 'lazy')))),
@@ -260,7 +260,7 @@ $artist_card = function ($sample_key = 'lena') use ($el, $para, $span, $link, $i
 $exhibition_card = function ($sample_key = 'after_hours') use ($el, $para, $span, $link, $image, $col, $bind, $icon, $exhibitions, $exhibition_statuses, $photo, $attr) {
     $x = $exhibitions[$sample_key];
     return $col(array(
-        $el('article', 'card h-100 border-0 bg-transparent pgl-lift', lang('Exhibition Card'), array(
+        $el('article', 'card h-100 border-0 bg-transparent shadow-none pgl-lift', lang('Exhibition Card'), array(
             $el('span', 'pg-field-value d-block ratio ratio-4x3 bg-body-tertiary mb-3 pgl-frame', lang('Picture Frame'), array(
                 $image($photo('exhibition-' . $sample_key, 900, 675), $x['title'], 'w-100 h-100 object-fit-cover',
                     array('_bindings' => array('src' => 'photo_1', 'alt' => 'title'), '_attrs' => array($attr('loading', 'lazy')))),
@@ -312,7 +312,7 @@ $work_caption = function ($sample_key = 'last_table') use ($el, $span, $artist_r
 $work_card = function ($sample_key = 'last_table') use ($el, $span, $link, $image, $col, $bind, $works, $availability, $work_price, $work_caption, $photo, $attr) {
     $w = $works[$sample_key];
     return $col(array(
-        $el('article', 'card h-100 border-0 bg-transparent pgl-lift', lang('Work Card'), array(
+        $el('article', 'card h-100 border-0 bg-transparent shadow-none pgl-lift', lang('Work Card'), array(
             $el('span', 'pg-field-value d-block ratio ratio-1x1 bg-body-tertiary mb-3 pgl-frame', lang('Picture Frame'), array(
                 $image($photo('work-' . $sample_key, 700, 700), $w['title'], 'w-100 h-100 object-fit-contain p-3',
                     array('_bindings' => array('src' => 'photo', 'alt' => 'title'), '_attrs' => array($attr('loading', 'lazy')))),
@@ -447,7 +447,7 @@ $radios = function ($id, $name, $legend, $options, $checked) use ($el, $attr) {
 $form_step = function ($n, $title) use ($el, $span, $heading) {
     return $el('div', 'd-flex align-items-center gap-2 mt-2 mb-3', lang('Step'), array(
         $span((string)$n, 'badge rounded-circle text-bg-primary', lang('Step Number')),
-        $heading('h2', $title, 'h6 fw-bold mb-0'),
+        $heading('h2', $title, 'h6 mb-0'),
     ));
 };
 
@@ -538,7 +538,7 @@ $comment_thread = function ($w) use ($el, $heading, $para, $link, $span, $attr, 
         // The comment being answered. Reply shows the box by its hidden
         // attribute, so it takes no display utility (d-flex would keep it
         // on screen, empty).
-        $fields[] = $el('div', 'alert alert-secondary py-2 small', lang('Replying To'), array(
+        $fields[] = $el('div', 'alert bg-body-tertiary border py-2 small', lang('Replying To'), array(
             $span(lang('Replying to'), 'me-1', lang('Text')),
             $el('strong', '', lang('Name'), array(), array('text' => lang('Jane Cooper'), '_bindings' => array('text' => '__reply_to_name'))),
             $link(lang('Cancel'), '#', 'ms-3 alert-link', array(), array('_bindings' => array('action' => 'comment_reply_cancel'))),
@@ -585,7 +585,7 @@ $comment_thread = function ($w) use ($el, $heading, $para, $link, $span, $attr, 
     };
 
     $children = array(
-        $heading('h2', $w['title'], 'h4 fw-bold mb-3', array('_bindings' => array('text' => '__comments_title', 'eo_visible_if' => 'has_comments'))),
+        $heading('h2', $w['title'], 'h4 mb-3', array('_bindings' => array('text' => '__comments_title', 'eo_visible_if' => 'has_comments'))),
         $el('div', 'pg-hide-if-empty', lang('Comment List'), array(
             $loop(array($el('div', 'd-flex mb-3', lang('Comment'), array(
                 $el('div', 'flex-shrink-0 border-start border-2 ms-2 me-3', lang('Reply Indent'), array(), $show_when('comment_is_reply')),
@@ -595,10 +595,10 @@ $comment_thread = function ($w) use ($el, $heading, $para, $link, $span, $attr, 
         )),
         $para($w['empty'], 'text-body-secondary', $show_when('no_comments')),
         $el('div', 'mt-4', lang('Add a comment'), array(
-            $heading('h3', $w['heading'], 'h5 fw-bold mb-2', $show_when('comments_open')),
+            $heading('h3', $w['heading'], 'h5 mb-2', $show_when('comments_open')),
             $el('p', 'small text-body-secondary mb-3 pg-hide-if-empty', lang('Text'), array(), array('_bindings' => array('text' => '__comments_intro', 'eo_visible_if' => 'comments_open'))),
-            $el('div', 'alert alert-secondary', lang('Closed'), array(), array('_bindings' => array('text' => '__comments_closed_message', 'eo_visible_if' => 'comments_closed'))),
-            $el('div', 'alert alert-secondary d-flex flex-wrap align-items-center gap-2', lang('Sign in'), array(
+            $el('div', 'alert bg-body-tertiary border', lang('Closed'), array(), array('_bindings' => array('text' => '__comments_closed_message', 'eo_visible_if' => 'comments_closed'))),
+            $el('div', 'alert bg-body-tertiary border d-flex flex-wrap align-items-center gap-2', lang('Sign in'), array(
                 $span($w['sign_in'], '', lang('Text')),
                 $link(lang('Sign in'), '#', 'alert-link', array(), array('rel' => 'nofollow', '_bindings' => array('href' => '__login_url'))),
             ), $show_when('must_sign_in')),
@@ -703,7 +703,7 @@ $optional_image = function ($token, $alt_token, $class, $frame, $sample, $alt) u
 // A blog post card of the lists (the blog page and the home page).
 $post_card = function () use ($el, $para, $span, $link, $col, $optional_image, $bind, $photo) {
     return $col(array(
-        $el('article', 'card h-100 border-0 bg-transparent pgl-lift', lang('Post Card'), array(
+        $el('article', 'card h-100 border-0 bg-transparent shadow-none pgl-lift', lang('Post Card'), array(
             $optional_image('cover_image', 'title', 'w-100 h-100 object-fit-cover', 'ratio ratio-16x9 bg-body-tertiary mb-3 pgl-frame',
                 $photo('post', 800, 450), lang('Cover Image')),
             $el('div', 'd-flex flex-column flex-grow-1', lang('Card Body'), array(
