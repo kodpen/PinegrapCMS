@@ -396,22 +396,10 @@ if (!$_POST) {
             exit();
         }
 
-        // Check to see if the start or end date were modified
-        $query =
-            "SELECT 
-                UNIX_TIMESTAMP(start_time) as start_time,
-                UNIX_TIMESTAMP(end_time) as end_time
-            FROM calendar_events
-            WHERE id = ?";
-        $result = db_q($query, array((string) $liveform->get_field_value('id'))) or output_error('Query failed.');
-        
-        $row = mysqli_fetch_assoc($result);
-        $new_start_time = strtotime(prepare_form_data_for_input($start_time, 'date and time'));
-        $new_end_time = strtotime(prepare_form_data_for_input($end_time, 'date and time'));
-        
-        // If the start or end time changed, then delete all exceptions for the calendar event (if any exist)
-        if (($new_start_time != $row['start_time'])
-            || ($new_end_time != $row['end_time'])) {
+        // A removed instance is stored by its number in the series: when the
+        // instances move to other days, the numbers would remove other days,
+        // so they are cleared. A new clock time keeps them.
+        if (pg_calendar_event_form_exceptions_cleared($liveform, $liveform->get_field_value('id'), prepare_form_data_for_input($start_time, 'date and time'))) {
             // delete calendar event exceptions (if any)
             $query = "DELETE FROM calendar_event_exceptions WHERE calendar_event_id = ?";
             $result = db_q($query, array((string) $liveform->get_field_value('id'))) or output_error('Query failed.');

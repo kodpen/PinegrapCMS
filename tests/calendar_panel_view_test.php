@@ -92,3 +92,23 @@ function test_calendar_panel_month_box_holds_its_hidden_labels()
 
 	pg_assert_contains("\$output_calendar = '<div class=\"monthly' . (\$user ? ' position-relative' : '') . '\">", $source);
 }
+
+function test_calendar_occurrence_query_names_a_repeat()
+{
+	pg_assert_same('', pg_calendar_occurrence_query(0));
+	pg_assert_same('', pg_calendar_occurrence_query('0'));
+	pg_assert_same('&recurrence_number=3', pg_calendar_occurrence_query(3));
+}
+
+// The panel's Weekly view linked every repeat of an event without its
+// number (only the site's branch added it), so Edit Calendar Event opened
+// the first occurrence and showed and saved its Remaining Spots.
+function test_calendar_every_view_links_the_occurrence()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/calendar.php');
+	$start = strpos($source, 'function get_calendar(');
+	$body = substr($source, $start, strpos($source, "\nfunction ", $start + 10) - $start);
+
+	pg_assert_same(3, substr_count($body, '$recurring_query_string = pg_calendar_occurrence_query($event[\'recurrence_number\']);'));
+	pg_assert_same(0, substr_count($body, '$recurring_query_string = \'&recurrence_number=\''));
+}

@@ -1,30 +1,34 @@
 ---
 name: update-replace-window
-description: What a request meets while Software Update or a beta build's update writes its files (replace step): the window's length, the three fatals it gave, the ways to close it; nothing changed yet
+description: How an update, Repair or rollback writes its files without a cut or missing file (staged, changed files renamed in, entry points last); the old window and its fatals
 module: update
 ---
 
-## What happens to the files during the replace step?
-- `pg_panel_software_update()` step `replace` (`includes/panel/software.php`) runs `pg_extract_archive()`: a check of every entry, one `ZipArchive::extractTo()` over the live tree, then a size and CRC proof of every file. Then `pg_update_clear_opcache()`, the build file and the upgrade screen. Beta, stable and Repair Software alike.
-- `extractTo()` writes entry by entry in package order (git tree order: `pinegrap/functions.php` before `includes/`, `init.php` near the end). Each file is opened with truncation and written in 8 KB pieces: never renamed into place.
-- Every file of the package is rewritten, unchanged ones too. Nothing holds requests meanwhile: maintenance mode is not switched on, visitor pages, the panel, `api.php` and cron run.
+## How are the files written now?
+- `pg_extract_archive()` (`includes/fn/update.php`), for Software Update, a beta build, Repair Software and the rollback: the package is unpacked into `data/temp/update_stage_<12 hex>` (same disk as the web root), proven there (size and CRC-32 of every entry), and compared with the live tree.
+- Only a file that is new or whose content differs (`pg_update_changed_set()`: size, then SHA-256 of both) is moved into place with `rename()`: a request reads the whole old file or the whole new one, never a cut one. An unchanged file is not touched; its opcache entry stays.
+- Repair compares with the file on the disk, never with a stored list, so a file changed by hand is rewritten.
+- Where a rename is refused (a file held open on Windows) the file is copied over its target as before, counted in `copied` and logged by the replace step.
 
-## How long is the window?
-- Sandbox (2026-12-21, local disk): the package of `pinegrap/` at `development`, 5,594 files, over a tree of 2026-12-06: `extractTo()` 1.3 s (2.0 s over the same build); the whole `pg_extract_archive()` 2.3 s. A shared host's disk is slower.
-- Old and new files mix for the whole `extractTo()`. Old bytecode can run until the opcache reset after the proof, about 1 s more. A sampler saw `functions.php` at 8,192 of 30,626 bytes, `includes/fn/development_mode.php` new beside the old `init.php` for 0.7 s, `bootstrap.php` new while `flow_change_events.php` was not there for 27 ms.
-- After it, new code runs on the old schema until the upgrade screen runs (`release/upgrade-bridge-rule.md`).
+## In what order?
+- `pg_update_write_order()`: added files first, changed ones next, entry points last (`pg_update_entry_is_entry_point()`: a file at the package's top, or directly in `pinegrap/`: `init.php`, `functions.php`, every root script). Package order inside each group.
+- A rollback (`'reverse' => true`) walks the same states back: entry points first, then the other files; then the files the update added are deleted in `pg_update_rollback_delete_order()`, the update's order reversed. The old `init.php` is in place before a file only the new one required goes.
 
-## Which reported fatals does it explain?
-- "Failed opening required `includes/workspace/flow_change_events.php`" in `bootstrap.php`: from a build before 2026-12-08, `bootstrap.php` is written 83 entries before the file it requires. Reproduced.
-- "Call to undefined function pg_development_mode()" in `init.php`: on a build that already has the call (7695fdd does), the update rewrites `development_mode.php`; truncated to 0 bytes it compiles without error and defines nothing. The opcache can keep that empty compile until its reset. A file over 8 KB read mid-write gives a parse error instead.
-- "Failed opening required `includes/fn/clean_up_tool.php`" in `maintenance_scan_fix.php`: not by a forward update, which writes `clean_up_tool.php` 260 entries earlier (both new after 7695fdd). A rollback can: `pg_update_rollback()` deletes the added files in package order, `clean_up_tool.php` first, and restores the build file to 7695fdd. A hand upload in another order can too. The report cannot tell which.
+## What is checked before anything is written?
+- Free disk (`pg_update_disk_enough()`): the unpacked package plus a tenth, at least 5 MB, in the folder the staging is made in. Too little refuses with a sentence; nothing changed. An unknown free space (`disk_free_space` disabled) does not refuse.
+- The permission check (`update-package-extraction.md`) runs over the changed set only.
 
-## How can the window be closed?
-- A. Write only the files whose CRC differs and the added ones: a build-to-build update shrinks to its changed files; the `development_mode.php` case goes. Cheap.
-- B. Extract into a folder under `data/temp` on the same disk, prove it there, then `rename()` each file over its target: a request reads a whole old or whole new file, never a cut one. Costs the package's size in disk once.
-- C. Order the writes: added files first, entry points (`init.php`, `functions.php`, root scripts) last; the rollback deletes added files in reverse order. Ends most "Failed opening required" cases, not the mix.
-- D. Hold requests: a flag file from the start of the replace to the opcache reset, answered 503 with a short Retry-After by `router.php` and `init.php`. The only full guarantee; visitors and payment callbacks wait a few seconds. The flag check itself sits in files being replaced.
-- E. Leave it, and have the problem report drop PHP errors logged inside a recorded replace window.
-- A+B+C close all three without holding anyone; D is a product behaviour, the owner's call.
+## How long was the window before, and what did it explain?
+- Before PF12 one `extractTo()` wrote every file of the package over the live tree, entry by entry in package order, truncating each and writing it in 8 KB pieces. It lasted 1.3 s on a sandbox (5,594 files); a sampler saw `functions.php` at 8,192 of 30,626 bytes.
+- "Failed opening required `includes/workspace/flow_change_events.php`" in `bootstrap.php` (written 83 entries before the file it requires) and "Call to undefined function pg_development_mode()" (a truncated `development_mode.php` compiles to nothing): the in-place writing. Closed by rename and the order.
+- "Failed opening required `includes/fn/clean_up_tool.php`" in `maintenance_scan_fix.php`: a rollback that deleted the added files in package order before the old entry points were back. Closed by the reverse order.
+
+## How was it verified?
+- `tests/update_replace_order_test.php`: the changed set, both orders, the delete order, the disk check, and over a scratch tree that an unchanged file is untouched and a changed one is renamed in.
+- Sandbox (2026-12-21): a package of `pinegrap/` at `development` over a tree of 2026-12-18 (784 of 5,600 files differ), a sampler reading every file in a loop: update, rollback, update again and a Repair with one file changed by hand gave no cut and no missing file; the rollback left the old tree byte for byte. The old `extractTo()` over the same tree gave three cut files.
+- Not run: a full update through the panel with PHP requests on a database.
+
+## What was not taken?
+- Holding requests with a 503 during the replace: the owner's, asked only if a build with this still shows fatals inside a replace (architect, 2026-12-21). Dropping errors logged in the window from the problem report: not taken.
 
 Related: docs/memory/platform/update-package-extraction.md, docs/memory/platform/update-backup-rollback.md, docs/memory/platform/maintenance-mode-health.md

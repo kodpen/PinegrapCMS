@@ -1080,11 +1080,7 @@ function get_calendar($calendar_id, $calendars, $view, $status, $user, $date, $l
                         }
                         $output_calendar_classes .= 'calendar_' . $calendar;
                     }
-                    $recurring_query_string = '';
-                    // If the event is recurring.
-                    if ($event['recurrence_number']) {
-                        $recurring_query_string = '&recurrence_number=' . $event['recurrence_number'];
-                    }
+                    $recurring_query_string = pg_calendar_occurrence_query($event['recurrence_number']);
                     // if there should be a link, then prepare link
                     if ($link) {
                         // get additional calendar event data
@@ -1210,10 +1206,7 @@ function get_calendar($calendar_id, $calendars, $view, $status, $user, $date, $l
                             }
                             // get additional calendar event data
                             $calendar_event = get_calendar_event($event['id'], $event['recurrence_number']);
-                            // If the event is recurring.
-                            if ($event['recurrence_number']) {
-                                $recurring_query_string = '&recurrence_number=' . $event['recurrence_number'];
-                            }
+                            $recurring_query_string = pg_calendar_occurrence_query($event['recurrence_number']);
                             // If we are in softwares backend, then prepare items that only appear in the backend
                             if ($user) {
                                 // If this event is an exception, then prepare to output strikethrough tag and remove exception link
@@ -1444,13 +1437,11 @@ function get_calendar($calendar_id, $calendars, $view, $status, $user, $date, $l
                                 $link_access = false;
                             }
                         }
-                        // Else we are working in the front-end (calendar view page type)
-                    } else {
-                        // If the event is recurring.
-                        if ($event['recurrence_number']) {
-                            $recurring_query_string = '&recurrence_number=' . $event['recurrence_number'];
-                        }
                     }
+                    // The panel's link opens the same occurrence as the
+                    // site's: without its number Edit Calendar Event edited
+                    // the first one (its Remaining Spots).
+                    $recurring_query_string = pg_calendar_occurrence_query($event['recurrence_number']);
                     $output_availability_icon = '';
                     // if this event is published
                     // and it does not have an exception
@@ -1552,6 +1543,18 @@ function get_calendar($calendar_id, $calendars, $view, $status, $user, $date, $l
     }
 }
 /**
+ * The query string part that opens one occurrence of a repeating event from
+ * a calendar view ('&recurrence_number=N'), '' for the first one. Pure.
+ *
+ * @param mixed $recurrence_number the occurrence, 0 for the first
+ * @return string
+ */
+function pg_calendar_occurrence_query($recurrence_number)
+{
+    return ((int) $recurrence_number > 0) ? '&recurrence_number=' . (int) $recurrence_number : '';
+}
+
+/**
  * The parameters of a Remove / Unremove link of a repeating event's
  * instance (update_calendar_event_exception.php), or null when one is
  * missing or wrong: action 'create' or 'delete', the event id (from 1) and
@@ -1601,6 +1604,47 @@ function pg_calendar_event_exception_number_ok($recurrence_number, $recurrence, 
     }
 
     return ((int) $recurrence_number >= 0) && ((int) $recurrence_number <= (int) $total);
+}
+
+/**
+ * Whether a save moves the days of a repeating event's instances, so that
+ * its removed instances (stored by number, not by date) would point at
+ * other days and must be cleared. Only the first day and the repeat
+ * pattern count: a new clock time or end keeps every instance on its day.
+ * The start is compared as text, never as a timestamp: the database
+ * session's fixed offset differs from PHP's zone on the other side of a
+ * daylight saving change. Pure.
+ *
+ * @param array $stored start_time ('Y-m-d H:i:s'), recurrence_type,
+ *                      recurrence_month_type, recurrence_days (sun..sat => 0/1)
+ * @param array $posted the same keys, start_time as 'Y-m-d H:i'
+ * @return bool
+ */
+function pg_calendar_event_exceptions_moved(array $stored, array $posted)
+{
+    if (substr((string) ($stored['start_time'] ?? ''), 0, 10) !== substr((string) ($posted['start_time'] ?? ''), 0, 10)) {
+        return true;
+    }
+
+    $type = (string) ($posted['recurrence_type'] ?? '');
+
+    if ((string) ($stored['recurrence_type'] ?? '') !== $type) {
+        return true;
+    }
+
+    if (($type === 'month') && ((string) ($stored['recurrence_month_type'] ?? '') !== (string) ($posted['recurrence_month_type'] ?? ''))) {
+        return true;
+    }
+
+    if ($type === 'day') {
+        foreach (array('sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat') as $day) {
+            if ((int) ($stored['recurrence_days'][$day] ?? 0) !== (int) ($posted['recurrence_days'][$day] ?? 0)) {
+                return true;
+            }
+        }
+    }
+
+    return false;
 }
 
 /**

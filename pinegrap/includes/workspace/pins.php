@@ -87,13 +87,14 @@ function ws_pin_close_due($pinned_id, $shown_id)
  * takes the pin off. Asking for what already is changes nothing and writes
  * no line (ws_pin_change_due()).
  *
- * @param array $viewer
- * @param array $channel
- * @param int   $message_id
- * @param int   $shown_id with a take-off, the pin the person saw; 0 for any
+ * @param array  $viewer
+ * @param array  $channel
+ * @param int    $message_id
+ * @param int    $shown_id with a take-off, the pin the person saw; 0 for any
+ * @param string $by       an assistant doing it for $viewer (its name), '' for the person
  * @return array ok, error
  */
-function ws_channel_pin_message($viewer, $channel, $message_id, $shown_id = 0)
+function ws_channel_pin_message($viewer, $channel, $message_id, $shown_id = 0, $by = '')
 {
     if (!ws_can_pin($viewer, $channel)) {
         return array('ok' => false, 'error' => lang('You cannot post in that channel.'));
@@ -101,6 +102,7 @@ function ws_channel_pin_message($viewer, $channel, $message_id, $shown_id = 0)
 
     $message_id = (int) $message_id;
     $actor = '<@user:' . (int) $viewer['id'] . '>';
+    $by = (string) $by;
     $current = ws_channel_pinned_message($channel);
     $pinned_id = $current ? (int) $current['id'] : 0;
 
@@ -110,7 +112,9 @@ function ws_channel_pin_message($viewer, $channel, $message_id, $shown_id = 0)
         }
 
         db("UPDATE ws_channels SET pinned_message_id = 0, pinned_by = '" . (int) $viewer['id'] . "', pinned_at = '" . time() . "' WHERE id = '" . (int) $channel['id'] . "'");
-        ws_message_system($channel['id'], lang(array('string' => '{var:1} took the pinned message off the top of the channel.', 'vars' => $actor)));
+        ws_message_system($channel['id'], ($by !== '')
+            ? lang(array('string' => '{var:1} took the pinned message off the top of the channel, asked by {var:2}.', 'vars' => array($by, $actor)))
+            : lang(array('string' => '{var:1} took the pinned message off the top of the channel.', 'vars' => $actor)));
 
         return array('ok' => true, 'error' => '');
     }
@@ -140,7 +144,9 @@ function ws_channel_pin_message($viewer, $channel, $message_id, $shown_id = 0)
     // new pin, shown again to whoever closed it before.
     db("UPDATE ws_channel_members SET pin_hidden = 0 WHERE channel_id = '" . (int) $channel['id'] . "' AND pin_hidden = '" . $message_id . "'");
     ws_channel_membership_forget();
-    ws_message_system($channel['id'], lang(array('string' => '{var:1} pinned a message to the top of the channel.', 'vars' => $actor)));
+    ws_message_system($channel['id'], ($by !== '')
+        ? lang(array('string' => '{var:1} pinned a message to the top of the channel, asked by {var:2}.', 'vars' => array($by, $actor)))
+        : lang(array('string' => '{var:1} pinned a message to the top of the channel.', 'vars' => $actor)));
 
     return array('ok' => true, 'error' => '');
 }

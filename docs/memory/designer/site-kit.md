@@ -6,7 +6,7 @@ module: site_kit
 
 ## What is the site kit?
 - `pg_site_kit($parts)` (`includes/fn/site_kit.php`) returns the pages every whole site needs, in the design template format, cut from `hello-pinegrap` as it ships (`pg_site_kit_template($tpl, $parts)` is the pure half). Made for bug #17170: a "Describe it" run made only its content pages, no account, cart or checkout.
-- Plan site-complete SC1 (PR adding `site_kit.php`). SC2 picks the parts in the plan, SC3 publishes them through the template Publish path.
+- Plan site-complete SC1 (PR adding `site_kit.php`). SC2 picks the parts in the plan (`site-plan-kit.md`), SC3 publishes them through the template Publish path.
 
 ## Which parts are there?
 - `pg_site_kit_parts()`: account (sign-in, registration, password pages, My Account, profile, e-mail preferences, the two account e-mails; header widget `login_region`), inbox (contact, inbox, conversation and their three e-mails), staff (staff, staff_entry, staff_directory), blog (blog, blog_post, blog_new, blog_category_new, email_reply), shop (shop, product, cart, checkout, order, address_book, favourites, email_order; header widget `cart_link`), search, error.

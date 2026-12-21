@@ -27,6 +27,6 @@ description: Decisions made, product part 271 (2026-12-21): an assistant sees th
 - Architect (2026-12-21): what the text holds and leaves out, its size, how a picture is taken and how the assistant looks again while it works: steps PP10-PP12 of `plans/pinegrap-ai-claude-parity-steps-3.md`.
 
 ## Is it built?
-- Not yet (2026-12-21).
+- As text: "Watch my screen" in the panel's Assistant (`workspace/assistant-screen-view.md`). Not yet as a picture, nor looking again while it works.
 
 Related: docs/memory/plans/pinegrap-ai-claude-parity.md, docs/memory/plans/pinegrap-ai-claude-parity-steps-3.md, docs/memory/plans/pinegrap-ai-claude-parity-steps-4.md, docs/memory/workspace/assistant-screen-block.md

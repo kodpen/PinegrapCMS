@@ -138,7 +138,7 @@ function test_extract_archive_deletes_nothing_before_every_entry_is_checked()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/update.php');
 	$start = strpos($source, 'function pg_extract_archive(');
-	$body = substr($source, $start, strpos($source, '$zip->extractTo(', $start) - $start);
+	$body = substr($source, $start, strpos($source, 'pg_extract_archive_place(', $start + 40) - $start);
 
 	pg_assert_false(strpos($body, 'unlink(') !== false, 'no delete in the checks');
 	pg_assert_true(strpos($body, 'pg_extract_archive_clear(') !== false);

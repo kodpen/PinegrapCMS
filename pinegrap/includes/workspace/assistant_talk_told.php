@@ -770,6 +770,8 @@ function ws_talk_told_parts($asker, $channel, $row, $claude)
 
     // The screen it was asked on (assistant_talk_screen.php).
     $parts = array_merge($parts, is_array($message) ? ws_talk_screen_parts($asker, $message, $row, $claude) : array());
+    // What the screen showed, while "Watch my screen" was on (assistant_talk_screen_view.php).
+    $parts = array_merge($parts, function_exists('ws_talk_screen_view_parts') ? ws_talk_screen_view_parts($row) : array());
     // The canvas it was asked from, as its outline (assistant_talk_canvas.php).
     $parts = array_merge($parts, function_exists('ws_talk_canvas_parts') ? ws_talk_canvas_parts($row, $claude) : array());
     $parts[] = '';

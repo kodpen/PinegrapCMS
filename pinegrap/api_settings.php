@@ -1591,7 +1591,7 @@ $hook_secret_html = '';
 if (is_array($hooks_back) && isset($hooks_back['secret']['secret'])) {
 
 	$hook_secret_html = '
-				<div class="alert theme-success py-3 px-5 small mb-5" id="d_hook_secret" role="status">
+				<div data-pg-secret class="alert theme-success py-3 px-5 small mb-5" id="d_hook_secret" role="status">
 					<b><i class="bi bi-check-circle me-1" aria-hidden="true"></i>' . h(lang(array('string' => 'Subscription created: {var:1}', 'vars' => $hooks_back['secret']['host']))) . '</b>
 					<div class="mb-3">' . lang('The signing secret is shown only now; once you leave this tab it is not shown again.') . '</div>
 					<span class="visually-hidden" id="d_hook_secret_label">' . lang('Signing secret') . '</span>

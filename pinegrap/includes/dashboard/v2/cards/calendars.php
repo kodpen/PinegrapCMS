@@ -20,6 +20,47 @@ if (!defined('PG_DASHBOARD_V2')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/team.php');
 
+/**
+ * Whether the card shows an occurrence get_calendar() handed back: one
+ * starting in the card's five weeks, not a removed repeat (the panel's
+ * calendar draws those struck through, the card would count and list them
+ * as taking place). Pure.
+ *
+ * @param array  $event a get_calendar() row: event_start_date, hidden_exception
+ * @param string $from  the first day, Y-m-d
+ * @param string $to    the last day, Y-m-d
+ * @return bool
+ */
+function pg_dashboard_v2_calendar_shown(array $event, $from, $to)
+{
+    if ((string) ($event['hidden_exception'] ?? '0') === '1') {
+        return false;
+    }
+
+    $day = (string) ($event['event_start_date'] ?? '');
+
+    return ($day >= $from) && ($day <= $to);
+}
+
+/**
+ * Where an event coming up opens: Edit Calendar Event on that occurrence, as
+ * the calendar links it, so a repeat with its own places shows its own
+ * Remaining Spots. Pure.
+ *
+ * @param array $event a get_calendar() row: id, recurrence_number
+ * @return string
+ */
+function pg_dashboard_v2_calendar_event_url(array $event)
+{
+    $url = 'edit_calendar_event.php?id=' . (int) $event['id'];
+
+    if ((int) ($event['recurrence_number'] ?? 0) > 0) {
+        $url .= '&recurrence_number=' . (int) $event['recurrence_number'];
+    }
+
+    return $url;
+}
+
 function pg_dashboard_v2_card_calendars($user, $period, $compare)
 {
     if (!defined('CALENDARS') || (CALENDARS !== true) || (validate_calendars_access($user, true) == false)) {
@@ -53,7 +94,7 @@ function pg_dashboard_v2_card_calendars($user, $period, $compare)
 
     while ($month <= $last) {
         foreach ((array) get_calendar('', $calendars, 'monthly', '', $user, date('m-01-Y', $month), '', '', 'array') as $event) {
-            if (($event['event_start_date'] >= $from) && ($event['event_start_date'] <= $to)) {
+            if (pg_dashboard_v2_calendar_shown($event, $from, $to)) {
                 $events[] = $event;
             }
         }
@@ -83,7 +124,7 @@ function pg_dashboard_v2_card_calendars($user, $period, $compare)
             'note' => $all_day
                 ? lang('All day')
                 : get_absolute_time(array('timestamp' => $start, 'type' => 'time', 'format' => 'plain_text')),
-            'url'  => 'edit_calendar_event.php?id=' . (int) $event['id'],
+            'url'  => pg_dashboard_v2_calendar_event_url($event),
         );
     }
 

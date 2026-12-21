@@ -87,11 +87,8 @@ function test_product_box_limits_group_name_and_title()
 {
 	$source = product_box_limits_test_read('includes/forms/product_group_form.php');
 
-	pg_assert_contains("'maxlength'=>'100'", $source);
-
-	$edit_name = product_box_limits_test_tag($source, 'name');
-	pg_assert_contains('maxlength="100"', $edit_name);
-	pg_assert_contains('required', $edit_name);
+	// Create and Edit draw the name as one liveform field.
+	pg_assert_contains("'id'=>'name','name'=>'name', 'class'=>'form-control ', 'maxlength'=>'100', 'required'=>'required'", $source);
 
 	pg_assert_contains('maxlength="255"', product_box_limits_test_tag($source, 'title'));
 }

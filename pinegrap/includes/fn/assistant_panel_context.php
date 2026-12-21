@@ -277,6 +277,6 @@ function pg_assistant_talk_command($user, $request)
         'text'    => $text,
         'card'    => in_array($command['name'], array('context', 'usage'), true) ? $command['name'] : '',
         'made'    => $made,
-        'context' => pg_assistant_panel_context($talk, $viewer, $key, pg_assistant_panel_screen_tokens($about, (string) ($request['view'] ?? ''))),
+        'context' => pg_assistant_panel_context($talk, $viewer, $key, pg_assistant_panel_screen_tokens($about, (string) ($request['view'] ?? '')) + ws_talk_screen_view_tokens($request)),
     ));
 }
