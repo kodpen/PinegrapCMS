@@ -642,9 +642,33 @@
         if (resizeRaf) return;
         resizeRaf = requestAnimationFrame(function () {
             resizeRaf = 0;
-            // Re-fit current image to new stage size
-            showImageAt(currentIndex);
+            refit();
         });
+    }
+
+    // The stage changed size (window, full screen, a turned phone): the shown
+    // picture is fitted again without loading it anew. A zoomed picture keeps
+    // its zoom and the point that was at the centre of the stage.
+    function refit() {
+        if (!stage) return;
+        var old = stageRect;
+        var sRect = stage.getBoundingClientRect();
+        stageRect = { w: sRect.width, h: sRect.height };
+        // A picture still loading is fitted by its onload with the new size.
+        if (stage.classList.contains('pgl-loading') || stage.classList.contains('pgl-error')) return;
+        var wasZoomed = isZoomed();
+        var cx = (old.w / 2 - tx) / scale;
+        var cy = (old.h / 2 - ty) / scale;
+        fitScale = Math.min(stageRect.w / imgNatural.w, stageRect.h / imgNatural.h, 1);
+        if (!wasZoomed) {
+            resetTransform(false);
+            return;
+        }
+        scale = clamp(scale, fitScale, MAX_ZOOM);
+        tx = stageRect.w / 2 - cx * scale;
+        ty = stageRect.h / 2 - cy * scale;
+        clampPan();
+        applyTransform();
     }
 
     /*
