@@ -16,6 +16,7 @@ description: Dashboard sales map widget 1 data side: files, map assets, adding a
 - Country name goes through `lang()`; the Country field gets the raw stored name, and the link adds its code (`billing_country_code`) for the exact match (`commerce/orders-list-exact-country.md`).
 - Matching via `pg_sales_map_normalize()`: strips accents, case, whitespace, punctuation. Transliterate **first**, `mb_strtolower` **after** (the `pg_transliterate_to_ascii` rule). Field spellings live in `pg_sales_map_aliases()` (Afyon, İçel, Urfa, Maraş...).
 - A district (Gebze, Bodrum) lands on its province through `pg_sales_map_match_place()`, used by the regions and the label; the rule and who keeps the province-only matcher: `region-district-match.md` (#17122).
+- A region's tip names its three best-selling cities, each once: `pg_sales_map_top_cities()` sums a city's rows (one per state spelling: Kocaeli, KOCAELİ, the district Gebze typed as the state) under its best-selling spelling, folded by `pg_sales_map_normalize()`. Before, the tip read "Gebze, Gebze" and the repeat pushed a real city out.
 
 ## Which view opens first?
 - The country with the most orders, if it has a map. Its share is not a condition: a store split in two still opens on its top country, world is one click away in the menu.
