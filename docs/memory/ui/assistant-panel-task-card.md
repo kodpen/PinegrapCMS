@@ -1,6 +1,6 @@
 ---
 name: assistant-panel-task-card
-description: A task an assistant proposes in a talk (propose_task): its card under the answer, Open the task and Dismiss through the channel's own actions (#17246)
+description: A task an assistant proposes in a talk (propose_task): its card under the answer, Open the task and Dismiss through the channel's own actions (#17246, #17290)
 module: assistant_panel
 ---
 
@@ -14,7 +14,7 @@ module: assistant_panel
 - Opening posts the channel's task line under the answer; the talk does not draw it (no words), the card's line says it.
 
 ## Why?
-- Before (#17246) `propose_task` was offered in a talk and kept its row, but no screen of the talk drew it: the task could not be opened or dismissed anywhere.
+- Before #17290 (issue #17246) `propose_task` was offered in a talk and kept its row, but no screen of the talk drew it: the task could not be opened or dismissed anywhere.
 
 ## Tests?
 - `tests/assistant_talk_task_card_test.php`.
