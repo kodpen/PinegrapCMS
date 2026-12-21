@@ -962,6 +962,24 @@ function ws_talk_answer_design_cards($message_id)
 }
 
 /**
+ * The drafted posts' cards of one answer (ai_posts.php), as ws_talk_extras()
+ * puts them after its design proposals; none without a request.
+ *
+ * @param int $message_id the answer
+ * @return array[]
+ */
+function ws_talk_answer_post_cards($message_id)
+{
+    if (((int) $message_id <= 0) || !function_exists('ws_ai_posts_cards')) {
+        return array();
+    }
+
+    $request = (int) db_value("SELECT id FROM ws_ai_requests WHERE reply_message_id = '" . (int) $message_id . "' ORDER BY id DESC LIMIT 1");
+
+    return ($request > 0) ? ws_ai_posts_cards(ws_talk_work_file($request)) : array();
+}
+
+/**
  * The foot row under an answer's last card, "Apply all (9)" and "Dismiss
  * all": drawn while two or more of its cards still wait with a button. A
  * card decided in the Workspace has none, so it is neither counted nor
@@ -1009,28 +1027,101 @@ function ws_talk_bulk_takes($card)
 
 /**
  * The one sentence under an answer's cards after "Apply all" or "Dismiss
- * all": "9 applied." or "7 applied, 2 could not be applied.". Pure but for
- * lang().
+ * all": "9 applied.", "7 applied, 2 could not be applied." or, with none
+ * applied, "2 could not be applied."; "Nothing was waiting to be applied."
+ * when no card was left to take, never "0 applied.". Pure but for lang().
  *
- * @param string $decision apply | dismiss
- * @param int    $done     changes decided
- * @param int    $failed   changes that could not be
+ * @param string   $decision apply | dismiss
+ * @param int      $done     changes decided
+ * @param int      $failed   changes that could not be
+ * @param int|null $taken    cards the press took; null counts done and failed
  * @return string
  */
-function ws_talk_bulk_sentence($decision, $done, $failed)
+function ws_talk_bulk_sentence($decision, $done, $failed, $taken = null)
 {
     $done = max(0, (int) $done);
     $failed = max(0, (int) $failed);
+    $taken = ($taken === null) ? ($done + $failed) : max(0, (int) $taken);
 
     if ($decision === 'dismiss') {
+        if ($taken === 0) {
+            return lang('Nothing was waiting to be dismissed.');
+        }
+
+        if ($done === 0) {
+            return lang(array('string' => '{var:1} could not be dismissed.', 'vars' => $failed));
+        }
+
         return ($failed > 0)
             ? lang(array('string' => '{var:1} dismissed, {var:2} could not be dismissed.', 'vars' => array($done, $failed)))
             : lang(array('string' => '{var:1} dismissed.', 'vars' => $done));
     }
 
+    if ($taken === 0) {
+        return lang('Nothing was waiting to be applied.');
+    }
+
+    if ($done === 0) {
+        return lang(array('string' => '{var:1} could not be applied.', 'vars' => $failed));
+    }
+
     return ($failed > 0)
         ? lang(array('string' => '{var:1} applied, {var:2} could not be applied.', 'vars' => array($done, $failed)))
         : lang(array('string' => '{var:1} applied.', 'vars' => $done));
+}
+
+/**
+ * What "Apply all" or "Dismiss all" did to each change it took, read from
+ * the change's card as it stands after the press, not from the action's
+ * answer alone: a change counts as applied only when its card says
+ * applied (dismissed for Dismiss all). One the action answered success for
+ * but which still waits was not written, and its card says so. A card
+ * decided otherwise (failed, stale) keeps its own line, so it gets no
+ * second sentence. Pure but for lang().
+ *
+ * @param string  $decision apply | dismiss
+ * @param array   $answers  change id => ws_handle_action() answer
+ * @param array[] $cards    the answer's cards after the press
+ * @return array done, failed, troubles (change id => sentence for a card
+ *               still waiting)
+ */
+function ws_talk_bulk_outcome($decision, $answers, $cards)
+{
+    $want = ($decision === 'dismiss') ? 'dismissed' : 'applied';
+    $after = array();
+
+    foreach ((array) $cards as $card) {
+        if (is_int($card['id'] ?? null)) {
+            $after[$card['id']] = (string) ($card['status'] ?? '');
+        }
+    }
+
+    $out = array('done' => 0, 'failed' => 0, 'troubles' => array());
+
+    foreach ((array) $answers as $id => $answer) {
+        $status = $after[(int) $id] ?? '';
+
+        if ($status === $want) {
+            $out['done']++;
+            continue;
+        }
+
+        $out['failed']++;
+
+        if ($status !== 'pending') {
+            continue;
+        }
+
+        $message = ((($answer['status'] ?? '') !== 'success') && ((string) ($answer['message'] ?? '') !== '')) ? (string) $answer['message'] : '';
+
+        if ($message === '') {
+            $message = ($decision === 'dismiss') ? lang('It could not be dismissed.') : lang('It could not be applied.');
+        }
+
+        $out['troubles'][(int) $id] = $message;
+    }
+
+    return $out;
 }
 
 /**
@@ -1057,37 +1148,34 @@ function ws_talk_decide_all($viewer, $talk, $message_id, $decision)
     }
 
     $key = ($decision === 'apply') ? 'can_apply' : 'can_dismiss';
-    $done = 0;
-    $troubles = array();
+    $answers = array();
 
     foreach (ws_talk_answer_cards($viewer, (int) $message_id) as $card) {
         if (!ws_talk_bulk_takes($card) || empty($card[$key])) {
             continue;
         }
 
-        $answer = ws_handle_action($actions[$decision], array('change_id' => (int) $card['id']));
-
-        if (($answer['status'] ?? '') === 'success') {
-            $done++;
-        } else {
-            $troubles[(int) $card['id']] = (string) ($answer['message'] ?? lang('An error occurred.'));
-        }
+        $answers[(int) $card['id']] = ws_handle_action($actions[$decision], array('change_id' => (int) $card['id']));
     }
 
-    // The answer's design proposals stand beside its changes, as
-    // ws_talk_extras() draws them: the screen takes these cards for the
-    // answer's whole list.
-    $cards = array_merge(ws_talk_answer_cards($viewer, (int) $message_id), ws_talk_answer_design_cards((int) $message_id), ws_talk_answer_task_cards($viewer, (int) $message_id));
+    // The answer's design proposals, drafted posts and proposed tasks stand
+    // beside its changes, as ws_talk_extras() draws them: the screen takes
+    // these cards for the answer's whole list.
+    $cards = array_merge(ws_talk_answer_cards($viewer, (int) $message_id), ws_talk_answer_design_cards((int) $message_id), ws_talk_answer_post_cards((int) $message_id), ws_talk_answer_task_cards($viewer, (int) $message_id));
+
+    // Counted from the changes as they stand now: a success the change
+    // does not show was not written.
+    $outcome = ws_talk_bulk_outcome($decision, $answers, $cards);
 
     // A failure the change does not keep (one still waiting) is told on
     // its card.
     foreach ($cards as $index => $card) {
-        if (isset($troubles[(int) $card['id']]) && ((string) $card['status'] === 'pending')) {
-            $cards[$index]['trouble'] = $troubles[(int) $card['id']];
+        if (is_int($card['id'] ?? null) && isset($outcome['troubles'][$card['id']])) {
+            $cards[$index]['trouble'] = $outcome['troubles'][$card['id']];
         }
     }
 
-    return array('ok' => true, 'error' => '', 'cards' => $cards, 'bulk' => ws_talk_bulk($cards), 'sentence' => ws_talk_bulk_sentence($decision, $done, count($troubles)));
+    return array('ok' => true, 'error' => '', 'cards' => $cards, 'bulk' => ws_talk_bulk($cards), 'sentence' => ws_talk_bulk_sentence($decision, $outcome['done'], $outcome['failed'], count($answers)));
 }
 
 /**

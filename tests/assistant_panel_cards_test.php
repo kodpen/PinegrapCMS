@@ -283,6 +283,60 @@ function test_assistant_cards_decided_together()
 	pg_assert_contains('message_id: messageId, all: 1', file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js'));
 }
 
+/**
+ * "Apply all (2)" under an answer with two page title changes: what the
+ * press counts and says is read from the cards as they stand after, never
+ * from the action's answer alone.
+ */
+function test_assistant_cards_apply_all_pages()
+{
+	$page = function ($id, $status, $line = '') {
+		return array('id' => $id, 'kind' => 'Page', 'status' => $status, 'line' => $line, 'alone' => false,
+			'can_apply' => ($status === 'pending'), 'can_dismiss' => ($status === 'pending'));
+	};
+	$ok = array('status' => 'success', 'message' => '');
+
+	// Both written: each card shows it, and the sentence counts both.
+	$out = ws_talk_bulk_outcome('apply', array(11 => $ok, 12 => $ok), array($page(11, 'applied', 'Applied · 13:47'), $page(12, 'applied', 'Applied · 13:47')));
+	pg_assert_same(2, $out['done'], 'both page changes applied');
+	pg_assert_same(0, $out['failed']);
+	pg_assert_same(array(), $out['troubles']);
+	pg_assert_same('2 applied.', ws_talk_bulk_sentence('apply', $out['done'], $out['failed'], 2));
+
+	// The action answered success but the change still waits: nothing was
+	// written, so it is not counted as applied and its card says so.
+	$out = ws_talk_bulk_outcome('apply', array(11 => $ok, 12 => $ok), array($page(11, 'applied'), $page(12, 'pending')));
+	pg_assert_same(1, $out['done'], 'a change still waiting is not applied');
+	pg_assert_same(1, $out['failed']);
+	pg_assert_same(array(12 => 'It could not be applied.'), $out['troubles'], 'its card says why');
+	pg_assert_same('1 applied, 1 could not be applied.', ws_talk_bulk_sentence('apply', $out['done'], $out['failed'], 2));
+
+	// One refused: its sentence on its card, the other counted.
+	$refused = array('status' => 'error', 'message' => 'You may not change a record of this kind.');
+	$out = ws_talk_bulk_outcome('apply', array(11 => $ok, 12 => $refused), array($page(11, 'applied'), $page(12, 'pending')));
+	pg_assert_same(array(1, 1), array($out['done'], $out['failed']));
+	pg_assert_same(array(12 => 'You may not change a record of this kind.'), $out['troubles']);
+
+	// Stale or failed: the card's own line says why; no second sentence.
+	$out = ws_talk_bulk_outcome('apply', array(11 => $ok, 12 => $refused), array($page(11, 'stale', 'The record changed after the proposal, so it was not applied.'), $page(12, 'failed', 'The record is gone.')));
+	pg_assert_same(array(0, 2), array($out['done'], $out['failed']), 'neither is counted as applied');
+	pg_assert_same(array(), $out['troubles'], 'a decided card keeps its own line');
+	pg_assert_same('2 could not be applied.', ws_talk_bulk_sentence('apply', 0, 2, 2), 'none applied is never a success');
+
+	// Dismiss all reads the same way.
+	$out = ws_talk_bulk_outcome('dismiss', array(11 => $ok, 12 => $ok), array($page(11, 'dismissed'), $page(12, 'pending')));
+	pg_assert_same(array(1, 1), array($out['done'], $out['failed']));
+	pg_assert_same(array(12 => 'It could not be dismissed.'), $out['troubles']);
+
+	// Nothing left waiting when pressed: no "0 applied.".
+	pg_assert_same('Nothing was waiting to be applied.', ws_talk_bulk_sentence('apply', 0, 0, 0));
+	pg_assert_same('Nothing was waiting to be dismissed.', ws_talk_bulk_sentence('dismiss', 0, 0, 0));
+
+	$all = pg_test_function_source('ws_talk_decide_all');
+	pg_assert_contains('ws_talk_bulk_outcome($decision, $answers, $cards)', $all, 'counted from the cards after the press');
+	pg_assert_contains('ws_talk_answer_post_cards((int) $message_id)', $all, 'the answer\'s drafted posts stay in its list after Apply all');
+}
+
 function test_assistant_cards_decision_line_left_out()
 {
 	pg_assert_true(ws_talk_line_left_out(array('kind' => 'decision', 'parent_id' => 12)), 'a card decision\'s line is not drawn');
