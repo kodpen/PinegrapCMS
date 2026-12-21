@@ -198,3 +198,46 @@ function test_image_editor_drop_sign_room()
 
 	pg_assert_contains("this.toastEl.style.bottom = (this.stageBar.offsetHeight + 16) + 'px';", $show, 'the notice stands above the dock');
 }
+
+// A drag started inside the window whose node leaves the page before the
+// drag ends (a tile dropped on the stage redraws the panel) gets its dragend
+// on that node only, never on the window: the window still takes the next
+// file dragged in from the desktop instead of letting the browser open it
+// in place of the page.
+function test_image_editor_drop_after_inner_drag()
+{
+	$js = PG_FUNCTIONS_DIR . '/assets/js/';
+	$head = 'global.window = global; global.document = { activeElement: null, addEventListener: function () {} }; global.navigator = { platform: "Linux" };' . "\n"
+		. 'window.PgImageEditorModel = M;' . "\n";
+
+	foreach (array('', '_layers', '_artboard') as $part) {
+		$head .= 'require(' . json_encode($js . 'pg_image_editor' . $part . '.js') . ');' . "\n";
+	}
+
+	$r = image_editor_drop_node($head
+		. 'var Editor = window.PgImageEditor.parts.Editor, none = function () {};' . "\n"
+		. 'function node() { var n = { on: {}, addEventListener: function (type, fn, o) { (this.on[type] = this.on[type] || []).push({ fn: fn, once: !!(o && o.once) }); } };' . "\n"
+		. ' n.fire = function (type, e) { var list = this.on[type] || []; this.on[type] = list.filter(function (h) { return !h.once; }); list.forEach(function (h) { h.fn(e); }); }; return n; }' . "\n"
+		. 'var win = node(), tile = node(), e = Object.create(Editor.prototype), files = [];' . "\n"
+		. 'e.dialog = win; e.dropOpen = function () { return true; }; e.dropSign = none; e.dropFrameUnder = function () { return null; };' . "\n"
+		. 'e.dropPoint = function () { return null; }; e.dropFiles = function (list) { files = files.concat(list); };' . "\n"
+		. 'e.bindDrop();' . "\n"
+		. 'function ev(target, types) { return { target: target, prevented: false, preventDefault: function () { this.prevented = true; }, dataTransfer: { types: types, files: types.indexOf("Files") >= 0 ? ["a.png"] : [], dropEffect: "" } }; }' . "\n"
+		. 'var start = ev(tile, ["text/plain"]); tile.fire("dragstart", start); win.fire("dragstart", start);' . "\n"
+		. 'var inner = ev(tile, ["text/plain"]); win.fire("drop", inner);' . "\n"
+		. 'tile.fire("dragend", ev(tile, ["text/plain"]));' . "\n"
+		. 'var over = ev(win, ["Files"]); win.fire("dragenter", over); win.fire("dragover", over);' . "\n"
+		. 'var drop = ev(win, ["Files"]); win.fire("drop", drop);' . "\n"
+		. 'console.log(JSON.stringify({ over: over.prevented, effect: over.dataTransfer.dropEffect, drop: drop.prevented, files: files }));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_true($r['over'], 'the file drag after it is prevented, the browser does not open the file');
+	pg_assert_same('copy', $r['effect'], 'and taken');
+	pg_assert_true($r['drop'], 'its drop is taken');
+	pg_assert_same(array('a.png'), $r['files'], 'the file becomes a layer');
+}
