@@ -431,6 +431,11 @@
     var BYTES = 614400;
     var QUALITIES = [0.8, 0.7, 0.6, 0.5, 0.4];
     var PREFIX = "data:image/jpeg;base64,";
+    // The shared video runs a moment behind the page: how long the secret
+    // parts must have stood still before a frame is given, and how often
+    // they are looked at while sharing, milliseconds.
+    var STILL = 800;
+    var LOOK = 200;
     var sharing = null;
 
     // The size a frame is drawn at: its long side at most edge. Pure.
@@ -459,16 +464,19 @@
     }
 
     // The viewport's boxes (CSS pixels) as the frame's, a few pixels wider
-    // on each side, cut to the frame; empty ones dropped. Pure.
+    // on each side, cut to the frame; empty ones dropped. view: the part of
+    // the viewport the frame shows (x and y when zoomed in). Pure.
     function pictureCovers(boxes, view, frame) {
         var sx = frame.w / Math.max(1, view.w);
         var sy = frame.h / Math.max(1, view.h);
 
         return (boxes || []).map(function (box) {
-            var left = Math.max(0, Math.floor((box.x - 4) * sx));
-            var top = Math.max(0, Math.floor((box.y - 4) * sy));
-            var right = Math.min(frame.w, Math.ceil((box.x + box.w + 4) * sx));
-            var bottom = Math.min(frame.h, Math.ceil((box.y + box.h + 4) * sy));
+            var x = box.x - (view.x || 0);
+            var y = box.y - (view.y || 0);
+            var left = Math.max(0, Math.floor((x - 4) * sx));
+            var top = Math.max(0, Math.floor((y - 4) * sy));
+            var right = Math.min(frame.w, Math.ceil((x + box.w + 4) * sx));
+            var bottom = Math.min(frame.h, Math.ceil((y + box.h + 4) * sy));
 
             return {x: left, y: top, w: right - left, h: bottom - top};
         }).filter(function (box) {
@@ -477,26 +485,85 @@
     }
 
     // Where the parts never read as text stand on the screen now: a
-    // password or a field named or marked secret, a part marked secret.
-    function secretBoxes() {
+    // password or a field named or marked secret, a part marked secret; in
+    // a frame of this site too, from where the frame stands.
+    function secretBoxes(doc, dx, dy) {
         var boxes = [];
-        var seen = [];
 
-        Array.prototype.forEach.call(document.querySelectorAll("input, textarea, select, [contenteditable], [data-pg-secret]"), function (node) {
-            var field = /^(input|textarea|select)$/i.test(node.tagName);
+        doc = doc || document;
+        dx = dx || 0;
+        dy = dy || 0;
+        Array.prototype.forEach.call(doc.querySelectorAll("input, textarea, select, [contenteditable], [data-pg-secret], iframe"), function (node) {
+            var tag = node.tagName.toLowerCase();
 
-            if ((field && !secretField(node)) || (!field && !secretPart(node)) || (seen.indexOf(node) >= 0)) {
+            if (tag === "iframe") {
+                var inner = null;
+
+                try {
+                    inner = node.contentDocument;
+                } catch (e) {
+                    inner = null;
+                }
+                if (inner && inner.querySelectorAll && node.getClientRects().length) {
+                    var at = node.getBoundingClientRect();
+
+                    boxes = boxes.concat(secretBoxes(inner, dx + at.left + node.clientLeft, dy + at.top + node.clientTop));
+                }
+            }
+            if ((/^(input|textarea|select)$/.test(tag) || node.hasAttribute("contenteditable")) ? !secretField(node) : !node.hasAttribute("data-pg-secret")) {
                 return;
             }
-            seen.push(node);
             Array.prototype.forEach.call(node.getClientRects(), function (rect) {
                 if ((rect.width > 0) && (rect.height > 0)) {
-                    boxes.push({x: rect.left, y: rect.top, w: rect.width, h: rect.height});
+                    boxes.push({x: dx + rect.left, y: dy + rect.top, w: rect.width, h: rect.height});
                 }
             });
         });
 
         return boxes;
+    }
+
+    // What of the page the tab shows, CSS pixels: the whole viewport, or
+    // the part a pinch zoom shows.
+    function pictureView() {
+        var zoom = window.visualViewport;
+        var scale = (zoom && zoom.scale > 1) ? zoom.scale : 1;
+
+        return {
+            x: (scale > 1) ? zoom.offsetLeft : 0,
+            y: (scale > 1) ? zoom.offsetTop : 0,
+            w: window.innerWidth / scale,
+            h: window.innerHeight / scale
+        };
+    }
+
+    // Did the secret parts, or the view of them, move since the last look;
+    // the time of the last move is kept.
+    function pictureMoved() {
+        var now = JSON.stringify([secretBoxes(), pictureView()]);
+
+        if (sharing && (sharing.stood !== now)) {
+            sharing.stood = now;
+            sharing.moved = Date.now();
+        }
+    }
+
+    // Have the secret parts stood long enough for the video to show them
+    // where the covers go. Pure.
+    function pictureStill(moved, now) {
+        return (now - moved) >= STILL;
+    }
+
+    // Is a shared track this very tab: its capture handle is the one this
+    // page gave itself. A browser without handles is taken at its word. Pure.
+    function pictureOwn(track, handle) {
+        if (!handle || !track || !track.getCaptureHandle) {
+            return true;
+        }
+
+        var got = track.getCaptureHandle();
+
+        return !!got && (got.handle === handle);
     }
 
     function pictureOn() {
@@ -513,6 +580,7 @@
 
         sharing = null;
         if (was) {
+            window.clearInterval(was.timer);
             was.stream.getTracks().forEach(function (track) {
                 track.stop();
             });
@@ -521,13 +589,25 @@
     }
 
     // Asks the browser to share this tab, the pointer drawn in it. ended()
-    // runs when the person stops the sharing in the browser. A window or a
-    // screen chosen instead is let go at once.
+    // runs when the person stops the sharing in the browser. A window, a
+    // screen or another tab chosen instead is let go at once: the covers
+    // stand where this page's secret parts are.
     function pictureStart(ended) {
         if (!pictureCan()) {
             return Promise.reject(new Error("unsupported"));
         }
         pictureStop();
+
+        var handle = "";
+
+        if (navigator.mediaDevices.setCaptureHandleConfig) {
+            handle = "pg-" + Date.now() + "-" + Math.random().toString(36).slice(2);
+            try {
+                navigator.mediaDevices.setCaptureHandleConfig({handle: handle, permittedOrigins: [location.origin]});
+            } catch (e) {
+                handle = "";
+            }
+        }
 
         return navigator.mediaDevices.getDisplayMedia({
             video: {displaySurface: "browser", cursor: "always", frameRate: 5},
@@ -540,7 +620,7 @@
             var track = stream.getVideoTracks()[0];
             var settings = (track && track.getSettings) ? track.getSettings() : {};
 
-            if (!track || (settings.displaySurface && settings.displaySurface !== "browser")) {
+            if (!track || (settings.displaySurface && settings.displaySurface !== "browser") || !pictureOwn(track, handle)) {
                 stream.getTracks().forEach(function (each) {
                     each.stop();
                 });
@@ -552,7 +632,9 @@
             video.muted = true;
             video.playsInline = true;
             video.srcObject = stream;
-            sharing = {stream: stream, video: video};
+            sharing = {stream: stream, video: video, stood: "", moved: Date.now()};
+            sharing.timer = window.setInterval(pictureMoved, LOOK);
+            pictureMoved();
             track.addEventListener("ended", function () {
                 if (sharing && sharing.stream === stream) {
                     pictureStop();
@@ -570,8 +652,10 @@
     }
 
     // The frame as it stands now, as a JPEG data: URL; '' while off, on a
-    // screen marked secret, for a frame that is not this tab's shape, or
-    // one that does not fit BYTES.
+    // screen marked secret, for a frame that is not this tab's shape, one
+    // that does not fit BYTES, or while the secret parts have just moved
+    // (a scroll, a dialog shut): the video may still show them where they
+    // were.
     function pictureFrame() {
         var video = sharing ? sharing.video : null;
 
@@ -580,9 +664,11 @@
         }
 
         var frame = {w: video.videoWidth, h: video.videoHeight};
-        var view = {w: window.innerWidth, h: window.innerHeight};
+        var view = pictureView();
+        var boxes = secretBoxes();
 
-        if (!pictureShape(frame, view)) {
+        pictureMoved();
+        if (!pictureShape(frame, view) || !pictureStill(sharing.moved, Date.now())) {
             return "";
         }
 
@@ -601,7 +687,7 @@
             return "";
         }
         context.fillStyle = "#6c757d";
-        pictureCovers(secretBoxes(), view, size).forEach(function (box) {
+        pictureCovers(boxes, view, size).forEach(function (box) {
             context.fillRect(box.x, box.y, box.w, box.h);
         });
 
@@ -630,7 +716,9 @@
             frame: pictureFrame,
             fit: pictureFit,
             shape: pictureShape,
-            covers: pictureCovers
+            covers: pictureCovers,
+            still: pictureStill,
+            own: pictureOwn
         }
     };
 })();
