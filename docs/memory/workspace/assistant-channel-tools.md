@@ -13,11 +13,13 @@ description: An assistant's actions in the request's channel (PP6, #17192): pin,
 
 ## When is it allowed?
 - Only in the channel or discussion the request was asked in: never a talk, a task, a note, a flow's job or an MCP alias (`ws_ai_channel_of_request()`).
-- Only when the asking message asks in so many words: a stem of `ws_ai_channel_stems()` at the start of a word (`ws_ai_channel_asked()`). Pinegrap AI is offered only the tools whose words are there, and the rule asks again on each call.
+- Only when the asking message asks in so many words: a stem of `ws_ai_channel_stems()` at the start of a word (`ws_ai_channel_asked()`).
+- The short English stems of `ws_ai_channel_whole_words()` (pin, unpin, like, post, send, edit, fix) ask only as a whole word or with an English ending (pinned, likes, fixes): as bare stems "pin" matched "Pinegrap", "post" the Turkish "posta", "edit" "editor" (bug hunt 2026-12-21). Pinegrap AI is offered only the tools whose words are there, and the rule asks again on each call.
 - `ws_ai_channel_rule()` (pure) refuses with: not_asked, no_channel, talk, archived, thread (pin, unpin and topic in a discussion), cannot_post (the asker may not post there), cannot_manage (topic: the asker must own the channel), no_writer, not_found, not_pinnable, not_pinned (an unpin naming a message other than the pinned one), not_own (edit and delete: the assistant's own messages only), empty, command (text starting with /).
 
 ## Whose rights, whose name?
 - A pin, the summary and the topic are done as the asker, through `ws_channel_pin_message()`, `ws_channel_set_summary()` and `ws_channel_update()`.
+- The topic is set as one line: `ws_ai_channel_topic_text()` makes line breaks and runs of spaces one space and cuts at 255 characters, as Channel settings' one-line input keeps it.
 - The pin's line names both: "Pinegrap AI pinned a message to the top of the channel, asked by @person." (`$by` of `ws_channel_pin_message()`).
 - An emoji, a post, an edit and a delete are the assistant's own words: written through `ws_assistant_writer()` with the assistant's application id.
 
