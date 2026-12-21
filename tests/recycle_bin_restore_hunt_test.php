@@ -141,3 +141,15 @@ function test_recycle_purge_batch_passes_refusals()
 	pg_assert_contains('pg_recycle_purge_batch(', $purge, 'the purge uses it');
 	pg_assert_false(strpos($purge, 'LIMIT 30")') !== false, 'no fixed head of thirty');
 }
+
+// A manager's restore of a design file is refused with a sentence about
+// restoring, naming the file; it said design files "can only be deleted".
+function test_recycle_restore_design_file_refusal()
+{
+	$handler = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_recycle.php');
+	$restore = substr($handler, strpos($handler, 'function pg_explorer_handle_recycle_restore('));
+	$restore = substr($restore, 0, strpos($restore, 'function pg_explorer_name_holder('));
+
+	pg_assert_contains("'{var:1} is a design file: only a designer or an administrator can restore it.'", $restore, 'restore wording');
+	pg_assert_false(strpos($restore, 'can only be deleted by a designer') !== false, 'no delete wording');
+}

@@ -705,7 +705,7 @@ function pg_explorer_handle_recycle_restore($type, $request, $user)
                 $design = (int) db_value("SELECT design FROM files WHERE id = '" . e($item_id) . "'");
 
                 if (($design == 1) && ($user['role'] > 1)) {
-                    $errors[] = lang('Design files in this folder can only be deleted by a designer or administrator.');
+                    $errors[] = lang(array('string' => '{var:1} is a design file: only a designer or an administrator can restore it.', 'vars' => array(pg_recycle_display_name('file', $item_id))));
                     continue 2;
                 }
 
