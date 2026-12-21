@@ -364,6 +364,99 @@ function pg_data_view_widget_json_only($cfg)
 }
 
 /**
+ * Token values escaped once for the page: h(), and a caret written as
+ * &#94;, so a cell holding ^^__data_title^^ is never filled as a token.
+ * Pure.
+ *
+ * @param array $values token => raw text
+ * @return array token => escaped text
+ */
+function pg_data_view_widget_escape($values)
+{
+    $out = array();
+
+    foreach ((array) pg_sw_escape_token_values($values) as $key => $value) {
+        $out[$key] = str_replace('^', '&#94;', (string) $value);
+    }
+
+    return $out;
+}
+
+/**
+ * Designed rows (show 'rows'): the widget's layout with its main loop
+ * (_split_widget_tree()) printed once per visible row, each row's parts
+ * reading __data_col_<column id>, the rest of the layout printed once with
+ * __data_title, __data_more_rows and __data_head_<column id>; the flags
+ * has_data_rows and no_data_rows keep or drop parts. Only the open columns
+ * pg_data_view_rows() hands out have tokens: a part bound to another reads
+ * empty. A view that cannot be shown prints no layout: nothing for a
+ * visitor, the staff line for staff. On the canvas for the person
+ * designing, the line saying who sees it follows; the rows as JSON when
+ * the description asks for them.
+ *
+ * @param array      $tree      the widget's layout
+ * @param mixed      $cfg       the stored description
+ * @param int        $user_id   the account read for, 0 signed out
+ * @param bool       $staff     whether the staff line shows
+ * @param array|null $reader    pg_data_view_reader() (tests give their own)
+ * @param array|null $table     pg_data_view_table() (tests give their own)
+ * @param array      $options   as pg_data_view_html()
+ * @param int        $widget_id
+ * @return string
+ */
+function pg_data_view_widget_rows_view($tree, $cfg, $user_id, $staff, $reader, $table, $options, $widget_id)
+{
+    static $placement = 0;
+
+    $got = pg_data_view_read($cfg, $user_id, $staff, $reader, $table, $options);
+
+    if ($got['read'] === null) {
+        return $got['line'];
+    }
+
+    $read = $got['read'];
+    $widget_id = (int) $widget_id;
+    $tree = is_array($tree) ? $tree : array('type' => 'root', 'props' => array(), 'children' => array());
+    $static_tokens = pg_data_view_static_tokens($read);
+
+    _eo_apply_visibility_bindings($tree, array('has_data_rows' => (bool) $read['rows'], 'no_data_rows' => !$read['rows']));
+    _pg_inject_messages_node($tree, 'data_view');
+
+    // A page may place one view twice: its rows' ids stay apart.
+    $placed = ++$placement;
+    $again = pg_sw_widget_drawn_before($widget_id) ? $placed : 0;
+    $split = _split_widget_tree($tree);
+    $rows = '';
+
+    if ($split['loop_children'] !== null) {
+        $template = '';
+
+        foreach ($split['loop_children'] as $child) {
+            $template .= _render_tree_node($child, 0, 0);
+        }
+
+        $template = trim($template);
+
+        foreach ($read['rows'] as $i => $row) {
+            $html = pg_sw_sweep_tokens(_pg_sw_fill_tokens($template, pg_data_view_widget_escape(pg_data_view_row_tokens($read, $row) + $static_tokens)));
+            $rows .= pg_sw_uniquify_loop_row_ids($html, $widget_id, $i + 1, $again);
+        }
+    }
+
+    $static = '';
+
+    foreach ((array) ($split['static_tree']['children'] ?? array()) as $child) {
+        $static .= _render_tree_node($child, 0, 0);
+    }
+
+    $static = pg_sw_uniquify_row_ids(pg_sw_sweep_tokens(_pg_sw_fill_tokens(trim($static), pg_data_view_widget_escape($static_tokens))), $widget_id, 1000 + $placed);
+    $under = $got['designing'] ? pg_data_view_audience_line($read['level']) : '';
+    $json = (($widget_id > 0) && $read['data']['json'] && !empty($options['json'])) ? pg_data_view_json_html($read, $widget_id) : '';
+
+    return str_replace('<!--pg-loop-slot-->', $rows, $static) . $under . $json;
+}
+
+/**
  * Render a 'data_view' system widget: its layout with the Data view in the
  * part bound as section 'data_view'. Nothing in an e-mail. A view with no
  * table chosen prints nothing; staff see a line saying so.
@@ -436,6 +529,13 @@ function _render_system_widget_data_view($tree_json, $widget_id, $cfg = array(),
             // the widget's id for tools to find them.
             'json'      => (int) $widget_id,
         );
+
+        // Designed rows: the layout is the view, its main loop one row per
+        // visible row.
+        if (($description['show'] ?? '') === 'rows') {
+            return pg_data_view_widget_rows_view($tree, $description, $viewer['user_id'], $viewer['staff'], null, is_array($table) ? $table : array(), $options, $widget_id);
+        }
+
         $view = pg_data_view_html($description, $viewer['user_id'], $viewer['staff'], null, is_array($table) ? $table : array(), $options);
     }
 
