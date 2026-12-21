@@ -19,6 +19,7 @@
 - affiliate-sign-up-widget-signed-out.md: The Affiliate Sign Up Form widget for a visitor who is not signed in: sign in first and come back, the starter's signed-out part, old trees fitted per request, its settings (#14132)
 - affiliate-sign-up-widget.md: The Affiliate Sign Up Form widget (classic "affiliate sign up form" page type): handler and page row, controls by name, prefill, terms, confirmation, what is left out.
 - ai-answer-cut.md: An AI answer cut at its length: pg_ai_chat()'s cut key; what "Describe it", the Sketch tool, "Sort it for me" and a flow say instead of "could not be made"
+- assistant-add-capability.md: The Studio Assistant's add_capability (SC8b, #17420): a forum, listings, jobs, rentals, booking, events or courses added to the design, cut from its template as the site kit is
 - assistant-bind-list-apply.md: How the Studio applies the Assistant's bind_list (#15724): the list becomes a form list widget at Apply; why the operation's guide line is the sub-topic designer/bind-list
 - assistant-bind-list-checks.md: What bind_list (#15724) lets a filter and an order name, the detail page it hands a record link, and why a proposal binds a list once
 - assistant-bind-list-hunt.md: Bug hunt of the Studio Assistant's "Bind this list to …" (bind_list, find_collections, the card, Apply): what was fixed in #16992, what read clean, what was left
@@ -29,9 +30,10 @@
 - assistant-fix-found.md: The Assistant's "Fix what is found" (SA13): the Studio's findings and the site's own as one request, numbered F1…, each change naming its finding, the card's lines, a request for one screen size
 - assistant-move-to-variables.md: "Move values to variables" in the Studio's Assistant (#15764): the move_to_variables operation, which values it reads, the card's checkboxes, how the Studio writes variables and places at Apply
 - assistant-page-conversation.md: The Studio's Assistant tab shows the person's one talk with the chosen assistant: a request is its line, place lines, folded rows, one New conversation [decision: decisions-made-product-215.md, decisions-made-product-233.md]
+- assistant-page-photo.md: The Studio Assistant's pictures for a page (SC8b, #17420): find_photos and place_photo (Openverse), draw_illustration (an SVG Pinegrap AI draws), kept in the Photos folder only at Apply
 - assistant-recipes.md: The recipes (SA12, #15257): six sub-topics of the guide's designer topic, read over guide_read and by the Assistant's read_recipe; the start's link lists them
 - assistant-replace-place-hunt.md: Bug hunt of replace_text_many and place_component (2026-12-18): empty matches, pairs undoing each other, a search giving up, an escaped ~, a place inside a kept part
-- assistant-site-add.md: The Studio Assistant adds what the site lacks (SC8a): add_site_part, add_folder, add_form, add_page; checks, card, the Studio opening them at Apply as draft tabs
+- assistant-site-add.md: The Studio Assistant adds what the site lacks (SC8a, SC8b): add_site_part, add_folder, add_form, add_page, add_capability; checks, card, the Studio opening them at Apply as draft tabs
 - assistant-tab-elsewhere-links.md: The Studio's Assistant tab, under a line asked elsewhere: "Decide it in the Workspace." for a waiting card, the pieces it does not draw by kind, and "Open in Workspace"
 - assistant-tab-hunt.md: Bug hunt of the Studio's Assistant tab (2026-12-12): reader's place, every waiting request carried on, the saved assistant, page switch, Apply all; what read clean and was left
 - assistant-tab-show-earlier.md: "Show earlier" in the Studio's Assistant tab: the quiet row above the oldest line of the talk, ai_earlier reads the 20 lines before it with their cards, the row stays while more are left [decision: decisions-made-product-215.md]
@@ -296,6 +298,7 @@
 - design-template-boutique.md: Boutique template: gift cards in the shop and Google reviews (1.3.0), the theme pass and its block family (1.3.1); 1.4.0 put its pages on the family
 - design-template-brewery-calendar.md: Craft Brewery template 2.1.0 (TR23): the calendar page of tastings and events with its event page, the home page's Google reviews, its features; what a site made from it still has to add
 - design-template-brewery-pages.md: Craft Brewery template 2.0.0: home, taproom and beer page on the Brewery blocks, motion on about: the builders, each page's composition, what could not be done, the test
+- design-template-brewery-theme.md: Brewery template 2.1.1: its fonts only under organic and with no look, no pill corner on a button or badge, the beer availability badges from the palette; what keeps a fixed colour
 - design-template-brewery.md: Craft Brewery template (pinegrap-brewery): beers and taproom events as collections, tour booking requests, private tastings booked online, packs and Beer Club terms in the shop, pbw- look, tests.
 - design-template-brief.md: What a design template's brief holds and who writes it: first screen, the home in order, signature pages, type, motion, widgets, what it is unlike; the worker opens no other template [decision: here]
 - design-template-cafe-booking-map.md: Cafe template 1.3.0 (TR2): the "Book a Table Online" page with the booking widget, the Map of places over the Café Places list on the contact page, features and booking key
@@ -348,6 +351,7 @@
 - design-template-ferry.md: Ferry template (pinegrap-ferry, 2.0.0): routes with a page each, ports, timetables and fares as words, Travel Notices collection, booking requests, group enquiries, no shop, pfy- look, tests.
 - design-template-field-id-prop.md: A template gives a field's id as the node's id prop, never in _attrs (never printed); App Studio app switch and 12 map search boxes fixed (#14259), the guarding test
 - design-template-filmstudio-pages.md: Film Studio template 2.0.0: home, services and project page on the Film Studio blocks, motion elsewhere, names in their own case; builders, pages, limits, test
+- design-template-filmstudio-theme.md: Film Studio template 2.0.4: its fonts only under bold and with no look, no pill corner on a button or badge; what keeps a fixed colour
 - design-template-filmstudio.md: Film Studio template (pinegrap-filmstudio): showreel, services, projects as a collection by industry and service, studio hire, crew, project enquiries, crew calls, no shop, pfm- look, tests.
 - design-template-fit-planetarium-zoo.md: Templates Planetarium to Zoo: header menu opens at 1200 px, smaller links to 1399 px, row wraps, image sizes in props, restaurant hours, social counts; the numbers
 - design-template-fit.md: Templates App Studio to Events (#8997): header menu opens at 1200 px and wraps, image sizes in props not _attrs, grey and primary-tinted surfaces tint primary and second text
@@ -376,6 +380,7 @@
 - design-template-homeservices-booking.md: Home Services 2.1.0 (TR31): a visit booked at a free time on book_online beside the visit request, features, sample visits and hours
 - design-template-homeservices-fit.md: Home Services 2.0.0 browser fixes: the header opens out at 1200 px, the price tables' scroll boxes are positioned, dark tertiary bands mix their text colour lighter; why and the numbers
 - design-template-homeservices-pages.md: Home Services 2.0.0: home on the Home Services blocks and Arrival Windows, service areas on the Zones block, motion elsewhere; builders, data, limits, test
+- design-template-homeservices-theme.md: Home Services template 2.1.1: its fonts only under modern-sharp and with no look, no pill corner on a badge, the check icons on the palette; what keeps a fixed colour
 - design-template-homeservices.md: Home Services template (pinegrap-homeservices): services and team as collections, visit bookings and estimate requests, service areas, price guide, care plans in the shop, phs- look, tests.
 - design-template-hotel-gift-cards-map.md: Hotel template 2.1.0 (TR32): two gift card products, reviews with stars on a voucher's page, the Map of places over the Hotel Places list on the getting-here page, its features
 - design-template-hotel-pages.md: Hotel template 2.0.0: home, rooms and rates on the Hotel blocks: the builders, each page's composition, motion, what left, the test
@@ -491,7 +496,7 @@
 - design-template-travel.md: Travel Agency template (pinegrap-travel): tours and destinations as collections, reviews, booking requests and tailor-made enquiries, deposits and gift cards in the shop, ptv- look, tests.
 - design-template-veterinary-pages.md: Veterinary template 1.3.0 (veterinary-2): which blocks its home, services, pets, emergency, new clients and health plans pages place, their motion, what the theme check found, the test
 - design-template-veterinary-reviews.md: Veterinary template 1.1.0 (TR14): product reviews with stars on the product page, its features (forms, commerce), why the walk-in queue is left out
-- design-template-veterinary-theme.md: Veterinary template 1.2.0 (veterinary-1): what was fixed so its pages follow the palette and the look, what keeps Bootstrap's red and yellow and why, the test
+- design-template-veterinary-theme.md: Veterinary template 1.2.0 and 1.3.1: what was fixed so its pages follow the palette and the look (fonts only under playful, no pill corner), what keeps Bootstrap's red and yellow and why, the test
 - design-template-veterinary.md: Veterinary template (pinegrap-veterinary): services, pets, emergencies, vets as a collection, online booking, appointment and health plan requests, plans in the shop, pvt- look, tests.
 - design-template-wedding-pages.md: Wedding template 2.0.0: home, timeline, packages and venue on the Wedding blocks: the builders, each page's composition, motion, what left, the test
 - design-template-wedding-reviews.md: Wedding template 2.1.0 (TR45): reviews with stars under every deposit and gift card, the footer's shop link with the shop on, its features
