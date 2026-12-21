@@ -64,3 +64,28 @@ function test_sales_map_collect_uses_top_cities()
 
 	pg_assert_contains("pg_sales_map_top_cities(\$regions[\$region_key]['cities'], 3)", $source);
 }
+
+// The site's country as its countries row writes it: one shop's single row
+// carried the code "TÜRKİYE". Home is still Türkiye, its visits are not
+// abroad and its provinces are drawn, not the world map at "abroad 100%".
+function test_dashboard_v2_visitmap_own_country_as_the_row_writes_it()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/layout.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/run.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards/visitmap.php');
+
+	$countries = array('totals' => array('visits' => 100), 'rows' => array(
+		array('value' => 'TR', 'visits' => 80), array('value' => 'DE', 'visits' => 20)));
+	$cities = array('totals' => array('visits' => 100), 'rows' => array(
+		array('value' => 'Istanbul', 'visits' => 50), array('value' => 'Gebze', 'visits' => 30)));
+
+	foreach (array('TÜRKİYE', 'Türkiye', 'tr', ' TR ') as $own) {
+		$data = pg_dashboard_v2_visitmap_data($countries, $cities, 'Today', '/m/', '', $own);
+
+		pg_assert_same('Today · 100 visits · abroad 20%', $data['sub'], $own);
+		pg_assert_same('region', $data['map'], $own);
+	}
+
+	pg_assert_same('XK', pg_dashboard_v2_visitmap_own('xk'), 'a code the maps know stays');
+	pg_assert_same('', pg_dashboard_v2_visitmap_own(''), 'no country');
+}
