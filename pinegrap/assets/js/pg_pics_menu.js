@@ -381,7 +381,10 @@
                     close(true);
                     return;
                 }
-                close(false);
+                // The menu sits at the end of <body>: with the focus left on
+                // a removed entry Tab would leave the page. Back on the dots
+                // first, Tab and Shift+Tab move on from the tile.
+                close(true);
                 return;
             case 'ArrowDown':
             case 'ArrowRight':
