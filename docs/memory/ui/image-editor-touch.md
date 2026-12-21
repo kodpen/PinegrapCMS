@@ -9,7 +9,8 @@ module: image_editor
 
 ## How big is a touch target on a phone?
 - A handle drawn as `.pgie-sh` (crop, box handles, warp mesh points, deformation pins) or `.pgie-h` gets a 44 px `::after` target under `(pointer: coarse)`, its drawn size kept.
-- A point or edge found by distance takes `M.touchReach(e.pointerType, px)`: 22 px (half of 44) for a finger, the tool's own reach for a mouse or a pen. Used by the polygon's first corner (Select area, 10 px with a mouse), a pin added on the shape's edge (Free deformation, 6 px) and a scissors click on an outline (8 px); a finger's scissors tap may wander 10 px before it counts as a cutting line (4 px with a mouse) (E29).
+- A point or edge found by distance takes `M.touchReach(e.pointerType, px)`: 22 px (half of 44) for a finger, the tool's own reach for a mouse or a pen. Used by the polygon's first corner (Select area, 10 px with a mouse), a pin added on the shape's edge (Free deformation, 6 px) a scissors click on an outline (8 px); a finger's scissors tap may wander 10 px before it counts as a cutting line (4 px with a mouse) (E29).
+- The pen takes it too: its first point closing a path (10 px with a mouse), the path pressed under Edit points (4 px), a double tap adding a point (8 px) or starting the editing (4 px) (#17426).
 
 ## How far does a finger keep a selected layer?
 - 22 px outside its box (`touchReach()`), in Select, Text and Animate: `M.hitLayer()`'s `picked` option (`pickedReach()`, also in the picture's press), so a small text moves by a drag anywhere on it. A mouse keeps the 4 px slack; a layer above still takes the press where it lies (#10500).
