@@ -107,7 +107,7 @@ PHP;
 		. '$GLOBALS[\'changed\'] = ' . var_export((bool) $changed, true) . ";\n"
 		. '$GLOBALS[\'deleted\'] = ' . var_export((bool) $deleted, true) . ";\n";
 
-	$result = workspace_voice_hunt_test_run(array('ws_voice_run', 'ws_voice_sound_rule'), $setup,
+	$result = workspace_voice_hunt_test_run(array('ws_voice_run', 'ws_voice_sound_rule', 'ws_voice_length_over_cap', 'ws_voice_length_seconds', 'ws_voice_length_mp3', 'ws_voice_length_wav', 'ws_voice_length_ogg', 'ws_voice_length_webm', 'ws_voice_ebml_number', 'ws_voice_length_mp4', 'ws_voice_mp4_box'), $setup,
 		'$status = ws_voice_run(array("id" => 1, "message_id" => 11, "file_id" => 7, "attempts" => 0, "duration_ms" => 0));'
 		. ' echo json_encode(array("status" => $status, "calls" => $GLOBALS["calls"]));');
 

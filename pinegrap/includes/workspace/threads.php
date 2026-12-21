@@ -1890,6 +1890,12 @@ function ws_threads_purge($limit = WS_THREAD_PURGE_BATCH)
             ws_link_preview_channel_purged($thread_id);
         }
 
+        // The transcripts of its recordings (voice.php); a queued one would
+        // otherwise wait for the watchdog.
+        if (function_exists('ws_voice_channel_purge')) {
+            ws_voice_channel_purge($thread_id);
+        }
+
         db("DELETE FROM ws_messages WHERE channel_id = '" . $thread_id . "'");
         db("DELETE FROM ws_channel_members WHERE channel_id = '" . $thread_id . "'");
         db("DELETE FROM ws_threads WHERE channel_id = '" . $thread_id . "'");
