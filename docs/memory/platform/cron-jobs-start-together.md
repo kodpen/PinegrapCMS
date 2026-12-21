@@ -19,4 +19,4 @@ description: Many sites on one hosting account: their cron jobs start on the sam
 - For the product (SW3): a run started by cron from the command line waits 0 to 40 seconds fixed for the install's path before it loads the application, so sites sharing an account no longer start together; `--now` skips it. How: `cron-start-wait.md`.
 - A host that calls the job by URL (wget, a URL cron) gets no wait: there the cron lines' minutes are the fix.
 
-Related: docs/memory/platform/database-answers-slowly.md, docs/memory/plans/settings-pane-wait.md, docs/memory/platform/scheduled-job-resume.md, docs/memory/ui/settings-maintenance-cron.md
+Related: docs/memory/platform/database-answers-slowly.md, docs/memory/ui/settings-pane-later-parts.md, docs/memory/platform/scheduled-job-resume.md, docs/memory/ui/settings-maintenance-cron.md

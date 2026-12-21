@@ -21,7 +21,7 @@ description: Every screen of a site takes many seconds while PHP, CPU and disk a
 - Fewer cron starts at once (`cron-jobs-start-together.md`) and fewer queries a screen help. They do not cure it.
 
 ## What follows for the product?
-- On such a host a screen's query count is its cost. The steps that cut it (`plans/settings-pane-wait.md` SW2, the finished slow-screen steps of `platform/problem-report-first-reading.md`) weigh more than their sandbox milliseconds say: with the database on the same machine a query is 0.1 ms and 500 of them hide.
+- On such a host a screen's query count is its cost. The steps that cut it (`ui/settings-pane-later-parts.md`, the finished slow-screen steps of `platform/problem-report-first-reading.md`) weigh more than their sandbox milliseconds say: with the database on the same machine a query is 0.1 ms and 500 of them hide.
 - A figure for a slow screen is given as queries and CPU beside the time, never the time alone.
 - The site says it itself, and the Performance Log opens there: `plans/database-answer-time.md`.
 

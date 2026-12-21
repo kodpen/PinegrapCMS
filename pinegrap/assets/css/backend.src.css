@@ -13727,6 +13727,36 @@ html.pg-is-leaving * { cursor: progress !important; }
   justify-content: flex-end;
   padding-block: 0;
 }
+/* A part of a settings pane read when its drawer or row first opens
+   (includes/settings/later.php): skeleton lines in its place, as the bell's
+   list draws them while it loads. */
+.pg-set-later {
+  display: grid;
+  gap: 8px;
+  padding-block: 4px;
+}
+.pg-set-later-bar {
+  display: block;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--pg-bg-2);
+}
+.pg-set-later-bar:nth-child(2) {
+  width: 62%;
+}
+.pg-set-later-bar:nth-child(3) {
+  width: 88%;
+}
+.pg-set-later-bar:nth-child(4) {
+  width: 46%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pg-set-later-bar {
+    background: linear-gradient(90deg, var(--pg-bg-2) 25%, var(--pg-bg-1) 50%, var(--pg-bg-2) 75%);
+    background-size: 200% 100%;
+    animation: ws-skeleton-shine 1.4s ease-in-out infinite;
+  }
+}
 /* Mailboxes' rules and blocked senders: the row's head names the part, so
    their own heading and top margin go inside a row. */
 .pg-set-fold-body > .ws-mail-rules,

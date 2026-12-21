@@ -23,7 +23,7 @@ description: The first problem reports read as a whole (beta sites, 2026-12-13 t
 - Slow screens: dashboard `ui/dashboard-first-paint-cost.md` (#17254), Site API `api/site-api-request-cost.md` (#17239), submitted form `designer/record-page-lookup-cost.md` (#17241), Translations `ui/translations-screen-speed.md` (#17238).
 - Second round: `page_view.php` `visitors/page-view-beacon-session-wait.md` (#17289), Settings `ui/settings-pane-cost.md` (#17298), Workspace `workspace/workspace-screen-load-cost.md` (#17295), share card `share-card-draw-cost.md` (#17302), design editor `designer/editor-open-server-cost.md` (#17300).
 - Integrity and scans on a beta build: `integrity-beta-build-update.md` (#17242). Requests during an update: `update-replace-window.md` (#17237, closed by #17277).
-- What is still slow on Settings with an agent or a server in a pane: the plan `settings-pane-wait`.
+- What was slow on Settings with an agent or a server in a pane, and what is left: `ui/settings-pane-later-parts.md`.
 
 ## How is a fix seen?
 - In the next reports: a signature is gone on the builds after its fix. The architect reads the next hand-over against this file and opens steps for what is still there.

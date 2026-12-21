@@ -11720,6 +11720,7 @@
     "This parcel is packed and checked.": "Bu koli paketlendi ve denetlendi.",
     "This parcel was closed with units missing.": "Bu koli eksik adetlerle kapatıldı.",
     "This part cannot be deleted on its own: the widget draws in it. Delete the whole widget \"{var}\" from this page?": "Bu parça tek başına silinemez: bileşen onun içine çizer. \"{var}\" bileşeninin tamamı bu sayfadan silinsin mi?",
+    "This part could not be loaded.": "Bu bölüm yüklenemedi.",
     "This part of the SVG is kept as it was written. It can be moved, but not edited here.": "SVG'nin bu kısmı yazıldığı gibi korunur. Taşınabilir ama burada düzenlenemez.",
     "This part of the editor could not be loaded. Check the connection and try again.": "Editörün bu bölümü yüklenemedi. Bağlantıyı denetleyip yeniden deneyin.",
     "This part of the table holds a picture, a field, a comment, a note or a content control, so it is not deleted here.": "Tablonun bu bölümünde bir resim, alan, yorum, not ya da içerik denetimi var; bu yüzden burada silinmez.",

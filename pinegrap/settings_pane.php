@@ -31,6 +31,7 @@ include_once(PG_FUNCTIONS_DIR . '/includes/settings/registry.php');
 include_once(PG_FUNCTIONS_DIR . '/includes/settings/drawer.php');
 include_once(PG_FUNCTIONS_DIR . '/includes/settings/fragment.php');
 include_once(PG_FUNCTIONS_DIR . '/includes/settings/search.php');
+include_once(PG_FUNCTIONS_DIR . '/includes/settings/later.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/session_release.php');
 
 // The door: a manager (role <= 2), or a holder of the Workspace settings
@@ -175,6 +176,25 @@ if (!pg_settings_may_open($pane, $user, $reader)) {
     pg_settings_pane_respond(array('status' => 'error', 'message' => lang('Access denied') . '.'), 403);
 }
 
+
+// A part of the pane drawn when its drawer or row is first opened
+// (includes/settings/later.php): behind the pane's gate, a read only.
+if (!$_POST && isset($_GET['part'])) {
+
+    pg_settings_pane_let_go(false);
+
+    try {
+        $part = pg_settings_pane_part($pane, $_GET['part'], $user, !isset($_GET['page']));
+    } catch (Throwable $error) {
+        pg_settings_pane_respond(array('status' => 'error', 'message' => pg_settings_pane_complaint($error)), 500);
+    }
+
+    if ($part === null) {
+        pg_settings_pane_respond(array('status' => 'error', 'message' => lang('Page not found.')), 404);
+    }
+
+    pg_settings_pane_respond(array('status' => 'success', 'html' => $part));
+}
 
 if (!$_POST) {
 
