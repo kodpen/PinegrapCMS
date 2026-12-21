@@ -311,6 +311,7 @@ var renamed = sec(3, 'form', {widget: 'form', heading: 'Write to us', buttons: 1
 var other = sec(3, 'text', {heading: 'Write to us'});
 out = {
 	meta: [placed[3].widget || '', loose[3].widget || ''],
+	kinds: [placed[3].kind, loose[3].kind],
 	renamed: P.plan([renamed], placed, {3: P.nodeFp(ref)}).stay,
 	kind: P.plan([other], placed, {3: P.nodeFp(ref)}).rebuild,
 	spare: P.plan([renamed], loose, {3: P.nodeFp(spare)}).rebuild
@@ -323,6 +324,7 @@ JS
 	}
 
 	pg_assert_same(array('form', ''), $out['meta'], 'the draft keeps which sections are placed widgets');
+	pg_assert_same(array('form', 'form'), $out['kinds'], 'the draft keeps each section\'s kind, sent with its texts');
 	pg_assert_same(array('3'), $out['renamed'], 'a placed form whose box changed heading and buttons stays');
 	pg_assert_same(array('3'), $out['kind'], 'a placed form whose box is now another kind is built again');
 	pg_assert_same(array('3'), $out['spare'], 'a spare block is built again when its box changed');

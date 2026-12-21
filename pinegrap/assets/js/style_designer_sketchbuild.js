@@ -625,12 +625,13 @@ StyleDesigner.definePart('sketchbuild', function (K) {
     }
 
     // What the draft's root keeps: the sketch page and what each section
-    // was built from; a section placed as a system widget says which.
+    // was built from and its kind ("Write the texts" sends it); a section
+    // placed as a system widget says which.
     function meta(uid, page, r, made) {
         var secs = {};
         r.sections.forEach(function (s, i) {
             if (!made[i]) return;
-            var sec = { sig: secSig(s), fp: nodeFp(made[i]) };
+            var sec = { sig: secSig(s), fp: nodeFp(made[i]), kind: String(s.kind || '') };
             if (s.widget && made[i].type === 'shared_ref') sec.widget = s.widget;
             secs[String(s.id)] = sec;
         });
