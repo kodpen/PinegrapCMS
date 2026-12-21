@@ -97,7 +97,7 @@ function ws_ai_parity()
             'label'  => 'Tasks and boards',
             'area'   => 'workspace',
             'routes' => array('workspace.tasks.*', 'workspace.channels.task_fields.*', 'workspace.channels.columns.*', 'workspace.channels.board.get', 'workspace.board_imports.*'),
-            'tools'  => array('read_task', 'propose_task', 'add_task_note', 'list_waiting'),
+            'tools'  => array('read_task', 'propose_task', 'add_task_note', 'list_waiting', 'propose_change'),
             'step'   => 'PP5',
         ),
         'changes' => array(
@@ -111,7 +111,7 @@ function ws_ai_parity()
             'label'  => 'Notes and note groups',
             'area'   => 'workspace',
             'routes' => array('workspace.notes.*', 'workspace.note_groups.*', 'workspace.channels.notes.*'),
-            'tools'  => array('search_records', 'read_record'),
+            'tools'  => array('search_records', 'read_record', 'propose_change'),
             'step'   => 'PP5',
         ),
         'tables' => array(
