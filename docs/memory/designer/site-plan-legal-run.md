@@ -6,7 +6,7 @@ module: site_legal
 
 ## What does the run do with the answers?
 - `_sdSiteRunKit()` sends `pg_site_plan.legal` with `designer/site_kit`; `pg_site_kit_prepare()` keeps the rows that ask something (`pg_site_legal_plan()`: a missing row with make, page or later; "It is at…" needs its page) and adds them to the kit (`pg_site_legal_kit()`).
-- "Make it in this design": `pg_site_legal_page()` among the kit's pages, named and titled as the plan's row, opened as draft tabs with the kit through the template opening path. No model writes it.
+- "Make it in this design": `pg_site_legal_page()` among the kit's pages, named and titled as the plan's row, its content put in a root's `<main>` as a template page's (the builder's bare list opened as an empty page), opened as draft tabs with the kit through the template opening path. No model writes it.
 - "Switch it on" (the documents row): the marker part `legal_documents` in the answer's `kit_parts`; Publish (`designer/template_setup` with `kit`) lists and switches on Settings › Legal Documents (`pg_site_legal_documents_setup()`). `pg_site_kit()` drops the marker.
 - "Later": the answer's `legal_later` names; the run's last line says "Legal pages left for later: …" (`site-run-check.md`).
 

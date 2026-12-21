@@ -276,6 +276,8 @@ function test_site_legal_kit()
 
 	pg_assert_same(array('login', 'legal_kvkk', 'legal_returns'), array_column($out['pages'], 'key'), 'the made pages after the kit\'s');
 	pg_assert_same(array('aydinlatma', 'Aydınlatma', 'public'), array($out['pages'][1]['name'], $out['pages'][1]['title'], $out['pages'][1]['folder']), 'named and titled as the plan said, in the public folder');
+	$tree = $out['pages'][1]['tree'];
+	pg_assert_same(array('root', 'main', 'h1'), array($tree['type'], $tree['children'][0]['props']['tag'], $tree['children'][0]['children'][0]['children'][0]['children'][0]['props']['tag']), 'a template page: one root, the content in <main>, its H1 first');
 	pg_assert_same(pg_site_legal_page('returns', array())['name'], $out['pages'][2]['name'], 'no name given: the builder\'s');
 	pg_assert_same(array('account', 'shop', 'legal_documents'), $out['kit_parts'], '"Switch it on" goes to Publish as a marker part');
 	pg_assert_same(array(pg_site_legal_names()['cookies']), $out['legal_later'], 'a later row is named');

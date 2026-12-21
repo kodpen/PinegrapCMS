@@ -390,7 +390,7 @@ function pg_site_legal_plan($legal)
 /**
  * The run's kit with the plan's legal answers: a legal page for each
  * "Make it in this design" row (pg_site_legal_page(), named and titled as
- * the plan's row says) among the kit's pages, the marker part
+ * the plan's row says, its content in a root's <main>) among the kit's pages, the marker part
  * 'legal_documents' in `kit_parts` for "Switch it on" (switched on at
  * Publish, pg_site_legal_documents_setup()), and the names of the rows
  * left for later (`legal_later`) for the run's last line. Pure but for
@@ -425,6 +425,13 @@ function pg_site_legal_kit($kit, $rows, $seller = null)
             if ($row['name'] !== '') {
                 $page['title'] = $row['name'];
             }
+
+            // A template page is one root node with its content in <main>,
+            // as the kit's own pages are (pg_feature_pages_framed_tree()):
+            // the run frames it in its header and footer.
+            $page['tree'] = array('type' => 'root', 'props' => array('cssClass' => ''), 'children' => array(
+                array('type' => 'semantic', 'props' => array('tag' => 'main', 'cssClass' => '', 'customName' => lang('Main Content')), 'children' => $page['tree']),
+            ));
 
             $kit['pages'][] = $page;
         }

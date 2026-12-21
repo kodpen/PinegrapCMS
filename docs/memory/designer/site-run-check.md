@@ -13,7 +13,7 @@ module: output
 - Renamed pages: a plan page whose draft tab took another name than the plan's address; links and buttons on the plan pages and in the run's header and footer to the old address take the new one (`renames()`, `relink()`).
 
 ## How are the pages checked?
-- Every made page, the plan's tabs and the kit's (`keys` the kit's answer adds), goes through the Publish sheet's check, one page after another: the part `publishcheck` (`check()`, `state()`), host `review` = `_sdSiteRunReview()` in `style_designer.src.js`. Drafts are not saved, so the server's render (search engines, weight) is not asked; the links' map read is.
+- Every made page, the plan's tabs and the kit's (`keys` the kit's answer adds; its e-mail pages left out, their links are filled when the mail is sent), goes through the Publish sheet's check, one page after another: the part `publishcheck` (`check()`, `state()`), host `review` = `_sdSiteRunReview()` in `style_designer.src.js`. Drafts are not saved, so the server's render (search engines, weight) is not asked; the links' map read is.
 - A missing H1 is fixed as the sheet's "Fix" does (the first heading made the H1, one undo step of the page).
 - What is left is counted by `left()`: `link_broken` and `link_empty` (links that lead nowhere), `form_no_action`, `h1_missing` not fixed.
 

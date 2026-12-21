@@ -99822,7 +99822,10 @@ const StyleDesigner = (function () {
             if (field && res.pages.length && field.parentNode) field.parentNode.removeChild(field);
             // The kit's tabs, for the run's check before "Site is ready",
             // and the legal pages the plan left for later.
-            var keys = _pages.map(function (t) { return String(t.key); }).filter(function (k) { return before.indexOf(k) === -1; });
+            // The e-mail pages are left out: their links are filled in when
+            // the mail is sent.
+            var mailTabs = res.pages.filter(function (sp) { return sp && mail.indexOf(sp.key) !== -1; }).map(function (sp) { return String(sp.tab_key || ''); });
+            var keys = _pages.map(function (t) { return String(t.key); }).filter(function (k) { return before.indexOf(k) === -1 && mailTabs.indexOf(k) === -1; });
             return { ok: true, count: res.pages.length, keys: keys, later: Array.isArray(res.legal_later) ? res.legal_later.map(String) : [] };
         }, function () {
             return { ok: false, message: _sdT('Network error.') };
