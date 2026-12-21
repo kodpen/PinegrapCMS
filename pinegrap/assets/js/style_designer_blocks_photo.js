@@ -60,6 +60,11 @@ StyleDesigner.registerBlockFamily(function (kit) {
         return node;
     };
 
+    // The small line above a title is in the body's second colour: the
+    // theme's own is under 4.5:1 on a dark page or a grey band in a design
+    // without a palette. A button on a grey band is a filled one for the same
+    // reason.
+
     // ── Filmstrip hero ──────────────────────────────────────────────────
     // A frame of the strip: its picture, its number and the kind of work.
     // w-100 repeats the rule's width: the canvas widens a picture's wrapper
@@ -77,7 +82,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
     };
     var buildHero = function () {
         var text = kit.div('text-center col-lg-8 mx-auto mb-5', _sdT('Hero Text'), [
-            kit.p(_sdT('Photography studio'), 'small text-uppercase fw-semibold text-primary mb-3'),
+            kit.p(_sdT('Photography studio'), 'small text-uppercase fw-semibold text-body-secondary mb-3'),
             kit.h('h1', _sdT('Photos that feel like you'), 'display-3 mb-3'),
             kit.p(_sdT('Weddings, portraits, families and brands, photographed in natural light and delivered in a private gallery.'), 'lead text-body-secondary mb-4'),
             kit.div('d-flex flex-wrap justify-content-center gap-2', _sdT('Buttons'), [
@@ -134,7 +139,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
             kit.row(_sdT('Proofing Row'), [
                 kit.col(_sdT('Proofing Text'), [
                     fx(kit.div('', _sdT('Proofing Body'), [
-                        kit.p(_sdT('After the shoot'), 'small text-uppercase fw-semibold text-primary mb-2'),
+                        kit.p(_sdT('After the shoot'), 'small text-uppercase fw-semibold text-body-secondary mb-2'),
                         kit.h('h2', _sdT('Choosing your favourites'), 'display-6 mb-3'),
                         kit.p(_sdT('Within two weeks your proofs wait in a private gallery that only you can open after signing in. Each photo carries a frame number.'), 'text-body-secondary mb-4'),
                         kit.tag('ol', 'list-unstyled mb-4', _sdT('Steps'), [
@@ -143,7 +148,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                             how(3, _sdT('Send your selection'), _sdT('We edit your favourites by hand and tell you when they are ready.'))
                         ]),
                         kit.p(_sdT('Your selection: {var}', '04, 07, 11'), 'small fw-semibold font-monospace mb-3'),
-                        kit.link(_sdT('Open the Client Area'), '#', 'btn btn-outline-primary px-4', _sdT('Client Area Link'))
+                        kit.link(_sdT('Open the Client Area'), '#', 'btn btn-primary px-4', _sdT('Client Area Link'))
                     ]), { effect: 'slide-up', trigger: 'view', duration: 700 })
                 ], '5'),
                 kit.col(_sdT('Contact Sheet'), [
@@ -173,7 +178,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                 ], '7'),
                 kit.col(_sdT('Shot Text'), [
                     fx(kit.div('', _sdT('Shot Body'), [
-                        kit.p(_sdT('Behind the shot'), 'small text-uppercase fw-semibold text-primary mb-2'),
+                        kit.p(_sdT('Behind the shot'), 'small text-uppercase fw-semibold text-body-secondary mb-2'),
                         kit.h('h2', _sdT('One window, one minute of light'), 'display-6 mb-3'),
                         kit.p(_sdT('Late in the afternoon the sun reaches the north window at an angle for a few minutes. We waited for it, asked her to turn slowly, and took this on the third turn.'), 'text-body-secondary mb-4'),
                         kit.h('h3', _sdT('Camera settings'), 'h6 text-uppercase fw-semibold mb-2'),

@@ -55,6 +55,11 @@ StyleDesigner.registerBlockFamily(function (kit) {
         return node;
     };
 
+    // The small line above a title is in the body's second colour: the
+    // theme's own is under 4.5:1 on a dark page or a grey band in a design
+    // without a palette. A button on a grey band is a filled one for the same
+    // reason.
+
     // The ornament between two hairlines.
     var ornament = function (cls) {
         return kit.div('pg-wedding-rule ' + (cls || ''), _sdT('Divider'), [kit.icon('bi-suit-heart')], [{ name: 'aria-hidden', value: 'true' }]);
@@ -74,7 +79,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
             kit.img('wedding-hero', 1600, 690, _sdT('Long tables laid for a wedding dinner under olive trees'), 'object-fit-cover')
         ]);
         var card = kit.div('pg-wedding-invite position-relative col-lg-8 col-xl-7 mx-auto p-4 p-md-5 rounded-4 border bg-body shadow text-center', _sdT('Invitation Card'), [
-            kit.p(_sdT('Planning and a venue by the sea'), 'small text-uppercase fw-semibold text-primary mb-3'),
+            kit.p(_sdT('Planning and a venue by the sea'), 'small text-uppercase fw-semibold text-body-secondary mb-3'),
             kit.h('h1', _sdT('Your day, beautifully planned'), 'display-4 mb-3'),
             ornament('col-8 col-md-6 mx-auto mb-3'),
             kit.p(_sdT('Wedding planning and a garden venue by the sea, for one wedding a day.'), 'lead text-body-secondary mb-4'),
@@ -127,7 +132,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                 ], '6'),
                 kit.col(_sdT('Story Text'), [
                     fx(kit.div('', _sdT('Story Body'), [
-                        kit.p(_sdT('Real wedding'), 'small text-uppercase fw-semibold text-primary mb-2'),
+                        kit.p(_sdT('Real wedding'), 'small text-uppercase fw-semibold text-body-secondary mb-2'),
                         kit.h('h2', _sdT('Selin and Emre'), 'display-6 mb-3'),
                         kit.tag('ul', 'list-unstyled d-flex flex-wrap gap-3 mb-3', _sdT('Wedding Facts'), [
                             fact('bi-tree', _sdT('The Olive Garden'), _sdT('Venue Space')),
@@ -160,7 +165,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                     kit.div('d-inline-flex align-items-center justify-content-center flex-shrink-0 rounded-circle bg-primary-subtle text-primary-emphasis p-2 lh-1', _sdT('Icon Box'), [
                         kit.icon(icon, 'fs-5')
                     ]),
-                    kit.h('span', when, 'small text-uppercase fw-semibold text-primary')
+                    kit.h('span', when, 'small text-uppercase fw-semibold text-body-secondary')
                 ]),
                 kit.h('h3', title, 'h5 mb-3'),
                 kit.tag('ul', 'list-unstyled small mb-0', _sdT('Tasks'), tasks.map(function (t, i) {
@@ -175,7 +180,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
     var buildChecklist = function () {
         return kit.section('py-5 bg-body-tertiary', _sdT('Wedding (Planning Checklist)'), [
             kit.div('text-center col-lg-8 mx-auto mb-5', _sdT('Section Header'), [
-                kit.p(_sdT('Planning Timeline'), 'small text-uppercase fw-semibold text-primary mb-2'),
+                kit.p(_sdT('Planning Timeline'), 'small text-uppercase fw-semibold text-body-secondary mb-2'),
                 kit.h('h2', _sdT('From the first idea to the last dance'), 'display-6 mb-3'),
                 ornament('col-6 col-md-4 mx-auto mb-3'),
                 kit.p(_sdT('What to do and when, from the first idea to the last week.'), 'lead text-body-secondary mb-0')
@@ -196,7 +201,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
             ]), { effect: 'slide-up', trigger: 'view', stagger: 100 }),
             kit.div('d-flex flex-column flex-sm-row align-items-sm-center justify-content-center gap-3 text-center', _sdT('Checklist Foot'), [
                 kit.p(_sdT('With full or partial planning, your planner keeps this list with you and reminds you of each step in time.'), 'small text-body-secondary mb-0'),
-                kit.link(_sdT('See the planning services'), '#', 'btn btn-outline-primary px-4 text-nowrap', _sdT('Services Link'))
+                kit.link(_sdT('See the planning services'), '#', 'btn btn-primary px-4 text-nowrap', _sdT('Services Link'))
             ])
         ]);
     };

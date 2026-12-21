@@ -133,3 +133,16 @@ function test_designer_blocks_drawn_pictures_fill_their_place_on_the_canvas()
 	pg_assert_same(1, preg_match('/kit\.img\(seed,.*\'w-100 rounded-1\'\)/', $photo), 'a picture fills its frame');
 	pg_assert_same(1, preg_match('/\'pg-photo-picked w-100 rounded-1\' : \'w-100 rounded-1\'/', $photo), 'a proof fills its place');
 }
+
+// Without a palette the theme's colour is 3.4:1 as small text on a dark page
+// and 4.3:1 on a grey band.
+function test_designer_blocks_drawn_small_lines_are_readable_without_a_palette()
+{
+	foreach (array('restaurant', 'wedding', 'photo') as $family) {
+		$js = designer_blocks_drawn_test_file($family);
+		pg_assert_same(0, preg_match('/\'small [^\']*\btext-primary\b(?!-)/', $js), $family . ' writes no small text in the bare theme colour');
+	}
+	foreach (array('wedding' => 'See the planning services', 'photo' => 'Open the Client Area') as $family => $label) {
+		pg_assert_true(strpos(designer_blocks_drawn_test_file($family), '_sdT(\'' . $label . '\'), \'#\', \'btn btn-primary ') !== false, $label . ' is a filled button on its grey band');
+	}
+}
