@@ -50,9 +50,9 @@ $sel_missing = lang('This selection could not be found, or it is not yours to se
 // A card of the client area: an icon, a title, a line and its link.
 $sel_card = function ($icon_name, $title, $text, $link_text, $href) use ($el, $heading, $para, $link, $col, $icon_tile) {
     return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm rounded-4 pph-lift', lang('Client Card'), array(
+        $el('article', 'card h-100 shadow-sm rounded-4 pph-lift', lang('Client Card'), array(
             $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array(
-                $icon_tile($icon_name, 'mb-3'),
+                $icon_tile($icon_name, 'align-self-start mb-3'),
                 $heading('h2', $title, 'pph-display h5 mb-2'),
                 $para($text, 'small text-body-secondary mb-3'),
                 $link($link_text, $href, 'stretched-link fw-semibold link-primary text-decoration-none small mt-auto'),
@@ -177,7 +177,7 @@ $client_pages[] = array(
             $container(array(
                 $row(array(
                     $col(array(
-                        $el('div', 'card border-0 shadow-sm rounded-4', lang('Form Card'), array(
+                        $el('div', 'card shadow-sm rounded-4', lang('Form Card'), array(
                             $el('div', 'card-body p-4 p-lg-5', lang('Card Body'), array($widget('selection_form'))),
                         )),
                     ), '', '8'),
@@ -466,7 +466,7 @@ $client_widgets = array(
                                 ), array('href' => '{{page:my_selections}}')),
                                 $edit_button(lang('Change Status')),
                             )),
-                            $el('div', 'card border-0 shadow-sm rounded-4 mb-4', lang('Selection Card'), array(
+                            $el('div', 'card shadow-sm rounded-4 mb-4', lang('Selection Card'), array(
                                 $el('div', 'card-body p-4', lang('Card Body'), array(
                                     $el('div', 'd-flex flex-wrap align-items-start justify-content-between gap-2 mb-3', lang('Title'), array(
                                         $el('div', '', lang('Words'), array(

@@ -644,7 +644,7 @@ $booking_band = function () use ($el, $heading, $para, $link, $container, $row, 
 $gallery_card = function ($sample_key = 'lakeside') use ($el, $para, $span, $link, $image, $col, $icon, $bind, $galleries, $categories, $photo, $attr) {
     $g = $galleries[$sample_key];
     return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm rounded-4 overflow-hidden pph-lift', lang('Gallery Card'), array(
+        $el('article', 'card h-100 shadow-sm rounded-4 overflow-hidden pph-lift', lang('Gallery Card'), array(
             $el('span', 'pg-field-value d-block ratio ratio-4x3 bg-body-tertiary', lang('Picture Frame'), array(
                 $image($photo('cover-' . $sample_key, 800, 600), $g['title'], 'w-100 h-100 object-fit-cover',
                     array('_bindings' => array('src' => 'cover', 'alt' => 'title'), '_attrs' => array($attr('loading', 'lazy')))),
@@ -674,7 +674,7 @@ $package_card = function ($key) use ($el, $heading, $para, $link, $span, $col, $
     $top = array($icon($p['icon'], 'fs-3 text-primary'));
     if ($p['popular']) $top[] = $span(lang('Most booked'), 'badge text-bg-primary', lang('Badge'));
     return $col(array(
-        $el('article', 'card h-100 rounded-4 pph-lift ' . ($p['popular'] ? 'border-primary border-2 shadow' : 'border-0 shadow-sm'), lang('Package Card'), array(
+        $el('article', 'card h-100 rounded-4 pph-lift ' . ($p['popular'] ? 'border-primary border-2 shadow' : 'shadow-sm'), lang('Package Card'), array(
             $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array(
                 $el('div', 'd-flex align-items-center justify-content-between gap-2 mb-3', lang('Package Heading'), $top),
                 $heading('h3', $p['title'], 'pph-display h4 mb-1'),
@@ -694,7 +694,7 @@ $package_card = function ($key) use ($el, $heading, $para, $link, $span, $col, $
 $testimonial_card = function ($n) use ($el, $para, $span, $col, $image, $attr, $stars, $portrait, $testimonials) {
     $t = $testimonials[$n];
     return $col(array(
-        $el('figure', 'card h-100 border-0 shadow-sm rounded-4 p-4 mb-0', lang('Client Quote'), array(
+        $el('figure', 'card h-100 shadow-sm rounded-4 p-4 mb-0', lang('Client Quote'), array(
             $stars(),
             $el('blockquote', 'mb-4', lang('Quote'), array($para($t['quote'], 'pph-quote mb-0'))),
             $el('figcaption', 'd-flex align-items-center gap-3 mt-auto', lang('Client'), array(
@@ -1041,7 +1041,7 @@ $optional_image = function ($token, $alt_token, $class, $frame, $sample, $alt) u
 // A blog post card of the lists (the blog page and the home page).
 $post_card = function () use ($el, $para, $span, $link, $col, $optional_image, $bind, $photo) {
     return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm overflow-hidden', lang('Post Card'), array(
+        $el('article', 'card h-100 shadow-sm overflow-hidden', lang('Post Card'), array(
             $optional_image('cover_image', 'title', 'card-img-top object-fit-cover', 'ratio ratio-16x9 bg-body-tertiary',
                 $photo('post', 800, 450), lang('Cover Image')),
             $el('div', 'card-body d-flex flex-column', lang('Card Body'), array(
@@ -1111,7 +1111,7 @@ $photo_grid = function ($sample_key = 'lakeside') use ($el, $col, $row, $image, 
 $proof_frame = function ($n, $seed = 'proof') use ($el, $col, $image, $link, $span, $icon, $photo, $attr) {
     $number = sprintf(lang('Frame %02d'), $n);
     return $col(array(
-        $el('figure', 'card h-100 border-0 shadow-sm rounded-4 overflow-hidden mb-0', lang('Proof'), array(
+        $el('figure', 'card h-100 shadow-sm rounded-4 overflow-hidden mb-0', lang('Proof'), array(
             $el('span', 'd-block ratio ratio-4x3 bg-body-tertiary', lang('Picture Frame'), array(
                 $image($photo($seed . '-' . $n, 900, 675), $number, 'w-100 h-100 object-fit-cover', array('_attrs' => array($attr('loading', 'lazy')))),
             )),

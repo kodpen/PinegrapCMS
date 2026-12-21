@@ -71,10 +71,10 @@ $invitation_hero = function () use ($el, $heading, $para, $link, $image, $icon, 
             $el('dd', 'fw-semibold mb-0', lang('Value'), array($span($f[2], '', lang('Text')))),
         ));
     }
-    $picture = $el('div', 'ratio ratio-21x9 rounded-4 overflow-hidden bg-body-tertiary', lang('Picture Frame'), array(
+    $picture = $el('div', 'ratio ratio-21x9 rounded-4 overflow-hidden bg-body-tertiary mb-4 mb-lg-0', lang('Picture Frame'), array(
         $image($photo('hero', 1600, 690), lang('Long tables laid for a wedding dinner under olive trees'), 'object-fit-cover'),
     ));
-    $card = $el('div', 'pg-wedding-invite position-relative col-lg-8 col-xl-7 mx-auto mt-4 p-4 p-md-5 rounded-4 bg-body shadow text-center', lang('Invitation Card'), array(
+    $card = $el('div', 'pg-wedding-invite position-relative col-lg-8 col-xl-7 mx-auto p-4 p-md-5 rounded-4 bg-body shadow text-center', lang('Invitation Card'), array(
         $para(lang('Planning and a venue by the sea'), 'pwd-eyebrow small text-uppercase fw-semibold text-primary mb-3'),
         $heading('h1', lang('Your day, beautifully planned'), 'pwd-display display-4 mb-3'),
         $ornament('col-8 col-md-6 mx-auto mb-3'),
@@ -172,8 +172,8 @@ $story_band = function ($id, $eyebrow, $title, $texts, $picture, $alt, $flip = f
 // and its values.
 $feature_tile = function ($icon_name, $title, $text, $lg = '3') use ($el, $heading, $para, $col, $icon_tile) {
     return $col(array(
-        $el('div', 'h-100 p-4 rounded-4 bg-body border shadow-sm', $title, array(
-            $icon_tile($icon_name, 'mb-3'),
+        $el('div', 'card h-100 rounded-4 shadow-sm p-4', $title, array(
+            $icon_tile($icon_name, 'align-self-start mb-3'),
             $heading('h3', $title, 'pwd-display h5 mb-2'),
             $para($text, 'small text-body-secondary mb-0'),
         )),

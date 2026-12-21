@@ -193,7 +193,7 @@ $wedding_aside = function ($sample_key) use ($el, $heading, $para, $link, $span,
             )),
         ));
     };
-    return $el('aside', 'card border-0 shadow-sm rounded-4', lang('Wedding Facts'), array(
+    return $el('aside', 'card shadow-sm rounded-4', lang('Wedding Facts'), array(
         $el('div', 'card-body p-4', lang('Card Body'), array(
             $heading('h2', lang('The day'), 'pwd-display h5 mb-3'),
             $el('ul', 'list-unstyled mb-3', lang('Facts'), array(

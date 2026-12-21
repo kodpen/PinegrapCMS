@@ -1,6 +1,6 @@
 ---
 name: design-template-construction
-description: Construction Firm template 2.1.0 (pinegrap-construction): services, a projects portfolio collection, quote requests and careers followed from the account, News, no shop, pcn- look, tests.
+description: Construction Firm template 2.1.1 (pinegrap-construction): services, a projects portfolio collection, quote requests and careers followed from the account, News, no shop, pcn- look, tests.
 ---
 
 ## What does it ship?

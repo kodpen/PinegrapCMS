@@ -161,7 +161,7 @@ $career_pages[] = array(
             $container(array(
                 $row(array(
                     $col(array(
-                        $el('div', 'card border-0 shadow-sm rounded-3', lang('Form Card'), array(
+                        $el('div', 'card shadow-sm rounded-3', lang('Form Card'), array(
                             $el('div', 'card-body p-4 p-lg-5', lang('Card Body'), array($widget('application_form'))),
                         )),
                     ), '', '8'),
@@ -453,7 +453,7 @@ $career_widgets = array(
                             $check_list($job_benefits, 'list-unstyled mb-4'),
                         ), '', '8'),
                         $col(array(
-                            $el('aside', 'card border-0 shadow-sm rounded-3', lang('Apply Card'), array(
+                            $el('aside', 'card shadow-sm rounded-3', lang('Apply Card'), array(
                                 $el('div', 'card-body p-4', lang('Card Body'), array(
                                     $heading('h2', lang('Interested?'), 'pcn-display h5 mb-2'),
                                     $para(lang('Send your CV and a few words about your experience; we answer every application within two weeks.'), 'small text-body-secondary mb-3'),
@@ -535,7 +535,7 @@ $career_widgets = array(
                                 ), array('href' => '{{page:my_applications}}')),
                                 $edit_button(lang('Change Status')),
                             )),
-                            $el('div', 'card border-0 shadow-sm rounded-3 mb-4', lang('Application Card'), array(
+                            $el('div', 'card shadow-sm rounded-3 mb-4', lang('Application Card'), array(
                                 $el('div', 'card-body p-4', lang('Card Body'), array(
                                     $el('div', 'd-flex flex-wrap align-items-start justify-content-between gap-2 mb-3', lang('Title'), array(
                                         $el('div', '', lang('Words'), array(

@@ -66,8 +66,8 @@ $story_band = function ($id, $eyebrow, $title, $texts, $picture, $alt, $flip = f
 // its values and how to prepare for a shoot.
 $feature_tile = function ($icon_name, $title, $text, $lg = '3', $more = array()) use ($el, $heading, $para, $col, $icon_tile) {
     return $col(array(
-        $el('div', 'h-100 p-4 rounded-4 bg-body border shadow-sm', $title, array_merge(array(
-            $icon_tile($icon_name, 'mb-3'),
+        $el('div', 'card h-100 rounded-4 shadow-sm p-4', $title, array_merge(array(
+            $icon_tile($icon_name, 'align-self-start mb-3'),
             $heading('h3', $title, 'pph-display h5 mb-2'),
             $para($text, 'small text-body-secondary mb-0'),
         ), $more)),
@@ -138,7 +138,7 @@ $filmstrip_hero = function () use ($el, $heading, $para, $link, $image, $span, $
         )),
         $para($studio['promise'] . '.', 'small text-body-secondary mt-4 mb-0'),
     ));
-    $strip = $el('div', 'pg-photo-strip rounded-3', lang('Filmstrip'), array(
+    $strip = $el('div', 'pg-photo-strip pph-film rounded-3', lang('Filmstrip'), array(
         $el('ol', 'list-unstyled d-flex gap-3 overflow-x-auto mb-0', lang('Frames'), $frames, array('_attrs' => array(
             $attr('role', 'region'), $attr('aria-label', lang('Our work in six frames')), $attr('tabindex', '0'),
         ))),
@@ -182,7 +182,7 @@ $contact_sheet = function ($id, $eyebrow, $title, $intro, $topics, $more = array
     $steps = array();
     foreach ($how as $n => $h) {
         $steps[] = $el('li', 'd-flex gap-3 mb-3', lang('Step'), array(
-            $span((string)($n + 1), 'd-inline-flex align-items-center justify-content-center flex-shrink-0 rounded-circle bg-primary-subtle text-primary-emphasis fw-semibold p-2 lh-1', lang('Step Number')),
+            $span((string)($n + 1), 'd-inline-flex align-items-center justify-content-center flex-shrink-0 rounded-circle bg-primary-subtle text-primary-emphasis fw-semibold pph-step lh-1', lang('Step Number')),
             $el('div', '', lang('Text'), array(
                 $heading('h3', $h[0], 'h6 mb-1'),
                 $para($h[1], 'small text-body-secondary mb-0'),
@@ -239,7 +239,7 @@ $behind_shot = function ($id, $topics) use ($el, $heading, $para, $link, $image,
         $heading('h2', lang('One window, one minute of light'), 'pph-display h2 mb-3'),
         $para(lang('Late in the afternoon the sun reaches the north window at an angle for a few minutes. We waited for it, asked her to turn slowly, and took this on the third turn.'), 'text-body-secondary mb-4'),
         $heading('h3', lang('Camera settings'), 'h6 text-uppercase fw-semibold mb-2'),
-        $el('dl', 'pg-photo-exif row row-cols-2 row-cols-sm-3 g-3 pt-3 mb-4', lang('Settings'), $pairs),
+        $el('dl', 'pg-photo-exif row row-cols-2 row-cols-sm-3 g-3 mt-0 mb-4', lang('Settings'), $pairs),
         $link(lang('See the gallery'), '{{page:galleries}}?' . $query(array('category' => lang('Portraits'))), 'btn btn-outline-primary px-4'),
     ));
     return $el('section', 'py-5', lang('Behind the Shot'), array(

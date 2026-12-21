@@ -180,7 +180,7 @@ $gallery_pages[] = array(
             $container(array(
                 $row(array(
                     $col(array(
-                        $el('div', 'card border-0 shadow-sm rounded-4', lang('Booking Card'), array(
+                        $el('div', 'card shadow-sm rounded-4', lang('Booking Card'), array(
                             $el('div', 'card-body p-4 p-lg-5', lang('Card Body'), array($widget('booking_slots'))),
                         )),
                     ), '', '8'),
@@ -212,7 +212,7 @@ $gallery_photo_field = function ($n) use ($field, $file) {
 // Beside the gallery's story: the way to book a shoot like it and the
 // packages.
 $gallery_aside = function () use ($el, $heading, $para, $link, $gallery_page_link) {
-    return $el('aside', 'card border-0 shadow-sm rounded-4', lang('Booking Card'), array(
+    return $el('aside', 'card shadow-sm rounded-4', lang('Booking Card'), array(
         $el('div', 'card-body p-4', lang('Card Body'), array(
             $heading('h2', lang('Love this style?'), 'pph-display h4 mb-2'),
             $para(lang('Tell us about your day or your people; we answer within a day with dates and ideas.'), 'small text-body-secondary mb-3'),

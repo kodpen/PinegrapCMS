@@ -135,6 +135,7 @@ foreach ($pages as $i => $p) {
 // ── The template's own look ─────────────────────────────────────────────
 // Two fonts: an engraved-looking serif for the headings, the prices and the
 // couples' words, a soft sans for the rest.
+// They show under the Luxe look and with no look; any other look gives its own.
 $wedding_fonts = array(
     array('family' => 'Marcellus', 'weights' => array('400'), 'enabled' => true),
     array('family' => 'Lato', 'weights' => array('400', '700'), 'enabled' => true),
@@ -157,6 +158,12 @@ $wedding_css = implode("\n", array(
     '.pwd-eyebrow{letter-spacing:.18em;font-size:.75rem}',
     // The planner's name in the header and the footer, in the serif.
     '.pwd-brand{font-family:var(--pg-font-heading);font-weight:var(--pg-brand-weight);letter-spacing:.04em}',
+    // The serif has one weight: a bolder class on a title keeps the drawn
+    // letters instead of a thickened copy.
+    '[data-pg-look="luxe"],[data-pg-look=""]{font-synthesis-weight:none}',
+    // A tall text box keeps a card's corner where a look rounds its fields to
+    // a pill (Pill): the full round would draw it as an oval.
+    'textarea.form-control{border-radius:min(var(--pg-radius-input,.375rem),var(--pg-radius-lg,.5rem))}',
     // A price: figures of one width, so the packages' prices line up.
     '.pwd-price{font-variant-numeric:tabular-nums}',
     // What a couple says: the serif, a little larger.
@@ -166,6 +173,20 @@ $wedding_css = implode("\n", array(
     '.pwd-lift{transition:transform .2s ease,box-shadow .2s ease}',
     '.pwd-lift:hover,.pwd-lift:focus-visible,.pwd-lift:focus-within{transform:translateY(-3px);box-shadow:var(--bs-box-shadow)}',
     '@media (prefers-reduced-motion:reduce){.pwd-lift{transition:none}.pwd-lift:hover,.pwd-lift:focus-visible,.pwd-lift:focus-within{transform:none}}',
+    // Dark theme: an ink primary or second colour (Warm Mono, Ink and Sand,
+    // Pine) is as dark as the page. A filled button and a filled badge carry
+    // the palette's line colour as their edge, so their shape stays in sight.
+    '[data-bs-theme=dark] .btn-primary{--bs-btn-border-color:var(--pg-primary-line,var(--bs-primary));--bs-btn-hover-border-color:var(--pg-primary-line,var(--bs-primary))}',
+    '[data-bs-theme=dark] .btn-secondary{--bs-btn-border-color:var(--pg-secondary-line,var(--bs-secondary));--bs-btn-hover-border-color:var(--pg-secondary-line,var(--bs-secondary))}',
+    '[data-bs-theme=dark] .badge.text-bg-primary{box-shadow:inset 0 0 0 1px var(--pg-primary-line,var(--bs-primary))}',
+    '[data-bs-theme=dark] .badge.text-bg-secondary{box-shadow:inset 0 0 0 1px var(--pg-secondary-line,var(--bs-secondary))}',
+    // The card that stands out keeps its edge in the dark theme the same way.
+    '[data-bs-theme=dark] .card.border-primary{border-color:var(--pg-primary-line,var(--bs-primary))!important}',
+    // Dark theme: a look without card outlines (Pill, Layered) draws a card by
+    // its shadow alone, which a dark page swallows. On the page background a
+    // card takes a shade lighter; on a grey band it keeps the page's own.
+    '@supports (color:color-mix(in srgb,red 50%,blue)){[data-bs-theme=dark] .card{--bs-card-bg:color-mix(in srgb,var(--bs-body-bg) 95%,white)}}',
+    '[data-bs-theme=dark] .bg-body-tertiary .card{--bs-card-bg:var(--bs-body-bg)}',
     // From 1200 to 1400 px the header's links and buttons share one row with
     // the name: the links are set a size smaller and closer together.
     '@media (min-width:1200px) and (max-width:1399.98px){.pwd-nav{--bs-nav-link-font-size:.875rem;--bs-navbar-nav-link-padding-x:.375rem}}',

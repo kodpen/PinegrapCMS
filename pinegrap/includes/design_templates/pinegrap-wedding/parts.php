@@ -689,7 +689,7 @@ $date_band = function () use ($el, $heading, $para, $link, $container, $row, $co
 $service_card = function ($key) use ($el, $heading, $para, $link, $col, $icon_tile, $check_list, $services, $service_price_text, $query) {
     $s = $services[$key];
     return $col(array(
-        $el('article', 'card h-100 rounded-4 pwd-lift ' . ($s['featured'] ? 'border-primary border-2' : 'border-0 shadow-sm'), lang('Service Card'), array(
+        $el('article', 'card h-100 rounded-4 pwd-lift ' . ($s['featured'] ? 'border-primary border-2' : 'shadow-sm'), lang('Service Card'), array(
             $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array(
                 $icon_tile($s['icon'], 'mb-3 align-self-start'),
                 $heading('h3', $s['title'], 'pwd-display h4 mb-2'),
@@ -710,7 +710,7 @@ $package_card = function ($key) use ($el, $heading, $para, $link, $span, $col, $
     $head = array($heading('h3', $p['title'], 'pwd-display h3 mb-0'));
     if ($p['featured']) $head[] = $span(lang('Most chosen'), 'badge text-bg-primary', lang('Badge'));
     return $col(array(
-        $el('article', 'card h-100 rounded-4 pwd-lift ' . ($p['featured'] ? 'border-primary border-2 shadow' : 'border-0 shadow-sm'), lang('Package Card'), array(
+        $el('article', 'card h-100 rounded-4 pwd-lift ' . ($p['featured'] ? 'border-primary border-2 shadow' : 'shadow-sm'), lang('Package Card'), array(
             $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array(
                 $el('div', 'd-flex align-items-center justify-content-between gap-2 mb-2', lang('Package Heading'), $head),
                 $el('p', 'd-flex flex-wrap gap-3 small text-body-secondary mb-3', lang('Package Facts'), array(
@@ -732,7 +732,7 @@ $package_card = function ($key) use ($el, $heading, $para, $link, $span, $col, $
 $space_card = function ($key) use ($el, $heading, $para, $link, $span, $image, $col, $icon, $attr, $spaces, $capacity_text, $photo, $query) {
     $s = $spaces[$key];
     return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm rounded-4 overflow-hidden pwd-lift', lang('Space Card'), array(
+        $el('article', 'card h-100 shadow-sm rounded-4 overflow-hidden pwd-lift', lang('Space Card'), array(
             $el('span', 'd-block ratio ratio-4x3 bg-body-tertiary', lang('Picture Frame'), array(
                 $image($photo('space-' . $key, 800, 600), $s['title'], 'w-100 h-100 object-fit-cover', array('_attrs' => array($attr('loading', 'lazy')))),
             )),
@@ -758,7 +758,7 @@ $space_card = function ($key) use ($el, $heading, $para, $link, $span, $image, $
 $wedding_card = function ($sample_key = 'selin-emre') use ($el, $para, $span, $link, $image, $col, $icon, $attr, $bind, $weddings, $spaces, $seasons, $photo) {
     $w = $weddings[$sample_key];
     return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm rounded-4 overflow-hidden pwd-lift', lang('Wedding Card'), array(
+        $el('article', 'card h-100 shadow-sm rounded-4 overflow-hidden pwd-lift', lang('Wedding Card'), array(
             $el('span', 'pg-field-value d-block ratio ratio-4x3 bg-body-tertiary', lang('Picture Frame'), array(
                 $image($photo('wedding-' . $sample_key, 800, 600), $w['couple'], 'w-100 h-100 object-fit-cover',
                     array('_bindings' => array('src' => 'photo_1', 'alt' => 'couple'), '_attrs' => array($attr('loading', 'lazy')))),
@@ -828,7 +828,7 @@ $gallery_item = function ($n) use ($el, $image, $col, $attr, $gallery, $photo) {
 $testimonial_card = function ($n) use ($el, $para, $span, $col, $image, $attr, $stars, $portrait, $testimonials, $weddings) {
     $t = $testimonials[$n];
     return $col(array(
-        $el('figure', 'card h-100 border-0 shadow-sm rounded-4 p-4 mb-0', lang('Couple Quote'), array(
+        $el('figure', 'card h-100 shadow-sm rounded-4 p-4 mb-0', lang('Couple Quote'), array(
             $stars(),
             $el('blockquote', 'mb-4', lang('Quote'), array($para($weddings[$t['wedding']]['quote'], 'pwd-quote mb-0'))),
             $el('figcaption', 'd-flex align-items-center gap-3 mt-auto', lang('Couple'), array(
@@ -1174,7 +1174,7 @@ $optional_image = function ($token, $alt_token, $class, $frame, $sample, $alt) u
 // A blog post card of the lists (the blog page and the home page).
 $post_card = function () use ($el, $para, $span, $link, $col, $optional_image, $bind, $photo) {
     return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm overflow-hidden', lang('Post Card'), array(
+        $el('article', 'card h-100 shadow-sm overflow-hidden', lang('Post Card'), array(
             $optional_image('cover_image', 'title', 'card-img-top object-fit-cover', 'ratio ratio-16x9 bg-body-tertiary',
                 $photo('post', 800, 450), lang('Cover Image')),
             $el('div', 'card-body d-flex flex-column', lang('Card Body'), array(

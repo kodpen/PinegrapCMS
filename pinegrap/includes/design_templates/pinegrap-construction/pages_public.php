@@ -59,8 +59,8 @@ $story_band = function ($id, $eyebrow, $title, $texts, $picture, $alt, $flip = f
 // the safety points, the sectors and the accreditations.
 $feature_tile = function ($icon_name, $title, $text, $lg = '3', $more = array()) use ($el, $heading, $para, $col, $icon_tile) {
     return $col(array(
-        $el('div', 'h-100 p-4 rounded-3 bg-body border shadow-sm', $title, array_merge(array(
-            $icon_tile($icon_name, 'mb-3'),
+        $el('div', 'card h-100 rounded-3 shadow-sm p-4', $title, array_merge(array(
+            $icon_tile($icon_name, 'align-self-start mb-3'),
             $heading('h3', $title, 'pcn-display h5 mb-2'),
             $para($text, 'small text-body-secondary mb-0'),
         ), $more)),

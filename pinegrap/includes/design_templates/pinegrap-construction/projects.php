@@ -337,7 +337,7 @@ $project_widgets['project_detail'] = array(
                         )),
                     ), '', '8'),
                     $col(array(
-                        $el('aside', 'card border-0 shadow-sm rounded-3', lang('Project Card'), array(
+                        $el('aside', 'card shadow-sm rounded-3', lang('Project Card'), array(
                             $el('div', 'card-body p-4', lang('Card Body'), array(
                                 $heading('h2', lang('Planning something similar?'), 'pcn-display h5 mb-2'),
                                 $para(lang('Tell us about your project: an engineer visits the site free of charge and you receive a fixed-price quote.'), 'small text-body-secondary mb-3'),

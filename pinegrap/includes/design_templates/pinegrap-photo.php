@@ -140,6 +140,7 @@ foreach ($pages as $i => $p) {
 // ── The template's own look ─────────────────────────────────────────────
 // Two fonts: a display serif for the headings, the figures and the
 // clients' words, a clean sans for the rest.
+// They show under the Minimal look and with no look; any other look gives its own.
 $photo_fonts = array(
     array('family' => 'DM Serif Display', 'weights' => array('400'), 'enabled' => true),
     array('family' => 'Manrope', 'weights' => array('400', '500', '600', '700'), 'enabled' => true),
@@ -163,6 +164,17 @@ $photo_css = implode("\n", array(
     '.pph-eyebrow{letter-spacing:.18em;font-size:.75rem}',
     // The studio's name in the header and the footer, in the serif.
     '.pph-brand{font-family:var(--pg-font-heading);font-weight:var(--pg-brand-weight);letter-spacing:.02em}',
+    // The serif has one weight: a bolder class on a title keeps the drawn
+    // letters instead of a thickened copy.
+    '[data-pg-look="minimal"],[data-pg-look=""]{font-synthesis-weight:none}',
+    // The filmstrip stays a dark strip in the dark theme, where the ink it
+    // is drawn in turns white.
+    '[data-bs-theme=dark] .pph-film{--bs-emphasis-color:black;--bs-body-bg:var(--bs-body-color)}',
+    // A step's number in a round mark of one size.
+    '.pph-step{width:2rem;height:2rem}',
+    // A tall text box keeps a card's corner where a look rounds its fields to
+    // a pill (Pill): the full round would draw it as an oval.
+    'textarea.form-control{border-radius:min(var(--pg-radius-input,.375rem),var(--pg-radius-lg,.5rem))}',
     // A price or a frame number: figures of one width, so they line up.
     '.pph-price{font-variant-numeric:tabular-nums}',
     // What a client says: the serif, a little larger.
@@ -171,6 +183,20 @@ $photo_css = implode("\n", array(
     '.pph-lift{transition:transform .2s ease,box-shadow .2s ease}',
     '.pph-lift:hover,.pph-lift:focus-visible,.pph-lift:focus-within{transform:translateY(-3px);box-shadow:var(--bs-box-shadow)}',
     '@media (prefers-reduced-motion:reduce){.pph-lift{transition:none}.pph-lift:hover,.pph-lift:focus-visible,.pph-lift:focus-within{transform:none}}',
+    // Dark theme: an ink primary or second colour (Warm Mono, Ink and Sand,
+    // Pine) is as dark as the page. A filled button and a filled badge carry
+    // the palette's line colour as their edge, so their shape stays in sight.
+    '[data-bs-theme=dark] .btn-primary{--bs-btn-border-color:var(--pg-primary-line,var(--bs-primary));--bs-btn-hover-border-color:var(--pg-primary-line,var(--bs-primary))}',
+    '[data-bs-theme=dark] .btn-secondary{--bs-btn-border-color:var(--pg-secondary-line,var(--bs-secondary));--bs-btn-hover-border-color:var(--pg-secondary-line,var(--bs-secondary))}',
+    '[data-bs-theme=dark] .badge.text-bg-primary{box-shadow:inset 0 0 0 1px var(--pg-primary-line,var(--bs-primary))}',
+    '[data-bs-theme=dark] .badge.text-bg-secondary{box-shadow:inset 0 0 0 1px var(--pg-secondary-line,var(--bs-secondary))}',
+    // The card that stands out keeps its edge in the dark theme the same way.
+    '[data-bs-theme=dark] .card.border-primary{border-color:var(--pg-primary-line,var(--bs-primary))!important}',
+    // Dark theme: a look without card outlines (Pill, Layered) draws a card by
+    // its shadow alone, which a dark page swallows. On the page background a
+    // card takes a shade lighter; on a grey band it keeps the page's own.
+    '@supports (color:color-mix(in srgb,red 50%,blue)){[data-bs-theme=dark] .card{--bs-card-bg:color-mix(in srgb,var(--bs-body-bg) 95%,white)}}',
+    '[data-bs-theme=dark] .bg-body-tertiary .card{--bs-card-bg:var(--bs-body-bg)}',
     // A long site name ends with an ellipsis instead of widening the page:
     // the brand may shrink in the open bar, and on a phone it leaves room
     // for the menu button on the same line.

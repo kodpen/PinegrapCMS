@@ -388,7 +388,8 @@ $post_pub = array(
 );
 
 // ── Look: fonts and the template's own rules ───────────────────────────
-// The fonts the editor's font picker lists, weights only.
+// The fonts the editor's font picker lists, weights only. Figtree shows
+// under the Minimal look and with no look; any other look gives its own.
 $forum_fonts = array(
     array('family' => 'Figtree', 'weights' => array('400', '500', '600', '700'), 'enabled' => true),
     array('family' => 'JetBrains Mono', 'weights' => array('400', '600'), 'enabled' => true),
@@ -409,10 +410,18 @@ $forum_css = implode("\n", array(
         . '--pf-accent:var(--pg-primary-fg,var(--bs-link-color))}',
     '[data-pg-look="minimal"],[data-pg-look="minimal"] [data-bs-theme],[data-pg-look=""],[data-pg-look=""] [data-bs-theme]{'
         . '--pg-font-heading:"Figtree",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;--pg-font-body:var(--pg-font-heading);'
-        . '--pg-heading-weight:700;--pg-display-weight:700;--pg-heading-tracking:-.015em;--pg-heading-line-height:1.2}',
+        . '--pg-heading-weight:700;--pg-display-weight:700;--pg-heading-tracking:-.015em;--pg-heading-line-height:1.2;--pf-display-tracking:-.025em}',
     'body{font-family:var(--pg-font-body)}',
     'h1,h2,h3,h4,h5,h6,.h1,.h2,.h3,.h4,.h5,.h6{font-family:var(--pg-font-heading)}',
     'code,kbd,pre,samp{font-family:var(--pf-mono)}',
+    // Dark theme: an ink primary or second colour (Warm Mono, Ink and Sand,
+    // Pine) is as dark as the page. A filled button carries the palette's
+    // line colour as its edge, so its shape stays in sight.
+    '[data-bs-theme=dark] .btn-primary{--bs-btn-border-color:var(--pg-primary-line,var(--bs-primary));--bs-btn-hover-border-color:var(--pg-primary-line,var(--bs-primary))}',
+    '[data-bs-theme=dark] .btn-secondary{--bs-btn-border-color:var(--pg-secondary-line,var(--bs-secondary));--bs-btn-hover-border-color:var(--pg-secondary-line,var(--bs-secondary))}',
+    // A tall text box keeps a card's corner where a look rounds its fields to
+    // a pill (Pill): the full round would draw it as an oval.
+    'textarea.form-control{border-radius:min(var(--pg-radius-input,.375rem),var(--pg-radius-lg,.5rem))}',
     // Focus is an ink outline on every button, field, page link and close
     // button: Bootstrap's half-clear shadow all but vanishes on the tint
     // and in the dark theme (body outranks the theme's button rule).
@@ -450,7 +459,7 @@ $forum_css = implode("\n", array(
     // A band's vertical rhythm (Bootstrap's largest spacer is 3rem).
     '.pf-band{padding-block:clamp(2.5rem,1.75rem + 3vw,4.5rem)}',
     // The page titles: the home page's, the inner pages' and a board's name.
-    '.pf-display{font-weight:700;font-size:clamp(2rem,1.4rem + 2.4vw,3.25rem);line-height:1.1;letter-spacing:-.025em;text-wrap:balance}',
+    '.pf-display{font-weight:var(--pg-display-weight);font-size:clamp(2rem,1.4rem + 2.4vw,3.25rem);line-height:1.1;letter-spacing:var(--pf-display-tracking,var(--pg-heading-tracking));text-wrap:balance}',
     '.pf-page-title{font-weight:700;font-size:clamp(1.75rem,1.4rem + 1.4vw,2.5rem);line-height:1.15;letter-spacing:-.02em;text-wrap:balance;overflow-wrap:anywhere}',
     '.pf-lead{max-width:44rem}',
     // The words over a title; ink on the tint, where the accent is fainter.
