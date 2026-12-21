@@ -5,7 +5,8 @@ module: image_editor
 ---
 
 ## What does Restore write?
-- `restore {file_id, version_id}`: the version's bytes become the file (same id and name); for a still picture, canvas or photo a `restore` row copies its pixels and document; the editor reopens from the answer with a fresh history; closing unsaved still hands the caller the file and the restored document, not discarded edits (`onSave`). A dirty editor asks once ("Discard changes and restore").
+- `restore {file_id, version_id}`: the version's bytes become the file (same id and name); for a still picture, canvas or photo a `restore` row copies its pixels and document; the editor then reads the file with action `open` and reopens from that answer with a fresh history; the restore answer is used only when that read fails; closing unsaved still hands the caller the file and the restored document, not discarded edits (`onSave`). A dirty editor asks once ("Discard changes and restore").
+- Why the second read: the restore answer names no canvas (a canvas's document has no base row). Until the 2026-12-21 hunt a restored canvas opened as a flat picture, and its next Save wrote a photo over the canvas file.
 - An animation's version (a row action `animation` wrote) is restored as an animation row again (`pg_file_versions_restore_row()`, pure): source `animation`, the format passed (so an MP4 or WebM is kept without a size), its member's `restored` naming the version; its words read over its scenes (`pg_picture_tr_saved(…, true)`, a PDF none). A `restore` row made the file read, open and translate as a still, and a video wrote no row (#16149's hunt).
 
 ## Which kind does the drawer show for it?
