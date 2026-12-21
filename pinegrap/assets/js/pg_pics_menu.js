@@ -447,6 +447,13 @@
      * long-edge ceiling in px, 0 for none) and run(key, tile, facts).
      */
     function open(opts) {
+        // A second press on the open menu's dots (aria-expanded) closes it;
+        // a right click opens it again at the pointer.
+        if (current && current.opener === opts.opener && !current.sheet && !opts.point) {
+            close(true);
+            return;
+        }
+
         close(false);
 
         var tile = opts.tile;
@@ -556,6 +563,12 @@
      * choose() and upload().
      */
     function sheet(opts) {
+        // A second press on the plus of the open sheet closes it.
+        if (current && current.opener === opts.opener && current.sheet) {
+            close(true);
+            return;
+        }
+
         close(false);
 
         var opener = opts.opener;
