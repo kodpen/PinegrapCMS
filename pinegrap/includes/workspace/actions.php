@@ -1114,6 +1114,24 @@ function ws_handle_action($action, $request)
 
             return ws_action_ok(array('task' => ws_task_brief(ws_task($task['id']), ws_task_assignee_ids($task['id']))));
 
+        // A card dropped at a place of a column on its channel's Board: the
+        // column as ws_task_stage writes it, then the place
+        // (board_place.php). after / before: the cards it lands between.
+        case 'ws_task_place':
+            $task = ws_task((int) ($request['task_id'] ?? 0));
+
+            if (!$task || !ws_can_see_task($viewer, $task)) {
+                return ws_action_error(lang('That task could not be found.'));
+            }
+
+            $result = ws_board_place($viewer, $task, (string) ($request['stage'] ?? ''), (int) ($request['after'] ?? 0), (int) ($request['before'] ?? 0));
+
+            if (!$result['ok']) {
+                return ws_action_error($result['error']);
+            }
+
+            return ws_action_ok(array('task' => ws_task_brief(ws_task($task['id']), ws_task_assignee_ids($task['id']))));
+
         // The rules of a channel's board: its flows that start on a task
         // event and the ready rules, turned on and off (channel_board_rules.php).
         case 'ws_channel_board_rules':
