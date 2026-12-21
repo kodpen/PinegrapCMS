@@ -29,6 +29,10 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+// The document and the work list of a talk's answer, whose handlers and
+// schemas the routes below name (api_claude_talk.php).
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_claude_talk.php');
+
 /**
  * The route rows of the queue and the context.
  *
@@ -122,6 +126,41 @@ function ws_claude_api_routes()
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'handle', 'in' => 'path', 'type' => 'string', 'max_length' => 16, 'required' => true),
+            ),
+        ),
+
+        array(
+            'id'          => 'workspace.claude.requests.document',
+            'method'      => 'POST',
+            'path'        => '/workspace/claude/requests/{id}/document',
+            'scope'       => 'workspace:write',
+            'handler'     => 'ws_api_claude_document',
+            'mcp'         => false,
+            'dry_run'     => true,
+            'returns'     => 'WorkspaceClaudeDocument',
+            'summary'     => 'Write a document under the answer in a person\'s talk',
+            'description' => 'For a request asked in the person\'s talk with Claude, as Pinegrap AI\'s write_document: a document the person asked for (a report, a letter, a list, a plan) stands as its own card under the answer, where they read it, save it as a note or send it to a channel. Markdown is kept. It is kept with the request alone, never as a file or a record, until the person presses a button on its card; the work list under the answer gets the line "Wrote a document". Do not repeat its text in the answer: say in one short sentence what you wrote. An answer shows the newest four. 422 on text when it is empty or longer than 20,000 characters; 409 when the request is closed or not of a talk.',
+            'params'      => array(
+                array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+                array('name' => 'title', 'in' => 'body', 'type' => 'string', 'max_length' => 120, 'description' => 'The document\'s title, short, in the language of the request; its first line when left out.'),
+                array('name' => 'text', 'in' => 'body', 'type' => 'string', 'max_length' => 20000, 'required' => true, 'description' => 'The whole document, in Markdown, without its title.'),
+            ),
+        ),
+
+        array(
+            'id'          => 'workspace.claude.requests.work',
+            'method'      => 'POST',
+            'path'        => '/workspace/claude/requests/{id}/work',
+            'scope'       => 'workspace:write',
+            'handler'     => 'ws_api_claude_work',
+            'mcp'         => false,
+            'dry_run'     => true,
+            'returns'     => 'WorkspaceClaudeWork',
+            'summary'     => 'Add rows to the work list under the answer in a person\'s talk',
+            'description' => 'For a request asked in the person\'s talk with Claude: the steps taken for the answer, each a row of the work list under it, as Pinegrap AI\'s tool calls leave them: read (a record read), search, report (a report\'s figures read), proposal (a change prepared). ok false marks a step that was refused. A report step names its report key (sales, visitors, traffic, top_content, page_clicks, page with page_id, from and to, search, not_found, vat, profit, aging): the answer then carries a button that opens that report\'s panel screen, when the person who asked may open it; a screen linked in the answer\'s words and a record tagged there get their buttons without a step. Nothing but the request\'s work list is written. At most 10 steps a call; the list keeps its newest rows. 422 on steps for an unknown kind or too many; 409 when the request is closed or not of a talk.',
+            'params'      => array(
+                array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+                array('name' => 'steps', 'in' => 'body', 'type' => 'list', 'of' => array('kind' => 'string', 'ok' => 'boolean', 'report' => 'string', 'page_id' => 'integer', 'from' => 'string', 'to' => 'string'), 'max_items' => 10, 'required' => true, 'description' => 'Objects of {kind: read, search, report or proposal; ok (true when left out); report, and for the page report page_id, from and to as YYYY-MM-DD}.'),
             ),
         ),
 
@@ -393,6 +432,8 @@ function ws_api_claude_session_routes()
         'workspace.claude.requests.canvas',
         'workspace.claude.requests.canvas_steps',
         'workspace.claude.requests.canvas_photos',
+        'workspace.claude.requests.document',
+        'workspace.claude.requests.work',
         'workspace.claude.change_types',
         'workspace.claude.record',
     );

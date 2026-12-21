@@ -287,6 +287,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_canvas.php')
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_picture.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_pieces.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_results.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_claude_talk.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_design.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_channel.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_view.php');

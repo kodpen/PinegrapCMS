@@ -1,0 +1,248 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Workspace - Claude's halves of what Pinegrap AI leaves under an answer in
+ * a person's talk with it:
+ *
+ * - POST /workspace/claude/requests/{id}/document: a document, as
+ *   write_document keeps it (assistant_talk_results.php): in the request's
+ *   work file, never as a file or a row, until the person saves or sends it;
+ * - POST /workspace/claude/requests/{id}/work: the rows of the work list
+ *   under the answer (what was read, searched, proposed); a report read
+ *   gives the answer its link button to the report's screen, as
+ *   read_report does for Pinegrap AI.
+ *
+ * Both write only the request's work file; ws_talk_extras() draws the
+ * cards, the work list and the link buttons from it with the same code for
+ * either assistant.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+/** The most work rows one call of POST …/work adds. */
+if (!defined('WS_CLAUDE_TALK_WORK_STEPS')) {
+    define('WS_CLAUDE_TALK_WORK_STEPS', 10);
+}
+
+/**
+ * The kinds of a work row Claude names, and the Pinegrap AI tool whose row
+ * the list draws for each, so both assistants' rows read alike. Pure.
+ *
+ * @return string[] kind => tool
+ */
+function ws_claude_talk_work_kinds()
+{
+    return array(
+        'read'     => 'read_record',
+        'search'   => 'search_records',
+        'report'   => 'read_report',
+        'proposal' => 'propose_change',
+    );
+}
+
+/**
+ * The work row of one step Claude names, as ws_talk_work_line() keeps it
+ * for a tool call, or null for an unknown kind. A report's key is kept
+ * only when the step was done and the key is one of $reports (the reports
+ * the person who asked may open), so a link button never opens a screen
+ * that was not read for them. Pure but for ws_talk_work_line().
+ *
+ * @param array    $step    kind, ok, report, page_id, from, to
+ * @param string[] $reports report keys the asker may open
+ * @param int      $now
+ * @return array|null
+ */
+function ws_claude_talk_work_line($step, $reports, $now)
+{
+    $kinds = ws_claude_talk_work_kinds();
+    $kind = is_scalar($step['kind'] ?? null) ? (string) $step['kind'] : '';
+
+    if (!isset($kinds[$kind])) {
+        return null;
+    }
+
+    $ok = !array_key_exists('ok', (array) $step) || !empty($step['ok']);
+    $args = array();
+    $result = $ok ? array('ok' => true) : array('error' => 'refused');
+
+    if ($kind === 'report') {
+        $report = is_scalar($step['report'] ?? null) ? (string) $step['report'] : '';
+
+        if ($ok && in_array($report, (array) $reports, true)) {
+            $args['report'] = $report;
+            $result['figures'] = array(
+                'page_id' => (int) ($step['page_id'] ?? 0),
+                'from'    => is_scalar($step['from'] ?? null) ? (string) $step['from'] : '',
+                'to'      => is_scalar($step['to'] ?? null) ? (string) $step['to'] : '',
+            );
+        }
+    }
+
+    return ws_talk_work_line($kinds[$kind], $args, $result, $now);
+}
+
+/**
+ * The report keys whose link buttons a request of the asker may carry: the
+ * reports Pinegrap AI is offered for that request (the assistants' app
+ * scopes) that the asker's own scopes open and that have a panel screen.
+ *
+ * @param array $row   the request
+ * @param array $asker ws_ai_viewer()
+ * @return string[]
+ */
+function ws_claude_talk_reports($row, $asker)
+{
+    if (!function_exists('ws_report_ai_offered')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/report_ai.php');
+    }
+
+    $offered = array_values(array_intersect(ws_report_ai_offered($row, $asker), array_keys(ws_talk_report_screens())));
+
+    if (empty($offered)) {
+        return array();
+    }
+
+    ws_report_ai_api_load();
+    $owner = api_load_owner((int) $asker['id']);
+
+    if ($owner === null) {
+        return array();
+    }
+
+    $scopes = ws_report_ai_scopes($owner);
+    $catalogue = ws_report_ai_catalogue();
+    $out = array();
+
+    foreach ($offered as $key) {
+        if (isset($catalogue[$key]['scope']) && api_has_scope($scopes, $catalogue[$key]['scope'])) {
+            $out[] = $key;
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * What Claude's brief says of the document and the work list routes for a
+ * request of a talk. Pure.
+ *
+ * @param int $request_id
+ * @return string
+ */
+function ws_claude_talk_tools_told($request_id)
+{
+    $base = 'POST /workspace/claude/requests/' . (int) $request_id;
+
+    return 'A document the person asks for (a report, a letter, a list, a plan) goes under your answer as its own card with ' . $base . '/document (title, text in Markdown): say in one short sentence what you wrote and do not repeat its text. '
+        . 'The steps you took for the answer go in its work list with ' . $base . '/work (steps of kind read, search, report or proposal); a report step with its key (and page_id, from and to for the page report) gives the answer a button that opens that report\'s screen. A screen you link and a record you tag get their buttons without a step.';
+}
+
+/**
+ * POST /workspace/claude/requests/{id}/document: write_document for Claude
+ * in the person's talk.
+ */
+function ws_api_claude_document($params)
+{
+    $viewer = ws_api_claude_guard('workspace.claude.requests.document');
+    $talk = ws_api_claude_talk_request($viewer, $params['id'], lang('A document is written this way only for a request of a talk with an assistant.'));
+    $row = $talk['row'];
+    $args = array('title' => (string) ($params['title'] ?? ''), 'text' => (string) ($params['text'] ?? ''));
+    $document = ws_talk_document_clean($args);
+
+    if (!$document) {
+        api_fail_validation(lang(array('string' => 'The document is empty or longer than {var:1} characters; shorten it or split it in two.', 'vars' => WS_TALK_DOCUMENT_MAX)), 'text');
+    }
+
+    api_dry_run_stop('written', 'workspace_claude_request', array('id' => (int) $row['id']));
+
+    $written = ws_talk_document_write($row, $args);
+
+    if (isset($written['error'])) {
+        api_fail(500, 'server_error', lang('The document could not be kept.'));
+    }
+
+    ws_talk_work_tool($row, 'write_document', $args, $written);
+    ws_api_log(lang('Claude wrote a document'));
+
+    api_ok(array('request_id' => (int) $row['id'], 'title' => $document['title'], 'length' => mb_strlen($document['text'])));
+}
+
+/**
+ * What POST /workspace/claude/requests/{id}/document returns.
+ *
+ * @return array
+ */
+function ws_api_claude_document_schema()
+{
+    return array('request_id' => 'integer', 'title' => 'string', 'length' => 'integer');
+}
+
+/**
+ * POST /workspace/claude/requests/{id}/work: rows of the work list under
+ * Claude's answer in the person's talk.
+ */
+function ws_api_claude_work($params)
+{
+    $viewer = ws_api_claude_guard('workspace.claude.requests.work');
+    $talk = ws_api_claude_talk_request($viewer, $params['id'], lang('A work list is kept only for a request of a talk with an assistant.'));
+    $row = $talk['row'];
+    $steps = array_values(is_array($params['steps'] ?? null) ? $params['steps'] : array());
+
+    if (empty($steps) || (count($steps) > WS_CLAUDE_TALK_WORK_STEPS)) {
+        api_fail_validation(lang(array('string' => 'Send from 1 to {var:1} steps.', 'vars' => WS_CLAUDE_TALK_WORK_STEPS)), 'steps');
+    }
+
+    $reports = ws_claude_talk_reports($row, $talk['asker']);
+    $lines = array();
+    $now = time();
+
+    foreach ($steps as $index => $step) {
+        $line = ws_claude_talk_work_line(is_array($step) ? $step : array(), $reports, $now);
+
+        if (!$line) {
+            api_fail_validation(lang(array('string' => 'Step {var:1} has no known kind: read, search, report or proposal.', 'vars' => $index + 1)), 'steps');
+        }
+
+        $lines[] = $line;
+    }
+
+    api_dry_run_stop('kept', 'workspace_claude_request', array('id' => (int) $row['id']));
+
+    $kept = ws_talk_work_file_change((int) $row['id'], function ($file) use ($lines) {
+        foreach ($lines as $line) {
+            $file['lines'] = ws_talk_work_append((array) ($file['lines'] ?? array()), $line);
+        }
+
+        return $file;
+    });
+
+    if (!$kept) {
+        api_fail(500, 'server_error', lang('The work list could not be kept.'));
+    }
+
+    $buttons = 0;
+
+    foreach ($lines as $line) {
+        $buttons += ((string) $line['report'] !== '') ? 1 : 0;
+    }
+
+    api_ok(array('request_id' => (int) $row['id'], 'kept' => count($lines), 'report_buttons' => $buttons));
+}
+
+/**
+ * What POST /workspace/claude/requests/{id}/work returns.
+ *
+ * @return array
+ */
+function ws_api_claude_work_schema()
+{
+    return array('request_id' => 'integer', 'kept' => 'integer', 'report_buttons' => 'integer');
+}

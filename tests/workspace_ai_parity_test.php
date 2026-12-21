@@ -119,9 +119,15 @@ function test_ws_ai_parity_tools_exist()
 {
 	$names = ws_ai_tool_names();
 
+	// A tool sent only when its group is called for (write_document) is
+	// given too.
+	foreach (ws_ai_tool_groups() as $group) {
+		$names = array_merge($names, (array) $group['tools']);
+	}
+
 	foreach (ws_ai_parity() as $key => $family) {
 		foreach ($family['tools'] as $tool) {
-			pg_assert_true(in_array($tool, $names, true), $key . ': tool ' . $tool . ' is in ws_ai_tool_names()');
+			pg_assert_true(in_array($tool, $names, true), $key . ': tool ' . $tool . ' is given to Pinegrap AI');
 		}
 	}
 }

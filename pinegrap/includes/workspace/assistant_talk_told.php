@@ -758,6 +758,13 @@ function ws_talk_told_parts($asker, $channel, $row, $claude)
 
     $parts[] = 'When the request needs what was said earlier and is not above, ' . $read . '. Look only when it helps.';
     $parts[] = 'Each card you made in this talk carries its handle, like [card d34.1]: when the request needs a card\'s whole content (a document\'s text, a draft flow\'s boxes, a proposal\'s values, a picture\'s file), ' . $card . ' instead of writing it again.';
+
+    // Claude's halves of write_document and of the work rows Pinegrap AI's
+    // tool calls leave (api_claude_talk.php).
+    if ($claude) {
+        $parts[] = ws_claude_talk_tools_told((int) $row['id']);
+    }
+
     $message = ws_message((int) $row['message_id']);
 
     // A reply: the line it answers, told whole however old it is.
