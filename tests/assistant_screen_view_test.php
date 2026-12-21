@@ -136,7 +136,7 @@ function test_assistant_screen_view_wiring()
 	}
 
 	pg_assert_contains('ws_talk_screen_view_tokens($request)', assistant_screen_view_test_source('includes/fn/assistant_panel_context.php'));
-	pg_assert_contains('pg_assistant_panel_state_keep($request)', assistant_screen_view_test_source('includes/panel/assistant.php', 'pg_panel_assistant_panel_state'));
+	pg_assert_contains('pg_assistant_panel_state_keep($request, (int) $user[\'id\'])', assistant_screen_view_test_source('includes/panel/assistant.php', 'pg_panel_assistant_panel_state'));
 	pg_assert_contains('ws_talk_screen_view_keep_switch(', assistant_screen_view_test_source('includes/fn/assistant_panel.php', 'pg_assistant_panel_state_keep'));
 	pg_assert_contains("assistant_talk_screen_view.php'", assistant_screen_view_test_source('includes/workspace/bootstrap.php'));
 }

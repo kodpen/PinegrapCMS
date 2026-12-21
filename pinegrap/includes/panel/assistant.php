@@ -87,7 +87,7 @@ function pg_panel_assistant_panel_state($request, $action)
     $user = pg_panel_assistant_gate(true);
 
     // Open or shut, the picker's choice and "Watch my screen" when sent.
-    $kept = pg_assistant_panel_state_keep($request);
+    $kept = pg_assistant_panel_state_keep($request, (int) $user['id']);
     // Kept for the process that writes an answer too: it cannot read the session.
     pg_assistant_panel_mark((int) $user['id'], !empty($request['open']));
 

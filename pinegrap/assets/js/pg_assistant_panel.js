@@ -322,6 +322,11 @@
                     watched: function () {
                         return screenText().length;
                     },
+                    // An assistant looking at the screen again while it
+                    // works gets the text as the screen stands now.
+                    look: function () {
+                        return screenText();
+                    },
                     // Lines asked in the Studio, the canvas, the Workspace or
                     // the dashboard fold.
                     here: "panel",

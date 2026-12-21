@@ -69,6 +69,7 @@ function ws_ai_parity()
             'step'   => 'PP5',
         ),
         'voice' => array('channel_tool' => 'voice', 'label' => 'Voice message', 'area' => 'inputs', 'step' => ''),
+        'screen' => array('label' => 'Looking at the screen again', 'area' => 'inputs', 'routes' => array('workspace.claude.requests.screen'), 'tools' => array('look_at_screen'), 'step' => ''),
 
         // ── Workspace ──
         'messages' => array(
