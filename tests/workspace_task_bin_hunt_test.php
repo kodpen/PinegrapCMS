@@ -69,3 +69,13 @@ function test_workspace_task_bin_hunt_card_says_deleted()
 	pg_assert_contains("lang('This task was deleted.')", $messages, 'the card of a deleted task');
 	pg_assert_contains('touched_at', workspace_task_bin_hunt_body('/includes/fn/ws_task_bin.php', 'ws_task_bin_settle'), 'a channel open on a screen draws it again');
 }
+
+function test_workspace_task_bin_hunt_links_leave_out_deleted()
+{
+	$map = workspace_task_bin_hunt_body('/includes/workspace/task_links.php', 'ws_task_links_map');
+
+	pg_assert_contains("ws_task_live_sql('w')", $map, 'the waiting end');
+	pg_assert_contains("ws_task_live_sql('b')", $map, 'the blocking end');
+	pg_assert_contains('ws_task_links_map(', workspace_task_bin_hunt_body('/includes/workspace/task_links.php', 'ws_task_links_detail'), 'Dependencies');
+	pg_assert_contains('ws_task_links_map(', workspace_task_bin_hunt_body('/includes/workspace/api_resources.php', 'ws_api_task_present'), 'blocked_by and blocks of one task');
+}

@@ -408,7 +408,8 @@ function ws_task_link_waiting_ids($task_id)
  * ws_task_link_ids() and ws_task_link_waiting_ids() give them. Within one
  * task's list one of the two ids is the task itself, so sorting by the
  * moment and then by both ids sorts each list by the moment and the other
- * id, as those two do.
+ * id, as those two do. A task in the bin is no other end of a link: its row
+ * stays and shows again after a restore.
  *
  * @param int[] $task_ids
  * @return array task id => blocked_by (int[]), blocks (int[]); every task asked for is there
@@ -429,17 +430,20 @@ function ws_task_links_map($task_ids)
 
     $in = implode(',', array_keys($out));
 
-    foreach ((array) db_items("SELECT task_id, blocked_by_task_id FROM ws_task_links
-        WHERE task_id IN (" . $in . ") OR blocked_by_task_id IN (" . $in . ")
-        ORDER BY created_at, blocked_by_task_id, task_id") as $row) {
+    foreach ((array) db_items("SELECT l.task_id, l.blocked_by_task_id, " . ws_task_live_sql('w') . " AS waiting_live, " . ws_task_live_sql('b') . " AS blocker_live
+        FROM ws_task_links l
+        INNER JOIN ws_tasks w ON w.id = l.task_id
+        INNER JOIN ws_tasks b ON b.id = l.blocked_by_task_id
+        WHERE l.task_id IN (" . $in . ") OR l.blocked_by_task_id IN (" . $in . ")
+        ORDER BY l.created_at, l.blocked_by_task_id, l.task_id") as $row) {
         $task_id = (int) $row['task_id'];
         $blocker_id = (int) $row['blocked_by_task_id'];
 
-        if (isset($out[$task_id])) {
+        if (isset($out[$task_id]) && ((int) $row['blocker_live'] === 1)) {
             $out[$task_id]['blocked_by'][] = $blocker_id;
         }
 
-        if (isset($out[$blocker_id])) {
+        if (isset($out[$blocker_id]) && ((int) $row['waiting_live'] === 1)) {
             $out[$blocker_id]['blocks'][] = $task_id;
         }
     }
@@ -508,9 +512,11 @@ function ws_task_links_detail($viewer, $task, $can_edit)
         );
     };
 
+    $links = ws_task_links_map(array($task['id']))[(int) $task['id']];
+
     return array(
-        'blocked_by' => array_map($item, ws_task_link_ids($task['id'])),
-        'blocks'     => array_map($item, ws_task_link_waiting_ids($task['id'])),
+        'blocked_by' => array_map($item, $links['blocked_by']),
+        'blocks'     => array_map($item, $links['blocks']),
         'can_edit'   => (bool) $can_edit,
         'max'        => WS_TASK_LINK_MAX,
     );
