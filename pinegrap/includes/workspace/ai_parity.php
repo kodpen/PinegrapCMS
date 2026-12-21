@@ -65,8 +65,8 @@ function ws_ai_parity()
             'label'  => 'Files and PDFs',
             'area'   => 'inputs',
             'routes' => array('workspace.files.*', 'workspace.messages.file.*', 'workspace.channels.files.list', 'workspace.channels.library_files.create', 'workspace.channels.office_files.create'),
-            'tools'  => array(),
-            'step'   => 'PP2',
+            'tools'  => array('read_file'),
+            'step'   => 'PP5',
         ),
         'voice' => array('channel_tool' => 'voice', 'label' => 'Voice message', 'area' => 'inputs', 'step' => ''),
 
