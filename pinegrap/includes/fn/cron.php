@@ -181,7 +181,13 @@ function pg_cron_clock($started = null)
     if (($started !== null) || ($clock === null)) {
 
         if ($started === null) {
-            $started = isset($_SERVER['REQUEST_TIME_FLOAT']) ? (float) $_SERVER['REQUEST_TIME_FLOAT'] : microtime(true);
+            // A command-line run notes its start after its start wait
+            // (includes/cron_start_wait.php), which counts in no budget.
+            if (defined('PG_CRON_STARTED')) {
+                $started = (float) PG_CRON_STARTED;
+            } else {
+                $started = isset($_SERVER['REQUEST_TIME_FLOAT']) ? (float) $_SERVER['REQUEST_TIME_FLOAT'] : microtime(true);
+            }
         }
 
         $clock = array(
