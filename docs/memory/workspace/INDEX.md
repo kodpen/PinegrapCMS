@@ -641,6 +641,7 @@
 - workspace-ai-flow-runs-waiting.md: Pinegrap AI's read_flow_runs (a flow's last runs, the failed box and its sentence) and list_waiting (open approvals, agent questions, unread inbox lines; read only) (agent-reach AR6)
 - workspace-ai-overview.md: Start file of the workspace-ai-* cluster: Pinegrap AI in the Workspace (tool loop, agent-reach reading tools, Rewrite with AI, timeouts, token counter), which file holds each
 - workspace-ai-owner-row-functions.md: A Site API read narrowed by the calling application's owner (or a Workspace read of its viewer) has a _for row function; Pinegrap AI runs it with the asker, never a made-up application (PP3c, PP3d)
+- workspace-ai-post-card-open.md: Where a drafted post's card ("Draft · Post") opens: edit_submitted_form.php for a form draft, no button for a reader who may not open it, the old view_submitted_form.php 404 (#17368, #17377)
 - workspace-ai-post-document-card.md: The document card's "Save as a draft post" in a talk with Pinegrap AI: one home a button, more a menu, the fields a document fills, draft_post's writer, never live
 - workspace-ai-post-pages.md: Article pages as a home of posts (kind page): a folder of pages of one design, each a long body; read as posts, drafted as a new page change copying the newest article, never published
 - workspace-ai-post-tools.md: Pinegrap AI's post tools find_post_homes, read_posts and draft_post (ai_posts.php): what a home is, the shape a post is read in, a draft never live, the card "Draft · Post", Claude's routes
