@@ -573,6 +573,14 @@ function pg_panel_designer($request, $action)
             respond(pg_site_photos_request($request, $user));
             break;
 
+        // The home page's banner of a "Describe it" run, drawn by Pinegrap
+        // AI on the Artifact Canvas and kept in the "Photos" folder; only
+        // when Pinegrap AI may draw for this person.
+        case 'site_banner':
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_banner.php');
+            respond(pg_site_banner_request($request, $user));
+            break;
+
         // The plan of pages of the New design window's "Describe it"
         // start: one Pinegrap AI call, nothing written on the server.
         case 'site_plan':

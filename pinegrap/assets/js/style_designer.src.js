@@ -89130,6 +89130,7 @@ const StyleDesigner = (function () {
             ref: _sdSketchRef,
             kit: _sdSiteRunKit,
             photos: function (ask) { return _pgApiPost('site_photos', ask); },
+            banner: function (ask) { return _pgApiPost('site_banner', ask); },
             review: _sdSiteRunReview,
             tab: function (p) { return p ? { key: String(p.key), name: String(p.page_name || ''), title: String(p.page_title || p.page_name || '') } : null; },
             shared: function (id) { var c = _sharedCache[parseInt(id, 10) || 0]; return c && c.tree ? c.tree : null; },

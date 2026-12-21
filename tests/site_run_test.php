@@ -795,3 +795,101 @@ function test_site_run_photos_wiring()
 	pg_assert_true(strpos($core, "photos: function (ask) { return _pgApiPost('site_photos', ask); },") !== false, 'the run\'s host asks for them');
 	pg_assert_true(strpos($core, 'review: _sdSiteRunReview,') !== false && strpos($core, "_sdPartLoad('publishcheck')") !== false, 'the run\'s check is the Publish check');
 }
+
+/**
+ * The home page's banner (SC6b of plan site-complete): drawn on the
+ * Artifact Canvas, it is the intro band's first picture and that band asks
+ * one free photo less; refused (Pinegrap AI may not draw) or failed, the
+ * band asks its free photos as before; only the first page asks, and the
+ * last line says what happened.
+ */
+function test_site_run_banner()
+{
+	$out = site_run_test_node(<<<'JS'
+var P = part.pure;
+function img(src) { return { type: 'content', props: { contentType: 'image', src: src, alt: 'Picture' }, children: [] }; }
+function tree() {
+	return { children: [
+		{ type: 'semantic', props: { _sketchPhoto: 'olive grove' }, children: [img('https://picsum.photos/seed/a-1/1600/900'), img('https://picsum.photos/seed/a-2/1600/900')] },
+		{ type: 'semantic', props: { _sketchPhoto: 'farm' }, children: [img('https://picsum.photos/seed/b-1/800/600')] }
+	] };
+}
+function runWith(answer) {
+	var log = [];
+	var asked = [];
+	var drawn = [];
+	var pages = [{ id: 1, name: 'Home', boxes: [{ id: 1 }], details: { address: 'home' } }, { id: 2, name: 'About', boxes: [{ id: 1 }], details: { address: 'about' } }];
+	var trees = { u1: tree(), u2: tree() };
+	var built = {};
+	var ai = { draw: function () { return Promise.resolve({ ok: true }); }, write: function (h, f) { log.push('write ' + f); return Promise.resolve({ ok: true }); }, stop: function () {} };
+	var build = { auto: function (b, f) { log.push('build ' + f); var p = pages.filter(function (x) { return 'k:' + x.id === f; })[0]; p.built = { uid: 'u' + p.id }; built['u' + p.id] = true; return Promise.resolve({ ok: true }); } };
+	var host = {
+		pages: function () { return pages; },
+		page: function (f) { return pages.filter(function (p) { return 'k:' + p.id === f; })[0] || null; },
+		name: function (p) { return p.name; },
+		ai: function () { return { page: host.page, pageOf: function (uid) { return built[uid] ? { uid: uid } : null; }, treeOf: function (p) { return trees[p.uid]; }, drawPage: function () {} }; },
+		build: function () { return { site: function () { return { name: 'S', path: '/', pages: [] }; }, shared: function () { return Promise.resolve(null); } }; },
+		aiOn: function () { return true; },
+		part: function (n) { return Promise.resolve(n === 'sketchai' ? ai : build); },
+		ref: function () { return null; },
+		zoom: function () {},
+		banner: function (a) { log.push('banner'); drawn.push(a); return answer; },
+		photos: function (a) { log.push('photos'); asked.push(a); return Promise.resolve({ status: 'success', photos: a.asks.map(function (x, i) { var l = []; for (var j = 0; j < x.n; j++) l.push({ id: 'p' + asked.length + i + j, url: '/p' + asked.length + i + j + '.jpg' }); return l; }) }); },
+		el: function (tag, cls) { return new El(tag, cls); },
+		announce: function () {}
+	};
+	document.body = new El('body');
+	part.start(host, { brief: { name: 'Olive Farm', what: 'Olive oil from our grove.' }, pages: [{ name: 'Home', address: 'home', menu: 'main' }, { name: 'About', address: 'about', menu: 'main' }] });
+	return { log: log, asked: asked, drawn: drawn, trees: trees, line: function () { var c = document.body.children[0]; return c ? c.innerHTML : ''; } };
+}
+var a = runWith(Promise.resolve({ status: 'success', banner: { url: '/banner-olive-grove.png', alt: 'olive grove', width: 1600, height: 900 } }));
+setTimeout(function () {
+	var lineA = a.line();
+	var b = runWith(Promise.resolve({ status: 'error', message: 'Pinegrap AI is off.', off: true }));
+	setTimeout(function () {
+		var lineB = b.line();
+		var c = runWith(Promise.reject(new Error('down')));
+		setTimeout(function () {
+			console.log(JSON.stringify({
+				log: a.log,
+				drawn: a.drawn,
+				askedA: a.asked.map(function (x) { return x.asks.map(function (y) { return y.n; }); }),
+				skipA: a.asked[1].skip,
+				homeA: a.trees.u1.children[0].children.map(function (n) { return [n.props.src, n.props.alt, n.props.width || '']; }),
+				lineA: lineA.indexOf('Pinegrap AI drew the banner of the home page on the Artifact Canvas; it is in the Photos folder.') !== -1,
+				askedB: b.asked.map(function (x) { return x.asks.map(function (y) { return y.n; }); }),
+				homeB: b.trees.u1.children[0].children.map(function (n) { return n.props.src; }),
+				lineB: lineB.indexOf('The banner of the home page was not drawn on the Artifact Canvas: Pinegrap AI is off.') !== -1,
+				lineC: c.line().indexOf('The banner of the home page was not drawn on the Artifact Canvas.') !== -1,
+				homeC: c.trees.u1.children[0].children.map(function (n) { return n.props.src; }),
+				pure: [P.bannerAsk({ q: 'sea' }, { name: 'N', what: 'W' }), P.bannerOf({ status: 'success', banner: { url: '' } }), P.bannerTrim({ asks: [{ q: 'x', n: 1 }, { q: 'y', n: 2 }] }), P.bannerMerge(null, { url: '/b.png' }, 2), P.bannerMerge([[{ url: '/x' }]], null, 1)]
+			}));
+		}, 40);
+	}, 40);
+}, 40);
+JS
+	. "\n");
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('build k:1', 'banner', 'photos', 'write k:1', 'build k:2', 'photos', 'write k:2'), $out['log'], 'the banner drawn before the photos of the first page only');
+	pg_assert_same(array(array('q' => 'olive grove', 'name' => 'Olive Farm', 'about' => 'Olive oil from our grove.')), $out['drawn'], 'the banner asked from the intro band\'s words and the brief');
+	pg_assert_same(array(array(1, 1), array(2, 1)), $out['askedA'], 'with a banner the intro band asks one free photo less');
+	pg_assert_same(array('p100', 'p110'), $out['skipA'], 'the banner has no id to skip');
+	pg_assert_same(array(array('/banner-olive-grove.png', 'olive grove', '1600'), array('/p100.jpg', 'Picture', '')), $out['homeA'], 'the banner is the intro band\'s first picture, a free photo the next');
+	pg_assert_true($out['lineA'], 'the last line says the banner was drawn');
+	pg_assert_same(array(array(2, 1), array(2, 1)), $out['askedB'], 'refused: the intro band asks all its free photos');
+	pg_assert_same(array('/p100.jpg', '/p101.jpg'), $out['homeB'], 'refused: the run keeps the free photos');
+	pg_assert_true($out['lineB'], 'refused: the last line gives the reason');
+	pg_assert_true($out['lineC'], 'failed: the last line says it was not drawn');
+	pg_assert_same(array('/p100.jpg', '/p101.jpg'), $out['homeC'], 'failed: the run keeps the free photos');
+	pg_assert_same(array(
+		array('q' => 'sea', 'name' => 'N', 'about' => 'W'),
+		null,
+		array('asks' => array(array('q' => 'x', 'n' => 0), array('q' => 'y', 'n' => 2))),
+		array(array(array('url' => '/b.png')), array()),
+		array(array(array('url' => '/x'))),
+	), $out['pure'], 'the pure parts');
+}
