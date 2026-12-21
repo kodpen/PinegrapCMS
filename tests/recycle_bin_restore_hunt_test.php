@@ -82,3 +82,21 @@ function test_recycle_restore_target_hidden_folder()
 	pg_assert_contains('pg_explorer_direct_folders_hidden()', $restore, 'restore passes the hidden folders');
 	pg_assert_contains("\$target['reason'] === 'hidden'", $restore, 'restore refuses them');
 }
+
+// A style whose row cannot be written back keeps its bin record: before, the
+// record holding its rows was deleted all the same and the style was lost.
+// A page whose style could not come back says so, as for a manager.
+function test_recycle_restore_style_kept_when_row_not_written()
+{
+	$styles = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/recycle_pages_styles.php');
+	$start = strpos($styles, 'function pg_recycle_restore_style(');
+	pg_assert_true($start !== false, 'restore found');
+	$body = substr($styles, $start, strpos($styles, 'function pg_recycle_style_of_page(') - $start);
+
+	pg_assert_contains("if (pg_recycle_insert_row('style', \$row) == false) {", $body, 'insert checked');
+	pg_assert_true(strpos($body, "pg_recycle_insert_row('style', \$row) == false") < strpos($body, 'DELETE FROM recycle_bin'), 'checked before the record goes');
+
+	$handler = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_recycle.php');
+	$restore = substr($handler, strpos($handler, 'function pg_explorer_handle_recycle_restore('));
+	pg_assert_contains("\$page_style_left_name = pg_recycle_style_left_name(\$page_style_in_bin);", $restore, 'failed style restore noted');
+}

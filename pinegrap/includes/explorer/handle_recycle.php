@@ -722,11 +722,12 @@ function pg_explorer_handle_recycle_restore($type, $request, $user)
 
                     if ($page_style['status'] == 'success') {
                         $notes = array_merge($notes, pg_explorer_restore_notes($page_style['original_name'], '', $page_style['name']));
+                    } else {
+                        $page_style_left_name = pg_recycle_style_left_name($page_style_in_bin);
                     }
 
                 } elseif ($page_style_in_bin > 0) {
-                    $page_style_left = pg_recycle_style_record($page_style_in_bin);
-                    $page_style_left_name = (string) ($page_style_left['style']['style_name'] ?? '');
+                    $page_style_left_name = pg_recycle_style_left_name($page_style_in_bin);
                 }
                 break;
 
