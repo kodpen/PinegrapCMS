@@ -14,6 +14,7 @@ module: assistant_panel
 ## What does the text hold?
 - Built in the browser by `assets/js/pg_assistant_watch.js` (`pgAssistantWatch.read()`), read as each line is sent, one value a line:
 - `Screen:` (the page title), the open dialog or drawer first ("Open dialog:", then "Behind it:"), then the screen in drawn order: `Heading:`, `Table:` with `Columns:` and at most 50 visible `Row:` lines, `Field: Label = value` (as typed, unsaved too; a select's chosen text, a box on/off), `Button:`, `Link:`, `Notice:`, last `Focused:`.
+- A window the column lives in (`ui/assistant-panel-over-window.md`) is read as the open dialog; the column in it is skipped.
 - The focused element is the last one outside the column: typing in the column does not hide it. Below 768 px the screen behind the covering column is inert by the column's own mark (`data-pg-assistant-inert`) and is still read.
 
 ## What is never read?

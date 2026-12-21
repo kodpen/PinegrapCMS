@@ -18,6 +18,7 @@ module: assistant_panel
 
 ## Focus and keys?
 - Opening puts the focus in the field; closing gives it back to the button (the account menu's button on a phone). Escape shuts it only below 1200 px. The talk is `role="log"` (not live); a new answer is said once in a polite live region.
+- Over a modal window (Site Settings, any panel `dialog.dialog`), see `assistant-panel-over-window.md`: Escape closes the window, not the column; closing the column gives the focus back inside the window.
 
 
 ## Who learns of an answer while the column is shut?

@@ -42,6 +42,11 @@
  * inert while it is open, so Tab stays in the column; dialogs, drawers and
  * menus opened from it sit outside them and still take the keys.
  *
+ * While a modal window is open (Site Settings, any panel dialog) the column
+ * lives in it, above its backdrop and inside its focus loop; Escape there
+ * closes the window, and shutting the column gives the focus back inside
+ * the window.
+ *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
  * @copyright   2017–2026 Kodpen
@@ -92,6 +97,11 @@
         var behind = Array.prototype.filter.call(document.querySelectorAll(".software-navbar, .software-sidebar, .software-content"), function (node) {
             return !node.contains(column);
         });
+        // Where the column is printed, to come back to when a window closes.
+        var home = column.parentNode;
+        var homeNext = column.nextSibling;
+        // The last element outside the column that had the focus.
+        var lastOutside = null;
         // null before the first reading, then "loading", "drawn" or "failed".
         var state = null;
         var talk = null;
@@ -268,12 +278,27 @@
             return !column.hidden;
         }
 
-        // Inert behind the column while it covers the screen; only what it
-        // made inert itself is given back.
-        function shield() {
-            var on = isOpen() && !!phone && phone.matches;
+        // The window the column lives in while one is open, or null.
+        function host() {
+            return (column.parentNode === home) ? null : column.parentNode;
+        }
 
-            behind.forEach(function (node) {
+        // Inert behind the column while it covers the screen; only what it
+        // made inert itself is given back. Inside a window, the window's own
+        // parts lie behind it too.
+        function shield(off) {
+            var on = !off && isOpen() && !!phone && phone.matches;
+            var parts = behind.slice();
+
+            if (host()) {
+                Array.prototype.forEach.call(host().children, function (node) {
+                    if (node !== column) {
+                        parts.push(node);
+                    }
+                });
+            }
+
+            parts.forEach(function (node) {
                 if (on && !node.hasAttribute("inert")) {
                     node.setAttribute("inert", "");
                     node.setAttribute("data-pg-assistant-inert", "");
@@ -283,6 +308,80 @@
                 }
             });
         }
+
+        // A modal window (Site Settings, any panel dialog) lays its backdrop
+        // over the page and makes everything outside it inert, the column
+        // too. While one is open the column lives in the top one, so it stays
+        // above the backdrop and takes the pointer, the keys and the focus;
+        // it goes back to its place as that window starts closing. Its fixed
+        // place is the screen's, as an open dialog has no transform. A window
+        // opened from the column sits inside it and is left alone; a drawer
+        // (the bell's) lies over the column's own edge and is left alone too.
+        function modal(node) {
+            try {
+                return node.matches(":modal");
+            } catch (e) {
+                return !node.classList.contains("dialog-nonmodal");
+            }
+        }
+
+        function hostWanted() {
+            var open = document.querySelectorAll("dialog.dialog[open]");
+
+            for (var i = open.length - 1; i >= 0; i--) {
+                if (!open[i].classList.contains("hiding") && !column.contains(open[i]) && modal(open[i])) {
+                    return open[i];
+                }
+            }
+
+            return null;
+        }
+
+        function place() {
+            var wanted = hostWanted();
+            var now = host();
+
+            if (wanted === now) {
+                return;
+            }
+            shield(true);
+            if (now) {
+                now.classList.remove("pg-assistant-host");
+            }
+            if (wanted) {
+                wanted.appendChild(column);
+                wanted.classList.add("pg-assistant-host");
+            } else {
+                home.insertBefore(column, (homeNext && homeNext.parentNode === home) ? homeNext : null);
+            }
+            shield();
+        }
+
+        document.addEventListener("shown.bs.dialog", place);
+        // Bootstrap marks the window .hiding right after its hide event, when
+        // no listener stopped it.
+        document.addEventListener("hide.bs.dialog", function () {
+            window.setTimeout(place, 0);
+        });
+        // Bootstrap gives the focus back to the window's opener once it has
+        // closed; where the column covers the screen that opener is inert
+        // behind it, so the focus goes to the column's field.
+        document.addEventListener("hidden.bs.dialog", function () {
+            if (!host() && isOpen() && phone && phone.matches && talk && !column.contains(document.activeElement)) {
+                talk.focus();
+            }
+        });
+        // A dialog closed without Bootstrap; close does not bubble.
+        document.addEventListener("close", function (event) {
+            if (event.target && event.target.tagName === "DIALOG") {
+                place();
+            }
+        }, true);
+        document.addEventListener("focusin", function (event) {
+            if (event.target && event.target.nodeType === 1 && !column.contains(event.target)) {
+                lastOutside = event.target;
+            }
+        });
 
         function keep(open) {
             pgAssistantTalk.send({action: "assistant_panel_state", open: open ? 1 : 0});
@@ -498,8 +597,14 @@
             var back = opener || toggle;
             opener = null;
 
+            // Inside a window the page behind it is inert: the focus goes
+            // back where it was in the window, else to the window.
+            if (host()) {
+                back = (lastOutside && host().contains(lastOutside)) ? lastOutside : host();
+            }
+
             // The button is hidden below 576 px: the account menu's button.
-            if (back && !back.offsetParent) {
+            if (back && !back.offsetParent && !host()) {
                 back = document.getElementById("user_menu_toggle") || back;
             }
             if (back && back.focus) {
@@ -537,9 +642,10 @@
         });
 
         // Escape shuts the column where it lies over the page or covers it;
-        // a dialog or menu open in it takes the key first.
+        // a dialog or menu open in it takes the key first. Inside a window the
+        // key is the window's: it closes the window, not the column.
         document.addEventListener("keydown", function (event) {
-            if ((event.key !== "Escape") || event.defaultPrevented || !isOpen() || !covering || !covering.matches) {
+            if ((event.key !== "Escape") || event.defaultPrevented || !isOpen() || host() || !covering || !covering.matches) {
                 return;
             }
             if (column.contains(document.activeElement) || (document.activeElement === document.body)) {

@@ -10,7 +10,8 @@
  * keeps its place down to 320px; from 768px up nothing hides them. Below
  * 768px a screen names itself in one line under the breadcrumb strip instead
  * (pg_header_phone_name()), and a back arrow sits on that line, before the
- * name, instead of on a row of its own (#13284).
+ * name, instead of on a row of its own (#13284). "Ask the assistant" stays
+ * on the bar from 360px up (#17370).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -118,24 +119,34 @@ function test_panel_header_phone_quick_note_gives_way()
 	pg_assert_true(strpos($notes, '<ul class="navbar-nav pg-quick-note-nav">') !== false, 'the quick note list carries the class');
 }
 
-// "Ask the assistant" gives way below sm too; the account menu's item
+// "Ask the assistant" keeps its place on a phone from 360px up (owner,
+// 2026-12-21, #17370): the site link's extra margin gives the room. Below
+// 360px the row is full and the button gives way; the account menu's item
 // opens the Assistant column there (includes/fn/assistant_panel.php).
-function test_panel_header_phone_ask_button_gives_way()
+function test_panel_header_phone_ask_button_from_360()
 {
 	$css = pg_css_bundle_text('assets/css/backend.min.css');
 	$hidden = false;
+	$room = false;
 
-	foreach (panel_header_phone_test_media_bodies($css, '(max-width: 575.98px)') as $body) {
+	foreach (panel_header_phone_test_media_bodies($css, '(max-width: 359.98px)') as $body) {
 		if (preg_match('/#header \.pg-assistant-nav\s*\{\s*display: none;\s*\}/', $body)) {
 			$hidden = true;
 		}
 	}
+	foreach (panel_header_phone_test_media_bodies($css, '(min-width: 360px) and (max-width: 575.98px)') as $body) {
+		if (preg_match('/\.software-container:not\(\.pg-bar-in-drawer\) #header \.pg-rightcluster \.pg-siteout\s*\{\s*margin-left: 0;\s*\}/', $body)) {
+			$room = true;
+		}
+	}
 
-	pg_assert_true($hidden, 'below sm the button is hidden');
+	pg_assert_true($hidden, 'below 360px the button is hidden');
+	pg_assert_true($room, 'from 360px to sm the site link gives up its extra margin');
+	pg_assert_false((bool) preg_match('/\.pg-assistant-nav\s*\{\s*display: none;/', preg_replace('/@media \(max-width: 359\.98px\) \{.*?\n\}/s', '', $css)), 'nothing else hides the button');
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
 	pg_assert_contains('<ul class="navbar-nav pg-assistant-nav">', pg_assistant_panel_button(), 'the button\'s list carries the class');
-	pg_assert_contains('<li class="sm:d-none pg-assistant-menu-row">', pg_assistant_panel_menu_row(), 'the account menu\'s item shows there instead');
+	pg_assert_contains('pg-assistant-menu-row', pg_assistant_panel_menu_row(), 'the account menu keeps its item');
 }
 
 // On Page Design Studio the bar's controls stand in the main menu's drawer
