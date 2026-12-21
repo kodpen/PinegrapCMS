@@ -70,7 +70,8 @@ function ws_digest_topics_offered($tool_names)
  * @param mixed $value the decoded JSON row, or anything else for the defaults
  * @return array on, writer (claude|ai, '' while nobody chose one), hour
  *               (0-23), channel_id, topics, by (the administrator who
- *               switched it on, 0 when not known)
+ *               switched it on, 0 when not known), quiet (the last day
+ *               whose sheet had nothing, Y-m-d, '' for none)
  */
 function ws_digest_normalize($value)
 {
@@ -90,6 +91,7 @@ function ws_digest_normalize($value)
         'channel_id' => max(0, (int) ($value['channel_id'] ?? 0)),
         'topics'     => $topics,
         'by'         => max(0, (int) ($value['by'] ?? 0)),
+        'quiet'      => (is_string($value['quiet'] ?? null) && preg_match('/^\d{4}-\d{2}-\d{2}$/D', $value['quiet'])) ? $value['quiet'] : '',
     );
 }
 
@@ -213,6 +215,11 @@ function ws_digest_with_writer($digest)
  */
 function ws_digest_save($digest)
 {
+    // A save from the settings carries no quiet mark: today's stays.
+    if ((string) ($digest['quiet'] ?? '') === '') {
+        $digest['quiet'] = ws_digest_config()['quiet'] ?? '';
+    }
+
     $ok = pg_config_text_save(WS_DIGEST_SETTING, json_encode(ws_digest_normalize($digest)));
     ws_digest_config(true);
 
@@ -423,6 +430,8 @@ function ws_digest_changed($digest, $stored)
 {
     $a = ws_digest_normalize($digest);
     $b = ws_digest_normalize($stored);
+    // The quiet day is the sheet's mark, never a change of the setting.
+    unset($a['quiet'], $b['quiet']);
     sort($a['topics']);
     sort($b['topics']);
 

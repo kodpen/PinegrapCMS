@@ -59,10 +59,9 @@ function test_workspace_digest_ai_request_and_asker()
 
 function test_workspace_digest_ai_tools()
 {
-	pg_assert_same(array('answer', 'fail', 'search_records', 'read_record', 'read_task', 'list_mail'), ws_digest_ai_tool_names(array('mail', 'orders')), 'reading tools of the topics chosen');
-	pg_assert_same(array('answer', 'fail', 'search_records', 'read_record', 'read_task', 'read_flow_runs', 'read_flow'), ws_digest_ai_tool_names(array('flows')), 'a flow is found before its runs are read');
+	pg_assert_same(array('answer', 'fail', 'search_records', 'read_record', 'read_task', 'read_flow', 'read_flow_runs'), ws_digest_ai_tool_names(array('mail', 'figures')), 'the sheet counts: no list_mail, no read_report, whatever the topics');
 
-	foreach (ws_digest_ai_tool_names(array_keys(ws_digest_topics())) as $name) {
+	foreach (ws_digest_ai_tool_names() as $name) {
 		pg_assert_true(in_array($name, ws_ai_tool_names(), true), $name . ' is one of Pinegrap AI\'s tools');
 		pg_assert_false(strpos($name, 'propose') === 0, $name . ' proposes nothing');
 	}
@@ -70,28 +69,36 @@ function test_workspace_digest_ai_tools()
 	$make = function ($name) {
 		return array('type' => 'function', 'function' => array('name' => $name, 'description' => 'x', 'parameters' => array('type' => 'object', 'properties' => (object) array(), 'required' => array())));
 	};
-	$tools = ws_digest_ai_tools(array($make('answer'), $make('fail'), $make('read_record'), $make('propose_change'), $make('add_task_note'), $make('read_mail_conversation'), $make('list_mail')), array('mail'));
+	$tools = ws_digest_ai_tools(array($make('answer'), $make('fail'), $make('read_record'), $make('propose_change'), $make('add_task_note'), $make('read_mail_conversation'), $make('list_mail'), $make('read_report'), $make('read_flow_runs')), array('mail', 'figures'));
 	$names = array_map(function ($tool) {
 		return $tool['function']['name'];
 	}, $tools);
 
-	pg_assert_same(array('answer', 'fail', 'read_record', 'list_mail'), $names, 'nothing that writes, proposes or reads a mail\'s words');
+	pg_assert_same(array('answer', 'fail', 'read_record', 'read_flow_runs'), $names, 'nothing that writes, proposes, counts mail or reads a report');
 	pg_assert_same(array('text'), $tools[0]['function']['parameters']['required'], 'the answer is text only');
 }
 
 function test_workspace_digest_ai_instruction()
 {
-	$text = ws_digest_ai_instruction(array('figures', 'mail'), 'Turkish');
+	$rows = array(
+		ws_digest_sheet_row('waiting', 'orders', 'Paid and not shipped for over two working days: waiting 4 days.', '<#order:12>'),
+		ws_digest_sheet_row('broke', 'flows', 'Flow "Welcome" (id 3): 2 runs failed since yesterday.'),
+	);
+	$text = ws_digest_ai_instruction($rows, 'Turkish');
 
-	pg_assert_contains('list_mail', $text, 'the mail topic');
-	pg_assert_contains('read_report', $text, 'the figures topic');
-	pg_assert_false(strpos($text, 'list_waiting') !== false, 'a topic not chosen is not asked');
-	pg_assert_true(strpos($text, 'list_mail') < strpos($text, 'read_report'), 'in the topics\' order');
-	pg_assert_contains('At most 8 lines', $text, 'eight lines');
-	pg_assert_contains('Never a customer\'s address', $text, 'no customer address or mail text');
+	pg_assert_contains('<<<digest sheet', $text, 'the sheet is a data block');
+	pg_assert_contains('- [waiting] Paid and not shipped for over two working days: waiting 4 days. <#order:12>', $text, 'a row with its kind and tag');
+	pg_assert_contains('- [broke] Flow "Welcome"', $text, 'the broken flow');
+	pg_assert_contains('At most 5 lines', $text, 'five lines');
+	pg_assert_contains('Rows that are one event become one line', $text, 'rows joined');
+	pg_assert_contains('ends with what to do', $text, 'a line ends with what to do');
+	pg_assert_contains('Never a line that only counts, never a zero, never "nothing new"', $text, 'no counting line');
+	pg_assert_contains('open a row\'s record with your tools', $text, 'a record may be opened for the reason');
+	pg_assert_contains('Never a customer\'s name or address', $text, 'the mail rule');
 	pg_assert_contains('Mention nobody', $text, 'mentions nobody');
 	pg_assert_contains('Propose nothing', $text, 'proposes nothing');
 	pg_assert_contains('Write in Turkish.', $text, 'the site\'s language');
+	pg_assert_false(strpos($text, 'list_mail') !== false, 'no tool counts');
 }
 
 function test_workspace_digest_ai_text()
@@ -103,5 +110,6 @@ function test_workspace_digest_ai_text()
 	$lines = implode("\n", array_map(function ($n) {
 		return 'line ' . $n;
 	}, range(1, 12)));
-	pg_assert_same(8, count(explode("\n", ws_digest_ai_text($lines))), 'at most eight lines');
+	pg_assert_same(5, WS_DIGEST_AI_LINES, 'five lines');
+	pg_assert_same(5, count(explode("\n", ws_digest_ai_text($lines))), 'at most five lines');
 }

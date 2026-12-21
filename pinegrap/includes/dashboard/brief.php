@@ -410,47 +410,11 @@ function pg_dashboard_brief($user, $changelog_sections, $view = array())
         }
     }
 
-    // How fast the site is answering, today against yesterday. perf_stats is the
-    // hourly roll-up rather than the raw log -- one row per page per hour, read
-    // through idx_area_hour -- so this is a small aggregate over two days and not a
-    // walk through a million requests.
-    $greeting_perf_on = (!defined('PERF_MONITOR') || PERF_MONITOR !== false)
-        && (!defined('PERF_MONITOR_ENABLED') || PERF_MONITOR_ENABLED);
-
-    if (($user['role'] < 3) && $greeting_perf_on) {
-
-        $greeting_perf_start  = $greeting_now - 86400;
-        $greeting_perf_before = $greeting_now - 172800;
-
-        $greeting_perf = db_item(
-            "SELECT
-                SUM(CASE WHEN hour_start >= " . (int) $greeting_perf_start . " THEN hits ELSE 0 END) AS hits_today,
-                SUM(CASE WHEN hour_start >= " . (int) $greeting_perf_start . " THEN total_ms ELSE 0 END) AS ms_today,
-                SUM(CASE WHEN hour_start <  " . (int) $greeting_perf_start . " THEN hits ELSE 0 END) AS hits_before,
-                SUM(CASE WHEN hour_start <  " . (int) $greeting_perf_start . " THEN total_ms ELSE 0 END) AS ms_before
-             FROM perf_stats
-             WHERE area = 'frontend' AND hour_start >= " . (int) $greeting_perf_before);
-
-        $greeting_hits_today  = (int) ($greeting_perf['hits_today'] ?? 0);
-        $greeting_hits_before = (int) ($greeting_perf['hits_before'] ?? 0);
-
-        // Twenty requests is the point where an average stops being one slow page
-        // wearing an average as a disguise.
-        if ($greeting_hits_today >= 20) {
-            $sig['perf_today'] = (int) round(((float) ($greeting_perf['ms_today'] ?? 0)) / $greeting_hits_today);
-        }
-
-        if ($greeting_hits_before >= 20) {
-            $sig['perf_before'] = (int) round(((float) ($greeting_perf['ms_before'] ?? 0)) / $greeting_hits_before);
-        }
-
-        // The request counts come out of the same rows as the timings, so traffic
-        // is a signal this screen already paid for. Fifty a day before it is worth
-        // comparing -- below that the difference between two days is one crawler.
-        if (($greeting_hits_today >= 50) && ($greeting_hits_before >= 50)) {
-            $sig['hits_today']  = $greeting_hits_today;
-            $sig['hits_before'] = $greeting_hits_before;
-        }
+    // How fast the site is answering, today against yesterday
+    // (pg_dashboard_brief_perf_window(), which the daily digest's sheet reads
+    // too).
+    if ($user['role'] < 3) {
+        $sig = array_merge($sig, pg_dashboard_brief_perf_window($greeting_now));
     }
 
     // Where this install stands against the release notes it shipped with. The
@@ -729,7 +693,7 @@ function pg_dashboard_brief($user, $changelog_sections, $view = array())
             : lang(array('string' => 'There are {var:1} on the site, and each one is a page that cannot sell.', 'vars' => $greeting_stock_there)));
     }
 
-    if ($has_perf && ($sig['perf_today'] > $sig['perf_before']) && ($sig['perf_today'] > 500)) {
+    if ($has_perf && pg_dashboard_brief_pages_slower($sig['perf_today'], $sig['perf_before'])) {
 
         $greeting_perf_link = $greeting_link('view_performance_log.php', lang('the performance log'));
 
@@ -1403,11 +1367,10 @@ function pg_dashboard_brief($user, $changelog_sections, $view = array())
 
     $has_traffic = ($sig['hits_today'] !== null) && ($sig['hits_before'] !== null);
 
-    // Fifteen percent, because two days of a real site are never equal and calling
-    // a four percent drift "up" would be the sort of confident nonsense that makes
-    // a line like this untrustworthy.
-    $traffic_up   = $has_traffic && ($sig['hits_today'] > ($sig['hits_before'] * 1.15));
-    $traffic_down = $has_traffic && ($sig['hits_today'] < ($sig['hits_before'] * 0.85));
+    // Fifteen percent either way (pg_dashboard_brief_traffic_move()).
+    $traffic_move = $has_traffic ? pg_dashboard_brief_traffic_move($sig['hits_today'], $sig['hits_before']) : '';
+    $traffic_up   = ($traffic_move === 'up');
+    $traffic_down = ($traffic_move === 'down');
     $orders_up    = $has_orders && ($sig['orders_today'] > $sig['orders_before']);
     $perf_slower  = $has_perf && ($sig['perf_today'] > ($sig['perf_before'] * 1.15));
 
@@ -1987,6 +1950,96 @@ function pg_dashboard_brief_traffic_order_reads($traffic_up, $traffic_down, $ord
     }
 
     return $rows;
+}
+
+/**
+ * How fast the site answered and how much it was asked, the last day against
+ * the day before it: perf_stats is the hourly roll-up rather than the raw
+ * log -- one row per page per hour, read through idx_area_hour -- so this is
+ * a small aggregate over two days and not a walk through a million requests.
+ * The brief and the daily digest's sheet read it; the caller decides who
+ * may (role < 3).
+ *
+ * @param int $now
+ * @return array hits_today, hits_before (null below fifty requests a day),
+ *               perf_today, perf_before (average ms, null below twenty)
+ */
+function pg_dashboard_brief_perf_window($now)
+{
+    $out = array('hits_today' => null, 'hits_before' => null, 'perf_today' => null, 'perf_before' => null);
+    $perf_on = (!defined('PERF_MONITOR') || PERF_MONITOR !== false)
+        && (!defined('PERF_MONITOR_ENABLED') || PERF_MONITOR_ENABLED);
+
+    if (!$perf_on) {
+        return $out;
+    }
+
+    $start  = (int) $now - 86400;
+    $before = (int) $now - 172800;
+
+    $perf = db_item(
+        "SELECT
+            SUM(CASE WHEN hour_start >= " . $start . " THEN hits ELSE 0 END) AS hits_today,
+            SUM(CASE WHEN hour_start >= " . $start . " THEN total_ms ELSE 0 END) AS ms_today,
+            SUM(CASE WHEN hour_start <  " . $start . " THEN hits ELSE 0 END) AS hits_before,
+            SUM(CASE WHEN hour_start <  " . $start . " THEN total_ms ELSE 0 END) AS ms_before
+         FROM perf_stats
+         WHERE area = 'frontend' AND hour_start >= " . $before);
+
+    $hits_today  = (int) ($perf['hits_today'] ?? 0);
+    $hits_before = (int) ($perf['hits_before'] ?? 0);
+
+    // Twenty requests is the point where an average stops being one slow page
+    // wearing an average as a disguise.
+    if ($hits_today >= 20) {
+        $out['perf_today'] = (int) round(((float) ($perf['ms_today'] ?? 0)) / $hits_today);
+    }
+
+    if ($hits_before >= 20) {
+        $out['perf_before'] = (int) round(((float) ($perf['ms_before'] ?? 0)) / $hits_before);
+    }
+
+    // The request counts come out of the same rows as the timings, so traffic
+    // is a signal this screen already paid for. Fifty a day before it is worth
+    // comparing -- below that the difference between two days is one crawler.
+    if (($hits_today >= 50) && ($hits_before >= 50)) {
+        $out['hits_today']  = $hits_today;
+        $out['hits_before'] = $hits_before;
+    }
+
+    return $out;
+}
+
+/**
+ * Whether traffic moved, the last day against the day before. Fifteen
+ * percent, because two days of a real site are never equal and calling a
+ * four percent drift "up" would be the sort of confident nonsense that makes
+ * a line like this untrustworthy. Pure.
+ *
+ * @param int $hits_today
+ * @param int $hits_before
+ * @return string up, down or ''
+ */
+function pg_dashboard_brief_traffic_move($hits_today, $hits_before)
+{
+    if ((int) $hits_today > ((int) $hits_before * 1.15)) {
+        return 'up';
+    }
+
+    return ((int) $hits_today < ((int) $hits_before * 0.85)) ? 'down' : '';
+}
+
+/**
+ * Whether the pages are slower than the day before in a way worth saying:
+ * slower, and past half a second. Pure.
+ *
+ * @param int $perf_today  average ms of the last day
+ * @param int $perf_before average ms of the day before
+ * @return bool
+ */
+function pg_dashboard_brief_pages_slower($perf_today, $perf_before)
+{
+    return ((int) $perf_today > (int) $perf_before) && ((int) $perf_today > 500);
 }
 
 /**

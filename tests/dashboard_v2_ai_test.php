@@ -492,6 +492,15 @@ function test_dashboard_v2_ai_digest_states()
 	pg_assert_same('Yesterday', $unready['earlier']['title'], 'yesterday\'s lines still shown');
 	pg_assert_same('today', pg_dashboard_v2_ai_digest_data(dashboard_v2_ai_digest_facts(array('ready' => false, 'today' => dashboard_v2_ai_digest_written(30))))['state'], 'a digest written before it stopped is shown');
 
+	// A quiet day: the sheet had nothing, so nothing was asked; where the
+	// lines stand, the card says so, with no yesterday beside it.
+	$quiet = pg_dashboard_v2_ai_digest_data(dashboard_v2_ai_digest_facts(array('quiet' => true, 'yesterday' => dashboard_v2_ai_digest_written(20))));
+	pg_assert_same('today', $quiet['state'], 'quiet: done for today');
+	pg_assert_same('Nothing needs you today.', $quiet['text'], 'quiet, said so');
+	pg_assert_same(null, $quiet['earlier'], 'no yesterday beside a quiet day');
+	pg_assert_same('Nothing needs you today.', pg_dashboard_v2_ai_digest_data(dashboard_v2_ai_digest_facts(array('quiet' => true, 'today' => array('status' => 'failed', 'error' => 'Nothing needs you today.', 'rows' => array(), 'message_id' => 0, 'message_url' => ''))))['text'], 'a request that found nothing as it started reads quiet, not failed');
+	pg_assert_same('today', pg_dashboard_v2_ai_digest_data(dashboard_v2_ai_digest_facts(array('quiet' => true, 'today' => dashboard_v2_ai_digest_written(30))))['state'], 'written lines win');
+
 	$claude = pg_dashboard_v2_ai_digest_data(dashboard_v2_ai_digest_facts(array('digest' => array('on' => true, 'writer' => 'claude', 'hour' => 9, 'channel_id' => 4), 'writer' => 'Claude')));
 	pg_assert_same('', $claude['avatar'], 'Claude keeps its avatar');
 }
