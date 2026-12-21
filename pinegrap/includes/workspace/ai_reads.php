@@ -3,7 +3,25 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Workspace - the store and content records Pinegrap AI reads beside its
- * tags, as the tool read_site of ws_ai_step() (ai.php).
+ * tags, as the tool read_site of ws_ai_step() (ai.php): a list or one
+ * record of the Site API's own GET routes (products, orders, customers,
+ * gift cards, the store's settings, menus, short links, comments and the
+ * rest), run in this request through the route's handler, so Pinegrap AI
+ * reads what Claude reads through the same route.
+ *
+ * Each read checks the application's scope first: a scope Pinegrap AI's
+ * application lacks is answered with the permission to grant and where,
+ * the insufficient_scope hint Claude gets (pg_agent_guide_hint()). Then
+ * the route runs with that scope narrowed to what the person who asked may
+ * delegate (api_effective_scopes()), as read_report runs (report_ai.php).
+ * A request asked in a channel closed to Pinegrap AI reads none. A gift
+ * card's code is the money, so only its last four digits are shown.
+ * Nothing is written.
+ *
+ * A route whose handler reads the calling application (api_current_app():
+ * customers, subscriptions, feedback, content review) is not a kind: a
+ * panel request has no application, and setting one would make the rest
+ * of the request an API call. Customers are read through the contact tag.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -13,4 +31,360 @@
 
 if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
+}
+
+// The most rows one read lists, and the rows read when none is asked.
+define('WS_AI_READS_LIMIT_MAX', 50);
+define('WS_AI_READS_LIMIT', 20);
+
+/**
+ * The kinds read_site reads: key => area (store or content), list (the
+ * list route's id), get (the one-record route's id, '' when there is
+ * none), scope (both routes' scope), search / status / of (the list
+ * route's query parameter the tool's search, status and of_id fill, ''
+ * when it has none) and about (for the model). Pure.
+ *
+ * @return array[]
+ */
+function ws_ai_reads_catalogue()
+{
+    $kind = function ($area, $list, $get, $scope, $search, $status, $of, $about) {
+        return array('area' => $area, 'list' => $list, 'get' => $get, 'scope' => $scope, 'search' => $search, 'status' => $status, 'of' => $of, 'about' => $about);
+    };
+
+    return array(
+        // ── Store ──
+        'products'              => $kind('store', 'products.list', 'products.get', 'products:read', 'search', '', '', 'products'),
+        'product_groups'        => $kind('store', 'product_groups.list', 'product_groups.get', 'products:read', 'search', '', 'parent_id', 'product groups (of_id: the parent group)'),
+        'product_attributes'    => $kind('store', 'product_attributes.list', 'product_attributes.get', 'products:read', 'q', '', '', 'product attributes and their options'),
+        'inventory'             => $kind('store', 'inventory.list', '', 'products:read', 'location', '', 'product_id', 'stock by location (of_id: a product; search: a location code)'),
+        'inventory_moves'       => $kind('store', 'inventory.moves', '', 'products:read', 'location', '', 'product_id', 'stock moves (of_id: a product)'),
+        'inventory_locations'   => $kind('store', 'inventory.locations', '', 'products:read', '', '', '', 'stock locations'),
+        'supplier_feeds'        => $kind('store', 'supplier_feeds.list', '', 'products:read', '', '', '', 'supplier feeds that bring products and stock'),
+        'orders'                => $kind('store', 'orders.list', 'orders.get', 'orders:read', 'email', 'status', '', 'orders (search: the customer\'s e-mail)'),
+        'returns'               => $kind('store', 'returns.list', 'returns.get', 'orders:read', '', 'status', 'order_id', 'returns (of_id: an order)'),
+        'pick_waves'            => $kind('store', 'pick_waves.list', 'pick_waves.get', 'orders:read', '', 'status', '', 'pick waves of the warehouse'),
+        'shipment_problems'     => $kind('store', 'shipments.problems', '', 'orders:read', 'carrier', 'status', 'order_id', 'parcels with a delivery problem (of_id: an order)'),
+        'cart_quotes'           => $kind('store', 'cart_quotes.list', 'cart_quotes.get', 'orders:read', '', 'state', 'order_id', 'cart quotes sent as links (of_id: the order it became)'),
+        'commissions'           => $kind('store', 'commissions.list', 'commissions.get', 'commissions:read', 'affiliate_code', 'status', 'order_id', 'affiliate commissions (search: an affiliate code; of_id: an order)'),
+        'recurring_commissions' => $kind('store', 'commissions.recurring_profiles.list', 'commissions.recurring_profiles.get', 'commissions:read', 'affiliate_code', '', 'order_id', 'recurring commission profiles'),
+        'offers'                => $kind('store', 'offers.list', 'offers.get', 'offers:read', 'code', 'status', '', 'offers and coupon codes (search: a code)'),
+        'gift_cards'            => $kind('store', 'gift_cards.list', 'gift_cards.get', 'gift_cards:read', 'q', 'status', 'order_id', 'gift cards (of_id: the order that bought it)'),
+        'shipping_methods'      => $kind('store', 'store.shipping_methods', 'store.shipping_method_get', 'orders:read', '', '', '', 'store settings: shipping methods'),
+        'zones'                 => $kind('store', 'store.zones', 'store.zones.get', 'orders:read', '', '', '', 'store settings: shipping zones'),
+        'tax_zones'             => $kind('store', 'store.tax_zones', 'store.tax_zones.get', 'orders:read', '', '', '', 'store settings: tax zones'),
+        'countries'             => $kind('store', 'store.countries', 'store.countries.get', 'orders:read', 'code', '', '', 'store settings: countries and their states (search: a country code)'),
+        'currencies'            => $kind('store', 'store.currencies', 'store.currencies.get', 'orders:read', '', '', '', 'store settings: currencies and rates'),
+        'arrival_dates'         => $kind('store', 'store.arrival_dates.list', 'store.arrival_dates.get', 'orders:read', '', '', '', 'store settings: arrival dates offered at checkout'),
+        'ship_date_adjustments' => $kind('store', 'store.ship_date_adjustments.list', 'store.ship_date_adjustments.get', 'orders:read', '', '', '', 'store settings: shipping day adjustments'),
+        'referral_sources'      => $kind('store', 'store.referral_sources.list', 'store.referral_sources.get', 'orders:read', '', '', '', 'store settings: "how did you hear of us" answers'),
+        'verified_addresses'    => $kind('store', 'store.verified_addresses.list', 'store.verified_addresses.get', 'orders:read', '', '', 'state_id', 'store settings: verified addresses'),
+
+        // ── Content ──
+        'pages'                 => $kind('content', 'pages.list', 'pages.get', 'pages:read', 'search', '', 'folder_id', 'pages (of_id: a folder)'),
+        'folders'               => $kind('content', 'folders.list', 'folders.get', 'pages:read', 'q', '', 'parent_id', 'folders (of_id: the parent folder)'),
+        'menus'                 => $kind('content', 'menus.list', 'menus.get', 'pages:read', 'q', '', '', 'menus and their items'),
+        'short_links'           => $kind('content', 'short_links.list', 'short_links.get', 'pages:read', 'q', '', 'page_id', 'short links (of_id: the page they lead to)'),
+        'comments'              => $kind('content', 'comments.list', 'comments.get', 'comments:read', 'q', 'status', 'page_id', 'comments and reviews (of_id: a page; status: pending or published)'),
+        'files'                 => $kind('content', 'files.list', 'files.get', 'files:read', 'q', '', 'folder_id', 'files (of_id: a folder)'),
+    );
+}
+
+/**
+ * The kinds offered to a request: none to an MCP server's alias, a flow's
+ * assistant job or a Studio request (their own tools), the store's only
+ * to a person who runs the store (ws_viewer()'s ecommerce). Pure.
+ *
+ * @param array      $row   ws_ai_requests row
+ * @param array|null $asker ws_ai_viewer()
+ * @param bool       $studio the request is the Studio's own
+ * @return string[] keys of ws_ai_reads_catalogue()
+ */
+function ws_ai_reads_offered_for($row, $asker, $studio)
+{
+    if (!$asker || $studio || ((int) ($row['mcp_server_id'] ?? 0) > 0) || ((int) ($row['assist_job_id'] ?? 0) > 0)) {
+        return array();
+    }
+
+    $out = array();
+
+    foreach (ws_ai_reads_catalogue() as $key => $kind) {
+        if (($kind['area'] === 'store') && empty($asker['ecommerce'])) {
+            continue;
+        }
+
+        $out[] = $key;
+    }
+
+    return $out;
+}
+
+/**
+ * ws_ai_reads_offered_for() for a request as it is stored.
+ *
+ * @param array      $row
+ * @param array|null $asker
+ * @return string[]
+ */
+function ws_ai_reads_offered($row, $asker)
+{
+    $studio = ((int) ($row['page_id'] ?? 0) > 0) && function_exists('pg_design_ai_is_design_request') && pg_design_ai_is_design_request($row);
+
+    return ws_ai_reads_offered_for($row, $asker, $studio);
+}
+
+/**
+ * The tool, in the chat API's function format, with flat arguments.
+ *
+ * @param callable $tool ws_ai_tools()'s maker
+ * @param string[] $keys the kinds offered
+ * @return array[]
+ */
+function ws_ai_reads_tools($tool, $keys)
+{
+    if (empty($keys)) {
+        return array();
+    }
+
+    $catalogue = ws_ai_reads_catalogue();
+    $about = array();
+
+    foreach ($keys as $key) {
+        $about[] = $key . ' (' . $catalogue[$key]['about'] . ')';
+    }
+
+    return array(
+        $tool('read_site', 'List the site\'s store and content records, or read one by id, as the Site API answers Claude, within Pinegrap AI\'s permissions and what the person who asked may open: ' . implode('; ', $about) . '. Money is in minor units. Nothing is changed.', array(
+            'kind'   => array('type' => 'string', 'enum' => array_values($keys)),
+            'id'     => array('type' => 'integer', 'description' => 'Optional: one record\'s id; the list is read when left out.'),
+            'search' => array('type' => 'string', 'description' => 'Optional, for a list: a word, a name or a code, where the kind says so.'),
+            'status' => array('type' => 'string', 'description' => 'Optional, for a list of a kind that has states (orders, returns, offers, gift cards, comments...).'),
+            'of_id'  => array('type' => 'integer', 'description' => 'Optional, for a list: the record it belongs to, as the kind names it.'),
+            'limit'  => array('type' => 'integer', 'description' => 'Optional: rows to list, 1 to ' . WS_AI_READS_LIMIT_MAX . ', ' . WS_AI_READS_LIMIT . ' when left out.'),
+            'cursor' => array('type' => 'string', 'description' => 'Optional: next_cursor of the last answer, for the next rows.'),
+        ), array('kind')),
+    );
+}
+
+/**
+ * The query a list route is sent for the tool's arguments, only with the
+ * parameters the kind declares. Pure.
+ *
+ * @param array $kind a kind of ws_ai_reads_catalogue()
+ * @param array $args the tool's arguments
+ * @return array
+ */
+function ws_ai_reads_query($kind, $args)
+{
+    $query = array();
+    $text = function ($value, $max) {
+        return is_scalar($value) ? trim(mb_substr((string) $value, 0, $max)) : '';
+    };
+
+    foreach (array('search' => 'search', 'status' => 'status') as $arg => $field) {
+        $value = $text($args[$arg] ?? '', 100);
+
+        if (($kind[$field] !== '') && ($value !== '')) {
+            $query[$kind[$field]] = $value;
+        }
+    }
+
+    $of = is_scalar($args['of_id'] ?? null) ? (int) $args['of_id'] : 0;
+
+    if (($kind['of'] !== '') && ($of > 0)) {
+        $query[$kind['of']] = (string) $of;
+    }
+
+    // inventory.locations, store.zones and their like list everything at
+    // once, without a limit or a cursor.
+    if (!in_array($kind['list'], ws_ai_reads_unpaged(), true)) {
+        $limit = is_scalar($args['limit'] ?? null) ? (int) $args['limit'] : 0;
+        $query['limit'] = (string) (($limit > 0) ? min($limit, WS_AI_READS_LIMIT_MAX) : WS_AI_READS_LIMIT);
+
+        $cursor = $text($args['cursor'] ?? '', 200);
+
+        if ($cursor !== '') {
+            $query['cursor'] = $cursor;
+        }
+    }
+
+    return $query;
+}
+
+/**
+ * The list routes that take no limit or cursor. Pure.
+ *
+ * @return string[]
+ */
+function ws_ai_reads_unpaged()
+{
+    return array('inventory.locations', 'supplier_feeds.list', 'store.shipping_methods', 'store.zones', 'store.tax_zones', 'store.countries', 'store.currencies', 'store.arrival_dates.list', 'store.ship_date_adjustments.list', 'store.referral_sources.list');
+}
+
+/**
+ * The refusal for a scope Pinegrap AI's application lacks: the permission
+ * to grant and where, with the hint Claude gets on insufficient_scope.
+ * Pure but for the hint's text.
+ *
+ * @param string $scope
+ * @return string
+ */
+function ws_ai_reads_scope_refusal($scope)
+{
+    $hint = function_exists('pg_agent_guide_hint') ? pg_agent_guide_hint('insufficient_scope') : null;
+
+    return 'Pinegrap AI\'s application lacks the permission ' . $scope . ', so this is not read. '
+        . (is_array($hint) ? $hint['hint'] . ' ' : '')
+        . 'Tell the person: an administrator grants ' . $scope . ' on the application\'s row under Site Settings > Assistants and agents > Pinegrap AI. Do not guess what it holds.';
+}
+
+/**
+ * Which check refuses a read, before its route runs: the application's
+ * scope first, then what the person who asked may delegate. Pure.
+ *
+ * @param string   $scope     the kind's scope
+ * @param string[] $app       the application's scopes, expanded (api_scopes_expand())
+ * @param string[] $effective api_effective_scopes() for the person who asked
+ * @return string '' when it may run, app or person
+ */
+function ws_ai_reads_refused_by($scope, $app, $effective)
+{
+    if (!in_array($scope, (array) $app, true)) {
+        return 'app';
+    }
+
+    return in_array($scope, (array) $effective, true) ? '' : 'person';
+}
+
+/**
+ * A route's answer as the model reads it: a gift card's code cut to its
+ * last four digits, the page cursor as has_more and next_cursor. Pure.
+ *
+ * @param string $key  a key of ws_ai_reads_catalogue()
+ * @param array  $body the route's answer
+ * @return array
+ */
+function ws_ai_reads_answer($key, $body)
+{
+    $body = (array) $body;
+
+    if ($key === 'gift_cards') {
+        $mask = function ($card) {
+            if (is_array($card) && isset($card['code'])) {
+                $card['code'] = '…' . substr(preg_replace('/[^0-9A-Za-z]/', '', (string) $card['code']), -4);
+                unset($card['code_display']);
+            }
+
+            return $card;
+        };
+
+        if (isset($body['data']) && is_array($body['data'])) {
+            $body['data'] = array_map($mask, $body['data']);
+        } else {
+            $body = $mask($body);
+        }
+    }
+
+    if (isset($body['page']) && is_array($body['page'])) {
+        $body['has_more'] = !empty($body['page']['has_more']);
+
+        if (!empty($body['page']['next_cursor'])) {
+            $body['next_cursor'] = (string) $body['page']['next_cursor'];
+        }
+
+        unset($body['page']);
+    }
+
+    return $body;
+}
+
+/**
+ * read_site: a list or one record for the person who asked.
+ *
+ * @param array $row   ws_ai_requests row
+ * @param array $asker ws_ai_viewer()
+ * @param array $args  kind, id, search, status, of_id, limit, cursor
+ * @return array
+ */
+function ws_ai_reads_read($row, $asker, $args)
+{
+    $key = is_scalar($args['kind'] ?? null) ? (string) $args['kind'] : '';
+
+    if (!in_array($key, ws_ai_reads_offered($row, $asker), true)) {
+        return array('error' => 'That kind of record cannot be read here.');
+    }
+
+    if (!ws_report_ai_channel_passes(ws_report_ai_request_channel($row))) {
+        return array('error' => 'Site records are not read for a channel closed to the assistant.');
+    }
+
+    $kind = ws_ai_reads_catalogue()[$key];
+    $id = is_scalar($args['id'] ?? null) ? (int) $args['id'] : 0;
+
+    if (($id > 0) && ($kind['get'] === '')) {
+        return array('error' => 'A ' . $key . ' row is not read by id: list them, with of_id where the kind has one.');
+    }
+
+    ws_report_ai_api_load();
+
+    $owner = api_load_owner((int) $asker['id']);
+
+    if ($owner === null) {
+        return array('error' => 'The person who asked is no longer an active user.');
+    }
+
+    $app = ws_ai_app();
+    $granted = (array) ($app['scopes'] ?? array());
+    $refused = ws_ai_reads_refused_by($kind['scope'], api_scopes_expand($granted), api_effective_scopes($granted, $owner));
+
+    if ($refused === 'app') {
+        return array('error' => ws_ai_reads_scope_refusal($kind['scope']));
+    }
+
+    if ($refused === 'person') {
+        return array('error' => 'The person who asked may not open ' . $key . ' in the panel, so it is not read for them. Say so; do not guess.');
+    }
+
+    // Finding the route loads its module's handlers too (api_schema()).
+    $route = ws_report_ai_route(($id > 0) ? $kind['get'] : $kind['list']);
+
+    if (!$route) {
+        return array('error' => 'The ' . $key . ' records cannot be read on this site.');
+    }
+
+    if ($id > 0) {
+        $route['path_values'] = array('id' => (string) $id);
+        $route['path'] = str_replace('{id}', (string) $id, (string) $route['path']);
+        $done = ws_report_ai_route_run($route, array(), api_effective_scopes($granted, $owner));
+    } else {
+        $done = ws_report_ai_route_run($route, ws_ai_reads_query($kind, (array) $args), api_effective_scopes($granted, $owner));
+    }
+
+    if ($done['status'] === 404) {
+        return array('error' => 'There is no ' . $key . ' record ' . $id . '.');
+    }
+
+    if ($done['status'] !== 200) {
+        $message = is_array($done['body']) ? (string) ($done['body']['error']['message'] ?? '') : '';
+
+        return array('error' => in_array($done['status'], array(401, 403), true)
+            ? 'The person who asked may not open ' . $key . ' in the panel, so it is not read for them. Say so; do not guess.'
+            : 'The ' . $key . ' records could not be read' . (($message !== '') ? ': ' . $message : '.'));
+    }
+
+    return array('kind' => $key, 'read' => ws_ai_reads_answer($key, (array) $done['body']));
+}
+
+/**
+ * The tool group read_site is loaded with (ws_ai_tool_groups()). Pure.
+ *
+ * @return array tools, about, words
+ */
+function ws_ai_reads_group()
+{
+    return array(
+        'tools' => array('read_site'),
+        'about' => 'list and read the store\'s and the content\'s records: products, stock, orders, returns, offers, gift cards, commissions, store settings, pages, menus, short links, comments, folders, files',
+        'words' => array('ürün', 'urun', 'product', 'stok', 'stock', 'envanter', 'inventory', 'sipariş', 'siparis', 'order', 'iade', 'return', 'kupon', 'coupon', 'indirim', 'offer', 'hediye', 'gift', 'komisyon', 'commission', 'kargo', 'shipping', 'vergi', 'tax', 'ülke', 'ulke', 'country', 'para birim', 'currency', 'sayfa', 'page', 'menü', 'menu', 'kısa link', 'kisa link', 'short link', 'yorum', 'comment', 'review', 'klasör', 'klasor', 'folder', 'dosya', 'file', 'listele', 'list', 'mağaza', 'magaza', 'store', 'shop'),
+    );
 }
