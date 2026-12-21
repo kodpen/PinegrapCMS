@@ -1,6 +1,6 @@
 ---
 name: problem-report-faults
-description: Plan (owner 2026-12-20): the faults the first problem reports show, steps PF1-PF11; start file with the sorting, what is no step, the order and the close-out
+description: Plan (owner 2026-12-20): the faults the first problem reports show, steps PF1-PF12; start file with the sorting, what is no step, the order and the close-out
 priority: 7
 ---
 
@@ -12,7 +12,8 @@ priority: 7
 ## Which parts?
 - `problem-report-faults-errors.md`: PF1-PF3, PHP errors still in the code.
 - `problem-report-faults-slow.md`: PF4-PF9, slow screens.
-- `problem-report-faults-checks.md`: PF10-PF11, two findings the reports cannot explain: read and reproduced, their result goes to the architect.
+- `problem-report-faults-checks.md`: PF10-PF11, two findings read and reproduced; the result goes to the architect.
+- `problem-report-faults-update.md`: PF12.
 
 ## Which steps?
 - PF1 (S) The form class loaded by a bare name.
@@ -26,6 +27,7 @@ priority: 7
 - PF9 (M) The slow screens, second round.
 - PF10 (M) Integrity and the scans on a beta build.
 - PF11 (S) A request served during an update.
+- PF12 (M) An update never leaves a cut or missing file.
 
 ## What is not taken up?
 - A site's own code: warnings in `data/layouts/<id>.php` ("Undefined variable $next_page_id", "$output_bar_color", "Undefined array key") and in a PHP region's `eval()`'d code, about 4,100 of some 4,300 counted lines, one site. No template of the software ever named these variables; the files are the site's. Its `error_spike` alert comes from them.
