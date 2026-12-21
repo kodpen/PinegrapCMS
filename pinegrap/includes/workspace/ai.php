@@ -3397,6 +3397,13 @@ function ws_ai_propose_change($row, &$state, $args)
         return array('error' => 'A ' . $type . ' takes these actions: ' . implode(', ', $types[$type]['actions']) . '.');
     }
 
+    // A store kind its application lacks the permission for (ai_store_kinds.php).
+    $lacks = function_exists('ws_ai_store_scope_refusal') ? ws_ai_store_scope_refusal($type, (array) (ws_ai_app()['scopes'] ?? array())) : '';
+
+    if ($lacks !== '') {
+        return array('error' => $lacks);
+    }
+
     // An existing record must be one the conversation named or the tools
     // found: an id made up would change the wrong record.
     if ($action !== 'create') {
@@ -4112,6 +4119,11 @@ function ws_ai_changes_guide($asker, $channel_id)
         if ($key === 'variant_set') {
             $line .= '. A new one is a product group shown as one item with a variant picker and a product per row; give variants (at least two) in one call, the whole list. '
                 . ws_ai_variant_attributes_guide();
+        }
+
+        // What a kind of a module of its own says of itself.
+        if (!empty($type['guide'])) {
+            $line .= '. ' . $type['guide'];
         }
 
         // The site's settings: one card's fields a change.
@@ -6948,3 +6960,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/digest_ai.php');
 // Notes and Data table rows the assistants read as record kinds (tools of
 // ws_ai_step()).
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/record_ai.php');
+
+// The store's writes proposed as changes: a return moved, a gift card
+// issued (kinds of ws_change_types()).
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_store_kinds.php');

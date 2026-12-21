@@ -221,8 +221,16 @@ function ws_agent_applies_at_once($rows, $allowed, $types = null)
         return false;
     }
 
+    $types = ($types === null) ? ws_change_types() : $types;
+
     foreach ((array) $rows as $row) {
         if (!ws_agent_tier_allows($allowed, ws_change_row_tier($row, $types))) {
+            return false;
+        }
+
+        // A kind that moves money or reaches the customer on every change
+        // (a return's move, a gift card) waits for a person whatever the tier.
+        if (!empty($types[(string) ($row['record_type'] ?? '')]['ask_always'])) {
             return false;
         }
     }

@@ -174,7 +174,8 @@ function ws_proposal_scopes($changes, $types)
         $type = is_array($change) ? (string) ($change['type'] ?? '') : '';
 
         if (isset($types[$type])) {
-            $out[] = ws_ai_type_scope((string) $types[$type]['tag']);
+            // A kind with no tag names the scope it is read with.
+            $out[] = isset($types[$type]['scope']) ? (string) $types[$type]['scope'] : ws_ai_type_scope((string) $types[$type]['tag']);
         }
     }
 
