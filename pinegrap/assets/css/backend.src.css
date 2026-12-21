@@ -6581,6 +6581,18 @@ body.toolbar {
 .pg-assistant-file-note {
   margin: 0;
 }
+/* "Think deeply" beside the picker; its holder carries the tip while the
+   toggle is disabled. */
+.pg-assistant-think-wrap {
+  display: inline-flex;
+}
+/* An answer's foot "Thought deeply". */
+.pg-assistant-thought {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0 0;
+}
 .pg-assistant-who {
   display: inline-flex;
   align-items: center;

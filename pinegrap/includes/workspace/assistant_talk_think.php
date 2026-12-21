@@ -1,0 +1,175 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Workspace: "Think deeply", the icon toggle of a talk's writing box (the
+ * panel's Assistant column and the Workspace's talk). A line sent while it
+ * is on carries the mark: it is kept in the line's requests' work file
+ * (assistant_talk_cards.php), beside the other things a request was asked
+ * with, never in a column. While such a request is answered, every call to
+ * Pinegrap AI names the mark in the X-Pinegrap-Think header beside the
+ * site's own; the gateway then turns thinking on for the same model. The
+ * answer's foot says "Thought deeply".
+ *
+ * Only an assistant whose way to think longer is known takes the mark
+ * (ws_talk_think_offered()); for any other the toggle is drawn disabled
+ * with a tip and a mark sent anyway is dropped.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+/**
+ * Whether a talk's assistant takes "Think deeply": Pinegrap AI does, through
+ * its gateway. Claude is not told of it yet: its brief has no line for it.
+ * Pure.
+ *
+ * @param string $key ai | claude
+ * @return bool
+ */
+function ws_talk_think_offered($key)
+{
+    return ((string) $key === 'ai');
+}
+
+/**
+ * Whether a line's request asks for deep thought: think is 1, "1", true or
+ * "true"; anything else is no. Pure.
+ *
+ * @param array $request assistant_talk_send's or _attach's request
+ * @return bool
+ */
+function ws_talk_think_asked($request)
+{
+    $value = is_array($request) ? ($request['think'] ?? null) : null;
+
+    return ($value === true) || ($value === 1) || ($value === '1') || ($value === 'true');
+}
+
+/**
+ * Keeps the mark on the requests the line just made, before any of them
+ * ran: the asker's own queued requests of that line.
+ *
+ * @param int  $message_id
+ * @param int  $user_id
+ * @param bool $on
+ * @return void
+ */
+function ws_talk_think_keep($message_id, $user_id, $on)
+{
+    if (!$on || ((int) $message_id <= 0) || !function_exists('ws_talk_work_file_change')) {
+        return;
+    }
+
+    foreach ((array) db_items("SELECT id FROM ws_ai_requests WHERE message_id = '" . (int) $message_id . "' AND requested_by = '" . (int) $user_id . "' AND status = 'queued'") as $request) {
+        ws_talk_work_file_change((int) $request['id'], function ($file) {
+            $file['think'] = 1;
+
+            return $file;
+        });
+    }
+}
+
+/**
+ * Whether a request was asked with the mark.
+ *
+ * @param array $row ws_ai_requests: id
+ * @return bool
+ */
+function ws_talk_think_of($row)
+{
+    if (((int) ($row['id'] ?? 0) <= 0) || !function_exists('ws_talk_work_file')) {
+        return false;
+    }
+
+    $file = ws_talk_work_file((int) $row['id']);
+
+    return !empty($file['think']);
+}
+
+/**
+ * The request being answered now asks for deep thought: set by
+ * ws_ai_step() around one step, read by ws_ai_http() for its header.
+ *
+ * @param bool|null $set true or false to set it, null to read it
+ * @return bool
+ */
+function ws_ai_thinking($set = null)
+{
+    static $on = false;
+
+    if ($set !== null) {
+        $on = (bool) $set;
+    }
+
+    return $on;
+}
+
+/**
+ * The headers a call to Pinegrap AI adds for the mark. A model assistant's
+ * call goes to its own API and never gets here: model-assistants names no
+ * thinking parameter of a provider, so none takes the mark. Pure.
+ *
+ * @param bool $on
+ * @return string[]
+ */
+function ws_ai_think_headers($on)
+{
+    return $on ? array('X-Pinegrap-Think: deep') : array();
+}
+
+/**
+ * The answer lines whose request was asked with the mark: thought is set
+ * on each, for the foot "Thought deeply". One query for the page of lines.
+ *
+ * @param array[] $out ws_talk_view_lines()'s lines
+ * @return array[] the same lines
+ */
+function ws_talk_think_marks($out)
+{
+    $ids = array();
+
+    foreach ((array) $out as $line) {
+        if (empty($line['mine']) && empty($line['quiet']) && ((int) ($line['id'] ?? 0) > 0)) {
+            $ids[] = (int) $line['id'];
+        }
+    }
+
+    if (!$ids) {
+        return $out;
+    }
+
+    $thought = array();
+
+    foreach ((array) db_items("SELECT id, reply_message_id FROM ws_ai_requests WHERE reply_message_id IN ('" . implode("','", $ids) . "') AND agent = 'ai'") as $row) {
+        if (ws_talk_think_of($row)) {
+            $thought[(int) $row['reply_message_id']] = true;
+        }
+    }
+
+    return ws_talk_think_lines($out, $thought);
+}
+
+/**
+ * Sets thought on the answer lines named. Pure.
+ *
+ * @param array[] $out     ws_talk_view_lines()'s lines
+ * @param bool[]  $thought reply message id => true
+ * @return array[]
+ */
+function ws_talk_think_lines($out, $thought)
+{
+    foreach ($out as $index => $line) {
+        if (empty($line['mine']) && empty($line['quiet']) && !empty($thought[(int) ($line['id'] ?? 0)])) {
+            $out[$index]['thought'] = true;
+        }
+    }
+
+    return $out;
+}
