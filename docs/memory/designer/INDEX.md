@@ -996,7 +996,7 @@
 - editor-a11y-measurements.md: Contrast and target size measured on the editor's canvas are kept with the accessibility report: seo_issue rows with source editor:<time>, replaced on each save, left alone by the nightly pass
 - editor-audit-panel.md: Editor audit panel Accessibility section: rows per registry concept, the rendered draft's a11y findings, canvas checks under them, badges via data-pg-node
 - editor-chrome-contrast.md: Visual editor dark chrome text and icon contrast: --sd-* mixes for tabs, Publish, tree ids, lock icons, left panel small texts (#9099), no opacity
-- editor-open-server-cost.md: What the server does when edit_system_style.php opens a design, measured on a sandbox (PF9e): the per-page loop, the one decode of each tree, the queries and the response size left
+- editor-open-server-cost.md: What the server does when edit_system_style.php opens a design, measured on a sandbox (PR #17300): the per-page loop, the one decode of each tree, the queries and the response size left
 - editor-turkish-terms.md: The names Page Design Studio, Artifact Canvas (was Design Canvas), Designs and their Turkish; English terms the editor's Turkish labels may not keep (legacy, checkbox, alert, Breadcrumb); _sdT() test [decision: decisions-made-panel-10.md, decisions-made-panel-6.md]
 - email-design-check-rules.md: The editor's check list (Audit panel) on an e-mail design or a page sent as an e-mail: which web page rules it leaves out (main, landmarks, skip link, SEO score) and why (#10069)
 - email-designs-copies-hunt.md: The bug hunt of the pages offered as copies of a new e-mail design (2026-12-18): template pages lost after a Software Language change, two designs of one template indistinguishable; what read clean
@@ -1134,7 +1134,7 @@
 - legacy-to-designer-bulk-run.md: The bulk move of classic styles to the visual designer (LD2): the decision, the dry run on the report screen, the server twins of the editor steps the run uses [decision: decisions-made-product-23.md]
 - legacy-to-designer-hunt.md: Bug hunt of the bulk move to the visual designer (2026-12-17): a step that never finishes is given up, pages with a tree keep the body classes; what read clean, what was left
 - legacy-to-designer-report.md: The "Move to the Page Design Studio" readiness report (LD1, #6219): what it lists per classic style, its sets (LG4), its state, the "What stays classic" card (#6488), the rules the whole move keeps [decision: decisions-made-product-21.md, decisions-made-product-3.md]
-- legacy-to-designer-run-loading.md: Each step of the move to the Page Design Studio loads the converter file it calls; the regions step stopped on a fatal before it did (problem report, PF2)
+- legacy-to-designer-run-loading.md: Each step of the move to the Page Design Studio loads the converter file it calls; the regions step stopped on a fatal before it did (problem report, PR #17231)
 - legacy-to-designer-run.md: The run of the bulk move to the visual designer (LD2b, #6421): Convert under a dry run, the steps per style, cursor, lock, screen requests, job tick, kept reports, what a resume skips
 - legacy-types-step.md: The move run's types step (LE5b): a moved page's own System region becomes its page type's widget from a starter built in the browser at Convert; the "Page types" dry run row
 - link-button-inline-children.md: Spans and icons inside a link or button: two ways to hold them, why an inline edit keeps a link's markup, which drops a button accepts, where the label prints beside children.

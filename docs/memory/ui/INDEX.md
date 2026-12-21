@@ -225,7 +225,7 @@
 - dashboard-card-figures.md: Dashboard card figures: rows counted like their lists, the brief's "this week", visitor "Last 12 Months", open-ended offers, currency rates, Activity job rows, job summaries kept out of the site log
 - dashboard-card-parts-drawing.md: The drawing of the new dashboard's card parts (2026-11-29): boards P1 to P3: Users on Online Engagement, Stock on Ecommerce Summary, the "Parts" group of a card's settings; where the sheet is
 - dashboard-engagement-card-hunt.md: Bug hunt of the new dashboard's Online Engagement card (2026-12-19): the home page split over its aliases, the newest second left off the bars, the figure and bar labels; what read clean
-- dashboard-first-paint-cost.md: What welcome.php's first paint costs, part by part, on a seeded sandbox (PF5, #17254): what was moved out, what is left with its figure, the products out_of_stock count without an index [decision: here]
+- dashboard-first-paint-cost.md: What welcome.php's first paint costs, part by part, on a seeded sandbox (PR #17254): what was moved out, what is left with its figure, the products out_of_stock count without an index [decision: here]
 - dashboard-gallery-hunt.md: Bug hunt of the new dashboard's card gallery (add, remove, order) and its newer cards (#14995): the category and Recommended pills, the form rows' bar track, booking row titles; what read clean
 - dashboard-goals-pipeline-hunt.md: Bug hunt of the new dashboard's My goals and Pipeline cards (2026-12-19): Pipeline box fixes (Forms, Carts, Delivered links; Orders average currency), what read clean on both cards
 - dashboard-gsearch-card-hunt.md: Bug hunt of the dashboard's Google Search card (gsearch) and widget 31 (2026-12-19): the four faults fixed, what read clean
@@ -295,7 +295,7 @@
 - dashboard-v2-sitesearch-card.md: New dashboard Site search card (DG6): its gate, the two tiles, five terms (three most searched, then those that found nothing), the period, the foot to the Site Search section
 - dashboard-v2-sketches.md: The new dashboard's Add card sketches (DG4): twenty kinds drawn as inline SVG in pg_dash_panel.js, five palette tones, the 28 by 13 dot world of map and regions, which card takes which kind, the test
 - dashboard-v2-status-card-look.md: New dashboard System Status card's look (2026-11-10): dash palette, score in the arc's sweep, light by card style, lights off keeps the twinkle, only failed checks in sight, Changes button [decision: decisions-made-product-150.md, decisions-made-product-152.md, decisions-made-product-41.md]
-- dashboard-v2-status-later.md: The new dashboard's System Status card comes after the page when its ten-minute cache is stale: the frame and skeleton, api.php dashboard_status, what the answer keeps, Try again (PF5, #17254)
+- dashboard-v2-status-later.md: The new dashboard's System Status card comes after the page when its ten-minute cache is stale: the frame and skeleton, api.php dashboard_status, what the answer keeps, Try again (PR #17254)
 - dashboard-v2-storage.md: The new dashboard's dashboard_layout table (step 11.0.143), the sign-in upsert, the layout and look JSON, the panel actions, the card function contract, the storage alternatives rejected [decision: here]
 - dashboard-v2-visitmap-card.md: New dashboard Visitor map card (cards/visitmap.php, #6464): data source, what it shows, bubbles by province, the world map; visit country and CF-IPCity city [decision: decisions-made-panel-5.md, decisions-made-product-199.md]
 - dashboard-v2-visitmap-cloudflare-city.md: Why the Visitor map card shows countries only behind Cloudflare: CF-IPCity needs the zone's visitor location headers on; Cloudflare Tunnel and Trusted Proxies
@@ -1144,7 +1144,7 @@
 - settings-modal-save-place.md: After a save the Site Settings dialog keeps the form's scroll and each tab's open row, opens the drawer the save came from again and says "saved" in one toast; when the drawer stays shut (#9751) [decision: decisions-made-panel-9.md]
 - settings-modal-search.md: The Site Settings dialog's search box (index, system tools, ranking, Turkish keywords keeping English terms) and how a text names a card's place [decision: decisions-made-product-14.md]
 - settings-organization-card.md: Site Settings General › Organization card: which fields it gathered from where, who saves them, the two support e-mail fields, the ERP Settings pointer. [decision: decisions-made-product-11.md]
-- settings-pane-cost.md: What a settings_pane.php request costs (PF9b): the Maintenance scan Tools row after the pane on a stale status cache, api.php maintenance_tools_row, the figures left
+- settings-pane-cost.md: What a settings_pane.php request costs (PR #17298): the Maintenance scan Tools row after the pane on a stale status cache, api.php maintenance_tools_row, the figures left
 - settings-pane-stale-page.md: A settings pane asked by a page left open across an update: the panel script stamp in the dialog's address, the Reload line instead of the cards, the pure compare (#8787)
 - settings-picker-field.md: The picker field inside Site Settings cards: one 32px line, a 20px thumb, a quiet Browse icon at the end, and placeholders that say what to choose [decision: here]
 - settings-privacy-retention.md: Visitors and privacy › How long we keep data: every retention period set elsewhere as value rows with Change (pg_privacy_retention_overview()), why each stays where set
@@ -1250,7 +1250,7 @@
 - translations-screen-row.md: Translations screen row (TS2): the grid, the box, the state column with "Suspicious" on its own line, "Details" read on opening, the refusal under the box, Ctrl+Enter and Alt+Up/Down
 - translations-screen-scope-count.md: Translations screen (translations.php, translations.js): which rail counts a row's save moves on the screen, and why a page's count moves only for its own texts
 - translations-screen-selection.md: Translations screen selection (TS3): a tick on every row, "Select all on this page", the bar with Approve, Translate again, Keep as in the source and approve, Clear, and the "Translate again" dialog
-- translations-screen-speed.md: Translations screen (translations.php) first draw: which figures share one read, what was measured (PF8), why translations_action.php has long requests by design, what is left
+- translations-screen-speed.md: Translations screen (translations.php) first draw: which figures share one read, what was measured (PR #17238), why translations_action.php has long requests by design, what is left
 - translations-screen-text-language.md: Translations screen (translations.php): which elements carry lang and dir="rtl" so screen readers and right-to-left translators get the text's own language
 - translations-screen-today.md: Census of the Translations screen before its redraw (2026-11-27): its views, every control, a text's states, what runs by itself, what the API reaches, and the faults the redraw answers
 - translations-screen-unsaved-rows.md: Translations screen (translations.js): a row with typed, unsaved text, its Save highlight, the review (eye) button on it and the leave question
