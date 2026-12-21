@@ -15,7 +15,7 @@ description: Translations screen (translations.php) first draw: which figures sh
 - List total: `pg_tr_screen_known_total()` takes it from the scope's figures for "All", "Pending", "Machine" and "Reviewed" without a search; a search, "Suspicious" and "Keeping pages out of search" still count their rows. It holds because `translation_strings` rows are never deleted.
 
 ## What was measured?
-- Sandbox, 6 target languages (5 served), 40,000 texts, 49,000 uses, 192,000 translations, 120 pages, opcache on, median of 5: first draw 0.53 s → 0.30 s; SQL 0.53 s → 0.23 s in 121 → 110 queries. Pending, machine, search, blocking, a group and a page each 40-50 % faster. All eight views gave the same HTML before and after (PR for PF8 of plan problem-report-faults).
+- Sandbox, 6 target languages (5 served), 40,000 texts, 49,000 uses, 192,000 translations, 120 pages, opcache on, median of 5: first draw 0.53 s → 0.30 s; SQL 0.53 s → 0.23 s in 121 → 110 queries. Pending, machine, search, blocking, a group and a page each 40-50 % faster. All eight views gave the same HTML before and after (PR #17238).
 
 ## Why does translations_action.php have long requests?
 - A save takes about 30 ms on the sandbox. The long ones are by design: "run" works a server engine's job 20 seconds at a time, and "update" scans the site in turns of 20 seconds (`pg_tr_update()`). The 18 s longest request fits these; they are not counted as faults.
