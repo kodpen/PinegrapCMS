@@ -157,7 +157,7 @@ function pg_product_group_form_row($item, $in_group, $image_cell)
  * catalog display, image and SEO. The Enabled switch and the parent group
  * sit in the status column (pg_product_group_form_status_card()).
  *
- * @param liveform|null $liveform  Read only on create
+ * @param liveform $liveform  Draws the name and marks it when refused
  * @param array $values  The stored row (raw), array() on create; 'images'
  *                       the picker's file names, cover first
  * @param array $form    'is_new', 'attributes' (edit: the attributes block),
@@ -174,12 +174,10 @@ function pg_product_group_form_cards($liveform, $values, $form)
         'meta_description' => '', 'meta_keywords' => '', 'images' => array()), $values);
     $form = array_merge(array('is_new' => false, 'attributes' => '', 'seo_badge' => '', 'seo_checklist' => '', 'is_root' => false), $form);
 
-    // A new group's name is a liveform field, so a refused save keeps it.
-    if ($form['is_new']) {
-        $output_name = $liveform->output_field(array('type'=>'text','id'=>'name','name'=>'name', 'class'=>'form-control ', 'maxlength'=>'100', 'required'=>'required'));
-    } else {
-        $output_name = '<input type="text" name="name" id="name" class="form-control" maxlength="100" required value="' . h($v['name']) . '"/>';
-    }
+    // The name is a liveform field on both screens, so a refused save keeps
+    // what was typed and marks the field with its message under it; Edit
+    // removes the form once drawn, so an open shows the stored name.
+    $output_name = $liveform->output_field(array('type'=>'text','id'=>'name','name'=>'name', 'class'=>'form-control ', 'maxlength'=>'100', 'required'=>'required', 'value'=>(string) $v['name']));
 
     $display_type_browse_checked = ($v['display_type'] == 'browse') ? ' checked="checked"' : '';
     $display_type_select_checked = ($v['display_type'] == 'browse') ? '' : ' checked="checked"';
