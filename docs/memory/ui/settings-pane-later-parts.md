@@ -23,7 +23,7 @@ description: Assistants and agents pane made light: an agent drawer's Requests r
 - Style: `.pg-set-later` in `backend.src.css`, before Mailboxes' rules.
 
 ## Why may the Requests come later?
-- They hold no posted field: their buttons (`ws_agent_request_cancel`, `_retry`, `_knock`) are named submit buttons, posted only when pressed. A Save before the drawer opened posts the same fields as before. Pinned by `tests/settings_pane_later_test.php`.
+- They hold no posted field: their buttons (`ws_agent_request_cancel`, `_retry`, `_knock`) are named submit buttons, posted only when pressed. A Save before the drawer opened posts the same fields as before. Pinned by `tests/settings_pane_later_test.php`. PR #17343.
 - Parts with posted fields (agent and server forms, the switches of "Show all N" of Canvas templates) stay in the first draw.
 
 ## What is left, with its figure?
