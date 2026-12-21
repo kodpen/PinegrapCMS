@@ -75,6 +75,7 @@ function workspace_mail_room_hidden_test_readers()
 		// The channel a waiting content change is also asked in.
 		'includes/settings/features.php::(file)'                           => array('kinds'),
 		'includes/workspace/access.php::ws_channel'                        => array('id'),
+		'includes/workspace/access.php::ws_channels_readable'              => array('id'),
 		'includes/workspace/agent_activity.php::ws_agent_activity_open'    => array('id'),
 		'includes/workspace/agent_instructions.php::ws_agent_instructions_channels' => array('id'),
 		// The channels a scheduled wake reaches and its brief lists.
@@ -174,6 +175,7 @@ function workspace_mail_room_hidden_test_readers()
 		'includes/workspace/steps.php::ws_step_trigger_values_for'         => array('id'),
 		// The agent channels a task can sit in.
 		'includes/workspace/tasks.php::ws_tasks_agent_channels'            => array('kinds'),
+		'includes/workspace/tasks.php::ws_tasks_view_counts'               => array('id'),
 		// The agent channels whose posters keep the general memory.
 		'includes/workspace/channel_memory.php::ws_memory_general_can'     => array('kinds'),
 		// The memory note: the entry's channel's last message by id, and the

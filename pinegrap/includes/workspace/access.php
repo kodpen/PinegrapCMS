@@ -259,6 +259,38 @@ function ws_channel($channel_id)
 }
 
 /**
+ * The channels among these the reader reads, each asked of
+ * ws_can_read_channel(). The rows and the reader's memberships are read in
+ * one query each, however many channels are asked.
+ *
+ * @param array $viewer
+ * @param int[] $channel_ids
+ * @return array channel id => row, null for one the reader does not read or
+ *               that is gone
+ */
+function ws_channels_readable($viewer, $channel_ids)
+{
+    $ids = array_values(array_unique(array_filter(array_map('intval', (array) $channel_ids))));
+
+    if (empty($ids)) {
+        return array();
+    }
+
+    $out = array_fill_keys($ids, null);
+    $rows = (array) db_items("SELECT * FROM ws_channels WHERE id IN (" . implode(',', $ids) . ")");
+
+    ws_channel_memberships_read($ids, (int) $viewer['id']);
+
+    foreach ($rows as $row) {
+        if (ws_can_read_channel($viewer, $row)) {
+            $out[(int) $row['id']] = $row;
+        }
+    }
+
+    return $out;
+}
+
+/**
  * The membership row of one account in one channel.
  *
  * @param int $channel_id
@@ -267,11 +299,8 @@ function ws_channel($channel_id)
  */
 function ws_channel_membership($channel_id, $user_id)
 {
-    static $cache = array();
-
-    // The generation moves whenever the request changes a membership, so a
-    // row written a moment ago is never answered from before it existed.
-    $key = (int) ($GLOBALS['ws_membership_generation'] ?? 0) . ':' . (int) $channel_id . ':' . (int) $user_id;
+    $cache = &ws_channel_membership_cache();
+    $key = ws_channel_membership_key($channel_id, $user_id);
 
     if (!array_key_exists($key, $cache)) {
         $row = db_item("SELECT * FROM ws_channel_members
@@ -281,6 +310,68 @@ function ws_channel_membership($channel_id, $user_id)
     }
 
     return $cache[$key];
+}
+
+/**
+ * The membership rows this request has read, by reference.
+ *
+ * @return array ws_channel_membership_key() => row, null for no membership
+ */
+function &ws_channel_membership_cache()
+{
+    static $cache = array();
+
+    return $cache;
+}
+
+/**
+ * The place of a membership among the ones read. The generation moves
+ * whenever the request changes a membership, so a row written a moment ago is
+ * never answered from before it existed.
+ *
+ * @param int $channel_id
+ * @param int $user_id
+ * @return string
+ */
+function ws_channel_membership_key($channel_id, $user_id)
+{
+    return (int) ($GLOBALS['ws_membership_generation'] ?? 0) . ':' . (int) $channel_id . ':' . (int) $user_id;
+}
+
+/**
+ * Reads one account's membership rows in a set of channels in one query, for
+ * a list that asks ws_channel_membership() of each of them.
+ *
+ * @param int[] $channel_ids
+ * @param int   $user_id
+ */
+function ws_channel_memberships_read($channel_ids, $user_id)
+{
+    $cache = &ws_channel_membership_cache();
+    $wanted = array();
+
+    foreach ((array) $channel_ids as $channel_id) {
+        $key = ws_channel_membership_key($channel_id, $user_id);
+
+        if (((int) $channel_id > 0) && !array_key_exists($key, $cache)) {
+            $wanted[(int) $channel_id] = $key;
+        }
+    }
+
+    if (empty($wanted)) {
+        return;
+    }
+
+    $rows = array();
+
+    foreach ((array) db_items("SELECT * FROM ws_channel_members
+        WHERE channel_id IN (" . implode(',', array_keys($wanted)) . ") AND user_id = '" . (int) $user_id . "'") as $row) {
+        $rows[(int) $row['channel_id']] = $row;
+    }
+
+    foreach ($wanted as $channel_id => $key) {
+        $cache[$key] = $rows[$channel_id] ?? null;
+    }
 }
 
 /**
