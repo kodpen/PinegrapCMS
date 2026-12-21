@@ -239,6 +239,7 @@ function pg_launch_journey_facts($user, $purpose)
     // still lacks them (site-plan-legal-run.md).
     $later = json_decode((string) pg_config_text(PG_LAUNCH_JOURNEY_ROW), true);
     if (is_array($later) && !empty($later['legal_later']) && is_array($later['legal_later'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_plan.php');
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_legal.php');
         $facts['legal_later'] = pg_site_legal_later_left($later['legal_later'],
             pg_site_legal_rows(array('data' => true, 'shop' => true), pg_site_legal_site()));

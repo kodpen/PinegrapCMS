@@ -14,7 +14,7 @@ module: site_legal
 - The kit's answer carries `legal_set` (`pg_site_legal_set_rows()`): a row for kvkk and terms answered "Make it in this design" (`page` = `tab:<draft tab>`) or "It is at…" (`page` = the id); terms adds `on` = the kit's checkout tab. "Later" sets nothing.
 - A made page has no id before the save, and Publish's set-up runs before it: `_sdSiteLegalAfterSave()` in `style_designer.src.js` runs after `_pgTabsAfterSave()`, swaps tabs for the ids the save gave and posts `designer/site_legal_setup`. A row whose tab is still unsaved waits for the next save. A first save's redirect waits for the post; its lines are carried to the editor it opens.
 - `pg_site_legal_settings_setup()` (role Manager or above): `config.ecommerce_kvkk_page_id`, and `terms_page_id` on the kit's checkout page (its `express_order_pages` row added by `pg_express_order_page_row_add()` when its first draw has not come), else on the site's first checkout page. The SQL comes from the pure `pg_site_legal_settings_plan()`. With "Show the KVKK notice" off, the line says where to switch it on; the switch is not changed.
-- Before PR #PRNUM the checkout refused designer orders once a Terms Page was set (`commerce/checkout-terms-checkbox.md`); both boxes now count.
+- Before PR #17383 the checkout refused designer orders once a Terms Page was set (`commerce/checkout-terms-checkbox.md`); both boxes now count.
 
 ## Where do the "Later" rows stay?
 - On the run's last line ("Legal pages left for later: …", `site-run-check.md`) and in the save's lines.

@@ -119,6 +119,11 @@ function test_site_legal_setup_later_on_the_card()
 	pg_assert_same(array('todo', 'legal_later'), array($rule['state'], $rule['reason']));
 	pg_assert_contains('Seller Information', pg_launch_journey_step_line(array('key' => 'legal') + $rule, array('legal_later' => array('Seller Information'))));
 	pg_assert_same('done', pg_launch_journey_rule('legal', $facts + array('legal_later' => array()), 'shop')['state'], 'none left: done');
+
+	// The card's reader loads the address fold pg_site_legal_match() uses.
+	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/launch_journey_site.php');
+	$plan = strpos($src, "require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_plan.php');");
+	pg_assert_true($plan !== false && $plan < strpos($src, 'pg_site_legal_later_left('), 'site_plan.php is loaded before the legal rows are read');
 }
 
 // The editor's after-save post, run in Node: a made page's tab becomes the
