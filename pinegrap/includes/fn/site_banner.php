@@ -42,7 +42,7 @@ define('PG_SITE_BANNER_PER_MINUTE', 4);
  *                     up with its application's permissions); ready,
  *                     reason: pg_ai_state(); assistants: the asker's "May
  *                     use assistants"; versions: the file versions table
- *                     is there; draws: the server draws a canvas
+ *                     is there; draws: the server draws an SVG layer
  * @return string
  */
 function pg_site_banner_refusal($state)
@@ -66,6 +66,39 @@ function pg_site_banner_refusal($state)
     }
 
     return '';
+}
+
+/**
+ * What pg_site_banner_refusal() is asked with, for the person drawing.
+ * Loads what draws a canvas once Pinegrap AI is set up.
+ *
+ * @param array $user validate_user()
+ * @return array
+ */
+function pg_site_banner_state($user)
+{
+    $ai = pg_ai_write_problem();
+    $state = array('ai' => $ai, 'ready' => false, 'reason' => '', 'assistants' => false, 'versions' => false, 'draws' => false);
+
+    if ($ai === '') {
+        $ready = pg_ai_state();
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_svg.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_guide.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/image_draw.php');
+        $state = array(
+            'ai'         => '',
+            'ready'      => $ready['ready'],
+            'reason'     => $ready['reason'],
+            'assistants' => function_exists('ws_user_may_use_assistants') && ws_user_may_use_assistants($user),
+            'versions'   => function_exists('pg_file_versions_ready') && pg_file_versions_ready(),
+            // The drawing is one SVG layer, which not every server that
+            // draws shapes can draw.
+            'draws'      => !empty(pg_image_draw_can()['svg']),
+        );
+    }
+
+    return $state;
 }
 
 /**
@@ -162,26 +195,7 @@ function pg_site_banner_request($request, $user)
         return $fail(lang('There is nothing to draw the banner of.'));
     }
 
-    $ai = pg_ai_write_problem();
-    $state = array('ai' => $ai, 'ready' => false, 'reason' => '', 'assistants' => false, 'versions' => false, 'draws' => false);
-
-    if ($ai === '') {
-        $ready = pg_ai_state();
-        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas.php');
-        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_svg.php');
-        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_guide.php');
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/image_draw.php');
-        $state = array(
-            'ai'         => '',
-            'ready'      => $ready['ready'],
-            'reason'     => $ready['reason'],
-            'assistants' => function_exists('ws_user_may_use_assistants') && ws_user_may_use_assistants($user),
-            'versions'   => function_exists('pg_file_versions_ready') && pg_file_versions_ready(),
-            'draws'      => !empty(pg_image_draw_can()['shapes']),
-        );
-    }
-
-    $refusal = pg_site_banner_refusal($state);
+    $refusal = pg_site_banner_refusal(pg_site_banner_state($user));
 
     if ($refusal !== '') {
         return $fail($refusal, true);
@@ -211,46 +225,66 @@ function pg_site_banner_request($request, $user)
         return $fail($reply['error']);
     }
 
-    $not_drawn = lang('Pinegrap AI could not draw the banner.');
-    $made = ws_canvas_from_svg(pg_site_banner_svg($reply['text']), '', false);
+    $alt = ($in['q'] !== '') ? $in['q'] : $in['name'];
+    $kept = pg_site_banner_keep(pg_site_banner_svg($reply['text']), pg_site_photos_words(lang('Banner') . ' ' . $alt), $user);
 
-    if ($made['error'] !== '') {
-        return $fail($not_drawn);
+    if ($kept['error'] !== '') {
+        return $fail(array('drawn' => lang('Pinegrap AI could not draw the banner.'), 'folder' => lang('The folder for the pictures could not be made.'),
+            'kept' => lang('The banner could not be kept.'))[$kept['error']]);
     }
 
-    $doc = $made['doc'];
-    // Pinegrap AI as the maker, as ws_canvas_ai_by() names it.
-    $doc->by = (object) array('id' => 0, 'kind' => 'ai', 'handle' => 'ai');
-    $png = pg_image_draw_document($doc);
+    return array('status' => 'success', 'banner' => array(
+        'url'    => $kept['url'],
+        'alt'    => mb_substr($alt, 0, 120),
+        'width'  => $kept['width'],
+        'height' => $kept['height'],
+    ));
+}
+
+/**
+ * An SVG Pinegrap AI drew, kept as a site file in the public folder
+ * "Photos": built into a canvas document and drawn by the server the way
+ * draw_canvas's drawing is, its document the file's newest version, so it
+ * opens in the Artifact Canvas with its layers. pg_site_banner_state() has
+ * loaded what draws it.
+ *
+ * @param string $svg
+ * @param string $name the file's name
+ * @param array  $user
+ * @return array error ('' or drawn, folder, kept: what failed), url, width, height
+ */
+function pg_site_banner_keep($svg, $name, $user)
+{
+    $made = ws_canvas_from_svg($svg, '', false);
+    $png = '';
+
+    if ($made['error'] === '') {
+        // Pinegrap AI as the maker, as ws_canvas_ai_by() names it.
+        $made['doc']->by = (object) array('id' => 0, 'kind' => 'ai', 'handle' => 'ai');
+        $png = pg_image_draw_document($made['doc']);
+    }
 
     if ($png === '') {
-        return $fail($not_drawn);
+        return array('error' => 'drawn');
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_attach.php');
     $folder = pg_design_ai_attach_top_folder(lang('Photos'), $user);
 
     if (!$folder['ok']) {
-        return $fail(lang('The folder for the pictures could not be made.'));
+        return array('error' => 'folder');
     }
 
-    $alt = ($in['q'] !== '') ? $in['q'] : $in['name'];
-    $file = pg_image_editor_keep_picture($png, 'png', (int) $folder['folder'], $user, pg_site_photos_words(lang('Banner') . ' ' . $alt));
+    $file = pg_image_editor_keep_picture($png, 'png', (int) $folder['folder'], $user, $name);
 
     if ($file === null) {
-        return $fail(lang('The banner could not be kept.'));
+        return array('error' => 'kept');
     }
 
-    // Its layers kept with it, so it opens in the Artifact Canvas; the
-    // picture is the one the server drew.
-    $doc->picture = 'server';
-    pg_image_editor_canvas_keep((int) $file['id'], $doc, (int) $user['id'], 'agent');
+    // The picture is the one the server drew.
+    $made['doc']->picture = 'server';
+    pg_image_editor_canvas_keep((int) $file['id'], $made['doc'], (int) $user['id'], 'agent');
     $size = @getimagesizefromstring($png);
 
-    return array('status' => 'success', 'banner' => array(
-        'url'    => (string) $file['url'],
-        'alt'    => mb_substr($alt, 0, 120),
-        'width'  => $size ? (int) $size[0] : PG_SITE_BANNER_WIDTH,
-        'height' => $size ? (int) $size[1] : PG_SITE_BANNER_HEIGHT,
-    ));
+    return array('error' => '', 'url' => (string) $file['url'], 'width' => $size ? (int) $size[0] : 0, 'height' => $size ? (int) $size[1] : 0);
 }

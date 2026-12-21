@@ -1237,6 +1237,14 @@ function pg_panel_designer($request, $action)
             respond($sa);
             break;
 
+        // A free photo or a drawing of an applied Assistant proposal, kept
+        // as a file in the "Photos" folder for the Studio to put in its
+        // place (pg_design_ai_photo_keep()); no page is changed here.
+        case 'ai_photo_keep':
+            require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
+            respond(pg_design_ai_photo_keep($request, $user));
+            break;
+
         // The palettes and looks the design's template suggests, which the
         // Theme pane lists first (pg_design_template_suggestions()), and its
         // ready themes in order (pg_design_template_pairs()). An id no
@@ -1284,9 +1292,11 @@ function pg_panel_designer($request, $action)
                 if (is_array($ts_kit) && !(defined('ECOMMERCE') && ECOMMERCE)) {
                     $ts_kit['kit_parts'] = array_values(array_diff($ts_kit['kit_parts'], array('shop')));
                 }
-                $ts_items = is_array($ts_kit) ? ($ts_run
-                    ? pg_design_template_publish_run(pg_site_kit_setup_template($ts_kit), $user)
-                    : pg_design_template_publish_preview(pg_site_kit_setup_template($ts_kit), $user)) : array();
+                // A capability the Assistant added is a marker part
+                // 'capability:<key>' (pg_site_capability_setup()).
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_capability.php');
+                $ts_setup = is_array($ts_kit) ? pg_site_capability_setup(pg_site_kit_setup_template($ts_kit), $request['kit'], defined('ECOMMERCE') && ECOMMERCE) : null;
+                $ts_items = $ts_setup ? ($ts_run ? pg_design_template_publish_run($ts_setup, $user) : pg_design_template_publish_preview($ts_setup, $user)) : array();
                 // "Switch it on" of the plan's legal documents row, carried
                 // as the marker part 'legal_documents' (pg_site_legal_kit()).
                 if (in_array('legal_documents', $request['kit'], true) && pg_design_template_publish_may($user)) {

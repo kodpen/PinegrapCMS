@@ -2152,6 +2152,8 @@
     "Free parking behind the clubhouse; on big match days the overflow field opens next door.": "Kulüp binasının arkasında ücretsiz otopark; büyük maç günlerinde yandaki ek alan açılır.",
     "Free parking beside the dome after 17:00": "17:00'den sonra kubbenin yanında ücretsiz otopark",
     "Free parking for customers in front of the showroom": "Showroom önünde müşterilere ücretsiz otopark",
+    "Free photo": "Ücretsiz fotoğraf",
+    "Free photo “{var:1}”": "Ücretsiz fotoğraf “{var:1}”",
     "Free photos": "Ücretsiz fotoğraflar",
     "Free photos (Openverse)": "Ücretsiz fotoğraflar (Openverse)",
     "Free photos are searched this way only for a request of a talk with an assistant; elsewhere use GET /workspace/canvas/photos.": "Ücretsiz fotoğraflar bu yolla yalnızca bir asistanla yapılan konuşmanın isteği için aranır; başka yerde GET /workspace/canvas/photos kullanın.",

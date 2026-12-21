@@ -6,14 +6,17 @@
  * rather than change a page: add_site_part (a part of the site kit: the
  * account, inbox, staff, blog, shop, search and error pages with their
  * e-mail pages), add_folder (a folder with who may open it), add_form (a
- * page with a form and its fields) and add_page (a page of a type).
+ * page with a form and its fields), add_page (a page of a type) and
+ * add_capability (what a site does beyond its pages: a forum, listings,
+ * jobs, rentals, booking, events, courses).
  *
  * Each is a proposal a person applies. The page's tree is left as it is:
  * the operation answers what the Studio is handed at Apply, a small
  * template (pg_design_ai_site_template()) opened the way a design template
  * opens (pg_design_template_prepare_from()), so the folders are made or
  * found again, a widget row each, and the pages come as draft tabs. The
- * kit's parts are cut by the site kit's own builder (pg_site_kit_template()).
+ * kit's parts are cut by the site kit's own builder (pg_site_kit_template()),
+ * a capability by the plan's (pg_site_capability_template()).
  *
  * Everything above pg_design_ai_site_prepare() is pure.
  *
@@ -26,6 +29,8 @@
 if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_capability.php');
 
 /** The most fields one form proposal makes. */
 define('PG_DESIGN_AI_SITE_FIELDS', 20);
@@ -40,7 +45,7 @@ define('PG_DESIGN_AI_SITE_OPTIONS', 20);
  */
 function pg_design_ai_site_op_names()
 {
-    return array('add_site_part', 'add_folder', 'add_form', 'add_page');
+    return array('add_site_part', 'add_folder', 'add_form', 'add_page', 'add_capability');
 }
 
 /**
@@ -142,7 +147,8 @@ function _pg_dai_site_words($value, $max)
  * come along). add_folder: name, access. add_form: title, address, access,
  * fields ({label, type, required, options}), submit, confirmation.
  * add_page: type (pg_design_ai_site_page_types()), title, address, access
- * (a plain page's only; a kit page keeps its own folder).
+ * (a plain page's only; a kit page keeps its own folder). add_capability:
+ * capability (a key of pg_site_capability_items()).
  *
  * @param array $op
  * @param bool  $commerce the shop is switched on
@@ -207,6 +213,19 @@ function pg_design_ai_site_check($op, $commerce)
         }
 
         return array('ok' => true, 'error' => '', 'add' => array('kind' => 'folder', 'name' => $folder, 'access' => $access));
+    }
+
+    if ($name === 'add_capability') {
+        $all = pg_site_capability_items();
+        $cap = is_scalar($op['capability'] ?? null) ? strtolower(trim((string) $op['capability'])) : '';
+
+        if (!isset($all[$cap])) {
+            return $fail('capability: one of ' . implode(', ', array_keys($all)) . '. Another one cannot be added; say so to the person.');
+        }
+
+        // The kit's parts its pages lead to come first.
+        return array('ok' => true, 'error' => '', 'add' => array('kind' => 'capability', 'capability' => $cap,
+            'parts' => pg_site_kit_resolve_parts(pg_site_capability_needs(array($cap), $commerce))));
     }
 
     $title = _pg_dai_site_words($op['title'] ?? '', 255);
@@ -315,7 +334,8 @@ function pg_design_ai_site_check($op, $commerce)
  *
  * @param array $tree
  * @param array $op
- * @return array ok, error, code, tree, line, dropped, site, place
+ * @return array ok, error, code, tree, line, dropped, site, places (what
+ *               the Studio is handed, in order)
  */
 function pg_design_ai_site_op($tree, $op)
 {
@@ -331,11 +351,18 @@ function pg_design_ai_site_op($tree, $op)
         'folder' => 'folder ' . ($add['name'] ?? ''),
         'form'   => 'form ' . ($add['title'] ?? '') . ', ' . count($add['fields'] ?? array()) . ' fields',
         'page'   => 'page ' . ($add['type'] ?? '') . ' ' . ($add['address'] ?? ''),
+        'capability' => 'capability ' . ($add['capability'] ?? '') . ' with parts ' . implode(', ', $add['parts'] ?? array()),
     );
+    $places = array(array('kind' => 'site', 'add' => $add));
+
+    // A capability opens after the parts its pages lead to.
+    if (($add['kind'] === 'capability') && $add['parts']) {
+        array_unshift($places, array('kind' => 'site', 'add' => array('kind' => 'part', 'parts' => $add['parts'])));
+    }
 
     return array('ok' => true, 'error' => '', 'code' => '', 'tree' => $tree, 'dropped' => array(),
         'line' => strtolower((string) $op['op']) . ': ' . trim($what[$add['kind']]) . ' (added in the Studio when applied)',
-        'site' => $add, 'place' => array('kind' => 'site', 'add' => $add));
+        'site' => $add, 'places' => $places);
 }
 
 /**
@@ -371,6 +398,22 @@ function pg_design_ai_site_present($site)
             $line = lang('Pages the site needs to work');
             $values[] = array('label' => lang('Adds'), 'value' => implode(', ', $names));
             $values[] = array('label' => lang('Pages'), 'value' => (string) count(pg_site_kit_page_keys($add['parts'] ?? array())));
+        } elseif ($add['kind'] === 'capability') {
+            $caps = pg_site_capability_names();
+            $items = pg_site_capability_items();
+            $cap = (string) ($add['capability'] ?? '');
+            $names = array();
+
+            foreach ((array) ($add['parts'] ?? array()) as $part) {
+                $names[] = $parts[$part] ?? (string) $part;
+            }
+
+            $line = $caps[$cap] ?? $cap;
+            $values[] = array('label' => lang('Pages'), 'value' => (string) count($items[$cap]['pages'] ?? array()));
+
+            if ($names) {
+                $values[] = array('label' => lang('With it, where the site lacks them'), 'value' => implode(', ', $names));
+            }
         } elseif ($add['kind'] === 'folder') {
             $line = lang(array('string' => 'Folder “{var:1}”', 'vars' => array((string) $add['name'])));
             $values[] = array('label' => lang('Who may open it'), 'value' => $who[$add['access']] ?? '');
@@ -407,13 +450,14 @@ function pg_design_ai_site_present($site)
 
 /**
  * The template without the pages the design has open already (its tabs
- * opened from the kit, or from a template made of it, by template key):
- * a part needed by another one is not added twice. A setting naming such a
- * page ({{tab:key}}) names its open tab, and a link ({{page:key}}) its
- * address. Pure.
+ * opened from the kit, or from a template made of it, by template key) or
+ * the site has saved (pg_design_ai_site_saved_pages()): a part needed by
+ * another one is not added twice. A setting naming such a page
+ * ({{tab:key}}) names its open tab or its id, and a link ({{page:key}})
+ * its address. Pure.
  *
  * @param array $tpl  pg_design_ai_site_template()
- * @param mixed $held the design's tabs: list of {key, tab, name}
+ * @param mixed $held list of {key, tab, name}, a saved page's tab its id
  * @return array the template
  */
 function pg_design_ai_site_link_held($tpl, $held)
@@ -463,7 +507,7 @@ function pg_design_ai_site_link_held($tpl, $held)
         }
 
         return preg_replace_callback('/\{\{tab:([a-z0-9_-]+)\}\}/', function ($m) use ($tabs) {
-            return isset($tabs[$m[1]]) ? 'tab:' . $tabs[$m[1]] : $m[0];
+            return isset($tabs[$m[1]]) ? (ctype_digit($tabs[$m[1]]) ? '' : 'tab:') . $tabs[$m[1]] : $m[0];
         }, $value);
     };
 
@@ -471,6 +515,27 @@ function pg_design_ai_site_link_held($tpl, $held)
     $tpl['widgets'] = $walk($tpl['widgets']);
 
     return $tpl;
+}
+
+/**
+ * The template's {{folder:key}} settings of the folders the site has
+ * already, by their ids. Pure.
+ *
+ * @param mixed $value
+ * @param array $found folder key => id
+ * @return mixed
+ */
+function pg_design_ai_site_link_folders($value, $found)
+{
+    if (is_array($value)) {
+        foreach ($value as $k => $v) {
+            $value[$k] = pg_design_ai_site_link_folders($v, $found);
+        }
+
+        return $value;
+    }
+
+    return (is_string($value) && preg_match('/^\{\{folder:([a-z0-9_-]+)\}\}$/', $value, $m) && isset($found[$m[1]])) ? (int) $found[$m[1]] : $value;
 }
 
 /* ---------------------------------------------------------------------------
@@ -654,6 +719,81 @@ function pg_design_ai_site_template($add, $src)
 }
 
 /**
+ * The pages of a template the site has saved already, found by the widgets
+ * they place: each widget row keeps the template and the key it was made
+ * from (template_origin). A page of no widget (the staff area) is found by
+ * the settings that name it.
+ *
+ * @param array $src the template, as pg_design_template() gives it, with 'id'
+ * @return array list of {key, tab: the page's id, name}
+ */
+function pg_design_ai_site_saved_pages($src)
+{
+    $prefix = (string) $src['id'] . '/';
+    $rows = db_items("SELECT id, system_region_config FROM shared_components
+        WHERE system_region_config LIKE '%\"template_origin\":\"" . e(escape_like($prefix)) . "%'");
+    $key_of = array();
+    $named = array();
+
+    foreach ($rows as $row) {
+        foreach (pg_site_kit_rows_by_key(array($row), (string) $src['id']) as $wkey => $made) {
+            $key = isset($src['widgets'][$wkey]['page']) ? (string) $src['widgets'][$wkey]['page'] : '';
+
+            if ($key !== '') {
+                $key_of[(int) $made['id']] = $key;
+            }
+
+            $named += pg_design_ai_site_named_pages((array) ($src['widgets'][$wkey]['config'] ?? array()), json_decode((string) $row['system_region_config'], true));
+        }
+    }
+
+    $out = array();
+
+    foreach ($key_of ? db_items("SELECT page_id, page_name, page_tree_json FROM page
+        WHERE page_style > 0 AND " . pg_tree_search_shared_ref_sql('page_tree_json', array_keys($key_of)) . pg_designer_not_binned_sql('page_folder') . "
+        ORDER BY page_id") : array() as $page) {
+        foreach (array_intersect_key($key_of, _pg_tpl_used_shared_ids(array($page['page_tree_json']), array())) as $key) {
+            if (!isset($out[$key])) {
+                $out[$key] = array('key' => $key, 'tab' => (string) (int) $page['page_id'], 'name' => (string) $page['page_name']);
+            }
+        }
+    }
+
+    foreach (array_diff_key($named, $out) as $key => $id) {
+        $page = db_item("SELECT page_name FROM page WHERE page_id = '" . (int) $id . "'" . pg_designer_not_binned_sql('page_folder') . " LIMIT 1");
+
+        if (is_array($page)) {
+            $out[$key] = array('key' => (string) $key, 'tab' => (string) $id, 'name' => (string) $page['page_name']);
+        }
+    }
+
+    return array_values($out);
+}
+
+/**
+ * The pages a widget's saved settings name where its template's name a
+ * template page ({{tab:key}}). Pure.
+ *
+ * @param array $config the template's settings
+ * @param mixed $saved  the row's
+ * @return array page key => page id
+ */
+function pg_design_ai_site_named_pages($config, $saved)
+{
+    $out = array();
+
+    foreach ($config as $name => $value) {
+        $id = (is_array($saved) && is_scalar($saved[$name] ?? null)) ? (string) $saved[$name] : '';
+
+        if (is_string($value) && preg_match('/^\{\{tab:([a-z0-9_-]+)\}\}$/', $value, $m) && preg_match('/^[1-9]\d*$/', $id)) {
+            $out[$m[1]] = (int) $id;
+        }
+    }
+
+    return $out;
+}
+
+/**
  * An addition opened for the Studio at Apply: checked again (what the
  * browser sends is not trusted), cut as a template and opened the way a
  * design template opens. The kit's folders a site already has (site ›
@@ -663,7 +803,8 @@ function pg_design_ai_site_template($add, $src)
  * @param mixed $add  the place's add, as the Studio sends it back, with
  *                    'held': the design's tabs (key, tab, name)
  * @param array $user
- * @return array pg_design_template_prepare_from()'s answer, with 'email_pages'
+ * @return array pg_design_template_prepare_from()'s answer, with
+ *               'email_pages' and 'kit_parts'; 'note' when nothing is added
  */
 function pg_design_ai_site_prepare($add, $user)
 {
@@ -672,7 +813,8 @@ function pg_design_ai_site_prepare($add, $user)
     }
 
     $op = is_array($add) ? $add : array();
-    $kinds = array('part' => 'add_site_part', 'folder' => 'add_folder', 'form' => 'add_form', 'page' => 'add_page');
+    $kinds = array('part' => 'add_site_part', 'folder' => 'add_folder', 'form' => 'add_form', 'page' => 'add_page',
+        'capability' => 'add_capability');
     $op['op'] = $kinds[(string) ($op['kind'] ?? '')] ?? '';
 
     if ($op['op'] === '') {
@@ -691,14 +833,46 @@ function pg_design_ai_site_prepare($add, $user)
         return array('ok' => false, 'error' => lang('The template could not be found.'));
     }
 
-    $tpl = pg_design_ai_site_template($check['add'], $src);
+    $kind = $check['add']['kind'];
+    $held = (is_array($add) && is_array($add['held'] ?? null)) ? $add['held'] : array();
+
+    // A part or a capability is not added beside the site's own: its saved
+    // pages count as the open tabs do.
+    if (($kind === 'part') || ($kind === 'capability')) {
+        $held = array_merge(pg_design_ai_site_saved_pages(array('id' => pg_site_kit_source_id()) + $src), $held);
+    }
+
+    if ($kind === 'capability') {
+        $cap = $check['add']['capability'];
+        $cap_id = pg_site_capability_items()[$cap]['template'];
+        $cap_src = pg_design_template($cap_id);
+
+        if (!is_array($cap_src) || empty($cap_src['builtin'])) {
+            return array('ok' => false, 'error' => lang('The template could not be found.'));
+        }
+
+        $held = array_merge(pg_design_ai_site_saved_pages(array('id' => $cap_id) + $cap_src), $held);
+        $has = array_column(array_filter($held, 'is_array'), 'key');
+        $home = (string) db_value("SELECT page_name FROM page WHERE page_home = 'yes'" . pg_designer_not_binned_sql('page_folder') . " LIMIT 1");
+        $tpl = pg_site_capability_template($cap, $cap_src, defined('ECOMMERCE') && ECOMMERCE, ($home !== '') ? array_merge($has, array('home')) : $has);
+        $tpl['page_links'] = ($home !== '') ? array('home' => $home) : array();
+    } else {
+        $tpl = pg_design_ai_site_template($check['add'], $src);
+    }
 
     // What the design has open already is not added again.
-    if ($check['add']['kind'] !== 'folder') {
-        $tpl = pg_design_ai_site_link_held($tpl, is_array($add) ? ($add['held'] ?? array()) : array());
+    if ($kind !== 'folder') {
+        $tpl = pg_design_ai_site_link_held($tpl, $held);
+
+        // Pages of no widget are told apart by nothing on the site: beside
+        // the capability's own pages they are not added alone.
+        if (($kind === 'capability') && !$tpl['widgets']) {
+            $tpl['pages'] = array();
+        }
 
         if (!$tpl['pages']) {
-            return array('ok' => true, 'pages' => array(), 'widgets' => array(), 'shared' => array(), 'folders' => array(), 'home_key' => '', 'email_pages' => array());
+            return array('ok' => true, 'pages' => array(), 'widgets' => array(), 'shared' => array(), 'folders' => array(), 'home_key' => '', 'email_pages' => array(),
+                'note' => ($kind === 'capability') ? lang('The site has these pages already; nothing was added.') : '');
         }
     }
 
@@ -727,6 +901,8 @@ function pg_design_ai_site_prepare($add, $user)
         }
 
         if ($found) {
+            $tpl['pages'] = pg_design_ai_site_link_folders($tpl['pages'], $found);
+            $tpl['widgets'] = pg_design_ai_site_link_folders($tpl['widgets'], $found);
             $tpl['folders'] = array_diff_key($tpl['folders'], $found);
 
             if (count($tpl['folders']) === 1 && isset($tpl['folders']['root'])) {
@@ -763,7 +939,9 @@ function pg_design_ai_site_prepare($add, $user)
     }
 
     $tp['home_key'] = '';
-    $tp['email_pages'] = pg_site_kit_email_pages();
+    $tp['email_pages'] = ($kind === 'capability') ? pg_site_capability_email_pages($cap) : pg_site_kit_email_pages();
+    // What Publish switches on for them (designer/template_setup).
+    $tp['kit_parts'] = $tpl['kit_parts'] ?? array();
 
     return $tp;
 }
@@ -791,6 +969,13 @@ function pg_design_ai_site_add_tools()
     $access = array('type' => 'string', 'enum' => array_keys(pg_design_ai_site_accesses()),
         'description' => 'Who may open it: public (everyone), registration (signed-in members), private (staff only).');
     $types = pg_design_ai_site_page_types();
+    $caps = array();
+
+    foreach (pg_site_capability_lines() as $key => $line) {
+        $caps[] = $key . ' (' . $line . ')';
+    }
+
+    $caps = implode('; ', $caps);
 
     return array(
         $tool('add_site_part', 'Add the pages a part of the site needs to work, as the design templates have them: account (sign-in, register, my account, profile, password), inbox (the contact page with its form and the inbox), staff (the staff area), blog (list, post, the staff page to write posts), shop (shop, product, cart, checkout, order; only with the shop on), search, error; with their folders, forms and e-mail pages. The parts a part needs come along.', array(
@@ -823,6 +1008,10 @@ function pg_design_ai_site_add_tools()
             'address' => array('type' => 'string', 'description' => 'The page\'s address; empty makes one of the title.'),
             'access'  => $access,
         ), array('type')),
+        $tool('add_capability', 'Add what the site does beyond its pages, as the design templates have it, with its pages, folders, forms and e-mail pages: ' . $caps . '. The account and staff pages it leads to come along where the site has none.', array(
+            'page_id'    => $page,
+            'capability' => array('type' => 'string', 'enum' => array_keys(pg_site_capability_items())),
+        ), array('capability')),
     );
 }
 
@@ -840,6 +1029,7 @@ function pg_design_ai_site_add_tool_op($name, $args)
         'add_folder'    => array('name', 'access'),
         'add_form'      => array('title', 'address', 'access', 'fields', 'submit', 'confirmation'),
         'add_page'      => array('type', 'title', 'address', 'access'),
+        'add_capability' => array('capability'),
     );
     $op = array('op' => $name);
 

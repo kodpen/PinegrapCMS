@@ -29,6 +29,7 @@ function test_site_banner_refusal()
 	$may = array('ai' => '', 'ready' => true, 'reason' => '', 'assistants' => true, 'versions' => true, 'draws' => true);
 
 	pg_assert_same('', pg_site_banner_refusal($may), 'everything in place: it may draw');
+	pg_assert_contains("pg_image_draw_can()['svg']", pg_test_function_source('pg_site_banner_state'), 'the drawing is one SVG layer');
 	pg_assert_same('Pinegrap AI is off. The application is missing these permissions: workspace:write', pg_site_banner_refusal(array('ai' => 'The application is missing these permissions: workspace:write') + $may), 'the application\'s scope');
 	pg_assert_same('You may not use the assistants.', pg_site_banner_refusal(array('assistants' => false) + $may), 'the asker\'s right');
 	pg_assert_same('Pinegrap AI is paused until 10:00.', pg_site_banner_refusal(array('ready' => false, 'reason' => 'Pinegrap AI is paused until 10:00.') + $may), 'not now');

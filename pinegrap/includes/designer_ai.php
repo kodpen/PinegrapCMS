@@ -67,6 +67,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_vars.php');
 // Kit parts, folders, forms and pages added to the site.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_site.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_picture.php');
+// A free photo or a drawing of Pinegrap AI's for a picture of the page.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_photo.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_recipe.php');
 // The server's check of the page a proposal leaves.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_check.php');
@@ -2371,6 +2373,8 @@ function pg_design_ai_apply_ops($tree, $ops)
             $out['place'][] = $step['place'];
         } elseif (in_array($name, pg_design_ai_site_op_names(), true)) {
             $out['site'][] = $step['site'];
+            $out['place'] = array_merge($out['place'], $step['places']);
+        } elseif (in_array($name, pg_design_ai_photo_op_names(), true)) {
             $out['place'][] = $step['place'];
         }
 
@@ -2666,8 +2670,10 @@ function _pg_dai_op($tree, $op)
         return array('ok' => true, 'error' => '', 'code' => '', 'tree' => $tree, 'line' => $line, 'dropped' => $dropped);
     };
 
-    if (!in_array($name, pg_design_ai_op_names(), true) && !in_array($name, pg_design_ai_site_op_names(), true)) {
-        return $fail('op: unknown operation "' . $name . '". One of: ' . implode(', ', array_merge(pg_design_ai_op_names(), pg_design_ai_site_op_names())) . '.');
+    $known = array_merge(pg_design_ai_op_names(), pg_design_ai_site_op_names(), pg_design_ai_photo_op_names());
+
+    if (!in_array($name, $known, true)) {
+        return $fail('op: unknown operation "' . $name . '". One of: ' . implode(', ', $known) . '.');
     }
 
     $index = pg_design_ai_index($tree);
@@ -2708,7 +2714,13 @@ function _pg_dai_op($tree, $op)
         case 'add_folder':
         case 'add_form':
         case 'add_page':
+        case 'add_capability':
             return pg_design_ai_site_op($tree, $op);
+
+        // A photo or a drawing is kept and placed by the Studio at Apply.
+        case 'place_photo':
+        case 'draw_illustration':
+            return pg_design_ai_photo_op($tree, $op);
 
         // The page's or the design's details leave the tree as it is: they
         // are written by the screens' own saves when the proposal is
@@ -4442,7 +4454,16 @@ function pg_design_ai_proposal_create($args)
 
     // What is added to the site is opened beside a page, not a component.
     if (($component_id > 0) && pg_design_ai_site_any($ops)) {
-        return $fail('add_site_part, add_folder, add_form and add_page belong to a page, not to a shared component.', -1, 'design_op_invalid');
+        return $fail(implode(', ', pg_design_ai_site_op_names()) . ' belong to a page, not to a shared component.', -1, 'design_op_invalid');
+    }
+
+    if (($component_id > 0) && pg_design_ai_photo_count($ops)) {
+        return $fail(implode(' and ', pg_design_ai_photo_op_names()) . ' belong to a page, not to a shared component.', -1, 'design_op_invalid');
+    }
+
+    // A drawing is Pinegrap AI's own; Claude draws with its picture route.
+    if (pg_design_ai_photo_count($ops, 'draw_illustration') && in_array((string) ($args['agent'] ?? ''), array('claude', 'app'), true)) {
+        return $fail('draw_illustration is Pinegrap AI\'s; draw with POST /workspace/claude/requests/{id}/picture.', -1, 'design_op_invalid');
     }
 
     $base = pg_design_ai_base_tree($request, $page);
@@ -4574,7 +4595,8 @@ function pg_design_ai_proposal_present($row, $with_ops = false)
         // field, the filters, the order and the cap.
         // Values moved to variables: one line each, with its checkbox.
         'places'      => array_merge(pg_design_ai_place_present($steps['placed'] ?? array(), $steps['hits'] ?? array()), pg_design_ai_bind_present($steps['bound'] ?? array()),
-            pg_design_ai_vars_present($steps['moved'] ?? array()), pg_design_ai_site_present($steps['site'] ?? array())),
+            pg_design_ai_vars_present($steps['moved'] ?? array()), pg_design_ai_site_present($steps['site'] ?? array()),
+            pg_design_ai_photo_present($ops)),
         // A palette block, a My library entry and a bound list are built by
         // the Studio.
         'studio_only' => pg_design_ai_place_in_studio(is_array($ops) ? $ops : array()),
@@ -4798,6 +4820,11 @@ function pg_design_ai_apply_plan($user, $row, $target)
         // Pages, forms and folders are opened as the Studio's tabs.
         if (pg_design_ai_site_any($ops)) {
             return $fail(lang('This change adds pages, forms or folders to the site: open the page in the Page Design Studio and apply it there.'), 'refused');
+        }
+
+        // A photo or a drawing is kept as a file and placed by the Studio.
+        if (pg_design_ai_photo_count($ops)) {
+            return $fail(lang('This change puts a photo or a drawing on the page: open the page in the Page Design Studio and apply it there.'), 'refused');
         }
 
         // A palette block and a My library entry are built by the Studio.
@@ -6012,7 +6039,7 @@ function pg_design_ai_tool_names()
 {
     return array('read_page', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_rewrite', 'page_details', 'design_details',
         'replace_text_many', 'find_components', 'place_component', 'find_collections', 'bind_list', 'move_to_variables', 'read_recipe',
-        'add_site_part', 'add_folder', 'add_form', 'add_page');
+        'add_site_part', 'add_folder', 'add_form', 'add_page', 'add_capability', 'place_photo', 'draw_illustration');
 }
 
 /**
@@ -6174,14 +6201,15 @@ function pg_design_ai_tools($row = null)
     );
 
     // What the site lacks: the kit's parts, a folder, a form, a page.
-    foreach (pg_design_ai_site_add_tools() as $item) {
+    // A photo or a drawing for a picture of the page.
+    foreach (array_merge(pg_design_ai_site_add_tools(), pg_design_ai_photo_tools()) as $item) {
         $tools[] = $item;
     }
 
     // A request asked in the Studio reads the Console it was asked with,
     // and draws a picture into the design's folder for the person there.
     if (is_array($row) && pg_design_ai_is_design_request($row)) {
-        $tools = array_merge($tools, pg_design_ai_console_tools(), array(pg_design_ai_picture_tool()));
+        $tools = array_merge($tools, pg_design_ai_console_tools(), array(pg_design_ai_picture_tool(), pg_design_ai_photo_find_tool()));
     }
 
     // A request asked as "Fix what is found": each change names its finding.
@@ -6218,7 +6246,8 @@ function pg_design_ai_tools_guide()
 {
     return array(
         '- Change the page with the page tools; the calls add up to one proposal. page_set for words, classes and style of one element; page_css for effects classes cannot do; page_replace to rework one element; page_insert for new parts; page_remove; page_rewrite only to design the whole page again.',
-        '- A request for what the site lacks (a members area, a blog, a shop, sign-in pages, a contact page with a form, a page of its own) is done, never refused: add_site_part for the pages the site needs to work, add_page, add_form with its fields, add_folder with who may open it. They are added as draft tabs when applied.',
+        '- A request for what the site lacks (a members area, a blog, a shop, sign-in pages, a contact page with a form, a page of its own) is done, never refused: add_site_part for the pages the site needs to work, add_page, add_form with its fields, add_folder with who may open it, add_capability for what a site does beyond its pages (' . implode(', ', array_keys(pg_site_capability_items())) . ': "a page where members post recipes" is a forum or add_form with access registration). They are added as draft tabs when applied.',
+        '- A photo for the page: find_photos, then place_photo with its id into a picture element; a drawing of your own: draw_illustration. Both are saved only when applied.',
         '- Prefer page_set and page_css: they are the smallest changes. When a tool answers with an error or a warning, fix that call and call it again.',
         '- A look the request describes (neon, glass, retro, minimal...) needs real CSS: give the element a class of your own with page_set (add_classes "neon-nav"), then write its rules with page_css, for example .neon-nav{background:#0b0b1a;border-bottom:2px solid #ff2bd6;box-shadow:0 2px 18px rgba(255,43,214,.6)} .neon-nav .navbar-brand{color:#39ff14;text-shadow:0 0 6px #39ff14,0 0 14px #39ff14}. page_css replaces the page CSS, so send every rule the page needs in one call. A class nobody defines does nothing.',
         '- In html: keep data-pg="ID" on every element you keep, leave it off new ones, and put each <pg-keep data-pg="ID"></pg-keep> you keep where it belongs; a <pg-keep> left out is removed. No <script>, event handlers, <iframe>, <form> or <style> (use page_css).',
@@ -6738,7 +6767,7 @@ function pg_design_ai_tool_run($row, &$state, $name, $args, $asker)
             return array('error' => 'There is no shared component ' . $component_id . '; list_pages names them (system widgets are not offered).');
         }
 
-        if (in_array($name, array_merge(array('page_css', 'page_rewrite', 'page_details', 'design_details', 'place_component', 'bind_list', 'move_to_variables', 'draw_picture'), pg_design_ai_site_op_names()), true)) {
+        if (in_array($name, array_merge(array('page_css', 'page_rewrite', 'page_details', 'design_details', 'place_component', 'bind_list', 'move_to_variables', 'draw_picture'), pg_design_ai_site_op_names(), pg_design_ai_photo_op_names()), true)) {
             return array('error' => $name . ' changes a whole page; a shared component takes page_set, page_replace, page_insert and page_remove. Nothing was changed.', 'nothing_changed' => true);
         }
     } else {
@@ -6886,6 +6915,12 @@ function pg_design_ai_tool_run($row, &$state, $name, $args, $asker)
         $op = pg_design_ai_picture_op($args, $drawn['url']);
     } else {
         $op = pg_design_ai_tool_op($name, $args);
+
+        if (in_array($name, pg_design_ai_photo_op_names(), true)) {
+            // The place is checked before the photo's source is asked.
+            $checked = pg_design_ai_photo_op($tree, $op);
+            $op = $checked['ok'] ? pg_design_ai_photo_ready($op, $earlier, $asker) : array('error' => $checked['error']);
+        }
 
         if (!isset($op['error']) && isset($args['finding']) && is_scalar($args['finding']) && ((string) $args['finding'] !== '')) {
             $op['finding'] = mb_substr((string) $args['finding'], 0, 8);
@@ -8228,7 +8263,12 @@ function pg_design_ai_tool_op($name, $args)
         case 'add_folder':
         case 'add_form':
         case 'add_page':
+        case 'add_capability':
             return pg_design_ai_site_add_tool_op($name, $args);
+
+        case 'place_photo':
+        case 'draw_illustration':
+            return pg_design_ai_photo_tool_op($name, $args);
 
         case 'bind_list':
             $op = array('op' => 'bind_list', 'node' => $node);

@@ -187,6 +187,13 @@ function pg_design_ai_work_line_of($name, $args, $result, $where = '')
             $line['n'] = (isset($result['collections']) && is_array($result['collections'])) ? count($result['collections']) : 0;
             break;
 
+        case 'find_photos':
+            $line['kind'] = 'photos';
+            $line['where'] = '';
+            $line['q'] = mb_substr(trim(preg_replace('/\s+/u', ' ', is_scalar($args['q'] ?? null) ? (string) $args['q'] : '')), 0, 60);
+            $line['n'] = (isset($result['photos']) && is_array($result['photos'])) ? count($result['photos']) : 0;
+            break;
+
         case 'read_recipe':
             $line['kind'] = 'recipe';
             $line['where'] = '';
@@ -584,6 +591,9 @@ function pg_design_ai_work_present($lines)
         'add_folder'        => lang('Added a folder'),
         'add_form'          => lang('Added a form'),
         'add_page'          => lang('Added a page'),
+        'add_capability'    => lang('Added a feature of the site'),
+        'place_photo'       => lang('Placed a free photo'),
+        'draw_illustration' => lang('Drew a picture'),
     );
     $out = array();
 
@@ -619,6 +629,11 @@ function pg_design_ai_work_present($lines)
 
             case 'collections':
                 $what = ((string) ($line['q'] ?? '') === '') ? lang('Looked for collections') : lang(array('string' => 'Looked for collections: “{var:1}”', 'vars' => (string) $line['q']));
+                $result = lang(array('string' => '{var:1} found', 'vars' => $n));
+                break;
+
+            case 'photos':
+                $what = lang(array('string' => 'Looked for free photos: “{var:1}”', 'vars' => (string) ($line['q'] ?? '')));
                 $result = lang(array('string' => '{var:1} found', 'vars' => $n));
                 break;
 
