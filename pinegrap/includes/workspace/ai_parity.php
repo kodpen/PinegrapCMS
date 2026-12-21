@@ -58,8 +58,8 @@ function ws_ai_parity()
             'label'  => 'Pictures in a request',
             'area'   => 'inputs',
             'routes' => array(),
-            'tools'  => array(),
-            'step'   => 'PP2',
+            'tools'  => array('view_image'),
+            'step'   => '',
         ),
         'files' => array(
             'label'  => 'Files and PDFs',
