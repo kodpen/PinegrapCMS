@@ -425,6 +425,7 @@ function ws_task_delete($viewer, $task)
     // binned task, and a reminder that already went must not go again after a
     // restore, which works its moment out again (ws_task_reminder_sync()).
 
+    ws_task_bin_settle($task, true);
     ws_task_bin_history($viewer, $task, 'deleted');
 
     // Announced to the webhook subscribers in the shape of the other task
@@ -488,6 +489,7 @@ function ws_task_restore($viewer, $task)
         ws_task_reminder_sync($task['id']);
     }
 
+    ws_task_bin_settle($task, false);
     ws_task_bin_history($viewer, $task, 'restored');
 
     if (function_exists('pg_announce') && function_exists('ws_task_event_payload')) {
@@ -495,6 +497,24 @@ function ws_task_restore($viewer, $task)
     }
 
     return $check;
+}
+
+/**
+ * What stands on other rows about a task that went to the bin or came back:
+ * its card is drawn again in the channels open on a screen, its parent's
+ * checklist is counted again, and its inbox lines leave the badges or are
+ * there again.
+ *
+ * @param array $task
+ * @param bool  $binned true after a delete, false after a restore
+ */
+function ws_task_bin_settle($task, $binned)
+{
+    $task_id = (int) $task['id'];
+
+    if (((int) ($task['parent_task_id'] ?? 0) > 0) && function_exists('ws_task_progress_refresh')) {
+        ws_task_progress_refresh((int) $task['parent_task_id']);
+    }
 }
 
 /**
@@ -566,6 +586,11 @@ function ws_task_delete_final($task_id)
     db("DELETE FROM ws_task_links WHERE task_id = '" . $task_id . "' OR blocked_by_task_id = '" . $task_id . "'");
     db("DELETE FROM ws_task_notes WHERE task_id = '" . $task_id . "'");
     db("DELETE FROM ws_refs WHERE source_type = 'task' AND source_id = '" . $task_id . "'");
+
+    // Its sub-tasks stay tasks of their own, part of nothing.
+    if (function_exists('ws_subtasks_ready') && ws_subtasks_ready()) {
+        db("UPDATE ws_tasks SET parent_task_id = 0 WHERE parent_task_id = '" . $task_id . "'");
+    }
 
     if (pg_schema_has('ws_task_checks')) {
         db("DELETE FROM ws_task_checks WHERE task_id = '" . $task_id . "'");

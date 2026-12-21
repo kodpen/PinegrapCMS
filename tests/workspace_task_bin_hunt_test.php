@@ -44,3 +44,13 @@ function test_workspace_task_bin_hunt_bin_read_holds_only_ones_own()
 
 	pg_assert_contains('ws_task_bin_mine_sql(', workspace_task_bin_hunt_body('/includes/workspace/api_task_bin.php', 'ws_api_tasks_binned_list'), 'GET /workspace/tasks?deleted=1 too');
 }
+
+function test_workspace_task_bin_hunt_parent_counted_again()
+{
+	foreach (array('ws_task_delete', 'ws_task_restore') as $function) {
+		pg_assert_contains('ws_task_bin_settle(', workspace_task_bin_hunt_body('/includes/fn/ws_task_bin.php', $function), $function);
+	}
+
+	pg_assert_contains('ws_task_progress_refresh((int) $task[\'parent_task_id\'])', workspace_task_bin_hunt_body('/includes/fn/ws_task_bin.php', 'ws_task_bin_settle'), 'the parent\'s checklist');
+	pg_assert_contains('SET parent_task_id = 0 WHERE parent_task_id', workspace_task_bin_hunt_body('/includes/fn/ws_task_bin.php', 'ws_task_delete_final'), 'deleted for good, its sub-tasks are part of nothing');
+}
