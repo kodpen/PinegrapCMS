@@ -33190,7 +33190,7 @@
         // One line (board S2 of plans/workspace-interface): Add to the plan,
         // New task; the week's arrows and "Today", the range, 1 week or 2
         // weeks; then "Just me", the agents toggle, Clashes with its count
-        // and "Filter" (department, priority).
+        // and "Filter" (person, department, priority).
         // Under 576 px one row (board T6 of the rounder look): Add to the
         // plan as the round filled icon button, the week's steps, then "⋯"
         // with New task, Clashes and "Filter".
@@ -33293,6 +33293,12 @@
         conflicts.addEventListener('click', showConflicts);
         bar.appendChild(conflicts);
 
+        var personSelect = formParts.select([[0, t('everyone')]].concat(BOOT.people.map(function (member) { return [member.id, member.name]; })), state.person_id, true);
+        personSelect.addEventListener('change', function () {
+            state.person_id = parseInt(personSelect.value, 10) || 0;
+            load();
+        });
+
         var dept = formParts.select(departmentOptions(t('all_departments')), '0', true);
         dept.addEventListener('change', function () {
             state.department_id = parseInt(dept.value, 10) || 0;
@@ -33313,6 +33319,7 @@
 
         var filter = barFilter({
             fields: [
+                { label: t('person'), control: personSelect, tag: function () { return state.person_id ? selectedText(personSelect) : ''; }, clear: function () { state.person_id = 0; personSelect.value = '0'; } },
                 { label: t('department'), control: dept, tag: function () { return state.department_id ? t('department') + ': ' + selectedText(dept) : ''; }, clear: function () { state.department_id = 0; dept.value = '0'; } },
                 { label: t('priority'), control: priority, tag: function () { return state.priority ? t('priority') + ': ' + selectedText(priority) : ''; }, clear: function () { state.priority = ''; priority.value = ''; } }
             ],
@@ -33364,6 +33371,9 @@
             api('ws_board', state).then(function (data) {
                 agents.shown(data.agent_channels || 0);
                 lastData = data;
+                // Somebody the reader may not see is not picked.
+                state.person_id = data.person_id || 0;
+                personSelect.value = String(state.person_id);
                 filter.refresh();
                 draw(data);
             }).catch(fail);
@@ -34248,7 +34258,7 @@
                     }).catch(fail);
                 } },
                 '-',
-                { icon: 'bi-calendar-week', label: t('open_board_week'), action: function () { window.location.href = CFG.urls.board + (state.person_id ? '?person=' + state.person_id : ''); } }
+                { icon: 'bi-calendar-week', label: t('open_board_week'), action: function () { window.location.href = CFG.urls.board + '?from=' + day.date + (state.person_id ? '&person=' + state.person_id : ''); } }
             ];
         }
 

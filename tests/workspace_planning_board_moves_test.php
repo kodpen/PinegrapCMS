@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+
 // A function of the script by its name and its indent, whole.
 function workspace_planning_board_moves_body($name, $indent = 4)
 {
@@ -95,4 +97,24 @@ function test_workspace_planning_board_the_add_menu_floats_over_the_board()
 	pg_assert_contains('ctxMenu(', $add, 'the floating menu');
 	pg_assert_false(strpos($add, 'appendChild') !== false, 'nothing is drawn in the cell');
 	pg_assert_contains("menuButton(button('ws-board-add'", workspace_planning_board_moves_body('startBoard'), 'the button says it opens a menu');
+}
+
+// "Open the week on the board" of a day opens that day's week, and a board
+// opened on one person says so in "Filter" and can be widened again.
+function test_workspace_planning_board_opens_on_the_day_and_the_person_asked()
+{
+	$calendar = workspace_planning_board_moves_body('startCalendar');
+	$board = workspace_planning_board_moves_body('startBoard');
+
+	pg_assert_contains("CFG.urls.board + '?from=' + day.date + (state.person_id ? '&person=' + state.person_id : '')", $calendar, 'the week of the day');
+	pg_assert_contains("{ label: t('person'), control: personSelect,", $board, 'the person is a filter of the board');
+	pg_assert_contains('state.person_id = data.person_id || 0;', $board, 'and shows the one the server kept');
+}
+
+function test_workspace_planning_board_narrows_by_department_and_person()
+{
+	pg_assert_same(array(array(5), 5), ws_board_people(array(4, 5, 6), null, 5), 'one person');
+	pg_assert_same(array(array(5, 6), 0), ws_board_people(array(4, 5, 6), array(5, 6, 9), 0), 'a department\'s people in view');
+	pg_assert_same(array(array(5, 6), 0), ws_board_people(array(4, 5, 6), array(5, 6), 4), 'a person outside the department picked falls away, as on the Work Calendar');
+	pg_assert_same(array(array(4, 5), 0), ws_board_people(array(4, 5), null, 8), 'somebody the reader may not see is not picked');
 }

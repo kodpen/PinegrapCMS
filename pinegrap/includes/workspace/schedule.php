@@ -1352,6 +1352,27 @@ function ws_event_kinds()
 }
 
 /**
+ * The rows of the board: the people the reader may see, narrowed to a
+ * department and then to one person. A person who is not among them is not
+ * picked, as on the Work Calendar. Pure.
+ *
+ * @param int[]      $user_ids  the people the reader may see
+ * @param int[]|null $members   the department's people, null for every one
+ * @param int        $person_id 0 for nobody picked
+ * @return array [int[] the people, int the person picked or 0]
+ */
+function ws_board_people($user_ids, $members, $person_id)
+{
+    if ($members !== null) {
+        $user_ids = array_values(array_intersect($user_ids, $members));
+    }
+
+    return (((int) $person_id > 0) && in_array((int) $person_id, $user_ids, true))
+        ? array(array((int) $person_id), (int) $person_id)
+        : array($user_ids, 0);
+}
+
+/**
  * The board: people as rows, days as columns, for the people this viewer may
  * see and, when asked, one department.
  *
@@ -1364,8 +1385,9 @@ function ws_event_kinds()
  * @param string|null $agent_channels '' leaves agent channels' tasks out,
  *                    include takes them too, only takes them alone; null
  *                    weighs every task
- * @return array days, people, rows, agent_channels (how many agent channels
- *               the viewer may read; with a filter only)
+ * @return array days, people, rows, person_id (the person picked, 0 for
+ *               none), agent_channels (how many agent channels the viewer
+ *               may read; with a filter only)
  */
 function ws_board($viewer, $from, $days = 7, $department_id = 0, $only_me = false, $person_id = 0, $agent_channels = null)
 {
@@ -1376,12 +1398,10 @@ function ws_board($viewer, $from, $days = 7, $department_id = 0, $only_me = fals
     $scope = ws_board_scope($viewer);
     $user_ids = ($scope === true) ? ws_team_ids() : $scope;
 
+    list($user_ids, $picked) = ws_board_people($user_ids, ((int) $department_id > 0) ? ws_department_member_ids($department_id) : null, (int) $person_id);
+
     if ($only_me) {
         $user_ids = array((int) $viewer['id']);
-    } elseif (((int) $person_id > 0) && in_array((int) $person_id, $user_ids, true)) {
-        $user_ids = array((int) $person_id);
-    } elseif ((int) $department_id > 0) {
-        $user_ids = array_values(array_intersect($user_ids, ws_department_member_ids($department_id)));
     }
 
     $agent_rule = ($agent_channels === null) ? null : ws_tasks_agent_rule(ws_tasks_agent_channels(), $agent_channels);
@@ -1463,6 +1483,7 @@ function ws_board($viewer, $from, $days = 7, $department_id = 0, $only_me = fals
         'days'  => $day_list,
         'rows'  => $rows,
         'scope' => ($scope === true) ? 'all' : 'limited',
+        'person_id' => $picked,
     );
 
     if ($agent_channels !== null) {
