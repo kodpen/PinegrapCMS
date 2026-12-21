@@ -402,7 +402,7 @@ null,
 [
 "faq",
 "A different choice: in Pinegrap the store, the firewall, the e-mail campaigns, the file manager, the bookkeeping and the analytics are not plugins installed one by one but parts of the same package. They are tested together and updated together.",
-"Mostly because the store, the firewall, e-mail campaigns, bookkeeping and analytics come in one package that is tested and updated together. You don't collect plugins and hope they get along after the next update."
+"Mostly because the store, the firewall, e-mail campaigns, bookkeeping and analytics come in one package that is tested and updated together."
 ],
 [
 "faq",
