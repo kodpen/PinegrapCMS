@@ -120,6 +120,10 @@ if ($ws_card !== '') {
 $ws_card = function_exists('ws_ai_settings_card') ? ws_ai_settings_card('', $ws_viewer, $ws_form) : '';
 
 if ($ws_card !== '') {
+    // Under the card: what Claude reaches against what Pinegrap AI has, one
+    // line a family (ai_parity.php).
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_parity.php');
+    $ws_card .= ws_ai_parity_card_html();
     $ws_parts['ws-ai'] = array('html' => $ws_card) + ws_assistants_fold_ai(ws_assistants_fold_facts_ai());
     // The newest requests, opened from the row.
     $pg_settings_modals[] = ws_settings_ai_requests_drawer($ws_viewer, !empty($pg_settings_in_dialog));
