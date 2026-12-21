@@ -3420,6 +3420,13 @@ function ws_ai_propose_change($row, &$state, $args)
         }
     }
 
+    // A task or a note its application lacks the permission for (ai_ws_writes.php).
+    $refused = ws_ai_ws_writes_scope_refusal($type, (array) (ws_ai_app()['scopes'] ?? array()));
+
+    if ($refused !== '') {
+        return array('error' => $refused);
+    }
+
     if (is_string($value)) {
         $trimmed = trim($value);
 
@@ -4130,6 +4137,10 @@ function ws_ai_changes_guide($asker, $channel_id)
         if ($key === 'setting') {
             $line .= '. id 1; one change holds the fields of one card of Site Settings (the organization_ fields; date_format and time_format; title, meta_description and max_image_preview_large; share_card; strutured_data; llms_txt; chat_widget_title and chat_welcome_message), and each is applied on its own';
         }
+
+        // A task made, given to people or closed; a note changed in place
+        // (ai_ws_writes.php).
+        $line .= ws_ai_ws_writes_guide($key);
 
         $lines[] = $line . '.';
     }
