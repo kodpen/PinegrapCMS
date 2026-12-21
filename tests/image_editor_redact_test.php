@@ -364,3 +364,35 @@ function test_image_editor_redact_masks_for_url()
 
 	pg_assert_contains("(mode === 'url')", $source, 'the save hook covers save.url');
 }
+
+// The stage's blur and pixel block of an area over a photo placed at half
+// its size on its canvas (canvas.picture.k 0.5): both in the layers' units,
+// the picture's sizes times k, as the save measures them on the picture.
+// Before, the blur kept the picture's sigma, so on a shrunk picture the stage
+// showed twice the blur the saved file got.
+function test_image_editor_redact_stage_follows_the_placed_picture()
+{
+	$js = PG_FUNCTIONS_DIR . '/assets/js/';
+	$node = image_editor_redact_node('global.window = global;' . "\n"
+		. 'var made = []; function node(tag) { var n = { tag: tag, attrs: {}, kids: [], setAttribute: function (k, v) { this.attrs[k] = v; }, appendChild: function (c) { this.kids.push(c); return c; } }; made.push(n); return n; }' . "\n"
+		. 'global.document = { activeElement: null, addEventListener: function () {}, createElementNS: function (ns, tag) { return node(tag); }, createElement: node };' . "\n"
+		. 'global.navigator = { platform: "Linux" }; window.PgImageEditorModel = M;' . "\n"
+		. 'require(' . json_encode($js . 'pg_image_editor.js') . '); require(' . json_encode($js . 'pg_image_editor_redact.js') . ');' . "\n"
+		. 'var Editor = window.PgImageEditor.parts.Editor;' . "\n"
+		. 'function drawn(mode) { var e = Object.create(Editor.prototype); e.img = { src: "blob:x" }; e.fxId = "fx"; e.doc = M.newDocument({ fileId: 1 });' . "\n"
+		. ' e.doc.source.width = 2000; e.doc.source.height = 1000; e.doc.canvas = { picture: { x: 0, y: 0, k: 0.5 } };' . "\n"
+		. ' made = []; Editor.layerTypes.redact.node.call(e, { id: "r", type: "redact", mode: mode, strength: 100, shape: "box", x: 100, y: 100, w: 200, h: 100, rot: 0 });' . "\n"
+		. ' return made; }' . "\n"
+		. 'var blur = drawn("blur").filter(function (n) { return n.tag === "feGaussianBlur"; })[0];' . "\n"
+		. 'var tile = drawn("pixel").filter(function (n) { return (n.tag === "feComposite") && n.attrs.width; })[0];' . "\n"
+		. 'console.log(JSON.stringify({ sigma: Number(blur.attrs.stdDeviation), block: Number(tile.attrs.width) }));'
+	);
+
+	if ($node === null) {
+		return;
+	}
+
+	pg_assert_false(isset($node['error']), isset($node['error']) ? $node['error'] : 'node ran');
+	pg_assert_same(35, (int) round($node['block']), 'the block: 70 picture pixels at half size');
+	pg_assert_same(20, (int) round($node['sigma']), 'the blur: 40 picture pixels at half size');
+}
