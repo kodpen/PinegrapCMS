@@ -13,15 +13,16 @@ module: design_themes
 - `--pg-<role>-fg` in the dark block: lifted until 4.5:1 on #2b3035 (the dark brand colours of the built-in palettes 4.51–4.97:1 there, 5.2–5.8:1 on the body).
 - A colour under 3:1 on #2b3035 writes `--pg-<role>-line` and `-line-rgb` in the dark block, lifted toward white to 3:1 (`_pg_theme_readable($c, …, 3, true)`), and the colour itself (or the pale colour's readable shade) as the light block's line, so a light section inside a dark page does not inherit the dark line.
 - A colour seen on both writes no line: today only Amber's primary. Silver's primary and Electric Blue's secondary keep the pale pair (`design-theme-pale-colours.md`).
-- `bridge.css` reads `var(--pg-<role>-line, var(--bs-<role>))` for the border of the outline and the filled button in every state, the focus halo and the range thumb.
+- `bridge.css` reads `var(--pg-<role>-line, var(--bs-<role>))` for the outline border, the disabled border, the focus halo and the range thumb; a filled button's on a dark page.
 
 ## How is a filled button seen on a dark page (#17414)?
-- Its fill stays the brand colour: Ink & Sand's #1f2933 is 1.05:1 against the dark body; another fill would repaint running sites.
-- Its border, 1 px as before, takes the line colour (Ink & Sand 3.81:1): `.btn-primary`, `.btn-secondary` and the filled hover and active state of `.btn-outline-*`. A palette without a line (Amber's primary) draws as before.
-- The rule is not bound to dark mode: a light section inside a dark page reads the light block's line. There the line is the colour itself, except for the two pale colours, whose filled button gets the readable shade as its border on a light page (`design-theme-pale-colours.md`).
+- Its fill stays the brand colour: Ink & Sand's #1f2933 is 1.05:1 on the dark body; another fill would repaint running sites.
+- Its border, 1 px as before, takes the line colour (Ink & Sand 3.81:1) through `--pg-<role>-edge`: `.btn-primary`, `.btn-secondary` and the filled hover and active state of `.btn-outline-*`. A palette without a line (Amber's primary) draws as before.
+- `bridge.css` sets the edge to the line under `[data-bs-theme=dark]` and to `initial` under `[data-bs-theme=light]`: the fill's colour again.
+- Architect (2026-12-21): light mode never changes. The line itself would put a grey border on the two pale colours' buttons (`design-theme-pale-colours.md`).
 
 ## What was left as it is?
-- Fills that are not buttons keep the brand colour with no line around them: the checked checkbox, the active page number and `.text-bg-primary` nearly vanish in dark mode under a dark primary.
+- Fills that are not buttons have no line around them: the checked checkbox, the active page number and `.text-bg-primary` nearly vanish in dark mode under a dark primary.
 - `bg-body-secondary` (#343a40) is not measured: text there is about 4:1.
 - A palette made in the editor gets the new pair the next time it is saved (`theme_palette_css`); the 22 shipped files are rebuilt with `php tools/build_theme_palettes.php`.
 
