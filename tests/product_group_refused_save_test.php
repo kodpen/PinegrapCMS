@@ -81,3 +81,17 @@ function test_product_group_chosen_count_counts_the_rows_chosen_shows()
 	pg_assert_false(strpos($html, '$count.text($ticked.length)') !== false, 'the count is not the ticked products alone');
 	pg_assert_contains('$count.text($tbody.children("tr").filter(function() { return isChosen(this); }).length)', $html, 'the count is the chosen rows');
 }
+
+// Edit Product Group drew its name as a plain input: a refused save (blank
+// or too long) showed "Name is required." at the top while the field kept
+// no red frame and no message under it, as Create's liveform field has.
+function test_product_group_refused_name_is_marked_on_both_screens()
+{
+	$form = file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/product_group_form.php');
+
+	pg_assert_false(strpos($form, '<input type="text" name="name" id="name"') !== false, 'the name is never a plain input');
+	pg_assert_same(1, substr_count($form, "'id'=>'name','name'=>'name'"), 'one liveform name field for both screens');
+
+	$edit = file_get_contents(PG_FUNCTIONS_DIR . '/edit_product_group.php');
+	pg_assert_contains("lang(array('string'=>'{var:1} is required','vars'=>array(lang('Product Group Name')))) . '.'", $edit, 'Edit names the field as its label does');
+}
