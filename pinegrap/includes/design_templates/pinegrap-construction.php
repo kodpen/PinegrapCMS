@@ -151,17 +151,18 @@ $construction_fonts = array(
 // descendants and pseudo-classes only, so they hold on the editor's canvas
 // too. Colours are tokens only, so they follow any palette in both themes.
 $construction_css = implode("\n", array(
-    ':root,[data-bs-theme]{--pg-font-heading:"Archivo",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;'
+    '[data-pg-look="bold"],[data-pg-look="bold"] [data-bs-theme],[data-pg-look=""],[data-pg-look=""] [data-bs-theme]{'
+        . '--pg-font-heading:"Archivo",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;'
         . '--pg-font-body:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;'
-        . '--pg-heading-weight:700;--pg-display-weight:800;--pg-heading-tracking:-.015em;--pg-heading-line-height:1.15}',
+        . '--pg-heading-weight:700;--pg-display-weight:800;--pg-heading-tracking:-.015em;--pg-heading-line-height:1.15;--pg-brand-weight:800}',
     'h1,h2,h3,h4,h5,h6,.h1,.h2,.h3,.h4,.h5,.h6,.display-1,.display-2,.display-3,.display-4,.display-5,.display-6{font-family:var(--pg-font-heading)}',
     'body{font-family:var(--pg-font-body)}',
     // Titles: the heading font, heavy and a little tighter.
-    '.pcn-display{font-family:var(--pg-font-heading);font-weight:800;letter-spacing:-.015em}',
+    '.pcn-display{font-family:var(--pg-font-heading);font-weight:var(--pg-display-weight);letter-spacing:var(--pg-heading-tracking)}',
     // The small line over a title: spaced capitals.
     '.pcn-eyebrow{letter-spacing:.14em;font-size:.75rem}',
     // The firm's name in the header and the footer, in the heading font.
-    '.pcn-brand{font-family:var(--pg-font-heading);font-weight:800;letter-spacing:-.01em}',
+    '.pcn-brand{font-family:var(--pg-font-heading);font-weight:var(--pg-brand-weight);letter-spacing:-.01em}',
     // A key figure: the heading font, figures of one width.
     '.pcn-stat{font-family:var(--pg-font-heading);font-variant-numeric:tabular-nums;letter-spacing:-.02em}',
     // What a client says: a little larger, in italics.
@@ -195,7 +196,7 @@ $construction_css = implode("\n", array(
 
 return array(
     'name'        => lang('Construction Firm'),
-    'version'     => '2.1.0',
+    'version'     => '2.1.1',
     'framework'   => 'bootstrap5',
     'order'       => 89,
     'icon'        => 'bi-bricks',

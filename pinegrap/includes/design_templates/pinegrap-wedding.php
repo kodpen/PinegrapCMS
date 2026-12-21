@@ -145,17 +145,18 @@ $wedding_fonts = array(
 // descendants and pseudo-classes only, so they hold on the editor's canvas
 // too. Colours are tokens only, so they follow any palette in both themes.
 $wedding_css = implode("\n", array(
-    ':root,[data-bs-theme]{--pg-font-heading:"Marcellus",Georgia,"Times New Roman",serif;'
+    '[data-pg-look="luxe"],[data-pg-look="luxe"] [data-bs-theme],[data-pg-look=""],[data-pg-look=""] [data-bs-theme]{'
+        . '--pg-font-heading:"Marcellus",Georgia,"Times New Roman",serif;'
         . '--pg-font-body:"Lato",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;'
-        . '--pg-heading-weight:400;--pg-display-weight:400;--pg-heading-tracking:.01em;--pg-heading-line-height:1.2}',
+        . '--pg-heading-weight:400;--pg-display-weight:400;--pg-heading-tracking:.01em;--pg-heading-line-height:1.2;--pg-brand-weight:400}',
     'h1,h2,h3,h4,h5,h6,.h1,.h2,.h3,.h4,.h5,.h6,.display-1,.display-2,.display-3,.display-4,.display-5,.display-6{font-family:var(--pg-font-heading)}',
     'body{font-family:var(--pg-font-body)}',
     // Titles: the serif, with a little air between the letters.
-    '.pwd-display{font-family:var(--pg-font-heading);font-weight:400;letter-spacing:.01em}',
+    '.pwd-display{font-family:var(--pg-font-heading);font-weight:var(--pg-display-weight);letter-spacing:var(--pg-heading-tracking)}',
     // The small line over a title: spaced capitals.
     '.pwd-eyebrow{letter-spacing:.18em;font-size:.75rem}',
     // The planner's name in the header and the footer, in the serif.
-    '.pwd-brand{font-family:var(--pg-font-heading);font-weight:400;letter-spacing:.04em}',
+    '.pwd-brand{font-family:var(--pg-font-heading);font-weight:var(--pg-brand-weight);letter-spacing:.04em}',
     // A price: figures of one width, so the packages' prices line up.
     '.pwd-price{font-variant-numeric:tabular-nums}',
     // What a couple says: the serif, a little larger.
@@ -199,7 +200,7 @@ $wedding_css = implode("\n", array(
 
 return array(
     'name'        => lang('Wedding Planner and Venue'),
-    'version'     => '2.1.0',
+    'version'     => '2.1.1',
     // Sample bookings Publish makes while Settings › Bookings has no
     // service (includes/fn/design_template_booking.php): prices in
     // minor units, the weekly hours of the staff member.

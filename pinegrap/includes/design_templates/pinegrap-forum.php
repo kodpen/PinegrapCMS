@@ -405,11 +405,11 @@ $forum_fonts = array(
 $forum_css = implode("\n", array(
     // Fonts and the accent: the palette's first colour as text, else the
     // theme's link colour.
-    ':root,[data-bs-theme]{--pf-sans:"Figtree",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;'
-        . '--pf-mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;'
-        . '--pg-font-heading:var(--pf-sans);--pg-font-body:var(--pf-sans);'
-        . '--pg-heading-weight:700;--pg-display-weight:700;--pg-heading-tracking:-.015em;--pg-heading-line-height:1.2;'
+    ':root,[data-bs-theme]{--pf-mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;'
         . '--pf-accent:var(--pg-primary-fg,var(--bs-link-color))}',
+    '[data-pg-look="minimal"],[data-pg-look="minimal"] [data-bs-theme],[data-pg-look=""],[data-pg-look=""] [data-bs-theme]{'
+        . '--pg-font-heading:"Figtree",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;--pg-font-body:var(--pg-font-heading);'
+        . '--pg-heading-weight:700;--pg-display-weight:700;--pg-heading-tracking:-.015em;--pg-heading-line-height:1.2}',
     'body{font-family:var(--pg-font-body)}',
     'h1,h2,h3,h4,h5,h6,.h1,.h2,.h3,.h4,.h5,.h6{font-family:var(--pg-font-heading)}',
     'code,kbd,pre,samp{font-family:var(--pf-mono)}',
@@ -1328,7 +1328,7 @@ $masthead = function () use ($el, $link, $icon, $span, $attr, $lang_switcher, $w
                     // The palette's Theme Switcher (Toggle): the page loads its
                     // script because of the marker.
                     $el('div', 'd-inline-block', lang('Theme Switcher'), array(
-                        $el('button', 'btn btn-outline-secondary btn-sm rounded-pill', lang('Theme Toggle Button'), array(
+                        $el('button', 'btn btn-outline-secondary btn-sm', lang('Theme Toggle Button'), array(
                             $icon('bi-moon-stars-fill'),
                         ), array('_attrs' => array(
                             $attr('type', 'button'),
@@ -4053,7 +4053,7 @@ $widgets = array(
             ), $show_when('is_signed_out')),
             $el('div', 'dropdown', lang('Signed In'), array(
                 $el('button', 'btn btn-link d-flex align-items-center gap-2 px-0 py-1 border-0 link-body-emphasis text-decoration-none dropdown-toggle', lang('Account Button'), array(
-                    $image('https://placehold.co/64x64/4f46e5/ffffff?text=JC', '', 'rounded-circle object-fit-cover',
+                    $image('https://placehold.co/64x64/f1f5f9/334155?text=JC', '', 'rounded-circle object-fit-cover',
                         array('width' => '24', 'height' => '24', '_bindings' => array('src' => '__user_avatar_url'))),
                     // The member's first name names the button.
                     $span(lang('Jane'), 'fw-semibold', lang('First Name'), $bind('__user_first_name')),
@@ -5593,7 +5593,7 @@ $widgets['doc_submission_view'] = array(
                     $para($sent_guide['section'], 'pf-kicker mb-1', $bind('section')),
                     $el('div', 'd-flex flex-wrap align-items-start justify-content-between gap-2 mb-3', lang('Title and Status'), array(
                         $heading('h1', $sent_guide['title'], 'pf-page-title mb-0', $bind('title')),
-                        $status_badge($sent_guide['status'], 'badge rounded-pill bg-primary-subtle text-primary-emphasis fs-6'),
+                        $status_badge($sent_guide['status'], 'badge bg-primary-subtle text-primary-emphasis fs-6'),
                     )),
                     $para($sent_guide['summary'], 'lead text-body-secondary mb-0', $bind('summary')),
                 )),
@@ -5814,7 +5814,7 @@ $widgets['staff_report_view'] = array(
                 $para(lang('Reported post'), 'pf-kicker mb-1'),
                 $el('div', 'd-flex flex-wrap align-items-start justify-content-between gap-2', lang('Title and Status'), array(
                     $heading('h1', $report['reason'], 'pf-page-title mb-0', $bind('reason')),
-                    $status_badge($report['status'], 'badge rounded-pill bg-primary-subtle text-primary-emphasis fs-6'),
+                    $status_badge($report['status'], 'badge bg-primary-subtle text-primary-emphasis fs-6'),
                 )),
             )),
             $el('dl', 'pf-card mb-3', lang('Facts'), array(
@@ -5880,7 +5880,7 @@ $widgets['staff_directory'] = array(
                     $el('div', 'd-flex align-items-start gap-3', lang('Person'), array(
                         $el('div', 'pg-hide-if-empty flex-shrink-0', lang('Picture'), array(
                             $el('span', 'pg-field-value d-block', lang('Picture Frame'), array(
-                                $image('https://placehold.co/128x128/4f46e5/ffffff?text=PR', '', 'pf-avatar', array(
+                                $image('https://placehold.co/128x128/f1f5f9/334155?text=PR', '', 'pf-avatar', array(
                                     'width'     => '60',
                                     'height'    => '60',
                                     '_bindings' => array('src' => 'photo'),
@@ -6252,7 +6252,7 @@ foreach ($pages as $i => $p) {
 
 return array(
     'name'        => lang('Community Forum & Docs'),
-    'version'     => '1.4.0',
+    'version'     => '1.4.1',
     'framework'   => 'bootstrap5',
     'order'       => 90,
     'icon'        => 'bi-chat-square-text',

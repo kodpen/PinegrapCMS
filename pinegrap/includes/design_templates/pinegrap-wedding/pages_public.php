@@ -81,8 +81,8 @@ $invitation_hero = function () use ($el, $heading, $para, $link, $image, $icon, 
         $para($planner['tagline'] . '.', 'lead text-body-secondary mb-4'),
         $el('dl', 'row row-cols-1 row-cols-sm-3 g-3 mb-4', lang('Details'), $details),
         $el('div', 'd-flex flex-wrap justify-content-center gap-2', lang('Buttons'), array(
-            $link(lang('Book a Venue Visit'), '{{page:book_visit}}', 'btn btn-primary btn-lg rounded-pill px-4'),
-            $link(lang('See the Packages'), '{{page:packages}}', 'btn btn-outline-primary btn-lg rounded-pill px-4'),
+            $link(lang('Book a Venue Visit'), '{{page:book_visit}}', 'btn btn-primary btn-lg px-4'),
+            $link(lang('See the Packages'), '{{page:packages}}', 'btn btn-outline-primary btn-lg px-4'),
         )),
     ));
     return $el('section', 'py-5 overflow-hidden', lang('Hero'), array(
@@ -133,7 +133,7 @@ $wedding_story = function ($key, $id, $topics) use ($el, $heading, $para, $link,
         )),
         $heading('h3', lang('The suppliers'), 'h6 text-uppercase fw-semibold mb-2'),
         $el('dl', 'row small mb-4', lang('Suppliers'), $suppliers),
-        $link(lang('All Real Weddings'), '{{page:weddings}}', 'btn btn-outline-primary rounded-pill px-4'),
+        $link(lang('All Real Weddings'), '{{page:weddings}}', 'btn btn-outline-primary px-4'),
     ));
     return $el('section', 'py-5', lang('Real Wedding Story'), array(
         $container(array(
@@ -203,7 +203,7 @@ $ask_band = function ($title, $text) use ($el, $heading, $para, $link, $containe
                     $heading('h2', $title, 'pwd-display h4 mb-1'),
                     $para($text, 'text-body-secondary mb-0'),
                 )),
-                $link(lang('Contact Us'), '{{page:contact}}', 'btn btn-primary rounded-pill px-4 text-nowrap'),
+                $link(lang('Contact Us'), '{{page:contact}}', 'btn btn-primary px-4 text-nowrap'),
             )),
         )),
     ));
@@ -361,7 +361,7 @@ $public_pages[] = array(
                         $para(lang('Step by step'), 'pwd-eyebrow text-uppercase fw-semibold text-primary mb-2'),
                         $heading('h2', lang('From enquiry to your day'), 'pwd-display h2 mb-4'),
                         $el('ol', 'list-unstyled mb-4', lang('Steps'), $service_step_items),
-                        $link(lang('Enquire'), '{{page:enquiry}}', 'btn btn-primary rounded-pill px-4'),
+                        $link(lang('Enquire'), '{{page:enquiry}}', 'btn btn-primary px-4'),
                     ), '', '6'),
                     $col(array($framed($photo('services-meeting', 1200, 900), lang('A couple and a planner around a table with samples'))), '', '6'),
                 ), '4', '', 'g-lg-5 align-items-center'),
@@ -383,7 +383,7 @@ foreach ($packages as $key => $p) {
         $el('td', '', lang('Venue Space'), array(), array('text' => $spaces[$p['space']]['title'])),
         $el('td', 'pwd-price fw-semibold text-nowrap', lang('Price'), array(), array('text' => $money($package_prices[$key]))),
         $el('td', 'text-end', lang('Action'), array(
-            $link(lang('Ask about this package'), '{{page:enquiry}}?' . $query(array('package' => $p['title'])), 'btn btn-sm btn-outline-primary rounded-pill px-3 text-nowrap'),
+            $link(lang('Ask about this package'), '{{page:enquiry}}?' . $query(array('package' => $p['title'])), 'btn btn-sm btn-outline-primary px-3 text-nowrap'),
         )),
     ));
 }
@@ -451,7 +451,7 @@ $public_pages[] = array(
         $story_band('wd-venue-estate', lang('The estate'), lang('Everything in one place'),
             array(lang('Guests arrive to drinks in the garden, the ceremony is under the trees or above the sea, and nobody needs to drive between the vows and the party.')),
             $photo('venue-estate', 1200, 900), lang('The estate\'s garden and the sea beyond it'), true,
-            array($check_list($venue_facts, 'list-unstyled mb-4'), $link(lang('Book a Venue Visit'), '{{page:book_visit}}', 'btn btn-primary rounded-pill px-4')),
+            array($check_list($venue_facts, 'list-unstyled mb-4'), $link(lang('Book a Venue Visit'), '{{page:book_visit}}', 'btn btn-primary px-4')),
             lang('parking, shuttle, getting ready, music, curfew'), 'py-5 bg-body-tertiary'),
         $el('section', 'py-5', lang('Gallery'), array(
             $container(array(
@@ -520,7 +520,7 @@ $public_pages[] = array(
                 // the 320 px screen.
                 $el('div', 'd-flex flex-column flex-sm-row align-items-sm-center justify-content-center gap-3 text-center', lang('Checklist Foot'), array(
                     $para(lang('With full or partial planning, your planner keeps this list with you and reminds you of each step in time.'), 'small text-body-secondary mb-0'),
-                    $link(lang('See the planning services'), '{{page:services}}', 'btn btn-outline-primary rounded-pill px-4 flex-shrink-0'),
+                    $link(lang('See the planning services'), '{{page:services}}', 'btn btn-outline-primary px-4 flex-shrink-0'),
                 )),
             )),
         ), $searchable('wd-timeline', lang('checklist, when to book, schedule, to do, months before, planner, reminder'))),

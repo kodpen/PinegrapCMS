@@ -126,8 +126,8 @@ $public_pages[] = array(
         // the two ways on and the facts a site board shows.
         $board_hero(lang('Building contractor'), lang('We build what you plan'), $firm['tagline'] . '.',
             array(
-                $link(lang('Request a Quote'), '{{page:quote}}', 'btn btn-primary rounded-0 px-4'),
-                $link(lang('See Our Projects'), '{{page:projects}}', 'btn btn-outline-secondary rounded-0 px-4'),
+                $link(lang('Request a Quote'), '{{page:quote}}', 'btn btn-primary px-4'),
+                $link(lang('See Our Projects'), '{{page:projects}}', 'btn btn-outline-secondary px-4'),
             ),
             $photo('hero', 1600, 1200), lang('A crane over a building site at sunrise'),
             array(

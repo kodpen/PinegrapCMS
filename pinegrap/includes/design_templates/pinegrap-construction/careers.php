@@ -286,7 +286,7 @@ $application_row = function ($staff = false) use ($el, $span, $icon, $bind, $app
     return $el('a', 'list-group-item list-group-item-action p-3', lang('Job Application'), array(
         $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-1', lang('Top Line'), array(
             $title,
-            $span($application_statuses[0], 'badge rounded-pill bg-primary-subtle text-primary-emphasis', lang('Status'), $bind('status')),
+            $span($application_statuses[0], 'badge bg-primary-subtle text-primary-emphasis', lang('Status'), $bind('status')),
         )),
         $el('div', 'd-flex flex-wrap column-gap-3 row-gap-1 small text-body-secondary', lang('Details'), $items),
     ), array('href' => '#', '_bindings' => array('href' => 'form_item_view')));
@@ -434,8 +434,8 @@ $career_widgets = array(
                         $edit_button(),
                     )),
                     $el('div', 'd-flex flex-wrap gap-2 mb-2', lang('Badges'), array(
-                        $span($departments[$job_sample['department']], 'badge rounded-pill bg-primary-subtle text-primary-emphasis', lang('Department'), $bind('department')),
-                        $span($job_types[$job_sample['type']], 'badge rounded-pill text-bg-secondary', lang('Job Type'), $bind('type')),
+                        $span($departments[$job_sample['department']], 'badge bg-primary-subtle text-primary-emphasis', lang('Department'), $bind('department')),
+                        $span($job_types[$job_sample['type']], 'badge text-bg-secondary', lang('Job Type'), $bind('type')),
                     )),
                     $heading('h1', $job_sample['title'], 'pcn-display display-6 mb-2', $bind('title')),
                     $el('p', 'd-flex align-items-center gap-1 fw-semibold mb-2', lang('Location'), array(
@@ -542,7 +542,7 @@ $career_widgets = array(
                                             $para(lang('Job Application'), 'pcn-eyebrow small text-uppercase fw-semibold text-primary mb-1'),
                                             $heading('h1', $job_sample['title'], 'pcn-display h3 mb-0', $bind('job')),
                                         )),
-                                        $span($application_statuses[0], 'badge rounded-pill bg-primary-subtle text-primary-emphasis fs-6', lang('Status'), $bind('status')),
+                                        $span($application_statuses[0], 'badge bg-primary-subtle text-primary-emphasis fs-6', lang('Status'), $bind('status')),
                                     )),
                                     $el('dl', 'row small mb-0', lang('Details'), array_merge(
                                         $detail(lang('Applicant'), '', lang('Applicant'), $applicant_name(), true),

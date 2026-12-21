@@ -151,17 +151,18 @@ $photo_fonts = array(
 // descendants and pseudo-classes only, so they hold on the editor's canvas
 // too. Colours are tokens only, so they follow any palette in both themes.
 $photo_css = implode("\n", array(
-    ':root,[data-bs-theme]{--pg-font-heading:"DM Serif Display",Georgia,"Times New Roman",serif;'
+    '[data-pg-look="minimal"],[data-pg-look="minimal"] [data-bs-theme],[data-pg-look=""],[data-pg-look=""] [data-bs-theme]{'
+        . '--pg-font-heading:"DM Serif Display",Georgia,"Times New Roman",serif;'
         . '--pg-font-body:"Manrope",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;'
-        . '--pg-heading-weight:400;--pg-display-weight:400;--pg-heading-tracking:0;--pg-heading-line-height:1.15}',
+        . '--pg-heading-weight:400;--pg-display-weight:400;--pg-heading-tracking:0;--pg-heading-line-height:1.15;--pg-brand-weight:400}',
     'h1,h2,h3,h4,h5,h6,.h1,.h2,.h3,.h4,.h5,.h6,.display-1,.display-2,.display-3,.display-4,.display-5,.display-6{font-family:var(--pg-font-heading)}',
     'body{font-family:var(--pg-font-body)}',
     // Titles: the display serif in its one weight.
-    '.pph-display{font-family:var(--pg-font-heading);font-weight:400}',
+    '.pph-display{font-family:var(--pg-font-heading);font-weight:var(--pg-display-weight)}',
     // The small line over a title: spaced capitals.
     '.pph-eyebrow{letter-spacing:.18em;font-size:.75rem}',
     // The studio's name in the header and the footer, in the serif.
-    '.pph-brand{font-family:var(--pg-font-heading);font-weight:400;letter-spacing:.02em}',
+    '.pph-brand{font-family:var(--pg-font-heading);font-weight:var(--pg-brand-weight);letter-spacing:.02em}',
     // A price or a frame number: figures of one width, so they line up.
     '.pph-price{font-variant-numeric:tabular-nums}',
     // What a client says: the serif, a little larger.
@@ -202,7 +203,7 @@ $photo_css = implode("\n", array(
 
 return array(
     'name'        => lang('Photography Studio'),
-    'version'     => '2.1.0',
+    'version'     => '2.1.1',
     // The switches of Site Settings › Features the template needs; Publish
     // switches on those that are off (pg_design_template_feature_names()).
     'features'    => array('forms', 'commerce'),

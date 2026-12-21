@@ -79,9 +79,9 @@ $standard_pages[] = array(
                             )),
                             $heading('h3', lang('Shoots and galleries'), 'h6 fw-semibold mb-2'),
                             $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                                $link(lang('Book a Shoot'), '{{page:book}}', 'btn btn-sm btn-outline-primary rounded-pill'),
-                                $link(lang('Packages'), '{{page:packages}}', 'btn btn-sm btn-outline-primary rounded-pill'),
-                                $link(lang('Client Area'), '{{page:client_area}}', 'btn btn-sm btn-outline-primary rounded-pill'),
+                                $link(lang('Book a Shoot'), '{{page:book}}', 'btn btn-sm btn-outline-primary'),
+                                $link(lang('Packages'), '{{page:packages}}', 'btn btn-sm btn-outline-primary'),
+                                $link(lang('Client Area'), '{{page:client_area}}', 'btn btn-sm btn-outline-primary'),
                             )),
                         )),
                         $el('div', 'p-4 rounded-4 border mt-4', lang('Inbox Note'), array(
@@ -90,7 +90,7 @@ $standard_pages[] = array(
                                 $span(lang('Follow the answer in your inbox'), '', lang('Text')),
                             )),
                             $para(lang('Your message becomes a conversation: the page that opens after you send it, and your inbox, show our answers, and you can write back there. If you have no account yet, one is opened for you.'), 'small text-body-secondary mb-3'),
-                            $link(lang('Open my inbox'), '{{page:inbox}}', 'btn btn-sm btn-outline-primary rounded-pill'),
+                            $link(lang('Open my inbox'), '{{page:inbox}}', 'btn btn-sm btn-outline-primary'),
                         )),
                     ), '', '5'),
                 ), '4', '', 'g-lg-5'),
@@ -195,13 +195,13 @@ $standard_pages[] = array(
                                 $span(lang('A question for us?'), '', lang('Text')),
                             )),
                             $para(lang('Write to us from the contact page; your message and our answers stay here, in one conversation.'), 'small text-body-secondary mb-3'),
-                            $link(lang('New message'), '{{page:contact}}', 'btn btn-sm btn-primary rounded-pill'),
+                            $link(lang('New message'), '{{page:contact}}', 'btn btn-sm btn-primary'),
                         )),
                         $el('div', 'p-4 rounded-4 border', lang('Requests Note'), array(
                             $para(lang('Shoot bookings and proof selections are followed on their own pages, from your account.'), 'small text-body-secondary mb-3'),
                             $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                                $link(lang('My Bookings'), '{{page:my_bookings}}', 'btn btn-sm btn-outline-primary rounded-pill'),
-                                $link(lang('My Selections'), '{{page:my_selections}}', 'btn btn-sm btn-outline-primary rounded-pill'),
+                                $link(lang('My Bookings'), '{{page:my_bookings}}', 'btn btn-sm btn-outline-primary'),
+                                $link(lang('My Selections'), '{{page:my_selections}}', 'btn btn-sm btn-outline-primary'),
                             )),
                         )),
                     ), '', '4'),
@@ -265,8 +265,8 @@ $standard_pages[] = array(
                             $heading('h2', lang('Still need help?'), 'pph-display h5 mb-2'),
                             $para(lang('Ready for your shoot? Send a booking request; for anything else, write to us from the contact page.'), 'small text-body-secondary mb-3'),
                             $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                                $link(lang('Book a Shoot'), '{{page:book}}', 'btn btn-sm btn-primary rounded-pill'),
-                                $link(lang('Write to Us'), '{{page:contact}}', 'btn btn-sm btn-outline-primary rounded-pill'),
+                                $link(lang('Book a Shoot'), '{{page:book}}', 'btn btn-sm btn-primary'),
+                                $link(lang('Write to Us'), '{{page:contact}}', 'btn btn-sm btn-outline-primary'),
                             )),
                         )),
                     ), '', '4'),
@@ -491,7 +491,7 @@ $standard_widgets = array(
                             $icon('bi-journal-x', 'display-5 text-body-tertiary'),
                             $heading('h2', lang('Post not found'), 'pph-display h3 mt-3'),
                             $para(lang('This post could not be found. It may have been removed.'), 'text-body-secondary mb-4', $bind('not_found')),
-                            $link(lang('Back to the Photo Journal'), '{{page:blog}}', 'btn btn-primary rounded-pill px-4'),
+                            $link(lang('Back to the Photo Journal'), '{{page:blog}}', 'btn btn-primary px-4'),
                         ), $show_when('record_not_found')),
                         $el('article', '', lang('Post'), array(
                             $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-3', lang('Toolbar'), array(
@@ -620,7 +620,7 @@ $standard_widgets = array(
                             $icon('bi-chat-left-dots', 'display-5 text-body-tertiary'),
                             $heading('h2', lang('Conversation not found'), 'pph-display h3 mt-3'),
                             $para(lang('This conversation could not be found, or it is not yours to read.'), 'text-body-secondary mb-4', $bind('not_found')),
-                            $link(lang('Back to the inbox'), '{{page:inbox}}', 'btn btn-primary rounded-pill px-4'),
+                            $link(lang('Back to the inbox'), '{{page:inbox}}', 'btn btn-primary px-4'),
                         ), $show_when('record_not_found')),
                         $el('div', '', lang('Conversation'), array(
                             $el('div', 'alert alert-success d-flex gap-2', lang('Sent Notice'), array(
@@ -635,7 +635,7 @@ $standard_widgets = array(
                                 )),
                                 // The single-use set password link, for the person who sent the form
                                 // while it is live; the sentence below covers a used or expired link.
-                                $link(lang('Set your password'), '#', 'btn btn-sm btn-primary rounded-pill', array(),
+                                $link(lang('Set your password'), '#', 'btn btn-sm btn-primary', array(),
                                     array('_bindings' => array('href' => '__new_account_set_password_url', 'eo_visible_if' => 'has_set_password_link'))),
                                 $para(lang('You can set a password with "Forgot password" on the sign-in page.'), 'small mt-2 mb-0'),
                             ), $show_when('has_new_account')),

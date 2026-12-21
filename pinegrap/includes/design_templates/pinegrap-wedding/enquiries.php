@@ -76,7 +76,7 @@ $enquiry_aside = function () use ($el, $heading, $para, $link, $check_list, $dep
         $el('div', 'p-4 rounded-4 border', lang('Visit First'), array(
             $heading('h2', lang('Rather see the venue first?'), 'h5 fw-semibold mb-2'),
             $para(lang('Choose a free time for a venue visit; we walk you through the spaces and answer your questions.'), 'small text-body-secondary mb-3'),
-            $link(lang('Book a Venue Visit'), '{{page:book_visit}}', 'btn btn-sm btn-outline-primary rounded-pill px-3'),
+            $link(lang('Book a Venue Visit'), '{{page:book_visit}}', 'btn btn-sm btn-outline-primary px-3'),
         )),
     );
 };
@@ -159,11 +159,11 @@ $enquiry_pages[] = array(
                                 $span(lang('Another date or package?'), '', lang('Text')),
                             )),
                             $para(lang('Send another enquiry; your details are filled in for you.'), 'small text-body-secondary mb-3'),
-                            $link(lang('Enquire'), '{{page:enquiry}}', 'btn btn-sm btn-primary rounded-pill px-3'),
+                            $link(lang('Enquire'), '{{page:enquiry}}', 'btn btn-sm btn-primary px-3'),
                         )),
                         $el('div', 'p-4 rounded-4 border', lang('Visit First'), array(
                             $para(lang('See the spaces before you decide: choose a free time for a venue visit.'), 'small text-body-secondary mb-3'),
-                            $link(lang('Book a Venue Visit'), '{{page:book_visit}}', 'btn btn-sm btn-outline-primary rounded-pill px-3'),
+                            $link(lang('Book a Venue Visit'), '{{page:book_visit}}', 'btn btn-sm btn-outline-primary px-3'),
                         )),
                     ), '', '4'),
                 ), '4', '', 'g-lg-5'),
@@ -211,7 +211,7 @@ $enquiry_pages[] = array(
                         $el('div', 'p-4 rounded-4 bg-body-tertiary mb-4', lang('Ask First'), array(
                             $heading('h2', lang('Rather ask first?'), 'h5 fw-semibold mb-2'),
                             $para(lang('Tell us about your wedding in an enquiry and we answer within two days with a time that suits you.'), 'small text-body-secondary mb-3'),
-                            $link(lang('Send an Enquiry'), '{{page:enquiry}}', 'btn btn-sm btn-outline-primary rounded-pill px-3'),
+                            $link(lang('Send an Enquiry'), '{{page:enquiry}}', 'btn btn-sm btn-outline-primary px-3'),
                         )),
                         $el('div', 'p-4 rounded-4 border', lang('The Venue'), array(
                             $heading('h2', lang('The Venue'), 'h5 fw-semibold mb-3'),
@@ -319,7 +319,7 @@ $enquiry_row = function ($staff = false) use ($el, $span, $icon, $bind, $couple_
     return $el('a', 'list-group-item list-group-item-action p-3', lang('Wedding Enquiry'), array(
         $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-1', lang('Top Line'), array(
             $title,
-            $span($enquiry_statuses[0], 'badge rounded-pill bg-primary-subtle text-primary-emphasis', lang('Status'), $bind('status')),
+            $span($enquiry_statuses[0], 'badge bg-primary-subtle text-primary-emphasis', lang('Status'), $bind('status')),
         )),
         $el('div', 'd-flex flex-wrap column-gap-3 row-gap-1 small text-body-secondary', lang('Details'), $items),
     ), array('href' => '#', '_bindings' => array('href' => 'form_item_view')));
@@ -479,7 +479,7 @@ $enquiry_widgets = array(
             $agree('wd-enq-consent', 'consent', lang('I agree that the planner keeps these details to answer my enquiry and plan our wedding, as its privacy notice explains.'), true),
             $captcha(),
             $el('div', 'd-flex flex-wrap align-items-center gap-3', lang('Send Area'), array(
-                $submit(lang('Send the Enquiry'), 'btn btn-primary btn-lg rounded-pill px-4'),
+                $submit(lang('Send the Enquiry'), 'btn btn-primary btn-lg px-4'),
                 $para(lang('We answer within two days. Nothing is paid now.'), 'small text-body-secondary mb-0'),
             )),
             $loop(array()),
@@ -498,7 +498,7 @@ $enquiry_widgets = array(
                             $icon('bi-envelope-x', 'display-5 text-body-tertiary'),
                             $heading('h2', lang('Wedding enquiry not found'), 'h3 fw-semibold mt-3'),
                             $para($enquiry_missing, 'text-body-secondary mb-4', $bind('not_found')),
-                            $link(lang('My Enquiries'), '{{page:my_enquiries}}', 'btn btn-primary rounded-pill px-4'),
+                            $link(lang('My Enquiries'), '{{page:my_enquiries}}', 'btn btn-primary px-4'),
                         ), $show_when('record_not_found')),
                         $el('div', '', lang('Record'), array(
                             $el('div', 'alert alert-success d-flex gap-2', lang('Sent Notice'), array(
@@ -531,7 +531,7 @@ $enquiry_widgets = array(
                                             $para(lang('Wedding Enquiry'), 'pwd-eyebrow small text-uppercase fw-semibold text-primary mb-1'),
                                             $el('h1', 'pwd-display h3 mb-0', lang('Couple'), $couple_name()),
                                         )),
-                                        $span($enquiry_statuses[0], 'badge rounded-pill bg-primary-subtle text-primary-emphasis fs-6', lang('Status'), $bind('status')),
+                                        $span($enquiry_statuses[0], 'badge bg-primary-subtle text-primary-emphasis fs-6', lang('Status'), $bind('status')),
                                     )),
                                     $el('dl', 'row small mb-0', lang('Details'), array_merge(
                                         $detail(lang('Package'), '', lang('Package'), $bound($sample_package, 'package')),

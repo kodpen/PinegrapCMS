@@ -77,9 +77,9 @@ $cn_filter_bar = function ($groups) use ($el, $link, $span, $query) {
     $navs = array();
     foreach ($groups as $g) {
         $children = array($span($g['label'], 'small fw-semibold text-body-secondary me-1', lang('Label')));
-        $children[] = $link(lang('All'), '{{page:projects}}', 'btn btn-sm btn-outline-secondary rounded-pill');
+        $children[] = $link(lang('All'), '{{page:projects}}', 'btn btn-sm btn-outline-secondary');
         foreach ($g['values'] as $v) {
-            $children[] = $link($v, '{{page:projects}}?' . $query(array($g['param'] => $v)), 'btn btn-sm btn-outline-secondary rounded-pill');
+            $children[] = $link($v, '{{page:projects}}?' . $query(array($g['param'] => $v)), 'btn btn-sm btn-outline-secondary');
         }
         $navs[] = $el('div', 'd-flex flex-wrap align-items-center gap-2 mb-2', $g['label'], $children);
     }
@@ -107,8 +107,8 @@ $project_pages[] = array(
         // the portfolio.
         $board_hero(lang('Our work'), lang('Our Projects'), lang('Buildings and works we have handed over or have on site now. Choose a sector or a service to narrow the list.'),
             array(
-                $link(lang('Request a Quote'), '{{page:quote}}', 'btn btn-primary rounded-0 px-4'),
-                $link(lang('Our Services'), '{{page:services}}', 'btn btn-outline-secondary rounded-0 px-4'),
+                $link(lang('Request a Quote'), '{{page:quote}}', 'btn btn-primary px-4'),
+                $link(lang('Our Services'), '{{page:services}}', 'btn btn-outline-secondary px-4'),
             ),
             $photo('projects-hero', 1600, 1200), lang('A finished apartment block with its landscaped garden'),
             array(
@@ -307,8 +307,8 @@ $project_widgets['project_detail'] = array(
                     $edit_button(),
                 )),
                 $el('div', 'd-flex flex-wrap gap-2 mb-2', lang('Badges'), array(
-                    $span($sectors[$project_sample['sector']]['title'], 'badge rounded-pill bg-primary-subtle text-primary-emphasis', lang('Sector'), $bind('sector')),
-                    $span($project_statuses[$project_sample['status']], 'badge rounded-pill text-bg-secondary', lang('Status'), $bind('status')),
+                    $span($sectors[$project_sample['sector']]['title'], 'badge bg-primary-subtle text-primary-emphasis', lang('Sector'), $bind('sector')),
+                    $span($project_statuses[$project_sample['status']], 'badge text-bg-secondary', lang('Status'), $bind('status')),
                 )),
                 $heading('h1', $project_sample['name'], 'pcn-display display-6 mb-2', $bind('name')),
                 $para($project_sample['summary'], 'lead text-body-secondary mb-3', $bind('summary')),

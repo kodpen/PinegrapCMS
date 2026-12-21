@@ -74,8 +74,8 @@ $client_pages[] = array(
         $page_header(lang('Client Area'),
             lang('Your photos wait in a private gallery that only you can open after signing in. Choose your favourites there, send us their frame numbers and download the edited photos when they are ready.'),
             array($el('div', 'd-flex flex-wrap gap-2 mt-4', lang('Buttons'), array(
-                $link(lang('Sign in'), '{{page:login}}', 'btn btn-primary rounded-pill px-4'),
-                $link(lang('My Account'), '{{page:my_account}}', 'btn btn-outline-primary rounded-pill px-4'),
+                $link(lang('Sign in'), '{{page:login}}', 'btn btn-primary px-4'),
+                $link(lang('My Account'), '{{page:my_account}}', 'btn btn-outline-primary px-4'),
             )))),
         $el('section', 'py-5', lang('Ways In'), array(
             $container(array(
@@ -121,8 +121,8 @@ $client_pages[] = array(
     'tree'    => $page(array(
         $page_header($sel_sample_gallery, lang('Your proofs, each with its frame number. Choose your favourites and send us their numbers; the edited photos come back here to download.'),
             array($el('div', 'd-flex flex-wrap gap-2 mt-4', lang('Buttons'), array(
-                $link(lang('Send my selection'), '{{page:selection}}?' . $query(array('gallery' => $sel_sample_gallery)), 'btn btn-primary rounded-pill px-4'),
-                $link(lang('My Selections'), '{{page:my_selections}}', 'btn btn-outline-primary rounded-pill px-4'),
+                $link(lang('Send my selection'), '{{page:selection}}?' . $query(array('gallery' => $sel_sample_gallery)), 'btn btn-primary px-4'),
+                $link(lang('My Selections'), '{{page:my_selections}}', 'btn btn-outline-primary px-4'),
             )))),
         $el('section', 'py-5', lang('Proofs'), array(
             $container(array(
@@ -142,7 +142,7 @@ $client_pages[] = array(
                     ), '', '8'),
                     $col(array(
                         $el('div', 'd-flex flex-wrap gap-2 justify-content-lg-end', lang('Buttons'), array(
-                            $link(lang('Send my selection'), '{{page:selection}}?' . $query(array('gallery' => $sel_sample_gallery)), 'btn btn-primary rounded-pill px-4'),
+                            $link(lang('Send my selection'), '{{page:selection}}?' . $query(array('gallery' => $sel_sample_gallery)), 'btn btn-primary px-4'),
                         )),
                     ), '', '4'),
                 ), '4', '', 'align-items-center'),
@@ -237,7 +237,7 @@ $client_pages[] = array(
                                 $span(lang('Your galleries'), '', lang('Text')),
                             )),
                             $para(lang('Open a gallery from the link we sent you, or from the Client Area.'), 'small text-body-secondary mb-3'),
-                            $link(lang('Open the Client Area'), '{{page:client_area}}', 'btn btn-sm btn-primary rounded-pill px-3'),
+                            $link(lang('Open the Client Area'), '{{page:client_area}}', 'btn btn-sm btn-primary px-3'),
                         )),
                     ), '', '4'),
                 ), '4', '', 'g-lg-5'),
@@ -311,7 +311,7 @@ $sel_row = function ($staff = false) use ($el, $span, $icon, $bind, $sel_person,
     return $el('a', 'list-group-item list-group-item-action p-3', lang('Photo Selection'), array(
         $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-1', lang('Top Line'), array(
             $title,
-            $span($selection_statuses[0], 'badge rounded-pill bg-primary-subtle text-primary-emphasis', lang('Status'), $bind('status')),
+            $span($selection_statuses[0], 'badge bg-primary-subtle text-primary-emphasis', lang('Status'), $bind('status')),
         )),
         $el('div', 'd-flex flex-wrap column-gap-3 row-gap-1 small text-body-secondary', lang('Details'), $items),
     ), array('href' => '#', '_bindings' => array('href' => 'form_item_view')));
@@ -434,7 +434,7 @@ $client_widgets = array(
             $field('ph-sel-status', lang('Status'), $select('ph-sel-status', 'status', '', $selection_statuses, false, $selection_statuses[0], array('office_use_only' => true))),
             $agree('ph-sel-consent', 'consent', lang('I agree that the studio keeps my selection and my details to edit and deliver my photos, as its privacy notice explains.'), true),
             $el('div', 'd-flex flex-wrap align-items-center gap-3', lang('Send Area'), array(
-                $submit(lang('Send my selection'), 'btn btn-primary btn-lg rounded-pill px-4'),
+                $submit(lang('Send my selection'), 'btn btn-primary btn-lg px-4'),
                 $para(lang('Edited photos are ready within two weeks of your selection.'), 'small text-body-secondary mb-0'),
             )),
             $loop(array()),
@@ -452,7 +452,7 @@ $client_widgets = array(
                             $icon('bi-images', 'display-5 text-body-tertiary'),
                             $heading('h2', lang('Selection not found'), 'pph-display h3 mt-3'),
                             $para($sel_missing, 'text-body-secondary mb-4', $bind('not_found')),
-                            $link(lang('My Selections'), '{{page:my_selections}}', 'btn btn-primary rounded-pill px-4'),
+                            $link(lang('My Selections'), '{{page:my_selections}}', 'btn btn-primary px-4'),
                         ), $show_when('record_not_found')),
                         $el('div', '', lang('Record'), array(
                             $el('div', 'alert alert-success d-flex gap-2', lang('Sent Notice'), array(
@@ -473,7 +473,7 @@ $client_widgets = array(
                                             $para(lang('Photo Selection'), 'pph-eyebrow small text-uppercase fw-semibold text-primary mb-1'),
                                             $heading('h1', $sel_sample_gallery, 'pph-display h3 mb-0', $bind('gallery')),
                                         )),
-                                        $span($selection_statuses[0], 'badge rounded-pill bg-primary-subtle text-primary-emphasis fs-6', lang('Status'), $bind('status')),
+                                        $span($selection_statuses[0], 'badge bg-primary-subtle text-primary-emphasis fs-6', lang('Status'), $bind('status')),
                                     )),
                                     $el('dl', 'row small mb-0', lang('Details'), array_merge(
                                         $sel_detail(lang('Frames'), '', lang('Frames'), $sel_bound($sel_sample_frames, 'frames')),

@@ -76,9 +76,9 @@ $gallery_grid = function () use ($widget_root, $row, $loop, $gallery_card) {
 // the gallery list with the filter set.
 $gallery_filter_bar = function () use ($el, $link, $span, $query, $category_titles) {
     $children = array($span(lang('Category'), 'small fw-semibold text-body-secondary me-1', lang('Label')));
-    $children[] = $link(lang('All'), '{{page:galleries}}', 'btn btn-sm btn-outline-secondary rounded-pill');
+    $children[] = $link(lang('All'), '{{page:galleries}}', 'btn btn-sm btn-outline-secondary');
     foreach ($category_titles as $v) {
-        $children[] = $link($v, '{{page:galleries}}?' . $query(array('category' => $v)), 'btn btn-sm btn-outline-secondary rounded-pill');
+        $children[] = $link($v, '{{page:galleries}}?' . $query(array('category' => $v)), 'btn btn-sm btn-outline-secondary');
     }
     return $el('nav', 'mb-4', lang('Filters'), array(
         $el('div', 'd-flex flex-wrap align-items-center gap-2', lang('Category'), $children),
@@ -188,7 +188,7 @@ $gallery_pages[] = array(
                         $el('div', 'p-4 rounded-4 bg-body-tertiary mb-4', lang('Ask First'), array(
                             $heading('h2', lang('Another kind of shoot?'), 'h5 fw-semibold mb-2'),
                             $para(lang('Weddings, families, newborns and brand shoots are planned with you: send a booking request and we answer within a day.'), 'small text-body-secondary mb-3'),
-                            $link(lang('Book a Shoot'), '{{page:book}}', 'btn btn-sm btn-outline-primary rounded-pill px-3'),
+                            $link(lang('Book a Shoot'), '{{page:book}}', 'btn btn-sm btn-outline-primary px-3'),
                         )),
                         $el('div', 'p-4 rounded-4 border', lang('The Studio'), array(
                             $heading('h2', lang('The Studio'), 'h5 fw-semibold mb-3'),
@@ -217,9 +217,9 @@ $gallery_aside = function () use ($el, $heading, $para, $link, $gallery_page_lin
             $heading('h2', lang('Love this style?'), 'pph-display h4 mb-2'),
             $para(lang('Tell us about your day or your people; we answer within a day with dates and ideas.'), 'small text-body-secondary mb-3'),
             // Opens the booking request with this gallery's category chosen.
-            $link(lang('Book a Shoot like This'), '#', 'btn btn-primary rounded-pill w-100 mb-2', array(),
+            $link(lang('Book a Shoot like This'), '#', 'btn btn-primary w-100 mb-2', array(),
                 $gallery_page_link('book', array('category' => 'category'))),
-            $link(lang('See the Packages'), '{{page:packages}}', 'btn btn-outline-primary rounded-pill w-100'),
+            $link(lang('See the Packages'), '{{page:packages}}', 'btn btn-outline-primary w-100'),
         )),
     ));
 };
@@ -315,7 +315,7 @@ $gallery_widgets['gallery_detail'] = array(
                 $icon('bi-images', 'display-5 text-body-tertiary'),
                 $heading('h2', lang('Gallery not found'), 'h3 fw-semibold mt-3'),
                 $para(lang('This gallery could not be found. It may have been renamed or taken down.'), 'text-body-secondary mb-4', $bind('not_found')),
-                $link(lang('See the galleries'), '{{page:galleries}}', 'btn btn-primary rounded-pill px-4'),
+                $link(lang('See the galleries'), '{{page:galleries}}', 'btn btn-primary px-4'),
             ), $show_when('record_not_found')),
             $el('article', '', lang('Gallery'), array(
                 $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-3', lang('Toolbar'), array(
@@ -325,7 +325,7 @@ $gallery_widgets['gallery_detail'] = array(
                     ), array('href' => '{{page:galleries}}')),
                     $edit_button(),
                 )),
-                $span($categories[$gallery_sample['category']]['title'], 'badge rounded-pill bg-primary-subtle text-primary-emphasis mb-2', lang('Category'), $bind('category')),
+                $span($categories[$gallery_sample['category']]['title'], 'badge bg-primary-subtle text-primary-emphasis mb-2', lang('Category'), $bind('category')),
                 $heading('h1', $gallery_sample['title'], 'pph-display display-6 mb-2', $bind('title')),
                 $el('p', 'd-flex align-items-center gap-1 fw-semibold mb-2', lang('Location'), array(
                     $icon('bi-geo-alt', 'text-primary'),
