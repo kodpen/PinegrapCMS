@@ -19,7 +19,8 @@ description: A picture's menu on the Pictures card (PT3): facts printed with eac
 - Show in File Manager opens `view_folders.php?folder=F&file=ID` in a new tab, so nothing typed on the product is lost; `?file=` chooses the file once its folder is listed (`pendingSelect`).
 
 ## How do the keys and the phone work?
-- Enter on the dots opens it with the focus on the first entry; the arrow keys, Home and End walk it; Escape closes it back on the dots; Tab or a press outside closes it.
+- Enter on the dots opens it with the focus on the first entry; the arrow keys, Home and End walk it; Escape closes it back on the dots; a press outside closes it.
+- Tab puts the focus on the dots, then moves on (#17421, `tests/picture_menu_keys_test.php`); so do the new-tab entries. A second press on the dots closes it.
 - Its keys listen on the window's capture phase and stop there: Bootstrap binds its `.menu` keys on the document's capture phase, and ArrowDown skipped an entry (as the bell's row menu, `pg_bell_menu_key()`).
 - The tile whose menu is open has the accent ring (`.is-menu`).
 - Below 576 px the menu is a sheet from the foot of the screen over the scrim (`.pg-pics-menu-sheet`), rows 44 px, and adds Move earlier and Move later where there is room. The grip and Remove are hidden there: the dots always show, and a tile is carried after a 250 ms hold (`delayOnTouchOnly`), so a swipe still scrolls.
