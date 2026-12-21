@@ -1,0 +1,605 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Workspace - the accounting, translation, calendar and booking records Pinegrap AI reads beside its tags, and the team's plan and
+ * memory, as the tool read_module of ws_ai_step() (ai.php).
+ *
+ * A module kind is a list or one record of the Site API's own GET routes
+ * (accounts, invoices, receipts, stock, a translation's progress, calendar
+ * events, bookings and the rest), run in this request
+ * through the route's handler (ws_report_ai_route_run()), so Pinegrap AI
+ * reads what Claude reads through the same route. The Workspace routes
+ * read their caller from the calling application (ws_api_viewer()), which
+ * a panel request does not have, so the plan's items and the memory are
+ * read through the functions those routes call, with the person who asked
+ * as the viewer and the same answer the routes give. The forms' routes
+ * narrow their rows by the calling application's owner, so forms are read
+ * through the form tag (read_record).
+ *
+ * Each read checks the application's scope first: a scope Pinegrap AI's
+ * application lacks is answered with the permission to grant and where,
+ * the insufficient_scope hint Claude gets (pg_agent_guide_hint()). Then
+ * the scope narrowed to what the person who asked may delegate
+ * (api_effective_scopes()). A request asked in a channel closed to
+ * Pinegrap AI reads none. Nothing is written.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+// The most rows one read lists, and the rows read when none is asked.
+define('WS_AI_MODULE_READS_LIMIT_MAX', 50);
+define('WS_AI_MODULE_READS_LIMIT', 20);
+
+// The days of the plan read when no end is asked, and the most.
+define('WS_AI_MODULE_READS_PLAN_DAYS', 14);
+define('WS_AI_MODULE_READS_PLAN_DAYS_MAX', 62);
+
+/**
+ * The kinds read_module reads: key => area (erp, erp_cash, translations,
+ * calendars, bookings, workspace), list (the list route's id, ''
+ * when there is none), get (the one-record route's id, '' when there is
+ * none), scope (both routes' scope), query (the tool's argument => the
+ * list route's query parameter it fills; of fills the path's {id} when
+ * the list route has one) and about (for the model). A workspace kind has
+ * no route of its own here: its reader runs the routes' functions.
+ * Pure.
+ *
+ * @return array[]
+ */
+function ws_ai_module_reads_catalogue()
+{
+    $kind = function ($area, $list, $get, $scope, $query, $about) {
+        return array('area' => $area, 'list' => $list, 'get' => $get, 'scope' => $scope, 'query' => $query, 'about' => $about);
+    };
+    $dated = function ($of, $from, $to, $more = array()) {
+        return array_filter(array('of' => $of, 'from' => $from, 'to' => $to) + $more, 'strlen');
+    };
+
+    return array(
+        // ── Accounting ──
+        'accounts'              => $kind('erp', 'erp.accounts.list', 'erp.accounts.get', 'erp:read', array('search' => 'search', 'status' => 'status'), 'current accounts, customers and suppliers, with balances'),
+        'account_transactions'  => $kind('erp', 'erp.accounts.transactions', '', 'erp:read', $dated('{id}', 'from', 'to'), 'an account\'s statement (of_id: the account)'),
+        'invoices'              => $kind('erp', 'erp.invoices.list', 'erp.invoices.get', 'erp:read', $dated('account_id', 'issued_from', 'issued_to', array('search' => 'number', 'status' => 'status')), 'invoices (search: a number; of_id: an account)'),
+        'invoice_recurrences'   => $kind('erp', 'erp.invoice_recurrences.list', '', 'erp:read', array('of' => 'account_id', 'status' => 'status'), 'recurring invoices (of_id: an account)'),
+        'waybills'              => $kind('erp', 'erp.waybills.list', 'erp.waybills.get', 'erp:read', $dated('account_id', 'shipped_from', 'shipped_to', array('status' => 'status')), 'delivery notes (of_id: an account)'),
+        'quotes'                => $kind('erp', 'erp.quotes.list', 'erp.quotes.get', 'erp:read', $dated('account_id', 'issued_from', 'issued_to', array('search' => 'number', 'status' => 'status')), 'sales quotes (search: a number; of_id: an account)'),
+        'purchase_orders'       => $kind('erp', 'erp.purchase_orders.list', 'erp.purchase_orders.get', 'erp:read', $dated('account_id', 'issued_from', 'issued_to', array('search' => 'number', 'status' => 'status')), 'purchase orders (search: a number; of_id: a supplier\'s account)'),
+        'expenses'              => $kind('erp', 'erp.expenses.list', 'erp.expenses.get', 'erp:read', $dated('category_id', 'from', 'to', array('search' => 'search', 'status' => 'status')), 'expenses (of_id: a category)'),
+        'expense_categories'    => $kind('erp', 'erp.expense_categories.list', '', 'erp:read', array(), 'expense categories'),
+        'stock_levels'          => $kind('erp', 'erp.stock.levels', '', 'erp:read', array('search' => 'search'), 'stock on hand and its value'),
+        'stock_moves'           => $kind('erp', 'erp.stock.moves', '', 'erp:read', $dated('product_id', 'from', 'to'), 'the stock ledger (of_id: a product)'),
+        'stock_plan'            => $kind('erp', 'erp.stock_plan.list', '', 'erp:read', array('of' => 'product_id', 'status' => 'state'), 'what to reorder (of_id: a product)'),
+        'stock_counts'          => $kind('erp', 'erp.stock_counts.list', 'erp.stock_counts.get', 'erp:read', array('status' => 'status'), 'stock counts'),
+        'order_profit'          => $kind('erp', '', 'erp.orders.profit', 'erp:read', array(), 'one order\'s profit (id: the order)'),
+        'profitability'         => $kind('erp', 'erp.profitability', '', 'erp:read', $dated('product_id', 'from', 'to'), 'report: profit by channel and product (of_id: a product)'),
+        'receipts'              => $kind('erp_cash', 'erp.receipts.list', 'erp.receipts.get', 'erp_cash:read', $dated('account_id', 'from', 'to'), 'cash receipts and payments (of_id: an account)'),
+        'cash_accounts'         => $kind('erp_cash', 'erp.cash_accounts.list', '', 'erp_cash:read', array(), 'tills and bank accounts, with balances'),
+        'cheques'               => $kind('erp_cash', 'erp.cheques.list', 'erp.cheques.get', 'erp_cash:read', $dated('account_id', 'due_from', 'due_to', array('status' => 'status')), 'cheques and notes (of_id: an account; from/to: the due date)'),
+
+        // ── Translations ──
+        'languages'             => $kind('translations', 'translations.languages.list', '', 'translations:read', array(), 'the site\'s languages and how far each is translated'),
+        'translation_progress'  => $kind('translations', '', 'translations.pages.get', 'translations:read', array(), 'one page\'s translation progress in each language (id: the page)'),
+        'translation_strings'   => $kind('translations', 'translations.strings.list', '', 'translations:read', array('language' => 'language', 'search' => 'search', 'status' => 'status', 'of' => 'page_id'), 'translated strings of a language (language needed; of_id: a page)'),
+        'glossary'              => $kind('translations', 'translations.glossary.list', '', 'translations:read', array('language' => 'language'), 'the translation glossary'),
+        'translation_updates'   => $kind('translations', 'translations.updates.list', 'translations.updates.get', 'translations:read', array('language' => 'language', 'status' => 'status'), 'source changes waiting to be translated again (language needed for a list)'),
+        'translation_jobs'      => $kind('translations', 'translations.jobs.list', '', 'translations:read', array('status' => 'status'), 'translation jobs'),
+        'translation_job_items' => $kind('translations', 'translations.jobs.items', '', 'translations:read', array('of' => '{id}'), 'a translation job\'s items (of_id: the job)'),
+
+        // ── Calendars and bookings ──
+        'calendars'             => $kind('calendars', 'calendars.list', '', 'calendars:read', array(), 'the site\'s calendars'),
+        'calendar_events'       => $kind('calendars', 'calendars.events', 'calendars.event_get', 'calendars:read', $dated('calendar_id', 'starts_after', 'starts_before', array('search' => 'search')), 'calendar events (of_id: a calendar)'),
+        'calendar_locations'    => $kind('calendars', 'calendars.locations', 'calendars.location_get', 'calendars:read', array(), 'event locations'),
+        'event_reservations'    => $kind('calendars', 'calendars.event_reservations', '', 'calendars:read', array('of' => '{id}'), 'an event\'s reservations (of_id: the event)'),
+        'bookings'              => $kind('bookings', 'bookings.list', 'bookings.get', 'bookings:read', array('status' => 'status', 'from' => 'from', 'to' => 'to'), 'appointments booked'),
+
+        // ── Workspace ──
+        'plan_items'            => $kind('workspace', '', '', 'tasks:read', array(), 'the team\'s plan: meetings, leave, visits (from/to: days, ' . WS_AI_MODULE_READS_PLAN_DAYS . ' days from today when left out)'),
+        'memory'                => $kind('workspace', '', '', 'workspace:read', array('search' => 'search'), 'the channel\'s memory (of_id: another channel; search: words; id: one entry with its text)'),
+    );
+}
+
+/**
+ * Which of the asker's rights an area needs (ws_viewer() keys), '' for
+ * none beyond membership: the scope the route checks decides the rest.
+ * Pure.
+ *
+ * @param string $area
+ * @return string
+ */
+function ws_ai_module_reads_area_right($area)
+{
+    $rights = array('erp' => 'erp', 'erp_cash' => 'erp_cash', 'calendars' => 'calendars');
+
+    return $rights[$area] ?? '';
+}
+
+/**
+ * The kinds offered to a request: none to an MCP server's alias, a flow's
+ * assistant job or a Studio request (their own tools); an area's kinds
+ * only to a person who holds its right. Pure.
+ *
+ * @param array      $row    ws_ai_requests row
+ * @param array|null $asker  ws_ai_viewer()
+ * @param bool       $studio the request is the Studio's own
+ * @return string[] keys of ws_ai_module_reads_catalogue()
+ */
+function ws_ai_module_reads_offered_for($row, $asker, $studio)
+{
+    if (!$asker || $studio || ((int) ($row['mcp_server_id'] ?? 0) > 0) || ((int) ($row['assist_job_id'] ?? 0) > 0)) {
+        return array();
+    }
+
+    $out = array();
+
+    foreach (ws_ai_module_reads_catalogue() as $key => $kind) {
+        $right = ws_ai_module_reads_area_right($kind['area']);
+
+        if (($right === '') || !empty($asker[$right])) {
+            $out[] = $key;
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * ws_ai_module_reads_offered_for() for a request as it is stored.
+ *
+ * @param array      $row
+ * @param array|null $asker
+ * @return string[]
+ */
+function ws_ai_module_reads_offered($row, $asker)
+{
+    $studio = ((int) ($row['page_id'] ?? 0) > 0) && function_exists('pg_design_ai_is_design_request') && pg_design_ai_is_design_request($row);
+
+    return ws_ai_module_reads_offered_for($row, $asker, $studio);
+}
+
+/**
+ * The tool, in the chat API's function format, with flat arguments.
+ *
+ * @param callable $tool ws_ai_tools()'s maker
+ * @param string[] $keys the kinds offered
+ * @return array[]
+ */
+function ws_ai_module_reads_tools($tool, $keys)
+{
+    if (empty($keys)) {
+        return array();
+    }
+
+    $catalogue = ws_ai_module_reads_catalogue();
+    $about = array();
+
+    foreach ($keys as $key) {
+        $about[] = $key . ' (' . $catalogue[$key]['about'] . ')';
+    }
+
+    return array(
+        $tool('read_module', 'List the records of the accounting, translations, calendars and bookings, the team\'s plan and the channel\'s memory, or read one by id, as the Site API answers Claude, within Pinegrap AI\'s permissions and what the person who asked may open: ' . implode('; ', $about) . '. Money is in minor units. Nothing is changed.', array(
+            'kind'     => array('type' => 'string', 'enum' => array_values($keys)),
+            'id'       => array('type' => 'integer', 'description' => 'Optional: one record\'s id; the list is read when left out.'),
+            'of_id'    => array('type' => 'integer', 'description' => 'Optional, or needed where the kind says so: the record it belongs to.'),
+            'search'   => array('type' => 'string', 'description' => 'Optional, for a list: a word, a name or a number, where the kind says so.'),
+            'status'   => array('type' => 'string', 'description' => 'Optional, for a list of a kind that has states.'),
+            'from'     => array('type' => 'string', 'description' => 'Optional, for a dated list: the first day, YYYY-MM-DD.'),
+            'to'       => array('type' => 'string', 'description' => 'Optional, for a dated list: the last day, YYYY-MM-DD.'),
+            'language' => array('type' => 'string', 'description' => 'For translations: the language code.'),
+            'limit'    => array('type' => 'integer', 'description' => 'Optional: rows to list, 1 to ' . WS_AI_MODULE_READS_LIMIT_MAX . ', ' . WS_AI_MODULE_READS_LIMIT . ' when left out.'),
+            'cursor'   => array('type' => 'string', 'description' => 'Optional: next_cursor of the last answer, for the next rows.'),
+        ), array('kind')),
+    );
+}
+
+/**
+ * A day of the tool's arguments as YYYY-MM-DD, '' when it is none. Pure.
+ *
+ * @param mixed $value
+ * @return string
+ */
+function ws_ai_module_reads_day($value)
+{
+    $value = is_scalar($value) ? trim((string) $value) : '';
+
+    if (!preg_match('/^([0-9]{4})-([0-9]{2})-([0-9]{2})$/', $value, $match) || !checkdate((int) $match[2], (int) $match[3], (int) $match[1])) {
+        return '';
+    }
+
+    return $value;
+}
+
+/**
+ * The query a list route is sent for the tool's arguments: only the
+ * parameters the kind maps, and limit and cursor only where the route
+ * takes them. Pure.
+ *
+ * @param array    $kind   a kind of ws_ai_module_reads_catalogue()
+ * @param array    $args   the tool's arguments
+ * @param string[] $params the names of the list route's query parameters
+ * @return array
+ */
+function ws_ai_module_reads_query($kind, $args, $params)
+{
+    $query = array();
+
+    foreach ((array) $kind['query'] as $arg => $field) {
+        $value = '';
+
+        if ($arg === 'of') {
+            $of = is_scalar($args['of_id'] ?? null) ? (int) $args['of_id'] : 0;
+            $value = ($of > 0) ? (string) $of : '';
+        } elseif (($arg === 'from') || ($arg === 'to')) {
+            $value = ws_ai_module_reads_day($args[$arg] ?? '');
+        } elseif (is_scalar($args[$arg] ?? null)) {
+            $value = trim(mb_substr((string) $args[$arg], 0, 100));
+        }
+
+        // The path's {id} is filled by ws_ai_module_reads_path().
+        if (($value !== '') && ($field !== '{id}')) {
+            $query[$field] = $value;
+        }
+    }
+
+    if (in_array('limit', (array) $params, true)) {
+        $limit = is_scalar($args['limit'] ?? null) ? (int) $args['limit'] : 0;
+        $query['limit'] = (string) (($limit > 0) ? min($limit, WS_AI_MODULE_READS_LIMIT_MAX) : WS_AI_MODULE_READS_LIMIT);
+    }
+
+    $cursor = is_scalar($args['cursor'] ?? null) ? trim(mb_substr((string) $args['cursor'], 0, 200)) : '';
+
+    if (($cursor !== '') && in_array('cursor', (array) $params, true)) {
+        $query['cursor'] = $cursor;
+    }
+
+    return $query;
+}
+
+/**
+ * A route's path with its id in place: a list route's {id} is the record
+ * it belongs to (of_id), a one-record route's {id} the record. Null when
+ * the id the path needs is missing. Pure.
+ *
+ * @param string $path the route's path
+ * @param bool   $one  the one-record route
+ * @param int    $id
+ * @param int    $of
+ * @return array|null path, values (placeholder => value)
+ */
+function ws_ai_module_reads_path($path, $one, $id, $of)
+{
+    preg_match_all('/\{([a-z_]+)\}/', (string) $path, $match);
+    $names = $match[1];
+    $values = array();
+
+    $fill = array('id' => $one ? $id : $of);
+
+    foreach ($names as $name) {
+        if ((int) ($fill[$name] ?? 0) <= 0) {
+            return null;
+        }
+
+        $values[$name] = (string) (int) $fill[$name];
+        $path = str_replace('{' . $name . '}', $values[$name], $path);
+    }
+
+    return array('path' => $path, 'values' => $values);
+}
+
+/**
+ * The refusal for a scope Pinegrap AI's application lacks: the permission
+ * to grant and where, with the hint Claude gets on insufficient_scope.
+ * Pure but for the hint's text.
+ *
+ * @param string $scope
+ * @return string
+ */
+function ws_ai_module_reads_scope_refusal($scope)
+{
+    $hint = function_exists('pg_agent_guide_hint') ? pg_agent_guide_hint('insufficient_scope') : null;
+
+    return 'Pinegrap AI\'s application lacks the permission ' . $scope . ', so this is not read. '
+        . (is_array($hint) ? $hint['hint'] . ' ' : '')
+        . 'Tell the person: an administrator grants ' . $scope . ' on the application\'s row under Site Settings > Assistants and agents > Pinegrap AI. Do not guess what it holds.';
+}
+
+/**
+ * Which check refuses a read before it runs: the application's scope
+ * first, then what the person who asked may delegate. Pure.
+ *
+ * @param string   $scope     the kind's scope
+ * @param string[] $app       the application's scopes, expanded (api_scopes_expand())
+ * @param string[] $effective api_effective_scopes() for the person who asked
+ * @return string '' when it may run, app or person
+ */
+function ws_ai_module_reads_refused_by($scope, $app, $effective)
+{
+    if (!in_array($scope, (array) $app, true)) {
+        return 'app';
+    }
+
+    return in_array($scope, (array) $effective, true) ? '' : 'person';
+}
+
+/**
+ * A route's answer as the model reads it: the page cursor as has_more and
+ * next_cursor. Pure.
+ *
+ * @param array $body the route's answer
+ * @return array
+ */
+function ws_ai_module_reads_answer($body)
+{
+    $body = (array) $body;
+
+    if (isset($body['page']) && is_array($body['page'])) {
+        $body['has_more'] = !empty($body['page']['has_more']);
+
+        if (!empty($body['page']['next_cursor'])) {
+            $body['next_cursor'] = (string) $body['page']['next_cursor'];
+        }
+
+        unset($body['page']);
+    }
+
+    return $body;
+}
+
+/**
+ * The days of the plan a read covers: from (today when none) and to (from
+ * plus WS_AI_MODULE_READS_PLAN_DAYS when none), at most
+ * WS_AI_MODULE_READS_PLAN_DAYS_MAX days. Pure.
+ *
+ * @param array  $args  the tool's arguments
+ * @param string $today YYYY-MM-DD
+ * @return array from, to
+ */
+function ws_ai_module_reads_plan_days($args, $today)
+{
+    $from = ws_ai_module_reads_day($args['from'] ?? '');
+    $from = ($from !== '') ? $from : $today;
+    $to = ws_ai_module_reads_day($args['to'] ?? '');
+    $last = date('Y-m-d', strtotime($from . ' +' . (WS_AI_MODULE_READS_PLAN_DAYS_MAX - 1) . ' days'));
+
+    if (($to === '') || ($to < $from)) {
+        $to = date('Y-m-d', strtotime($from . ' +' . (WS_AI_MODULE_READS_PLAN_DAYS - 1) . ' days'));
+    }
+
+    return array('from' => $from, 'to' => min($to, $last));
+}
+
+/**
+ * plan_items: the team's plan, as GET /workspace/plan-items answers it.
+ * Every member sees every item, as on the calendar; a visit's customer is
+ * named only under customers:read and where the person may open them.
+ *
+ * @param array    $asker
+ * @param array    $args
+ * @param string[] $scopes the effective scopes
+ * @return array
+ */
+function ws_ai_module_reads_plan($asker, $args, $scopes)
+{
+    $id = is_scalar($args['id'] ?? null) ? (int) $args['id'] : 0;
+    $days = array('from' => '', 'to' => '');
+
+    if ($id > 0) {
+        $event = db_item("SELECT * FROM ws_events WHERE id = '" . $id . "'");
+
+        if (!is_array($event)) {
+            return array('error' => 'There is no plan item ' . $id . '.');
+        }
+
+        $event['people'] = array_map('intval', (array) db_values("SELECT user_id FROM ws_event_people WHERE event_id = '" . $id . "'"));
+        $events = array($event);
+    } else {
+        $days = ws_ai_module_reads_plan_days($args, date('Y-m-d'));
+        $events = ws_events_between($days['from'], $days['to']);
+    }
+
+    $ids = array();
+
+    foreach ($events as $event) {
+        if ((($event['kind'] ?? '') === 'visit') && ((int) ($event['contact_id'] ?? 0) > 0)) {
+            $ids[(int) $event['contact_id']] = (int) $event['contact_id'];
+        }
+    }
+
+    $contacts = array();
+
+    if ($ids && ws_event_contacts_ready()) {
+        $rows = (array) db_items("SELECT id, first_name, last_name, company, email_address FROM contacts WHERE id IN ('" . implode("','", $ids) . "')");
+        $contacts = ws_api_plan_item_contact_names($rows, ws_viewer_contacts_open($asker, array_values($ids)), $scopes);
+    }
+
+    $out = array();
+
+    foreach ($events as $event) {
+        $out[] = ws_api_plan_item_present($asker, $event, $contacts);
+    }
+
+    return ($id > 0) ? $out[0] : array('data' => $out, 'from' => $days['from'], 'to' => $days['to']);
+}
+
+/**
+ * memory: a channel's memory, as GET /workspace/channels/{id}/memory and
+ * GET /workspace/memory/{id} answer it: the request's channel, or of_id's,
+ * read only where the person who asked may read it and Pinegrap AI is let
+ * in; an index without texts, or with search the entries holding every
+ * word; one entry by id with its text.
+ *
+ * @param array $row   ws_ai_requests row
+ * @param array $asker
+ * @param array $args
+ * @return array
+ */
+function ws_ai_module_reads_memory($row, $asker, $args)
+{
+    if (!ws_memory_ready()) {
+        return array('error' => 'The memory is not ready on this site.');
+    }
+
+    $id = is_scalar($args['id'] ?? null) ? (int) $args['id'] : 0;
+    $entry = null;
+
+    if ($id > 0) {
+        $entry = ws_memory_row($id);
+        $channel_id = $entry ? (int) $entry['channel_id'] : 0;
+    } else {
+        $of = is_scalar($args['of_id'] ?? null) ? (int) $args['of_id'] : 0;
+        $here = ws_report_ai_request_channel($row);
+        $channel_id = ($of > 0) ? $of : (int) ($here['id'] ?? 0);
+    }
+
+    // The general memory is kept for the agent channels, not read here.
+    $channel = ($channel_id > 0) ? ws_channel($channel_id) : null;
+
+    if (!$channel || !ws_can_read_channel($asker, $channel) || !ws_report_ai_channel_passes($channel)) {
+        return array('error' => ($id > 0) ? 'There is no memory entry ' . $id . ' the person who asked may read.' : 'Name a channel the person who asked may read, with of_id.');
+    }
+
+    if ($entry) {
+        return ws_api_memory_present($entry);
+    }
+
+    $terms = ws_memory_search_terms(is_scalar($args['search'] ?? null) ? (string) $args['search'] : '');
+    $out = array();
+
+    if ($terms) {
+        $page = ws_memory_search_page((int) $channel['id'], $terms, array('limit' => WS_AI_MODULE_READS_LIMIT_MAX));
+
+        foreach ($page['rows'] as $found) {
+            $out[] = ws_api_memory_present($found, false) + array('snippet' => ws_memory_search_snippet((string) $found['text'], $terms));
+        }
+
+        return array('channel_id' => (int) $channel['id'], 'data' => $out, 'has_more' => !empty($page['more']));
+    }
+
+    foreach (ws_memory_index_rows((int) $channel['id']) as $found) {
+        $out[] = ws_api_memory_present($found, false);
+    }
+
+    return array('channel_id' => (int) $channel['id'], 'data' => $out);
+}
+
+/**
+ * read_module: a list or one record for the person who asked.
+ *
+ * @param array $row   ws_ai_requests row
+ * @param array $asker ws_ai_viewer()
+ * @param array $args  kind, id, of_id, search, status, from, to, language, limit, cursor
+ * @return array
+ */
+function ws_ai_module_reads_read($row, $asker, $args)
+{
+    $key = is_scalar($args['kind'] ?? null) ? (string) $args['kind'] : '';
+
+    if (!in_array($key, ws_ai_module_reads_offered($row, $asker), true)) {
+        return array('error' => 'That kind of record cannot be read here.');
+    }
+
+    if (!ws_report_ai_channel_passes(ws_report_ai_request_channel($row))) {
+        return array('error' => 'Records are not read for a channel closed to the assistant.');
+    }
+
+    $kind = ws_ai_module_reads_catalogue()[$key];
+    $id = is_scalar($args['id'] ?? null) ? (int) $args['id'] : 0;
+    $of = is_scalar($args['of_id'] ?? null) ? (int) $args['of_id'] : 0;
+
+    ws_report_ai_api_load();
+
+    $owner = api_load_owner((int) $asker['id']);
+
+    if ($owner === null) {
+        return array('error' => 'The person who asked is no longer an active user.');
+    }
+
+    $app = ws_ai_app();
+    $granted = (array) ($app['scopes'] ?? array());
+    $effective = api_effective_scopes($granted, $owner);
+    $refused = ws_ai_module_reads_refused_by($kind['scope'], api_scopes_expand($granted), $effective);
+
+    if ($refused === 'app') {
+        return array('error' => ws_ai_module_reads_scope_refusal($kind['scope']));
+    }
+
+    if ($refused === 'person') {
+        return array('error' => 'The person who asked may not open ' . $key . ' in the panel, so it is not read for them. Say so; do not guess.');
+    }
+
+    if ($kind['area'] === 'workspace') {
+        // The routes' own presenters (api_day.php, api_memory.php).
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
+
+        $read = ($key === 'plan_items') ? ws_ai_module_reads_plan($asker, (array) $args, $effective) : ws_ai_module_reads_memory($row, $asker, (array) $args);
+
+        return isset($read['error']) ? $read : array('kind' => $key, 'read' => $read);
+    }
+
+    $one = ($id > 0) || ($kind['list'] === '');
+
+    if ($one && ($kind['get'] === '')) {
+        return array('error' => 'A ' . $key . ' row is not read by id: list them, with of_id where the kind has one.');
+    }
+
+    // Finding the route loads its module's handlers too (api_schema()).
+    $route = ws_report_ai_route($one ? $kind['get'] : $kind['list']);
+
+    if (!$route) {
+        return array('error' => 'The ' . $key . ' records cannot be read on this site.');
+    }
+
+    $path = ws_ai_module_reads_path((string) $route['path'], $one, $id, $of);
+
+    if ($path === null) {
+        return array('error' => 'A ' . $key . ' read needs ' . ($one ? 'id' : 'of_id') . '.');
+    }
+
+    $params = array();
+
+    foreach ((array) ($route['params'] ?? array()) as $param) {
+        if (($param['in'] ?? '') === 'query') {
+            $params[] = (string) $param['name'];
+        }
+    }
+
+    $route['path'] = $path['path'];
+    $route['path_values'] = $path['values'];
+    $done = ws_report_ai_route_run($route, $one ? array() : ws_ai_module_reads_query($kind, (array) $args, $params), $effective);
+
+    if ($done['status'] === 404) {
+        return array('error' => 'There is no ' . $key . ' record ' . ($one ? $id : $of) . '.');
+    }
+
+    if ($done['status'] !== 200) {
+        $message = is_array($done['body']) ? (string) ($done['body']['error']['message'] ?? '') : '';
+
+        return array('error' => in_array($done['status'], array(401, 403), true)
+            ? 'The person who asked may not open ' . $key . ' in the panel, so it is not read for them. Say so; do not guess.'
+            : 'The ' . $key . ' records could not be read' . (($message !== '') ? ': ' . $message : '.'));
+    }
+
+    return array('kind' => $key, 'read' => ws_ai_module_reads_answer((array) $done['body']));
+}
+
+/**
+ * The tool group read_module is loaded with (ws_ai_tool_groups()). Pure.
+ *
+ * @return array tools, about, words
+ */
+function ws_ai_module_reads_group()
+{
+    return array(
+        'tools' => array('read_module'),
+        'about' => 'list and read accounting records (accounts, invoices, receipts, cheques, stock, expenses, quotes), translations and their progress, calendar events, bookings, the team\'s plan and the channel\'s memory',
+        'words' => array('cari', 'hesap', 'account', 'fatura', 'invoice', 'irsaliye', 'waybill', 'makbuz', 'tahsilat', 'receipt', 'çek', 'cek', 'cheque', 'senet', 'kasa', 'banka', 'cash', 'gider', 'masraf', 'expense', 'stok', 'stock', 'karlılık', 'karlilik', 'kâr', 'profit', 'muhasebe', 'accounting', 'satın alma', 'purchase', 'çeviri', 'ceviri', 'tercüme', 'translat', 'dil', 'language', 'sözlük', 'glossary', 'takvim', 'calendar', 'etkinlik', 'event', 'randevu', 'booking', 'appointment', 'izin', 'toplantı', 'toplanti', 'meeting', 'ziyaret', 'visit', 'plan', 'hafıza', 'hafiza', 'memory', 'hatırla', 'hatirla', 'remember'),
+    );
+}

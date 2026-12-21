@@ -141,14 +141,14 @@ function ws_ai_parity()
             'label'  => 'Memory',
             'area'   => 'workspace',
             'routes' => array('workspace.memory.*'),
-            'tools'  => array(),
+            'tools'  => array('read_module'),
             'step'   => 'PP5',
         ),
         'plans' => array(
             'label'  => 'Plans, the day and commands',
             'area'   => 'workspace',
             'routes' => array('workspace.plan.*', 'workspace.plan_items.*', 'workspace.personal_plans.*', 'workspace.meeting_link.*', 'workspace.commands.*', 'workspace.my_day.*', 'workspace.time.*', 'workspace.status.*', 'workspace.quiet_hours.*', 'workspace.departments.*'),
-            'tools'  => array(),
+            'tools'  => array('read_module'),
             'step'   => 'PP5',
         ),
 
@@ -192,8 +192,8 @@ function ws_ai_parity()
             'label'  => 'Accounting',
             'area'   => 'store',
             'routes' => array('erp.*'),
-            'tools'  => array('search_records', 'read_record'),
-            'step'   => 'PP3',
+            'tools'  => array('search_records', 'read_record', 'read_module'),
+            'step'   => 'PP4',
         ),
         'reports' => array(
             'label'  => 'Reports',
@@ -229,8 +229,8 @@ function ws_ai_parity()
             'label'  => 'Calendars and bookings',
             'area'   => 'content',
             'routes' => array('calendars.*', 'bookings.*', 'volunteer.*'),
-            'tools'  => array('search_records', 'read_record'),
-            'step'   => 'PP3',
+            'tools'  => array('search_records', 'read_record', 'read_module'),
+            'step'   => 'PP4',
         ),
         'campaigns' => array(
             'label'  => 'Campaigns and contact groups',
@@ -243,8 +243,8 @@ function ws_ai_parity()
             'label'  => 'Translations',
             'area'   => 'content',
             'routes' => array('translations.*'),
-            'tools'  => array(),
-            'step'   => 'PP3',
+            'tools'  => array('read_module'),
+            'step'   => 'PP4',
         ),
 
         // ── Not given ──
