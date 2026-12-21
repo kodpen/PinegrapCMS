@@ -4,7 +4,8 @@
  *
  * Tests for a panel list row carrying its record's tag
  * (pg_list_table_ref(), includes/fn/list_table.php): the tag a row of the
- * products, orders and contacts lists carries, how the row prints it for
+ * products, orders, contacts, pages and submitted forms lists and the File
+ * Manager's files and pages carry, how the row prints it for
  * the drag into the Assistant column (assets/js/workspace_ref_drag.js), the
  * rows answer and the driver's row builder, and the row menu's "Ask the
  * assistant".
@@ -20,6 +21,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list.php');
 
 function list_row_ref_test_file($path)
 {
@@ -106,4 +108,54 @@ function test_list_row_ref_lists()
 	$contacts = list_row_ref_test_file('includes/fn/contact_list.php');
 	pg_assert_same(2, substr_count($contacts, "pg_list_table_ref('contact', \$id,"), 'the main list and Hot Contacts');
 	pg_assert_same(2, substr_count($contacts, 'pg_list_row_ask_menu()'));
+}
+
+// A submitted form's row: tagged <#form:N> and named as the Workspace's #
+// list names it (the form, then its code; "Form" for a form without a
+// name); Edit and the menu with only "Ask the assistant".
+function test_list_row_ref_submitted_form()
+{
+	$record = array(
+		'id' => '41', 'complete' => '1', 'form_name' => 'Contact us', 'reference_code' => 'R-7',
+		'contact_id' => null, 'contact_name' => null, 'submitted_username' => '', 'form_editor_username' => '',
+		'submitted_timestamp' => time(), 'last_modified_username' => '', 'last_modified_timestamp' => time(),
+	);
+	$row = pg_submitted_form_list_row($record, false);
+	pg_assert_same(array('token' => '<#form:41>', 'label' => 'Contact us R-7', 'icon' => 'bi-ui-checks'), $row['ref']);
+	pg_assert_contains('<span data-pg-ref-ask-menu ', $row['cells']['actions']['html'], 'the menu holds only the item');
+	pg_assert_contains('pg-icon-button pg-icon-button-sm', $row['cells']['actions']['html']);
+
+	$row = pg_submitted_form_list_row(array('form_name' => '', 'reference_code' => '') + $record, false);
+	pg_assert_same(lang('Form'), $row['ref']['label'], 'a form without a name or a code');
+
+	$columns = pg_list_table_columns(pg_submitted_form_list_columns());
+	pg_assert_contains(' data-pg-ref="&lt;#form:41&gt;"', pg_list_table_row_html($row, $columns), 'the row prints it');
+}
+
+// The Pages list: <#page:N> named by the page's name; Experiments moved
+// into the row menu beside "Ask the assistant".
+function test_list_row_ref_pages()
+{
+	$pages = list_row_ref_test_file('includes/fn/page_list.php');
+	pg_assert_contains("'ref' => pg_list_table_ref('page', \$id, (string) \$page['page_name'], 'bi-window')", $pages);
+	pg_assert_contains('pg_list_row_ask_menu($menu)', $pages);
+	pg_assert_contains('<li><a class="menu-item" href="page_experiments.php?page_id=', $pages, 'Experiments is a menu item');
+	pg_assert_true(strpos($pages, 'btn-data-control') === false, 'the action cell uses the icon buttons');
+}
+
+// The File Manager: a file's or a page's tile and row carry their tag, but
+// not in the bin, backups, ERP documents, the store or short links; the
+// menu offers "Ask the assistant" where the column is; its own dragover
+// leaves the column's field its drop.
+function test_list_row_ref_file_manager()
+{
+	$explorer = list_row_ref_test_file('view_folders.php');
+	pg_assert_same(2, substr_count($explorer, "+ '\"' + assistantRefAttrs(item) + '>'"), 'the grid tile and the list row');
+	pg_assert_contains("if (insideBin() || insideBackups() || insideErp() || insideCatalog() || insideShortLinks()) { return null; }", $explorer);
+	pg_assert_contains("token: '<#' + item.kind + ':' + item.id + '>'", $explorer);
+	pg_assert_contains("(item.kind !== 'file') && (item.kind !== 'page')", $explorer);
+	pg_assert_contains("document.body.classList.contains('pg-assistant-on')", $explorer);
+	pg_assert_contains("window.pgAssistantPanel.ask(assistantRef(item),", $explorer);
+	pg_assert_contains("'ask_assistant' => lang('Ask the assistant'),", $explorer);
+	pg_assert_contains("if (event.target.closest && event.target.closest('#assistant_panel')) { clearDropTargets(); return; }", $explorer);
 }
