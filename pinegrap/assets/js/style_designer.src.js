@@ -17150,6 +17150,8 @@ const StyleDesigner = (function () {
             var cfg = _sysWidgetRenderCfg;
             if (!cfg || !_sysWidgetRenderTreeRoot || _sdFirstLoopArea(_sysWidgetRenderTreeRoot) !== node) return [];
             var kind = _swKindOf(cfg);
+            // Designed Data rows: the next rows read, else samples by column.
+            if (cfg.regionType === 'data_view') return _sdDataViewCopyRows(node, cfg);
             if (_SD_GHOST_TYPES[kind] || _SD_GHOST_TYPES[cfg.regionType] || kind === 'comments' || kind === 'comments_recent' || _sdLoopIsSingle(cfg)) return [];
             // The order family's item loop: the sample order's second line.
             if (_SD_ORDER_SAMPLE_REGIONS[cfg.regionType]) return [_sdOrderSampleLineTwo()];
@@ -19847,7 +19849,10 @@ const StyleDesigner = (function () {
     // canvas-only DOM: inert, never selectable, never in the tree JSON; they
     // are redrawn with every render and fetched again whenever the widget's
     // tree or settings change (the last answer stays on screen meanwhile).
-    var _SD_GHOST_TYPES = { form_list_view: 1, submitted_forms_list: 1, form_list: 1, blog_list: 1, catalog_listing: 1 };
+    // data_view: its rows follow the card from _sdDataViewRowsAppend(),
+    // read for the person designing (preview_widgets with `canvas`), never
+    // from widget_ghosts, which draws for a visitor who is not signed in.
+    var _SD_GHOST_TYPES = { form_list_view: 1, submitted_forms_list: 1, form_list: 1, blog_list: 1, catalog_listing: 1, data_view: 1 };
     var _SD_GHOST_LIMIT = 10;
     var _sdGhostsOn = (function () { try { return localStorage.getItem('pg_sd_ghosts') !== '0'; } catch (e) { return true; } })();
     var _sdGhostCache = {};    // sid → { key, rows, loading }
@@ -19887,7 +19892,7 @@ const StyleDesigner = (function () {
     function _sdAppendGhosts(doc, inner, sid, cached, cfg) {
         if (!_sdGhostsOn || !cfg || !(sid > 0)) return;
         var type = (typeof cfg.regionType !== 'string') ? 'form_list_view' : cfg.regionType;
-        if (!_SD_GHOST_TYPES[type]) return;
+        if (!_SD_GHOST_TYPES[type] || type === 'data_view') return;
         var loopEl = inner.querySelector('.sd-loop-area:not(.sd-list-area)');
         if (!loopEl || !loopEl.querySelector('.sd-wrap')) return;   // nothing designed yet
         var loopWrap = loopEl.closest('[data-sd-type="loop_area"]');
@@ -19944,10 +19949,14 @@ const StyleDesigner = (function () {
             var entry = _sdDataViewCache[sid];
             if (entry && entry.key && !entry.pending) _sdDataViewFetch(parseInt(sid, 10), entry.key, entry.key);
         });
+        Object.keys(_sdDataViewRowCache).forEach(function (key) {
+            var entry = _sdDataViewRowCache[key];
+            if (entry && entry.done && !entry.pending) _sdDataViewRowsFetch(entry.sid, entry.cfgJson, entry.ids, key);
+        });
     }
 
     window.addEventListener('focus', function () {
-        if (Object.keys(_sdDataViewCache).length) _sdDataViewStale();
+        if (Object.keys(_sdDataViewCache).length || Object.keys(_sdDataViewRowCache).length) _sdDataViewStale();
     });
 
     function _sdDataViewFetch(sid, cfgJson, key) {
@@ -19997,6 +20006,205 @@ const StyleDesigner = (function () {
         return fig;
     }
 
+    // ── Designed Data rows on the canvas ─────────────────────────────────
+    // The card holds the first row the person designing reads (the same
+    // reader as the view above, #16077); hatched copies of the card after
+    // it hold the next rows, as many as one line of its grid and the row
+    // limit allow (_sdLoopCopyCount()). Until the answer comes, or with the
+    // table's columns not at hand, every row holds samples by column type.
+    // The rows are read by drawing a probe layout through preview_widgets
+    // with `canvas`: one span per open column inside a main loop, and the
+    // title and "more rows" once, so the server fills the tokens exactly as
+    // the site does. Canvas only; never in the tree JSON.
+    var _sdDataViewRowCache = {};    // key -> { sid, cfgJson, ids, done, pending, ok, rows, title, more, rest }
+    var _sdDataViewRowTimers = {};
+
+    // The probe layout for the open column ids `ids`: the static part holds
+    // the title and the "more rows" line, the main loop one span per column
+    // in order. Pure.
+    /* @pg-site-output */
+    function _sdDataViewProbeTree(ids) {
+        var span = function (cls, token, kids) {
+            var p = { tag: 'span', cssClass: cls };
+            if (token) p._bindings = { text: token };
+            return { type: 'semantic', props: p, children: kids || [] };
+        };
+        return { type: 'root', props: {}, children: [
+            span('pg-dv-probe-ok', '', [span('pg-dv-probe-title', '__data_title'), span('pg-dv-probe-more', '__data_more_rows')]),
+            { type: 'loop_area', props: {}, children: [
+                span('pg-dv-probe-row', '', (ids || []).map(function (id) { return span('pg-dv-probe-cell', '__data_col_' + id); }))
+            ] }
+        ] };
+    }
+
+    // A row of sample values, token to text, for the table's open columns
+    // (_sdDataViewSampleText(); a status column its first choice). Pure.
+    function _sdDataViewSampleRow(columns) {
+        var row = {};
+        (columns || []).forEach(function (c) {
+            var text = (c.type === 'status' && Array.isArray(c.choices) && c.choices[0]) ? String(c.choices[0][1]) : _sdDataViewSampleText(c.type);
+            row['__data_col_' + c.id] = text;
+        });
+        return row;
+    }
+
+    // The card's row and the rows of its `count` copies. `read`: the rows
+    // read (token maps), null before the answer. Before it every row is a
+    // sample; with rows read the card takes the first and the copies the
+    // next ones, no more than were read; with none read the card keeps its
+    // samples and no copy follows (the empty-state line says why). Pure.
+    function _sdDataViewLoopRows(columns, read, count) {
+        var sample = _sdDataViewSampleRow(columns);
+        count = Math.max(0, parseInt(count, 10) || 0);
+        if (!Array.isArray(read)) {
+            var copies = [];
+            for (var i = 0; i < count; i++) copies.push(Object.assign({ __data_sample: '1' }, sample));
+            return { card: sample, copies: copies, real: 0 };
+        }
+        if (!read.length) return { card: sample, copies: [], real: 0 };
+        var rest = read.slice(1, 1 + count);
+        return { card: read[0], copies: rest, real: rest.length };
+    }
+
+    // The answer of a probe as rows: each row a map of token to the text
+    // the server wrote, the title and "more rows" when the view was read,
+    // and what the server drew besides (the staff line, "On the site: …").
+    function _sdDataViewProbeRead(html, ids) {
+        var out = { ok: false, rows: [], title: '', more: '', rest: '' };
+        var tpl = document.createElement('template');
+        tpl.innerHTML = String(html || '');
+        tpl.content.querySelectorAll('script').forEach(function (s) { s.remove(); });
+        var ok = tpl.content.querySelector('.pg-dv-probe-ok');
+        if (ok) {
+            out.ok = true;
+            var t = ok.querySelector('.pg-dv-probe-title'), m = ok.querySelector('.pg-dv-probe-more');
+            out.title = t ? t.textContent : '';
+            out.more = m ? m.textContent : '';
+            ok.remove();
+        }
+        tpl.content.querySelectorAll('.pg-dv-probe-row').forEach(function (r) {
+            var row = {}, cells = r.querySelectorAll('.pg-dv-probe-cell');
+            ids.forEach(function (id, i) { row['__data_col_' + id] = cells[i] ? cells[i].textContent : ''; });
+            out.rows.push(row);
+            r.remove();
+        });
+        out.rest = tpl.innerHTML.trim();
+        return out;
+    }
+
+    // The key of a description's rows: its settings and the columns read.
+    function _sdDataViewRowsKey(cfg, ids) {
+        return JSON.stringify(cfg || {}) + '|' + ids.join(',');
+    }
+
+    // The open columns of the widget's table, [] while not at hand.
+    function _sdDataViewOpenColumns(cfg) {
+        var table = cfg ? _sdDataViewTableOf(cfg.table) : null;
+        return (table && table.state !== 'closed' && Array.isArray(table.columns)) ? table.columns : [];
+    }
+
+    // The rows answer for `cfg`, or null before it (or with no table).
+    function _sdDataViewRowsOf(cfg) {
+        var cols = _sdDataViewOpenColumns(cfg);
+        if (!cols.length || !(parseInt(cfg.table, 10) > 0)) return null;
+        var entry = _sdDataViewRowCache[_sdDataViewRowsKey(cfg, cols.map(function (c) { return String(c.id); }))];
+        return (entry && entry.done) ? entry : null;
+    }
+
+    function _sdDataViewRowsFetch(sid, cfgJson, ids, key) {
+        var entry = _sdDataViewRowCache[key] || (_sdDataViewRowCache[key] = { done: false, rows: [] });
+        entry.sid = sid; entry.cfgJson = cfgJson; entry.ids = ids;
+        entry.pending = true;
+        clearTimeout(_sdDataViewRowTimers[key]);
+        _sdDataViewRowTimers[key] = setTimeout(function () {
+            var page = (typeof _pgActivePage === 'function') ? _pgActivePage() : null;
+            _pgApiPost('preview_widgets', {
+                page_id: (page && page.page_id) ? parseInt(page.page_id, 10) : 0,
+                canvas: true,
+                widgets: [{ id: sid, tree_json: JSON.stringify(_sdDataViewProbeTree(ids)), system_region_config: cfgJson }]
+            }).then(function (res) {
+                var html = (res && res.status === 'success' && res.html && typeof res.html[sid] === 'string') ? res.html[sid] : '';
+                var got = _sdDataViewProbeRead(html, ids);
+                var same = entry.done && JSON.stringify(got) === JSON.stringify({ ok: entry.ok, rows: entry.rows, title: entry.title, more: entry.more, rest: entry.rest });
+                Object.assign(entry, got, { done: true, pending: false });
+                if (!same && typeof renderCanvas === 'function') renderCanvas();
+            }).catch(function () {
+                entry.pending = false;
+            });
+        }, 400);
+    }
+
+    // The copies after the card of designed Data rows (_sdListSampleRows()).
+    function _sdDataViewCopyRows(node, cfg) {
+        if (!cfg || cfg.show !== 'rows') return [];
+        var answer = _sdDataViewRowsOf(cfg);
+        var count = _sdLoopCopyCount(_sdLoopAreaRowCards(node), parseInt(cfg.limit, 10) || 0);
+        return _sdDataViewLoopRows(_sdDataViewOpenColumns(cfg), (answer && answer.ok) ? answer.rows : null, count).copies;
+    }
+
+    // A designed Data row's token on the card: the first row read, a
+    // sample by the column's type before it, the column's name for a
+    // heading, the title read (else the one set, else the table's name).
+    // null leaves the token to the canvas's own placeholder.
+    function _sdDataViewCardValue(token, node) {
+        var cfg = (_sysWidgetRenderCfg && _sysWidgetRenderCfg.regionType === 'data_view') ? _sysWidgetRenderCfg : (node ? _sdSystemWidgetCfgOf(node) : null);
+        if (!cfg || cfg.regionType !== 'data_view' || cfg.show !== 'rows') return null;
+        var cols = _sdDataViewOpenColumns(cfg);
+        var answer = _sdDataViewRowsOf(cfg);
+        var read = (answer && answer.ok) ? answer : null;
+        if (token === '__data_title') {
+            if (read && read.title) return read.title;
+            var table = _sdDataViewTableOf(cfg.table);
+            return cfg.title || (table && table.name ? String(table.name) : null);
+        }
+        if (token === '__data_more_rows') return (read && read.more) ? read.more : null;
+        var c = _sdDataViewColumnOf(token);
+        if (!c) return null;
+        var col = null;
+        cols.forEach(function (x) { if (String(x.id) === c.id) col = x; });
+        if (!col) return null;
+        if (c.kind === 'head') return String(col.name);
+        var card = _sdDataViewLoopRows(cols, read ? read.rows : null, 0).card;
+        return Object.prototype.hasOwnProperty.call(card, token) ? card[token] : null;
+    }
+
+    // Designed rows on the canvas: the rows asked for, the loop band's
+    // words (amber while a part reads a closed column) and, under the
+    // layout, what the server drew besides the rows: "On the site: …", or
+    // the staff line of a table the person does not read or that is closed.
+    function _sdDataViewRowsAppend(doc, inner, sid, tree, cfg) {
+        // The table list (its 30 s rule) gives the columns; its answer
+        // redraws the canvas when it changed.
+        _sdDataViewTablesGet();
+        var cols = _sdDataViewOpenColumns(cfg);
+        var ids = cols.map(function (c) { return String(c.id); });
+        var answer = null;
+        if (sid > 0 && ids.length && parseInt(cfg.table, 10) > 0) {
+            var key = _sdDataViewRowsKey(cfg, ids);
+            var entry = _sdDataViewRowCache[key];
+            if (!entry || (!entry.done && !entry.pending)) _sdDataViewRowsFetch(sid, JSON.stringify(cfg), ids, key);
+            answer = _sdDataViewRowsOf(cfg);
+        }
+        // The copies drawn after the card hold real rows once they are read.
+        var real = 0;
+        if (answer && answer.ok) {
+            real = Array.prototype.filter.call(inner.querySelectorAll('.sd-list-sample'), function (el) {
+                return !el.closest('.sd-list-area');
+            }).length;
+        }
+        _sdDataViewMarkBand(inner, tree, cfg, real);
+        if (answer && answer.rest) {
+            var box = doc.createElement('div');
+            box.className = 'sd-ghost sd-data-view-ghost';
+            box.setAttribute('aria-hidden', 'true');
+            box.setAttribute('inert', '');
+            var tpl = doc.createElement('template');
+            tpl.innerHTML = answer.rest;
+            box.appendChild(tpl.content);
+            inner.appendChild(box);
+        }
+    }
+
     function _sdAppendDataView(doc, inner, sid, cached, cfg) {
         if (!cfg || cfg.regionType !== 'data_view' || !cached || !cached.tree) return;
         var place = null;
@@ -20006,7 +20214,7 @@ const StyleDesigner = (function () {
             (n.children || []).forEach(walk);
         })(cached.tree);
         // Designed rows with a main loop: the layout itself is the view.
-        if (cfg.show === 'rows' && !place && _subtreeContainsLoopArea(cached.tree)) { _sdDataViewMarkBand(inner, cached.tree, cfg); return; }
+        if (cfg.show === 'rows' && !place && _subtreeContainsLoopArea(cached.tree)) { _sdDataViewRowsAppend(doc, inner, sid, cached.tree, cfg); return; }
         var el = place ? inner.querySelector('[data-sd-id="' + place._id + '"]') : null;
         if (!el) el = inner;
         var table = parseInt(cfg.table, 10) || 0;
@@ -20323,7 +20531,9 @@ const StyleDesigner = (function () {
     // The loop band of designed rows turns amber, with the reason, while a
     // part of the layout reads a column closed to the site; a table cell,
     // its own wrapper and so not faded by the wrapper pass, fades here.
-    function _sdDataViewMarkBand(inner, tree, cfg) {
+    // Otherwise the band says what the loop is, and how many copies after
+    // the card hold real rows (`real`).
+    function _sdDataViewMarkBand(inner, tree, cfg, real) {
         var table = _sdDataViewTableOf(cfg.table);
         var bad = [];
         (function walk(n) {
@@ -20331,7 +20541,16 @@ const StyleDesigner = (function () {
             if (n.props && n._id && _sdDataViewClosedRead(n.props._bindings, table)) bad.push(n._id);
             (n.children || []).forEach(walk);
         })(tree);
-        if (!bad.length) return;
+        if (!bad.length) {
+            var plain = inner.querySelector('.sd-loop-area:not(.sd-list-area) > .sd-loop-band') ||
+                inner.querySelector('.sd-loop-band-row:not(.sd-list-band-row) .sd-loop-band-cell');
+            var words = plain ? (plain.querySelector('.sd-loop-band-inner') || plain).querySelector('.sd-loop-band-text') : null;
+            if (!words) return;
+            words.textContent = _sdT('Data rows — 1 row shown (repeated for each row on the site)') +
+                (real > 0 ? ' · ' + _sdT('{var} real rows after the card', real) : '');
+            (plain.querySelector('.sd-loop-band-inner') || plain).title = words.textContent;
+            return;
+        }
         bad.forEach(function (id) {
             inner.querySelectorAll('.sd-wrap[data-sd-id="' + id + '"]').forEach(function (el) {
                 if (el.classList.contains('sd-binding-off')) return;
@@ -21268,6 +21487,11 @@ const StyleDesigner = (function () {
         // A list's sample row (_sdListGhostEls()).
         if (_sdListSample && fieldName && Object.prototype.hasOwnProperty.call(_sdListSample, fieldName)) {
             return _sdListSample[fieldName];
+        }
+        // A designed Data row's value: the first row read, else a sample.
+        if (fieldName && String(fieldName).indexOf('__data_') === 0 && !_sdCommentSample) {
+            var _dv = _sdDataViewCardValue(fieldName, node);
+            if (_dv !== null) return _dv;
         }
         // A row position value of the card (the sample rows carry their own).
         if (fieldName && _SD_LOOP_POSITION_TOKENS[fieldName] && !_sdCommentSample) {

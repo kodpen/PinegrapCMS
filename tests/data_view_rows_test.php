@@ -609,3 +609,79 @@ function test_data_view_rows_binding_list_wired()
 	pg_assert_contains("regionType === 'data_view'", $src, 'Bind Data has a branch for the Data widget');
 	pg_assert_contains("if (cfg && cfg.regionType === 'data_view')         return 'data_view';", $src, 'a part of a Data widget is known as one, not as a form list');
 }
+
+// The canvas's sample shaping: samples by column type (a status its first
+// choice) until the answer, then the first row on the card and the next ones
+// in the copies, no more than were read; none read keeps the card's samples.
+function test_data_view_rows_canvas_sample_shaping()
+{
+	$out = data_view_rows_test_node(array('_sdDataViewSampleText', '_sdDataViewSampleRow', '_sdDataViewLoopRows'), '
+		var cols = [{ id: "11", type: "text" }, { id: "12", type: "number" }, { id: "13", type: "money" },
+			{ id: "14", type: "checkbox" }, { id: "15", type: "status", choices: [["open", "Open"], ["done", "Done"]] }, { id: "16", type: "formula" }];
+		var read = [{ __data_col_11: "North" }, { __data_col_11: "South" }, { __data_col_11: "East" }];
+		out = {
+			sample: _sdDataViewSampleRow(cols),
+			before: _sdDataViewLoopRows(cols, null, 2),
+			read: _sdDataViewLoopRows(cols, read, 5),
+			cut: _sdDataViewLoopRows(cols, read, 1),
+			none: _sdDataViewLoopRows(cols, [], 2),
+			nocount: _sdDataViewLoopRows(cols, read, 0)
+		};
+	');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('__data_col_11' => 'Sample text', '__data_col_12' => '1,250', '__data_col_13' => '1,250.00', '__data_col_14' => "\u{2713}", '__data_col_15' => 'Open', '__data_col_16' => '1,250'), $out['sample'], 'a sample per column type, a status its first choice');
+	pg_assert_same($out['sample'], $out['before']['card'], 'before the answer the card holds samples');
+	pg_assert_same(2, count($out['before']['copies']), 'and as many sample copies as asked');
+	pg_assert_same('Sample text', $out['before']['copies'][1]['__data_col_11'], 'a sample copy holds the samples');
+	pg_assert_same(0, $out['before']['real'], 'no real row before the answer');
+	pg_assert_same('North', $out['read']['card']['__data_col_11'], 'the card holds the first row read');
+	pg_assert_same(array('South', 'East'), array_column($out['read']['copies'], '__data_col_11'), 'the copies the next rows, no more than were read');
+	pg_assert_same(2, $out['read']['real'], 'two real rows after the card');
+	pg_assert_same(array('South'), array_column($out['cut']['copies'], '__data_col_11'), 'no more copies than the grid line and the limit allow');
+	pg_assert_same($out['sample'], $out['none']['card'], 'no visible row: the card keeps its samples');
+	pg_assert_same(array(), $out['none']['copies'], 'and no copy follows');
+	pg_assert_same(array(), $out['nocount']['copies'], 'a copy count of none draws the card alone');
+}
+
+// The canvas reads its rows through a probe layout drawn by the site's own
+// renderer: one span per open column in a main loop, the title and "more
+// rows" once; the values come back escaped once, in the view's order.
+function test_data_view_rows_canvas_probe_is_filled_as_the_site()
+{
+	$tree = data_view_rows_test_node(array('_sdDataViewProbeTree'), 'out = _sdDataViewProbeTree(["11", "12", "16"]);');
+
+	if ($tree === null) {
+		return;
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_data_view.php');
+	$html = pg_data_view_widget_rows_view($tree, array('table' => 7, 'show' => 'rows', 'limit' => 2, 'format' => 'en'), 0, false, data_view_rows_test_reader(), data_view_rows_test_table(), array(), 41);
+
+	pg_assert_same(1, substr_count($html, 'pg-dv-probe-ok'), 'the static part is drawn once');
+	pg_assert_same(2, substr_count($html, 'pg-dv-probe-row'), 'one probe row per visible row, after the limit');
+	pg_assert_same(6, substr_count($html, 'pg-dv-probe-cell'), 'one span per open column in each row');
+	pg_assert_true(preg_match('/pg-dv-probe-title[^>]*>Regions</', $html) === 1, 'the title is the table\'s name');
+	pg_assert_true(preg_match('/pg-dv-probe-more[^>]*>1 more rows</', $html) === 1, 'the more rows line is filled');
+	pg_assert_true(strpos($html, 'South &lt;b&gt;&amp;&lt;/b&gt;') !== false, 'a value is escaped once');
+	pg_assert_false(strpos($html, 'hidden-north') !== false, 'a closed column never comes back');
+	pg_assert_false(strpos($html, '^^') !== false, 'no token is left');
+
+	$refused = pg_data_view_widget_rows_view($tree, array('table' => 7, 'show' => 'rows', 'format' => 'en'), 0, false, data_view_rows_test_reader(), data_view_rows_test_table(array('site_view' => '0')), array(), 41);
+	pg_assert_false(strpos($refused, 'pg-dv-probe') !== false, 'a refused read draws no probe: the canvas shows what comes instead');
+}
+
+// The canvas wiring: data_view among the ghost kinds, drawn by its own path.
+function test_data_view_rows_canvas_wiring()
+{
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	pg_assert_true(strpos($js, 'catalog_listing: 1, data_view: 1 };') !== false, 'data_view is a ghost kind');
+	pg_assert_true(strpos($js, "if (!_SD_GHOST_TYPES[type] || type === 'data_view') return;") !== false, 'its rows never come from widget_ghosts');
+	pg_assert_true(strpos($js, "if (cfg.regionType === 'data_view') return _sdDataViewCopyRows(node, cfg);") !== false, 'the copies after the card are its rows');
+	pg_assert_true(strpos($js, 'var _dv = _sdDataViewCardValue(fieldName, node);') !== false, 'the card reads its first row');
+	pg_assert_true(strpos($js, '_sdDataViewRowsAppend(doc, inner, sid, cached.tree, cfg); return;') !== false, 'designed rows are asked for on the canvas');
+	pg_assert_true(strpos($js, "_sdLoopCopyCount(_sdLoopAreaRowCards(node), parseInt(cfg.limit, 10) || 0)") !== false, 'the copies follow one grid line and the row limit');
+}

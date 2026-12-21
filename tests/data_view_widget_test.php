@@ -147,7 +147,7 @@ function test_data_view_widget_canvas_asks_again()
 {
 	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	pg_assert_contains('canvas: true,', $js, 'the canvas asks as the person designing');
-	pg_assert_contains("window.addEventListener('focus', function () {\n        if (Object.keys(_sdDataViewCache).length) _sdDataViewStale();", $js, 'asked again when the window gets the focus back');
+	pg_assert_contains("window.addEventListener('focus', function () {\n        if (Object.keys(_sdDataViewCache).length || Object.keys(_sdDataViewRowCache).length) _sdDataViewStale();", $js, 'asked again when the window gets the focus back, the designed rows too');
 	pg_assert_contains("if (st.tables) _sdDataViewStale();", $js, 'and with the panel\'s table list');
 	pg_assert_contains('!!s.visitor ||', $js, 'a Data view\'s visitor offer loads the bar');
 
