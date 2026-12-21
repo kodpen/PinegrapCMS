@@ -248,7 +248,7 @@ function pg_design_ai_attach_resolve($user, $input)
         $list = pg_picker_list_answer(pg_picker_request(array('kind' => 'file', 'request' => 'list', 'folder' => $entry['id'], 'per_page' => PG_DESIGN_AI_ATTACH_FOLDER_FILES)), $user);
         $items = pg_design_ai_attach_allowed_items((array) $list['items'], $user);
         $count = !empty($list['more'])
-            ? (int) db_value("SELECT COUNT(*) FROM files WHERE folder = '" . (int) $entry['id'] . "' AND attachment = 0 AND name != ''")
+            ? (int) db_value("SELECT COUNT(*) FROM files WHERE " . pg_picker_where_for($kinds['file'], $user, $entry['id']))
             : count($items);
 
         $out['attachments'][] = array(

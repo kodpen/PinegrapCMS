@@ -168,3 +168,14 @@ function test_designer_ai_attach_take_keeps_the_limit_and_says_so()
 	pg_assert_same(array('take' => array(array('kind' => 'file', 'id' => 3), array('kind' => 'folder', 'id' => 3)), 'over' => false), $res[2], 'each once, a file and a folder apart, no id none');
 	pg_assert_same(array('take' => array(), 'over' => false), $res[3], 'nothing picked, nothing told');
 }
+
+// A folder's count past its first page counts what the picker lists, not
+// every row of the folder: design files and a canvas file's language
+// pictures stay out, as they do from the list.
+function test_designer_ai_attach_folder_count_follows_the_picker()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_attach.php');
+
+	pg_assert_true(strpos($source, '"SELECT COUNT(*) FROM files WHERE " . pg_picker_where_for($kinds[\'file\'], $user, $entry[\'id\'])') !== false, 'the count uses the picker\'s condition for the folder');
+	pg_assert_true(strpos($source, "AND attachment = 0 AND name != ''") === false, 'no condition of its own');
+}
