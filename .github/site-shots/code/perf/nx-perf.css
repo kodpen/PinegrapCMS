@@ -1,0 +1,13 @@
+/* Keep the pages light. pinegrap-site.js (block nx:perf) marks every section
+   that is out of sight with .nx-off, and nothing in it animates until it comes
+   back. .nx-real-win follows the scroll by itself, so it is left alone. */
+.nx-off :not(.nx-real-win), .nx-off ::before, .nx-off ::after, .nx-off, .nx-off::before, .nx-off::after { animation-play-state: paused !important; }
+/* The gauge draws its squares on a canvas; the SVG ones under it are hidden but were still animated, 335 of them. */
+.pg-health-dial.is-flowing .pg-health-cells > rect { animation: none; }
+/* Blurring what is behind a card that is nearly opaque costs a pass per card and shows nothing. */
+body .pg-card, body .pg-compare, body .nx-card, body .nx-mp-push li, body .nx-lng-tag { -webkit-backdrop-filter: none; backdrop-filter: none; }
+body .pg-card { background: color-mix(in oklch, var(--bs-bg-body) 80%, transparent); }
+body .pg-subnav { -webkit-backdrop-filter: none; backdrop-filter: none; background: color-mix(in oklch, var(--bs-bg-body) 96%, transparent); }
+/* The closing call repainted a full-width gradient on every frame for a drift nobody sees. */
+body .ph-cta { animation: none; background-position: 50% 50%; }
+@keyframes nx-lang { 0% { opacity: 0; transform: translateY(.4em); } 3%, 22% { opacity: 1; transform: none; } 25%, 100% { opacity: 0; transform: translateY(-.3em); } }
