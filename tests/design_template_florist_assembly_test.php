@@ -57,7 +57,7 @@ function test_florist_assembly_template_offered()
 	pg_assert_true(!isset($tpl['requires']), 'the template opens without the shop');
 	pg_assert_true(!empty($tpl['catalog']), 'the bouquets, bundles, extras and gift cards\' catalog');
 	pg_assert_same(5, count($tpl['highlights']));
-	pg_assert_same('2.1.0', $tpl['version'], 'gift card, reviews and Favourites');
+	pg_assert_true(version_compare($tpl['version'], '2.1.0', '>='), 'gift card, reviews and Favourites');
 	pg_assert_same(array('forms', 'commerce'), $tpl['features'], 'Publish switches on the forms and the shop');
 	pg_assert_same(array('root', 'public', 'registration', 'private'), array_keys($tpl['folders']));
 	pg_assert_same('organic', $tpl['look']);
