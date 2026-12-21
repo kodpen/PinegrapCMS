@@ -1393,8 +1393,8 @@
 - site-photos.md: Pictures, buttons and free photos of a "Describe it" run (SC6a, #17166): what a drawn box asks, the carousel intro, alternating tones, Openverse photos kept in the "Photos" folder
 - site-plan-capabilities.md: Capabilities of a "Describe it" plan (SC5): the list from the templates, how a brief asks for one, their kit parts, the "What your brief asks for" rows, what cannot be made
 - site-plan-kit.md: The site kit a "Describe it" plan adds by rule (SC2): its parts, the "Pages the site needs to work" rows, who may open each, addresses unique with the site
-- site-plan-legal-run.md: What a "Describe it" run does with the plan's legal answers (SC4): legal pages made with the kit, the documents switched on at Publish, "Later" rows on the last line, what is still left
-- site-plan-legal.md: The legal check of a "Describe it" plan (SC4): the "Legal pages" rows, how each is found, the three answers, the legal page builder, what the run does with the answers, what is left
+- site-plan-legal-run.md: What a "Describe it" run does with the legal answers: pages made with the kit, documents switched on, KVKK page and Terms Page set after the save, "Later" rows on the last line and the set-up card
+- site-plan-legal.md: The legal check of a "Describe it" plan (SC4): the "Legal pages" rows, how each is found, the three answers, the legal page builder, what the run does with the answers
 - site-plan-request.md: The plan of pages of the "Describe it" start (SB3): the designer/site_plan action, what it sends, the answer's pages and theme and their checks, the drafts it reports, the limits
 - site-plan-screen.md: The plan screen of "Describe it" (SB4): the page rows, the theme's five answers, the drafts line that stops "Make my site", what "Make my site" keeps and opens
 - site-plan-site-names.md: The plan of pages of "Describe it" never gives an address the site already uses: pg_site_plan_site_taken() and its -2, -3 endings (#17154)

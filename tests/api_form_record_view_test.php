@@ -225,9 +225,9 @@ function test_api_form_record_view_preview_url()
 	$panel = 'https://www.example.com/pinegrap/';
 
 	pg_assert_same(array('url' => 'https://www.example.com/post/hello', 'kind' => 'page'), api_form_submission_preview('https://www.example.com/post/hello', true, 5, $panel), 'live with a record page');
-	pg_assert_same(array('url' => 'https://www.example.com/pinegrap/view_submitted_form.php?id=5', 'kind' => 'panel'), api_form_submission_preview('https://www.example.com/post/hello', false, 5, $panel), 'a draft or a future-dated record');
-	pg_assert_same(array('url' => 'https://www.example.com/pinegrap/view_submitted_form.php?id=7', 'kind' => 'panel'), api_form_submission_preview(null, true, 7, $panel), 'no public record page');
-	pg_assert_same(array('url' => 'https://www.example.com/pinegrap/view_submitted_form.php?id=7', 'kind' => 'panel'), api_form_submission_preview(null, false, 7, $panel), 'neither');
+	pg_assert_same(array('url' => 'https://www.example.com/pinegrap/edit_submitted_form.php?id=5', 'kind' => 'panel'), api_form_submission_preview('https://www.example.com/post/hello', false, 5, $panel), 'a draft or a future-dated record');
+	pg_assert_same(array('url' => 'https://www.example.com/pinegrap/edit_submitted_form.php?id=7', 'kind' => 'panel'), api_form_submission_preview(null, true, 7, $panel), 'no public record page');
+	pg_assert_same(array('url' => 'https://www.example.com/pinegrap/edit_submitted_form.php?id=7', 'kind' => 'panel'), api_form_submission_preview(null, false, 7, $panel), 'neither');
 
 	$row = array(
 		'id' => 5, 'page_id' => 3, 'reference_code' => 'R', 'complete' => 1, 'contact_id' => 0,
@@ -241,7 +241,7 @@ function test_api_form_record_view_preview_url()
 	$row['record_visible'] = false;
 	$draft = api_form_submission_present($row, array());
 	pg_assert_same('panel', $draft['preview_kind'], 'not live: panel');
-	pg_assert_contains('view_submitted_form.php?id=5', $draft['preview_url'], 'the panel record screen');
+	pg_assert_contains('edit_submitted_form.php?id=5', $draft['preview_url'], 'the panel record screen');
 	pg_assert_contains("URL_SCHEME : 'https://') . (defined('HOSTNAME_SETTING')", api_forms_record_view_test_source('api_form_submission_preview'), 'the panel address is absolute');
 
 	$schema = api_form_submission_schema();

@@ -15,3 +15,6 @@ module: launch_journey
 ## Where does "Describe it" lead, and how does the purpose arrive?
 - `view_system_styles.php?start=describe`: the New design window opens on "Describe it" (`designer/new-design-window.md`).
 - The URL carries no purpose: the pane reads the same stored `launch_journey` row (`purpose`, else `suggested`) the card shows, so the brief's kind is the purpose chosen on the card (`pg_designer_describe_pane()`).
+
+## What does a run leave on the card?
+- The legal step's last reason, `legal_later`: the legal pages the run's plan left for later and the site still lacks, named on its line ("Legal pages left for later: …"); a page made since drops out (`designer/site-plan-legal-run.md`).

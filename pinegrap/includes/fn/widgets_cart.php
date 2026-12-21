@@ -3059,17 +3059,7 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
         // is acceptable" — we mirror that into the per-page row.
         $_eo_offline_default = (defined('ECOMMERCE_OFFLINE_PAYMENT') && ECOMMERCE_OFFLINE_PAYMENT == true) ? 1 : 0;
 
-        $_eo_has_row = (int)db_value("SELECT COUNT(*) FROM express_order_pages WHERE page_id = '" . (int)$_eo_page_id . "'");
-        if ($_eo_has_row === 0) {
-            // shopping_cart_label / special_offer_code_label default to
-            // sensible Turkish strings; designers can edit via cfg later.
-            $_eo_cart_lbl = isset($cfg['cart_section_label']) && (string)$cfg['cart_section_label'] !== ''
-                                ? (string)$cfg['cart_section_label'] : (string)lang('cart');
-            $_eo_offer_lbl = isset($cfg['special_offer_code_label']) && (string)$cfg['special_offer_code_label'] !== ''
-                                ? (string)$cfg['special_offer_code_label'] : (string)lang('Special Offer Code');
-            db("INSERT INTO express_order_pages (page_id, shopping_cart_label, special_offer_code_label, shipping_form, form, offline_payment_always_allowed)
-                 VALUES ('" . (int)$_eo_page_id . "', '" . e($_eo_cart_lbl) . "', '" . e($_eo_offer_lbl) . "', 0, 0, '" . (int)$_eo_offline_default . "')");
-        } else {
+        if (!pg_express_order_page_row_add($_eo_page_id, $cfg, $_eo_offline_default)) {
             // Defensive sync for EXISTING rows: when the global toggle is on
             // and the per-page flag is still 0, surface the operator's intent
             // by enabling it. We never DISABLE — if the operator explicitly
@@ -4075,6 +4065,8 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
             . $widget_js
             . _eo_state_list_scripts($form_id)
             . '</div>';
+        // Whether the tree drew the terms box, for submit_order.php.
+        pg_checkout_terms_note($_eo_page_id, $form_html);
         return _pg_widget_layout_css_once() . $form_html;
     }
 
@@ -4133,6 +4125,7 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
         . $widget_js
         . '</div>';
 
+    pg_checkout_terms_note($_eo_page_id, $form_html);
     return _pg_widget_layout_css_once() . $form_html;
 }
 

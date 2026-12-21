@@ -1551,15 +1551,36 @@ function pg_legal_documents_inject($html, array $values = array())
 }
 
 /**
- * Whether a rendered checkout page carries the terms and conditions checkbox
- * (a field named exactly "terms"). Pure.
+ * Whether a rendered checkout page carries the terms and conditions checkbox:
+ * a field named exactly "terms" (the classic pages, the order preview
+ * widget) or "agree_terms" (the designer's express order widget). Pure.
  *
  * @param string $html
  * @return bool
  */
 function pg_checkout_terms_drawn($html)
 {
-    return (bool) preg_match('/<input\b[^>]*\sname\s*=\s*(["\']?)terms\1(?=[\s\/>])/i', (string) $html);
+    return (bool) preg_match('/<input\b[^>]*\sname\s*=\s*(["\']?)(?:agree_)?terms\1(?=[\s\/>])/i', (string) $html);
+}
+
+/**
+ * Whether a posted order agreed to the terms: either box ticked, the
+ * classic "terms" or the designer express order's "agree_terms", so an
+ * order is not refused for the box its page does not draw. Pure.
+ *
+ * @param mixed $terms       the posted "terms"
+ * @param mixed $agree_terms the posted "agree_terms"
+ * @return bool
+ */
+function pg_checkout_terms_agreed($terms, $agree_terms)
+{
+    foreach (array($terms, $agree_terms) as $value) {
+        if (is_scalar($value) && trim((string) $value) !== '') {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 /**

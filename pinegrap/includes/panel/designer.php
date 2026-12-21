@@ -1247,6 +1247,26 @@ function pg_panel_designer($request, $action)
             respond(array('status' => 'success') + pg_design_template_suggestions($tt_tpl) + array('pairs' => pg_design_template_pairs($tt_tpl)));
             break;
 
+        // The legal settings a "Describe it" run's plan points at a page,
+        // posted by the editor after the save that gave its pages their ids:
+        // the KVKK notice page, the checkout's Terms Page, and the rows left
+        // for later, kept for the set-up card (pg_site_legal_settings_setup()).
+        case 'site_legal_setup':
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/design_template_publish.php');
+            if (!pg_design_template_publish_may($user)) {
+                respond(array('status' => 'error', 'message' => lang('Access denied')));
+            }
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_legal.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/launch_journey.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/launch_journey_site.php');
+            $sl_later = array_values(array_intersect(array_keys(pg_site_legal_items()),
+                (isset($request['later']) && is_array($request['later'])) ? array_filter($request['later'], 'is_string') : array()));
+            respond(array(
+                'status' => 'success',
+                'items'  => pg_site_legal_settings_setup(pg_site_legal_set_clean(isset($request['set']) ? $request['set'] : array()), $sl_later),
+            ));
+            break;
+
         // The Publish sheet of a design opened from a template and never
         // saved: what Publish sets up on the site (the features the
         // template needs that are off, its sample bookings), listed
