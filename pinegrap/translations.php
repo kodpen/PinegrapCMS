@@ -358,7 +358,9 @@ if ($language !== '') {
              LEFT JOIN translations t ON t.string_id = s.id AND t.language = '" . e($language) . "'
              WHERE " . implode(' AND ', $where);
 
-    $total_rows = (int) db_value("SELECT COUNT(DISTINCT s.id) $from");
+    // The scope's figures count the list of a state filter already.
+    $known_total = pg_tr_screen_known_total($filter, $search, $scope_stats);
+    $total_rows = ($known_total !== null) ? $known_total : (int) db_value("SELECT COUNT(DISTINCT s.id) $from");
     $total_pages = max(1, (int) ceil($total_rows / $per_page));
     $page_number = min($page_number, $total_pages);
 
@@ -410,9 +412,9 @@ if ($rows && ($group !== '')) {
     }
 }
 
-// The counts of the two tiles the language's figures do not hold: the
-// suspicious texts of the scope, and the ones that keep its pages out of
-// search (only while that tile is shown).
+// The counts of the two tiles beside the states: the suspicious texts of
+// the scope, and the ones that keep its pages out of search (only while
+// that tile is shown).
 $suspicious_count = 0;
 $blocking_count = 0;
 
@@ -423,10 +425,8 @@ if ($language !== '') {
         $tile_where[] = '(' . $owner_where . ')';
     }
 
-    $suspicious_count = (int) db_value("SELECT COUNT(DISTINCT t.string_id)
-                                        FROM translation_uses u
-                                        INNER JOIN translations t ON t.string_id = u.string_id AND t.language = '" . e($language) . "'
-                                        WHERE t.suspicious = 1 AND " . implode(' AND ', $tile_where));
+    // Counted with the scope's figures (pg_tr_language_stats()).
+    $suspicious_count = (int) $scope_stats['suspicious'];
 
     if ($index_watch || ($filter === 'blocking')) {
         $blocking_count = (($filter === 'blocking') && ($search === '')) ? $total_rows : (int) db_value("SELECT COUNT(DISTINCT s.id)
@@ -535,10 +535,15 @@ $token = (string) ($_SESSION['software']['token'] ?? '');
 // Language switcher: the primary control of the toolbar.
 $output_language_menu = '';
 
-// Each language with the share of the site's texts it has a translation for.
+// Each language with the share of the site's texts it has a translation for:
+// the texts are the same for every language, so the total is the selected
+// one's and the other languages' translated counts come in one read.
+$menu_translated = ($language !== '') ? pg_tr_languages_translated(array_diff(array_map('strval', array_keys($targets)), array($language))) : array();
+$menu_total = ($language !== '') ? (int) $site_stats['total'] : 0;
+
 foreach ($targets as $code => $row) {
-    $code_stats = ($code === $language) ? $site_stats : pg_tr_language_stats($code);
-    $code_share = pg_tr_screen_share($code_stats['translated'], $code_stats['total']);
+    $code_translated = ((string) $code === $language) ? (int) $site_stats['translated'] : (isset($menu_translated[(string) $code]) ? $menu_translated[(string) $code] : 0);
+    $code_share = pg_tr_screen_share($code_translated, $menu_total);
 
     $output_language_menu .= '<li><a class="menu-item d-flex align-items-center gap-3' . (($code === $language) ? ' active" aria-current="page' : '') . '" href="' . h($url(array('language' => $code, 'page_id' => 0, 'group' => '', 'p' => 0))) . '">'
         . '<span class="flex-grow-1"' . $text_lang($code) . '>' . h(pg_tr_language_label($code)) . '</span>'
@@ -644,14 +649,17 @@ if (!$pages) {
 $output_groups = '';
 
 if ($language !== '') {
+    $group_wheres = array();
+
     foreach ($owner_groups as $group_key => $group_spec) {
-        $group_where = pg_tr_owner_where(pg_tr_scope_owners('group:' . $group_key));
-        $group_stat = db_item("SELECT COUNT(DISTINCT u.string_id) AS total, COUNT(DISTINCT t.string_id) AS translated
-                               FROM translation_uses u
-                               LEFT JOIN translations t ON t.string_id = u.string_id AND t.language = '" . e($language) . "'
-                               WHERE u.string_id > 0 AND ($group_where)");
-        $group_total = is_array($group_stat) ? (int) $group_stat['total'] : 0;
-        $group_done = is_array($group_stat) ? (int) $group_stat['translated'] : 0;
+        $group_wheres[$group_key] = pg_tr_owner_where(pg_tr_scope_owners('group:' . $group_key));
+    }
+
+    $group_stats = pg_tr_group_stats($language, $group_wheres);
+
+    foreach ($owner_groups as $group_key => $group_spec) {
+        $group_total = isset($group_stats[$group_key]) ? (int) $group_stats[$group_key]['total'] : 0;
+        $group_done = isset($group_stats[$group_key]) ? (int) $group_stats[$group_key]['translated'] : 0;
 
         $output_groups .= $rail_row($url(array('group' => $group_key, 'page_id' => 0, 'p' => 0)), $group_key === $group, (string) $group_spec['icon'], h($group_spec['label']),
             ($group_total > 0) ? (($group_key === $group) ? '<span class="pg-tr-scope-done">' . number_format($group_done) . '</span>' : number_format($group_done)) . '/' . number_format($group_total) : h(in_array($group_key, array('ui', 'pictures'), true) ? lang('None yet') : lang('Not scanned')), pg_tr_screen_share($group_done, $group_total));
@@ -884,14 +892,15 @@ $scope = ($page_id > 0) ? 'page:' . $page_id : (($group !== '') ? 'group:' . $gr
 // The machine translations of the scope one click marks reviewed, and the
 // ones flagged suspicious it marks only when asked to. With only flagged
 // ones left the button still shows: its dialog offers them.
-$review_all_count = ($language !== '') ? pg_tr_review_all_count($language, $scope) : 0;
-$review_all_flagged = ($language !== '') ? max(0, pg_tr_review_all_count($language, $scope, true) - $review_all_count) : 0;
-$review_all_shown = ($review_all_count > 0) ? $review_all_count : $review_all_flagged;
-
 // What "Clear translations" deletes here: the machine translations, and with
-// the reviewed ones the whole count. The dialog names the number.
-$clear_machine_count = ($language !== '') ? pg_tr_clear_count($language, $scope, false) : 0;
-$clear_all_count = ($language !== '') ? pg_tr_clear_count($language, $scope, true) : 0;
+// the reviewed ones the whole count. The dialog names the number. The four
+// figures come from one read (pg_tr_scope_translation_counts()).
+$bulk_counts = ($language !== '') ? pg_tr_scope_translation_counts($language, $scope) : array('machine_plain' => 0, 'machine' => 0, 'all' => 0);
+$review_all_count = $bulk_counts['machine_plain'];
+$review_all_flagged = max(0, $bulk_counts['machine'] - $review_all_count);
+$review_all_shown = ($review_all_count > 0) ? $review_all_count : $review_all_flagged;
+$clear_machine_count = $bulk_counts['machine'];
+$clear_all_count = $bulk_counts['all'];
 $export_base = 'translations_action.php?action=export&language=' . rawurlencode($language) . '&scope=' . rawurlencode($scope) . '&token=' . rawurlencode($token);
 
 // What each engine does, in the dialog under its select; a browser

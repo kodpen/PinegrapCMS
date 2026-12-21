@@ -1537,7 +1537,8 @@ function pg_tr_page_stats($language)
  * @param string $language
  * @param string $owner_where condition on translation_uses u, from
  *                            pg_tr_owner_where(); empty for the whole site
- * @return array total, translated, reviewed, machine, pending
+ * @return array total, translated, reviewed, machine, pending, suspicious (the
+ *               translations flagged suspicious, the screen's tile)
  */
 function pg_tr_language_stats($language, $owner_where = '')
 {
@@ -1547,7 +1548,8 @@ function pg_tr_language_stats($language, $owner_where = '')
 
     $row = db_item("SELECT COUNT(DISTINCT u.string_id) AS total,
                            COUNT(DISTINCT t.string_id) AS translated,
-                           COUNT(DISTINCT CASE WHEN t.status = 'reviewed' THEN t.string_id END) AS reviewed
+                           COUNT(DISTINCT CASE WHEN t.status = 'reviewed' THEN t.string_id END) AS reviewed,
+                           COUNT(DISTINCT CASE WHEN t.suspicious = 1 THEN t.string_id END) AS suspicious
                     FROM translation_uses u
                     LEFT JOIN translations t ON t.string_id = u.string_id AND t.language = '" . e($language) . "'
                     WHERE u.string_id > 0 AND (" . $owner_where . ")");
@@ -1562,7 +1564,168 @@ function pg_tr_language_stats($language, $owner_where = '')
         'reviewed'   => $reviewed,
         'machine'    => $translated - $reviewed,
         'pending'    => max(0, $total - $translated),
+        'suspicious' => is_array($row) ? (int) $row['suspicious'] : 0,
     );
+}
+
+/**
+ * How many of the site's texts each language has a translation for, read in
+ * one pass: the Translations screen's language menu shows every target
+ * language's share, and a count for each language walked every use again
+ * once per language.
+ *
+ * @param array $codes the languages
+ * @return array code => translated (0 for a language with none)
+ */
+function pg_tr_languages_translated($codes)
+{
+    $counts = array_fill_keys(array_map('strval', (array) $codes), 0);
+    $sql = pg_tr_languages_translated_sql(array_keys($counts), pg_tr_owner_where(array()));
+
+    if ($sql === '') {
+        return $counts;
+    }
+
+    foreach ((array) db_items($sql) as $row) {
+        if (isset($counts[(string) $row['language']])) {
+            $counts[(string) $row['language']] = (int) $row['translated'];
+        }
+    }
+
+    return $counts;
+}
+
+/**
+ * pg_tr_languages_translated()'s query. A text has one translation a
+ * language (uniq_string_language), so COUNT(*) of the translations whose
+ * text is used in the scope equals pg_tr_language_stats()'s translated.
+ * Pure.
+ *
+ * @param array  $codes       the languages
+ * @param string $owner_where condition on translation_uses u (pg_tr_owner_where())
+ * @return string SQL, '' with no language
+ */
+function pg_tr_languages_translated_sql($codes, $owner_where)
+{
+    $codes = array_values(array_unique(array_filter(array_map('strval', (array) $codes), 'strlen')));
+
+    if (!$codes) {
+        return '';
+    }
+
+    return "SELECT t.language, COUNT(*) AS translated
+            FROM translations t
+            WHERE t.language IN ('" . implode("', '", array_map('e', $codes)) . "')
+              AND EXISTS (SELECT 1 FROM translation_uses u WHERE u.string_id = t.string_id AND u.string_id > 0"
+            . (($owner_where !== '') ? " AND (" . $owner_where . ")" : '') . ")
+            GROUP BY t.language";
+}
+
+/**
+ * The counts of a scope's bulk dialogs in one read: the machine translations
+ * "Approve" marks (not flagged), the machine ones in all (flagged too: also
+ * what "Clear translations" deletes without the reviewed ones), and every
+ * translation of the scope (what it deletes with them). The same as
+ * pg_tr_review_all_count() and pg_tr_clear_count(), which ran four times.
+ *
+ * @param string $language
+ * @param string $scope 'all', 'page:12', 'group:catalog'
+ * @return array('machine_plain' => int, 'machine' => int, 'all' => int)
+ */
+function pg_tr_scope_translation_counts($language, $scope = 'all')
+{
+    $row = db_item(pg_tr_scope_translation_counts_sql($language, pg_tr_owner_where(pg_tr_scope_owners($scope))));
+
+    return array(
+        'machine_plain' => is_array($row) ? (int) $row['machine_plain'] : 0,
+        'machine'       => is_array($row) ? (int) $row['machine'] : 0,
+        'all'           => is_array($row) ? (int) $row['total'] : 0,
+    );
+}
+
+/**
+ * pg_tr_scope_translation_counts()'s query, on the rows
+ * pg_tr_clear_where($language, $scope, true) selects. Pure.
+ *
+ * @param string $language
+ * @param string $owner_where condition on translation_uses u
+ * @return string SQL
+ */
+function pg_tr_scope_translation_counts_sql($language, $owner_where)
+{
+    return "SELECT COUNT(*) AS total,
+                   COALESCE(SUM(t.status = 'machine'), 0) AS machine,
+                   COALESCE(SUM(t.status = 'machine' AND t.suspicious = 0), 0) AS machine_plain
+            FROM translations t
+            WHERE t.language = '" . e($language) . "'
+              AND EXISTS (SELECT 1 FROM translation_uses u WHERE u.string_id = t.string_id"
+            . (($owner_where !== '') ? " AND (" . $owner_where . ")" : '') . ')';
+}
+
+/**
+ * The rail's figures of the groups below the pages (the catalog, the forms,
+ * the pictures, the cookie window) in one read, where each group read every
+ * use again. A group's owner types are its own, so each use falls in one
+ * group.
+ *
+ * @param string $language
+ * @param array  $group_wheres group key => condition on translation_uses u
+ * @return array group key => array('total' => int, 'translated' => int)
+ */
+function pg_tr_group_stats($language, $group_wheres)
+{
+    $stats = array();
+
+    foreach ((array) $group_wheres as $key => $where) {
+        $stats[$key] = array('total' => 0, 'translated' => 0);
+    }
+
+    $sql = pg_tr_group_stats_sql($language, $group_wheres);
+
+    if ($sql === '') {
+        return $stats;
+    }
+
+    foreach ((array) db_items($sql) as $row) {
+        if (isset($stats[(string) $row['group_key']])) {
+            $stats[(string) $row['group_key']] = array('total' => (int) $row['total'], 'translated' => (int) $row['translated']);
+        }
+    }
+
+    return $stats;
+}
+
+/**
+ * pg_tr_group_stats()'s query. Pure.
+ *
+ * @param string $language
+ * @param array  $group_wheres group key => condition on translation_uses u
+ * @return string SQL, '' with no group
+ */
+function pg_tr_group_stats_sql($language, $group_wheres)
+{
+    $cases = array();
+    $any = array();
+
+    foreach ((array) $group_wheres as $key => $where) {
+        if (((string) $where === '') || !preg_match('/^[a-z_]+$/', (string) $key)) {
+            continue;
+        }
+
+        $cases[] = "WHEN (" . $where . ") THEN '" . $key . "'";
+        $any[] = '(' . $where . ')';
+    }
+
+    if (!$cases) {
+        return '';
+    }
+
+    return "SELECT g.group_key, COUNT(DISTINCT g.string_id) AS total, COUNT(DISTINCT t.string_id) AS translated
+            FROM (SELECT u.string_id, CASE " . implode(' ', $cases) . " END AS group_key
+                  FROM translation_uses u
+                  WHERE u.string_id > 0 AND (" . implode(' OR ', $any) . ")) g
+            LEFT JOIN translations t ON t.string_id = g.string_id AND t.language = '" . e($language) . "'
+            GROUP BY g.group_key";
 }
 
 /* ---------------------------------------------------------------------------
