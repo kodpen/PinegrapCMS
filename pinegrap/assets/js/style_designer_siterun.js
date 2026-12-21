@@ -312,6 +312,63 @@ StyleDesigner.definePart('siterun', function (K) {
         });
     }
 
+    // The first node of `top` (itself included) for which `hit(node)` is
+    // true, with its parent and place: { node, parent, at } or null.
+    function findIn(top, hit, parent, at) {
+        if (!top || typeof top !== 'object') return null;
+        if (hit(top)) return { node: top, parent: parent || null, at: at === undefined ? -1 : at };
+        var kids = Array.isArray(top.children) ? top.children : [];
+        for (var i = 0; i < kids.length; i++) {
+            var f = findIn(kids[i], hit, top, i);
+            if (f) return f;
+        }
+        return null;
+    }
+
+    function refId(node) {
+        return (node && node.type === 'shared_ref' && node.props) ? (parseInt(node.props.sharedId, 10) || 0) : 0;
+    }
+
+    function hasClass(node, cls) {
+        var c = (node && node.props && typeof node.props.cssClass === 'string') ? node.props.cssClass : '';
+        return (' ' + c + ' ').indexOf(' ' + cls + ' ') !== -1;
+    }
+
+    // The kit's header widgets (the sign-in region, the cart link) in the
+    // run's header: `wrap(refs)` placed at the end of the navbar's
+    // collapse, after the menu, else of its container, else of the
+    // header. False when the header already places one of them.
+    function headerPlace(head, refs, wrap) {
+        if (!head || !Array.isArray(refs) || !refs.length) return false;
+        var ids = refs.map(refId);
+        if (findIn(head, function (n) { return ids.indexOf(refId(n)) !== -1 && refId(n) > 0; })) return false;
+        var at = findIn(head, function (n) { return hasClass(n, 'navbar-collapse'); })
+            || findIn(head, function (n) { return hasClass(n, 'container') || hasClass(n, 'container-fluid'); });
+        var box = at ? at.node : head;
+        if (!Array.isArray(box.children)) box.children = [];
+        box.children.push(wrap(refs));
+        return true;
+    }
+
+    // The kit's contact form on the plan page that stands for its contact
+    // page: in place of the page's Form band (`isForm(node)`), else in
+    // `wrap([ref])` before the footer (the reference to `footId`), else at
+    // the end of the page.
+    function formPlace(page, ref, isForm, wrap, footId) {
+        if (!page || !ref) return false;
+        var f = findIn(page, isForm);
+        if (f && f.parent) {
+            f.parent.children.splice(f.at, 1, ref);
+            return true;
+        }
+        if (!Array.isArray(page.children)) page.children = [];
+        var kids = page.children;
+        var at = kids.length;
+        if (footId && kids.length && refId(kids[kids.length - 1]) === parseInt(footId, 10)) at = kids.length - 1;
+        kids.splice(at, 0, wrap([ref]));
+        return true;
+    }
+
     // Stop: what is under way stops as its own Stop does (the drawing
     // drops its answer, the writing keeps the texts written); the pages
     // made stay.
@@ -423,6 +480,6 @@ StyleDesigner.definePart('siterun', function (K) {
         stop: stop,
         place: place,
         running: function () { return !!(run && !run.end); },
-        pure: { words: words, texts: texts, menus: menus, pair: pair, stepOf: stepOf, percent: percent, owners: owners, keepWidgets: keepWidgets, kitDue: kitDue, counted: counted }
+        pure: { words: words, texts: texts, menus: menus, pair: pair, stepOf: stepOf, percent: percent, owners: owners, keepWidgets: keepWidgets, kitDue: kitDue, counted: counted, headerPlace: headerPlace, formPlace: formPlace }
     };
 });
