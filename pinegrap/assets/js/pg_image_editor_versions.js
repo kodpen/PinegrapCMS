@@ -300,6 +300,14 @@
         this.panel.appendChild(body);
     };
 
+    // Delete as the server allows it, except on the version the open
+    // document is drawn on: every save, a copy too, renders from that row,
+    // and the server refuses a base that is gone, so the work on the canvas
+    // could no longer be saved.
+    Editor.prototype.mayDeleteVersion = function (v) {
+        return !!v['delete'] && (v.id !== this.versionBase);
+    };
+
     Editor.prototype.versionRow = function (v, mayRestore) {
         var self = this, name = M.versionText(t('versionN'), v.no);
         var previewing = this.versionPreview && (this.versionPreview.id === v.id);
@@ -328,7 +336,7 @@
             } }));
         }
 
-        if (v['delete']) {
+        if (this.mayDeleteVersion(v)) {
             actions.appendChild(button('pgie-ibtn sm', t('versionDelete') + ': ' + name, 'trash', function () { self.deleteVersion(v); }));
         }
 

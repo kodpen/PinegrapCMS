@@ -14,6 +14,7 @@ module: image_editor
 
 ## What does Delete version do?
 - `delete_version`: never version 1 or the newest. Both need replace rights on the file.
+- The drawer shows no Delete on the version the open document is drawn on (`mayDeleteVersion()`, `versionBase`): every save and copy renders from that row, and `pg_file_versions_before_save()` refuses a base that is gone, so the work could no longer be saved (2026-12-21 hunt).
 
 ## Where is it tested?
 - `tests/image_editor_versions_test.php` (`test_image_editor_versions_restore_animation`): what a restore row writes for an animation, a video, a still, a base row, and the kind.

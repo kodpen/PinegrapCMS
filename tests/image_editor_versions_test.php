@@ -316,3 +316,23 @@ function test_image_editor_versions_restore_canvas_reopens_as_canvas()
 	pg_assert_same(array('/P.jpg'), $r['failed'], 'an open that answers nothing reopens from the restore answer');
 	pg_assert_same('P.jpg', $r['kept'], 'and still hands over the restored file');
 }
+
+// The drawer offers no Delete on the version the open document is drawn on
+// (versionBase): every Save, and Save as a copy, renders from that row, and
+// the server refuses a base that is gone, so the work could no longer be
+// saved. The others keep the server's word.
+function test_image_editor_versions_no_delete_of_the_open_base()
+{
+	$r = image_editor_versions_editor_node(
+		'var e = fake({}); e.versionBase = 12;' . "\n"
+		. 'console.log(JSON.stringify([e.mayDeleteVersion({ id: 12, "delete": true }), e.mayDeleteVersion({ id: 13, "delete": true }), e.mayDeleteVersion({ id: 14, "delete": false }),'
+		. ' (function () { e.versionBase = 0; return e.mayDeleteVersion({ id: 12, "delete": true }); }())]));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_same(array(false, true, false, true), $r, 'not the base the document is drawn on; the rest as the server says');
+}
