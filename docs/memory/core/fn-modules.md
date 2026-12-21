@@ -581,6 +581,7 @@ description: Generated from the module field of the memory files: each includes/
 - `site_legal`: [[site-plan-legal]]
 - `site_log_list`: [[site-log-list-hunt]], [[site-log-paging]]
 - `site_migration`: [[migration-carries-designs]], [[migration-design-files]], [[migration-design-not-set-widgets]], [[migration-design-outside-page-links]], [[migration-design-source-ids]], [[migration-designs-hunt]], [[migration-page-type-properties]]
+- `site_photos`: [[site-photos]]
 - `site_plan`: [[ai-answer-cut]], [[describe-start-hunt]], [[site-plan-kit]], [[site-plan-request]], [[site-plan-screen]], [[site-plan-site-names]], [[site-run-from-assistant]]
 - `site_push`: [[visitor-push]], [[visitor-push-app-mode]], [[visitor-push-hunt]], [[visitor-push-read-limit]], [[visitor-push-renew]], [[visitor-push-rules]], [[visitor-push-sender]], [[visitor-push-wake]], [[visitor-push-watch]]
 - `site_push_block`: [[visitor-push-block]]

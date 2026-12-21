@@ -1389,6 +1389,7 @@
 - site-kit-publish.md: What a run's site kit sets up beyond its tabs (SC3b): sign-in region and cart link in the header, the contact form on the plan's contact page, the switches at Publish
 - site-kit-run.md: How a "Describe it" run adds its plan's site kit (SC3a): designer/site_kit, the kit named by the plan, the draft tabs framed in the run's header and footer, the last line's count
 - site-kit.md: The site kit (pg_site_kit()): the pages every whole site needs, cut out of hello-pinegrap as one template-format builder; parts, trees, starters, links
+- site-photos.md: Pictures, buttons and free photos of a "Describe it" run (SC6a, #17166): what a drawn box asks, the carousel intro, alternating tones, Openverse photos kept in the "Photos" folder
 - site-plan-capabilities.md: Capabilities of a "Describe it" plan (SC5): the list from the templates, how a brief asks for one, their kit parts, the "What your brief asks for" rows, what cannot be made
 - site-plan-kit.md: The site kit a "Describe it" plan adds by rule (SC2): its parts, the "Pages the site needs to work" rows, who may open each, addresses unique with the site
 - site-plan-legal.md: The legal check of a "Describe it" plan (SC4): the "Legal pages" rows, how each is found, the three answers, the legal page builder, what the run does after SC3
