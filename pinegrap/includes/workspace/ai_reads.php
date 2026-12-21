@@ -61,7 +61,7 @@ function ws_ai_reads_catalogue()
         'inventory_moves'       => $kind('store', 'inventory.moves', '', 'products:read', 'location', '', 'product_id', 'stock moves (of_id: a product)'),
         'inventory_locations'   => $kind('store', 'inventory.locations', '', 'products:read', '', '', '', 'stock locations'),
         'supplier_feeds'        => $kind('store', 'supplier_feeds.list', '', 'products:read', '', '', '', 'supplier feeds that bring products and stock'),
-        'orders'                => $kind('store', 'orders.list', 'orders.get', 'orders:read', 'email', 'status', '', 'orders (search: the customer\'s e-mail)'),
+        'orders'                => $kind('store', 'orders.list', 'orders.get', 'orders:read', 'email', 'status', '', 'orders, newest first; without a status as the Orders list opens, Complete or Exported (search: the customer\'s e-mail; status: incomplete, complete, exported or cancelled, comma separated)'),
         'returns'               => $kind('store', 'returns.list', 'returns.get', 'orders:read', '', 'status', 'order_id', 'returns (of_id: an order)'),
         'pick_waves'            => $kind('store', 'pick_waves.list', 'pick_waves.get', 'orders:read', '', 'status', '', 'pick waves of the warehouse'),
         'shipment_problems'     => $kind('store', 'shipments.problems', '', 'orders:read', 'carrier', 'status', 'order_id', 'parcels with a delivery problem (of_id: an order)'),
@@ -195,6 +195,12 @@ function ws_ai_reads_query($kind, $args)
         $query[$kind['of']] = (string) $of;
     }
 
+    foreach (ws_ai_reads_list_view($kind['list']) as $name => $value) {
+        if (!isset($query[$name])) {
+            $query[$name] = $value;
+        }
+    }
+
     // inventory.locations, store.zones and their like list everything at
     // once, without a limit or a cursor.
     if (!in_array($kind['list'], ws_ai_reads_unpaged(), true)) {
@@ -209,6 +215,94 @@ function ws_ai_reads_query($kind, $args)
     }
 
     return $query;
+}
+
+/**
+ * What a list route is sent beside the tool's arguments, so the read gives
+ * the rows the panel's own list opens on. The Orders list (view_orders.php)
+ * opens on Complete or Exported, newest placed first: an order not
+ * completed (a cart, a counter sale left open) and a cancelled one are not
+ * on it, and "the last orders" are the newest. A status the model names
+ * takes the status's place. Pure.
+ *
+ * @param string $list a list route's id
+ * @return array query parameter => value
+ */
+function ws_ai_reads_list_view($list)
+{
+    if ($list === 'orders.list') {
+        return array('status' => 'complete,exported', 'sort' => 'placed_desc');
+    }
+
+    return array();
+}
+
+/**
+ * The second read that counts the orders the first one left out by the
+ * Orders list's status: incomplete and cancelled ones placed since the
+ * oldest row listed (any date when the list is whole), the newest first,
+ * of the customer the read was narrowed to.
+ * Null when nothing was left out unasked: another kind, a status the
+ * model named, or a page after the first. Pure.
+ *
+ * @param array $kind   a kind of ws_ai_reads_catalogue()
+ * @param array $args   the tool's arguments
+ * @param array $listed the list route's answer
+ * @return array|null
+ */
+function ws_ai_reads_left_out_query($kind, $args, $listed)
+{
+    $view = ws_ai_reads_list_view($kind['list']);
+
+    if (!isset($view['status']) || ($kind['list'] !== 'orders.list')) {
+        return null;
+    }
+
+    foreach (array('status', 'cursor') as $arg) {
+        if (is_scalar($args[$arg] ?? null) && (trim((string) $args[$arg]) !== '')) {
+            return null;
+        }
+    }
+
+    $query = array('status' => 'incomplete,cancelled', 'sort' => 'placed_desc', 'limit' => '1', 'include_count' => '1');
+
+    // A read narrowed to one customer counts only that customer's.
+    $search = is_scalar($args['search'] ?? null) ? trim(mb_substr((string) $args['search'], 0, 100)) : '';
+
+    if (($kind['search'] !== '') && ($search !== '')) {
+        $query[$kind['search']] = $search;
+    }
+    $rows = (isset($listed['data']) && is_array($listed['data'])) ? array_values($listed['data']) : array();
+    $last = empty($rows) ? array() : (array) $rows[count($rows) - 1];
+
+    if (!empty($listed['page']['has_more']) && !empty($last['placed_at'])) {
+        $query['updated_since'] = (string) $last['placed_at'];
+    }
+
+    return $query;
+}
+
+/**
+ * The line the answer carries about the orders left out, from the second
+ * read's answer: how many, the newest one's number and status, and the
+ * Orders list's rule, for the model to tell the person. '' when none was
+ * left out. Pure.
+ *
+ * @param array $left the answer of ws_ai_reads_left_out_query()'s read
+ * @return string
+ */
+function ws_ai_reads_left_out_note($left)
+{
+    $count = (int) ($left['page']['total'] ?? 0);
+    $newest = (isset($left['data'][0]) && is_array($left['data'][0])) ? $left['data'][0] : array();
+
+    if ($count < 1) {
+        return '';
+    }
+
+    return $count . ' order' . (($count === 1) ? ' is' : 's are') . ' not listed: not completed (incomplete) or cancelled, as the panel\'s Orders list opens on Complete or Exported'
+        . (empty($newest) ? '' : '; the newest is order ' . (string) ($newest['order_number'] ?? '') . ' (' . (string) ($newest['status'] ?? '') . ', placed ' . (string) ($newest['placed_at'] ?? '') . ')')
+        . '. Tell the person in one line, and read them with status incomplete or cancelled when asked.';
 }
 
 /**
@@ -260,11 +354,15 @@ function ws_ai_reads_refused_by($scope, $app, $effective)
  * A route's answer as the model reads it: a gift card's code cut to its
  * last four digits, the page cursor as has_more and next_cursor. Pure.
  *
- * @param string $key  a key of ws_ai_reads_catalogue()
- * @param array  $body the route's answer
+ * The line on what the read left out (ws_ai_reads_left_out_note()) comes
+ * as left_out.
+ *
+ * @param string $key      a key of ws_ai_reads_catalogue()
+ * @param array  $body     the route's answer
+ * @param string $left_out the line on rows left out, '' when none
  * @return array
  */
-function ws_ai_reads_answer($key, $body)
+function ws_ai_reads_answer($key, $body, $left_out = '')
 {
     $body = (array) $body;
 
@@ -293,6 +391,10 @@ function ws_ai_reads_answer($key, $body)
         }
 
         unset($body['page']);
+    }
+
+    if ($left_out !== '') {
+        $body['left_out'] = $left_out;
     }
 
     return $body;
@@ -372,7 +474,18 @@ function ws_ai_reads_read($row, $asker, $args)
             : 'The ' . $key . ' records could not be read' . (($message !== '') ? ': ' . $message : '.'));
     }
 
-    return array('kind' => $key, 'read' => ws_ai_reads_answer($key, (array) $done['body']));
+    $left_out = '';
+    $left_query = ($id > 0) ? null : ws_ai_reads_left_out_query($kind, (array) $args, (array) $done['body']);
+
+    if ($left_query !== null) {
+        $left = ws_report_ai_route_run($route, $left_query, api_effective_scopes($granted, $owner));
+
+        if ($left['status'] === 200) {
+            $left_out = ws_ai_reads_left_out_note((array) $left['body']);
+        }
+    }
+
+    return array('kind' => $key, 'read' => ws_ai_reads_answer($key, (array) $done['body'], $left_out));
 }
 
 /**

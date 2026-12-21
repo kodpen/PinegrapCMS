@@ -9,6 +9,9 @@ description: Pinegrap AI's read_site (parity PP3a): store and content lists and 
 - Lists read 20 rows, at most 50 (`WS_AI_READS_LIMIT`, `_MAX`); routes that list everything at once take no limit (`ws_ai_reads_unpaged()`). The cursor comes back as `has_more` and `next_cursor`.
 - In the tool group `site` (`ws_ai_reads_group()`), loaded by its words or `load_tools`, so the first step stays small.
 
+## Which orders does a list read?
+- As the panel's Orders list opens, and the answer says what that leaves out: [[workspace-ai-read-site-orders]].
+
 ## How are scopes checked?
 - In this order (`ws_ai_reads_refused_by()`): the kind's scope in Pinegrap AI's application (`api_scopes_expand()`, a write holds its read); then the scope after `api_effective_scopes()` for the asker; then the route runs (`ws_report_ai_route_run()`), as read_report runs.
 - The application lacking it answers with the permission and where to grant it (Site Settings > Assistants and agents > Pinegrap AI) and the `insufficient_scope` hint Claude gets (`ws_ai_reads_scope_refusal()`, `pg_agent_guide_hint()`). The asker lacking it answers that they may not open it in the panel.
@@ -23,6 +26,6 @@ description: Pinegrap AI's read_site (parity PP3a): store and content lists and 
 - Claude's route is the same GET route under the same scope, already in its tools; the test holds each kind to its route's method and scope.
 
 ## Tests?
-- `tests/workspace_ai_reads_test.php`: named, grouped, offered, handled; each kind against its route; scope order and refusal text; offers; the query; the gift card code; no write. No run against a database or a model.
+- `tests/workspace_ai_reads_test.php`: named, grouped, offered, handled; each kind against its route; scope order and refusal text; offers; the query; orders as the Orders list opens and the line on an incomplete newest order left out; the gift card code; no write. No run against a database or a model.
 
 Related: workspace-ai-reading-tools.md, workspace-ai-read-report.md, pinegrap-ai-parity-register.md

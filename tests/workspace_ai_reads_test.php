@@ -253,6 +253,11 @@ function test_workspace_ai_reads_orders_left_out_said()
 		'every one when the list is whole'
 	);
 
+	pg_assert_same(
+		array('status' => 'incomplete,cancelled', 'sort' => 'placed_desc', 'limit' => '1', 'include_count' => '1', 'email' => 'a@example.com'),
+		ws_ai_reads_left_out_query($catalogue['orders'], array('search' => ' a@example.com '), $all),
+		'one customer\'s only'
+	);
 	pg_assert_same(null, ws_ai_reads_left_out_query($catalogue['orders'], array('status' => 'complete'), $listed), 'a status named leaves nothing out unasked');
 	pg_assert_same(null, ws_ai_reads_left_out_query($catalogue['orders'], array('cursor' => 'd.x'), $listed), 'told once, on the first page');
 	pg_assert_same(null, ws_ai_reads_left_out_query($catalogue['returns'], array(), $listed), 'only orders');
