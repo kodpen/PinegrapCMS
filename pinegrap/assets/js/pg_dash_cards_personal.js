@@ -1116,6 +1116,8 @@
             window.clearTimeout(timer);
             var query = input.value.trim();
             if (query.length < 2) {
+                // A search still out answers a query no longer there.
+                asked++;
                 found.textContent = "";
                 note.textContent = "";
                 return;

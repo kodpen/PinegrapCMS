@@ -201,3 +201,22 @@ function test_dashboard_v2_pins_one_pick_at_a_time()
 
 	pg_assert_same(2, $res, 'the search and one pin save');
 }
+
+// "+ Pin": the query cut below two letters while its search was out still
+// listed that search's records under the shorter query.
+function test_dashboard_v2_pins_search_answer_after_short_query()
+{
+	$res = dashboard_v2_personal_hunt_test_node(dashboard_v2_personal_hunt_test_pins()
+		. ' body.byClass("pg-dash-personal-add")[0].click();'
+		. ' var input = body.all(function (n) { return n.tagName === "INPUT"; })[0];'
+		. ' input.value = "pag"; input.fire("input"); timers.run();'
+		. ' input.value = "p"; input.fire("input");'
+		. ' ajax.answer(0, {results: [{type: "page", id: 7, name: "G"}]});'
+		. ' out = [body.byClass("pg-dash-pin-choice").length, body.byClass("pg-dash-personal-status").map(function (n) { return n.textContent; }).join("")];');
+
+	if ($res === null) {
+		return;
+	}
+
+	pg_assert_same(array(0, ''), $res, 'nothing listed under a query too short to search');
+}
