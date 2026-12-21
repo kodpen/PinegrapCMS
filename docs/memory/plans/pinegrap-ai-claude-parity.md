@@ -22,6 +22,7 @@ priority: 6
 - PP3d (M) Reading: the Workspace reads PP3c left.
 
 - PP4 (L) Writing, store and content.
+- PP4f (M) Writing: the content and design routes PP4e left.
 
 - PP5 (L) Writing, Workspace: tasks, notes, flows, mail.
 - PP5c (S) The register after PP5: no family names it.
@@ -29,9 +30,9 @@ priority: 6
 
 - PP6 (M) Channel: messages, pins, summary, polls.
 
-- PP7 (S) Model and gateway.
+- PP7 (S, the owner's platform) Model and gateway.
 
-- PP8 (S) The parity trial.
+- PP8 (S, on the owner's dev site, the test coordinator's) The parity trial.
 
 - PP9 (M) The census of what an answer leaves unfinished.
 
@@ -57,8 +58,10 @@ priority: 6
 
 - PP20 (M) A person's own plans, read in their own talk.
 
+- Done: PP3 #17339, PP4 #17349, PP5 #17286, PP16 #17316, PP17 #17346.
+
 ## Where is each step written?
-- In `pinegrap-ai-claude-parity-steps.md` (PP1-PP3) and its numbered files: `-steps-2` PP4-PP8, `-steps-3` PP9-PP12, `-steps-4` PP13-PP14, `-steps-5` PP15-PP19, `-steps-6` PP20.
+- In `pinegrap-ai-claude-parity-steps.md` (PP1-PP3) and its numbered files: `-steps-2` PP4-PP8, `-steps-3` PP9-PP12, `-steps-4` PP13-PP14, `-steps-5` PP15-PP19, `-steps-6` PP20, PP4f.
 
 ## Which rules bind every step?
 - Scopes and rights: a tool works only within the Pinegrap AI app's scopes (`ws_ai_app()`) and the asker's own rights, as `ws_ai_readable_types()` does now.
@@ -73,6 +76,5 @@ priority: 6
 
 ## In which order?
 - `ai.php` is 6,927 lines with #17183 and PT1 open in it. New tools go in files of their own (`ai_parity.php`, `ai_files.php`, `ai_channel_tools.php`), with one registering line in `ai.php`.
-- PP1 first. PP2 and PP6 after #17183 and PT1. PP4 and PP5 after PP1.
-- PP9 any time, beside any step. PP10 any time; PP11 after it; PP12 after PP2 and PP10. PP13 after PP1, PP14 after it. PP15 and PP16 any time, PP17 after PP16, PP18 after PP1. PP19 any time.
+- PP11 after PP10. PP4f after PP4d. PP3d any time, PP20 after it.
 - Each step stays near 1,000 changed lines; a larger one is split.

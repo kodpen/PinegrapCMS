@@ -1,6 +1,6 @@
 ---
 name: pinegrap-ai-claude-parity-steps-6
-description: Step PP20 of the plan pinegrap-ai-claude-parity: Pinegrap AI reads a person's own plans only in that person's own talk and only while they have switched it on
+description: Steps PP20 and PP4f of the plan pinegrap-ai-claude-parity: Pinegrap AI reads a person's own plans only in that person's own talk and only while they have switched it on
 ---
 
 Plan: `pinegrap-ai-claude-parity.md`.
@@ -15,3 +15,9 @@ Plan: `pinegrap-ai-claude-parity.md`.
 - An answer that holds a plan's words is not carried out of the talk: "Open in Workspace" of such a talk opens the same private talk, and nothing of it is quoted into a channel by the assistant.
 - `ws_ai_parity()` names personal plans as read under this rule. Claude is unchanged: the person's own connection with "My plans" ticked.
 - Tests: the tool is offered only in the own talk with the switch on; a channel request refuses it, a tool call written as text too; only own plans come back. Opens the Assistant column on a sandbox, light and dark, and fills "Screen check". About 500 lines; after PP3d and PP10.
+
+## What does PP4f change?
+- What PP4e left (#17349). Content: the translation routes (a glossary entry saved and deleted, an update started), a new campaign (it builds its recipients), a contact group's members.
+- Design: the routes `designer/studio-assistant-design-routes.md` names as owed: a page's update times, ads and ad regions, auto dialogs, common regions, revisions, bundles, prototype comments and verdicts, the designs list.
+- Each write passes the leave card as PP4 says; a campaign's send and a delete ask every time. Claude's half as the plan's "Both ways" rule says.
+- After PP4d lands: it owns `includes/workspace/changes.php`, where the kind checks of PP4e are joined. About 900 lines; the design routes become a PR of their own if it grows past that.
