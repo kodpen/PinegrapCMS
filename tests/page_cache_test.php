@@ -746,7 +746,7 @@ function test_page_cache_ws_change_dirties()
 	// shown on no page a visitor is served from the store. The Workspace's own
 	// records (a table row, a flow, a plan item, a memory entry, a mail) are
 	// written as their screens write them, which leave the stored pages alone.
-	$clean = array('stock', 'order', 'contact', 'erp_account', 'erp_quote', 'channel', 'user', 'task', 'task_note', 'note',
+	$clean = array('stock', 'order', 'contact', 'erp_account', 'erp_quote', 'channel', 'user', 'task', 'task_note', 'task_file', 'note',
 		'page_new', 'record_new', 'product_new', 'review_date', 'record_review_date', 'redirect', 'return', 'gift_card',
 		'table_row', 'flow_state', 'plan_item', 'memory', 'mail_reply', 'folder');
 

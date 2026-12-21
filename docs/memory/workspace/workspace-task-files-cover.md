@@ -29,6 +29,6 @@ module: ws_task_files
 - On a phone a switch row of "Filter" ("Show covers", "Show cancelled") is at least 40 px high.
 
 ## What does the API give?
-- `GET /workspace/tasks/{id}` and the lists: `files` as objects with the message a token fetches each through, and `cover` (`file_id` or null for a product's picture, `url`, `chosen`), null when nothing shows. `POST /workspace/tasks/{id}/cover` chooses it: `api/workspace-task-files-cover-duplicate-api.md`.
+- `GET /workspace/tasks/{id}` and the lists: `files` as objects with the message a token fetches each through, and `cover` (`file_id` or null for a product's picture, `url`, `chosen`), null when nothing shows. `POST /workspace/tasks/{id}/cover` chooses it: `api/workspace-task-files-cover-duplicate-api.md`. Adding one: `workspace-task-parts-assistants.md`.
 
 Related: docs/memory/workspace/workspace-board-places.md, docs/memory/workspace/workspace-task-read-page.md, docs/memory/workspace/workspace-channel-board-look.md

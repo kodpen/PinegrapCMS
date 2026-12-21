@@ -1654,6 +1654,7 @@
     "{var:1} is busy; an answer is expected after {var:2}.": "{var:1} meşgul; yanıt {var:2} sonrasında bekleniyor.",
     "{var:1} is calling you": "{var:1} sizi arıyor",
     "{var:1} is calling you with video": "{var:1} sizi görüntülü arıyor",
+    "{var:1} is changed on a task that is there: make the task first, then propose the change.": "{var:1} var olan bir görevde değiştirilir: önce görevi oluşturun, sonra değişikliği önerin.",
     "{var:1} is closed.": "{var:1} kapalı.",
     "{var:1} is committed to ensuring digital accessibility for people with disabilities. This statement applies to: {var:2}.": "{var:1}, engelli bireyler için dijital erişilebilirliği sağlamayı taahhüt eder. Bu beyan şunlar için geçerlidir: {var:2}.",
     "{var:1} is connected": "{var:1} bağlandı",

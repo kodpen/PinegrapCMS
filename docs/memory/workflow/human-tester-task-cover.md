@@ -16,11 +16,8 @@ description: The human tester's sitting tasks wear a simple drawn cover picture 
 - Drawn as SVG from a few helpers (window, card, line, person, sparkle) and turned into a PNG with a headless browser's screenshot at 1280 x 720. The script of the first fourteen is in the architect's scratch folder on the door's machine (`covers-src/gen.js`); it is not in the repository.
 
 ## How is it put on a task?
-- No route adds a file to a task: a task's files are the `<#file:ID>` tags of its description and notes (`workspace/workspace-task-files-cover.md`).
-- `POST /workspace/channels/{id}/files` (form part `file`, `name`) in the agent channel answers the message with `file.id`.
-- `PATCH /workspace/tasks/{id}` with the description read a moment before, a line "Kapak görseli: <#file:ID>" and a blank line put in before the first `- [ ]` line. The items keep their ids and ticks.
-- `POST /workspace/tasks/{id}/cover` with `file_id`.
-- `DELETE /workspace/messages/{id}` for the file's message: the task keeps the file, its tag and its cover (`decisions-made-workspace-58.md`). Files sent with `group` are one message of at most ten; deleting the first deletes them all.
+- `POST /workspace/tasks/{id}/files` with the picture (form part `file`) and `cover` true: posted in the task's channel, tagged at the description's end, chosen as the cover, as the drawer's "Add a file" (`workspace/workspace-task-parts-assistants.md`, PP5d).
+- G-27 to G-40 were done before that route: posted in the agent channel, a line "Kapak görseli: <#file:ID>" written into the description by `PATCH`, `POST /workspace/tasks/{id}/cover`, then the message deleted (the task keeps the file, `decisions-made-workspace-58.md`).
 - Check after: `GET /workspace/tasks/{id}` shows `cover.file_id`, `files` 1, `checklist_total` and `checklist_done` as before.
 
 ## What must not happen?
