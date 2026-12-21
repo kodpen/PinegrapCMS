@@ -18152,7 +18152,9 @@
                     box: [Math.round(b.x), Math.round(b.y), Math.round(b.w), Math.round(b.h)], text: assistWords(l.text, ASSIST_TEXT), fill: fill
                 };
             }),
-            left_out: Math.max(0, layers.length - ASSIST_LAYERS)
+            left_out: Math.max(0, layers.length - ASSIST_LAYERS),
+            // A photo has no board: no background, scene, size or look.
+            photo: !doc.artboard
         };
     }
 
