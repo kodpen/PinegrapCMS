@@ -1,0 +1,253 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for the capabilities of a "Describe it" plan
+ * (includes/fn/site_capability.php): every capability's pages are pages of
+ * its template, a plan page or the model asks for one, the kit parts they
+ * need, what cannot be made, a forum brief and a shop brief mapped to their
+ * rows, and the plan screen's twin of the rows (assets/js/designer_describe.js)
+ * run in Node.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(__DIR__ . '/helpers/template_threads.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_plan.php');
+
+function _site_cap_page($name, $address)
+{
+	return array('name' => $name, 'address' => $address, 'purpose' => '', 'sections' => array('x'), 'menu' => 'main');
+}
+
+// The templates of the asked capabilities, as the installer reads them.
+function _site_cap_templates($keys)
+{
+	$items = pg_site_capability_items();
+	$out = array();
+	foreach ($keys as $key) {
+		$out[$items[$key]['template']] = _tpl_threads_tpl($items[$key]['template']);
+	}
+	return $out;
+}
+
+// The rows of a brief's pages as the request makes them, with the kit by
+// rule and the capabilities' needs, the model's answer stood in by $named.
+function _site_cap_plan($brief, $pages, $named, $shop_on)
+{
+	$caps = pg_site_capability_asked($pages, $named);
+	$more = pg_site_capability_needs($caps, $shop_on);
+	$parts = pg_site_kit_resolve_parts(array_merge(pg_site_plan_kit_parts($brief, $pages, $shop_on), $more));
+	$kit = pg_site_plan_kit_rows(pg_site_kit_template(_tpl_threads_tpl(pg_site_kit_source_id()), $parts), $pages);
+	$taken = array();
+	foreach ($kit['rows'] as $r) {
+		$taken[$r['address']] = true;
+	}
+	$rows = pg_site_capability_rows($caps, _site_cap_templates($caps), $pages, $taken);
+
+	return array('caps' => $caps, 'parts' => $parts, 'kit' => $kit, 'rows' => $rows);
+}
+
+function _site_cap_row($rows, $key)
+{
+	foreach ($rows['rows'] as $r) {
+		if ($r['key'] === $key) {
+			return $r;
+		}
+	}
+	return null;
+}
+
+// Every capability's pages are pages of its template, none a kit page and
+// none in two capabilities; each needs only kit parts.
+function test_site_capability_pages_from_templates()
+{
+	$kit_keys = pg_site_kit_page_keys(array_keys(pg_site_kit_parts()));
+	$seen = array();
+	$names = pg_site_capability_names();
+	$lines = pg_site_capability_lines();
+	foreach (pg_site_capability_items() as $cap => $item) {
+		pg_assert_true(isset($names[$cap]) && isset($lines[$cap]), $cap . ' has a name and a line');
+		$tpl = _tpl_threads_tpl($item['template']);
+		pg_assert_true(is_array($tpl) && !empty($tpl['pages']), $item['template'] . ' is there');
+		$keys = array_column($tpl['pages'], 'key');
+		foreach ($item['pages'] as $key) {
+			pg_assert_true(in_array($key, $keys, true), $cap . ': ' . $key . ' is a page of ' . $item['template']);
+			pg_assert_false(in_array($key, $kit_keys, true), $cap . ': ' . $key . ' is no kit page');
+			pg_assert_false(isset($seen[$key]), $key . ' in one capability');
+			$seen[$key] = true;
+		}
+		pg_assert_same($item['needs'], pg_site_kit_resolve_parts($item['needs']), $cap . ' needs kit parts, resolved');
+	}
+}
+
+// A plan page asks by a word of its name or address, or the brief's chip.
+function test_site_capability_role()
+{
+	pg_assert_same('forum', pg_site_capability_role('Forum', 'forum'));
+	pg_assert_same('booking', pg_site_capability_role('Randevu al', 'randevu-al'));
+	pg_assert_same('events', pg_site_capability_role('Etkinlikler', 'etkinlikler'));
+	pg_assert_same('jobs', pg_site_capability_role('Kariyer', 'kariyer'));
+	pg_assert_same('courses', pg_site_capability_role('Kurslarımız', 'kurslar'));
+	pg_assert_same('', pg_site_capability_role('About us', 'about-us'));
+	pg_assert_same('', pg_site_capability_role('Facebook', 'facebook'), 'a word, not a part of one');
+}
+
+// The model's keys count only from the list; the order is the list's.
+function test_site_capability_asked()
+{
+	$pages = array(_site_cap_page('Home', 'home'), _site_cap_page('Events', 'events'));
+	pg_assert_same(array('events'), pg_site_capability_asked($pages, null));
+	pg_assert_same(array('forum', 'events'), pg_site_capability_asked($pages, array('events', ' Forum ', 'chat', 5)));
+	pg_assert_same(array(), pg_site_capability_asked(array(_site_cap_page('Home', 'home')), array()));
+}
+
+// Kit parts the capabilities need; the shop for events while it is on.
+function test_site_capability_needs()
+{
+	pg_assert_same(array('account', 'staff'), pg_site_capability_needs(array('forum', 'courses'), false));
+	pg_assert_same(array('account', 'staff', 'shop'), pg_site_capability_needs(array('events'), true));
+	pg_assert_same(array('account'), pg_site_capability_needs(array('booking'), true));
+	pg_assert_same(array(), pg_site_capability_needs(array('nope'), true));
+}
+
+// What cannot be made: the model's phrases plain, each once, at most three;
+// tickets while the shop is off.
+function test_site_capability_cannot()
+{
+	pg_assert_same(array('a live chat', 'a members\' marketplace'), pg_site_capability_cannot(array('a live chat', '<b>a members\' marketplace</b>', 'A Live Chat', 7), array(), true));
+	pg_assert_same(3, count(pg_site_capability_cannot(array('a', 'b', 'c', 'd'), array(), true)));
+	pg_assert_same(array(), pg_site_capability_cannot(null, array('events'), true));
+	pg_assert_same(1, count(pg_site_capability_cannot(null, array('events'), false)), 'tickets need the shop');
+	pg_assert_same('members', pg_site_capability_access('membership'));
+	pg_assert_same('staff', pg_site_capability_access('private'));
+}
+
+// A forum brief: the forum's rows, who may open each, the forms, the plan's
+// Forum page standing for the forum list; the staff part comes with it.
+function test_site_capability_forum_brief()
+{
+	$brief = array('kind' => 'association', 'pages' => array('Home', 'Forum', 'Contact us'));
+	$pages = array(_site_cap_page('Home', 'home'), _site_cap_page('Forum', 'forum'), _site_cap_page('Contact us', 'contact-us'));
+	$plan = _site_cap_plan($brief, $pages, array(), false);
+
+	pg_assert_same(array('forum'), $plan['caps']);
+	pg_assert_same(array('account', 'inbox', 'staff', 'search', 'error'), $plan['parts'], 'the moderators need the staff area');
+	pg_assert_same(array('forum'), array_column($plan['rows']['caps'], 'key'));
+	pg_assert_same(array('forum' => 'forum'), $plan['rows']['stands'], 'the plan\'s Forum page is the forum list');
+	pg_assert_same(pg_site_capability_items()['forum']['pages'], array_column($plan['rows']['rows'], 'key'));
+
+	$topic = _site_cap_row($plan['rows'], 'topic');
+	pg_assert_same('everyone', $topic['who'], 'topics are public');
+	$new = _site_cap_row($plan['rows'], 'new_topic');
+	pg_assert_same('members', $new['who'], 'members post');
+	pg_assert_true($new['form'], 'the entry form');
+	pg_assert_same('staff', _site_cap_row($plan['rows'], 'staff_reports')['who'], 'the moderators\' desk');
+	pg_assert_same('members', _site_cap_row($plan['rows'], 'my_topics')['who']);
+	pg_assert_same(array('new_topic', 'report'), $plan['rows']['caps'][0]['forms']);
+	pg_assert_same(array('public', 'registration', 'private'), $plan['rows']['caps'][0]['folders']);
+
+	$all = array_merge(array_column($pages, 'address'), array_column($plan['kit']['rows'], 'address'), array_column($plan['rows']['rows'], 'address'));
+	pg_assert_same(count($all), count(array_unique($all)), 'every address once');
+	pg_assert_same('forum-2', _site_cap_row($plan['rows'], 'forum')['address'], 'after the plan\'s');
+}
+
+// A shop brief: the kit's shop and no capability rows; what the model said
+// it cannot make is kept.
+function test_site_capability_shop_brief()
+{
+	$brief = array('kind' => 'shop', 'pages' => array('Home', 'Products', 'Contact us'));
+	$pages = array(_site_cap_page('Home', 'home'), _site_cap_page('Products', 'products'), _site_cap_page('Contact us', 'contact-us'));
+	$plan = _site_cap_plan($brief, $pages, array(), true);
+
+	pg_assert_same(array(), $plan['caps']);
+	pg_assert_true(in_array('shop', $plan['parts'], true), 'the kit sells');
+	pg_assert_same(array(), $plan['rows']['rows']);
+	pg_assert_same(array('Gift wrapping by appointment'), pg_site_capability_cannot(array('Gift wrapping by appointment'), $plan['caps'], true));
+}
+
+// A missing template leaves its capability out and names it.
+function test_site_capability_missing_template()
+{
+	$rows = pg_site_capability_rows(array('jobs'), array(), array(), array());
+	pg_assert_same(array(), $rows['rows']);
+	pg_assert_same(array('jobs'), $rows['missing']);
+}
+
+// The request asks the model with the list and carries the rows.
+function test_site_capability_in_request()
+{
+	$messages = pg_site_plan_messages(array('name' => 'X', 'what' => 'y', 'kind' => 'other', 'customers' => '', 'tone' => 'plain', 'pages' => array('Home'), 'colour' => ''), 'English');
+	pg_assert_contains('forum (members start topics', $messages[0]['content']);
+	pg_assert_contains('"capabilities": [], "cannot": []', $messages[0]['content']);
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/site_plan.php');
+	pg_assert_contains("'capabilities' => pg_site_capability(\$caps,", $source);
+}
+
+// The screen's twin: rows after the plan's and the kit's addresses, the
+// stood-for row held back, an empty name marked, the run's hand-over.
+function test_site_capability_screen_twin()
+{
+	$limits = pg_site_plan_limits();
+	$L = array('pages' => PG_SITE_PLAN_PAGES, 'name' => $limits['name'], 'address' => $limits['address'], 'guess' => PG_SITE_PLAN_GUESS);
+	$kit = array('parts' => array('account'), 'rows' => array(array('key' => 'login', 'part' => 'account', 'name' => 'Log In', 'address' => 'login', 'who' => 'everyone')), 'stands' => array());
+	$caps = array(
+		'caps'   => array(array('key' => 'forum', 'name' => 'Forum', 'folders' => array('public'), 'forms' => array('new_topic'))),
+		'rows'   => array(
+			array('key' => 'forum', 'cap' => 'forum', 'name' => 'Forum', 'address' => 'forum-2', 'who' => 'everyone', 'form' => false),
+			array('key' => 'new_topic', 'cap' => 'forum', 'name' => 'Start a topic', 'address' => 'start-a-topic', 'who' => 'members', 'form' => true),
+			array('key' => 'my_topics', 'cap' => 'forum', 'name' => 'Login', 'address' => 'login', 'who' => 'members', 'form' => false),
+		),
+		'stands' => array('forum' => 'forum'),
+		'cannot' => array('a live chat', ''),
+	);
+	$pages = array(array('name' => 'Home', 'address' => 'home', 'sections' => array('x'), 'auto' => false), array('name' => 'Forum', 'address' => 'forum', 'sections' => array('x'), 'auto' => false));
+	$body = 'var L = ' . json_encode($L) . '; var kit = ' . json_encode($kit) . '; var pages = ' . json_encode($pages) . '; var c = d.capsOf(' . json_encode($caps) . ");\n"
+		. "d.standsOn(pages, c);\n"
+		. "var a = d.checkCaps(pages, kit, c, L);\n"
+		. "c.rows[1].name = ''; c.rows[1].auto = true;\n"
+		. "var b = d.checkCaps([pages[0]], kit, c, L);\n"
+		. "console.log(JSON.stringify({stood: pages[1].kit, a: a, b: b, run: d.capsPlan(c, a), empty: d.capsOf({rows: [], cannot: []}), none: d.capsOf(null)}));";
+	$r = _site_cap_node($body);
+	if ($r === null) {
+		return;
+	}
+	pg_assert_same('forum', $r['stood']);
+	pg_assert_same(array('new_topic start-a-topic', 'my_topics login-2'), array_map(function ($x) { return $x['key'] . ' ' . $x['address']; }, $r['a']['rows']), 'after the kit\'s');
+	pg_assert_true($r['a']['rows'][0]['form']);
+	pg_assert_same(array('forum' => 1), $r['a']['stands']);
+	pg_assert_same(array('rows' => array('new_topic' => 'name')), $r['b']['codes']);
+	pg_assert_same('forum', $r['b']['rows'][0]['key'], 'back with the Forum page gone');
+	pg_assert_same(array('forum'), $r['run']['keys']);
+	pg_assert_same(array('a live chat'), $r['run']['cannot']);
+	pg_assert_same(array('key' => 'new_topic', 'cap' => 'forum', 'name' => 'Start a topic', 'address' => 'start-a-topic'), $r['run']['pages'][0]);
+	pg_assert_same(null, $r['empty']);
+	pg_assert_same(null, $r['none']);
+}
+
+// Node with the part's pure parts as `d`; null without Node.
+function _site_cap_node($body)
+{
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+	if ($code !== 0) {
+		return null;
+	}
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/designer_describe.js');
+	$file = tempnam(sys_get_temp_dir(), 'pgcap') . '.js';
+	file_put_contents($file, "var window = {};\n" . $js . "\nvar d = window.sdStartParts.describe;\n" . $body . "\n");
+	$lines = array();
+	@exec('node ' . escapeshellarg($file) . ' 2>&1', $lines, $code);
+	@unlink($file);
+	pg_assert_same(0, $code, 'node ran: ' . implode("\n", $lines));
+
+	return json_decode(implode("\n", $lines), true);
+}

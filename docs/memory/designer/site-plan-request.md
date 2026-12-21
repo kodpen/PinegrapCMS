@@ -14,7 +14,7 @@ module: site_plan
 
 ## How much room does the answer get?
 - `max_tokens` is `pg_site_plan_room()` of the brief's pages: `PG_SITE_PLAN_ROOM_PAGE` (600) a page plus `PG_SITE_PLAN_ROOM_BASE` (1,500), never under `PG_SITE_PLAN_ROOM_LEAST` (4,000), at most `PG_SITE_PLAN_PAGES` counted: 1 page 4,000, 6 pages 5,100, 12 pages 8,700.
-- Before (#12546) it was 4,000 for any brief: 12 pages of 3 to 8 sentences could be cut at the limit and fail as "could not be made" on every try.
+- Before (#12546) it was 4,000 for any brief: 12 pages could be cut at the limit and fail on every try.
 
 ## What comes back?
 - `plan.pages`: `pg_site_plan_pages()`: name (40), address (a full URL gives its path; `pg_site_plan_address()`: a-z, 0-9, hyphens, Turkish letters folded, 60, `page` when empty), purpose (200), sections (160 each, at most 10), menu `main` / `footer` / `none` (unknown is `main`). A page without a name or a section is dropped; at most the brief's count of pages (never past 12).
@@ -22,7 +22,7 @@ module: site_plan
 - An answer's address that folds to nothing (the home page's `/`) is made from the name; a repeat gets `-2`, `-3` by `pg_site_plan_unique()`, its base cut to stay within 60.
 - No page left: refused by `pg_site_plan_unread()`: "The plan of pages could not be made. Please try again.", or, when `pg_ai_chat()` says the answer was cut, "The answer was cut short: the plan came out too long for this many pages." with `hint` "Try again with fewer pages." drawn under it (`ai-answer-cut.md`).
 - `plan.theme`: `pg_site_plan_theme()` through `pg_design_variables_answers()`; a brand or second colour written without its `#` is read (`pg_site_brief_colour()`); the brief's brand colour wins over the model's; unknown answers are `''` (skipped).
-- `plan.kit`: the site kit's parts and rows by rule, addresses checked with the site (`site-plan-kit.md`).
+- `plan.kit`: the kit's parts and rows by rule (`site-plan-kit.md`); `plan.capabilities` (`site-plan-capabilities.md`).
 - `drafts`: `cap`, `left` after this request, `run` = `pg_site_plan_cost()`: one draft a page (its describe) plus one a section (its texts); a page with no sections (added on the plan screen) counts `PG_SITE_PLAN_GUESS` = 6. The plan screen counts again as rows change and refuses a run larger than `left` (`site-plan-screen.md`).
 
 ## Which limits apply?

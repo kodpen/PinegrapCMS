@@ -18,7 +18,9 @@
  * each with who may open it, renamed but never removed; under "Legal
  * pages" the legal check (pg_site_legal()): each item found, missing or
  * not needed, a missing one answered "Make it in this design", "It is
- * at…" a page of the site, or "Later"; the line on the day's drafts the
+ * at…" a page of the site, or "Later"; under "What your brief asks for"
+ * the capabilities' pages (pg_site_capability()), renamed as the kit's,
+ * and what Describe it cannot make yet; the line on the day's drafts the
  * run takes, which stops "Make my site" when fewer are left. "Make my
  * site" hands the pages over as the new design's sketch (pg_proto_sketch_new,
  * which the design takes as its own when it opens; one empty frame a page with its address, as the Canva start does) and
@@ -31,7 +33,9 @@
  * pg_site_plan_unique() and pg_site_plan_cost()
  * (includes/fn/site_plan.php): tests/site_plan_screen_test.php.
  * checkKit() makes the kit rows' addresses unique after the plan's, as
- * pg_site_plan_kit_rows() does (includes/fn/site_plan.php).
+ * pg_site_plan_kit_rows() does (includes/fn/site_plan.php); checkCaps()
+ * those of the capabilities' rows after both, as pg_site_capability_rows()
+ * does (includes/fn/site_capability.php).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -284,6 +288,87 @@
         });
 
         return { rows: out, stands: stands, codes: Object.keys(bad).length ? { rows: bad } : {} };
+    }
+
+    // The capabilities' rows as "Make my site" takes them (caps:
+    // capsOf()): after the plan's and the kit's addresses, a row a plan
+    // page stands for (its `kit` names the row's key) held back, a renamed
+    // row's address from its name. codes.rows names the rows without a
+    // name by key. Pure.
+    function checkCaps(rows, kit, caps, limits) {
+        var taken = {};
+        var stands = {};
+        var out = [];
+        var bad = {};
+
+        checkPlan(rows, limits).pages.concat(checkKit(rows, kit, limits).rows).forEach(function (p) {
+            taken[p.address] = true;
+        });
+        (Array.isArray(rows) ? rows : []).forEach(function (p, i) {
+            if (p && typeof p.kit === 'string' && p.kit !== '' && !Object.prototype.hasOwnProperty.call(stands, p.kit)) {
+                stands[p.kit] = i;
+            }
+        });
+        ((caps && Array.isArray(caps.rows)) ? caps.rows : []).forEach(function (r) {
+            if (!r || Object.prototype.hasOwnProperty.call(stands, r.key)) {
+                return;
+            }
+            var name = text(r.name);
+            var at = unique(address((r.auto || !r.address) ? name : r.address, limits.address), taken, limits.address || 60);
+
+            if (name === '') {
+                bad[r.key] = 'name';
+            }
+            taken[at] = true;
+            out.push({ key: r.key, cap: r.cap, name: name, address: at, who: r.who, form: !!r.form, elsewhere: !!r.elsewhere });
+        });
+
+        return { rows: out, stands: stands, codes: Object.keys(bad).length ? { rows: bad } : {} };
+    }
+
+    // The capabilities of the plan's answer as the screen keeps it
+    // (capabilities: pg_site_capability()), null when it asks for none and
+    // names nothing it cannot make. Pure.
+    function capsOf(caps) {
+        if (!caps || !Array.isArray(caps.rows)) {
+            return null;
+        }
+
+        var cannot = (Array.isArray(caps.cannot) ? caps.cannot : []).filter(function (c) {
+            return typeof c === 'string' && c !== '';
+        });
+
+        if (!caps.rows.length && !cannot.length) {
+            return null;
+        }
+        return {
+            caps: (Array.isArray(caps.caps) ? caps.caps : []).map(function (c) {
+                return { key: c.key, name: c.name, folders: c.folders || [], forms: c.forms || [] };
+            }),
+            rows: caps.rows.map(function (r) {
+                return { key: r.key, cap: r.cap, name: r.name, address: r.address, who: r.who, form: !!r.form, elsewhere: !!r.elsewhere, auto: false };
+            }),
+            stands: (caps.stands && typeof caps.stands === 'object') ? caps.stands : {},
+            cannot: cannot
+        };
+    }
+
+    // The capabilities the approved plan carries for the run: their keys,
+    // the rows shown (key, cap, name, address), the plan pages that stand
+    // for a capability's page (key => index in the plan's pages) and what
+    // cannot be made; null for none. Pure.
+    function capsPlan(caps, checked) {
+        if (!caps || !checked) {
+            return null;
+        }
+        return {
+            keys: caps.caps.map(function (c) { return c.key; }),
+            pages: checked.rows.map(function (r) {
+                return { key: r.key, cap: r.cap, name: r.name, address: r.address };
+            }),
+            stands: checked.stands,
+            cannot: caps.cannot.slice()
+        };
     }
 
     // The legal check of the plan's answer as the screen keeps it
@@ -794,9 +879,11 @@
                 theme: answer.plan.theme || {},
                 kit: kitOf(answer.plan.kit),
                 legal: legalOf(answer.plan.legal),
+                caps: capsOf(answer.plan.capabilities),
                 drafts: answer.drafts || { cap: 0, left: 0, run: 0 }
             };
             standsOn(s.plan.pages, answer.plan.kit);
+            standsOn(s.plan.pages, s.plan.caps);
             s.planFor = key;
             showPlan(s);
         }).catch(function () {
@@ -838,7 +925,7 @@
     function kitRow(s, key) {
         var found = null;
 
-        (s.plan.kit ? s.plan.kit.rows : []).some(function (r) {
+        (s.plan.kit ? s.plan.kit.rows : []).concat(s.plan.caps ? s.plan.caps.rows : []).some(function (r) {
             found = r.key === key ? r : null;
             return !!found;
         });
@@ -1024,6 +1111,7 @@
             + ' aria-label="' + esc(P.name + ': ' + r.name) + '" aria-describedby="' + id + '-error ' + id + '-line">'
             + '<div class="pg-field-help pg-field-error" id="' + id + '-error" hidden></div>'
             + '<div class="pg-text-meta sd-sp-line" id="' + id + '-line"><span id="' + id + '-address">/' + esc(r.address) + '</span>'
+            + (r.form ? '<span class="sd-sp-purpose">' + esc(P.withForm) + '</span>' : '')
             + (r.elsewhere ? '<span class="sd-sp-purpose">' + esc(P.elsewhere) + '</span>' : '') + '</div>'
             + '</div>'
             + '<span class="pg-pill pg-tone-' + tone + ' sd-sp-who">' + esc((P.who || {})[r.who] || r.who) + '</span>'
@@ -1051,6 +1139,36 @@
         });
 
         return '<div class="sd-sp-head mt-4"><h3 class="sd-sp-title">' + esc(P.kit) + '</h3><p class="pg-text-meta mb-0">' + esc(P.kitLead) + '</p></div>' + html;
+    }
+
+    // "What your brief asks for": the capabilities' rows by capability,
+    // then what Describe it cannot make yet; '' when there is neither.
+    function drawCaps(s) {
+        var P = s.P;
+        var caps = s.plan.caps;
+
+        if (!caps) {
+            return '';
+        }
+
+        var rows = checkCaps(s.plan.pages, s.plan.kit, caps, s.PL).rows;
+        var html = '';
+
+        caps.caps.forEach(function (c) {
+            var mine = rows.filter(function (r) { return r.cap === c.key; });
+            if (mine.length) {
+                html += '<div class="pg-group-label sd-sp-part">' + esc(c.name) + '</div>'
+                    + '<ul class="pg-card sd-sp-pages">' + mine.map(function (r) { return drawKitRow(s, r); }).join('') + '</ul>';
+            }
+        });
+        if (caps.cannot.length) {
+            html += '<ul class="pg-card sd-sp-pages mt-3"><li class="pg-card-inner-row sd-sp-row sd-sp-cannot">'
+                + '<div class="pg-look-grow sd-sp-main"><span class="pg-value-row-name">' + esc(fill(P.cannot, [caps.cannot.join(', ')])) + '</span>'
+                + '<div class="pg-text-meta sd-sp-line"><span>' + esc(P.cannotLead) + '</span></div></div>'
+                + '<span class="pg-pill pg-tone-amber sd-sp-who">' + esc(P.notMade) + '</span></li></ul>';
+        }
+
+        return '<div class="sd-sp-head mt-4"><h3 class="sd-sp-title">' + esc(P.caps) + '</h3><p class="pg-text-meta mb-0">' + esc(P.capsLead) + '</p></div>' + html;
     }
 
     // A legal row: its name, whether it was found (with its page), is
@@ -1121,6 +1239,7 @@
             + '<button type="button" class="pg-button pg-button-quiet sd-sp-add" data-sp-act="add"' + (pages.length >= s.PL.pages ? ' disabled' : '') + '>'
             + '<i class="bi bi-plus-lg" aria-hidden="true"></i>' + esc(P.add) + '</button>'
             + drawKit(s)
+            + drawCaps(s)
             + drawLegal(s)
             + '<div class="sd-sp-head mt-4"><h3 class="sd-sp-title">' + esc(P.theme) + '</h3><p class="pg-text-meta mb-0">' + esc(P.themeLead) + '</p></div>'
             + '<div class="pg-card sd-sp-theme">' + drawTheme(s) + '</div>';
@@ -1155,6 +1274,14 @@
         });
         if (s.plan.kit) {
             checkKit(s.plan.pages, s.plan.kit, s.PL).rows.forEach(function (r) {
+                var at = s.sp.querySelector('#sd-sp-kit-' + r.key + '-address');
+                if (at) {
+                    at.textContent = '/' + r.address;
+                }
+            });
+        }
+        if (s.plan.caps) {
+            checkCaps(s.plan.pages, s.plan.kit, s.plan.caps, s.PL).rows.forEach(function (r) {
                 var at = s.sp.querySelector('#sd-sp-kit-' + r.key + '-address');
                 if (at) {
                     at.textContent = '/' + r.address;
@@ -1232,13 +1359,14 @@
         var box = s.sp.querySelector('#sd-sp-pages-error');
         var rows = result.codes.rows || {};
         var kit = s.plan.kit ? checkKit(s.plan.pages, s.plan.kit, s.PL) : null;
-        var kitBad = (kit && kit.codes.rows) || {};
+        var caps = s.plan.caps ? checkCaps(s.plan.pages, s.plan.kit, s.plan.caps, s.PL) : null;
+        var kitBad = Object.assign({}, (kit && kit.codes.rows) || {}, (caps && caps.codes.rows) || {});
         var legalBad = checkLegal(s.plan.legal);
 
         s.plan.pages.forEach(function (p, i) {
             markRow(s, i, rows[i] || '');
         });
-        (s.plan.kit ? s.plan.kit.rows : []).forEach(function (r) {
+        (s.plan.kit ? s.plan.kit.rows : []).concat(s.plan.caps ? s.plan.caps.rows : []).forEach(function (r) {
             markKit(s, r.key, kitBad[r.key] || '');
         });
         (s.plan.legal ? s.plan.legal.rows : []).forEach(function (r) {
@@ -1272,12 +1400,12 @@
         var theme = answersOf(s.plan.theme);
         var taken = {};
 
-        result.pages.concat(kit ? kit.rows : []).forEach(function (p) {
+        result.pages.concat(kit ? kit.rows : [], caps ? caps.rows : []).forEach(function (p) {
             taken[p.address] = true;
         });
 
         try {
-            window.localStorage.setItem(PLAN_KEY, JSON.stringify({ brief: s.plan.brief, pages: result.pages, theme: theme, kit: kitPlan(s.plan.kit, kit), legal: legalPlan(s.plan.legal, taken, s.PL) }));
+            window.localStorage.setItem(PLAN_KEY, JSON.stringify({ brief: s.plan.brief, pages: result.pages, theme: theme, kit: kitPlan(s.plan.kit, kit), legal: legalPlan(s.plan.legal, taken, s.PL), capabilities: capsPlan(s.plan.caps, caps) }));
             window.localStorage.setItem(SKETCH_KEY, JSON.stringify(sketchOf(result.pages)));
         } catch (e) { }
 
@@ -1371,6 +1499,9 @@
         cost: cost,
         checkPlan: checkPlan,
         checkKit: checkKit,
+        checkCaps: checkCaps,
+        capsOf: capsOf,
+        capsPlan: capsPlan,
         kitPlan: kitPlan,
         legalOf: legalOf,
         checkLegal: checkLegal,

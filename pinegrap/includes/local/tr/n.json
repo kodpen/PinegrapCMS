@@ -3438,6 +3438,7 @@
     "Not looked at for N days": "N gündür bakılmayanlar",
     "Not looked at for {var:1} days": "{var:1} gündür bakılmayanlar",
     "Not made": "Yapılamadı",
+    "Not made yet": "Henüz yapılamıyor",
     "Not marked": "İşaretlenmez",
     "Not matched": "Eşleşmemiş",
     "Not matched on {var:1}.": "{var:1} üzerinde eşleşmemiş.",

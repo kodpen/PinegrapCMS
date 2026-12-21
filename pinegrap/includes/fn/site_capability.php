@@ -48,7 +48,7 @@ function pg_site_capability_items()
         'listings' => array(
             'template' => 'pinegrap-realestate',
             'pages'    => array('listings', 'listing', 'listing_new'),
-            'needs'    => array('staff'),
+            'needs'    => array('account', 'staff'),
             'words'    => array('listings', 'ilanlar', 'ilan', 'portfoy'),
             'chip'     => '',
         ),
