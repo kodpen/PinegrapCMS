@@ -4,7 +4,8 @@
  *
  * Tests for Pinegrap AI's post tools (includes/workspace/ai_posts.php): the
  * homes of a site of each kind, the shape a post is read in, a draft that is
- * never live, the refusals and the card under the answer.
+ * never live, the refusals, the card under the answer and a document
+ * card's "Save as a draft post".
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -264,7 +265,74 @@ function test_ws_ai_posts_draft_route()
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/ai_posts.php');
 
 	pg_assert_contains("ws_ai_posts_route_run('forms.submission_create'", $source);
-	pg_assert_contains('ws_ai_posts_draft_input($id, $values', $source);
+	pg_assert_contains("ws_ai_posts_draft_input((int) \$home['home'], \$values", $source);
+	// draft_post and a document card's "Save as a draft post" share it.
+	pg_assert_same(3, substr_count($source, 'ws_ai_posts_write($caller, $home, $values)'), 'the writer and its two callers');
 	pg_assert_false(strpos($source, 'pg_submitted_form_create(') !== false, 'no second write path');
 	pg_assert_false(strpos($source, "'complete' => true") !== false, 'never complete');
+}
+
+// A document fills the title field and the body: by role, else by name,
+// else the first text box; the rich text field before a plain text area.
+function test_ws_ai_posts_document_fields()
+{
+	pg_assert_same(array('title' => 'title', 'body' => 'body'), ws_ai_posts_document_fields(workspace_ai_posts_test_fields()), 'by role and rich text');
+
+	$plain = array(
+		array('name' => 'name', 'type' => 'text box'),
+		array('name' => 'Subject', 'type' => 'text box'),
+		array('name' => 'note', 'type' => 'text area'),
+	);
+	pg_assert_same(array('title' => 'Subject', 'body' => 'note'), ws_ai_posts_document_fields($plain), 'by name, a text area');
+
+	$box = array(array('name' => 'headline', 'type' => 'text box'), array('name' => 'text', 'type' => 'text area'));
+	pg_assert_same('headline', ws_ai_posts_document_fields($box)['title'], 'the first text box');
+	pg_assert_same('', ws_ai_posts_document_fields(array(array('name' => 'title', 'type' => 'text box')))['body'], 'no body field');
+}
+
+// The Markdown is drawn as HTML; a first heading repeating the title goes,
+// another stays.
+function test_ws_ai_posts_document_body()
+{
+	$html = ws_ai_posts_document_body("# Winter plan\n\nTwo **weeks**.\n\n## Steps\n\n- one", 'Winter plan');
+
+	pg_assert_false(strpos($html, 'Winter plan') !== false, 'the title heading is left out');
+	pg_assert_contains('<strong>weeks</strong>', $html);
+	pg_assert_contains('<h2', $html);
+	pg_assert_contains('<li>', $html);
+	pg_assert_contains('Other', ws_ai_posts_document_body("# Other\n\nText", 'Winter plan'));
+	pg_assert_false(strpos(ws_ai_posts_document_body('<script>x</script>', ''), '<script>') !== false, 'no raw HTML');
+}
+
+// The values a document writes, and a home with no body field takes none;
+// the draft input built from them is never live.
+function test_ws_ai_posts_document_values()
+{
+	$fields = workspace_ai_posts_test_fields();
+	$values = ws_ai_posts_document_values($fields, '  Winter plan ', "# Winter plan\n\nText");
+
+	pg_assert_same(array('title', 'body'), array_keys($values));
+	pg_assert_same('Winter plan', $values['title']);
+	pg_assert_same(null, ws_ai_posts_document_values(array(array('name' => 'title', 'type' => 'text box')), 'A', 'B'), 'no body field');
+
+	$input = ws_ai_posts_draft_input(7, $values, $fields);
+
+	pg_assert_false($input['complete'], 'saved for later');
+	pg_assert_same(array('name' => 'status', 'value' => 'Draft'), end($input['values']), 'the draft status');
+}
+
+// The card's offer: none without a home; one or more homes with the
+// window's words.
+function test_ws_ai_posts_document_offer()
+{
+	pg_assert_same(null, ws_ai_posts_document_offer(array()));
+
+	$offer = ws_ai_posts_document_offer(array(array('id' => 3, 'name' => 'Blog'), array('id' => 9, 'name' => 'News')));
+
+	pg_assert_same(2, count($offer['homes']));
+	pg_assert_same('Save as a draft post', $offer['words']['save']);
+
+	foreach (array('save', 'where', 'title', 'line', 'go', 'done', 'open') as $key) {
+		pg_assert_true(isset($offer['words'][$key]) && ($offer['words'][$key] !== ''), $key . ' is said');
+	}
 }

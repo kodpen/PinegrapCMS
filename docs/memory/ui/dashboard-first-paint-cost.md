@@ -1,6 +1,6 @@
 ---
 name: dashboard-first-paint-cost
-description: What welcome.php's first paint costs, part by part, on a seeded sandbox (PF5, #17254): what was moved out, what is left with its figure, the products out_of_stock count without an index
+description: What welcome.php's first paint costs, part by part, on a seeded sandbox (PR #17254): what was moved out, what is left with its figure, the products out_of_stock count without an index
 ---
 
 ## How was it measured?
@@ -16,5 +16,5 @@ description: What welcome.php's first paint costs, part by part, on a seeded san
 - Panel frame on every screen: `output_header()` 40-130 ms, of it the language map read (`pg_lang_cache_read()`) up to 100 ms cold and the menu counts.
 - `pg_product_out_of_stock_menu_count()`: `COUNT(*) FROM products WHERE out_of_stock = '1' AND recycled = '0'` reads every product (20,027 rows, 7 ms), once a minute per session (kept in `$_SESSION['software']['menu_counts']`); `products.out_of_stock` has no index.
 - Architect (2026-12-21): no index and no index step for it; one read per person per minute is enough (#17254).
-- 64 `information_schema` column probes per paint until the schema cache file is read on web requests (PF6, #17239).
+- 64 `information_schema` column probes per paint until the schema cache file is read on web requests (PR #17239, `api/site-api-request-cost.md`).
 - SQL in total: 141 queries, 0.10 s of the 0.17-0.19 s warm paint.

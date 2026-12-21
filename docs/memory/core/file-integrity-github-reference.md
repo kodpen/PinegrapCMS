@@ -5,7 +5,7 @@ description: Integrity reference from 2026.4.5: the release tag's tree on GitHub
 
 ## Where does the reference come from?
 - `pg_integrity_github_reference()` asks `api.github.com` for a tag's tree in `kodpen/PinegrapCMS` and keeps the blobs under `pinegrap/` in scope. Tags tried: the `git_ref` of `data/update_build.json` (`pg_integrity_build_ref()`), `v<version>` (`pg_integrity_release_tags()`), then the `v<version>-beta.*` tags newest first (`pg_integrity_beta_tags()`, `git/matching-refs`). `v<version>-beta` alone is no tag.
-- Betas: the newest three always, older ones while none matches exactly, 12 at most (PF10, `platform/integrity-beta-build-update.md`).
+- Betas: the newest three always, older ones while none matches exactly, 12 at most (`platform/integrity-beta-build-update.md`).
 - The files on disk choose among them (#15883): fewest files missing or changed (`pg_integrity_tree_mismatches()`), on a tie the tree listing more files (a newer build that only added files), then the earlier. The build file is not trusted alone: only the updater writes it, so files put in place by hand (FTP, a backup, the old updater) left it naming the build before them and 50 product files read as unknown on a live beta.
 - The result is kept under the key the record asks for, whichever tag won, and carries `other_builds`: the paths only the version's other fetched trees list (used by the Quarantine guard). A changed file matches no tag, so it is still reported. Tests: `tests/integrity_beta_reference_test.php`.
 - The build file's ref counts on either channel since PR #12232: a site switched back to Stable keeps the beta's files until a stable release replaces them.

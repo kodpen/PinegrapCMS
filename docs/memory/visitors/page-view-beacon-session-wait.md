@@ -1,6 +1,6 @@
 ---
 name: page-view-beacon-session-wait
-description: Why page_view.php had slow hits (PF9a): beacons waited for the session lock behind the next page; the speed beacon alone opens no session now; what still waits
+description: Why page_view.php had slow hits (PR #17289): beacons waited for the session lock behind the next page; the speed beacon alone opens no session now; what still waits
 ---
 
 ## Why was page_view.php slow in the problem reports?

@@ -81,11 +81,6 @@
 - pinegrap-ai-claude-parity.md: Plan (owner 2026-12-20): Pinegrap AI does all Claude and an app agent do, within the app's scopes and the asker's rights, asking for a permission as Claude does; PP1-PP19
 - pinegrap-ai-dev-trial.md: Plan (owner 2026-12-20): what a day of Pinegrap AI on a test site showed beyond its eight issues: each step's size against the daily tokens, shop questions search_records cannot answer; PT1-PT2
 - pinegrap-ai-icon.md: Plan (owner 2026-12-10): Pinegrap AI gets its own picture, the mascot's helmet crop, in the Workspace and on the dashboard's Assistant card instead of the sparkle; steps PA1-PA2
-- problem-report-faults-checks.md: Plan problem-report-faults, part checks: PF10 integrity and scans failing on beta builds, PF11 requests served while an update replaces files; both read and reported, not changed
-- problem-report-faults-errors.md: Plan problem-report-faults, part errors: PF1 the form class loaded by a bare name, PF2 the move run's missing file, PF3 warnings in the page drawer and the form list feed
-- problem-report-faults-slow.md: Plan problem-report-faults, part slow screens: PF4 light requests that wait, PF5 the dashboard, PF6 the Site API, PF7 a submitted form, PF8 Translations, PF9 the second round
-- problem-report-faults-update.md: Plan problem-report-faults, part update: PF12 closes the window PF11 found, an update stages its files, puts only changed ones in place by rename, entry points last
-- problem-report-faults.md: Plan (owner 2026-12-20): the faults the first problem reports show, steps PF1-PF12; start file with the sorting, what is no step, the order and the close-out
 - release-signing-keys-second-signature.md: Plan release-signing-keys: why a release carries a second, post-quantum signature (SLH-DSA-SHA2-192s, checked in plain PHP) beside the curve; what PHP can verify, the size
 - release-signing-keys.md: Plan (owner 2026-12-16): a release is verified with two signatures, ECDSA P-384 and SLH-DSA-SHA2-192s; the software's side, steps RK1-RK5, what the owner's side gives
 - reverse-oauth-leftovers.md: Remaining outside-account connections (Meta, Business Profile, social posting, AI accounts), the connect.pinegrap.com broker and open decisions
@@ -106,7 +101,6 @@
 - storefront-api-routes-cart.md: Storefront API design note: the cart routes (create, read, add/update/remove line, coupon, shipping choice), their scopes and the cart code each one calls instead of copying it
 - storefront-api-routes-checkout.md: Storefront API design note: checkout routes (create from cart, totals, payment intent through the payment driver layer, confirm), the totals functions they call, guest checkout
 - storefront-api-routes-customer.md: Storefront API design note: customer routes (sign-in, sign-up, refresh, sign-out, password reset, profile, orders, addresses, returns) with scopes, limits and the website code each one calls
-- task-delete.md: Plan (owner 2026-12-21): a Workspace task is deleted to a bin and brought back for 30 days; steps TD1-TD3: the column and every reader, the screens, the API and the assistants
 - task-fields-in-place.md: Plan (owner 2026-12-21): a channel's own task fields stand on the task as a part "Fields" with controls in place, and a field is made from the task; steps TF1, TF2
 - template-second-round-steps.md: Steps of plans/template-second-round.md: TS1 the look's key and the test, TS2 to TS15 the theme pass by groups of templates, TF1 sample events, TF2 to TF16 the features by the same groups
 - template-second-round-templates-1.md: Review behind plan template-second-round, templates hello to architecture: buttons with a fixed corner, share of home colours that follow the palette, feature candidates of each

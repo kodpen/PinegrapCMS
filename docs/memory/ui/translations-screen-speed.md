@@ -1,6 +1,6 @@
 ---
 name: translations-screen-speed
-description: Translations screen (translations.php) first draw: which figures share one read, what was measured (PF8), why translations_action.php has long requests by design, what is left
+description: Translations screen (translations.php) first draw: which figures share one read, what was measured (PR #17238), why translations_action.php has long requests by design, what is left
 ---
 
 ## Why was the screen slow?

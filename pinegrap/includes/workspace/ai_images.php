@@ -9,7 +9,9 @@
  * only PNG, JPEG, GIF and WebP, scaled down to WS_AI_IMAGE_EDGE pixels on
  * the long side. An older picture is asked for with view_image, and the
  * next turn carries it. A model that reads no pictures (the licence answer
- * says so) is sent none, and the lines say "not shown".
+ * says so) is sent none, and the lines say "not shown". A line sent from
+ * the Artifact Canvas's Assistant tab brings the canvas's picture, which
+ * goes first (ws_ai_images_canvas(), assistant_talk_canvas.php).
  *
  * The conversation kept in ai_state holds only which message's picture goes
  * with which turn ($state['images']); the bytes are read again, under the
@@ -437,9 +439,10 @@ function ws_ai_image_read($candidate)
  * @param array      $asker
  * @param array|null $message the asking message
  * @param string     $text    the request's words
+ * @param int        $room    how many may be shown
  * @return array ws_ai_images_pick()
  */
-function ws_ai_images_for_request($asker, $message, $text)
+function ws_ai_images_for_request($asker, $message, $text, $room = WS_AI_IMAGE_MAX)
 {
     $candidates = array();
 
@@ -457,7 +460,28 @@ function ws_ai_images_for_request($asker, $message, $text)
 
     return ws_ai_images_pick($candidates, ws_ai_vision(), function ($candidate) use ($asker) {
         return ws_ai_image_can_open($asker, $candidate);
-    }, 'ws_ai_image_read');
+    }, 'ws_ai_image_read', $room);
+}
+
+/**
+ * The Artifact Canvas's picture the asking line carried, as a turn's file
+ * (canvas set, no file id), when the model reads pictures and the asker
+ * may still see it (assistant_talk_canvas.php); null otherwise. Its words
+ * come with the canvas block (ws_talk_canvas_picture_words()).
+ *
+ * @param array      $asker
+ * @param array|null $message the asking message
+ * @return array|null message_id, file_id, name, canvas
+ */
+function ws_ai_images_canvas($asker, $message)
+{
+    $id = (int) ($message['id'] ?? 0);
+
+    if (($id <= 0) || !function_exists('ws_talk_canvas_picture_url') || !ws_ai_vision() || (ws_talk_canvas_picture_url($asker, $id) === '')) {
+        return null;
+    }
+
+    return array('message_id' => $id, 'file_id' => 0, 'name' => 'canvas', 'canvas' => 1);
 }
 
 /**
@@ -471,15 +495,19 @@ function ws_ai_images_for_request($asker, $message, $text)
  */
 function ws_ai_images_start($asker, &$state, $message, $text)
 {
-    $picked = ws_ai_images_for_request($asker, $message, $text);
+    // A canvas's picture goes first and counts against the limit.
+    $canvas = ws_ai_images_canvas($asker, $message);
+    $picked = ws_ai_images_for_request($asker, $message, $text, WS_AI_IMAGE_MAX - ($canvas ? 1 : 0));
     $lines = ws_ai_images_lines($picked);
 
     if (!empty($lines)) {
         $state['messages'][1]['content'] .= "\n\n" . implode("\n", $lines);
     }
 
-    if (!empty($picked['shown'])) {
-        $state['images'][] = array('at' => 1, 'files' => ws_ai_images_kept($picked['shown']));
+    $files = array_merge($canvas ? array($canvas) : array(), ws_ai_images_kept($picked['shown']));
+
+    if (!empty($files)) {
+        $state['images'][] = array('at' => 1, 'files' => $files);
     }
 }
 
@@ -600,7 +628,9 @@ function ws_ai_images_messages($row, &$state)
         $urls = array();
 
         foreach ((array) ($turn['files'] ?? array()) as $file) {
-            if (ws_ai_image_can_open($asker, $file)) {
+            if (!empty($file['canvas'])) {
+                $urls[] = function_exists('ws_talk_canvas_picture_url') ? ws_talk_canvas_picture_url($asker, (int) $file['message_id']) : '';
+            } elseif (ws_ai_image_can_open($asker, $file)) {
                 $urls[] = ws_ai_image_read($file);
             }
         }

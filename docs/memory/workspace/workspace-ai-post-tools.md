@@ -26,8 +26,9 @@ description: Pinegrap AI's post tools find_post_homes, read_posts and draft_post
 - The route runs with `api_current_app()` set to Pinegrap AI's key owned by the asker, and `sessionusername` set for the writer's log, all put back after (`ws_ai_posts_route_run()`).
 
 ## What does the person see?
-- In a talk, a card under the answer: "Draft · Post: <title>", Where: the home, the line "Saved as a draft. It is published only from its own screen." and "Open the post" (`preview_url`: the panel's `view_submitted_form.php`, since a draft has no live page).
-- Drawn by the proposal card of `pg_assistant_cards.js` as a decided card (status applied, `flow_url` as the link), so no script changed; `ws_talk_extras()` adds it from the work file's `posts`.
+- In a talk, a card under the answer: "Draft · Post: <title>", Where: the home, the line "Saved as a draft. It is published only from its own screen." and "Open the post" (`preview_url`: `view_submitted_form.php`; a draft has no live page).
+- Document card's draft post: `workspace-ai-post-document-card.md`.
+- Drawn by the proposal card of `pg_assistant_cards.js` as a decided card (status applied, `flow_url` the link); `ws_talk_extras()` adds it from the work file's `posts`.
 
 ## Does Claude have the same road?
 - Yes, over MCP: `forms.list`, `forms.get`, `forms.submissions`, `forms.submission_create` and the `blog_post` prompt (`api/mcp-form-guidance.md`). The three tools stand in the `forms` family of `ws_ai_parity()`.

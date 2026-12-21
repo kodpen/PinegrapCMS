@@ -733,7 +733,7 @@ function test_page_cache_ws_change_dirties()
 	// page taken back to the bin, stayed as before on the stored pages: the
 	// writers of the assistant modules were sorted nowhere.
 	$dirty = array('page', 'file', 'product', 'product_group', 'variant_set', 'offer', 'form', 'calendar_event',
-		'comment', 'form_new', 'page_publish', 'page_text', 'translation', 'record_translation', 'setting');
+		'comment', 'form_new', 'page_publish', 'page_text', 'translation', 'record_translation', 'setting', 'menu_item', 'short_link');
 
 	foreach ($dirty as $type) {
 		pg_assert_true(pg_page_cache_ws_change_dirties($type, array('ok' => true, 'id' => 4)), $type);
@@ -748,7 +748,7 @@ function test_page_cache_ws_change_dirties()
 	// written as their screens write them, which leave the stored pages alone.
 	$clean = array('stock', 'order', 'contact', 'erp_account', 'erp_quote', 'channel', 'user', 'task', 'task_note', 'note',
 		'page_new', 'record_new', 'product_new', 'review_date', 'record_review_date', 'redirect', 'return', 'gift_card',
-		'table_row', 'flow_state', 'plan_item', 'memory', 'mail_reply');
+		'table_row', 'flow_state', 'plan_item', 'memory', 'mail_reply', 'folder');
 
 	foreach (array_merge($clean, array('')) as $type) {
 		pg_assert_false(pg_page_cache_ws_change_dirties($type, array('ok' => true, 'id' => 4)), $type);
