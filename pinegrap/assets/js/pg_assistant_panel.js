@@ -120,6 +120,52 @@
             return (watching && window.pgAssistantWatch) ? pgAssistantWatch.read(column, watchWords) : "";
         }
 
+        // "Also as a picture" (the switch's menu): this tab shared by the
+        // browser, one frame with each line and each look.
+        var picture = window.pgAssistantWatch ? pgAssistantWatch.picture : null;
+        var pictureItem = column.querySelector("[data-pg-assistant-picture]");
+        var pictureNote = "";
+
+        function screenPicture() {
+            return (watching && picture && picture.on()) ? picture.frame() : "";
+        }
+
+        function pictureSay(note) {
+            pictureNote = note || "";
+            var pill = column.querySelector(".pg-assistant-watching");
+            if (pill) {
+                pill.remove();
+            }
+            drawWatch();
+        }
+
+        function pictureSwitch() {
+            if (!picture) {
+                return;
+            }
+            if (picture.on()) {
+                picture.stop();
+                pictureSay("");
+                return;
+            }
+            if (!watching) {
+                watch(true);
+            }
+            picture.start(function () {
+                // Stopped in the browser: the text stays.
+                pictureSay("");
+            }).then(function () {
+                pictureSay("");
+            }, function (error) {
+                var kind = error ? (error.message || error.name || "") : "";
+                pictureSay((kind === "not_tab") ? watchWords.picture_tab : ((kind === "unsupported") ? watchWords.picture_none : ""));
+            });
+        }
+
+        if (pictureItem) {
+            pictureItem.addEventListener("click", pictureSwitch);
+        }
+
         // The pill in the Context row while the switch is on: the row is
         // drawn again with each talk, so the pill is put back after it.
         function drawWatch() {
@@ -132,6 +178,12 @@
                 if (eye) {
                     eye.className = "bi " + (watching ? "bi-eye-fill" : "bi-eye");
                 }
+            }
+            if (pictureItem) {
+                var can = !!picture && picture.can();
+                pictureItem.setAttribute("aria-checked", (watching && can && picture.on()) ? "true" : "false");
+                pictureItem.disabled = !can;
+                pictureItem.title = can ? "" : (watchWords.picture_none || "");
             }
             if (!watching || !row) {
                 if (pill) {
@@ -159,7 +211,20 @@
                 }
             });
             pill.appendChild(tag);
+            if (picture && picture.on()) {
+                var shot = document.createElement("span");
+                shot.className = "pg-pill pg-tone-teal";
+                shot.textContent = watchWords.picture_on || "";
+                pill.appendChild(shot);
+            }
             pill.appendChild(stop);
+            if (pictureNote) {
+                var note = document.createElement("span");
+                note.className = "pg-text-meta";
+                note.setAttribute("role", "status");
+                note.textContent = pictureNote;
+                pill.appendChild(note);
+            }
             row.insertBefore(pill, row.firstChild);
             row.hidden = false;
         }
@@ -170,6 +235,11 @@
             var before = watching;
             var asked = !!on;
 
+            // Off ends the picture too.
+            if (!asked && picture) {
+                picture.stop();
+                pictureNote = "";
+            }
             watching = asked;
             drawWatch();
             pgAssistantTalk.send({action: "assistant_panel_state", open: isOpen() ? 1 : 0, watch: asked ? 1 : 0}).done(function (answer) {
@@ -337,8 +407,14 @@
                     // with each line, read as the line goes.
                     extra: function () {
                         var text = screenText();
+                        var frame = text ? screenPicture() : "";
+                        var sent = text ? {screen_view: text} : {};
 
-                        return text ? {screen_view: text} : {};
+                        if (frame) {
+                            sent.screen_picture = frame;
+                        }
+
+                        return sent;
                     },
                     watched: function () {
                         return screenText().length;
@@ -347,6 +423,10 @@
                     // works gets the text as the screen stands now.
                     look: function () {
                         return screenText();
+                    },
+                    // With "Also as a picture", a frame beside it.
+                    lookPicture: function () {
+                        return screenPicture();
                     },
                     // Lines asked in the Studio, the canvas, the Workspace or
                     // the dashboard fold.

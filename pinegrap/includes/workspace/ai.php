@@ -5733,7 +5733,7 @@ function ws_ai_tool_run($row, &$state, $name, $args)
     }
 
     if ($name === 'look_at_screen') {
-        return ws_ai_screen_tool_run($row, $asker);
+        return ws_ai_screen_tool_run($row, $asker, $state);
     }
 
     if (in_array($name, ws_ai_posts_tool_names(), true)) {

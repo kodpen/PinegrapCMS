@@ -30,4 +30,4 @@ module: assistant_panel
 ## Tests?
 - `tests/assistant_screen_view_test.php`.
 
-Related: assistant-screen-look.md, assistant-screen-block.md, ui/assistant-panel.md, ui/assistant-panel-context.md, plans/pinegrap-ai-claude-parity-steps-3.md
+Related: assistant-screen-look.md, assistant-screen-picture.md, assistant-screen-block.md, ui/assistant-panel.md, ui/assistant-panel-context.md, plans/pinegrap-ai-claude-parity-steps-3.md

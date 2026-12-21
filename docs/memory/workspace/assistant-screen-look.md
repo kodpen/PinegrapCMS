@@ -23,6 +23,7 @@ module: assistant_panel
 - `assistant_talk_sync` answers `look: true` while an ask waits (30 s, `WS_AI_SCREEN_ASK_TTL`) and the switch is on in that session (`ws_ai_screen_sync()`).
 - The talk holder (`pg_assistant_talk.js`) then syncs again at once with `look`, the text from `opts.look` (only the panel's column gives it: `pgAssistantWatch.read()`). The server cleans it as a line's text (`ws_talk_screen_view_clean()`) and writes it to the ask.
 - The tool answers the text as the `screen_view` data block with a sentence saying it is data; the route answers `seen`, `text`, `why`.
+- With "Also as a picture" on, the sync also carries `look_picture`; the frame is kept for the request that looked and shown to Pinegrap AI with the next turn (`assistant-screen-picture.md`). Claude's route answers text only.
 
 ## What is left out?
 - The Workspace talk and the Studio give no text (no `opts.look`): a look there ends "did not answer in time".
@@ -31,4 +32,4 @@ module: assistant_panel
 ## Tests?
 - `tests/assistant_screen_look_test.php`.
 
-Related: assistant-screen-view.md, assistant-screen-block.md, ui/assistant-panel.md, plans/pinegrap-ai-claude-parity-steps-3.md
+Related: assistant-screen-view.md, assistant-screen-picture.md, assistant-screen-block.md, ui/assistant-panel.md, plans/pinegrap-ai-claude-parity-steps-3.md

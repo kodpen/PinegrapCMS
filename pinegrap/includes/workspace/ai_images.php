@@ -152,6 +152,10 @@ function ws_ai_images_pick($candidates, $vision, $can_open, $read, $room = WS_AI
 function ws_ai_images_lines($picked)
 {
     $name = function ($image) {
+        if (!empty($image['look'])) {
+            return 'the person\'s screen as it is now';
+        }
+
         return str_replace(array("\r", "\n"), ' ', (string) $image['name']) . ' (message ' . (int) $image['message_id'] . ')';
     };
     $lines = array();
@@ -485,6 +489,35 @@ function ws_ai_images_canvas($asker, $message)
 }
 
 /**
+ * The frame of the person's screen the asking line carried ("Also as a
+ * picture", assistant_talk_screen_picture.php), as a turn's file (screen
+ * set, no file id), with the words that tell it, when the asker may still
+ * see it; a model that reads no pictures gets the words alone.
+ *
+ * @param array      $asker
+ * @param array|null $message the asking message
+ * @return array file (or null), line ('' for none)
+ */
+function ws_ai_images_screen($asker, $message)
+{
+    $id = (int) ($message['id'] ?? 0);
+    $url = (($id > 0) && function_exists('ws_talk_screen_picture_line_url')) ? ws_talk_screen_picture_line_url($asker, $id) : '';
+
+    if ($url === '') {
+        return array('file' => null, 'line' => '');
+    }
+
+    $info = @getimagesizefromstring((string) base64_decode(substr($url, strlen('data:image/jpeg;base64,'))));
+    $meta = is_array($info) ? array('w' => (int) $info[0], 'h' => (int) $info[1]) : array();
+    $vision = ws_ai_vision();
+
+    return array(
+        'file' => $vision ? array('message_id' => $id, 'file_id' => 0, 'name' => 'screen', 'screen' => 1) : null,
+        'line' => ws_talk_screen_picture_words($meta, $vision),
+    );
+}
+
+/**
  * Puts the request's pictures on its first turn: the lines that name them,
  * and which messages' pictures that turn carries.
  *
@@ -497,14 +530,16 @@ function ws_ai_images_start($asker, &$state, $message, $text)
 {
     // A canvas's picture goes first and counts against the limit.
     $canvas = ws_ai_images_canvas($asker, $message);
-    $picked = ws_ai_images_for_request($asker, $message, $text, WS_AI_IMAGE_MAX - ($canvas ? 1 : 0));
-    $lines = ws_ai_images_lines($picked);
+    // So does a frame of the screen.
+    $screen = ws_ai_images_screen($asker, $message);
+    $picked = ws_ai_images_for_request($asker, $message, $text, WS_AI_IMAGE_MAX - ($canvas ? 1 : 0) - ($screen['file'] ? 1 : 0));
+    $lines = array_merge(($screen['line'] !== '') ? array($screen['line']) : array(), ws_ai_images_lines($picked));
 
     if (!empty($lines)) {
         $state['messages'][1]['content'] .= "\n\n" . implode("\n", $lines);
     }
 
-    $files = array_merge($canvas ? array($canvas) : array(), ws_ai_images_kept($picked['shown']));
+    $files = array_merge($canvas ? array($canvas) : array(), $screen['file'] ? array($screen['file']) : array(), ws_ai_images_kept($picked['shown']));
 
     if (!empty($files)) {
         $state['images'][] = array('at' => 1, 'files' => $files);
@@ -512,7 +547,8 @@ function ws_ai_images_start($asker, &$state, $message, $text)
 }
 
 /**
- * The candidates as the state keeps them: no data: URL. Pure.
+ * The candidates as the state keeps them: no data: URL; a look's frame
+ * keeps its key. Pure.
  *
  * @param array[] $shown
  * @return array[]
@@ -520,7 +556,13 @@ function ws_ai_images_start($asker, &$state, $message, $text)
 function ws_ai_images_kept($shown)
 {
     return array_map(function ($image) {
-        return array('message_id' => (int) $image['message_id'], 'file_id' => (int) $image['file_id'], 'name' => (string) $image['name']);
+        $kept = array('message_id' => (int) $image['message_id'], 'file_id' => (int) $image['file_id'], 'name' => (string) $image['name']);
+
+        if (!empty($image['look'])) {
+            $kept['look'] = (string) $image['look'];
+        }
+
+        return $kept;
     }, (array) $shown);
 }
 
@@ -630,6 +672,10 @@ function ws_ai_images_messages($row, &$state)
         foreach ((array) ($turn['files'] ?? array()) as $file) {
             if (!empty($file['canvas'])) {
                 $urls[] = function_exists('ws_talk_canvas_picture_url') ? ws_talk_canvas_picture_url($asker, (int) $file['message_id']) : '';
+            } elseif (!empty($file['screen'])) {
+                $urls[] = function_exists('ws_talk_screen_picture_line_url') ? ws_talk_screen_picture_line_url($asker, (int) $file['message_id']) : '';
+            } elseif (!empty($file['look'])) {
+                $urls[] = function_exists('ws_talk_screen_picture_look_url') ? ws_talk_screen_picture_look_url($row, (string) $file['look']) : '';
             } elseif (ws_ai_image_can_open($asker, $file)) {
                 $urls[] = ws_ai_image_read($file);
             }

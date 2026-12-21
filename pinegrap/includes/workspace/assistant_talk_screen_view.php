@@ -30,6 +30,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 // Looking again while a request runs.
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_screen.php');
+// "Also as a picture": a frame of the screen beside its text.
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_screen_picture.php');
 
 // The most characters the told text holds, the characters of one line, and
 // the most bytes of the text as the browser sends it (the rest is dropped

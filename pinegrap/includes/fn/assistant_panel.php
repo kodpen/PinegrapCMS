@@ -294,11 +294,12 @@ function pg_assistant_panel_column($open, $screen)
     $watching = pg_assistant_panel_watching();
 
     return '
-        <aside class="pg-assistant pg-print-none" id="assistant_panel" aria-labelledby="pg_assistant_title" data-pg-assistant-screen="' . h($screen) . '" data-pg-assistant-list-words="' . h(encode_json(array('sort' => lang('Sort'), 'rows' => lang('Rows shown')))) . '" data-pg-assistant-watch-words="' . h(encode_json(array('on' => lang('Watching this screen'), 'stop' => lang('Stop'), 'secret' => lang('This screen is marked secret: nothing on it is read.')))) . '" data-pg-ref-words="' . h(encode_json(array('as_drop' => lang('Drop to talk about it')))) . '" data-pg-assistant-failed="' . h(lang('An error occurred.')) . '"' . ($open ? '' : ' hidden') . '>
+        <aside class="pg-assistant pg-print-none" id="assistant_panel" aria-labelledby="pg_assistant_title" data-pg-assistant-screen="' . h($screen) . '" data-pg-assistant-list-words="' . h(encode_json(array('sort' => lang('Sort'), 'rows' => lang('Rows shown')))) . '" data-pg-assistant-watch-words="' . h(encode_json(array('on' => lang('Watching this screen'), 'stop' => lang('Stop'), 'secret' => lang('This screen is marked secret: nothing on it is read.'), 'picture_on' => lang('As a picture'), 'picture_none' => lang('This browser cannot share the screen.'), 'picture_tab' => lang('Share this tab only: a window or the whole screen is not taken.')))) . '" data-pg-ref-words="' . h(encode_json(array('as_drop' => lang('Drop to talk about it')))) . '" data-pg-assistant-failed="' . h(lang('An error occurred.')) . '"' . ($open ? '' : ' hidden') . '>
             <div class="pg-assistant-head">
                 <button type="button" class="pg-icon-button pg-icon-button-sm pg-assistant-back no-popover" aria-label="' . $back . '" title="' . $back . '"><i class="bi bi-arrow-left" aria-hidden="true"></i></button>
                 <h2 class="pg-title-status pg-assistant-title" id="pg_assistant_title">' . h(lang('Assistant')) . '</h2>
                 <button type="button" class="pg-icon-button pg-icon-button-sm pg-assistant-watch no-popover" data-pg-assistant-watch aria-pressed="' . ($watching ? 'true' : 'false') . '" aria-label="' . $watch . '" title="' . $watch . '"><i class="bi ' . ($watching ? 'bi-eye-fill' : 'bi-eye') . '" aria-hidden="true"></i></button>
+                ' . pg_assistant_panel_watch_menu() . '
                 <a class="pg-icon-button pg-icon-button-sm no-popover" href="workspace.php?assistant=" data-pg-assistant-workspace aria-label="' . $workspace . '" title="' . $workspace . '"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a>
                 <span class="pg-assistant-more"></span>
                 <button type="button" class="pg-icon-button pg-icon-button-sm pg-assistant-close no-popover" aria-label="' . $close . '" title="' . $close . '"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
@@ -310,6 +311,21 @@ function pg_assistant_panel_column($open, $screen)
             </div>
             <div class="pg-assistant-foot" hidden></div>
         </aside>';
+}
+
+/**
+ * The menu beside "Watch my screen": "Also as a picture", the browser's
+ * own sharing of this tab (pg_assistant_watch.js). Off on every screen
+ * until chosen: the sharing ends with the page, and only a press may ask
+ * the browser for it.
+ *
+ * @return string HTML
+ */
+function pg_assistant_panel_watch_menu()
+{
+    $more = h(lang('Watch my screen: more'));
+
+    return '<span class="pg-menu-wrap pg-assistant-watch-wrap"><button type="button" class="pg-icon-button pg-icon-button-sm pg-assistant-watch-more no-popover" data-bs-toggle="menu" data-bs-placement="bottom-end" aria-expanded="false" aria-label="' . $more . '" title="' . $more . '"><i class="bi bi-chevron-down" aria-hidden="true"></i></button><ul class="menu"><li><button type="button" class="menu-item" role="menuitemcheckbox" aria-checked="false" data-pg-assistant-picture><i class="bi bi-camera-video me-3" aria-hidden="true"></i>' . h(lang('Also as a picture')) . '</button></li></ul></span>';
 }
 
 /**
@@ -729,8 +745,11 @@ function pg_assistant_talk_send($user, $request)
     }
 
     ws_talk_canvas_keep((int) ($made['message_id'] ?? 0), (int) $viewer['id'], $canvas['outline']);
-    // What the screen shows, while "Watch my screen" is on.
-    ws_talk_screen_view_keep((int) ($made['message_id'] ?? 0), (int) $viewer['id'], ws_talk_screen_view_of_request($request, pg_assistant_panel_place($request['place'] ?? '')));
+    // What the screen shows, while "Watch my screen" is on, and its frame
+    // with "Also as a picture".
+    $screen_text = ws_talk_screen_view_of_request($request, pg_assistant_panel_place($request['place'] ?? ''));
+    ws_talk_screen_view_keep((int) ($made['message_id'] ?? 0), (int) $viewer['id'], $screen_text);
+    ws_talk_screen_picture_keep((int) ($made['message_id'] ?? 0), (int) $viewer['id'], ws_talk_screen_picture_of_request($request, pg_assistant_panel_place($request['place'] ?? ''), $screen_text));
     // "Think deeply" was on, for an assistant that takes it.
     ws_talk_think_keep((int) ($made['message_id'] ?? 0), (int) $viewer['id'], ws_talk_think_offered($key) && ws_talk_think_asked($request));
 
@@ -868,7 +887,9 @@ function pg_assistant_talk_attach($user, $request)
 
     $made = $sent['data'] ?? array();
     ws_talk_canvas_keep((int) ($made['message_id'] ?? 0), (int) $viewer['id'], $canvas['outline']);
-    ws_talk_screen_view_keep((int) ($made['message_id'] ?? 0), (int) $viewer['id'], ws_talk_screen_view_of_request($request, $place));
+    $screen_text = ws_talk_screen_view_of_request($request, $place);
+    ws_talk_screen_view_keep((int) ($made['message_id'] ?? 0), (int) $viewer['id'], $screen_text);
+    ws_talk_screen_picture_keep((int) ($made['message_id'] ?? 0), (int) $viewer['id'], ws_talk_screen_picture_of_request($request, $place, $screen_text));
     ws_talk_think_keep((int) ($made['message_id'] ?? 0), (int) $viewer['id'], ws_talk_think_offered($key) && ws_talk_think_asked($request));
 
     // Both actions start Claude's run themselves.

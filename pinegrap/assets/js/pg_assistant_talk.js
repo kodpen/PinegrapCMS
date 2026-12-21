@@ -59,7 +59,8 @@
  * answering that text's length for the Context figure, 0 while it is not
  * sent), look (a function answering the screen's text as it is now, sent
  * with the sync after one whose answer says an assistant looks at the
- * screen again: the panel's column), here (the place whose lines do not fold), under (a
+ * screen again: the panel's column), lookPicture (a frame of the screen
+ * sent beside that text while "Also as a picture" is on), here (the place whose lines do not fold), under (a
  * function answering a node for under an answer, or null: the steps the
  * answer ran on the open canvas), sent (a function told the id of each
  * line this holder sent: the canvas runs only answers to its own lines,
@@ -1819,6 +1820,9 @@
             // answers the look (ai_screen.php).
             if (lookWanted && (typeof opts.look === "function")) {
                 syncing.look = opts.look() || "";
+                if (typeof opts.lookPicture === "function") {
+                    syncing.look_picture = opts.lookPicture() || "";
+                }
             }
             lookWanted = false;
 

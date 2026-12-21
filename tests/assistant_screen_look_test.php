@@ -84,7 +84,7 @@ function test_assistant_screen_look_refused()
 // An ask wants a text until it is answered or WS_AI_SCREEN_ASK_TTL passes.
 function test_assistant_screen_look_ask_wanted()
 {
-	pg_assert_same(array('asked' => 0.0, 'request' => 0, 'answered' => 0.0, 'text' => ''), ws_ai_screen_ask_of('not json'));
+	pg_assert_same(array('asked' => 0.0, 'request' => 0, 'answered' => 0.0, 'text' => '', 'picture' => ''), ws_ai_screen_ask_of('not json'));
 
 	$ask = ws_ai_screen_ask_of(json_encode(array('asked' => 100.5, 'request' => 7, 'answered' => 0, 'text' => '')));
 	pg_assert_same(7, $ask['request']);
@@ -201,7 +201,7 @@ function test_assistant_screen_look_wired()
 	$ai = assistant_screen_look_test_source('includes/workspace/ai.php');
 	pg_assert_contains('ws_ai_screen_tool_names()', $ai);
 	pg_assert_contains('ws_ai_screen_tools($tool, $row, $asker)', $ai);
-	pg_assert_contains('return ws_ai_screen_tool_run($row, $asker);', $ai);
+	pg_assert_contains('return ws_ai_screen_tool_run($row, $asker, $state);', $ai);
 
 	$claude = assistant_screen_look_test_source('includes/workspace/api_claude.php');
 	pg_assert_contains("'workspace.claude.requests.screen'", $claude);
