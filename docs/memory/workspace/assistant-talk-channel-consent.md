@@ -6,7 +6,7 @@ description: A channel's first naming of Pinegrap AI or Claude: the card only th
 ## When is a person asked?
 - Owner (2026-12-14, `workflow/decisions-made-product-233.md`): an assistant named in a channel keeps to the channel unless the asker lets it remember their history there.
 - On `ws_send` only, after the message is posted: `ws_talk_channel_hold()` (`includes/workspace/assistant_talk_channel.php`) holds an assistant named in the line (`@ai` / `/ai` / its tag; `@claude` / `/claude`) that would be asked here (ready, allowed in the channel), when the writer may use the assistants, has a talk with it that holds a line (`ws_talk_has_history()`) and has no choice for this channel.
-- A held assistant goes to `ws_message_ask_assistants()` as already asked (its `$skip`), so nothing queues it, a discussion's follow included. The answer carries `memory_ask`, one card a held assistant.
+- A held assistant goes to `ws_message_ask_assistants()` as held (its `$held`), so nothing queues it and, in a discussion, the line neither sets the follow nor asks the followed one; Remember sets the follow once it queues the line (`assistant-talk-channel-hunt.md`). The answer carries `memory_ask`, one card a held assistant.
 - Not held: an MCP server's alias (Pinegrap AI with that server's tools), an application agent, a model assistant, a reply to an answer without the name. The API, a voice message, a scheduled message and an edit ask as before, with no card and without the talk.
 
 ## What does the card do?

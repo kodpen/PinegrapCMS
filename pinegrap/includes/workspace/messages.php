@@ -1176,16 +1176,21 @@ function ws_message_send($viewer, $channel, $body, $options = array())
  * @param array  $skip request values asked already by the same save (an
  *                     approval's agents, ws_approval_agents_ask()): agent:<id>,
  *                     model:<id>, claude, ai; none of them is asked again
+ * @param array  $held ai, claude: assistants whose request waits for the
+ *                     writer's "Remember / Do not remember" card
+ *                     (ws_talk_channel_hold()); not asked, and not followed
+ *                     by this line in a discussion
  * @return array claude, agent, ai: whether a request was queued for each;
  *               agents: the registry agents woken (agent:<id>, model:<id>),
  *               the followed one included; models: a model agent among
  *               them, carried on as ai is; off, only while the writer may
  *               not use the assistants: ws_assistants_off_line()
  */
-function ws_message_ask_assistants($viewer, $channel, $message_id, $body, $skip = array())
+function ws_message_ask_assistants($viewer, $channel, $message_id, $body, $skip = array(), $held = array())
 {
     $body = ws_tokens_normalise(trim((string) $body));
-    $skip = ws_message_ask_skip($skip);
+    $held = array_values(array_intersect(array('claude', 'ai'), (array) $held));
+    $skip = ws_message_ask_skip(array_merge((array) $skip, $held));
 
     // A line of a talk with an assistant asks that assistant alone, with no
     // name written; a name of another one asks nobody (assistant_talk_ask.php).
@@ -1233,13 +1238,7 @@ function ws_message_ask_assistants($viewer, $channel, $message_id, $body, $skip 
     $woken = function_exists('ws_agent_after_send') ? ws_agent_after_send($viewer, $channel, $message_id, $body, '', false, array('skip' => $skip['agents'])) : array();
 
     if ($follows) {
-        $followed = ws_thread_follow_agent($channel['id']);
-        $message = ws_message($message_id);
-        $decision = ws_thread_follow_decide($followed, $named, ws_message_by_person($message), ws_thread_body_mentions($body));
-
-        if ($decision['follow'] !== $followed) {
-            ws_thread_follow_set($channel['id'], $decision['follow']);
-        }
+        $decision = ws_thread_follow_line($channel, $message_id, $body, $named, $held);
 
         // An agent this message woke or the same save asked already is not
         // asked twice.

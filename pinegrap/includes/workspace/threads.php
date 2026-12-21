@@ -1232,13 +1232,19 @@ function ws_thread_message_agent($message, $channel = null)
  * the followed agent. A message an application or a bot wrote asks nobody,
  * so two agents never answer each other.
  *
+ * An assistant whose request is held for the writer's "Remember / Do not
+ * remember" card (assistant_talk_channel.php) is not followed by that line:
+ * the person has not yet agreed to talk with it. A line that names only held
+ * assistants leaves the follow as it was and asks nobody.
+ *
  * @param string   $followed the agent followed now, '' for none
  * @param string[] $asked    the agents the message asks (ws_thread_agents_asked())
  * @param bool     $person   a person wrote it
  * @param bool     $mentions it mentions colleagues, teams or applications
+ * @param string[] $held     assistants whose request waits for the card (ai, claude)
  * @return array follow (agent key or ''), ask (agent key or '')
  */
-function ws_thread_follow_decide($followed, $asked, $person, $mentions)
+function ws_thread_follow_decide($followed, $asked, $person, $mentions, $held = array())
 {
     $followed = ws_thread_follow_clean($followed);
 
@@ -1246,13 +1252,47 @@ function ws_thread_follow_decide($followed, $asked, $person, $mentions)
         return array('follow' => $followed, 'ask' => '');
     }
 
-    $asked = array_values(array_filter(array_map('ws_thread_follow_clean', (array) $asked)));
+    $all = array_values(array_filter(array_map('ws_thread_follow_clean', (array) $asked)));
+    $asked = array_values(array_diff($all, array_map('strval', (array) $held)));
 
     if (!empty($asked)) {
         return array('follow' => (string) end($asked), 'ask' => '');
     }
 
+    if (!empty($all)) {
+        return array('follow' => $followed, 'ask' => '');
+    }
+
     return array('follow' => $followed, 'ask' => $mentions ? '' : $followed);
+}
+
+/**
+ * Applies a discussion line to the followed agent: the one place a line
+ * sets the follow, used by a send (ws_message_ask_assistants()) and by the
+ * card's Remember once the held line is queued (ws_talk_memory_choose()).
+ *
+ * @param array    $channel    the discussion
+ * @param int      $message_id
+ * @param string   $body       normalised
+ * @param string[] $named      the agents the line asks (ws_thread_agents_asked())
+ * @param string[] $held       assistants whose request waits for the card
+ * @return array ws_thread_follow_decide(); follow '' and ask '' outside a
+ *               discussion or before the schema holds the follow
+ */
+function ws_thread_follow_line($channel, $message_id, $body, $named, $held = array())
+{
+    if (!ws_channel_is_thread($channel) || !ws_thread_follow_ready()) {
+        return array('follow' => '', 'ask' => '');
+    }
+
+    $followed = ws_thread_follow_agent($channel['id']);
+    $decision = ws_thread_follow_decide($followed, $named, ws_message_by_person(ws_message((int) $message_id)), ws_thread_body_mentions($body), $held);
+
+    if ($decision['follow'] !== $followed) {
+        ws_thread_follow_set($channel['id'], $decision['follow']);
+    }
+
+    return $decision;
 }
 
 /**

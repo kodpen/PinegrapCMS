@@ -17,5 +17,8 @@ description: Bug hunt of the "Remember" choice when Pinegrap AI or Claude is nam
 - Reading: the choice is read at each read, so "Do not remember" then "Remember" lets the next (and an open) request read; only the asker's own talk, only for a request asked by their own message.
 - Channel info's group reads and writes only the viewer's rows; all words go through `lang()`.
 
-## What is left open?
-- In a discussion a held line still sets the followed assistant, so a next line without the name is answered before the held one is chosen; a later Remember then answers the held line too. Whether a held line should set the follow is a product question, passed to the architect with the hunt's report; this PR does not change it.
+## Does a held line set the followed assistant?
+- No. Architect (2026-12-19, agent channel note 39): a line held for the "Remember / Do not remember" card does not set a discussion's follow, so the person does not seem to be talking with an assistant they have not yet agreed to.
+- While the card waits the follow stays as it was, and the held line asks nobody as the followed one; a next line without a name is not answered by the held assistant. Another agent named beside it is followed as before.
+- Remember that queues the held line sets the follow as an answered line does; Do not remember (the line is still answered, without the talk) and a second press that finds the request queued set nothing (`ws_talk_held_follows()`).
+- One place sets a line's follow: `ws_thread_follow_line()` (threads.php), called by `ws_message_ask_assistants()` with the send's held list (its `$held`, apart from `$skip`) and by `ws_talk_memory_choose()` after `ws_talk_held_ask()`. The pure rule is `ws_thread_follow_decide(..., $held)`. PR #16895, tests in `tests/workspace_assistant_talk_channel_test.php`.

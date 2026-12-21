@@ -14,8 +14,9 @@
  * assistant's request is held: the send's answer carries a card only the
  * writer sees (ws_talk_memory_card()), and the request is queued when they
  * choose (ws_talk_held_ask()). A card left unanswered leaves that message
- * unasked. A discussion follows its channel's choice; a direct message is a
- * channel of its own. An application agent, a model assistant and an MCP
+ * unasked, and a held line does not set a discussion's followed assistant
+ * until Remember queues it. A discussion follows its channel's choice; a
+ * direct message is a channel of its own. An application agent, a model assistant and an MCP
  * server named in a channel are never held and read no talk.
  *
  * @author      Erdal Güral (Kodpen)
@@ -327,6 +328,20 @@ function ws_talk_held_ask($viewer, $channel, $message_id, $assistant)
 }
 
 /**
+ * Whether a press of the card sets a discussion's follow: only Remember,
+ * and only when that press queued the held line (a second press finds it
+ * queued and sets nothing). Do not remember sets nothing. Pure.
+ *
+ * @param bool $remember
+ * @param bool $asked    ws_talk_held_ask() queued the request
+ * @return bool
+ */
+function ws_talk_held_follows($remember, $asked)
+{
+    return (bool) $remember && (bool) $asked;
+}
+
+/**
  * The person's choice from the card, or from Channel info's switch: kept
  * for the channel (a discussion's for its channel), then the held request
  * of the card's message queued.
@@ -356,6 +371,13 @@ function ws_talk_memory_choose($viewer, $channel, $request)
 
     $message_id = (int) ($request['message_id'] ?? 0);
     $asked = ($message_id > 0) && ws_talk_held_ask($viewer, $channel, $message_id, $assistant);
+
+    // The held line did not set a discussion's follow; once Remember has
+    // queued it, it sets the follow as an answered line does.
+    if (ws_talk_held_follows($remember, $asked) && function_exists('ws_thread_follow_line')) {
+        $message = ws_message($message_id);
+        ws_thread_follow_line($channel, $message_id, ws_tokens_normalise(trim((string) ($message['body'] ?? ''))), array($assistant));
+    }
 
     return array('ok' => true, 'error' => '', 'assistant' => $assistant, 'remember' => $remember, 'asked' => $asked);
 }

@@ -59,7 +59,7 @@ function test_workspace_assistant_talk_channel_request_held_until_the_choice()
 	$handle = pg_test_function_source('ws_handle_action');
 
 	pg_assert_contains('ws_talk_channel_hold($viewer, $channel, $result[\'message_id\'], $body)', $handle);
-	pg_assert_contains('ws_message_ask_assistants($viewer, $channel, $result[\'message_id\'], $body, $held)', $handle, 'a held assistant is passed as already asked');
+	pg_assert_contains('ws_message_ask_assistants($viewer, $channel, $result[\'message_id\'], $body, array(), $held)', $handle, 'a held assistant is passed as held, not as asked by the same save');
 	pg_assert_contains("'memory_ask' => \$held ? ws_talk_memory_cards(\$held, \$channel, \$result['message_id'])", $handle);
 
 	$skip = ws_message_ask_skip(array('ai'));
@@ -187,4 +187,70 @@ function test_workspace_assistant_talk_channel_held_request_queued_once_under_a_
 
 	pg_assert_true(($held !== false) && ($lock < $held) && ($held < $count), 'only a lock not taken returns early');
 	pg_assert_false(strpos(substr($ask, $held, $release - $held), 'return ') !== false, 'no return between holding the lock and letting it go');
+}
+
+function test_workspace_assistant_talk_channel_held_line_leaves_the_follow()
+{
+	// A line held for the card names Pinegrap AI: the follow stays as it was.
+	pg_assert_same(array('follow' => '', 'ask' => ''), ws_thread_follow_decide('', array('ai'), true, true, array('ai')), 'nobody followed before: nobody after');
+	pg_assert_same(array('follow' => 'claude', 'ask' => ''), ws_thread_follow_decide('claude', array('ai'), true, true, array('ai')), 'Claude followed before: Claude after');
+
+	// The held line itself asks nobody as the followed one, even written
+	// "/ai" (no @ mention), so Claude does not answer it either.
+	pg_assert_same(array('follow' => 'claude', 'ask' => ''), ws_thread_follow_decide('claude', array('ai'), true, false, array('ai')), 'a held line asks nobody');
+
+	// Another agent named beside the held one is followed as before.
+	pg_assert_same(array('follow' => 'claude', 'ask' => ''), ws_thread_follow_decide('', array('claude', 'ai'), true, true, array('ai')), 'the last asked that is not held is followed');
+
+	// Without a held one the rule is unchanged.
+	pg_assert_same(array('follow' => 'ai', 'ask' => ''), ws_thread_follow_decide('', array('ai'), true, true), 'an answered line sets the follow');
+
+	// The send passes the held list on; the decision is made in one place.
+	$ask = pg_test_function_source('ws_message_ask_assistants');
+	pg_assert_contains('ws_thread_follow_line($channel, $message_id, $body, $named, $held)', $ask);
+	pg_assert_false(strpos($ask, 'ws_thread_follow_set(') !== false, 'the send does not set the follow itself');
+	pg_assert_contains('ws_thread_follow_set(', pg_test_function_source('ws_thread_follow_line'));
+}
+
+function test_workspace_assistant_talk_channel_unnamed_line_while_the_card_waits()
+{
+	// The held line left nobody followed: the next line without a name asks
+	// nobody, so Pinegrap AI does not answer it before the choice.
+	$after_held = ws_thread_follow_decide('', array('ai'), true, true, array('ai'));
+	$next = ws_thread_follow_decide($after_held['follow'], array(), true, false);
+
+	pg_assert_same('', $next['ask'], 'the unnamed next line is not answered by the held assistant');
+	pg_assert_same('', $next['follow']);
+}
+
+function test_workspace_assistant_talk_channel_remember_sets_the_follow()
+{
+	pg_assert_true(ws_talk_held_follows(true, true), 'Remember that queued the held line sets the follow');
+	pg_assert_false(ws_talk_held_follows(false, true), 'Do not remember sets nothing');
+	pg_assert_false(ws_talk_held_follows(true, false), 'a press that queued nothing sets nothing');
+	pg_assert_false(ws_talk_held_follows(false, false));
+
+	// Set as an answered line sets it: the held assistant becomes the
+	// followed one, and the next unnamed line asks it.
+	$remembered = ws_thread_follow_decide('', array('ai'), true, true);
+	pg_assert_same('ai', $remembered['follow']);
+	pg_assert_same('ai', ws_thread_follow_decide($remembered['follow'], array(), true, false)['ask']);
+
+	// Through the one function the send uses, after the held request is queued.
+	$choose = pg_test_function_source('ws_talk_memory_choose');
+	$queued = strpos($choose, 'ws_talk_held_ask(');
+	$follow = strpos($choose, 'ws_thread_follow_line(');
+	pg_assert_true(($queued !== false) && ($follow !== false) && ($queued < $follow), 'the follow is set after the held line is queued');
+	pg_assert_contains('ws_talk_held_follows($remember, $asked)', $choose);
+}
+
+function test_workspace_assistant_talk_channel_two_presses_follow_once()
+{
+	// The second press finds the request queued (ws_talk_held_ask() answers
+	// false under its lock), so it neither queues again nor sets the follow.
+	pg_assert_false(ws_talk_held_follows(true, false), 'the second press sets no follow');
+
+	$ask = pg_test_function_source('ws_talk_held_ask');
+	pg_assert_false(strpos($ask, 'ws_thread_follow_') !== false, 'the follow is not set inside the lock');
+	pg_assert_contains('SELECT COUNT(*) FROM ws_ai_requests WHERE message_id = ', $ask, 'never two requests for one message');
 }
