@@ -49,6 +49,13 @@ function test_assistant_job_leave_every_kind_classed()
 	pg_assert_true(count(assistant_job_leave_test_source_kinds()) >= 10, 'the catalogue\'s own list is read');
 
 	foreach ($all as $kind) {
+		// A store setting the list does not name is asked, as any kind it
+		// does not name (ws_talk_leave_may()).
+		if (!isset($kinds[$kind]) && ws_ai_setting_is($kind)) {
+			pg_assert_false(ws_talk_leave_may($kind, 'update', array('name')), $kind . ' is asked while it is not classed');
+			continue;
+		}
+
 		pg_assert_true(isset($kinds[$kind]), 'the kind ' . $kind . ' is classed for a leave');
 	}
 
@@ -68,7 +75,7 @@ function test_assistant_job_leave_always_asks()
 			$fields = array_keys((array) ($info['fields'] ?? array()));
 			$may = ws_talk_leave_may($kind, $action, $fields, $types);
 
-			if (ws_talk_leave_kinds()[$kind] === 'asks') {
+			if ((ws_talk_leave_kinds()[$kind] ?? 'asks') === 'asks') {
 				pg_assert_same(false, $may, $kind . ' ' . $action . ' always asks');
 			}
 

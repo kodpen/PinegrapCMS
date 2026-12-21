@@ -6,8 +6,9 @@
  * changes.php: a return request moved (approved, rejected, sent back,
  * received, closed, refunded), a gift card issued or deleted, a
  * commission's status set, a cart quote made or cancelled, a product
- * attribute made, changed or deleted, and the checks and write of a new
- * offer (a kind of changes.php). Each is a kind of ws_change_types(), so
+ * attribute made, changed or deleted, the store's settings
+ * (ai_store_setting_kinds.php), and the checks and write of a new offer (a
+ * kind of changes.php). Each is a kind of ws_change_types(), so
  * Pinegrap AI proposes it with propose_change and an application (Claude)
  * with workspace.changes.propose; the person who asked applies it with
  * their own rights. Each but an attribute's name and label moves money,
@@ -58,7 +59,8 @@ function ws_ai_store_scopes()
         'cart_quote' => array('read' => 'orders:read', 'write' => 'orders:write'),
         // The product_attributes routes.
         'product_attribute' => array('read' => 'products:read', 'write' => 'products:write'),
-    );
+        // The store.* routes (ai_store_setting_kinds.php).
+    ) + array_fill_keys(array_merge(array_keys(ws_ai_setting_read_kinds()), array('exchange_rates')), ws_ai_setting_scopes());
 }
 
 /**
@@ -208,7 +210,8 @@ function ws_ai_store_kinds()
         );
     }
 
-    return $kinds;
+    // The store's settings (ai_store_setting_kinds.php).
+    return $kinds + ws_ai_setting_kinds();
 }
 
 /**
@@ -371,6 +374,10 @@ function ws_ai_store_check($viewer, $type, $action, $record, $values)
 
     if ($type === 'product_attribute') {
         return ws_ai_store_attribute_check((string) $action, $record, (array) $values);
+    }
+
+    if (ws_ai_setting_is($type)) {
+        return ws_ai_setting_check($viewer, $type, (string) $action, $record, (array) $values);
     }
 
     if ($type !== 'cart_quote') {
@@ -1054,7 +1061,7 @@ function ws_ai_store_read_kinds()
         'commission' => array('label' => 'Commissions', 'scope' => $scopes['commission']['read']),
         'cart_quote' => array('label' => 'Cart quotes', 'scope' => $scopes['cart_quote']['read']),
         'product_attribute' => array('label' => 'Product attributes', 'scope' => $scopes['product_attribute']['read']),
-    );
+    ) + ws_ai_setting_read_kinds();
 }
 
 /**
@@ -1072,7 +1079,7 @@ function ws_ai_store_read_ready($kind)
 /**
  * Whether the person may read a kind of this file in the panel: the
  * store's right, which opens Gift Cards, Commissions, Cart Quotes and
- * Product Attributes.
+ * Product Attributes and the store's settings.
  * Pure.
  *
  * @param array  $viewer
@@ -1162,6 +1169,16 @@ function ws_ai_store_rows(&$state, $kind, $try, $id = 0)
     $like = e(escape_like($try));
     $digits = ctype_digit($try);
 
+    if (isset(ws_ai_setting_read_kinds()[$kind])) {
+        $found = ws_ai_setting_rows($kind, $try, (int) $id);
+
+        foreach ($found as $line) {
+            ws_ai_seen_record($state, $kind, (int) $line['id']);
+        }
+
+        return $found;
+    }
+
     if ($kind === 'gift_card') {
         $where = ($id > 0) ? "id = '" . (int) $id . "'" : ($digits ? "(id = '" . (int) $try . "' OR order_id = '" . (int) $try . "')"
             : (($try !== '') ? "notes LIKE '%" . $like . "%'" : '1 = 1'));
@@ -1246,6 +1263,9 @@ function ws_ai_store_read(&$state, $kind, $id)
 
     return empty($found) ? array('error' => 'There is no such record.') : $found[0];
 }
+
+// The store's settings: shipping, taxes, countries, currencies and the rest.
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_store_setting_kinds.php');
 
 // The content's writes proposed the same way: a menu item, a short link, a
 // folder (kinds of ws_change_types()).
