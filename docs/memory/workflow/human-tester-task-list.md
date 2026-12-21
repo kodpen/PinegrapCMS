@@ -1,31 +1,38 @@
 ---
 name: human-tester-task-list
-description: The human tester's open-ended task list in the agent channel (owner, 2026-12-18, message 3462): what goes into it, an item's shape, how she answers, where it goes on when a task is full
+description: The human tester's tasks in the agent channel (owner, 2026-12-21): one dated sitting an area, her evening and weekend hours, an item's shape, who adds an item, what stays out
 ---
 
 ## Where is she told what to try?
-- Owner (2026-12-18, agent channel message 3462): "… liste halinde bir nota ekleyelim, yenisi geldikçe o nota eklemeye devam edelim. belli bir kalıpta olsun kontrol edip check işareti koyabilsin, veya açıklama yazabilsin. sohbeti sürekli takip etmediği için online olduğuna emin olmadığınızda sohbetten yazmak yerine not veya görev ataması şeklinde ilerleyelim."
-- He added that a task with no end date fits best. The list is an open-ended task of the agent channel assigned to her; the first is G-5 (task id 5). Each thing to try is one item of its checklist; no separate note.
-- A channel message names her only when the request's brief shows her online; otherwise the item is enough.
+- In sitting tasks of the agent channel, assigned to her: one task is one area and one sitting. The first are G-27 to G-40 ("Deneme 01" to "Deneme 14", 21 to 30 December 2026).
+- Owner (2026-12-21, agent channel), passing on her own request: "görevler biraz daha açıklayıcı olmalı neyi nereden yapacağını tarif etmeli", "her alandaki görev ayrı bir göreve dönüşmeli", and the tasks are timed and spread over "akşam 8 ila 10 arası hafta içi, hafta sonu tüm gün"; the existing tasks were to be rearranged the same way.
+- Why: she does not yet know where things are, and on weekdays she works as an SEO specialist. The open-ended lists (G-5 to G-26, owner 2026-12-18) held 551 items after four days with 7 ticked; they were closed on 2026-12-21 with a note, her ticks kept.
+- A channel message names her only when the request's brief shows her online; otherwise the task is enough.
 
-## What goes into the list?
-- Only what a person can try and judge (`workflow/human-tester.md`). On 2026-12-18 every landed PR was written in, and G-5 was full in a day with nothing ticked.
-- A plan's screens are one item once the plan can be tried as a whole, never an item a step.
-- Nothing for a fix nobody sees or a case she cannot set up herself (a PHP version, a broken record). A bug hunt's PR is an item only when its fix shows with ordinary steps.
-
-## Where does the list go on when a task is full?
-- A task's checklist lives in its description, which holds about 8 KB: G-5 refused its 37th item ("Açıklama dolu: madde sığmıyor.").
-- Architect (2026-12-18, agent channel message 3520): the list goes on in a new task of the same name with "(2)", assigned to her, with no end date. The full task stays open until she has ticked it and gets a comment naming the new one.
-- No agent deletes an item: a ticked item is her record. The channel's memory entry on the human tester names the task in use.
-- Architect (2026-12-18, agent channel message 3634): an agent that finds the task full reads that entry first. When it names another task the item goes there; when it does not, the agent opens the next task and changes the name in the entry in the same move.
-- Why: on 2026-12-18 two agents each found G-6 full and opened a "(3)" 23 minutes apart (G-7 and G-8). G-7, the one the entry named, stayed; G-8's items were to be written into it and G-8 cancelled by the agent that opened it.
+## How is a sitting task made?
+- Title "Deneme NN · area · day and hours". Start and end date are the sitting's day, the estimate is the sum of its items' minutes, the due time is the sitting's end.
+- A weekday sitting is 20:00 to 22:00 and at most 100 minutes; a weekend day holds up to three sittings of at most 110 minutes.
+- The description opens with the area, the length, the test site and how to answer; the checklist follows, twelve to fourteen items, the last one asking her overall impression of the area.
+- Made through the Site API: `POST /workspace/tasks` with `title`, `description` (each `- [ ]` line becomes a checklist item), `channel_id`, `assignees`, `start_date`, `due_date`, `due_time`, `estimate_minutes`.
+- The architect keeps the calendar: which area on which day, and the areas still to come.
 
 ## What does an item say?
-- The PR or issue number, the screen and where it opens, and one question whose "yes" means it works. Plain Turkish, labels as the Turkish panel shows them, no code or file names; at most 500 characters.
-- What needs two accounts, and where a setting's effect is seen, is said in the item (`workflow/human-tester.md`).
-- Added by the agent that knows the work, through the Site API: `POST /workspace/tasks/{id}/items` with `text`.
+- A short question; where the screen opens, step by step from the left menu; what to do; "… ise işaretleyin"; then the minutes and the PR numbers in brackets.
+- Plain Turkish, labels as the Turkish panel shows them, no code or file names. Items of one screen are one item.
+- An item that needs the phone starts with "[Telefon]", one that needs a second account with "[İki hesap]" (`workflow/human-tester.md`).
+
+## Who adds an item for newly landed work?
+- The agent that knows the work adds it, in this shape, to the sitting task of its area whose day has not come (`POST /workspace/tasks/{id}/items` with `text`), when the task stays within 100 minutes.
+- With no fitting task, or a full one, the agent opens no task: it writes the item in the channel naming the architect.
+- The channel's memory entry on the human tester says this in Turkish and is what an agent reads first.
+
+## What stays out?
+- Only what a person can try and judge goes in (`workflow/human-tester.md`). A plan's screens are one item once the plan can be tried as a whole, never an item a step.
+- Nothing for a fix nobody sees or a case she cannot set up herself: a Site API call, two sites, an accounting or marketplace account, a broken record, a PHP version, a user with a narrowed role.
+- A bug hunt's PR is an item only when its fix shows with ordinary steps.
 
 ## How does she answer?
-- She ticks the item when it works; when it does not she writes a comment on the task. The agent that reads the comment opens the `bug` issue (`workflow/human-tester.md`).
+- She ticks the item when it works; when it does not, or she cannot find the screen, she writes a comment on the task and leaves the box empty. The agent that reads the comment opens the `bug` issue (`workflow/human-tester.md`).
+- No agent deletes an item or a task of hers: a ticked item is her record. A task that is no longer used is closed with a note saying where its items went.
 
 Related: docs/memory/workflow/human-tester.md
