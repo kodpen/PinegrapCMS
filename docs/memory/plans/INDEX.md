@@ -77,7 +77,8 @@
 - pinegrap-ai-claude-parity-steps-3.md: Steps PP9-PP12 of plans/pinegrap-ai-claude-parity.md: the census of what an answer leaves unfinished, "Watch my screen" as text, looking again while working, the screen as a picture
 - pinegrap-ai-claude-parity-steps-4.md: Steps PP13-PP14 of plans/pinegrap-ai-claude-parity.md: Pinegrap AI finds where a site keeps its posts, reads the earlier ones and drafts a post there; article pages and the document card
 - pinegrap-ai-claude-parity-steps-5.md: Steps PP15-PP19 of plans/pinegrap-ai-claude-parity.md: an assistant reads back what it made in a talk, a record dropped into the writing box, Claude's missing halves of the talk tools, Think deeply
-- pinegrap-ai-claude-parity-steps-6.md: Steps PP20 and PP4f of the plan pinegrap-ai-claude-parity: Pinegrap AI reads a person's own plans only in that person's own talk and only while they have switched it on
+- pinegrap-ai-claude-parity-steps-6.md: Steps PP20, PP4f and PP4g of the plan pinegrap-ai-claude-parity: Pinegrap AI reads a person's own plans only in that person's own talk and only while they have switched it on
+- pinegrap-ai-claude-parity-steps-7.md: Steps PP5e-PP5g of the plan pinegrap-ai-claude-parity: the Workspace writes the register still names after PP5c, cut by family into files, a task's rest, and notes with plans
 - pinegrap-ai-claude-parity-steps.md: Steps PP1-PP3 of plans/pinegrap-ai-claude-parity.md: the register held by a test, the inputs (images, files, PDFs), the read families Pinegrap AI lacks
 - pinegrap-ai-claude-parity.md: Plan (owner 2026-12-20): Pinegrap AI does all Claude and an app agent do, within the app's scopes and the asker's rights, asking for a permission as Claude does; PP1-PP20
 - pinegrap-ai-dev-trial.md: Plan (owner 2026-12-20): what a day of Pinegrap AI on a test site showed beyond its eight issues: each step's size against the daily tokens, shop questions search_records cannot answer; PT1-PT2

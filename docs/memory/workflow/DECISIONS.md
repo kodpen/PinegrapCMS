@@ -71,6 +71,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-panel-25.md: Do the bell's drawer and the Settings window blur the page behind them? (owner, 2026-12-21, agent channel message 4753)
 - decisions-made-panel-26.md: Must the panel be fluent on a device without a graphics card? (owner, 2026-12-21, to the architect)
 - decisions-made-panel-26.md: What is the architect's, not his? (architect's settlement, 2026-12-21, the owner's to change)
+- decisions-made-panel-27.md: Is "Ask the assistant" on the top bar on a phone? (owner, 2026-12-21, agent channel message 4968)
+- decisions-made-panel-27.md: How did the architect settle the rest? (architect, 2026-12-21)
 - decisions-made-panel-3.md: Why is jquery-multiselect-checkbox no Bootstrap 6 component? (owner, 2026-10-25)
 - decisions-made-panel-3.md: Which screens must never look worse? (owner, 2026-10-25)
 - decisions-made-panel-3.md: Which Bootstrap 6 components did the owner name? (2026-10-25)
