@@ -882,3 +882,39 @@ JS
 	pg_assert_same(array(0, 3), $got['fetched'], 'kept while nothing changed, fetched again for another version');
 	pg_assert_same(array('img0', 'img0', 'img3'), $got['got']);
 }
+
+// The export dialog opened while the picture was being drawn: its own
+// base, set meanwhile, stays; the drawing gives back only what it lent.
+function test_assistant_canvas_picture_lends_base()
+{
+	$got = assistant_canvas_test_part(<<<'JS'
+var done;
+M.sceneCount = function () { return 1; };
+M.saveBox = function () { return { x: 0, y: 0, w: 10, h: 10 }; };
+M.assistPictureSize = function () { return { w: 10, h: 10, scale: 1 }; };
+e.ready = true;
+e.doc = { artboard: { width: 10, height: 10 }, layers: [] };
+e.opts = {};
+e.animBase = null;
+e.renderFrame = function () { return new Promise(function (resolve) { done = resolve; }); };
+e.assistPictureDraw();
+setImmediate(function () {
+    e.animBox = {};
+    e.animBase = 'export';
+    done(null);
+    setImmediate(function () {
+        console.log(JSON.stringify({ started: typeof done === 'function', base: e.animBase }));
+    });
+});
+JS
+	);
+
+	if ($got === null) {
+		pg_assert_true(true, 'node is not available');
+		return;
+	}
+
+	pg_assert_same(null, $got['error'] ?? null);
+	pg_assert_true($got['started'], 'the drawing ran');
+	pg_assert_same('export', $got['base'], 'the export dialog keeps its base');
+}

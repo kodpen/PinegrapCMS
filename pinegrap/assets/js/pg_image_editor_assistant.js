@@ -213,15 +213,23 @@
                 return null;
             }
 
-            // renderFrame() paints a photo's base from animBase.
+            // renderFrame() paints a photo's base from animBase. Given back
+            // only while it is still the one lent: the export dialog,
+            // opened meanwhile, sets its own.
             self.animBase = base;
 
+            var giveBack = function () {
+                if (!self.animBox && (self.animBase === base)) {
+                    self.animBase = lent;
+                }
+            };
+
             return self.renderFrame(null, size.w, size.h, null, view).then(function (canvas) {
-                self.animBase = lent;
+                giveBack();
 
                 return canvas;
             }, function (error) {
-                self.animBase = lent;
+                giveBack();
 
                 throw error;
             });
