@@ -5,7 +5,7 @@ module: assistant_panel
 ---
 
 ## What is it?
-- Owner (2026-12-21, `workflow/decisions-made-product-274.md`): a toggle "Think deeply" in the writing box; Pinegrap AI answers such a line with the same model, thinking on. Step PP19 (#PR).
+- Owner (2026-12-21, `workflow/decisions-made-product-274.md`): a toggle "Think deeply" in the writing box; Pinegrap AI answers such a line with the same model, thinking on. Step PP19 (#17333).
 - An icon toggle (`pg-icon-button pg-icon-button-sm`, `aria-pressed`, a lightbulb) between "+" and the assistant picker, drawn by `pg_assistant_talk.js` only where `opts.here` is `panel` or `opts.place` is `workspace`; the Studio's and the Artifact Canvas's tabs have none.
 - Off by default; kept for that assistant's talk until pressed again (the browser's storage, key `pg_assistant_think_<key>`), across a send and a reload. Its tip: the answer takes longer and uses more of the day's allowance.
 
