@@ -193,7 +193,7 @@ $request_row = function ($staff, $title_sample, $title_field, $title_name, $stat
     return $el('a', 'list-group-item list-group-item-action p-3', lang('Request'), array(
         $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-1', lang('Top Line'), array(
             $title,
-            $span($status, 'badge rounded-pill bg-primary-subtle text-primary-emphasis', lang('Status'), $bind('status')),
+            $span($status, 'badge bg-primary-subtle text-primary-emphasis', lang('Status'), $bind('status')),
         )),
         $el('div', 'd-flex flex-wrap column-gap-3 row-gap-1 small text-body-secondary', lang('Details'), $items),
     ), array('href' => '#', '_bindings' => array('href' => 'form_item_view')));
@@ -321,7 +321,7 @@ $request_detail = function ($back_text, $back_key, $missing, $not_found_title, $
                                         $para($eyebrow, 'pth-eyebrow small text-uppercase fw-semibold text-primary mb-1'),
                                         $heading('h1', $title_sample, 'pth-display h3 mb-0', $bind($title_field)),
                                     )),
-                                    $span($status, 'badge rounded-pill bg-primary-subtle text-primary-emphasis fs-6', lang('Status'), $bind('status')),
+                                    $span($status, 'badge bg-primary-subtle text-primary-emphasis fs-6', lang('Status'), $bind('status')),
                                 )),
                                 $el('dl', 'row small mb-0', lang('Details'), $details),
                             )),
@@ -398,7 +398,7 @@ $space_cards = array();
 foreach ($spaces as $key => $sp) {
     $amenities = array();
     foreach ($sp['amenities'] as $a) {
-        $amenities[] = $el('li', '', $a, array($span($a, 'badge rounded-pill text-wrap bg-body-secondary text-body-emphasis fw-normal', lang('Text'))));
+        $amenities[] = $el('li', '', $a, array($span($a, 'badge text-wrap bg-body-secondary text-body-emphasis fw-normal', lang('Text'))));
     }
     $space_cards[] = $col(array(
         $el('div', 'card h-100 border-0 shadow-sm overflow-hidden', lang('Space Card'), array(

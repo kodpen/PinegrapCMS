@@ -75,7 +75,7 @@ $checkboxes = function ($id, $name, $legend, $options) use ($el, $attr) {
 $diet_key = function () use ($el, $span, $icon, $diets) {
     $children = array($span(lang('Diet tags'), 'small fw-semibold text-body-secondary me-1', lang('Label')));
     foreach ($diets as $d) {
-        $children[] = $el('span', 'badge rounded-pill bg-' . $d[2] . '-subtle text-' . $d[2] . '-emphasis d-inline-flex align-items-center gap-1', $d[0], array(
+        $children[] = $el('span', 'badge bg-' . $d[2] . '-subtle text-' . $d[2] . '-emphasis d-inline-flex align-items-center gap-1', $d[0], array(
             $icon($d[1]),
             $span($d[0], '', lang('Text')),
         ));
@@ -122,7 +122,7 @@ $event_card = function () use ($el, $span, $para, $link, $icon, $col, $image, $b
                 )),
             )),
             $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array(
-                $span($event_sample['kind'], 'badge rounded-pill bg-primary-subtle text-primary-emphasis align-self-start mb-2', lang('Kind'), $bind('kind')),
+                $span($event_sample['kind'], 'badge bg-primary-subtle text-primary-emphasis align-self-start mb-2', lang('Kind'), $bind('kind')),
                 $el('h3', 'prt-display h4 position-static mb-2', lang('Event Title'), array(
                     $link($event_sample['title'], '#', 'stretched-link link-body-emphasis text-decoration-none', array(),
                         array('_bindings' => array('text' => 'title', 'href' => 'form_item_view'))),
@@ -473,7 +473,7 @@ $menu_widgets['dish_detail'] = array(
                         $para($dish_sample['text'], 'lead text-body-secondary mb-3', $bind('description')),
                         $el('div', 'd-flex flex-wrap gap-2 mb-4', lang('Tags'), array(
                             $span($dish_sample['badge'], 'pg-hide-if-empty badge text-bg-warning', lang('Badge'), $bind('badge')),
-                            $el('span', 'pg-hide-if-empty badge rounded-pill bg-success-subtle text-success-emphasis', lang('Diet'), array(
+                            $el('span', 'pg-hide-if-empty badge bg-success-subtle text-success-emphasis', lang('Diet'), array(
                                 $icon('bi-leaf', 'me-1'),
                                 $span(implode(', ', $dish_sample['diet']), 'pg-field-value', lang('Value'), $bind('diet')),
                             )),

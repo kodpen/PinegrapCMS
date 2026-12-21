@@ -120,7 +120,7 @@ $th_play = function ($sample_key = 'lighthouse') use ($el, $para, $span, $link, 
                         )),
                     )),
                     $el('div', 'd-flex flex-column align-items-lg-end gap-3 flex-shrink-0', lang('Tickets'), array(
-                        $el('span', 'badge rounded-pill border bg-body text-body-emphasis fw-semibold d-inline-flex align-items-center gap-2 px-3 py-2 align-self-start align-self-lg-end', lang('Status'), array(
+                        $el('span', 'badge border bg-body text-body-emphasis fw-semibold d-inline-flex align-items-center gap-2 px-3 py-2 align-self-start align-self-lg-end', lang('Status'), array(
                             $icon('bi-play-circle', 'text-primary-emphasis'),
                             $span($production_status($sample_key), '', lang('Status'), $bind('status')),
                         )),
@@ -392,7 +392,7 @@ $production_widgets['production_detail'] = array(
                         $col(array($fx($el('div', '', lang('Hero Text'), array(
                             $el('div', 'd-flex flex-wrap align-items-center gap-2 mb-3', lang('Genre and Status'), array(
                                 $span($production_genre($production_sample_key), 'small text-uppercase fw-semibold text-body-secondary', lang('Genre'), $bind('genre')),
-                                $el('span', 'badge rounded-pill border bg-body text-body-emphasis fw-semibold d-inline-flex align-items-center gap-2 px-3 py-2', lang('Status'), array(
+                                $el('span', 'badge border bg-body text-body-emphasis fw-semibold d-inline-flex align-items-center gap-2 px-3 py-2', lang('Status'), array(
                                     $icon('bi-play-circle', 'text-primary-emphasis'),
                                     $span($production_status($production_sample_key), '', lang('Status'), $bind('status')),
                                 )),

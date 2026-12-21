@@ -39,7 +39,7 @@ $sc_outcome = function ($key) use ($el, $icon, $span, $outcomes) {
         'draw' => array('bi-dash-circle-fill', 'bg-secondary-subtle text-secondary-emphasis'),
         'loss' => array('bi-x-circle-fill', 'bg-danger-subtle text-danger-emphasis'),
     );
-    return $el('span', 'badge rounded-pill ' . $look[$key][1], lang('Result Badge'), array(
+    return $el('span', 'badge ' . $look[$key][1], lang('Result Badge'), array(
         $icon($look[$key][0], 'me-1'),
         $span($outcomes[$key]['title'], '', lang('Outcome')),
     ));
@@ -67,7 +67,7 @@ $sc_matchday = function ($head, $buttons, $trigger, $id, $topics)
     $sides = $m['venue'] === 'home' ? array($us, $them) : array($them, $us);
     $next = array_merge($head, array(
         $el('div', 'd-flex flex-wrap align-items-center gap-2 mt-3', lang('Match Label'), array(
-            $span($competitions[$m['competition']], 'badge rounded-pill text-bg-primary', lang('Competition')),
+            $span($competitions[$m['competition']], 'badge text-bg-primary', lang('Competition')),
             $span(lang('Next match'), 'small fw-semibold text-uppercase text-body-secondary', lang('Label')),
         )),
         $fx($el('div', 'd-flex align-items-center justify-content-center gap-3 gap-md-5 py-4', lang('Both Sides'), array(

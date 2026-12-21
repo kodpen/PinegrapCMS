@@ -79,9 +79,9 @@ $ds_filter_bar = function ($page, $groups) use ($el, $link, $span, $query) {
     $navs = array();
     foreach ($groups as $g) {
         $children = array($span($g['label'], 'small fw-semibold text-body-secondary me-1', lang('Label')));
-        $children[] = $link(lang('All'), '{{page:' . $page . '}}', 'btn btn-sm btn-outline-secondary rounded-pill');
+        $children[] = $link(lang('All'), '{{page:' . $page . '}}', 'btn btn-sm btn-outline-secondary');
         foreach ($g['values'] as $v) {
-            $children[] = $link($v, '{{page:' . $page . '}}?' . $query(array($g['param'] => $v)), 'btn btn-sm btn-outline-secondary rounded-pill');
+            $children[] = $link($v, '{{page:' . $page . '}}?' . $query(array($g['param'] => $v)), 'btn btn-sm btn-outline-secondary');
         }
         $navs[] = $el('div', 'd-flex flex-wrap align-items-center gap-2 mb-2', $g['label'], $children);
     }
@@ -279,8 +279,8 @@ $course_widgets['course_detail'] = array(
                     $edit_button(),
                 )),
                 $el('div', 'd-flex flex-wrap gap-2 mb-2', lang('Badges'), array(
-                    $span($licences[$course_sample['licence']]['title'], 'badge rounded-pill bg-primary-subtle text-primary-emphasis', lang('Licence Class'), $bind('licence')),
-                    $span($formats[$course_sample['format']], 'pdr-badge badge rounded-pill text-bg-secondary', lang('Format'), $bind('format')),
+                    $span($licences[$course_sample['licence']]['title'], 'badge bg-primary-subtle text-primary-emphasis', lang('Licence Class'), $bind('licence')),
+                    $span($formats[$course_sample['format']], 'pdr-badge badge text-bg-secondary', lang('Format'), $bind('format')),
                 )),
                 $heading('h1', $course_sample['name'], 'pdr-display display-6 mb-2', $bind('name')),
                 $para($course_sample['summary'], 'lead text-body-secondary mb-3', $bind('summary')),

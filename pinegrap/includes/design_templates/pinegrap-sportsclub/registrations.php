@@ -423,7 +423,7 @@ $rg_row = function ($name, $title, $status, $items) use ($el, $span, $bind) {
     return $el('a', 'list-group-item list-group-item-action p-3', $name, array(
         $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-1', lang('Top Line'), array(
             $el('span', 'fw-semibold', lang('Name'), $title),
-            $span($status, 'badge rounded-pill bg-primary-subtle text-primary-emphasis', lang('Status'), $bind('status')),
+            $span($status, 'badge bg-primary-subtle text-primary-emphasis', lang('Status'), $bind('status')),
         )),
         $el('div', 'd-flex flex-wrap column-gap-3 row-gap-1 small text-body-secondary', lang('Details'), $items),
     ), array('href' => '#', '_bindings' => array('href' => 'form_item_view')));
@@ -545,7 +545,7 @@ $rg_record = function ($r) use ($el, $heading, $para, $span, $link, $icon, $attr
                         $para($r['eyebrow'], 'psp-eyebrow small text-uppercase fw-semibold text-primary mb-1'),
                         $heading('h1', $r['title'], 'psp-display h3 mb-0', $bind('team')),
                     )),
-                    $span($r['status'], 'badge rounded-pill bg-primary-subtle text-primary-emphasis fs-6', lang('Status'), $bind('status')),
+                    $span($r['status'], 'badge bg-primary-subtle text-primary-emphasis fs-6', lang('Status'), $bind('status')),
                 )),
                 $el('dl', 'row small mb-0', lang('Details'), call_user_func_array('array_merge', $r['details'])),
             )),
@@ -665,7 +665,7 @@ $rg_form_end = function ($prefix, $statuses, $consent, $button, $promise) use ($
         $agree($prefix . '-consent', 'consent', $consent, true),
         $captcha(),
         $el('div', 'd-flex flex-wrap align-items-center gap-3', lang('Send Area'), array(
-            $submit($button, 'btn btn-primary btn-lg rounded-pill px-4'),
+            $submit($button, 'btn btn-primary btn-lg px-4'),
             $para($promise, 'small text-body-secondary mb-0'),
         )),
         $loop(array()),

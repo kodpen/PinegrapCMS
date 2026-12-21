@@ -191,7 +191,7 @@ $road = function ($id, $title, $lead, $class = 'py-5') use ($el, $heading, $para
         $cols[] = $col(array(
             $el('div', 'h-100 p-4 rounded-4 border bg-body', lang('Step Card'), array(
                 $el('div', 'd-flex align-items-center gap-3 mb-3', lang('Step Head'), array(
-                    $span((string)($n + 1), 'badge rounded-pill text-bg-primary fs-6 px-3 py-2', lang('Step Number')),
+                    $span((string)($n + 1), 'badge text-bg-primary fs-6 px-3 py-2', lang('Step Number')),
                     $icon($s['icon'], 'fs-4 text-primary'),
                 )),
                 $heading('h3', $s['title'], 'h6 fw-bold mb-2'),
@@ -271,7 +271,7 @@ $test_sheet = function ($id, $title, $lead, $class = 'py-5')
     $stages = array();
     foreach ($test_day as $n => $s) {
         $stages[] = $el('li', 'd-flex gap-3 pb-3', lang('Stage'), array(
-            $span($s['time'], 'badge rounded-pill text-bg-primary align-self-start text-nowrap', lang('Time')),
+            $span($s['time'], 'badge text-bg-primary align-self-start text-nowrap', lang('Time')),
             $el('div', '', lang('Text'), array(
                 $heading('h3', $s['title'], 'h6 fw-bold mb-1'),
                 $para($s['text'], 'small text-body-secondary mb-0'),
@@ -317,7 +317,7 @@ $test_sheet = function ($id, $title, $lead, $class = 'py-5')
                         $el('div', 'card-body p-4', lang('Card Body'), array(
                             $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-3', lang('Card Head'), array(
                                 $heading('h3', lang('What the examiner marks'), 'pdr-display h5 mb-0'),
-                                $el('span', 'badge rounded-pill text-wrap bg-success-subtle text-success-emphasis', lang('Status Badge'), array(
+                                $el('span', 'badge text-wrap bg-success-subtle text-success-emphasis', lang('Status Badge'), array(
                                     $icon('bi-check-circle-fill', 'me-1'),
                                     $span(lang('Passed'), '', lang('Text')),
                                 )),

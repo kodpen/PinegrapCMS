@@ -282,7 +282,7 @@ $match_widgets['match_detail'] = array(
                         $heading('h1', $match_title($match_sample_key), 'psp-display display-6 mb-3', $bind('title')),
                         $el('div', 'd-flex align-items-center gap-3 mb-4 pg-hide-if-empty', lang('Result'), array(
                             $span($match_sample['score'], 'psp-score display-4 fw-bold pg-hide-if-empty', lang('Match Score'), $bind('score')),
-                            $span($outcomes[$match_sample['outcome']]['title'], 'badge rounded-pill fs-6 ' . $outcomes[$match_sample['outcome']]['badge'] . ' pg-hide-if-empty', lang('Outcome'), $bind('outcome')),
+                            $span($outcomes[$match_sample['outcome']]['title'], 'badge fs-6 ' . $outcomes[$match_sample['outcome']]['badge'] . ' pg-hide-if-empty', lang('Outcome'), $bind('outcome')),
                         )),
                         $sp_long_field(lang('Match Report'), 'report', $match_sample['report']),
                         $sp_record_link(lang('Watch the match'), 'video_url', 'btn btn-outline-primary px-4'),
