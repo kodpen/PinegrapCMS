@@ -9,7 +9,7 @@ description: Decisions made, workspace part 87 (2026-12-20): the task window dra
 ## Is the task window drawn again? (owner, 2026-12-20, agent channel message 4737)
 - Before: the window of `decisions-made-workspace-69.md` (TL1 to TL5). On his phone a ticked checklist item of a task stood one word a line beside "who · when" and the pill "Make a task".
 - Owner: "görev ekranını mobil için kontrol edelim plana ekleyelim. Görev penceresi hem masaüstü hem mobil için bir kez daha cizilsin".
-- So: the window was looked at on a phone and a desktop and drawn again for both (`workspace/workspace-task-window-drawing.md`); what the drawing changes is one step of `plans/task-window-third-look.md`.
+- So: the window was looked at on a phone and a desktop and drawn again for both (`workspace/workspace-task-window-drawing.md`); built as step TW1 (#17251), the row as it stands in `workspace/workspace-task-page-under-chips.md`.
 
 ## Where is "Make a task" of a task's checklist item? (owner, 2026-12-20, agent channel poll 333, message 4738)
 - Before: a pill in words at the item's end, on hover and focus, always on a touch screen (`workspace/workspace-subtasks.md`); on a phone every row carried it and the item's words kept 75 px.
@@ -21,6 +21,6 @@ description: Decisions made, workspace part 87 (2026-12-20): the task window dra
 - Architect (2026-12-20): the row's layout (the words take the row, "who · when" under them, the box at the first line, the sub-task's tag under the words on a phone), the gray ground only under a pointer, and the writing box's buttons on a second line on a phone.
 
 ## Is it built?
-- Not yet (2026-12-20): step TW1, not given out while development is paused.
+- Yes: step TW1 (#17251), the row as it stands in `workspace/workspace-task-page-under-chips.md`.
 
-Related: docs/memory/plans/task-window-third-look.md, docs/memory/workspace/workspace-task-window-drawing.md, docs/memory/workflow/decisions-made-workspace-69.md, docs/memory/workspace/workspace-subtasks.md
+Related: docs/memory/workspace/workspace-task-page-under-chips.md, docs/memory/workspace/workspace-task-window-drawing.md, docs/memory/workflow/decisions-made-workspace-69.md, docs/memory/workspace/workspace-subtasks.md
