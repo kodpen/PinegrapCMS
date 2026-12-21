@@ -4,7 +4,7 @@ description: The document card's "Save as a draft post" in a talk with Pinegrap 
 ---
 
 ## What does it do?
-- On the card of a document Pinegrap AI wrote (Save as note, Send to channel, Download as PDF, Open): "Save as a draft post", a button where the reader has one home, a menu of the homes where more; none when Pinegrap AI's key or the reader lacks `forms:write`. PP14 (first part) of `plans/pinegrap-ai-claude-parity-steps-4.md`; article pages as a home of kind page are the next part.
+- On the card of a document Pinegrap AI wrote (Save as note, Send to channel, Download as PDF, Open): "Save as a draft post", a button where the reader has one home, a menu of the homes where more; none when Pinegrap AI's key or the reader lacks both `forms:write` and `pages:write`. PP14 of `plans/pinegrap-ai-claude-parity-steps-4.md`. A folder of article pages is one of the homes too: `workspace-ai-post-pages.md`.
 - The homes are find_post_homes' with a body field (`ws_ai_posts_card_homes()`), read once a talk's lines are drawn and only when an answer holds a document; the card gets them as `post` (`ws_ai_posts_document_offer()`, words included, so `pg_assistant_panel_words()` is untouched).
 - The window: Where (the home), Title, the first lines; its "Save as a draft" sends `ws_talk_post_draft` (home, title, text). The writer is draft_post's (`ws_ai_posts_write()`): saved for later, the draft status. The toast "Saved as a draft post." links "Open the post".
 - Fields: the title goes to the role title field, else one named title or subject, else the first text box; the body to the first rich text field, else the first text area (`ws_ai_posts_document_fields()`). The Markdown is drawn by `pg_markdown_html()`; a first heading that repeats the title is left out.

@@ -56,6 +56,7 @@ function test_assistant_result_document_tool()
 	pg_assert_contains('$tools[] = ws_talk_document_tool($tool);', $ai, 'offered in a talk');
 	pg_assert_contains('return ws_talk_document_write($row, (array) $args);', $ai, 'routed');
 	pg_assert_same('Wrote a document', ws_talk_work_label('write_document'));
+	pg_assert_same('Read a card', ws_talk_work_label('read_card'));
 }
 
 // What the work file keeps: the text trimmed with \n line ends, the title

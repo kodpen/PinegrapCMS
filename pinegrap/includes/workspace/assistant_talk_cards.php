@@ -242,6 +242,10 @@ function ws_talk_work_label($tool)
         return lang('Asked for a page change');
     }
 
+    if ($tool === 'read_card') {
+        return lang('Read a card');
+    }
+
     if (in_array($tool, array('search_records', 'search_messages', 'list_mail', 'list_waiting', 'find_screen'), true)) {
         return lang('Searched');
     }
