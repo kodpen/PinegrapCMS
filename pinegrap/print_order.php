@@ -1564,7 +1564,7 @@ if (($gift_card_discount > 0)  && (count($applied_gift_cards) > 0)) {
             </div>
             <div class="row" >
                 <span class="translateable col fg-secondary">' . lang('Amount') . ':</span>
-                <span class="col text-end">' . pg_format_money($applied_gift_card['amount'] / 100, BASE_CURRENCY_SYMBOL) . '</span>
+                <span class="col text-end">' . $order_amount($applied_gift_card['amount'] / 100) . '</span>
             </div>
             ' . (($applied_gift_card['givex'] != 0) ?
             '<div class="row" >

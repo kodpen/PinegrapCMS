@@ -133,3 +133,18 @@ function test_order_card_refund_line_names_base_amounts()
 	pg_assert_same(351235, pg_order_card_amount_in_base(10000, array('charged_currency' => 'EUR', 'charged_rate' => '35.12345678')), 'one use in base');
 	pg_assert_same(10000, pg_order_card_amount_in_base(10000, array('charged_currency' => '')), 'a base order as it is');
 }
+
+// View Order's and Print Order's Applied Gift Cards print what a card gave
+// (applied_gift_cards.amount, the order's currency) with the order's symbol,
+// as the totals' Gift Cards row does; the base symbol named 100 EUR as 100 of
+// the base. The remaining balance stays in base, the money the card holds.
+function test_order_screens_print_card_amount_in_order_currency()
+{
+	foreach (array('view_order.php', 'print_order.php') as $file) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+
+		pg_assert_contains("\$order_amount(\$applied_gift_card['amount'] / 100)", $source, $file . ': the amount in the order\'s currency');
+		pg_assert_same(false, strpos($source, "pg_format_money(\$applied_gift_card['amount'] / 100, BASE_CURRENCY_SYMBOL)") !== false, $file . ': never with the base symbol');
+		pg_assert_contains("pg_format_money(\$applied_gift_card['new_balance'] / 100, BASE_CURRENCY_SYMBOL)", $source, $file . ': the balance left in base');
+	}
+}
