@@ -206,7 +206,7 @@ description: Generated from the module field of the memory files: each includes/
 - `designer_ai_place`: [[assistant-replace-place-hunt]], [[studio-assistant-replace-place]]
 - `designer_ai_reach`: [[assistant-talk-page-design]]
 - `designer_ai_recipe`: [[assistant-recipes]]
-- `designer_ai_talk`: [[assistant-page-conversation]]
+- `designer_ai_talk`: [[assistant-page-conversation]], [[assistant-tab-elsewhere-links]]
 - `designer_ai_vars`: [[assistant-move-to-variables]]
 - `designer_fx`: [[designer-interactions]], [[designer-interactions-chapter]], [[designer-interactions-count]], [[designer-interactions-hunt]], [[designer-interactions-more-entrances]], [[designer-interactions-script-urls]], [[designer-interactions-values]], [[designer-options-curve]], [[designer-video-autoplay]]
 - `designer_library`: [[designer-library-item]], [[designer-library-missing-pictures]], [[designer-my-library-manage]], [[my-library-hunt]]
