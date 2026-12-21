@@ -19503,15 +19503,19 @@ button.pg-pill:disabled {
 /* A task's own checklist in its drawer: "Make a task" as a small pill in
    words at the item's end, the row gray while pointed at; an item made into
    a sub-task shows the sub-task's tag and follows its state, closed to a
-   press (includes/workspace/subtasks.php). */
+   press (includes/workspace/subtasks.php). The row's layout, and "⋯" in
+   place of the pill on a screen that cannot point, sit with .ws-tr-desc-text. */
 .ws-tr-desc .ws-check {
   margin: 0 -8px;
   padding: 3px 8px;
   border-radius: 10px;
 }
-.ws-tr-desc .ws-check:has(.ws-check-make-pill):hover,
-.ws-tr-desc .ws-check:has(.ws-check-make-pill:focus-visible) {
-  background: var(--pg-tint-hover);
+/* The row's gray ground only under a pointer: a finger leaves none behind. */
+@media (hover: hover) and (min-width: 576px) {
+  .ws-tr-desc .ws-check:has(.ws-check-make-pill):hover,
+  .ws-tr-desc .ws-check:has(.ws-check-make-pill:focus-visible) {
+    background: var(--pg-tint-hover);
+  }
 }
 .ws-check-make-pill {
   margin-left: auto;
@@ -24313,6 +24317,12 @@ button.ws-tr-chip:focus-visible,
   color: var(--pg-fg-2);
   font-size: var(--pg-text-2);
 }
+/* A checklist item's words over its menu: one line, cut with an ellipsis. */
+.ws-tr-pick-label.is-line {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .ws-tr-hosted {
   margin: 0;
 }
@@ -24402,9 +24412,6 @@ button.ws-tr-chip:focus-visible,
   list-style: none;
 }
 .ws-tr-desc-text .ws-check {
-  display: flex;
-  align-items: center;
-  gap: 12px;
   min-height: 42px;
 }
 .ws-tr-desc-text .ws-check input[type="checkbox"] {
@@ -24416,18 +24423,81 @@ button.ws-tr-chip:focus-visible,
 .ws-tr-desc-text .ws-check.is-busy {
   opacity: 0.55;
 }
+/* A checklist row of the task's own list: the box and the item's words over
+   "who · when" in the first column, one end part (the pill, "⋯" or the
+   sub-task's tag) in the second. The words take the row's width; the box and
+   the end part stand level with the first line. */
+.ws-tr-desc-text .ws-check {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 8px;
+  align-items: start;
+}
 .ws-tr-desc-text .ws-check > label {
   display: flex;
-  flex: 1;
-  align-items: center;
+  grid-column: 1;
+  align-items: flex-start;
   gap: 12px;
   min-width: 0;
+  padding: 7px 0;
+}
+.ws-tr-desc-text .ws-check > label > .check {
+  margin-top: 1px;
 }
 .ws-tr-desc-text .ws-check-who {
-  margin-left: auto;
+  grid-column: 1;
+  grid-row: 2;
+  margin: -4px 0 7px 32px;
   color: var(--pg-fg-3);
   font-size: var(--pg-text-count);
-  white-space: nowrap;
+  white-space: normal;
+}
+.ws-tr-desc-text .ws-check > .ws-check-make,
+.ws-tr-desc-text .ws-check > .ws-check-task,
+.ws-tr-desc-text .ws-check > .ws-check-more {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  margin: 2px 0 0;
+}
+.ws-tr-desc-text .ws-check > .ws-check-make-pill {
+  margin-top: 6px;
+}
+/* The row's menu button ("Item actions"), for a screen that cannot point or
+   a phone: the pill in words stays where a pointer hovers. */
+.ws-tr-desc-text .ws-check-more {
+  display: none;
+  color: var(--pg-fg-3);
+}
+@media (hover: none), (max-width: 575.98px) {
+  .ws-tr-desc-text .ws-check-make-pill {
+    display: none;
+  }
+  .ws-tr-desc-text .ws-check-more {
+    display: inline-grid;
+  }
+  /* An item made into a task: its tag under the words. */
+  .ws-tr-desc-text .ws-check > .ws-check-task {
+    grid-column: 1;
+    grid-row: 3;
+    margin: -2px 0 8px 32px;
+    justify-self: start;
+  }
+}
+/* The description's writing box on a narrow window: the tools on one line,
+   "Cancel" and "Save" on the next, at the right. */
+@media (max-width: 575.98px) {
+  .ws-tr-desc .ws-note-actions {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+  .ws-tr-desc .ws-note-actions > .ws-grow {
+    flex-basis: 100%;
+    height: 0;
+  }
+  .ws-tr-desc .ws-note-actions > .ws-grow + .pg-button {
+    margin-left: auto;
+  }
 }
 .ws-tr-add {
   display: flex;

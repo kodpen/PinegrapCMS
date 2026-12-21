@@ -786,9 +786,15 @@ function ws_check_task_html($item, $refs, $item_tasks)
 
     $label = lang('Make a task');
 
-    // In the task drawer the button says it in words, as a small pill.
+    // In the task drawer the button says it in words, as a small pill; a
+    // screen that cannot point, or a phone, shows "⋯" in its place, opening a
+    // menu with the same "Make a task" (workspace_task_read.js).
     if (!empty($item_tasks['pill'])) {
-        return '<button type="button" class="ws-check-make ws-check-make-pill" data-ws-item-task="' . (int) $item . '">' . h($label) . '</button>';
+        $more = lang('Item actions');
+
+        return '<button type="button" class="ws-check-make ws-check-make-pill" data-ws-item-task="' . (int) $item . '">' . h($label) . '</button>'
+            . '<button type="button" class="pg-icon-button ws-check-more" data-ws-item-more="' . (int) $item . '" title="' . h($more) . '" aria-label="' . h($more) . '"'
+            . ' aria-haspopup="dialog" aria-expanded="false"><i class="bi bi-three-dots" aria-hidden="true"></i></button>';
     }
 
     return '<button type="button" class="ws-check-make" data-ws-item-task="' . (int) $item . '" title="' . h($label) . '" aria-label="' . h($label) . '">'
