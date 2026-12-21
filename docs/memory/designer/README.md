@@ -75,7 +75,7 @@ Visual designer, system widgets, data binding, designer forms, member widgets, c
 - `record-write-*`: 9 files.
 - `release-bundle-*`: 10 files; start at `release-bundle.md`.
 - `shared-component-*`: 6 files.
-- `site-plan-*`: 6 files.
+- `site-plan-*`: 7 files.
 - `site-search-*`: 6 files.
 - `studio-assistant-*`: 12 files; start at `studio-assistant-overview.md`.
 - `system-widget-*`: 9 files.
