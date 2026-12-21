@@ -36,6 +36,14 @@ if (!defined('WS_TALK_CARD_ROWS')) {
 }
 
 /**
+ * The prefix of a task card's id ("task:5", a ws_ai_drafts row): a string,
+ * so no change's card and no "Apply all" takes it.
+ */
+if (!defined('WS_TALK_TASK_CARD')) {
+    define('WS_TALK_TASK_CARD', 'task:');
+}
+
+/**
  * How many link buttons stand under one answer.
  */
 if (!defined('WS_TALK_LINKS')) {
@@ -652,6 +660,8 @@ function ws_talk_extras($viewer, $rows, $changes, $lines)
     }
 
     $design_cards = ($designs && function_exists('ws_design_ai') && ws_design_ai()) ? pg_design_ai_talk_cards($designs) : array();
+    // The tasks each answer proposed (ws_ai_drafts, claude.php).
+    $tasks = function_exists('ws_claude_drafts_map') ? ws_claude_drafts_map($viewer, $answers) : array();
 
     // The pictures each request drew in the talk (assistant_talk_picture.php).
     $pictures = (function_exists('ws_talk_picture_cards') && $requests) ? ws_talk_picture_cards(array_values($requests)) : array();
@@ -726,6 +736,9 @@ function ws_talk_extras($viewer, $rows, $changes, $lines)
         $cards = array_merge($cards, (array) ($design_cards[$requests[$id] ?? 0] ?? array()));
         // The posts it drafted, as decided cards with Open (ai_posts.php).
         $cards = array_merge($cards, function_exists('ws_ai_posts_cards') ? ws_ai_posts_cards($files[$id]) : array());
+        // The tasks it proposed (propose_task), opened or set aside as in a
+        // channel.
+        $cards = array_merge($cards, array_map('ws_talk_task_card', (array) ($tasks[$id] ?? array())));
 
         $lines[$index]['steps'] = ws_talk_work_rows($work[$id]);
         $lines[$index]['cards'] = $cards;
@@ -1046,7 +1059,7 @@ function ws_talk_decide_all($viewer, $talk, $message_id, $decision)
     // The answer's design proposals stand beside its changes, as
     // ws_talk_extras() draws them: the screen takes these cards for the
     // answer's whole list.
-    $cards = array_merge(ws_talk_answer_cards($viewer, (int) $message_id), ws_talk_answer_design_cards((int) $message_id));
+    $cards = array_merge(ws_talk_answer_cards($viewer, (int) $message_id), ws_talk_answer_design_cards((int) $message_id), ws_talk_answer_task_cards($viewer, (int) $message_id));
 
     // A failure the change does not keep (one still waiting) is told on
     // its card.
@@ -1057,4 +1070,158 @@ function ws_talk_decide_all($viewer, $talk, $message_id, $decision)
     }
 
     return array('ok' => true, 'error' => '', 'cards' => $cards, 'bulk' => ws_talk_bulk($cards), 'sentence' => ws_talk_bulk_sentence($decision, $done, count($troubles)));
+}
+
+/**
+ * A task an answer proposed (a ws_ai_drafts row, propose_task), as the
+ * talk's card draws it, in the shape of a change's card
+ * (ws_talk_change_card()): its title, people, due day, priority and words;
+ * while it waits, "Open the task" and Dismiss for who may decide it.
+ * Opened: "Opened as T-12 by Zehra" with the task's link; set aside: "Set
+ * aside by Zehra". Its id is a string, so "Apply all" never takes it.
+ * Pure but for lang().
+ *
+ * @param array $draft ws_claude_drafts_map() entry
+ * @return array
+ */
+function ws_talk_task_card($draft)
+{
+    $status = (string) ($draft['status'] ?? 'pending');
+    $task_id = (int) ($draft['task_id'] ?? 0);
+    $by = (string) ($draft['decided_by'] ?? '');
+    $rows = array();
+    $values = array(
+        lang('People')   => implode(', ', array_map('strval', (array) ($draft['people'] ?? array()))),
+        lang('Due date') => (string) ($draft['due'] ?? ''),
+        lang('Priority') => ((string) ($draft['priority'] ?? 'normal') !== 'normal') ? (string) ($draft['priority_label'] ?? '') : '',
+        ''               => (string) ($draft['description'] ?? ''),
+    );
+
+    foreach ($values as $label => $value) {
+        if ($value !== '') {
+            $rows[] = array('label' => (string) $label, 'from' => '', 'to' => $value, 'html' => '');
+        }
+    }
+
+    // Accepted with no task yet: the request opening it is still running.
+    $card_status = ($status === 'accepted') ? (($task_id > 0) ? 'applied' : 'applying') : (($status === 'dismissed') ? 'dismissed' : 'pending');
+    $line = '';
+
+    if ($card_status === 'applied') {
+        $line = lang(array('string' => 'Opened as {var:1} by {var:2}', 'vars' => array((string) ($draft['task_number'] ?? ''), $by)));
+    } elseif ($card_status === 'applying') {
+        $line = lang('Being applied…');
+    } elseif ($card_status === 'dismissed') {
+        $line = lang(array('string' => 'Set aside by {var:1}', 'vars' => $by));
+    }
+
+    $can = ($card_status === 'pending') && !empty($draft['can_decide']);
+
+    return array(
+        'id'          => WS_TALK_TASK_CARD . (int) ($draft['id'] ?? 0),
+        'icon'        => 'bi-check2-square',
+        'kind'        => lang('Task'),
+        'action'      => '',
+        'name'        => (string) ($draft['title'] ?? ''),
+        'record_html' => '',
+        'rows'        => array_slice($rows, 0, WS_TALK_CARD_ROWS),
+        'more'        => 0,
+        'hidden'      => false,
+        'warning'     => '',
+        'note'        => '',
+        'alone'       => true,
+        'confirm'     => '',
+        'step'        => false,
+        'status'      => $card_status,
+        'line'        => $line,
+        'can_apply'   => false,
+        'can_dismiss' => $can,
+        'can_undo'    => false,
+        'can_open'    => $can,
+        'open_flow'   => $can ? lang('Open the task') : '',
+        // The task it was opened as, linked from its decided line.
+        'flow_url'    => (($card_status === 'applied') && ($task_id > 0)) ? OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/workspace_tasks.php?task=' . $task_id : '',
+        'flow_link'   => (($card_status === 'applied') && ($task_id > 0)) ? lang('Open the task') : '',
+        'no_right'    => '',
+        'blocked'     => '',
+        'elsewhere'   => '',
+        'compare'     => array(),
+    );
+}
+
+/**
+ * The proposal a task card's id names (pure).
+ *
+ * @param mixed $card_id "task:5"
+ * @return int ws_ai_drafts id, 0 for none
+ */
+function ws_talk_task_of($card_id)
+{
+    if (!is_string($card_id) || !preg_match('/^' . preg_quote(WS_TALK_TASK_CARD, '/') . '([1-9][0-9]*)$/', $card_id, $match)) {
+        return 0;
+    }
+
+    return (int) $match[1];
+}
+
+/**
+ * The channel's action each decision of a task card runs (pure).
+ *
+ * @return array decision => ws_handle_action() action
+ */
+function ws_talk_task_actions()
+{
+    return array('open' => 'ws_ai_draft_accept', 'dismiss' => 'ws_ai_draft_dismiss');
+}
+
+/**
+ * The task cards of one answer, as ws_talk_extras() draws them.
+ *
+ * @param array $viewer     ws_viewer()
+ * @param int   $message_id the answer
+ * @return array[] ws_talk_task_card()
+ */
+function ws_talk_answer_task_cards($viewer, $message_id)
+{
+    $map = function_exists('ws_claude_drafts_map') ? ws_claude_drafts_map($viewer, array((int) $message_id)) : array();
+
+    return array_map('ws_talk_task_card', (array) ($map[(int) $message_id] ?? array()));
+}
+
+/**
+ * "Open the task" or Dismiss on a task card of the person's own talk: the
+ * proposal must have been made in that talk; then the channel's own action
+ * decides it (ws_claude_draft_accept(), ws_claude_draft_dismiss()) with
+ * the person's rights.
+ *
+ * @param array  $viewer   ws_viewer()
+ * @param array  $talk     the talk
+ * @param int    $draft_id ws_ai_drafts id
+ * @param string $decision open | dismiss
+ * @return array ok, error, card (ws_talk_task_card() as it stands after)
+ */
+function ws_talk_task_decide($viewer, $talk, $draft_id, $decision)
+{
+    $actions = ws_talk_task_actions();
+    $row = ((int) $draft_id > 0) ? db_item("SELECT id, channel_id, message_id FROM ws_ai_drafts WHERE id = '" . (int) $draft_id . "'") : null;
+
+    if (!isset($actions[$decision]) || !is_array($row) || ((int) $row['channel_id'] !== (int) $talk['id'])) {
+        return array('ok' => false, 'error' => lang('That proposal could not be found.'), 'card' => null);
+    }
+
+    $done = ws_handle_action($actions[$decision], array('draft_id' => (int) $row['id']));
+
+    if (($done['status'] ?? '') !== 'success') {
+        return array('ok' => false, 'error' => (string) ($done['message'] ?? lang('An error occurred.')), 'card' => null);
+    }
+
+    $card = null;
+
+    foreach (ws_talk_answer_task_cards($viewer, (int) $row['message_id']) as $one) {
+        if ($one['id'] === WS_TALK_TASK_CARD . (int) $row['id']) {
+            $card = $one;
+        }
+    }
+
+    return array('ok' => true, 'error' => '', 'card' => $card);
 }
