@@ -50,9 +50,11 @@
         return !!l && (l.type === 'frame') && !l.locked;
     }
 
-    // Files can be listed: the editor's API, not a caller's own save.
+    // A picture can be chosen for a frame: from Files (the editor's API, not
+    // a caller's own save), or from this computer through the Image tool
+    // (a caller's own save too, where a touch screen has no drop).
     function filesReachable(editor) {
-        return !!X.config().api && (editor.saveMode !== 'callback');
+        return (!!X.config().api && (editor.saveMode !== 'callback')) || (M.pictureTool(editor.tools || {}) === 'image');
     }
 
     // ---- the layer type ----

@@ -451,3 +451,53 @@ function test_image_editor_frames_photo_moves_through_the_stage()
 	pg_assert_true($r['still'], 'a move after it changes nothing');
 	pg_assert_same('l0', $r['editing'], 'the moving goes on');
 }
+
+// With a caller's own save (the Workspace), where Files cannot be listed, a
+// frame is still filled from this computer: its panel's Choose a picture and
+// Replace picture and a double press open the Image tool, whose "Choose an
+// image from this computer" fills it. Before, only a drop filled it, which a
+// touch screen cannot make.
+function test_image_editor_frames_choose_without_files()
+{
+	if (!function_exists('exec')) {
+		return;
+	}
+
+	$js = PG_FUNCTIONS_DIR . '/assets/js/';
+	$head = 'global.window = global; global.navigator = { platform: "Linux" };' . "\n"
+		. 'global.document = { activeElement: null, addEventListener: function () {}, createTextNode: function (s) { return { text: s, kids: [] }; },'
+		. ' createElementNS: function () { return { setAttribute: function () {}, appendChild: function () {} }; }, createElement: function (tag) {'
+		. ' return { tag: tag, kids: [], on: {}, style: { setProperty: function () {} }, classList: { add: function () {}, toggle: function () {} }, setAttribute: function () {}, appendChild: function (c) { this.kids.push(c); },'
+		. ' addEventListener: function (type, fn) { this.on[type] = fn; } }; } };' . "\n"
+		. 'window.PgImageEditorModel = M;' . "\n";
+
+	foreach (array('', '_layers', '_sticker', '_svg', '_glyph', '_elements', '_frames') as $part) {
+		$head .= 'require(' . json_encode($js . 'pg_image_editor' . $part . '.js') . ');' . "\n";
+	}
+
+	$r = image_editor_frames_node($head
+		. 'var X = window.PgImageEditor.parts, Editor = X.Editor, none = function () {};' . "\n"
+		. 'window.pgImageEditorConfig = { api: "/api" };' . "\n"
+		. 'var e = Object.create(Editor.prototype); e.opts = {}; e.tools = { list: ["sticker", "image"], mini: false }; e.tool = "select"; e.saveMode = "callback";' . "\n"
+		. 'Editor.inits.forEach(function (fn) { try { fn.call(e); } catch (err) {} });' . "\n"
+		. 'var empty = { id: "f1", type: "frame", shape: "circle", d: "M0 0 Z", vw: 100, vh: 100, x: 0, y: 0, w: 100, h: 100, rot: 0, opacity: 1 };' . "\n"
+		. 'var full = { id: "f2", type: "frame", shape: "circle", d: "M0 0 Z", vw: 100, vh: 100, x: 200, y: 0, w: 100, h: 100, rot: 0, opacity: 1, src: "/p.jpg", pw: 200, ph: 100, zoom: 1, fx: 0, fy: 0 };' . "\n"
+		. 'e.doc = { layers: [empty, full] }; e.sel = []; e.history = { key: null }; e.render = e.renderView = e.renderPanel = none;' . "\n"
+		. 'e.layer = function (id) { return this.doc.layers.filter(function (o) { return o.id === id; })[0] || null; }; e.select = function (ids) { this.sel = ids; };' . "\n"
+		. 'var words = function (n) { return (n.text || n.textContent || "") + " " + (n.kids || []).map(words).join(" "); };' . "\n"
+		. 'var body = document.createElement("div"); e.framePanel(body, empty); var emptyPanel = words(body);' . "\n"
+		. 'body = document.createElement("div"); e.framePanel(body, full); var fullPanel = words(body);' . "\n"
+		. 'Editor.layerTypes.frame.edit.call(e, empty);' . "\n"
+		. 'console.log(JSON.stringify({ choose: emptyPanel.indexOf("frameChoose") >= 0, replace: fullPanel.indexOf("frameReplace") >= 0, tool: e.tool, target: e.frameTarget }));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_true($r['choose'], 'an empty frame offers Choose a picture');
+	pg_assert_true($r['replace'], 'a filled one offers Replace picture');
+	pg_assert_same('image', $r['tool'], 'a double press opens the Image tool');
+	pg_assert_same('f1', $r['target'], 'for that frame');
+}
