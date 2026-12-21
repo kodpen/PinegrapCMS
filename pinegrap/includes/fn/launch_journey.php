@@ -25,6 +25,8 @@
  * - kvkk_text        bool, a personal-data text is set (pg_legal_kvkk_settings())
  * - consent_enabled  bool, pg_consent_enabled()
  * - legal_documents  bool, a shop's legal documents (pg_legal_documents_enabled())
+ * - legal_later      list of names, the legal pages a "Describe it" plan left
+ *                    for later that the site still lacks (pg_site_legal_later_left())
  * - collects_data    bool, a form or the shop collects personal data
  * - robots_text      string, the robots.txt text with its extras
  * - home_noindex     bool, the home page says noindex
@@ -427,6 +429,10 @@ function pg_launch_journey_rule($key, $facts, $purpose)
 
             if ((pg_launch_journey_purpose($purpose) === 'shop') && $has('legal_documents') && !$facts['legal_documents']) {
                 return pg_launch_journey_answer('todo', 'warning', 'no_legal_documents');
+            }
+
+            if ($has('legal_later') && $facts['legal_later']) {
+                return pg_launch_journey_answer('todo', 'warning', 'legal_later');
             }
 
             return pg_launch_journey_answer('done');
@@ -939,6 +945,10 @@ function pg_launch_journey_step_line($row, $facts)
 {
     if ($row['state'] === 'unknown') {
         return lang('Could not be checked');
+    }
+
+    if (($row['key'] === 'legal') && ($row['reason'] === 'legal_later')) {
+        return lang(array('string' => 'Legal pages left for later: {var:1}.', 'vars' => implode(', ', (array) $facts['legal_later'])));
     }
 
     if (($row['key'] === 'mail') && ($row['reason'] === 'dns')) {
