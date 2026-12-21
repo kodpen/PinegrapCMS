@@ -1,6 +1,6 @@
 ---
 name: site-plan-legal
-description: The legal check of a "Describe it" plan (SC4): the "Legal pages" rows, how each is found, the three answers, the legal page builder, what the run does with the answers, what is left
+description: The legal check of a "Describe it" plan (SC4): the "Legal pages" rows, how each is found, the three answers, the legal page builder, what the run does with the answers
 module: site_legal
 ---
 
@@ -26,7 +26,7 @@ module: site_legal
 - No model writes any of it: `tests/site_legal_test.php` checks the module calls no AI.
 
 ## What does the run do with the answers?
-- `site-plan-legal-run.md`: the pages made, the documents switch, "Later" on the last line, and what is still left (the KVKK page, the Terms Page, the set-up card).
+- `site-plan-legal-run.md`: the pages made, the documents switch, the KVKK page and the Terms Page set after the save, "Later" on the last line and the set-up card.
 
 ## Tests?
 - `tests/site_legal_test.php`: needs, rows from settings and pages, not needed, the builder, no model, the Node twin of the answers and the kept rows, the run's rows and the kit with them.

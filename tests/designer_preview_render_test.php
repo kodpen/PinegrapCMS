@@ -656,7 +656,7 @@ function test_preview_render_express_order_keeps_its_page_row()
 	$cart  = designer_preview_render_test_source('includes/fn/widgets_cart.php');
 	$start = (int) strpos($cart, 'function _render_system_widget_express_order(');
 	$body  = substr($cart, $start, (int) strpos($cart, "\nfunction ", $start + 10) - $start);
-	$at    = (int) strpos($body, 'INSERT INTO express_order_pages');
+	$at    = (int) strpos($body, 'pg_express_order_page_row_add(');
 	pg_assert_true($at > 0);
 	$head  = substr($body, 0, $at);
 	$open  = (int) strrpos($head, 'if ($_eo_page_id > 0');

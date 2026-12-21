@@ -1,6 +1,6 @@
 ---
 name: site-plan-legal-run
-description: What a "Describe it" run does with the plan's legal answers (SC4): legal pages made with the kit, the documents switched on at Publish, "Later" rows on the last line, what is still left
+description: What a "Describe it" run does with the legal answers: pages made with the kit, documents switched on, KVKK page and Terms Page set after the save, "Later" rows on the last line and the set-up card
 module: site_legal
 ---
 
@@ -10,12 +10,17 @@ module: site_legal
 - "Switch it on" (the documents row): the marker part `legal_documents` in the answer's `kit_parts`; Publish (`designer/template_setup` with `kit`) lists and switches on Settings › Legal Documents (`pg_site_legal_documents_setup()`). `pg_site_kit()` drops the marker.
 - "Later": the answer's `legal_later` names; the run's last line says "Legal pages left for later: …" (`site-run-check.md`).
 
-## What is still left?
-- The KVKK page in Settings › Visitors and privacy and the checkout's Terms Page are not set yet, for a page made or chosen: a made page has no id before the save, and Publish's set-up runs before it. Next part of SC4.
-- The checkout's Terms Page: `submit_order.php` asks for the old `terms` box when a checkout page has one and its last draw was not recorded without it (`commerce/checkout-terms-checkbox.md`); the designer's express order widget draws `agree_terms`. Check that before setting it on a designer checkout.
-- A "Later" row on the set-up card: not shown yet.
+## How are the KVKK page and the Terms Page set?
+- The kit's answer carries `legal_set` (`pg_site_legal_set_rows()`): a row for kvkk and terms answered "Make it in this design" (`page` = `tab:<draft tab>`) or "It is at…" (`page` = the id); terms adds `on` = the kit's checkout tab. "Later" sets nothing.
+- A made page has no id before the save, and Publish's set-up runs before it: `_sdSiteLegalAfterSave()` in `style_designer.src.js` runs after `_pgTabsAfterSave()`, swaps tabs for the ids the save gave and posts `designer/site_legal_setup`. A row whose tab is still unsaved waits for the next save. A first save's redirect waits for the post; its lines are carried to the editor it opens.
+- `pg_site_legal_settings_setup()` (role Manager or above): `config.ecommerce_kvkk_page_id`, and `terms_page_id` on the kit's checkout page (its `express_order_pages` row added by `pg_express_order_page_row_add()` when its first draw has not come), else on the site's first checkout page. The SQL comes from the pure `pg_site_legal_settings_plan()`. With "Show the KVKK notice" off, the line says where to switch it on; the switch is not changed.
+- Before PR #17383 the checkout refused designer orders once a Terms Page was set (`commerce/checkout-terms-checkbox.md`); both boxes now count.
+
+## Where do the "Later" rows stay?
+- On the run's last line ("Legal pages left for later: …", `site-run-check.md`) and in the save's lines.
+- On the dashboard's set-up card: the post keeps their keys as `legal_later` in the `launch_journey` row (`pg_site_legal_later_stored()`); `pg_launch_journey_facts()` names those still missing (`pg_site_legal_later_left()`, a row found since drops out), and the legal step is to do with "Legal pages left for later: …" (reason `legal_later`, after the other legal reasons).
 
 ## Tests?
-- `tests/site_legal_test.php`: `pg_site_legal_plan()` (which rows act), `pg_site_legal_kit()` (pages, marker part, later names); `tests/site_run_test.php`: the later rows on the last line; `tests/site_kit_run_test.php`: the request carries the rows.
+- `tests/site_legal_test.php`: `pg_site_legal_plan()` (which rows act), `pg_site_legal_kit()` (pages, marker part, later names); `tests/site_legal_setup_test.php`: the set rows, the after-save post in Node, the writes, "Later", the card, the terms boxes; `tests/site_run_test.php`: the later rows on the last line; `tests/site_kit_run_test.php`: the request carries the rows.
 
 Related: docs/memory/designer/site-plan-legal.md, docs/memory/designer/site-run-check.md, docs/memory/designer/site-kit-publish.md

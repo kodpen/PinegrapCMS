@@ -446,7 +446,8 @@ function pg_site_kit_rows_by_key($rows, $tpl_id)
  * @param array $plan_pages the plan's pages
  * @param array $user       the user opening it
  * @param array $legal      the plan's legal rows
- * @return array pg_design_template_prepare_from()'s answer, with 'header_widgets', 'legal_later'
+ * @return array pg_design_template_prepare_from()'s answer, with 'header_widgets', 'legal_later',
+ *               'legal_set', 'legal_later_keys'
  */
 function pg_site_kit_prepare($plan_kit, $plan_pages, $user, $legal = array())
 {
@@ -465,7 +466,8 @@ function pg_site_kit_prepare($plan_kit, $plan_pages, $user, $legal = array())
     if (!function_exists('pg_legal_document_seller') && is_file(PG_FUNCTIONS_DIR . '/includes/fn/legal_documents.php')) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/legal_documents.php');
     }
-    $kit = pg_site_legal_kit($kit, pg_site_legal_plan($legal));
+    $legal_rows = pg_site_legal_plan($legal);
+    $kit = pg_site_legal_kit($kit, $legal_rows);
     $tp = pg_design_template_prepare_from($kit, $user);
     if (empty($tp['ok'])) return $tp;
     $tp['home_key'] = '';
@@ -483,6 +485,11 @@ function pg_site_kit_prepare($plan_kit, $plan_pages, $user, $legal = array())
     $tp['stood'] = array();
     $tabs = array();
     foreach ($tp['pages'] as $p) $tabs[(string)$p['key']] = (string)$p['tab_key'];
+    // The KVKK page and the checkout's Terms Page the plan points at, and
+    // the rows left for later: the editor posts them after the save that
+    // gives the made pages their ids (designer/site_legal_setup).
+    $tp['legal_set'] = pg_site_legal_set_rows($legal_rows, $tabs);
+    $tp['legal_later_keys'] = pg_site_legal_later_keys($legal_rows);
     $vars = array(
         'tabs'       => $tabs + $kit['tab_links'],
         'pages'      => array(),

@@ -235,6 +235,15 @@ function pg_launch_journey_facts($user, $purpose)
     $facts['kvkk_text'] = (pg_legal_kvkk_settings()['url'] !== '');
     $facts['consent_enabled'] = pg_consent_enabled();
     $facts['legal_documents'] = pg_legal_documents_enabled();
+    // The legal pages a "Describe it" plan left for later, while the site
+    // still lacks them (site-plan-legal-run.md).
+    $later = json_decode((string) pg_config_text(PG_LAUNCH_JOURNEY_ROW), true);
+    if (is_array($later) && !empty($later['legal_later']) && is_array($later['legal_later'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_plan.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_legal.php');
+        $facts['legal_later'] = pg_site_legal_later_left($later['legal_later'],
+            pg_site_legal_rows(array('data' => true, 'shop' => true), pg_site_legal_site()));
+    }
     $facts['collects_data'] = $shop
         || (defined('FORMS') && (FORMS === true) && (bool) db_value("SELECT 1 FROM page WHERE page_type = 'custom form' LIMIT 1"));
 

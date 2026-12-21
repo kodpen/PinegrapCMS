@@ -469,3 +469,270 @@ function pg_site_legal_documents_setup($run)
         'line'  => '',
     ));
 }
+
+/**
+ * The settings the plan's legal answers point at a page: the KVKK notice
+ * page and the checkout's Terms Page, for a page made in this design (its
+ * draft tab, `tab:<tab key>`, until the save gives it an id) or chosen on
+ * the plan screen (its id). The Terms Page goes on the kit's checkout page
+ * (`on`, its tab) when the kit makes one. Pure.
+ *
+ * @param array $rows pg_site_legal_plan()
+ * @param array $tabs the kit's page key => its draft tab key
+ * @return array list of key (kvkk, terms), page, on
+ */
+function pg_site_legal_set_rows($rows, $tabs)
+{
+    $out = array();
+
+    foreach (array('kvkk', 'terms') as $key) {
+        $row = (is_array($rows) && isset($rows[$key])) ? $rows[$key] : null;
+        $page = '';
+
+        if ($row && ($row['answer'] === 'page') && ($row['page'] > 0)) {
+            $page = (string) (int) $row['page'];
+        } elseif ($row && ($row['answer'] === 'make') && !empty($tabs['legal_' . $key])) {
+            $page = 'tab:' . $tabs['legal_' . $key];
+        }
+        if ($page === '') {
+            continue;
+        }
+
+        $on = (($key === 'terms') && !empty($tabs['checkout'])) ? 'tab:' . $tabs['checkout'] : '';
+        $out[] = array('key' => $key, 'page' => $page, 'on' => $on);
+    }
+
+    return $out;
+}
+
+/**
+ * The keys of the rows the plan left for later, in the plan's order. Pure.
+ *
+ * @param array $rows pg_site_legal_plan()
+ * @return string[]
+ */
+function pg_site_legal_later_keys($rows)
+{
+    $out = array();
+
+    foreach (is_array($rows) ? $rows : array() as $key => $row) {
+        if (isset($row['answer']) && $row['answer'] === 'later') {
+            $out[] = (string) $key;
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * The set-up rows the editor posts after a save gave the legal pages their
+ * ids (designer/site_legal_setup): a row whose page, or checkout page, is
+ * still a draft tab or no id is dropped, as are unknown keys and a second
+ * row of a key. Pure.
+ *
+ * @param mixed $set the posted rows (key, page, on)
+ * @return array list of key, page (int), on (int, 0 for none)
+ */
+function pg_site_legal_set_clean($set)
+{
+    $out = array();
+    $seen = array();
+
+    foreach (is_array($set) ? $set : array() as $r) {
+        $key = (is_array($r) && isset($r['key']) && is_string($r['key'])) ? $r['key'] : '';
+        $page = (isset($r['page']) && is_scalar($r['page']) && ctype_digit((string) $r['page'])) ? (int) $r['page'] : 0;
+        $on = (isset($r['on']) && is_scalar($r['on'])) ? (string) $r['on'] : '';
+
+        if (!in_array($key, array('kvkk', 'terms'), true) || isset($seen[$key]) || ($page <= 0) || (($on !== '') && !ctype_digit($on))) {
+            continue;
+        }
+
+        $seen[$key] = true;
+        $out[] = array('key' => $key, 'page' => $page, 'on' => ($key === 'terms') ? (int) $on : 0);
+    }
+
+    return $out;
+}
+
+/**
+ * The launch journey's row with the plan's later legal rows (`legal_later`,
+ * keys), which the set-up card names until the pages are there. Other keys
+ * are kept as they were. Pure.
+ *
+ * @param string   $json the row's JSON
+ * @param string[] $keys the later rows' keys
+ * @return string
+ */
+function pg_site_legal_later_stored($json, $keys)
+{
+    $row = json_decode((string) $json, true);
+    $row = is_array($row) ? $row : array();
+    $items = pg_site_legal_items();
+    $row['legal_later'] = array_values(array_unique(array_filter(is_array($keys) ? $keys : array(), function ($k) use ($items) {
+        return is_string($k) && isset($items[$k]);
+    })));
+
+    return (string) json_encode($row);
+}
+
+/**
+ * The names of the later rows still missing on the site, for the set-up
+ * card's legal step: a row found since (its setting set, a page of its
+ * name made) drops out. Pure.
+ *
+ * @param mixed $keys the stored `legal_later`
+ * @param array $rows pg_site_legal_rows() with every item needed
+ * @return string[]
+ */
+function pg_site_legal_later_left($keys, $rows)
+{
+    $missing = array();
+
+    foreach (is_array($rows) ? $rows : array() as $r) {
+        if ($r['status'] === 'missing') {
+            $missing[$r['key']] = $r['name'];
+        }
+    }
+
+    $out = array();
+
+    foreach (is_array($keys) ? $keys : array() as $key) {
+        if (is_string($key) && isset($missing[$key])) {
+            $out[] = $missing[$key];
+        }
+    }
+
+    return array_values(array_unique($out));
+}
+
+/**
+ * What the set-up writes for the rows: the KVKK notice page on `config`,
+ * the Terms Page on the checkout page's row, and the items the editor
+ * shows. A row whose page is gone, or a Terms Page with no checkout page,
+ * writes nothing. Pure but for lang().
+ *
+ * @param array    $set   pg_site_legal_set_clean()
+ * @param string[] $later the later rows' keys
+ * @param array    $site  pages (id => name, the rows' pages), kvkk_column
+ *                        (bool), kvkk_on (the notice switch), checkout
+ *                        (table, id, or null)
+ * @return array writes (SQL), items (key, label, line, tone)
+ */
+function pg_site_legal_settings_plan($set, $later, $site)
+{
+    $names = pg_site_legal_names();
+    $pages = (isset($site['pages']) && is_array($site['pages'])) ? $site['pages'] : array();
+    $out = array('writes' => array(), 'items' => array());
+
+    foreach ($set as $r) {
+        $page = isset($pages[$r['page']]) ? (string) $pages[$r['page']] : '';
+
+        if ($page === '') {
+            continue;
+        }
+
+        if ($r['key'] === 'kvkk') {
+            if (empty($site['kvkk_column'])) {
+                continue;
+            }
+
+            $on = !empty($site['kvkk_on']);
+            $out['writes'][] = "UPDATE config SET ecommerce_kvkk_page_id = '" . (int) $r['page'] . "', last_modified_timestamp = UNIX_TIMESTAMP()";
+            $out['items'][] = array('key' => 'kvkk', 'label' => lang('KVKK Notice Page'), 'line' => $on ? '/' . $page
+                : lang('Switch on "Show the KVKK notice" in Settings, Visitors and privacy, to show it at checkout and sign-up.'), 'tone' => $on ? '' : 'warning');
+            continue;
+        }
+
+        $checkout = isset($site['checkout']) ? $site['checkout'] : null;
+
+        if (!is_array($checkout) || !in_array($checkout['table'], array('express_order_pages', 'order_preview_pages'), true)) {
+            continue;
+        }
+
+        $out['writes'][] = "UPDATE " . $checkout['table'] . " SET terms_page_id = '" . (int) $r['page'] . "' WHERE page_id = '" . (int) $checkout['id'] . "'";
+        $out['items'][] = array('key' => 'terms', 'label' => lang('Terms Page'), 'line' => '/' . $page, 'tone' => '');
+    }
+
+    foreach ($later as $key) {
+        if (isset($names[$key])) {
+            $out['items'][] = array('key' => 'later_' . $key, 'label' => $names[$key], 'line' => lang('Left for later: the set-up card on the dashboard keeps it.'), 'tone' => 'warning');
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * The legal settings a run's plan asked for, written after the save that
+ * gave the pages their ids (pg_site_legal_settings_plan()), and the later
+ * rows kept in the launch journey's row for the set-up card.
+ *
+ * @param array    $set   pg_site_legal_set_clean()
+ * @param string[] $later the later rows' keys
+ * @return array the items written
+ */
+function pg_site_legal_settings_setup($set, $later)
+{
+    $site = array('pages' => array(), 'checkout' => null,
+        'kvkk_column' => pg_schema_has('config', 'ecommerce_kvkk_page_id'),
+        'kvkk_on' => function_exists('pg_legal_kvkk_enabled') && pg_legal_kvkk_enabled());
+
+    foreach ($set as $r) {
+        $site['pages'][$r['page']] = (string) get_page_name($r['page']);
+
+        if ($r['key'] === 'terms' && $site['pages'][$r['page']] !== '') {
+            $site['checkout'] = pg_site_legal_checkout_page($r['on']);
+        }
+    }
+
+    $plan = pg_site_legal_settings_plan($set, $later, $site);
+    $items = array();
+
+    foreach ($plan['writes'] as $i => $sql) {
+        if (db($sql) !== false) {
+            $items[] = $plan['items'][$i];
+        }
+    }
+
+    if ($later && function_exists('pg_launch_journey_row_change')) {
+        pg_launch_journey_row_change(function ($json) use ($later) {
+            return pg_site_legal_later_stored($json, $later);
+        });
+    }
+
+    return array_merge($items, array_slice($plan['items'], count($plan['writes'])));
+}
+
+/**
+ * The checkout page a Terms Page is written to: the kit's own (an express
+ * order page whose row is added if its first draw has not come yet), else
+ * the site's first checkout page (express order, then order preview).
+ *
+ * @param int $on the kit's checkout page, 0 for none
+ * @return array|null table, id
+ */
+function pg_site_legal_checkout_page($on)
+{
+    $on = (int) $on;
+
+    if ($on > 0 && (string) get_page_name($on) !== '') {
+        if ((int) db_value("SELECT COUNT(*) FROM order_preview_pages WHERE page_id = '" . $on . "'")) {
+            return array('table' => 'order_preview_pages', 'id' => $on);
+        }
+
+        $offline = (defined('ECOMMERCE_OFFLINE_PAYMENT') && ECOMMERCE_OFFLINE_PAYMENT == true) ? 1 : 0;
+        pg_express_order_page_row_add($on, array(), $offline);
+
+        return (int) db_value("SELECT COUNT(*) FROM express_order_pages WHERE page_id = '" . $on . "'") ? array('table' => 'express_order_pages', 'id' => $on) : null;
+    }
+
+    foreach (array('express_order_pages', 'order_preview_pages') as $table) {
+        $id = (int) db_value("SELECT page_id FROM $table ORDER BY page_id LIMIT 1");
+
+        if ($id > 0) {
+            return array('table' => $table, 'id' => $id);
+        }
+    }
+
+    return null;
+}

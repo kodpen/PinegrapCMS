@@ -95679,6 +95679,16 @@ const StyleDesigner = (function () {
         }
     }
 
+    // More lines for the editor the redirect opens, beside what the save
+    // carried already.
+    function _sdCarrySaveMessagesAdd(warnings, notes) {
+        var data = null;
+        try { data = JSON.parse(window.sessionStorage.getItem(SD_CARRIED_SAVE_KEY) || 'null'); } catch (e) { data = null; }
+        data = (data && typeof data === 'object') ? data : { warnings: [], notes: [], ok: null };
+        _sdCarrySaveMessages((Array.isArray(data.warnings) ? data.warnings : []).concat(warnings),
+                             (Array.isArray(data.notes) ? data.notes : []).concat(notes), data.ok || null);
+    }
+
     function _sdShowCarriedSaveMessages() {
         var raw = null;
         try {
@@ -95786,6 +95796,9 @@ const StyleDesigner = (function () {
                 // dirty dots clear.
                 _pgTabsAfterSave(res.data);
                 _pgSaveHold = {};
+                var _legalMap = {};
+                (Array.isArray(res.data.pages) ? res.data.pages : []).forEach(function (m) { if (m.key && m.page_id > 0) _legalMap[m.key] = m.page_id; });
+                var _legal = _sdSiteLegalAfterSave(_legalMap, !!res.data.redirect_url);
                 // opts.reportSaved: the Publish sheet lists the result
                 // itself while it is open, so no toast repeats it. Both come
                 // after the tabs took the reply in: a new page has its id
@@ -95815,7 +95828,7 @@ const StyleDesigner = (function () {
                 // Skip the unload-warn dialog — everything was just saved.
                 if (res.data.redirect_url) {
                     _suppressUnloadWarn = true;
-                    setTimeout(function () { window.location.href = res.data.redirect_url; }, 400);
+                    _legal.then(function () { setTimeout(function () { window.location.href = res.data.redirect_url; }, 400); });
                 }
                 return;
             }
@@ -99845,6 +99858,42 @@ const StyleDesigner = (function () {
     // writes none of them again (#sd-feature-starters goes). Answers
     // { ok, count } or { ok: false, message }.
     var _sdSiteKitParts = null;
+    // The KVKK page and the checkout's Terms Page the plan points at
+    // (`set`: key, page, on, a made page as `tab:<key>`) and the rows it
+    // left for later: written by designer/site_legal_setup after the save
+    // that gives the pages their ids (_sdSiteLegalAfterSave()).
+    var _sdSiteLegalSet = null;
+
+    // After a save: the rows whose pages now have ids go to the server; a
+    // row whose tab is still unsaved waits for a later save. The answer's
+    // lines join the save's notes (carried over a first save's redirect).
+    // Answers a promise the redirect waits for.
+    function _sdSiteLegalAfterSave(keyMap, redirecting) {
+        if (!_sdSiteLegalSet) return Promise.resolve();
+        var ref = function (v) {
+            v = String(v || '');
+            return (v.indexOf('tab:') === 0 && keyMap[v.slice(4)]) ? String(keyMap[v.slice(4)]) : v;
+        };
+        var ready = [], wait = [];
+        _sdSiteLegalSet.set.forEach(function (r) {
+            var row = { key: r.key, page: ref(r.page), on: ref(r.on) };
+            (/^\d+$/.test(row.page) && (row.on === '' || /^\d+$/.test(row.on)) ? ready : wait).push(row);
+        });
+        var later = _sdSiteLegalSet.later;
+        _sdSiteLegalSet = wait.length ? { set: wait, later: [] } : null;
+        if (!ready.length && !later.length) return Promise.resolve();
+        return _pgApiPost('site_legal_setup', { set: ready, later: later }).then(function (res) {
+            var items = (res && res.status === 'success' && Array.isArray(res.items)) ? res.items : [];
+            var warn = [], notes = [];
+            items.forEach(function (it) {
+                var line = String(it.label || '') + (it.line ? ': ' + String(it.line) : '');
+                (it.tone === 'warning' ? warn : notes).push(line);
+            });
+            if (!warn.length && !notes.length) return;
+            if (redirecting) _sdCarrySaveMessagesAdd(warn, notes);
+            else _sdShowSaveMessages(warn, notes);
+        }, function () {});
+    }
     function _sdSiteRunKit(plan, shared) {
         if (!plan || !plan.kit || !Array.isArray(plan.kit.parts) || !plan.kit.parts.length) return Promise.resolve({ ok: true, count: 0 });
         // Each plan page with the draft tab the run built for it (named by
@@ -99874,6 +99923,11 @@ const StyleDesigner = (function () {
             } });
             _sdSiteRunKitPlace(res, shared);
             if (Array.isArray(res.kit_parts) && res.kit_parts.length) _sdSiteKitParts = res.kit_parts.slice();
+            _sdSiteLegalSet = {
+                set: Array.isArray(res.legal_set) ? res.legal_set.filter(function (r) { return r && typeof r.key === 'string'; }) : [],
+                later: Array.isArray(res.legal_later_keys) ? res.legal_later_keys.map(String) : []
+            };
+            if (!_sdSiteLegalSet.set.length && !_sdSiteLegalSet.later.length) _sdSiteLegalSet = null;
             var field = document.getElementById('sd-feature-starters');
             if (field && res.pages.length && field.parentNode) field.parentNode.removeChild(field);
             // The kit's tabs, for the run's check before "Site is ready",
