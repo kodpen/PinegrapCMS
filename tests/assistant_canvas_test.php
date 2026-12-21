@@ -816,3 +816,33 @@ JS
 	// Shown again, the tab draws a picture it does not have.
 	pg_assert_contains("if (!this.assistPic) {\n            this.assistPictureSoon();", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_assistant.js'));
 }
+
+// An outline in Turkish within its limit as sent is read back from the
+// request whole: its size is counted as the browser sends it, in UTF-8,
+// not with every letter escaped, so the canvas block is not lost.
+function test_assistant_canvas_outline_read_back_unicode()
+{
+	$outline = assistant_canvas_test_outline(120);
+
+	foreach ($outline['layers'] as $i => $layer) {
+		$outline['layers'][$i]['name'] = 'Başlık ' . ($i + 1);
+		$outline['layers'][$i]['text'] = str_repeat('ışığüç', 33);
+	}
+
+	$raw = json_encode($outline, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+	pg_assert_true(strlen($raw) < WS_TALK_CANVAS_BYTES, 'within the limit as the browser sends it');
+
+	$checked = ws_talk_canvas_check($raw);
+	pg_assert_true($checked['ok']);
+
+	$row = array('id' => 0, 'ai_state' => ws_talk_canvas_state($checked['outline']));
+	$read = ws_talk_canvas_of($row);
+	pg_assert_true(is_array($read), 'read back from the request');
+	pg_assert_same(120, count($read['layers'] ?? array()));
+	pg_assert_contains('Başlık 120', implode("\n", ws_talk_canvas_parts($row)), 'told to the assistant');
+
+	// Still refused past the limit when given as an array.
+	$big = assistant_canvas_test_outline(1);
+	$big['layers'][0]['name'] = str_repeat('ş', WS_TALK_CANVAS_BYTES);
+	pg_assert_false(ws_talk_canvas_check($big)['ok']);
+}

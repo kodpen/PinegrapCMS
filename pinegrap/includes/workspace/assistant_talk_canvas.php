@@ -148,7 +148,9 @@ function ws_talk_canvas_check($raw)
             unset($raw['picture']);
         }
 
-        if (strlen((string) json_encode($raw)) > WS_TALK_CANVAS_BYTES) {
+        // Counted as the browser sends it (UTF-8, slashes as they are): the
+        // outline read back from a request must fit as it fitted when sent.
+        if (strlen((string) json_encode($raw, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) > WS_TALK_CANVAS_BYTES) {
             return $refused;
         }
     }
