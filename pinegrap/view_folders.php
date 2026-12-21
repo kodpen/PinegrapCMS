@@ -818,6 +818,7 @@ $explorer_lang = array(
     'pin_here' => lang('Pin to the sidebar'),
     'unpin_here' => lang('Remove from the sidebar'),
     'where_used' => lang('Where is it used?'),
+    'ask_assistant' => lang('Ask the assistant'),
     'where_used_looking' => lang('Looking through the site...'),
     'where_used_none' => lang('Nothing on the site refers to this file.'),
     'where_used_none_page' => lang('Nothing on the site refers to this page.'),
@@ -5750,7 +5751,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             html = '<div id="explorer_grid">';
             state.ordered.forEach(function (item, index) {
                 var classes = itemClasses(item);
-                html += '<div class="explorer-item' + classes + (catalogSubName(item) !== '' ? ' has-subname' : '') + '" draggable="true" data-kind="' + item.kind + '" data-id="' + item.id + '" data-index="' + index + '">' +
+                html += '<div class="explorer-item' + classes + (catalogSubName(item) !== '' ? ' has-subname' : '') + '" draggable="true" data-kind="' + item.kind + '" data-id="' + item.id + '" data-index="' + index + '"' + assistantRefAttrs(item) + '>' +
                     '<div class="item-card hover-lift" title="' + esc(item.name + (catalogSubName(item) !== '' ? ' — ' + catalogSubName(item) : '')) + '">' +
                     '<span class="sel-dot" data-role="sel"><span class="bi bi-check-lg"></span></span>' +
                     stockDotHtml(item) +
@@ -5811,7 +5812,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
             state.ordered.forEach(function (item, index) {
 
-                html += '<tr class="explorer-item' + itemClasses(item) + '" draggable="true" data-kind="' + item.kind + '" data-id="' + item.id + '" data-index="' + index + '">';
+                html += '<tr class="explorer-item' + itemClasses(item) + '" draggable="true" data-kind="' + item.kind + '" data-id="' + item.id + '" data-index="' + index + '"' + assistantRefAttrs(item) + '>';
 
                 columns.forEach(function (column) {
 
@@ -6400,6 +6401,25 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         });
 
         table.style.minWidth = total + 'px';
+    }
+
+    // A file's or a page's record tag (<#file:N>, <#page:N>), as a panel
+    // list's row carries it (pg_list_table_ref()): dragged into the
+    // Assistant column's field, or "Ask the assistant" of the menu, puts it
+    // there (assets/js/workspace_ref_drag.js). Not for what has no record
+    // of its own here: the bin, backups, ERP documents, the store, short
+    // links.
+    function assistantRef(item) {
+        if (!item || ((item.kind !== 'file') && (item.kind !== 'page')) || item.short_link || !/^[1-9][0-9]{0,9}$/.test(String(item.id))) { return null; }
+        if (insideBin() || insideBackups() || insideErp() || insideCatalog() || insideShortLinks()) { return null; }
+
+        return { token: '<#' + item.kind + ':' + item.id + '>', label: String(item.name || ''), icon: (item.kind === 'page') ? 'bi-window' : 'bi-file-earmark' };
+    }
+
+    function assistantRefAttrs(item) {
+        var ref = assistantRef(item);
+
+        return ref ? (' data-pg-ref="' + esc(ref.token) + '" data-pg-ref-label="' + esc(ref.label) + '" data-pg-ref-icon="' + ref.icon + '"') : '';
     }
 
     function itemClasses(item) {
@@ -8954,6 +8974,11 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                 html += menuItem('bi-diagram-3', L.where_used, 'where_used', multi);
             }
 
+            // Only on a screen that draws the Assistant column (output.php).
+            if (assistantRef(item) && window.pgAssistantPanel && document.body.classList.contains('pg-assistant-on')) {
+                html += menuItem('bi-stars', L.ask_assistant, 'ask_assistant', multi);
+            }
+
             // A folder is edited here, with no screen of its own: renamed in
             // place, its settings and access rules in their drawers.
             if (item.kind === 'folder') {
@@ -9317,6 +9342,12 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             case 'pin_toggle': if (item) { togglePin(item.id, item.name); } break;
             case 'tree_pin_toggle': if (node) { togglePin(node.id, node.name); } break;
             case 'ws_send': if (item) { openWsSend(item); } break;
+            case 'ask_assistant':
+                if (assistantRef(item) && window.pgAssistantPanel) {
+                    // Focus comes back to the row when the column shuts.
+                    window.pgAssistantPanel.ask(assistantRef(item), document.querySelector('#explorer_content .explorer-item[data-kind="' + item.kind + '"][data-id="' + item.id + '"]'));
+                }
+                break;
             case 'where_used':
                 if (item) {
                     setSelection([item], item);
@@ -12980,6 +13011,10 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         // never applies its default drop action (navigation) anywhere.
         document.addEventListener('dragover', function (event) {
             if (!isInternalDrag(event)) { return; }
+
+            // The Assistant column's field takes a dragged file's or page's
+            // tag (workspace_ref_drag.js): its drop effect stays.
+            if (event.target.closest && event.target.closest('#assistant_panel')) { clearDropTargets(); return; }
 
             var target = dropTargetFolder(event);
             clearDropTargets();

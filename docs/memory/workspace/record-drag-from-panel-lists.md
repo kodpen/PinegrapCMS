@@ -1,11 +1,14 @@
 ---
 name: record-drag-from-panel-lists
-description: A panel list's row (products, orders, contacts) carries its record's tag, drags into the Assistant column's field, and its row menu offers "Ask the assistant" (PP17a)
+description: A panel list's row (products, orders, contacts, pages, submitted forms) carries its record's tag, drags into the Assistant column's field; its row menu offers "Ask the assistant" (PP17)
 ---
 
 ## Which lists carry a tag?
 - Products (`pg_product_list_row()`, `<#product:N>`), orders (`view_orders.php`, `<#order:N>`, named by the order number, else the customer, else `#id`), contacts (`pg_contact_list_row()` and Hot Contacts' `pg_contact_list_hot_row()`, `<#contact:N>`).
-- Not yet: the Pages window's rows, form records, files (PP17b).
+- Pages (`pg_page_list_rows()`, `<#page:N>`, the page's name, `bi-window`), submitted forms (`pg_submitted_form_list_row()`, `<#form:N>`, the form's name then its reference code, "Form" without a name, as the # list names it).
+- The File Manager's files and pages: `workspace/record-drag-from-file-manager.md`.
+- The designer's Pages window is not tagged: the designer draws no Assistant column to drop into.
+- PP17 is finished with these (PP17a #17332, PP17b).
 
 ## How does a row carry it?
 - A row of the list table driver takes `'ref' => pg_list_table_ref($kind, $id, $label, $icon)` (`includes/fn/list_table.php`, pure): `pg_list_table_row_html()` prints `data-pg-ref`, `-label`, `-icon`; the rows answer carries `ref` and `pg_list_table.js`'s `row()` sets the same on a row read later.
@@ -25,6 +28,10 @@ description: A panel list's row (products, orders, contacts) carries its record'
 - Products: Edit is a `pg-icon-button` link; Print Barcode moved into the row menu.
 - Orders: Shipment Tracking is a `pg-icon-button` link with its count; Cancel Order moved into the row menu (`.pg-admin-cancel-btn` still posts the shared form).
 - Contacts: Edit is a `pg-icon-button`; the column is 5.5rem (Hot Contacts 14rem) to hold the menu.
+- Pages: Edit and Preview are `pg-icon-button` links; Experiments moved into the row menu; the column is 7.5rem.
+- Submitted forms: Edit is a `pg-icon-button`; the column is 5.5rem.
 
 ## How was it checked?
-- `tests/list_row_ref_test.php` (the tag, its printing, the menu, the lists) and `tests/workspace_ref_drag_test.php` (the bundle).
+- `tests/list_row_ref_test.php` (the tag, its printing, the menu, the lists, the submitted form row, the File Manager) and `tests/workspace_ref_drag_test.php` (the bundle).
+
+Related: docs/memory/workspace/record-drag-from-file-manager.md
