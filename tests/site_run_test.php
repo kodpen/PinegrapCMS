@@ -105,7 +105,7 @@ JS
 	pg_assert_same(array(array(7, 'about'), array(3, 'home')), $out['pair'], 'paired by address in the sketch\'s order; an unknown address is left out');
 	pg_assert_same(array(1), $out['pairIndex'], 'a sketch page without an address pairs by place');
 	pg_assert_same(array('draw', 'build', 'write'), $out['steps'], 'no box: draw; drawn: build; built: write');
-	pg_assert_same(array(0, 33, 92, 0), $out['pct'], 'the percent');
+	pg_assert_same(array(0, 31, 94, 0), $out['pct'], 'the percent');
 }
 
 /**
@@ -570,4 +570,97 @@ function test_site_run_wiring()
 	$build = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_sketchbuild.js');
 	pg_assert_true(strpos($build, 'auto: auto,') !== false, 'the build part builds without the list to check');
 	pg_assert_true(strpos($build, 'host = pinned || h; fill(') !== false, 'a redraw keeps the run\'s host while a page is built (else a header and footer a page)');
+}
+
+/**
+ * Free photos (SC6 of plan site-complete): the built page's marked bands
+ * and their sample pictures, the request, the photos placed (in turn when
+ * fewer came) and the marks taken away; in a run the photos come between
+ * the build and the texts, the ids used are skipped on the next page, and
+ * a page that found none is named on the last line.
+ */
+function test_site_run_free_photos()
+{
+	$out = site_run_test_node(<<<'JS'
+var P = part.pure;
+function img(src) { return { type: 'content', props: { contentType: 'image', src: src, alt: 'Picture' }, children: [] }; }
+function tree() {
+	return { children: [
+		{ type: 'semantic', props: { _sketchPhoto: 'olive grove' }, children: [img('https://picsum.photos/seed/sk1-1/800/600'), img('https://example.com/own.jpg'), img('https://picsum.photos/seed/sk1-2/800/600')] },
+		{ type: 'semantic', props: { _sketchPhoto: 'farm', _attrs: [{ name: 'style', value: 'min-height: 420px; background-image: url(https://picsum.photos/seed/sk2-1/1600/900); background-size: cover' }] }, children: [] },
+		{ type: 'semantic', props: { _sketchPhoto: 'nothing here' }, children: [] },
+		{ type: 'semantic', props: {}, children: [img('https://picsum.photos/seed/sk4-1/800/600')] }
+	] };
+}
+var t = tree();
+var spots = P.photoSpots(t);
+var ask = P.photoAsk(spots, ['a', 'b']);
+var got = P.photoFill(spots, [[{ id: 'x1', url: '/olive.jpg', alt: 'Olive grove' }], [{ id: 'x2', url: '/farm (1).jpg', alt: '' }], []]);
+var ft = { props: { _sketch: { secs: { 7: { fp: 'old' }, 8: { fp: 'keep' } } } }, children: [{ type: 'semantic', props: { _sketchId: 7, _sketchPhoto: 'x' }, children: [img('https://picsum.photos/1/1')] }, { type: 'semantic', props: { _sketchId: 8 }, children: [] }] };
+var fs = P.photoSpots(ft);
+P.photoFill(fs, [[{ id: 'f', url: '/f.jpg' }]]);
+P.photoFp(ft, fs, function (n) { return 'fp:' + n.children[0].props.src + ':' + (n.props._sketchPhoto === undefined); });
+var t2 = tree();
+var s2 = P.photoSpots(t2);
+var none = P.photoFill(s2, null);
+
+var log = [];
+var pages = [{ id: 1, name: 'Home', boxes: [{ id: 1 }], details: { address: 'home' } }, { id: 2, name: 'About', boxes: [{ id: 1 }], details: { address: 'about' } }];
+var trees = { u1: tree(), u2: tree() };
+var built = {};
+var asked = [];
+var ai = { draw: function () { return Promise.resolve({ ok: true }); }, write: function (h, f) { log.push('write ' + f); return Promise.resolve({ ok: true }); }, stop: function () {} };
+var build = { auto: function (b, f) { log.push('build ' + f); var p = pages.filter(function (x) { return 'k:' + x.id === f; })[0]; p.built = { uid: 'u' + p.id }; built['u' + p.id] = true; return Promise.resolve({ ok: true }); } };
+var host = {
+	pages: function () { return pages; },
+	page: function (f) { return pages.filter(function (p) { return 'k:' + p.id === f; })[0] || null; },
+	name: function (p) { return p.name; },
+	ai: function () { return { page: host.page, pageOf: function (uid) { return built[uid] ? { uid: uid } : null; }, treeOf: function (p) { return trees[p.uid]; }, drawPage: function (p) { log.push('draw ' + p.uid); } }; },
+	build: function () { return { site: function () { return { name: 'S', path: '/', pages: [] }; }, shared: function () { return Promise.resolve(null); } }; },
+	aiOn: function () { return true; },
+	part: function (n) { return Promise.resolve(n === 'sketchai' ? ai : build); },
+	ref: function () { return null; },
+	zoom: function () {},
+	photos: function (a) { log.push('photos'); asked.push(a); return Promise.resolve(asked.length === 1 ? { status: 'success', photos: [[{ id: 'p1', url: '/a.jpg' }, { id: 'p2', url: '/b.jpg' }], [{ id: 'p3', url: '/c.jpg' }], []] } : { status: 'error', message: 'down' }); },
+	el: function (tag, cls, text) { var e = new El(tag, cls); if (text) e.textContent = text; return e; },
+	announce: function () {}
+};
+part.start(host, { pages: [{ name: 'Home', address: 'home', menu: 'main' }, { name: 'About', address: 'about', menu: 'main' }] });
+setTimeout(function () {
+	var card = document.body.children[0];
+	var line = card ? card.innerHTML : '';
+	console.log(JSON.stringify({
+		spots: spots.map(function (s) { return [s.q, s.slots.length]; }),
+		ask: ask,
+		srcs: t.children[0].children.map(function (c) { return [c.props.src, c.props.alt]; }),
+		bg: t.children[1].props._attrs[0].value,
+		marks: t.children.map(function (c) { return c.props._sketchPhoto === undefined; }),
+		got: got,
+		none: [none.missed, t2.children[0].children[0].props.src],
+		fps: [ft.props._sketch.secs[7].fp, ft.props._sketch.secs[8].fp],
+		log: log,
+		skip: asked[1] ? asked[1].skip : null,
+		u1: trees.u1.children[0].children.map(function (c) { return c.props.src; }),
+		line: line.indexOf('About keeps sample pictures: no free photo was found for them.') !== -1 && line.indexOf('Home keeps') === -1
+	}));
+}, 30);
+JS
+	. "\n");
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(array('olive grove', 2), array('farm', 1), array('nothing here', 0)), $out['spots'], 'marked bands with their sample pictures, an image of its own left alone');
+	pg_assert_same(array('asks' => array(array('q' => 'olive grove', 'n' => 2), array('q' => 'farm', 'n' => 1), array('q' => 'nothing here', 'n' => 0)), 'skip' => array('a', 'b')), $out['ask'], 'one ask a band, the ids used skipped');
+	pg_assert_same(array(array('/olive.jpg', 'Olive grove'), array('https://example.com/own.jpg', 'Picture'), array('/olive.jpg', 'Olive grove')), $out['srcs'], 'a band with fewer photos takes them in turn');
+	pg_assert_same('min-height: 420px; background-image: url(/farm%20%281%29.jpg); background-size: cover', $out['bg'], 'a background picture replaced, its address made safe for url()');
+	pg_assert_same(array(true, true, true, true), $out['marks'], 'every mark taken away');
+	pg_assert_same(array('used' => array('x1', 'x2'), 'missed' => 0), $out['got'], 'the ids used; a band with no picture is not missed');
+	pg_assert_same(array(2, 'https://picsum.photos/seed/sk1-1/800/600'), $out['none'], 'no answer: the samples stay, the bands that asked are counted');
+	pg_assert_same(array('fp:/f.jpg:true', 'keep'), $out['fps'], 'a band the photos changed keeps counting as sample: its fingerprint taken again after the mark went');
+	pg_assert_same(array('build k:1', 'photos', 'draw u1', 'write k:1', 'build k:2', 'photos', 'draw u2', 'write k:2'), $out['log'], 'the photos between the build and the texts, the page drawn again');
+	pg_assert_same(array('p1', 'p2', 'p3'), $out['skip'], 'the next page skips the photos used');
+	pg_assert_same(array('/a.jpg', 'https://example.com/own.jpg', '/b.jpg'), $out['u1'], 'the run places the photos');
+	pg_assert_true($out['line'], 'the page that found none is named on the last line');
 }

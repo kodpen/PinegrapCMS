@@ -195,7 +195,9 @@ StyleDesigner.definePart('sketchbuild', function (K) {
         // the page's foot.
         var low = page.boxes.reduce(function (most, b) { return Math.max(most, b.y + b.h); }, 0);
         var r = window.PGSketchReader.read({ x: 0, y: 0, w: host.limits().w, h: low }, page.boxes.map(function (b) {
-            return { id: b.id, x: b.x, y: b.y, w: b.w, h: b.h, kind: b.kind || undefined, text: b.text || '', from: b.from || '' };
+            // A picture asked by the words is the drawn cross.
+            return { id: b.id, x: b.x, y: b.y, w: b.w, h: b.h, kind: b.kind || undefined, text: b.text || '', from: b.from || '',
+                mark: b.picture ? 'cross' : '', buttons: b.buttons || 0, slides: b.slides || 0, photo: b.photo || '' };
         }));
         var type = page.details && page.details.type;
         if (type && type !== 'standard' && !r.sections.some(function (s) { return s.widget === type; })) {

@@ -1188,6 +1188,13 @@ function pg_panel_designer($request, $action)
             respond($tp);
             break;
 
+        // Free photos for a page a "Describe it" run built: searched on
+        // Openverse by its picture bands' words and kept as the site's files.
+        case 'site_photos':
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_photos.php');
+            respond(pg_site_photos_request($request, $user));
+            break;
+
         // The pages a "Describe it" site needs to work (the site kit of its
         // approved plan), opened as template_prepare opens a template's: the
         // run adds them as draft tabs (pg_site_kit_prepare()).

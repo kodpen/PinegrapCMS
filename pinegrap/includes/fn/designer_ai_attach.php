@@ -304,7 +304,27 @@ function pg_design_ai_attach_folder($user, $page_id)
         return array_merge($fail, array('error' => lang('Save the page once before asking an assistant to change it.')));
     }
 
-    $name = mb_substr($name, 0, 100);
+    $found = pg_design_ai_attach_top_folder(mb_substr($name, 0, 100), $user);
+
+    if (!$found['ok']) {
+        return array_merge($fail, ($found['folder'] > 0) ? array('error' => lang('You may not upload into the design\'s folder.')) : array());
+    }
+
+    return $found;
+}
+
+/**
+ * A public folder directly under the top folder, found by its name outside
+ * the Recycle Bin, else made by $user. ok is false when it could not be
+ * made (folder 0) or $user may not add files to it (folder its id).
+ *
+ * @param string $name
+ * @param array  $user
+ * @return array ok, folder, name
+ */
+function pg_design_ai_attach_top_folder($name, $user)
+{
+    $fail = array('ok' => false, 'error' => '', 'folder' => 0, 'name' => $name);
     $root = (int) db_value("SELECT folder_id FROM folder WHERE folder_parent = '0' ORDER BY folder_id LIMIT 1");
 
     if ($root <= 0) {
@@ -335,7 +355,7 @@ function pg_design_ai_attach_folder($user, $page_id)
     }
 
     if (!pg_folder_edit_access($id, (int) $user['id'], (int) $user['role'])) {
-        return array_merge($fail, array('error' => lang('You may not upload into the design\'s folder.')));
+        return array_merge($fail, array('folder' => $id));
     }
 
     return array('ok' => true, 'error' => '', 'folder' => $id, 'name' => $name);

@@ -49,13 +49,23 @@ function test_sketch_ai_boxes()
 	)));
 
 	pg_assert_same(array(
-		array('x' => 0.0, 'y' => 0.0, 'w' => 100.0, 'h' => 8.4, 'kind' => 'header', 'text' => 'Top bar'),
-		array('x' => 90.0, 'y' => 10.0, 'w' => 10.0, 'h' => 20.0, 'kind' => '', 'text' => ''),
-		array('x' => 0.0, 'y' => 0.0, 'w' => 15.0, 'h' => 7.0, 'kind' => '', 'text' => str_repeat('x', 80)),
+		array('x' => 0.0, 'y' => 0.0, 'w' => 100.0, 'h' => 8.4, 'kind' => 'header', 'text' => 'Top bar', 'picture' => false, 'buttons' => 0, 'slides' => 0, 'photo' => ''),
+		array('x' => 90.0, 'y' => 10.0, 'w' => 10.0, 'h' => 20.0, 'kind' => '', 'text' => '', 'picture' => false, 'buttons' => 0, 'slides' => 0, 'photo' => ''),
+		array('x' => 0.0, 'y' => 0.0, 'w' => 15.0, 'h' => 7.0, 'kind' => '', 'text' => str_repeat('x', 80), 'picture' => false, 'buttons' => 0, 'slides' => 0, 'photo' => ''),
 	), $boxes, 'boxes tidied, a known kind kept, another or none empty');
 
 	$catalog = pg_sketch_ai_boxes(array('boxes' => array(array('x' => 0, 'y' => 50, 'w' => 100, 'h' => 40, 'kind' => 'catalog', 'text' => 'Ürünlerimizi inceleyin'))));
 	pg_assert_same('catalog', $catalog[0]['kind'], 'a kind given in the answer is kept');
+
+	$asks = pg_sketch_ai_boxes(array('boxes' => array(
+		array('x' => 0, 'y' => 8, 'w' => 100, 'h' => 40, 'kind' => 'intro', 'text' => 'Zeytin', 'picture' => true, 'photo' => ' <b>olive</b> grove ', 'buttons' => 5, 'slides' => 3),
+		array('x' => 0, 'y' => 50, 'w' => 100, 'h' => 30, 'kind' => 'text', 'text' => 'Biz', 'picture' => 'yes', 'photo' => 'never', 'buttons' => -1, 'slides' => 3),
+		array('x' => 0, 'y' => 90, 'w' => 100, 'h' => 30, 'kind' => 'picture', 'picture' => 1, 'photo' => str_repeat('word ', 30), 'buttons' => '1', 'slides' => 3),
+	)));
+	pg_assert_same(array('picture' => true, 'buttons' => 2, 'slides' => 3, 'photo' => 'olive grove'), array_intersect_key($asks[0], array_flip(array('picture', 'buttons', 'slides', 'photo'))), 'an intro asks a picture, its photo words, at most two buttons and three slides');
+	pg_assert_same(array('picture' => false, 'buttons' => 0, 'slides' => 0, 'photo' => ''), array_intersect_key($asks[1], array_flip(array('picture', 'buttons', 'slides', 'photo'))), 'no picture: no photo words and no slides; buttons never below 0');
+	pg_assert_same(array(true, 1, 0), array($asks[2]['picture'], $asks[2]['buttons'], $asks[2]['slides']), 'slides only for an intro');
+	pg_assert_true(mb_strlen($asks[2]['photo']) <= 60, 'photo words cut to 60 characters');
 
 	$many = array();
 	for ($i = 0; $i < 60; $i++) {

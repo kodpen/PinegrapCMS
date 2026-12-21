@@ -11,7 +11,10 @@
  *   same coordinates, with optional `text` (the typed word), `mark`
  *   ('cross' a picture, 'lines' text), `kind` (chosen from the chip's menu)
  *   and `parent` (the id of the box it was drawn in; without it a box lying
- *   inside a bigger one is its child). Answers {sections, skipped}.
+ *   inside a bigger one is its child); a box drawn from words may also say
+ *   `buttons` (1 or 2), `slides` (3) and `photo` (a free photo's search
+ *   words), which its section carries as asks, slides and photo. Answers
+ *   {sections, skipped}.
  * - The rules: boxes side by side (overlapping in height) are one band and
  *   one section; a small box is a button of its band; equal boxes in a row
  *   are features, cards (each a picture and text) or a gallery (pictures
@@ -362,6 +365,9 @@
             columns: columns,
             heading: headingOf(band.boxes),
             picture: band.boxes.some(hasPicture),
+            asks: band.boxes.reduce(function (most, box) { return Math.max(most, box.asks || 0); }, 0),
+            slides: band.boxes.some(function (box) { return box.slides === 3; }) ? 3 : 0,
+            photo: (band.boxes.filter(function (box) { return box.photo; })[0] || {photo: ''}).photo,
             top: band.top,
             height: band.bottom - band.top,
             unsure: !!guess,
@@ -476,6 +482,11 @@
                 mark: (raw.mark === 'cross' || raw.mark === 'lines') ? raw.mark : '',
                 kind: str(raw.kind),
                 from: raw.from === 'words' ? 'words' : '',
+                // What words asked of the box's section: buttons (0 to 2),
+                // three slides, the words of a free photo.
+                asks: (raw.buttons === 1 || raw.buttons === 2) ? raw.buttons : 0,
+                slides: raw.slides === 3 ? 3 : 0,
+                photo: str(raw.photo).replace(/\s+/g, ' ').replace(/^ | $/g, '').slice(0, 60),
                 parentId: (raw.parent !== undefined && raw.parent !== null) ? String(raw.parent) : '',
                 children: []
             };

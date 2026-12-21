@@ -532,3 +532,69 @@ JS
 		pg_assert_true((bool) $built, 'createFromPalette() builds the starter ' . $name);
 	}
 }
+
+// What words asked of a section (SC6 of plan site-complete): a home intro
+// with three slides is the carousel, its slides on pictures with the first
+// title the h1; each sample picture is its own; a band of a run of built
+// bands every second takes the light tone; a text band that asked for
+// buttons gets them, an intro that asked for one keeps one; a picture's
+// search words are marked on the root.
+function test_sketch_builder_asks_pictures_and_tones()
+{
+	$out = sketch_builder_test_node(<<<'JS'
+function slide() {
+	return n('semantic', {cssClass: 'carousel-item'}, [n('semantic', {cssClass: 'd-flex p-5 bg-primary-subtle text-body', _attrs: [{name: 'style', value: 'min-height:360px'}]}, [
+		n('semantic', {cssClass: 'mx-auto'}, [n('content', {contentType: 'heading', tag: 'h2', text: 'Slide'})])
+	])]);
+}
+function make2(type) {
+	if (type === 'carousel') return n('semantic', {cssClass: 'carousel slide'}, [n('semantic', {cssClass: 'carousel-inner'}, [slide(), slide(), slide()])]);
+	if (type === 'hero-centered' || type === 'cta-simple') return n('semantic', {tag: 'section', cssClass: 'py-5'}, [n('container', {}, [
+		n('content', {contentType: 'heading', tag: 'h1', text: 'Hero'}),
+		n('semantic', {cssClass: 'd-flex'}, [n('component', {componentType: 'btn', text: 'A'}), n('component', {componentType: 'btn', text: 'B'})])
+	])]);
+	if (type === 'image-grid') return n('semantic', {tag: 'section', cssClass: 'py-5'}, [n('container', {}, [
+		n('content', {contentType: 'image', src: 'https://picsum.photos/800/600'}), n('content', {contentType: 'image', src: 'https://picsum.photos/800/600'})
+	])]);
+	return make(type);
+}
+var one = B.build([sec('h', 'intro', {picture: true, slides: 3, photo: 'olive grove'})], {make: make2});
+var c = one.body[0];
+var backs = c.node.children[0].children.map(function (s) { return s.children[0]; });
+var two = B.build([
+	sec('i', 'intro', {asks: 1}), sec('t1', 'text', {asks: 2}), sec('t2', 'text'), sec('g', 'gallery', {picture: true}),
+	sec('p1', 'picture', {picture: true}), sec('p2', 'picture', {picture: true}), sec('w', 'catalog'), sec('t3', 'text'), sec('c', 'cta', {asks: 1})
+], {make: make2, words: {button: 'Read more'}});
+var cls = function (p) { return p.node ? String(p.node.props.cssClass) : null; };
+var srcs = [];
+(function walk(node) { if (node.props && node.props.contentType === 'image') srcs.push(node.props.src); (node.children || []).forEach(walk); })({children: two.body.map(function (p) { return p.node || {}; })});
+var btns = function (node) { var k = 0; (function walk(x) { if (x.type === 'component' && x.props.componentType === 'btn') k++; (x.children || []).forEach(walk); })(node); return k; };
+out = {
+	block: c.block,
+	photo: c.node.props._sketchPhoto,
+	h1: c.node.children[0].children[0].children[0].children[0].children[0].props.tag,
+	h2: c.node.children[0].children[1].children[0].children[0].children[0].props.tag,
+	backs: backs.map(function (b) { return [b.props.cssClass, /background-image: url\(https:\/\/picsum\.photos\/seed\//.test(b.props._attrs[0].value)]; }),
+	unique: srcs.filter(function (s, i) { return srcs.indexOf(s) === i; }).length === srcs.length && srcs.length,
+	tones: two.body.map(function (p) { return cls(p) === null ? null : / bg-body-tertiary$/.test(cls(p)); }),
+	buttons: [btns(two.body[0].node), btns(two.body[1].node), btns(two.body[2].node), btns(two.body[8].node)],
+	label: two.body[1].node.children[0].children[0].children[0].children[2].children[0].props.text,
+	marks: two.body.map(function (p) { return p.node ? (p.node.props._sketchPhoto || '') : null; })
+};
+JS
+	);
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same('carousel', $out['block'], 'a home intro with three slides is the carousel');
+	pg_assert_same('olive grove', $out['photo'], 'its photo words are marked on the root');
+	pg_assert_same(array('h1', 'h2'), array($out['h1'], $out['h2']), 'the first slide\'s title is the h1');
+	pg_assert_same(array(array('d-flex p-5 text-body', true), array('d-flex p-5 text-body', true), array('d-flex p-5 text-body', true)), $out['backs'], 'each slide on a picture of its own, its surface gone');
+	pg_assert_true($out['unique'] >= 4, 'every sample picture is its own');
+	pg_assert_same(array(false, true, false, true, false, true, null, false, true), $out['tones'], 'every second band of a run takes the tone; a widget ends the run');
+	pg_assert_same(array(1, 2, 0, 1), $out['buttons'], 'an intro or a call to action asking one keeps one, a text band gets the two it asked, none unasked');
+	pg_assert_same('Read more', $out['label'], 'the buttons take the caller\'s word');
+	pg_assert_same(array('', '', '', '', '', '', null, '', ''), $out['marks'], 'no photo words, no mark');
+}
