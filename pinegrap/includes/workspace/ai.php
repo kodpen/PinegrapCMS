@@ -5468,7 +5468,7 @@ function ws_ai_tool_groups()
             'words' => array('sesli', 'ses kayd', 'seslendir', 'voice', 'audio', 'speak'),
         ),
         'design' => array(
-            'tools' => array('read_page', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_rewrite', 'page_details', 'design_details', 'replace_text_many', 'find_components', 'place_component', 'find_collections', 'bind_list', 'move_to_variables', 'read_recipe', 'add_site_part', 'add_folder', 'add_form', 'add_page', 'ask_page_design'),
+            'tools' => array('read_page', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_rewrite', 'page_details', 'design_details', 'replace_text_many', 'find_components', 'place_component', 'find_collections', 'bind_list', 'move_to_variables', 'read_recipe', 'add_site_part', 'add_folder', 'add_form', 'add_page', 'add_capability', 'place_photo', 'draw_illustration', 'ask_page_design'),
             'about' => 'read and change a page of a visual design',
             'words' => $page,
         ),
@@ -5750,6 +5750,11 @@ function ws_ai_tool_run($row, &$state, $name, $args)
     if (($name === 'find_photos') && function_exists('ws_canvas_ai_photo_search')) {
         $found = ws_canvas_ai_photo_search((array) $args);
         unset($found['code']);
+
+        // The Studio lists the search with its request's other calls.
+        if (ws_design_ai()) {
+            pg_design_ai_work_tool($row, $name, $args, $found);
+        }
 
         return $found;
     }

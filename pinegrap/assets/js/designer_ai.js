@@ -2814,8 +2814,11 @@
                     ((state.unpicked[p.id] || {})[d.pick] ? '' : ' checked') + '>'
                 : '<span class="bi bi-circle-fill" aria-hidden="true"></span>';
 
+            // A photo or a drawing is seen before it is applied.
+            var shot = d.preview ? '<span class="sd-ai-card-pic sd-ai-card-shot"><img src="' + esc(d.preview) + '" alt="" loading="lazy"></span>' : '';
+
             return '<li>' + pick + '<span>' + esc(d.line) +
-                (vals ? '<span class="sd-ai-card-val">' + esc(vals) + '</span>' : '') + '</span></li>';
+                (vals ? '<span class="sd-ai-card-val">' + esc(vals) + '</span>' : '') + shot + '</span></li>';
         }).join('');
     }
 
