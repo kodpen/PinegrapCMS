@@ -34,3 +34,20 @@ function test_email_preferences_refusal_keeps_the_typed_address()
 
 	pg_assert_same(0, substr_count($source, "assign_field_value('email_address', '')"), 'the typed address is not emptied');
 }
+
+// Without a set password page the links lead to the built-in screen, and a
+// refused password and the confirmation come back to it, not to the home page.
+function test_set_password_screen_path_falls_back_to_the_built_in_screen()
+{
+	pg_assert_same('/pinegrap/set_password.php', pg_set_password_screen_path(false, '/pinegrap'));
+	pg_assert_same('/pinegrap/set_password.php', pg_set_password_screen_path('', '/pinegrap'));
+	pg_assert_same('/set-password', pg_set_password_screen_path('/set-password', '/pinegrap'));
+}
+
+function test_set_password_handler_never_goes_home_for_want_of_a_page()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/set_password.php');
+
+	pg_assert_same(3, substr_count($source, "pg_set_password_screen_path(pg_sign_in_screen_url('set password', 'set_password.php'), PATH . SOFTWARE_DIRECTORY)"));
+	pg_assert_same(0, substr_count($source, ": PATH));"), 'no way back to the home page');
+}

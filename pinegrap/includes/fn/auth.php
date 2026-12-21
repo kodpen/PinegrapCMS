@@ -6285,6 +6285,20 @@ function pg_set_password_token($value)
     return (is_scalar($value) && !is_bool($value)) ? (string) $value : '';
 }
 
+// The set password screen: the site's set password page ($page_path, what
+// pg_sign_in_screen_url() answers), else the built-in one in the software
+// directory, where the links of a site without that page lead. A refused
+// password and the confirmation go back there; without the fallback both
+// went to the home page, where neither message is printed.
+function pg_set_password_screen_path($page_path, $software_path)
+{
+    if (is_string($page_path) && ($page_path !== '')) {
+        return $page_path;
+    }
+
+    return $software_path . '/set_password.php';
+}
+
 /**
  * The reset link a forgot password request mails: the set password page with
  * the token, and the form's send_to when it names a same-site page other than
@@ -6748,11 +6762,7 @@ function pg_set_password_link($user_id)
         return '';
     }
 
-    $path = pg_sign_in_screen_url('set password', 'set_password.php');
-
-    if (!is_string($path) || ($path === '')) {
-        $path = PATH . SOFTWARE_DIRECTORY . '/set_password.php';
-    }
+    $path = pg_set_password_screen_path(pg_sign_in_screen_url('set password', 'set_password.php'), PATH . SOFTWARE_DIRECTORY);
 
     // A form sent from a page in another language links to that language's
     // set password page; the software directory is left as it is.

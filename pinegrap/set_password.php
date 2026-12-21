@@ -109,8 +109,7 @@ if ($form->check_form_errors()) {
     // The legacy page reads the token from its own address, so it goes back
     // with it; without it the visitor met "the token is missing" instead of
     // the reason the password was refused.
-    $pg_set_password_url = pg_sign_in_screen_url('set password', 'set_password.php');
-    go(($pg_return_to !== '') ? $pg_return_to : ($pg_set_password_url ? $pg_set_password_url . '?k=' . urlencode($token) : PATH));
+    go(($pg_return_to !== '') ? $pg_return_to : pg_set_password_screen_path(pg_sign_in_screen_url('set password', 'set_password.php'), PATH . SOFTWARE_DIRECTORY) . '?k=' . urlencode($token));
 }
 
 // Modern hash for the new password.
@@ -168,7 +167,7 @@ if (!$pg_signed_in) {
         $form->add_notice($pg_proof_notice);
     }
 
-    go(($pg_return_to !== '') ? $pg_return_to : pg_sign_in_screen_url('set password', 'set_password.php'));
+    go(($pg_return_to !== '') ? $pg_return_to : pg_set_password_screen_path(pg_sign_in_screen_url('set password', 'set_password.php'), PATH . SOFTWARE_DIRECTORY));
 }
 
 require_once(dirname(__FILE__) . '/connect_user_to_order.php');
@@ -242,4 +241,4 @@ if ($pg_proof_notice !== '') {
     $form->add_notice($pg_proof_notice);
 }
 
-go(($pg_return_to !== '') ? $pg_return_to : pg_sign_in_screen_url('set password', 'set_password.php'));
+go(($pg_return_to !== '') ? $pg_return_to : pg_set_password_screen_path(pg_sign_in_screen_url('set password', 'set_password.php'), PATH . SOFTWARE_DIRECTORY));
