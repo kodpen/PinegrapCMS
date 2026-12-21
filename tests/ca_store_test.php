@@ -125,3 +125,19 @@ function test_ca_store_probe_due_once_a_day()
 	pg_assert_true(pg_ca_bundle_probe_due(array('state' => 'unknown', 'checked_at' => $now - 3601, 'error' => ''), $now));
 	pg_assert_false(pg_ca_bundle_probe_due(array('state' => 'unknown', 'checked_at' => $now - 3599, 'error' => ''), $now));
 }
+
+function test_ca_store_status_row_probes_only_when_due()
+{
+	$now = 1700000000;
+	$fresh = array('state' => 'ok', 'checked_at' => $now - 600, 'error' => '');
+	$old = array('state' => 'ok', 'checked_at' => $now - 86401, 'error' => '');
+	$never = array('state' => '', 'checked_at' => 0, 'error' => '');
+
+	// A recent answer is read, not asked again inside the page's request.
+	pg_assert_false(pg_ca_bundle_config_probe_now('server', $fresh, $now));
+	pg_assert_false(pg_ca_bundle_config_probe_now('shipped', $fresh, $now));
+	pg_assert_true(pg_ca_bundle_config_probe_now('server', $old, $now));
+	pg_assert_true(pg_ca_bundle_config_probe_now('no_store', $never, $now));
+	// The override's store is never the server's, so it is never probed.
+	pg_assert_false(pg_ca_bundle_config_probe_now('override', $never, $now));
+}

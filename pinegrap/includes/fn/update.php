@@ -1098,13 +1098,35 @@ function pg_ca_bundle_status()
 }
 
 /**
+ * Whether the System Status row probes the server's store before it
+ * answers: never while the override makes the choice, otherwise only when
+ * the last probe is due again (pg_ca_bundle_probe_due()). Pure.
+ *
+ * @param string $reason pg_ca_bundle_choice()'s 'reason'
+ * @param array  $record pg_ca_bundle_probe_read()
+ * @param int    $now
+ * @return bool
+ */
+function pg_ca_bundle_config_probe_now($reason, $record, $now)
+{
+    if ((string) $reason === 'override') {
+        return false;
+    }
+
+    return pg_ca_bundle_probe_due($record, $now);
+}
+
+/**
  * The CA store as the System Status row reports it.
  *
- * Runs the probe of the server's own store first, unless the CURL_CA_BUNDLE
- * override makes the choice (that store is then never used): the widget
- * caches its answer with the rest of the checks, so the probe costs one
- * five-second request every ten minutes at most, and a store that broke
- * since the general job's daily probe is noticed when the dashboard opens.
+ * Runs the probe of the server's own store first when it is due
+ * (pg_ca_bundle_probe_due(): a day after the last answer, an hour after one
+ * that reached nothing), unless the CURL_CA_BUNDLE override makes the choice
+ * (that store is then never used). Otherwise the record of the last probe,
+ * the general job's daily one or an earlier status build's, is read. The
+ * status checks are built inside the dashboard's request every ten minutes,
+ * and a probe in each build put a request to another server, up to five
+ * seconds, into that page.
  *
  * 'state':
  *   ok        the chosen store verifies: the override, the shipped file
@@ -1124,7 +1146,7 @@ function pg_ca_bundle_config_state()
 {
     $choice = pg_ca_bundle_choice();
 
-    if ($choice['reason'] !== 'override') {
+    if (pg_ca_bundle_config_probe_now($choice['reason'], pg_ca_bundle_probe_read(), time())) {
         pg_ca_bundle_probe_run();
         $choice = pg_ca_bundle_choice();
     }
