@@ -633,10 +633,10 @@ function pg_code_editor_attach($properties)
         $options['height'] = (string) $properties['height'];
     }
 
-    // Plain text (a list of options, a .txt file) is shown with the HTML
-    // grammar for its colours only; a stray < in it is not a syntax error.
     $lint = !isset($properties['lint']) || $properties['lint'];
 
+    // Plain text (a list of options, a .txt file) is shown with the HTML
+    // grammar for its colours only; a stray < in it is not a syntax error.
     if (!$lint || pg_code_editor_is_plain(isset($properties['code_type']) ? $properties['code_type'] : '')) {
         $options['lint'] = false;
     }
