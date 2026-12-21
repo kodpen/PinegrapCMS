@@ -351,3 +351,54 @@ function test_image_editor_frames_one_picking()
 	pg_assert_same(1, $r['added'], 'the next picture is added as a layer');
 	pg_assert_same(array('s1', null), $r['afterSlot'], 'picking for the box ends the frame\'s picking');
 }
+
+// A picture from Files dragged from the side panel onto a frame fills the
+// frame, as a file dropped there does, instead of lying over it as a new
+// layer; dropped beside the frame it is a layer at the drop point.
+function test_image_editor_frames_tile_dropped_on_frame()
+{
+	if (!function_exists('exec')) {
+		return;
+	}
+
+	$js = PG_FUNCTIONS_DIR . '/assets/js/';
+	$head = 'global.window = global; global.document = { activeElement: null, addEventListener: function () {} }; global.navigator = { platform: "Linux" };' . "\n"
+		. 'window.PgImageEditorModel = M;' . "\n";
+
+	foreach (array('', '_layers', '_sticker', '_artboard', '_svg', '_glyph', '_elements', '_starts', '_frames') as $part) {
+		$head .= 'require(' . json_encode($js . 'pg_image_editor' . $part . '.js') . ');' . "\n";
+	}
+
+	$r = image_editor_frames_node($head
+		. 'var X = window.PgImageEditor.parts, Editor = X.Editor, none = function () {};' . "\n"
+		. 'X.t = function (k) { return "[" + k + "]"; };' . "\n"
+		. 'var e = Object.create(Editor.prototype); e.opts = {}; e.tools = { list: ["sticker", "image"] }; e.tool = "image";' . "\n"
+		. 'Editor.inits.forEach(function (fn) { try { fn.call(e); } catch (err) {} });' . "\n"
+		. 'e.doc = { layers: [{ id: "f1", type: "frame", shape: "circle", d: "M0 0 Z", vw: 100, vh: 100, x: 200, y: 0, w: 100, h: 100, rot: 0, opacity: 1 }] };' . "\n"
+		. 'e.sel = []; e.history = { key: null }; e.render = e.renderView = e.renderPanel = none;' . "\n"
+		. 'e.change = function (fn) { fn(this.doc); }; e.select = function (ids) { this.sel = ids; };' . "\n"
+		. 'e.layer = function (id) { return this.doc.layers.filter(function (l) { return l.id === id; })[0] || null; };' . "\n"
+		. 'e.picture = function (src) { return Promise.resolve({ naturalWidth: 800, naturalHeight: 400, src: src }); };' . "\n"
+		. 'var drops = []; Editor.prototype.addLayers = function (list, off, drop) { drops.push(drop || null); }; e.showMessage = none;' . "\n"
+		. 'e.viewRect = function () { return { x: 0, y: 0, w: 1000, h: 500 }; }; e.stickerCentre = function () { return [500, 250]; };' . "\n"
+		. 'e.dropPlace = function (spot, w, h) { return { x: spot.at[0] - w / 2, y: spot.at[1] - h / 2 }; };' . "\n"
+		. 'var out = {};' . "\n"
+		. 'e.tileDrop = { at: [250, 50] }; e.addFilePicture({ id: 5, url: "/f.jpg", name: "f.jpg" }); out.left = e.tileDrop;' . "\n"
+		. 'setTimeout(function () {' . "\n"
+		. '  out.frame = e.doc.layers[0].fileId || null; out.added = drops.length;' . "\n"
+		. '  e.tileDrop = { at: [600, 300] }; e.addFilePicture({ id: 6, url: "/g.jpg", name: "g.jpg" });' . "\n"
+		. '  setTimeout(function () { out.beside = drops; out.still = e.doc.layers[0].fileId || null; console.log(JSON.stringify(out)); }, 20);' . "\n"
+		. '}, 20);'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_same(5, $r['frame'], 'the tile dropped on the frame fills it');
+	pg_assert_same(0, $r['added'], 'no layer over the frame');
+	pg_assert_same(null, $r['left'], 'the drop point is taken, none left for the next add');
+	pg_assert_same(array(array('at' => array(600, 300))), $r['beside'], 'beside the frame: a layer at the drop point');
+	pg_assert_same(5, $r['still'], 'the frame keeps its picture');
+}

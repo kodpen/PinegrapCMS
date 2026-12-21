@@ -373,12 +373,27 @@
         });
     };
 
+    // The frame under a side panel tile dropped on the stage (tileDrop, live
+    // during the tile's press), null for none.
+    Editor.prototype.frameUnderTile = function () {
+        var at = this.tileDrop && this.tileDrop.at, hit = at ? M.hitLayer(this.doc, at[0], at[1], 0, function (l) { return l.type === 'frame'; }) : null;
+
+        return isFrame(hit) ? hit : null;
+    };
+
     // Picture from Files, and a picture from this computer or dropped, fill
-    // the frame they are for; with none they go on as before.
+    // the frame they are for; with none they go on as before. A Files tile
+    // dropped on a frame fills that frame, as a file dropped there does, and
+    // its drop point is taken so no later add lands on it.
     var addFilePicture = Editor.prototype.addFilePicture;
 
     Editor.prototype.addFilePicture = function (f) {
-        var l = this.frameTaken();
+        var under = this.frameUnderTile(), l = this.frameTaken();
+
+        if (under) {
+            this.takeTileDrop();
+            l = under;
+        }
 
         if (l) {
             this.frameFillFrom(l.id, f.url, { fileId: f.id });
