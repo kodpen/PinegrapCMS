@@ -175,3 +175,26 @@ function test_default_email_preferences_in_the_look()
 
 	pg_assert_false(strpos($html, 'name="opt_in_sms"') !== false, 'no SMS box while it is not offered');
 }
+
+// A provider sign-in that matched no account comes back to the membership
+// entrance with a notice that explains the step. A Membership Entrance page
+// on the system layout printed only output_errors(), so the notice was
+// never shown there (desktop or mobile), as on the default screen before.
+function test_membership_entrance_system_page_shows_the_sign_in_notice()
+{
+	foreach (array('desktop', 'mobile') as $device_type) {
+		$html = default_page_type_screens_test_run(
+			'require_once ' . var_export(PG_FUNCTIONS_DIR . '/includes/fn/signin.php', true) . ";\n"
+			. 'require_once ' . var_export(PG_FUNCTIONS_DIR . '/get_membership_entrance.php', true) . ";\n"
+			. "\$_SESSION['software']['google_membership_pending'] = array('provider' => 'google', 'time' => time());\n"
+			. "echo get_membership_entrance(array('page_id' => '7', 'device_type' => '" . $device_type . "'));",
+			array('membership_entrance' => array(0 => array('token' => array('value' => 't'), '__prefill' => false))));
+
+		if ($html === null) {
+			return;
+		}
+
+		pg_assert_false(strpos($html, 'STOPPED') !== false, $device_type . ': drawn');
+		pg_assert_contains('Your Google account is verified.', $html, $device_type . ': the sign-in notice is shown');
+	}
+}
