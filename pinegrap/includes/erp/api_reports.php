@@ -553,7 +553,19 @@ function erp_api_cash_forecast_schema()
 
 function erp_api_reports_cash_forecast($params)
 {
-    if (!erp_api_owner()['cash']) {
+    erp_api_reports_cash_forecast_for((array) (api_current_app()['owner'] ?? array()), $params);
+}
+
+/**
+ * erp_api_reports_cash_forecast() for one owner: the calling application's, or the person
+ * Pinegrap AI reads for, who has no application.
+ *
+ * @param array $owner api_load_owner()
+ * @param array $params
+ */
+function erp_api_reports_cash_forecast_for($owner, $params)
+{
+    if (!erp_api_owner_from($owner)['cash']) {
         api_fail(403, 'forbidden', lang('The application owner does not hold the ERP cash right.'));
     }
 
@@ -935,12 +947,24 @@ function erp_api_dashboard_schema()
 
 function erp_api_dashboard($params)
 {
+    erp_api_dashboard_for((array) (api_current_app()['owner'] ?? array()), $params);
+}
+
+/**
+ * erp_api_dashboard() for one owner: the calling application's, or the person
+ * Pinegrap AI reads for, who has no application.
+ *
+ * @param array $owner api_load_owner()
+ * @param array $params
+ */
+function erp_api_dashboard_for($owner, $params)
+{
     $today = date('Y-m-d');
     $top = (int) ($params['top'] ?? 5);
 
     // The till card is shown to someone who may read the tills; for anyone
     // else it is left out, not shown as zero.
-    $cash_visible = api_has_scope(api_current_scopes(), 'erp_cash:read') && erp_api_owner()['cash'];
+    $cash_visible = api_has_scope(api_current_scopes(), 'erp_cash:read') && erp_api_owner_from($owner)['cash'];
 
     $data = array(
         'as_of' => $today,

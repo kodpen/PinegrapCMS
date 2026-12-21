@@ -90,12 +90,16 @@ function test_workspace_ai_module_reads_named_offered_handled()
 
 	$families = ws_ai_parity();
 
-	foreach (array('erp', 'calendars', 'translations', 'memory', 'plans') as $key) {
+	foreach (array('erp', 'calendars', 'translations', 'memory', 'plans', 'forms', 'campaigns') as $key) {
 		pg_assert_true(in_array('read_module', $families[$key]['tools'], true), $key . ' is read with read_module');
 	}
 
-	foreach (array('erp', 'calendars', 'translations') as $key) {
+	foreach (array('erp', 'calendars', 'translations', 'forms', 'campaigns') as $key) {
 		pg_assert_same('PP4', $families[$key]['step'], $key . ': its writes are what is left');
+	}
+
+	foreach ($families as $key => $family) {
+		pg_assert_false($family['step'] === 'PP3', $key . ': nothing left for the read families\' step');
 	}
 
 	pg_assert_same(lang('Read a record'), ws_talk_work_label('read_module'), 'the talk\'s work list names it a read');
@@ -108,7 +112,7 @@ function test_workspace_ai_module_reads_catalogue_matches_routes()
 {
 	$routes = workspace_ai_module_reads_routes();
 	$families = ws_ai_parity();
-	$area_family = array('erp' => 'erp', 'erp_cash' => 'erp', 'translations' => 'translations', 'calendars' => 'calendars', 'bookings' => 'calendars');
+	$area_family = array('erp' => 'erp', 'erp_cash' => 'erp', 'translations' => 'translations', 'calendars' => 'calendars', 'bookings' => 'calendars', 'volunteers' => 'calendars', 'forms' => 'forms', 'campaigns' => 'campaigns');
 
 	foreach (ws_ai_module_reads_catalogue() as $key => $kind) {
 		if ($kind['area'] === 'workspace') {
@@ -154,12 +158,16 @@ function test_workspace_ai_module_reads_catalogue_matches_routes()
 	}
 }
 
-// No module kind's handler reads the calling application, which a panel
-// request has not: neither directly nor through the owner the ERP or the
-// Workspace reads from it.
+// No module kind is read with a function that reads the calling
+// application, which a panel request has not: neither directly nor through
+// the owner the ERP or the Workspace reads from it. A handler that reads it
+// is read through its row function (its name with _for), which is given
+// the owner: the route passes its application's.
 function test_workspace_ai_module_reads_no_application_needed()
 {
 	$routes = workspace_ai_module_reads_routes();
+	$owned = array('forms', 'form_fields', 'form_submissions', 'submission_replies', 'submission_revisions', 'form_record_view', 'application_programmes', 'application_entries',
+		'campaigns', 'campaign_recipients', 'sms_campaigns', 'campaign_profiles', 'volunteer_programmes', 'volunteer_shifts', 'volunteer_hours', 'quote_templates');
 
 	foreach (ws_ai_module_reads_catalogue() as $key => $kind) {
 		foreach (array('list', 'get') as $which) {
@@ -168,7 +176,14 @@ function test_workspace_ai_module_reads_no_application_needed()
 			}
 
 			$handler = (string) $routes[$kind[$which]]['handler'];
-			$source = workspace_ai_module_reads_function($handler);
+			$row = workspace_ai_module_reads_function($handler . '_for');
+
+			if (in_array($key, $owned, true)) {
+				pg_assert_true($row !== '', $handler . ' has a row function taking the owner');
+				pg_assert_true(preg_match('/' . preg_quote($handler . '_for(', '/') . '(\(array\) \()?api_current_app\(\)\[\'owner\'\]/', workspace_ai_module_reads_function($handler)) === 1, $handler . ' passes its application\'s owner');
+			}
+
+			$source = ($row !== '') ? $row : workspace_ai_module_reads_function($handler);
 
 			pg_assert_true($source !== '', $handler . ' is found');
 
@@ -209,6 +224,9 @@ function test_workspace_ai_module_reads_offers()
 	pg_assert_true(in_array('languages', $keys, true), 'translations by scope alone');
 	pg_assert_true(in_array('bookings', $keys, true), 'bookings by scope alone');
 	pg_assert_true(in_array('plan_items', $keys, true), 'the plan to every member');
+	pg_assert_true(in_array('form_submissions', $keys, true), 'forms by scope alone');
+	pg_assert_true(in_array('campaigns', $keys, true), 'campaigns by scope alone');
+	pg_assert_true(in_array('volunteer_shifts', $keys, true), 'volunteers by scope alone');
 	pg_assert_false(in_array('invoices', $keys, true), 'no accounting without its right');
 	pg_assert_false(in_array('calendar_events', $keys, true), 'no calendar without its right');
 
@@ -247,6 +265,10 @@ function test_workspace_ai_module_reads_path()
 	pg_assert_same(array('path' => '/erp/accounts', 'values' => array()), ws_ai_module_reads_path('/erp/accounts', false, 0, 0), 'a plain list');
 	pg_assert_same(null, ws_ai_module_reads_path('/erp/invoices/{id}', true, 0, 4), 'the record is needed');
 	pg_assert_same(null, ws_ai_module_reads_path('/erp/accounts/{id}/transactions', false, 0, 0), 'the account is needed');
+	pg_assert_same(array('path' => '/forms/3/submissions/8', 'values' => array('id' => '3', 'submission_id' => '8')), ws_ai_module_reads_path('/forms/{id}/submissions/{submission_id}', true, 8, 3), 'a submission: the form, then the submission');
+	pg_assert_same(array('path' => '/forms/3/submissions/8/replies', 'values' => array('id' => '3', 'submission_id' => '8')), ws_ai_module_reads_path('/forms/{id}/submissions/{submission_id}/replies', false, 8, 3), 'a list of a submission');
+	pg_assert_same(null, ws_ai_module_reads_path('/forms/{id}/submissions/{submission_id}', true, 8, 0), 'the form is needed');
+	pg_assert_same(null, ws_ai_module_reads_path('/a/{id}/b/{x}/c/{y}', true, 8, 3), 'no path of three ids');
 }
 
 // The plan's days: today and two weeks by default, a bounded span.
