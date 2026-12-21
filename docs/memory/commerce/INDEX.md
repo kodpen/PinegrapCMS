@@ -380,7 +380,7 @@
 - offer-order-discount-ladder.md: Tiered order discount (ladder) and how the order discount is chosen: rungs, nothing below the first rung, every valid order discount weighed against the final subtotal
 - offer-percent-rounding.md: A coupon (offer code) percentage as a figure (order, product, gift, shipping): the exact product rounded half away from zero, pg_percent_of() / pg_percent_off(), any PHP version (PR #1367)
 - offer-rule-gift-lines-not-counted.md: An offer's required products, required subtotal, group condition and up-sell count only lines the shopper added (added_by_offer = 0), so a gift cannot keep its own offer alive
-- offer-screens-hunt.md: Bug hunts of the offer screens (2026-12-06, 2026-12-12): All Offers, the offer editor, duplicate; what each fixed, what read clean, what was left
+- offer-screens-hunt.md: Bug hunts of the offer screens (2026-12-06, 2026-12-12, 2026-12-21): All Offers, the offer editor, duplicate; what each fixed, what read clean, what was left
 - offer-use-at-submit.md: The checkout's submit asks again whether the offers an order uses still hold (dates, usage limit, code), under a lock per limited offer and single-use key code (pg_order_offer_use_check(), PR #11414) [decision: decisions-made-schema-69.md]
 - order-address-postcode-note.md: The order screen's warning-only note when a Turkish postcode belongs to another province than the address's state (pg_shipping_postcode_province())
 - order-address-province-once.md: The order documents write a province named like its city once, compared the Turkish way (pg_order_view_same_place()); the symptom "09100 AYDIN Aydın" it fixed
