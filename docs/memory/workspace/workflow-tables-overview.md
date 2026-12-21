@@ -23,6 +23,7 @@ description: Map of the Data tables (workflow tables) files: what a table is, th
 - Filter and sort: `workflow-tables-conditions.md`, `workflow-tables-query.md`.
 - The Data list: `workflow-tables-data-list.md`, `workflow-tables-data-list-phone.md`, `workflow-tables-data-bulk-delete.md`; the New table window's starters `workflow-table-starters.md`.
 - A table's page: `workflow-tables-screen.md`, the head `workflow-tables-screen-bar.md`, the grid `workflow-tables-grid.md`, `workflow-tables-grid-drawer.md`, `workflow-tables-grid-order.md`, the pickers `workflow-tables-pickers.md`, the phone `workflow-tables-table-phone.md`.
+- What the page costs, and what is read together: `workflow-tables-screen-cost.md`.
 - Views: Board `workflow-table-board.md`, Calendar `workflow-table-calendar.md`, Gallery `workflow-table-gallery.md`.
 - In and out: `workflow-table-import.md`, `workflow-table-import-values.md`, `workflow-table-import-notes.md`, the import route `workflow-tables-import.md`, the downloads and export route `workflow-tables-export.md`, the API and MCP `workflow-tables-api.md`, `data-tables-api.md`.
 - Elsewhere: "My tables" on Today `workspace-today-tables.md`, the customer card's Table rows `workspace-customer-card-table-rows.md`, flow boxes `workspace-flows-row-box.md`, `workspace-flows-rows-get-box.md`.
