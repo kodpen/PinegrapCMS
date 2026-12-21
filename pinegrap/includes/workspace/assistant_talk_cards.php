@@ -489,7 +489,8 @@ function ws_talk_change_card($change, $icon)
 
     return array(
         'id'          => (int) ($change['id'] ?? 0),
-        'icon'        => ((string) ($change['icon'] ?? '') !== '') ? (string) $change['icon'] : (($icon !== '') ? $icon : 'bi-pencil-square'),
+        // A flow draft has no record kind's tag: the Flows icon.
+        'icon'        => ((string) ($change['icon'] ?? '') !== '') ? (string) $change['icon'] : (($icon !== '') ? $icon : ($draft ? 'bi-diagram-3' : 'bi-pencil-square')),
         'kind'        => (string) ($change['type_label'] ?? ''),
         'action'      => (string) ($change['action_label'] ?? ''),
         'name'        => $name,

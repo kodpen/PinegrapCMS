@@ -288,6 +288,7 @@ function test_assistant_cards_flow_draft()
 		pg_assert_false($waiting['can_apply'], $type . ': never applied');
 		pg_assert_same('', $waiting['elsewhere'], $type . ': no dead "Decide it in the Workspace." line');
 		pg_assert_same('', $waiting['flow_url'], $type . ': no flow yet');
+		pg_assert_same('bi-diagram-3', ws_talk_change_card(pg_test_talk_change(array('type' => $type, 'action' => 'draft')), '')['icon'], $type . ': the Flows icon');
 	}
 
 	// Not the person it waits for, or no longer allowed: the entry carries

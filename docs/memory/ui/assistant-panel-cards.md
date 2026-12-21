@@ -15,10 +15,11 @@ module: assistant_panel
 
 ## What is a proposal's card?
 - One a `ws_ai_changes` row of the answer (the payload's `changes`, `ws_changes_map()`), shaped by `ws_talk_change_card()`: record kind's icon, "New record · Product: Ceramic mug" or the record's tag, at most `WS_TALK_CARD_ROWS` (6) rows and "2 more", the warning, then "Apply" (fill), "Compare" (quiet), "Dismiss" (ghost, right); the foot wraps.
-- `api.php assistant_talk_decide` (apply, dismiss, undo) refuses a change not proposed in the person's own talk, then calls the Workspace's own actions `ws_ai_change_apply`, `ws_ai_change_dismiss`, `ws_agent_change_undo` through `ws_handle_action()`: the person decides with their rights; no second road writes a change. It answers the card as it stands after.
-- Decided: one quiet line "Applied · 15:24" (with "Undo" only where `can_undo`: an agent's or job's change inside its undo time), "Dismissed", "Undone · …", or the failure's sentence; Apply, Compare and Dismiss are gone, so out of the tab order.
-- "Compare" (only for an update or delete whose values the reader sees) opens a dialog "Before and after": Field, Before, After. A new record draws none.
-- A bulk change, an MCP call, a scheduled draft or a flow draft shows its rows and "Decide it in the Workspace." with no buttons.
+- `api.php assistant_talk_decide` (apply, dismiss, undo, open) refuses a change not proposed in the person's own talk, then calls the Workspace's own actions `ws_ai_change_apply`, `ws_ai_change_dismiss`, `ws_agent_change_undo` through `ws_handle_action()`: the person decides with their rights; no second road writes a change. It answers the card as it stands after.
+- Decided: one quiet line "Applied · 15:24" ("Undo" only where `can_undo`: an agent's or job's change in its undo time), "Dismissed", "Undone · …" or the failure; no buttons left.
+- "Compare" (an update or delete whose values the reader sees) opens "Before and after": Field, Before, After.
+- A bulk change or an MCP call shows its rows and "Decide it in the Workspace." with no buttons. It leads nowhere: the Workspace draws the talk with the same script (#17206, asked of the architect).
+- A flow draft: `assistant-panel-flow-draft-card.md`.
 
 ## What are the link buttons?
 - `ws_talk_link_buttons()`: first the panel screens of the reports the request read (`ws_talk_report_screens()`: visitors, traffic, top content, page clicks open `visitors.php`; the others their own), then the reader's screens the answer links (`workspace/assistant-screen-links.md`), then the records the answer tags that resolve for the reader with an address (`ws_refs_resolve()`: known, not gone); people, groups, applications and messages give none. Each target once, at most 4, same tab.
@@ -31,4 +32,4 @@ module: assistant_panel
 ## Tests?
 - `tests/assistant_panel_cards_test.php`.
 
-Related: docs/memory/ui/assistant-panel.md, docs/memory/ui/assistant-panel-talk.md, docs/memory/ui/assistant-panel-cards-all.md
+Related: docs/memory/ui/assistant-panel-flow-draft-card.md, docs/memory/ui/assistant-panel.md, docs/memory/ui/assistant-panel-talk.md, docs/memory/ui/assistant-panel-cards-all.md
