@@ -25,3 +25,10 @@ description: Steps PP1-PP3 of plans/pinegrap-ai-claude-parity.md: the register h
 - The row function takes the owner or viewer as a parameter: the route passes its application's, the assistant passes the asker. A panel request is never given a made-up application; PP3b's test that fails on `api_current_app()`, `erp_api_owner()` or `ws_api_viewer()` in a kind's handler stays.
 - A report among them (ERP dashboard, cash) is read through `read_report` when it is one; the others through `read_module` or a record kind, as PP3b did. Scope first, then the asker's rights; nothing is written.
 - Done when `ws_ai_parity()` names PP3 on no family. A kind that cannot be read without a decision is written into the PR with its reason, and asked. No schema. About 700 lines; after PP3b.
+
+## What does PP3d change?
+- PP3c (#17339) reads forms, campaigns, volunteers, quote templates and the ERP reports in the asker's name. Left of the plans family: my day, time, departments, commands, the plan board, the meeting link.
+- The same way: the row function takes the viewer and the assistant passes the asker; scope first, then the asker's rights; nothing is written.
+- The meeting link (architect, 2026-12-21): the asker's own only, read through the module's read with the asker's id. It gives what the person's booking page already publishes. `ws_api_person_only()` stays on the route, so an application key is still refused; the link's writes stay the person's.
+- A person's own plans are not read in this step: they are read only in the person's own talk and by their own switch, step PP20 (owner 2026-12-21, `workflow/decisions-made-product-276.md`). `ws_ai_parity()` names them under PP20, not PP3.
+- About 400 lines; after PP3c.

@@ -1,0 +1,17 @@
+---
+name: pinegrap-ai-claude-parity-steps-6
+description: Step PP20 of the plan pinegrap-ai-claude-parity: Pinegrap AI reads a person's own plans only in that person's own talk and only while they have switched it on
+---
+
+Plan: `pinegrap-ai-claude-parity.md`.
+
+## What does PP20 change? (screen)
+- Owner (2026-12-21, `workflow/decisions-made-product-276.md`): with the person's own permission, only in their own talk.
+- A switch "Read my plans" in the head menu of the panel's Assistant column and of the person's own talk with Pinegrap AI in the Workspace, beside "Watch my screen" (PP10). Off for everybody; kept for the session as that switch is, so nothing is stored and there is no schema. While on, the Context row shows a pill "Reading my plans" with "Stop".
+- Its help line: "While this is on, the assistant reads your own plans, and their words are sent to its provider."
+- A tool `read_my_plans` (a day range, or one plan), offered only when all of these hold: the request was asked in the asker's own talk with the assistant, the switch is on for that request, the asker is on the team. It reads through `personal_plans.php` (`ws_personal_plan_for_reader()`), never a plan table by name: the guard of `tests/workspace_personal_plans_test.php` stays.
+- Only the asker's own plans: a plan another person opened to them is not read, as the API does (`workspace/workspace-personal-plans-api.md`). Nothing is written; a plan is not proposed, changed or deleted here.
+- Never offered in a channel, a discussion, a task, a note, a flow's box, the daily digest or a request asked for somebody else; there the assistant says the plans can be read only in the person's own talk, and how. It never turns the switch on.
+- An answer that holds a plan's words is not carried out of the talk: "Open in Workspace" of such a talk opens the same private talk, and nothing of it is quoted into a channel by the assistant.
+- `ws_ai_parity()` names personal plans as read under this rule. Claude is unchanged: the person's own connection with "My plans" ticked.
+- Tests: the tool is offered only in the own talk with the switch on; a channel request refuses it, a tool call written as text too; only own plans come back. Opens the Assistant column on a sandbox, light and dark, and fills "Screen check". About 500 lines; after PP3d and PP10.
