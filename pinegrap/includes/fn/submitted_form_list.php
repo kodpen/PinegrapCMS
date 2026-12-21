@@ -1312,7 +1312,7 @@ function pg_submitted_form_list_columns($payment = false, $edit = false, $page =
         'form_editor' => array('heading' => lang('Form Editor'), 'width' => '10rem', 'sort' => 'form_editor_user.user_username', 'editable' => 'text'),
         'submitted' => array('heading' => lang('Submitted'), 'width' => '12rem', 'kind' => 'date', 'sort' => 'forms.submitted_timestamp'),
         'last_modified' => array('heading' => lang('Last Modified'), 'width' => '12rem', 'kind' => 'date', 'sort' => 'forms.last_modified_timestamp'),
-        'actions' => array('heading' => lang('Action'), 'width' => '5rem', 'kind' => 'actions'),
+        'actions' => array('heading' => lang('Action'), 'width' => '5.5rem', 'kind' => 'actions'),
     );
 
     // The cells the submitted form screen changes are fields only on a list
@@ -1593,7 +1593,8 @@ function pg_submitted_form_list_status_html($complete, $answered)
  * @param array $row             a record of the list's read
  *                               (pg_submitted_form_list_source())
  * @param bool  $contacts_access whether the viewer may open this row's contact
- * @return array array('id', 'class', 'cells' => key => pg_list_cell())
+ * @return array array('id', 'class', 'cells' => key => pg_list_cell(),
+ *               'ref' => pg_list_table_ref())
  */
 function pg_submitted_form_list_row($row, $contacts_access)
 {
@@ -1649,14 +1650,16 @@ function pg_submitted_form_list_row($row, $contacts_access)
         $cells = pg_submitted_form_list_insert_after($cells, 'status', 'payment', pg_list_cell(pg_submitted_form_list_payment_badge($row)));
     }
 
-    $cells['actions'] = pg_list_cell('<a class="btn-data-control m-1 btn btn-outline theme-primary border-2" title="' . h(lang('Edit')) . '" aria-label="' . h(lang(array('string' => 'Edit {var:1}', 'vars' => $name))) . '" href="' . h($edit_url) . '"><i class="bi bi-pencil" aria-hidden="true"></i></a>', 'align-middle text-nowrap action-buttons');
+    // Edit, and the row menu with "Ask the assistant" (the row's tag, below).
+    $cells['actions'] = pg_list_cell('<a class="pg-icon-button pg-icon-button-sm" title="' . h(lang('Edit')) . '" aria-label="' . h(lang(array('string' => 'Edit {var:1}', 'vars' => $name))) . '" href="' . h($edit_url) . '"><i class="bi bi-pencil" aria-hidden="true"></i></a> ' . pg_list_row_ask_menu(), 'align-middle text-nowrap action-buttons');
 
     // What "Export this view to Excel" writes: the moments from the record,
-    // without the "by <user>" beside them.
+    // without the "by <user>" beside them. The tag is named as the
+    // Workspace's # list names a form record: its form, then its code.
     return array('id' => $id, 'class' => '', 'cells' => pg_list_cells_export($cells, array(
         'submitted' => array('datetime', pg_list_export_time($row['submitted_timestamp'] ?? null)),
         'last_modified' => array('datetime', pg_list_export_time($row['last_modified_timestamp'] ?? null)),
-    )));
+    )), 'ref' => pg_list_table_ref('form', $id, trim((((string) $row['form_name'] !== '') ? $row['form_name'] : lang('Form')) . ' ' . $row['reference_code']), 'bi-ui-checks'));
 }
 
 /**
