@@ -138,11 +138,12 @@ function ws_ai_channel_asked($words, $action)
  * discussion), may_post, may_manage (the asker's rights there), writer
  * (someone the assistant writes through), message (null when the action
  * names none; else found: in this channel, not deleted, not of an earlier
- * version; kind; own: written by this assistant), text (the words sent).
+ * version; kind; own: written by this assistant; pinned: the message
+ * pinned now), text (the words sent).
  *
  * @param string $action
  * @param array  $facts
- * @return string '' | not_asked | no_channel | talk | archived | thread | cannot_post | cannot_manage | no_writer | not_found | not_pinnable | not_own | empty | command
+ * @return string '' | not_asked | no_channel | talk | archived | thread | cannot_post | cannot_manage | no_writer | not_found | not_pinnable | not_pinned | not_own | empty | command
  */
 function ws_ai_channel_rule($action, $facts)
 {
@@ -196,6 +197,16 @@ function ws_ai_channel_rule($action, $facts)
         }
     }
 
+    // An unpin naming a message takes only that one off: another one
+    // pinned stays, and "done" would say it was gone.
+    if (($action === 'unpin') && ($facts['message'] !== null)) {
+        $message = is_array($facts['message']) ? $facts['message'] + array('found' => false, 'pinned' => false) : array('found' => false, 'pinned' => false);
+
+        if (!$message['found'] || !$message['pinned']) {
+            return 'not_pinned';
+        }
+    }
+
     $text = trim((string) $facts['text']);
 
     if (in_array($action, array('post', 'edit'), true)) {
@@ -231,6 +242,7 @@ function ws_ai_channel_refusal_text($code)
         'no_writer'     => 'The assistant cannot write in this channel.',
         'not_found'     => 'That message could not be found in this channel.',
         'not_pinnable'  => 'Only a message, a note, a decision or a task card can be pinned.',
+        'not_pinned'    => 'That message is not the one pinned to the top of this channel.',
         'not_own'       => 'Only the assistant\'s own messages can be changed or deleted.',
         'empty'         => 'The message is empty.',
         'command'       => 'A command cannot be posted this way.',
@@ -296,8 +308,9 @@ function ws_ai_channel_act($row, $asker, $action, $args, $who, $check = false)
     if ($channel && ($message_id > 0)) {
         $found = ws_message($message_id);
 
-        // A file of a group stands for its group, as the menu's pin does.
-        if ($found && ($action === 'pin') && function_exists('ws_file_group_is_member') && ws_file_group_is_member($found)) {
+        // A file of a group stands for its group, as the menu's pin does:
+        // its head is what is pinned.
+        if ($found && in_array($action, array('pin', 'unpin'), true) && function_exists('ws_file_group_is_member') && ws_file_group_is_member($found)) {
             $found = ws_message(ws_file_group_target_id($found));
         }
 
@@ -306,6 +319,7 @@ function ws_ai_channel_act($row, $asker, $action, $args, $who, $check = false)
                 && !(function_exists('ws_message_in_past') && ws_message_in_past($found)),
             'kind'  => $found ? (string) $found['kind'] : '',
             'own'   => $found && ($app_id > 0) && ws_message_is_own($found, 0, $app_id),
+            'pinned' => $found && ((int) ($channel['pinned_message_id'] ?? 0) === (int) $found['id']),
             'row'   => $found,
         );
     }
@@ -371,7 +385,9 @@ function ws_ai_channel_act($row, $asker, $action, $args, $who, $check = false)
         return array('ok' => false, 'error' => (string) ($done['error'] ?? lang('Invalid request.')), 'code' => 'refused');
     }
 
-    return array('ok' => true, 'error' => '', 'code' => '', 'message_id' => (int) ($done['message_id'] ?? ($message ? $message['row']['id'] : 0)));
+    $row_id = ($message && is_array($message['row'])) ? (int) $message['row']['id'] : 0;
+
+    return array('ok' => true, 'error' => '', 'code' => '', 'message_id' => (int) ($done['message_id'] ?? $row_id));
 }
 
 /**

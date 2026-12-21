@@ -39,7 +39,7 @@ function ws_ai_channel_test_facts($over = array())
 		'may_post'   => true,
 		'may_manage' => true,
 		'writer'     => true,
-		'message'    => array('found' => true, 'kind' => 'message', 'own' => true),
+		'message'    => array('found' => true, 'kind' => 'message', 'own' => true, 'pinned' => true),
 		'text'       => 'Hello',
 	);
 }
@@ -220,4 +220,26 @@ function test_ws_ai_channel_asked_short_english_words_whole()
 	pg_assert_true(ws_ai_channel_asked('@ai post it here', 'post'));
 	pg_assert_true(ws_ai_channel_asked('@ai edited version please', 'edit'));
 	pg_assert_true(ws_ai_channel_asked('@ai fixes go in your last message', 'edit'));
+}
+
+// An unpin naming a message that is not the pinned one is refused: told
+// "done", the assistant would say the pin was gone while another stays.
+function test_ws_ai_channel_rule_unpin_of_another_message()
+{
+	pg_assert_same('not_pinned', ws_ai_channel_rule('unpin', ws_ai_channel_test_facts(array('message' => array('found' => true, 'kind' => 'message', 'own' => false, 'pinned' => false)))));
+	pg_assert_same('not_pinned', ws_ai_channel_rule('unpin', ws_ai_channel_test_facts(array('message' => array('found' => false)))), 'a message not found is not the pinned one');
+	pg_assert_same('', ws_ai_channel_rule('unpin', ws_ai_channel_test_facts(array('message' => array('found' => true, 'kind' => 'message', 'own' => false, 'pinned' => true)))));
+	pg_assert_same('', ws_ai_channel_rule('unpin', ws_ai_channel_test_facts(array('message' => null))), 'none named takes whichever is pinned');
+	pg_assert_true(ws_ai_channel_refusal_text('not_pinned') !== lang('Invalid request.'));
+
+	// The message id given back never reads a message that was not found.
+	$tools = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/ai_channel_tools.php');
+	pg_assert_true(strpos($tools, "\$message ? \$message['row']['id']") === false, 'no offset read on a missing row');
+}
+
+// A file of the pinned group names the group's head, the one pinned.
+function test_ws_ai_channel_unpin_of_a_group_file()
+{
+	$tools = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/ai_channel_tools.php');
+	pg_assert_true(strpos($tools, "in_array(\$action, array('pin', 'unpin'), true) && function_exists('ws_file_group_is_member')") !== false);
 }
