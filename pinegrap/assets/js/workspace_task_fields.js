@@ -771,6 +771,9 @@
             });
 
             row.appendChild(menu);
+            // Under the last rows the menu runs past the window's foot: the
+            // list scrolls it into view.
+            menu.scrollIntoView({ block: 'nearest' });
             button.setAttribute('aria-expanded', 'true');
             state.menu = { button: button, node: menu };
             state.menu.outside = function (event) {

@@ -429,3 +429,15 @@ function test_workspace_task_fields_new_task_values()
 	pg_assert_true(strpos($actions, "ws_task_field_new_check((int) \$fields['channel_id'], (string) \$request['field_values'])") !== false, 'ws_task_save checks the values before the task is made');
 	pg_assert_true(strpos($actions, "ws_task_update(\$viewer, \$made, array('fields' => \$field_values));") !== false, 'and writes them on the task\'s own write path');
 }
+
+// The window's row menu opens under its "⋯": for the last fields of a long
+// list it stood past the window's foot, "Delete the field" out of sight
+// until the list was scrolled. The opened menu is brought into view.
+function test_workspace_task_fields_row_menu_in_view()
+{
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_task_fields.js');
+	$menu = substr($source, strpos($source, 'function menuOpen('));
+	$menu = substr($menu, 0, strpos($menu, "\n        function ", 10) ?: strlen($menu));
+
+	pg_assert_true(strpos($menu, "menu.scrollIntoView({ block: 'nearest' });") !== false, 'the opened menu is scrolled into the window\'s view');
+}
