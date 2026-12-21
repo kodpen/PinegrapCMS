@@ -29,6 +29,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_brief.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/sketch_ai.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_legal.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_capability.php');
 
 // Pages one plan may hold: as many as a brief may ask for.
 define('PG_SITE_PLAN_PAGES', 12);
@@ -409,6 +410,9 @@ function pg_site_plan_messages($brief, $language)
     $flags = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE;
     $q = pg_design_variables_questions();
     $limits = pg_site_plan_limits();
+    $caps = implode('; ', array_map(function ($key, $line) {
+        return $key . ' (' . $line . ')';
+    }, array_keys(pg_site_capability_lines()), pg_site_capability_lines()));
 
     $rules = array(
         'You plan a small website from its owner\'s brief, the way a web designer plans the pages before drawing them.',
@@ -418,10 +422,11 @@ function pg_site_plan_messages($brief, $language)
         'sections are the page\'s bands from top to bottom after the header and before the footer, 3 to 8 of them, each one sentence in ' . $language . ' that says what the band shows, for example an intro with a button, three cards, a text beside a picture, a gallery, a contact form, a call to action.',
         'menu is "main" for a page in the main menu, "footer" for a page only linked in the footer, "none" for neither.',
         'Write for the business in the brief, in its tone. Never invent prices, discounts, specifications, delivery times, guarantees, names of people or contact details.',
-        'theme answers five questions: brand is the brand colour as #rrggbb; accent is a second colour as #rrggbb or "auto"; look is one of ' . implode(', ', array_keys(pg_design_looks())) . '; type is one of ' . implode(', ', array_keys($q['types'])) . '; room is one of ' . implode(', ', array_keys($q['rooms'])) . '.',
+        'theme answers five questions: brand is the brand colour as #rrggbb; accent is a second colour as #rrggbb or "auto"; look is one of ' . implode(', ', array_keys(pg_design_looks())) . '; type is one of ' . implode(', ', array_keys($q['types'])) . '; room is one of ' . implode(', ', array_keys($q['rooms'])) . '.',        'capabilities are the keys of what the brief asks the site to do, from this list only, none when it asks for none: ' . $caps . '.',
+        'cannot names, in ' . $language . ', each thing the brief asks the site to do that neither its pages nor that list can do (a live chat, a members\' marketplace), at most ' . PG_SITE_CAPABILITY_CANNOT . ' short phrases, none otherwise. Selling products, sign-up, a blog, a contact form and search are always made.',
     );
     $rules = array_merge($rules, pg_ai_prompt_rules('writer', ''));
-    $rules[] = 'Answer only with JSON: {"pages": [{"name": "", "address": "", "purpose": "", "sections": [""], "menu": "main"}], "theme": {"brand": "#000000", "accent": "auto", "look": "", "type": "", "room": ""}}.';
+    $rules[] = 'Answer only with JSON: {"pages": [{"name": "", "address": "", "purpose": "", "sections": [""], "menu": "main"}], "theme": {"brand": "#000000", "accent": "auto", "look": "", "type": "", "room": ""}, "capabilities": [], "cannot": []}.';
 
     $data = array(
         'name'      => $brief['name'],
@@ -517,17 +522,25 @@ function pg_site_plan_request($request, $user)
         return pg_site_plan_unread(!empty($reply['cut']));
     }
 
+    $shop_on = defined('ECOMMERCE') && ECOMMERCE;
+    // What the site does beyond its pages: asked by a page's name or named
+    // by the model from the list; the kit parts they need are added.
+    $caps = pg_site_capability_asked($pages, isset($answer['capabilities']) ? $answer['capabilities'] : null);
+    $more = pg_site_capability_needs($caps, $shop_on);
+    $kit = pg_site_plan_kit($in['brief'], $pages, $site, $more);
+
     return array(
         'status' => 'success',
         'plan'   => array(
-            'brief' => $in['brief'],
-            'pages' => $pages,
-            'theme' => pg_site_plan_theme($answer, $in['brief']['colour']),
+            'brief'        => $in['brief'],
+            'pages'        => $pages,
+            'theme'        => pg_site_plan_theme($answer, $in['brief']['colour']),
             // The pages the site needs to work: added by rule, never by
             // the model; not drawn, so they take no draft.
-            'kit'   => pg_site_plan_kit($in['brief'], $pages, $site),
+            'kit'          => $kit,
             // The legal pages: found, missing or not needed, by rule.
-            'legal' => pg_site_legal(pg_site_plan_kit_parts($in['brief'], $pages, defined('ECOMMERCE') && ECOMMERCE)),
+            'legal'        => pg_site_legal(pg_site_kit_resolve_parts(array_merge(pg_site_plan_kit_parts($in['brief'], $pages, $shop_on), $more))),
+            'capabilities' => pg_site_capability($caps, isset($answer['cannot']) ? $answer['cannot'] : null, $pages, $kit, $site),
         ),
         'drafts' => array(
             'cap'  => $cap,
@@ -582,7 +595,20 @@ function pg_site_plan_texts()
             'contact' => lang('The contact form goes on this page.'),
             'blog'    => lang('The blog\'s posts are listed on this page.'),
             'shop'    => lang('The shop\'s products are listed on this page.'),
+            'forum'       => lang('The forum\'s boards and topics are listed on this page.'),
+            'listings'    => lang('The listings are listed on this page.'),
+            'jobs'        => lang('The job openings are listed on this page.'),
+            'fleet'       => lang('The items to rent are listed on this page.'),
+            'book_online' => lang('Visitors book a time on this page.'),
+            'events'      => lang('The events are listed on this page.'),
+            'courses'     => lang('The courses are listed on this page.'),
         ),
+        'withForm'  => lang('It holds a form.'),
+        'caps'      => lang('What your brief asks for'),
+        'capsLead'  => lang('Pages that make what you described work, taken from Pinegrap\'s designs. A page can be renamed, not removed.'),
+        'cannot'    => lang('Describe it cannot make {var:1} yet.'),
+        'cannotLead' => lang('The rest of the site is made without it; you can add it later in the editor.'),
+        'notMade'   => lang('Not made yet'),
         'elsewhere' => lang('The site has such a page in another design; this design makes its own.'),
         'legal'     => lang('Legal pages'),
         'legalLead' => lang('What the law asks of this site. Pinegrap writes no legal text: a page made here holds headings and lines for you to fill in.'),
@@ -879,11 +905,13 @@ function pg_site_plan_kit_rows($kit, $pages, $site = null)
  * @param array         $brief pg_site_brief_check()'s brief
  * @param array         $pages pg_site_plan_pages()
  * @param callable|null $site  pg_site_plan_site_taken()
+ * @param string[]      $more  parts the plan's capabilities need
  * @return array|null pg_site_plan_kit_rows()
  */
-function pg_site_plan_kit($brief, $pages, $site = null)
+function pg_site_plan_kit($brief, $pages, $site = null, $more = array())
 {
-    $kit = pg_site_kit(pg_site_plan_kit_parts($brief, $pages, defined('ECOMMERCE') && ECOMMERCE));
+    $parts = pg_site_plan_kit_parts($brief, $pages, defined('ECOMMERCE') && ECOMMERCE);
+    $kit = pg_site_kit(pg_site_kit_resolve_parts(array_merge($parts, is_array($more) ? $more : array())));
 
     return is_array($kit) ? pg_site_plan_kit_rows($kit, $pages, $site) : null;
 }

@@ -793,6 +793,7 @@
     "Descending": "Azalan",
     "Descending (DESC)": "Azalan (DESC)",
     "Describe it": "Anlat",
+    "Describe it cannot make {var:1} yet.": "Anlat henüz şunları yapamıyor: {var:1}.",
     "Describe it in a few lines; a lawyer replies within one working day with a time for the first consultation.": "Birkaç satırla anlatın; bir avukat bir iş günü içinde ilk görüşme için bir saat önererek dönüş yapar.",
     "Describe it in a sentence": "Bir cümleyle anlatın",
     "Describe it to AI": "Yapay zekâya anlat",

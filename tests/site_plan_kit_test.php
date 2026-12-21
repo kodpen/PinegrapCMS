@@ -137,7 +137,8 @@ function test_site_plan_kit_unique_addresses()
 function test_site_plan_kit_in_request()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/site_plan.php');
-	pg_assert_contains("'kit'   => pg_site_plan_kit(\$in['brief'], \$pages, \$site)", $source);
+	pg_assert_contains("\$kit = pg_site_plan_kit(\$in['brief'], \$pages, \$site, \$more);", $source);
+	pg_assert_contains("'kit'          => \$kit,", $source);
 }
 
 // The screen's twin: a kit row stood for by a plan row waits behind it and
