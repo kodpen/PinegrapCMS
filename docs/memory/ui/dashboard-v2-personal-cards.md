@@ -17,6 +17,7 @@ description: New dashboard cards goals, pins, perf (N12b): where goals and pins 
 ## What may a pin open?
 - At most eight; a record `{t, id, l}` of a type in `pg_dashboard_v2_pin_types()` (the panel search's types with a plain `?id=` editor; files and styles left out), or a panel screen `{t: "screen", u, l, i}` whose `u` is a bare `*.php` with an optional query, never a path, scheme or host.
 - "+ Pin" asks `backend_search` and offers the shortcuts whose label or keys match the query (the search sends the role's whole list unfiltered; three at most) and then its records, none already pinned; the opened screen checks access itself.
+- One pins save at a time: each save sends the whole list, so an unpin or a pick pressed while one runs sends nothing (PR #17424; before, two quick unpins wrote the first pin back). A query cut below two letters drops the answer of a search still out. Tests: `tests/dashboard_v2_personal_hunt_test.php`.
 
 ## Where does perf read from?
 - Widget 23's helpers in `widgets/widget_23.php`: `pg_dashboard_perf_summary($since)` (totals, the grading page, five slowest pages) and `pg_dashboard_perf_grade()` (the thresholds), called by the widget too, its output unchanged. The ring is the share of requests under `PERF_MONITOR_SLOW_MS`; tiles average, page load p75 (visitors' browsers, last 7 days, only when measured: `ui/visitors-speed-section.md`), slow requests, requests; gate role < 3 and monitoring on.
