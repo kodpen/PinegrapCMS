@@ -1,6 +1,6 @@
 ---
 name: gift-cards-hunt
-description: Bug hunts of the gift card screens, the gift card on a cart and an order, issuing and redeeming (2026-12-11 #15052, 2026-12-18 #16177, 2026-12-21): what was fixed, what read clean, what was left
+description: Bug hunts of the gift card screens, the card on a cart and an order, issuing and redeeming (2026-12-11 #15052, 12-18 #16177, 12-21 #17260): fixed, read clean, left
 ---
 
 ## What did the hunt of 2026-12-11 fix?
@@ -25,5 +25,9 @@ description: Bug hunts of the gift card screens, the gift card on a cart and an 
 - `includes/fn/gift_card_list_edit.php` (quick edit guards, change check, cells), `includes/fn/gift_card_recipients.php` and its callers (order preview, `cart_action.php`, the express order's quantity change).
 - `pg_order_complete_gift_cards()` partial use and concurrent spend, `pg_gift_card_applied_discount()`, the checkout list's per-card split, the express order's apply and recipient checks, Add Gift Card, the API list search.
 
-## What did the hunt of 2026-12-21 cover?
-- Buying a card at checkout, its mail, redeeming (partial use, balance, expiry), a cancelled or refunded order a card paid, the Gift Cards list and Edit Gift Card. Findings follow when its PR lands.
+## What did the hunt of 2026-12-21 (#17260) fix?
+- Edit Gift Card saved the expiry and notes it opened with over those a cancelled order wrote meanwhile: the card was spendable again (`gift-card-balance-edit.md`).
+- View Order and Print Order printed a card's applied amount, in the order's currency, with the base symbol (`market-gift-card-credit.md`).
+
+## What read clean on 2026-12-21?
+- Applying a code (order preview, express order), the submit refresh, `pg_order_complete_gift_cards()` and the card e-mail's fields, the cancel's expiry and restore, store credit for a cancelled order, a return's refund split, the checkout list split, the API's update and delete, the Gift Cards list export.

@@ -17,7 +17,7 @@ description: add_gift_card.php and edit_gift_card.php draw the Gift Card Options
 
 ## What stays in the screens?
 - Create: the hidden `limit`, the quantity checks (1,000 limit, `limit=false` bypass), the INSERT loop, log and notice.
-- Edit: the not-found guard, the row load, the hidden `id` and `balance_was` fields, the order info and redemption history cards, delete. Its save is the shared `pg_gift_card_form_write()`, the one UPDATE of balance, date and notes, also the list's quick edit (`list-table-quick-edit-gift-cards.md`, `commerce/gift-card-balance-edit.md`).
+- Edit: the not-found guard, the row load, the hidden `id`, `balance_was` and `notes_was` fields, the order info and redemption history cards, delete. Its save is the shared `pg_gift_card_form_write()`, the one UPDATE of balance, date and notes, also the list's quick edit (`list-table-quick-edit-gift-cards.md`, `commerce/gift-card-balance-edit.md`).
 - The list draws the notes in a `text-wrap text-break` box of `max-width:20rem` (`pg_gift_card_list_cells()`); a long note widened the table (#5531).
 
 ## How are the screens laid out?
