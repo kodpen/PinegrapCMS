@@ -402,3 +402,52 @@ function test_image_editor_frames_tile_dropped_on_frame()
 	pg_assert_same(array(array('at' => array(600, 300))), $r['beside'], 'beside the frame: a layer at the drop point');
 	pg_assert_same(5, $r['still'], 'the frame keeps its picture');
 }
+
+// "Move the photo" through the stage's own pointer handlers (onDown(),
+// onMove(), onUp() of the core), as a mouse drags it: the photo follows the
+// drag in one undo step and the drag ends with the button.
+function test_image_editor_frames_photo_moves_through_the_stage()
+{
+	if (!function_exists('exec')) {
+		return;
+	}
+
+	$js = PG_FUNCTIONS_DIR . '/assets/js/';
+	$head = 'global.window = global; global.document = { activeElement: null, addEventListener: function () {} }; global.navigator = { platform: "Linux" };' . "\n"
+		. 'window.PgImageEditorModel = M;' . "\n";
+
+	foreach (array('', '_layers', '_sticker', '_svg', '_glyph', '_elements', '_frames') as $part) {
+		$head .= 'require(' . json_encode($js . 'pg_image_editor' . $part . '.js') . ');' . "\n";
+	}
+
+	$r = image_editor_frames_node($head
+		. 'var X = window.PgImageEditor.parts, Editor = X.Editor, none = function () {};' . "\n"
+		. 'var e = Object.create(Editor.prototype); e.opts = {}; e.tools = { list: ["sticker"], mini: false }; e.tool = "select";' . "\n"
+		. 'Editor.inits.forEach(function (fn) { try { fn.call(e); } catch (err) {} });' . "\n"
+		. 'var l = { id: "l0", type: "frame", shape: "circle", d: "M0 0 Z", vw: 100, vh: 100, x: 0, y: 0, w: 100, h: 100, rot: 0, opacity: 1, src: "/p.jpg", pw: 200, ph: 100, zoom: 1, fx: 0, fy: 0 };' . "\n"
+		. 'e.doc = { layers: [l] }; e.sel = ["l0"]; e.steps = 0; e.history = { key: null }; e.render = e.renderView = e.renderPanel = none;' . "\n"
+		. 'e.pointers = {}; e.ready = true; e.view = { k: 1, x: 0, y: 0 }; e.stage = { setPointerCapture: none };' . "\n"
+		. 'e.cropping = function () { return false; }; e.onTap = none; e.holdSelectKey = none;' . "\n"
+		. 'e.change = function (fn, key) { if (!key || key !== this.history.key) { this.steps++; } this.history.key = key || null; fn(this.doc); };' . "\n"
+		. 'e.select = function (ids) { this.sel = ids; };' . "\n"
+		. 'e.layer = function (id) { return this.doc.layers.filter(function (o) { return o.id === id; })[0] || null; };' . "\n"
+		. 'e.toDoc = function (x, y) { return [x, y]; };' . "\n"
+		. 'var ev = function (type, x, y) { return { type: type, clientX: x, clientY: y, button: 0, pointerId: 1, pointerType: "mouse", shiftKey: false, altKey: false, ctrlKey: false, metaKey: false, target: {}, preventDefault: none }; };' . "\n"
+		. 'e.frameEditStart("l0");' . "\n"
+		. 'e.onDown(ev("pointerdown", 50, 50)); e.onMove(ev("pointermove", 60, 50)); e.onMove(ev("pointermove", 70, 50)); e.onUp(ev("pointerup", 70, 50));' . "\n"
+		. 'var fx = e.doc.layers[0].fx, steps = e.steps, after = !!(e.drag || e.frameDrag);' . "\n"
+		. 'e.onMove(ev("pointermove", 90, 50));' . "\n"
+		. 'console.log(JSON.stringify({ fx: fx, steps: steps, after: after, still: e.doc.layers[0].fx === fx, editing: e.frameEdit }));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_true($r['fx'] > 0, 'the photo followed the drag');
+	pg_assert_same(1, $r['steps'], 'one undo step');
+	pg_assert_false($r['after'], 'the drag ended with the button');
+	pg_assert_true($r['still'], 'a move after it changes nothing');
+	pg_assert_same('l0', $r['editing'], 'the moving goes on');
+}

@@ -448,6 +448,15 @@
         this.render();
     };
 
+    // A drag of the photo ends: the core's drag with it.
+    function photoDragEnd(editor) {
+        editor.frameDrag = null;
+
+        if (editor.drag && (editor.drag.kind === 'frame-photo')) {
+            editor.drag = null;
+        }
+    }
+
     // Whether a moving ended.
     Editor.prototype.frameEditEnd = function () {
         if (!this.frameEdit) {
@@ -455,7 +464,7 @@
         }
 
         this.frameEdit = null;
-        this.frameDrag = null;
+        photoDragEnd(this);
         this.history.key = null;
         this.render();
 
@@ -496,7 +505,10 @@
             p = this.toDoc(e.clientX, e.clientY);
 
             if (M.insideBox(l, p[0], p[1], 0)) {
+                // The core hands a move and the release to the tool only
+                // while this.drag is set.
                 this.frameDrag = { id: l.id, at: p, start: M.clone(l) };
+                this.drag = { kind: 'frame-photo' };
                 e.preventDefault();
 
                 try {
@@ -538,7 +550,7 @@
             return up.call(this, e);
         }
 
-        this.frameDrag = null;
+        photoDragEnd(this);
         this.history.key = null;
     };
 
@@ -681,7 +693,7 @@
 
         if (this.frameEdit && (!l || !l.src || ((this.tool !== 'select') && (this.tool !== 'sticker')) || (this.sel.length !== 1) || (this.sel[0] !== l.id))) {
             this.frameEdit = null;
-            this.frameDrag = null;
+            photoDragEnd(this);
         }
     });
 
