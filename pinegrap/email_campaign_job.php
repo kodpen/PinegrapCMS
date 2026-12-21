@@ -16,6 +16,15 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
+// Sites that share a hosting account start their cron jobs on the same
+// second; a command-line run waits a few seconds fixed for this install
+// first (includes/cron_start_wait.php). --now starts at once.
+if (!defined('PG_CRON_ENTRY')) {
+    define('PG_CRON_ENTRY', true);
+}
+require_once(dirname(__FILE__) . '/includes/cron_start_wait.php');
+pg_cron_start_wait(dirname(__FILE__));
+
 require('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/iys/client.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_send.php');

@@ -5,14 +5,14 @@ module: cron
 ---
 
 ## How long may a dispatched pass work in one tick?
-- `job.php` notes its start and limit (`pg_cron_clock()`): `JOB_TIME_LIMIT` in `data/config.php` when above 0, else `max_execution_time` (none on the command line). A job run alone uses `REQUEST_TIME_FLOAT`.
+- `job.php` notes its start and limit (`pg_cron_clock()`): `JOB_TIME_LIMIT` in `data/config.php` when above 0, else `max_execution_time` (none on the command line). A job run alone uses `PG_CRON_STARTED`, set after its start wait (`cron-start-wait.md`), else `REQUEST_TIME_FLOAT`.
 - `pg_cron_time_left($budget)` caps a pass's own budget (`SEO_ANALYZE_TIME_BUDGET`) by the time left, less a margin for the closing writes (a fifth of the limit, at most 15 s), never below 1 (`pg_cron_tick_budget()`, pure). Who uses it: `scheduled-job-light-budgets.md`.
-- Why: a hosting job runner or a Windows task stops `job.php` after a fixed time; a pass past it lost its tick and kept its lock.
+- Why: a job runner or a Windows task stops `job.php` after a fixed time; a pass past it lost its tick and kept its lock.
 - `max_execution_time` does not know the runner's limit: such a host sets `JOB_TIME_LIMIT` below it (the host's setting). Without it the tick budget (`SEO_ANALYZE_TIME_BUDGET`, 120 s) does not run out before the kill, and every tick of the search index ends inside an item (`designer/search-index-item-parts.md`).
 
 ## What does an unfinished pass do at the end of its tick?
 - `pg_cron_due_again($name, 60)`: `last_run_at` moved back to `now - interval + 60` (`pg_cron_due_again_stamp()`, never later than now), so the job is due in a minute instead of after its interval. `pg_cron_dispatch_finished()` keeps that time instead of stamping the tick.
-- The job due longer (last run plus interval) goes first, in its lane (`pg_cron_pick()`, catalogue order on a tie; the legacy dispatcher too) and between lanes (`pg_cron_lane_choice()`, light on a tie). Compared on last run, a pass asking to come back every minute carried a day-old stamp and won every tick: first over the light jobs, then (until the bug-hunt fix) over the hourly search index in the heavy lane for the whole structure or accessibility pass.
+- The job due longer (last run plus interval) goes first, in its lane (`pg_cron_pick()`, catalogue order on a tie; the legacy dispatcher too) and between lanes (`pg_cron_lane_choice()`, light on a tie). Compared on last run, a pass asking to come back every minute carried a day-old stamp and won every tick, over the light jobs and over the hourly search index in the heavy lane.
 - `seo_a11y_job` and `seo_analyze_job` lock for 600 s, not the default hour: a tick works one budget.
 
 ## Whose lock does `pg_cron_release()` clear?

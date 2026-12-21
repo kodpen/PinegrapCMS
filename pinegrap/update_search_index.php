@@ -29,6 +29,15 @@ ini_set('max_execution_time', '9999');
 // because we don't want the rest of this script to run as any specific user.
 define('UPDATE_SEARCH_INDEX', true);
 
+// Sites that share a hosting account start their cron jobs on the same
+// second; a command-line run waits a few seconds fixed for this install
+// first (includes/cron_start_wait.php). --now starts at once.
+if (!defined('PG_CRON_ENTRY')) {
+    define('PG_CRON_ENTRY', true);
+}
+require_once(dirname(__FILE__) . '/includes/cron_start_wait.php');
+pg_cron_start_wait(dirname(__FILE__));
+
 include('init.php');
 
 require_once(dirname(__FILE__) . '/get_page_content.php');
