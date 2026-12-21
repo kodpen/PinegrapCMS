@@ -10140,6 +10140,14 @@ function pg_design_template_prepare_from($tpl, $user)
         $vars['pages'][$key] = (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . encode_url_path($name);
         $vars['tabs'][$key]  = $tab_prefix . preg_replace('/[^a-z0-9_-]/', '', strtolower($key));
     }
+    // Pages of the template another page stands for (the site kit's
+    // contact page is a "Describe it" plan's own): links reach them by the
+    // name given, and no tab is made for them.
+    foreach ((isset($tpl['page_links']) && is_array($tpl['page_links'])) ? $tpl['page_links'] : array() as $key => $name) {
+        if (isset($names[$key]) || !is_string($name) || $name === '') continue;
+        $vars['pages'][(string)$key] = (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . encode_url_path($name);
+        $vars['page_names'][(string)$key] = $name;
+    }
 
     // System widgets, named after the page that places them (a widget of no
     // one page, like the header's login region, after the template).

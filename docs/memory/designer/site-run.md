@@ -14,23 +14,24 @@ module: output
 - Draw: `sketchai.draw()` sends the words of `pure.words()` (the brief's name and what it does, cut first; "Page: name. purpose"; the sections between Header and Footer; at most 2,000 characters) as "Describe the page" does.
 - Build: `sketchbuild.auto()` builds the draft tab at once; an unsure box takes the reader's best kind (no list to check). A page already built is kept.
 - Write: `sketchai.write()` is "Write the texts" of the page, with the brief (`sketch-texts-brief.md`). Then the next page.
-- Each hook settles once with how it ended (`{ok}`, `{ok: false, message}`, `{off}`, `{stopped}`); the parts' own lines under each frame stay as by hand.
+- Each hook settles once with how it ended (`{ok}`, `{ok: false, message}`, `{off}`, `{stopped}`); the parts' own lines stay as by hand.
 
 ## How are the header and footer made?
 - Once: the run's build host gives the builder `site` = the brief's name, the header's pages (menu Main) and `footer` (Main and Footer only); `pg_sketch_builder.js` links `site.footer` in the footer when given. The first page makes the two shared components; every later page gets a new reference to them (`host.ref()`), as `_sdSketchDesignShared()` skips sketch-built pages.
-- `auto()` pins the run's host while it builds: the frames' redraw hands `fill()` the core's host, which made a header and footer per page.
+- `auto()` pins the run's host while it builds (else the frames' redraw made a header and footer per page).
 - The theme is not the run's: the answers came with the address (`design-variables-questions.md`).
 
 ## What does the line say?
 - At the foot of the screen (`.sd-sr`, under the windows): "Making your site: page 3 of 6", the step ("Drawing the sketch of About", "Building About as a draft", "Writing the texts of About"), a bar, Stop.
-- Done: "Your site is made: 6 pages, as drafts." / "Save keeps them; Publish puts them on the site.", "Got it"; a broken form named (`sketch-form-band.md`). Saves nothing.
+- Then the plan's site kit as draft tabs (`site-kit-run.md`).
+- Done: "Your site is made: 6 pages, as drafts." with the kit counted apart / "Save keeps them; Publish puts them on the site.", "Got it"; a broken form named (`sketch-form-band.md`). Saves nothing.
 - Stop (or Escape, which stops the drawing or the writing): the drawing drops its answer, the writing keeps what it wrote; "Stopped." with "n pages are made; the others wait as sketches.", "Go on" and "Close".
 - Stop during a build: the build still lands and counts; "Go on" waits for it (`run.building`).
 - A refused or failed request ends the run with its reason (the server's message, e.g. the day's drafts used) and the same kept line, "Try again" and "Close". "Go on" / "Try again" start again on that page where it stopped (`pure.stepOf()`: no box draws, drawn builds, built writes). Pinegrap AI off ends it with "Pinegrap AI is off." and no way on.
 
 ## Tests and what was not checked?
 - `tests/site_run_test.php`: pure parts; a Node run on stand-in parts (order, header and footer once, details, refusal, Try again, Stop, no second start); the wiring. `tests/sketch_builder_test.php`: the footer's own list.
-- Sandbox at 1440 and 390 px with stand-in `designer/sketch_ai` answers (#12165): four pages, two shared rows; refusal, Try again, Stop. No live Pinegrap AI.
+- Sandbox at 1440 and 390 px with stand-in `designer/sketch_ai` answers (#12165); no live Pinegrap AI.
 - The part is loaded only on `?start=describe` or the tab's row.
 
 Related: docs/memory/designer/site-plan-screen.md, docs/memory/designer/sketch-ai.md, docs/memory/designer/sketch-build.md
