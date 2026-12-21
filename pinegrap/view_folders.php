@@ -1294,6 +1294,13 @@ tr.explorer-item.selected > td { background: var(--pg-primary-bg-subtle) !import
 .explorer-item.has-subname[data-kind="product"] .item-subname { font-size: .82rem; color: var(--pg-fg-body); }
 #explorer_list_table .list-subname { display: block; font-size: .72rem; color: var(--pg-fg-2); max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #explorer_list_table tr[data-kind="product"] .list-name { font-size: .78rem; color: var(--pg-fg-2); }
+/* A notice with a button and a long answer (a restore's notes): the button
+   goes under the text, so the text keeps the notice's width instead of a
+   column a few words wide beside the button. The close stays on the first
+   line; 42px is the icon tile and its gap. */
+#explorer_toasts .toast.pg-toast.explorer-toast-stacked.show { flex-wrap: wrap; }
+#explorer_toasts .explorer-toast-stacked .pg-toast-text { flex-basis: calc(100% - 84px); }
+#explorer_toasts .explorer-toast-stacked .pg-toast-action { order: 3; margin-inline-start: 42px; }
 .explorer-item .item-flags { font-size: .72rem; opacity: .8; min-height: 1em; margin-top: .15rem; }
 .explorer-item.drop-target .item-card, tr.explorer-item.drop-target > td { outline: 2px dashed var(--pg-primary); outline-offset: -2px; }
 #explorer_drag_badge { position: fixed; top: -300px; left: -300px; z-index: 10000; padding: .3rem .7rem; background: var(--pg-primary); color: #fff; font-size: .85rem; border-radius: .5rem; max-width: 240px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
@@ -2742,9 +2749,10 @@ body.col-resizing { cursor: col-resize; user-select: none; }
     // and a half seconds is enough to register "moved" and not enough to
     // decide it was the wrong folder.
     //
-    // The fourth argument is { html, tone, sticky }: html sets the message as
-    // markup (a server message, escaped by whoever wrote it), tone overrides
-    // the colour ('warning') and sticky keeps the toast until it is closed.
+    // The fourth argument is { html, tone, sticky, stacked }: html sets the
+    // message as markup (a server message, escaped by whoever wrote it), tone
+    // overrides the colour ('warning'), sticky keeps the toast until it is
+    // closed and stacked puts the action under a long text.
     function toast(message, ok, action, options) {
         options = options || {};
         // Drawn by the panel's pgToast() in this screen's own corner (one
@@ -2756,6 +2764,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             html: options.html ? message : null,
             variant: options.tone || (ok === false ? 'danger' : 'success'),
             sticky: !!options.sticky,
+            className: (action && options.stacked) ? 'explorer-toast-stacked' : '',
             delay: (action || options.html) ? 9000 : 3500,
             action: action ? { label: action.label, onClick: action.run } : null,
             container: document.getElementById('explorer_toasts')
@@ -12452,7 +12461,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             };
         }
 
-        toast(response.message || L.request_failed, ok, action, (offer && offer.id) ? { sticky: true } : {});
+        toast(response.message || L.request_failed, ok, action, { sticky: !!(offer && offer.id), stacked: true });
     }
 
     // The answer of a permanent delete. A page refused for its submitted

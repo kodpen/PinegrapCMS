@@ -23,4 +23,7 @@ description: A binned home page: the mark its bin record keeps, the restore's "M
 ## What does "Take off the site" say about the home page?
 - The Page Design Studio home's design_publish answer names it: "The home page ana-sayfa stays on the site and the site root still opens it." (`pg_designer_home_stays_note()`). It does not offer another design's page: nothing records that a page was the home page once it is out of the bin.
 
+## How is the notice laid out?
+- The restore's notice passes `stacked` to the screen's `toast()`: class `explorer-toast-stacked` puts the button under the text (`view_folders.php` style). The shared `pgToast` keeps the button beside the text, which left a long restore answer a column a few words wide.
+
 Tests: `tests/recycle_restore_home_test.php`.
