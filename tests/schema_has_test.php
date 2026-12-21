@@ -124,11 +124,14 @@ function test_schema_has_forget_drops_request_answer()
 
 	$cache = pg_schema_cache_store(array(), 'page', array('page_id'));
 	$cache = pg_schema_cache_store($cache, 'submitted_form_views', false);
-	$state = array('loaded' => false, 'file' => '', 'cache' => $cache);
+	$state = array('loaded' => false, 'file' => '', 'cache' => $cache, 'forgotten' => array());
 
 	pg_schema_forget('submitted_form_views');
 
-	pg_assert_true($state['loaded'], 'state loaded before forgetting');
+	// Loaded first where VERSION is known; before it, the file is read later
+	// and the table stays listed as forgotten so that read cannot bring it back.
+	pg_assert_true($state['loaded'] || !defined('VERSION'), 'state loaded before forgetting');
+	pg_assert_same(array('submitted_form_views'), $state['forgotten'], 'kept from a later read of the file');
 	pg_assert_same(null, pg_schema_cache_lookup($state['cache'], 'submitted_form_views'));
 	pg_assert_same(true, pg_schema_cache_lookup($state['cache'], 'page', 'page_id'));
 
@@ -256,6 +259,44 @@ function test_schema_has_mfa_tables_use_cache()
 		array('tables' => array('user_mfa' => array('id')), 'missing' => array('user_mfa_recovery')),
 		function () {
 			pg_assert_same(false, pg_mfa_table_exists(), 'one missing');
+		}
+	);
+}
+
+// Before VERSION is defined the file is not decided yet; the installer's
+// VERSION (true) and an odd value give no file; a version names the file.
+function test_schema_has_cache_file_version()
+{
+	pg_assert_same(null, pg_schema_cache_file_version(false, null), 'not defined yet');
+	pg_assert_same('', pg_schema_cache_file_version(true, true), 'installer');
+	pg_assert_same('', pg_schema_cache_file_version(true, 'x.1'), 'odd value');
+	pg_assert_same('', pg_schema_cache_file_version(true, null), 'no config row');
+	pg_assert_same('2026.11.0', pg_schema_cache_file_version(true, '2026.11.0'));
+}
+
+// init.php defines VERSION before the security headers: the policy header
+// asks pg_schema_has(), and a question asked before VERSION kept the whole
+// request off the cache file, so every table went to information_schema.
+function test_schema_has_version_defined_before_policy_header()
+{
+	$init = (string) file_get_contents(PG_FUNCTIONS_DIR . '/init.php');
+
+	$version = strpos($init, "define('VERSION', \$row['version']);");
+	$header = strpos($init, 'waf_send_csp_header();');
+
+	pg_assert_true(($version !== false) && ($header !== false), 'both lines are there');
+	pg_assert_true($version < $header, 'VERSION is defined first');
+}
+
+// pg_schema_columns() lists a known table's columns from the cache and gives
+// null for a missing table.
+function test_schema_has_columns_from_cache()
+{
+	pg_test_schema_has_with_cache(
+		array('tables' => array('user' => array('user_id', 'manage_erp')), 'missing' => array('erp_accounts')),
+		function () {
+			pg_assert_same(array('user_id', 'manage_erp'), pg_schema_columns('user'));
+			pg_assert_same(null, pg_schema_columns('erp_accounts'));
 		}
 	);
 }

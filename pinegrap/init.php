@@ -308,6 +308,13 @@ if (is_array($row) && isset($row['version'])
     }
 }
 
+// The database version, before the security headers below: the policy header
+// asks pg_schema_has() about tables, and the schema cache picks its file
+// (data/temp/schema_<version>_<code>.json) from VERSION. Defined later, the
+// first question settled the request on no file, and every table asked
+// after it went to information_schema again.
+define('VERSION', $row['version']);
+
 // Hand the firewall the config row we just read, so it does not query the
 // same table again. Loading it here (rather than at waf_run below) also means
 // the settings screen can call waf_* helpers without a second read.
@@ -380,7 +387,6 @@ settype($row['enable_iyzipay_protected_currency'], 'boolean');
 
 // define all constants 
 
-define('VERSION', $row['version']);
 if (!defined('EDITION')) {
     define('EDITION', 'CE');
 }
