@@ -2056,6 +2056,7 @@
     "No invoice repeats yet. Open an issued invoice typed in the ERP and use \"Repeat this invoice\".": "Henüz tekrarlanan fatura yok. ERP'de yazılmış kesilmiş bir faturayı açıp \"Bu faturayı tekrarla\"yı kullanın.",
     "No invoice series": "Fatura serisi yok",
     "No invoice series is set.": "Fatura serisi tanımlı değil.",
+    "No invoices were open on this date.": "Bu tarihte açık fatura yoktu.",
     "No invoices yet.": "Henüz fatura yok.",
     "No invoices, returns or expenses in this period.": "Bu dönemde fatura, iade ya da gider yok.",
     "No issue has been published yet.": "Henüz yayımlanmış bir sayı yok.",

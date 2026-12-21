@@ -41,3 +41,13 @@ function test_erp_cashflow_screen_notes_a_trimmed_period()
 	pg_assert_contains("if (\$options['trimmed'])", $source, 'the note is conditional on the cut');
 	pg_assert_contains("'The report covers at most {var:1} days at a time.'", $source, 'the note names the limit');
 }
+
+// An as-of date with nothing open says so in the table instead of drawing
+// headings over a row of zeros; the message row stays put when sorting.
+function test_erp_aging_screen_says_nothing_is_open()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/erp_aging.php');
+	pg_assert_contains("if (\$output_rows === '')", $source, 'empty state');
+	pg_assert_contains("lang('No invoices were open on this date.')", $source, 'empty message');
+	pg_assert_contains('<tr data-pg-sort-fixed><td colspan="' . "' . (count(\$buckets) + 2) . '" . '"', $source, 'spans every column and is not sorted');
+}

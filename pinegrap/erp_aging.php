@@ -82,6 +82,11 @@ foreach ($folded['accounts'] as $account) {
         </tr>';
 }
 
+// Nothing open on the date: a line that says so, kept in place by the sort.
+if ($output_rows === '') {
+    $output_rows = '<tr data-pg-sort-fixed><td colspan="' . (count($buckets) + 2) . '" class="text-center fg-secondary py-7">' . lang('No invoices were open on this date.') . '</td></tr>';
+}
+
 $output_total_cells = '';
 foreach (array_keys($buckets) as $key) {
     $output_total_cells .= '<td class="text-end">' . h(erp_money_out((int) $folded['totals']['buckets'][$key])) . '</td>';
