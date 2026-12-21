@@ -8,7 +8,7 @@ description: Start file of the new dashboard's My goals card: why it grew, twelv
 - All a goal has, its `told` mark too, lives only in the person's layout JSON (`dashboard-v2-personal-cards.md`); its history is counted on reading. A table or column for goals is a schema question (`CLAUDE.md`, Working mode 10).
 
 ## What may a goal count?
-- At most twelve goals (`PG_DASHBOARD_V2_MAX_GOALS`), kept in the order the card sends: name (60 characters), metric, whole target, span and, narrowed, `only`; `told` once the bell told it reached (`dashboard-v2-goal-drawer.md`).
+- At most twelve goals (`PG_DASHBOARD_V2_MAX_GOALS`), kept in the order the card sends: name (60 characters), metric, whole target, span and, narrowed, `only`; `told` once the bell told it reached, kept by the server and never taken from the card (`dashboard-v2-goal-bell.md`).
 - The metrics, their gates, the queries and "Only for": `dashboard-v2-goal-metrics.md`.
 - The tone compares the share reached with the share of the span gone by: ahead (good), behind (warn), reached (good). A goal on a metric the person can no longer count stays stored but is not drawn; the next goal save drops it.
 
@@ -21,7 +21,7 @@ description: Start file of the new dashboard's My goals card: why it grew, twelv
 - `pg_dash_cards_personal.js` reads the grid's column count (a `ResizeObserver` keeps it current) and shows two rows; past that the last place is a dashed "+{n} more" button that opens every goal as a list in a drawer (`dialog.drawer` from the side; a sheet from the bottom under 576 px). The drawer is outside `.pg-dash`, so `.pg-dash-goals-drawer` takes the palette too; closing it draws the card again.
 
 ## What does a ring open?
-- The goal's drawer: figures, the last six spans, Edit and Delete; and the bell line when a goal is reached: `dashboard-v2-goal-drawer.md`.
+- The goal's drawer: figures, the last six spans, Edit and Delete: `dashboard-v2-goal-drawer.md`; the bell line when a goal is reached: `dashboard-v2-goal-bell.md`.
 
 ## How are goals moved?
 - By the grip (shown on hover, focus or touch, in the corner opposite Remove) or the arrow keys on it, Left/Up earlier, Right/Down later, read out as "Position {position} of {total}"; on the card only among the shown rings, in the drawer among all.

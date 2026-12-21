@@ -365,3 +365,54 @@ function test_dashboard_v2_goals_sent()
 	pg_assert_same(array($other, $goal), pg_dashboard_v2_goals_sent(array($other, $goal), $marks, false), 'a mark not written is not sent');
 	pg_assert_same(array($goal), pg_dashboard_v2_goals_sent(array($goal), array(), true), 'nothing told');
 }
+
+// A save keeps the stored mark of an unchanged goal whatever the card sent:
+// a dashboard opened before the goal was reached saves its list without the
+// mark, and the bell then told the same span again (#17211).
+function test_dashboard_v2_goals_keep_told()
+{
+	$goal = array('name' => 'Visits', 'metric' => 'visits', 'target' => 500, 'span' => 'day');
+	$other = array('name' => 'Forms', 'metric' => 'forms', 'target' => 3, 'span' => 'week');
+	$stored = array($goal + array('told' => 2000), $other);
+
+	$kept = pg_dashboard_v2_goals_keep_told(array($other, $goal), $stored);
+	pg_assert_same(2000, $kept[1]['told'], 'a save from a stale copy keeps the mark');
+	pg_assert_false(isset($kept[0]['told']));
+
+	$kept = pg_dashboard_v2_goals_keep_told(array($goal + array('told' => 9999), $other + array('told' => 5)), $stored);
+	pg_assert_same(2000, $kept[0]['told'], 'the mark sent is never taken');
+	pg_assert_false(isset($kept[1]['told']), 'a mark the server never wrote is dropped');
+
+	$renamed = array('name' => 'Daily visits') + $goal;
+	pg_assert_same(2000, pg_dashboard_v2_goals_keep_told(array($renamed), $stored)[0]['told'], 'a rename keeps it');
+	pg_assert_false(isset(pg_dashboard_v2_goals_keep_told(array(array('target' => 600) + $goal), $stored)[0]['told']), 'a new target drops it');
+	pg_assert_false(isset(pg_dashboard_v2_goals_keep_told(array(array('span' => 'week') + $goal), $stored)[0]['told']), 'a new span drops it');
+	pg_assert_false(isset(pg_dashboard_v2_goals_keep_told(array($goal + array('only' => 4)), $stored)[0]['told']), 'a new "Only for" drops it');
+
+	// Two goals alike but for their name keep their own mark, each once.
+	$twin = array('name' => 'Twin') + $goal;
+	$kept = pg_dashboard_v2_goals_keep_told(array($goal, $twin), array($twin + array('told' => 300), $goal + array('told' => 400)));
+	pg_assert_same(400, $kept[0]['told']);
+	pg_assert_same(300, $kept[1]['told']);
+	$kept = pg_dashboard_v2_goals_keep_told(array($goal, $goal), array($goal + array('told' => 400)));
+	pg_assert_same(400, $kept[0]['told']);
+	pg_assert_false(isset($kept[1]['told']), 'one stored mark is given once');
+}
+
+// The second guard reads the person's own goal_reached lines of this goal
+// written since the span's start, so a lost mark never tells a span twice.
+function test_dashboard_v2_goal_told_query()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards/goals.php');
+
+	$goal = array('name' => 'Visits', 'metric' => 'visits', 'target' => 500, 'span' => 'day');
+	list($sql, $params) = pg_dashboard_v2_goal_told_query('7', $goal, 2000, '500');
+	pg_assert_contains("action = 'goal_reached'", $sql);
+	pg_assert_contains('timestamp >= ?', $sql);
+	pg_assert_same(array(7, 'Visits', 'day', '500', 2000), $params);
+	pg_assert_same(substr_count($sql, '?'), count($params), 'one value a placeholder');
+
+	// The card asks the guard before it writes a line.
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards/goals.php');
+	pg_assert_true(strpos($source, "pg_dashboard_v2_goal_told_before(\$user, \$goal, \$span['start'], \$target)\n                || pg_dashboard_v2_goal_bell(") !== false, 'guard before the bell');
+}
