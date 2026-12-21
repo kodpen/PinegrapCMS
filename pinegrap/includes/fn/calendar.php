@@ -1604,6 +1604,47 @@ function pg_calendar_event_exception_number_ok($recurrence_number, $recurrence, 
 }
 
 /**
+ * Whether a save moves the days of a repeating event's instances, so that
+ * its removed instances (stored by number, not by date) would point at
+ * other days and must be cleared. Only the first day and the repeat
+ * pattern count: a new clock time or end keeps every instance on its day.
+ * The start is compared as text, never as a timestamp: the database
+ * session's fixed offset differs from PHP's zone on the other side of a
+ * daylight saving change. Pure.
+ *
+ * @param array $stored start_time ('Y-m-d H:i:s'), recurrence_type,
+ *                      recurrence_month_type, recurrence_days (sun..sat => 0/1)
+ * @param array $posted the same keys, start_time as 'Y-m-d H:i'
+ * @return bool
+ */
+function pg_calendar_event_exceptions_moved(array $stored, array $posted)
+{
+    if (substr((string) ($stored['start_time'] ?? ''), 0, 10) !== substr((string) ($posted['start_time'] ?? ''), 0, 10)) {
+        return true;
+    }
+
+    $type = (string) ($posted['recurrence_type'] ?? '');
+
+    if ((string) ($stored['recurrence_type'] ?? '') !== $type) {
+        return true;
+    }
+
+    if (($type === 'month') && ((string) ($stored['recurrence_month_type'] ?? '') !== (string) ($posted['recurrence_month_type'] ?? ''))) {
+        return true;
+    }
+
+    if ($type === 'day') {
+        foreach (array('sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat') as $day) {
+            if ((int) ($stored['recurrence_days'][$day] ?? 0) !== (int) ($posted['recurrence_days'][$day] ?? 0)) {
+                return true;
+            }
+        }
+    }
+
+    return false;
+}
+
+/**
  * The start and end of one instance of a repeating event, as the Unremove
  * link's room check (update_calendar_event_exception.php) compares them
  * with the location's other bookings. The date comes from
