@@ -267,7 +267,14 @@ function test_ws_ai_posts_draft_route()
 	pg_assert_contains("ws_ai_posts_route_run('forms.submission_create'", $source);
 	pg_assert_contains("ws_ai_posts_draft_input((int) \$home['home'], \$values", $source);
 	// draft_post and a document card's "Save as a draft post" share it.
-	pg_assert_same(3, substr_count($source, 'ws_ai_posts_write($caller, $home, $values)'), 'the writer and its two callers');
+	pg_assert_same(3, substr_count($source, 'ws_ai_posts_write('), 'the writer and its two callers');
+	pg_assert_same(2, substr_count($source, 'ws_ai_post_pages_write('), 'an article page home: the same two callers');
+
+	// An article page goes through the new page change, checked then written.
+	$pages = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/ai_post_pages.php');
+	pg_assert_contains("ws_change_check(\$viewer, 'page_new', 'create', null", $pages);
+	pg_assert_contains("ws_change_write(\$viewer, 'page_new', 'create', null", $pages);
+	pg_assert_false(strpos($pages, 'pg_designer_save_page(') !== false, 'no second page write path');
 	pg_assert_false(strpos($source, 'pg_submitted_form_create(') !== false, 'no second write path');
 	pg_assert_false(strpos($source, "'complete' => true") !== false, 'never complete');
 }

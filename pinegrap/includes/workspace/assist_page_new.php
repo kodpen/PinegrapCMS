@@ -61,14 +61,17 @@ function ws_assist_pn_places($tree)
  * The texts a job gives for a template's places, checked: every key one
  * of the places, a text not empty, and only the words changed (the tags,
  * links and values of the place stay, ws_assist_pt_keeps()). A place given
- * nothing keeps the template's words. The sentence for the assistant when
+ * nothing keeps the template's words. $free names the one place whose
+ * markup may change: an article's body, which a drafted post fills with its
+ * own cleaned HTML (ai_post_pages.php). The sentence for the assistant when
  * one is wrong. Pure.
  *
- * @param array $places ws_assist_pn_places()
- * @param mixed $texts  key => text
+ * @param array  $places ws_assist_pn_places()
+ * @param mixed  $texts  key => text
+ * @param string $free   a place's key, '' for none
  * @return array|string key => text
  */
-function ws_assist_pn_texts($places, $texts)
+function ws_assist_pn_texts($places, $texts, $free = '')
 {
     if (!is_array($texts) || empty($texts)) {
         return 'texts: give the words for at least one of the template\'s text places.';
@@ -97,7 +100,7 @@ function ws_assist_pn_texts($places, $texts)
             return 'texts["' . $key . '"]: at most ' . WS_ASSIST_PT_TEXT_MAX . ' characters.';
         }
 
-        if (!ws_assist_pt_keeps(array($key => (string) $places[$key]), array($key => $text))) {
+        if ((($free === '') || ($key !== (string) $free)) && !ws_assist_pt_keeps(array($key => (string) $places[$key]), array($key => $text))) {
             return 'texts["' . $key . '"]: write words only; keep the tags, links and {var:N} values the place has.';
         }
 
@@ -402,7 +405,10 @@ function ws_assist_pn_check($viewer, $type, $action, $record, $values)
         return $template;
     }
 
-    $texts = ws_assist_pn_texts(ws_assist_pn_places(pg_design_ai_tree($template['tree_json'])), (array) ($values['words'] ?? array()));
+    // __article_body is set only by a drafted post's writer in this request
+    // (ws_ai_post_pages_change()); a proposal carries the kind's fields
+    // alone (ws_changes_input()), so a job's page keeps words only.
+    $texts = ws_assist_pn_texts(ws_assist_pn_places(pg_design_ai_tree($template['tree_json'])), (array) ($values['words'] ?? array()), (string) ($values['__article_body'] ?? ''));
 
     if (is_string($texts)) {
         return lang('A text of this change is no longer on the template page. Ask the assistant again.');

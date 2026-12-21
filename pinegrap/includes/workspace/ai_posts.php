@@ -9,7 +9,8 @@
  * A home is a form whose records the site shows on a public record page (a
  * designed record view of the Page Design Studio or a classic form item
  * view page), and the site's blog form even before a page shows it. Its
- * kind: blog, collection or form.
+ * kind: blog, collection or form. A folder of article pages is a home of
+ * kind page (ai_post_pages.php), drafted through the new page change.
  *
  * The posts are read and written through the Site API's own form routes
  * (forms.submissions, forms.submission_create), run in this request as the
@@ -31,6 +32,8 @@
 if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
+
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_post_pages.php');
 
 /** Homes find_post_homes lists at most. */
 define('WS_AI_POSTS_HOMES_MAX', 12);
@@ -156,7 +159,7 @@ function ws_ai_posts_home_present($form, $kind, $page, $fields)
 function ws_ai_posts_homes_note($count)
 {
     if ((int) $count === 0) {
-        return 'The site keeps no posts where the person who asked may write. Say so, and that a blog is made in the Page Design Studio (a blog or a collection with a record page) or with a form shown by a form item view page. Make none yourself.';
+        return 'The site keeps no posts where the person who asked may write. Say so, and that a blog is made in the Page Design Studio (a blog, a collection with a record page, or a folder of article pages made with one design) or with a form shown by a form item view page. Make none yourself.';
     }
 
     if ((int) $count === 1) {
@@ -493,14 +496,14 @@ function ws_ai_posts_tools($tool, $row, $asker)
     }
 
     return array(
-        $tool('find_post_homes', 'Find where the site keeps its posts (blog articles, news, collection records shown on a page): each home\'s id, name, kind, its fields and whether it holds a status and a date. Use it before writing a post.', array(), array()),
+        $tool('find_post_homes', 'Find where the site keeps its posts (blog articles, news, collection records shown on a page, or article pages: a folder of pages made with one design): each home\'s id, name, kind, its fields and whether it holds a status and a date. Use it before writing a post.', array(), array()),
         $tool('read_posts', 'Read the newest live posts of one home: every field\'s value, a body as its shape (headings, length, pictures). Write a new post in the same shape and language.', array(
             'home'  => array('type' => 'integer', 'description' => 'The home\'s id, from find_post_homes.'),
             'count' => array('type' => 'integer', 'description' => 'How many, 1 to ' . WS_AI_POSTS_READ_MAX . '. ' . WS_AI_POSTS_READ_MAX . ' when left out.'),
         ), array('home')),
         $tool('draft_post', 'Write a new post in one home as a draft: saved for later, never live; the person publishes it on its own screen. Rich text keeps only clean HTML (no class, no h1, pictures only from this site); what was removed is told back.', array(
             'home'   => array('type' => 'integer', 'description' => 'The home\'s id, from find_post_homes.'),
-            'values' => array('type' => 'object', 'description' => 'Field name => value, by the names find_post_homes gives: text, HTML for a rich text field, a list of option values for a multiple choice, a file id for a picture field. A Status field is set to the draft option for you.'),
+            'values' => array('type' => 'object', 'description' => 'Field name => value, by the names find_post_homes gives: text, HTML for a rich text field, a list of option values for a multiple choice, a file id for a picture field. A Status field is set to the draft option for you. A home of kind page takes title, body (HTML) and description, and is made as a draft page copying its newest article.'),
         ), array('home', 'values')),
     );
 }
@@ -706,6 +709,32 @@ function ws_ai_posts_homes($caller)
 }
 
 /**
+ * Every home the person who asked may read (or, with $write, write) posts
+ * in: the forms through Pinegrap AI's forms scope, then the folders of
+ * article pages through its pages scope, up to WS_AI_POSTS_HOMES_MAX.
+ *
+ * @param array $asker ws_viewer()
+ * @param bool  $write
+ * @return array homes (id => home), caller (the forms', or null), error ('' when one kind was reachable)
+ */
+function ws_ai_posts_all_homes($asker, $write)
+{
+    $caller = ws_ai_posts_caller($asker, $write ? 'forms:write' : 'forms:read');
+    $pages = ws_ai_posts_caller($asker, $write ? 'pages:write' : 'pages:read');
+    $homes = empty($caller['error']) ? ws_ai_posts_homes($caller) : array();
+
+    if (empty($pages['error']) && (count($homes) < WS_AI_POSTS_HOMES_MAX)) {
+        $homes += ws_ai_post_pages_homes($asker, WS_AI_POSTS_HOMES_MAX - count($homes));
+    }
+
+    return array(
+        'homes'  => $homes,
+        'caller' => empty($caller['error']) ? $caller : null,
+        'error'  => (!empty($caller['error']) && !empty($pages['error'])) ? (string) $caller['error'] : '',
+    );
+}
+
+/**
  * Keeps a drafted post in the request's work file, for the card under the
  * answer.
  *
@@ -785,21 +814,22 @@ function ws_ai_posts_tool_run($row, &$state, $name, $args, $asker)
         return array('error' => 'Posts are not read or written for a channel closed to the assistant.');
     }
 
-    $scope = ($name === 'draft_post') ? 'forms:write' : 'forms:read';
-    $caller = ws_ai_posts_caller($asker, $scope);
+    $all = ws_ai_posts_all_homes($asker, $name === 'draft_post');
 
-    if (!empty($caller['error'])) {
-        return array('error' => $caller['error']);
+    if ($all['error'] !== '') {
+        return array('error' => $all['error']);
     }
 
-    $homes = ws_ai_posts_homes($caller);
+    $caller = $all['caller'];
+    $homes = $all['homes'];
 
     if ($name === 'find_post_homes') {
         $list = array();
 
         foreach ($homes as $home) {
-            unset($home['__fields']);
-            $list[] = $home;
+            $list[] = array_filter($home, function ($key) {
+                return (strpos((string) $key, '__') !== 0) && !in_array($key, array('ids', 'template', 'folder'), true);
+            }, ARRAY_FILTER_USE_KEY);
         }
 
         return array('homes' => $list, 'note' => ws_ai_posts_homes_note(count($list)));
@@ -816,6 +846,17 @@ function ws_ai_posts_tool_run($row, &$state, $name, $args, $asker)
     if ($name === 'read_posts') {
         $count = is_scalar($args['count'] ?? null) ? (int) $args['count'] : WS_AI_POSTS_READ_MAX;
         $count = max(1, min(WS_AI_POSTS_READ_MAX, $count));
+
+        if ($home['kind'] === 'page') {
+            $posts = ws_ai_post_pages_read($home, $count);
+
+            return array(
+                'home'  => $home['name'],
+                'posts' => $posts,
+                'note'  => 'Each post is a page of this folder. Write the new one in the same shape: its headings, its length, its language.',
+            );
+        }
+
         $done = ws_ai_posts_route_run('forms.submissions', array('id' => $id), array('complete' => 'true', 'sort' => 'newest', 'limit' => '30'), $caller);
 
         if ($done['status'] !== 200) {
@@ -838,7 +879,7 @@ function ws_ai_posts_tool_run($row, &$state, $name, $args, $asker)
     }
 
     $values = is_array($args['values'] ?? null) ? $args['values'] : null;
-    $written = ws_ai_posts_write($caller, $home, $values);
+    $written = ($home['kind'] === 'page') ? ws_ai_post_pages_write($asker, $home, $values) : ws_ai_posts_write($caller, $home, $values);
 
     if (!empty($written['error'])) {
         return array('error' => $written['error']);
@@ -855,7 +896,9 @@ function ws_ai_posts_tool_run($row, &$state, $name, $args, $asker)
         'visible' => $written['visible'],
         'open'    => $post['url'],
         'removed' => $written['removed'],
-        'note'    => 'Saved as a draft for later; nothing is live. Say so in one or two sentences, that the person publishes it from its screen, and name what removed lists, if anything.',
+        'note'    => ($home['kind'] === 'page')
+            ? 'Made as a draft page, a copy of the folder\'s newest article with its title and body written; nothing is live. Say so in one or two sentences, that its other texts (a date, an author, a lead) are still that article\'s to look over, that the person publishes it from the page editor, and name what removed lists, if anything.'
+            : 'Saved as a draft for later; nothing is live. Say so in one or two sentences, that the person publishes it from its screen, and name what removed lists, if anything.',
     );
 }
 
@@ -973,8 +1016,9 @@ function ws_ai_posts_document_values($fields, $title, $text)
 
 /**
  * The homes a reader may save a document in as a draft post: those of
- * find_post_homes with a body field, as {id, name}; none when Pinegrap AI's
- * key or the reader lacks forms:write. Read once a request.
+ * find_post_homes with a body field, as {id, name}, a folder of article
+ * pages among them; none when Pinegrap AI's key or the reader lacks
+ * forms:write and pages:write. Read once a request.
  *
  * @param array $viewer ws_viewer()
  * @return array[]
@@ -995,13 +1039,7 @@ function ws_ai_posts_card_homes($viewer)
         return array();
     }
 
-    $caller = ws_ai_posts_caller($viewer, 'forms:write');
-
-    if (!empty($caller['error'])) {
-        return array();
-    }
-
-    foreach (ws_ai_posts_homes($caller) as $home) {
+    foreach (ws_ai_posts_all_homes($viewer, true)['homes'] as $home) {
         if (ws_ai_posts_document_fields($home['__fields'])['body'] !== '') {
             $read[$user][] = array('id' => (int) $home['home'], 'name' => (string) $home['name']);
         }
@@ -1058,21 +1096,20 @@ function ws_ai_posts_document_draft($viewer, $home_id, $title, $text)
         return array('ok' => false, 'error' => lang('Pinegrap AI is not set up on this site.'));
     }
 
-    $caller = ws_ai_posts_caller($viewer, 'forms:write');
+    $all = ws_ai_posts_all_homes($viewer, true);
 
-    if (!empty($caller['error'])) {
+    if ($all['error'] !== '') {
         return array('ok' => false, 'error' => lang('You may not add posts there.'));
     }
 
-    $homes = ws_ai_posts_homes($caller);
-    $home = $homes[(int) $home_id] ?? null;
+    $home = $all['homes'][(int) $home_id] ?? null;
     $values = $home ? ws_ai_posts_document_values($home['__fields'], $title, $text) : null;
 
     if ($values === null) {
         return array('ok' => false, 'error' => lang('That place for posts is not one you may write in.'));
     }
 
-    $written = ws_ai_posts_write($caller, $home, $values);
+    $written = ($home['kind'] === 'page') ? ws_ai_post_pages_write($viewer, $home, $values) : ws_ai_posts_write($all['caller'], $home, $values);
 
     if (!empty($written['error'])) {
         return array('ok' => false, 'error' => lang('The draft was not saved.'));
