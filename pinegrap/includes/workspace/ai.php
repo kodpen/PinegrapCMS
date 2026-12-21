@@ -7094,6 +7094,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/search_ai.php');
 // The Workspace's writes proposed as changes: a table row, a flow switched or
 // run, a plan item, a memory entry, an e-mail answer (ws_change_types()).
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_ws_kinds.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_note_kinds.php');
 
 // A flow's last runs and what waits for a person (tools of ws_ai_step()).
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/runs_ai.php');

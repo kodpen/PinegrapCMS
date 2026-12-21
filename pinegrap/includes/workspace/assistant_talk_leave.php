@@ -78,6 +78,15 @@ function ws_talk_leave_kinds()
         'plan_item'      => 'may',
         'memory'         => 'may',
         'mail_reply'     => 'may',
+        // A note kept in a group, shared to change, copied, a group: back as
+        // it was; a move into a channel is a tier 3 field and a delete is
+        // asked. A note or a Word file posted in a channel tells its members
+        // (ai_note_kinds.php).
+        'note_keep'      => 'may',
+        'note_copy'      => 'may',
+        'note_group'     => 'may',
+        'channel_note'   => 'asks',
+        'note_word'      => 'asks',
         'page_text'      => 'may',
         'comment'        => 'asks',
         'form_new'       => 'may',

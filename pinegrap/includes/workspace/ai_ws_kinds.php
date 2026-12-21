@@ -40,7 +40,7 @@ function ws_ai_wk_scopes()
         'plan_item'  => array('scopes' => array('tasks:read', 'tasks:write'), 'fields' => array()),
         'memory'     => array('scopes' => array('workspace:read', 'workspace:write'), 'fields' => array()),
         'mail_reply' => array('scopes' => array('workspace:read', 'workspace:write'), 'fields' => array('send' => array('workspace:mail_send'))),
-    );
+    ) + (function_exists('ws_ai_nk_scopes') ? ws_ai_nk_scopes() : array());
 }
 
 /**
@@ -202,6 +202,11 @@ function ws_ai_wk_kinds()
             'tier3'    => array('send'),
             'guide'    => 'An answer to a conversation read_mail_conversation gave (conversation_id), kept as a draft for the person to send; send true sends it in their name when they apply it, which is asked every time and cannot be taken back',
         );
+    }
+
+    // Notes and note groups (ai_note_kinds.php).
+    if (function_exists('ws_ai_nk_kinds')) {
+        $kinds += ws_ai_nk_kinds();
     }
 
     return $kinds;
