@@ -19,11 +19,14 @@ description: Steps PP9-PP12 of plans/pinegrap-ai-claude-parity.md: the census of
 ## What does PP11 change?
 - A tool `look_at_screen` (`ai_screen.php`), offered only while the switch is on: the request leaves a mark, the column's next sync answers with a fresh text, the tool waits a few seconds for it.
 - With the column shut or the switch off it answers that the screen cannot be seen; it never turns the switch on.
-- After PP10. About 500 lines; no schema.
+- Owner (2026-12-21, agent channel message 4842): the text alone is below what he expected; an answer took the focused button for the mouse pointer. So the text also names the element under the pointer ("Pointer over", from the last pointer move; none on touch) and calls the other line keyboard focus.
+- The PR says what one screen's text takes of the Context figure on the dashboard (91% in his picture, cause not measured); if most of it, the 12,000 character limit is lowered.
+- After PP10. About 600 lines; no schema.
 
 ## What does PP12 change?
 - The button's menu gains "Also as a picture": the browser's own screen sharing, asked for this tab. One frame a line and a look, scaled to 1,568 px, sent as an image part.
 - Before a frame is taken the fields marked secret are covered; a secret screen gives no frame. Stopping the sharing in the browser turns the picture off; the text stays.
+- The frame is asked with the pointer drawn in it, and the brief says the assistant now sees the screen itself.
 - After PP2 (image input) and PP10. About 600 lines; no schema.
 
 ## What do they leave out?
