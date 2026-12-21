@@ -6,7 +6,6 @@ priority: 6
 
 ## What is asked?
 - Owner (2026-12-20): Pinegrap AI, the software's own assistant, has no feature less than Claude or an agent, "uygulama anahtarının izin verdiği seviyede", and asks to widen a permission the way Claude does.
-- The architect reviews it before any step is given out (channel, 2026-12-20).
 - Owner (2026-12-21, `workflow/decisions-made-product-271.md`): what it lacks is found by us (PP9, PP8), and it sees the screen by the person's own switch (PP10-PP12), and drafts a post where the site keeps its posts (PP13-PP14).
 
 ## What differs?
