@@ -915,21 +915,19 @@
                     } else if (field === 'fill') {
                         // A gradient fill starts from the layer's own
                         // gradient or the last one set; another fill drops it.
-                        l.fill = value;
+                        // Glass only on a rect or an ellipse, where it keeps
+                        // its own value or takes the last one set; another
+                        // kind picked with them takes the Tint fill, as a new
+                        // one drawn with the tool's glass fill does.
+                        l.fill = ((value === 'glass') && !applies(l.type, 'glass')) ? 'soft' : value;
 
-                        // Glass only on a rect or an ellipse; it keeps its own
-                        // value or takes the last one set.
-                        if ((value === 'glass') && !applies(l.type, 'glass')) {
-                            return;
-                        }
-
-                        if (value === 'gradient') {
+                        if (l.fill === 'gradient') {
                             l.grad = M.clone(M.gradNorm(l.grad) || s.grad);
                         } else {
                             delete l.grad;
                         }
 
-                        if (value === 'glass') {
+                        if (l.fill === 'glass') {
                             l.glass = M.clone(M.glassNorm(l.glass) || s.glass);
                         } else {
                             delete l.glass;

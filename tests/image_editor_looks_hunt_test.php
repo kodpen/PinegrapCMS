@@ -43,7 +43,7 @@ function image_editor_looks_hunt_node($script)
 	}
 
 	$js = PG_FUNCTIONS_DIR . '/assets/js/';
-	$head = 'function Node(tag) { this.localName = tag; this.tagName = tag.toUpperCase(); this.nodeType = 1; this.childNodes = []; this.children = this.childNodes; this.attrs = {}; this.style = {}; this.classList = { add: function () {}, remove: function () {}, toggle: function () {} }; this.listeners = {}; }' . "\n"
+	$head = 'function Node(tag) { this.localName = tag; this.tagName = tag.toUpperCase(); this.nodeType = 1; this.childNodes = []; this.children = this.childNodes; this.attrs = {}; this.style = {}; this.classList = { add: function () {}, remove: function () {}, toggle: function () {}, contains: function () { return false; } }; this.listeners = {}; }' . "\n"
 		. 'Node.prototype.setAttribute = function (k, v) { this.attrs[k] = String(v); };' . "\n"
 		. 'Node.prototype.getAttribute = function (k) { return (k in this.attrs) ? this.attrs[k] : null; };' . "\n"
 		. 'Node.prototype.removeAttribute = function (k) { delete this.attrs[k]; };' . "\n"
@@ -158,4 +158,31 @@ function test_image_editor_looks_hunt_text_shadow_under_opacity()
 	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
 	pg_assert_same(array(array('alpha' => 1, 'main' => false)), $r['half'], 'a half-clear text\'s shadow is cast at full alpha on a canvas of its own, then laid on at its opacity');
 	pg_assert_same(array(array('alpha' => 1, 'main' => true)), $r['full'], 'an opaque text casts its shadow straight onto the picture');
+}
+
+// Glass chosen in the Fill part with a box and a star picked: the box
+// takes glass, the star (which glass does not take) the Tint fill, as a
+// new star drawn with the tool's glass fill does; its old gradient goes.
+function test_image_editor_looks_hunt_glass_fill_on_mixed_pick()
+{
+	$r = image_editor_looks_hunt_node(
+		'var box = { id: "b", type: "rect", x: 0, y: 0, w: 50, h: 50, color: "#ff0000", fill: "solid", stroke: 2 };' . "\n"
+		. 'var star = { id: "s", type: "star", x: 60, y: 0, w: 50, h: 50, color: "#00ff00", fill: "gradient", grad: { kind: "linear", angle: 90, stops: [{ at: 0, color: "#000000" }, { at: 1, color: "#ffffff" }] }, stroke: 2 };' . "\n"
+		. 'var e = fake([box, star]), set = null; e.drawDefaults = { color: "#000000", width: "medium", fill: "none", dash: "solid", opacity: 1, grad: M.clone(M.GRAD_DEFAULT), glass: M.clone(M.GLASS_DEFAULT) };' . "\n"
+		. 'e.history = { key: null }; e.render = e.renderPanel = function () {}; e.change = function (fn) { fn(this.doc); };' . "\n"
+		. 'e.fillPart = function (label, shown, s) { set = s; return []; };' . "\n"
+		. 'try { e.drawStyle(new Node("div"), [box, star], "rect"); } catch (err) { if (!set) { throw err; } }' . "\n"
+		. 'if (!set) { throw new Error("no fill setter"); }' . "\n"
+		. 'set("fill", "glass", false);' . "\n"
+		. 'var b = e.doc.layers[0], s = e.doc.layers[1];' . "\n"
+		. 'console.log(JSON.stringify({ box: [b.fill, !!b.glass], star: [s.fill, !!s.glass, !!s.grad] }));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_same(array('glass', true), $r['box'], 'the box takes glass');
+	pg_assert_same(array('soft', false, false), $r['star'], 'the star takes the Tint fill and drops its gradient');
 }
