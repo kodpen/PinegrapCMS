@@ -166,10 +166,12 @@ function get_membership_entrance($properties = array()) {
                 'forgot_password_link' => (FORGOT_PASSWORD_LINK == true),
                 'signin_buttons' => $signin_buttons));
 
+        // Both system layouts print every message, not only the errors:
+        // the notice of a provider sign-in that matched no account is one.
         } elseif ($device_type == 'mobile') {
             // output tableless version for wrapping
             $output .=
-                $form->output_errors() . '
+                $form->get_messages() . '
                 <div class="login" style="vertical-align: top; padding-top: 1em; padding-right: 2em">
                     <div class="heading" style="border: none">' . lang('Login') . '</div>
                     <form class="data" action="' . $action_url . '" method="post" class="software" style="margin: 0em">
@@ -256,7 +258,7 @@ function get_membership_entrance($properties = array()) {
         } else {  
         //output desktop version with tables for better spacing
         $output .=
-            $form->output_errors() . '
+            $form->get_messages() . '
             <table width="100%" cellspacing="0" cellpadding="0" border="0">
                 <tr>
                     <td class="login desktop_left" style="vertical-align: top; padding-right: 1em">
