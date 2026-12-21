@@ -166,13 +166,13 @@ function ws_calendar($viewer, $month, $person_id = 0, $department_id = 0, $agent
             continue;
         }
 
-        if (($person_id > 0) && !in_array($person_id, $people, true)) {
-            continue;
-        }
-
         if (((int) $department_id > 0) && ((int) $row['department_id'] !== (int) $department_id) && empty(array_intersect($people, $department_people))) {
             continue;
         }
+
+        // A picked person narrows the grid and the month's figures; the
+        // people beside them keep their own.
+        $picked = ($person_id === 0) || in_array($person_id, $people, true);
 
         $due = (string) ($row['due_date'] ?? '');
         $start = (string) ($row['start_date'] ?? '');
@@ -194,12 +194,16 @@ function ws_calendar($viewer, $month, $person_id = 0, $department_id = 0, $agent
             $runs_to = max($runs_from, date('Y-m-d', (int) $row['completed_at']));
         }
 
+        if (isset($days[$date]) && (substr($date, 0, 7) === $month)) {
+            $month_tasks[] = array('row' => $row, 'people' => $people, 'date' => $date, 'open' => $open, 'picked' => $picked);
+        }
+
+        if (!$picked) {
+            continue;
+        }
+
         if (isset($days[$date])) {
             $filed[$date] = ($filed[$date] ?? 0) + 1;
-
-            if (substr($date, 0, 7) === $month) {
-                $month_tasks[] = array('row' => $row, 'people' => $people, 'date' => $date, 'open' => $open);
-            }
         }
 
         if (($runs_from > $to) || ($runs_to < $from)) {
@@ -410,20 +414,23 @@ function ws_calendar($viewer, $month, $person_id = 0, $department_id = 0, $agent
 
     foreach ($month_tasks as $item) {
         $row = $item['row'];
-        $totals['tasks']++;
 
-        if ($item['open']) {
-            $totals['open']++;
+        if ($item['picked']) {
+            $totals['tasks']++;
 
-            if (($item['date'] < $today) && ((string) ($row['due_date'] ?? '') !== '')) {
-                $totals['overdue']++;
+            if ($item['open']) {
+                $totals['open']++;
+
+                if (($item['date'] < $today) && ((string) ($row['due_date'] ?? '') !== '')) {
+                    $totals['overdue']++;
+                }
+            } elseif ($row['status'] === 'done') {
+                $totals['done']++;
             }
-        } elseif ($row['status'] === 'done') {
-            $totals['done']++;
-        }
 
-        if (empty($item['people'])) {
-            $totals['unassigned']++;
+            if (empty($item['people'])) {
+                $totals['unassigned']++;
+            }
         }
 
         foreach ($item['people'] as $user_id) {

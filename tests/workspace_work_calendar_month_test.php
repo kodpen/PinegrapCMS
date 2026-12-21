@@ -155,3 +155,30 @@ function test_workspace_work_calendar_arrows_follow_the_month_shown()
 	$turn = workspace_work_calendar_test_run(array('month' => '2030-12', 'tasks' => array(workspace_work_calendar_test_task(1, array(1), '2030-12-12'))));
 	pg_assert_same(array('2030-11', '2031-01'), array($turn['prev'], $turn['next']), 'over the year\'s end');
 }
+
+// Picking a person narrows the grid and the month's figures; the people
+// beside them keep their own figures, so "least work" stays true.
+function test_workspace_work_calendar_people_keep_their_figures_beside_a_picked_person()
+{
+	$tasks = array(
+		workspace_work_calendar_test_task(1, array(1), '2030-05-06'),
+		workspace_work_calendar_test_task(2, array(2), '2030-05-07'),
+		workspace_work_calendar_test_task(3, array(2, 1), '2030-05-08'),
+		workspace_work_calendar_test_task(4, array(2), '2030-05-09'),
+	);
+	$month = workspace_work_calendar_test_run(array('month' => '2030-05', 'person' => 1, 'tasks' => $tasks));
+
+	if ($month === null) {
+		return;
+	}
+
+	$figures = array();
+
+	foreach ($month['people'] as $row) {
+		$figures[$row['person']['id']] = $row['total'];
+	}
+
+	pg_assert_same(array(2 => 3, 1 => 2, 3 => 0), $figures, 'everyone\'s own tasks');
+	pg_assert_same(2, $month['totals']['tasks'], 'the month\'s figures are the picked person\'s');
+	pg_assert_same(array(), $month['weeks'][1]['1']['tasks'], 'the grid shows no task of somebody else');
+}
