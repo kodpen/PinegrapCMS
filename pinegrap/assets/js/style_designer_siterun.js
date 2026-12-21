@@ -114,6 +114,13 @@ StyleDesigner.definePart('siterun', function (K) {
         return Math.max(0, Math.min(100, Math.round((index + at / STEPS.length) * 100 / total)));
     }
 
+    // The pages whose form does not work, named once each in the run's
+    // order and joined for the last line; '' when there is none.
+    function loose(names) {
+        var list = (Array.isArray(names) ? names : []).map(function (n) { return String(n == null ? '' : n).trim(); }).filter(Boolean);
+        return list.filter(function (n, i) { return list.indexOf(n) === i; }).join(', ');
+    }
+
     // ── The run ──
 
     // The approved plan, taken once: a reload does not make the site
@@ -144,7 +151,7 @@ StyleDesigner.definePart('siterun', function (K) {
         var list = pair(plan.pages, host.pages());
         if (!list.length) return false;
         var m = menus(plan.pages);
-        run = { plan: plan, list: list, i: 0, made: 0, step: '', tok: 0, end: null, building: null, shared: {}, site: { name: String((plan.brief && plan.brief.name) || ''), header: m.header, footer: m.footer } };
+        run = { plan: plan, list: list, i: 0, made: 0, loose: [], step: '', tok: 0, end: null, building: null, shared: {}, site: { name: String((plan.brief && plan.brief.name) || ''), header: m.header, footer: m.footer } };
         if (!host.aiOn()) { finish('rose', _sdT('Pinegrap AI is off.'), false); return true; }
         next();
         return true;
@@ -219,6 +226,7 @@ StyleDesigner.definePart('siterun', function (K) {
         var build = function () {
             run.step = 'build';
             draw();
+            var name = host.name(c.page);
             var job = host.part('sketchbuild').then(function (api) { return api.auto(buildHost(), c.frame); });
             // A build cannot be called back: one that lands after Stop is
             // still a page made, and the line says so.
@@ -226,6 +234,7 @@ StyleDesigner.definePart('siterun', function (K) {
                 if (!run || run.building !== job) return;
                 run.building = null;
                 if (r && r.ok) run.made++;
+                if (r && r.ok && r.loose) run.loose.push(name);
                 if (run.end) draw();
             };
             run.building = job;
@@ -284,10 +293,14 @@ StyleDesigner.definePart('siterun', function (K) {
             var doing = { draw: _sdT('Drawing the sketch of {var:1}', name), build: _sdT('Building {var:1} as a draft', name), write: _sdT('Writing the texts of {var:1}', name) }[run.step] || '';
             return { title: _sdT('Making your site: page {var:1} of {var:2}', [Math.min(run.i + 1, total), total]), line: doing };
         }
+        // A page whose form could not be made a Custom Form is named: its
+        // form is drawn but saves and sends nothing.
+        var pages = loose(run.loose);
+        var forms = pages ? ' ' + _sdT('The form on {var:1} saves and sends nothing yet: put a Custom Form widget in its place.', pages) : '';
         if (run.end.tone === 'teal') {
-            return { title: made === 1 ? _sdT('Your site is made: 1 page, as a draft.') : _sdT('Your site is made: {var:1} pages, as drafts.', made), line: _sdT('Save keeps them; Publish puts them on the site.') };
+            return { title: made === 1 ? _sdT('Your site is made: 1 page, as a draft.') : _sdT('Your site is made: {var:1} pages, as drafts.', made), line: _sdT('Save keeps them; Publish puts them on the site.') + forms };
         }
-        var kept = made === 1 ? _sdT('1 page is made; the others wait as sketches.') : _sdT('{var:1} pages are made; the others wait as sketches.', made);
+        var kept = (made === 1 ? _sdT('1 page is made; the others wait as sketches.') : _sdT('{var:1} pages are made; the others wait as sketches.', made)) + forms;
         if (run.end.tone === 'blue') return { title: _sdT('Stopped.'), line: kept };
         return { title: run.end.why, line: kept };
     }
@@ -342,6 +355,6 @@ StyleDesigner.definePart('siterun', function (K) {
         stop: stop,
         place: place,
         running: function () { return !!(run && !run.end); },
-        pure: { words: words, texts: texts, menus: menus, pair: pair, stepOf: stepOf, percent: percent }
+        pure: { words: words, texts: texts, menus: menus, pair: pair, stepOf: stepOf, percent: percent, loose: loose }
     };
 });

@@ -7,8 +7,9 @@
  * "n to check" pill in the page's head. "Build the page" asks those boxes
  * in one list, then builds a draft page of the design from the starter
  * blocks (window.PGSketchBuilder): the header and footer as the design's
- * shared components, catalog, blog and booking as system widgets. The
- * sketch is kept in the draft's root (props._sketch) with what each
+ * shared components, catalog, blog, booking and the form as system
+ * widgets (the form as the contact block when the widget cannot be made,
+ * said on the page's line). The sketch is kept in the draft's root (props._sketch) with what each
  * section was built from, so "Build again" rebuilds only the sections whose
  * box changed and were not edited in Design, asking first when a section
  * would be removed or an edited one had its box changed. A History entry of
@@ -527,11 +528,41 @@ StyleDesigner.definePart('sketchbuild', function (K) {
     }
 
     // The section's node, from the builder's part: placed shared
-    // components and widgets come from the host.
+    // components and widgets come from the host. A widget the host cannot
+    // make falls back to the part's spare block, marked `loose` (a form
+    // drawn but not working).
     function nodeOf(part, made) {
         if (part.node && !(SHARED[part.kind] && !part.kept)) return Promise.resolve(part.node);
-        if (part.widget) return host.widget(part.widget, part.section);
+        if (part.widget) return widgetOr(host.widget(part.widget, part.section), part);
         return host.shared(part.kind, made, part.section);
+    }
+
+    // The widget the host makes, or the part's spare block when it could
+    // not (no right to make one, a failed request).
+    function widgetOr(widget, part) {
+        if (!part.spare) return widget;
+        return widget.catch(function () { part.loose = true; return part.spare; });
+    }
+
+    // The block types whose styles the built page needs: a spare block
+    // counts only when it was placed.
+    function usedBlocks(list) {
+        var out = (list.blocks || []).slice();
+        list.forEach(function (part) {
+            if (!part.spare || part.loose || !part.block) return;
+            var at = out.indexOf(part.block);
+            if (at !== -1) out.splice(at, 1);
+        });
+        return out;
+    }
+
+    // Whether a form of the page was built from its spare block.
+    function loose(list) {
+        return list.some(function (part) { return !!part.loose; });
+    }
+
+    function looseLine() {
+        return esc(_sdT('Its form saves and sends nothing yet: put a Custom Form widget in its place.'));
     }
 
     // What the site knows, for the builder: its name, the year, the site
@@ -619,18 +650,20 @@ StyleDesigner.definePart('sketchbuild', function (K) {
             var key = host.addPage(page, name, made, meta(uid, page, r, r.sections.map(function (s) { return byId[String(s.id)]; })));
             busy = null;
             if (!key) { failed(frameId, name, cb); return; }
-            host.blockStyles(list.blocks);
+            host.blockStyles(usedBlocks(list));
             page.built = { uid: uid, sig: boxSig(page) };
             var count = made.length;
             var html = bold(count === 1 ? _sdT('{var:1} is built: 1 section, as a draft.', '\u0001') : _sdT('{var:1} is built: {var:2} sections, as a draft.', ['\u0001', count]), name);
             if (r.skipped.length) {
                 html += ' ' + esc(r.skipped.length === 1 ? _sdT('1 box was left out: too small, or half outside the page.') : _sdT('{var:1} boxes were left out: too small, or half outside the page.', r.skipped.length));
             }
+            var formLoose = loose(list);
+            if (formLoose) html += ' ' + looseLine();
             host.changed(_sdT('The page is built as a draft.'));
             if (r.skipped.length) say(frameId, 'amber', html, _sdT('Show them'), function () { host.pick(frameId, r.skipped[0]); });
-            else say(frameId, 'teal', html, _sdT('Open the page'), function () { host.open(uid); });
+            else say(frameId, formLoose ? 'amber' : 'teal', html, _sdT('Open the page'), function () { host.open(uid); });
             host.redraw();
-            if (cb) cb({ ok: true, uid: uid });
+            if (cb) cb({ ok: true, uid: uid, loose: formLoose });
         }, function () { failed(frameId, name, cb); });
     }
 
@@ -688,11 +721,12 @@ StyleDesigner.definePart('sketchbuild', function (K) {
             keptFp(m.secs, root.props._sketch.secs, keep);
             busy = null;
             if (!host.setChildren(p, children, m)) { failed(frameId, name); return; }
-            host.blockStyles(list.blocks);
+            host.blockStyles(usedBlocks(list));
             page.built = { uid: m.uid, sig: m.sig };
             var changed = pl.rebuild.length + pl.add.length + pl.remove.length + Object.keys(ticked).filter(function (id) { return ticked[id]; }).length;
             host.changed(_sdT('The page is built again.'));
-            if (changed) say(frameId, 'teal', bold(_sdT('{var:1} is built again: {var:2} sections changed, the others stay as they were.', ['\u0001', changed]), name), _sdT('Open the page'), function () { host.open(m.uid); });
+            if (changed && loose(list)) say(frameId, 'amber', bold(_sdT('{var:1} is built again: {var:2} sections changed, the others stay as they were.', ['\u0001', changed]), name) + ' ' + looseLine(), _sdT('Open the page'), function () { host.open(m.uid); });
+            else if (changed) say(frameId, 'teal', bold(_sdT('{var:1} is built again: {var:2} sections changed, the others stay as they were.', ['\u0001', changed]), name), _sdT('Open the page'), function () { host.open(m.uid); });
             else say(frameId, 'blue', bold(_sdT('{var:1} already matches the sketch: no section had to change.', '\u0001'), name));
             host.redraw();
         }, function () { failed(frameId, name); });
@@ -822,6 +856,6 @@ StyleDesigner.definePart('sketchbuild', function (K) {
         fill: function (h, frameId, node, head, body) { host = pinned || h; fill(frameId, node, head, body); },
         reading: function (h, frameId, boxId) { host = pinned || h; return reading(frameId, boxId); },
         escape: escape,
-        pure: { hash: hash, stepKind: stepKind, boxSig: boxSig, secSig: secSig, nodeFp: nodeFp, plan: plan, arrange: arrange, keptFp: keptFp, keptSig: keptSig }
+        pure: { widgetOr: widgetOr, usedBlocks: usedBlocks, loose: loose, hash: hash, stepKind: stepKind, boxSig: boxSig, secSig: secSig, nodeFp: nodeFp, plan: plan, arrange: arrange, keptFp: keptFp, keptSig: keptSig }
     };
 });

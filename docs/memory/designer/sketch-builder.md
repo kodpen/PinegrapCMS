@@ -5,8 +5,8 @@ description: The sketch builder (pg_sketch_builder.js, PGSketchBuilder): section
 
 ## What does the builder take and give?
 - `PGSketchBuilder.build(sections, opts)`: the `sections` of `PGSketchReader.read()` (`designer/sketch-reader.md`) in, `{header, footer, body}` out. The first `header` section is the header, the last `footer` section the footer; the rest is the body, from the top.
-- A part: `section` (id), `kind`, `block` (palette type or null), `widget` (catalog, blog, booking or null), `unsure` (from the reader), `kept`, `node`. A widget part has `node: null`: the caller places it (`_createSystemWidgetNode()` is async).
-- Pure: it copies every starter with fresh ids, so a cached starter is never changed, and leaves `sections` as they were. Loaded with the reader in the designer part `sketchbuild` (`designer/sketch-build.md`).
+- A part: `section` (id), `kind`, `block` (palette type or null), `widget` (catalog, blog, booking, form or null), `unsure` (from the reader), `kept`, `node`. A widget part has `node: null`: the caller places it.
+- Pure: it copies every starter with fresh ids (a cached starter never changes) and leaves `sections` as they were. Loaded with the reader in the designer part `sketchbuild` (`designer/sketch-build.md`).
 
 ## What does the caller hand it?
 - `opts.make(type)`: the starter tree, null falls back to a text section (`sketch-build-starters.md`). `opts.node(type, props, children)`: `createNode()`; without it plain nodes `sk_<n>`.
@@ -17,15 +17,15 @@ description: The sketch builder (pg_sketch_builder.js, PGSketchBuilder): section
 
 ## Which block is each kind?
 - `blockFor(section)`: header `navbar-light-cta` with a button, else `navbar-centered-logo`; intro `hero-centered`, with a picture `hero-image-bg`, a picture beside text (2 columns) `hero-split`; features `features-grid`, 2 columns `features-alt`; cards `services-icon-cards`, with pictures `services-image-cards`; gallery `image-grid`; form `contact-form`; cta `cta-simple`, 2 columns `cta-inline`; footer `footer-minimal`, 3 columns or more `footer-columns`.
-- Text and picture are built here (section, container, heading and paragraph or a wide picture); catalog, blog, booking are widgets.
+- Text and picture are built here (section, container, heading and paragraph or a wide picture); catalog, blog, booking, form are widgets; a form's block is its `spare` (`sketch-form-band.md`).
 
 ## What does it take from the sketch?
 - The typed heading replaces the block's first h1-h6, HTML-escaped; a badge before it keeps its word (`sketch-build-starters.md`).
 - Features, cards and gallery: the first row of two or more columns gets the sketch's column count, at most 6: extra columns go, missing ones copy the last, a copy's heading ending in its number ("Fresh 4", a trailing number replaced); lg is 12/n where it divides (2, 3, 4, 6), md 6 above two.
-- Every built root carries `_sketchId` (the section's id), for "Build again" to match.
+- Every built root carries `_sketchId` (the section's id) for "Build again".
 
 ## Which variables does it wear?
-- A body section with `py-5` (`sketch-build-starters.md`) gets `padding-top` and `padding-bottom: var(--pg-var-space-section, 3rem)` after its own inline style (and `_styles` rows when `_stylesInit`) (the stylesheet's token name, #11699). 3rem is the starters' `py-5`, so a design without variables draws as before. Header and footer get none.
+- A body section with `py-5` (`sketch-build-starters.md`) gets `padding-top` and `padding-bottom: var(--pg-var-space-section, 3rem)` after its own inline style (and `_styles` rows when `_stylesInit`) (#11699). 3rem is the starters' `py-5`, so a design without variables draws as before. Header and footer get none.
 - Colours, fonts and corners come through the starters' Bootstrap classes, which the variables' theme tokens drive (`designer/design-variables-model.md`); the section rhythm is the one variable no theme token carries.
 
 ## Where is it tested?

@@ -1905,6 +1905,7 @@
     "Its folder is not private: no lesson is closed.": "Klasörü özel değil: hiçbir ders kapatılmıyor.",
     "Its folder was deleted: no lesson is closed.": "Klasörü silinmiş: hiçbir ders kapatılmıyor.",
     "Its form makes no new applications. Volunteers keep their shifts.": "Formu yeni başvuru oluşturmaz. Gönüllüler vardiyalarını korur.",
+    "Its form saves and sends nothing yet: put a Custom Form widget in its place.": "Formu henüz hiçbir şeyi kaydetmiyor ve göndermiyor: yerine bir Özel Form widget'ı koyun.",
     "Its header is an image, a video, a document or a location.": "Başlığı bir görsel, video, belge ya da konum.",
     "Its home page becomes the site's home page. The earlier pages of the same name go to the Recycle Bin, where you can restore them.": "Ana sayfası sitenin ana sayfası olur. Aynı adlı önceki sayfalar Geri Dönüşüm Kutusuna gider; oradan geri yükleyebilirsiniz.",
     "Its home page becomes the site's home page. The earlier pages stay on the site.": "Ana sayfası sitenin ana sayfası olur. Önceki sayfalar sitede kalır.",
