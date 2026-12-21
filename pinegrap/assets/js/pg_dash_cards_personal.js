@@ -1334,7 +1334,9 @@
                     // Text written while the save ran stays in the box.
                     var rest = (box.value.indexOf(sent) === 0) ? box.value.slice(sent.length).replace(/^\s+/, "") : box.value;
                     box.value = rest;
-                    grow(rest !== "");
+                    // Saved with Ctrl+Enter the box keeps the focus, and
+                    // the next note is written in it with its tools.
+                    grow((rest !== "") || (document.activeElement === box));
                     add(made);
                     say(L.saved, made.id);
                     return;
@@ -1352,6 +1354,10 @@
             grow(true);
         });
         box.addEventListener("input", function () {
+            // Writing opens a box left one line high with the focus in it.
+            if (!form.classList.contains("is-open")) {
+                grow(true);
+            }
             if (note.textContent !== "") {
                 say("");
             }

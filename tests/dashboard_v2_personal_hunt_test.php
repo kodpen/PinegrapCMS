@@ -249,3 +249,22 @@ function test_dashboard_v2_notes_keeps_text_written_while_saving()
 
 	pg_assert_same(array('First', 'Second', true), $res, 'the second note stays in the open box');
 }
+
+// Saved with Ctrl+Enter, the box shrank to one line while it kept the
+// focus, and Save, Cancel and the hint stayed hidden while the next note
+// was written in it.
+function test_dashboard_v2_notes_box_stays_open_with_focus()
+{
+	$res = dashboard_v2_personal_hunt_test_node(dashboard_v2_personal_hunt_test_notes()
+		. ' box.focus(); box.value = "First"; box.fire("input");'
+		. ' box.fire("keydown", {ctrlKey: true, key: "Enter"}); ajax.answer(0, made);'
+		. ' var after = [box.value, form.classList.contains("is-open"), box.rows];'
+		. ' form.classList.toggle("is-open", false); box.value = "Next"; box.fire("input");'
+		. ' out = [after, form.classList.contains("is-open")];');
+
+	if ($res === null) {
+		return;
+	}
+
+	pg_assert_same(array(array('', true, 4), true), $res, 'open after the save, and writing opens it');
+}
