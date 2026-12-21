@@ -27,4 +27,6 @@ description: A drawer's and the Settings window's backdrop only dim the page wit
 - Owner (2026-12-18, agent channel message 3654): after #16350 he sees no lag on dev.pinegrap.com; kodpen.com is tried after its next beta, and he writes only if it lags there.
 - Owner (2026-12-21, issue #17207): the bell's drawer and the Settings window still blurred the page and lagged on open. Measured on a sandbox: the bell's `::backdrop` was already `none` in every frame of its open, both themes, acrylic on or off, with the bundle `development` builds; a site still blurring there runs an older build or a cached sheet. The Settings window blurred 2 px, and 20 / 100 px on its side column in the acrylic look: all removed (#17207).
 
+- Measured in the owner's browser (2026-12-21, `panel-frame-cost.md`): the lag under an open Settings window was the dashboard behind it (Glass cards, the dial's twinkle, no graphics acceleration), not this backdrop.
+
 Related: docs/memory/ui/panel-drawer-default.md, docs/memory/ui/look-sheet-dialogs.md, docs/memory/ui/look-settings-screens.md
