@@ -4,7 +4,7 @@ description: Sub-tasks (BD8): "Make a task" on an item of a task's own checklist
 ---
 
 ## What does it do?
-- In the task drawer, an item of the task's own checklist shows a pill "Make a task" (hover and focus, always on touch). It calls panel action `ws_task_item_task` (`task_id`, `item`), `ws_subtask_create()` in `includes/workspace/subtasks.php`.
+- In the task drawer, an item of the task's own checklist offers "Make a task": a pill under a pointer, a "⋯" menu on touch (`workspace-task-page-under-chips.md`). It calls panel action `ws_task_item_task` (`task_id`, `item`), `ws_subtask_create()` in `includes/workspace/subtasks.php`.
 - The item's words are read as `/task` reads them (`ws_checklist_item_task_fields()`). The new task stands in the parent's channel, `parent_task_id` = the parent, `description` = the item as written. No card is posted.
 - One level only: an item of a sub-task makes none (refused). Who may change the parent may make one.
 
