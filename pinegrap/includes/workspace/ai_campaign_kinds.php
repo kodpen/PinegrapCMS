@@ -154,7 +154,9 @@ function ws_ai_campaign_refusal($action, $record, $values)
     foreach (array('from_email', 'reply_to') as $key) {
         $address = trim((string) ($values[$key] ?? ''));
 
-        if (($address !== '') && !filter_var($address, FILTER_VALIDATE_EMAIL)) {
+        // The campaign screen's and the Site API's test, not PHP's filter,
+        // which takes an address at an IP or with a one-letter ending.
+        if (($address !== '') && !validate_email_address($address)) {
             return lang('That is not an e-mail address.');
         }
     }

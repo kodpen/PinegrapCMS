@@ -130,3 +130,14 @@ function test_ws_ai_campaign_kinds_are_wired()
 	pg_assert_contains('pg_contact_group_delete(', pg_test_function_source('ws_change_write_contact_group'), 'the group goes as on the API');
 	pg_assert_contains("status <> 'complete'", pg_test_function_source('ws_change_write_campaign'), 'never a campaign sent meanwhile');
 }
+
+// The sender and reply-to addresses pass the campaign screen's own test
+// (validate_email_address()): an address it refuses is refused here too.
+function test_ws_ai_campaign_addresses_as_the_screen_checks_them()
+{
+	$plain = array('status' => 'paused', 'format' => 'plain_text');
+
+	pg_assert_same('', ws_ai_campaign_refusal('update', $plain, array('from_email' => 'news@example.com')), 'an address');
+	pg_assert_true(ws_ai_campaign_refusal('update', $plain, array('from_email' => 'news@example.c')) !== '', 'a one-letter ending');
+	pg_assert_true(ws_ai_campaign_refusal('update', $plain, array('reply_to' => 'news@[127.0.0.1]')) !== '', 'an address at an IP');
+}
