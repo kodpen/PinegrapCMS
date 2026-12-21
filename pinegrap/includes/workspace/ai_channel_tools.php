@@ -252,6 +252,19 @@ function ws_ai_channel_refusal_text($code)
 }
 
 /**
+ * A topic as an assistant sets it: the one line under the channel's name,
+ * so line breaks and runs of spaces become one space, at most 255
+ * characters as the channel keeps it. Pure.
+ *
+ * @param string $text
+ * @return string
+ */
+function ws_ai_channel_topic_text($text)
+{
+    return mb_substr(trim((string) preg_replace('/\s+/u', ' ', (string) $text)), 0, 255, 'UTF-8');
+}
+
+/**
  * The words of the message a request was asked with, '' for none.
  *
  * @param array $row ws_ai_requests row
@@ -378,7 +391,7 @@ function ws_ai_channel_act($row, $asker, $action, $args, $who, $check = false)
             break;
 
         default:
-            $done = ws_channel_update($asker, $channel, array('topic' => $text));
+            $done = ws_channel_update($asker, $channel, array('topic' => ws_ai_channel_topic_text($text)));
     }
 
     if (empty($done['ok'])) {

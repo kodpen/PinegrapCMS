@@ -243,3 +243,15 @@ function test_ws_ai_channel_unpin_of_a_group_file()
 	$tools = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/ai_channel_tools.php');
 	pg_assert_true(strpos($tools, "in_array(\$action, array('pin', 'unpin'), true) && function_exists('ws_file_group_is_member')") !== false);
 }
+
+// The topic is the one line under the channel's name: an assistant's line
+// breaks and runs of spaces become one space, cut at 255 characters.
+function test_ws_ai_channel_topic_one_line()
+{
+	pg_assert_same('Launch plan: Monday 9:00', ws_ai_channel_topic_text("  Launch plan:\n\n  Monday\t9:00 "));
+	pg_assert_same(255, mb_strlen(ws_ai_channel_topic_text(str_repeat('ş', 300)), 'UTF-8'));
+	pg_assert_same('', ws_ai_channel_topic_text(" \n "), 'empty clears it');
+
+	$tools = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/ai_channel_tools.php');
+	pg_assert_true(strpos($tools, "array('topic' => ws_ai_channel_topic_text(\$text))") !== false, 'the topic is set as one line');
+}
