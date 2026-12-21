@@ -286,3 +286,69 @@ function test_integrity_beta_tags_newest_first()
 	pg_assert_same(array('v2026.11.0-beta.202612031200', 'v2026.11.0-beta.202612021000', 'v2026.11.0-beta.202612010900'),
 		pg_integrity_beta_tags('2026.11.0', _integrity_beta_github($tags, $asked)), 'three, newest first, this version only');
 }
+
+// A site with no build file stays on its build while newer betas are
+// tagged: past the newest three, older builds are asked until one matches.
+function test_integrity_beta_reference_an_older_build_than_the_newest_three()
+{
+	$stamps = array('202612031440', '202612092158', '202612101241', '202612130434', '202612162216', '202612162344', '202612181245');
+	$tags = array();
+
+	foreach ($stamps as $index => $stamp) {
+		$tags['v2026.11.0-beta.' . $stamp] = array('index.php' => 'build' . $index, 'includes/a.php' => 'a' . $index);
+	}
+
+	$folder = _integrity_beta_folder($tags['v2026.11.0-beta.202612130434']);
+	$asked = array();
+
+	$reference = pg_integrity_github_reference('2026.11.0', array(), '', $folder, _integrity_beta_github($tags, $asked));
+
+	pg_assert_same('v2026.11.0-beta.202612130434', $reference['tag'], 'the fourth newest, the build on disk');
+	pg_assert_same(0, pg_integrity_tree_mismatches($reference['files'], $folder, array()), 'every file matches');
+	pg_assert_false((bool) preg_grep('#202612101241#', $asked), 'no older build asked once one matched');
+
+	_integrity_beta_remove($folder);
+}
+
+// The newest three are asked every time (their files protect a retired
+// build's files from Quarantine); an older one only when none matched.
+function test_integrity_beta_reference_older_builds_not_asked_after_a_match()
+{
+	$tags = array();
+
+	foreach (array('202612101241', '202612130434', '202612162216', '202612162344', '202612181245') as $index => $stamp) {
+		$tags['v2026.11.0-beta.' . $stamp] = array('index.php' => 'build' . $index);
+	}
+
+	$folder = _integrity_beta_folder($tags['v2026.11.0-beta.202612181245']);
+	$asked = array();
+
+	$reference = pg_integrity_github_reference('2026.11.0', array(), '', $folder, _integrity_beta_github($tags, $asked));
+
+	pg_assert_same('v2026.11.0-beta.202612181245', $reference['tag'], 'the newest');
+	pg_assert_true((bool) preg_grep('#trees/v2026\.11\.0-beta\.202612162216#', $asked), 'the third newest still asked');
+	pg_assert_false((bool) preg_grep('#trees/v2026\.11\.0-beta\.202612130434#', $asked), 'the fourth newest not');
+
+	_integrity_beta_remove($folder);
+}
+
+// Tampered files match no build: every beta up to the limit is asked, and
+// the files are still reported.
+function test_integrity_beta_reference_tampered_files_ask_up_to_the_limit()
+{
+	$tags = array();
+
+	for ($index = 0; $index < PG_INTEGRITY_BETA_TAGS_MAX + 3; $index++) {
+		$tags['v2026.11.0-beta.2026120' . sprintf('%05d', 10000 + $index)] = array('index.php' => 'build' . $index);
+	}
+
+	$folder = _integrity_beta_folder(array('index.php' => 'changed'));
+	$asked = array();
+
+	$reference = pg_integrity_github_reference('2026.11.0', array(), '', $folder, _integrity_beta_github($tags, $asked));
+
+	pg_assert_same(1, pg_integrity_tree_mismatches($reference['files'], $folder, array()), 'still reported');
+	pg_assert_same(PG_INTEGRITY_BETA_TAGS_MAX, count(preg_grep('#/git/trees/v2026\.11\.0-beta\.#', $asked)), 'at most the limit');
+
+	_integrity_beta_remove($folder);
+}
