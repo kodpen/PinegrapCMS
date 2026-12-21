@@ -99511,9 +99511,16 @@ const StyleDesigner = (function () {
     // Pinegrap AI. The kit holds every feature page, so the first save
     // writes none of them again (#sd-feature-starters goes). Answers
     // { ok, count } or { ok: false, message }.
+    var _sdSiteKitParts = null;
     function _sdSiteRunKit(plan, shared) {
         if (!plan || !plan.kit || !Array.isArray(plan.kit.parts) || !plan.kit.parts.length) return Promise.resolve({ ok: true, count: 0 });
-        var pages = (Array.isArray(plan.pages) ? plan.pages : []).map(function (p) { return { name: String((p && p.name) || ''), address: String((p && p.address) || '') }; });
+        // Each plan page with the draft tab the run built for it (named by
+        // its address): a kit setting naming a page it stands for names it.
+        var pages = (Array.isArray(plan.pages) ? plan.pages : []).map(function (p) {
+            var address = String((p && p.address) || '');
+            var tab = address ? _pages.filter(function (t) { return !(t.page_id > 0) && t.page_name === address; })[0] : null;
+            return { name: String((p && p.name) || ''), address: address, tab: tab ? String(tab.key) : '' };
+        });
         return _pgApiPost('site_kit', { kit: plan.kit, pages: pages }).then(function (res) {
             if (!res || res.status !== 'success' || !Array.isArray(res.pages)) {
                 return { ok: false, message: (res && res.message) || _sdT('The pages the site needs could not be added.') };
@@ -99531,12 +99538,98 @@ const StyleDesigner = (function () {
                 if (foot) tree.children.push(foot);
                 return tree;
             } });
+            _sdSiteRunKitPlace(res, shared);
+            if (Array.isArray(res.kit_parts) && res.kit_parts.length) _sdSiteKitParts = res.kit_parts.slice();
             var field = document.getElementById('sd-feature-starters');
             if (field && res.pages.length && field.parentNode) field.parentNode.removeChild(field);
             return { ok: true, count: res.pages.length };
         }, function () {
             return { ok: false, message: _sdT('Network error.') };
         });
+    }
+
+    // What the kit adds beyond its tabs: the sign-in region and the cart
+    // link in the run's header, and the kit's contact form (with the
+    // contact page's form settings) on the plan page standing for it, in
+    // place of its Form band. The tree work is the part 'siterun''s.
+    /* @pg-site-output */
+    function _sdSiteRunKitPlace(res, shared) {
+        var api = _sdPartApis.siterun && _sdPartApis.siterun.pure;
+        if (!api || typeof api.headerPlace !== 'function') return;
+        var wrap = function (kids) {
+            return { _id: gid(), type: 'semantic', props: { tag: 'div', cssClass: 'd-flex align-items-center gap-2 ms-lg-3', customName: _sdT('Account') }, children: kids };
+        };
+        var head = shared && shared.header ? (parseInt(shared.header.id, 10) || 0) : 0;
+        var hc = head ? _sharedCache[head] : null;
+        var refs = (Array.isArray(res.header_widgets) ? res.header_widgets : []).map(function (w) { return _sdSketchRef(parseInt(w.id, 10) || 0, w.name || ''); })
+            .filter(function (r) { return r.props.sharedId > 0; });
+        if (hc && hc.tree && refs.length && api.headerPlace(hc.tree, refs, wrap)) {
+            _backfillIds(hc.tree);
+            _sharedDirty[head] = true;
+        }
+        var foot = shared && shared.footer ? (parseInt(shared.footer.id, 10) || 0) : 0;
+        var isForm = function (n) {
+            var sid = (n && n.type === 'shared_ref' && n.props) ? (parseInt(n.props.sharedId, 10) || 0) : 0;
+            var c = sid ? _sharedCache[sid] : null;
+            var cfg = null;
+            try { cfg = c && c.system_region_config ? JSON.parse(c.system_region_config) : null; } catch (e) { cfg = null; }
+            return !!cfg && _swKindOf(cfg) === 'custom_form';
+        };
+        (Array.isArray(res.stood) ? res.stood : []).forEach(function (st) {
+            var page = st && st.tab ? _pgPageByKey(String(st.tab)) : null;
+            var sid = st && st.widget ? (parseInt(st.widget.id, 10) || 0) : 0;
+            var pt = page ? _pgTreeOf(page) : null;
+            if (!pt || !(sid > 0)) return;
+            if (!api.formPlace(pt, _sdSketchRef(sid, st.widget.name || ''), isForm, function (kids) {
+                return { _id: gid(), type: 'semantic', props: { tag: 'section', cssClass: 'py-5', customName: _sdT('Form') },
+                         children: [{ _id: gid(), type: 'container', props: { fluid: false, cssClass: '' }, children: kids }] };
+            }, foot)) return;
+            _backfillIds(pt);
+            if (st.formSettings && typeof st.formSettings === 'object') page.formSettings = st.formSettings;
+        });
+        render();
+    }
+
+    // What an applied Assistant proposal adds to the site (places of kind
+    // 'site', pg_design_ai_site_op()): each opened by the server the way a
+    // template opens (designer/ai_site_add) and added as draft tabs after
+    // the design's, one after another so a folder is made once and a part
+    // another one needs is not added twice. A page is
+    // framed in the shared components the open page starts and ends with
+    // (its header and footer); an e-mail page keeps its mail frame.
+    // Answers how many could not be added.
+    function _sdAiSiteAll(items) {
+        if (!items.length) return Promise.resolve(0);
+        var active = _pgActivePage();
+        var top = (active && tree && Array.isArray(tree.children)) ? tree.children : [];
+        var isRef = function (n) { return !!(n && n.type === 'shared_ref' && n.props && n.props.sharedId); };
+        var head = [];
+        var foot = [];
+        for (var i = 0; i < top.length && isRef(top[i]); i++) head.push(top[i]);
+        for (var j = top.length - 1; j >= head.length && isRef(top[j]); j--) foot.unshift(top[j]);
+        var ref = function (n) { return _sdSketchRef(n.props.sharedId, n.props.sharedName || ''); };
+        return items.reduce(function (chain, it) {
+            return chain.then(function (missed) {
+                // The kit pages the design has open already: not added
+                // twice, and named by their tabs (pg_design_ai_site_link_held()).
+                var held = _pages.filter(function (p) { return !!p.tplKey; }).map(function (p) {
+                    return { key: p.tplKey, tab: p.key, name: p.page_name || '' };
+                });
+                return _pgApiPost('ai_site_add', { add: Object.assign({}, it.add, { held: held }) }).then(function (res) {
+                    if (!res || res.status !== 'success' || !Array.isArray(res.pages)) {
+                        if (res && res.message) sdToast(esc(res.message), 'warning', 8000);
+                        return missed + 1;
+                    }
+                    var mail = Array.isArray(res.email_pages) ? res.email_pages : [];
+                    _pgTemplateApply(res, { kit: true, frame: function (pt, sp) {
+                        if (mail.indexOf(sp.key) !== -1 || !pt || !Array.isArray(pt.children)) return pt;
+                        pt.children = head.map(ref).concat(pt.children, foot.map(ref));
+                        return pt;
+                    } });
+                    return missed;
+                }, function () { return missed + 1; });
+            });
+        }, Promise.resolve(0));
     }
 
     // add_system_style.php?start=figma&import=<id>: the pages a Figma import
@@ -101218,6 +101311,10 @@ const StyleDesigner = (function () {
             compare: function (key) {
                 _sdCompareLive(_pgPageByKey(key));
             },
+            // The parts of a "Describe it" run's site kit: Publish switches
+            // on what its pages need (designer/template_setup), once.
+            kit: function () { return _sdSiteKitParts ? _sdSiteKitParts.slice() : null; },
+            kitDone: function () { _sdSiteKitParts = null; },
             // A design opened from a template, published as the site's
             // design: the never-saved tabs and the template's rows the
             // server is told of, and its answer applied before the save.
@@ -109428,7 +109525,10 @@ const StyleDesigner = (function () {
                 var bound = _swBindAll(list || []);
                 var isVars = function (it) { return it && it.kind === 'variables'; };
                 var moved = _sdVarsMoveAll(bound.rest.filter(isVars), skip, step);
-                var jobs = bound.rest.filter(function (it) { return !isVars(it); }).map(function (it) {
+                // Pages, forms and folders added to the site open as tabs.
+                var isSite = function (it) { return it && it.kind === 'site'; };
+                var added = _sdAiSiteAll(bound.rest.filter(isSite));
+                var jobs = bound.rest.filter(function (it) { return !isVars(it) && !isSite(it); }).map(function (it) {
                     var made = (it.kind === 'library')
                         ? _sdPartCall('mylibrary', 'place', [it.id]).catch(function () { return null; })
                         : Promise.resolve(it.kind === 'block' ? createFromPalette('component', { componentType: String(it.id) }) : null);
@@ -109450,9 +109550,9 @@ const StyleDesigner = (function () {
                         else parent.children.splice(at, 0, put);
                         _sdPlaceDialogOpener(d.node);
                     });
-                    return Promise.all([bound.done, moved]).then(function (not) {
+                    return Promise.all([bound.done, moved, added]).then(function (not) {
                         render();
-                        return missed + not[0] + not[1];
+                        return missed + not[0] + not[1] + not[2];
                     });
                 });
             },

@@ -10148,6 +10148,11 @@ function pg_design_template_prepare_from($tpl, $user)
         $vars['pages'][(string)$key] = (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . encode_url_path($name);
         $vars['page_names'][(string)$key] = $name;
     }
+    // A setting naming such a page names the editor's tab of the page
+    // standing for it, which the save resolves like the template's own.
+    foreach ((isset($tpl['tab_links']) && is_array($tpl['tab_links'])) ? $tpl['tab_links'] : array() as $key => $tab) {
+        if (!isset($names[$key]) && is_string($tab) && preg_match('/^[A-Za-z0-9_-]{1,64}$/', $tab)) $vars['tabs'][(string)$key] = $tab;
+    }
 
     // System widgets, named after the page that places them (a widget of no
     // one page, like the header's login region, after the template).

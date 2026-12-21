@@ -59,6 +59,9 @@
  * features the template needs that are off) and lists it above the pages;
  * Publish runs it just before the save, and the result lists what
  * was set up. The words come with the server's answer.
+ * A design holding the site kit of a "Describe it" run (bridge.kit(), its
+ * parts) is set up the same way, with `kit` for the template: the switches
+ * its pages need; bridge.kitDone() once that has run.
  * On a site that has a home page or a page of a name the template brings,
  * the server's answer also asks (`replace`): "Make this the site's design"
  * or "Install beside it", and Publish waits for the choice. The first is
@@ -770,7 +773,16 @@ var PgDesignerPublish = (function () {
     }
 
     // The template a never-saved design was opened from, '' otherwise.
+    // The parts of the site kit a "Describe it" run added to the design
+    // (bridge.kit()), until Publish has set them up once: null for none.
+    function setupKit() {
+        var k = (bridge && typeof bridge.kit === 'function') ? bridge.kit() : null;
+        return (Array.isArray(k) && k.length) ? k : null;
+    }
+
     function setupTemplate() {
+        var kit = setupKit();
+        if (kit) return 'kit:' + kit.join(',');
         var d = (typeof sdDesign !== 'undefined' && sdDesign) ? sdDesign : null;
         if (d && parseInt(d.styleId, 10) > 0) return '';
         var inp = document.querySelector('#style_designer_form [name="style_template"]');
@@ -789,10 +801,15 @@ var PgDesignerPublish = (function () {
         var url = (d && d.apiUrl) ? d.apiUrl
             : ((window.OUTPUT_PATH || '/') + (typeof software_directory !== 'undefined' ? software_directory : 'pinegrap') + '/api.php');
         var body = { action: 'designer', sub_action: 'template_setup', template: setup.tpl, run: run ? 1 : 0, token: tok };
+        // A run's kit: the switches its pages need; no page is replaced.
+        if (setup.tpl.indexOf('kit:') === 0) {
+            body.template = '';
+            body.kit = setup.tpl.slice(4).split(',');
+        }
         // The open tabs go with the preview too: a page of the same name
         // whose template tab was closed is not asked about.
-        if (bridge && bridge.template) body.tabs = bridge.template.tabs();
-        if (run && setup.choice === 'replace' && bridge && bridge.template) {
+        if (!body.kit && bridge && bridge.template) body.tabs = bridge.template.tabs();
+        if (!body.kit && run && setup.choice === 'replace' && bridge && bridge.template) {
             body.replace = 1;
             body.rows = bridge.template.rows();
         }
@@ -967,6 +984,7 @@ var PgDesignerPublish = (function () {
         drawSetup();
         setupPost(true).then(function (ans) {
             setup.done = ans;
+            if (setup.tpl.indexOf('kit:') === 0 && typeof bridge.kitDone === 'function') bridge.kitDone();
             // "Make this the site's design": the tabs take the names and the
             // home page the server answered before they are saved.
             var rp = ans && ans.replace;

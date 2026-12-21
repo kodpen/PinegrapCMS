@@ -1,6 +1,6 @@
 ---
 name: integrity-beta-build-update
-description: Integrity check and Security Scan across a beta-to-beta update (PF10): reference, refresh, when the result turned to missing_or_tampered_files, the update_replacing mark
+description: Integrity check and Security Scan across a beta-to-beta update (PR #17242): reference, refresh, when the result turned to missing_or_tampered_files, the update_replacing mark
 module: system_status, update
 ---
 

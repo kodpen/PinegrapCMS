@@ -21,13 +21,13 @@ module: image_editor
 
 ## What does a line from it carry?
 - Place `canvas[:<file id>]` (`pg_assistant_panel_place()` takes `canvas`; `ws_talk_place_for()` keeps the file only when the asker may open it). Its place line reads "Artifact Canvas · <file>" (`ws_talk_place_words()`).
-- `canvas`: a JSON outline from `M.assistOutline()` (model section `ASSIST`): name, size, scenes and the open one, scope, chosen, layers bottom first (id, kind, name, box rounded, text cut to 200, fill), at most 200 with `left_out`. Never a picture's bytes. The editor keeps `assistAsked` (scope, layers chosen) for the answer's steps.
+- `canvas`: a JSON outline from `M.assistOutline()` (model section `ASSIST`): name, size, scenes and the open one, scope, chosen, layers bottom first (id, kind, name, box rounded, text cut to 200, fill), at most 200 with `left_out`. The editor keeps `assistAsked` (scope, layers chosen) for the answer's steps. Its `picture`: `image-editor-assistant-picture.md`.
 - `M.assistAllowed(asked, op)`: with Selection an operation on a layer outside it is refused (reason `outside`); a new layer is allowed.
 
 ## How does the server take it, and what comes back?
 - Checked, kept on the request and told as a `canvas` block: `workspace/assistant-talk-canvas.md`. The answer's steps run on the canvas: `image-editor-assistant-steps.md`.
 
 ## Tests?
-- `tests/assistant_canvas_test.php`: the outline's limits, an oversized or misshapen one refused, the block, the place, and under Node the outline built in the browser and an operation outside the selection.
+- `tests/assistant_canvas_test.php`: the outline's limits and refusals, the block, the place; under Node the browser's outline and an operation outside the selection.
 
 Related: image-editor-parts.md, assistant-panel-talk.md, workspace/assistant-screen-block.md, workspace/assistant-talk-overview.md

@@ -1,6 +1,6 @@
 ---
 name: task-bin-screens
-description: The screens of the Workspace task bin (TD2): Delete in the task menu, the confirm, the Undo toast, the Deleted tasks view of the Tasks screen and a channel's list, Restore and Delete for good
+description: The screens of the Workspace task bin (PR #17274): Delete in the task menu, the confirm, the Undo toast, the Deleted tasks view of the Tasks screen and a channel's list, Restore and Delete for good
 module: ws_task_bin
 ---
 
@@ -24,6 +24,6 @@ module: ws_task_bin
 - Who deleted is not stored: `ws_task_bin_list()` reads the first `<@user:N>` of the task's system line written at or after `deleted_at` (`ws_task_bin_deleter_from_line()`); a personal task's deleter is its maker.
 
 ## A menu sheet's danger row?
-- Under 576 px a menu is a bottom sheet (`menuSheet()`); its danger rows (Delete, Leave the channel) were drawn plain, as `.ws-ctx-danger` was coloured only inside `.ws-ctx`. `.ws-tools-sheet-item.ws-ctx-danger` now takes `--pg-danger-fg-emphasis` (TD2).
+- Under 576 px a menu is a bottom sheet (`menuSheet()`); its danger rows (Delete, Leave the channel) were drawn plain, as `.ws-ctx-danger` was coloured only inside `.ws-ctx`. `.ws-tools-sheet-item.ws-ctx-danger` now takes `--pg-danger-fg-emphasis` (#17274).
 
-Related: docs/memory/workspace/task-bin.md, docs/memory/plans/task-delete.md
+Related: docs/memory/workspace/task-bin.md, docs/memory/workflow/decisions-made-workspace-88.md

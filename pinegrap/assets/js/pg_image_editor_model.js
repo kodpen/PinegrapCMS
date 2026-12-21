@@ -18843,8 +18843,61 @@
         return res(true, '', op.op, v);
     }
 
+    // The picture of the canvas a line carries beside its outline: the
+    // saved box's long side at most this many pixels, a JPEG of at most
+    // this many bytes (the server checks both,
+    // includes/workspace/assistant_talk_canvas.php), tried at these
+    // qualities in turn.
+    var ASSIST_PICTURE_EDGE = 1024;
+    var ASSIST_PICTURE_BYTES = 409600;
+    var ASSIST_PICTURE_QUALITY = [0.85, 0.75, 0.65, 0.5, 0.35];
+
+    // The size the picture is drawn at for the saved box (M.saveBox()),
+    // and how many of the canvas's units one of its pixels stands for.
+    function assistPictureSize(box) {
+        var bw = Math.max(1, box.w || 0), bh = Math.max(1, box.h || 0), k = Math.min(1, ASSIST_PICTURE_EDGE / Math.max(bw, bh));
+        var w = Math.max(1, Math.min(ASSIST_PICTURE_EDGE, Math.round(bw * k))), h = Math.max(1, Math.min(ASSIST_PICTURE_EDGE, Math.round(bh * k)));
+
+        return { w: w, h: h, scale: Math.round((bw / w) * 10000) / 10000 };
+    }
+
+    // The bytes a base64 data: URL carries.
+    function assistPictureBytes(url) {
+        var at = (typeof url === 'string') ? url.indexOf(',') : -1, n, pad;
+
+        if (at < 0) {
+            return 0;
+        }
+
+        n = url.length - at - 1;
+        pad = (url.slice(-2) === '==') ? 2 : ((url.slice(-1) === '=') ? 1 : 0);
+
+        return Math.floor(n * 3 / 4) - pad;
+    }
+
+    // The first JPEG that fits: encode(quality) answers a data: URL; ''
+    // when none fits or the browser made no JPEG.
+    function assistPictureFit(encode) {
+        var i, url;
+
+        for (i = 0; i < ASSIST_PICTURE_QUALITY.length; i++) {
+            url = encode(ASSIST_PICTURE_QUALITY[i]);
+
+            if ((typeof url !== 'string') || (url.indexOf('data:image/jpeg;base64,') !== 0)) {
+                return '';
+            }
+
+            if (assistPictureBytes(url) <= ASSIST_PICTURE_BYTES) {
+                return url;
+            }
+        }
+
+        return '';
+    }
+
     var ASSIST = { ASSIST_LAYERS: ASSIST_LAYERS, ASSIST_TEXT: ASSIST_TEXT, ASSIST_OPS: ASSIST_OPS, assistScope: assistScope, assistOutline: assistOutline,
-        assistAllowed: assistAllowed, assistFind: assistFind, assistApply: assistApply };
+        assistAllowed: assistAllowed, assistFind: assistFind, assistApply: assistApply, ASSIST_PICTURE_EDGE: ASSIST_PICTURE_EDGE,
+        ASSIST_PICTURE_BYTES: ASSIST_PICTURE_BYTES, assistPictureSize: assistPictureSize, assistPictureBytes: assistPictureBytes, assistPictureFit: assistPictureFit };
 
     // ---- the side panel's parts (pg_image_editor.js) ----
 

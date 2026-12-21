@@ -29,4 +29,4 @@ description: Pinegrap AI sees the pictures attached in a channel (#17190): which
 - A model assistant (model_agents.php) running the same loop is sent no pictures: its own API may drop the parts.
 
 ## What builds on it?
-- The canvas picture (plan `canvas-assistant-sees-picture.md`, SP1) goes through `ws_ai_image_content()`, not a second builder.
+- The Artifact Canvas's picture goes first on the first turn (`ws_ai_images_canvas()`), counts against the 4, and is read again each turn through `ws_ai_image_content()`, not a second builder: `ui/image-editor-assistant-picture.md`.

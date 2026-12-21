@@ -1,6 +1,6 @@
 ---
 name: settings-pane-cost
-description: What a settings_pane.php request costs (PF9b): the Maintenance scan Tools row after the pane on a stale status cache, api.php maintenance_tools_row, the figures left
+description: What a settings_pane.php request costs (PR #17298): the Maintenance scan Tools row after the pane on a stale status cache, api.php maintenance_tools_row, the figures left
 module: maintenance_tools
 ---
 

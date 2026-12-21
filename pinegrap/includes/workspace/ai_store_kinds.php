@@ -132,7 +132,8 @@ function ws_ai_store_kinds()
  */
 function ws_ai_store_scope_refusal($type, $scopes)
 {
-    $kinds = ws_ai_store_scopes();
+    // The content's kinds are asked the same way (ai_content_kinds.php).
+    $kinds = ws_ai_store_scopes() + (function_exists('ws_ai_content_scopes') ? ws_ai_content_scopes() : array());
 
     if (!isset($kinds[(string) $type])) {
         return '';
@@ -396,3 +397,7 @@ function ws_change_write_gift_card($viewer, $action, $record, $values)
 
     return array('ok' => true, 'error' => '', 'id' => $id);
 }
+
+// The content's writes proposed the same way: a menu item, a short link, a
+// folder (kinds of ws_change_types()).
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_content_kinds.php');

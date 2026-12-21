@@ -349,14 +349,15 @@ console.log(JSON.stringify({ lines: lines.length, open: !!opened.keys.refs, key:
 
 // The value chips of the page's top (Board B line 4): one a value the task
 // holds, in the drawing's order; a dashed "Due date" without a due date and
-// "Add" last for who may change the task; Normal priority shows no chip.
+// "Add" last for who may change the task; Normal priority shows no chip and
+// a channel field none (it stands in the part "Fields").
 function test_workspace_task_read_chip_order()
 {
 	$chips = workspace_task_read_test_function('chipKeys');
 
 	pg_assert_true($chips !== '', 'chipKeys() is in workspace_task_read.js');
 
-	$result = workspace_task_read_test_node(workspace_task_read_test_function('fieldFilled') . $chips . '
+	$result = workspace_task_read_test_node($chips . '
 var full = { assignees: [{ id: 1 }], due_date: "2026-12-13", priority: "urgent", start_date: "2026-12-10", estimate_label: "2 h", department: { id: 4 },
 	field_drawer: { rows: [{ id: 7, type: "text", text: "Blue" }, { id: 8, type: "number", text: "" }, { id: 9, type: "checkbox", text: "Yes", form: "1" }, { id: 10, type: "checkbox", text: "", form: "" }] } };
 var made = { assignees: [{ id: 1 }], due_date: null, priority: "normal", start_date: null, estimate_label: "", department: null, field_drawer: null };
@@ -373,8 +374,8 @@ console.log(JSON.stringify({
 		return;
 	}
 
-	pg_assert_same(array('people', 'due', 'priority', 'start', 'estimate', 'repeat', 'remind', 'department', 'tf-7', 'tf-9', 'add'), $result['full'], 'people, due, priority, starts, estimate, repeat, remind, department, the channel\'s fields, then "Add"');
-	pg_assert_same(array('people', 'due', 'priority', 'start', 'estimate', 'department', 'tf-7', 'tf-9'), $result['reader'], 'a reader who may not change the task gets no "Add"');
+	pg_assert_same(array('people', 'due', 'priority', 'start', 'estimate', 'repeat', 'remind', 'department', 'add'), $result['full'], 'people, due, priority, starts, estimate, repeat, remind, department, then "Add"; the channel\'s fields stand in their own part, never as chips');
+	pg_assert_same(array('people', 'due', 'priority', 'start', 'estimate', 'department'), $result['reader'], 'a reader who may not change the task gets no "Add"');
 	pg_assert_same(array('people', 'due-add', 'add'), $result['made'], 'a task just made: the people, the dashed "Due date" and "Add"');
 	pg_assert_same(array('people'), $result['madeReader'], 'a reader gets no dashed chip');
 	pg_assert_same(array('due-add', 'priority', 'add'), $result['nobody'], 'Low priority is a chip; the dashed due chip keeps the due place');
@@ -411,10 +412,10 @@ console.log(JSON.stringify([
 // the channel's fields with no value under their own heading.
 function test_workspace_task_read_add_tiles()
 {
-	$parts = workspace_task_read_test_function('tileHeld') . workspace_task_read_test_function('addTiles') . workspace_task_read_test_function('fieldTiles');
+	$parts = workspace_task_read_test_function('tileHeld') . workspace_task_read_test_function('addTiles');
 
 	pg_assert_true(workspace_task_read_test_function('addTiles') !== '', 'addTiles() is in workspace_task_read.js');
-	pg_assert_true(workspace_task_read_test_function('fieldTiles') !== '', 'fieldTiles() is in workspace_task_read.js');
+	pg_assert_same('', workspace_task_read_test_function('fieldTiles'), 'a channel field has no tile of "Add": it stands in the part "Fields"');
 
 	$result = workspace_task_read_test_node('var ADD_TILES = ' . workspace_task_read_test_tiles_literal() . ';' . $parts . '
 var all = { people: 1, labels: 1, cover: 1, file: 1, checklist: 1, start: 1, remind: 1, repeat: 1, estimate: 1, priority: 1, department: 1, refs: 1, links: 1, approval: 1, assistant: 1, time: 1 };
@@ -424,9 +425,7 @@ var keys = function (list) { return list.map(function (tile) { return tile.key; 
 console.log(JSON.stringify({
 	made: keys(addTiles(made, { offer: all, repeat: false, refs: 0 })),
 	full: keys(addTiles(full, { offer: all, repeat: true, refs: 1 })),
-	nobody: keys(addTiles({ assignees: [], priority: "normal" }, { offer: { people: 1, priority: 1, labels: 0 }, refs: 0 })),
-	fields: fieldTiles({ field_drawer: { rows: [{ id: 7, type: "text", name: "Budget", text: "" }, { id: 8, type: "money", name: "Price", text: "12" }, { id: 9, type: "checkbox", name: "Printed", text: "", form: "" }] } }, { text: "bi-type", checkbox: "bi-check2-square" }),
-	noFields: fieldTiles({ field_drawer: null }, {})
+	nobody: keys(addTiles({ assignees: [], priority: "normal" }, { offer: { people: 1, priority: 1, labels: 0 }, refs: 0 }))
 }));');
 
 	if ($result === null) {
@@ -437,11 +436,50 @@ console.log(JSON.stringify({
 	pg_assert_same(array('labels', 'cover', 'file', 'checklist', 'start', 'remind', 'repeat', 'estimate', 'priority', 'department', 'refs', 'links', 'approval', 'assistant', 'time'), $result['made'], 'a task just made lists everything a task can hold, in the drawing\'s order; Time spent last, as its part is drawn only once time is logged');
 	pg_assert_same(array(), $result['full'], 'a task holding every part lists nothing');
 	pg_assert_same(array('people', 'priority'), $result['nobody'], 'a task with nobody offers the people first; a part the page does not offer is left out');
-	pg_assert_same(array(
-		array('key' => 'tf-7', 'id' => 7, 'name' => 'Budget', 'icon' => 'bi-type'),
-		array('key' => 'tf-9', 'id' => 9, 'name' => 'Printed', 'icon' => 'bi-check2-square'),
-	), $result['fields'], 'one tile a field with no value');
-	pg_assert_same(array(), $result['noFields']);
+}
+
+// The part "Fields" (plan task-fields-in-place, TF1): one cell a channel
+// field in the window's order, empty or not, read as text by who may not
+// change the task ("—" for an empty one); "Edit fields" and the dashed "Add
+// a field" for who manages the channel, "Add a field" only under the limit;
+// a channel with no field draws no part and gives who manages it the tile
+// "New field" in "Add".
+function test_workspace_task_read_field_cells()
+{
+	$cells = workspace_task_read_test_function('fieldCells');
+
+	pg_assert_true($cells !== '', 'fieldCells() is in workspace_task_read.js');
+
+	$result = workspace_task_read_test_node($cells . '
+var rows = [{ id: 7, type: "text", name: "Budget", text: "12" }, { id: 8, type: "status", name: "Stage", text: "" }, { id: 9, type: "checkbox", name: "Printed", text: "", form: "" }];
+var ten = [];
+for (var i = 1; i <= 10; i++) { ten.push({ id: i, type: "number", name: "F" + i, text: "" }); }
+var pick = function (out) { return { keys: out.cells.map(function (cell) { return cell.key; }), edit: out.edit, add: out.add, fresh: out.fresh }; };
+console.log(JSON.stringify({
+	manager: pick(fieldCells({ field_drawer: { rows: rows, manage: true } }, { editable: true, max: 10 })),
+	member: pick(fieldCells({ field_drawer: { rows: rows, manage: false } }, { editable: true, max: 10 })),
+	reader: fieldCells({ field_drawer: { rows: rows, manage: false } }, { editable: false, max: 10 }).cells.map(function (cell) { return [cell.read, cell.text]; }),
+	full: pick(fieldCells({ field_drawer: { rows: ten, manage: true } }, { editable: true, max: 10 })),
+	none: pick(fieldCells({ field_drawer: { rows: [], manage: true } }, { editable: true, max: 10 })),
+	noneReader: pick(fieldCells({ field_drawer: { rows: [], manage: true } }, { editable: false, max: 10 })),
+	noneMember: pick(fieldCells({ field_drawer: { rows: [], manage: false } }, { editable: true, max: 10 })),
+	noChannel: pick(fieldCells({ field_drawer: null }, { editable: true, max: 10 }))
+}));');
+
+	if ($result === null) {
+		pg_assert_false(workspace_task_read_test_has_node(), 'the Node script ran');
+		return;
+	}
+
+	pg_assert_same(array('keys' => array('tf-7', 'tf-8', 'tf-9'), 'edit' => true, 'add' => true, 'fresh' => false), $result['manager'], 'every field a cell, empty or not, in the window\'s order; "Edit fields" and "Add a field" for who manages the channel');
+	pg_assert_same(array('keys' => array('tf-7', 'tf-8', 'tf-9'), 'edit' => false, 'add' => false, 'fresh' => false), $result['member'], 'who only changes the task gets the cells alone');
+	pg_assert_same(array(array(true, '12'), array(true, '—'), array(true, '—')), $result['reader'], 'a reader reads the values as text, an empty one as a dash');
+	pg_assert_same(10, count($result['full']['keys']), 'ten fields, ten cells');
+	pg_assert_true($result['full']['edit'] && !$result['full']['add'], 'at the limit "Edit fields" stays and "Add a field" goes');
+	pg_assert_same(array('keys' => array(), 'edit' => false, 'add' => false, 'fresh' => true), $result['none'], 'no field: no part, the tile "New field" in "Add" for who manages the channel');
+	pg_assert_false($result['noneReader']['fresh'], 'no "New field" where "Add" is not drawn');
+	pg_assert_false($result['noneMember']['fresh'], 'no "New field" for who may not manage the channel');
+	pg_assert_same(array('keys' => array(), 'edit' => false, 'add' => false, 'fresh' => false), $result['noChannel'], 'a task outside a channel has no fields');
 }
 
 // The ADD_TILES table of workspace_task_read.js, as written there.

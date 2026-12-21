@@ -2019,7 +2019,7 @@ function pg_page_cache_panel_sub_actions()
                 'collection_pages', 'cleanup_remove', 'record_new_create', 'ai_set_apply', 'ai_set_revert', 'ai_apply_page'),
             'clean' => array('presence', 'leave', 'lock_release', 'note_save', 'notes_fetch', 'form_fields',
                 'design_targets', 'selectable_pages', 'page_load', 'import_fragment', 'seo_check',
-                'widget_ghosts', 'data_view_tables', 'preview_widgets', 'preview_widgets_batch', 'preview_records', 'preview_record_open', 'content_records', 'record_new_read', 'record_new_address', 'legacy_region_preview', 'page_regions_import', 'template_prepare', 'site_kit', 'template_theme', 'template_from_design',
+                'widget_ghosts', 'data_view_tables', 'preview_widgets', 'preview_widgets_batch', 'preview_records', 'preview_record_open', 'content_records', 'record_new_read', 'record_new_address', 'legacy_region_preview', 'page_regions_import', 'template_prepare', 'site_kit', 'ai_site_add', 'template_theme', 'template_from_design',
                 'template_delete', 'template_discard', 'tab_layout', 'revisions_list', 'revision_get', 'compare_render', 'activity_list',
                 'theme_look_css', 'theme_palette_css', 'variables_state', 'style_guide', 'cleanup_list', 'library_export', 'library_import',
                 'prototype_links', 'prototype_link_create', 'prototype_link_address', 'prototype_link_revoke', 'prototype_map', 'prototype_status', 'prototype_visitors',
@@ -2125,7 +2125,8 @@ function pg_page_cache_announce_dirties($event)
  * variant set, an offer (prices), a form record, a calendar event, and the
  * assistants' writes: a comment published, hidden or answered, a form's
  * page (taken back to the bin), a draft published, a page's text, a
- * translation. A new page or record (a draft), a new product (not on sale),
+ * translation, a menu item, a short link (a stored 404 under its name). A
+ * new page or record (a draft), a new product (not on sale), a folder,
  * a review date and a redirect over an address that answered 404 are on
  * no stored page. The
  * workspace scripts are left out of pg_page_cache_request_dirties(), and
@@ -2145,7 +2146,7 @@ function pg_page_cache_ws_change_dirties($type, $done)
     }
 
     return in_array((string) $type, array('page', 'file', 'product', 'product_group', 'variant_set', 'offer', 'form', 'calendar_event',
-        'comment', 'form_new', 'page_publish', 'page_text', 'translation', 'record_translation', 'setting'), true);
+        'comment', 'form_new', 'page_publish', 'page_text', 'translation', 'record_translation', 'setting', 'menu_item', 'short_link'), true);
 }
 
 /**
