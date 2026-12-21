@@ -21,6 +21,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channel_tools.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/sub_fold.php');
 
 /**
  * Why a family is not given to Pinegrap AI: key => the sentence its line

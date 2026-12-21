@@ -2094,6 +2094,7 @@
     "{var:1} of {var:2} exchange rates were updated": "{var:2} döviz kurundan {var:1} tanesi güncellendi",
     "{var:1} of {var:2} frames ticked: untick {var:3}": "{var:2} çerçeveden {var:1} tanesi işaretli: {var:3} tanesinin işaretini kaldırın",
     "{var:1} of {var:2} frames ticked: {var:1} pages": "{var:2} çerçeveden {var:1} tanesi işaretli: {var:1} sayfa",
+    "{var:1} of {var:2} in full": "{var:2} aileden {var:1} tanesi tam",
     "{var:1} of {var:2} items are done on {var:3}.": "{var:3}: {var:2} maddeden {var:1} tanesi tamam.",
     "{var:1} of {var:2} items done": "{var:2} maddeden {var:1} tanesi bitti",
     "{var:1} of {var:2} items · {var:3}%": "{var:1}/{var:2} madde · %{var:3}",
