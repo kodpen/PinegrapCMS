@@ -159,7 +159,7 @@ foreach ($pages as $i => $p) {
 // the headings, the club's name and the scores, a plain sans for the rest.
 $sportsclub_fonts = array(
     array('family' => 'Barlow Condensed', 'weights' => array('500', '600', '700'), 'enabled' => true),
-    array('family' => 'Inter', 'weights' => array('400', '500', '600'), 'enabled' => true),
+    array('family' => 'Inter', 'weights' => array('400', '500', '600', '700', '800'), 'enabled' => true),
 );
 
 // The template's own CSS in User Styles. Every class is named psp- (the
@@ -173,7 +173,10 @@ $sportsclub_css = implode("\n", array(
     'h1,h2,h3,h4,h5,h6,.h1,.h2,.h3,.h4,.h5,.h6,.display-1,.display-2,.display-3,.display-4,.display-5,.display-6{font-family:var(--pg-font-heading)}',
     'body{font-family:var(--pg-font-body)}',
     // Titles: the condensed face in capitals, as on a match-day programme.
-    '.psp-display{font-family:var(--pg-font-heading);font-weight:700;text-transform:uppercase;letter-spacing:.015em}',
+    '.psp-display{font-family:var(--pg-font-heading);font-weight:var(--pg-heading-weight);letter-spacing:var(--pg-heading-tracking);text-transform:uppercase}',
+    // Their own weight and spacing go with the template's own face; another
+    // look's face keeps that look's.
+    ':is([data-pg-look="bold"],[data-pg-look=""]) .psp-display{font-weight:700;letter-spacing:.015em}',
     // The small line over a title: spaced capitals.
     '.psp-eyebrow{letter-spacing:.14em;font-size:.75rem}',
     // The club's name in the header and the footer.
@@ -217,6 +220,21 @@ $sportsclub_css = implode("\n", array(
     '.bg-primary-subtle :is(.btn-outline-primary,.btn-link){--bs-btn-color:var(--bs-primary-text-emphasis)}',
     '.bg-primary-subtle .link-secondary{color:var(--bs-secondary-text-emphasis)!important}',
     '.bg-primary-subtle .btn-outline-secondary{--bs-btn-color:var(--bs-secondary-text-emphasis)}',
+    // The squad's shirt numbers take the theme's primary as it is, which several
+    // palettes keep too dark for a dark page: there they take the primary
+    // made readable on it.
+    '[data-bs-theme=dark] .pg-sc-number{color:var(--pg-primary-fg,var(--bs-primary-text-emphasis))}',
+    // A solid button on a dark ground: several palettes' colours are as dark
+    // as the ground itself, so the button keeps an edge mixed from its own
+    // text colour.
+    '[data-bs-theme=dark] :is(.btn-primary,.btn-secondary){--bs-btn-border-color:color-mix(in srgb,var(--bs-btn-color) 35%,var(--bs-btn-bg))}',
+    // Cards, lists and accordions have the page's own colour, and some looks
+    // give them a shadow for an edge, which a dark page swallows: there a
+    // hairline follows their corners, over whatever border the look draws.
+    '[data-bs-theme=dark] :is(.card:not(.border-0),.list-group:not(.list-group-flush),.accordion:not(.accordion-flush)):not(:focus-visible){outline:1px solid var(--bs-border-color-translucent);outline-offset:-1px}',
+    // A list's lines lie over an outline drawn inside it: there it is outside.
+    '[data-bs-theme=dark] .list-group:not(.list-group-flush):not(:focus-visible){outline-offset:0}',
+    '.accordion{border-radius:var(--bs-accordion-border-radius)}',
 ));
 
 return array(

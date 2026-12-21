@@ -189,7 +189,7 @@ $event_pages[] = array(
             $container(array(
                 $row(array(
                     $col(array(
-                        $el('div', 'card border-0 shadow-sm', lang('Form Card'), array(
+                        $el('div', 'card shadow-sm', lang('Form Card'), array(
                             $el('div', 'card-body p-4 p-lg-5', lang('Card Body'), array($widget('sponsor_form'))),
                         )),
                     ), '', '8'),
@@ -426,7 +426,7 @@ $event_widgets = array(
 $ev_fact = function ($icon_name, $label, $token, $sample) use ($el, $icon, $span, $bind) {
     return $el('p', 'pg-hide-if-empty d-flex align-items-center gap-2 mb-2', $label, array(
         $icon($icon_name, 'text-primary'),
-        $span($label, 'text-body-secondary', lang('Label')),
+        $span($label, 'text-body-secondary text-nowrap', lang('Label')),
         $span($sample, 'pg-field-value fw-semibold', lang('Value'), $bind($token)),
     ));
 };
@@ -458,7 +458,7 @@ $event_widgets['event_detail'] = array(
                         $sp_long_field(lang('What happens on the day'), 'details', $ev_details[$ev_sample_key]),
                     ), '', '7'),
                     $col(array(
-                        $el('aside', 'card border-0 shadow-sm', lang('Event Facts'), array(
+                        $el('aside', 'card shadow-sm', lang('Event Facts'), array(
                             $el('div', 'card-body p-4', lang('Card Body'), array(
                                 $ev_fact('bi-calendar-event', lang('When'), 'event_when', $ev_sample['when']),
                                 $ev_fact('bi-geo-alt', lang('Place'), 'place', $ev_sample['place']),

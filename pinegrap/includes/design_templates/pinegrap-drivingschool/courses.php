@@ -292,7 +292,7 @@ $course_widgets['course_detail'] = array(
                         $el('div', 'pg-hide-if-empty mb-4', lang('What Is Included'), array($included_list($course_sample_key))),
                     ), '', '8'),
                     $col(array(
-                        $el('aside', 'card border-0 shadow-sm rounded-3', lang('Course Card'), array(
+                        $el('aside', 'card shadow-sm rounded-3', lang('Course Card'), array(
                             $el('div', 'card-body p-4', lang('Card Body'), array(
                                 $span(lang('Course price'), 'd-block small text-uppercase fw-semibold text-body-secondary', lang('Label')),
                                 $span($price_text($course_sample_key), 'pdr-stat d-block display-6 fw-bold text-primary mb-2', lang('Price'), $bind('price')),

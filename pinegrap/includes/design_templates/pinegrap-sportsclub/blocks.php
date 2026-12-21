@@ -82,7 +82,7 @@ $sc_matchday = function ($head, $buttons, $trigger, $id, $topics)
         $para(sprintf(lang('%s · gates open an hour before kick-off'), $ground['name']), 'text-center text-body-secondary mb-4'),
         $el('div', 'd-flex flex-wrap justify-content-center gap-2', lang('Buttons'), $buttons),
     ));
-    $last = $fx($el('div', 'card h-100 border-0 bg-body-tertiary', lang('Last Result'), array(
+    $last = $fx($el('div', 'card h-100 bg-body-tertiary', lang('Last Result'), array(
         $el('div', 'card-body p-4 d-flex flex-column', lang('Card Body'), array(
             $el('div', 'd-flex align-items-center justify-content-between gap-2 mb-3', lang('Card Head'), array(
                 $el('h2', 'psp-display h6 text-uppercase mb-0', lang('Title'), array(), array('text' => lang('Last result'))),
@@ -162,7 +162,7 @@ $sc_table = function () use ($el, $span, $container, $attr, $searchable, $sectio
     return $el('section', 'py-5 bg-body-tertiary', lang('League Table'), array(
         $container(array(
             $section_header($competitions['league'], lang('League table'), lang('All results'), '{{page:results}}'),
-            $el('div', 'card border-0 shadow-sm', lang('Table Card'), array(
+            $el('div', 'card shadow-sm', lang('Table Card'), array(
                 $el('div', 'card-body p-0 p-md-3', lang('Card Body'), array(
                     $el('div', 'table-responsive position-relative', lang('Table Wrap'), array($table), array('_attrs' => array(
                         $attr('role', 'region'), $attr('aria-label', $caption), $attr('tabindex', '0'),
@@ -193,7 +193,7 @@ $sc_squad = function ($team) use ($el, $span, $heading, $link, $image, $row, $co
         foreach ($players as $p) {
             if ($p['team'] !== $team || $p['position'] !== $position) continue;
             $cards[] = $col(array(
-                $el('div', 'card h-100 border-0 shadow-sm position-relative', lang('Player Card'), array(
+                $el('div', 'card h-100 shadow-sm position-relative', lang('Player Card'), array(
                     $image($portrait($p['name'], 400), $p['name'], 'card-img-top pg-ratio-1x1', array('_attrs' => array($attr('loading', 'lazy')))),
                     $el('div', 'card-body d-flex align-items-center gap-3', lang('Card Body'), array(
                         $span((string)$p['number'], 'pg-sc-number', lang('Shirt Number')),

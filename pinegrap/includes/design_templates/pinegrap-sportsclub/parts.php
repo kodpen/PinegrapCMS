@@ -127,7 +127,7 @@ $photo = function ($seed, $width, $height) {
 $portrait = function ($name, $size = 480) {
     $initials = '';
     foreach (array_slice(preg_split('/\s+/u', trim($name)), 0, 2) as $w) $initials .= mb_strtoupper(mb_substr($w, 0, 1, 'UTF-8'), 'UTF-8');
-    return 'https://placehold.co/' . (int)$size . 'x' . (int)$size . '/dcfce7/14532d?text=' . rawurlencode($initials !== '' ? $initials : 'C');
+    return 'https://placehold.co/' . (int)$size . 'x' . (int)$size . '/f1f5f9/334155?text=' . rawurlencode($initials !== '' ? $initials : 'C');
 };
 
 
@@ -644,7 +644,7 @@ $faq = function ($n, $question, $answer, $topics = '', $parent = 'sp-faq') use (
 // to ask for one. A shared component.
 $notice = function () use ($el, $icon, $span, $link) {
     return $el('p', 'd-flex flex-wrap align-items-center gap-2 mb-0', lang('Notice'), array(
-        $icon('bi-megaphone', 'text-primary'),
+        $icon('bi-megaphone', 'text-primary d-none d-sm-inline'),
         $span(lang('Trials are open for every team: come and train with us.'), '', lang('Text')),
         $link(lang('Ask for a trial'), '{{page:trial}}', 'link-primary fw-semibold'),
     ));
@@ -842,7 +842,7 @@ $team_facts = function ($key, $class = 'list-unstyled small text-body-secondary 
 $team_card = function ($key) use ($el, $heading, $para, $span, $link, $col, $icon_tile, $team_facts, $teams, $sports) {
     $t = $teams[$key];
     return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm psp-lift', lang('Team Card'), array(
+        $el('article', 'card h-100 shadow-sm psp-lift', lang('Team Card'), array(
             $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array(
                 $icon_tile($t['icon'], 'align-self-start mb-3'),
                 $span($sports[$t['sport']]['title'], 'psp-eyebrow small text-uppercase fw-semibold text-primary mb-1', lang('Sport')),
@@ -863,7 +863,7 @@ $team_card = function ($key) use ($el, $heading, $para, $span, $link, $col, $ico
 $player_card = function ($sample_key = 'kerem') use ($el, $para, $span, $link, $image, $col, $bind, $players, $teams, $positions, $portrait, $attr) {
     $p = $players[$sample_key];
     return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm overflow-hidden psp-lift', lang('Player Card'), array(
+        $el('article', 'card h-100 shadow-sm overflow-hidden psp-lift', lang('Player Card'), array(
             $el('span', 'pg-field-value d-block ratio ratio-1x1 bg-body-tertiary', lang('Picture Frame'), array(
                 $image($portrait($p['name'], 600), $p['name'], 'w-100 h-100 object-fit-cover',
                     array('_bindings' => array('src' => 'photo', 'alt' => 'name'), '_attrs' => array($attr('loading', 'lazy')))),
@@ -925,7 +925,7 @@ $match_row = function ($sample_key = 'next_first') use ($el, $span, $link, $icon
 $sponsor_tile = function ($key) use ($el, $para, $span, $image, $col, $attr, $portrait, $sponsors, $sponsor_tiers) {
     $s = $sponsors[$key];
     return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm text-center p-4', lang('Sponsor'), array(
+        $el('article', 'card h-100 shadow-sm text-center p-4', lang('Sponsor'), array(
             $image($portrait($s['name'], 160), $s['name'], 'rounded-circle mx-auto mb-3', array('width' => '80', 'height' => '80', '_attrs' => array($attr('loading', 'lazy')))),
             $span($sponsor_tiers[$s['tier']], 'psp-eyebrow small text-uppercase fw-semibold text-primary mb-1', lang('Tier')),
             $el('h3', 'h6 fw-bold mb-2', lang('Sponsor Name'), array(), array('text' => $s['name'])),
@@ -939,7 +939,7 @@ $sponsor_tile = function ($key) use ($el, $para, $span, $image, $col, $attr, $po
 $package_card = function ($key) use ($el, $heading, $para, $link, $col, $icon_tile, $sponsor_packages, $query) {
     $p = $sponsor_packages[$key];
     return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm psp-lift', lang('Package Card'), array(
+        $el('article', 'card h-100 shadow-sm psp-lift', lang('Package Card'), array(
             $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array(
                 $icon_tile($p['icon'], 'align-self-start mb-3'),
                 $heading('h3', $p['title'], 'psp-display h5 mb-2'),
@@ -959,7 +959,7 @@ $event_card = function ($sample_key = 'awards') use ($el, $para, $span, $link, $
         return $el('p', 'd-flex align-items-start gap-2 small mb-1', $name, array($icon($icon_name, 'text-primary'), $span($text, '', lang('Value'), $bind($token))));
     };
     return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm psp-lift', lang('Event Card'), array(
+        $el('article', 'card h-100 shadow-sm psp-lift', lang('Event Card'), array(
             $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array(
                 $span($event_kinds[$e['kind']], 'psp-eyebrow small text-uppercase fw-semibold text-primary mb-1', lang('Kind'), $bind('kind')),
                 $el('h3', 'psp-display h5 position-static mb-2', lang('Event Title'), array(
@@ -981,7 +981,7 @@ $event_card = function ($sample_key = 'awards') use ($el, $para, $span, $link, $
 $testimonial_card = function ($n) use ($el, $para, $span, $col, $image, $attr, $stars, $portrait, $testimonials) {
     $t = $testimonials[$n];
     return $col(array(
-        $el('figure', 'card h-100 border-0 shadow-sm p-4 mb-0', lang('Quote Card'), array(
+        $el('figure', 'card h-100 shadow-sm p-4 mb-0', lang('Quote Card'), array(
             $stars(),
             $el('blockquote', 'mb-4', lang('Quote'), array($para($t['quote'], 'mb-0'))),
             $el('figcaption', 'd-flex align-items-center gap-3 mt-auto', lang('Person'), array(
@@ -1180,7 +1180,7 @@ $optional_image = function ($token, $alt_token, $class, $frame, $sample, $alt) u
 // A blog post card of the lists (the blog page and the home page).
 $post_card = function () use ($el, $para, $span, $link, $col, $optional_image, $bind, $photo) {
     return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm overflow-hidden', lang('Post Card'), array(
+        $el('article', 'card h-100 shadow-sm overflow-hidden', lang('Post Card'), array(
             $optional_image('cover_image', 'title', 'card-img-top object-fit-cover', 'ratio ratio-16x9 bg-body-tertiary',
                 $photo('post', 800, 450), lang('Cover Image')),
             $el('div', 'card-body d-flex flex-column', lang('Card Body'), array(

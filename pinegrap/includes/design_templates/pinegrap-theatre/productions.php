@@ -237,7 +237,7 @@ $production_pages[] = array(
             $container(array(
                 $row(array(
                     $col(array(
-                        $el('div', 'p-4 border', lang('Form Card'), array($widget('production_form'))),
+                        $el('div', 'p-4 border rounded-3', lang('Form Card'), array($widget('production_form'))),
                     ), '', '8'),
                 ), '', 'center'),
             )),
@@ -431,9 +431,9 @@ $production_widgets['production_detail'] = array(
                             $el('div', 'pg-field-value lh-lg', lang('Value'), array(), array_merge(array('text' => $details_text($production_sample['cast'])), $bind('cast'))),
                         )), $fade_in),
                         $rise($row(array(
-                            $col(array($optional_image('photo_2', 'title', 'object-fit-cover', 'ratio ratio-4x3',
+                            $col(array($optional_image('photo_2', 'title', 'object-fit-cover', 'ratio ratio-4x3 rounded-3 overflow-hidden',
                                 $photo('production-' . $production_sample_key . '-2', 1200, 900), lang('Second Photo'))), '6'),
-                            $col(array($optional_image('photo_3', 'title', 'object-fit-cover', 'ratio ratio-4x3',
+                            $col(array($optional_image('photo_3', 'title', 'object-fit-cover', 'ratio ratio-4x3 rounded-3 overflow-hidden',
                                 $photo('production-' . $production_sample_key . '-3', 1200, 900), lang('Third Photo'))), '6'),
                         ), '3')),
                     ), '', '8'),

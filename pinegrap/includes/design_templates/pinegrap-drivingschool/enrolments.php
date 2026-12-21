@@ -99,7 +99,7 @@ $ds_ask_page = function ($title, $lead, $widget_key, $aside) use ($page, $page_h
             $container(array(
                 $row(array(
                     $col(array(
-                        $el('div', 'card border-0 shadow-sm rounded-3', lang('Form Card'), array(
+                        $el('div', 'card shadow-sm rounded-3', lang('Form Card'), array(
                             $el('div', 'card-body p-4 p-lg-5', lang('Card Body'), array($widget($widget_key))),
                         )),
                     ), '', '8'),
@@ -332,7 +332,7 @@ $ds_record_tree = function ($r) use ($el, $heading, $para, $icon, $span, $contai
                             ), array('href' => '{{page:' . $r['back_key'] . '}}')),
                             $edit_button(lang('Change Status')),
                         )),
-                        $el('div', 'card border-0 shadow-sm rounded-3 mb-4', $r['card'], array(
+                        $el('div', 'card shadow-sm rounded-3 mb-4', $r['card'], array(
                             $el('div', 'card-body p-4', lang('Card Body'), array(
                                 $el('div', 'd-flex flex-wrap align-items-start justify-content-between gap-2 mb-3', lang('Title'), array(
                                     $el('div', '', lang('Words'), array(

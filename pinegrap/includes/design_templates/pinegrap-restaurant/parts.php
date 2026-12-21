@@ -124,7 +124,7 @@ $photo = function ($seed, $width, $height) {
 $portrait = function ($name, $size = 480) {
     $initials = '';
     foreach (array_slice(preg_split('/\s+/u', trim($name)), 0, 2) as $w) $initials .= mb_strtoupper(mb_substr($w, 0, 1, 'UTF-8'), 'UTF-8');
-    return 'https://placehold.co/' . (int)$size . 'x' . (int)$size . '/f5e6ea/6b1d2f?text=' . rawurlencode($initials !== '' ? $initials : 'R');
+    return 'https://placehold.co/' . (int)$size . 'x' . (int)$size . '/f1f5f9/334155?text=' . rawurlencode($initials !== '' ? $initials : 'R');
 };
 
 
@@ -193,13 +193,14 @@ $courses = array(
 );
 
 // The diet tags a dish may carry (a check box group, so a dish can carry
-// several) with the mark the menu's key gives each, and the badges.
+// several) with the mark and the palette colour the menu's key gives each
+// (nuts, an allergen, keep the warning colour), and the badges.
 $diets = array(
-    array(lang('Vegetarian'), 'bi-leaf', 'success'),
-    array(lang('Vegan'), 'bi-flower1', 'success'),
-    array(lang('Gluten free'), 'bi-slash-circle', 'info'),
+    array(lang('Vegetarian'), 'bi-leaf', 'secondary'),
+    array(lang('Vegan'), 'bi-flower1', 'secondary'),
+    array(lang('Gluten free'), 'bi-slash-circle', 'secondary'),
     array(lang('Contains nuts'), 'bi-exclamation-triangle', 'warning'),
-    array(lang('Spicy'), 'bi-fire', 'danger'),
+    array(lang('Spicy'), 'bi-fire', 'primary'),
 );
 $badges = array(lang('New'), lang('Seasonal'), lang('Chef\'s pick'), lang('Sold out today'));
 
@@ -568,7 +569,7 @@ $faq = function ($n, $question, $answer, $topics = '', $parent = 'rt-faq') use (
 // A shared component.
 $notice = function () use ($el, $icon, $span, $link) {
     return $el('p', 'd-flex flex-wrap align-items-center gap-2 mb-0', lang('Notice'), array(
-        $icon('bi-fire', 'text-primary'),
+        $icon('bi-fire', 'text-primary d-none d-sm-inline'),
         $span(lang('Six seats at the kitchen counter, one sitting a night: the chef\'s table.'), '', lang('Text')),
         $link(lang('Book the chef\'s table'), '{{page:book_online}}', 'link-primary fw-semibold'),
     ));
@@ -722,7 +723,7 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $restauran
                     $contact_line('bi-geo-alt', $link($restaurant['address'], '{{page:location}}', $plain), lang('Address')),
                     $contact_line('bi-telephone', $link($restaurant['phone'], 'tel:' . preg_replace('/[^0-9+]/', '', $restaurant['phone']), $plain), lang('Phone')),
                     $contact_line('bi-envelope', $link($restaurant['email'], 'mailto:' . $restaurant['email'], $plain . ' text-break'), lang('Email')),
-                    $contact_line('bi-clock', $el('div', '', lang('Opening Hours'), $hours), lang('Opening Hours')),
+                    $contact_line('bi-clock', $el('span', 'd-block', lang('Opening Hours'), $hours), lang('Opening Hours')),
                 )),
             )),
             $el('div', 'd-flex flex-column flex-md-row justify-content-between align-items-center gap-3 border-top mt-4 pt-4', lang('Footer Bottom'), array(
@@ -762,7 +763,7 @@ $reserve_band = function () use ($el, $heading, $para, $link, $container, $row, 
 $dish_card = function ($sample_key = 'lamb') use ($el, $span, $para, $link, $col, $image, $icon, $bind, $dishes, $courses, $money, $photo, $attr) {
     $d = $dishes[$sample_key];
     return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm overflow-hidden prt-lift', lang('Menu Dish Card'), array(
+        $el('article', 'card h-100 shadow-sm overflow-hidden prt-lift', lang('Menu Dish Card'), array(
             $el('div', 'position-relative', lang('Picture Area'), array(
                 $el('span', 'pg-field-value d-block ratio ratio-4x3 bg-body-tertiary', lang('Picture Frame'), array(
                     $image($photo('dish-' . $sample_key, 800, 600), $d['name'], 'w-100 h-100 object-fit-cover',
@@ -780,7 +781,7 @@ $dish_card = function ($sample_key = 'lamb') use ($el, $span, $para, $link, $col
                     $span($money($d['price']), 'prt-price fw-semibold text-primary text-nowrap', lang('Price'), $bind('price')),
                 )),
                 $para($d['text'], 'small text-body-secondary mb-3', $bind('description')),
-                $el('span', 'pg-hide-if-empty badge bg-success-subtle text-success-emphasis align-self-start mt-auto', lang('Diet'), array(
+                $el('span', 'pg-hide-if-empty badge bg-secondary-subtle text-secondary-emphasis align-self-start mt-auto', lang('Diet'), array(
                     $icon('bi-leaf', 'me-1'),
                     $span($d['diet'] ? implode(', ', $d['diet']) : lang('Vegetarian'), 'pg-field-value', lang('Value'), $bind('diet')),
                 )),
@@ -807,7 +808,7 @@ $dish_line = function ($sample_key = 'lamb') use ($el, $span, $para, $link, $ico
             $para($d['text'], 'small text-body-secondary mt-1 mb-2', $bind('description')),
             $el('div', 'd-flex flex-wrap gap-1', lang('Tags'), array(
                 $span($d['badge'] !== '' ? $d['badge'] : lang('New'), 'pg-hide-if-empty badge text-bg-warning', lang('Badge'), $bind('badge')),
-                $el('span', 'pg-hide-if-empty badge bg-success-subtle text-success-emphasis', lang('Diet'), array(
+                $el('span', 'pg-hide-if-empty badge bg-secondary-subtle text-secondary-emphasis', lang('Diet'), array(
                     $icon('bi-leaf', 'me-1'),
                     $span($d['diet'] ? implode(', ', $d['diet']) : lang('Vegetarian'), 'pg-field-value', lang('Value'), $bind('diet')),
                 )),
@@ -827,7 +828,7 @@ $tasting_card = function ($key) use ($el, $heading, $para, $link, $span, $col, $
     $items = array();
     foreach ($t['courses'] as $c) $items[] = $el('li', 'py-1 border-bottom', lang('Menu Course'), array(), array('text' => $c));
     return $col(array(
-        $el('article', 'card h-100 shadow-sm ' . ($t['featured'] ? 'border-primary border-2' : 'border-0'), lang('Tasting Menu Card'), array(
+        $el('article', 'card h-100 shadow-sm' . ($t['featured'] ? ' border-primary border-2' : ''), lang('Tasting Menu Card'), array(
             $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array(
                 $el('div', 'd-flex align-items-start justify-content-between gap-2 mb-3', lang('Menu Heading'), $top),
                 $heading('h3', $t['title'], 'prt-display h4 mb-1'),
@@ -860,7 +861,7 @@ $wine_group = function ($group) use ($el, $heading, $span, $wines, $wine_groups,
     return $el('section', 'mb-5', $wine_groups[$group], array(
         $heading('h2', $wine_groups[$group], 'prt-display h3 mb-3'),
         $el('div', 'table-responsive', lang('Table Wrapper'), array(
-            $el('table', 'table align-middle mb-0', lang('Wine Table'), array(
+            $el('table', 'table align-middle mb-0 prt-wines', lang('Wine Table'), array(
                 $el('thead', '', lang('Table Head'), array(
                     $el('tr', '', lang('Row'), array(
                         $el('th', 'small text-body-secondary fw-semibold', lang('Wine'), array(), array('text' => lang('Wine'), '_attrs' => array($attr('scope', 'col')))),
@@ -888,7 +889,7 @@ $room_card = function ($key) use ($el, $heading, $para, $link, $span, $col, $ico
         ));
     }
     return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm prt-lift', lang('Private Room Card'), array(
+        $el('article', 'card h-100 shadow-sm prt-lift', lang('Private Room Card'), array(
             $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array(
                 $icon_tile($r['icon'], 'align-self-start mb-3'),
                 $heading('h3', $r['title'], 'prt-display h4 mb-2'),
@@ -917,7 +918,7 @@ $team_card = function ($key) use ($el, $heading, $para, $span, $col, $image, $te
 $testimonial_card = function ($n) use ($el, $para, $span, $col, $image, $attr, $stars, $portrait, $testimonials) {
     $t = $testimonials[$n];
     return $col(array(
-        $el('figure', 'card h-100 border-0 shadow-sm p-4 mb-0', lang('Guest Quote'), array(
+        $el('figure', 'card h-100 shadow-sm p-4 mb-0', lang('Guest Quote'), array(
             $stars(),
             $el('blockquote', 'prt-quote mb-4', lang('Quote'), array($para($t['quote'], 'mb-0'))),
             $el('figcaption', 'd-flex align-items-center gap-3 mt-auto', lang('Guest'), array(
@@ -1265,7 +1266,7 @@ $optional_image = function ($token, $alt_token, $class, $frame, $sample, $alt) u
 // A blog post card of the lists (the blog page and the home page).
 $post_card = function () use ($el, $para, $span, $link, $col, $optional_image, $bind, $photo) {
     return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm overflow-hidden', lang('Post Card'), array(
+        $el('article', 'card h-100 shadow-sm overflow-hidden', lang('Post Card'), array(
             $optional_image('cover_image', 'title', 'card-img-top object-fit-cover', 'ratio ratio-16x9 bg-body-tertiary',
                 $photo('post', 800, 450), lang('Cover Image')),
             $el('div', 'card-body d-flex flex-column', lang('Card Body'), array(
@@ -1352,7 +1353,7 @@ $rt_time = function ($hhmm) use ($el, $attr) {
 // the signature dish on its plate. The words rise on load, the slip and
 // the plate follow.
 $rt_hero = function () use ($el, $heading, $para, $link, $image, $container, $row, $col, $icon, $attr, $fx, $photo,
-    $rt_eyebrow, $rt_second, $rt_time, $restaurant, $sittings, $dishes) {
+    $rt_eyebrow, $rt_second, $rt_time, $restaurant, $sittings) {
     $dinner = $sittings['dinner'];
     $line = function ($icon_name, $title, $note, $times, $last) use ($el, $para, $icon) {
         return $el('li', 'd-flex align-items-center gap-3 py-3' . ($last ? '' : ' border-bottom'), $title, array(
@@ -1390,15 +1391,14 @@ $rt_hero = function () use ($el, $heading, $para, $link, $image, $container, $ro
         )),
         $slip,
     )), array('effect' => 'slide-up', 'trigger' => 'load', 'duration' => 800));
-    $lamb = $dishes['lamb'];
     $dish = $fx($el('figure', 'm-0', lang('Signature Dish'), array(
         $el('div', 'pg-restaurant-plate', lang('Dinner Plate'), array(
-            $image($photo('plate', 1000, 1000), lang('Slow-roasted lamb shoulder with smoked aubergine on a stoneware plate, seen from above'), '',
+            $image($photo('plate', 1000, 1000), lang('Signature Dish'), '',
                 array('width' => '1000', 'height' => '1000')),
         )),
         $el('figcaption', 'mt-4 text-center text-lg-start', lang('Caption'), array(
-            $para($lamb['name'], 'fw-semibold text-body-emphasis mb-1'),
-            $para($lamb['text'], 'small text-body-secondary mb-0'),
+            $para(lang('Signature Dish'), 'fw-semibold text-body-emphasis mb-1'),
+            $para(lang('Cooked with the seasons, served with care.'), 'small text-body-secondary mb-0'),
         )),
     )), array('effect' => 'scale', 'trigger' => 'load', 'duration' => 1100, 'delay' => 150));
     return $el('section', 'py-5 bg-body text-body overflow-hidden', lang('Restaurant (Evening Hero)'), array(

@@ -69,7 +69,7 @@ $rg_form_page = function ($title, $lead, $widget_key, $aside) use ($page, $page_
             $container(array(
                 $row(array(
                     $col(array(
-                        $el('div', 'card border-0 shadow-sm', lang('Form Card'), array(
+                        $el('div', 'card shadow-sm', lang('Form Card'), array(
                             $el('div', 'card-body p-4 p-lg-5', lang('Card Body'), array($widget($widget_key))),
                         )),
                     ), '', '8'),
@@ -277,7 +277,7 @@ $registration_pages[] = array(
             $container(array(
                 $row(array(
                     $col(array(
-                        $el('div', 'card border-0 shadow-sm', lang('Booking Card'), array(
+                        $el('div', 'card shadow-sm', lang('Booking Card'), array(
                             $el('div', 'card-body p-4 p-lg-5', lang('Card Body'), array($widget('booking_slots'))),
                         )),
                     ), '', '8'),
@@ -538,7 +538,7 @@ $rg_record = function ($r) use ($el, $heading, $para, $span, $link, $icon, $attr
             ), array('href' => '{{page:my_registrations}}')),
             $edit_button(lang('Change Status')),
         )),
-        $el('div', 'card border-0 shadow-sm mb-4', lang('Record Card'), array(
+        $el('div', 'card shadow-sm mb-4', lang('Record Card'), array(
             $el('div', 'card-body p-4', lang('Card Body'), array(
                 $el('div', 'd-flex flex-wrap align-items-start justify-content-between gap-2 mb-3', lang('Title'), array(
                     $el('div', '', lang('Words'), array(

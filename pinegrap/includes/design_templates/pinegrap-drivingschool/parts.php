@@ -126,7 +126,7 @@ $photo = function ($seed, $width, $height) {
 $portrait = function ($name, $size = 480) {
     $initials = '';
     foreach (array_slice(preg_split('/\s+/u', trim($name)), 0, 2) as $w) $initials .= mb_strtoupper(mb_substr($w, 0, 1, 'UTF-8'), 'UTF-8');
-    return 'https://placehold.co/' . (int)$size . 'x' . (int)$size . '/451a03/fef3c7?text=' . rawurlencode($initials !== '' ? $initials : 'D');
+    return 'https://placehold.co/' . (int)$size . 'x' . (int)$size . '/f1f5f9/334155?text=' . rawurlencode($initials !== '' ? $initials : 'D');
 };
 
 // ── The school: its licences, courses and people ────────────────────────
@@ -819,7 +819,7 @@ $optional_image = function ($token, $alt_token, $class, $frame, $sample, $alt) u
 // A blog post card of the lists (the blog page and the home page).
 $post_card = function () use ($el, $para, $span, $link, $col, $optional_image, $bind, $photo) {
     return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm overflow-hidden', lang('Post Card'), array(
+        $el('article', 'card h-100 shadow-sm overflow-hidden', lang('Post Card'), array(
             $optional_image('cover_image', 'title', 'card-img-top object-fit-cover', 'ratio ratio-16x9 bg-body-tertiary',
                 $photo('post', 800, 450), lang('Cover Image')),
             $el('div', 'card-body d-flex flex-column', lang('Card Body'), array(
@@ -868,7 +868,7 @@ $ai_summary = function () use ($el, $link, $icon, $span, $attr, $bind, $show_whe
 // for it. A shared component.
 $notice = function () use ($el, $icon, $span, $link) {
     return $el('p', 'd-flex flex-wrap align-items-center gap-2 mb-0', lang('Notice'), array(
-        $icon('bi-car-front', 'text-primary'),
+        $icon('bi-car-front', 'text-primary d-none d-sm-inline'),
         $span(lang('Your first lesson is an assessment drive with a written lesson plan'), '', lang('Text')),
         $link(lang('Book a Lesson'), '{{page:lesson_request}}', 'link-primary fw-semibold'),
     ));
@@ -1085,7 +1085,7 @@ $included_list = function ($sample_key = 'car_standard') use ($el, $heading, $bi
 $course_card = function ($sample_key = 'car_standard') use ($el, $para, $span, $link, $image, $col, $bind, $icon, $courses, $licences, $formats, $photo, $attr, $price_text) {
     $c = $courses[$sample_key];
     return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm rounded-3 overflow-hidden pdr-lift', lang('Course Card'), array(
+        $el('article', 'card h-100 shadow-sm rounded-3 overflow-hidden pdr-lift', lang('Course Card'), array(
             $el('span', 'pg-field-value d-block ratio ratio-16x9 bg-body-tertiary', lang('Picture Frame'), array(
                 $image($photo('course-' . $sample_key, 800, 450), $c['name'], 'w-100 h-100 object-fit-cover',
                     array('_bindings' => array('src' => 'photo_1', 'alt' => 'name'), '_attrs' => array($attr('loading', 'lazy')))),
@@ -1118,7 +1118,7 @@ $instructor_card = function ($n) use ($el, $heading, $para, $image, $col, $attr,
     $plates = array();
     foreach ($t['licences'] as $key) $plates[] = $plate($licences[$key]['code'], 'small', array('_attrs' => array($attr('title', $licences[$key]['title']))));
     return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm rounded-3 text-center p-4', lang('Instructor'), array(
+        $el('article', 'card h-100 shadow-sm rounded-3 text-center p-4', lang('Instructor'), array(
             $image($portrait($t['name'], 240), $t['name'], 'rounded-circle mx-auto mb-3', array('width' => '120', 'height' => '120', '_attrs' => array($attr('loading', 'lazy')))),
             $heading('h3', $t['name'], 'pdr-display h5 mb-1'),
             $para($t['role'], 'small fw-semibold text-primary mb-2'),
@@ -1136,7 +1136,7 @@ $instructor_card = function ($n) use ($el, $heading, $para, $image, $col, $attr,
 $story_card = function ($sample_key = 'zeynep') use ($el, $para, $span, $link, $col, $bind, $icon, $optional_image, $photo, $stories, $licences, $try_choices, $instructors) {
     $s = $stories[$sample_key];
     return $col(array(
-        $el('figure', 'card h-100 border-0 shadow-sm rounded-3 overflow-hidden mb-0 pdr-lift', lang('Story Card'), array(
+        $el('figure', 'card h-100 shadow-sm rounded-3 overflow-hidden mb-0 pdr-lift', lang('Story Card'), array(
             $optional_image('photo_1', 'name', 'w-100 h-100 object-fit-cover', 'ratio ratio-4x3 bg-body-tertiary',
                 $photo('story-' . $sample_key, 800, 600), lang('Photo')),
             $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array(

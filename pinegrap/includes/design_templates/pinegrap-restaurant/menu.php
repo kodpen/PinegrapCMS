@@ -110,7 +110,7 @@ $event_sample = $sample_events[0];
 // and the way to reserve a table for it.
 $event_card = function () use ($el, $span, $para, $link, $icon, $col, $image, $bind, $bind_date, $attr, $page_link, $event_sample) {
     return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm overflow-hidden prt-lift', lang('Event Card'), array(
+        $el('article', 'card h-100 shadow-sm overflow-hidden prt-lift', lang('Event Card'), array(
             $el('div', 'position-relative', lang('Picture Area'), array(
                 $el('div', 'ratio ratio-16x9 bg-body-tertiary', lang('Picture Frame'), array(
                     $image($event_sample['image'], $event_sample['title'], 'object-fit-cover',
@@ -473,7 +473,7 @@ $menu_widgets['dish_detail'] = array(
                         $para($dish_sample['text'], 'lead text-body-secondary mb-3', $bind('description')),
                         $el('div', 'd-flex flex-wrap gap-2 mb-4', lang('Tags'), array(
                             $span($dish_sample['badge'], 'pg-hide-if-empty badge text-bg-warning', lang('Badge'), $bind('badge')),
-                            $el('span', 'pg-hide-if-empty badge bg-success-subtle text-success-emphasis', lang('Diet'), array(
+                            $el('span', 'pg-hide-if-empty badge bg-secondary-subtle text-secondary-emphasis', lang('Diet'), array(
                                 $icon('bi-leaf', 'me-1'),
                                 $span(implode(', ', $dish_sample['diet']), 'pg-field-value', lang('Value'), $bind('diet')),
                             )),

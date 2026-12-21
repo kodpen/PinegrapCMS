@@ -288,7 +288,7 @@ $match_widgets['match_detail'] = array(
                         $sp_record_link(lang('Watch the match'), 'video_url', 'btn btn-outline-primary px-4'),
                     ), '', '7'),
                     $col(array(
-                        $el('aside', 'card border-0 shadow-sm', lang('Match Facts'), array(
+                        $el('aside', 'card shadow-sm', lang('Match Facts'), array(
                             $el('div', 'card-body p-4', lang('Card Body'), array(
                                 $match_fact('bi-calendar-event', lang('Date'), 'match_date', $match_on($match_sample['weekday'], $match_sample['weeks'])),
                                 $match_fact('bi-clock', lang('Kick-off'), 'kickoff', $match_sample['kickoff']),

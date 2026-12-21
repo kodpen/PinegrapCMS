@@ -211,7 +211,7 @@ $performance_pages[] = array(
             $container(array(
                 $row(array(
                     $col(array(
-                        $el('div', 'p-4 border', lang('Form Card'), array($widget('performance_form'))),
+                        $el('div', 'p-4 border rounded-3', lang('Form Card'), array($widget('performance_form'))),
                     ), '', '8'),
                 ), '', 'center'),
             )),
