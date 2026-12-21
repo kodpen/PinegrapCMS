@@ -89074,6 +89074,7 @@ const StyleDesigner = (function () {
             part: function (name) { return _sdPartLoad(name).then(function () { return _sdPartApis[name]; }); },
             ref: _sdSketchRef,
             kit: _sdSiteRunKit,
+            photos: function (ask) { return _pgApiPost('site_photos', ask); },
             zoom: function (frameId) { if (_sdProto.open) _sdProtoZoomTo(frameId); },
             el: read.el,
             announce: read.announce
