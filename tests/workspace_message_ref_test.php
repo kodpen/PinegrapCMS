@@ -137,9 +137,10 @@ function test_workspace_message_ref_resolve_reads_the_channel_right()
 {
 	$source = pg_test_function_source('ws_message_refs_resolve');
 
-	pg_assert_contains('ws_can_read_channel($viewer, $channel)', $source, 'the channel\'s own right');
+	pg_assert_contains("ws_channels_readable(\$viewer, array_column(\$rows, 'channel_id'))", $source, 'the channels the reader reads');
+	pg_assert_contains('if (ws_can_read_channel($viewer, $row)) {', pg_test_function_source('ws_channels_readable'), 'the channel\'s own right');
 	pg_assert_contains('ws_message_hidden_ids(', $source, 'deleted for the reader');
-	pg_assert_contains("\$state = (\$row && !\$channels[(int) \$row['channel_id']]) ? 'hidden' : 'gone';", $source, 'a deleted message of a closed channel stays unknown');
+	pg_assert_contains("\$state = (\$row && empty(\$channels[(int) \$row['channel_id']])) ? 'hidden' : 'gone';", $source, 'a deleted message of a closed channel stays unknown');
 	pg_assert_contains("if (\$token['type'] === 'message') {", $source, 'nested message tags are not resolved again');
 	pg_assert_contains('ws_thread_parent_channel(', $source, 'a discussion named after its channel');
 
