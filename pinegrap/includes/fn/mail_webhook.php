@@ -213,7 +213,7 @@ function pg_mail_webhook_settings_fields($key)
     if ($secrets['webhook_key'] === '') {
         $address = '<div class="pg-field-help">' . h(lang('Save the service to get the address its bounce and complaint reports are posted to.')) . '</div>';
     } else {
-        $address = '<input type="text" id="' . h($id) . '" class="pg-input" value="' . h(pg_mail_webhook_url($key, $secrets['webhook_key'])) . '" readonly>
+        $address = '<input type="text" id="' . h($id) . '" class="pg-input" data-pg-secret value="' . h(pg_mail_webhook_url($key, $secrets['webhook_key'])) . '" readonly>
                     <div class="pg-field-help">' . h(lang('Add this address to the service as a webhook for bounces, complaints and deliveries.')) . '</div>';
     }
 

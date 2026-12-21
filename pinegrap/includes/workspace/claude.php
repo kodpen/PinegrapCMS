@@ -3597,7 +3597,7 @@ function ws_claude_credentials_html($credentials, $prefix)
                         <label class="pg-field-label" for="' . h($prefix) . '-key">' . h(lang('Key')) . '</label>
                         ' . ws_claude_copy_field($prefix . '-key', (string) ($credentials['key'] ?? '')) . '
                         <label class="pg-field-label mt-3" for="' . h($prefix) . '-secret">' . h(lang('Secret')) . '</label>
-                        ' . ws_claude_copy_field($prefix . '-secret', (string) ($credentials['secret'] ?? '')) . '
+                        <div data-pg-secret>' . ws_claude_copy_field($prefix . '-secret', (string) ($credentials['secret'] ?? '')) . '</div>
                         <label class="pg-field-label mt-3" for="' . h($prefix) . '-host">' . h(lang('Domain')) . '</label>
                         ' . ws_claude_copy_field($prefix . '-host', (string) HOSTNAME_SETTING) . '
                         <label class="pg-field-label mt-3" for="' . h($prefix) . '-prompt">' . h(lang('The prompt for the routine')) . '</label>

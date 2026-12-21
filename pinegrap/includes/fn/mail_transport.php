@@ -628,7 +628,7 @@ function pg_mail_transport_settings_fields()
                 $input = '<select name="' . h($id) . '" id="' . h($id) . '" class="pg-input">' . $choices . '</select>';
             } elseif ($field['type'] === 'secret') {
                 $placeholder = ($settings['secret'] !== '') ? ' placeholder="' . h(lang('Stored. Leave empty to keep it.')) . '"' : '';
-                $input = '<input type="password" name="' . h($id) . '" id="' . h($id) . '" class="pg-input" value="" autocomplete="new-password"' . $placeholder . '>';
+                $input = '<input type="password" name="' . h($id) . '" id="' . h($id) . '" class="pg-input" value="" data-pg-secret autocomplete="new-password"' . $placeholder . '>';
             } else {
                 $input = '<input type="text" name="' . h($id) . '" id="' . h($id) . '" class="pg-input" value="' . h($settings['values'][$name]) . '" spellcheck="false" autocapitalize="off">';
             }

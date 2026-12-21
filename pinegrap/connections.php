@@ -2689,7 +2689,7 @@ function connections_figma_page($page, $may_manage, $can_seal, $liveform) {
 				<input type="hidden" name="connections_return" value="figma">
 				<div>
 					<label class="pg-field-label" for="figma_token">' . h(lang('Personal access token')) . '</label>
-					<input type="password" class="pg-input font-monospace' . ($invalid ? ' is-invalid' : '') . '" id="figma_token" name="figma_token" value="" maxlength="250" autocomplete="new-password" spellcheck="false"
+					<input type="password" class="pg-input font-monospace' . ($invalid ? ' is-invalid' : '') . '" id="figma_token" name="figma_token" data-pg-secret value="" maxlength="250" autocomplete="new-password" spellcheck="false"
 						placeholder="' . h($connection ? lang('Stored. Leave empty to keep it.') : 'figd_…') . '" aria-describedby="figma_token-help' . ($invalid ? ' figma_token-error' : '') . '">
 					' . $liveform->field_feedback('figma_token', 'figma_token-error') . '
 					<div class="pg-field-help" id="figma_token-help">' . h(lang('Made in Figma: Settings, Security, "Generate new token". It needs the scope "File content" read only; with "Current user" too, this page says whose token it is. It is stored encrypted and never shown again.')) . '
@@ -2899,7 +2899,7 @@ function connections_cloudflare_page($page, $may_manage, $liveform) {
 				<input type="hidden" name="connections_return" value="cloudflare">
 				<div>
 					<label class="pg-field-label" for="cloudflare_token">' . h(lang('API token')) . '</label>
-					<input type="password" class="pg-input' . ($invalid ? ' is-invalid' : '') . '" id="cloudflare_token" name="cloudflare_token" value="" maxlength="200" autocomplete="new-password" spellcheck="false"
+					<input type="password" class="pg-input' . ($invalid ? ' is-invalid' : '') . '" id="cloudflare_token" name="cloudflare_token" data-pg-secret value="" maxlength="200" autocomplete="new-password" spellcheck="false"
 						' . ($connection ? 'placeholder="' . h(lang('Leave empty to keep the saved token')) . '" ' : '') . 'aria-describedby="cloudflare_token-help' . ($invalid ? ' cloudflare_token-error' : '') . '">
 					' . $liveform->field_feedback('cloudflare_token', 'cloudflare_token-error') . $help . '
 				</div>
@@ -3058,7 +3058,7 @@ function connections_signin_apple_page($page, $may_manage, $can_seal) {
 				</div>
 				<div>
 					<label class="pg-field-label" for="apple_private_key">' . h(lang('Private key (.p8)')) . '</label>
-					<textarea class="pg-input font-monospace" id="apple_private_key" name="apple_private_key" rows="4" autocomplete="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true"
+					<textarea class="pg-input font-monospace" id="apple_private_key" name="apple_private_key" data-pg-secret rows="4" autocomplete="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true"
 						placeholder="' . h($key_stored ? lang('Stored. Leave empty to keep it.') : '-----BEGIN PRIVATE KEY-----') . '"></textarea>
 					<div class="pg-field-help">' . h(lang('Kept encrypted with the site\'s key and never shown again.')) . '</div>
 				</div>
@@ -4888,7 +4888,7 @@ function connections_app_form($provider_key, $provider, $app, $provider_draft, $
 			</div>
 			<div>
 				<label class="pg-field-label" for="' . $field_id('client_secret') . '">' . h(lang('Client secret')) . '</label>
-				<input type="password" class="pg-input" id="' . $field_id('client_secret') . '" name="client_secret"
+				<input type="password" class="pg-input" id="' . $field_id('client_secret') . '" name="client_secret" data-pg-secret
 					value="" autocomplete="new-password"
 					placeholder="' . h($secret_stored ? lang('Stored. Leave empty to keep it.') : '') . '">
 				' . ((is_array($provider_draft) && $provider_draft['had_secret'])
@@ -5004,7 +5004,7 @@ function connections_paste_form($provider_key, $provider, $connect_purpose, $ena
 			' . pg_connect_start_fields($provider_key, $connect_purpose, $return) . '
 			<label class="pg-field-label" for="' . h($field) . '">' . h(lang('Refresh token')) . '</label>
 			<div class="d-flex flex-wrap align-items-center gap-2">
-				<input type="password" class="pg-input flex-grow-1 min-w-0" id="' . h($field) . '" name="refresh_token" value="" maxlength="2048"
+				<input type="password" class="pg-input flex-grow-1 min-w-0" id="' . h($field) . '" name="refresh_token" data-pg-secret value="" maxlength="2048"
 					autocomplete="new-password" spellcheck="false" required aria-describedby="' . h($field) . '-help"' . ($enabled ? '' : ' disabled') . '>
 				<button type="submit" class="pg-button pg-button-sm pg-button-quiet"' . ($enabled ? '' : ' disabled') . '>
 					<i class="bi bi-plus-lg me-1" aria-hidden="true"></i>' . h(lang(array('string' => 'Connect a {var:1} account', 'vars' => $provider['label']))) . '</button>
@@ -5402,7 +5402,7 @@ function connections_signin_google_part() {
 					</div>
 					<div>
 						<label class="pg-field-label" for="oauth_google_client_secret">' . h(lang('Client secret')) . '</label>
-						<input type="text" class="pg-input" id="oauth_google_client_secret" name="oauth_google_client_secret"
+						<input type="text" class="pg-input" id="oauth_google_client_secret" name="oauth_google_client_secret" data-pg-secret
 							value="' . h($client_secret) . '" maxlength="160" autocomplete="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true">
 						<div class="pg-field-help">' . h(lang('Shown as plain text on purpose: a password-type box invites the browser\'s password manager to overwrite it, which silently replaces the key on save.')) . '</div>
 					</div>
