@@ -47,7 +47,7 @@
 - bound-href-scheme.md: A form field bound to a link's, form's, picture's or player's address never prints a javascript:, vbscript: or data: address, but an img src keeps an inline image
 - bound-media-src.md: audio, video and source take src (video also poster) from a record field binding under the bound address rule; an empty value prints none (#7654, PR #8211) [decision: here]
 - bound-picture-empty-address.md: A widget picture whose bound address comes out empty (a checkout cart line with no product image) shows the no-image picture; where the renderer answers it (#12785)
-- bound-section-part-canvas.md: A system widget's part bound to a section the server fills, on the canvas: its hint is never typed into, an empty one takes no text, the Data widget's view part cannot be deleted (PR #16651) [decision: decisions-made-product-269.md]
+- bound-section-part-canvas.md: A widget part the server fills, on the canvas: no text typed into it, the Data view part is not deleted alone, Delete on it asks to delete the widget (PR #16651, #17193) [decision: decisions-made-product-269.md]
 - bug-hunt-sketch-drawing.md: The Sketch tool's drawing hunt (2026-12-17): Alt+arrow sizing that never ran, a second tab writing its older sketch over the newer one, two faults fixed after it
 - bug-hunt-sketch.md: The Sketch tool's bug hunt (2026-11-26): the eight faults fixed in "Build again", "Write the texts", "Describe the page", the picture proposal and "Page details", and what was read clean
 - bug-hunt-style-guide-theme.md: The bug hunt of the Style guide and the Themes panel (2026-11-26, PR #12009): the four faults fixed, what was read clean (renamed or deleted names, dark, print)
@@ -252,6 +252,7 @@
 - data-view-widget.md: The Data system widget (kind data_view, #15984): where it is registered, its layout's bound part, who it reads for and its staff line, the page cache [decision: here]
 - describe-start-hunt.md: Bug hunt of the "Describe it" start (2026-12-18): the brief, the plan request and the plan screen; what was fixed, what read clean, what was left
 - describe-start.md: The "Describe it" start of the New design window (SB2): its row and disabled state, the brief's fields, their checks and the browser twin, where the brief is kept, what "Plan my site" does
+- describe-widget-placement.md: Where "Describe it" and "Describe the page" place the catalog, blog and booking system widgets: the kind each drawn box carries, the noun-alone rule, and the run's one page per widget (#17165)
 - design-asset-path-placeholders.md: {path} and {software_directory} in a design: filled in a linked CSS/JS row before the page's address check and on the canvas; what is saved keeps them
 - design-asset-records.md: The design's CSS/JS asset rows (style_custom_css / style_custom_js JSON): module scripts, the per-page `pages` list and its tab:/key: references, where they are resolved, the Bootstrap Icons sheet.
 - design-cleanup-finder.md: The clean-up finder (includes/fn/design_cleanup.php): how the classes a design uses are gathered, how a stylesheet's rules are matched, every case it cannot tell and so never lists
@@ -1128,6 +1129,7 @@
 - legacy-to-designer-bulk-run.md: The bulk move of classic styles to the visual designer (LD2): the decision, the dry run on the report screen, the server twins of the editor steps the run uses [decision: decisions-made-product-23.md]
 - legacy-to-designer-hunt.md: Bug hunt of the bulk move to the visual designer (2026-12-17): a step that never finishes is given up, pages with a tree keep the body classes; what read clean, what was left
 - legacy-to-designer-report.md: The "Move to the Page Design Studio" readiness report (LD1, #6219): what it lists per classic style, its sets (LG4), its state, the "What stays classic" card (#6488), the rules the whole move keeps [decision: decisions-made-product-21.md, decisions-made-product-3.md]
+- legacy-to-designer-run-loading.md: Each step of the move to the Page Design Studio loads the converter file it calls; the regions step stopped on a fatal before it did (problem report, PF2)
 - legacy-to-designer-run.md: The run of the bulk move to the visual designer (LD2b, #6421): Convert under a dry run, the steps per style, cursor, lock, screen requests, job tick, kept reports, what a resume skips
 - legacy-types-step.md: The move run's types step (LE5b): a moved page's own System region becomes its page type's widget from a starter built in the browser at Convert; the "Page types" dry run row
 - link-button-inline-children.md: Spans and icons inside a link or button: two ways to hold them, why an inline edit keeps a link's markup, which drops a button accepts, where the label prints beside children.
@@ -1393,6 +1395,7 @@
 - sketch-build.md: "Build the page" of a Prototype view sketch page (SK4): the part sketchbuild, the chip marks, the list of boxes to check, the draft tab built, the sketch kept in props._sketch
 - sketch-builder.md: The sketch builder (pg_sketch_builder.js, PGSketchBuilder): sections to header, body and footer trees from palette starters, columns, heading, the section rhythm variable
 - sketch-feel.md: The Sketch tool's feel (SK8): what keeps a drag at 60 frames a second on a hundred boxes, touch near a handle, the selected box on top, how it is measured (tests/js/sketch_feel.js) and the numbers
+- sketch-form-band.md: A sketch's Form band is a Custom Form widget the page's Save makes a working form; the contact block only when the widget cannot be made, said on the lines (#17168)
 - sketch-new-design-key.md: Where an unsaved new design keeps its sketch (pg_proto_sketch_new_<token>, token in the address), the starts' hand-over, the move on save, the drop on Exit
 - sketch-overview.md: Start file of the Prototype view's Sketch tool: decisions, parts by label (Sketch, New page, Build the page, Page details, Describe the page, Read the picture), which file holds what [decision: decisions-made-product-105.md, decisions-made-product-106.md]
 - sketch-page-details.md: "Page details" of a Prototype view sketch page (SK5): the More menu and palette row, the seven rows and defaults, checks, the sketch_details endpoint, where values are kept [decision: here]
