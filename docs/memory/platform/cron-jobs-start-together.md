@@ -15,6 +15,7 @@ description: Many sites on one hosting account: their cron jobs start on the sam
 
 ## What follows?
 - For the account: the cron lines are given different minutes (`1-59/5`, `2-59/5` and so on), or fewer sites share an account. A site's owner does that in the host's panel; no agent changes a host's settings.
+- One cron line a site is enough where its general job dispatches the jobs (the switch "Run the jobs with the general job", `job_dispatch_enabled`, off on a new install): `pg_cron_jobs()` runs campaigns every five minutes and the search index hourly with a full pass a day. The site's own `email_campaign_job.php` and `update_search_index.php` lines are then leftovers: 22 of that account's 45. With the switch off, removing them stops both there.
 - For the product (plan `settings-pane-wait`, step SW3): a run started by cron waits a number of seconds fixed for the site before it loads the application, so sites sharing an account no longer start together.
 
 Related: docs/memory/platform/database-answers-slowly.md, docs/memory/plans/settings-pane-wait.md, docs/memory/platform/scheduled-job-resume.md, docs/memory/ui/settings-maintenance-cron.md
