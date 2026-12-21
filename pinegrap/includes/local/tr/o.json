@@ -1175,6 +1175,7 @@
     "Only a layer of the open scene (by its id or name) or a group (group:<id>, the id from grp) can be a target: not the layer itself, a group it is in, or one that follows it.": "Hedef yalnızca açık sahnenin bir katmanı (kimliği veya adıyla) ya da bir grup (group:<id>, kimlik grp'den) olabilir: katmanın kendisi, içinde bulunduğu bir grup veya onu takip eden bir katman olamaz.",
     "Only a lesson?": "Yalnızca bir ders mi?",
     "Only a live flow can be paused.": "Yalnız yayındaki bir akış duraklatılabilir.",
+    "Only a live flow can be run.": "Yalnızca yayındaki bir akış çalıştırılabilir.",
     "Only a manager can undo a check-in.": "Girişi yalnızca bir yönetici geri alabilir.",
     "Only a manager of a private channel can add an agent to it.": "Özel bir kanala ajanı yalnız kanal yöneticisi ekleyebilir.",
     "Only a manager of this channel may switch it.": "Bunu yalnızca bu kanalın yöneticisi değiştirebilir.",
