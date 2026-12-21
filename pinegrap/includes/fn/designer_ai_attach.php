@@ -314,8 +314,33 @@ function pg_design_ai_attach_folder($user, $page_id)
 }
 
 /**
+ * Which of the folders found by the name is the one to store into: the
+ * first outside the Recycle Bin that every visitor may open. A private
+ * folder of the same name is passed over, as a picture placed from it would
+ * not show on the site. Pure.
+ *
+ * @param array $found  folder ids, oldest first
+ * @param array $bin    the Recycle Bin's folder ids
+ * @param array $public pg_public_folder_ids()
+ * @return int 0 for none
+ */
+function pg_design_ai_attach_pick_folder($found, $bin, $public)
+{
+    $bin = array_map('intval', (array) $bin);
+    $public = array_map('intval', (array) $public);
+
+    foreach ((array) $found as $id) {
+        if (!in_array((int) $id, $bin, true) && in_array((int) $id, $public, true)) {
+            return (int) $id;
+        }
+    }
+
+    return 0;
+}
+
+/**
  * A public folder directly under the top folder, found by its name outside
- * the Recycle Bin, else made by $user. ok is false when it could not be
+ * the Recycle Bin (pg_design_ai_attach_pick_folder()), else made by $user. ok is false when it could not be
  * made (folder 0) or $user may not add files to it (folder its id).
  *
  * @param string $name
@@ -331,15 +356,11 @@ function pg_design_ai_attach_top_folder($name, $user)
         return $fail;
     }
 
-    $bin_ids = array_map('intval', pg_recycle_bin_folder_ids());
-    $id = 0;
-
-    foreach ((array) db_values("SELECT folder_id FROM folder WHERE folder_parent = '$root' AND folder_name = '" . e($name) . "' ORDER BY folder_id") as $found) {
-        if (!in_array((int) $found, $bin_ids, true)) {
-            $id = (int) $found;
-            break;
-        }
-    }
+    $id = pg_design_ai_attach_pick_folder(
+        (array) db_values("SELECT folder_id FROM folder WHERE folder_parent = '$root' AND folder_name = '" . e($name) . "' ORDER BY folder_id"),
+        pg_recycle_bin_folder_ids(),
+        pg_public_folder_ids()
+    );
 
     if ($id <= 0) {
         $level = (int) db_value("SELECT folder_level FROM folder WHERE folder_id = '$root'");

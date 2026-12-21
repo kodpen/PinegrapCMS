@@ -98,3 +98,13 @@ function test_picker_folder_mode_takes_the_open_folder()
 	pg_assert_true(strpos($source, 'this.folderPick = !!this.opts.folders') !== false, 'folders: true opens the folder mode');
 	pg_assert_true(strpos($source, 'this.result = this.openFolderPick();') !== false, 'Choose hands back the open folder');
 }
+
+// A same-named folder that is private, or binned, is never the design's
+// folder: a picture uploaded into it would not show to visitors.
+function test_designer_ai_attach_pick_folder_takes_a_public_one_only()
+{
+	pg_assert_same(12, pg_design_ai_attach_pick_folder(array(9, 12, 15), array(9), array(9, 12, 15)), 'the first public one outside the Recycle Bin');
+	pg_assert_same(15, pg_design_ai_attach_pick_folder(array('12', '15'), array(), array(15)), 'a private one of the same name is passed over');
+	pg_assert_same(0, pg_design_ai_attach_pick_folder(array(12), array(), array()), 'none public: a new one is made');
+	pg_assert_same(0, pg_design_ai_attach_pick_folder(array(), array(), array(4)), 'none found');
+}
