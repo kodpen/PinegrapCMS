@@ -531,13 +531,18 @@
 
     // ---- the Image tool ----
 
+    // A picture the browser cannot open (an iPhone's HEIC) is said, as
+    // Import says it; a frame or a slot taking the picture answers no
+    // promise.
     Editor.prototype.pickPictures = function () {
         var self = this, input = el('input', { type: 'file', accept: 'image/*', multiple: true, hidden: true });
 
         input.addEventListener('change', function () {
             Array.prototype.forEach.call(input.files || [], function (f) {
                 if (/^image\//.test(f.type)) {
-                    self.addPicture(f);
+                    Promise.resolve(self.addPicture(f)).then(null, function () {
+                        self.showMessage(t('importBroken').replace('{name}', f.name || t('layer_image')), true);
+                    });
                 }
             });
             input.parentNode.removeChild(input);

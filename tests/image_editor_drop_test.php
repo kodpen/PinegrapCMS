@@ -241,3 +241,39 @@ function test_image_editor_drop_after_inner_drag()
 	pg_assert_true($r['drop'], 'its drop is taken');
 	pg_assert_same(array('a.png'), $r['files'], 'the file becomes a layer');
 }
+
+// The Image tool's "Choose an image from this computer" says why a picture
+// the browser cannot open (an iPhone's HEIC) adds nothing, as Import, a drop
+// and a paste do, instead of leaving it in silence.
+function test_image_editor_image_pick_says_refusal()
+{
+	$js = PG_FUNCTIONS_DIR . '/assets/js/';
+	$head = 'global.window = global; global.navigator = { platform: "Linux" };' . "\n"
+		. 'global.document = { activeElement: null, addEventListener: function () {}, createTextNode: function () { return {}; }, createElement: function () {'
+		. ' return { on: {}, attrs: {}, setAttribute: function (k, v) { this.attrs[k] = v; }, appendChild: function () {},'
+		. ' addEventListener: function (type, fn) { this.on[type] = fn; }, click: function () { this.files = global.picked; this.on.change(); } }; } };' . "\n"
+		. 'window.PgImageEditorModel = M;' . "\n";
+
+	foreach (array('', '_layers', '_artboard') as $part) {
+		$head .= 'require(' . json_encode($js . 'pg_image_editor' . $part . '.js') . ');' . "\n";
+	}
+
+	$r = image_editor_drop_node($head
+		. 'var X = window.PgImageEditor.parts, Editor = X.Editor;' . "\n"
+		. 'var e = Object.create(Editor.prototype), said = [], added = [];' . "\n"
+		. 'e.root = { appendChild: function (n) { n.parentNode = this; }, removeChild: function () {} };' . "\n"
+		. 'e.showMessage = function (text, error) { said.push([text, !!error]); };' . "\n"
+		. 'e.addPicture = function (f) { added.push(f.name); return f.ok ? Promise.resolve() : (f.frame ? undefined : Promise.reject(new Error("broken"))); };' . "\n"
+		. 'global.picked = [{ name: "a.heic", type: "image/heic" }, { name: "b.png", type: "image/png", ok: true }, { name: "c.png", type: "image/png", frame: true }, { name: "d.txt", type: "text/plain" }];' . "\n"
+		. 'e.pickPictures();' . "\n"
+		. 'setTimeout(function () { console.log(JSON.stringify({ added: added, said: said })); }, 20);'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_same(array('a.heic', 'b.png', 'c.png'), $r['added'], 'the pictures go to addPicture(), in order');
+	pg_assert_same(array(array('importBroken', true)), $r['said'], 'the one the browser cannot open is said');
+}
