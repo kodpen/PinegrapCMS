@@ -1748,6 +1748,8 @@
     "The DNS records of {var:1} that tell mailbox providers the site may send for it. Changes to DNS can take hours to be seen.": "{var:1} alan adının, posta sağlayıcılarına sitenin bu alan adı adına gönderebileceğini söyleyen DNS kayıtları. DNS değişikliklerinin görünmesi saatler sürebilir.",
     "The Daily Bake": "Günün Fırını",
     "The Daily Gadget": "The Daily Gadget",
+    "The Data table has a row to show": "Veri tablosunda gösterilecek bir satır var",
+    "The Data table has no row to show": "Veri tablosunda gösterilecek satır yok",
     "The Data table this view shows is not there.": "Bu görünümün gösterdiği Veri tablosu yok.",
     "The Data widget draws its chart or table in this part — it cannot be deleted.": "Veri bileşeni grafiğini ya da tablosunu bu parçaya çizer — silinemez.",
     "The Design Weekly": "Tasarım Haftalık",
