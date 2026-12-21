@@ -1,13 +1,13 @@
 ---
 name: pinegrap-ai-claude-parity
-description: Plan (owner 2026-12-20): Pinegrap AI does all Claude and an app agent do, within the app's scopes and the asker's rights, asking for a permission as Claude does; PP1-PP12
+description: Plan (owner 2026-12-20): Pinegrap AI does all Claude and an app agent do, within the app's scopes and the asker's rights, asking for a permission as Claude does; PP1-PP14
 priority: 6
 ---
 
 ## What is asked?
 - Owner (2026-12-20): Pinegrap AI, the software's own assistant, has no feature less than Claude or an agent, "uygulama anahtarının izin verdiği seviyede", and asks to widen a permission the way Claude does.
 - The architect reviews it before any step is given out (channel, 2026-12-20).
-- Owner (2026-12-21, `workflow/decisions-made-product-271.md`): what it lacks is found by us (PP9, PP8), and it sees the screen by the person's own switch (PP10-PP12).
+- Owner (2026-12-21, `workflow/decisions-made-product-271.md`): what it lacks is found by us (PP9, PP8), and it sees the screen by the person's own switch (PP10-PP12), and drafts a post where the site keeps its posts (PP13-PP14).
 
 ## What differs?
 - Item by item: `pinegrap-ai-claude-parity-census.md`.
@@ -38,8 +38,12 @@ priority: 6
 
 - PP12 (M) The screen as a picture.
 
+- PP13 (M) A post where the site keeps its posts.
+
+- PP14 (M) Article pages and the document card.
+
 ## Where is each step written?
-- PP1-PP3 `pinegrap-ai-claude-parity-steps.md`, PP4-PP8 `pinegrap-ai-claude-parity-steps-2.md`, PP9-PP12 `pinegrap-ai-claude-parity-steps-3.md`.
+- PP1-PP3 `pinegrap-ai-claude-parity-steps.md`, PP4-PP8 `pinegrap-ai-claude-parity-steps-2.md`, PP9-PP12 `pinegrap-ai-claude-parity-steps-3.md`, PP13-PP14 `pinegrap-ai-claude-parity-steps-4.md`.
 
 ## Which rules bind every step?
 - Scopes and rights: a tool works only within the Pinegrap AI app's scopes (`ws_ai_app()`) and the asker's own rights, as `ws_ai_readable_types()` does now.
@@ -53,5 +57,5 @@ priority: 6
 ## In which order?
 - `ai.php` is 6,927 lines with #17183 and PT1 open in it. New tools go in files of their own (`ai_parity.php`, `ai_files.php`, `ai_channel_tools.php`), with one registering line in `ai.php`.
 - PP1 first. PP2 and PP6 after #17183 and PT1. PP4 and PP5 after PP1.
-- PP9 any time, beside any step. PP10 any time; PP11 after it; PP12 after PP2 and PP10.
+- PP9 any time, beside any step. PP10 any time; PP11 after it; PP12 after PP2 and PP10. PP13 after PP1, PP14 after it.
 - Each step stays near 1,000 changed lines; a larger one is split.
