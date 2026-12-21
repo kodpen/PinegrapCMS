@@ -106,3 +106,28 @@ function test_image_editor_vector_pen_double_tap_ends()
 	pg_assert_same(array(100, 60), $r['last'], 'the path ends where the first tap was');
 	pg_assert_same(3, $r['mouse'], 'a mouse keeps points 10 px apart');
 }
+
+// A second finger while a path is drawn pans or pinches the view: the
+// point the first finger just put down goes away again, the points before
+// stay.
+function test_image_editor_vector_pen_second_finger()
+{
+	$r = image_editor_vector_pen_node(
+		'var e = fake(); tap(e, 10, 10); e.tap = null;' . "\n"
+		. 'e.onDown(ev("pointerdown", 50, 50, { pointerType: "touch", pointerId: 1 }));' . "\n"
+		. 'e.onDown(ev("pointerdown", 90, 50, { pointerType: "touch", pointerId: 2 }));' . "\n"
+		. 'var f = fake();' . "\n"
+		. 'f.onDown(ev("pointerdown", 50, 50, { pointerType: "touch", pointerId: 1 }));' . "\n"
+		. 'f.onDown(ev("pointerdown", 90, 50, { pointerType: "touch", pointerId: 2 }));' . "\n"
+		. 'console.log(JSON.stringify({ knots: e.vdraft ? e.vdraft.knots.map(function (k) { return [k.x, k.y]; }) : null, drag: e.drag, first: f.vdraft }));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_same(array(array(10, 10)), $r['knots'], 'the first finger\'s new point is dropped, the one before kept');
+	pg_assert_same(null, $r['drag'], 'the press ends');
+	pg_assert_same(null, $r['first'], 'a pinch at the start draws nothing');
+}

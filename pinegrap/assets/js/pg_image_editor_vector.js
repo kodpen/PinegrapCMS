@@ -252,6 +252,19 @@
         }
 
         this.drag = null;
+
+        // A second finger (the core ends the press with its pointerdown)
+        // pans or pinches the view: the point this press put down goes.
+        if (e && (e.type === 'pointerdown') && this.vdraft) {
+            this.vdraft.knots.pop();
+
+            if (!this.vdraft.knots.length) {
+                this.vdraft = null;
+                this.render();
+                return;
+            }
+        }
+
         this.renderView();
     };
 
