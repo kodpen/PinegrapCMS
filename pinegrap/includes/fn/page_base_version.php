@@ -51,13 +51,48 @@ function pg_page_base_hash($tree_json)
     $tree_json = (string)$tree_json;
     if (trim($tree_json) === '') return sha1('');
 
-    $tree = json_decode($tree_json, true);
+    return pg_page_base_hash_decoded($tree_json, json_decode($tree_json, true));
+}
+
+/**
+ * pg_page_base_hash() of a tree the caller has already decoded (pure): the
+ * same value, without a second json_decode() of a tree that can be hundreds
+ * of kilobytes. The editor's open decodes every page's tree once and hashes
+ * that (pg_designer_screen_page_tree()).
+ *
+ * @param string $tree_json the tree as stored
+ * @param mixed  $tree      json_decode($tree_json, true), before any change
+ * @return string 40 hex characters
+ */
+function pg_page_base_hash_decoded($tree_json, $tree)
+{
+    $tree_json = (string)$tree_json;
+    if (trim($tree_json) === '') return sha1('');
     if (!is_array($tree)) return sha1($tree_json);
 
-    $tree = pg_page_base_strip_notes($tree);
+    // The walk copies every node; a tree with no note prop has nothing to
+    // remove. A key is read from the JSON text, so a note prop is there as
+    // `_notes` unless its underscore was written as a \u escape.
+    if (pg_page_base_may_hold_notes($tree_json)) {
+        $tree = pg_page_base_strip_notes($tree);
+    }
     $flat = json_encode($tree, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION);
     if (!is_string($flat)) return sha1($tree_json);
     return sha1($flat);
+}
+
+/**
+ * Whether a stored tree's JSON text can hold a note prop (pure): false only
+ * when no `_notes` key can be in it.
+ *
+ * @param string $tree_json
+ * @return bool
+ */
+function pg_page_base_may_hold_notes($tree_json)
+{
+    $tree_json = (string)$tree_json;
+    return strpos($tree_json, '_notes') !== false
+        || stripos($tree_json, '\\u005f') !== false;
 }
 
 /**

@@ -73,6 +73,62 @@ function test_page_base_hash_empty_and_broken()
 	pg_assert_same(sha1('{broken'), pg_page_base_hash('{broken'));
 }
 
+// The hash of an already decoded tree is the hash of its JSON, notes,
+// escaped keys, empty slots, no tree and broken JSON included.
+function test_page_base_hash_decoded_matches_hash()
+{
+	$cases = array(
+		'',
+		'   ',
+		'{broken',
+		'"text"',
+		page_base_version_test_tree('Hello'),
+		page_base_version_test_tree('Hello', array('_notes' => 'Check this', '_notes_by' => 'ayse')),
+		'{"id":"root","props":[],"children":[{"id":"n1","props":{"text":"Café \/ bar"}}]}',
+		'{"id":"w","props":{"slots":{"head":{"id":"h","props":{"text":"x","_notes":"see"}}}}}',
+		'{"id":"n","props":{"text":"x","\u005fnotes":"escaped key"}}',
+		'{"id":"n","props":{"_notes_at":1790000000}}',
+	);
+	foreach ($cases as $json) {
+		pg_assert_same(pg_page_base_hash($json), pg_page_base_hash_decoded($json, json_decode($json, true)), $json);
+	}
+	// A note under an escaped key is still left out.
+	pg_assert_same(
+		pg_page_base_hash('{"id":"n","props":{"text":"x"}}'),
+		pg_page_base_hash('{"id":"n","props":{"text":"x","\u005fnotes":"escaped key"}}')
+	);
+}
+
+// Only a tree whose text cannot hold a note prop skips the notes walk.
+function test_page_base_may_hold_notes()
+{
+	pg_assert_false(pg_page_base_may_hold_notes(page_base_version_test_tree('Hello')));
+	pg_assert_false(pg_page_base_may_hold_notes(''));
+	pg_assert_true(pg_page_base_may_hold_notes('{"props":{"_notes":"x"}}'));
+	pg_assert_true(pg_page_base_may_hold_notes('{"props":{"\u005fnotes":"x"}}'));
+	pg_assert_true(pg_page_base_may_hold_notes('{"props":{"\U005Fnotes":"x"}}'));
+}
+
+// The editor's one decode gives pg_designer_tree_decode()'s tree and
+// pg_page_base_hash()'s hash.
+function test_designer_screen_page_tree_one_decode()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
+
+	$json = '{"id":"root","type":"root","props":[],"children":[{"id":"n1","type":"text","props":{"text":"Hi","_bindings":[],"_notes":"see"},"children":[]}]}';
+	$got = pg_designer_screen_page_tree($json);
+	pg_assert_same(pg_page_base_hash($json), $got['hash']);
+	pg_assert_same(json_encode(pg_designer_tree_decode($json)), json_encode($got['tree']));
+	// The empty slots reach the editor as objects, the hash reads them as arrays.
+	pg_assert_same('{}', json_encode($got['tree']['props']));
+
+	foreach (array('', '{broken') as $bad) {
+		$got = pg_designer_screen_page_tree($bad);
+		pg_assert_same(null, $got['tree']);
+		pg_assert_same(pg_page_base_hash($bad), $got['hash']);
+	}
+}
+
 // A page written since the tab loaded it is stale; one still as loaded is not.
 function test_page_base_is_stale()
 {

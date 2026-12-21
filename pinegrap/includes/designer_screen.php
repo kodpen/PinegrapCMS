@@ -71,6 +71,37 @@ function pg_designer_stylesheet_tags()
     return $tags;
 }
 
+/**
+ * One page's tree for the editor and the base hash Save sends back, from a
+ * single json_decode() of the stored JSON.
+ *
+ * The tree is pg_designer_tree_decode()'s (null when the JSON is not a
+ * tree), the hash pg_page_base_hash()'s. Each decoded the JSON on its own
+ * before: on a design of many pages that second decode was the largest part
+ * of the editor's open.
+ *
+ * @param  string $tree_json the page's tree as stored ('' for none)
+ * @return array  array('tree' => array|null, 'hash' => string)
+ */
+function pg_designer_screen_page_tree($tree_json)
+{
+    $tree_json = (string)$tree_json;
+    $decoded = ($tree_json === '') ? null : json_decode($tree_json, true);
+    // Hashed before the object slots are set: the hash reads the tree as
+    // pg_page_base_hash() decodes it, where `{}` is an empty array.
+    $hash = pg_page_base_hash_decoded($tree_json, $decoded);
+
+    $tree = null;
+    if (is_array($decoded)) {
+        // Object slots that an earlier save stored as `[]` reach the editor
+        // as `{}`, as pg_designer_tree_decode() does.
+        $tree = $decoded;
+        pg_designer_tree_objects($tree);
+    }
+
+    return array('tree' => $tree, 'hash' => $hash);
+}
+
 // ── Screen ──────────────────────────────────────────────────────────────────
 
 /**
@@ -129,12 +160,11 @@ function pg_designer_screen_render($ctx)
         $page_access = pg_designer_page_access($p, $user);
         if ($page_access === 'hidden') { $hidden_pages++; continue; }
 
-        $tree = null;
+        // The tree and its base hash from one decode of the stored JSON.
+        $page_tree = pg_designer_screen_page_tree((string)$p['tree_json']);
+        $tree = $page_tree['tree'];
         $warn = false;
         if ($p['tree_json'] !== '') {
-            // Object slots that an earlier save stored as `[]` reach the
-            // editor as `{}` — see pg_designer_tree_decode().
-            $tree = pg_designer_tree_decode($p['tree_json']);
             if ($tree === null) {
                 $warn = true;
                 log_activity(lang(array('string' => 'page ({var:1}) tree JSON could not be parsed on load — empty canvas shown', 'vars' => array($p['page_name']))), isset($_SESSION['sessionusername']) ? $_SESSION['sessionusername'] : '?');
@@ -203,8 +233,8 @@ function pg_designer_screen_render($ctx)
             // page somebody else wrote in the meantime is not overwritten
             // (pg_page_base_is_stale()). A converted page's tree is not the
             // stored one, so its base is read from the row.
-            'baseHash'              => pg_page_base_hash(!empty($p['converted'])
-                                           ? pg_page_tree_json((int)$p['page_id']) : (string)$p['tree_json']),
+            'baseHash'              => !empty($p['converted'])
+                                           ? pg_page_base_hash(pg_page_tree_json((int)$p['page_id'])) : $page_tree['hash'],
         );
     }
     if (empty($js_pages)) {
