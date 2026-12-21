@@ -22,3 +22,5 @@ body main > #hero.ph-hero ~ section:not([id]) {
 body main > #hero.ph-hero ~ #start {
   background: radial-gradient(70% 90% at 50% 100%, var(--nx-glow), transparent 70%) !important;
 }
+/* The footer's "Requirements" link lands inside a closed FAQ answer: leave room so its question is in view too. */
+#compatibility { scroll-margin-top: 14rem; }
