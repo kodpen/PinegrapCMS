@@ -1,6 +1,6 @@
 ---
 name: legacy-to-designer-run-loading
-description: Each step of the move to the Page Design Studio loads the converter file it calls; the regions step stopped on a fatal before it did (problem report, PF2)
+description: Each step of the move to the Page Design Studio loads the converter file it calls; the regions step stopped on a fatal before it did (problem report, PR #17231)
 module: legacy_to_designer_run
 ---
 
@@ -10,10 +10,10 @@ module: legacy_to_designer_run
 - A new step or a new converter call loads its file in the same function; never rely on an earlier step of the same request.
 
 ## What did the missing load do?
-- Before PF2 the `regions` case called `pg_common_region_component()` with nothing loading the file. A request (a screen's short request or a General job tick) that started at `regions` of a style whose code places a common region ended on "Call to undefined function pg_common_region_component()".
+- Before PR #17231 the `regions` case called `pg_common_region_component()` with nothing loading the file. A request (a screen's short request or a General job tick) that started at `regions` of a style whose code places a common region ended on "Call to undefined function pg_common_region_component()".
 - The cursor counted the start: after `PG_LTD_STEP_TRIES` (3) starts the style was skipped with a failed line and the run went on (`legacy-to-designer-run.md`). So those styles kept their common regions as they were, and each tick logged one more fatal.
 
 ## Test?
 - `test_ltdr_regions_step_loads_its_converter` in `tests/legacy_to_designer_run_test.php` runs `pg_ltd_run_regions()` in a fresh PHP that loaded only `functions.php` and the run's file, and checks the converter is there afterwards.
 
-Related: docs/memory/designer/legacy-to-designer-run.md, docs/memory/plans/problem-report-faults-errors.md
+Related: docs/memory/designer/legacy-to-designer-run.md, docs/memory/platform/problem-report-first-reading.md

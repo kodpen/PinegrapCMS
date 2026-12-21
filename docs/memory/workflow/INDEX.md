@@ -590,7 +590,7 @@
 - pr-text-at-words.md: An @ word in a PR text, comment, issue or commit message mentions a GitHub account: write it as a code span; which tool refuses it; #8454, #15618
 - pr-text-generated-footer.md: A cloud session's GitHub path appends a generated-by footer to a PR text on every REST write; one update through the GitHub MCP tool stores the text clean; the label is never held for it [decision: here]
 - pre-push-checks.md: git push runs tools/pre_push.sh first (installed when a cloud session starts in the clone): which CI checks it runs on the pushed commit, why, installing it elsewhere, its blind spots, skipping
-- problem-report-reader-rule.md: Who reads a site's problem report and what a session here does with a report's fault: one bug issue per signature, searched for first, never naming a site, a Hostname or an installation id
+- problem-report-reader-rule.md: Who reads a problem report, what a session does with a report's fault or a handed-over batch (bug issue or plan steps), never naming a site, Hostname or installation id
 - project-overview.md: What Pinegrap is, supported PHP range, stack, repo layout (pinegrap/ root), dev-only folders, files never in any branch
 - queue-limit.md: The queue limit: no new task while more than 40 PRs are open, on condition that the coordinators agree who gives out which area; plan steps first; where the number is written [decision: here]
 - quota-use-measured.md: Where the quota goes (2026-11-19): a fixed start of 80-92k tokens, every call reading the whole context again, the time after the ready label; changes of 2026-11-19 and 11-23, what is open [decision: here]

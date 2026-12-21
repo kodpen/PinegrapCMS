@@ -30,6 +30,7 @@ description: Start file of the site problem report and Send feedback: what the o
 ## Which file holds what?
 - The summary and the Problem report card: `problem-report-summary.md`; panel JavaScript errors: `problem-report-js-errors.md`, `core/panel-js-errors.md`.
 - The choice, state file, daily pass, headers and each answer: `problem-report-send.md`; the question and consent words under Update Channel: `problem-report-question.md`; the first live send: `problem-report-send-check.md`.
+- The first reports read as a whole: `problem-report-first-reading.md`.
 - Send feedback: `send-feedback.md`. The intake on the Kodpen API is the vendor's own work, done in its own repository.
 
 ## What is still open?

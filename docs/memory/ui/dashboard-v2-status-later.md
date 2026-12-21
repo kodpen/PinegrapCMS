@@ -1,6 +1,6 @@
 ---
 name: dashboard-v2-status-later
-description: The new dashboard's System Status card comes after the page when its ten-minute cache is stale: the frame and skeleton, api.php dashboard_status, what the answer keeps, Try again (PF5, #17254)
+description: The new dashboard's System Status card comes after the page when its ten-minute cache is stale: the frame and skeleton, api.php dashboard_status, what the answer keeps, Try again (PR #17254)
 module: system_status
 ---
 

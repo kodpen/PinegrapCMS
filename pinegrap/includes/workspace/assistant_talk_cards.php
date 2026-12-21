@@ -697,6 +697,20 @@ function ws_talk_extras($viewer, $rows, $changes, $lines)
     }
 
     $results = ($made && function_exists('ws_talk_result_cards')) ? ws_talk_result_cards($made) : array();
+    // A document card's "Save as a draft post": the reader's homes, read
+    // only when an answer holds a document (ai_posts.php).
+    $offer = null;
+
+    foreach ($results as $made_id => $result) {
+        if (!empty($result['documents']) && ($offer === null) && function_exists('ws_ai_posts_document_offer')) {
+            $offer = ws_ai_posts_document_offer(ws_ai_posts_card_homes($viewer)) ?: false;
+        }
+
+        foreach ((array) ($result['documents'] ?? array()) as $doc_index => $document) {
+            $results[$made_id]['documents'][$doc_index]['post'] = $offer ?: null;
+        }
+    }
+
     // The designs each request drew (assistant_talk_design.php).
     $drawn = ($made && function_exists('ws_talk_design_cards')) ? ws_talk_design_cards($made) : array();
     $refs = ws_refs_resolve($viewer, call_user_func_array('array_merge', array_merge(array(array()), array_values($tokens))));

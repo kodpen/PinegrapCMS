@@ -1,12 +1,12 @@
 ---
 name: session-lock-light-requests
-description: Why toolbar.php, session_state.php and consent_answer.php waited seconds: the session lock, held by a finished request through the performance monitor's insert; the fix (PF4)
+description: Why toolbar.php, session_state.php and consent_answer.php waited seconds: the session lock, held by a finished request through the performance monitor's insert; the fix (PR #17234)
 module: seo
 ---
 
 ## Why does a light request take seconds?
 - PHP's file session lets one request of a session run at a time: `session_start()` in `init.php` waits for the lock until the request holding it ends. A request doing 10 ms of work then takes as long as the other request of the same browser still running.
-- Measured on a sandbox (PHP 8.3, FPM and nginx, problem-report-faults PF4): `session_state.php`, `toolbar.php` and `consent_answer.php` answer in 10-30 ms alone and in 2.7 s beside a page of the same browser holding the session for 3 s. Releasing the session inside the light request does not shorten its own wait: the wait is in its `session_start()`.
+- Measured on a sandbox (PHP 8.3, FPM and nginx, PR #17234): `session_state.php`, `toolbar.php` and `consent_answer.php` answer in 10-30 ms alone and in 2.7 s beside a page of the same browser holding the session for 3 s. Releasing the session inside the light request does not shorten its own wait: the wait is in its `session_start()`.
 
 ## Which request held the lock after it had answered?
 - Every measured request. `perf_monitor_shutdown()` (`includes/fn/seo.php`) called `fastcgi_finish_request()` and then wrote its `perf_stats` bucket (and 1 in 200 times swept), but PHP writes and unlocks the session only after all shutdown functions. The browser had the page, sent the next request, and that one waited for the monitor's insert.
@@ -24,5 +24,5 @@ module: seo
 - `manifest.php` and `manifest_icon.php`: define `PG_NO_SESSION`, so they never wait for the lock; on the sandbox 14 ms alone and beside a slow page. Their slow hits in the problem reports are not the session; what they are (server queue, a cold disk) could not be seen on the sandbox and is watched in the next reports.
 
 ## What still makes them wait?
-- A page of the same browser that is itself slow holds the session for its whole run, unless it closes it (panel polls: `ui/panel-background-polls.md`). Those pages are the slow screens' steps (problem-report-faults PF9), each measured on its own.
-- `page_view.php` (PF9a, PR #17289): the page speed beacon alone opens no session now; the other beacons still wait (`visitors/page-view-beacon-session-wait.md`).
+- A page of the same browser that is itself slow holds the session for its whole run, unless it closes it (panel polls: `ui/panel-background-polls.md`). Those pages were measured one by one (PRs #17289, #17298, #17295, #17302, #17300); what is left slow on Settings is `ui/settings-pane-cost.md` and the plan `settings-pane-wait`.
+- `page_view.php` (PR #17289): the page speed beacon alone opens no session now; the other beacons still wait (`visitors/page-view-beacon-session-wait.md`).

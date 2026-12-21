@@ -58,9 +58,11 @@
  *   "Send to channel" (quiet) and "Draw again" (ghost); a document the
  *   assistant wrote (line.documents, ws_talk_document_card()): its title
  *   and first lines, then "Save as note" (filled), "Send to channel"
- *   (quiet) and "Open" (ghost, reads it in a window). Save and Send open a
- *   window whose last button writes it (ws_note_save,
- *   ws_note_channel_write); nothing is written before. A video's card
+ *   (quiet), "Save as a draft post" (quiet: one home of the reader's posts,
+ *   or a menu of them; data.post, ws_ai_posts_document_offer()) and "Open"
+ *   (ghost, reads it in a window). Save, Send and the post open a window
+ *   whose last button writes it (ws_note_save, ws_note_channel_write,
+ *   ws_talk_post_draft); nothing is written before. A video's card
  *   also has "Download" (the file as drawn), a document's "Download as
  *   PDF" (written by the server).
  * - design(): a canvas the assistant drew in the talk (line.designs,
@@ -848,8 +850,78 @@
         });
     }
 
+    // "Save as a draft post": the home it goes to, its title to change; the
+    // post is written as a draft, never live, only by the window's button
+    // (ws_talk_post_draft, the writer of draft_post).
+    function postDocument(data, words, post, home) {
+        var said = data.post.words;
+        var parts = docDialog("post", said.save, words);
+        var title = el("input", "pg-input");
+        var where = el("input", "pg-input");
+
+        title.type = "text";
+        title.maxLength = 200;
+        title.value = data.title;
+        where.type = "text";
+        where.value = home.name;
+        where.readOnly = true;
+        parts.body.appendChild(el("p", "pg-text-meta", said.line));
+        parts.body.appendChild(field(said.where, where));
+        parts.body.appendChild(field(said.title, title));
+        parts.body.appendChild(el("p", "pg-assistant-doc-lines", data.lines));
+        docFoot(parts, words, said.go, "bi-journal-text", function () {
+            return post({action: "ws_talk_post_draft", home: home.id, title: title.value.trim() || data.title, text: data.text}).then(function (got) {
+                var url = (got.post && got.post.url) ? got.post.url : "";
+
+                return {text: said.done, link: url ? {label: said.open, url: url} : null};
+            });
+        });
+        pgUI.dialog.show(parts.root);
+    }
+
+    // "Save as a draft post" on a document's card: a button where the
+    // reader has one home for posts, a menu of the homes where more.
+    function postButton(data, words, post) {
+        var homes = data.post.homes;
+        var said = data.post.words;
+
+        if (homes.length === 1) {
+            var one = button("pg-button-quiet", said.save, "bi-journal-text");
+
+            one.addEventListener("click", function () {
+                postDocument(data, words, post, homes[0]);
+            });
+
+            return one;
+        }
+
+        var wrap = el("span", "pg-menu-wrap");
+        var toggle = button("pg-button-quiet", said.save, "bi-journal-text");
+        var menu = el("ul", "menu");
+
+        toggle.setAttribute("data-bs-toggle", "menu");
+        toggle.setAttribute("aria-expanded", "false");
+        toggle.appendChild(icon("bi-chevron-down"));
+        homes.forEach(function (home) {
+            var li = el("li", "");
+            var item = el("button", "menu-item", home.name);
+
+            item.type = "button";
+            item.addEventListener("click", function () {
+                postDocument(data, words, post, home);
+            });
+            li.appendChild(item);
+            menu.appendChild(li);
+        });
+        wrap.appendChild(toggle);
+        wrap.appendChild(menu);
+
+        return wrap;
+    }
+
     // One document's card: its title and first lines; "Save as note"
-    // (filled), "Send to channel" (quiet) and "Open" (ghost, at the
+    // (filled), "Send to channel" (quiet), "Save as a draft post" (quiet,
+    // where the reader has a home for posts) and "Open" (ghost, at the
     // right). post(request) answers a Promise of the action's data.
     function documentCard(data, words, post, pdf) {
         var node = el("div", "pg-card-inner pg-assistant-card pg-assistant-doc");
@@ -875,6 +947,9 @@
             });
             foot.appendChild(save);
             foot.appendChild(send);
+            if (data.post && (data.post.homes || []).length) {
+                foot.appendChild(postButton(data, words, post));
+            }
         }
         if (pdf) {
             var status = el("p", "pg-text-meta pg-assistant-download-status");
