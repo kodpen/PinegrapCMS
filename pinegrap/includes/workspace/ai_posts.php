@@ -19,6 +19,9 @@
  * field, holds the option that does not publish: it is never live, and
  * publishing is the person's on the record's screen.
  *
+ * The same writer serves a document card's "Save as a draft post": the
+ * document's title and Markdown body written in one of the reader's homes.
+ *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
  * @copyright   2017–2026 Kodpen
@@ -724,6 +727,45 @@ function ws_ai_posts_keep($row, $post)
 }
 
 /**
+ * Writes a new post in one home as a draft, through forms.submission_create
+ * as the caller: the one writer of draft_post and of a document card's
+ * "Save as a draft post".
+ *
+ * @param array $caller ws_ai_posts_caller()
+ * @param array $home   ws_ai_posts_homes() entry, with __fields
+ * @param mixed $values name => value
+ * @return array post (id, title, home, url), visible, removed; or error
+ */
+function ws_ai_posts_write($caller, $home, $values)
+{
+    $input = ws_ai_posts_draft_input((int) $home['home'], $values, $home['__fields']);
+
+    if (is_string($input)) {
+        return array('error' => $input);
+    }
+
+    unset($input['id']);
+    $done = ws_ai_posts_route_run('forms.submission_create', array('id' => (int) $home['home']), $input, $caller);
+
+    if ($done['status'] !== 201) {
+        return array('error' => ws_ai_posts_refusal($done, 'The draft was not written'));
+    }
+
+    $made = (array) $done['body'];
+
+    return array(
+        'post'    => array(
+            'id'    => (int) ($made['id'] ?? 0),
+            'title' => ws_ai_posts_title($values, $home['__fields']),
+            'home'  => (string) $home['name'],
+            'url'   => (string) ($made['preview_url'] ?? ''),
+        ),
+        'visible' => !empty($made['visible']),
+        'removed' => (array) ($made['removed'] ?? array()),
+    );
+}
+
+/**
  * Runs a post tool.
  *
  * @param array      $row
@@ -796,26 +838,13 @@ function ws_ai_posts_tool_run($row, &$state, $name, $args, $asker)
     }
 
     $values = is_array($args['values'] ?? null) ? $args['values'] : null;
-    $input = ws_ai_posts_draft_input($id, $values, $home['__fields']);
+    $written = ws_ai_posts_write($caller, $home, $values);
 
-    if (is_string($input)) {
-        return array('error' => $input);
+    if (!empty($written['error'])) {
+        return array('error' => $written['error']);
     }
 
-    unset($input['id']);
-    $done = ws_ai_posts_route_run('forms.submission_create', array('id' => $id), $input, $caller);
-
-    if ($done['status'] !== 201) {
-        return array('error' => ws_ai_posts_refusal($done, 'The draft was not written'));
-    }
-
-    $made = (array) $done['body'];
-    $post = array(
-        'id'    => (int) ($made['id'] ?? 0),
-        'title' => ws_ai_posts_title($values, $home['__fields']),
-        'home'  => $home['name'],
-        'url'   => (string) ($made['preview_url'] ?? ''),
-    );
+    $post = $written['post'];
 
     ws_ai_posts_keep($row, $post);
     $state['post_drafted'] = (int) ($state['post_drafted'] ?? 0) + 1;
@@ -823,9 +852,231 @@ function ws_ai_posts_tool_run($row, &$state, $name, $args, $asker)
     return array(
         'drafted' => true,
         'id'      => $post['id'],
-        'visible' => !empty($made['visible']),
+        'visible' => $written['visible'],
         'open'    => $post['url'],
-        'removed' => (array) ($made['removed'] ?? array()),
+        'removed' => $written['removed'],
         'note'    => 'Saved as a draft for later; nothing is live. Say so in one or two sentences, that the person publishes it from its screen, and name what removed lists, if anything.',
     );
+}
+
+/* ---------------------------------------------------------------------------
+   A document card's "Save as a draft post"
+   ------------------------------------------------------------------------ */
+
+/**
+ * The fields a document fills in a home: its title (the field whose role is
+ * title, else one named title or subject, else the first one-line text box)
+ * and its body (the first rich text field, else the first text area); ''
+ * where none. A home with no body field takes no document. Pure.
+ *
+ * @param array[] $fields api_form_fields_present()
+ * @return array title, body
+ */
+function ws_ai_posts_document_fields($fields)
+{
+    $title = '';
+    $named = '';
+    $box = '';
+    $rich = '';
+    $area = '';
+
+    foreach ((array) $fields as $field) {
+        $name = (string) $field['name'];
+        $type = (string) $field['type'];
+
+        if (($title === '') && ((string) ($field['role'] ?? '') === 'title')) {
+            $title = $name;
+        }
+
+        if (($named === '') && in_array(strtolower($name), array('title', 'subject'), true)) {
+            $named = $name;
+        }
+
+        if (($box === '') && ($type === 'text box')) {
+            $box = $name;
+        }
+
+        if (($rich === '') && !empty($field['rich_text'])) {
+            $rich = $name;
+        }
+
+        if (($area === '') && ($type === 'text area')) {
+            $area = $name;
+        }
+    }
+
+    $title = ($title !== '') ? $title : (($named !== '') ? $named : $box);
+    $body = ($rich !== '') ? $rich : $area;
+
+    return array('title' => ($title !== $body) ? $title : '', 'body' => $body);
+}
+
+/**
+ * A document's text as a post's body: its Markdown drawn as HTML by the
+ * designer's Markdown reader, without a first heading that only repeats
+ * the title (the title has its own field). Pure.
+ *
+ * @param string $text
+ * @param string $title
+ * @return string
+ */
+function ws_ai_posts_document_body($text, $title)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/markdown.php');
+
+    $lines = preg_split('/\r\n|\r|\n/', (string) $text);
+
+    foreach ($lines as $index => $line) {
+        if (trim($line) === '') {
+            continue;
+        }
+
+        if (preg_match('/^#{1,6}\s+(.*?)\s*#*\s*$/u', trim($line), $match) && (trim($match[1]) === trim((string) $title))) {
+            unset($lines[$index]);
+        }
+
+        break;
+    }
+
+    return pg_markdown_html(trim(implode("\n", $lines)));
+}
+
+/**
+ * The values a document writes in a home: its title and body by
+ * ws_ai_posts_document_fields(); null when the home has no body field.
+ * Pure but for the Markdown reader.
+ *
+ * @param array[] $fields api_form_fields_present()
+ * @param string  $title
+ * @param string  $text   the document's Markdown
+ * @return array|null name => value
+ */
+function ws_ai_posts_document_values($fields, $title, $text)
+{
+    $places = ws_ai_posts_document_fields($fields);
+
+    if ($places['body'] === '') {
+        return null;
+    }
+
+    $values = array();
+    $title = mb_substr(trim((string) $title), 0, 200);
+
+    if (($places['title'] !== '') && ($title !== '')) {
+        $values[$places['title']] = $title;
+    }
+
+    $values[$places['body']] = ws_ai_posts_document_body($text, $title);
+
+    return $values;
+}
+
+/**
+ * The homes a reader may save a document in as a draft post: those of
+ * find_post_homes with a body field, as {id, name}; none when Pinegrap AI's
+ * key or the reader lacks forms:write. Read once a request.
+ *
+ * @param array $viewer ws_viewer()
+ * @return array[]
+ */
+function ws_ai_posts_card_homes($viewer)
+{
+    static $read = array();
+
+    $user = (int) ($viewer['id'] ?? 0);
+
+    if (isset($read[$user])) {
+        return $read[$user];
+    }
+
+    $read[$user] = array();
+
+    if (($user <= 0) || !function_exists('ws_ai_app') || !ws_ai_app()) {
+        return array();
+    }
+
+    $caller = ws_ai_posts_caller($viewer, 'forms:write');
+
+    if (!empty($caller['error'])) {
+        return array();
+    }
+
+    foreach (ws_ai_posts_homes($caller) as $home) {
+        if (ws_ai_posts_document_fields($home['__fields'])['body'] !== '') {
+            $read[$user][] = array('id' => (int) $home['home'], 'name' => (string) $home['name']);
+        }
+    }
+
+    return $read[$user];
+}
+
+/**
+ * What a document card carries for "Save as a draft post": the homes (one:
+ * a button; more: a menu of them) and the window's words; null when the
+ * reader has no home. Pure but for lang().
+ *
+ * @param array[] $homes ws_ai_posts_card_homes()
+ * @return array|null homes, words
+ */
+function ws_ai_posts_document_offer($homes)
+{
+    if (empty($homes)) {
+        return null;
+    }
+
+    return array(
+        'homes' => array_values($homes),
+        'words' => array(
+            'save'  => lang('Save as a draft post'),
+            'where' => lang('Where'),
+            'title' => lang('Title'),
+            'line'  => lang('The post is saved as a draft: nothing goes live. It is published only from its own screen.'),
+            'go'    => lang('Save as a draft'),
+            'done'  => lang('Saved as a draft post.'),
+            'open'  => lang('Open the post'),
+        ),
+    );
+}
+
+/**
+ * "Save as a draft post" of a document card: the document written in one
+ * of the reader's homes by draft_post's writer, as the reader, never live.
+ *
+ * @param array  $viewer  ws_viewer()
+ * @param int    $home_id
+ * @param string $title
+ * @param string $text    the document's Markdown
+ * @return array ok, post (id, title, home, url), removed; or ok false, error
+ */
+function ws_ai_posts_document_draft($viewer, $home_id, $title, $text)
+{
+    if (trim((string) $text) === '') {
+        return array('ok' => false, 'error' => lang('The document is empty.'));
+    }
+
+    if (!function_exists('ws_ai_app') || !ws_ai_app()) {
+        return array('ok' => false, 'error' => lang('Pinegrap AI is not set up on this site.'));
+    }
+
+    $caller = ws_ai_posts_caller($viewer, 'forms:write');
+
+    if (!empty($caller['error'])) {
+        return array('ok' => false, 'error' => lang('You may not add posts there.'));
+    }
+
+    $homes = ws_ai_posts_homes($caller);
+    $home = $homes[(int) $home_id] ?? null;
+    $values = $home ? ws_ai_posts_document_values($home['__fields'], $title, $text) : null;
+
+    if ($values === null) {
+        return array('ok' => false, 'error' => lang('That place for posts is not one you may write in.'));
+    }
+
+    $written = ws_ai_posts_write($caller, $home, $values);
+
+    if (!empty($written['error'])) {
+        return array('ok' => false, 'error' => lang('The draft was not saved.'));
+    }
+
+    return array('ok' => true, 'post' => $written['post'], 'removed' => $written['removed']);
 }

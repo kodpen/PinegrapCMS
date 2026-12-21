@@ -5037,6 +5037,17 @@ function ws_handle_action($action, $request)
 
             return $result['ok'] ? ws_action_ok(array_diff_key($result, array('ok' => true))) : ws_action_error($result['error']);
 
+        // A document card's "Save as a draft post": the document written in
+        // one of the reader's homes as a draft, never live (ai_posts.php).
+        case 'ws_talk_post_draft':
+            if (!function_exists('ws_ai_posts_document_draft')) {
+                return ws_action_error(lang('Posts cannot be written here.'));
+            }
+
+            $result = ws_ai_posts_document_draft($viewer, (int) ($request['home'] ?? 0), (string) ($request['title'] ?? ''), (string) ($request['text'] ?? ''));
+
+            return $result['ok'] ? ws_action_ok(array('post' => $result['post'], 'removed' => count($result['removed']))) : ws_action_error($result['error']);
+
         // Whether an assistant may remember the person's talk in a channel:
         // the card under their message, and Channel info's group
         // (assistant_talk_channel.php). Only the viewer's own choices.
