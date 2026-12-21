@@ -1,0 +1,276 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for Pinegrap AI's accounting, translation, calendar, booking, plan
+ * and memory reads (includes/workspace/ai_module_reads.php):
+ * read_module is named, grouped, offered and handled; each module kind is
+ * a GET route of the Site API under its own scope, the one Claude reads,
+ * whose handler needs no calling application; the application's scope is
+ * checked before the person's, and its refusal names the permission to
+ * grant; each query and path carries only what the route declares;
+ * nothing is written.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+if (!defined('PG_API_ENTRY')) {
+	define('PG_API_ENTRY', true);
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/api/response.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/api/scopes.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/api/schema.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/api/router.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/api.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/translate/api.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_parity.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/agent_guide_hints.php');
+
+function workspace_ai_module_reads_function($function)
+{
+	static $files = null;
+
+	if ($files === null) {
+		$files = array();
+		$iterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(PG_FUNCTIONS_DIR . '/includes', FilesystemIterator::SKIP_DOTS));
+
+		foreach ($iterator as $file) {
+			if (substr((string) $file, -4) === '.php') {
+				$files[] = (string) $file;
+			}
+		}
+	}
+
+	foreach ($files as $file) {
+		$source = (string) file_get_contents($file);
+
+		if (preg_match('/\nfunction ' . preg_quote($function, '/') . '\(.*?\n\}\n/s', $source, $match)) {
+			return $match[0];
+		}
+	}
+
+	return '';
+}
+
+function workspace_ai_module_reads_routes()
+{
+	$routes = array();
+
+	foreach (array_merge(api_all_routes(), erp_api_routes(), translate_api_routes()) as $route) {
+		$routes[$route['id']] = $route;
+	}
+
+	return $routes;
+}
+
+// The tool is Pinegrap AI's: named, offered behind its gate, handled, in a
+// tool group, in the register's accounting, calendar and translation
+// families and the Workspace's plan and memory.
+function test_workspace_ai_module_reads_named_offered_handled()
+{
+	pg_assert_true(in_array('read_module', ws_ai_tool_names(), true), 'read_module is named');
+	pg_assert_contains("case 'read_module':", workspace_ai_module_reads_function('ws_ai_tool_run'), 'handled');
+	pg_assert_contains('ws_ai_module_reads_tools($tool, ws_ai_module_reads_offered($row, $asker))', workspace_ai_module_reads_function('ws_ai_tools'), 'offered behind its gate');
+
+	$groups = ws_ai_tool_groups();
+
+	pg_assert_same(array('read_module'), $groups['module']['tools'], 'loaded with its group');
+	pg_assert_true(in_array('module', ws_ai_tool_groups_called('Açık faturaları listele', false, array()), true), 'called by its words');
+	pg_assert_true(in_array('module', ws_ai_tool_groups_called('Çeviri ne kadar ilerledi?', false, array()), true), 'translations call it');
+
+	$families = ws_ai_parity();
+
+	foreach (array('erp', 'calendars', 'translations', 'memory', 'plans') as $key) {
+		pg_assert_true(in_array('read_module', $families[$key]['tools'], true), $key . ' is read with read_module');
+	}
+
+	foreach (array('erp', 'calendars', 'translations') as $key) {
+		pg_assert_same('PP4', $families[$key]['step'], $key . ': its writes are what is left');
+	}
+
+	pg_assert_same(lang('Read a record'), ws_talk_work_label('read_module'), 'the talk\'s work list names it a read');
+}
+
+// Each module kind is a GET route Claude reads, under the scope the
+// catalogue says, in the family the register gives it; each query
+// parameter it fills is one the route declares.
+function test_workspace_ai_module_reads_catalogue_matches_routes()
+{
+	$routes = workspace_ai_module_reads_routes();
+	$families = ws_ai_parity();
+	$area_family = array('erp' => 'erp', 'erp_cash' => 'erp', 'translations' => 'translations', 'calendars' => 'calendars', 'bookings' => 'calendars');
+
+	foreach (ws_ai_module_reads_catalogue() as $key => $kind) {
+		if ($kind['area'] === 'workspace') {
+			pg_assert_same('', $kind['list'] . $kind['get'], $key . ': read through the routes\' functions');
+			continue;
+		}
+
+		pg_assert_true(isset($area_family[$kind['area']]), $key . ': a known area');
+		pg_assert_true(($kind['list'] !== '') || ($kind['get'] !== ''), $key . ': has a route');
+
+		foreach (array('list', 'get') as $which) {
+			if ($kind[$which] === '') {
+				continue;
+			}
+
+			pg_assert_true(isset($routes[$kind[$which]]), $key . ': ' . $kind[$which] . ' is a route');
+			$route = $routes[$kind[$which]];
+
+			pg_assert_same('GET', $route['method'], $kind[$which] . ' reads');
+			pg_assert_same($kind['scope'], $route['scope'], $kind[$which] . ' is under ' . $kind['scope']);
+			pg_assert_same($area_family[$kind['area']], ws_ai_parity_family_of($kind[$which], $families), $kind[$which] . ' is in its family');
+			if ($which === 'get') {
+				pg_assert_contains('{id}', $route['path'], $kind['get'] . ' takes the id in its path');
+				continue;
+			}
+
+			pg_assert_same(($kind['query']['of'] ?? '') === '{id}', strpos($route['path'], '{id}') !== false, $kind['list'] . ' takes of_id in its path exactly when of fills it');
+
+			$params = array();
+
+			foreach ($route['params'] as $param) {
+				if (($param['in'] ?? '') === 'query') {
+					$params[] = $param['name'];
+				}
+			}
+
+			foreach ($kind['query'] as $arg => $field) {
+				if ($field !== '{id}') {
+					pg_assert_true(in_array($field, $params, true), $key . ': ' . $field . ' is a parameter of ' . $kind['list']);
+				}
+			}
+		}
+	}
+}
+
+// No module kind's handler reads the calling application, which a panel
+// request has not: neither directly nor through the owner the ERP or the
+// Workspace reads from it.
+function test_workspace_ai_module_reads_no_application_needed()
+{
+	$routes = workspace_ai_module_reads_routes();
+
+	foreach (ws_ai_module_reads_catalogue() as $key => $kind) {
+		foreach (array('list', 'get') as $which) {
+			if ($kind[$which] === '') {
+				continue;
+			}
+
+			$handler = (string) $routes[$kind[$which]]['handler'];
+			$source = workspace_ai_module_reads_function($handler);
+
+			pg_assert_true($source !== '', $handler . ' is found');
+
+			foreach (array('api_current_app()', 'erp_api_owner()', 'erp_api_expense_cash_gate()', 'ws_api_viewer()', 'translate_api_is_docs_trial()', 'erp_api_log(') as $call) {
+				pg_assert_false(strpos($source, $call) !== false, $kind[$which] . ' does not call ' . $call);
+			}
+		}
+	}
+}
+
+// The application's scope is checked first; then the person's.
+function test_workspace_ai_module_reads_scope_order()
+{
+	pg_assert_same('app', ws_ai_module_reads_refused_by('erp:read', array('workspace:read'), array('erp:read')), 'the application first');
+	pg_assert_same('person', ws_ai_module_reads_refused_by('erp:read', array('erp:read'), array()), 'then the person');
+	pg_assert_same('', ws_ai_module_reads_refused_by('erp:read', array('erp:read'), array('erp:read')), 'both hold it');
+}
+
+// The refusal names the permission and where it is granted, with Claude's
+// hint for insufficient_scope.
+function test_workspace_ai_module_reads_refusal_names_permission()
+{
+	$text = ws_ai_module_reads_scope_refusal('translations:read');
+	$hint = pg_agent_guide_hint('insufficient_scope');
+
+	pg_assert_contains('translations:read', $text, 'the permission');
+	pg_assert_contains('Site Settings > Assistants and agents > Pinegrap AI', $text, 'where');
+	pg_assert_contains($hint['hint'], $text, 'Claude\'s hint');
+}
+
+// Kinds follow the asker's rights; no kind for an MCP alias, a flow's job
+// or the Studio.
+function test_workspace_ai_module_reads_offers()
+{
+	$member = array('id' => 5, 'member' => true, 'erp' => false, 'erp_cash' => false, 'calendars' => false);
+	$keys = ws_ai_module_reads_offered_for(array(), $member, false);
+
+	pg_assert_true(in_array('languages', $keys, true), 'translations by scope alone');
+	pg_assert_true(in_array('bookings', $keys, true), 'bookings by scope alone');
+	pg_assert_true(in_array('plan_items', $keys, true), 'the plan to every member');
+	pg_assert_false(in_array('invoices', $keys, true), 'no accounting without its right');
+	pg_assert_false(in_array('calendar_events', $keys, true), 'no calendar without its right');
+
+	$keys = ws_ai_module_reads_offered_for(array(), array('erp' => true, 'erp_cash' => false) + $member, false);
+
+	pg_assert_true(in_array('invoices', $keys, true), 'accounting with its right');
+	pg_assert_false(in_array('receipts', $keys, true), 'no cash without its right');
+
+	pg_assert_same(array(), ws_ai_module_reads_offered_for(array('mcp_server_id' => 3), $member, false), 'not to an MCP alias');
+	pg_assert_same(array(), ws_ai_module_reads_offered_for(array('assist_job_id' => 3), $member, false), 'not to a flow\'s job');
+	pg_assert_same(array(), ws_ai_module_reads_offered_for(array(), $member, true), 'not to the Studio');
+	pg_assert_same(array(), ws_ai_module_reads_offered_for(array(), null, false), 'not without an asker');
+}
+
+// The query carries only the kind's parameters, days checked, the limit
+// bounded and sent only where the route takes one.
+function test_workspace_ai_module_reads_query()
+{
+	$kinds = ws_ai_module_reads_catalogue();
+
+	pg_assert_same(
+		array('account_id' => '7', 'issued_from' => '2026-01-01', 'number' => 'A-1', 'limit' => '50', 'cursor' => 'abc'),
+		ws_ai_module_reads_query($kinds['invoices'], array('of_id' => 7, 'from' => '2026-01-01', 'to' => '2026-02-31', 'search' => 'A-1', 'limit' => 500, 'cursor' => 'abc', 'language' => 'de'), array('account_id', 'issued_from', 'issued_to', 'number', 'limit', 'cursor')),
+		'invoices: the mapped fields, a wrong day dropped, the limit capped'
+	);
+	pg_assert_same(array(), ws_ai_module_reads_query($kinds['languages'], array('search' => 'x', 'limit' => 5), array()), 'an unpaged route takes no limit');
+	pg_assert_same(array('limit' => '20'), ws_ai_module_reads_query($kinds['account_transactions'], array('of_id' => 9), array('from', 'to', 'limit', 'cursor')), 'of fills the path, not the query');
+	pg_assert_same(array('language' => 'de', 'status' => 'new', 'limit' => '20'), ws_ai_module_reads_query($kinds['translation_updates'], array('language' => 'de', 'status' => 'new'), array('language', 'status', 'limit', 'cursor')), 'the language');
+}
+
+// The id goes into the path: a list's {id} is of_id, a record's is id.
+function test_workspace_ai_module_reads_path()
+{
+	pg_assert_same(array('path' => '/erp/accounts/9/transactions', 'values' => array('id' => '9')), ws_ai_module_reads_path('/erp/accounts/{id}/transactions', false, 0, 9), 'a list of a record');
+	pg_assert_same(array('path' => '/erp/invoices/4', 'values' => array('id' => '4')), ws_ai_module_reads_path('/erp/invoices/{id}', true, 4, 0), 'one record');
+	pg_assert_same(array('path' => '/erp/accounts', 'values' => array()), ws_ai_module_reads_path('/erp/accounts', false, 0, 0), 'a plain list');
+	pg_assert_same(null, ws_ai_module_reads_path('/erp/invoices/{id}', true, 0, 4), 'the record is needed');
+	pg_assert_same(null, ws_ai_module_reads_path('/erp/accounts/{id}/transactions', false, 0, 0), 'the account is needed');
+}
+
+// The plan's days: today and two weeks by default, a bounded span.
+function test_workspace_ai_module_reads_plan_days()
+{
+	pg_assert_same(array('from' => '2026-12-21', 'to' => '2027-01-03'), ws_ai_module_reads_plan_days(array(), '2026-12-21'), 'two weeks from today');
+	pg_assert_same(array('from' => '2026-12-01', 'to' => '2026-12-05'), ws_ai_module_reads_plan_days(array('from' => '2026-12-01', 'to' => '2026-12-05'), '2026-12-21'), 'as asked');
+	pg_assert_same(array('from' => '2026-01-01', 'to' => '2026-03-03'), ws_ai_module_reads_plan_days(array('from' => '2026-01-01', 'to' => '2026-12-31'), '2026-12-21'), 'at most the longest span');
+	pg_assert_same(array('from' => '2026-12-10', 'to' => '2026-12-23'), ws_ai_module_reads_plan_days(array('from' => '2026-12-10', 'to' => '2026-12-01'), '2026-12-21'), 'an end before the start is left out');
+}
+
+// The cursor of a page is given as has_more and next_cursor.
+function test_workspace_ai_module_reads_answer()
+{
+	pg_assert_same(array('data' => array(), 'has_more' => true, 'next_cursor' => 'c2'), ws_ai_module_reads_answer(array('data' => array(), 'page' => array('has_more' => true, 'next_cursor' => 'c2'))), 'the page');
+	pg_assert_same(array('id' => 1), ws_ai_module_reads_answer(array('id' => 1)), 'a record as it is');
+}
+
+// Nothing is written: no write, no route but GET.
+function test_workspace_ai_module_reads_writes_nothing()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/ai_module_reads.php');
+
+	foreach (array('db("INSERT', 'db("UPDATE', 'db("DELETE', 'ws_change_write', 'erp_event(', 'api_request_method(\'POST') as $write) {
+		pg_assert_false(strpos($source, $write) !== false, 'no ' . $write);
+	}
+}
