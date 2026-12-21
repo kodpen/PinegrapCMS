@@ -89,7 +89,7 @@ function ws_ai_campaign_kinds()
             'names'    => array('name'),
             'fields'   => array(
                 'name'               => array('text', 100, lang('Name'), 'name'),
-                'description'        => array('text', 255, lang('Description'), 'description'),
+                'description'        => array('long', 255, lang('Description'), 'description'),
                 'email_subscription' => array('bool', 0, lang('E-mail Subscription'), 'email_subscription'),
                 'subscription_type'  => array('enum', array('open', 'closed'), lang('Subscription Type'), 'email_subscription_type'),
             ),

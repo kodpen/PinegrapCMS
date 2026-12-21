@@ -141,3 +141,13 @@ function test_ws_ai_campaign_addresses_as_the_screen_checks_them()
 	pg_assert_true(ws_ai_campaign_refusal('update', $plain, array('from_email' => 'news@example.c')) !== '', 'a one-letter ending');
 	pg_assert_true(ws_ai_campaign_refusal('update', $plain, array('reply_to' => 'news@[127.0.0.1]')) !== '', 'an address at an IP');
 }
+
+// A contact group's description keeps its line breaks, as the contact group
+// screen stores them (LF, at most 255 characters).
+function test_ws_ai_campaign_group_description_keeps_its_lines()
+{
+	$field = ws_ai_campaign_kinds()['contact_group']['fields']['description'];
+
+	pg_assert_same("Spring offers\nfor members", ws_change_value($field, "Spring offers\r\nfor members"), 'the line break kept');
+	pg_assert_same(255, $field[1], 'the column\'s width');
+}
