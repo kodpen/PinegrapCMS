@@ -44,12 +44,15 @@ StyleDesigner.definePart('dataviewrows', function (K) {
 
     // What a person may change in the starter's rows, as text: each node's
     // kind, tag, classes, words, bindings and attributes. Ids and the
-    // editor's own keys are left out.
+    // editor's own keys are left out. A date column's sample is the day the
+    // starter was written (_sdDataViewSampleText()), so any Y-m-d date
+    // reads alike: a starter saved on an earlier day still follows.
     function _sdDataViewRowsSig(parts) {
         var one = function (n) {
             if (!n) return null;
             var p = n.props || {};
-            return [n.type, p.tag || '', p.cssClass || '', p.text || '', JSON.stringify(p._bindings || {}), JSON.stringify(p._attrs || []),
+            var text = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(String(p.text || '')) ? '0000-00-00' : (p.text || '');
+            return [n.type, p.tag || '', p.cssClass || '', text, JSON.stringify(p._bindings || {}), JSON.stringify(p._attrs || []),
                 (n.children || []).map(one)];
         };
         return JSON.stringify([one(parts.head), parts.loop ? (parts.loop.children || []).map(one) : null]);

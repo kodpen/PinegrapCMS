@@ -707,3 +707,26 @@ function test_data_view_rows_gallery_starter_columns()
 	pg_assert_same(array('Name', 'Amount', 'Date'), array_map(function ($n) { return $n['props']['customName']; }, $out['none']), 'no table: the three sample columns');
 	pg_assert_false(isset($out['none'][0]['props']['_bindings']), 'bound to nothing');
 }
+
+// A starter's date sample is the day it was written: a starter saved on an
+// earlier day still follows the table chosen later.
+function test_data_view_rows_refill_a_starter_written_another_day()
+{
+	$a = '[{ id: "11", name: "Region", type: "text", number: false }, { id: "16", name: "Opened", type: "date", number: false }]';
+	$b = '[{ id: "21", name: "City", type: "text", number: false }]';
+	$out = data_view_rows_test_node(array('_sdDataViewSampleText', '_sdDataViewRowsTree', '_sdDataViewRowsParts', '_sdDataViewRowsSig', '_sdDataViewRowsFill', '_sdListIsSourced'),
+		'var old = function (t) { t.children[0].children[0].children[2].children[0].children[0].children.forEach(function (c) {' .
+		' if (/^[0-9]{4}-/.test(c.props.text)) c.props.text = "2026-01-02"; }); return t; };' .
+		'var t1 = old(_sdDataViewRowsTree(null)); var r1 = _sdDataViewRowsFill(t1, null, ' . $a . ');' .
+		'var t2 = old(_sdDataViewRowsTree(' . $a . ')); var r2 = _sdDataViewRowsFill(t2, ' . $a . ', ' . $b . ');' .
+		'out = { r1: r1, r2: r2, t1: JSON.stringify(t1), t2: JSON.stringify(t2) };');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_true($out['r1'], 'the samples of an earlier day give way to the chosen table\'s columns');
+	pg_assert_contains('__data_col_11', $out['t1'], 'its column bound');
+	pg_assert_true($out['r2'], 'a row written on an earlier day follows another table');
+	pg_assert_contains('__data_col_21', $out['t2'], 'the new table\'s column bound');
+}
