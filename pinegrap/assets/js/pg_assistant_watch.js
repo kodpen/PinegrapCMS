@@ -355,7 +355,9 @@
 
     function dialogs(column) {
         return Array.prototype.filter.call(document.querySelectorAll("dialog[open], [role='dialog'], [role='alertdialog']"), function (node) {
-            return !column.contains(node) && !node.contains(column) && shown(node);
+            // A window the column lives in is read; the column in it is not
+            // (partLines() skips it).
+            return !column.contains(node) && shown(node);
         }).filter(function (node, index, all) {
             // The outermost of nested ones.
             return !all.some(function (other) {

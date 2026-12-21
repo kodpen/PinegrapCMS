@@ -7,7 +7,7 @@ module: assistant_panel
 ## Where is the button and when is it drawn?
 - `pg_assistant_panel_button($open)`: `ul.navbar-nav.pg-assistant-nav` > `button#assistant_toggle` (`bi-stars`, title and hidden label "Ask the assistant", `aria-controls="assistant_panel"`, `aria-pressed`, `data-pg-assistant-toggle`), printed by `output_header()` just before the bell. It toggles the column (`ui/assistant-panel.md`).
 - `pg_assistant_panel_offered($rights, $config, $agents)`: a Workspace member with "May use assistants" on, and Pinegrap AI or Claude on with its application (the config row already read), or an active registered agent (`pg_assistant_panel_agents()`, kept in the session for `PG_ASSISTANT_PANEL_AGENTS_TTL`, 600 s): a screen load runs no query for it.
-- Below 576 px the bar hides `#header .pg-assistant-nav` (`panel-top-bar-phone.md`); the account menu's `li.sm:d-none.pg-assistant-menu-row` (`pg_assistant_panel_menu_row()`, `[data-pg-assistant-open]`) opens the column.
+- Below 360 px the bar hides `#header .pg-assistant-nav`; from 360 px it shows (#17370, `panel-top-bar-phone.md`). The account menu's `li.pg-assistant-menu-row` (`pg_assistant_panel_menu_row()`, `[data-pg-assistant-open]`) opens the column; it still carries `sm:d-none` (shown below 576 px only) until the follow-up drops it, so it shows at every width as #17370 asks.
 
 ## How does a screen name its record?
 - `pg_assistant_panel_subject($kind, $id)` before `pg_page_shell()`; the button then carries `data-pg-assistant-kind` / `data-pg-assistant-id`, nothing else of the screen. A kind not in `pg_assistant_panel_kinds()` (kind => screen) or an id of 0 (`add_product.php` calls nothing) names nothing.
