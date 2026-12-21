@@ -52,17 +52,34 @@ $mscan_parts['scan'] = array('html' => '
 // The maintenance tools of the old dashboard's System Status widget, from the
 // same list: one line a tool, its button answering under it. The row is left
 // out when a person may see none of them.
-$mscan_tools = pg_maintenance_tools_row_lines(pg_maintenance_tools_list(pg_maintenance_tools_facts(), (int) $user['role']));
+//
+// Two lines of the row come from the system status checks, whose ten-minute
+// cache is rebuilt inside the request that finds it stale: the file hashes,
+// the write permission walk and the CA store probe took 12 s there. The
+// dialog (and its search index, which draws every pane) is drawn from the
+// cache alone; without it the row arrives after the pane through api.php
+// maintenance_tools_row. The page path has no script and reads the checks.
+$mscan_status = !empty($pg_settings_in_dialog) ? pg_system_status_cache_read() : null;
+
+if (!empty($pg_settings_in_dialog) && ($mscan_status === null)) {
+    $mscan_tools = array(
+        'html' => pg_maintenance_tools_row_later_html(),
+        'face' => pg_maintenance_tools_row_later_face(),
+        'later' => true,
+    );
+} else {
+    $mscan_tools = pg_maintenance_tools_row_part($mscan_status, (int) $user['role']);
+}
 
 if ($mscan_tools) {
     $mscan_parts['tools'] = array('html' => '
     <div id="pgset-tools" class="pg-set-card">
         <div class="card">
-            <div class="card-body">
-                ' . pg_maintenance_tools_row_html($mscan_tools) . '
+            <div class="card-body" id="pg_mscan_tools"' . (!empty($mscan_tools['later']) ? ' data-pg-later aria-busy="true"' : '') . '>
+                ' . $mscan_tools['html'] . '
             </div>
         </div>
-    </div>') + pg_maintenance_fold_tools($mscan_tools);
+    </div>') + $mscan_tools['face'];
 }
 
 // ── Quarantine and ignored ──

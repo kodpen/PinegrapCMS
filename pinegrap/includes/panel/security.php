@@ -7,6 +7,8 @@
  *   maintenance_scan_step  Scan now: works on the joined scan for a few
  *                          seconds a request; the pane asks again until the
  *                          answer says done, then draws what it returns.
+ *   maintenance_tools_row  The Tools row after the pane, when the status
+ *                          checks were not cached (a read).
  *   maintenance_scan_fix   Fix the selected: runs the fix of each ticked
  *                          line, a few seconds a request; what it did not
  *                          reach is answered "Not run yet" and sent again.
@@ -161,6 +163,29 @@ function pg_panel_maintenance_scan_step($request, $action)
         'problems' => $view['problems'],
         'list'     => $view['list'],
         'faces'    => $view['faces'],
+    );
+}
+
+function pg_panel_maintenance_tools_row($request, $action)
+{
+    // Kept global: the status checks reach helpers that read `global $user`.
+    global $user;
+
+    $user = pg_panel_security_scan_user();
+    validate_token();
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/maintenance_tools.php');
+
+    // The checks can take seconds (file integrity, the write permission
+    // walk, the CA store probe); the session is not held through them.
+    session_write_close();
+
+    $part = pg_maintenance_tools_row_part(get_system_status_checks(), (int) $user['role']);
+
+    return array(
+        'status' => 'success',
+        'html'   => $part ? $part['html'] : '',
+        'face'   => $part ? $part['face'] : null,
     );
 }
 

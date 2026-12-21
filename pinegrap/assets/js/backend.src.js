@@ -18939,12 +18939,82 @@ window.pgSubmitConfirmed = function (form, submitter) {
         }
     });
 
-    // A pane that arrives while a scan runs (its button off) goes on.
+    // The Tools row of a pane drawn without the status checks' cache
+    // (data-pg-later): its lines come in a request of their own, so the
+    // pane does not wait seconds for the checks.
+    function tools(box) {
+        var words = box.querySelector('[data-pg-tools-failed]');
+        var fail = words ? words.getAttribute('data-pg-tools-failed') : '';
+        var retry = words ? words.getAttribute('data-pg-tools-retry') : '';
+
+        box.setAttribute('aria-busy', 'true');
+
+        api({ action: 'maintenance_tools_row' }).then(function (answer) {
+            if (!answer || (answer.status !== 'success') || (typeof answer.html !== 'string')) {
+                throw new Error('tools');
+            }
+
+            // The pane was closed or replaced meanwhile.
+            if (!document.body.contains(box)) {
+                return;
+            }
+
+            box.innerHTML = answer.html;
+            box.removeAttribute('data-pg-later');
+            box.removeAttribute('aria-busy');
+            face('tools', answer.face);
+
+            if (box.querySelector('.pg-push-row') && (typeof pg_push_refresh === 'function')) {
+                pg_push_refresh();
+            }
+        })['catch'](function () {
+            if (!document.body.contains(box)) {
+                return;
+            }
+
+            var line = document.createElement('p');
+            var again = document.createElement('button');
+            var label = document.createElement('span');
+
+            line.className = 'pg-text-2 mb-2';
+            line.textContent = fail;
+            line.setAttribute('data-pg-tools-failed', fail);
+            line.setAttribute('data-pg-tools-retry', retry);
+
+            again.type = 'button';
+            again.className = 'pg-button pg-button-quiet pg-button-sm no-submit';
+            again.setAttribute('data-pg-tools-again', '');
+            label.className = 'pg-btn-label';
+            label.textContent = retry;
+            again.appendChild(label);
+
+            box.innerHTML = '';
+            box.appendChild(line);
+            box.appendChild(again);
+            box.removeAttribute('aria-busy');
+        });
+    }
+
+    $(document).on('click', '[data-pg-tools-again]', function () {
+        var box = this.closest('#pg_mscan_tools');
+
+        if (box) {
+            tools(box);
+        }
+    });
+
+    // A pane that arrives while a scan runs (its button off) goes on; one
+    // drawn without the status checks' cache asks for its Tools row.
     window.pgMaintenanceScanResume = function (scope) {
         var now = scope && scope.querySelector ? scope.querySelector('#pg_mscan_now') : null;
+        var later = scope && scope.querySelector ? scope.querySelector('#pg_mscan_tools[data-pg-later]') : null;
 
         if (now && now.disabled && !stepping) {
             step();
+        }
+
+        if (later) {
+            tools(later);
         }
     };
 

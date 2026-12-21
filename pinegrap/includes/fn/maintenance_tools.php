@@ -413,6 +413,52 @@ function pg_maintenance_tools_row_lines($lines)
 }
 
 /**
+ * The Site Settings Tools row for one person: its body and its closed face.
+ *
+ * @param array|null $status get_system_status_checks(); read when null
+ * @param int        $role   the user's role
+ * @return array|null html, face (pg_maintenance_fold_tools()); null when the
+ *                    person may see no line
+ */
+function pg_maintenance_tools_row_part($status, $role)
+{
+    $tools = pg_maintenance_tools_row_lines(pg_maintenance_tools_list(pg_maintenance_tools_facts($status), (int) $role));
+
+    if (!$tools) {
+        return null;
+    }
+
+    return array(
+        'html' => pg_maintenance_tools_row_html($tools),
+        'face' => pg_maintenance_fold_tools($tools),
+    );
+}
+
+/**
+ * The Tools row's body while its lines are on their way (the status checks
+ * were not cached): one quiet line, replaced by the answer of api.php
+ * maintenance_tools_row. Its words for a failed read ride along. Pure but
+ * for lang().
+ *
+ * @return string HTML
+ */
+function pg_maintenance_tools_row_later_html()
+{
+    return '<p class="pg-text-2 mb-0" data-pg-tools-failed="' . h(lang('The tools could not be loaded.')) . '" data-pg-tools-retry="' . h(lang('Try again')) . '">' . h(lang('Loading…')) . '</p>';
+}
+
+/**
+ * The Tools row's closed face while its lines are on their way. Pure but for
+ * lang().
+ *
+ * @return array line, pill, attention
+ */
+function pg_maintenance_tools_row_later_face()
+{
+    return array('line' => lang('Loading…'), 'pill' => null, 'attention' => false);
+}
+
+/**
  * The Fix of a failed check whose way out is a tool (Web Server Rules, Write
  * Permissions), as markup for the foot of that check's chip panel on the new
  * dashboard's System Status card. Only while the list offers it to this
