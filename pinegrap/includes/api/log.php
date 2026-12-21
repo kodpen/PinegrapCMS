@@ -73,8 +73,9 @@ function api_log_request($status_code, $error_code = '') {
 
 	// Last seen, kept on the application itself so the list screen can show it
 	// without touching the log table. Only for calls that got as far as being
-	// recognised - a refused key has no application to stamp.
-	if ($app_id > 0) {
+	// recognised - a refused key has no application to stamp - and at most
+	// once a minute (api_app_last_used_due()), as a device's own row is.
+	if (($app_id > 0) && api_app_last_used_due($app, time())) {
 
 		api_exec("UPDATE api_apps
 			SET last_used_timestamp = UNIX_TIMESTAMP(),
@@ -82,5 +83,24 @@ function api_log_request($status_code, $error_code = '') {
 			WHERE id = '" . $app_id . "'");
 
 	}
+
+}
+
+// Whether this call stamps the application's last use (pure): always when the
+// row read for the call does not carry last_used_timestamp, else once its
+// stamp is a minute old. An agent polling every few seconds wrote the same
+// api_apps row on every call, and its concurrent calls waited on that row's
+// lock; the list screen shows the time to the minute.
+function api_app_last_used_due($app, $now) {
+
+	if (!is_array($app) || !array_key_exists('last_used_timestamp', $app)) {
+
+		return true;
+
+	}
+
+	$elapsed = (int)$now - (int)$app['last_used_timestamp'];
+
+	return ($elapsed >= 60) || ($elapsed < 0);
 
 }
