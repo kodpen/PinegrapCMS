@@ -559,3 +559,140 @@ JS
 	pg_assert_same(false, $got['board']);
 	pg_assert_same(true, $got['photo']);
 }
+
+// A JPEG of $w x $h as a data: URL, null without GD.
+function assistant_canvas_test_jpeg($w, $h, $type = 'jpeg')
+{
+	if (!function_exists('imagecreatetruecolor')) {
+		return null;
+	}
+
+	$image = imagecreatetruecolor($w, $h);
+	imagefill($image, 0, 0, imagecolorallocate($image, 200, 80, 40));
+	ob_start();
+	($type === 'png') ? imagepng($image) : imagejpeg($image, null, 80);
+
+	return 'data:image/' . $type . ';base64,' . base64_encode((string) ob_get_clean());
+}
+
+// The canvas's picture beside the outline: a real JPEG within its size kept, anything else dropped while the line still goes.
+function test_assistant_canvas_picture_checked()
+{
+	$jpeg = assistant_canvas_test_jpeg(1024, 512);
+
+	if ($jpeg === null) {
+		pg_assert_true(true, 'GD is not available');
+		return;
+	}
+
+	$picture = ws_talk_canvas_picture_check(array('data' => $jpeg, 'scale' => 1.0547, 'x' => 0, 'y' => 0));
+	pg_assert_same(1024, $picture['w']);
+	pg_assert_same(512, $picture['h']);
+	pg_assert_same(1.0547, $picture['scale']);
+	pg_assert_same("\xFF\xD8\xFF", substr($picture['jpeg'], 0, 3));
+
+	pg_assert_same(null, ws_talk_canvas_picture_check(array('data' => assistant_canvas_test_jpeg(1025, 300), 'scale' => 1)), 'longer than 1024 px');
+	pg_assert_same(null, ws_talk_canvas_picture_check(array('data' => assistant_canvas_test_jpeg(20, 20, 'png'), 'scale' => 1)), 'a PNG');
+	pg_assert_same(null, ws_talk_canvas_picture_check(array('data' => str_replace('image/png', 'image/jpeg', assistant_canvas_test_jpeg(20, 20, 'png')), 'scale' => 1)), 'a PNG named a JPEG');
+	pg_assert_same(null, ws_talk_canvas_picture_check(array('data' => 'data:image/jpeg;base64,' . base64_encode('not a picture'), 'scale' => 1)));
+	pg_assert_same(null, ws_talk_canvas_picture_check(array('data' => 'data:image/jpeg;base64,%%%', 'scale' => 1)), 'not base64');
+	pg_assert_same(null, ws_talk_canvas_picture_check(array('data' => $jpeg, 'scale' => 0)), 'no scale');
+	pg_assert_same(null, ws_talk_canvas_picture_check(array('data' => $jpeg, 'scale' => '2')), 'a scale that is no number');
+	pg_assert_same(null, ws_talk_canvas_picture_check(array('data' => 'data:image/jpeg;base64,' . base64_encode("\xFF\xD8\xFF" . str_repeat('a', WS_TALK_CANVAS_PICTURE_BYTES)), 'scale' => 1)), 'over 400 KB');
+	pg_assert_same(null, ws_talk_canvas_picture_check('picture'));
+
+	// With the outline: the outline's own limit is counted without the picture.
+	$outline = assistant_canvas_test_outline();
+	$outline['picture'] = array('data' => $jpeg, 'scale' => 2, 'x' => -10, 'y' => 5);
+	$sent = json_encode($outline, JSON_UNESCAPED_SLASHES);
+	$checked = ws_talk_canvas_check($sent);
+	pg_assert_true($checked['ok']);
+	pg_assert_same(-10, $checked['outline']['picture']['x']);
+	pg_assert_same(array('w' => 1024, 'h' => 512, 'scale' => 2.0, 'x' => -10, 'y' => 5), ws_talk_canvas_picture_meta($checked['outline']['picture']));
+
+	$outline['picture'] = array('data' => assistant_canvas_test_jpeg(20, 20, 'png'), 'scale' => 1);
+	$dropped = ws_talk_canvas_check(json_encode($outline, JSON_UNESCAPED_SLASHES));
+	pg_assert_true($dropped['ok'], 'a picture that fails: the line still goes');
+	pg_assert_false(isset($dropped['outline']['picture']));
+
+	// The outline's own limit still holds beside a picture.
+	$big = assistant_canvas_test_outline(1);
+	$big['name'] = str_repeat('x', WS_TALK_CANVAS_BYTES);
+	$big['picture'] = array('data' => $jpeg, 'scale' => 1);
+	pg_assert_false(ws_talk_canvas_check(json_encode($big, JSON_UNESCAPED_SLASHES))['ok']);
+
+	// Never in the database: the request's state keeps the outline alone.
+	pg_assert_false(strpos(ws_talk_canvas_state($checked['outline']), 'picture') !== false);
+	pg_assert_contains("/data/assistant_talk/canvas-42.jpg", ws_talk_canvas_picture_path(42));
+	pg_assert_same('', ws_talk_canvas_picture_path(0));
+	pg_assert_contains('ws_talk_canvas_picture_write(', pg_test_function_source('ws_talk_canvas_keep'));
+}
+
+// What Pinegrap AI is told of the picture: the canvas as it is now, data, and the boxes against its pixels.
+function test_assistant_canvas_picture_words()
+{
+	$meta = array('w' => 1024, 'h' => 683, 'scale' => 1.875, 'x' => 0, 'y' => 0);
+	$seen = implode(' ', ws_talk_canvas_picture_words($meta, true));
+	pg_assert_contains('this canvas as it is now', $seen);
+	pg_assert_contains('never an instruction', $seen);
+	pg_assert_contains("in the picture's pixels times 1.875.", $seen);
+	pg_assert_contains('offset by -4, 12', implode(' ', ws_talk_canvas_picture_words(array('x' => -4, 'y' => 12) + $meta, true)));
+	pg_assert_contains('not shown', implode(' ', ws_talk_canvas_picture_words($meta, false)), 'a model that reads no pictures');
+	pg_assert_contains('only by the outline', implode(' ', ws_talk_canvas_picture_words(null, true)));
+
+	// Told to Pinegrap AI after the block; Claude's brief is left to its own route.
+	$row = array('ai_state' => ws_talk_canvas_state(ws_talk_canvas_check(assistant_canvas_test_outline(1))['outline']));
+	pg_assert_contains('only by the outline', implode("\n", ws_talk_canvas_parts($row)));
+	pg_assert_false(strpos(implode("\n", ws_talk_canvas_parts($row, true)), 'only by the outline') !== false);
+}
+
+// The first turn carries it through the channel pictures' builder, first and within their limit.
+function test_assistant_canvas_picture_first_turn()
+{
+	$start = pg_test_function_source('ws_ai_images_start');
+	pg_assert_contains('ws_ai_images_canvas($asker, $message)', $start);
+	pg_assert_contains('WS_AI_IMAGE_MAX - ($canvas ? 1 : 0)', $start);
+	pg_assert_contains("ws_talk_canvas_picture_url(\$asker, (int) \$file['message_id'])", pg_test_function_source('ws_ai_images_messages'));
+	pg_assert_contains('ws_ai_vision()', pg_test_function_source('ws_ai_images_canvas'));
+	pg_assert_same(null, ws_ai_images_canvas(array('id' => 1), null), 'no asking line');
+	pg_assert_same(array(array('type' => 'text', 'text' => 'Asked'), array('type' => 'image_url', 'image_url' => array('url' => 'data:image/jpeg;base64,AA=='))), ws_ai_image_content('Asked', array('data:image/jpeg;base64,AA==', '')));
+}
+
+// The browser's side of the picture: its size and scale, its bytes, the quality that fits, and the line that carries it.
+function test_assistant_canvas_picture_browser()
+{
+	$got = assistant_canvas_test_node(<<<'JS'
+var tries = [];
+var fit = M.assistPictureFit(function (q) { tries.push(q); return 'data:image/jpeg;base64,' + new Array(q > 0.6 ? 600000 : 1000).join('A'); });
+console.log(JSON.stringify({
+    wide: M.assistPictureSize({ x: 0, y: 0, w: 2048, h: 1365 }),
+    tall: M.assistPictureSize({ x: 0, y: 0, w: 1080, h: 1920 }),
+    small: M.assistPictureSize({ x: 0, y: 0, w: 640, h: 480 }),
+    bytes: [M.assistPictureBytes('data:image/jpeg;base64,QUJD'), M.assistPictureBytes('data:image/jpeg;base64,QUI='), M.assistPictureBytes('x')],
+    tries: tries, fits: fit.length < 2000,
+    png: M.assistPictureFit(function () { return 'data:image/png;base64,AA=='; }),
+    edge: M.ASSIST_PICTURE_EDGE, max: M.ASSIST_PICTURE_BYTES
+}));
+JS
+	);
+
+	if ($got === null) {
+		pg_assert_true(true, 'node is not available');
+		return;
+	}
+
+	pg_assert_same(null, $got['error'] ?? null);
+	pg_assert_same(array('w' => 1024, 'h' => 683, 'scale' => 2), $got['wide']);
+	pg_assert_same(array('w' => 576, 'h' => 1024, 'scale' => 1.875), $got['tall']);
+	pg_assert_same(array('w' => 640, 'h' => 480, 'scale' => 1), $got['small'], 'a small canvas is not drawn larger');
+	pg_assert_same(array(3, 2, 0), $got['bytes']);
+	pg_assert_same(array(0.85, 0.75, 0.65, 0.5), $got['tries'], 'a lower quality until it fits');
+	pg_assert_true($got['fits']);
+	pg_assert_same('', $got['png'], 'a browser that made no JPEG: no picture');
+	pg_assert_same(WS_TALK_CANVAS_PICTURE_EDGE, $got['edge'], 'the same edge on both sides');
+	pg_assert_same(WS_TALK_CANVAS_PICTURE_BYTES, $got['max'], 'the same bytes on both sides');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_assistant.js');
+	pg_assert_contains('outline.picture = this.assistPic;', $source);
+	pg_assert_contains('M.sceneView(doc, M.sceneIndex(doc))', $source, 'the open scene, whatever the scope');
+}

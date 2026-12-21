@@ -11,7 +11,9 @@
  * is chosen. Lines asked elsewhere fold; a line asked here carries the place
  * canvas[:<file id>] and the outline of the open document in the scope
  * chosen (M.assistOutline(), checked again on the server,
- * includes/workspace/assistant_talk_canvas.php).
+ * includes/workspace/assistant_talk_canvas.php), with a picture of the
+ * open scene (a JPEG of 1024 px at most on its long side, drawn ahead by
+ * the editor's own export while the tab shows).
  *
  * The tab is offered where the editor's config names a person
  * (pg_image_editor_assistant_config()) and the talk's script is on the page
@@ -120,7 +122,85 @@
 
         this.assistAsked = { scope: scope, sel: (scope === 'selection') ? this.sel.slice() : [] };
 
+        // The picture of the whole open scene, also with Selection: the
+        // layers chosen are read against it.
+        if (this.assistPic) {
+            outline.picture = this.assistPic;
+        }
+
         return { canvas: JSON.stringify(outline) };
+    };
+
+    // ---- the canvas's picture a line carries ----
+
+    // The talk asks for the line's fields at once, and the editor draws a
+    // picture in a promise, so the picture is drawn ahead: a moment after
+    // the stage was last drawn, while the Assistant tab shows.
+    var PICTURE_WAIT = 300;
+
+    Editor.prototype.assistPictureSoon = function () {
+        var self = this;
+
+        if (!this.assistOffered() || (this.assistTab !== 'assistant') || settings().off) {
+            return;
+        }
+
+        clearTimeout(this.assistPicTimer);
+        this.assistPicTimer = setTimeout(function () {
+            self.assistPictureDraw();
+        }, PICTURE_WAIT);
+    };
+
+    // The open scene at rest, flattened on white (a JPEG has no alpha), by
+    // the editor's own export: { data, scale, x, y }, x and y the canvas
+    // point at its top left. A newer drawing wins; a failed one leaves none.
+    Editor.prototype.assistPictureDraw = function () {
+        var self = this, doc = this.doc, view, box, size, turn;
+
+        if (!this.ready || !doc || (typeof this.renderFrame !== 'function')) {
+            return;
+        }
+
+        view = (M.sceneCount(doc) > 1) ? M.sceneView(doc, M.sceneIndex(doc)) : doc;
+        box = M.saveBox(view);
+        size = M.assistPictureSize(box);
+        turn = this.assistPicTurn = (this.assistPicTurn || 0) + 1;
+
+        this.renderFrame(null, size.w, size.h, null, view).then(function (canvas) {
+            var flat = document.createElement('canvas'), g, data;
+
+            if (turn !== self.assistPicTurn) {
+                return;
+            }
+
+            flat.width = size.w;
+            flat.height = size.h;
+            g = flat.getContext('2d');
+            g.fillStyle = '#ffffff';
+            g.fillRect(0, 0, size.w, size.h);
+            g.drawImage(canvas, 0, 0, size.w, size.h);
+            data = M.assistPictureFit(function (quality) {
+                return flat.toDataURL('image/jpeg', quality);
+            });
+            self.assistPic = data ? { data: data, scale: size.scale, x: Math.round(box.x || 0), y: Math.round(box.y || 0) } : null;
+        }).catch(function () {
+            // A picture that cannot be read (a foreign image) is left out;
+            // the line goes with its outline.
+            if (turn === self.assistPicTurn) {
+                self.assistPic = null;
+            }
+        });
+    };
+
+    // Every drawing of the stage asks for a new picture.
+    var renderView = Editor.prototype.renderView;
+
+    Editor.prototype.renderView = function () {
+        var out = renderView.apply(this, arguments);
+
+        this.assistPictureSoon();
+
+        return out;
     };
 
     // The holder's parts, made once.
@@ -727,6 +807,10 @@
         if ((this.assistState === null) || (this.assistState === 'failed')) {
             this.assistLoad();
         }
+
+        if (!this.assistPic) {
+            this.assistPictureSoon();
+        }
     };
 
     // Closed, the talk stops reading.
@@ -760,5 +844,10 @@
         this.assistSeen = 0;
         this.assistSent = {};
         this.assistJobs = {};
+        // The canvas's picture drawn last (assistPictureDraw()), the
+        // drawing under way and its timer.
+        this.assistPic = null;
+        this.assistPicTurn = 0;
+        this.assistPicTimer = 0;
     });
 }(window.PgImageEditor.parts));
