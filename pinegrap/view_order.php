@@ -539,12 +539,13 @@ if (!$_POST) {
         if ($paid_with_method) {
             $output_card_line = h(lang('Paid with') . ' ' . $card_type);
         } elseif ($payment_method == 'Credit/Debit Card') {
+            // A number shown whole is never read by "Watch my screen".
             $output_card_line = implode(' · ', array_filter(array(
-                trim(h($card_type) . ' ' . h($card_number)),
+                trim(h($card_type) . ' ' . (preg_match('/^[0-9]/', (string) $card_number) ? '<span data-pg-secret>' . h($card_number) . '</span>' : h($card_number))),
                 ($expiration_month and $expiration_year) ? h(lang('Expiration') . ' ' . $expiration_month . '/' . $expiration_year) : '',
             ), 'strlen'));
             $output_card_rows = pg_order_view_kv(lang('Cardholder'), h($cardholder))
-                . pg_order_view_kv(lang('Verification Number'), h($card_verification_number));
+                . pg_order_view_kv(lang('Verification Number'), preg_match('/^[0-9]/', (string) $card_verification_number) ? '<span data-pg-secret>' . h($card_verification_number) . '</span>' : h($card_verification_number));
         }
 
         $output_payment_rows = ((($order_paid_at !== null) && ($order_paid_at > 0)) ? pg_order_view_kv(lang('Paid on'), get_absolute_time(array('timestamp' => $order_paid_at))) : '')

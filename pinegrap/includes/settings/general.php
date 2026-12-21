@@ -198,7 +198,7 @@ $general_parts['software'] = array('html' => '
                     ' . $output_software_language . '
                     <div class="pg-f-lg">
                         <label for="subscription_key" class="form-label">' . lang('Subscription Key') . '</label>
-                        <input type="text" name="subscription_key" id="subscription_key" maxlength="19" spellcheck="false" autocapitalize="characters" class="form-control input-mask-key-code" value="' . h(SUBSCRIPTION_KEY) . '"' . (($license_site_warning !== '') ? ' aria-describedby="subscription_key_site"' : '') . ' />' . $license_site_warning_html . '
+                        <input data-pg-secret type="text" name="subscription_key" id="subscription_key" maxlength="19" spellcheck="false" autocapitalize="characters" class="form-control input-mask-key-code" value="' . h(SUBSCRIPTION_KEY) . '"' . (($license_site_warning !== '') ? ' aria-describedby="subscription_key_site"' : '') . ' />' . $license_site_warning_html . '
                     </div>
                     <div class="col-12">
                         <div class="d-flex align-items-center gap-3">

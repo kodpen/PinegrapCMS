@@ -10667,9 +10667,9 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
         body.innerHTML =
             '<p class="mb-3">' + esc(L.link_once_note) + '</p>' +
-            (qr ? '<div class="text-center mb-5"><div class="d-inline-block border rounded-4 p-3 bg-white" style="width:200px">' + qr + '</div></div>' : '') +
+            (qr ? '<div class="text-center mb-5"><div data-pg-secret class="d-inline-block border rounded-4 p-3 bg-white" style="width:200px">' + qr + '</div></div>' : '') +
             '<div class="input-group">' +
-                '<input type="text" class="form-control font-monospace" id="sl_address" aria-label="' + esc(L.link_once_title) + '" readonly value="' + esc(address) + '" />' +
+                '<input data-pg-secret type="text" class="form-control font-monospace" id="sl_address" aria-label="' + esc(L.link_once_title) + '" readonly value="' + esc(address) + '" />' +
                 '<button type="button" class="btn btn-outline theme-primary" id="sl_address_copy"><span class="bi bi-clipboard me-1"></span>' + esc(L.link_copy) + '</button>' +
             '</div>';
 
