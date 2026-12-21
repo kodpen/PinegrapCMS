@@ -8360,6 +8360,9 @@ function pg_design_ai_editor_config($user)
         // on the proposal in place of applying it.
         'compare'     => !empty($_GET['ai_compare']),
         'settingsUrl' => $base . pg_settings_workspace_link('ws-claude'),
+        // The Workspace's talk, where a line asked elsewhere is decided and
+        // its pictures, results and links open; the assistant's tag is added.
+        'workspaceUrl' => $base . 'workspace.php?assistant=',
         // Each assistant's own row, for the link of a note naming it.
         'settingsUrls' => array('claude' => $base . pg_settings_workspace_link('ws-claude'), 'ai' => $base . pg_settings_workspace_link('ws-ai')),
         'attachMax'   => PG_DESIGN_AI_ATTACH_MAX,
@@ -8452,6 +8455,10 @@ function pg_design_ai_editor_config($user)
             'previous_conversation' => lang('Previous conversation'),
             'lines_n'             => lang('{n} lines'),
             'one_line'            => lang('1 line'),
+            // Under a line asked elsewhere: what waits or was made there,
+            // and the way to the Workspace's talk where it is finished.
+            'open_workspace'      => lang('Open in Workspace'),
+            'decide_in_workspace' => lang('Decide it in the Workspace.'),
             'summarised'       => lang('Older steps were summarised'),
             'usage_hint'       => lang('Context and allowance'),
             'usage_sub'        => lang('Licence allowance'),
