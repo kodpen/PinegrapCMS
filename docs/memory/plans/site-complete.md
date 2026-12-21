@@ -22,6 +22,7 @@ priority: 6
 - SC3 (L) The run builds the kit through the template Publish path.
 
 - SC4 (M) Legal check on the plan screen: found, missing, asked.
+- SC4b (S) The run sets the KVKK page and the checkout's Terms Page.
 
 - SC5 (M) Capabilities from the brief (member posting, collections, booking); what cannot be made is said before the run.
 

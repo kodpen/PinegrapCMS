@@ -17,5 +17,11 @@ description: Plan site-complete, SC4: the legal check of "Describe it" (Turkey f
 - A made legal page holds headings and fill-in lines marked for the owner to complete, and Pinegrap's own sentences where it has them. No model writes any of it.
 - The run sets the KVKK page in settings and the Terms Page on checkout. A "Later" row stays on the run's last line and on the set-up card.
 
+## What does SC4b change?
+- Left by SC7 (#17347), which applied the plan's legal answers but these two: the KVKK page in Settings > Visitors and privacy, and the checkout's Terms Page, for a page made or chosen on the plan screen.
+- A made page has no id before the save and Publish's set-up runs before it: the setting is written after the save, as a set-up row of its own.
+- Before the Terms Page is set on a designer checkout: `submit_order.php` asks for the old `terms` box (`commerce/checkout-terms-checkbox.md`) while the designer's express order widget draws `agree_terms`. The step makes the two agree first, so an order is not refused for a box the page does not draw.
+- About 300 lines. After SC7.
+
 ## Tests?
 - The rows read from settings and pages; each of a missing row's three answers; no legal text from a model.

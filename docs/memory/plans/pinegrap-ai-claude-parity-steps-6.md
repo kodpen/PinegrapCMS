@@ -1,6 +1,6 @@
 ---
 name: pinegrap-ai-claude-parity-steps-6
-description: Steps PP20 and PP4f of the plan pinegrap-ai-claude-parity: Pinegrap AI reads a person's own plans only in that person's own talk and only while they have switched it on
+description: Steps PP20, PP4f and PP4g of the plan pinegrap-ai-claude-parity: Pinegrap AI reads a person's own plans only in that person's own talk and only while they have switched it on
 ---
 
 Plan: `pinegrap-ai-claude-parity.md`.
@@ -21,3 +21,9 @@ Plan: `pinegrap-ai-claude-parity.md`.
 - Design: the routes `designer/studio-assistant-design-routes.md` names as owed: a page's update times, ads and ad regions, auto dialogs, common regions, revisions, bundles, prototype comments and verdicts, the designs list.
 - Each write passes the leave card as PP4 says; a campaign's send and a delete ask every time. Claude's half as the plan's "Both ways" rule says.
 - After PP4d lands: it owns `includes/workspace/changes.php`, where the kind checks of PP4e are joined. About 900 lines; the design routes become a PR of their own if it grows past that.
+
+## What does PP4g change?
+- What PP4d left (#17352): product attributes (made, changed with their options, deleted), an offer made new, and the store's settings.
+- The attribute writes live inline in `includes/api/resources/product_attributes.php`: they move into a shared function first, and the route and the tool both call it. A new offer goes through `api_offer_create_checked()`, as `POST /offers` does.
+- Store settings: each write names the setting and its new value on the leave card; a payment or tax setting asks every time.
+- After PP4d lands. About 800 lines; the store settings become a PR of their own if it grows past that. `workspace/pinegrap-ai-store-writes-more.md` holds what was built before it.
