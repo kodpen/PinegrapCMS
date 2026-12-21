@@ -142,14 +142,14 @@ queue (`workflow/agent-channel-wake.md`); a worker never waits on one.
    `gh api 'repos/kodpen/pinegrapcms/pulls?state=open&per_page=100' --jq '[.[]|select(.draft|not)|select(.head.ref|startswith("merge-train")|not)]|length'`
 9. **Coordinators.** Who gives out work now, with how many workers and
    whether hunts are started: `workflow/coordinators-running.md`. Otherwise
-   one per account keeps 10 cloud workers working on plan
+   one per account keeps 12 cloud workers working on plan
    steps (design templates one group at a time); a ready PR is not a worker, its place is
    free; it writes no code, merges nothing, and gives
    out bug hunts in areas it picks itself (`workflow/bug-hunt.md`), each
    fixing what it finds in its own PR. Open
    `bug` issues are work for every coordinator: one
    issue per worker and PR (`Fixes #n` in the body), inside the queue limit
-   and its 10 places. The test coordinator starts no workers: it opens `bug`
+   and its 12 places. The test coordinator starts no workers: it opens `bug`
    issues; the merging session closes one when its PR lands. No session reopens closed
    PRs or marks drafts ready in bulk: a draft goes ready only from the
    session that finished its work.
