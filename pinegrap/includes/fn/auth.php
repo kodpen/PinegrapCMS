@@ -2607,6 +2607,21 @@ function pg_login_refused_message($forgot_password_link = false, $current_passwo
     return $message;
 }
 
+// Where a refused sign-in on the standard form goes back to: the form at
+// $login_url, carrying the posted send_to while it is a path on this site,
+// since the form reads send_to from the query string only. Without it the
+// next, correct try landed on the start page instead of the page asked for.
+function pg_login_refused_url($login_url, $send_to)
+{
+    $send_to = pg_safe_redirect_path($send_to, '/__none__');
+
+    if ($send_to === '/__none__') {
+        return $login_url;
+    }
+
+    return $login_url . '?send_to=' . urlencode($send_to);
+}
+
 // True when this session holds a signed-in user that still exists. Replaces the
 // old pg_session_signed_in()
 // page guard: the session id is the credential now (it is server side and cannot

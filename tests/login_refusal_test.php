@@ -55,3 +55,22 @@ function test_login_refusal_dummy_verify_is_always_false()
 	pg_assert_false(pg_password_dummy_verify('pg-dummy-password'));
 	pg_assert_false(pg_password_dummy_verify(array('x')));
 }
+
+// A refused password on the standard sign-in form comes back to it with the
+// page the visitor asked for, so the next try still lands there.
+function test_login_refused_url_keeps_send_to()
+{
+	pg_assert_same('/pinegrap/?send_to=%2Fmembers%2Fnews%3Fid%3D4', pg_login_refused_url('/pinegrap/', '/members/news?id=4'));
+}
+
+function test_login_refused_url_without_send_to()
+{
+	pg_assert_same('/pinegrap/', pg_login_refused_url('/pinegrap/', ''));
+	pg_assert_same('/pinegrap/', pg_login_refused_url('/pinegrap/', array('/x')));
+}
+
+function test_login_refused_url_drops_an_outside_send_to()
+{
+	pg_assert_same('/pinegrap/', pg_login_refused_url('/pinegrap/', 'https://evil.example/'));
+	pg_assert_same('/pinegrap/', pg_login_refused_url('/pinegrap/', '//evil.example/'));
+}
