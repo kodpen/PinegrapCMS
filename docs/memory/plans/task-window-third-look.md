@@ -1,7 +1,7 @@
 ---
 name: task-window-third-look
 description: Plan (owner 2026-12-20): the task window drawn again for a phone and the desktop; a checklist row's words take the row, "Make a task" in a row menu on a phone, the writing box's buttons; step TW1
-priority: 6
+priority: 7
 ---
 
 ## Why?

@@ -1,7 +1,7 @@
 ---
 name: digest-default-writer
 description: Plan (owner 2026-12-20): the daily digest's writer is Pinegrap AI where nobody chose one; one step DW1 in includes/workspace/digest.php, no schema, no screen drawn
-priority: 6
+priority: 7
 ---
 
 ## Why?
