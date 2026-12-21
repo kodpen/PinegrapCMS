@@ -1,6 +1,6 @@
 ---
 name: pinegrap-ai-claude-parity
-description: Plan (owner 2026-12-20): Pinegrap AI does all Claude and an app agent do, within the app's scopes and the asker's rights, asking for a permission as Claude does; PP1-PP18
+description: Plan (owner 2026-12-20): Pinegrap AI does all Claude and an app agent do, within the app's scopes and the asker's rights, asking for a permission as Claude does; PP1-PP19
 priority: 6
 ---
 
@@ -50,8 +50,10 @@ priority: 6
 
 - PP18 (M) Claude's halves of the talk tools.
 
+- PP19 (S) A "Think deeply" toggle in the writing box.
+
 ## Where is each step written?
-- PP1-PP3 `pinegrap-ai-claude-parity-steps.md`, PP4-PP8 `pinegrap-ai-claude-parity-steps-2.md`, PP9-PP12 `pinegrap-ai-claude-parity-steps-3.md`, PP13-PP14 `pinegrap-ai-claude-parity-steps-4.md`, PP15-PP18 `pinegrap-ai-claude-parity-steps-5.md`.
+- PP1-PP3 `pinegrap-ai-claude-parity-steps.md`, PP4-PP8 `pinegrap-ai-claude-parity-steps-2.md`, PP9-PP12 `pinegrap-ai-claude-parity-steps-3.md`, PP13-PP14 `pinegrap-ai-claude-parity-steps-4.md`, PP15-PP19 `pinegrap-ai-claude-parity-steps-5.md`.
 
 ## Which rules bind every step?
 - Scopes and rights: a tool works only within the Pinegrap AI app's scopes (`ws_ai_app()`) and the asker's own rights, as `ws_ai_readable_types()` does now.
@@ -67,5 +69,5 @@ priority: 6
 ## In which order?
 - `ai.php` is 6,927 lines with #17183 and PT1 open in it. New tools go in files of their own (`ai_parity.php`, `ai_files.php`, `ai_channel_tools.php`), with one registering line in `ai.php`.
 - PP1 first. PP2 and PP6 after #17183 and PT1. PP4 and PP5 after PP1.
-- PP9 any time, beside any step. PP10 any time; PP11 after it; PP12 after PP2 and PP10. PP13 after PP1, PP14 after it. PP15 and PP16 any time, PP17 after PP16, PP18 after PP1.
+- PP9 any time, beside any step. PP10 any time; PP11 after it; PP12 after PP2 and PP10. PP13 after PP1, PP14 after it. PP15 and PP16 any time, PP17 after PP16, PP18 after PP1. PP19 any time.
 - Each step stays near 1,000 changed lines; a larger one is split.

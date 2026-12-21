@@ -1,6 +1,6 @@
 ---
 name: pinegrap-ai-claude-parity-steps-5
-description: Steps PP15-PP18 of plans/pinegrap-ai-claude-parity.md: an assistant reads back what it made in a talk, a record dropped into the writing box, Claude's missing halves of today's talk tools
+description: Steps PP15-PP19 of plans/pinegrap-ai-claude-parity.md: an assistant reads back what it made in a talk, a record dropped into the writing box, Claude's missing halves of the talk tools, Think deeply
 ---
 
 ## What does PP15 change?
@@ -24,3 +24,12 @@ description: Steps PP15-PP18 of plans/pinegrap-ai-claude-parity.md: an assistant
 ## What does PP18 change?
 - Claude's halves of what only Pinegrap AI has today: a document (`write_document`), the work list under an answer, the link buttons. Each as a route of Claude's key and its line in Claude's brief; the cards drawn by the same code.
 - After PP1, whose register lists them. About 600 lines; no schema.
+
+## What does PP19 change?
+- Owner (2026-12-21, agent channel message 4844): "birde derin düşün düğmesi olursa iyi olur".
+- The writing box of the panel's Assistant column and of the Workspace talk gains an icon toggle "Think deeply" beside the assistant chooser, copied from the look's icon toggle: off by default, kept for the talk until pressed again. Its tip says an answer takes longer and uses more of the day's allowance.
+- A line sent while it is on carries the mark with its request, kept where the request's other marks are.
+- Pinegrap AI: the gateway call names the mark beside the job; the gateway picks the model and turns thinking on. Which model is the owner's, asked by poll (message 4845); the gateway is changed outside this repository.
+- A model assistant with its own key: the provider's thinking parameter where `workspace/model-assistants.md` names one; elsewhere the toggle is disabled with a tip.
+- Claude and an app agent: the brief says the person asked for deep thought.
+- The answer's foot says "Thought deeply". Any time. About 500 lines; no schema.
