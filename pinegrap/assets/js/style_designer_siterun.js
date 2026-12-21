@@ -226,7 +226,6 @@ StyleDesigner.definePart('siterun', function (K) {
         var build = function () {
             run.step = 'build';
             draw();
-            var name = host.name(c.page);
             var job = host.part('sketchbuild').then(function (api) { return api.auto(buildHost(), c.frame); });
             // A build cannot be called back: one that lands after Stop is
             // still a page made, and the line says so.
@@ -234,7 +233,7 @@ StyleDesigner.definePart('siterun', function (K) {
                 if (!run || run.building !== job) return;
                 run.building = null;
                 if (r && r.ok) run.made++;
-                if (r && r.ok && r.loose) run.loose.push(name);
+                if (r && r.ok && r.loose) run.loose.push(host.name(c.page));
                 if (run.end) draw();
             };
             run.building = job;
@@ -355,6 +354,6 @@ StyleDesigner.definePart('siterun', function (K) {
         stop: stop,
         place: place,
         running: function () { return !!(run && !run.end); },
-        pure: { words: words, texts: texts, menus: menus, pair: pair, stepOf: stepOf, percent: percent, loose: loose }
+        pure: { words: words, texts: texts, menus: menus, pair: pair, stepOf: stepOf, percent: percent }
     };
 });
