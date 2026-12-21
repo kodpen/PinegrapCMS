@@ -1,7 +1,7 @@
 ---
 name: task-delete
 description: Plan (owner 2026-12-21): a Workspace task is deleted to a bin and brought back for 30 days; steps TD1-TD3: the column and every reader, the screens, the API and the assistants
-priority: 6
+priority: 7
 ---
 
 ## Why?

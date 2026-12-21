@@ -1,7 +1,7 @@
 ---
 name: problem-report-faults
 description: Plan (owner 2026-12-20): the faults the first problem reports show, steps PF1-PF11; start file with the sorting, what is no step, the order and the close-out
-priority: 6
+priority: 7
 ---
 
 ## Why?
