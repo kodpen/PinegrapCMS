@@ -1,13 +1,13 @@
 ---
 name: pinegrap-ai-parity-writes
-description: The parity register's writes lists (PP5c): each write route of files, tasks, notes and plans against Pinegrap AI's tool or the step that owes it (PP5d, PP5e); the test; commands as plumbing
+description: The parity register's writes lists (PP5c): each write route of files, tasks, notes and plans against Pinegrap AI's tool or the step that owes it (PP5e); the test; commands as plumbing
 ---
 
 ## What does a family's writes list hold?
 - A family may hold `writes`: each write route (every method but GET) => the tool that does it (`propose_change:<kind>` names the change kind) or the step that owes it. Its `step` is then read from the list (`ws_ai_parity_writes_step()`): the first write naming a step, '' when every write has its tool.
 - The test holds every write route of such a family in its list, each tool among the family's tools and each kind classed by the leave card (`ws_talk_leave_kinds()`; `ws_change_types()` drops a kind whose table a test run lacks).
 - Files, tasks, notes and plans list theirs (PP5c): no family names PP5. What has a tool: a task made, changed, completed or binned (`propose_change:task`), a task note made (`add_task_note`), a note made or changed (`propose_change:note`), a plan item made (`propose_change:plan_item`), a task's proposed changes (`propose_change`).
-- PP5d (plan step, a task's parts) owes a task's cover, board column, labels, checklist item added and ticked.
+- A task's cover, column, labels, checklist item added and ticked are `propose_change:task`, a file put on a task (`workspace.tasks.files.create`) `propose_change:task_file` (PP5d, `workspace-task-parts-assistants.md`).
 - The rest is named PP5e, the next part cut from PP5c and not yet a step of the plan: files posted, replaced or made in a channel; a task note changed or deleted; a task restored, copied, a checklist item made a task, its repeat, hand-over, time and timer; a board's columns, task fields and imports; a note deleted, copied, moved, grouped, shared to edit or sent as Word; channel notes; note groups; a plan item changed or deleted; personal plans; status, quiet hours and the meeting link.
 - `workspace.commands.*` (an application's / commands, registered, answered and run by a chat client) sits in the agents family: plumbing, not given.
 
