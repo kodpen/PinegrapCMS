@@ -21,7 +21,8 @@ description: An assistant reads back a card it made in a talk (PP15): the card h
 ## Where is it offered?
 - Pinegrap AI: tool `read_card` (handle), offered wherever `read_talk` is (`ws_ai_tools()`), in `ws_ai_tool_names()`.
 - Claude: `GET /workspace/claude/requests/{id}/talk/cards/{handle}` (`ws_api_claude_talk_card()`, Claude's key only, not MCP, not the asker's session); 404 outside the talk or no such card, 409 once closed. The brief names it beside the talk route.
-- Not yet: the read-tool list in `assistant_talk_cards.php` (`ws_talk_work_label()`, its work row label) and PP1's register; add `read_card` there when those files are free.
+- PP1's register (`ai_parity.php`) lists both in the `talk` family (PP18).
+- Not yet: the read-tool list in `assistant_talk_cards.php` (`ws_talk_work_label()`, its work row label); `read_card`'s row reads "Used a tool" until it is added there.
 
 ## Tests?
 - `tests/workspace_ai_cards_test.php`.

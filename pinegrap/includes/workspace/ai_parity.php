@@ -43,7 +43,7 @@ function ws_ai_parity_reasons()
  * (inputs, workspace, store, content, not_given), routes (route ids; one
  * ending in ".*" holds every id under that prefix, and a route belongs to
  * the family of its longest matching entry), tools (names of
- * ws_ai_tool_names()), step (the plan step that brings what is missing, ''
+ * ws_ai_tool_names() or of a group of ws_ai_tool_groups()), step (the plan step that brings what is missing, ''
  * when nothing is) and not_for (a key of ws_ai_parity_reasons(), '' when
  * given). A family with channel_tool reads its routes, tools and not_for
  * from ws_channel_tools(). Pure.
@@ -77,6 +77,13 @@ function ws_ai_parity()
             'area'   => 'workspace',
             'routes' => array('workspace.messages.*', 'workspace.threads.*', 'workspace.directs.*', 'workspace.saved_replies.*', 'workspace.scheduled_messages.*', 'workspace.labels.*', 'workspace.highlights.*', 'workspace.inbox.*', 'workspace.sync', 'workspace.search', 'workspace.refs.get', 'workspace.blocks.*', 'notifications.*'),
             'tools'  => array('read_channel', 'search_messages', 'read_talk', 'answer', 'post_message', 'edit_message', 'delete_message', 'react_message'),
+            'step'   => '',
+        ),
+        'talk' => array(
+            'label'  => 'The talk: documents, cards read back, the work list and link buttons',
+            'area'   => 'workspace',
+            'routes' => array('workspace.claude.requests.talk', 'workspace.claude.requests.talk.card', 'workspace.claude.requests.document', 'workspace.claude.requests.work'),
+            'tools'  => array('read_talk', 'read_card', 'write_document'),
             'step'   => '',
         ),
         'pins' => array(
