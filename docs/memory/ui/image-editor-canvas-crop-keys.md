@@ -1,6 +1,6 @@
 ---
 name: image-editor-canvas-crop-keys
-description: Crop on an Artifact Canvas: the stage takes the focus so Enter applies (also after a second Crop press); Ctrl+Z / Ctrl+Y and the Undo / Redo buttons step through the crop's own changes; no selection bar or outline, Ctrl held too
+description: Canvas crop keys: the stage takes the focus so Enter applies; Ctrl+Z / Ctrl+Y and the Undo / Redo buttons step through the crop's own changes; no selection bar or outline
 module: image_editor
 ---
 ## How do Enter and Ctrl+Z behave inside the mode?
