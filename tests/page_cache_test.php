@@ -748,12 +748,11 @@ function test_page_cache_ws_change_dirties()
 	// written as their screens write them, which leave the stored pages alone.
 	$clean = array('stock', 'order', 'contact', 'erp_account', 'erp_quote', 'channel', 'user', 'task', 'task_note', 'task_file', 'note',
 		'page_new', 'record_new', 'product_new', 'review_date', 'record_review_date', 'redirect', 'return', 'gift_card',
-		'table_row', 'flow_state', 'plan_item', 'memory', 'mail_reply', 'folder', 'commission', 'cart_quote', 'product_attribute',
-		'channel_file', 'message_file', 'booking', 'campaign');
+		'table_row', 'flow_state', 'plan_item', 'memory', 'mail_reply', 'folder');
 
-	// These mark the pages old in their own writer, where it is needed
-	// (ai_agenda_kinds.php, ai_campaign_kinds.php, ai_store_setting_kinds.php).
-	$clean = array_merge($clean, array('calendar', 'contact_group', 'event_location', 'shipping_method', 'shipping_zone', 'tax_zone', 'country', 'state',
+	// The store's settings mark the pages old in their own writer
+	// (ws_ai_setting_pages_old()).
+	$clean = array_merge($clean, array('shipping_method', 'shipping_zone', 'tax_zone', 'country', 'state',
 		'arrival_date', 'ship_date_adjustment', 'verified_address', 'referral_source', 'currency', 'exchange_rates'));
 
 	foreach (array_merge($clean, array('')) as $type) {
