@@ -24,6 +24,6 @@ module: seo
 - `manifest.php` and `manifest_icon.php`: define `PG_NO_SESSION`, so they never wait for the lock; on the sandbox 14 ms alone and beside a slow page. Their slow hits in the problem reports are not the session; what they are (server queue, a cold disk) could not be seen on the sandbox and is watched in the next reports.
 
 ## What still makes them wait?
-- A page of the same browser that is itself slow holds the session for its whole run, unless it closes it (panel polls: `ui/panel-background-polls.md`). Those pages were measured one by one (PRs #17289, #17298, #17295, #17302, #17300); what is left slow on Settings is `ui/settings-pane-cost.md` and the plan `settings-pane-wait`.
+- A page of the same browser that is itself slow holds the session for its whole run, unless it closes it (panel polls: `ui/panel-background-polls.md`). Those pages were measured one by one (PRs #17289, #17298, #17295, #17302, #17300); what is left slow on Settings is `ui/settings-pane-cost.md` and `ui/settings-pane-later-parts.md`.
 - `settings_pane.php` reads (a pane, the search index) close it before building (`settings-pane-session-release.md`).
 - `page_view.php` (PR #17289): the page speed beacon alone opens no session now; the other beacons still wait (`visitors/page-view-beacon-session-wait.md`).

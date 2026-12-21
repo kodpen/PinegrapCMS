@@ -5,7 +5,7 @@ module: session_release
 ---
 
 ## Why did the dashboard's requests wait behind the settings dialog?
-- `settings_pane.php` held the session to the end of its draw, and every other request of the browser waits in `session_start()` while one holds it (`session-lock-light-requests.md`). Owner's site (settings-pane-wait plan): the pane 16.9 s, three `api.php` calls beside it 3.0, 9.8 and 16.6 s, each answering as the one before ended.
+- `settings_pane.php` held the session to the end of its draw, and every other request of the browser waits in `session_start()` while one holds it (`session-lock-light-requests.md`). Owner's site (`ui/settings-pane-later-parts.md`): the pane 16.9 s, three `api.php` calls beside it 3.0, 9.8 and 16.6 s, each answering as the one before ended.
 - The calls a dashboard sends beside the dialog (`user_online_check`, `check_unread_notifications`, `sitemap_check`, `dashboard_cards`) already close the session in their handlers; what held them was the pane read and the `?search=1` read sent right after it.
 
 ## What does settings_pane.php do now?
