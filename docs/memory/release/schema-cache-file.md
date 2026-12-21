@@ -21,5 +21,5 @@ module: core
 ## When is the cache file read?
 - At the first `pg_schema_has()` once `VERSION` is defined (`pg_schema_cache_file_version()`): a question asked before that keeps its answer for the request and leaves the file undecided; the later read merges the file in (`pg_schema_cache_merge()`, the request's answers win, `forgotten` tables stay out).
 - `init.php` defines `VERSION` right after reading the config row, before `waf_send_csp_header()`: the policy header asks about `connect_apps` (payment sources), and when that came first the request settled on no file.
-- Symptom before the fix: every web request asked `information_schema` about each table again, 20 probes on the home page, 26 on a Site API agent poll, 37 on a request's brief; 0 after (plan problem-report-faults, step PF6).
+- Symptom before the fix: every web request asked `information_schema` about each table again, 20 probes on the home page, 26 on a Site API agent poll, 37 on a request's brief; 0 after (PR #17239).
 - `pg_schema_columns()` lists a known table's columns from the same cache (the API owner's permission columns read it).

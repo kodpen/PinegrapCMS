@@ -1,6 +1,6 @@
 ---
 name: site-api-request-cost
-description: Site API (integration.php) cost before a route runs, agent route timings, what PF6 cut, calls long by nature, the per-route perf label left to the architect
+description: Site API (integration.php) cost before a route runs, agent route timings, what PR #17239 cut, calls long by nature, the per-route perf label left to the architect
 module: core
 ---
 
@@ -9,7 +9,7 @@ module: core
 - Without opcache that is about 300 ms of compiling on every call (sandbox: 265-320 ms for `GET /workspace/agent-requests`); with opcache it is a few ms. A site without opcache, or with opcache too small for 47 MB, is slow on every call. Not changed: loading the module's routes without its handlers is an architecture question.
 - Then the gates: config, the API settings, `api_apps` present, CORS list, IP lists, the key, the owner, the rate bucket (insert and read), and after the answer the `api_request_log` row and the perf monitor's bucket.
 
-## What did PF6 change?
+## What did PR #17239 change?
 - Schema probes: every web request asked `information_schema` again (`release/schema-cache-file.md`): 26 probes on an agent poll, 37 on a brief, 30 on a channel context; now 0.
 - `api_load_owner()` read each permission column (`manage_erp`, `manage_workspace_*`, ...) in its own query, 14 on the sandbox; now one SELECT with the column list from `pg_schema_columns()` (`api_owner_permission_columns_pick()`).
 - `api_log_request()` wrote `api_apps.last_used_timestamp` / `last_used_ip` on every call; now at most once a minute (`api_app_last_used_due()`), as a device's row already was. Concurrent calls of one agent waited on that row's lock.
