@@ -14,9 +14,9 @@ description: Decisions made, product part 270 (2026-12-20): the daily digest is 
 - Not chosen: no fallback from Claude to Pinegrap AI on a day the digest does not come, and Claude is not taken out of the digest.
 
 ## What is the architect's, not his?
-- Architect (2026-12-20): what counts as "nobody chose" and how it is read is step DW1 of `plans/digest-default-writer.md`.
+- Architect (2026-12-20): what counts as "nobody chose" and how it is read was step DW1 of the plan `digest-default-writer`; the rule as built is in `workspace/workspace-daily-digest-writer.md`.
 
 ## Is it built?
-- Not yet (2026-12-20).
+- Yes: step DW1 (`workspace/workspace-daily-digest-writer.md`).
 
-Related: docs/memory/plans/digest-default-writer.md, docs/memory/workflow/decisions-made-product-201.md, docs/memory/workspace/workspace-daily-digest-setting.md
+Related: docs/memory/workflow/decisions-made-product-201.md, docs/memory/workspace/workspace-daily-digest-setting.md, docs/memory/workspace/workspace-daily-digest-writer.md
