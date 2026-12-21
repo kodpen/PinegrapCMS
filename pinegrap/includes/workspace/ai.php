@@ -3445,6 +3445,13 @@ function ws_ai_propose_change($row, &$state, $args)
         return array('error' => $lacks_ws);
     }
 
+    // A channel's file its application lacks the permission for (ai_file_kinds.php).
+    $lacks_file = function_exists('ws_ai_wf_scope_refusal') ? ws_ai_wf_scope_refusal($type, (array) (ws_ai_app()['scopes'] ?? array())) : '';
+
+    if ($lacks_file !== '') {
+        return array('error' => $lacks_file);
+    }
+
     // An existing record must be one the conversation named or the tools
     // found: an id made up would change the wrong record.
     if ($action !== 'create') {

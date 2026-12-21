@@ -113,6 +113,10 @@ function ws_talk_leave_kinds()
         'campaign'       => 'asks',
         'contact_group'  => 'may',
         'event_location' => 'may',
+        // A file posted in a channel or a message's file edited reaches the
+        // channel's members at once (ai_file_kinds.php).
+        'channel_file'   => 'asks',
+        'message_file'   => 'asks',
     );
 }
 
