@@ -1,0 +1,22 @@
+---
+name: data-view-widget-rows-editor
+description: The Data widget's designed rows in the editor: the designed table starter in its three places, the sample columns and their refill, "Show as" and "Design the rows", undo
+module: widgets_data_view
+---
+
+## What does the designed table starter hold?
+- `div.table-responsive > table.table.table-sm.align-middle`: `caption.caption-top` bound `__data_title`, `thead > tr > th[scope=col]` bound `__data_head_<id>`, `tbody > loop_area > tr > td` bound `__data_col_<id>` (number, money, formula `text-end`), then `p` "No rows to show." (`no_data_rows`) and `p.pg-hide-if-empty` bound `__data_more_rows`: the ready table's look.
+- Three places: `pg_data_view_rows_default_tree()` (PHP), `_sdDataViewRowsTree()` (`_buildStarterTree('data_view')`), the server fallback above; `tests/data_view_rows_test.php` compares PHP and JS node for node under Node.
+- No table chosen: three sample columns "Name", "Amount", "Date" bound to nothing. Choosing a table (and another one later) writes the head row and loop row again from its columns only while they are as the starter wrote them (`_sdDataViewRowsFill()`); a row the person changed is kept.
+
+## How does a widget get designed rows?
+- A new widget starts with `show: 'rows'` and the starter (`_swTypeDefaults()`).
+- "Show as": "As a chart", "As designed rows", "As a ready table" (only while a stored `show: 'table'`), "Only JSON". `_sdDataViewSwitchShow()`: rows on a layout without a main loop writes the starter from the chosen columns; chart or ready table on a layout without the place part writes the place part; Only JSON keeps the layout. One undo step brings layout and choice back (the step's `cfgStep`).
+- The panel's fit keeps `show: 'rows'` (no column added; `sort` may be an open column's id); designed rows show no "Columns" list yet (the binding list is step DR3).
+- A ready table shows "This table is drawn as it is. Design its rows to change their look." and "Design the rows" (the same switch to rows). Nothing changes a stored table until the person chooses.
+- The loop is the widget's one main loop: delete and copy protection and the one-loop drop rule hold as for every system widget (`_isDeleteProtected()`).
+
+## Where is it tested?
+- `tests/data_view_rows_test.php`: the PHP tree, the editor's twin node for node under Node, the fallback for a layout without a loop, the fit keeping rows, the refill of an unchanged row only, the loop's delete protection.
+
+Related: docs/memory/designer/data-view-widget-rows.md, docs/memory/designer/data-view-widget-panel.md, docs/memory/designer/system-widget-change-checklist.md

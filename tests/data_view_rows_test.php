@@ -241,3 +241,260 @@ function test_data_view_rows_leave_a_finished_table_as_it_was()
 	$html = pg_data_view_html($cfg, 0, false, $reader, data_view_rows_test_table(), array('json' => 41));
 	pg_assert_same('273e38c8c6f956f708dddbaed74082c3', md5($html), 'byte for byte as before designed rows');
 }
+
+// ---------------------------------------------------------------------------
+// The designed table starter (show 'rows'): the PHP tree, the editor's twin,
+// the server's fallback, the panel's fit and the starter's refill.
+// ---------------------------------------------------------------------------
+
+// Every node of a tree as "tag|cssClass|bindings|attrs" in document order.
+function data_view_rows_test_walk($node, &$out)
+{
+	if (!is_array($node)) {
+		return;
+	}
+
+	$p = (isset($node['props']) && is_array($node['props'])) ? $node['props'] : array();
+	$b = (isset($p['_bindings']) && is_array($p['_bindings'])) ? $p['_bindings'] : array();
+	ksort($b);
+	$a = array();
+
+	foreach ((array) ($p['_attrs'] ?? array()) as $attr) {
+		$a[] = $attr['name'] . '=' . $attr['value'];
+	}
+
+	$out[] = ($node['type'] === 'semantic' ? (string) ($p['tag'] ?? '') : $node['type']) . '|' . (string) ($p['cssClass'] ?? '') . '|' . http_build_query($b) . '|' . implode(',', $a);
+
+	foreach ((array) ($node['children'] ?? array()) as $child) {
+		data_view_rows_test_walk($child, $out);
+	}
+}
+
+// Runs $script under Node with the named functions taken from the editor's
+// source; createNode() and _sdT() are stubs. null when Node is missing.
+function data_view_rows_test_node($names, $script)
+{
+	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$code = 1;
+	$out = array();
+
+	if (!function_exists('exec') || (@exec('node --version 2>&1', $out, $code) === false) || ($code !== 0)) {
+		return null;
+	}
+
+	$js = "function createNode(type, props, children) { return { type: type, props: props || {}, children: children || [] }; }\n"
+		. "function _sdT(s, v) { return v === undefined ? s : s.replace('{var}', v); }\n";
+
+	foreach ($names as $name) {
+		$at = strpos($src, 'function ' . $name . '(');
+		pg_assert_true($at !== false, $name . '() is in the editor');
+
+		if ($at === false) {
+			return null;
+		}
+
+		$depth = 0;
+
+		for ($i = strpos($src, '{', $at), $n = strlen($src); $i < $n; $i++) {
+			if ($src[$i] === '{') {
+				$depth++;
+			} elseif (($src[$i] === '}') && (--$depth === 0)) {
+				break;
+			}
+		}
+
+		$js .= substr($src, $at, $i - $at + 1) . "\n";
+	}
+
+	$file = @tempnam(sys_get_temp_dir(), 'pgdr');
+
+	if ($file === false) {
+		return null;
+	}
+
+	file_put_contents($file, $js . "var out = null;\n" . $script . "\nconsole.log(JSON.stringify(out));\n");
+	$out = array();
+	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	@unlink($file);
+	pg_assert_same(0, $code, implode("\n", $out));
+
+	return ($code === 0) ? json_decode(implode("\n", $out), true) : null;
+}
+
+function data_view_rows_test_columns()
+{
+	return array(
+		array('id' => '11', 'name' => 'Region', 'type' => 'text'),
+		array('id' => '12', 'name' => 'Revenue', 'type' => 'number'),
+		array('id' => '16', 'name' => 'Opened', 'type' => 'date'),
+	);
+}
+
+function test_data_view_rows_default_tree_holds_the_designed_table()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_data_view.php');
+	pg_assert_true(function_exists('pg_data_view_rows_default_tree'), 'the PHP starter exists');
+
+	if (!function_exists('pg_data_view_rows_default_tree')) {
+		return;
+	}
+
+	$walk = array();
+	data_view_rows_test_walk(pg_data_view_rows_default_tree(data_view_rows_test_columns()), $walk);
+	pg_assert_same(array(
+		'root|||',
+		'div|table-responsive||',
+		'table|table table-sm align-middle||',
+		'caption|caption-top|text=__data_title|',
+		'thead|||',
+		'tr|||',
+		'th||text=__data_head_11|scope=col',
+		'th|text-end|text=__data_head_12|scope=col',
+		'th||text=__data_head_16|scope=col',
+		'tbody|||',
+		'loop_area|||',
+		'tr|||',
+		'td||text=__data_col_11|',
+		'td|text-end|text=__data_col_12|',
+		'td||text=__data_col_16|',
+		'p|text-body-secondary small mb-0|eo_visible_if=no_data_rows|',
+		'p|text-body-secondary small mb-0 pg-hide-if-empty|text=__data_more_rows|',
+	), $walk, 'the ready table\'s look, each cell bound to its column');
+
+	$split = _split_widget_tree(pg_data_view_rows_default_tree());
+	pg_assert_true(is_array($split['loop_children']) && (count($split['loop_children']) === 1), 'one main loop, one row in it');
+	$samples = array();
+	data_view_rows_test_walk(pg_data_view_rows_default_tree(), $samples);
+	pg_assert_same(3, count(preg_grep('/^th\|/', $samples)), 'no table chosen: three sample columns');
+	pg_assert_same(0, count(preg_grep('/__data_(col|head)_/', $samples)), 'samples bind no column');
+	pg_assert_false(strpos(json_encode(pg_data_view_rows_default_tree()), '"style"'), 'no inline style');
+
+	$many = array();
+
+	for ($i = 1; $i <= 15; $i++) {
+		$many[] = array('id' => (string) $i, 'name' => 'C' . $i, 'type' => 'text');
+	}
+
+	$walk = array();
+	data_view_rows_test_walk(pg_data_view_rows_default_tree($many), $walk);
+	pg_assert_same(12, count(preg_grep('/^td\|/', $walk)), 'twelve columns at most');
+}
+
+function test_data_view_rows_default_tree_matches_the_editor()
+{
+	if (!function_exists('pg_data_view_rows_default_tree')) {
+		pg_assert_true(false, 'the PHP starter exists');
+
+		return;
+	}
+
+	$cols = json_encode(array_map(function ($c) {
+		return $c + array('number' => $c['type'] === 'number');
+	}, data_view_rows_test_columns()));
+	$out = data_view_rows_test_node(array('_sdDataViewSampleText', '_sdDataViewRowsTree'),
+		'out = { cols: _sdDataViewRowsTree(' . $cols . '), samples: _sdDataViewRowsTree(null) };');
+
+	if ($out === null) {
+		return;
+	}
+
+	foreach (array('cols' => data_view_rows_test_columns(), 'samples' => null) as $key => $columns) {
+		$php = array();
+		$js = array();
+		data_view_rows_test_walk(pg_data_view_rows_default_tree($columns), $php);
+		data_view_rows_test_walk($out[$key], $js);
+		pg_assert_same($php, $js, 'the editor\'s starter is the PHP tree, node for node: ' . $key);
+	}
+
+	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	pg_assert_contains("if (cfg.show === undefined) cfg.show = 'rows';", $src, 'a new widget starts with designed rows');
+}
+
+function test_data_view_rows_fallback_for_a_layout_without_a_loop()
+{
+	if (!function_exists('pg_data_view_rows_default_tree')) {
+		pg_assert_true(false, 'the PHP starter exists');
+
+		return;
+	}
+
+	$place = array('type' => 'root', 'props' => array(), 'children' => array(
+		array('type' => 'semantic', 'props' => array('tag' => 'div', 'cssClass' => 'pg-data-view-place', '_bindings' => array('section' => 'data_view')), 'children' => array()),
+	));
+	$html = pg_data_view_widget_rows_view($place, array('table' => 7, 'show' => 'rows', 'format' => 'en'), 0, false, data_view_rows_test_reader(), data_view_rows_test_table(), array(), 41);
+	pg_assert_same(3, substr_count($html, 'data-pg-bind="text:data_col_11"'), 'one row per visible row');
+	pg_assert_contains('>North</td>', $html, 'a row\'s cell filled');
+	pg_assert_contains('>Region</th>', $html, 'the open columns\' heads');
+	pg_assert_false(strpos($html, 'Secret note'), 'a closed column stays out');
+	pg_assert_false(strpos($html, 'pg-data-view-place'), 'the default layout, not the place part');
+
+	$picked = pg_data_view_widget_rows_view(array(), array('table' => 7, 'show' => 'rows', 'columns' => array(16, 11), 'format' => 'en'), 0, false, data_view_rows_test_reader(), data_view_rows_test_table(), array(), 41);
+	pg_assert_true(strpos($picked, 'Opened</th>') < strpos($picked, 'Region</th>'), 'the chosen columns in their order');
+	pg_assert_false(strpos($picked, 'Revenue</th>'), 'only the chosen ones');
+}
+
+function test_data_view_rows_fit_keeps_designed_rows()
+{
+	$out = data_view_panel_test_fit_rows();
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same('rows', $out['rows']['show'], 'designed rows stay designed rows');
+	pg_assert_same(array(), $out['rows']['columns'], 'no column is added to designed rows');
+	pg_assert_same('12', $out['sorted']['sort'], 'a sort by an open column stays');
+	pg_assert_same('none', $out['closed']['sort'], 'a sort by a closed column goes');
+	pg_assert_same(100, $out['sorted']['limit'], 'rows up to 100');
+}
+
+function data_view_panel_test_fit_rows()
+{
+	$table = '{ columns: [{ id: "11", type: "text", number: false, ops: [] }, { id: "12", type: "number", number: true, ops: [] }] }';
+
+	return data_view_rows_test_node(array('_sdDataViewFit'),
+		'out = { rows: _sdDataViewFit({ table: 3, show: "rows" }, ' . $table . '),'
+		. ' sorted: _sdDataViewFit({ table: 3, show: "rows", sort: "12", limit: 250 }, ' . $table . '),'
+		. ' closed: _sdDataViewFit({ table: 3, show: "rows", sort: "14" }, ' . $table . ') };');
+}
+
+function test_data_view_rows_refill_only_an_unchanged_row()
+{
+	$a = '[{ id: "11", name: "Region", type: "text", number: false }, { id: "12", name: "Revenue", type: "number", number: true }]';
+	$b = '[{ id: "21", name: "City", type: "text", number: false }]';
+	$out = data_view_rows_test_node(array('_sdDataViewSampleText', '_sdDataViewRowsTree', '_sdDataViewRowsParts', '_sdDataViewRowsSig', '_sdDataViewRowsFill', '_sdListIsSourced'),
+		'var t1 = _sdDataViewRowsTree(null); var r1 = _sdDataViewRowsFill(t1, null, ' . $a . ');' .
+		'var r2 = _sdDataViewRowsFill(t1, ' . $a . ', ' . $b . ');' .
+		'var t3 = _sdDataViewRowsTree(' . $a . '); t3.children[0].children[0].children[2].children[0].children[0].children[0].props.cssClass = "fw-bold";' .
+		'var r3 = _sdDataViewRowsFill(t3, ' . $a . ', ' . $b . ');' .
+		'out = { r1: r1, r2: r2, r3: r3, t1: JSON.stringify(t1), t3: JSON.stringify(t3) };');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_true($out['r1'], 'the samples give way to the chosen table\'s columns');
+	pg_assert_true($out['r2'], 'a row the starter wrote follows another table');
+	pg_assert_contains('__data_col_21', $out['t1'], 'the new table\'s column bound');
+	pg_assert_false(strpos($out['t1'], '__data_col_11'), 'the old table\'s columns gone');
+	pg_assert_false($out['r3'], 'a row the person changed is kept');
+	pg_assert_contains('__data_col_11', $out['t3'], 'its bindings kept');
+}
+
+function test_data_view_rows_loop_is_protected()
+{
+	$out = data_view_rows_test_node(array('_sdDataViewSampleText', '_sdDataViewRowsTree', '_sdListIsSourced', '_subtreeContainsLoopArea', '_sdRequiredSectionIn', '_isDeleteProtected'),
+		'var _SD_REQUIRED_SECTIONS = { data_view: 1 }; var t = _sdDataViewRowsTree(null); var tbody = t.children[0].children[0].children[2];' .
+		'out = { loop: _isDeleteProtected(tbody.children[0]), body: _isDeleteProtected(tbody), table: _isDeleteProtected(t.children[0]),' .
+		' cell: _isDeleteProtected(tbody.children[0].children[0].children[0]), empty: _isDeleteProtected(t.children[1]) };');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_true($out['loop'] && $out['body'] && $out['table'], 'the loop and what holds it cannot be deleted');
+	pg_assert_false($out['cell'] || $out['empty'], 'a cell or the empty line can');
+
+	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	pg_assert_contains('Only ONE loop_area per system widget', $src, 'the one-loop drop rule holds for every system widget');
+}
