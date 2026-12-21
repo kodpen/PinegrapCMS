@@ -509,7 +509,8 @@ function pg_site_plan_request($request, $user)
     }
 
     $answer = pg_sketch_ai_json($reply['text']);
-    $pages = pg_site_plan_pages($answer, count($in['brief']['pages']), $in['brief']['pages'], pg_site_plan_site_taken());
+    $site = pg_site_plan_site_taken();
+    $pages = pg_site_plan_pages($answer, count($in['brief']['pages']), $in['brief']['pages'], $site);
 
     if (!$pages) {
         return pg_site_plan_unread(!empty($reply['cut']));
@@ -517,7 +518,14 @@ function pg_site_plan_request($request, $user)
 
     return array(
         'status' => 'success',
-        'plan'   => array('brief' => $in['brief'], 'pages' => $pages, 'theme' => pg_site_plan_theme($answer, $in['brief']['colour'])),
+        'plan'   => array(
+            'brief' => $in['brief'],
+            'pages' => $pages,
+            'theme' => pg_site_plan_theme($answer, $in['brief']['colour']),
+            // The pages the site needs to work: added by rule, never by
+            // the model; not drawn, so they take no draft.
+            'kit'   => pg_site_kit_plan($in['brief'], $pages, $site),
+        ),
         'drafts' => array(
             'cap'  => $cap,
             'left' => max(0, $cap - (int) $take['count']),
@@ -551,6 +559,28 @@ function pg_site_plan_texts()
         'remove'    => lang('Remove {var:1}'),
         'add'       => lang('Add a page'),
         'newPage'   => lang('New page'),
+        'kit'       => lang('Pages the site needs to work'),
+        'kitLead'   => lang('Added from your plan so the site works on its own. A page can be renamed, not removed.'),
+        'parts'     => array(
+            'account' => lang('Member accounts'),
+            'inbox'   => lang('Messages'),
+            'staff'   => lang('Staff area'),
+            'blog'    => lang('Blog'),
+            'shop'    => lang('Shop'),
+            'search'  => lang('Search'),
+            'error'   => lang('Error page'),
+        ),
+        'who'       => array(
+            'everyone' => lang('Everyone may open it'),
+            'members'  => lang('Members only'),
+            'staff'    => lang('Staff only'),
+        ),
+        'stands'    => array(
+            'contact' => lang('The contact form goes on this page.'),
+            'blog'    => lang('The blog\'s posts are listed on this page.'),
+            'shop'    => lang('The shop\'s products are listed on this page.'),
+        ),
+        'elsewhere' => lang('The site has such a page in another design; this design makes its own.'),
         'theme'     => lang('Theme'),
         'themeLead' => lang('Pinegrap AI answered the five questions for you. Every answer can be changed later in Settings, Theme, Variables.'),
         'unset'     => lang('Not chosen'),
