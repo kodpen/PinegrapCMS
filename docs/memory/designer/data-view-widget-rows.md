@@ -8,7 +8,7 @@ module: data_view, widgets_data_view
 - The widget's own layout is the view: its main loop (`loop_area` without a source, `_split_widget_tree()`) prints once per visible row, in the view's order, after the filter and the row limit (100 at most); everything outside the loop prints once. `pg_data_view_widget_rows_view()` in `includes/fn/widgets_data_view.php`.
 - No `data_view` place part is filled and no `.table` is written: `pg_data_view_html()` prints nothing for it. A stored `show: 'table'` or chart draws byte for byte as before.
 - A layout with no main loop (a chart's place part, a ready table's, none) draws the designed table starter from the view's columns: the chosen ones in order, else the open ones, twelve at most (`pg_data_view_rows_starter_columns()`).
-- The starter, "Show as", "Design the rows" and the gallery starters: `data-view-widget-rows-editor.md`. Built by #17255 (site), #17280 (starter), #17297 (binding list), #17319 (canvas) and #NNNNN (gallery starters). The binding list: `data-view-widget-binding-list.md`; the canvas rows: `data-view-widget-canvas-rows.md`.
+- The starter, "Show as", "Design the rows" and the gallery starters: `data-view-widget-rows-editor.md`. Built by #17255 (site), #17280 (starter), #17297 (binding list), #17319 (canvas) and #17336 (gallery starters). The binding list: `data-view-widget-binding-list.md`; the canvas rows: `data-view-widget-canvas-rows.md`.
 
 ## Which tokens and flags are there?
 - In a row: `__data_col_<column id>`, the cell as the finished table writes it (`pg_data_view_row_tokens()`, `pg_data_view_cell_text()` in the description's format, which the page's language sets).
