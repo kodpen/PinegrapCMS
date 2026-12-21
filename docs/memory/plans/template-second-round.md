@@ -1,6 +1,7 @@
 ---
 name: template-second-round
 description: Plan (2026-12-08): the shipped design templates follow the chosen look (fonts, button corners, palette colours), then get the 2026.11.0 features they still lack; two arms, the rules of each
+priority: 2
 ---
 
 ## Why is there a second round?

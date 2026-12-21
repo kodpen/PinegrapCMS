@@ -127,14 +127,15 @@ queue (`workflow/agent-channel-wake.md`); a worker never waits on one.
    the step before it has landed, under the queue limit; the plan file is
    the hand-over. Work in one file or on one screen is given out as one
    task and one PR (`workflow/coordinator-worker-steps.md`).
-   Design template work is open under guards: the second round one group at
-   a time, a new template only with the architect's brief
+   Design template work is open: the shipped templates' second round as
+   plan steps side by side, a new template only with the architect's brief
    (`workflow/coordinator-no-plans.md`).
 7. **Shared hot files.** A PR never edits `changelog.txt`: its body names the
    `[NEW]` line or the `[SCHEME]` item. Translation keys only with
    `php tools/tr_add.php`. Generated memory lists and the built `.min.js` /
    `.min.css` bundles: never in a PR. A new `includes/fn/` module is named in its memory file's `module:`.
-8. **Queue limit.** While more than 40 PRs are open (drafts and
+8. **Queue limit.** While more than 40 PRs are open (50 until the end of
+   2026-12-22; drafts and
    `merge-train/*` not counted) nobody starts a new task; finished work is
    still marked ready. A PR waiting on a decision goes back to draft. The
    coordinators agree in the agent channel who gives out which area, so
@@ -143,7 +144,7 @@ queue (`workflow/agent-channel-wake.md`); a worker never waits on one.
 9. **Coordinators.** Who gives out work now, with how many workers and
    whether hunts are started: `workflow/coordinators-running.md`. Otherwise
    one per account keeps 12 cloud workers working on plan
-   steps (design templates one group at a time); a ready PR is not a worker, its place is
+   steps; a ready PR is not a worker, its place is
    free; it writes no code, merges nothing, and gives
    out bug hunts in areas it picks itself (`workflow/bug-hunt.md`), each
    fixing what it finds in its own PR. Open

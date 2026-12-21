@@ -22,7 +22,7 @@ description: The guards a design template is made under (owner, 2026-12-19): lik
 
 ## How is template work given out now?
 - Owner (2026-12-20, `workflow/decisions-made-product-265.md`): open since TG8 (#17128) and Bike Shop's fixes (#17118) landed on 2026-12-20. Who gives it out and how many at a time: `workflow/coordinator-no-plans.md`.
-- The second round (`plans/template-second-round-steps.md`, TS2 to TS15 and TF2 to TF15) goes one group at a time. A template on the widget map test's list gets its hand-drawn cards turned into the listing in its TF step; a pair on the likeness list leaves it by a step of one of the two.
+- The second round (`plans/template-second-round-steps.md` and `-steps-2.md`, TS2 to TS15 and TF2 to TF15) runs side by side since 2026-12-21, a TF step after its TS step. A template on the widget map test's list gets its hand-drawn cards turned into the listing in its TF step; a pair on the likeness list leaves it by a step of one of the two.
 - A new template is started only with a brief of the architect's.
 
 Related: docs/memory/designer/design-template-own-look.md, docs/memory/designer/design-template-bikeshop-trial.md, docs/memory/workflow/decisions-made-product-264.md, docs/memory/workflow/decisions-made-product-265.md
