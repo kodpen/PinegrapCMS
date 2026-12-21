@@ -22,6 +22,30 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 define('PG_TR_ACCEPT_SOURCE_LIMIT', 500);
 
 /**
+ * The number of texts the list holds when the scope's figures already give
+ * it: no search, and a filter that is one of the states those figures count
+ * (pg_tr_language_stats() on the same owners). Texts are never deleted from
+ * translation_strings, so the list's join to it drops no use. Null when the
+ * list has to count its rows itself (a search, "Suspicious", "Keeping pages
+ * out of search"). Pure.
+ *
+ * @param string $filter all | pending | machine | reviewed | suspicious | blocking
+ * @param string $search
+ * @param array  $scope_stats total, pending, machine, reviewed
+ * @return int|null
+ */
+function pg_tr_screen_known_total($filter, $search, $scope_stats)
+{
+    if (((string) $search !== '') || !in_array($filter, array('all', 'pending', 'machine', 'reviewed'), true)) {
+        return null;
+    }
+
+    $key = ($filter === 'all') ? 'total' : $filter;
+
+    return isset($scope_stats[$key]) ? max(0, (int) $scope_stats[$key]) : null;
+}
+
+/**
  * What a page answered the search engines the last time it was drawn in a
  * language, as the page list shows it.
  *

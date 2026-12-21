@@ -112,11 +112,23 @@ function pg_sketch_ai_unread($mode, $cut)
 }
 
 /**
+ * The kinds a box of a description's answer may name: the sketch reader's
+ * KINDS (assets/js/pg_sketch_reader.js), in its order. Pure.
+ *
+ * @return string[]
+ */
+function pg_sketch_ai_kinds()
+{
+    return array('header', 'intro', 'features', 'cards', 'text', 'picture', 'gallery', 'form', 'cta', 'footer', 'catalog', 'blog', 'booking');
+}
+
+/**
  * The boxes of a description's answer, in units of a page 100 wide: kept
  * inside the width, at most PG_SKETCH_AI_BOXES, each rectangle once, the
- * heading tidied. The editor makes them frame units.
+ * heading tidied, a known kind kept ('' for none or another). The editor
+ * makes them frame units; the reader takes the kind over the heading.
  *
- * @param mixed $answer {"boxes": [{x, y, w, h, text}]}
+ * @param mixed $answer {"boxes": [{x, y, w, h, kind, text}]}
  * @return array
  */
 function pg_sketch_ai_boxes($answer)
@@ -151,7 +163,11 @@ function pg_sketch_ai_boxes($answer)
         }
 
         $seen[$key] = true;
-        $out[] = $box + array('text' => pg_sketch_ai_plain(isset($b['text']) ? $b['text'] : '', 80));
+        $kind = (isset($b['kind']) && is_string($b['kind'])) ? strtolower(trim($b['kind'])) : '';
+        $out[] = $box + array(
+            'kind' => in_array($kind, pg_sketch_ai_kinds(), true) ? $kind : '',
+            'text' => pg_sketch_ai_plain(isset($b['text']) ? $b['text'] : '', 80),
+        );
     }
 
     return $out;
@@ -301,10 +317,12 @@ function pg_sketch_ai_messages($in, $language)
             'From top to bottom: a header (full width, about 8 high), an intro, the bands the page needs (cards, features, text, pictures, a gallery, a form, a call to action) and a footer (full width).',
             'Inside a band of cards, features or pictures give one box per item, side by side with equal widths and gaps. A button is a small box.',
             'text is the heading of the box in ' . $language . ', at most six words, or an empty string.',
+            'kind says what the box is, one of: ' . implode(', ', pg_sketch_ai_kinds()) . '; an empty string for a button or a box inside another box.',
+            'catalog lists the shop\'s products, blog its posts, booking takes appointments: use them only on the page that is for them, never because a heading mentions products, posts or appointments.',
         );
         // The shared rules, then the answer's shape as the last line.
         $rules = array_merge($rules, pg_ai_prompt_rules('writer', ''));
-        $rules[] = 'Answer only with JSON: {"boxes": [{"x": 0, "y": 0, "w": 100, "h": 8, "text": ""}]}, at most ' . PG_SKETCH_AI_BOXES . ' boxes.';
+        $rules[] = 'Answer only with JSON: {"boxes": [{"x": 0, "y": 0, "w": 100, "h": 8, "kind": "header", "text": ""}]}, at most ' . PG_SKETCH_AI_BOXES . ' boxes.';
 
         return array(
             array('role' => 'system', 'content' => implode("\n", $rules)),

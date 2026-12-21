@@ -1,6 +1,6 @@
 ---
 name: schema-cache-file
-description: How pg_schema_has() writes data/temp/schema_*.json (merge with the file, Windows rename fallback) and why waf_table_has_column() and pg_mfa_table_exists() go through it (issues #6070, #6079)
+description: pg_schema_has() cache file data/temp/schema_*.json: when it is read (VERSION before the policy header), merge on write, Windows rename, its callers (#6070, #6079)
 module: core
 ---
 
@@ -17,3 +17,9 @@ module: core
 - `waf_table_has_column()` goes to `pg_schema_has()` when it exists, the db class has a connection and both names are plain (`[a-z0-9_]+`); otherwise (router phase before functions.php, an odd name) the old query, kept per request. `pg_mfa_table_exists()` is `pg_schema_has('user_mfa') && pg_schema_has('user_mfa_recovery')`.
 - No caller adds a column at runtime and then asks again; migrations do not call them (an upgrade keeps answers for the request only anyway, schema-probe-rules.md).
 - Tests: `tests/schema_has_test.php` (merge, write over an existing file, both callers answered from a primed cache with a connection that is not mysqli).
+
+## When is the cache file read?
+- At the first `pg_schema_has()` once `VERSION` is defined (`pg_schema_cache_file_version()`): a question asked before that keeps its answer for the request and leaves the file undecided; the later read merges the file in (`pg_schema_cache_merge()`, the request's answers win, `forgotten` tables stay out).
+- `init.php` defines `VERSION` right after reading the config row, before `waf_send_csp_header()`: the policy header asks about `connect_apps` (payment sources), and when that came first the request settled on no file.
+- Symptom before the fix: every web request asked `information_schema` about each table again, 20 probes on the home page, 26 on a Site API agent poll, 37 on a request's brief; 0 after (PR #17239).
+- `pg_schema_columns()` lists a known table's columns from the same cache (the API owner's permission columns read it).

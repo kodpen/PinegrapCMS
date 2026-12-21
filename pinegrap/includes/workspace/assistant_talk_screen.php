@@ -185,7 +185,7 @@ function ws_talk_screen_order_line($facts, $claude)
 
     $tools = $claude
         ? 'The Site API\'s list reads (GET /products and the like) take only their own sort'
-        : 'search_records takes no sort';
+        : 'search_records sorts only orders, products and customers, by its own sort values';
 
     return 'The person sees the list in the Sort line\'s order, the rows in Rows shown. ' . $tools
         . ': when what you read is in another order, say which order you read in the answer, and never call those records the ones on the screen.';

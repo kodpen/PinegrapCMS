@@ -318,6 +318,43 @@ function pg_dashboard_v2_goal_bell($user, $goal, $start, $value, $target)
 }
 
 /**
+ * The query that finds a bell line already written to the person for this
+ * goal in this span: same name, span and target, written since the span's
+ * start. Pure.
+ *
+ * @param int    $user_id
+ * @param array  $goal   a cleaned goal
+ * @param int    $start  the span's start
+ * @param string $target the target, as text
+ * @return array sql, params
+ */
+function pg_dashboard_v2_goal_told_query($user_id, $goal, $start, $target)
+{
+    return array(
+        "SELECT id FROM notifications WHERE target_user_id = ? AND action = 'goal_reached' AND title = ? AND form_id = ? AND product_id = ? AND timestamp >= ? LIMIT 1",
+        array((int) $user_id, mb_substr((string) $goal['name'], 0, 250, 'UTF-8'), (string) $goal['span'], mb_substr($target, 0, 100, 'UTF-8'), (int) $start),
+    );
+}
+
+/**
+ * Whether the bell already told the person this goal in this span, read
+ * from their bell lines: the second guard when the goal's mark was lost.
+ *
+ * @param array  $user
+ * @param array  $goal   a cleaned goal
+ * @param int    $start  the span's start
+ * @param string $target the target, as text
+ * @return bool
+ */
+function pg_dashboard_v2_goal_told_before($user, $goal, $start, $target)
+{
+    list($sql, $params) = pg_dashboard_v2_goal_told_query($user['id'], $goal, $start, $target);
+    $result = db_q($sql, $params);
+
+    return ($result instanceof mysqli_result) && (mysqli_num_rows($result) > 0);
+}
+
+/**
  * Mark on the person's stored goals the spans the bell has told, read again
  * just before the write so a save made meanwhile is kept.
  *
@@ -489,9 +526,11 @@ function pg_dashboard_v2_card_goals($user, $period, $compare)
         $value_text = pg_dashboard_v2_goal_text($goal['metric'], $value);
 
         // Once a span: the bell tells the person and the span is marked
-        // on the goal when the card is read past the target.
+        // on the goal when the card is read past the target. A line already
+        // written in this span only marks it again.
         if (pg_dashboard_v2_goal_told_due($goal, $progress['state'], $span['start'])
-            && pg_dashboard_v2_goal_bell($user, $goal, $span['start'], $value_text, $target)) {
+            && (pg_dashboard_v2_goal_told_before($user, $goal, $span['start'], $target)
+                || pg_dashboard_v2_goal_bell($user, $goal, $span['start'], $value_text, $target))) {
             $told[$i] = array($goal, $span['start']);
         }
 

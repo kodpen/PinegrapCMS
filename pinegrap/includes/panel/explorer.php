@@ -126,6 +126,7 @@ function pg_panel_file_explorer($request, $action)
         case 'explorer_delete_check':
         case 'explorer_recycle_delete':
         case 'explorer_recycle_restore':
+        case 'explorer_make_home':
         case 'explorer_hard_delete':
         case 'explorer_optimize':
         case 'explorer_webp':

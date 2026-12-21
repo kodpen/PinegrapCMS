@@ -12,6 +12,9 @@ description: Bug hunts of Workspace voice messages: what was fixed (#11809, #170
 - A speech address moved to another host kept the stored speech key. Now `ws_voice_speech_key_moves()`.
 - The sender's browser's text was kept for a file that is no sound or over 6 MB. Now `ws_voice_browser_file_rule()` (workspace-voice-browser-route.md).
 
+- #17090: the 5-minute cap was held by bytes only; now the container header's length too (workspace-voice-length-cap.md).
+- #17091: an expired discussion's purge left its `ws_voice` rows; now `ws_voice_channel_purge()` (workspace-voice-discussion-purge.md).
+
 ## What read clean (#17087)?
 - `ws_voice_channel_allowed()` and its callers: queue, run (re-checked at the call), announce (public only), spoken answers, the voice route and Pinegrap AI's tool.
 - The job: claim, retry/hold/fail, watchdog asks once, done only from `running`, delete for everyone moving or dropping the row.
@@ -20,6 +23,4 @@ description: Bug hunts of Workspace voice messages: what was fixed (#11809, #170
 
 ## What was left?
 - `speakAnswer()` may read an answer to a recording with the browser's voice when the screen gets the answer before its sound: the sound is made after the answer is written (Claude's, Pinegrap AI's and the agent's routes): #17089.
-- The 5-minute cap is held by bytes only (6 MB): an API upload named `voice-….ogg` at a low bit rate may run longer: #17090.
-- An expired discussion's purge (threads.php) deletes its messages without their `ws_voice` rows: #17091.
 - The card's help "Left empty, the transcripts' key is used." does not say "for the same service".

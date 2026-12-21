@@ -849,6 +849,8 @@ function api_pages_delete($params) {
 		api_exec("INSERT INTO recycle_bin (item_type, item_id, original_parent_id, deleted_at, deleted_by)
 			VALUES ('page', '" . $id . "', '" . (int)$page['page_folder'] . "', UNIX_TIMESTAMP(), '" . (int)$app['owner']['id'] . "')");
 
+		pg_recycle_keep_home_mark('page', $id);
+
 		pg_audit_record('recycle', 'page', $id, $audit_before);
 
 		log_activity(lang(array(

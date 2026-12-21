@@ -96,6 +96,26 @@
             .replace(/^ +| +$/g, '');
     }
 
+    // Whether `entry` (a WORDS phrase) stands in `tokens` at `i`; its last
+    // word of four letters or more also matches a longer word it starts.
+    function entryAt(entry, tokens, i) {
+        var parts = entry.split(' ');
+
+        if (i + parts.length > tokens.length) {
+            return false;
+        }
+
+        for (var j = 0; j < parts.length; j++) {
+            var token = tokens[i + j];
+
+            if (token !== parts[j] && !(j === parts.length - 1 && parts[j].length >= 4 && token.indexOf(parts[j]) === 0)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     // The kinds a typed phrase names, in KINDS order.
     function wordKinds(text) {
         var tokens = fold(text).split(' '), found = [];
@@ -106,17 +126,8 @@
 
         KINDS.forEach(function (kind) {
             var hit = WORDS[kind].some(function (entry) {
-                var parts = entry.split(' ');
-
-                for (var i = 0; i + parts.length <= tokens.length; i++) {
-                    var all = true;
-
-                    for (var j = 0; j < parts.length && all; j++) {
-                        var token = tokens[i + j];
-                        all = (token === parts[j]) || (j === parts.length - 1 && parts[j].length >= 4 && token.indexOf(parts[j]) === 0);
-                    }
-
-                    if (all) {
+                for (var i = 0; i < tokens.length; i++) {
+                    if (entryAt(entry, tokens, i)) {
                         return true;
                     }
                 }
@@ -130,6 +141,40 @@
         });
 
         return found;
+    }
+
+    // The system widget kind a heading is the noun of on its own ("Ürünler",
+    // "Blog", "Randevular"), '' when it is anything else: a sentence that
+    // only holds such a word places no widget.
+    function widgetWord(text) {
+        var tokens = fold(text).split(' '), found = '';
+
+        Object.keys(WIDGETS).forEach(function (kind) {
+            if (!found && WORDS[kind].some(function (entry) {
+                return entry.split(' ').length === tokens.length && entryAt(entry, tokens, 0);
+            })) {
+                found = kind;
+            }
+        });
+
+        return found;
+    }
+
+    // The kinds a box's heading names. A box drawn from a description
+    // ("Describe the page", `from` 'words') names a system widget only with
+    // the widget's noun on its own; a box drawn by hand keeps every word.
+    function boxWords(box) {
+        var kinds = wordKinds(box.text);
+
+        if (box.from !== 'words') {
+            return kinds;
+        }
+
+        var own = widgetWord(box.text);
+
+        return kinds.filter(function (kind) {
+            return !WIDGETS[kind] || kind === own;
+        });
     }
 
     function unique(list) {
@@ -350,9 +395,7 @@
             return section(band, bottom ? 'footer' : 'cta');
         }
 
-        var named = unique([].concat.apply([], items.map(function (box) {
-            return wordKinds(box.text);
-        })));
+        var named = unique([].concat.apply([], items.map(boxWords)));
         named.sort(function (a, b) {
             return KINDS.indexOf(a) - KINDS.indexOf(b);
         });
@@ -432,6 +475,7 @@
                 text: str(raw.text).replace(/\s+/g, ' ').replace(/^ | $/g, ''),
                 mark: (raw.mark === 'cross' || raw.mark === 'lines') ? raw.mark : '',
                 kind: str(raw.kind),
+                from: raw.from === 'words' ? 'words' : '',
                 parentId: (raw.parent !== undefined && raw.parent !== null) ? String(raw.parent) : '',
                 children: []
             };
@@ -529,6 +573,7 @@
         WIDGETS: WIDGETS,
         fold: fold,
         wordKinds: wordKinds,
+        widgetWord: widgetWord,
         read: read
     };
 })();

@@ -529,7 +529,7 @@ function api_device_authenticate($token) {
 	$oauth = (isset($row['oauth_client_id']) && ((int)$row['oauth_client_id'] > 0));
 
 	$app = api_row("SELECT id, name, api_key, owner_user_id, scopes, ip_allowlist,
-			status, expires_at, rate_limit_per_min, kind
+			status, expires_at, rate_limit_per_min, kind, last_used_timestamp
 		FROM api_apps
 		WHERE id = '" . (int)$row['app_id'] . "' AND kind = '" . ($oauth ? 'oauth' : 'device') . "'
 		LIMIT 1");

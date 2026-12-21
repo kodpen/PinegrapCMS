@@ -838,18 +838,22 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 				// then try to figure out the form item view page by looking for a link in the layout code
 				if ($form_item_view_page_id == '')
 				{
-					preg_match('/{path}(pages\/)*(.*?)\?r=\^\^reference_code\^\^/is', $layout, $matches);
-					$form_item_view_page_name = $matches[2];
+					$form_item_view_page_name = pg_sw_feed_layout_item_page_name($layout);
+					$row = null;
 					// get id and whether comments are enabled for form item view page
-					$query = "SELECT
+					if ($form_item_view_page_name !== '') {
+						$query = "SELECT
                                 page_id,
                                 comments
                             FROM page
                             WHERE page_name = ?";
-					$result = db_q($query, array((string) $form_item_view_page_name)) or output_error(lang('Query failed.'));
-					$row = mysqli_fetch_assoc($result);
-					$form_item_view_page_id = $row['page_id'];
-					$form_item_view_page_comments = $row['comments'];
+						$result = db_q($query, array((string) $form_item_view_page_name)) or output_error(lang('Query failed.'));
+						$row = mysqli_fetch_assoc($result);
+					}
+					// No link in the layout or no page of that name: the feed has no
+					// form item view page.
+					$form_item_view_page_id = isset($row['page_id']) ? $row['page_id'] : '';
+					$form_item_view_page_comments = isset($row['comments']) ? $row['comments'] : 0;
 				}
 				// Items that open a detail page a signed-out visitor may not read are
 				// teasers, whoever asks: no description and no media.

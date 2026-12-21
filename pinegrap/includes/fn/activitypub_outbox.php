@@ -503,6 +503,12 @@ function pg_ap_published_pages($folder_ids)
  * of the form that is open to everyone and does not compare a field with
  * the viewer. Null when there is none: the records are then not published.
  *
+ * Only the pages whose layout tree names one of the form's record view
+ * components (pg_ap_record_view_ids()) are read: reading and decoding every
+ * page's tree took half a second on a site of 400 designed pages, on every
+ * open of a submitted form (its "View on the page" button), and nothing
+ * when the form has no record view at all.
+ *
  * @param int $form_page_id
  * @return array|null page_id, page_name, cfg (the record view's)
  */
@@ -514,12 +520,21 @@ function pg_ap_record_page($form_page_id)
         return null;
     }
 
+    $view_ids = pg_ap_record_view_ids($form_page_id);
+
+    if (!$view_ids) {
+        return null;
+    }
+
     $binned = function_exists('pg_designer_not_binned_sql') ? pg_designer_not_binned_sql('page.page_folder') : '';
+    $tree_expr = function_exists('pg_page_tree_sql_expr') ? pg_page_tree_sql_expr() : 'style.style_tree_json';
     $pages = db_items(
         "SELECT page.page_id, page.page_name, page.page_folder
          FROM page
          INNER JOIN folder ON page.page_folder = folder.folder_id
+         INNER JOIN style ON page.page_style = style.style_id
          WHERE page.page_type = 'standard' AND folder.folder_archived = '0'$binned
+            AND " . pg_ap_tree_names_sql($tree_expr, $view_ids) . "
          ORDER BY page.page_id");
     $open = array();
 
@@ -544,6 +559,91 @@ function pg_ap_record_page($form_page_id)
     }
 
     return null;
+}
+
+/**
+ * The shared components that are a record view (form_item_view) of the
+ * form, whatever their access: the only components pg_ap_record_page()
+ * looks for on a page. Read once per form and request.
+ *
+ * @param int $form_page_id
+ * @return int[]
+ */
+function pg_ap_record_view_ids($form_page_id)
+{
+    static $cache = array();
+    $form_page_id = (int) $form_page_id;
+
+    if (isset($cache[$form_page_id])) {
+        return $cache[$form_page_id];
+    }
+
+    $configs = array();
+
+    foreach ((array) db_items(
+        "SELECT id, system_region_config FROM shared_components
+         WHERE system_region_config LIKE '%\"regionType\":\"form_item_view\"%'") as $row) {
+        $configs[(int) $row['id']] = json_decode((string) $row['system_region_config'], true);
+    }
+
+    return $cache[$form_page_id] = pg_ap_record_view_pick($configs, $form_page_id, 'pg_sw_form_widget_form_page_id');
+}
+
+/**
+ * The ids of $configs (component id => decoded system_region_config) that
+ * are a record view of the form, in id order. Pure but for $form_of, which
+ * names the form a config shows (pg_sw_form_widget_form_page_id()).
+ *
+ * @param array    $configs
+ * @param int      $form_page_id
+ * @param callable $form_of
+ * @return int[]
+ */
+function pg_ap_record_view_pick(array $configs, $form_page_id, $form_of)
+{
+    $ids = array();
+
+    foreach ($configs as $id => $cfg) {
+        if (((int) $id <= 0) || !is_array($cfg) || (($cfg['regionType'] ?? '') !== 'form_item_view')) {
+            continue;
+        }
+
+        if ((int) call_user_func($form_of, $cfg) === (int) $form_page_id) {
+            $ids[] = (int) $id;
+        }
+    }
+
+    sort($ids, SORT_NUMERIC);
+
+    return $ids;
+}
+
+/**
+ * The condition that a layout tree may name one of the shared components:
+ * "sharedId":N, or the id written as a string, compared byte by byte. It
+ * also matches a longer id that starts with N ("sharedId":930 for 93): the
+ * caller confirms on the decoded tree (pg_sw_page_widget()). A binary
+ * pattern, because a LIKE under the column's collation read the trees of
+ * 400 pages about twenty times slower. FALSE for no id. Pure.
+ *
+ * @param string $tree_expr SQL expression of the tree (pg_page_tree_sql_expr())
+ * @param array  $ids       shared component ids
+ * @return string
+ */
+function pg_ap_tree_names_sql($tree_expr, array $ids)
+{
+    $likes = array();
+
+    foreach (array_unique(array_map('intval', $ids)) as $id) {
+        if ($id <= 0) {
+            continue;
+        }
+
+        $likes[] = $tree_expr . " LIKE CAST('%\"sharedId\":" . $id . "%' AS BINARY)";
+        $likes[] = $tree_expr . " LIKE CAST('%\"sharedId\":\"" . $id . "\"%' AS BINARY)";
+    }
+
+    return $likes ? '(' . implode(' OR ', $likes) . ')' : '(TRUE = FALSE)';
 }
 
 /**

@@ -757,17 +757,7 @@ function pg_ltd_run_step($state, $user)
                 $state = pg_ltd_state_line($state, 'skipped', $refusal);
                 return pg_ltd_state_advance($state, true);
             }
-            foreach (pg_ltd_style_tags((string)$row['style_code'])['regions'] as $r) {
-                if ($r['type'] !== 'common') continue;
-                $rid = (int)db_value("SELECT cregion_id FROM cregion WHERE cregion_name = '" . e($r['name']) . "' AND cregion_designer_type = 'no' LIMIT 1");
-                if ($rid <= 0) continue;
-                $warnings = array();
-                $made = pg_common_region_component($rid, $user, $warnings);
-                if (is_array($made) && $made['created']) {
-                    $state = pg_ltd_state_line($state, 'made', lang(array('string' => 'The common region "{var:1}" is now a shared component.', 'vars' => array($r['name']))), 'components');
-                }
-                foreach ($warnings as $w) $state = pg_ltd_state_line($state, 'skipped', $w);
-            }
+            $state = pg_ltd_run_regions($state, $row, $user);
             break;
 
         case 'design':
@@ -798,6 +788,29 @@ function pg_ltd_run_step($state, $user)
             break;
     }
     return pg_ltd_state_next($state);
+}
+
+/**
+ * The regions step: the common regions the style's code places, each made a
+ * shared component. The converter lives in designer_region_import.php, which
+ * no module under includes/fn/ loads; it is loaded here, as the run's other
+ * steps load it, since a request can start the run at this step.
+ */
+function pg_ltd_run_regions($state, $row, $user)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/designer_region_import.php');
+    foreach (pg_ltd_style_tags((string)$row['style_code'])['regions'] as $r) {
+        if ($r['type'] !== 'common') continue;
+        $rid = (int)db_value("SELECT cregion_id FROM cregion WHERE cregion_name = '" . e($r['name']) . "' AND cregion_designer_type = 'no' LIMIT 1");
+        if ($rid <= 0) continue;
+        $warnings = array();
+        $made = pg_common_region_component($rid, $user, $warnings);
+        if (is_array($made) && $made['created']) {
+            $state = pg_ltd_state_line($state, 'made', lang(array('string' => 'The common region "{var:1}" is now a shared component.', 'vars' => array($r['name']))), 'components');
+        }
+        foreach ($warnings as $w) $state = pg_ltd_state_line($state, 'skipped', $w);
+    }
+    return $state;
 }
 
 /**

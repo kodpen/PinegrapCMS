@@ -212,7 +212,8 @@ function pg_dashboard_v2_goals_clean($goals, $metrics, $known = null)
         }
 
         // The start of the span whose reaching the bell already told
-        // (pg_dashboard_v2_goal_told_due()); the card sends it back as kept.
+        // (pg_dashboard_v2_goal_told_due()). Read from the stored layout; a
+        // save never takes it from the card (pg_dashboard_v2_goals_keep_told()).
         $told = $goal['told'] ?? 0;
 
         if ((is_int($told) || (is_string($told) && ctype_digit($told))) && ((int) $told > 0)) {
@@ -606,6 +607,55 @@ function pg_dashboard_v2_goals_told($goals, $marks)
 }
 
 /**
+ * The goals a save writes, with the bell's marks taken from the stored
+ * goals and never from what the card sent: a dashboard opened before a
+ * goal was reached would otherwise save its list without the mark, and the
+ * bell would tell the same span again. A sent goal keeps the mark of a
+ * stored goal with the same metric, target, span and "Only for", the one
+ * with the same name first; each stored mark is given once. Pure.
+ *
+ * @param array $sent   cleaned goals, as the card sent them
+ * @param array $stored cleaned goals, as stored before the save
+ * @return array
+ */
+function pg_dashboard_v2_goals_keep_told($sent, $stored)
+{
+    $key = function ($goal) {
+        return $goal['metric'] . '|' . (int) $goal['target'] . '|' . $goal['span'] . '|' . (int) ($goal['only'] ?? 0);
+    };
+    $marks = array();
+
+    foreach ($stored as $goal) {
+        if ((int) ($goal['told'] ?? 0) > 0) {
+            $marks[] = array('key' => $key($goal), 'name' => $goal['name'], 'told' => (int) $goal['told']);
+        }
+    }
+
+    foreach ($sent as $i => $goal) {
+        unset($sent[$i]['told']);
+    }
+
+    // Same name first, so two goals alike but for their name keep their own.
+    foreach (array(true, false) as $by_name) {
+        foreach ($sent as $i => $goal) {
+            if (isset($sent[$i]['told'])) {
+                continue;
+            }
+
+            foreach ($marks as $m => $mark) {
+                if (($mark['key'] === $key($goal)) && (!$by_name || ($mark['name'] === $goal['name']))) {
+                    $sent[$i]['told'] = $mark['told'];
+                    unset($marks[$m]);
+                    break;
+                }
+            }
+        }
+    }
+
+    return $sent;
+}
+
+/**
  * The stored goals as the card is sent them: with the spans the bell told
  * on this read marked, once the marks were written. The card saves its list
  * back on a move, a delete or an edit, so a list sent without the mark
@@ -728,6 +778,10 @@ function pg_dashboard_v2_personal_save($user, $part, $value)
     }
 
     $layout = pg_dashboard_v2_personal_base($own, $effective, pg_dashboard_v2_preset_layout('', defined('ECOMMERCE') && (ECOMMERCE === true)));
+
+    if ($part === 'goals') {
+        $clean = pg_dashboard_v2_goals_keep_told($clean, pg_dashboard_v2_goals_clean(is_array($mine) ? ($mine['goals'] ?? array()) : array(), array_keys(pg_dashboard_v2_goal_metrics())));
+    }
 
     $layout[$part] = $clean;
     $json = json_encode($layout, JSON_UNESCAPED_UNICODE);

@@ -25,7 +25,10 @@
  *   dialog. A bulk change's Apply asks first, naming how many records it
  *   reaches; once applied its card asks for the next slice while it is
  *   drawn ("Being applied… 40 of 120 done"). An MCP call's card names the
- *   account it runs with, or what is missing before it can run.
+ *   account it runs with, or what is missing before it can run. A flow
+ *   draft's card has "Open as a flow" (filled) and "Dismiss": opened, the
+ *   new flow's editor opens, and the card's line reads "Opened as a flow ·
+ *   15:24 · Open the flow".
  * - leave(): above the first proposal of a job of several steps, the card
  *   that asks "May the assistant apply this job's steps without asking?"
  *   with "For this job" (filled), "This time" (quiet) and "No" (ghost);
@@ -300,6 +303,12 @@
             trouble.hidden = true;
 
             decide(data.id, decision).then(function (after) {
+                // A flow draft opened as a flow: its editor, unless what the
+                // flow did not keep is to be read on the card first.
+                if (after && after.go && !(after.left && after.left.length)) {
+                    window.location.href = after.go;
+                    return;
+                }
                 var fresh = card(after || data, words, decide);
                 node.parentNode.replaceChild(fresh, node);
                 var focus = fresh.querySelector("button") || fresh;
@@ -319,6 +328,8 @@
         if (data.status === "pending") {
             var foot = el("div", "pg-assistant-card-foot");
             var apply = data.can_apply ? button("pg-button-fill", words.apply) : null;
+            // A flow draft is opened as a new flow, never applied.
+            var open = data.can_open ? button("pg-button-fill", data.open_flow) : null;
             var look = (data.compare && data.compare.length) ? button("pg-button-quiet", words.compare) : null;
             var studio = null;
             if (data.open_url) {
@@ -327,11 +338,11 @@
                 studio.href = data.open_url;
             }
             var dismiss = data.can_dismiss ? button("pg-button-ghost pg-assistant-card-dismiss", words.dismiss) : null;
-            var deciding = [apply, dismiss].filter(Boolean);
+            var deciding = [apply, open, dismiss].filter(Boolean);
 
             // One order: the filled one first, the quiet one, the ghost at
             // the right.
-            [apply, look, studio, dismiss].forEach(function (one) {
+            [apply, open, look, studio, dismiss].forEach(function (one) {
                 if (one) {
                     foot.appendChild(one);
                 }
@@ -348,6 +359,11 @@
                             act("apply", deciding);
                         }
                     });
+                });
+            }
+            if (open) {
+                open.addEventListener("click", function () {
+                    act("open", deciding);
                 });
             }
             if (look) {
@@ -382,7 +398,23 @@
                 done.appendChild(document.createTextNode(" · "));
                 done.appendChild(undo);
             }
+            // The flow a draft was opened as: the server's address only.
+            if (data.flow_url) {
+                var flow = el("a", "pg-assistant-card-undo", data.flow_link);
+                flow.href = data.flow_url;
+                done.appendChild(document.createTextNode(" · "));
+                done.appendChild(flow);
+            }
             node.appendChild(done);
+            // What the flow did not keep of a drafted scheduled action, said
+            // once, right after it was opened.
+            if (data.left && data.left.length) {
+                var left = el("ul", "pg-text-meta pg-assistant-card-row");
+                data.left.forEach(function (one) {
+                    left.appendChild(el("li", "", one));
+                });
+                node.appendChild(left);
+            }
         }
 
         node.appendChild(trouble);

@@ -2443,6 +2443,12 @@ function ws_voice_run($row)
         return ws_voice_finish($row, 'failed', lang('The file is not a sound recording.'));
     }
 
+    // The byte cap lets a low bit rate run far past the recorder's cap (an
+    // API upload sends no measured length): the container's header says.
+    if (ws_voice_length_over_cap(ws_voice_length_seconds($bytes))) {
+        return ws_voice_finish($row, 'skipped', lang(array('string' => 'Recordings longer than {var:1} minutes are not sent.', 'vars' => (int) (WS_VOICE_MAX_SECONDS / 60))));
+    }
+
     $config = ws_voice_config();
     $model = ($config['model'] !== '') ? $config['model'] : ws_voice_default_model();
     $answer = ws_voice_call($bytes, (string) $message['file_name'], $model);
@@ -2556,6 +2562,411 @@ function ws_voice_sound_rule($bytes)
 
     // An MPEG audio frame or an ADTS header: eleven bits of sync.
     return (ord($bytes[0]) === 0xFF) && ((ord($bytes[1]) & 0xE0) === 0xE0);
+}
+
+/**
+ * Is a recording of this length (ws_voice_length_seconds()) over the cap,
+ * WS_VOICE_MAX_SECONDS and a second of grace for the recorder's rounding?
+ * An unknown length (null) is left to WS_VOICE_MAX_BYTES. Pure.
+ *
+ * @param float|null $seconds
+ * @return bool
+ */
+function ws_voice_length_over_cap($seconds)
+{
+    return ($seconds !== null) && ((float) $seconds > WS_VOICE_MAX_SECONDS + 1);
+}
+
+/**
+ * How long a recording plays, read from its container where that is cheap:
+ * WAV (data size by byte rate), MP3 (Xing/Info or VBRI frame count, else
+ * size by bit rate), Ogg Opus or Vorbis (the last page's granule), WebM
+ * (Info's Duration) and MP4/M4A (mvhd). null when the header does not say,
+ * as with the browser recorder's WebM, which is written live. Pure.
+ *
+ * @param string $bytes the whole file
+ * @return float|null seconds
+ */
+function ws_voice_length_seconds($bytes)
+{
+    $bytes = (string) $bytes;
+
+    if (strlen($bytes) < 12) {
+        return null;
+    }
+
+    if ((substr($bytes, 0, 4) === 'RIFF') && (substr($bytes, 8, 4) === 'WAVE')) {
+        return ws_voice_length_wav($bytes);
+    }
+
+    if (substr($bytes, 0, 4) === 'OggS') {
+        return ws_voice_length_ogg($bytes);
+    }
+
+    if (substr($bytes, 0, 4) === "\x1A\x45\xDF\xA3") {
+        return ws_voice_length_webm($bytes);
+    }
+
+    if (substr($bytes, 4, 4) === 'ftyp') {
+        return ws_voice_length_mp4($bytes);
+    }
+
+    return ws_voice_length_mp3($bytes);
+}
+
+/**
+ * A WAV file's length: its data chunk by the format chunk's byte rate. Pure.
+ *
+ * @param string $bytes
+ * @return float|null
+ */
+function ws_voice_length_wav($bytes)
+{
+    $total = strlen($bytes);
+    $at = 12;
+    $rate = 0;
+
+    while ($at + 8 <= $total) {
+        $id = substr($bytes, $at, 4);
+        $size = unpack('V', substr($bytes, $at + 4, 4))[1];
+
+        if (($id === 'fmt ') && ($at + 16 <= $total)) {
+            $rate = unpack('V', substr($bytes, $at + 16, 4))[1];
+        }
+
+        if ($id === 'data') {
+            // A streamed WAV leaves the size 0 or all ones: the rest is data.
+            $data = (($size <= 0) || ($size > $total - $at - 8)) ? ($total - $at - 8) : $size;
+
+            return ($rate > 0) ? $data / $rate : null;
+        }
+
+        $at += 8 + $size + ($size % 2);
+    }
+
+    return null;
+}
+
+/**
+ * An MP3's length: the Xing/Info or VBRI frame count of its first frame,
+ * else its size by the first frame's bit rate. Pure.
+ *
+ * @param string $bytes
+ * @return float|null
+ */
+function ws_voice_length_mp3($bytes)
+{
+    $total = strlen($bytes);
+    $at = 0;
+
+    // An ID3v2 tag: a syncsafe size, ten bytes more with a footer.
+    if ((substr($bytes, 0, 3) === 'ID3') && ($total >= 10)) {
+        $at = 10 + (((ord($bytes[6]) & 0x7F) << 21) | ((ord($bytes[7]) & 0x7F) << 14) | ((ord($bytes[8]) & 0x7F) << 7) | (ord($bytes[9]) & 0x7F));
+        $at += (ord($bytes[5]) & 0x10) ? 10 : 0;
+    }
+
+    // The first frame header within a little padding after the tag.
+    $limit = min($total - 4, $at + 4096);
+
+    for (; $at <= $limit; $at++) {
+        if ((ord($bytes[$at]) === 0xFF) && ((ord($bytes[$at + 1]) & 0xE0) === 0xE0)) {
+            break;
+        }
+    }
+
+    if ($at > $limit) {
+        return null;
+    }
+
+    $b1 = ord($bytes[$at + 1]);
+    $b2 = ord($bytes[$at + 2]);
+    $b3 = ord($bytes[$at + 3]);
+    $version = ($b1 >> 3) & 0x03; // 3 MPEG-1, 2 MPEG-2, 0 MPEG-2.5
+    $layer = ($b1 >> 1) & 0x03;   // 3 Layer I, 2 Layer II, 1 Layer III; 0 is ADTS AAC
+    $bitrate_index = ($b2 >> 4) & 0x0F;
+    $rate_index = ($b2 >> 2) & 0x03;
+
+    if (($version === 1) || ($layer === 0) || ($bitrate_index === 0) || ($bitrate_index === 15) || ($rate_index === 3)) {
+        return null;
+    }
+
+    $mpeg1 = ($version === 3);
+    $rates = array(3 => array(44100, 48000, 32000), 2 => array(22050, 24000, 16000), 0 => array(11025, 12000, 8000));
+    $rate = $rates[$version][$rate_index];
+    $bitrates = $mpeg1
+        ? array(3 => array(0, 32, 64, 96, 128, 160, 192, 224, 256, 288, 320, 352, 384, 416, 448),
+            2 => array(0, 32, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 384),
+            1 => array(0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320))
+        : array(3 => array(0, 32, 48, 56, 64, 80, 96, 112, 128, 144, 160, 176, 192, 224, 256),
+            2 => array(0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160),
+            1 => array(0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160));
+    $bitrate = $bitrates[$layer][$bitrate_index] * 1000;
+    $samples = ($layer === 3) ? 384 : ((($layer === 1) && !$mpeg1) ? 576 : 1152);
+    $mono = ((($b3 >> 6) & 0x03) === 3);
+    $side = $mpeg1 ? ($mono ? 17 : 32) : ($mono ? 9 : 17);
+    $xing = $at + 4 + $side;
+    $tag = substr($bytes, $xing, 4);
+
+    if ((($tag === 'Xing') || ($tag === 'Info')) && ($xing + 12 <= $total) && (ord($bytes[$xing + 7]) & 0x01)) {
+        $frames = unpack('N', substr($bytes, $xing + 8, 4))[1];
+
+        if ($frames > 0) {
+            return $frames * $samples / $rate;
+        }
+    }
+
+    if ((substr($bytes, $at + 36, 4) === 'VBRI') && ($at + 54 <= $total)) {
+        $frames = unpack('N', substr($bytes, $at + 50, 4))[1];
+
+        if ($frames > 0) {
+            return $frames * $samples / $rate;
+        }
+    }
+
+    $audio = $total - $at - ((($total >= 128) && (substr($bytes, -128, 3) === 'TAG')) ? 128 : 0);
+
+    return ($audio > 0) ? $audio * 8 / $bitrate : null;
+}
+
+/**
+ * An Ogg Opus or Vorbis file's length: the granule of its last page that
+ * ends a packet, at 48 kHz less Opus's pre-skip or at Vorbis's own rate.
+ * Pure.
+ *
+ * @param string $bytes
+ * @return float|null
+ */
+function ws_voice_length_ogg($bytes)
+{
+    $head = substr($bytes, 0, 4096);
+    $skip = 0;
+    $at = strpos($head, 'OpusHead');
+
+    if (($at !== false) && ($at + 12 <= strlen($head))) {
+        $rate = 48000;
+        $skip = unpack('v', substr($head, $at + 10, 2))[1];
+    } else {
+        $at = strpos($head, "\x01vorbis");
+
+        if (($at === false) || ($at + 16 > strlen($head))) {
+            return null;
+        }
+
+        $rate = unpack('V', substr($head, $at + 12, 4))[1];
+    }
+
+    if ($rate <= 0) {
+        return null;
+    }
+
+    $end = strlen($bytes);
+
+    // Look back over a few pages: one with no packet ending on it says -1.
+    for ($tries = 0; $tries < 64; $tries++) {
+        $page = strrpos(substr($bytes, 0, $end), 'OggS');
+
+        if (($page === false) || ($page + 14 > strlen($bytes))) {
+            return null;
+        }
+
+        $parts = unpack('Vlow/Vhigh', substr($bytes, $page + 6, 8));
+
+        if (($parts['low'] !== 0xFFFFFFFF) || ($parts['high'] !== 0xFFFFFFFF)) {
+            $granule = $parts['high'] * 4294967296.0 + $parts['low'];
+
+            return ($granule > 0) ? max(0.0, $granule - $skip) / $rate : null;
+        }
+
+        if ($page === 0) {
+            return null;
+        }
+
+        $end = $page;
+    }
+
+    return null;
+}
+
+/**
+ * A WebM/Matroska file's length: Info's Duration by its TimecodeScale (1 ms
+ * when absent). null without a Duration. Pure.
+ *
+ * @param string $bytes
+ * @return float|null
+ */
+function ws_voice_length_webm($bytes)
+{
+    $info = strpos(substr($bytes, 0, 65536), "\x15\x49\xA9\x66");
+
+    if ($info === false) {
+        return null;
+    }
+
+    $at = $info + 4;
+    $size = ws_voice_ebml_number($bytes, $at);
+
+    if ($size === null) {
+        return null;
+    }
+
+    $end = ($size < 0) ? strlen($bytes) : min(strlen($bytes), $at + $size);
+    $scale = 1000000;
+    $duration = null;
+    $little = (pack('S', 1) === "\x01\x00");
+
+    while ($at < $end) {
+        $first = ord($bytes[$at]);
+        $length = ($first & 0x80) ? 1 : (($first & 0x40) ? 2 : (($first & 0x20) ? 3 : (($first & 0x10) ? 4 : 0)));
+
+        if ($length === 0) {
+            return null;
+        }
+
+        $id = substr($bytes, $at, $length);
+        $at += $length;
+        $child = ws_voice_ebml_number($bytes, $at);
+
+        if (($child === null) || ($child < 0) || ($at + $child > $end)) {
+            break;
+        }
+
+        $value = substr($bytes, $at, $child);
+
+        if (($id === "\x2A\xD7\xB1") && ($child >= 1) && ($child <= 8)) {
+            $scale = 0;
+
+            for ($i = 0; $i < $child; $i++) {
+                $scale = $scale * 256 + ord($value[$i]);
+            }
+        } elseif (($id === "\x44\x89") && (($child === 4) || ($child === 8))) {
+            $value = $little ? strrev($value) : $value;
+            $duration = unpack(($child === 4) ? 'f' : 'd', $value)[1];
+        }
+
+        $at += $child;
+    }
+
+    if (($duration === null) || !is_finite($duration) || ($duration <= 0) || ($scale <= 0)) {
+        return null;
+    }
+
+    return $duration * $scale / 1000000000;
+}
+
+/**
+ * Reads an EBML variable-size number at $at and moves past it; -1 for the
+ * "unknown size" value, null when it cannot be read. Pure.
+ *
+ * @param string $bytes
+ * @param int    $at
+ * @return int|null
+ */
+function ws_voice_ebml_number($bytes, &$at)
+{
+    if ($at >= strlen($bytes)) {
+        return null;
+    }
+
+    $first = ord($bytes[$at]);
+    $length = 1;
+
+    while (($length <= 8) && !($first & (0x100 >> $length))) {
+        $length++;
+    }
+
+    if (($length > 8) || ($at + $length > strlen($bytes))) {
+        return null;
+    }
+
+    $value = $first & ((0x100 >> $length) - 1);
+    $all_ones = ($value === ((0x100 >> $length) - 1));
+
+    for ($i = 1; $i < $length; $i++) {
+        $byte = ord($bytes[$at + $i]);
+        $all_ones = $all_ones && ($byte === 0xFF);
+        $value = $value * 256 + $byte;
+    }
+
+    $at += $length;
+
+    return $all_ones ? -1 : (int) $value;
+}
+
+/**
+ * An MP4/M4A file's length: the movie header's (mvhd) duration by its
+ * timescale. Pure.
+ *
+ * @param string $bytes
+ * @return float|null
+ */
+function ws_voice_length_mp4($bytes)
+{
+    $moov = ws_voice_mp4_box($bytes, 0, strlen($bytes), 'moov');
+    $mvhd = ($moov !== null) ? ws_voice_mp4_box($bytes, $moov[0], $moov[1], 'mvhd') : null;
+
+    if ($mvhd === null) {
+        return null;
+    }
+
+    $at = $mvhd[0];
+
+    if ($at + 32 > $mvhd[1]) {
+        return null;
+    }
+
+    if (ord($bytes[$at]) === 1) {
+        $scale = unpack('N', substr($bytes, $at + 20, 4))[1];
+        $parts = unpack('Nhigh/Nlow', substr($bytes, $at + 24, 8));
+        $duration = $parts['high'] * 4294967296.0 + $parts['low'];
+    } else {
+        $scale = unpack('N', substr($bytes, $at + 12, 4))[1];
+        $duration = unpack('N', substr($bytes, $at + 16, 4))[1];
+    }
+
+    return (($scale > 0) && ($duration > 0)) ? $duration / $scale : null;
+}
+
+/**
+ * Finds a box by type among the boxes between $start and $end. Pure.
+ *
+ * @param string $bytes
+ * @param int    $start
+ * @param int    $end
+ * @param string $type
+ * @return array|null [content start, content end]
+ */
+function ws_voice_mp4_box($bytes, $start, $end, $type)
+{
+    $at = $start;
+
+    while ($at + 8 <= $end) {
+        $size = unpack('N', substr($bytes, $at, 4))[1];
+        $header = 8;
+
+        if ($size === 1) {
+            if ($at + 16 > $end) {
+                return null;
+            }
+
+            $parts = unpack('Nhigh/Nlow', substr($bytes, $at + 8, 8));
+            $size = $parts['high'] * 4294967296.0 + $parts['low'];
+            $header = 16;
+        } elseif ($size === 0) {
+            $size = $end - $at;
+        }
+
+        if ($size < $header) {
+            return null;
+        }
+
+        if (substr($bytes, $at + 4, 4) === $type) {
+            return array($at + $header, (int) min($end, $at + $size));
+        }
+
+        $at += (int) $size;
+    }
+
+    return null;
 }
 
 /**
@@ -2776,6 +3187,37 @@ function ws_voice_message_deleted($message)
 
     db("DELETE FROM ws_voice WHERE file_id = '" . $file_id . "'");
     ws_upload_discard($file_id);
+}
+
+/**
+ * Before an expired discussion is purged (ws_threads_purge()): its voice
+ * rows go with its messages. A row whose file a message elsewhere still
+ * carries (the channel's copy of a decision, a forward) moves to it, as
+ * ws_voice_message_deleted() does; the files stay in the channel's folder,
+ * as the purge's other files do.
+ *
+ * @param int $channel_id the discussion
+ */
+function ws_voice_channel_purge($channel_id)
+{
+    $channel_id = (int) $channel_id;
+
+    if (!ws_voice_schema_ready() || ($channel_id <= 0)) {
+        return;
+    }
+
+    foreach ((array) db_items("SELECT id, file_id FROM ws_voice WHERE channel_id = '" . $channel_id . "'") as $row) {
+        $other = db_item("SELECT id, channel_id FROM ws_messages
+            WHERE file_id = '" . (int) $row['file_id'] . "' AND channel_id <> '" . $channel_id . "' AND deleted_at = 0
+            ORDER BY id LIMIT 1");
+
+        if (is_array($other)) {
+            db("UPDATE ws_voice SET message_id = '" . (int) $other['id'] . "', channel_id = '" . (int) $other['channel_id'] . "' WHERE id = '" . (int) $row['id'] . "'");
+            continue;
+        }
+
+        db("DELETE FROM ws_voice WHERE id = '" . (int) $row['id'] . "'");
+    }
 }
 
 /**

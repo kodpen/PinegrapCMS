@@ -4749,7 +4749,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                         <div class="add_comment_message">' . h($system_region_properties['comments_message']) . '</div>';
                     
                     // if the user is not logged in and a login is required to comment, then output the login message
-                    if ((isset($_SESSION['sessionusername']) == FALSE) && (($system_region_properties['comments_require_login_to_comment'] == 1) || ($review_refusal === 'sign_in'))) {
+                    if (!pg_comment_form_signed_in(isset($_SESSION['sessionusername']), $user) && (($system_region_properties['comments_require_login_to_comment'] == 1) || ($review_refusal === 'sign_in'))) {
                         $link_url = '';
                         
                         // find if there is a registration entrance page
@@ -4830,9 +4830,12 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                         }
                         
                         $folders_that_user_has_access_to = array();
+
+                        // A session whose user row was not read is drawn as a visitor's.
+                        $comment_form_signed_in = pg_comment_form_signed_in(isset($_SESSION['sessionusername']), $user);
                         
                         // If the user is a basic user then get the folders they have access to.
-                        if (isset($user['role']) && ($user['role'] == 3)) {
+                        if ($comment_form_signed_in && isset($user['role']) && ($user['role'] == 3)) {
                             $folders_that_user_has_access_to = get_folders_that_user_has_access_to($user['id']);
                         }
                         
@@ -4845,7 +4848,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                         // or if the user is viewing a submitted form and the user is the form editor for this form
                         // then output the name input field
                         if (
-                            (isset($_SESSION['sessionusername']) == FALSE)
+                            ($comment_form_signed_in == FALSE)
                             || (($user['role'] != '') && ($user['role'] < 3))
                             || (check_folder_access_in_array($system_region_properties['page_folder'], $folders_that_user_has_access_to) == TRUE)
                             || (($item_type == 'submitted_form') && ($user['id'] == $form_editor_user_id))
@@ -4854,7 +4857,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                             
                             // If the user is signed in and the add comment form was not just submitted,
                             // then prefill the name field with the display name of the account's contact.
-                            if ((isset($_SESSION['sessionusername']) == TRUE) && (isset($_SESSION['software']['liveforms']['add_comment'][$system_region_properties['page_id']]) == FALSE)) {
+                            if ($comment_form_signed_in && (isset($_SESSION['software']['liveforms']['add_comment'][$system_region_properties['page_id']]) == FALSE)) {
                                 $contact = pg_comment_member_contact($user['id']);
                                 $liveform->assign_field_value('name', pg_contact_display_name($contact['first_name'], $contact['last_name'], $contact['nickname']));
                             }

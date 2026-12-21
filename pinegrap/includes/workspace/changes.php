@@ -6286,6 +6286,7 @@ function ws_change_write_page($viewer, $action, $record, $values)
         db("DELETE FROM recycle_bin WHERE item_type = 'page' AND item_id = '" . $id . "'");
         db("INSERT INTO recycle_bin (item_type, item_id, original_parent_id, deleted_at, deleted_by)
             VALUES ('page', '" . $id . "', '" . (int) $record['page_folder'] . "', UNIX_TIMESTAMP(), '" . (int) $viewer['id'] . "')");
+        pg_recycle_keep_home_mark('page', $id);
 
         ws_change_log(lang(array('string' => 'Page ({var:1}) was moved to the recycle bin in the Workspace, on Claude\'s proposal.', 'vars' => (string) $record['page_name'])));
 

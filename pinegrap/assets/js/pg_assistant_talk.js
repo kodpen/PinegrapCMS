@@ -1071,7 +1071,7 @@
             all[next].focus();
         });
 
-        // Apply, Dismiss or Undo on a card: the card as it stands after
+        // Apply, Dismiss, Undo or Open as a flow on a card: the card as it stands after
         // is kept on its line, so a redraw shows it decided.
         function decide(id, decision) {
             return new Promise(function (resolve, reject) {
@@ -1081,6 +1081,13 @@
                     if (!after) {
                         reject((answer && answer.message) || "");
                         return;
+                    }
+
+                    // A flow draft opened: the new flow's editor, and what
+                    // the flow did not keep of a drafted scheduled action.
+                    if (answer.data.flow_url) {
+                        after.go = answer.data.flow_url;
+                        after.left = answer.data.left || [];
                     }
 
                     lines.forEach(function (item) {

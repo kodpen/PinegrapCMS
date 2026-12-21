@@ -242,7 +242,7 @@ function api_authenticate($input) {
 	// the secret is hashed.
 	$app = api_row("SELECT id, name, api_key, api_secret_hash, api_secret_prev_hash,
 			api_secret_prev_expires, owner_user_id, scopes, ip_allowlist,
-			status, expires_at, rate_limit_per_min
+			status, expires_at, rate_limit_per_min, last_used_timestamp
 		FROM api_apps
 		WHERE api_key = '" . escape($credentials['key']) . "'
 		LIMIT 1");
@@ -356,8 +356,14 @@ function api_load_owner($user_id) {
 
 	}
 
+	// Every other right on the account is read in the same query (the
+	// loop below): one column a query cost fourteen round trips on every
+	// API call.
+	$extra = api_owner_permission_columns();
+
 	$row = api_row("SELECT user_id, user_username, user_role,
-			user_manage_ecommerce, user_manage_contacts, user_manage_forms
+			user_manage_ecommerce, user_manage_contacts, user_manage_forms"
+			. (empty($extra) ? '' : ', ' . implode(', ', $extra)) . "
 		FROM user
 		WHERE user_id = '" . (int)$user_id . "'" . pg_user_enabled_sql() . "
 		LIMIT 1");
@@ -397,11 +403,9 @@ function api_load_owner($user_id) {
 	// by shape rather than by name so the API does not have to learn a column
 	// every time a module ships one, and probed rather than assumed because
 	// those columns arrive with the upgrade that adds them.
-	foreach (api_owner_permission_columns() as $column) {
+	foreach ($extra as $column) {
 
-		$value = api_value("SELECT " . $column . " FROM user WHERE user_id = '" . (int)$user_id . "' LIMIT 1");
-
-		$owner[preg_replace('/^user_/', '', $column)] = $value;
+		$owner[preg_replace('/^user_/', '', $column)] = array_key_exists($column, $row) ? $row[$column] : null;
 
 	}
 
@@ -409,7 +413,10 @@ function api_load_owner($user_id) {
 
 }
 
-// The account's permission columns, asked of the table once per request.
+// The account's permission columns beyond the three read by name. The
+// column list comes from the schema cache (pg_schema_columns()), so a call
+// asks no query for it once the cache knows the table; SHOW COLUMNS is the
+// fallback where the cache cannot answer.
 function api_owner_permission_columns() {
 
 	static $columns = null;
@@ -420,24 +427,50 @@ function api_owner_permission_columns() {
 
 	}
 
-	$columns = array();
+	$names = function_exists('pg_schema_columns') ? pg_schema_columns('user') : null;
+
+	if (!is_array($names)) {
+
+		$names = array();
+
+		foreach (api_rows("SHOW COLUMNS FROM user LIKE '%manage\\_%'") as $row) {
+
+			$names[] = isset($row['Field']) ? (string)$row['Field'] : '';
+
+		}
+
+	}
+
+	$columns = api_owner_permission_columns_pick($names);
+
+	return $columns;
+
+}
+
+// The permission columns among a table's column names (pure): a name holding
+// "manage_", other than the three api_load_owner() reads by name, and only a
+// plain name, since each is written into the SELECT as it is.
+function api_owner_permission_columns_pick($names) {
 
 	$known = array('user_manage_ecommerce', 'user_manage_contacts', 'user_manage_forms');
 
-	foreach (api_rows("SHOW COLUMNS FROM user LIKE '%manage\\_%'") as $row) {
+	$picked = array();
 
-		$name = isset($row['Field']) ? (string)$row['Field'] : '';
+	foreach ((array)$names as $name) {
 
-		if (($name === '') || in_array($name, $known, true)) {
+		$name = (string)$name;
+
+		if ((strpos($name, 'manage_') === false) || in_array($name, $known, true)
+			|| (preg_match('/^[a-z0-9_]+$/', $name) !== 1) || in_array($name, $picked, true)) {
 
 			continue;
 
 		}
 
-		$columns[] = $name;
+		$picked[] = $name;
 
 	}
 
-	return $columns;
+	return $picked;
 
 }

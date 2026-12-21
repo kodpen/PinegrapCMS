@@ -43,7 +43,8 @@ StyleDesigner.definePart('sketchai', function (K) {
     // ── Pure ──
 
     // The server's boxes (a page 100 units wide) in frame units, on the
-    // grid, inside the frame's width, at least `min`; at most `boxes`.
+    // grid, inside the frame's width, at least `min`; at most `boxes`; each
+    // with the kind the server kept ('' for none).
     function _saBoxes(list, lim) {
         var grid = lim.grid || 1;
         var k = lim.w / 100;
@@ -56,7 +57,7 @@ StyleDesigner.definePart('sketchai', function (K) {
             var w = Math.min(lim.w - x, snap(Number(b.w) || 0));
             var h = snap(Number(b.h) || 0);
             if (w < lim.min || h < lim.min) return;
-            out.push({ x: x, y: y, w: w, h: h, text: String(b.text || '').slice(0, lim.text) });
+            out.push({ x: x, y: y, w: w, h: h, kind: typeof b.kind === 'string' ? b.kind : '', text: String(b.text || '').slice(0, lim.text) });
         });
         return out;
     }

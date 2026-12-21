@@ -435,7 +435,10 @@ function ws_talk_link_buttons($reports, $tokens, $refs, $screens, $base, $named 
  * WS_TALK_CARD_ROWS rows and how many more, what the reader may do, the
  * decided line, and the before and after "Compare" shows (none for a new
  * record, nor for a kind the panel does not decide: those are decided in
- * the Workspace). Pure but for lang().
+ * the Workspace). A flow draft (a flow proposed, or a scheduled action
+ * drafted) is not applied: while it waits for its person it is opened as a
+ * new flow ("Open as a flow", ws_flow_draft_open()) or dismissed; once
+ * opened its line links the flow. Pure but for lang().
  *
  * @param array  $change ws_changes_map() entry
  * @param string $icon   the record kind's icon
@@ -448,6 +451,11 @@ function ws_talk_change_card($change, $icon)
     $here = !in_array((string) ($change['type'] ?? ''), array('scheduled', 'flow'), true) && ($action !== 'draft');
     $bulk = ($action === 'bulk') && is_array($change['bulk'] ?? null) ? $change['bulk'] : null;
     $mcp = ((string) ($change['type'] ?? '') === 'mcp_call');
+    $draft = ($action === 'draft') && in_array((string) ($change['type'] ?? ''), array('scheduled', 'flow'), true);
+    // The draft's entry carries draft only for the person it waits for,
+    // who may still post where it was asked and build flows.
+    $can_open = $draft && ($status === 'pending') && !empty($change['draft']);
+    $flow_id = $draft ? (int) ($change['flow_id'] ?? 0) : 0;
     $fields = array_values((array) ($change['fields'] ?? array()));
     $rows = array();
     $compare = array();
@@ -466,7 +474,9 @@ function ws_talk_change_card($change, $icon)
     $decided = (string) ($change['decided'] ?? '');
     $line = '';
 
-    if ($status === 'applied') {
+    if (($status === 'applied') && $draft) {
+        $line = ($decided !== '') ? lang(array('string' => 'Opened as a flow · {var:1}', 'vars' => $decided)) : lang('Opened as a flow');
+    } elseif ($status === 'applied') {
         $line = ($decided !== '') ? lang(array('string' => 'Applied · {var:1}', 'vars' => $decided)) : lang('Applied');
     } elseif ($status === 'dismissed') {
         $line = lang('Dismissed');
@@ -525,7 +535,8 @@ function ws_talk_change_card($change, $icon)
 
     return array(
         'id'          => (int) ($change['id'] ?? 0),
-        'icon'        => ((string) ($change['icon'] ?? '') !== '') ? (string) $change['icon'] : (($icon !== '') ? $icon : ($mcp ? 'bi-plug' : 'bi-pencil-square')),
+        // A flow draft has no record kind's tag: the Flows icon.
+        'icon'        => ((string) ($change['icon'] ?? '') !== '') ? (string) $change['icon'] : (($icon !== '') ? $icon : ($mcp ? 'bi-plug' : ($draft ? 'bi-diagram-3' : 'bi-pencil-square'))),
         'kind'        => (string) ($change['type_label'] ?? ''),
         'action'      => (string) ($change['action_label'] ?? ''),
         'name'        => $name,
@@ -548,15 +559,31 @@ function ws_talk_change_card($change, $icon)
         'status'      => $status,
         'line'        => $line,
         'can_apply'   => $here && !empty($change['can_apply']),
-        'can_dismiss' => $here && !empty($change['can_dismiss']),
+        'can_dismiss' => ($here || $draft) && !empty($change['can_dismiss']),
         'can_undo'    => $here && !empty($change['can_undo']) && ($status === 'applied'),
+        'can_open'    => $can_open,
+        'open_flow'   => $can_open ? lang('Open as a flow') : '',
+        // The flow a draft was opened as, linked from its decided line.
+        'flow_url'    => (($status === 'applied') && ($flow_id > 0)) ? ws_talk_flow_url($flow_id) : '',
+        'flow_link'   => (($status === 'applied') && ($flow_id > 0)) ? lang('Open the flow') : '',
         'no_right'    => !empty($change['no_right']) ? lang('You may not change a record of this kind, so this cannot be applied.') : '',
         // Why an MCP call cannot run yet ("Connect your own account to @x
         // to run it: the call runs with it.").
         'blocked'     => (($status === 'pending') && $mcp) ? (string) ($change['blocked'] ?? '') : '',
-        'elsewhere'   => (!$here && ($status === 'pending')) ? lang('Decide it in the Workspace.') : '',
+        'elsewhere'   => (!$here && !$draft && ($status === 'pending')) ? lang('Decide it in the Workspace.') : '',
         'compare'     => ($here && !$bulk && !$mcp && ($action !== 'create') && !empty($compare) && empty($change['hidden'])) ? $compare : array(),
     );
+}
+
+/**
+ * The Flows canvas's address of a flow (pure).
+ *
+ * @param int $flow_id
+ * @return string
+ */
+function ws_talk_flow_url($flow_id)
+{
+    return OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/workspace_flows.php?flow=' . (int) $flow_id;
 }
 
 /**
@@ -745,21 +772,24 @@ function ws_talk_work_running($open)
 }
 
 /**
- * Apply, Dismiss or Undo on a card of the person's own talk: the change
- * must have been proposed in that talk; then the Workspace card's own
- * action decides it, with the person as the decider and their rights
- * (ws_change_apply(), ws_change_dismiss(), ws_agent_change_undo()).
+ * Apply, Dismiss, Undo or Open as a flow on a card of the person's own
+ * talk: the change must have been proposed in that talk; then the Workspace
+ * card's own action decides it, with the person as the decider and their
+ * rights (ws_change_apply(), ws_change_dismiss(), ws_agent_change_undo(),
+ * ws_flow_draft_open() for a flow draft).
  *
  * @param array  $viewer    ws_viewer()
  * @param array  $talk      the talk
  * @param int    $change_id
- * @param string $decision  apply | dismiss | undo | step (the next slice
- *                          of a bulk change the person applied)
- * @return array ok, error, card (ws_talk_change_card() as it stands after)
+ * @param string $decision  apply | dismiss | undo | open | step (the next
+ *                          slice of a bulk change the person applied)
+ * @return array ok, error, card (ws_talk_change_card() as it stands after);
+ *               after open also flow_url and left (what the flow did not
+ *               keep of a drafted scheduled action)
  */
 function ws_talk_decide($viewer, $talk, $change_id, $decision)
 {
-    $actions = array('apply' => 'ws_ai_change_apply', 'dismiss' => 'ws_ai_change_dismiss', 'undo' => 'ws_agent_change_undo', 'step' => 'ws_ai_bulk_step');
+    $actions = ws_talk_decide_actions();
     $row = ((int) $change_id > 0) ? db_item("SELECT id, channel_id, message_id FROM ws_ai_changes WHERE id = '" . (int) $change_id . "'") : null;
 
     if (!isset($actions[$decision]) || !is_array($row) || ((int) $row['channel_id'] !== (int) $talk['id'])) {
@@ -781,7 +811,24 @@ function ws_talk_decide($viewer, $talk, $change_id, $decision)
         }
     }
 
-    return array('ok' => true, 'error' => '', 'card' => $card, 'bulk' => ws_talk_bulk($cards));
+    $out = array('ok' => true, 'error' => '', 'card' => $card, 'bulk' => ws_talk_bulk($cards));
+
+    if ($decision === 'open') {
+        $out['flow_url'] = ws_talk_flow_url((int) ($done['data']['flow_id'] ?? 0));
+        $out['left'] = array_values(array_map('strval', (array) ($done['data']['left'] ?? array())));
+    }
+
+    return $out;
+}
+
+/**
+ * The Workspace action each decision of a talk's card runs (pure).
+ *
+ * @return array decision => ws_handle_action() action
+ */
+function ws_talk_decide_actions()
+{
+    return array('apply' => 'ws_ai_change_apply', 'dismiss' => 'ws_ai_change_dismiss', 'undo' => 'ws_agent_change_undo', 'open' => 'ws_flow_from_draft', 'step' => 'ws_ai_bulk_step');
 }
 
 /**

@@ -68,8 +68,9 @@ function ws_digest_topics_offered($tool_names)
  * but for lang().
  *
  * @param mixed $value the decoded JSON row, or anything else for the defaults
- * @return array on, writer (claude|ai), hour (0-23), channel_id, topics, by
- *               (the administrator who switched it on, 0 when not known)
+ * @return array on, writer (claude|ai, '' while nobody chose one), hour
+ *               (0-23), channel_id, topics, by (the administrator who
+ *               switched it on, 0 when not known)
  */
 function ws_digest_normalize($value)
 {
@@ -84,7 +85,7 @@ function ws_digest_normalize($value)
 
     return array(
         'on'         => !empty($value['on']),
-        'writer'     => (($value['writer'] ?? '') === 'ai') ? 'ai' : 'claude',
+        'writer'     => in_array($value['writer'] ?? '', array('claude', 'ai'), true) ? $value['writer'] : '',
         'hour'       => $hour,
         'channel_id' => max(0, (int) ($value['channel_id'] ?? 0)),
         'topics'     => $topics,
@@ -93,9 +94,40 @@ function ws_digest_normalize($value)
 }
 
 /**
+ * Who writes the digest. A row that is on, or one an administrator saved
+ * (by set, or a writer other than Claude), names its writer. Nobody chose
+ * one when there is no writer, or the row is off, has by 0 and names
+ * Claude (what the first read stored before the default became Pinegrap
+ * AI): then Pinegrap AI when it is ready, else Claude when it is ready,
+ * else Pinegrap AI. Pure.
+ *
+ * @param array $digest       ws_digest_normalize()
+ * @param bool  $ai_ready     ws_ai_ready()
+ * @param bool  $claude_ready ws_claude_ready()
+ * @return string claude or ai
+ */
+function ws_digest_writer($digest, $ai_ready, $claude_ready)
+{
+    $writer = (string) ($digest['writer'] ?? '');
+
+    if (!empty($digest['on'])) {
+        // A row on with no writer predates the key: it was read as Claude.
+        return ($writer === 'ai') ? 'ai' : 'claude';
+    }
+
+    $chosen = ($writer === 'ai') || (($writer === 'claude') && ((int) ($digest['by'] ?? 0) > 0));
+
+    if ($chosen) {
+        return $writer;
+    }
+
+    return ($ai_ready || !$claude_ready) ? 'ai' : 'claude';
+}
+
+/**
  * The setting copied from Claude's daily summary in config: on when it had
- * an hour and a channel, written by Claude, every topic. Pure but for
- * lang().
+ * an hour and a channel, written by Claude, every topic; off, the writer
+ * is left open (ws_digest_writer()). Pure but for lang().
  *
  * @param int $hour       config.ws_claude_summary_hour (255 when off)
  * @param int $channel_id config.ws_claude_summary_channel_id
@@ -108,18 +140,20 @@ function ws_digest_seed($hour, $channel_id)
 
     return ws_digest_normalize(array(
         'on'         => $on,
-        'writer'     => 'claude',
+        'writer'     => $on ? 'claude' : '',
         'hour'       => (($hour >= 0) && ($hour <= 23)) ? $hour : WS_DIGEST_DEFAULT_HOUR,
         'channel_id' => (int) $channel_id,
     ));
 }
 
 /**
- * The setting as stored. The first read on a site writes the row from
- * Claude's daily summary columns of config, which are not read after that.
+ * The setting as stored, its writer read by ws_digest_writer(), so every
+ * reader (the card, the row's line, Claude's summary, the dashboard) sees
+ * one value. The first read on a site writes the row from Claude's daily
+ * summary columns of config, which are not read after that.
  *
  * @param bool $fresh read the row again (after a save)
- * @return array ws_digest_normalize()
+ * @return array ws_digest_normalize(), writer claude or ai
  */
 function ws_digest_config($fresh = false)
 {
@@ -130,7 +164,7 @@ function ws_digest_config($fresh = false)
     }
 
     if (!pg_schema_has('config_text')) {
-        $config = ws_digest_normalize(null);
+        $config = ws_digest_with_writer(ws_digest_normalize(null));
 
         return $config;
     }
@@ -142,17 +176,33 @@ function ws_digest_config($fresh = false)
         $row = (function_exists('ws_claude_summary_ready') && ws_claude_summary_ready())
             ? (array) db_item("SELECT ws_claude_summary_hour, ws_claude_summary_channel_id FROM config LIMIT 1")
             : array();
-        $config = ws_digest_seed($row['ws_claude_summary_hour'] ?? 255, $row['ws_claude_summary_channel_id'] ?? 0);
+        $seed = ws_digest_seed($row['ws_claude_summary_hour'] ?? 255, $row['ws_claude_summary_channel_id'] ?? 0);
 
         // Only the first of two requests that both found no row writes it.
-        pg_config_text_claim(WS_DIGEST_SETTING, '', json_encode($config));
+        pg_config_text_claim(WS_DIGEST_SETTING, '', json_encode($seed));
+        $config = ws_digest_with_writer($seed);
 
         return $config;
     }
 
-    $config = ws_digest_normalize(json_decode($stored, true));
+    $config = ws_digest_with_writer(ws_digest_normalize(json_decode($stored, true)));
 
     return $config;
+}
+
+/**
+ * The setting with its writer read by ws_digest_writer() from the writers
+ * that are ready now.
+ *
+ * @param array $digest ws_digest_normalize()
+ * @return array
+ */
+function ws_digest_with_writer($digest)
+{
+    $ready = ws_digest_writers();
+    $digest['writer'] = ws_digest_writer($digest, isset($ready['ai']), isset($ready['claude']));
+
+    return $digest;
 }
 
 /**
@@ -342,7 +392,9 @@ function ws_digest_check($input, $stored, $writers, $channels, $offered)
 /**
  * Who the digest is written for: the administrator who switches it on is
  * kept until it is switched off and on again, so a Save by another
- * administrator does not change whose rights it reads with. Pure.
+ * administrator does not change whose rights it reads with. Off with
+ * nobody's writer yet, a Save that picks another writer than the one shown
+ * is the administrator's choice (ws_digest_writer()). Pure.
  *
  * @param array $digest  the checked digest
  * @param array $stored  ws_digest_config()
@@ -352,7 +404,9 @@ function ws_digest_check($input, $stored, $writers, $channels, $offered)
 function ws_digest_by($digest, $stored, $user_id)
 {
     if (empty($digest['on'])) {
-        return (int) ($stored['by'] ?? 0);
+        $by = (int) ($stored['by'] ?? 0);
+
+        return (($by <= 0) && ((string) ($digest['writer'] ?? '') !== (string) ($stored['writer'] ?? ''))) ? max(0, (int) $user_id) : $by;
     }
 
     return (empty($stored['on']) || ((int) ($stored['by'] ?? 0) <= 0)) ? max(0, (int) $user_id) : (int) $stored['by'];

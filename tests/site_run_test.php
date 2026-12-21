@@ -28,7 +28,7 @@ if (!defined('PG_TEST_RUNNER')) {
  * @param string $code
  * @return mixed
  */
-function site_run_test_node($code)
+function site_run_test_node($code, $reader = false)
 {
 	$out = array();
 	$status = 0;
@@ -53,6 +53,10 @@ var store = {};
 var window = { localStorage: { getItem: function (k) { return Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null; }, setItem: function (k, v) { store[k] = String(v); }, removeItem: function (k) { delete store[k]; } } };
 var part; var StyleDesigner = { definePart: function (n, f) { part = f({ _sdT: function (s, v) { v = [].concat(v === undefined ? [] : v); return String(s).replace(/\{var:(\d+)\}/g, function (m, i) { return v[i - 1]; }); }, esc: function (s) { return String(s); } }); } };
 JS;
+	// The sketch reader, as the part 'sketchbuild' loads it in the editor.
+	if ($reader) {
+		$prelude .= "\n" . file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_sketch_reader.js');
+	}
 	$script = $prelude . "\n" . $src . "\nvar out;\n" . $code . "\nif (out !== undefined) console.log(JSON.stringify(out));\n";
 	$file = tempnam(sys_get_temp_dir(), 'pgsr') . '.js';
 	file_put_contents($file, $script);
@@ -102,6 +106,57 @@ JS
 	pg_assert_same(array(1), $out['pairIndex'], 'a sketch page without an address pairs by place');
 	pg_assert_same(array('draw', 'build', 'write'), $out['steps'], 'no box: draw; drawn: build; built: write');
 	pg_assert_same(array(0, 33, 92, 0), $out['pct'], 'the percent');
+}
+
+/**
+ * The catalog, the blog and booking go only to the plan page that is for
+ * them: named by its noun alone first, else by a name or address holding
+ * it. Another page's box given such a kind, or headed by the noun alone,
+ * becomes cards; a sentence and a hand-drawn box stay as they are.
+ */
+function test_site_run_widgets_on_their_page()
+{
+	$out = site_run_test_node(<<<'JS'
+var P = part.pure, R = window.PGSketchReader;
+var pages = [
+	{ name: 'Ana sayfa', address: 'ana-sayfa' },
+	{ name: 'Zeytinyağlarımız', address: 'urunler' },
+	{ name: 'Sıkça sorulan sorular', address: 'sss' },
+	{ name: 'Blogumuzdan', address: 'yazilar' }
+];
+var home = [
+	{ kind: 'catalog', text: 'Öne çıkanlar', from: 'words' },
+	{ kind: '', text: 'Ürünler', from: 'words' },
+	{ kind: '', text: 'Ürünlerimizi inceleyin', from: 'words' },
+	{ kind: 'intro', text: 'Ürünler', from: 'words' },
+	{ kind: '', text: 'Ürünler' }
+];
+var shop = [{ kind: 'catalog', text: 'Ürünler', from: 'words' }, { kind: '', text: 'Katalog', from: 'words' }];
+var homeChanged = P.keepWidgets(home, 0, P.owners(pages, R), R);
+var shopChanged = P.keepWidgets(shop, 1, P.owners(pages, R), R);
+out = {
+	owners: P.owners(pages, R),
+	exact: P.owners([{ name: 'Mağazamızdan seçmeler', address: 'secmeler' }, { name: 'Ürünler', address: 'katalog' }], R).catalog,
+	none: P.owners([{ name: 'Hakkımızda', address: 'hakkimizda' }], R).catalog,
+	home: home.map(function (b) { return b.kind; }),
+	homeChanged: homeChanged,
+	shop: shop.map(function (b) { return b.kind; }),
+	shopChanged: shopChanged
+};
+JS
+	, true);
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('catalog' => 1, 'blog' => 3, 'booking' => -1), $out['owners'], 'each widget\'s page: by address, by a name holding it, none');
+	pg_assert_same(1, $out['exact'], 'a page named by the noun alone comes before one whose name only holds it');
+	pg_assert_same(-1, $out['none'], 'no products page: no page gets the catalog');
+	pg_assert_same(array('cards', 'cards', '', 'intro', ''), $out['home'], 'on another page the catalog becomes cards; a sentence, another kind and a hand-drawn box stay');
+	pg_assert_same(2, $out['homeChanged'], 'two boxes changed');
+	pg_assert_same(array('catalog', ''), $out['shop'], 'the products page keeps its catalog');
+	pg_assert_same(0, $out['shopChanged'], 'nothing changed on the products page');
 }
 
 /**
@@ -169,6 +224,51 @@ JS
 	$brief = array('name' => 'Fish', 'what' => 'Fresh fish daily.', 'customers' => 'Cooks', 'tone' => 'plain');
 	pg_assert_same(array($brief, $brief), $out['briefs'], 'each page\'s texts get the brief\'s name, description, customers and tone');
 	pg_assert_true($out['card'] && !$out['running'], 'the end line');
+}
+
+/**
+ * A page whose form could not be made a Custom Form is named on the run's
+ * last line, once; a run whose forms work says nothing of them.
+ */
+function test_site_run_names_a_loose_form()
+{
+	$out = site_run_test_node(<<<'JS'
+var pages = [{ id: 1, name: 'Home', boxes: [{ id: 1 }], details: { address: 'home' } }, { id: 2, name: 'Contact', boxes: [{ id: 1 }], details: { address: 'contact' } }];
+var built = {};
+var ai = { draw: function () { return Promise.resolve({ ok: true }); }, write: function () { return Promise.resolve({ ok: true }); }, stop: function () {} };
+var build = { auto: function (b, f) { var p = pages.filter(function (x) { return 'k:' + x.id === f; })[0]; p.built = { uid: 'u' + p.id }; built['u' + p.id] = true; return Promise.resolve({ ok: true, loose: p.name === 'Contact' }); } };
+var host = {
+	pages: function () { return pages; },
+	page: function (f) { return pages.filter(function (p) { return 'k:' + p.id === f; })[0] || null; },
+	name: function (p) { return p.name; },
+	ai: function () { return { page: host.page, pageOf: function (uid) { return built[uid] ? {} : null; } }; },
+	build: function () { return { site: function () { return { name: 'Site', path: '/', pages: [] }; }, shared: function () { return Promise.resolve({ props: { sharedId: 1, sharedName: 'x' } }); } }; },
+	aiOn: function () { return true; },
+	part: function (n) { return Promise.resolve(n === 'sketchai' ? ai : build); },
+	ref: function (id, name) { return { props: { sharedId: id, sharedName: name } }; },
+	zoom: function () {},
+	el: function (tag, cls, text) { var e = new El(tag, cls); if (text) e.textContent = text; return e; },
+	announce: function () {}
+};
+part.start(host, { brief: { name: 'Fish' }, pages: [{ name: 'Home', address: 'home', sections: ['Hero'], menu: 'main' }, { name: 'Contact', address: 'contact', sections: ['Form'], menu: 'main' }] });
+setTimeout(function () {
+	var html = document.body.children[0].innerHTML;
+	out = {
+		line: html.indexOf('Save keeps them; Publish puts them on the site. The form on Contact saves and sends nothing yet: put a Custom Form widget in its place.') !== -1,
+		once: html.split('The form on').length === 2
+	};
+	console.log(JSON.stringify(out));
+}, 20);
+JS
+	. "\n");
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_true($out['line'], 'the last line names the page whose form saves and sends nothing');
+	pg_assert_true($out['once'], 'the sentence comes once');
+	pg_assert_contains('Save keeps them; Publish puts them on the site.\') + forms', str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_siterun.js')), 'a run whose forms work keeps its line');
 }
 
 /**

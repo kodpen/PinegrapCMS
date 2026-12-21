@@ -829,21 +829,52 @@ function pg_schema_cache_load()
         return;
     }
 
+    $version = pg_schema_cache_file_version(defined('VERSION'), defined('VERSION') ? VERSION : null);
+
+    // Asked before init.php has read config.version: the answers stay in this
+    // request, and the file is read at the first question after VERSION is
+    // known. Settling here would keep the whole request off the file.
+    if ($version === null) {
+        return;
+    }
+
     $state['loaded'] = true;
 
-    if (defined('VERSION') && is_string(VERSION) && (preg_match('/^\d{4}(\.\d+)*$/', VERSION) === 1)) {
-        $state['file'] = PG_FUNCTIONS_DIR . '/data/temp/' . pg_schema_cache_name(VERSION, pg_code_version());
-
-        $stored = @json_decode((string) @file_get_contents($state['file']), true);
-
-        if (is_array($stored)) {
-            $state['cache'] = array(
-                'tables' => (isset($stored['tables']) && is_array($stored['tables'])) ? $stored['tables'] : array(),
-                'missing' => (isset($stored['missing']) && is_array($stored['missing'])) ? array_values($stored['missing']) : array(),
-                'types' => (isset($stored['types']) && is_array($stored['types'])) ? $stored['types'] : array(),
-            );
-        }
+    if ($version === '') {
+        return;
     }
+
+    $state['file'] = PG_FUNCTIONS_DIR . '/data/temp/' . pg_schema_cache_name($version, pg_code_version());
+
+    $stored = @json_decode((string) @file_get_contents($state['file']), true);
+
+    if (is_array($stored)) {
+        $state['cache'] = pg_schema_cache_merge($state['cache'], $stored, isset($state['forgotten']) ? $state['forgotten'] : array());
+    }
+}
+
+/**
+ * The database version the schema cache file is named after: null while
+ * VERSION is not defined yet (decide later), '' when there is to be no file
+ * (the installer defines VERSION as true; an odd value), else the version.
+ *
+ * No database access.
+ *
+ * @param bool  $defined whether VERSION is defined
+ * @param mixed $version its value
+ * @return string|null
+ */
+function pg_schema_cache_file_version($defined, $version)
+{
+    if (!$defined) {
+        return null;
+    }
+
+    if (!is_string($version) || (preg_match('/^\d{4}(\.\d+)*$/', $version) !== 1)) {
+        return '';
+    }
+
+    return $version;
 }
 
 /**
@@ -956,6 +987,29 @@ function pg_schema_has($table, $column = null)
     }
 
     return pg_schema_cache_lookup($state['cache'], $table, $column) === true;
+}
+
+/**
+ * The columns of a table, in lower case, as pg_schema_has() keeps them: read
+ * from the cache, so a caller that needs the list on every request (the API
+ * owner's permission columns) asks no query once the cache knows the table.
+ *
+ * @param string $table
+ * @return string[]|null null when the table is not there or cannot be read
+ */
+function pg_schema_columns($table)
+{
+    if (!pg_schema_has($table)) {
+        return null;
+    }
+
+    $state = &pg_schema_cache_state();
+
+    $table = (string) $table;
+
+    return (isset($state['cache']['tables'][$table]) && is_array($state['cache']['tables'][$table]))
+        ? array_values($state['cache']['tables'][$table])
+        : null;
 }
 
 /**

@@ -2497,7 +2497,7 @@ function ws_flow_ai_propose($row, &$state, $args)
         'ok'       => true,
         'drafted'  => $said,
         'problems' => $problems,
-        'note'     => 'Drafted. It waits under your answer; the person who asked opens it on the Flows canvas and publishes it there. Say that you drafted it, never that it is set up or running.',
+        'note'     => 'Drafted. It waits on a card under your answer; the person who asked presses Open as a flow on that card and publishes it on the canvas. Never send them to the Flows screen: the draft is not listed there until it is opened. Say that you drafted it, never that it is set up or running.',
     );
 }
 

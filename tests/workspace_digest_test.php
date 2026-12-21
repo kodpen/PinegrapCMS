@@ -31,16 +31,38 @@ function test_workspace_digest_normalize_and_seed()
 {
 	$all = array('mail', 'orders', 'approvals', 'flows', 'figures');
 
-	pg_assert_same(array('on' => false, 'writer' => 'claude', 'hour' => 8, 'channel_id' => 0, 'topics' => $all, 'by' => 0), ws_digest_normalize(null), 'nothing stored: off at 08:00, every topic');
+	pg_assert_same(array('on' => false, 'writer' => '', 'hour' => 8, 'channel_id' => 0, 'topics' => $all, 'by' => 0), ws_digest_normalize(null), 'nothing stored: off at 08:00, every topic, the writer open');
 	pg_assert_same(array('on' => true, 'writer' => 'ai', 'hour' => 0, 'channel_id' => 3, 'topics' => array('orders', 'figures'), 'by' => 0),
 		ws_digest_normalize(array('on' => 1, 'writer' => 'ai', 'hour' => '0', 'channel_id' => '3', 'topics' => array('figures', 'orders', 'gossip'))), 'midnight, the topics in their order, an unknown one left out');
 	pg_assert_same(8, ws_digest_normalize(array('hour' => 24))['hour'], 'no such hour');
-	pg_assert_same('claude', ws_digest_normalize(array('writer' => 'bard'))['writer'], 'no such writer');
+	pg_assert_same('', ws_digest_normalize(array('writer' => 'bard'))['writer'], 'no such writer: open');
+	pg_assert_same('claude', ws_digest_normalize(array('writer' => 'claude'))['writer'], 'Claude kept');
 
 	// Claude's daily summary as config held it.
 	pg_assert_same(array('on' => true, 'writer' => 'claude', 'hour' => 9, 'channel_id' => 4, 'topics' => $all, 'by' => 0), ws_digest_seed(9, 4), 'an hour and a channel: on');
-	pg_assert_same(array('on' => false, 'writer' => 'claude', 'hour' => 8, 'channel_id' => 4, 'topics' => $all, 'by' => 0), ws_digest_seed(WS_CLAUDE_SUMMARY_OFF, 4), 'off keeps the channel');
+	pg_assert_same(array('on' => false, 'writer' => '', 'hour' => 8, 'channel_id' => 4, 'topics' => $all, 'by' => 0), ws_digest_seed(WS_CLAUDE_SUMMARY_OFF, 4), 'off keeps the channel and leaves the writer open');
 	pg_assert_false(ws_digest_seed(9, 0)['on'], 'no channel: off');
+}
+
+function test_workspace_digest_writer_nobody_chose()
+{
+	// No row: Pinegrap AI when ready, else Claude when ready, else Pinegrap AI.
+	pg_assert_same('ai', ws_digest_writer(ws_digest_normalize(null), true, true), 'no row, both ready: Pinegrap AI');
+	pg_assert_same('ai', ws_digest_writer(ws_digest_normalize(null), true, false), 'no row, Pinegrap AI ready');
+	pg_assert_same('claude', ws_digest_writer(ws_digest_normalize(null), false, true), 'no row, only Claude ready');
+	pg_assert_same('ai', ws_digest_writer(ws_digest_normalize(null), false, false), 'no row, neither ready');
+	pg_assert_same('ai', ws_digest_writer(ws_digest_seed(WS_CLAUDE_SUMMARY_OFF, 0), true, true), 'the first read with no Claude summary');
+
+	// Off, by 0, naming Claude: what the first read wrote before, nobody's choice.
+	$seeded = ws_digest_normalize(array('on' => false, 'writer' => 'claude', 'by' => 0));
+	pg_assert_same('ai', ws_digest_writer($seeded, true, true), 'off row by 0 naming Claude: Pinegrap AI');
+	pg_assert_same('claude', ws_digest_writer($seeded, false, true), 'off row by 0 naming Claude, only Claude ready');
+
+	// A choice stays.
+	pg_assert_same('claude', ws_digest_writer(ws_digest_normalize(array('on' => true, 'writer' => 'claude')), true, true), 'on row naming Claude stays');
+	pg_assert_same('claude', ws_digest_writer(ws_digest_seed(9, 4), true, true), 'a digest copied from Claude\'s summary stays Claude\'s');
+	pg_assert_same('claude', ws_digest_writer(ws_digest_normalize(array('on' => false, 'writer' => 'claude', 'by' => 5)), true, true), 'off row saved by an administrator naming Claude stays');
+	pg_assert_same('ai', ws_digest_writer(ws_digest_normalize(array('on' => false, 'writer' => 'ai')), false, true), 'off row naming Pinegrap AI stays');
 }
 
 function test_workspace_digest_topics_offered()
@@ -103,6 +125,11 @@ function test_workspace_digest_by()
 	pg_assert_same(9, ws_digest_by($on, $off, 9), 'switched on: the administrator saving');
 	pg_assert_same(5, ws_digest_by($on, $on, 9), 'saved again while on: whoever switched it on stays');
 	pg_assert_same(9, ws_digest_by($on, ws_digest_normalize(array('on' => true)), 9), 'on before it was kept: the administrator saving');
+
+	// Off, nobody's choice yet: a writer other than the one shown is a choice.
+	$shown = ws_digest_normalize(array('on' => false, 'writer' => 'ai'));
+	pg_assert_same(9, ws_digest_by(ws_digest_normalize(array('on' => false, 'writer' => 'claude')), $shown, 9), 'off, Claude picked over the writer shown: a choice');
+	pg_assert_same(0, ws_digest_by(ws_digest_normalize(array('on' => false, 'writer' => 'ai')), $shown, 9), 'off, the writer shown kept: still nobody\'s');
 	pg_assert_same(5, ws_digest_by($off, $on, 9), 'switched off: kept as it was');
 }
 

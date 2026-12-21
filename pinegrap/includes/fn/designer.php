@@ -2485,6 +2485,21 @@ function pg_designer_design_state($c)
 }
 
 /**
+ * The sentence after "Take off the site" on a design holding the home page:
+ * the page that stays, by name, so the operator knows the site root still
+ * opens it. Pure apart from lang().
+ *
+ * @param string[] $names
+ * @return string
+ */
+function pg_designer_home_stays_note($names)
+{
+    $names = array_values(array_filter(array_map('strval', (array)$names), 'strlen'));
+    if (!$names) return lang('The home page stays on the site.');
+    return lang(array('string' => 'The home page {var:1} stays on the site and the site root still opens it.', 'vars' => array(implode(', ', $names))));
+}
+
+/**
  * Every page of a design taken off the site, or every draft of it put back
  * on (the designs list): the move the editor's save makes for one page
  * (pg_designer_save_page()) - into the private drafts folder with the folder
@@ -2497,12 +2512,13 @@ function pg_designer_design_state($c)
  * @param bool  $on   true: off the site; false: on it
  * @param array $user
  * @return array ok, error, changed, home (pages kept on the site as the home page),
- *               held (drafts a prototype link holds until they are approved)
+ *               home_names (their names), held (drafts a prototype link holds
+ *               until they are approved)
  */
 function pg_designer_design_set_draft($style_id, $on, $user)
 {
     $style_id = (int)$style_id;
-    $out = array('ok' => false, 'error' => '', 'changed' => 0, 'home' => 0, 'held' => 0);
+    $out = array('ok' => false, 'error' => '', 'changed' => 0, 'home' => 0, 'home_names' => array(), 'held' => 0);
 
     if (!pg_page_draft_ready()) {
         $out['error'] = lang('Drafts are not available on this site yet.');
@@ -2540,7 +2556,7 @@ function pg_designer_design_set_draft($style_id, $on, $user)
 
         if ($on) {
             if ($draft) continue;
-            if ((string)$r['page_home'] === 'yes') { $out['home']++; continue; }
+            if ((string)$r['page_home'] === 'yes') { $out['home']++; $out['home_names'][] = (string)$r['page_name']; continue; }
             $audit_before = pg_audit_fetch('page', $pid);
             if (!pg_page_draft_move($pid, true, (int)$r['page_folder'], $uid)) continue;
             pg_audit_record('update', 'page', $pid, $audit_before);
@@ -3094,6 +3110,8 @@ function pg_designer_delete_design($style_id, $user, $collab_key = '')
             db("DELETE FROM recycle_bin WHERE item_type = 'page' AND item_id = '$pid'");
             db("INSERT INTO recycle_bin (item_type, item_id, original_parent_id, deleted_at, deleted_by)
                 VALUES ('page', '$pid', '" . (int)$lp['page_folder'] . "', UNIX_TIMESTAMP(), '$uid')");
+            // The restore offers the home page back (pg_recycle_home_marks()).
+            pg_recycle_keep_home_mark('page', $pid);
             $out['binned']++;
             if ((string)$lp['page_home'] === 'yes') $out['home']++;
         }

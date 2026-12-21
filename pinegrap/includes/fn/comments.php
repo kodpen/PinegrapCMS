@@ -988,6 +988,20 @@ function pg_comment_delete_record_thread($form_id)
 // asking about the comment's own page.
 
 /**
+ * Whether the comment form is drawn for a signed-in member: a session user
+ * name and that user's row as validate_user() gives it. A session whose user
+ * row was not read is drawn as a visitor's. Pure.
+ *
+ * @param bool  $session_user whether the session carries a user name
+ * @param mixed $user         the row of validate_user(), or null
+ * @return bool
+ */
+function pg_comment_form_signed_in($session_user, $user)
+{
+    return $session_user && is_array($user) && isset($user['id']) && (string)$user['id'] !== '';
+}
+
+/**
  * The name a signed-in member who may not type one comments under. Pure.
  *
  * On a page of a visual design ($designed, pg_sw_page_is_visual()) it is the

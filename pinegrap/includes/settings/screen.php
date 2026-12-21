@@ -34,7 +34,7 @@ if (!defined('PG_SETTINGS_KEY')) {
 
 $user = validate_user();
 
-include_once('liveform.class.php');
+include_once(PG_FUNCTIONS_DIR . '/liveform.class.php');
 
 // Opens the category modules and the registry. Nothing under
 // includes/settings/ runs without it.

@@ -1606,6 +1606,13 @@ function pg_ops_alerts_check_integrity($now)
         return '';
     }
 
+    // The same while an update, a repair or a rollback writes the files,
+    // before the build file names the new build: half the files are the new
+    // build's and the check would report hundreds as missing or tampered.
+    if (function_exists('pg_update_replacing_active') && pg_update_replacing_active()) {
+        return '';
+    }
+
     $previous = getcwd();
 
     if (!@chdir(PG_FUNCTIONS_DIR)) {

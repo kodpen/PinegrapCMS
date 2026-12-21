@@ -114,6 +114,35 @@ StyleDesigner.definePart('siterun', function (K) {
         return Math.max(0, Math.min(100, Math.round((index + at / STEPS.length) * 100 / total)));
     }
 
+    // The plan page each system widget belongs to, by index (-1 for none):
+    // the first page whose name or address is the widget's noun on its own
+    // ("Ürünler", urunler), else the first whose name or address holds it.
+    // `R` is window.PGSketchReader.
+    function owners(pages, R) {
+        var list = Array.isArray(pages) ? pages : [];
+        var said = function (p) { return [String((p && p.name) || ''), String((p && p.address) || '').replace(/[-_/]+/g, ' ')]; };
+        var out = {};
+        Object.keys(R.WIDGETS).forEach(function (kind) {
+            var at = -1;
+            list.forEach(function (p, i) { if (at === -1 && said(p).some(function (t) { return R.widgetWord(t) === kind; })) at = i; });
+            list.forEach(function (p, i) { if (at === -1 && R.wordKinds(said(p).join(' ')).indexOf(kind) !== -1) at = i; });
+            out[kind] = at;
+        });
+        return out;
+    }
+
+    // A drawn page's boxes with the system widgets of other pages made
+    // cards: a widget given as the box's kind, or read from a heading that
+    // is its noun alone. How many boxes changed.
+    function keepWidgets(boxes, index, own, R) {
+        var changed = 0;
+        (Array.isArray(boxes) ? boxes : []).forEach(function (b) {
+            var kind = R.WIDGETS[b.kind] ? b.kind : (!b.kind && b.from === 'words' ? R.widgetWord(b.text) : '');
+            if (kind && own[kind] !== index) { b.kind = 'cards'; changed++; }
+        });
+        return changed;
+    }
+
     // ── The run ──
 
     // The approved plan, taken once: a reload does not make the site
@@ -144,7 +173,7 @@ StyleDesigner.definePart('siterun', function (K) {
         var list = pair(plan.pages, host.pages());
         if (!list.length) return false;
         var m = menus(plan.pages);
-        run = { plan: plan, list: list, i: 0, made: 0, step: '', tok: 0, end: null, building: null, shared: {}, site: { name: String((plan.brief && plan.brief.name) || ''), header: m.header, footer: m.footer } };
+        run = { plan: plan, list: list, i: 0, made: 0, loose: [], step: '', tok: 0, end: null, building: null, shared: {}, site: { name: String((plan.brief && plan.brief.name) || ''), header: m.header, footer: m.footer } };
         if (!host.aiOn()) { finish('rose', _sdT('Pinegrap AI is off.'), false); return true; }
         next();
         return true;
@@ -219,13 +248,20 @@ StyleDesigner.definePart('siterun', function (K) {
         var build = function () {
             run.step = 'build';
             draw();
-            var job = host.part('sketchbuild').then(function (api) { return api.auto(buildHost(), c.frame); });
+            var job = host.part('sketchbuild').then(function (api) {
+                // The catalog, the blog and booking only on the plan page
+                // that is for them, however the other pages' headings read.
+                var R = window.PGSketchReader;
+                if (R && R.widgetWord) keepWidgets(c.page.boxes, run.plan.pages.indexOf(c.it.plan), owners(run.plan.pages, R), R);
+                return api.auto(buildHost(), c.frame);
+            });
             // A build cannot be called back: one that lands after Stop is
             // still a page made, and the line says so.
             var landed = function (r) {
                 if (!run || run.building !== job) return;
                 run.building = null;
                 if (r && r.ok) run.made++;
+                if (r && r.ok && r.loose) run.loose.push(host.name(c.page));
                 if (run.end) draw();
             };
             run.building = job;
@@ -275,6 +311,13 @@ StyleDesigner.definePart('siterun', function (K) {
 
     // ── The line ──
 
+    // The pages whose form does not work, named once each in the run's
+    // order and joined for the last line; '' when there is none.
+    function loose(names) {
+        var list = (Array.isArray(names) ? names : []).map(function (n) { return String(n == null ? '' : n).trim(); }).filter(Boolean);
+        return list.filter(function (n, i) { return list.indexOf(n) === i; }).join(', ');
+    }
+
     function text() {
         var total = run.list.length;
         var made = run.made;
@@ -284,10 +327,14 @@ StyleDesigner.definePart('siterun', function (K) {
             var doing = { draw: _sdT('Drawing the sketch of {var:1}', name), build: _sdT('Building {var:1} as a draft', name), write: _sdT('Writing the texts of {var:1}', name) }[run.step] || '';
             return { title: _sdT('Making your site: page {var:1} of {var:2}', [Math.min(run.i + 1, total), total]), line: doing };
         }
+        // A page whose form could not be made a Custom Form is named: its
+        // form is drawn but saves and sends nothing.
+        var pages = loose(run.loose);
+        var forms = pages ? ' ' + _sdT('The form on {var:1} saves and sends nothing yet: put a Custom Form widget in its place.', pages) : '';
         if (run.end.tone === 'teal') {
-            return { title: made === 1 ? _sdT('Your site is made: 1 page, as a draft.') : _sdT('Your site is made: {var:1} pages, as drafts.', made), line: _sdT('Save keeps them; Publish puts them on the site.') };
+            return { title: made === 1 ? _sdT('Your site is made: 1 page, as a draft.') : _sdT('Your site is made: {var:1} pages, as drafts.', made), line: _sdT('Save keeps them; Publish puts them on the site.') + forms };
         }
-        var kept = made === 1 ? _sdT('1 page is made; the others wait as sketches.') : _sdT('{var:1} pages are made; the others wait as sketches.', made);
+        var kept = (made === 1 ? _sdT('1 page is made; the others wait as sketches.') : _sdT('{var:1} pages are made; the others wait as sketches.', made)) + forms;
         if (run.end.tone === 'blue') return { title: _sdT('Stopped.'), line: kept };
         return { title: run.end.why, line: kept };
     }
@@ -342,6 +389,6 @@ StyleDesigner.definePart('siterun', function (K) {
         stop: stop,
         place: place,
         running: function () { return !!(run && !run.end); },
-        pure: { words: words, texts: texts, menus: menus, pair: pair, stepOf: stepOf, percent: percent }
+        pure: { words: words, texts: texts, menus: menus, pair: pair, stepOf: stepOf, percent: percent, owners: owners, keepWidgets: keepWidgets }
     };
 });

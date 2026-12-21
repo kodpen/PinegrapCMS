@@ -2434,7 +2434,7 @@ function ws_ai_proposed_words($text, $state)
     }
 
     if (ws_ai_only_drafts($state)) {
-        return rtrim((string) $text) . "\n\n" . lang('Nothing runs until you open the flow and publish it.');
+        return rtrim((string) $text) . "\n\n" . lang('Nothing runs until you press Open as a flow on the card below and publish it.');
     }
 
     return rtrim((string) $text) . "\n\n" . lang('Nothing is changed until you press Apply under the proposal.');
@@ -2466,7 +2466,7 @@ function ws_ai_only_drafts($state)
 function ws_ai_proposed_line($state)
 {
     if (ws_ai_only_drafts($state)) {
-        return lang('I drafted the flow below. Nothing runs until you open it and publish it.');
+        return lang('I drafted the flow below. Nothing runs until you press Open as a flow on its card and publish it.');
     }
 
     return lang('I propose it below. Nothing is changed until you press Apply under it.');
@@ -5096,11 +5096,12 @@ function ws_ai_tools($row)
 
     if (!empty($types)) {
         // Tasks by assignee, status and due range; calendar events and plan
-        // items by a date range (search_ai.php).
+        // items by a date range; orders, products and customers by their
+        // figures, sorted (search_ai.php).
         $filters = ws_search_ai_record_properties($types);
 
         $tools[] = $tool('search_records', 'Find records by a word, a name or a number. Answers tags with names; read one with read_record.'
-            . (empty($filters) ? '' : ' A task is also found by assignee, status and its due date (from, to); a calendar event or plan item by its date (from, to): query may then be empty.'), array(
+            . (empty($filters) ? '' : ' Filters, with query left empty to find every record: ' . ws_search_ai_filters_words($types) . '.'), array(
             'type'  => array('type' => 'string', 'enum' => array_values(array_merge(array('all', 'user'), $types))),
             'query' => array('type' => 'string'),
         ) + $filters, array('type', 'query'));

@@ -249,6 +249,51 @@ JS
 	pg_assert_same(array('features', 'cards', 'text', 'cards', 'cards', 'text', ''), $out, 'next and previous round the end; from another kind right is the first, left the last');
 }
 
+// A form the host cannot make a widget falls back to its spare block, marked
+// loose; a made widget keeps the spare out of the block styles.
+function test_sketch_build_form_widget_or_spare()
+{
+	$out = sketch_build_test_node(<<<'JS'
+var failed = {catch: function (f) { return f(); }};
+var fine = {catch: function () { return 'widget'; }};
+var spare = {type: 'semantic'};
+var a = {kind: 'form', widget: 'form', block: 'contact-form', spare: spare};
+var b = {kind: 'form', widget: 'form', block: 'contact-form', spare: spare};
+var c = {kind: 'catalog', widget: 'catalog', block: null, spare: null};
+var gotA = P.widgetOr(failed, a);
+var gotB = P.widgetOr(fine, b);
+var gotC = P.widgetOr(failed, c);
+var placed = [b, {kind: 'intro', block: 'hero-centered'}];
+placed.blocks = ['contact-form', 'hero-centered'];
+var drawn = [a];
+drawn.blocks = ['contact-form'];
+out = {
+	a: [gotA === spare, !!a.loose],
+	b: [gotB, !!b.loose],
+	c: gotC === failed,
+	blocks: [P.usedBlocks(placed), P.usedBlocks(drawn)],
+	loose: [P.loose(placed), P.loose(drawn)]
+};
+JS
+	);
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(true, true), $out['a'], 'a widget not made: the spare block, marked loose');
+	pg_assert_same(array('widget', false), $out['b'], 'a widget made is placed');
+	pg_assert_true($out['c'], 'a widget with no spare is the host\'s answer as it is');
+	pg_assert_same(array(array('hero-centered'), array('contact-form')), $out['blocks'], 'the spare block\'s styles only when it was placed');
+	pg_assert_same(array(false, true), $out['loose'], 'the page says when its form is loose');
+
+	$core = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js'));
+	pg_assert_contains("form: 'custom_form' }", $core, 'the form band is a Custom Form widget');
+	pg_assert_contains("if (form) cfg.form_source = 'page';", $core, 'its fields are the page\'s own form');
+	pg_assert_contains("{ name: 'email', label: _sdT('Email'), type: 'email address', required: true, contact_field: 'email_address' }", $core, 'name, email, subject and message');
+	pg_assert_same(2, substr_count($core, '_sdSketchSeedForm(p, children);'), 'a new page and a page built again are told at the site\'s address');
+}
+
 // The part is handed to every editor, loads the reader and the builder
 // first, and the core loads it when the switch goes on, draws through it
 // and keeps a built sketch.

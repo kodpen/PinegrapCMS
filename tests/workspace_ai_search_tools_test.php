@@ -148,10 +148,13 @@ function test_workspace_ai_search_tools_days()
 // search_records takes the filters of the kinds offered, and only then.
 function test_workspace_ai_search_tools_record_properties()
 {
-	pg_assert_same(array('assignee', 'status', 'from', 'to'), array_keys(ws_search_ai_record_properties(array('order', 'task'))));
+	pg_assert_same(array('assignee', 'status', 'from', 'to'), array_keys(ws_search_ai_record_properties(array('task'))));
 	pg_assert_same(array('from', 'to'), array_keys(ws_search_ai_record_properties(array('calendar_event'))));
 	pg_assert_same(array('from', 'to'), array_keys(ws_search_ai_record_properties(array('plan'))));
-	pg_assert_same(array(), ws_search_ai_record_properties(array('order', 'product')));
+	pg_assert_same(array(), ws_search_ai_record_properties(array('invoice', 'page')));
+	pg_assert_same(array('status', 'from', 'to', 'min_total', 'max_total', 'sort'), array_keys(ws_search_ai_record_properties(array('order'))));
+	pg_assert_same(array('stock_below', 'enabled', 'sort'), array_keys(ws_search_ai_record_properties(array('product'))));
+	pg_assert_same(array('from', 'to', 'sort'), array_keys(ws_search_ai_record_properties(array('contact'))));
 
 	pg_assert_same(array('open', 'todo', 'doing', 'waiting', 'done', 'cancelled'), ws_search_ai_record_properties(array('task'))['status']['enum']);
 	pg_assert_same(array_keys(ws_task_statuses()), array_keys(ws_search_ai_task_statuses()), 'the stored statuses');
@@ -159,7 +162,184 @@ function test_workspace_ai_search_tools_record_properties()
 	pg_assert_true(ws_search_ai_filters_given(array('assignee' => 'me')));
 	pg_assert_true(ws_search_ai_filters_given(array('to' => '2026-12-31')));
 	pg_assert_false(ws_search_ai_filters_given(array('query' => 'x', 'status' => ' ')));
-	pg_assert_same(array('task', 'calendar_event', 'plan'), ws_search_ai_filtered_kinds());
+	pg_assert_true(ws_search_ai_filters_given(array('sort' => 'total_desc')));
+	pg_assert_true(ws_search_ai_filters_given(array('enabled' => false)), 'enabled false is a filter');
+	pg_assert_true(ws_search_ai_filters_given(array('stock_below' => 5)));
+	pg_assert_same(array('task', 'calendar_event', 'plan', 'order', 'product', 'contact'), ws_search_ai_filtered_kinds());
+}
+
+// Orders, products and customers: their own statuses and sorts, merged
+// with a task's where both kinds are offered.
+function test_workspace_ai_search_tools_shop_properties()
+{
+	$both = ws_search_ai_record_properties(array('task', 'order'));
+
+	pg_assert_same(array('open', 'todo', 'doing', 'waiting', 'done', 'cancelled', 'complete', 'exported'), $both['status']['enum'], 'statuses of both kinds, once each');
+	pg_assert_same(array('complete', 'exported', 'cancelled'), ws_search_ai_record_properties(array('order'))['status']['enum']);
+
+	$all = ws_search_ai_record_properties(array('order', 'product', 'contact'));
+
+	pg_assert_same(array_merge(ws_search_ai_sorts()['order'], ws_search_ai_sorts()['product'], ws_search_ai_sorts()['contact']), $all['sort']['enum']);
+	pg_assert_same('number', $all['min_total']['type']);
+	pg_assert_same('boolean', $all['enabled']['type']);
+	pg_assert_contains('orders placed in the range', $all['from']['description']);
+
+	foreach (ws_search_ai_sorts() as $sorts) {
+		foreach ($sorts as $sort) {
+			pg_assert_true(ws_search_ai_sort_words($sort) !== '', $sort . ' is named in words');
+		}
+	}
+
+	pg_assert_contains('total_desc', ws_search_ai_filters_words(array('order')));
+	pg_assert_contains('stock_below', ws_search_ai_filters_words(array('product')));
+	pg_assert_same('', ws_search_ai_filters_words(array('invoice')));
+}
+
+// Amounts, whole numbers and yes or no as a model writes them.
+function test_workspace_ai_search_tools_shop_values()
+{
+	pg_assert_same(15050, ws_search_ai_money('150.50'));
+	pg_assert_same(15050, ws_search_ai_money('150,50'), 'a decimal comma');
+	pg_assert_same(125000, ws_search_ai_money('1,250.00'), 'a thousands comma');
+	pg_assert_same(1000, ws_search_ai_money(10));
+	pg_assert_same(1, ws_search_ai_money(0.005), 'rounded, not cut');
+	pg_assert_same('', ws_search_ai_money(''));
+	pg_assert_same('', ws_search_ai_money(null));
+	pg_assert_false(ws_search_ai_money('-5'));
+	pg_assert_false(ws_search_ai_money('a lot'));
+	pg_assert_false(ws_search_ai_money(true));
+
+	pg_assert_same(5, ws_search_ai_whole('5'));
+	pg_assert_same(0, ws_search_ai_whole(0));
+	pg_assert_same('', ws_search_ai_whole(''));
+	pg_assert_false(ws_search_ai_whole('2.5'));
+	pg_assert_false(ws_search_ai_whole('-1'));
+
+	pg_assert_same(1, ws_search_ai_flag(true));
+	pg_assert_same(0, ws_search_ai_flag(false));
+	pg_assert_same(0, ws_search_ai_flag('false'));
+	pg_assert_same(1, ws_search_ai_flag('yes'));
+	pg_assert_same('', ws_search_ai_flag(''));
+	pg_assert_false(ws_search_ai_flag('maybe'));
+}
+
+// The shop filters: checked as the task filters are, each kind its own
+// arguments, the default sort.
+function test_workspace_ai_search_tools_shop_filter()
+{
+	$made = ws_search_ai_shop_filter('order', array('status' => 'complete', 'from' => '2026-12-01', 'to' => '2026-12-31', 'min_total' => '100', 'sort' => 'total_desc'));
+
+	pg_assert_same('', $made['error']);
+	pg_assert_same('complete', $made['filter']['status']);
+	pg_assert_same(10000, $made['filter']['min']);
+	pg_assert_same('', $made['filter']['max']);
+	pg_assert_same('total_desc', $made['filter']['sort']);
+
+	pg_assert_same('newest', ws_search_ai_shop_filter('order', array())['filter']['sort'], 'newest when left out');
+	pg_assert_same('name', ws_search_ai_shop_filter('product', array('enabled' => true))['filter']['sort']);
+	pg_assert_same('stock_asc', ws_search_ai_shop_filter('product', array('stock_below' => 5))['filter']['sort'], 'low stock read lowest first');
+	pg_assert_same('price_desc', ws_search_ai_shop_filter('product', array('stock_below' => 5, 'sort' => 'price_desc'))['filter']['sort']);
+	pg_assert_same('spent_desc', ws_search_ai_shop_filter('contact', array())['filter']['sort']);
+
+	pg_assert_contains('status', ws_search_ai_shop_filter('order', array('status' => 'open'))['error']);
+	pg_assert_same('min_total is above max_total.', ws_search_ai_shop_filter('order', array('min_total' => 500, 'max_total' => 100))['error']);
+	pg_assert_same('from is after to.', ws_search_ai_shop_filter('contact', array('from' => '2026-12-31', 'to' => '2026-12-01'))['error']);
+	pg_assert_contains('stock_below is not a filter of an order', ws_search_ai_shop_filter('order', array('stock_below' => 3))['error']);
+	pg_assert_contains('from is not a filter of a product', ws_search_ai_shop_filter('product', array('from' => '2026-12-01'))['error']);
+	pg_assert_contains('assignee is not a filter of a customer', ws_search_ai_shop_filter('contact', array('assignee' => 'me'))['error']);
+	pg_assert_contains('Sort an order by', ws_search_ai_shop_filter('order', array('sort' => 'stock_asc'))['error']);
+	pg_assert_same('stock_below is a whole number.', ws_search_ai_shop_filter('product', array('stock_below' => 'few'))['error']);
+	pg_assert_same('', ws_search_ai_shop_filter('product', array('enabled' => false))['error']);
+	pg_assert_same(0, ws_search_ai_shop_filter('product', array('enabled' => false))['filter']['enabled']);
+}
+
+// The orders' query: no cart, status, the days placed, the total in the
+// shop's currency, the sort.
+function test_workspace_ai_search_tools_order_sql()
+{
+	$times = ws_search_ai_range_times('2026-12-01', '2026-12-31');
+	$filter = ws_search_ai_shop_filter('order', array('status' => 'complete', 'from' => '2026-12-01', 'to' => '2026-12-31', 'min_total' => 100, 'max_total' => 900, 'sort' => 'total_desc'))['filter'];
+	$sql = ws_search_ai_order_sql('', $filter, 60, 0, 'BASE(o.total)');
+
+	pg_assert_contains("o.status <> 'incomplete'", $sql);
+	pg_assert_contains("o.status = 'complete'", $sql);
+	pg_assert_contains("o.order_date >= '" . $times['start'] . "'", $sql);
+	pg_assert_contains("o.order_date < '" . $times['end'] . "'", $sql);
+	pg_assert_contains("BASE(o.total) >= '10000'", $sql, 'compared in minor units of the shop\'s currency');
+	pg_assert_contains("BASE(o.total) <= '90000'", $sql);
+	pg_assert_contains('BASE(o.total) AS base_total', $sql);
+	pg_assert_contains('ORDER BY base_total DESC, o.id DESC', $sql);
+	pg_assert_contains('LIMIT 60', $sql);
+
+	pg_assert_contains('ORDER BY o.order_date DESC, o.id DESC', ws_search_ai_order_sql('', array('sort' => 'newest'), 10));
+	pg_assert_contains('ORDER BY o.order_date, o.id', ws_search_ai_order_sql('', array('sort' => 'oldest'), 10));
+	pg_assert_contains("o.order_number LIKE '1042%' OR o.id = '1042'", ws_search_ai_order_sql('#1042', array(), 10));
+	pg_assert_contains("o.billing_last_name LIKE '%Kaya%'", ws_search_ai_order_sql('Kaya', array(), 10));
+	pg_assert_contains('LIMIT 120, 60', ws_search_ai_order_sql('', array(), 60, 120));
+}
+
+// The products' query: stock counted and below, on sale, the sort; never
+// the Recycle Bin.
+function test_workspace_ai_search_tools_product_sql()
+{
+	$filter = ws_search_ai_shop_filter('product', array('stock_below' => 5, 'enabled' => true))['filter'];
+	$sql = ws_search_ai_product_sql('', $filter, 60, 0, " AND products.recycled = '0'");
+
+	pg_assert_contains("products.inventory = '1' AND products.inventory_quantity < '5'", $sql);
+	pg_assert_contains("products.enabled = '1'", $sql);
+	pg_assert_contains("products.recycled = '0'", $sql);
+	pg_assert_contains("ORDER BY (products.inventory = '1') DESC, products.inventory_quantity, products.id", $sql);
+
+	pg_assert_contains("products.enabled = '0'", ws_search_ai_product_sql('', array('enabled' => 0), 10));
+	pg_assert_contains('ORDER BY products.price DESC', ws_search_ai_product_sql('', array('sort' => 'price_desc'), 10));
+	pg_assert_contains('ORDER BY products.price, products.id', ws_search_ai_product_sql('', array('sort' => 'price_asc'), 10));
+	pg_assert_contains("ORDER BY COALESCE(NULLIF(products.short_description, ''), products.name)", ws_search_ai_product_sql('', array('sort' => 'name'), 10));
+	pg_assert_contains("products.short_description LIKE '%mug%'", ws_search_ai_product_sql('mug', array(), 10));
+	pg_assert_false(strpos(ws_search_ai_product_sql('', array('enabled' => ''), 10), 'products.enabled =') !== false, 'no filter when left out');
+}
+
+// The customers' query: orders sold (never a cart or a cancelled order),
+// counted and summed in the shop's currency per contact.
+function test_workspace_ai_search_tools_customer_sql()
+{
+	$times = ws_search_ai_range_times('2026-01-01', '2026-12-31');
+	$sql = ws_search_ai_customer_sql('', array('from' => '2026-01-01', 'to' => '2026-12-31', 'sort' => 'spent_desc'), 60, 0, 'BASE(o.total)');
+
+	pg_assert_contains("o.status IN ('complete', 'exported')", $sql);
+	pg_assert_contains('o.contact_id > 0', $sql);
+	pg_assert_contains('COUNT(*) AS orders, SUM(BASE(o.total)) AS spent', $sql);
+	pg_assert_contains('GROUP BY o.contact_id', $sql);
+	pg_assert_contains('ORDER BY spent DESC, orders DESC', $sql);
+	pg_assert_contains("o.order_date >= '" . $times['start'] . "'", $sql);
+	pg_assert_false(strpos($sql, 'JOIN contacts') !== false, 'no word, no join');
+
+	$sql = ws_search_ai_customer_sql('acme', array('sort' => 'orders_desc'), 10);
+
+	pg_assert_contains('JOIN contacts c ON c.id = o.contact_id', $sql);
+	pg_assert_contains("c.company LIKE '%acme%'", $sql);
+	pg_assert_contains('ORDER BY orders DESC, spent DESC', $sql);
+}
+
+// The shop's records: the filtered path, resolved for the asker as the
+// plain search does, the total in the shop's currency, the order named.
+function test_workspace_ai_search_tools_shop_records_reach()
+{
+	$records = workspace_ai_search_tools_source('includes/workspace/search_ai.php', 'ws_search_ai_records');
+	$shop = workspace_ai_search_tools_source('includes/workspace/search_ai.php', 'ws_search_ai_shop_records');
+
+	pg_assert_contains('ws_search_ai_shop_records($asker, $state, $type, $query, $args)', $records);
+	pg_assert_contains('ws_refs_resolve($asker, $tokens)', $shop);
+	pg_assert_contains("empty(\$ref['known'])", $shop, 'a record the asker may not see is left out');
+	pg_assert_contains("pg_order_base_sql('o.total', 'o')", $shop, 'totals in the shop\'s currency');
+	pg_assert_contains('WS_SEARCH_AI_RECORDS_SCAN', $shop);
+	pg_assert_contains("'sorted' => ws_search_ai_sort_words(", $shop);
+
+	$figures = ws_search_ai_shop_figures('product', array('inventory' => 0, 'inventory_quantity' => 7, 'price' => 1000));
+
+	pg_assert_same('not counted', $figures['stock']);
+	pg_assert_same(7, ws_search_ai_shop_figures('product', array('inventory' => 1, 'inventory_quantity' => 7, 'price' => 1000))['stock']);
+	pg_assert_same(3, ws_search_ai_shop_figures('contact', array('orders' => '3', 'spent' => '45000'))['orders']);
+	pg_assert_same(date('Y-m-d', 1765000000), ws_search_ai_shop_figures('order', array('order_date' => 1765000000, 'base_total' => 100))['placed']);
 }
 
 // "me", a tag, an id of the team or one person's name.

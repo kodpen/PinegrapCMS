@@ -357,3 +357,26 @@ function test_workspace_render_code_fences()
 	pg_assert_same("```python title=x\n# comment\n```\n**heading**", ws_markdown_headings("```python title=x\n# comment\n```\n# heading"), 'the As read tab follows the same rule');
 	pg_assert_same("~~~\n# comment\n~~~\n**heading**", ws_markdown_headings("~~~\n# comment\n~~~\n# heading"), 'tildes too');
 }
+
+// A Markdown link to a page of the site, written site-relative, is a link
+// with its label; an address the renderer does not link reads as its label,
+// never as the raw marks (an answer of the assistant).
+function test_workspace_render_site_relative_markdown_link()
+{
+	pg_assert_same('Open <a href="/blog-ekle" target="_blank" rel="noopener noreferrer">Blog Gönderisi Ekle</a>.',
+		workspace_render_test_html('Open [Blog Gönderisi Ekle](/blog-ekle).'), 'a site-relative link');
+	pg_assert_same('<a href="/" target="_blank" rel="noopener noreferrer">Home</a>', workspace_render_test_html('[Home](/)'), 'the site root');
+	pg_assert_same('<a href="/shop?a=1&amp;b=2" target="_blank" rel="noopener noreferrer"><strong>Shop</strong></a>',
+		workspace_render_test_html('[**Shop**](/shop?a=1&b=2)'), 'a query and a bold label');
+	pg_assert_same('<a href="https://a.test/x" target="_blank" rel="noopener noreferrer">Full</a>', workspace_render_test_html('[Full](https://a.test/x)'), 'a full address as before');
+
+	pg_assert_same('Other host', workspace_render_test_html('[Other host](//evil.test/x)'), 'two slashes are another host: the label alone');
+	pg_assert_same('Back', workspace_render_test_html('[Back](/\\evil.test)'), 'a backslash after the slash: the label alone');
+	pg_assert_same('Run', workspace_render_test_html('[Run](javascript:void)'), 'a javascript address: the label alone');
+	pg_assert_true(strpos(workspace_render_test_html('[Run](javascript:alert(1))'), 'href') === false, 'no href for a javascript address');
+	pg_assert_same('Page', workspace_render_test_html('[Page](blog-ekle)'), 'a bare relative address: the label alone');
+	pg_assert_same('[a] (b) and [c]', workspace_render_test_html('[a] (b) and [c]'), 'brackets that are no link stay as written');
+	pg_assert_same('<code>[x](/y)</code>', workspace_render_test_html('`[x](/y)`'), 'inside code nothing is linked');
+
+	pg_assert_same('Open Blog Gönderisi Ekle.', workspace_render_test_plain('Open [Blog Gönderisi Ekle](/blog-ekle).'), 'plain text reads the label');
+}

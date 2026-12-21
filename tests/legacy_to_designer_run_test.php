@@ -345,3 +345,36 @@ function test_ltdr_design_step_puts_body_classes_on_pages_that_had_a_tree()
 	pg_assert_same(true, strpos($body, 'pg_ltd_body_classes_missing(') !== false, 'a page with its own tree gets the classes before the column is cleared');
 	pg_assert_same(true, strpos($body, 'if ($classes !== \'\' && !$classes_left)') !== false, 'a page that could not take them keeps them on the design');
 }
+
+// The regions step in a fresh PHP that loaded only functions.php and the
+// run's file, as the general job does: the common region converter must be
+// there when the step reaches it, not only when an earlier step loaded it.
+function test_ltdr_regions_step_loads_its_converter()
+{
+	if (!function_exists('exec') || !defined('PHP_BINARY') || (PHP_BINARY === '')) {
+		pg_assert_same(true, true, 'PHP cannot be started again here');
+		return;
+	}
+	$file = @tempnam(sys_get_temp_dir(), 'pgltdr');
+	pg_assert_same(true, $file !== false, 'a temporary file');
+	if ($file === false) return;
+
+	$script = <<<'PHP'
+require $pg_dir . '/functions.php';
+require_once PG_FUNCTIONS_DIR . '/includes/fn/legacy_to_designer_run.php';
+$before = function_exists('pg_common_region_component');
+$state = pg_ltd_state_new(array(1), array('id' => 1, 'username' => 'a'), 1);
+$state = pg_ltd_run_regions($state, array('style_code' => '<html><body><p>x</p></body></html>'), array('id' => 1, 'role' => 0));
+echo json_encode(array('before' => $before, 'after' => function_exists('pg_common_region_component'), 'step' => $state['step']));
+PHP;
+	file_put_contents($file, '<?php' . "\n" . '$pg_dir = ' . var_export(PG_FUNCTIONS_DIR, true) . ";\n" . $script . "\n");
+
+	$lines = array();
+	$code = 1;
+	@exec(escapeshellarg(PHP_BINARY) . ' -d display_errors=stderr -d error_reporting=-1 ' . escapeshellarg($file) . ' 2>&1', $lines, $code);
+	@unlink($file);
+
+	$out = json_decode(implode("\n", $lines), true);
+	pg_assert_same(0, $code, implode("\n", $lines));
+	pg_assert_same(array('before' => false, 'after' => true, 'step' => 'regions'), $out, 'the converter is loaded by the step itself');
+}
