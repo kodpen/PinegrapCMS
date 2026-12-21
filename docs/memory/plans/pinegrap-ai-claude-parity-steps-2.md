@@ -23,3 +23,4 @@ description: Steps PP4-PP8 of plans/pinegrap-ai-claude-parity.md: writing in the
 
 ## What does PP8 change?
 - The same 20 requests to @Claude and @ai on dev before each release that changes either side: reading, writing, an image, a PDF, voice, a canvas, a live page, a pin, a permission it lacks. A failure of Pinegrap AI where Claude succeeds becomes an issue.
+- Architect (2026-12-21): each request is asked twice, in the panel's Assistant column and in a Workspace channel, and passes only when the person can finish the work from the answer where it stands (a card that cannot be opened fails, #17206).
