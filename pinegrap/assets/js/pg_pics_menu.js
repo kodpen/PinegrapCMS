@@ -521,10 +521,12 @@
 
             var key = item.getAttribute('data-pg-key');
 
-            // The link opens its tab itself; the menu just goes. After the
-            // Artifact Canvas the tile reads its picture again (opts.run).
+            // The link opens its tab itself; the menu just goes, the focus
+            // back on the dots (a removed entry would leave it on <body>).
+            // After the Artifact Canvas the tile reads its picture again
+            // (opts.run).
             if (key === 'files' || key === 'edit') {
-                close(false);
+                close(true);
                 if (key === 'edit') {
                     opts.run(key, tile, facts);
                 }

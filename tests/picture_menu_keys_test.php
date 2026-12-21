@@ -51,3 +51,13 @@ function test_picture_menu_second_press_on_the_opener_closes()
 		pg_assert_true($toggle < strpos($body, 'close(false);'), $name . '(): it closes the menu before the menu would be drawn again');
 	}
 }
+
+function test_picture_menu_new_tab_entries_keep_the_focus_on_the_dots()
+{
+	$open = picture_menu_keys_function(picture_menu_keys_source(), 'open');
+	$start = strpos($open, "if (key === 'files' || key === 'edit') {\n                close(");
+	pg_assert_true($start !== false, 'Show in File Manager and Edit in Artifact Canvas close the menu');
+	$branch = substr($open, $start, 120);
+
+	pg_assert_contains('close(true);', $branch, 'back from the new tab, the keyboard is on the tile\'s dots, not at the top of the page');
+}
