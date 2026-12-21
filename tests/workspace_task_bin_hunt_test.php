@@ -54,3 +54,10 @@ function test_workspace_task_bin_hunt_parent_counted_again()
 	pg_assert_contains('ws_task_progress_refresh((int) $task[\'parent_task_id\'])', workspace_task_bin_hunt_body('/includes/fn/ws_task_bin.php', 'ws_task_bin_settle'), 'the parent\'s checklist');
 	pg_assert_contains('SET parent_task_id = 0 WHERE parent_task_id', workspace_task_bin_hunt_body('/includes/fn/ws_task_bin.php', 'ws_task_delete_final'), 'deleted for good, its sub-tasks are part of nothing');
 }
+
+function test_workspace_task_bin_hunt_unread_lines_leave_the_badges()
+{
+	pg_assert_contains('ws_inbox_task_binned(', workspace_task_bin_hunt_body('/includes/fn/ws_task_bin.php', 'ws_task_bin_settle'), 'a delete and a restore tell the inbox');
+	pg_assert_contains('ws_bell_sync_read(', workspace_task_bin_hunt_body('/includes/workspace/notify.php', 'ws_inbox_task_binned'), 'the bell follows');
+	pg_assert_contains('ws_inbox_delete(', workspace_task_bin_hunt_body('/includes/fn/ws_task_bin.php', 'ws_task_delete_final'), 'deleted for good, its lines go');
+}

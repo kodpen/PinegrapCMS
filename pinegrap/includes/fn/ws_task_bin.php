@@ -515,6 +515,10 @@ function ws_task_bin_settle($task, $binned)
     if (((int) ($task['parent_task_id'] ?? 0) > 0) && function_exists('ws_task_progress_refresh')) {
         ws_task_progress_refresh((int) $task['parent_task_id']);
     }
+
+    if (function_exists('ws_inbox_task_binned')) {
+        ws_inbox_task_binned($task_id, $binned);
+    }
 }
 
 /**
@@ -590,6 +594,10 @@ function ws_task_delete_final($task_id)
     // Its sub-tasks stay tasks of their own, part of nothing.
     if (function_exists('ws_subtasks_ready') && ws_subtasks_ready()) {
         db("UPDATE ws_tasks SET parent_task_id = 0 WHERE parent_task_id = '" . $task_id . "'");
+    }
+
+    if (function_exists('ws_inbox_delete')) {
+        ws_inbox_delete("task_id = '" . $task_id . "'");
     }
 
     if (pg_schema_has('ws_task_checks')) {
