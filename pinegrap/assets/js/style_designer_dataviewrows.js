@@ -134,8 +134,9 @@ StyleDesigner.definePart('dataviewrows', function (K) {
     // "Add to the row": a part bound to `col` (its id, name and type)
     // appended to the widget's main loop row. A table row gets a cell (a
     // number to the end, as the starter writes it) and the head row its
-    // heading; any other row a paragraph inside the row's one block, or in
-    // the loop itself. Returns whether a part was added. Pure; changes
+    // heading; any other row a part beside its last column part, written
+    // as that one is, else a paragraph inside the row's innermost one
+    // block, or in the loop itself. Returns whether a part was added. Pure; changes
     // `layout` in place.
     /* @pg-site-output */
     function _sdDataViewAddPart(layout, col) {
@@ -159,8 +160,32 @@ StyleDesigner.definePart('dataviewrows', function (K) {
             }
             return true;
         }
-        var into = (row && ['div', 'article', 'section', 'li', 'figure', 'aside'].indexOf(rowTag) !== -1) ? row : parts.loop;
-        (into.children || (into.children = [])).push(node('p', { cssClass: '', text: _sdDataViewSampleText(type), customName: name, _bindings: { text: '__data_col_' + id } }));
+        // Beside the row's last part bound to a column, as it is written: a
+        // card's or a list item's columns sit inside it (the Data cards and
+        // Data list starters), not in its outer block.
+        var last = null, lastIn = null;
+        (function walk(n) {
+            if (!n || _sdListIsSourced(n)) return;
+            (n.children || []).forEach(function (c) {
+                var b = c && c.props && c.props._bindings;
+                if (b && /^__data_col_[0-9]+$/.test(String(b.text || ''))) { last = c; lastIn = n; }
+                walk(c);
+            });
+        })(parts.loop);
+        var text = _sdDataViewSampleText(type), bind = { text: '__data_col_' + id };
+        if (last && lastIn) {
+            var lastTag = String((last.props && last.props.tag) || '').toLowerCase();
+            var copy = node(/^(h[1-6]|p|div|span|strong|small|em)$/.test(lastTag) ? lastTag : 'p', { cssClass: String((last.props && last.props.cssClass) || ''), text: text, customName: name, _bindings: bind });
+            lastIn.children.splice(lastIn.children.indexOf(last) + 1, 0, copy);
+            return true;
+        }
+        // Else inside the row's one block, down through the blocks that
+        // only wrap one more (a column around a card around its body).
+        var blocks = ['div', 'article', 'section', 'li', 'figure', 'aside'];
+        var isBlock = function (n) { return !!n && n.type === 'semantic' && blocks.indexOf(String((n.props && n.props.tag) || '').toLowerCase()) !== -1; };
+        var into = isBlock(row) ? row : parts.loop;
+        while (into !== parts.loop && into.children && into.children.length === 1 && isBlock(into.children[0])) into = into.children[0];
+        (into.children || (into.children = [])).push(node('p', { cssClass: '', text: text, customName: name, _bindings: bind }));
         return true;
     }
 
