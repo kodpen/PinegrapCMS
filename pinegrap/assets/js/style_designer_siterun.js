@@ -114,13 +114,6 @@ StyleDesigner.definePart('siterun', function (K) {
         return Math.max(0, Math.min(100, Math.round((index + at / STEPS.length) * 100 / total)));
     }
 
-    // The pages whose form does not work, named once each in the run's
-    // order and joined for the last line; '' when there is none.
-    function loose(names) {
-        var list = (Array.isArray(names) ? names : []).map(function (n) { return String(n == null ? '' : n).trim(); }).filter(Boolean);
-        return list.filter(function (n, i) { return list.indexOf(n) === i; }).join(', ');
-    }
-
     // ── The run ──
 
     // The approved plan, taken once: a reload does not make the site
@@ -282,6 +275,13 @@ StyleDesigner.definePart('siterun', function (K) {
     }
 
     // ── The line ──
+
+    // The pages whose form does not work, named once each in the run's
+    // order and joined for the last line; '' when there is none.
+    function loose(names) {
+        var list = (Array.isArray(names) ? names : []).map(function (n) { return String(n == null ? '' : n).trim(); }).filter(Boolean);
+        return list.filter(function (n, i) { return list.indexOf(n) === i; }).join(', ');
+    }
 
     function text() {
         var total = run.list.length;
