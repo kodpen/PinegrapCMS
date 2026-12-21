@@ -223,20 +223,24 @@ foreach ($sections as $s) $section_titles[] = $s[0];
 // into its "More" menu.
 $nav_wide_only = array('science', 'health');
 
-// The section colours, light and dark (each reads at least 4.5:1 on the
-// page background of its scheme). A block of one section copies its colour
-// into --pn-cat through the .pn-sec-<key> class.
+// The section colours. Each is the palette's text colour (--pn-accent)
+// turned round the colour wheel by its own angle, at the same lightness
+// and strength, so it reads like the palette's own and keeps its contrast
+// in light and dark; Opinion is that colour without its hue. A browser
+// without relative colours shows the fixed pair (light, dark; each at least
+// 4.5:1 on the page background of its scheme). A block of one section
+// copies its colour into --pn-cat through the .pn-sec-<key> class.
 $section_colours = array(
-    'us'       => array('#c8302a', '#ff7b72'),
-    'world'    => array('#2453c2', '#86a8ff'),
-    'politics' => array('#4152b8', '#9da9ff'),
-    'economy'  => array('#0b7a6a', '#3cc8b2'),
-    'tech'     => array('#6b3fc2', '#b69cff'),
-    'science'  => array('#567514', '#a9cf55'),
-    'health'   => array('#0a729a', '#52c3e8'),
-    'sports'   => array('#177a3a', '#55c987'),
-    'arts'     => array('#9a5b0a', '#edb25a'),
-    'opinion'  => array('#4a5568', '#a9b4c6'),
+    'us'       => array('#c8302a', '#ff7b72', 'l c h'),
+    'world'    => array('#2453c2', '#86a8ff', 'l c calc(h + 40)'),
+    'politics' => array('#4152b8', '#9da9ff', 'l c calc(h + 80)'),
+    'economy'  => array('#0b7a6a', '#3cc8b2', 'l c calc(h + 120)'),
+    'tech'     => array('#6b3fc2', '#b69cff', 'l c calc(h + 160)'),
+    'science'  => array('#567514', '#a9cf55', 'l c calc(h + 200)'),
+    'health'   => array('#0a729a', '#52c3e8', 'l c calc(h + 240)'),
+    'sports'   => array('#177a3a', '#55c987', 'l c calc(h + 280)'),
+    'arts'     => array('#9a5b0a', '#edb25a', 'l c calc(h + 320)'),
+    'opinion'  => array('#4a5568', '#a9b4c6', 'l 0 h'),
 );
 
 // An article's Status, set by the editors. Only the fourth makes an article
@@ -336,22 +340,29 @@ $news_fonts = array(
 // always carries a fallback for the plain Bootstrap palette.
 $cat_light = '';
 $cat_dark  = '';
+$cat_palette = '';
 $cat_sections = '';
 foreach ($section_colours as $key => $c) {
     $cat_light    .= '--pn-cat-' . $key . ':' . $c[0] . ';';
     $cat_dark     .= '--pn-cat-' . $key . ':' . $c[1] . ';';
+    $cat_palette  .= '--pn-cat-' . $key . ':oklch(from var(--pn-accent) ' . $c[2] . ');';
     $cat_sections .= '.pn-sec-' . $key . '{--pn-cat:var(--pn-cat-' . $key . ')}' . "\n";
 }
 $news_css = implode("\n", array(
-    // Fonts and the accent colour.
-    ':root,[data-bs-theme]{--pg-font-heading:"Barlow Condensed","Arial Narrow",Arial,sans-serif;--pg-font-body:"Public Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;'
-        . '--pg-heading-weight:700;--pg-heading-tracking:0;--pg-heading-line-height:1.1;--pn-serif:"Source Serif 4",Georgia,"Times New Roman",serif;'
-        . '--pn-accent:var(--pg-primary-fg,var(--bs-primary-text-emphasis))}',
+    // The accent colour, and the reading face: the look's body font under
+    // any look but the template's own.
+    ':root,[data-bs-theme]{--pn-serif:var(--pg-font-body);--pn-accent:var(--pg-primary-fg,var(--bs-primary-text-emphasis))}',
+    // The template's own fonts, only under its own first look and with no
+    // look; every other look gives its own.
+    '[data-pg-look="modern-sharp"],[data-pg-look="modern-sharp"] [data-bs-theme],[data-pg-look=""],[data-pg-look=""] [data-bs-theme]{'
+        . '--pg-font-heading:"Barlow Condensed","Arial Narrow",Arial,sans-serif;--pg-font-body:"Public Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;'
+        . '--pg-heading-weight:700;--pg-heading-tracking:0;--pg-heading-line-height:1.1;--pn-serif:"Source Serif 4",Georgia,"Times New Roman",serif}',
     'h1,h2,h3,h4,h5,h6,.h1,.h2,.h3,.h4,.h5,.h6,.display-5,.display-6,.pn-cond{font-family:var(--pg-font-heading)}',
     'body{font-family:var(--pg-font-body)}',
     // The section colours.
     ':root,[data-bs-theme=light]{' . $cat_light . '}',
     '[data-bs-theme=dark]{' . $cat_dark . '}',
+    '@supports (color:oklch(from red l c h)){:root,[data-bs-theme]{' . $cat_palette . '}}',
     rtrim($cat_sections),
     // Masthead: the name, the line under it, and the two bands that stay
     // on top (the masthead below lg, the menu bar from lg).
@@ -392,7 +403,7 @@ $news_css = implode("\n", array(
     // fade drops while a pill has focus, so its ring is never faded out.
     '.pn-strip{scroll-padding-inline:40%}',
     '.pn-strip:focus-within{-webkit-mask-image:none;mask-image:none}',
-    '.pn-pill{display:inline-flex;align-items:center;gap:.4375rem;min-height:2.25rem;padding:.25rem .875rem;border-radius:999px;background:var(--bs-tertiary-bg);color:var(--bs-emphasis-color);font-size:.875rem;font-weight:600;white-space:nowrap;text-decoration:none}',
+    '.pn-pill{display:inline-flex;align-items:center;gap:.4375rem;min-height:2.25rem;padding:.25rem .875rem;border-radius:var(--pg-radius-badge,var(--bs-border-radius));background:var(--bs-tertiary-bg);color:var(--bs-emphasis-color);font-size:.875rem;font-weight:600;white-space:nowrap;text-decoration:none}',
     '.pn-pill::before{content:"";flex:none;width:.5rem;height:.5rem;border-radius:50%;background:var(--pn-cat,var(--pn-accent))}',
     '.pn-pill:hover{color:var(--bs-emphasis-color);background:var(--bs-secondary-bg)}',
     '.pn-pill.active{background:var(--bs-emphasis-color);color:var(--bs-body-bg)}',
@@ -656,7 +667,7 @@ $edit_button = function ($text = '') use ($link) {
 // article anybody may open.
 $ai_summary = function () use ($el, $link, $icon, $span, $attr, $bind, $show_when) {
     $assistant = function ($text, $token) use ($link, $attr) {
-        return $link($text, '#', 'btn btn-sm btn-secondary rounded-pill', array($attr('rel', 'noopener nofollow')),
+        return $link($text, '#', 'btn btn-sm btn-secondary', array($attr('rel', 'noopener nofollow')),
             array('target' => '_blank', '_bindings' => array('href' => $token)));
     };
     // An aside, so its own words stay out of the summary; named for the
@@ -669,7 +680,7 @@ $ai_summary = function () use ($el, $link, $icon, $span, $attr, $bind, $show_whe
             $assistant('Claude', '__ai_claude_url'),
             $assistant('Perplexity', '__ai_perplexity_url'),
             $assistant('Google AI', '__ai_google_url'),
-            $el('button', 'btn btn-sm btn-primary rounded-pill', lang('Summarize Here Button'), array(), array(
+            $el('button', 'btn btn-sm btn-primary', lang('Summarize Here Button'), array(), array(
                 'text' => lang('Summarize here'), '_bindings' => array('action' => 'ai_summarize'))),
         )),
         $el('div', 'small mt-3', lang('Summary Box'), array(), array_merge(
@@ -936,7 +947,7 @@ $detail = function ($label, $sample, $token, $class = 'col-sm-8') use ($el, $bin
     );
 };
 // An article's Status as a badge.
-$status_badge = function ($sample, $class = 'badge rounded-pill bg-primary-subtle text-primary-emphasis') use ($span, $bind) {
+$status_badge = function ($sample, $class = 'badge bg-primary-subtle text-primary-emphasis') use ($span, $bind) {
     return $span($sample, $class, lang('Status'), $bind('status'));
 };
 
@@ -1190,7 +1201,7 @@ $topbar = function () use ($el, $link, $icon, $span, $attr, $lang_switcher, $wid
                 // The palette's Theme Switcher (Toggle): the page loads its
                 // script because of the marker.
                 $el('div', 'd-inline-block', lang('Theme Switcher'), array(
-                    $el('button', 'btn btn-outline-secondary btn-sm rounded-pill', lang('Theme Toggle Button'), array(
+                    $el('button', 'btn btn-outline-secondary btn-sm', lang('Theme Toggle Button'), array(
                         $icon('bi-moon-stars-fill'),
                     ), array('_attrs' => array(
                         $attr('type', 'button'),
@@ -3171,7 +3182,7 @@ $widgets = array(
                                                 $para($sections['us'][0], 'pn-kicker mb-1', $bind('section')),
                                                 $heading('h1', lang('City council approves a plan to plant 10,000 street trees'), 'h3 pn-headline mb-0', $bind('title')),
                                             )),
-                                            $status_badge($statuses[0], 'badge rounded-pill bg-primary-subtle text-primary-emphasis fs-6'),
+                                            $status_badge($statuses[0], 'badge bg-primary-subtle text-primary-emphasis fs-6'),
                                         )),
                                         $el('dl', 'small mb-0', lang('Details'), array(
                                             $record_detail(lang('Name on the byline'), $writer_name('Jane Cooper'), 'byline', false, 'fw-semibold'),
@@ -4103,7 +4114,7 @@ $widgets['newsletter_box'] = array(
         $el('aside', 'p-4 text-bg-primary', lang('Newsletter'), array_merge(array(
             $heading('h2', lang('The Morning Briefing'), 'h5 mb-2'),
             $para(lang('The top stories of the day, in your inbox every morning.'), 'small mb-3'),
-        ), $newsletter_fields('nw-box', 'btn btn-warning')), array('_attrs' => array($attr('aria-label', lang('Newsletter'))))),
+        ), $newsletter_fields('nw-box', 'btn btn-secondary')), array('_attrs' => array($attr('aria-label', lang('Newsletter'))))),
         $loop(array()),
     )),
 );
@@ -4451,7 +4462,7 @@ foreach ($pages as $i => $p) {
 
 return array(
     'name'        => lang('News Portal'),
-    'version'     => '1.4.0',
+    'version'     => '1.4.1',
     'framework'   => 'bootstrap5',
     'order'       => 70,
     'icon'        => 'bi-newspaper',
