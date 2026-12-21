@@ -526,6 +526,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-271.md: Does Pinegrap AI put a blog post on the site? (owner, 2026-12-21, agent channel message 4756)
 - decisions-made-product-272.md: Does a feature of one assistant hold for the other? (owner, 2026-12-21, agent channel message 4760)
 - decisions-made-product-272.md: Can a record be dragged into a talk? (owner, 2026-12-21, agent channel message 4760)
+- decisions-made-product-273.md: Is a site's MCP traffic routed through pinegrap.com? (owner, 2026-12-21, in the architect's window)
+- decisions-made-product-273.md: What stays open?
 - decisions-made-product-28.md: Does a changed expense update its active repeat? (#6687)
 - decisions-made-product-28.md: Does a duplicated campaign profile start enabled? (#6706)
 - decisions-made-product-28.md: A selection bar in the image editor on a phone (owner, 2026-11-04)
