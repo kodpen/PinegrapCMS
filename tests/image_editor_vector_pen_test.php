@@ -131,3 +131,31 @@ function test_image_editor_vector_pen_second_finger()
 	pg_assert_same(null, $r['drag'], 'the press ends');
 	pg_assert_same(null, $r['first'], 'a pinch at the start draws nothing');
 }
+
+// Enter on a focused button presses it: Cancel drops the path being drawn
+// and Smooth acts while the points are edited; Enter on the stage still
+// ends the path or the editing.
+function test_image_editor_vector_pen_enter_on_a_button()
+{
+	$r = image_editor_vector_pen_node(
+		'var btn = { tagName: "BUTTON", type: "button", getAttribute: function () { return null; } }, stage = { tagName: "DIV", getAttribute: function () { return null; } };' . "\n"
+		. 'var key = function (e, target) { return Editor.keys.some(function (fn) { return fn.call(e, { key: "Enter", target: target, preventDefault: none }, false, "Enter"); }); };' . "\n"
+		. 'var a = fake(); click(a, 10, 10); click(a, 60, 10); var aTaken = key(a, btn);' . "\n"
+		. 'var b = fake(); click(b, 10, 10); click(b, 60, 10); var bTaken = key(b, stage);' . "\n"
+		. 'var c = line(fake()); c.finishPath(false); c.editPoints(c.doc.layers[0].id); var cTaken = key(c, btn);' . "\n"
+		. 'console.log(JSON.stringify({ aTaken: aTaken, aDraft: !!a.vdraft, aLayers: a.doc.layers.length, bTaken: bTaken, bLayers: b.doc.layers.length, cTaken: cTaken, cEditing: !!c.nodeEdit }));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_false($r['aTaken'], 'Enter on a focused button is the button\'s');
+	pg_assert_true($r['aDraft'], 'the path being drawn stays for the button');
+	pg_assert_same(0, $r['aLayers'], 'and is not finished');
+	pg_assert_true($r['bTaken'], 'Enter on the stage ends the path');
+	pg_assert_same(1, $r['bLayers'], 'as a layer');
+	pg_assert_false($r['cTaken'], 'Enter on a focused button while editing points is the button\'s');
+	pg_assert_true($r['cEditing'], 'the editing goes on');
+}

@@ -308,12 +308,19 @@
         return false;
     };
 
-    // The keys while the pen is the tool: Enter ends a path or the editing;
-    // Delete removes the chosen point (a path keeps two).
+    // The keys while the pen is the tool: Enter ends a path or the editing
+    // (a focused button, link or field that uses Enter gets pressed
+    // instead: Cancel, Smooth); Delete removes the chosen point (a path
+    // keeps two).
     Editor.prototype.vectorKey = function (e, mod, k) {
-        var self = this;
+        var self = this, tg = e.target;
 
         if ((this.tool !== 'vector') || mod) {
+            return false;
+        }
+
+        if ((k === 'Enter') && M.ownsKey((tg && tg.tagName) ? { tag: tg.tagName, type: tg.type,
+            role: tg.getAttribute ? tg.getAttribute('role') : null, editable: tg.isContentEditable } : null, k)) {
             return false;
         }
 
