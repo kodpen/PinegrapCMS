@@ -628,6 +628,7 @@
 - workspace-ai-channel-images.md: Pinegrap AI sees the pictures attached in a channel (#17190): which go with a request, the limits, the image_url parts, view_image, a model without vision
 - workspace-ai-flow-runs-waiting.md: Pinegrap AI's read_flow_runs (a flow's last runs, the failed box and its sentence) and list_waiting (open approvals, agent questions, unread inbox lines; read only) (agent-reach AR6)
 - workspace-ai-overview.md: Start file of the workspace-ai-* cluster: Pinegrap AI in the Workspace (tool loop, agent-reach reading tools, Rewrite with AI, timeouts, token counter), which file holds each
+- workspace-ai-post-document-card.md: The document card's "Save as a draft post" in a talk with Pinegrap AI: one home a button, more a menu, the fields a document fills, draft_post's writer, never live
 - workspace-ai-post-tools.md: Pinegrap AI's post tools find_post_homes, read_posts and draft_post (ai_posts.php): what a home is, the shape a post is read in, a draft never live, the card "Draft · Post", Claude's routes
 - workspace-ai-read-module.md: Pinegrap AI's read_module (parity PP3b): accounting, translations, calendars, bookings, the team's plan and memory; app scope first; forms left on their tag
 - workspace-ai-read-notes-rows.md: Pinegrap AI's record kinds note and table_row (agent-reach AR3): who reaches which note or row, the channel gate, the word search, 20 rows an answer, the notes lock

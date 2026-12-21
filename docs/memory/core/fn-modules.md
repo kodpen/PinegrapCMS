@@ -574,7 +574,7 @@ description: Generated from the module field of the memory files: each includes/
 - `site_brief`: [[describe-start]]
 - `site_datetime`: [[pg-datepicker-first-day]], [[site-date-required-marks]], [[site-datetime-loader]], [[site-datetime-popup-in-modal]]
 - `site_icon`: [[app-manifest-name-icon]], [[site-icon]], [[site-icon-hunt]]
-- `site_kit`: [[site-kit]], [[site-kit-run]]
+- `site_kit`: [[site-kit]], [[site-kit-publish]], [[site-kit-run]]
 - `site_legal`: [[site-plan-legal]]
 - `site_log_list`: [[site-log-list-hunt]], [[site-log-paging]]
 - `site_migration`: [[migration-carries-designs]], [[migration-design-files]], [[migration-design-not-set-widgets]], [[migration-design-outside-page-links]], [[migration-design-source-ids]], [[migration-designs-hunt]], [[migration-page-type-properties]]
