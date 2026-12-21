@@ -13,7 +13,7 @@ body main > #hero.ph-hero, body main > #hero.ph-hero ~ section {
   --nx-band: oklch(18.5% .02 283);
   --nx-glow: oklch(56% .26 288 / .16);
 }
-body main > #hero.ph-hero ~ :is(#try, #themes, #workspace, #languages, #compare, #quotes, #open-source, #faq) {
+body main > #hero.ph-hero ~ :is(#try, #themes, #workspace, #languages, #compare, #quotes, #two-ways) {
   background: linear-gradient(180deg, transparent 0, var(--nx-band) 160px, var(--nx-band) calc(100% - 160px), transparent 100%) !important;
 }
 body main > #hero.ph-hero ~ section:not([id]) {

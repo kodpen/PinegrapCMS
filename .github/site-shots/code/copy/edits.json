@@ -1,0 +1,676 @@
+{
+"home": [
+[
+"hero",
+"Edit the page on the page itself. Run orders, invoices and the firewall from the same place. Keep the team's conversation next to the records it is about. No Composer, no build step, no node_modules.",
+"Pinegrap is an open-source CMS with the page editor, the store, invoicing and a team workspace already inside. Upload it to ordinary PHP hosting, run the installer and start with your first page."
+],
+[
+"hero",
+"Upload the files, run the installer · No credit card",
+"No build step and no credit card"
+],
+[
+"try",
+"Design it, click through it, get it approved",
+"Design the site and get it approved in one place"
+],
+[
+"try",
+"Build pages on the page itself, play the whole site as a clickable prototype and send one link for comments and approval. Visitors see nothing until you publish.",
+"You edit each page directly on the canvas. When the draft is ready, one link lets your client click through the whole site, comment on it and approve it. Visitors see nothing until you publish."
+],
+[
+"try",
+"Click a heading and type, drag in blocks, pick a look and a palette. Or describe the site and get every page as a draft.",
+"Click a heading and start typing, or drag in a block. You can also describe the site and get every page back as a draft."
+],
+[
+"try",
+"Every draft page and every link on one map. Pages no link leads to and links without a target show up before visitors find them.",
+"All draft pages and the links between them on one map. It marks pages that nothing links to and links that go nowhere."
+],
+[
+"try",
+"One link plays the drafts like the finished site, on desktop, tablet or phone. For the team or anyone you send it to, with an expiry and a password.",
+"The link plays the drafts like the finished site on a desktop, tablet or phone. It can have a password and an expiry date."
+],
+[
+"try",
+"Your client pins a comment on what it is about. You answer, resolve it or turn it into a task, right in the editor.",
+"Your client pins a comment to the exact spot. You answer it in the editor or turn it into a task."
+],
+[
+"try",
+"They approve each page or ask for changes with a note. A page can wait for its approval before it goes live.",
+"They approve a page or ask for changes with a note. You can hold a page back until it is approved."
+],
+[
+"try",
+"Don't take our word for it, try it. The live demo opens the Page Design Studio on a sample site. No sign-up, nothing to install.",
+"<b>Try the editor yourself.</b> <span>The live demo opens it on a sample site, and you don't need to sign up.</span>"
+],
+[
+"ai",
+"The conversation is yours alone, and it goes with you around the panel.",
+"Only you can see the conversation, and it stays open while you move around the panel."
+],
+[
+"ai",
+"Changes one page or the whole site from a sentence, binds a list to a collection and moves repeated colours and sizes into design variables. You see Look and Code side by side before applying.",
+"Tell it what to change, on one page or across the whole site. Before you apply it, you can compare the look and the code with what you have now."
+],
+[
+"themes",
+"Seventeen looks, thirty-four palettes, one click",
+"Seventeen looks and thirty-four palettes"
+],
+[
+"themes",
+"Every design wears a look (corners, shadows, lines and type) and a palette that works its colours into every shade, in light and dark mode. Change either and every page follows. Pick one below, or watch the ready themes go by.",
+"A look sets the corners, shadows, lines and type of a design. A palette sets its colours and works out the shades for light and dark mode. Change either one and every page follows. Pick one below to see it on a sample site."
+],
+[
+"features",
+"Pinegrap is not a core plus a plugin market. Everything below comes with the installation, is managed from the same panel and is updated together.",
+"Pinegrap has no plugin market. Everything below is in the installation, and one update covers all of it."
+],
+[
+"features",
+"Pictures that speak every language",
+"Translate the words inside your pictures"
+],
+[
+"features",
+"Pinegrap's own image editor translates the words inside a picture, an animation or a video along with the rest of the site, then draws each language's copy again.",
+"This is Pinegrap's own image editor. When you translate the site, it translates the text in a picture, an animation or a video too and draws a copy for each language."
+],
+[
+"features",
+"The canvas and the code, side by side",
+"Edit on the canvas or in the code"
+],
+[
+"features",
+"Edit the page on the canvas or as HTML beside it, with the design's CSS and JS in the same editor.",
+"The page's HTML opens beside the canvas, and the design's CSS and JS files are in the same editor."
+],
+[
+"features",
+"An Assistant that changes one page or the whole site from a sentence",
+"Every publish kept, to compare or load back"
+],
+[
+"features",
+"The whole order, start to finish",
+"From the paid order to the parcel"
+],
+[
+"features",
+"Paid, invoiced, labelled and taken out of stock, without retyping a thing.",
+"Once an order is paid, you issue the invoice, print the label and update the stock without typing anything in again."
+],
+[
+"features",
+"Flows that run the routine",
+"Let flows do the routine work"
+],
+[
+"features",
+"Flows are boxes and arrows on a canvas: a request comes in, Pinegrap AI sorts it, the right people hear about it.",
+"You draw a flow on a canvas with boxes and arrows. When a request comes in, Pinegrap AI can sort it and the right person gets a message."
+],
+[
+"features",
+"Open to the AI you already use",
+"Works with the AI you already use"
+],
+[
+"features",
+"Claude, ChatGPT and other AI apps work on the site through its MCP server, with a person's own permissions.",
+"Claude, ChatGPT and other AI apps connect through the site's MCP server, with the permissions of the person who connected them."
+],
+[
+"features",
+"An assistant on every panel screen, Pinegrap AI or Claude",
+"API keys with their own scopes and a request log"
+],
+[
+"workspace",
+"The team talks next to the records it talks about",
+"Team chat and tasks next to your orders"
+],
+[
+"workspace",
+"The conversation about a customer or a job, the tasks that come out of it and who does what on which day, side by side with the orders, contacts and invoices they are about.",
+"Talk about a customer or a job where the order, the contact and the invoice already are, and turn the conversation into tasks with people and dates."
+],
+[
+"workspace",
+"Talk where the records are",
+"Tag an order in the chat"
+],
+[
+"workspace",
+"Type @ to mention someone and # to tag an order, a contact or an invoice. Polls, checklists and decisions live in the message itself.",
+"Type @ for a person and # for an order, a contact or an invoice. Polls, checklists and decisions go in the message itself."
+],
+[
+"workspace",
+"Draw the process, let it run",
+"Draw a process and run it"
+],
+[
+"workspace",
+"Boxes and arrows on a canvas, with loops, Pinegrap AI steps and MCP tool steps, followed box by box as the flow runs.",
+"Boxes and arrows on a canvas, with loops and steps for Pinegrap AI or an MCP tool. While a flow runs you can follow it box by box."
+],
+[
+"workspace",
+"Plan the week and see the load",
+"See who is full this week"
+],
+[
+"workspace",
+"Each task is spread over the working days, so you see who is full before the work is handed out.",
+"Each task is spread over the working days, so you can check before you hand out more work."
+],
+[
+"workspace",
+"Decisions, kept",
+"Look up who decided what"
+],
+[
+"workspace",
+"Mark a message as a decision and it lands on one timeline, with who said it and a link back to the talk.",
+"Mark a message as a decision and it goes on a timeline, with the person's name and a link back to the conversation."
+],
+[
+"workspace",
+"Customers and suppliers join from a link and write on a page made for phones. No login needed.",
+"Customers and suppliers join from a link and write on a page made for phones."
+],
+[
+"erp",
+"From the order to the books, in one panel",
+"From the order to the books"
+],
+[
+"erp",
+"Orders from the web store, the marketplaces and the counter become invoices, balances, stock and cash without a second program. Your accountant still keeps the official books, and Pinegrap hands them the records.",
+"Orders from the web store, the marketplaces and the counter turn into invoices, balances, stock and cash without a second program. Your accountant still keeps the official books and gets the records from Pinegrap."
+],
+[
+"erp",
+"Bank and tills update, and the month adds up by itself.",
+"The bank or till balance goes up by the same amount."
+],
+[
+"erp",
+"The whole picture, every morning",
+"The ERP dashboard"
+],
+[
+"erp",
+"Receivables and payables, what is overdue and by whom, this month's sales and profit, tills and bank. Every figure opens the screen behind it.",
+"It shows what you are owed and what you owe, who is late, this month's sales and profit, and the money in the tills and the bank. Every figure opens the screen behind it."
+],
+[
+"erp",
+"The ERP is optional: switch it on in the settings when you need it. Tax names, currencies and print templates are settings, not code.",
+"The ERP is optional. You switch it on in the settings, where you also set your tax names, currencies and print templates."
+],
+[
+"languages",
+"Each page is served in every language from the same design, with its own address. The words inside your pictures are translated too, and orders and e-mails follow the visitor's language.",
+"Every page has its own address in each language, and all of them use the same design."
+],
+[
+"languages",
+"A banner made in the Artifact Canvas is drawn again for each language from one design. The banner on the left is the real thing.",
+"The banner in the example was made in the Artifact Canvas. Pinegrap drew each language's copy from the same design."
+],
+[
+"languages",
+"Stays current on its own",
+"Translate on save"
+],
+[
+"languages",
+"Translate on save, a glossary for your own words, coverage for every page and CSV for a translator.",
+"New text is translated when you save the page. A glossary keeps your own terms, and you can export a CSV for a translator."
+],
+[
+"languages",
+"The shop and search, too",
+"The shop and search engines"
+],
+[
+"languages",
+"Products, forms and widgets are translated; orders and e-mails stay in the visitor's language. hreflang in the sitemap, and search in every language.",
+"Products, forms and widgets are translated, and orders and e-mails use the visitor's language. The sitemap lists every language with hreflang."
+],
+[
+"map",
+"Every sale on the map, every order in your pocket",
+"See sales by country and get orders on your phone"
+],
+[
+"map",
+"The dashboard draws the last 30 days country by country; point at a country for its sales, click it and its orders open. Add the panel to your phone's home screen and new orders, form submissions and chats arrive as notifications.",
+"The dashboard shows the last 30 days on a map, and clicking a country opens its orders. Add the panel to your phone's home screen and it sends a notification for new orders, form submissions and chats."
+],
+[
+"map",
+"Orders, forms and chats as notifications",
+null,
+"li"
+],
+[
+"compare",
+"What usually takes a core, a stack of plugins and a few outside services comes in the box, installed and updated together.",
+"On a typical CMS you put these together from plugins and outside services. Here they are one installation with one update."
+],
+[
+"security",
+"Security is not a plugin",
+"Security comes with the installation"
+],
+[
+"security",
+"In most systems the firewall is an add-on installed later. In Pinegrap the firewall, a daily security scan and twelve health checks come with the installation, are run from the panel and are updated with the software.",
+"The firewall, a daily security scan and twelve health checks are already there when you install Pinegrap. You run them from the panel."
+],
+[
+"security",
+"The software watches itself",
+"Twelve checks that keep running"
+],
+[
+"security",
+"Twelve checks keep running. If the backup is old, the certificate is running out or a file has changed, the dashboard says so by name, and next to most of them sits a button that fixes it.",
+"If the backup is old, the certificate is about to expire or a file has changed, the dashboard tells you which one it is. Most of the checks have a button that fixes the problem."
+],
+[
+"security",
+"Files, stored content, accounts and settings, checked without AI or an outside service. It finds a picture with PHP code inside or a script from a host the site never uses. Nothing is moved by itself: quarantine is a person's click.",
+"Files, stored content, accounts and settings are checked without AI or an outside service. It can find a picture with PHP code inside or a script from a host the site never uses. You decide what goes to quarantine."
+],
+[
+"security",
+"A firewall in the box",
+"Firewall"
+],
+[
+"security",
+"Attack signatures, rate limits, bot filtering and bans by address or country, IPv6 included. Off, Monitor or Block, from the panel.",
+"Attack signatures, rate limits, bot filtering and bans by address or country, IPv6 included. You can set it to Off, Monitor or Block."
+],
+[
+"security",
+"A fingerprint, a face or a security key in place of the code, and two-step sign-in can be required from any role up.",
+"Sign in with a fingerprint, a face or a security key. You can require two-step sign-in from any role up."
+],
+[
+"security",
+"Sessions in your hands",
+"Signed-in devices"
+],
+[
+"security",
+"See who signed in from where and close any device's session with one click.",
+"See who is signed in from where, and sign any device out with one click."
+],
+[
+"security",
+"Closed to trial and error",
+"Lockout after wrong passwords"
+],
+[
+"security",
+"Repeated wrong passwords lock the account for a while, a little longer with every attempt.",
+"Repeated wrong passwords lock the account for a while, and the wait gets longer with every attempt."
+],
+[
+"security",
+"File types that could run on the server and hidden double extensions are refused at the door.",
+"File types that could run on the server and hidden double extensions are refused."
+],
+[
+"quotes",
+"In the words of the teams that work with Pinegrap.",
+null,
+"p"
+],
+[
+"open-source",
+"The whole code base is on GitHub under the MIT licence. Read every line, follow every change, open an issue in English or Turkish. Found a security problem? Report it privately.",
+"The whole code base is on GitHub under the MIT licence. You can open an issue in English or Turkish, and report a security problem privately."
+],
+[
+"two-ways",
+"Two ways in, both open",
+"Install it yourself or let Kodpen do it"
+],
+[
+"two-ways",
+"Download Pinegrap and install it on your own server. Free, MIT licensed. Or leave the installation, the migration and the upkeep to Kodpen. It is the same software either way; nothing is held back for our own customers. Pinegrap Premium, an optional paid layer with extra capabilities and corporate support, is available on both paths and never required.",
+"You get the same software either way. Pinegrap Premium, an optional paid layer with extra features and corporate support, can be added to both."
+],
+[
+"two-ways",
+"Upload the files, open install/, follow the wizard. No Composer, no build step, no package manager; it even deploys over plain FTP when it has to.",
+"Upload the files over FTP or your hosting panel, open <code>install/</code> in the browser and follow the wizard."
+],
+[
+"two-ways",
+"We set it up, you use it",
+"Set up by Kodpen"
+],
+[
+"two-ways",
+"Server, installation, domain, SSL, e-mail and updates are on us. We migrate your existing site, move your content and products across and teach your team the panel.",
+"We take care of the server, the domain, SSL, e-mail and updates. We also bring your content and products over from your current site and show your team how the panel works."
+],
+[
+"faq",
+"The questions we hear most about the licence, migration, hosting and support.",
+null,
+"p"
+],
+[
+"faq",
+"It is released under the MIT licence: download it, install it, use it on as many sites as you like. The whole source is on GitHub. Kodpen charges for service, not software: installation, migration, hosting, adaptation and support. And Pinegrap Premium, if you want it.",
+"Yes. It is under the MIT licence, so you can download it and use it on as many sites as you like. Nothing is held back from the free version, and it is the same software we install for our own customers. Kodpen charges for installation, migration, hosting and support, and for Pinegrap Premium if you want it."
+],
+[
+"faq",
+"Is anything missing from the free version?",
+null,
+"details"
+],
+[
+"faq",
+"An optional paid layer on top of the open-source core, in two tiers: one for individuals and associations, one for companies. It adds extra capabilities and corporate support. It is never required to run a site. Everything on this page is in the free core, except Pinegrap AI, which comes with Premium.",
+"It is a paid layer on top of the free core, with one tier for individuals and associations and another for companies. You don't need it to run a site. Everything on this page is in the free core except Pinegrap AI, which comes with Premium."
+],
+[
+"faq",
+"Products can be imported from an Excel or CSV file; content pages are rebuilt in the visual editor or imported as ready HTML. A whole design can even come in as one ZIP. You can do the move yourself, or Kodpen takes it on.",
+"Yes. Products can be imported from an Excel or CSV file, and pages can be rebuilt in the visual editor or imported as HTML. A whole design can come in as one ZIP. You can do the move yourself or ask Kodpen to do it."
+],
+[
+"faq",
+"A different choice: in Pinegrap the store, the firewall, the e-mail campaigns, the file manager, the bookkeeping and the analytics are not plugins installed one by one but parts of the same package. They are tested together and updated together.",
+"Mostly because the store, the firewall, e-mail campaigns, bookkeeping and analytics come in one package that is tested and updated together. You don't collect plugins and hope they get along after the next update."
+],
+[
+"faq",
+"The trade-off is real: there is no market of thousands of plugins.",
+"The downside is that there is no market with thousands of plugins to pick from."
+],
+[
+"faq",
+"No. Both are switched on in the settings when you want them; until then none of their screens, menu items or buttons appears anywhere. Switching them off hides them again without deleting anything.",
+"No. Both are off until you switch them on in the settings, and you won't see their screens or menu items before that. If you switch them off later, nothing is deleted."
+],
+[
+"faq",
+"Almost any shared hosting with PHP 7.1 or newer and MySQL/MariaDB will do. The installer checks your server before it starts and names anything that is missing.",
+"Almost any shared hosting will do. You need PHP 7.1 or newer with mysqli, gd, curl and mbstring, a MySQL or MariaDB database, and Apache, Nginx or IIS. The installer checks the server before it starts and names anything that is missing."
+],
+[
+"faq",
+"From the admin panel, in one place. Database changes are applied in the same step; you never run SQL by hand. There are two channels, Stable and Beta.",
+"From the admin panel. Database changes are applied in the same step, so you never run SQL by hand. You can follow the Stable or the Beta channel."
+],
+[
+"faq",
+"Trendyol, eBay, Etsy and n11. Stock, prices and orders stay in step, and parcels go out with carrier labels. The sync layer isn't tied to one marketplace, so the next one builds on it.",
+"Trendyol, eBay, Etsy and n11. Stock, prices and orders stay in step, and you can print the carrier labels from the panel."
+],
+[
+"faq",
+"Yes. The panel speaks English, Turkish and German, the documentation English and Turkish. Support comes from the people who write the code.",
+"Yes. The panel is in English, Turkish and German, and the documentation is in English and Turkish."
+],
+[
+"start",
+"Where would you like to start?",
+"Download it or try the demo first"
+],
+[
+"start",
+"Both ways lead to the same software.",
+null,
+"p"
+]
+],
+"features": [
+[
+null,
+"Everything the site, the store and the team need. One install.",
+"Everything that comes with Pinegrap"
+],
+[
+null,
+"Pinegrap is not a core plus a plugin market. Every module below ships in the same package, runs from the same panel and is updated together.",
+"All of it is part of one installation. You work with it from the same panel, and one update covers everything."
+],
+[
+null,
+"One package, one panel",
+null,
+"li"
+],
+[
+"website",
+"Build the site on the site",
+"Design pages as visitors will see them"
+],
+[
+"website",
+"Pages are designed on a live canvas that shows them as visitors will see them. Start from a description, a template or your own HTML, and publish when you are ready.",
+"Start from a description, a template or your own HTML, work on a live canvas and publish when you are ready."
+],
+[
+"canvas",
+"Pictures that speak every language",
+"An image editor that translates pictures"
+],
+[
+"canvas",
+"Pinegrap's own image editor is built into the panel. The words inside a picture are translated with the rest of the site, and each language gets its own picture.",
+"Pinegrap has its own image editor in the panel. When you translate the site, the words inside your pictures are translated too."
+],
+[
+"canvas",
+"Pictures in every language",
+"A copy for each language"
+],
+[
+"canvas",
+"Write the banner once. Each language of the site shows the same design with its own words, drawn again from the canvas. Animations and videos get a copy for each language too.",
+"You make the banner once. Pinegrap draws it again with the words of each language, and does the same for animations and videos."
+],
+[
+"canvas",
+"One banner, drawn again in every language",
+"The languages of one banner"
+],
+[
+"canvas",
+"The words inside a picture are translated with the rest of the site. Pinegrap draws a picture for each language from the same design, and the pages in that language show it. A text that needs more room can be corrected by hand for one language.",
+"This is where you check the copies. If a translated text needs more room, you can correct that language by hand and leave the others as they are."
+],
+[
+"commerce",
+"A store that runs the whole order",
+"The store, from catalog to carrier label"
+],
+[
+"commerce",
+"From the catalog to the carrier label, the store is part of the same panel as the site. No plugin, no separate subscription.",
+"The store is in the same panel as the site, so there is no plugin to add and no separate subscription to pay."
+],
+[
+"erp",
+"Who owes the business money and whom it owes, which documents were issued and what the month earned. The accountant gets a pack, not a shoebox.",
+"See who owes you money, whom you owe, which documents were issued and what the month earned. Your accountant gets the month as one pack."
+],
+[
+"erp",
+"Invoices that issue themselves",
+"Automatic invoices"
+],
+[
+"erp",
+"Invite your accountant and they read each month on their own screen, with Summary, Sales and Purchases, and take the pack from there. No more monthly e-mails with attachments.",
+"Invite your accountant and they read each month on their own screen, with Summary, Sales and Purchases, and download the pack from there."
+],
+[
+"workspace",
+"The team talks next to the records",
+"Team chat, tasks and flows"
+],
+[
+"workspace",
+"Channels about customers and jobs, the tasks that come out of them and who does what on which day, beside the orders, contacts and invoices they are about.",
+"Channels for customers and jobs, with their tasks and dates, in the same panel as the orders, contacts and invoices."
+],
+[
+"workspace",
+"E-mail and WhatsApp come in",
+"E-mail and WhatsApp in a channel"
+],
+[
+"workspace",
+"Draw a process as boxes and arrows, publish it and run it. Tasks open one after another, and each run is followed box by box.",
+"Draw a process with boxes and arrows, then publish it. Its tasks open one after another, and you can follow each run box by box."
+],
+[
+"api",
+"Open to the AI you already use",
+"Works with the AI you already use"
+],
+[
+"api",
+"Pinegrap AI or Claude answers from a drawer on every panel screen. Claude, ChatGPT and other AI apps work on the site through its MCP server, with a person's own permissions. Other systems connect with a key that can do exactly what you allow.",
+"Claude, ChatGPT and other AI apps connect through the site's MCP server, with the permissions of the person who connected them. Other systems use an API key that can only do what you allow."
+],
+[
+"languages",
+"One site, every language",
+"Every language from one design"
+],
+[
+"languages",
+"Pages built in the Visual Page Editor are served in other languages from a virtual directory: the same design, translated text, one copy of every file.",
+"Pages built in the Visual Page Editor are served in other languages from their own directory. The design and the files stay the same, only the text changes."
+],
+[
+"languages",
+"Words inside Artifact Canvas pictures are translated with the page, so a banner reads right in every language.",
+"A banner made in the Artifact Canvas follows the language of the page it is on."
+],
+[
+"content",
+"Everything a content team needs every day",
+"Pages, files and campaigns"
+],
+[
+"content",
+"Text is edited where it is read, files are managed like on a desktop, and campaigns, chat and visitor reports run from the same panel.",
+"Edit text on the page itself and manage files the way you do on your desktop. Campaigns, chat and visitor reports are in the same panel."
+],
+[
+"security",
+"Security is not a plugin",
+"Firewall, daily scan and passkeys"
+],
+[
+"security",
+"The firewall, the bot control and the account protection come with the installation and are updated with the software.",
+"All of it comes with the installation and is updated with the software."
+],
+[
+"security",
+"Each finding says what was found, how serious it is and what to do next. The scan only reads: a planted file moves out of reach only when you press Quarantine.",
+"Each finding says what was found, how serious it is and what to do next. The scan only reads your files. A planted file is moved out of reach when you press Quarantine."
+],
+[
+"operations",
+"The software looks after itself",
+"Health checks, updates and backups"
+],
+[
+"operations",
+"When something breaks you hear it before a visitor does, and most findings come with a button that fixes them.",
+"You hear about a problem before your visitors do, and most findings have a button that fixes them."
+],
+[
+null,
+"Install it on ordinary PHP hosting in minutes, or let the team that writes it set it up for you.",
+"You can install it on ordinary PHP hosting in a few minutes, or have Kodpen set it up for you."
+]
+],
+"download": [
+[
+null,
+"Get Pinegrap. It is free, all of it.",
+"Download Pinegrap"
+],
+[
+null,
+"Free and open source under the MIT licence. Upload the files, run the installer, done.",
+"It is free and open source under the MIT licence. Upload the files to your server and run the installer."
+],
+[
+"ways",
+"Four ways in",
+"Installation methods"
+],
+[
+"requirements",
+"No Composer, no build step, no node_modules. From a shared cPanel account to a dedicated IIS server, the installer checks your server before it starts.",
+"A shared cPanel account is enough, and a dedicated IIS server works too. The installer checks the server before it starts. You don't need Composer or a build step."
+],
+[
+"install",
+"From upload to your first day",
+"Installing it, step by step"
+],
+[
+"install",
+"The installer creates the database, writes data/config.php with its encryption key, and sets up a starter site or a design of your choice.",
+"The installer sets up the database tables, writes <code>data/config.php</code> with its encryption key and starts you off with a sample site or a design you pick."
+],
+[
+"updates",
+"Pinegrap updates itself from the control panel. Database changes ship as versioned upgrade steps, so there is no SQL to run by hand. Every release is described in the release notes.",
+"You update Pinegrap from the control panel, and the database is upgraded in the same step. The release notes list what changed in each version."
+],
+[
+"setup-help",
+"Kodpen, the team that develops Pinegrap, takes care of the server, the installation, moving your current site and the updates.",
+"Kodpen develops Pinegrap and can set it up for you. That covers the server, the installation, moving your current site and the updates."
+]
+],
+"changelog": [
+[
+null,
+"What every release brings",
+"What changed in each release"
+],
+[
+null,
+"Pinegrap ships often. Each release is listed here in full — what it adds, what it fixes and when it touches your database. Updates install from the control panel.",
+"Every release is listed here with all its changes, and the ones that touch your database are marked. You install updates from the control panel."
+],
+[
+null,
+"The largest Pinegrap release so far. The Visual Page Editor gains a code editor beside the canvas, revision history, interactions, clickable prototypes and a whole site made from one description, and the Artifact Canvas, Pinegrap's own image editor, translates the words inside pictures with the site. The store sells on Trendyol, eBay and Etsy, prints carrier labels, takes returns, subscriptions and bundles, and the ERP invoices web orders by itself. The Workspace draws processes as flows, keeps workflow tables, reads e-mail and holds voice and video calls. AI apps get ready-made MCP connectors and Write with AI. Passkeys, a daily Security Scan, a backup before every update and PHP 8.6 round it off, and 49 new design templates start sites from a bakery to a city hall.",
+"This is the largest Pinegrap release so far. The main additions are listed first, and every change follows below, grouped by area."
+]
+]
+}
