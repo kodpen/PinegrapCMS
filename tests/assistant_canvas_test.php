@@ -846,3 +846,39 @@ function test_assistant_canvas_outline_read_back_unicode()
 	$big['layers'][0]['name'] = str_repeat('ş', WS_TALK_CANVAS_BYTES);
 	pg_assert_false(ws_talk_canvas_check($big)['ok']);
 }
+
+// The photo's base is fetched again when the version the document is drawn
+// on changes (a version opened or restored), even with the same crop and
+// colour: the picture shows that version's photo, never the one before.
+function test_assistant_canvas_picture_base_version()
+{
+	$got = assistant_canvas_test_part(<<<'JS'
+var fetched = [];
+e.doc = { v: 1, source: 4, geometry: { rot: 0 }, layers: [] };
+e.opts = { fileId: 4 };
+e.versionBase = 0;
+e.fetchBase = function () { fetched.push(e.versionBase); return Promise.resolve('img' + e.versionBase); };
+var got = [];
+e.assistPictureBase().then(function (a) {
+    got.push(a);
+    return e.assistPictureBase();
+}).then(function (b) {
+    got.push(b);
+    e.versionBase = 3;
+    return e.assistPictureBase();
+}).then(function (c) {
+    got.push(c);
+    console.log(JSON.stringify({ fetched: fetched, got: got }));
+});
+JS
+	);
+
+	if ($got === null) {
+		pg_assert_true(true, 'node is not available');
+		return;
+	}
+
+	pg_assert_same(null, $got['error'] ?? null);
+	pg_assert_same(array(0, 3), $got['fetched'], 'kept while nothing changed, fetched again for another version');
+	pg_assert_same(array('img0', 'img0', 'img3'), $got['got']);
+}
