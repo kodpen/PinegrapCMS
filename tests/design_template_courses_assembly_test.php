@@ -44,11 +44,11 @@ function test_courses_template_offered()
 	pg_assert_true(isset($all['pinegrap-courses']), 'the template is offered');
 	pg_assert_true(!isset($all['parts']) && !isset($all['learn']), 'the parts folder is not read as a template');
 	$tpl = _test_courses_tpl();
-	pg_assert_true(version_compare($tpl['version'], '1.3.0', '>='), 'the version moved (1.3.0: home and course pages on the Online Courses blocks)');
+	pg_assert_true(version_compare($tpl['version'], '1.4.0', '>='), 'the version moved (1.4.0: the shop\'s cards, reviews, questions, Favourites, gift cards, the monthly membership)');
 	pg_assert_same('bootstrap5', $tpl['framework']);
 	pg_assert_same('bi-mortarboard', $tpl['icon']);
 	pg_assert_true(!isset($tpl['requires']), 'the template opens without the shop');
-	pg_assert_same(5, count($tpl['highlights']));
+	pg_assert_same(6, count($tpl['highlights']));
 	pg_assert_same(array('forms', 'commerce', 'courses'), $tpl['features'], 'Publish switches on the forms, the shop and Courses');
 	pg_assert_same(array(), pg_design_template_features_unknown($tpl), 'every feature name is known');
 	pg_assert_same(array('root', 'public', 'registration', 'private', 'course_web', 'course_data', 'course_ux', 'members'), array_keys($tpl['folders']));

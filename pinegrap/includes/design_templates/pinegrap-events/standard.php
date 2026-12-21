@@ -89,6 +89,38 @@ $standard_pages[] = array(
     )),
 );
 
+// The palette's "Notify Me" block (newsletter-notify) in the conference's
+// words: programme news as a notification on this device. The section stays
+// hidden until the site's script (pg_site_push.js, added while Site
+// Settings › Features › Visitor notifications is on) finds a browser that
+// can take them; then it shows the part for the visitor's state.
+$notify_me = function () use ($el, $heading, $para, $icon, $attr, $container) {
+    $status = $attr('role', 'status');
+    $button = function ($text, $class, $mark) use ($el, $attr) {
+        return $el('button', $class, $text, array(), array('text' => $text, '_attrs' => array($attr('type', 'button'), $attr($mark, ''))));
+    };
+    return $el('section', 'py-5 bg-body-tertiary', lang('Notify Me'), array(
+        $container(array(
+            $el('div', 'col-lg-7 mx-auto text-center', lang('Notify Me Body'), array(
+                $icon('bi-bell', 'text-primary mb-3 fs-2 d-inline-block'),
+                $heading('h2', lang('Programme news on this device'), 'h3 fw-bold mb-2'),
+                $para(lang('A notification when a speaker is announced, a talk moves or tickets go on sale. No account and no e-mail address; stop whenever you like.'), 'text-body-secondary mb-0'),
+                $el('div', 'mt-4', lang('Before Subscribing'), array(
+                    $button(lang('Notify Me'), 'btn btn-primary px-4', 'data-pg-push-on'),
+                ), array('_attrs' => array($attr('data-pg-push-ask', '')))),
+                $el('div', 'mt-4', lang('Notifications On'), array(
+                    $para(lang('Notifications are on.'), 'fw-semibold mb-2', array('_attrs' => array($status))),
+                    $button(lang('Stop'), 'btn btn-sm px-3 border border-secondary text-body-emphasis', 'data-pg-push-stop'),
+                ), array('_attrs' => array($attr('data-pg-push-done', ''), $attr('hidden', '')))),
+                $para(lang('Notifications are blocked for this site in your browser. Allow them in the settings of the browser, then reload the page.'), 'small text-body-secondary mt-4 mb-0',
+                    array('_attrs' => array($attr('data-pg-push-blocked', ''), $status, $attr('hidden', '')))),
+                $para(lang('Notifications could not be turned on. Please try again.'), 'small text-danger-emphasis mt-3 mb-0',
+                    array('_attrs' => array($attr('data-pg-push-failed', ''), $status, $attr('hidden', '')))),
+            )),
+        )),
+    ), array('id' => 'notify', '_attrs' => array($attr('data-pg-push', ''), $attr('hidden', ''))));
+};
+
 // The newsletter: its page owns the form. What is sent adds the address to
 // the newsletter's contact group, and the subscriber gets the welcome
 // e-mail.
@@ -128,6 +160,7 @@ $standard_pages[] = array(
                 ), '4', '', 'g-lg-5'),
             )),
         )),
+        $notify_me(),
     ), false),
 );
 

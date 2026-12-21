@@ -632,6 +632,8 @@ function test_salon_gift_cards()
 	foreach ($d['shop']['widgets'] as $key => $w) pg_assert_same('ecommerce', $w['requires'], $key . ': needs the shop');
 	pg_assert_same('services', $d['shop']['widgets']['gift_cards']['page'], 'the cards sit on the services page');
 	pg_assert_same('{{product_group:salon_gift_cards}}', $d['shop']['widgets']['gift_cards']['config']['product_group_id']);
+	$cards = json_encode($d['shop']['widgets']['gift_cards']['tree']);
+	foreach (array('__price_formatted', '__reference_label', '__reference_price') as $token) pg_assert_same(1, substr_count($cards, '"' . $token . '"'), "a card reads $token");
 
 	$shop_keys = array();
 	foreach ($d['shop']['pages'] as $p) $shop_keys[] = $p['key'];

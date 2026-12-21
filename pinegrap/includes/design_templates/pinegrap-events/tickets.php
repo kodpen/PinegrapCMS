@@ -77,26 +77,9 @@ $catalog = array(
 
 // ── Pages ───────────────────────────────────────────────────────────────
 
-// A pass as a card: what it includes, the price, and the way to register
-// with it (the pass filled in on the form).
-$pass_cards = array();
-foreach ($passes as $key => $p) {
-    $is_featured = !empty($p['featured']);
-    $pass_cards[] = $col(array(
-        $el('div', 'card h-100 rounded-4 ' . ($is_featured ? 'border-primary border-2 shadow' : 'border-0 shadow-sm'), $p['title'], array_merge(
-            $is_featured ? array($el('div', 'card-header text-bg-primary text-center small fw-semibold border-0', lang('Badge'), array(), array('text' => lang('Most chosen')))) : array(),
-            array($el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array(
-                $heading('h2', $p['title'], 'h5 fw-bold mb-2'),
-                $para($p['text'], 'small text-body-secondary mb-3'),
-                $para($p['price'], 'display-6 fw-bold mb-3'),
-                $check_list($p['items'], 'list-unstyled small mb-4'),
-                $link(lang('Register with this pass'), '{{page:registration}}?pass=' . rawurlencode($p['title']),
-                    'btn ' . ($is_featured ? 'btn-primary' : 'btn-outline-primary') . ' mt-auto'),
-            )))
-        ), $searchable('pass-' . $key, lang('ticket, pass, price'))),
-    ), '', '4');
-}
-
+// The passes themselves are the shop's cards (the ticket_passes widget); a
+// site without the shop keeps the note with the way to register, and the
+// questions.
 $ticket_pages[] = array(
     'key'              => 'tickets',
     'name'             => lang('tickets'),
@@ -105,17 +88,23 @@ $ticket_pages[] = array(
     'meta_description' => lang('The conference passes, what each includes and what it costs; buy online or register and pay by invoice.'),
     'tree'             => $page(array(
         $page_header(lang('Tickets'), lang('Three passes for the conference; most of our other events are free. Buy online, or register and we send your company an invoice.')),
-        $el('section', 'py-5', lang('Passes'), array(
-            $container(array(
-                $row($pass_cards, '4', '', 'align-items-stretch'),
-                $el('div', 'alert alert-light border d-flex gap-2 mt-4 mb-0', lang('Note'), array(
-                    $icon('bi-people', 'mt-1'),
-                    $span(lang('Coming as a team of five or more? Write to us for a group price and one invoice.'), '', lang('Text')),
-                )),
-            )),
-        )),
         // The passes on sale in the shop; left out on a site without it.
         $widget('ticket_passes'),
+        $el('section', 'pb-5', lang('Register'), array(
+            $container(array(
+                $el('div', 'd-flex flex-column flex-md-row align-items-md-center gap-3 p-4 rounded-4 bg-primary-subtle', lang('Note'), array(
+                    $icon('bi-receipt', 'fs-3 text-primary'),
+                    $el('div', 'flex-grow-1', lang('Text'), array(
+                        $heading('h2', lang('Paying by invoice, or coming as a team?'), 'h6 fw-bold mb-1'),
+                        $para(lang('Register and choose your pass; the invoice comes within a working day. For five or more, write to us for a group price and one invoice.'), 'small mb-0'),
+                    )),
+                    $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
+                        $link(lang('Register'), '{{page:registration}}', 'btn btn-primary px-4 text-nowrap'),
+                        $link(lang('Write to us'), '{{page:contact}}', 'btn btn-outline-primary px-4 text-nowrap'),
+                    )),
+                )),
+            )),
+        ), array('id' => 'register-by-invoice')),
         $el('section', 'py-5 bg-body-tertiary', lang('FAQ'), array(
             $container(array(
                 $row(array(
@@ -189,8 +178,10 @@ $total_row = function ($name, $label, $token, $flag = '', $class = '', $style = 
 $ticket_widgets = array(
 
     // The passes on sale: the Tickets group's products, each a card with
-    // its name (the link to its page), its price and Add to cart. The
-    // notice after an add links this shop's cart.
+    // its name (the link to its page), what it includes, its price with the
+    // reference price the shop's rule names, Add to cart, and the way to
+    // register with it (the pass's name in the address chooses it on the
+    // form). The notice after an add links this shop's cart.
     'ticket_passes' => array(
         'page'     => 'tickets',
         'requires' => 'ecommerce',
@@ -208,27 +199,35 @@ $ticket_widgets = array(
             'empty_message'            => lang('No passes on sale right now.'),
         ),
         'tree'     => $widget_root(array(
-            $el('section', 'py-5 border-top', lang('Buy Online'), array(
+            $el('section', 'py-5', lang('Buy Online'), array(
                 $container(array(
                     $section_header(lang('Buy online'), lang('Passes in the shop'), lang('Your cart'), '{{page:cart}}'),
                     $row(array($loop(array($col(array(
-                        $el('div', 'card h-100 border-0 shadow-sm rounded-4', lang('Pass Card'), array(
-                            $el('div', 'card-body d-flex align-items-center gap-3 p-4', lang('Card Body'), array(
-                                $icon_tile('bi-ticket-perforated'),
-                                $el('div', 'flex-grow-1', lang('Words'), array(
-                                    $el('h3', 'h6 fw-bold mb-1 position-static', lang('Product Name'), array(
-                                        $link(lang('Conference Pass'), '#', 'stretched-link link-body-emphasis text-decoration-none', array(),
-                                            array('_bindings' => array('text' => '__short_description', 'href' => '__detail_url'))),
-                                    )),
-                                    $span(lang('$249.00'), 'fw-semibold text-primary', lang('Price'), $bind('__price_formatted')),
+                        $el('article', 'card h-100 border-0 shadow-sm rounded-4 pev-lift', lang('Pass Card'), array(
+                            $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array(
+                                $icon_tile('bi-ticket-perforated', 'mb-3 align-self-start'),
+                                $el('h3', 'h5 fw-bold mb-2 position-static', lang('Product Name'), array(
+                                    $link(lang('Conference Pass'), '#', 'stretched-link link-body-emphasis text-decoration-none', array(),
+                                        array('_bindings' => array('text' => '__short_description', 'href' => '__detail_url'))),
                                 )),
-                                $button(lang('Add to cart'), 'primary', 'position-relative z-2 text-nowrap',
-                                    array('size' => 'sm', '_bindings' => array('action' => 'catalog_add_to_cart'))),
+                                $el('div', 'small text-body-secondary', lang('Description'), array(),
+                                    array('text' => $passes['full']['text'], '_bindings' => array('text' => '__description'))),
+                                $el('div', 'mt-auto pt-2 mb-3', lang('Price'), array(
+                                    $el('span', 'display-6 fw-bold', lang('Price'), array(), array_merge(array('text' => $passes['full']['price']), $bind('__price_formatted'))),
+                                    $el('div', 'pg-hide-if-empty small text-body-secondary', lang('Reference Price'), array(
+                                        $span(lang('Lowest price of the last 30 days'), 'me-1', lang('Label'), $bind('__reference_label')),
+                                        $span($passes['full']['price'], '', lang('Price'), $bind('__reference_price')),
+                                    )),
+                                )),
+                                $el('div', 'd-grid gap-2 position-relative z-2', lang('Buttons'), array(
+                                    $button(lang('Add to cart'), 'primary', '', array('_bindings' => array('action' => 'catalog_add_to_cart'))),
+                                    $link(lang('Register with this pass'), '{{page:registration}}?pass=^^__short_description^^%%url%%', 'btn btn-outline-primary'),
+                                )),
                             )),
                         )),
                     ), '6', '4')))), '4'),
                 )),
-            ), array('id' => 'buy-online')),
+            ), $searchable('buy-online', lang('ticket, pass, price, buy'))),
         )),
     ),
 

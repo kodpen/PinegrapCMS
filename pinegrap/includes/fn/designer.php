@@ -10884,9 +10884,10 @@ function _pg_tpl_preview_flag_on($flag)
 // A template tree made drawable without a site: every shared component the
 // tree names is put in its place, every widget is drawn from its own layout
 // with the words and pictures the canvas shows (its data bindings dropped),
-// a listing repeats its card three times, and a widget whose layout the
-// editor builds ('starter') is left out.
-function _pg_tpl_preview_tree($node, $tpl, $depth = 0)
+// a listing repeats its card three times (fewer when its own limit is
+// lower: a buy box lists one product), and a widget whose layout the editor
+// builds ('starter') is left out.
+function _pg_tpl_preview_tree($node, $tpl, $depth = 0, $rows = 3)
 {
     if (!is_array($node) || $depth > 60) return null;
     if (isset($node['type']) && $node['type'] === 'shared_ref') {
@@ -10902,7 +10903,8 @@ function _pg_tpl_preview_tree($node, $tpl, $depth = 0)
             if (!_pg_tpl_requirement_met(isset($w['requires']) ? $w['requires'] : '')) return null;
             $wrap = array('type' => 'semantic', 'props' => array('tag' => 'div', 'cssClass' => ''),
                           'children' => isset($w['tree']['children']) ? $w['tree']['children'] : array());
-            return _pg_tpl_preview_tree($wrap, $tpl, $depth + 1);
+            $most = isset($w['config']['max_results']) ? (int)$w['config']['max_results'] : 0;
+            return _pg_tpl_preview_tree($wrap, $tpl, $depth + 1, ($most > 0) ? min(3, $most) : 3);
         }
         return null;
     }
@@ -10914,18 +10916,18 @@ function _pg_tpl_preview_tree($node, $tpl, $depth = 0)
     $children = array();
     foreach ((isset($node['children']) && is_array($node['children'])) ? $node['children'] : array() as $child) {
         if (is_array($child) && isset($child['type']) && $child['type'] === 'loop_area') {
-            // The repeated part: three sample records.
+            // The repeated part: the sample records.
             $inner = array();
             foreach ((isset($child['children']) && is_array($child['children'])) ? $child['children'] : array() as $c) {
-                $r = _pg_tpl_preview_tree($c, $tpl, $depth + 1);
+                $r = _pg_tpl_preview_tree($c, $tpl, $depth + 1, $rows);
                 if ($r !== null) $inner[] = $r;
             }
-            for ($i = 0; $i < 3; $i++) {
+            for ($i = 0; $i < $rows; $i++) {
                 foreach ($inner as $r) $children[] = $r;
             }
             continue;
         }
-        $r = _pg_tpl_preview_tree($child, $tpl, $depth + 1);
+        $r = _pg_tpl_preview_tree($child, $tpl, $depth + 1, $rows);
         if ($r !== null) $children[] = $r;
     }
     $node['children'] = $children;
