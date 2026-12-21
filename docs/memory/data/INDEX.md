@@ -14,6 +14,7 @@
 - content-tables.md: Columns, joins and edit-screen URLs for page, pregion, cregion, dregion, forms/form_data, style, ads and comments; the form_data.id vs forms.id trap.
 - crashed-myisam-table-repair.md: A crashed MyISAM/Aria table reads as ENGINE NULL on MySQL 5.7 and MariaDB; how the Database Engine screen tells it apart (TABLE_COMMENT) and offers Check and Repair
 - database-answer-time-measure.md: How the Database Engine screen measures the database server's answer time (twenty reads by key, median and slowest), its "Query answer time" row, and the two findings slow server and small buffer pool
+- database-answer-time-record.md: The hourly answer-time record (last 48 medians in a cache file), the System Status row while the six-hour median is slow, and the day's range on Database Engine
 - database-engine-hunt.md: The bug hunt of the Database Engine screen's helpers (table catalog, server facts, OPTIMIZE / CHECK / REPAIR TABLE, findings, InnoDB conversion and marker): what it fixed, opened and read clean
 - date-column-empty-comparison.md: Why DATE columns (ship_date, expiration_date, arrival_date) must be compared to '0000-00-00' and never to '', and what happens under strict mode and PHP 8.1.
 - db-helpers-and-error-contract.md: The db helpers (db, db_value, db_values, db_item, db_items, e, escape_like) and what a failed query does: helpers end the request, raw mysqli_query() and db_q() return false. [decision: decisions-made-product-39.md]
