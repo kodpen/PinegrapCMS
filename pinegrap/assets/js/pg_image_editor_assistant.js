@@ -141,19 +141,30 @@
     Editor.prototype.assistPictureSoon = function () {
         var self = this;
 
-        if (!this.assistOffered() || (this.assistTab !== 'assistant') || settings().off) {
+        if (!this.assistOffered() || settings().off) {
             return;
         }
 
         clearTimeout(this.assistPicTimer);
+
+        // The stage changed behind the Layers tab: the picture drawn before
+        // is no longer this canvas. It is dropped, a drawing under way
+        // stops, and renderPanel() draws a new one when the tab shows.
+        if (this.assistTab !== 'assistant') {
+            this.assistPic = null;
+            this.assistPicTurn = (this.assistPicTurn || 0) + 1;
+
+            return;
+        }
+
         this.assistPicTimer = setTimeout(function () {
             self.assistPictureDraw();
         }, PICTURE_WAIT);
     };
 
     // A photo's base as the server draws it (fetchBase(): crop, turns,
-    // colour, redaction), fetched again only when what it is drawn from
-    // changed; an artboard has none.
+    // colour, redaction, on the version the document is drawn on), fetched
+    // again only when what it is drawn from changed; an artboard has none.
     Editor.prototype.assistPictureBase = function () {
         var self = this, key;
 
@@ -165,7 +176,7 @@
             return Promise.reject(new Error('base'));
         }
 
-        key = JSON.stringify([Object.assign({}, this.doc, { layers: [], scenes: [] }), this.redactMasks ? this.redactMasks() : null, this.areaMasks ? this.areaMasks() : null]);
+        key = JSON.stringify([this.opts.fileId, this.versionBase || 0, Object.assign({}, this.doc, { layers: [], scenes: [] }), this.redactMasks ? this.redactMasks() : null, this.areaMasks ? this.areaMasks() : null]);
 
         if (this.assistBase && (this.assistBase.key === key)) {
             return Promise.resolve(this.assistBase.img);
@@ -202,15 +213,23 @@
                 return null;
             }
 
-            // renderFrame() paints a photo's base from animBase.
+            // renderFrame() paints a photo's base from animBase. Given back
+            // only while it is still the one lent: the export dialog,
+            // opened meanwhile, sets its own.
             self.animBase = base;
 
+            var giveBack = function () {
+                if (!self.animBox && (self.animBase === base)) {
+                    self.animBase = lent;
+                }
+            };
+
             return self.renderFrame(null, size.w, size.h, null, view).then(function (canvas) {
-                self.animBase = lent;
+                giveBack();
 
                 return canvas;
             }, function (error) {
-                self.animBase = lent;
+                giveBack();
 
                 throw error;
             });
