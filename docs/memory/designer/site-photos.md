@@ -29,9 +29,8 @@ module: site_photos
 - The action `designer/site_photos` (`includes/panel/designer.php`, `pg_site_photos_request()`, in the page cache's clean list) and the run host's `photos` (`_pgApiPost('site_photos', ask)` in `_sdSiteRunHost()`), since #17347 (#17329 left them while the files were held).
 - Each photo comes with its kept file's `width` and `height`; `photoFill()` writes them on an image that has no size of its own, so the page does not jump while it loads (the Publish check's `img_no_size`).
 
-## What is left of SC6?
-- SC6b: a banner drawn on the Artifact Canvas (`draw_canvas`) when Pinegrap AI may draw. Not built.
-- The rest of SC6 landed before: #17153, #17165, #17168.
+## What about the home page's banner?
+- Drawn on the Artifact Canvas when Pinegrap AI may draw: `designer/site-banner.md`.
 
 ## Tests?
 - `sketch_ai_test.php`, `sketch_builder_test.php`, `site_run_test.php`, `site_photos_test.php`; Openverse is not asked.

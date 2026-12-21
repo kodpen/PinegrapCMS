@@ -115,7 +115,7 @@ StyleDesigner.definePart('siterun', function (K) {
     // How far the run is, 0 to 100: done pages, then the page's step.
     function percent(index, total, step) {
         if (!total) return 0;
-        var at = Math.max(0, STEPS.indexOf(step));
+        var at = Math.max(0, STEPS.indexOf(step === 'banner' ? 'photos' : step));
         return Math.max(0, Math.min(100, Math.round((index + at / STEPS.length) * 100 / total)));
     }
 
@@ -205,7 +205,7 @@ StyleDesigner.definePart('siterun', function (K) {
             if (!list.length) { if (s.slots.length) missed++; return; }
             s.slots.forEach(function (slot, j) {
                 var ph = list[j % list.length];
-                if (used.indexOf(String(ph.id)) === -1) used.push(String(ph.id));
+                if (ph.id && used.indexOf(String(ph.id)) === -1) used.push(String(ph.id));
                 if (slot.bg) {
                     var st = styleOf(slot.node);
                     var safe = ph.url.replace(/[()'"\s]/g, function (ch) { return '%' + ('0' + ch.charCodeAt(0).toString(16).toUpperCase()).slice(-2); });
@@ -238,6 +238,35 @@ StyleDesigner.definePart('siterun', function (K) {
             var id = s.root.props._sketchId;
             if (id !== undefined && id !== null && secs[id]) secs[id].fp = fp(s.root);
         });
+    }
+
+    // The home page's banner: the request for its drawing on the Artifact
+    // Canvas (designer/site_banner), from the intro band's photo words and
+    // the brief.
+    function bannerAsk(spot, brief) {
+        var b = brief || {};
+        return { q: String((spot && spot.q) || ''), name: String(b.name || ''), about: String(b.what || '') };
+    }
+
+    // The banner drawn ({url, alt, width, height}) or null, from the answer.
+    function bannerOf(res) {
+        var b = res && res.status === 'success' ? res.banner : null;
+        return b && typeof b.url === 'string' && b.url ? b : null;
+    }
+
+    // The photo request with the intro band (the first spot) asking one
+    // photo less: its first picture is the banner.
+    function bannerTrim(ask) {
+        if (ask && ask.asks && ask.asks.length) ask.asks[0].n = Math.max(0, ask.asks[0].n - 1);
+        return ask;
+    }
+
+    // The photos found with the banner first in the intro band's list.
+    function bannerMerge(photos, banner, count) {
+        var out = [];
+        for (var i = 0; i < count; i++) out.push(Array.isArray(photos) && Array.isArray(photos[i]) ? photos[i].slice() : []);
+        if (banner && count) out[0].unshift(banner);
+        return out;
     }
 
     // ── The check before "Site is ready" ──
@@ -377,7 +406,7 @@ StyleDesigner.definePart('siterun', function (K) {
         var list = pair(plan.pages, host.pages());
         if (!list.length) return false;
         var m = menus(plan.pages);
-        run = { plan: plan, list: list, i: 0, made: 0, loose: [], samples: [], photoIds: [], step: '', tok: 0, end: null, building: null, shared: {}, kit: kitDue(plan) ? -1 : 0, kitKeys: [], later: [], left: null, site: { name: String((plan.brief && plan.brief.name) || ''), header: m.header, footer: m.footer } };
+        run = { plan: plan, list: list, i: 0, made: 0, loose: [], samples: [], photoIds: [], banner: null, step: '', tok: 0, end: null, building: null, shared: {}, kit: kitDue(plan) ? -1 : 0, kitKeys: [], later: [], left: null, site: { name: String((plan.brief && plan.brief.name) || ''), header: m.header, footer: m.footer } };
         if (!host.aiOn()) { finish('rose', _sdT('Pinegrap AI is off.'), false); return true; }
         next();
         return true;
@@ -457,18 +486,42 @@ StyleDesigner.definePart('siterun', function (K) {
             var tree = (p && ai.treeOf) ? ai.treeOf(p) : null;
             var spots = (tree && typeof host.photos === 'function') ? photoSpots(tree) : [];
             if (!spots.length) { write(); return; }
-            run.step = 'photos';
-            draw();
+            var drawn = null;
             var done = function (res) {
                 if (!mine()) return;
-                var got = photoFill(spots, res && res.status === 'success' ? res.photos : null);
+                var found = res && res.status === 'success' ? res.photos : null;
+                var got = photoFill(spots, drawn ? bannerMerge(found, drawn, spots.length) : found);
                 photoFp(tree, spots, ai.fp);
                 run.photoIds = run.photoIds.concat(got.used);
                 if (got.missed) run.samples.push(host.name(c.page));
                 if (ai.drawPage) ai.drawPage(p);
                 write();
             };
-            host.photos(photoAsk(spots, run.photoIds)).then(done, function () { done(null); });
+            var find = function () {
+                if (!mine()) return;
+                run.step = 'photos';
+                draw();
+                var ask = photoAsk(spots, run.photoIds);
+                if (drawn) bannerTrim(ask);
+                var any = ask.asks.some(function (a) { return a.n > 0; });
+                if (!any) { done({ status: 'success', photos: [] }); return; }
+                host.photos(ask).then(done, function () { done(null); });
+            };
+            // The home page's intro band (the run's first page, its first
+            // marked band) has a banner drawn on the Artifact Canvas when
+            // Pinegrap AI may draw; without that right, or on any failure,
+            // it takes a free photo as the other bands do.
+            var intro = (run.banner === null && c.it === run.list[0] && spots[0].slots.length && typeof host.banner === 'function') ? spots[0] : null;
+            if (!intro) { find(); return; }
+            run.step = 'banner';
+            draw();
+            var landed = function (res) {
+                if (!mine()) return;
+                drawn = bannerOf(res);
+                run.banner = drawn ? { drawn: true, why: '' } : { drawn: false, why: String((res && res.message) || '') };
+                find();
+            };
+            host.banner(bannerAsk(intro, run.plan.brief)).then(landed, function () { landed(null); });
         };
         var build = function () {
             run.step = 'build';
@@ -638,7 +691,7 @@ StyleDesigner.definePart('siterun', function (K) {
     // made stay.
     function stop() {
         if (!run || run.end) return;
-        if (run.step === 'build' || run.step === 'photos' || run.step === 'kit') { run.tok++; finish('blue', '', true); return; }
+        if (run.step === 'build' || run.step === 'banner' || run.step === 'photos' || run.step === 'kit') { run.tok++; finish('blue', '', true); return; }
         // Stop during the check: the site is ready, unchecked.
         if (run.step === 'check') { run.tok++; run.left = []; finish('teal', '', false); return; }
         host.part('sketchai').then(function (api) { api.stop(); });
@@ -681,7 +734,7 @@ StyleDesigner.definePart('siterun', function (K) {
             var name = c ? host.name(c.page) : '';
             if (run.step === 'kit') return { title: _sdT('Adding the pages the site needs to work'), line: _sdT('Sign-in, account, search and the like.') };
             if (run.step === 'check') return { title: _sdT('Checking the pages before they are ready'), line: _sdT('Links, forms and headings, as Publish checks them.') };
-            var doing = { draw: _sdT('Drawing the sketch of {var:1}', name), build: _sdT('Building {var:1} as a draft', name), photos: _sdT('Finding free photos for {var:1}', name), write: _sdT('Writing the texts of {var:1}', name) }[run.step] || '';
+            var doing = { draw: _sdT('Drawing the sketch of {var:1}', name), build: _sdT('Building {var:1} as a draft', name), banner: _sdT('Drawing a banner for {var:1} on the Artifact Canvas', name), photos: _sdT('Finding free photos for {var:1}', name), write: _sdT('Writing the texts of {var:1}', name) }[run.step] || '';
             return { title: _sdT('Making your site: page {var:1} of {var:2}', [Math.min(run.i + 1, total), total]), line: doing };
         }
         // A page whose form could not be made a Custom Form is named: its
@@ -691,6 +744,8 @@ StyleDesigner.definePart('siterun', function (K) {
         // A page whose picture bands found no free photo keeps the samples.
         var samples = loose(run.samples);
         if (samples) forms += ' ' + _sdT('{var:1} keeps sample pictures: no free photo was found for them.', samples);
+        // What became of the home page's banner, once it was asked for.
+        if (run.banner) forms += ' ' + bannerLine(run.banner);
         if (run.end.tone === 'teal') {
             var also = counted(run.kit);
             var checked = reviewLine(run.left, run.loose);
@@ -701,6 +756,12 @@ StyleDesigner.definePart('siterun', function (K) {
         var kept = (made === 1 ? _sdT('1 page is made; the others wait as sketches.') : _sdT('{var:1} pages are made; the others wait as sketches.', made)) + forms;
         if (run.end.tone === 'blue') return { title: _sdT('Stopped.'), line: kept };
         return { title: run.end.why, line: kept };
+    }
+
+    // The last line's words on the home page's banner.
+    function bannerLine(banner) {
+        if (banner.drawn) return _sdT('Pinegrap AI drew the banner of the home page on the Artifact Canvas; it is in the Photos folder.');
+        return banner.why ? _sdT('The banner of the home page was not drawn on the Artifact Canvas: {var:1}', banner.why) : _sdT('The banner of the home page was not drawn on the Artifact Canvas.');
     }
 
     function button(cls, label, act) {
@@ -753,6 +814,6 @@ StyleDesigner.definePart('siterun', function (K) {
         stop: stop,
         place: place,
         running: function () { return !!(run && !run.end); },
-        pure: { words: words, texts: texts, menus: menus, pair: pair, stepOf: stepOf, percent: percent, owners: owners, keepWidgets: keepWidgets, kitDue: kitDue, counted: counted, headerPlace: headerPlace, formPlace: formPlace, photoSpots: photoSpots, photoAsk: photoAsk, photoFill: photoFill, photoFp: photoFp, renames: renames, relink: relink, buttonTarget: buttonTarget, buttonLinks: buttonLinks, left: left, reviewLine: reviewLine }
+        pure: { words: words, texts: texts, menus: menus, pair: pair, stepOf: stepOf, percent: percent, owners: owners, keepWidgets: keepWidgets, kitDue: kitDue, counted: counted, headerPlace: headerPlace, formPlace: formPlace, photoSpots: photoSpots, photoAsk: photoAsk, photoFill: photoFill, photoFp: photoFp, bannerAsk: bannerAsk, bannerOf: bannerOf, bannerTrim: bannerTrim, bannerMerge: bannerMerge, bannerLine: bannerLine, renames: renames, relink: relink, buttonTarget: buttonTarget, buttonLinks: buttonLinks, left: left, reviewLine: reviewLine }
     };
 });
