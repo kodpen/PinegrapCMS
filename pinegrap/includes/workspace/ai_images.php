@@ -316,12 +316,12 @@ function ws_ai_image_data_url($path)
     }
 
     imagecopyresampled($canvas, $source, 0, 0, 0, 0, $width, $height, imagesx($source), imagesy($source));
-    imagedestroy($source);
+    unset($source);
 
     ob_start();
     $done = $alpha ? imagepng($canvas, null, 6) : imagejpeg($canvas, null, 85);
     $out = (string) ob_get_clean();
-    imagedestroy($canvas);
+    unset($canvas);
 
     if (!$done || ($out === '')) {
         return '';

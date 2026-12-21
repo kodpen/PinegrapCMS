@@ -166,7 +166,8 @@ function test_ws_file_group_hold_in_the_panel_and_briefs()
 	pg_assert_true(strpos($queue, 'ws_file_group_sending()') !== false, 'the push door waits');
 	pg_assert_true(strpos($queue, 'ws_file_group_brief_lines(') !== false, "an app agent's brief");
 	pg_assert_true(strpos($ai, 'ws_file_group_brief_lines(') !== false, "Pinegrap AI's and Claude's brief");
-	pg_assert_contains('ws_file_group_rows($message)), $claude)', $ai, 'routes for Claude alone');
+	pg_assert_contains('$files = ws_file_group_files($message, ws_file_group_rows($message));', $ai, 'every file sent with it');
+	pg_assert_contains('ws_file_group_brief_lines($files, $claude)', $ai, 'routes for Claude alone');
 	pg_assert_true(strpos($js, "follow: follow") !== false, 'the screen sends follow');
 	pg_assert_true(strpos($js, "api('ws_file_group_done'") !== false, 'the screen ends a send cut short');
 }

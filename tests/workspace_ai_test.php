@@ -55,7 +55,7 @@ function workspace_ai_test_png($width, $height, $alpha = false)
 
 	$path = tempnam(sys_get_temp_dir(), 'pgimg');
 	imagepng($image, $path);
-	imagedestroy($image);
+	unset($image);
 
 	return $path;
 }
