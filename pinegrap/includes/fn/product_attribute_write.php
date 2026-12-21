@@ -1,0 +1,430 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Product attributes made, changed and deleted: the checks and writes the
+ * Site API's routes (includes/api/resources/product_attributes.php) and the
+ * Workspace's change kind product_attribute (ai_store_kinds.php) share. The
+ * name is the attribute's code and unique; the label is what the shop shows.
+ * An option goes only when it is named for removal, and with it every
+ * product's link to it, as the attribute screen removes it.
+ *
+ * Loaded where it is needed (require_once), not by functions.php.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/forms/product_attribute_form.php');
+
+/**
+ * Whether a label reads as one already in $seen (keys of earlier labels),
+ * the way the attribute screen folds case: English and Turkish capital I
+ * both (pg_product_attribute_form_label_keys()). Adds the label's keys to
+ * $seen. Pure.
+ *
+ * @param string $label
+ * @param array  $seen  by reference
+ * @return bool
+ */
+function pg_product_attribute_label_seen($label, &$seen)
+{
+    $keys = pg_product_attribute_form_label_keys($label);
+
+    foreach ($keys as $key) {
+        if (isset($seen[$key])) {
+            return true;
+        }
+    }
+
+    foreach ($keys as $key) {
+        $seen[$key] = true;
+    }
+
+    return false;
+}
+
+/**
+ * The options a request sent, checked and tidied. Each is {label, no_value}
+ * and, when $with_ids, may carry the id of an option it changes. Pure.
+ *
+ * @param mixed $raw
+ * @param bool  $with_ids
+ * @return array options => list, problem => null, or the first problem:
+ *               kind (shape, label, long, twice), index, label
+ */
+function pg_product_attribute_options_from($raw, $with_ids)
+{
+    $options = array();
+    $seen = array();
+
+    foreach (array_values(is_array($raw) ? $raw : array()) as $index => $entry) {
+        if (!is_array($entry) || (!$with_ids && array_key_exists('id', $entry))
+            || array_diff(array_keys($entry), array('id', 'label', 'no_value'))) {
+            return array('options' => array(), 'problem' => array('kind' => 'shape', 'index' => $index, 'label' => ''));
+        }
+
+        $id = 0;
+
+        if (array_key_exists('id', $entry) && ($entry['id'] !== null)) {
+            if (!is_numeric($entry['id']) || ((int) $entry['id'] <= 0) || ((string) (int) $entry['id'] !== trim((string) $entry['id']))) {
+                return array('options' => array(), 'problem' => array('kind' => 'shape', 'index' => $index, 'label' => ''));
+            }
+
+            $id = (int) $entry['id'];
+        }
+
+        $label = isset($entry['label']) && is_scalar($entry['label']) ? trim((string) $entry['label']) : '';
+
+        if ($label === '') {
+            return array('options' => array(), 'problem' => array('kind' => 'label', 'index' => $index, 'label' => ''));
+        }
+
+        if (mb_strlen($label) > 255) {
+            return array('options' => array(), 'problem' => array('kind' => 'long', 'index' => $index, 'label' => mb_substr($label, 0, 60)));
+        }
+
+        if (pg_product_attribute_label_seen($label, $seen)) {
+            return array('options' => array(), 'problem' => array('kind' => 'twice', 'index' => $index, 'label' => $label));
+        }
+
+        $option = array('id' => $id, 'label' => $label);
+
+        // Left out on an option that already exists, its "no thanks" flag
+        // stays as it is.
+        if (array_key_exists('no_value', $entry)) {
+            $option['no_value'] = ($entry['no_value'] === true) || in_array(strtolower(trim((string) $entry['no_value'])), array('1', 'true', 'yes', 'on'), true);
+        }
+
+        $options[] = $option;
+    }
+
+    return array('options' => $options, 'problem' => null);
+}
+
+/**
+ * The words for a problem pg_product_attribute_options_from() found.
+ *
+ * @param array $problem
+ * @param bool  $with_ids
+ * @return string
+ */
+function pg_product_attribute_options_problem_text($problem, $with_ids)
+{
+    $position = (int) $problem['index'] + 1;
+
+    switch ($problem['kind']) {
+        case 'label':
+            return lang(array('string' => 'Option {var:1} has no label.', 'vars' => array($position)));
+
+        case 'long':
+            return lang(array('string' => 'The label of option {var:1} is longer than the {var:2} characters accepted.', 'vars' => array($position, 255)));
+
+        case 'twice':
+            return lang(array('string' => 'The option {var:1} is given more than once.', 'vars' => array($problem['label'])));
+    }
+
+    return $with_ids
+        ? lang('Each option must be an object of {id, label, no_value}; id only for an option the attribute already has.')
+        : lang('Each option must be an object of {label, no_value}.');
+}
+
+/**
+ * What a change to an attribute's options comes to, worked out against the
+ * options it has. Pure.
+ *
+ * @param array $current the attribute's options in order (id, label, no_value)
+ * @param array $sent    the checked options of the request
+ * @param array $remove  the option ids to take away
+ * @return array update (rows to rewrite), insert (rows to add at the end),
+ *               remove (ids), problem: null or kind (foreign, removed, twice,
+ *               taken, empty), id (for taken, the option the label meets), label
+ */
+function pg_product_attribute_option_plan($current, $sent, $remove)
+{
+    $plan = array('update' => array(), 'insert' => array(), 'remove' => array(), 'problem' => null);
+    $by_id = array();
+
+    foreach ($current as $option) {
+        $by_id[(int) $option['id']] = $option;
+    }
+
+    foreach ($remove as $id) {
+        $id = (int) $id;
+
+        if (!isset($by_id[$id])) {
+            $plan['problem'] = array('kind' => 'foreign', 'id' => $id, 'label' => '');
+
+            return $plan;
+        }
+
+        if (!in_array($id, $plan['remove'], true)) {
+            $plan['remove'][] = $id;
+        }
+    }
+
+    // The labels the attribute ends up with, to keep two options from
+    // reading the same in the variant picker. Only a label the call adds or
+    // changes is held against the others: two options stored before the
+    // Turkish fold (both read the same now) stand until one is renamed or
+    // removed, and do not block a call that leaves them alone.
+    $labels = array();
+
+    foreach ($by_id as $id => $option) {
+        if (!in_array($id, $plan['remove'], true)) {
+            $labels['o' . $id] = array('id' => $id, 'label' => trim((string) $option['label']), 'touched' => false);
+        }
+    }
+
+    foreach ($sent as $option) {
+        $id = (int) $option['id'];
+
+        if ($id > 0) {
+            if (!isset($by_id[$id])) {
+                $plan['problem'] = array('kind' => 'foreign', 'id' => $id, 'label' => $option['label']);
+
+                return $plan;
+            }
+
+            if (in_array($id, $plan['remove'], true)) {
+                $plan['problem'] = array('kind' => 'removed', 'id' => $id, 'label' => $option['label']);
+
+                return $plan;
+            }
+
+            $labels['o' . $id] = array(
+                'id'      => $id,
+                'label'   => $option['label'],
+                'touched' => ($option['label'] !== trim((string) $by_id[$id]['label'])),
+            );
+
+            $plan['update'][] = array(
+                'id'       => $id,
+                'label'    => $option['label'],
+                'no_value' => array_key_exists('no_value', $option) ? (bool) $option['no_value'] : ((int) $by_id[$id]['no_value'] === 1),
+            );
+        } else {
+            $labels['n' . count($plan['insert'])] = array('id' => 0, 'label' => $option['label'], 'touched' => true);
+
+            $plan['insert'][] = array(
+                'label'    => $option['label'],
+                'no_value' => !empty($option['no_value']),
+            );
+        }
+    }
+
+    if (empty($labels)) {
+        $plan['problem'] = array('kind' => 'empty', 'id' => 0, 'label' => '');
+
+        return $plan;
+    }
+
+    foreach ($labels as $key => $entry) {
+        if (!$entry['touched']) {
+            continue;
+        }
+
+        foreach ($labels as $other_key => $other) {
+            if (($other_key === $key) || !pg_product_attribute_form_label_taken($entry['label'], array($other['label']))) {
+                continue;
+            }
+
+            // Two labels of the call meeting each other were sent twice;
+            // one meeting an option the call leaves alone is taken by it.
+            $plan['problem'] = $other['touched']
+                ? array('kind' => 'twice', 'id' => 0, 'label' => $entry['label'])
+                : array('kind' => 'taken', 'id' => $other['id'], 'label' => $entry['label']);
+
+            return $plan;
+        }
+    }
+
+    return $plan;
+}
+
+/**
+ * The words for a problem pg_product_attribute_option_plan() found. Pure.
+ *
+ * @param array $problem
+ * @param int   $attribute_id
+ * @param array $current the attribute's options (id, label)
+ * @return string
+ */
+function pg_product_attribute_plan_problem_text($problem, $attribute_id, $current)
+{
+    switch ($problem['kind']) {
+        case 'foreign':
+            return lang(array('string' => 'Option {var:1} does not belong to attribute {var:2}.', 'vars' => array($problem['id'], (int) $attribute_id)));
+
+        case 'removed':
+            return lang(array('string' => 'Option {var:1} is both changed and removed.', 'vars' => array($problem['id'])));
+
+        case 'empty':
+            return lang('Please add an option.');
+
+        case 'taken':
+            $taken_label = '';
+
+            foreach ($current as $option) {
+                if ((int) $option['id'] === (int) $problem['id']) {
+                    $taken_label = $option['label'];
+                }
+            }
+
+            return lang(array(
+                'string' => 'The option {var:1} reads the same as option {var:2} ({var:3}) that the attribute already has.',
+                'vars'   => array($problem['label'], $problem['id'], $taken_label),
+            ));
+    }
+
+    return lang(array('string' => 'The option {var:1} is given more than once.', 'vars' => array($problem['label'])));
+}
+
+/**
+ * The attribute another one of this name is, 0 for none: the shop, the
+ * importers and product groups refer to an attribute by name.
+ *
+ * @param string $name
+ * @param int    $except_id the attribute being renamed
+ * @return int
+ */
+function pg_product_attribute_name_taken($name, $except_id = 0)
+{
+    return (int) db_value("SELECT id FROM product_attributes WHERE name = '" . e(trim((string) $name)) . "' AND id <> '" . (int) $except_id . "' LIMIT 1");
+}
+
+/**
+ * The words for a name taken by attribute $taken_id.
+ *
+ * @param string $name
+ * @param int    $taken_id
+ * @return string
+ */
+function pg_product_attribute_name_taken_text($name, $taken_id)
+{
+    return lang(array('string' => 'A product attribute with the name {var:1} already exists (id {var:2}).', 'vars' => array(trim((string) $name), (int) $taken_id)));
+}
+
+/**
+ * An attribute's options in their order.
+ *
+ * @param int $id
+ * @return array list of id, label, no_value
+ */
+function pg_product_attribute_options_of($id)
+{
+    return (array) db_items("SELECT id, label, no_value FROM product_attribute_options
+        WHERE product_attribute_id = '" . (int) $id . "' ORDER BY sort_order ASC, id ASC");
+}
+
+/**
+ * A new attribute with its options, numbered in the order given.
+ *
+ * @param string $name    checked: not empty, not taken
+ * @param string $label
+ * @param array  $options checked options (label, no_value)
+ * @param int    $user_id who made it
+ * @return int its id, 0 when it was not written
+ */
+function pg_product_attribute_create($name, $label, $options, $user_id)
+{
+    db("INSERT INTO product_attributes (name, label, created_user_id, created_timestamp, last_modified_user_id, last_modified_timestamp)
+        VALUES ('" . e(trim((string) $name)) . "', '" . e((string) $label) . "', '" . (int) $user_id . "', UNIX_TIMESTAMP(), '" . (int) $user_id . "', UNIX_TIMESTAMP())");
+    $id = (int) mysqli_insert_id(db::$con);
+
+    if ($id <= 0) {
+        return 0;
+    }
+
+    $sort_order = 0;
+
+    foreach ($options as $option) {
+        pg_product_attribute_insert_option($id, $option, ++$sort_order);
+    }
+
+    return $id;
+}
+
+/**
+ * One option added to an attribute.
+ *
+ * @param int   $attribute_id
+ * @param array $option label, no_value
+ * @param int   $sort_order
+ */
+function pg_product_attribute_insert_option($attribute_id, $option, $sort_order)
+{
+    db("INSERT INTO product_attribute_options (product_attribute_id, label, no_value, sort_order)
+        VALUES ('" . (int) $attribute_id . "', '" . e((string) $option['label']) . "', '" . (!empty($option['no_value']) ? '1' : '0') . "', '" . (int) $sort_order . "')");
+}
+
+/**
+ * An attribute's name and label set and its options changed as the plan of
+ * pg_product_attribute_option_plan() says. The products that came in a
+ * removed option lose that link, as on the attribute screen, and a product
+ * group whose preselected option it was preselects none.
+ *
+ * @param int   $id
+ * @param array $set     column (name, label) => value, checked
+ * @param array $plan    without a problem
+ * @param int   $user_id who changed it
+ */
+function pg_product_attribute_update($id, $set, $plan, $user_id)
+{
+    $id = (int) $id;
+    $columns = array();
+
+    foreach (array_intersect_key((array) $set, array('name' => true, 'label' => true)) as $column => $value) {
+        $columns[] = $column . " = '" . e((string) $value) . "'";
+    }
+
+    $columns[] = "last_modified_user_id = '" . (int) $user_id . "'";
+    $columns[] = "last_modified_timestamp = UNIX_TIMESTAMP()";
+
+    db("UPDATE product_attributes SET " . implode(', ', $columns) . " WHERE id = '" . $id . "'");
+
+    foreach ($plan['update'] as $option) {
+        db("UPDATE product_attribute_options
+            SET label = '" . e((string) $option['label']) . "', no_value = '" . ($option['no_value'] ? '1' : '0') . "'
+            WHERE id = '" . (int) $option['id'] . "' AND product_attribute_id = '" . $id . "'");
+    }
+
+    if (!empty($plan['insert'])) {
+        $sort_order = (int) db_value("SELECT MAX(sort_order) FROM product_attribute_options WHERE product_attribute_id = '" . $id . "'");
+
+        foreach ($plan['insert'] as $option) {
+            pg_product_attribute_insert_option($id, $option, ++$sort_order);
+        }
+    }
+
+    if (!empty($plan['remove'])) {
+        $in = implode(',', array_map('intval', $plan['remove']));
+
+        db("DELETE FROM product_attribute_options WHERE id IN (" . $in . ") AND product_attribute_id = '" . $id . "'");
+        db("DELETE FROM products_attributes_xref WHERE option_id IN (" . $in . ")");
+        db("UPDATE product_groups_attributes_xref SET default_option_id = '0'
+            WHERE attribute_id = '" . $id . "' AND default_option_id IN (" . $in . ")");
+    }
+}
+
+/**
+ * An attribute deleted as on the attribute screen: its options and every
+ * product's and product group's link to it.
+ *
+ * @param int $id
+ */
+function pg_product_attribute_delete($id)
+{
+    $id = (int) $id;
+
+    db("DELETE FROM product_attributes WHERE id = '" . $id . "'");
+    db("DELETE FROM product_attribute_options WHERE product_attribute_id = '" . $id . "'");
+    db("DELETE FROM products_attributes_xref WHERE attribute_id = '" . $id . "'");
+    db("DELETE FROM product_groups_attributes_xref WHERE attribute_id = '" . $id . "'");
+}
