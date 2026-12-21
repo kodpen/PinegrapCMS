@@ -1,6 +1,6 @@
 ---
 name: image-editor-area-odd-cases
-description: The Artifact Canvas's Select area in odd states (#17423): a Keep or Remove brush left without its subject, Remove background on an inverted subject, Keep only beside the picture
+description: The Artifact Canvas's Select area in odd states (#17423): a Keep or Remove brush left without its subject, Remove background on an inverted subject, Keep only beside the picture, a soft cut-out's size
 module: image_editor
 ---
 
@@ -15,6 +15,10 @@ module: image_editor
 ## What does Keep only do with a selection beside the picture?
 - Nothing, and the selection stays: `areaKeep()` returns when the selection's box misses the crop (or the picture's frame on a canvas or a straightened picture).
 - Before #17423 the crop shrank to one pixel at the selection's corner and the rest was erased. A box half on the picture still crops to the part on it.
+
+## How large is a cut-out with a soft edge?
+- The outline's box grown a side by the soft edge plus 1.5 x feather (`areaCutout()`, used by Copy to a layer, Cut to a layer and Remove background), so the spread is not clipped.
+- Before #17423 the canvas was the box itself: a subject cut out with its soft edge was cut flat at its top, left, right and bottom (seen on a disc).
 
 ## How is it checked?
 - `tests/image_editor_area_tools_test.php` (Node, a bare editor: core, layers and area parts, a 200 x 100 photo).

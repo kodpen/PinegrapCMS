@@ -151,3 +151,39 @@ function test_image_editor_area_keep_only_off_picture()
 	pg_assert_true($r['selection'], 'the selection stays for another try');
 	pg_assert_same(array('x' => 150, 'y' => 20, 'w' => 50, 'h' => 50), $r['crop'], 'a selection half on the picture crops to the part on it');
 }
+
+// A cut-out of a selection with a soft edge or a feather is drawn on a
+// canvas wider than the outline's box by how far the edge spreads, so the
+// spread is not cut off flat at the box's sides (seen on Remove background
+// of a disc: flat at top, left, right and bottom).
+function test_image_editor_area_cutout_keeps_soft_edge()
+{
+	$r = image_editor_area_tools_node(
+		'var sizes = [];' . "\n"
+		. 'function ctx(c) { return new Proxy({}, { get: function (o, k) {' . "\n"
+		. ' if (k === "getImageData") { return function (x, y, w, h) { return { data: new Uint8ClampedArray(w * h * 4) }; }; }' . "\n"
+		. ' return (k in o) ? o[k] : function () {}; }, set: function (o, k, v) { o[k] = v; return true; } }); }' . "\n"
+		. 'document.createElement = function () { var c = { getContext: function () { return ctx(c); }, toDataURL: function () { sizes.push([c.width, c.height]); return "data:image/png;base64,"; } }; return c; };' . "\n"
+		. 'window.PgImageEditor.parts.areaShapes = { paint: function () {} };' . "\n"
+		. 'var out = {}, e = fake(); e.img = { naturalWidth: 200, naturalHeight: 100, src: "a.png" };' . "\n"
+		. 'var ring = M.areaRect([40, 20], [100, 80]);' . "\n"
+		. 'out.hard = e.areaCutout([ring], 0); out.hardSize = sizes[0];' . "\n"
+		. 'out.soft = e.areaCutout([ring], 4); out.softSize = sizes[1];' . "\n"
+		. 'e.doc.selection = { ops: [{ op: "add", kind: "rect", ring: ring }], invert: false, feather: 6 };' . "\n"
+		. 'out.feather = e.areaCutout(); out.featherSize = sizes[2];' . "\n"
+		. 'var box = function (p) { return [p.x, p.y, p.w, p.h]; }; out.hard = box(out.hard); out.soft = box(out.soft); out.feather = box(out.feather);' . "\n"
+		. 'console.log(JSON.stringify(out));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_same(array(40, 20, 60, 60), $r['hard'], 'a hard edge keeps the outline\'s box');
+	pg_assert_same(array(60, 60), $r['hardSize'], 'its canvas is the box');
+	pg_assert_same(array(36, 16, 68, 68), $r['soft'], 'a soft edge of 4 widens the piece by 4 a side');
+	pg_assert_same(array(68, 68), $r['softSize'], 'its canvas takes the spread in');
+	pg_assert_same(array(31, 11, 78, 78), $r['feather'], 'a feather of 6 widens it by 9 (three sigma of half the feather) a side');
+	pg_assert_same(array(78, 78), $r['featherSize'], 'its canvas takes the feather in');
+}
