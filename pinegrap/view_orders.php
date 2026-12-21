@@ -2776,13 +2776,13 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
                 foreach ($shipping_tracking_numbers as $shipping_tracking_number) {
                         $i++;
                         $output_shipping_tracking_icons = '
-                        <button type="button" class="btn-data-control m-1 btn btn-outline theme-success border-2 position-relative" title="' . lang('Shipment Tracking') . '" onclick="window.location.href=\'' . $output_link_url . '#trackin_number_from_view_orders\'">
+                        <a class="pg-icon-button pg-icon-button-sm position-relative" href="' . h($output_link_url . '#trackin_number_from_view_orders') . '" title="' . h(lang('Shipment Tracking')) . '">
                             <i class="bi bi-truck" aria-hidden="true"></i>
                             <span class="visually-hidden">' . h(lang('Shipment Tracking')) . '</span>
                             <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill badge-subtle theme-success">
                                 ' . $i . '
                             </span>
-                        </button>';
+                        </a>';
                 }
             }
             
@@ -2802,7 +2802,7 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
 
 
 
-        // Per-row "İptal" button — visible when the order is not already
+        // Per-row "Cancel Order" item of the row's menu, offered when the order is not already
         // cancelled. The 2026.1.26 cancel feature lives on a separate POST
         // endpoint (cancel_order.php) rather than the bulk edit_orders.php
         // dispatch so the visitor-facing endpoint and the admin per-row
@@ -2816,13 +2816,13 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
         // inputs and a duplicate CSRF token leak into every bulk submit, and
         // (c) makes querySelectorAll('.pg-admin-cancel-form') match nothing so
         // the confirm handler never binds. That is exactly why the per-row
-        // cancel button did nothing. Instead we emit a plain button carrying
+        // cancel button did nothing. Instead we emit a plain menu button carrying
         // the order id, and JS posts a single shared form that lives OUTSIDE
         // the page form (see #pg-admin-cancel-form near the bottom).
         $output_cancel_button = '';
         if ($status !== 'cancelled' && $status !== 'canceled' && $status !== 'incomplete') {
             $output_cancel_button =
-                '<button type="button" class="btn-data-control m-1 btn btn-outline theme-danger border-2 pg-admin-cancel-btn no-submit" data-order-id="' . $id . '" data-order-number="' . h($order_number) . '" title="' . lang('Cancel Order') . '"><i class="bi bi-x-octagon"></i></button>';
+                '<li><button type="button" class="menu-item fg-emphasis-danger pg-admin-cancel-btn no-submit" data-order-id="' . $id . '" data-order-number="' . h($order_number) . '"><i class="bi bi-x-octagon me-3" aria-hidden="true"></i>' . h(lang('Cancel Order')) . '</button></li>';
         }
 
         $output_customer = pg_order_list_customer_text($billing_first_name, $billing_last_name, $row['billing_company'], $row['contact_first_name'], $row['contact_last_name']);
@@ -2854,8 +2854,12 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
                 'affiliate_code' => pg_list_cell(h($affiliate_code)),
                 'card_data' => pg_list_cell($output_card_data_check_mark),
                 'order_date' => pg_list_cell($order_date, 'align-middle', array('data-pg-sort-value' => (string) (int) $row['order_date'])),
-                'actions' => pg_list_cell($output_cancel_button . $output_shipping_tracking_cell, 'align-middle text-nowrap'),
+                // Shipment Tracking, then the row's menu: Cancel Order and
+                // "Ask the assistant" (the row's tag, below).
+                'actions' => pg_list_cell($output_shipping_tracking_cell . ' ' . pg_list_row_ask_menu($output_cancel_button), 'align-middle text-nowrap'),
             ),
+            // The row drags into the Assistant column's field as the order's tag.
+            'ref' => pg_list_table_ref('order', (int) $id, $output_row_name, 'bi-bag-check'),
         );
 
         $last = count($list_rows) - 1;

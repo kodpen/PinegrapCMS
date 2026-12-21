@@ -878,7 +878,8 @@ function pg_list_table_branch_page(array $source, $after, $where, array $params,
  * A row as the browser gets it: its id, classes and cells by column key;
  * a cell the row lacks is empty, a cell of no column is dropped.
  *
- * @param array $row     array('id', 'class', 'cells' => key => pg_list_cell())
+ * @param array $row     array('id', 'class', 'cells' => key => pg_list_cell(),
+ *                       'ref' => pg_list_table_ref(), optional)
  * @param array $columns pg_list_table_columns()
  * @return array
  */
@@ -897,7 +898,76 @@ function pg_list_table_row_data(array $row, array $columns)
         $cells[$key] = $data;
     }
 
-    return array('id' => (string) ($row['id'] ?? ''), 'class' => (string) ($row['class'] ?? ''), 'cells' => $cells);
+    $data = array('id' => (string) ($row['id'] ?? ''), 'class' => (string) ($row['class'] ?? ''), 'cells' => $cells);
+
+    if (!empty($row['ref']['token'])) {
+        $data['ref'] = $row['ref'];
+    }
+
+    return $data;
+}
+
+/**
+ * A row's record tag, as the Workspace's # list writes it (<#kind:id>), with
+ * the words and the icon a drop shows: the row can then be dragged into the
+ * Assistant column's field and its menu's "Ask the assistant" puts the tag
+ * there (assets/js/workspace_ref_drag.js). The kind is one ws_ref_types()
+ * tags. Pure.
+ *
+ * @param string     $kind  e.g. 'product', 'order', 'contact'
+ * @param int|string $id
+ * @param string     $label the record's name as plain text
+ * @param string     $icon  a Bootstrap icon class ('bi-box-seam')
+ * @return array array('token', 'label', 'icon'); empty when the kind or the
+ *               id is not one
+ */
+function pg_list_table_ref($kind, $id, $label, $icon)
+{
+    $kind = (string) $kind;
+    $id = (string) $id;
+
+    if (!preg_match('/^[a-z][a-z_]{0,29}$/', $kind) || !preg_match('/^[1-9][0-9]{0,9}$/', $id)) {
+        return array();
+    }
+
+    $label = trim((string) preg_replace('/\s+/u', ' ', (string) $label));
+
+    if (function_exists('mb_substr')) {
+        $label = mb_substr($label, 0, 120, 'UTF-8');
+    }
+
+    return array(
+        'token' => '<#' . $kind . ':' . $id . '>',
+        'label' => $label,
+        'icon' => preg_match('/^bi-[a-z0-9-]{1,60}$/', (string) $icon) ? (string) $icon : '',
+    );
+}
+
+/**
+ * "Ask the assistant" of a row's menu (pg_list_row_menu()): opens the
+ * Assistant column with the row's tag (pg_list_table_ref()) in its field.
+ * Shown only on a screen with the column (body.pg-assistant-on,
+ * backend.src.css).
+ *
+ * @return string HTML, one <li>
+ */
+function pg_list_row_ask_item()
+{
+    return '<li data-pg-ref-ask><button type="button" class="menu-item"><i class="bi bi-stars me-3" aria-hidden="true"></i>' . h(lang('Ask the assistant')) . '</button></li>';
+}
+
+/**
+ * A row's menu holding its own items and "Ask the assistant"; with no item
+ * of its own the whole menu is shown only where the column is.
+ *
+ * @param string $items the menu's own <li> rows, already escaped
+ * @return string HTML
+ */
+function pg_list_row_ask_menu($items = '')
+{
+    $menu = pg_list_row_menu($items . pg_list_row_ask_item());
+
+    return ($items === '') ? preg_replace('/^<span /', '<span data-pg-ref-ask-menu ', $menu, 1) : $menu;
 }
 
 /**
@@ -931,14 +1001,22 @@ function pg_list_table_answer(array $page, array $columns)
 /**
  * A row as table markup, its cells in the columns' order.
  *
- * @param array $row     array('id', 'class', 'cells' => key => pg_list_cell())
+ * @param array $row     array('id', 'class', 'cells' => key => pg_list_cell(),
+ *                       'ref' => pg_list_table_ref(), optional)
  * @param array $columns pg_list_table_columns()
  * @return string
  */
 function pg_list_table_row_html(array $row, array $columns)
 {
     $data = pg_list_table_row_data($row, $columns);
-    $output = '<tr role="row" data-pg-id="' . h($data['id']) . '"' . (($data['class'] !== '') ? ' class="' . h($data['class']) . '"' : '') . '>';
+    $output = '<tr role="row" data-pg-id="' . h($data['id']) . '"' . (($data['class'] !== '') ? ' class="' . h($data['class']) . '"' : '');
+
+    if (isset($data['ref'])) {
+        $output .= ' data-pg-ref="' . h($data['ref']['token']) . '" data-pg-ref-label="' . h($data['ref']['label'] ?? '') . '"'
+            . (!empty($data['ref']['icon']) ? ' data-pg-ref-icon="' . h($data['ref']['icon']) . '"' : '');
+    }
+
+    $output .= '>';
 
     foreach ($data['cells'] as $key => $cell) {
         // A picture cell is marked, so the look sizes its thumbnail.

@@ -159,20 +159,23 @@ function test_workspace_ref_drag_effect()
 	pg_assert_same(array('copy', 'move', 'copy', 'copy', 'copy', 'move', 'link', 'none'), $answer);
 }
 
-// The wiring: the module is in the Workspace bundle before workspace.js;
+// The wiring: the module is in the panel's bundle, on every panel screen
+// (the Workspace's and a record's drawer included);
 // the rows mark themselves; the menus offer "Ask the assistant"; the texts
 // come from the server; no drag is offered on a touch screen.
 function test_workspace_ref_drag_wiring()
 {
-	$bundle = workspace_ref_drag_test_file('includes/asset_lists/js/workspace.txt');
+	$bundle = workspace_ref_drag_test_file('includes/asset_lists/js/backend.txt');
+	$workspace_bundle = workspace_ref_drag_test_file('includes/asset_lists/js/workspace.txt');
 	$module = workspace_ref_drag_test_file('assets/js/workspace_ref_drag.js');
 	$workspace = workspace_ref_drag_test_file('assets/js/workspace.js');
 	$board = workspace_ref_drag_test_file('assets/js/workspace_board_channel.js');
 	$strings = workspace_ref_drag_test_file('includes/workspace/assistant_talk_side.php');
 	$column = workspace_ref_drag_test_file('assets/js/pg_assistant_panel.js');
 
-	pg_assert_true(strpos($bundle, "assets/js/workspace_ref_drag.js\n") !== false, 'in the Workspace bundle');
-	pg_assert_true(strpos($bundle, 'workspace_ref_drag.js') < strpos($bundle, "assets/js/workspace.js"), 'before workspace.js');
+	pg_assert_true(strpos($bundle, "assets/js/workspace_ref_drag.js\n") !== false, 'in the panel\'s bundle');
+	pg_assert_true(strpos($workspace_bundle, 'workspace_ref_drag.js') === false, 'in one bundle only');
+	pg_assert_true(strpos($module, "getAttribute('data-pg-ref-words')") !== false, 'the column\'s words where no Workspace screen is drawn');
 	pg_assert_true(strpos($module, "'application/x-pg-ref'") !== false, 'a drag type of its own');
 	pg_assert_true(strpos($module, '(hover: hover) and (pointer: fine)') !== false, 'no drag on a touch screen');
 	pg_assert_true(strpos($module, 'data-pg-ref') !== false, 'rows carry data-pg-ref');
