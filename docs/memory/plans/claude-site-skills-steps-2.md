@@ -1,6 +1,6 @@
 ---
 name: claude-site-skills-steps-2
-description: Plan claude-site-skills, steps KS5 to KS9: the connector form with a URL pattern, the bundle leaves the directory, the plugin's repository and the pinegrap.com pages after it, the close-out
+description: Plan claude-site-skills, steps KS5 to KS9: the connector form with a URL pattern, the bundle leaves the directory, the repository and pages after it, the connect page, the close-out
 ---
 
 ## In which order do they run?
@@ -17,6 +17,8 @@ description: Plan claude-site-skills, steps KS5 to KS9: the connector form with 
 - KS6 (S, the owner's listing) The bundle leaves the directory: once KS4 shows the skills arriving, the owner presses "Withdraw submission". If KS4 shows Claude's chat loading no skill from a custom connector, this step waits for KS5's listing and the architect decides again.
 - KS7 (S) The plugin's repository after KS6: the README says the skills come with the site and from which version; `documentationUrl`, `supportUrl`, `privacyPolicyUrl` and `icon` leave `plugin.json` (`api/claude-plugin-refusal.md`); the bundle stays installable by hand for apps that load no skill over MCP.
 - KS8 (S, the owner's pages) pinegrap.com: `/claude` says the skills come with the connection and from which version, and its note on the directory goes; `/claude-privacy` speaks of the connection, and the owner reads its changed claims first (`api/claude-plugin-listing-pages.md`).
+- KS8b (S, `free`) The answer the connect page reads, pinned by a test and tried from another origin: `claude-site-skills-connect-page.md`.
+- KS8c (S, the owner's pages) The address box on `/claude` that takes a person to Claude with their own site's address, after KS8b: the same file.
 - KS9 (S) Close-out: the lasting rules into `api/`, `api/claude-plugin-overview.md` rewritten for skills the site serves, this plan and `claude-plugin-bundle*.md` deleted.
 
-Related: docs/memory/plans/claude-site-skills.md, docs/memory/plans/claude-site-skills-steps.md, docs/memory/api/claude-connector-form.md, docs/memory/api/claude-plugin-refusal.md
+Related: docs/memory/plans/claude-site-skills.md, docs/memory/plans/claude-site-skills-steps.md, docs/memory/plans/claude-site-skills-connect-page.md, docs/memory/api/claude-connector-form.md, docs/memory/api/claude-plugin-refusal.md
