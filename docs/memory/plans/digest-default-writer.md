@@ -1,11 +1,15 @@
 ---
 name: digest-default-writer
 description: Plan (owner 2026-12-20): the daily digest's writer is Pinegrap AI where nobody chose one; one step DW1 in includes/workspace/digest.php, no schema, no screen drawn
+priority: 6
 ---
 
 ## Why?
 - Owner (2026-12-20, `workflow/decisions-made-product-270.md`): the digest was written by Claude wherever nobody had chosen; the default becomes Pinegrap AI. Claude stays a choice and a stored choice stays.
 - Today `ws_digest_normalize()` reads any writer but `ai` as Claude, and `ws_digest_seed()` writes Claude into the row the first read makes, also when Claude's daily summary was never set. So an untouched site stores Claude without anybody choosing it.
+
+## Which steps?
+- DW1 (S) The writer where nobody chose one, in `includes/workspace/digest.php`.
 
 ## DW1: the writer nobody chose
 - Where: `includes/workspace/digest.php` and its readers; the row is the JSON `ws_daily_digest` of `config_text` (`workspace/workspace-daily-digest-setting.md`). No schema.
@@ -19,7 +23,7 @@ description: Plan (owner 2026-12-20): the daily digest's writer is Pinegrap AI w
 - About 80 product lines; one worker.
 
 ## Order?
-- One step. Development is paused (owner, 2026-12-20, agent channel message 4734): a coordinator gives it out when work starts again.
+- One step, one worker.
 
 ## Close-out (with DW1)
 - `workspace/workspace-daily-digest-setting.md` says the rule as built; `decisions-made-product-270.md` "Is it built?" gets the PR; this file is deleted.

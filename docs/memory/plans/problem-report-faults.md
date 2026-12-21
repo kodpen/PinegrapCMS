@@ -1,6 +1,7 @@
 ---
 name: problem-report-faults
 description: Plan (owner 2026-12-20): the faults the first problem reports show, steps PF1-PF11; start file with the sorting, what is no step, the order and the close-out
+priority: 6
 ---
 
 ## Why?
@@ -13,7 +14,20 @@ description: Plan (owner 2026-12-20): the faults the first problem reports show,
 - `problem-report-faults-slow.md`: PF4-PF9, slow screens.
 - `problem-report-faults-checks.md`: PF10-PF11, two findings the reports cannot explain: read and reproduced, their result goes to the architect.
 
-## What is no step?
+## Which steps?
+- PF1 (S) The form class loaded by a bare name.
+- PF2 (S) The Studio move stops at its regions step.
+- PF3 (S) Warnings on a visitor page.
+- PF4 (M) Light requests that wait.
+- PF5 (M) The dashboard.
+- PF6 (M) The Site API.
+- PF7 (M) A submitted form.
+- PF8 (M) Translations.
+- PF9 (M) The slow screens, second round.
+- PF10 (M) Integrity and the scans on a beta build.
+- PF11 (S) A request served during an update.
+
+## What is not taken up?
 - A site's own code: warnings in `data/layouts/<id>.php` ("Undefined variable $next_page_id", "$output_bar_color", "Undefined array key") and in a PHP region's `eval()`'d code, about 4,100 of some 4,300 counted lines, one site. No template of the software ever named these variables; the files are the site's. Its `error_spike` alert comes from them.
 - Already fixed: "Call to undefined function api_current_app()" in `includes/api/devices.php` (the guard is there today).
 - By design: alert `cert_chain_p256` (a site's certificate chain, told once a certificate, `platform/certificate-chain-key-check.md`); `cron_stalled` once on one site.
@@ -26,7 +40,7 @@ description: Plan (owner 2026-12-20): the faults the first problem reports show,
 ## Order?
 - PF1-PF3 first: small, in different files, any order, side by side.
 - PF4 before PF9 (a wait for the session may explain part of PF9). PF5-PF8 stand alone. PF10 and PF11 any time.
-- One step, one worker, one PR titled `[plan:problem-report-faults] PF<n> ...`. Not given out while development is paused (owner, 2026-12-20, agent channel message 4734).
+- One step, one worker, one PR titled `[plan:problem-report-faults] PF<n> ...`.
 
 ## How is a fix seen?
 - The next reports: a signature is gone on the builds after its fix. The architect reads the next hand-over against this file and strikes or adds steps.

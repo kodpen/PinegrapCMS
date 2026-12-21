@@ -1,12 +1,16 @@
 ---
 name: task-window-third-look
 description: Plan (owner 2026-12-20): the task window drawn again for a phone and the desktop; a checklist row's words take the row, "Make a task" in a row menu on a phone, the writing box's buttons; step TW1
+priority: 6
 ---
 
 ## Why?
 - Owner (2026-12-20, agent channel message 4737, a phone's picture of a task): "görev ekranını mobil için kontrol edelim plana ekleyelim. Görev penceresi hem masaüstü hem mobil için bir kez daha cizilsin".
 - The look on a sandbox (390 and 1440 px, both themes) found: a checklist row holds the words, "who · when" and "Make a task" as three columns, 75 px for the words on a phone and half the drawer on a desktop; "Save" is off the screen while the description is written on a phone; a row a finger touched keeps its gray ground.
 - Asked with the drawing (poll 333), the owner chose "Evet, çizimdeki gibi" (`workflow/decisions-made-workspace-87.md`).
+
+## Which steps?
+- TW1 (S) The checklist row, its phone menu and the writing box, as drawn.
 
 ## TW1: the checklist row, its menu on a phone, the writing box
 - Drawing: `workspace/workspace-task-window-drawing/`, boards C, D, E and G, its seven numbered lines. Its `overlay.css` holds the rules: they move into `backend.src.css` as they stand, beside "A task's own checklist in its drawer".
@@ -23,7 +27,7 @@ description: Plan (owner 2026-12-20): the task window drawn again for a phone an
 - Screen check on a sandbox at 375, 390 and 1440 px, dark and light, the sheet's seven lines ticked; also a reader who may not change the task (no end part).
 
 ## Order?
-- One step, one worker. Development is paused (owner, 2026-12-20, agent channel message 4734): a coordinator gives it out when work starts again.
+- One step, one worker.
 
 ## Close-out (with TW1)
 - `workspace/workspace-task-page-under-chips.md` and `workspace-subtasks.md` say the row as built; the drawing's folder is deleted and `workspace-task-window-drawing.md` names the commit that holds it (`workflow/drawing-leaves-repo.md`); this file is deleted.
