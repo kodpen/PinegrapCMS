@@ -200,6 +200,89 @@ function test_workspace_ai_reads_query()
 	pg_assert_same(array(), ws_ai_reads_query($catalogue['zones'], array('limit' => 5, 'cursor' => 'abc')), 'no limit where the route takes none');
 }
 
+// Orders are read as the panel's Orders list opens: Complete or Exported,
+// newest placed first. A status the model names still narrows it, and the
+// list stays newest first.
+function test_workspace_ai_reads_orders_as_the_orders_list()
+{
+	$catalogue = ws_ai_reads_catalogue();
+
+	pg_assert_same(array('status' => 'complete,exported', 'sort' => 'placed_desc', 'limit' => '5'), ws_ai_reads_query($catalogue['orders'], array('limit' => 5)), 'the Orders list\'s default');
+	pg_assert_same(array('status' => 'incomplete', 'sort' => 'placed_desc', 'limit' => '20'), ws_ai_reads_query($catalogue['orders'], array('status' => 'incomplete')), 'a status named narrows it');
+	pg_assert_same(array('limit' => '20'), ws_ai_reads_query($catalogue['pages'], array()), 'other kinds as the route lists them');
+
+	$route = workspace_ai_reads_routes()['orders.list'];
+	$names = array();
+
+	foreach ($route['params'] as $param) {
+		$names[] = $param['name'];
+	}
+
+	foreach (array_keys(ws_ai_reads_list_view('orders.list')) as $name) {
+		pg_assert_true(in_array($name, $names, true), $name . ' is a parameter of orders.list');
+	}
+}
+
+// The newest row is an order not completed: the read leaves it out as the
+// Orders list does, and the answer says so in a line, naming it.
+function test_workspace_ai_reads_orders_left_out_said()
+{
+	$catalogue = ws_ai_reads_catalogue();
+	$listed = array(
+		'data' => array(
+			array('id' => 40, 'order_number' => '1040', 'status' => 'complete', 'placed_at' => '2026-12-20T10:00:00+03:00'),
+			array('id' => 39, 'order_number' => '1039', 'status' => 'exported', 'placed_at' => '2026-12-19T10:00:00+03:00'),
+			array('id' => 38, 'order_number' => '1038', 'status' => 'complete', 'placed_at' => '2026-12-18T10:00:00+03:00'),
+			array('id' => 37, 'order_number' => '1037', 'status' => 'complete', 'placed_at' => '2026-12-17T10:00:00+03:00'),
+			array('id' => 36, 'order_number' => '1036', 'status' => 'complete', 'placed_at' => '2026-12-16T10:00:00+03:00'),
+		),
+		'page' => array('has_more' => true, 'next_cursor' => 'd.x'),
+	);
+
+	pg_assert_same(
+		array('status' => 'incomplete,cancelled', 'sort' => 'placed_desc', 'limit' => '1', 'include_count' => '1', 'updated_since' => '2026-12-16T10:00:00+03:00'),
+		ws_ai_reads_left_out_query($catalogue['orders'], array('limit' => 5), $listed),
+		'the orders left out since the oldest row listed'
+	);
+
+	$all = $listed;
+	$all['page'] = array('has_more' => false);
+	pg_assert_same(
+		array('status' => 'incomplete,cancelled', 'sort' => 'placed_desc', 'limit' => '1', 'include_count' => '1'),
+		ws_ai_reads_left_out_query($catalogue['orders'], array(), $all),
+		'every one when the list is whole'
+	);
+
+	pg_assert_same(
+		array('status' => 'incomplete,cancelled', 'sort' => 'placed_desc', 'limit' => '1', 'include_count' => '1', 'email' => 'a@example.com'),
+		ws_ai_reads_left_out_query($catalogue['orders'], array('search' => ' a@example.com '), $all),
+		'one customer\'s only'
+	);
+	pg_assert_same(null, ws_ai_reads_left_out_query($catalogue['orders'], array('status' => 'complete'), $listed), 'a status named leaves nothing out unasked');
+	pg_assert_same(null, ws_ai_reads_left_out_query($catalogue['orders'], array('cursor' => 'd.x'), $listed), 'told once, on the first page');
+	pg_assert_same(null, ws_ai_reads_left_out_query($catalogue['returns'], array(), $listed), 'only orders');
+
+	// The newest order of the shop is not completed.
+	$left = array(
+		'data' => array(array('id' => 41, 'order_number' => '1041', 'status' => 'incomplete', 'placed_at' => '2026-12-21T09:00:00+03:00')),
+		'page' => array('has_more' => false, 'total' => 1),
+	);
+	$note = ws_ai_reads_left_out_note($left);
+
+	pg_assert_contains('1 order', $note, 'counted');
+	pg_assert_contains('1041', $note, 'the newest one named');
+	pg_assert_contains('incomplete', $note, 'its status named');
+	pg_assert_contains('Complete or Exported', $note, 'the Orders list\'s rule');
+	pg_assert_contains('Tell the person', $note, 'said in the answer');
+	pg_assert_same('', ws_ai_reads_left_out_note(array('data' => array(), 'page' => array('total' => 0))), 'nothing left out, no line');
+
+	$answer = ws_ai_reads_answer('orders', $listed, $note);
+
+	pg_assert_same($note, $answer['left_out'], 'the answer carries the line');
+	pg_assert_same('1040', $answer['data'][0]['order_number'], 'the rows as listed');
+	pg_assert_false(isset(ws_ai_reads_answer('orders', $listed)['left_out']), 'no line when nothing is left out');
+}
+
 // A gift card's code shows its last four digits only; the cursor is told
 // as has_more and next_cursor.
 function test_workspace_ai_reads_answer()
