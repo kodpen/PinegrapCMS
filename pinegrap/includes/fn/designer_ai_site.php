@@ -721,7 +721,8 @@ function pg_design_ai_site_template($add, $src)
 /**
  * The pages of a template the site has saved already, found by the widgets
  * they place: each widget row keeps the template and the key it was made
- * from (template_origin).
+ * from (template_origin). A page of no widget (the staff area) is found by
+ * the settings that name it.
  *
  * @param array $src the template, as pg_design_template() gives it, with 'id'
  * @return array list of {key, tab: the page's id, name}
@@ -732,6 +733,7 @@ function pg_design_ai_site_saved_pages($src)
     $rows = db_items("SELECT id, system_region_config FROM shared_components
         WHERE system_region_config LIKE '%\"template_origin\":\"" . e(escape_like($prefix)) . "%'");
     $key_of = array();
+    $named = array();
 
     foreach ($rows as $row) {
         foreach (pg_site_kit_rows_by_key(array($row), (string) $src['id']) as $wkey => $made) {
@@ -740,6 +742,8 @@ function pg_design_ai_site_saved_pages($src)
             if ($key !== '') {
                 $key_of[(int) $made['id']] = $key;
             }
+
+            $named += pg_design_ai_site_named_pages((array) ($src['widgets'][$wkey]['config'] ?? array()), json_decode((string) $row['system_region_config'], true));
         }
     }
 
@@ -755,7 +759,38 @@ function pg_design_ai_site_saved_pages($src)
         }
     }
 
+    foreach (array_diff_key($named, $out) as $key => $id) {
+        $page = db_item("SELECT page_name FROM page WHERE page_id = '" . (int) $id . "'" . pg_designer_not_binned_sql('page_folder') . " LIMIT 1");
+
+        if (is_array($page)) {
+            $out[$key] = array('key' => (string) $key, 'tab' => (string) $id, 'name' => (string) $page['page_name']);
+        }
+    }
+
     return array_values($out);
+}
+
+/**
+ * The pages a widget's saved settings name where its template's name a
+ * template page ({{tab:key}}). Pure.
+ *
+ * @param array $config the template's settings
+ * @param mixed $saved  the row's
+ * @return array page key => page id
+ */
+function pg_design_ai_site_named_pages($config, $saved)
+{
+    $out = array();
+
+    foreach ($config as $name => $value) {
+        $id = (is_array($saved) && is_scalar($saved[$name] ?? null)) ? (string) $saved[$name] : '';
+
+        if (is_string($value) && preg_match('/^\{\{tab:([a-z0-9_-]+)\}\}$/', $value, $m) && preg_match('/^[1-9]\d*$/', $id)) {
+            $out[$m[1]] = (int) $id;
+        }
+    }
+
+    return $out;
 }
 
 /**
@@ -828,6 +863,12 @@ function pg_design_ai_site_prepare($add, $user)
     // What the design has open already is not added again.
     if ($kind !== 'folder') {
         $tpl = pg_design_ai_site_link_held($tpl, $held);
+
+        // Pages of no widget are told apart by nothing on the site: beside
+        // the capability's own pages they are not added alone.
+        if (($kind === 'capability') && !$tpl['widgets']) {
+            $tpl['pages'] = array();
+        }
 
         if (!$tpl['pages']) {
             return array('ok' => true, 'pages' => array(), 'widgets' => array(), 'shared' => array(), 'folders' => array(), 'home_key' => '', 'email_pages' => array(),

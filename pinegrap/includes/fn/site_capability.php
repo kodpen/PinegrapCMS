@@ -452,6 +452,30 @@ function _pg_site_capability_strip($node, $keys, $widgets)
 }
 
 /**
+ * A page's band with room above and below: a template that spaces its
+ * bands with a class of its own styles leaves none in the site's theme.
+ * Pure.
+ *
+ * @param array $node a child of the page's main element
+ * @return array
+ */
+function _pg_site_capability_band($node)
+{
+    if (!isset($node['type']) || $node['type'] !== 'semantic' || !isset($node['props']['tag']) || !in_array($node['props']['tag'], array('header', 'section'), true)) {
+        return $node;
+    }
+    $class = isset($node['props']['cssClass']) ? (string) $node['props']['cssClass'] : '';
+    foreach (array('t' => 'pt-5', 'b' => 'pb-5') as $side => $room) { /* @pg-site-output */
+        if (!preg_match('/(^| )p[y' . $side . ']?-[0-9]/', $class)) {
+            $class .= ' ' . $room;
+        }
+    }
+    $node['props']['cssClass'] = trim($class);
+
+    return $node;
+}
+
+/**
  * A capability cut out of its template, ready for
  * pg_design_template_prepare_from(): its pages, widgets, folders, forms
  * and e-mail pages, cut as the site kit is (pg_site_kit_cut()). A page
@@ -533,7 +557,7 @@ function pg_site_capability_template($cap, $tpl, $shop_on, $has = array())
         foreach (_pg_feature_pages_main_children($p['tree']) as $node) {
             $node = _pg_site_capability_strip($node, $made, $carried);
             if ($node !== null) {
-                $main[] = $node;
+                $main[] = _pg_site_capability_band($node);
             }
         }
         $tpl['pages'][$i]['tree'] = pg_feature_pages_framed_tree(array('props' => array(), 'before' => array(), 'after' => array()), $main);

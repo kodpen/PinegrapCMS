@@ -295,6 +295,15 @@ function test_site_capability_template_shop_off()
 	pg_assert_same(null, pg_site_capability_template('blog', $tpl, true), 'an unknown capability');
 }
 
+function test_site_capability_band_room()
+{
+	$band = function ($class) {
+		return _pg_site_capability_band(array('type' => 'semantic', 'props' => array('tag' => 'section', 'cssClass' => $class)))['props']['cssClass'];
+	};
+	pg_assert_same('pf-band pb-4 pt-5', $band('pf-band pb-4'), 'room where the theme gives none');
+	pg_assert_same('py-4 py-lg-5 border-bottom', $band('py-4 py-lg-5 border-bottom'), 'its own room stays');
+}
+
 function test_site_capability_setup_joins_the_kit()
 {
 	$setup = pg_site_capability_setup(array('name' => 'x', 'features' => array('forms'), 'pages' => array()),

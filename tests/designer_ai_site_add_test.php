@@ -297,6 +297,9 @@ function test_designer_ai_site_add_links_what_the_site_has()
 	$out = pg_design_ai_site_link_folders($out['widgets'], array('public' => 9));
 	pg_assert_same(9, $out['a']['config']['f']);
 	pg_assert_same('{{folder:private}}', $out['a']['config']['g'], 'a folder still to be made stays');
+	pg_assert_same(array('staff' => 41), pg_design_ai_site_named_pages(
+		array('staff_page_id' => '{{tab:staff}}', 'login_page_id' => '{{tab:login}}', 'x' => 'y'), array('staff_page_id' => '41', 'login_page_id' => 'tab:tplab_login')),
+		'a page of no widget is found by the settings that name it');
 }
 
 function test_designer_ai_site_add_tools()

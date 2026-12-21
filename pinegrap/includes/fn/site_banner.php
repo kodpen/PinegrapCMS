@@ -42,7 +42,7 @@ define('PG_SITE_BANNER_PER_MINUTE', 4);
  *                     up with its application's permissions); ready,
  *                     reason: pg_ai_state(); assistants: the asker's "May
  *                     use assistants"; versions: the file versions table
- *                     is there; draws: the server draws a canvas
+ *                     is there; draws: the server draws an SVG layer
  * @return string
  */
 function pg_site_banner_refusal($state)
@@ -92,7 +92,9 @@ function pg_site_banner_state($user)
             'reason'     => $ready['reason'],
             'assistants' => function_exists('ws_user_may_use_assistants') && ws_user_may_use_assistants($user),
             'versions'   => function_exists('pg_file_versions_ready') && pg_file_versions_ready(),
-            'draws'      => !empty(pg_image_draw_can()['shapes']),
+            // The drawing is one SVG layer, which not every server that
+            // draws shapes can draw.
+            'draws'      => !empty(pg_image_draw_can()['svg']),
         );
     }
 
