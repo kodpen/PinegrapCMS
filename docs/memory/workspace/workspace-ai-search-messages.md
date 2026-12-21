@@ -15,7 +15,7 @@ description: Pinegrap AI's search_messages across the channels and search_record
 - A hit: message tag, channel name and tag, date `Y-m-d H:i`, author (`ws_ai_author()`: a guest or a mail marked as outside the team), the line cut at 300 characters (`WS_SEARCH_AI_LINE`).
 
 ## How does search_records filter?
-- For `task`, `calendar_event` and `plan` only, when one of `assignee`, `status`, `from`, `to` is given (`ws_search_ai_filters_given()`); the properties appear only when one of those kinds is readable (`ws_search_ai_record_properties()`). Without filters the search is the old one.
+- For `task`, `calendar_event` and `plan`, and `order`, `product`, `contact` (`workspace-ai-search-shop-records.md`), when one of their filters is given (`ws_search_ai_filters_given()`); the properties appear only when one of those kinds is readable (`ws_search_ai_record_properties()`). Without filters the search is the old one.
 - A task: `assignee` is "me", `<@user:ID>`, an id of the team or one person's name or user name (several matching: an error); `status` is `open` (not done or cancelled) or a stored status; `from`/`to` bound `due_date`. Open first, then by due date.
 - A calendar event or plan item needs `from` or `to`: an item touching a day of the range. A recurring calendar event is matched by its first date only.
 - A plan item: a holiday marked skipped (a day the company works on) is left out; a yearly item is on its day in every later year (`ws_search_ai_plan_ids()` with `ws_event_in_year()`), ordered by that day, as the board's `ws_events_between()` reads them.

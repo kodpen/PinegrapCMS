@@ -5096,11 +5096,12 @@ function ws_ai_tools($row)
 
     if (!empty($types)) {
         // Tasks by assignee, status and due range; calendar events and plan
-        // items by a date range (search_ai.php).
+        // items by a date range; orders, products and customers by their
+        // figures, sorted (search_ai.php).
         $filters = ws_search_ai_record_properties($types);
 
         $tools[] = $tool('search_records', 'Find records by a word, a name or a number. Answers tags with names; read one with read_record.'
-            . (empty($filters) ? '' : ' A task is also found by assignee, status and its due date (from, to); a calendar event or plan item by its date (from, to): query may then be empty.'), array(
+            . (empty($filters) ? '' : ' Filters, with query left empty to find every record: ' . ws_search_ai_filters_words($types) . '.'), array(
             'type'  => array('type' => 'string', 'enum' => array_values(array_merge(array('all', 'user'), $types))),
             'query' => array('type' => 'string'),
         ) + $filters, array('type', 'query'));
