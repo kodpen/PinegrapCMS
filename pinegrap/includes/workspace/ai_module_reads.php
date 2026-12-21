@@ -18,7 +18,10 @@
  * its rows by the calling application's owner (forms, campaigns,
  * volunteers, quote templates) has a row function, its handler's name with
  * _for, that takes the owner: the route passes its application's, this
- * read passes the person who asked (ws_report_ai_route_for()).
+ * read passes the person who asked (ws_report_ai_route_for()). The day,
+ * time, the plan board, departments, commands and the meeting link are
+ * Workspace routes whose row functions take the viewer the same way; the
+ * meeting link is the asker's own, as their booking page publishes it.
  *
  * Each read checks the application's scope first: a scope Pinegrap AI's
  * application lacks is answered with the permission to grant and where,
@@ -47,12 +50,13 @@ define('WS_AI_MODULE_READS_PLAN_DAYS_MAX', 62);
 
 /**
  * The kinds read_module reads: key => area (erp, erp_cash, translations,
- * calendars, bookings, volunteers, forms, campaigns, workspace), list (the list route's id, ''
+ * calendars, bookings, volunteers, forms, campaigns, workspace, plans), list (the list route's id, ''
  * when there is none), get (the one-record route's id, '' when there is
  * none), scope (both routes' scope), query (the tool's argument => the
  * list route's query parameter it fills; of fills the path's {id} when
  * the list route has one) and about (for the model). A workspace kind has
- * no route of its own here: its reader runs the routes' functions.
+ * no route of its own here: its reader runs the routes' functions. A plans
+ * kind is a Workspace route whose row function takes the viewer.
  * Pure.
  *
  * @return array[]
@@ -126,6 +130,15 @@ function ws_ai_module_reads_catalogue()
         // ── Workspace ──
         'plan_items'            => $kind('workspace', '', '', 'tasks:read', array(), 'the team\'s plan: meetings, leave, visits (from/to: days, ' . WS_AI_MODULE_READS_PLAN_DAYS . ' days from today when left out)'),
         'memory'                => $kind('workspace', '', '', 'workspace:read', array('search' => 'search'), 'the channel\'s memory (of_id: another channel; search: words; id: one entry with its text)'),
+
+        // ── The day and the plan board, read through the routes' row
+        // functions with the person who asked as the viewer ──
+        'my_day'                => $kind('plans', 'workspace.my_day.get', '', 'workspace:read', array(), 'the day of the person who asked: tasks due, the timer, today\'s plan items, approvals and read receipts waiting, what was written to them'),
+        'time_entries'          => $kind('plans', 'workspace.time.list', '', 'tasks:read', array('from' => 'from', 'to' => 'to'), 'the time the person who asked wrote on tasks (from/to: days, this week when left out)'),
+        'plan_board'            => $kind('plans', 'workspace.plan.get', '', 'tasks:read', array('from' => 'from', 'of' => 'department_id'), 'the planning board: each person\'s load per day for a week (from: the first day; of_id: a department)'),
+        'departments'           => $kind('plans', 'workspace.departments.list', '', 'workspace:read', array(), 'the departments with their members and leads'),
+        'commands'              => $kind('plans', 'workspace.commands.list', '', 'workspace:read', array(), 'the / commands the person who asked may type in a channel'),
+        'meeting_link'          => $kind('plans', 'workspace.meeting_link.get', '', 'workspace:read', array(), 'the meeting link of the person who asked, as their booking page shows it'),
     );
 }
 
@@ -208,7 +221,7 @@ function ws_ai_module_reads_tools($tool, $keys)
     }
 
     return array(
-        $tool('read_module', 'List the records of the accounting, translations, calendars and bookings, volunteers, forms and their submissions, campaigns, the team\'s plan and the channel\'s memory, or read one by id, as the Site API answers Claude, within Pinegrap AI\'s permissions and what the person who asked may open: ' . implode('; ', $about) . '. Money is in minor units. Nothing is changed.', array(
+        $tool('read_module', 'List the records of the accounting, translations, calendars and bookings, volunteers, forms and their submissions, campaigns, the team\'s plan and planning board, departments, the asker\'s day, time, / commands and meeting link, and the channel\'s memory, or read one by id, as the Site API answers Claude, within Pinegrap AI\'s permissions and what the person who asked may open: ' . implode('; ', $about) . '. Money is in minor units. Nothing is changed.', array(
             'kind'     => array('type' => 'string', 'enum' => array_values($keys)),
             'id'       => array('type' => 'integer', 'description' => 'Optional: one record\'s id; the list is read when left out.'),
             'of_id'    => array('type' => 'integer', 'description' => 'Optional, or needed where the kind says so: the record it belongs to.'),
@@ -563,10 +576,13 @@ function ws_ai_module_reads_read($row, $asker, $args)
         return array('error' => 'The person who asked may not open ' . $key . ' in the panel, so it is not read for them. Say so; do not guess.');
     }
 
-    if ($kind['area'] === 'workspace') {
-        // The routes' own presenters (api_day.php, api_memory.php).
+    if (($kind['area'] === 'workspace') || ($kind['area'] === 'plans')) {
+        // The routes' own presenters and row functions (api_day.php,
+        // api_memory.php, api_commands.php, api_meeting_link.php).
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
+    }
 
+    if ($kind['area'] === 'workspace') {
         $read = ($key === 'plan_items') ? ws_ai_module_reads_plan($asker, (array) $args, $effective) : ws_ai_module_reads_memory($row, $asker, (array) $args);
 
         return isset($read['error']) ? $read : array('kind' => $key, 'read' => $read);
@@ -607,7 +623,9 @@ function ws_ai_module_reads_read($row, $asker, $args)
     $route['path_values'] = $path['values'];
     $done = ws_report_ai_route_run($route, $one ? array() : ws_ai_module_reads_query($kind, (array) $args, $params), $effective);
 
-    if ($done['status'] === 404) {
+    // A read of no record (the asker's meeting link) says the route's own
+    // reason, such as not being booking staff.
+    if (($done['status'] === 404) && (($one ? $id : $of) > 0)) {
         return array('error' => 'There is no ' . $key . ' record ' . ($one ? $id : $of) . '.');
     }
 
@@ -631,7 +649,7 @@ function ws_ai_module_reads_group()
 {
     return array(
         'tools' => array('read_module'),
-        'about' => 'list and read accounting records (accounts, invoices, receipts, cheques, stock, expenses, quotes and their templates), translations and their progress, calendar events, bookings, volunteers, forms and their submissions, e-mail and SMS campaigns, the team\'s plan and the channel\'s memory',
-        'words' => array('cari', 'hesap', 'account', 'fatura', 'invoice', 'irsaliye', 'waybill', 'makbuz', 'tahsilat', 'receipt', 'çek', 'cek', 'cheque', 'senet', 'kasa', 'banka', 'cash', 'gider', 'masraf', 'expense', 'stok', 'stock', 'karlılık', 'karlilik', 'kâr', 'profit', 'muhasebe', 'accounting', 'satın alma', 'purchase', 'çeviri', 'ceviri', 'tercüme', 'translat', 'dil', 'language', 'sözlük', 'glossary', 'takvim', 'calendar', 'etkinlik', 'event', 'randevu', 'booking', 'appointment', 'izin', 'toplantı', 'toplanti', 'meeting', 'ziyaret', 'visit', 'plan', 'hafıza', 'hafiza', 'memory', 'hatırla', 'hatirla', 'remember', 'form', 'başvuru', 'basvuru', 'submission', 'kampanya', 'campaign', 'bülten', 'bulten', 'newsletter', 'gönüllü', 'gonullu', 'volunteer', 'vardiya', 'shift', 'şablon', 'sablon', 'template'),
+        'about' => 'list and read accounting records (accounts, invoices, receipts, cheques, stock, expenses, quotes and their templates), translations and their progress, calendar events, bookings, volunteers, forms and their submissions, e-mail and SMS campaigns, the team\'s plan, the planning board, departments, the day, time written, the / commands, the meeting link and the channel\'s memory',
+        'words' => array('cari', 'hesap', 'account', 'fatura', 'invoice', 'irsaliye', 'waybill', 'makbuz', 'tahsilat', 'receipt', 'çek', 'cek', 'cheque', 'senet', 'kasa', 'banka', 'cash', 'gider', 'masraf', 'expense', 'stok', 'stock', 'karlılık', 'karlilik', 'kâr', 'profit', 'muhasebe', 'accounting', 'satın alma', 'purchase', 'çeviri', 'ceviri', 'tercüme', 'translat', 'dil', 'language', 'sözlük', 'glossary', 'takvim', 'calendar', 'etkinlik', 'event', 'randevu', 'booking', 'appointment', 'izin', 'toplantı', 'toplanti', 'meeting', 'ziyaret', 'visit', 'plan', 'hafıza', 'hafiza', 'memory', 'hatırla', 'hatirla', 'remember', 'form', 'başvuru', 'basvuru', 'submission', 'kampanya', 'campaign', 'bülten', 'bulten', 'newsletter', 'gönüllü', 'gonullu', 'volunteer', 'vardiya', 'shift', 'şablon', 'sablon', 'template', 'günüm', 'gunum', 'my day', 'mesai', 'timesheet', 'time entries', 'departman', 'department', 'komut', 'command', 'toplantı linki', 'meeting link', 'planlama', 'pano'),
     );
 }

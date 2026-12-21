@@ -491,9 +491,25 @@ function ws_report_ai_runner($handler)
 }
 
 /**
+ * Does a row function take the Workspace viewer rather than the owner? A
+ * Workspace route reads its caller as ws_api_viewer(), so its row function
+ * takes ws_viewer() of the owner. Pure.
+ *
+ * @param string $runner ws_report_ai_runner()
+ * @return bool
+ */
+function ws_report_ai_runner_takes_viewer($runner)
+{
+    return strpos((string) $runner, 'ws_api_') === 0;
+}
+
+/**
  * A route whose handler is run with the person who asked as its owner
  * (ws_report_ai_runner()): a request of the panel has no application, and
- * none is made up for it.
+ * none is made up for it. A Workspace row function is given the asker's
+ * viewer, refused as the route refuses one who is no member, and the
+ * assistant's channel gate (ws_report_ai_channel_passes()) where it reads
+ * lines of several channels.
  *
  * @param array $route
  * @param array $owner api_load_owner() of the asker
@@ -503,11 +519,27 @@ function ws_report_ai_route_for($route, $owner)
 {
     $runner = ws_report_ai_runner((string) $route['handler']);
 
-    if ($runner !== $route['handler']) {
-        $route['handler'] = function ($params) use ($runner, $owner) {
-            call_user_func($runner, $owner, $params);
-        };
+    if ($runner === $route['handler']) {
+        return $route;
     }
+
+    if (ws_report_ai_runner_takes_viewer($runner)) {
+        $route['handler'] = function ($params) use ($runner, $owner) {
+            $viewer = ws_viewer((array) $owner);
+
+            if (empty($viewer['member'])) {
+                api_fail(403, 'forbidden', 'The person who asked is not a member of the workspace.');
+            }
+
+            call_user_func($runner, $viewer, $params, 'ws_report_ai_channel_passes');
+        };
+
+        return $route;
+    }
+
+    $route['handler'] = function ($params) use ($runner, $owner) {
+        call_user_func($runner, $owner, $params);
+    };
 
     return $route;
 }

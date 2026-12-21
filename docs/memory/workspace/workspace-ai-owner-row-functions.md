@@ -1,6 +1,6 @@
 ---
 name: workspace-ai-owner-row-functions
-description: A Site API read narrowed by the calling application's owner has a _for row function taking the owner; Pinegrap AI runs it with the asker, never a made-up application (PP3c)
+description: A Site API read narrowed by the calling application's owner (or a Workspace read of its viewer) has a _for row function; Pinegrap AI runs it with the asker, never a made-up application (PP3c, PP3d)
 ---
 
 ## How does Pinegrap AI read a route narrowed by the application's owner? (PP3c #17339)
@@ -13,7 +13,14 @@ description: A Site API read narrowed by the calling application's owner has a _
 - Campaigns: `api_campaigns_list`, `_get`, `_recipients`, `_sms_list`, `api_campaign_profiles_list`, `_get`. Volunteers: `api_volunteer_programmes`, `_shifts`, `_hours`.
 - ERP: `erp_api_quote_templates_list`, `_get`, `erp_api_dashboard`, `erp_api_reports_cash_forecast`. The cash flow keeps `ws_report_ai_cash_flow()`.
 
+## How are the Workspace reads of ws_api_viewer() split? (PP3d)
+- The handler passes `ws_api_viewer()` to `<handler>_for($viewer, $params)`: `ws_api_my_day_get_for`, `ws_api_time_list_for`, `ws_api_plan_get_for`, `ws_api_departments_list_for`, `ws_api_commands_list_for`, `ws_api_meeting_link_get_for`.
+- `ws_report_ai_route_for()` gives a row function whose name starts `ws_api_` (`ws_report_ai_runner_takes_viewer()`) `ws_viewer()` of the asker, 403 for one who is no member, and `ws_report_ai_channel_passes` as a third argument.
+- My day's row function takes that channel gate (`$passes`, a channel row => bool): the route passes `ws_claude_channel_allowed` for Claude's application, else none; Pinegrap AI leaves out lines of channels closed to it.
+- The meeting link: the handler keeps `ws_api_person_only()` before its row function, which reads `ws_api_meeting_link_member_of($viewer['id'])`. The writes keep `ws_api_meeting_link_member()` and stay the person's own device.
+
 ## What does a new owner-narrowed read route do?
 - Put the body in `<handler>_for($owner, $params)` and let the handler pass `api_current_app()['owner']`; read the owner only from the parameter. Then read_module or read_report reads it with no special case.
+- A Workspace route (`ws_api_` handler) takes the viewer instead: `<handler>_for($viewer, $params)`, the handler passing `ws_api_viewer()`.
 
 Related: workspace-ai-read-module.md, workspace-ai-read-report.md, api/api-user-role-rows.md

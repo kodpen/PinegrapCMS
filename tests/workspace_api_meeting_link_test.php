@@ -74,10 +74,15 @@ function test_ws_api_meeting_link_refusals()
 	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
 
 	pg_assert_true(strpos($body, 'ws_api_person_only(') !== false, 'a key is refused');
-	pg_assert_true(strpos($body, 'ws_api_meeting_link_member(') !== false, 'the member is found');
+	pg_assert_true(strpos($body, 'ws_api_meeting_link_get_for($viewer, $params)') !== false, 'then read for the viewer');
+
+	$start = strpos($source, 'function ws_api_meeting_link_get_for(');
+	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
+
+	pg_assert_true(strpos($body, 'ws_api_meeting_link_member_of((int) $viewer[\'id\'])') !== false, 'the viewer\'s own link only');
 	pg_assert_true(strpos($body, 'db_q(') === false && strpos($body, 'UPDATE') === false, 'read only');
 
-	$start = strpos($source, 'function ws_api_meeting_link_member(');
+	$start = strpos($source, 'function ws_api_meeting_link_member_of(');
 	$member = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
 
 	pg_assert_true(strpos($member, 'pg_booking_link_screen_member(') !== false, 'the screen\'s own member reading');

@@ -7025,8 +7025,19 @@ function ws_api_department_schema()
 
 function ws_api_departments_list($params)
 {
-    ws_api_viewer();
+    ws_api_departments_list_for(ws_api_viewer(), $params);
+}
 
+/**
+ * GET /workspace/departments for a viewer: the route passes its
+ * application's owner, Pinegrap AI the person who asked. Every member reads
+ * every department, as on the panel.
+ *
+ * @param array $viewer ws_viewer() of a member
+ * @param array $params
+ */
+function ws_api_departments_list_for($viewer, $params)
+{
     $out = array();
 
     foreach (ws_departments(true) as $department) {
@@ -7271,7 +7282,18 @@ function ws_api_plan_present($row)
 
 function ws_api_plan_get($params)
 {
-    $viewer = ws_api_viewer();
+    ws_api_plan_get_for(ws_api_viewer(), $params);
+}
+
+/**
+ * GET /workspace/plan for a viewer: the people the viewer may see on the
+ * board, as the route answers its application's owner.
+ *
+ * @param array $viewer ws_viewer() of a member
+ * @param array $params from, days, department_id, agent_channels
+ */
+function ws_api_plan_get_for($viewer, $params)
+{
     // Agent channels' tasks are left out unless asked for, as on the panel's
     // board; agent_channels counts the ones the viewer may read, so a client
     // knows whether to offer its toggle.
@@ -9225,8 +9247,17 @@ function ws_api_task_time_create($params)
 
 function ws_api_time_list($params)
 {
-    $viewer = ws_api_viewer();
+    ws_api_time_list_for(ws_api_viewer(), $params);
+}
 
+/**
+ * GET /workspace/time for a viewer: the time the viewer wrote, on any task.
+ *
+ * @param array $viewer ws_viewer() of a member
+ * @param array $params from, to, cursor, limit
+ */
+function ws_api_time_list_for($viewer, $params)
+{
     if (!ws_task_time_ready()) {
         api_fail(503, 'service_unavailable', lang('The database has to be updated first.'));
     }

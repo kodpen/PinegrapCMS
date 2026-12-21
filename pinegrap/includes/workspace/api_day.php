@@ -894,7 +894,22 @@ function ws_api_my_day_due_filters($today)
 
 function ws_api_my_day_get($params)
 {
-    $viewer = ws_api_viewer();
+    // The application Claude works through reads only where Claude may be
+    // asked.
+    ws_api_my_day_get_for(ws_api_viewer(), $params, ws_api_is_claude() ? 'ws_claude_channel_allowed' : null);
+}
+
+/**
+ * GET /workspace/my-day for a viewer: the route passes its application's
+ * owner, Pinegrap AI the person who asked with its own channel gate.
+ *
+ * @param array         $viewer ws_viewer() of a member
+ * @param array         $params
+ * @param callable|null $passes a channel row => whether its lines are read;
+ *                              null reads every channel the viewer reads
+ */
+function ws_api_my_day_get_for($viewer, $params, $passes = null)
+{
     $me = (int) $viewer['id'];
     $today = date('Y-m-d');
     $tasks_read = api_has_scope(api_current_scopes(), 'tasks:read');
@@ -967,11 +982,8 @@ function ws_api_my_day_get($params)
         }
     }
 
-    // The application Claude works through reads only where Claude may be
-    // asked.
-    $claude = ws_api_is_claude();
-    $allowed = function ($channel_id) use ($claude) {
-        return !$claude || ws_claude_channel_allowed(ws_channel($channel_id));
+    $allowed = function ($channel_id) use ($passes) {
+        return ($passes === null) || call_user_func($passes, ws_channel($channel_id));
     };
 
     $approvals = array();

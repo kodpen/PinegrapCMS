@@ -93,10 +93,24 @@ function ws_meeting_link_api_routes()
 
 function ws_api_meeting_link_get($params)
 {
-    ws_api_viewer();
+    $viewer = ws_api_viewer();
     ws_api_person_only(lang('Only the person, signed in on a device, can read their meeting link; an application cannot read it for them.'));
 
-    $found = ws_api_meeting_link_member();
+    ws_api_meeting_link_get_for($viewer, $params);
+}
+
+/**
+ * GET /workspace/meeting-link for a viewer: the viewer's own link only,
+ * what their booking page already publishes. The route lets only the
+ * person's own device call it; Pinegrap AI reads it for the person who
+ * asked.
+ *
+ * @param array $viewer ws_viewer() of a member
+ * @param array $params
+ */
+function ws_api_meeting_link_get_for($viewer, $params)
+{
+    $found = ws_api_meeting_link_member_of((int) $viewer['id']);
 
     api_ok(ws_api_meeting_link_answer($found['user_id'], $found['member']));
 }
@@ -110,7 +124,20 @@ function ws_api_meeting_link_get($params)
 function ws_api_meeting_link_member()
 {
     $app = api_current_app();
-    $user_id = (int) (($app['owner'] ?? array())['id'] ?? 0);
+
+    return ws_api_meeting_link_member_of((int) (($app['owner'] ?? array())['id'] ?? 0));
+}
+
+/**
+ * A user's booking staff row, or the screen's 404 for anyone who is no
+ * booking staff.
+ *
+ * @param int $user_id
+ * @return array user_id, member
+ */
+function ws_api_meeting_link_member_of($user_id)
+{
+    $user_id = (int) $user_id;
     // The screen's own reading: null for anyone who is no booking staff.
     $member = pg_booking_link_screen_member($user_id);
 

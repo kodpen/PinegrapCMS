@@ -92,7 +92,7 @@ function test_ws_api_plan_row_carries_the_undated_count()
 // The answer is what ws_board() drew, not a second reading of the tasks.
 function test_ws_api_plan_get_presents_the_board()
 {
-	$function = new ReflectionFunction('ws_api_plan_get');
+	$function = new ReflectionFunction('ws_api_plan_get_for');
 	$lines = file($function->getFileName());
 	$source = implode('', array_slice($lines, $function->getStartLine() - 1, $function->getEndLine() - $function->getStartLine() + 1));
 
