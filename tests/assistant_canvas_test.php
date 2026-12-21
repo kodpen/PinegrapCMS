@@ -739,3 +739,80 @@ JS
 	pg_assert_contains('outline.picture = this.assistPic;', $source);
 	pg_assert_contains('M.sceneView(doc, M.sceneIndex(doc))', $source, 'the open scene, whatever the scope');
 }
+
+// Runs $script under Node with the tab's part (pg_image_editor_assistant.js)
+// loaded on a bare editor: timers run at once, the config names a person,
+// the talk's script is on the page. null when Node cannot run.
+function assistant_canvas_test_part($script)
+{
+	if (!function_exists('exec')) {
+		return null;
+	}
+
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+
+	if ($code !== 0) {
+		return null;
+	}
+
+	$file = @tempnam(sys_get_temp_dir(), 'pgiepicture');
+
+	if ($file === false) {
+		return null;
+	}
+
+	file_put_contents($file, 'var window = global.window = { pgAssistantTalk: { mount: function () {} } };
+global.setTimeout = function (f) { f(); return 1; };
+global.clearTimeout = function () {};
+function Editor() {}
+Editor.inits = [];
+Editor.prototype.renderView = function () {};
+Editor.prototype.renderPanel = function () {};
+var M = {};
+window.PgImageEditor = { parts: { Editor: Editor, M: M, t: function (k) { return k; }, el: function () { return { appendChild: function () {} }; }, config: function () { return { assistant: {} }; } } };
+require(' . json_encode(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_assistant.js') . ');
+var e = new Editor();
+Editor.inits.forEach(function (f) { f.call(e); });
+e.panel = {};
+' . $script);
+
+	$out = array();
+	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	@unlink($file);
+
+	return ($code === 0) ? json_decode(implode("\n", $out), true) : array('error' => implode("\n", $out));
+}
+
+// The stage changed while the Layers tab showed: the picture drawn before is
+// no longer this canvas, so it is dropped and drawn again when the
+// Assistant tab shows, never sent with the next line.
+function test_assistant_canvas_picture_behind_layers()
+{
+	$got = assistant_canvas_test_part(<<<'JS'
+var drawn = 0;
+e.assistPictureDraw = function () { drawn++; e.assistPic = { data: 'new' }; };
+e.assistTab = 'assistant';
+e.renderView();
+var shown = drawn;
+e.assistPic = { data: 'old' };
+e.assistTab = 'layers';
+e.renderView();
+console.log(JSON.stringify({ shown: shown, behind: drawn, pic: e.assistPic }));
+JS
+	);
+
+	if ($got === null) {
+		pg_assert_true(true, 'node is not available');
+		return;
+	}
+
+	pg_assert_same(null, $got['error'] ?? null);
+	pg_assert_same(1, $got['shown'], 'drawn after a stage drawing while the tab shows');
+	pg_assert_same(1, $got['behind'], 'not drawn behind Layers');
+	pg_assert_same(null, $got['pic'], 'the old picture is dropped, never sent for the changed canvas');
+
+	// Shown again, the tab draws a picture it does not have.
+	pg_assert_contains("if (!this.assistPic) {\n            this.assistPictureSoon();", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_assistant.js'));
+}

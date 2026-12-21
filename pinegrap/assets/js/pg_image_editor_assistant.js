@@ -141,11 +141,22 @@
     Editor.prototype.assistPictureSoon = function () {
         var self = this;
 
-        if (!this.assistOffered() || (this.assistTab !== 'assistant') || settings().off) {
+        if (!this.assistOffered() || settings().off) {
             return;
         }
 
         clearTimeout(this.assistPicTimer);
+
+        // The stage changed behind the Layers tab: the picture drawn before
+        // is no longer this canvas. It is dropped, a drawing under way
+        // stops, and renderPanel() draws a new one when the tab shows.
+        if (this.assistTab !== 'assistant') {
+            this.assistPic = null;
+            this.assistPicTurn = (this.assistPicTurn || 0) + 1;
+
+            return;
+        }
+
         this.assistPicTimer = setTimeout(function () {
             self.assistPictureDraw();
         }, PICTURE_WAIT);
