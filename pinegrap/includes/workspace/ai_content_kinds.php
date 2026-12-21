@@ -39,7 +39,7 @@ function ws_ai_content_scopes()
         'menu_item'  => array('read' => 'pages:read', 'write' => 'pages:write'),
         'short_link' => array('read' => 'pages:read', 'write' => 'pages:write'),
         'folder'     => array('read' => 'pages:read', 'write' => 'pages:write'),
-    );
+    ) + ws_ai_agenda_scopes();
 }
 
 /**
@@ -118,7 +118,7 @@ function ws_ai_content_kinds()
             'create_reversible' => true,
             'guide'    => 'A new folder names its parent_id and inherits its access; its access and place are changed in the file manager. update renames it. delete only an empty one: no folder, page or file in it and no draft published back into it',
         ),
-    );
+    ) + ws_ai_agenda_kinds();
 }
 
 /* ---------------------------------------------------------------------------
@@ -325,6 +325,13 @@ function ws_ai_content_menu_access($viewer, $menu_id)
  */
 function ws_ai_content_allowed($viewer, $type, $record_id = 0)
 {
+    // A calendar, a booking (ai_agenda_kinds.php).
+    $agenda = ws_ai_agenda_allowed($viewer, $type, $record_id);
+
+    if ($agenda !== null) {
+        return $agenda;
+    }
+
     $role = (int) ($viewer['role'] ?? 9);
 
     switch ($type) {
@@ -907,13 +914,14 @@ function ws_ai_content_read_kinds()
         'menu_item'  => array('label' => 'Menu items', 'scope' => 'pages:read'),
         'short_link' => array('label' => 'Short links', 'scope' => 'pages:read'),
         'folder'     => array('label' => 'Folders', 'scope' => 'pages:read'),
-    );
+    ) + ws_ai_agenda_read_kinds();
 }
 
 /**
  * Whether the person may read a kind of this file in the panel: menus from
  * the user role (their menus), short links and folders from the manager
- * role up (a folder of their own is read through the file manager). Pure.
+ * role up (a folder of their own is read through the file manager); a
+ * calendar or a booking as ws_ai_agenda_read_right() says.
  *
  * @param array  $viewer
  * @param string $kind
@@ -921,6 +929,10 @@ function ws_ai_content_read_kinds()
  */
 function ws_ai_content_read_right($viewer, $kind)
 {
+    if (isset(ws_ai_agenda_read_kinds()[$kind])) {
+        return ws_ai_agenda_read_right($viewer, $kind);
+    }
+
     $role = (int) ($viewer['role'] ?? 9);
 
     return ($kind === 'menu_item') ? ($role <= 3) : ($role <= 2);
@@ -942,7 +954,9 @@ function ws_ai_content_rows($viewer, &$state, $kind, $try, $id = 0)
     $try = trim((string) $try);
     $like = e(escape_like($try));
 
-    if ($kind === 'menu_item') {
+    if (isset(ws_ai_agenda_read_kinds()[$kind])) {
+        $rows = ws_ai_agenda_rows($viewer, $kind, $try, (int) $id, WS_AI_CONTENT_MAX);
+    } elseif ($kind === 'menu_item') {
         $where = ($id > 0) ? "mi.id = '" . (int) $id . "'" : (ctype_digit($try) ? "(mi.id = '" . (int) $try . "' OR mi.menu_id = '" . (int) $try . "')"
             : (($try !== '') ? "(mi.name LIKE '%" . $like . "%' OR m.name LIKE '%" . $like . "%')" : '1 = 1'));
         $rows = (array) db_items("SELECT mi.id, mi.menu_id, m.name AS menu, mi.parent_id, mi.name, mi.link_page_id AS page_id, mi.link_url AS url, mi.link_target
@@ -1029,3 +1043,6 @@ function ws_ai_content_read($viewer, &$state, $kind, $id)
 
     return empty($found) ? array('error' => 'There is no such record, or the person who asked may not change it.') : $found[0];
 }
+
+// The calendars, the bookings and the submitted forms proposed the same way.
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_agenda_kinds.php');

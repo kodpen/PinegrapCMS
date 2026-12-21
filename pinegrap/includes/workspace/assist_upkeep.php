@@ -66,18 +66,19 @@ function ws_assist_up_load()
 function ws_assist_up_types()
 {
     return array(
-        // A comment published or hidden, or answered.
+        // A comment published or hidden, answered, or deleted.
         'comment' => array(
             'label'   => lang('Comment'),
             'right'   => '',
             'tag'     => '',
             'table'   => 'comments',
-            'actions' => array('update'),
+            'actions' => array('update', 'delete'),
             'names'   => array('message'),
             'fields'  => array(
                 'published' => array('bool', 0, lang('Published'), 'published'),
                 'reply'     => array('long', WS_ASSIST_UP_REPLY_MAX, lang('Reply text'), '__reply'),
             ),
+            'guide'   => 'delete removes it with its uploaded file and, for a product question, its staff answers; hiding it (published false) keeps it',
         ),
         // An address of the 404 log sent on to a page of the site.
         'redirect' => array(
@@ -290,12 +291,22 @@ function ws_assist_up_target_refusal($page_id, $page, $bin)
  * @param array  $values
  * @return string
  */
-function ws_assist_up_check($type, $record, $values)
+function ws_assist_up_check($type, $record, $values, $action = 'update')
 {
     ws_assist_up_load();
 
     if ($type === 'comment') {
-        if (((int) $record['page_id'] <= 0) || ((string) ($record['kind'] ?? '') === 'answer')) {
+        // A deletion takes any comment of a page, a staff answer too, as the
+        // Comments screen deletes one.
+        if ((int) $record['page_id'] <= 0) {
+            return lang('This comment is not answered or moderated here.');
+        }
+
+        if ($action === 'delete') {
+            return '';
+        }
+
+        if ((string) ($record['kind'] ?? '') === 'answer') {
             return lang('This comment is not answered or moderated here.');
         }
 
@@ -337,6 +348,11 @@ function ws_change_write_comment($viewer, $action, $record, $values)
 {
     ws_assist_up_load();
     $id = (int) $record['id'];
+
+    if ($action === 'delete') {
+        return ws_assist_up_comment_delete($record);
+    }
+
     $author = ws_assist_up_author($viewer);
 
     if (array_key_exists('published', (array) $values)) {
@@ -377,6 +393,50 @@ function ws_change_write_comment($viewer, $action, $record, $values)
             return array('ok' => false, 'error' => $done, 'id' => $id);
         }
     }
+
+    return array('ok' => true, 'error' => '', 'id' => $id);
+}
+
+/**
+ * A comment deleted as DELETE /comments/{id} deletes it: its uploaded file
+ * when no other comment holds it, its likes, its bell rows, a question's
+ * staff answers, and the counts of its page or record.
+ *
+ * @param array $record ws_assist_up_record() of the comment
+ * @return array ok, error, id
+ */
+function ws_assist_up_comment_delete($record)
+{
+    $id = (int) $record['id'];
+    $file_id = (int) ($record['file_id'] ?? 0);
+    $file_name = (string) db_value("SELECT name FROM files WHERE id = '" . $file_id . "'");
+
+    if (($file_id > 0) && ($file_name !== '') && ((int) db_value("SELECT COUNT(*) FROM comments WHERE file_id = '" . $file_id . "' AND id <> '" . $id . "'") === 0)) {
+        db("DELETE FROM files WHERE id = '" . $file_id . "'");
+        @unlink(FILE_DIRECTORY_PATH . '/' . basename($file_name));
+    }
+
+    db("DELETE FROM comments WHERE id = '" . $id . "'");
+
+    if (mysqli_affected_rows(db::$con) !== 1) {
+        return array('ok' => false, 'error' => lang('Record not found.'), 'id' => $id);
+    }
+
+    pg_comment_likes_forget_ids(array($id));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/notification_records.php');
+    pg_notification_delete_for_record('comment_id', $id);
+
+    if ((string) ($record['kind'] ?? '') === 'question') {
+        pg_product_question_delete_answers($id);
+    }
+
+    pg_comment_refresh_record_info((int) $record['page_id'], (string) $record['item_type'], (int) $record['item_id']);
+
+    if (function_exists('pg_review_comment_changed')) {
+        pg_review_comment_changed((string) $record['item_type'], (int) $record['item_id']);
+    }
+
+    ws_change_log(lang(array('string' => 'A comment on page ({var:1}) was deleted in the Workspace.', 'vars' => array((string) db_value("SELECT page_name FROM page WHERE page_id = '" . (int) $record['page_id'] . "'")))));
 
     return array('ok' => true, 'error' => '', 'id' => $id);
 }
