@@ -2,8 +2,9 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * Workspace - the accounting, translation, calendar and booking records Pinegrap AI reads beside its tags, and the team's plan and
- * memory, as the tool read_module of ws_ai_step() (ai.php).
+ * Workspace - the accounting, translation, calendar, booking, form,
+ * campaign and volunteer records Pinegrap AI reads beside its tags, and the
+ * team's plan and memory, as the tool read_module of ws_ai_step() (ai.php).
  *
  * A module kind is a list or one record of the Site API's own GET routes
  * (accounts, invoices, receipts, stock, a translation's progress, calendar
@@ -13,9 +14,11 @@
  * read their caller from the calling application (ws_api_viewer()), which
  * a panel request does not have, so the plan's items and the memory are
  * read through the functions those routes call, with the person who asked
- * as the viewer and the same answer the routes give. The forms' routes
- * narrow their rows by the calling application's owner, so forms are read
- * through the form tag (read_record).
+ * as the viewer and the same answer the routes give. A route that narrows
+ * its rows by the calling application's owner (forms, campaigns,
+ * volunteers, quote templates) has a row function, its handler's name with
+ * _for, that takes the owner: the route passes its application's, this
+ * read passes the person who asked (ws_report_ai_route_for()).
  *
  * Each read checks the application's scope first: a scope Pinegrap AI's
  * application lacks is answered with the permission to grant and where,
@@ -44,7 +47,7 @@ define('WS_AI_MODULE_READS_PLAN_DAYS_MAX', 62);
 
 /**
  * The kinds read_module reads: key => area (erp, erp_cash, translations,
- * calendars, bookings, workspace), list (the list route's id, ''
+ * calendars, bookings, volunteers, forms, campaigns, workspace), list (the list route's id, ''
  * when there is none), get (the one-record route's id, '' when there is
  * none), scope (both routes' scope), query (the tool's argument => the
  * list route's query parameter it fills; of fills the path's {id} when
@@ -79,6 +82,7 @@ function ws_ai_module_reads_catalogue()
         'stock_plan'            => $kind('erp', 'erp.stock_plan.list', '', 'erp:read', array('of' => 'product_id', 'status' => 'state'), 'what to reorder (of_id: a product)'),
         'stock_counts'          => $kind('erp', 'erp.stock_counts.list', 'erp.stock_counts.get', 'erp:read', array('status' => 'status'), 'stock counts'),
         'order_profit'          => $kind('erp', '', 'erp.orders.profit', 'erp:read', array(), 'one order\'s profit (id: the order)'),
+        'quote_templates'       => $kind('erp', 'erp.quote_templates.list', 'erp.quote_templates.get', 'erp:read', array(), 'the quote templates of the person who asked'),
         'profitability'         => $kind('erp', 'erp.profitability', '', 'erp:read', $dated('product_id', 'from', 'to'), 'report: profit by channel and product (of_id: a product)'),
         'receipts'              => $kind('erp_cash', 'erp.receipts.list', 'erp.receipts.get', 'erp_cash:read', $dated('account_id', 'from', 'to'), 'cash receipts and payments (of_id: an account)'),
         'cash_accounts'         => $kind('erp_cash', 'erp.cash_accounts.list', '', 'erp_cash:read', array(), 'tills and bank accounts, with balances'),
@@ -99,6 +103,25 @@ function ws_ai_module_reads_catalogue()
         'calendar_locations'    => $kind('calendars', 'calendars.locations', 'calendars.location_get', 'calendars:read', array(), 'event locations'),
         'event_reservations'    => $kind('calendars', 'calendars.event_reservations', '', 'calendars:read', array('of' => '{id}'), 'an event\'s reservations (of_id: the event)'),
         'bookings'              => $kind('bookings', 'bookings.list', 'bookings.get', 'bookings:read', array('status' => 'status', 'from' => 'from', 'to' => 'to'), 'appointments booked'),
+        'volunteer_programmes'  => $kind('volunteers', 'volunteer.programmes', '', 'customers:read', array('status' => 'state'), 'volunteer programmes and their roles'),
+        'volunteer_shifts'      => $kind('volunteers', 'volunteer.shifts', '', 'customers:read', $dated('programme_id', 'from', 'to', array('search' => 'place')), 'volunteer shifts and who is signed up (of_id: a programme; search: a place)'),
+        'volunteer_hours'       => $kind('volunteers', 'volunteer.hours', '', 'customers:read', $dated('programme_id', 'from', 'to', array('status' => 'status')), 'volunteer hours logged (of_id: a programme)'),
+
+        // ── Forms ──
+        'forms'                 => $kind('forms', 'forms.list', 'forms.get', 'forms:read', array(), 'the site\'s forms; one by id with its fields'),
+        'form_fields'           => $kind('forms', 'forms.fields', '', 'forms:read', array('of' => '{id}'), 'a form\'s fields (of_id: the form)'),
+        'form_submissions'      => $kind('forms', 'forms.submissions', 'forms.submission_get', 'forms:read', array('of' => '{id}', 'search' => 'reference_code'), 'what came in on a form (of_id: the form; search: a reference code; id: one submission with its answers)'),
+        'submission_replies'    => $kind('forms', 'forms.submission_replies', '', 'forms:read', array('of' => '{id}'), 'the replies sent to a submission (of_id: the form; id: the submission)'),
+        'submission_revisions'  => $kind('forms', 'forms.submission_revisions', '', 'forms:read', array('of' => '{id}'), 'a submission\'s earlier versions (of_id: the form; id: the submission)'),
+        'form_record_view'      => $kind('forms', 'forms.record_view', '', 'forms:read', array('of' => '{id}'), 'how a form\'s records are shown on the site (of_id: the form)'),
+        'application_programmes' => $kind('forms', 'forms.application_programs', '', 'forms:read', array('of' => 'form_id', 'status' => 'status'), 'application programmes run on forms (of_id: a form)'),
+        'application_entries'   => $kind('forms', 'forms.application_entries', '', 'forms:read', array('of' => '{id}'), 'a programme\'s entries, rounds and decisions (of_id: the programme)'),
+
+        // ── Campaigns ──
+        'campaigns'             => $kind('campaigns', 'campaigns.list', 'campaigns.get', 'campaigns:read', array('status' => 'status', 'search' => 'q'), 'e-mail campaigns (search: words of the subject)'),
+        'campaign_recipients'   => $kind('campaigns', 'campaigns.recipients', '', 'campaigns:read', array('of' => '{id}', 'status' => 'status'), 'the addresses a campaign goes to (of_id: the campaign)'),
+        'sms_campaigns'         => $kind('campaigns', 'campaigns.sms.list', '', 'campaigns:read', array('status' => 'status'), 'SMS campaigns'),
+        'campaign_profiles'     => $kind('campaigns', 'campaigns.profiles.list', 'campaigns.profiles.get', 'campaigns:read', array('search' => 'q'), 'campaign profiles, the e-mails sent on an action'),
 
         // ── Workspace ──
         'plan_items'            => $kind('workspace', '', '', 'tasks:read', array(), 'the team\'s plan: meetings, leave, visits (from/to: days, ' . WS_AI_MODULE_READS_PLAN_DAYS . ' days from today when left out)'),
@@ -185,7 +208,7 @@ function ws_ai_module_reads_tools($tool, $keys)
     }
 
     return array(
-        $tool('read_module', 'List the records of the accounting, translations, calendars and bookings, the team\'s plan and the channel\'s memory, or read one by id, as the Site API answers Claude, within Pinegrap AI\'s permissions and what the person who asked may open: ' . implode('; ', $about) . '. Money is in minor units. Nothing is changed.', array(
+        $tool('read_module', 'List the records of the accounting, translations, calendars and bookings, volunteers, forms and their submissions, campaigns, the team\'s plan and the channel\'s memory, or read one by id, as the Site API answers Claude, within Pinegrap AI\'s permissions and what the person who asked may open: ' . implode('; ', $about) . '. Money is in minor units. Nothing is changed.', array(
             'kind'     => array('type' => 'string', 'enum' => array_values($keys)),
             'id'       => array('type' => 'integer', 'description' => 'Optional: one record\'s id; the list is read when left out.'),
             'of_id'    => array('type' => 'integer', 'description' => 'Optional, or needed where the kind says so: the record it belongs to.'),
@@ -264,9 +287,10 @@ function ws_ai_module_reads_query($kind, $args, $params)
 }
 
 /**
- * A route's path with its id in place: a list route's {id} is the record
- * it belongs to (of_id), a one-record route's {id} the record. Null when
- * the id the path needs is missing. Pure.
+ * A route's path with its ids in place: a list route's {id} is the record
+ * it belongs to (of_id), a one-record route's {id} the record. A path with
+ * two ids (a form's submission, its replies) takes of_id first and id
+ * second. Null when an id the path needs is missing. Pure.
  *
  * @param string $path the route's path
  * @param bool   $one  the one-record route
@@ -280,14 +304,18 @@ function ws_ai_module_reads_path($path, $one, $id, $of)
     $names = $match[1];
     $values = array();
 
-    $fill = array('id' => $one ? $id : $of);
+    if (count($names) > 2) {
+        return null;
+    }
 
-    foreach ($names as $name) {
-        if ((int) ($fill[$name] ?? 0) <= 0) {
+    $ids = (count($names) === 2) ? array($of, $id) : array($one ? $id : $of);
+
+    foreach ($names as $index => $name) {
+        if ((int) $ids[$index] <= 0) {
             return null;
         }
 
-        $values[$name] = (string) (int) $fill[$name];
+        $values[$name] = (string) (int) $ids[$index];
         $path = str_replace('{' . $name . '}', $values[$name], $path);
     }
 
@@ -544,11 +572,7 @@ function ws_ai_module_reads_read($row, $asker, $args)
         return isset($read['error']) ? $read : array('kind' => $key, 'read' => $read);
     }
 
-    $one = ($id > 0) || ($kind['list'] === '');
-
-    if ($one && ($kind['get'] === '')) {
-        return array('error' => 'A ' . $key . ' row is not read by id: list them, with of_id where the kind has one.');
-    }
+    $one = (($id > 0) && ($kind['get'] !== '')) || ($kind['list'] === '');
 
     // Finding the route loads its module's handlers too (api_schema()).
     $route = ws_report_ai_route($one ? $kind['get'] : $kind['list']);
@@ -557,11 +581,19 @@ function ws_ai_module_reads_read($row, $asker, $args)
         return array('error' => 'The ' . $key . ' records cannot be read on this site.');
     }
 
+    // A list whose path takes two ids (a submission's replies) reads id
+    // there; any other list is not read by id.
+    if (!$one && ($id > 0) && (substr_count((string) $route['path'], '{') < 2)) {
+        return array('error' => 'A ' . $key . ' row is not read by id: list them, with of_id where the kind has one.');
+    }
+
     $path = ws_ai_module_reads_path((string) $route['path'], $one, $id, $of);
 
     if ($path === null) {
-        return array('error' => 'A ' . $key . ' read needs ' . ($one ? 'id' : 'of_id') . '.');
+        return array('error' => 'A ' . $key . ' read needs ' . ((substr_count((string) $route['path'], '{') === 2) ? 'of_id and id' : ($one ? 'id' : 'of_id')) . '.');
     }
+
+    $route = ws_report_ai_route_for($route, $owner);
 
     $params = array();
 
@@ -599,7 +631,7 @@ function ws_ai_module_reads_group()
 {
     return array(
         'tools' => array('read_module'),
-        'about' => 'list and read accounting records (accounts, invoices, receipts, cheques, stock, expenses, quotes), translations and their progress, calendar events, bookings, the team\'s plan and the channel\'s memory',
-        'words' => array('cari', 'hesap', 'account', 'fatura', 'invoice', 'irsaliye', 'waybill', 'makbuz', 'tahsilat', 'receipt', 'çek', 'cek', 'cheque', 'senet', 'kasa', 'banka', 'cash', 'gider', 'masraf', 'expense', 'stok', 'stock', 'karlılık', 'karlilik', 'kâr', 'profit', 'muhasebe', 'accounting', 'satın alma', 'purchase', 'çeviri', 'ceviri', 'tercüme', 'translat', 'dil', 'language', 'sözlük', 'glossary', 'takvim', 'calendar', 'etkinlik', 'event', 'randevu', 'booking', 'appointment', 'izin', 'toplantı', 'toplanti', 'meeting', 'ziyaret', 'visit', 'plan', 'hafıza', 'hafiza', 'memory', 'hatırla', 'hatirla', 'remember'),
+        'about' => 'list and read accounting records (accounts, invoices, receipts, cheques, stock, expenses, quotes and their templates), translations and their progress, calendar events, bookings, volunteers, forms and their submissions, e-mail and SMS campaigns, the team\'s plan and the channel\'s memory',
+        'words' => array('cari', 'hesap', 'account', 'fatura', 'invoice', 'irsaliye', 'waybill', 'makbuz', 'tahsilat', 'receipt', 'çek', 'cek', 'cheque', 'senet', 'kasa', 'banka', 'cash', 'gider', 'masraf', 'expense', 'stok', 'stock', 'karlılık', 'karlilik', 'kâr', 'profit', 'muhasebe', 'accounting', 'satın alma', 'purchase', 'çeviri', 'ceviri', 'tercüme', 'translat', 'dil', 'language', 'sözlük', 'glossary', 'takvim', 'calendar', 'etkinlik', 'event', 'randevu', 'booking', 'appointment', 'izin', 'toplantı', 'toplanti', 'meeting', 'ziyaret', 'visit', 'plan', 'hafıza', 'hafiza', 'memory', 'hatırla', 'hatirla', 'remember', 'form', 'başvuru', 'basvuru', 'submission', 'kampanya', 'campaign', 'bülten', 'bulten', 'newsletter', 'gönüllü', 'gonullu', 'volunteer', 'vardiya', 'shift', 'şablon', 'sablon', 'template'),
     );
 }

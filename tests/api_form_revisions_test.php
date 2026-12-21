@@ -153,7 +153,8 @@ function test_api_form_revisions_routes()
 	pg_assert_true(!empty($routes['forms.submission_revision_restore']['dry_run']), 'restore takes dry_run');
 
 	foreach (array('api_form_submission_revisions', 'api_form_submission_revision_get', 'api_form_submission_revision_restore') as $handler) {
-		$function = new ReflectionFunction($handler);
+		// A read handler's body is its row function, which takes the owner.
+		$function = new ReflectionFunction(function_exists($handler . '_for') ? $handler . '_for' : $handler);
 		$source   = implode('', array_slice(file($function->getFileName()), $function->getStartLine() - 1, $function->getEndLine() - $function->getStartLine() + 1));
 		$owned    = strpos($source, 'api_form_submission_owned(');
 		$ready    = strpos($source, 'api_form_revisions_ready(');

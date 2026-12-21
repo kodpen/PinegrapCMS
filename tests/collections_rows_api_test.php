@@ -93,8 +93,8 @@ function test_collections_rows_api_single_read_gives_the_rows()
 	pg_assert_same(array(902, 901), array_column($values[1]['rows'], 'id'), 'the rows as given, in order');
 	pg_assert_same(array(), $values[0]['rows'], 'a plain field has none');
 
-	pg_assert_true(strpos(_collections_rows_api_source('api_form_submission_get'), 'api_form_submission_values_out($row') !== false, 'a single read gives the rows');
-	pg_assert_true(preg_match('/api_form_submission_values_out\(\$row, [^;]*, false, /', _collections_rows_api_source('api_form_submissions')) === 1, 'a list read gives the codes only');
+	pg_assert_true(strpos(_collections_rows_api_source('api_form_submission_get_for'), 'api_form_submission_values_out($row') !== false, 'a single read gives the rows');
+	pg_assert_true(preg_match('/api_form_submission_values_out\(\$row, [^;]*, false, /', _collections_rows_api_source('api_form_submissions_for')) === 1, 'a list read gives the codes only');
 }
 
 // (R13) GET /forms/{id}/fields names the kind and the child form.
@@ -207,7 +207,7 @@ function test_collections_rows_api_child_outside_the_owner_folders_gives_no_rows
 	pg_assert_same(array('a1', 'b2'), $values[1]['codes']);
 	pg_assert_same(array(), $values[1]['rows']);
 
-	foreach (array('api_form_submission_get', 'api_form_submissions', 'api_form_submission_update', 'api_form_submission_create', 'api_form_submission_revision_restore') as $handler) {
+	foreach (array('api_form_submission_get_for', 'api_form_submissions_for', 'api_form_submission_update', 'api_form_submission_create', 'api_form_submission_revision_restore') as $handler) {
 		pg_assert_true(preg_match('/api_form_submission_values_out\([^;]*, (true|false), \$[a-z_]*(\[\'owner\'\]|owner\))/', _collections_rows_api_source($handler)) === 1, $handler . ' passes the owner');
 	}
 }

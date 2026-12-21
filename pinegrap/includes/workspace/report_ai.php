@@ -54,6 +54,8 @@ function ws_report_ai_catalogue()
         'vat'            => array('route' => 'erp.reports.vat', 'scope' => 'erp:read', 'about' => 'VAT calculated and deductible'),
         'profit'         => array('route' => 'erp.reports.profit', 'scope' => 'erp:read', 'about' => 'revenue, cost and profit by month and product'),
         'cash_flow'      => array('route' => 'erp.reports.cashflow', 'scope' => 'erp_cash:read', 'about' => 'money in and out of the tills and bank accounts'),
+        'erp_dashboard'  => array('route' => 'erp.dashboard', 'scope' => 'erp:read', 'about' => 'the accounting\'s first screen: what customers owe and the store owes, this month\'s profit, expenses to pay, low stock, open quotes (no period)'),
+        'cash_forecast'  => array('route' => 'erp.reports.cash_forecast', 'scope' => 'erp_cash:read', 'about' => 'money expected in and out of the tills over the next 90 days (no period)'),
     );
 }
 
@@ -264,6 +266,12 @@ function ws_report_ai_query($key, $period, $by, $page_id = 0)
         case 'cash_flow':
             return $window;
 
+        case 'erp_dashboard':
+            return array('top' => '1');
+
+        case 'cash_forecast':
+            return array('horizon' => '90', 'limit' => '1');
+
         case 'seo_issues':
             // No period. The route's 50 findings, with their pages' names,
             // addresses and details, pass the tool answer's 12,000
@@ -291,7 +299,11 @@ function ws_report_ai_period_read($key, $period, $query)
     switch ($key) {
         case 'customer_value':
         case 'seo_issues':
+        case 'erp_dashboard':
             return 'as it is now';
+
+        case 'cash_forecast':
+            return 'the next ' . $query['horizon'] . ' days from today';
 
         case 'delivery':
             if (($query['period'] ?? '') !== 'year') {
@@ -313,7 +325,9 @@ function ws_report_ai_period_read($key, $period, $query)
 /**
  * A report's answer with the rows that name a person taken out: the top
  * customers of customer value, the accounts of aging and profit, the
- * referring address of each not-found row; a list's cursor left out. Pure.
+ * accounts owing the oldest money on the accounting's first screen, the
+ * cash forecast's items, the referring address of each not-found row; a
+ * list's cursor left out. Pure.
  *
  * @param string $key
  * @param array  $body the route's answer
@@ -331,6 +345,14 @@ function ws_report_ai_figures($key, $body)
         case 'aging':
         case 'profit':
             unset($body['accounts']);
+            break;
+
+        case 'erp_dashboard':
+            unset($body['receivables']['top_overdue'], $body['payables']['top_overdue']);
+            break;
+
+        case 'cash_forecast':
+            unset($body['items']);
             break;
 
         case 'not_found':
@@ -452,6 +474,42 @@ function ws_report_ai_route($id)
     }
 
     return null;
+}
+
+/**
+ * The function a route is read with for the person who asked: its
+ * handler's row function (the handler's name with _for), which takes the
+ * owner the handler reads from the calling application, where it has one;
+ * else the handler, which reads no application. Pure but for the lookup.
+ *
+ * @param string $handler the route's handler
+ * @return string
+ */
+function ws_report_ai_runner($handler)
+{
+    return function_exists($handler . '_for') ? $handler . '_for' : $handler;
+}
+
+/**
+ * A route whose handler is run with the person who asked as its owner
+ * (ws_report_ai_runner()): a request of the panel has no application, and
+ * none is made up for it.
+ *
+ * @param array $route
+ * @param array $owner api_load_owner() of the asker
+ * @return array
+ */
+function ws_report_ai_route_for($route, $owner)
+{
+    $runner = ws_report_ai_runner((string) $route['handler']);
+
+    if ($runner !== $route['handler']) {
+        $route['handler'] = function ($params) use ($runner, $owner) {
+            call_user_func($runner, $owner, $params);
+        };
+    }
+
+    return $route;
 }
 
 /**
@@ -622,7 +680,7 @@ function ws_report_ai_read($row, $asker, &$state, $args)
     } elseif ($key === 'cash_flow') {
         $done = ws_report_ai_cash_flow($owner, $query);
     } else {
-        $done = ws_report_ai_route_run($route, $query, $scopes);
+        $done = ws_report_ai_route_run(ws_report_ai_route_for($route, $owner), $query, $scopes);
     }
 
     if ($done['status'] !== 200) {

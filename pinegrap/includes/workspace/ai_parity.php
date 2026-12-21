@@ -230,8 +230,8 @@ function ws_ai_parity()
             'label'  => 'Forms',
             'area'   => 'content',
             'routes' => array('forms.*'),
-            'tools'  => array('search_records', 'read_record', 'find_post_homes', 'read_posts', 'draft_post'),
-            'step'   => 'PP3',
+            'tools'  => array('search_records', 'read_record', 'read_module', 'find_post_homes', 'read_posts', 'draft_post'),
+            'step'   => 'PP4',
         ),
         'calendars' => array(
             'label'  => 'Calendars and bookings',
@@ -244,7 +244,7 @@ function ws_ai_parity()
             'label'  => 'Campaigns and contact groups',
             'area'   => 'content',
             'routes' => array('campaigns.*', 'contact_groups.*'),
-            'tools'  => array('search_records', 'read_record'),
+            'tools'  => array('search_records', 'read_record', 'read_module'),
             'step'   => 'PP4',
         ),
         'translations' => array(

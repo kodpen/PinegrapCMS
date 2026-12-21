@@ -214,7 +214,7 @@ function test_api_form_record_view_visible_on_a_submission()
 	pg_assert_contains('forms.complete = 1', $source, 'complete records only');
 	pg_assert_contains("if (!\$frame['shown'])", $source, 'no public page, not visible');
 	pg_assert_contains('api_form_visible_ids(', api_forms_record_view_test_source('api_form_submission_owned'), 'one submission');
-	pg_assert_contains('api_form_visible_ids(', api_forms_record_view_test_source('api_form_submissions'), 'a page of submissions, one read');
+	pg_assert_contains('api_form_visible_ids(', api_forms_record_view_test_source('api_form_submissions_for'), 'a page of submissions, one read');
 }
 
 // preview_url is always given: the public record page for a live record

@@ -93,7 +93,7 @@ function test_workspace_ai_report_tools_routes_and_scopes()
 
 	$catalogue = ws_report_ai_catalogue();
 
-	pg_assert_same(array('sales', 'visitors', 'traffic', 'search', 'top_content', 'page_clicks', 'page', 'lead_sources', 'cart_recovery', 'customer_value', 'delivery', 'vitals', 'seo_issues', 'not_found', 'aging', 'vat', 'profit', 'cash_flow'), array_keys($catalogue));
+	pg_assert_same(array('sales', 'visitors', 'traffic', 'search', 'top_content', 'page_clicks', 'page', 'lead_sources', 'cart_recovery', 'customer_value', 'delivery', 'vitals', 'seo_issues', 'not_found', 'aging', 'vat', 'profit', 'cash_flow', 'erp_dashboard', 'cash_forecast'), array_keys($catalogue));
 
 	foreach ($catalogue as $key => $report) {
 		pg_assert_true(isset($routes[$report['route']]), $key . ': ' . $report['route'] . ' is declared');
@@ -109,8 +109,8 @@ function test_workspace_ai_report_tools_offered()
 {
 	pg_assert_same(array(), ws_report_ai_keys_for(array('workspace:read', 'tasks:read'), true), 'a key reading no report');
 	pg_assert_same(array('seo_issues', 'not_found'), ws_report_ai_keys_for(array('seo:read'), true));
-	pg_assert_same(array('aging', 'vat', 'profit'), ws_report_ai_keys_for(array('erp:read'), true), 'the cash flow needs its own scope');
-	pg_assert_same(array('cash_flow'), ws_report_ai_keys_for(array('erp_cash:read'), true));
+	pg_assert_same(array('aging', 'vat', 'profit', 'erp_dashboard'), ws_report_ai_keys_for(array('erp:read'), true), 'the cash flow needs its own scope');
+	pg_assert_same(array('cash_flow', 'cash_forecast'), ws_report_ai_keys_for(array('erp_cash:read'), true));
 	pg_assert_same(array(), ws_report_ai_keys_for(array('erp:read', 'erp_cash:read'), false), 'the ERP switched off');
 	pg_assert_same(array('sales', 'cart_recovery', 'customer_value', 'delivery'), ws_report_ai_keys_for(array('orders:read'), false));
 	pg_assert_true(in_array('page', ws_report_ai_keys_for(array('visitors:read'), false), true), 'one page\'s figures under the visitor right');
@@ -241,7 +241,7 @@ function test_workspace_ai_report_tools_rights_person()
 
 	pg_assert_contains('api_load_owner((int) $asker[\'id\'])', $read, 'the asker is the caller');
 	pg_assert_contains('ws_report_ai_scopes($owner)', $read, 'under the key narrowed to the asker');
-	pg_assert_contains('ws_report_ai_route_run($route, $query, $scopes)', $read);
+	pg_assert_contains('ws_report_ai_route_run(ws_report_ai_route_for($route, $owner), $query, $scopes)', $read, 'run with the asker as its owner');
 	pg_assert_contains('in_array($key, ws_report_ai_offered($row, $asker), true)', $read, 'the gate again at each call');
 	pg_assert_contains('api_effective_scopes(', workspace_ai_report_tools_source('includes/workspace/report_ai.php', 'ws_report_ai_scopes'));
 
@@ -309,4 +309,41 @@ function test_workspace_ai_report_tools_read_only()
 	pg_assert_same(0, preg_match('/\b(INSERT|UPDATE|DELETE|REPLACE)\s/', $source), 'no write');
 	pg_assert_same(0, preg_match('/api_current_app\(\s*\$/', $source), 'api_current_app() never set');
 	pg_assert_contains("case 'read_report':\n            return ws_report_ai_read(", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php'));
+}
+
+// The accounting's first screen and the cash forecast are read with the
+// asker as their owner, through the handlers' row functions; the route
+// passes its application's. No period; the rows naming an account are
+// taken out.
+function test_workspace_ai_report_tools_owner_reports()
+{
+	$routes = array();
+
+	foreach (erp_api_routes() as $route) {
+		$routes[$route['id']] = $route;
+	}
+
+	foreach (array('erp_dashboard', 'cash_forecast') as $key) {
+		$handler = $routes[ws_report_ai_catalogue()[$key]['route']]['handler'];
+		$row = workspace_ai_report_tools_source('includes/erp/api_reports.php', $handler . '_for');
+
+		pg_assert_true($row !== '', $key . ': the row function is there');
+		pg_assert_contains('erp_api_owner_from($owner)', $row, $key . ': the owner it is given');
+		pg_assert_false(strpos($row, 'erp_api_owner()') !== false, $key . ': no application read');
+		pg_assert_contains($handler . "_for((array) (api_current_app()['owner'] ?? array()), \$params);", workspace_ai_report_tools_source('includes/erp/api_reports.php', $handler), $key . ': the route passes its application\'s');
+		pg_assert_same($handler . '_for', ws_report_ai_runner($handler), $key . ': read with the row function');
+	}
+
+	pg_assert_same('as it is now', ws_report_ai_period_read('erp_dashboard', array('from' => 'x', 'to' => 'y'), array()));
+
+	$month = ws_report_ai_period('this_month', '2026-12-21');
+
+	pg_assert_same(array('horizon' => '90', 'limit' => '1'), ws_report_ai_query('cash_forecast', $month, ''));
+	pg_assert_same('the next 90 days from today', ws_report_ai_period_read('cash_forecast', $month, array('horizon' => '90')));
+	pg_assert_same(array('total' => 5), ws_report_ai_figures('erp_dashboard', array('receivables' => array('total' => 5, 'top_overdue' => array(array('title' => 'A'))), 'payables' => array('top_overdue' => array())))['receivables'], 'no account named');
+	pg_assert_same(array('net' => 3), ws_report_ai_figures('cash_forecast', array('net' => 3, 'items' => array(array('title' => 'A')))), 'no item named');
+
+	$route = ws_report_ai_route_for(array('handler' => 'workspace_ai_report_tools_fake_handler'), array('id' => 1));
+
+	pg_assert_same('workspace_ai_report_tools_fake_handler', $route['handler'], 'a handler without a row function runs as it is');
 }
