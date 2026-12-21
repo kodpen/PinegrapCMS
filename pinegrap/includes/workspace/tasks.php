@@ -105,7 +105,7 @@ function ws_tasks_due_counts_sql($user_id, $today)
             SUM(t.due_date > '0000-00-00' AND t.due_date <= '" . $today . "') AS due_count
         FROM ws_tasks t
         INNER JOIN ws_task_assignees a ON a.task_id = t.id AND a.user_id = '" . (int) $user_id . "'
-        WHERE t.status IN ('todo', 'doing', 'waiting')";
+        WHERE t.status IN ('todo', 'doing', 'waiting') AND " . ws_task_live_sql('t');
 }
 
 /**
@@ -135,7 +135,7 @@ function ws_tasks_due_counts($user_id, $today = '')
  */
 function ws_task($task_id)
 {
-    $row = db_item("SELECT * FROM ws_tasks WHERE id = '" . (int) $task_id . "'");
+    $row = db_item("SELECT * FROM ws_tasks WHERE id = '" . (int) $task_id . "' AND " . ws_task_live_sql());
 
     return is_array($row) ? $row : null;
 }
@@ -1874,6 +1874,8 @@ function ws_tasks_list($viewer, $filters, &$more = null)
     }
 
     $limit = max(1, min(500, (int) ($filters['limit'] ?? 200)));
+
+    $where[] = ws_task_live_sql('t');
 
     // One row past the rows read tells whether more follow them.
     $rows = (array) db_items("SELECT DISTINCT t.* FROM ws_tasks t" . $join

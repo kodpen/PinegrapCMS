@@ -471,7 +471,7 @@ function ws_task_links_open_map($task_ids)
     }
 
     foreach ((array) db_items("SELECT l.task_id, l.blocked_by_task_id FROM ws_task_links l
-        INNER JOIN ws_tasks b ON b.id = l.blocked_by_task_id AND b.status IN ('todo', 'doing', 'waiting')
+        INNER JOIN ws_tasks b ON b.id = l.blocked_by_task_id AND b.status IN ('todo', 'doing', 'waiting') AND " . ws_task_live_sql('b') . "
         WHERE l.task_id IN (" . implode(',', $ids) . ") ORDER BY l.created_at, l.blocked_by_task_id") as $row) {
         $out[(int) $row['task_id']][] = array('id' => (int) $row['blocked_by_task_id'], 'number' => ws_task_number($row['blocked_by_task_id']));
     }
@@ -566,7 +566,7 @@ function ws_task_links_last_done($task_id)
     }
 
     return (int) db_value("SELECT b.id FROM ws_task_links l
-        INNER JOIN ws_tasks b ON b.id = l.blocked_by_task_id AND b.status = 'done'
+        INNER JOIN ws_tasks b ON b.id = l.blocked_by_task_id AND b.status = 'done' AND " . ws_task_live_sql('b') . "
         WHERE l.task_id = '" . (int) $task_id . "' ORDER BY b.completed_at DESC, b.id DESC LIMIT 1");
 }
 

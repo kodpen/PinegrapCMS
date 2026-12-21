@@ -11542,7 +11542,7 @@ function upgrade_2026_11_0_mp_category_attributes_read() {
 }
 
 // 11.0.338 - A Workspace task goes to a bin before it is deleted for good
-// (includes/workspace/task_bin.php). ws_tasks.deleted_at holds when it was
+// (includes/fn/ws_task_bin.php). ws_tasks.deleted_at holds when it was
 // deleted, 0 for a live task; every reader of the table adds
 // ws_task_live_sql(), and the workspace's recurring job deletes a binned
 // task for good after the site's Recycle Bin days. Existing tasks read 0 and

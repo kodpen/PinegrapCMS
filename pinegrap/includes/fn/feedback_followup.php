@@ -464,7 +464,7 @@ function pg_feedback_escalation_query($now, $enabled_sql)
         JOIN ws_tasks t ON t.id = r.task_id
         WHERE (s.escalation_user_id > 0)" . $enabled_sql . " AND (r.answered_at > '" . ((int) $now - PG_FEEDBACK_ESCALATE_WINDOW_DAYS * 86400) . "')
             AND (r.answered_at <= '" . $opened . "') AND (r.task_id > 0) AND (r.escalated_at = 0)
-            AND (t.status IN ('todo', 'doing', 'waiting')) AND (t.created_at <= '" . $opened . "')
+            AND (t.status IN ('todo', 'doing', 'waiting')) AND " . ws_task_live_sql('t') . " AND (t.created_at <= '" . $opened . "')
         ORDER BY r.id
         LIMIT " . PG_FEEDBACK_ESCALATE_ROWS;
 }

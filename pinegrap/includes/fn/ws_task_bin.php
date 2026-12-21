@@ -1,0 +1,447 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Workspace - the bin of tasks (2026.11.0, 11.0.338). A deleted task keeps
+ * its row with ws_tasks.deleted_at set; every reader of ws_tasks adds
+ * ws_task_live_sql(), so the task leaves every list, count, search, board,
+ * calendar, reminder, recurrence and flow until it is brought back. Its
+ * running timers are stopped and kept, its reminder is disarmed and armed
+ * again by a restore. After the Recycle Bin's days
+ * (config.recycle_retention_days, 30 unset) ws_task_bin_purge(), run by the
+ * workspace's recurring job, deletes it for good with its rows; a task whose
+ * time is on an invoice stays in the bin.
+ *
+ * Who may delete: the task's maker, or whoever manages its channel; a
+ * personal task (no channel) its maker alone. The same people restore it.
+ *
+ * Before the step has run nothing here is ready: ws_task_live_sql() reads
+ * every task as live and a delete is refused.
+ *
+ * tests/workspace_task_bin_census_test.php holds every reader of ws_tasks to
+ * the gate or to a named reason.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+/** The most binned tasks the purge deletes in one run. */
+define('WS_TASK_BIN_PURGE_TASKS', 50);
+
+/* ---------------------------------------------------------------------------
+   Rules (pure)
+   --------------------------------------------------------------------------- */
+
+/**
+ * The condition that keeps binned tasks out of a read. Pure.
+ *
+ * @param string $alias the table's alias in the query, '' for none
+ * @param bool   $ready whether ws_tasks.deleted_at exists
+ * @return string SQL
+ */
+function ws_task_live_sql_for($alias, $ready)
+{
+    if (!$ready) {
+        return '1 = 1';
+    }
+
+    $alias = preg_replace('/[^A-Za-z0-9_]/', '', (string) $alias);
+
+    return '(' . (($alias !== '') ? $alias . '.' : '') . 'deleted_at = 0)';
+}
+
+/**
+ * The last moment a task deleted then is kept in the bin. Pure.
+ *
+ * @param int $deleted_at
+ * @param int $days the Recycle Bin's days
+ * @return int Unix time
+ */
+function ws_task_bin_expires_at($deleted_at, $days)
+{
+    return (int) $deleted_at + (max(1, (int) $days) * 86400);
+}
+
+/**
+ * May this person delete (or restore) the task, by who they are? The maker;
+ * for a channel's task also whoever manages the channel. Pure apart from
+ * the channel rule handed in.
+ *
+ * @param int  $user_id
+ * @param array $task
+ * @param bool $manages_channel ws_can_manage_channel() on the task's channel
+ * @return bool
+ */
+function ws_task_delete_allowed($user_id, $task, $manages_channel)
+{
+    if (((int) $user_id <= 0) || !is_array($task)) {
+        return false;
+    }
+
+    if ((int) ($task['creator_id'] ?? 0) === (int) $user_id) {
+        return true;
+    }
+
+    return ((int) ($task['channel_id'] ?? 0) > 0) && (bool) $manages_channel;
+}
+
+/* ---------------------------------------------------------------------------
+   Readiness and settings
+   --------------------------------------------------------------------------- */
+
+/**
+ * Has the step that brings the bin run?
+ *
+ * @return bool
+ */
+function ws_task_bin_ready()
+{
+    static $ready = null;
+
+    if ($ready === null) {
+        $ready = function_exists('pg_schema_has') && pg_schema_has('ws_tasks', 'deleted_at');
+    }
+
+    return $ready;
+}
+
+/**
+ * The condition every reader of ws_tasks adds: binned tasks are out.
+ *
+ * @param string $alias the table's alias in the query, '' for none
+ * @return string SQL
+ */
+function ws_task_live_sql($alias = '')
+{
+    return ws_task_live_sql_for($alias, ws_task_bin_ready());
+}
+
+/**
+ * The days a deleted task stays in the bin: the Recycle Bin's, 30 unset.
+ *
+ * @return int
+ */
+function ws_task_bin_days()
+{
+    if (function_exists('ws_wtable_bin_days')) {
+        return ws_wtable_bin_days();
+    }
+
+    $days = pg_schema_has('config', 'recycle_retention_days') ? (int) db_value("SELECT recycle_retention_days FROM config") : 0;
+
+    return ($days > 0) ? $days : 30;
+}
+
+/**
+ * One binned task, or null for a live or missing one.
+ *
+ * @param int $task_id
+ * @return array|null
+ */
+function ws_task_binned($task_id)
+{
+    if (!ws_task_bin_ready() || ((int) $task_id <= 0)) {
+        return null;
+    }
+
+    $row = db_item("SELECT * FROM ws_tasks WHERE id = '" . (int) $task_id . "' AND deleted_at > 0");
+
+    return is_array($row) ? $row : null;
+}
+
+/**
+ * Whether a task is in the bin.
+ *
+ * @param int $task_id
+ * @return bool
+ */
+function ws_task_is_binned($task_id)
+{
+    return ws_task_binned($task_id) !== null;
+}
+
+/**
+ * Whether time on a task is on an invoice: such a task is never deleted for
+ * good, it stays in the bin.
+ *
+ * @param int $task_id
+ * @return bool
+ */
+function ws_task_bin_invoiced($task_id)
+{
+    if (!function_exists('ws_task_time_ready') || !ws_task_time_ready()) {
+        return false;
+    }
+
+    return (bool) db_value("SELECT id FROM ws_task_time WHERE task_id = '" . (int) $task_id . "' AND invoice_id > 0 LIMIT 1");
+}
+
+/* ---------------------------------------------------------------------------
+   Delete and restore
+   --------------------------------------------------------------------------- */
+
+/**
+ * A refusal in the shape of the task writers.
+ *
+ * @param string $code
+ * @param string $error the person's words
+ * @param int    $status
+ * @return array ok, error, code, status
+ */
+function ws_task_bin_refusal($code, $error, $status)
+{
+    return array('ok' => false, 'error' => (string) $error, 'code' => (string) $code, 'status' => (int) $status);
+}
+
+/**
+ * May the person delete the task? Shared by the panel and the API's dry run.
+ *
+ * @param array      $viewer
+ * @param array|null $task a live task (ws_task())
+ * @return array ok, error, code, status
+ */
+function ws_task_delete_check($viewer, $task)
+{
+    if (!ws_task_bin_ready()) {
+        return ws_task_bin_refusal('not_ready', lang('This needs the latest database upgrade.'), 503);
+    }
+
+    if (!is_array($task) || ((int) ($task['deleted_at'] ?? 0) > 0) || !ws_can_see_task($viewer, $task)) {
+        return ws_task_bin_refusal('not_found', lang('This task no longer exists.'), 404);
+    }
+
+    $manages = ((int) $task['channel_id'] > 0) && ws_can_manage_channel($viewer, ws_channel($task['channel_id']));
+
+    if (!ws_task_delete_allowed((int) $viewer['id'], $task, $manages)) {
+        return ws_task_bin_refusal('forbidden', lang('Only who made this task or manages its channel can delete it.'), 403);
+    }
+
+    return array('ok' => true, 'error' => '', 'code' => '', 'status' => 200);
+}
+
+/**
+ * Put a task in the bin. Its running timers stop and keep what they counted,
+ * its reminder is disarmed; a line in its channel and on the Site Log says
+ * who deleted it.
+ *
+ * @param array $viewer
+ * @param array $task
+ * @return array ok, error, code, status
+ */
+function ws_task_delete($viewer, $task)
+{
+    $check = ws_task_delete_check($viewer, $task);
+
+    if (!$check['ok']) {
+        return $check;
+    }
+
+    $now = time();
+
+    // Timers first, while ws_task_time_close() still reads the task live.
+    if (function_exists('ws_task_time_ready') && ws_task_time_ready() && function_exists('ws_task_time_close')) {
+        foreach ((array) db_items("SELECT * FROM ws_task_time WHERE task_id = '" . (int) $task['id'] . "' AND minutes = 0 AND started_at > 0") as $row) {
+            ws_task_time_close($row);
+        }
+    }
+
+    db("UPDATE ws_tasks SET deleted_at = '" . $now . "', updated_at = '" . $now . "' WHERE id = '" . (int) $task['id'] . "' AND deleted_at = 0");
+
+    if ((int) mysqli_affected_rows(db::$con) !== 1) {
+        return ws_task_bin_refusal('not_found', lang('This task no longer exists.'), 404);
+    }
+
+    // A reminder never comes for a binned task; a restore arms it again.
+    if (function_exists('ws_task_reminders_ready') && ws_task_reminders_ready()) {
+        db("UPDATE ws_tasks SET remind_at = 0, reminded_at = 0 WHERE id = '" . (int) $task['id'] . "'");
+    }
+
+    ws_task_bin_history($viewer, $task, 'deleted');
+
+    return $check;
+}
+
+/**
+ * May the person bring the task back? The same people who may delete it.
+ *
+ * @param array      $viewer
+ * @param array|null $task a binned task (ws_task_binned())
+ * @return array ok, error, code, status
+ */
+function ws_task_restore_check($viewer, $task)
+{
+    if (!ws_task_bin_ready()) {
+        return ws_task_bin_refusal('not_ready', lang('This needs the latest database upgrade.'), 503);
+    }
+
+    if (!is_array($task) || ((int) ($task['deleted_at'] ?? 0) <= 0) || !ws_can_see_task($viewer, $task)) {
+        return ws_task_bin_refusal('not_found', lang('This task no longer exists.'), 404);
+    }
+
+    $manages = ((int) $task['channel_id'] > 0) && ws_can_manage_channel($viewer, ws_channel($task['channel_id']));
+
+    if (!ws_task_delete_allowed((int) $viewer['id'], $task, $manages)) {
+        return ws_task_bin_refusal('forbidden', lang('Only who made this task or manages its channel can delete it.'), 403);
+    }
+
+    return array('ok' => true, 'error' => '', 'code' => '', 'status' => 200);
+}
+
+/**
+ * Bring a binned task back as it was; its reminder is armed again.
+ *
+ * @param array $viewer
+ * @param array $task
+ * @return array ok, error, code, status
+ */
+function ws_task_restore($viewer, $task)
+{
+    $check = ws_task_restore_check($viewer, $task);
+
+    if (!$check['ok']) {
+        return $check;
+    }
+
+    db("UPDATE ws_tasks SET deleted_at = 0, updated_at = '" . time() . "' WHERE id = '" . (int) $task['id'] . "' AND deleted_at > 0");
+
+    if ((int) mysqli_affected_rows(db::$con) !== 1) {
+        return ws_task_bin_refusal('not_found', lang('This task no longer exists.'), 404);
+    }
+
+    if (function_exists('ws_task_reminder_sync')) {
+        ws_task_reminder_sync($task['id']);
+    }
+
+    ws_task_bin_history($viewer, $task, 'restored');
+
+    return $check;
+}
+
+/**
+ * The line of a delete or a restore: in the task's channel, tied to the
+ * task, and on the Site Log. The title is written out, as the task's own
+ * tag reads as gone while it is in the bin.
+ *
+ * @param array  $viewer
+ * @param array  $task
+ * @param string $what deleted | restored
+ */
+function ws_task_bin_history($viewer, $task, $what)
+{
+    $title = (string) $task['title'];
+    $number = ws_task_number($task['id']);
+
+    if (((int) $task['channel_id'] > 0) && function_exists('ws_message_system')) {
+        ws_message_system($task['channel_id'], lang(array(
+            'string' => ($what === 'restored') ? '{var:1} restored the task {var:2}' : '{var:1} deleted the task {var:2}',
+            'vars'   => array('<@user:' . (int) $viewer['id'] . '>', $number . ' ' . $title),
+        )), $task['id']);
+    }
+
+    if (function_exists('log_activity')) {
+        log_activity(lang(array(
+            'string' => ($what === 'restored') ? 'workspace task ({var:1}) was restored from the bin' : 'workspace task ({var:1}) was deleted to the bin',
+            'vars'   => $number,
+        )), (string) ($_SESSION['sessionusername'] ?? ($viewer['username'] ?? '')));
+    }
+}
+
+/* ---------------------------------------------------------------------------
+   The purge
+   --------------------------------------------------------------------------- */
+
+/**
+ * Delete one binned task for good with its rows: people, checklist, labels,
+ * links both ways, notes, tags, time not on an invoice; a series whose last
+ * copy it was ends. A task with time on an invoice is kept and false
+ * returned.
+ *
+ * @param int $task_id
+ * @return bool whether it was deleted
+ */
+function ws_task_delete_final($task_id)
+{
+    $task_id = (int) $task_id;
+
+    if (ws_task_bin_invoiced($task_id)) {
+        return false;
+    }
+
+    $task = ws_task_binned($task_id);
+
+    if (!$task) {
+        return false;
+    }
+
+    // The task goes first, so a request stopped halfway leaves nothing
+    // anybody reaches.
+    db("DELETE FROM ws_tasks WHERE id = '" . $task_id . "' AND deleted_at > 0");
+
+    if ((int) mysqli_affected_rows(db::$con) !== 1) {
+        return false;
+    }
+
+    db("DELETE FROM ws_task_assignees WHERE task_id = '" . $task_id . "'");
+    db("DELETE FROM ws_task_labels WHERE task_id = '" . $task_id . "'");
+    db("DELETE FROM ws_task_links WHERE task_id = '" . $task_id . "' OR blocked_by_task_id = '" . $task_id . "'");
+    db("DELETE FROM ws_task_notes WHERE task_id = '" . $task_id . "'");
+    db("DELETE FROM ws_refs WHERE source_type = 'task' AND source_id = '" . $task_id . "'");
+
+    if (pg_schema_has('ws_task_checks')) {
+        db("DELETE FROM ws_task_checks WHERE task_id = '" . $task_id . "'");
+    }
+
+    if (function_exists('ws_task_time_ready') && ws_task_time_ready()) {
+        db("DELETE FROM ws_task_time WHERE task_id = '" . $task_id . "' AND invoice_id = 0");
+    }
+
+    // A series whose newest copy this was makes no more copies.
+    if (function_exists('ws_recurrence_ready') && ws_recurrence_ready() && ((int) ($task['recurrence_id'] ?? 0) > 0)) {
+        $series = ws_recurrence((int) $task['recurrence_id']);
+
+        if ($series && ((int) $series['last_task_id'] === $task_id)) {
+            ws_recurrence_close($series, 'stopped', 0);
+        }
+    }
+
+    return true;
+}
+
+/**
+ * Delete for good what has been in the bin longer than the Recycle Bin's
+ * days, the oldest first, a bounded number a run. A task with time on an
+ * invoice stays. Run by the workspace's recurring job.
+ *
+ * @param int $limit
+ * @return int how many tasks were deleted
+ */
+function ws_task_bin_purge($limit = WS_TASK_BIN_PURGE_TASKS)
+{
+    if (!ws_task_bin_ready()) {
+        return 0;
+    }
+
+    $cutoff = time() - (ws_task_bin_days() * 86400);
+    $purged = 0;
+
+    // Invoiced ones stay in the bin for good: they are skipped in the read
+    // so they never hold the batch.
+    $invoiced = (function_exists('ws_task_time_ready') && ws_task_time_ready())
+        ? " AND NOT EXISTS (SELECT 1 FROM ws_task_time tt WHERE tt.task_id = ws_tasks.id AND tt.invoice_id > 0)"
+        : '';
+
+    foreach ((array) db_values("SELECT id FROM ws_tasks WHERE deleted_at > 0 AND deleted_at < '" . (int) $cutoff . "'" . $invoiced . "
+            ORDER BY deleted_at, id LIMIT " . max(1, (int) $limit)) as $task_id) {
+        if (ws_task_delete_final((int) $task_id)) {
+            $purged++;
+        }
+    }
+
+    return $purged;
+}

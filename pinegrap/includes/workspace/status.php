@@ -111,7 +111,7 @@ function ws_status_facts($viewer, $channel)
     $today = date('Y-m-d');
     $week_ago = $now - 7 * 86400;
     $stale_before = $now - WS_STATUS_STALE_DAYS * 86400;
-    $open = "channel_id = '" . $channel_id . "' AND status IN ('todo', 'doing', 'waiting')";
+    $open = "channel_id = '" . $channel_id . "' AND status IN ('todo', 'doing', 'waiting') AND " . ws_task_live_sql();
     $late = "due_date IS NOT NULL AND due_date <> '0000-00-00' AND due_date < '" . $today . "'";
 
     // created_at as well: a task made and never changed may carry no
@@ -124,7 +124,7 @@ function ws_status_facts($viewer, $channel)
         FROM ws_tasks WHERE " . $open);
 
     $done = (int) db_value("SELECT COUNT(*) FROM ws_tasks
-        WHERE channel_id = '" . $channel_id . "' AND status = 'done' AND completed_at >= '" . $week_ago . "'");
+        WHERE channel_id = '" . $channel_id . "' AND status = 'done' AND completed_at >= '" . $week_ago . "' AND " . ws_task_live_sql());
 
     $task = function ($row) use ($now) {
         return array(
@@ -142,7 +142,7 @@ function ws_status_facts($viewer, $channel)
         WHERE " . $open . " AND " . $touched . " < '" . $stale_before . "' ORDER BY touched, id LIMIT 5"));
 
     $finished = array_map($task, (array) db_items("SELECT id, title, due_date FROM ws_tasks
-        WHERE channel_id = '" . $channel_id . "' AND status = 'done' AND completed_at >= '" . $week_ago . "'
+        WHERE channel_id = '" . $channel_id . "' AND status = 'done' AND completed_at >= '" . $week_ago . "' AND " . ws_task_live_sql() . "
         ORDER BY completed_at DESC LIMIT 5"));
 
     $decisions = array();

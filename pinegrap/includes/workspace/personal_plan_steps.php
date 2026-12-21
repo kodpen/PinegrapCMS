@@ -201,7 +201,7 @@ function ws_personal_plan_step_tasks($viewer, $rows)
 
     $assignees = ws_task_assignees_map($ids);
 
-    foreach ((array) db_items("SELECT * FROM ws_tasks WHERE id IN (" . implode(',', $ids) . ")") as $task) {
+    foreach ((array) db_items("SELECT * FROM ws_tasks WHERE id IN (" . implode(',', $ids) . ") AND " . ws_task_live_sql()) as $task) {
         $tasks[(int) $task['id']] = array(
             'status'  => (string) $task['status'],
             'number'  => ws_task_number((int) $task['id']),

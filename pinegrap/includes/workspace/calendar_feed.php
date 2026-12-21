@@ -428,7 +428,7 @@ function ws_calendar_feed_task_items($viewer, $details, $since, $until)
 {
     $rows = (array) db_items("SELECT t.* FROM ws_tasks t
         INNER JOIN ws_task_assignees a ON a.task_id = t.id AND a.user_id = '" . (int) $viewer['id'] . "'
-        WHERE (t.status IN ('todo', 'doing', 'waiting')
+        WHERE " . ws_task_live_sql('t') . " AND (t.status IN ('todo', 'doing', 'waiting')
             OR (t.status = 'done' AND t.completed_at >= '" . (int) strtotime($since . ' 00:00:00') . "'))
         AND ((t.due_date IS NOT NULL AND t.due_date > '0000-00-00') OR (t.start_date IS NOT NULL AND t.start_date > '0000-00-00'))
         ORDER BY t.id DESC

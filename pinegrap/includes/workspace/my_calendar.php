@@ -193,7 +193,7 @@ function ws_my_calendar($viewer, $view, $anchor = '')
 
     $rows = (array) db_items("SELECT t.* FROM ws_tasks t
         INNER JOIN ws_task_assignees a ON a.task_id = t.id AND a.user_id = '" . $me . "'
-        WHERE (COALESCE(t.start_date, t.due_date) <= '" . e($to) . "' OR (t.start_date IS NULL AND t.due_date IS NULL AND t.created_at <= '" . (int) $to_ts . "'))
+        WHERE " . ws_task_live_sql('t') . " AND (COALESCE(t.start_date, t.due_date) <= '" . e($to) . "' OR (t.start_date IS NULL AND t.due_date IS NULL AND t.created_at <= '" . (int) $to_ts . "'))
         AND (t.status IN ('todo', 'doing', 'waiting') OR t.completed_at >= '" . (int) $from_ts . "'
             OR t.due_date >= '" . e($from) . "' OR t.start_date >= '" . e($from) . "' OR t.created_at >= '" . (int) $from_ts . "')
         ORDER BY FIELD(t.priority, 'urgent', 'high', 'normal', 'low'), t.id
