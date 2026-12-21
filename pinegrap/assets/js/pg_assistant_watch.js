@@ -69,7 +69,7 @@
             return false;
         }
 
-        return !!(node.getClientRects && node.getClientRects().length);
+        return !!(node.getClientRects && node.getClientRects().length) && !unseen(node);
     }
 
     // Not drawn though it may keep its place on the page: a shut drawer is
@@ -257,7 +257,7 @@
                 var tag = node.tagName.toLowerCase();
 
                 // An open dialog is told once, before the screen behind it.
-                if ((node === column) || (tag === "iframe") || (tag === "frame") || (tag === "script") || (tag === "style") || (tag === "template") || (tag === "svg")) {
+                if ((node === column) || (told && told.indexOf(node) >= 0) || (tag === "iframe") || (tag === "frame") || (tag === "script") || (tag === "style") || (tag === "template") || (tag === "svg")) {
                     return NodeFilter.FILTER_REJECT;
                 }
                 if (node.hidden || (node.getAttribute("aria-hidden") === "true")) {
