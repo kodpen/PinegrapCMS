@@ -5,7 +5,7 @@ module: widgets_data_view
 ---
 
 ## What does the canvas show for designed rows (show 'rows')?
-- The card (the loop's row being designed) holds the first visible row read for the person designing; hatched copies of the card after it hold the next rows. Since DR4 (#17319); before, the card showed "‹Column›" placeholders and two empty copies.
+- The card (the loop's row being designed) holds the first visible row read for the person designing; hatched copies of the card after it hold the next rows. Since #17319; before, the card showed "‹Column›" placeholders and two empty copies.
 - Copies: `_sdLoopCopyCount(_sdLoopAreaRowCards(node), cfg.limit)`, one line of the card's grid (three rows when cards stack), never more than the row limit, never more than were read (`_sdDataViewLoopRows()`).
 - Before the answer, or with the table's columns not at hand: every row holds samples by column type (`_sdDataViewSampleRow()`: "Sample text", "1,250", "1,250.00", the date, "✓", a status its first choice).
 - No visible row: the card keeps its samples and no copy follows. A heading token shows the column's name, the title the title read (else the one set, else the table's name).

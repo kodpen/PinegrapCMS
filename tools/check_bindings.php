@@ -38,6 +38,13 @@
  * fails. A descriptor token is therefore never written as `'__x' =>` there,
  * and a provider token never as `array('__x', …)`.
  *
+ * The Data widget's designed rows (includes/fn/data_view.php) are offered
+ * by `_sdDataViewBindGroups()`, not by a palette: its `['__token', …]`
+ * pairs count as offered. Its column tokens are one per column of the
+ * chosen table, `__data_col_<id>` and `__data_head_<id>`: the renderer
+ * builds them as `'__data_col_' . $id` and the designer as
+ * `'__data_col_' + c.id`, so each prefix is compared as `__data_col_<id>`.
+ *
  * Usage:  php tools/check_bindings.php [directory]     (default: pinegrap/)
  * Exit:   0 when both sides agree, 1 otherwise.
  *
@@ -92,6 +99,11 @@ if ($renderer_files && is_file($root_real . '/includes/fn/custom_form_steps.php'
 	$renderer_files[] = $root_real . '/includes/fn/custom_form_steps.php';
 }
 
+// The Data widget's designed rows: their tokens are built in data_view.php.
+if ($renderer_files && is_file($root_real . '/includes/fn/data_view.php')) {
+	$renderer_files[] = $root_real . '/includes/fn/data_view.php';
+}
+
 if (!$renderer_files) {
 	fwrite(STDERR, "No renderer files matched: $renderer_glob\n");
 	exit(1);
@@ -110,6 +122,15 @@ foreach ($renderer_files as $file) {
 				$emitted[$token][$short] = true;
 			}
 
+		}
+
+	}
+
+	// A Data column token, one per column: '__data_col_' . $id.
+	if (preg_match_all("/'(__data_[a-z]+_)'\s*\.\s*[$]/", $source, $matches)) {
+
+		foreach ($matches[1] as $prefix) {
+			$emitted[$prefix . '<id>'][$short] = true;
 		}
 
 	}
@@ -167,6 +188,35 @@ foreach ($palettes[0] as $index => $palette) {
 
 }
 
+// The Data widget's designed rows: Bind Data's groups for them, the view's
+// own values as pairs and the column tokens as '__data_col_' + c.id.
+if (preg_match('/function _sdDataViewBindGroups\([^)]*\)\s*\{/', $designer_source, $m, PREG_OFFSET_CAPTURE)) {
+
+	$start = $m[0][1] + strlen($m[0][0]) - 1;
+	$depth = 0;
+
+	for ($at = $start, $limit = strlen($designer_source); $at < $limit; $at++) {
+		if ($designer_source[$at] === '{') $depth++;
+		if ($designer_source[$at] === '}' && --$depth === 0) break;
+	}
+
+	$body = substr($designer_source, $start, $at - $start);
+
+	if (preg_match_all("/\['(__[a-z0-9_]+)'\s*,/", $body, $matches)) {
+		foreach ($matches[1] as $token) $offered[$token]['_sdDataViewBindGroups'] = true;
+	}
+
+	if (preg_match_all("/'(__data_[a-z]+_)'\s*\+/", $body, $matches)) {
+		foreach ($matches[1] as $prefix) $offered[$prefix . '<id>']['_sdDataViewBindGroups'] = true;
+	}
+
+} else {
+
+	echo "OFFERED  _sdDataViewBindGroups() not found in $designer_file (renamed? update this check)\n";
+	$problems_found_early = true;
+
+}
+
 // The list descriptor offers the row tokens of lists inside a record as
 // `array('__token', label)` pairs (pg_sw_list_sources()).
 foreach ((array)glob($root_real . '/' . $descriptor_glob) as $file) {
@@ -184,7 +234,7 @@ foreach ((array)glob($root_real . '/' . $descriptor_glob) as $file) {
 }
 
 // ── Compare ─────────────────────────────────────────────────────────────
-$problems = 0;
+$problems = empty($problems_found_early) ? 0 : 1;
 
 foreach ($offered as $token => $palettes_using) {
 

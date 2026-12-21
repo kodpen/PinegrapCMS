@@ -685,3 +685,25 @@ function test_data_view_rows_canvas_wiring()
 	pg_assert_true(strpos($js, '_sdDataViewRowsAppend(doc, inner, sid, cached.tree, cfg); return;') !== false, 'designed rows are asked for on the canvas');
 	pg_assert_true(strpos($js, "_sdLoopCopyCount(_sdLoopAreaRowCards(node), parseInt(cfg.limit, 10) || 0)") !== false, 'the copies follow one grid line and the row limit');
 }
+
+// A Data gallery starter's row (pg_sw_starters('data_view')) filled by the
+// editor: a part per chosen column bound to its cell, the first drawn as
+// the lead, three sample columns bound to nothing with no table.
+function test_data_view_rows_gallery_starter_columns()
+{
+	$out = data_view_rows_test_node(array('_sdDataViewSampleText', '_sdLgDataColumnNodes'),
+		'var spec = { lead: { tag: "h3", cssClass: "h6 card-title" }, rest: { tag: "script", cssClass: "small" } };' .
+		'var cols = [{ id: "11", name: "Region", type: "text" }, { id: "12", name: "Revenue", type: "money" }];' .
+		'out = { cols: _sdLgDataColumnNodes(spec, cols), none: _sdLgDataColumnNodes(spec, null) };');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('h3', 'p'), array_map(function ($n) { return $n['props']['tag']; }, $out['cols']), 'the lead\'s tag, then a paragraph for a tag the editor does not write');
+	pg_assert_same(array('h6 card-title', 'small'), array_map(function ($n) { return $n['props']['cssClass']; }, $out['cols']), 'each part\'s classes');
+	pg_assert_same(array(array('text' => '__data_col_11'), array('text' => '__data_col_12')), array_map(function ($n) { return $n['props']['_bindings']; }, $out['cols']), 'each bound to its column\'s cell');
+	pg_assert_same(array('Sample text', '1,250.00'), array_map(function ($n) { return $n['props']['text']; }, $out['cols']), 'a sample by the column\'s type');
+	pg_assert_same(array('Name', 'Amount', 'Date'), array_map(function ($n) { return $n['props']['customName']; }, $out['none']), 'no table: the three sample columns');
+	pg_assert_false(isset($out['none'][0]['props']['_bindings']), 'bound to nothing');
+}
