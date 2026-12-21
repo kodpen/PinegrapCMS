@@ -335,6 +335,12 @@ function ws_ai_http($method, $path, $payload = null, $timeout = 15)
 {
     $out = array('http' => 0, 'json' => null, 'body' => '', 'headers' => '', 'errno' => 0, 'error' => '');
 
+    // A PDF read with read_file is kept by its message; its bytes are added
+    // here, as the call is sent (ai_files.php).
+    if (($path === '/chat/completions') && function_exists('ws_ai_file_parts_expand')) {
+        $payload = ws_ai_file_parts_expand($payload);
+    }
+
     // A model assistant's conversation goes to its own API with its key.
     $running = function_exists('ws_model_running') ? ws_model_running() : null;
 
@@ -1801,6 +1807,15 @@ function ws_ai_step($row)
                 continue;
             }
 
+            // The request's files never read, or a PDF not yet seen: sent
+            // back once (ai_files.php).
+            $unread = (($steps < $most - 2) && function_exists('ws_ai_files_answer_note')) ? ws_ai_files_answer_note($row, $state) : '';
+
+            if ($unread !== '') {
+                $state['messages'][] = ws_ai_tool_message($call['id'], null, $unread);
+                continue;
+            }
+
             $said = ws_ai_clean((string) ($call['args']['text'] ?? ''));
 
             // A model assistant's emoji for the asking message; with no words
@@ -1917,6 +1932,7 @@ function ws_ai_step($row)
         $state['messages'][] = ws_ai_tool_message($call['id'], $result);
     }
 
+    ws_ai_file_parts_flush($state);
     ws_ai_save($row, $state, $steps + 1);
 
     // Held while it waits: the other requests go on meanwhile.
@@ -2505,7 +2521,7 @@ function ws_ai_claims_done($text)
  */
 function ws_ai_tool_names()
 {
-    return array_merge(array('answer', 'fail', 'load_tools', 'read_channel', 'read_task', 'search_records', 'read_record', 'propose_task', 'propose_change', 'propose_bulk_change', 'propose_scheduled_action', 'propose_flow', 'read_flow', 'add_task_note', 'send_voice_message', 'read_page', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_rewrite', 'draw_canvas', 'read_canvas', 'edit_canvas', 'make_live_page', 'read_live_page', 'edit_live_page', 'list_mail', 'read_mail_conversation', 'read_report', 'read_site', 'search_messages', 'read_flow_runs', 'list_waiting', 'read_talk', 'read_card', 'ask_page_design', 'change_canvas', 'find_photos', 'find_screen', 'find_post_homes', 'read_posts', 'draft_post'), ws_ai_channel_tool_names());
+    return array_merge(array('answer', 'fail', 'load_tools', 'read_channel', 'read_task', 'search_records', 'read_record', 'propose_task', 'propose_change', 'propose_bulk_change', 'propose_scheduled_action', 'propose_flow', 'read_flow', 'add_task_note', 'send_voice_message', 'read_page', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_rewrite', 'draw_canvas', 'read_canvas', 'edit_canvas', 'make_live_page', 'read_live_page', 'edit_live_page', 'list_mail', 'read_mail_conversation', 'read_report', 'read_site', 'search_messages', 'read_flow_runs', 'list_waiting', 'read_talk', 'read_card', 'read_file', 'ask_page_design', 'change_canvas', 'find_photos', 'find_screen', 'find_post_homes', 'read_posts', 'draft_post'), ws_ai_channel_tool_names());
 }
 
 /**
@@ -4764,8 +4780,8 @@ function ws_ai_briefing($row, $asker, $agent = 'ai')
         }
 
         // The files it carries, every file sent with it (ws_file_groups.php):
-        // Claude fetches them over the API, Pinegrap AI has no tool that
-        // opens one.
+        // Claude fetches them over the API, Pinegrap AI reads them with
+        // read_file (ai_files.php).
         $asked = array_merge($asked, ws_file_group_brief_lines(ws_file_group_files($message, ws_file_group_rows($message)), $claude));
 
         // Tagged outside a message (a shared note, a table cell, a task).
@@ -5119,6 +5135,7 @@ function ws_ai_tools($row)
     $tools[] = $tool('read_task', 'Read a task: its details, the people on it and its notes.', array(
         'id' => array('type' => 'integer'),
     ), array('id'));
+    $tools[] = ws_ai_file_tool($tool);
 
     if (!empty($types)) {
         // Tasks by assignee, status and due range; calendar events and plan
@@ -5732,6 +5749,9 @@ function ws_ai_tool_run($row, &$state, $name, $args)
 
         case 'read_card':
             return ws_ai_card_tool_run($row, $asker, (array) $args);
+
+        case 'read_file':
+            return ws_ai_file_tool_run($row, $state, $asker, (array) $args);
 
         case 'read_channel':
             $channel = ws_ai_request_channel($row, $asker);
