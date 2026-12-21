@@ -201,7 +201,7 @@ function test_panel_light_draw_css()
 	$block = substr($css, $start);
 	pg_assert_true(preg_match('/html\.pg-light-draw \*,\s*html\.pg-light-draw \*::before,\s*html\.pg-light-draw \*::after,\s*html\.pg-light-draw \*::backdrop \{[^}]*-webkit-backdrop-filter: none !important;\s*backdrop-filter: none !important;/s', $block) === 1, 'no backdrop-filter anywhere');
 	pg_assert_true(preg_match('/--pg-surface-float: var\(--pg-surface-1\);/', $block) === 1, 'floating surfaces turn opaque');
-	pg_assert_true(preg_match('/\.menu\.backdrop,[^{]*\.popover\.backdrop \{\s*--bs-bg-opacity: 1;/s', $block) === 1, 'the acrylic menus and popovers take their plain surface');
+	pg_assert_true(preg_match('/\.menu\.backdrop,[^{]*\.popover\.backdrop \{\s*--bs-bg-opacity: 1 !important;/s', $block) === 1, 'the acrylic menus and popovers take their plain surface');
 	foreach (array('.pg-health-layer-glow', '.pg-health-layer-bloom', '.pg-health-flow-glow', '.pg-health-flow-bloom') as $layer) {
 		pg_assert_true(strpos($block, 'html.pg-light-draw ' . $layer) !== false, $layer . ' is not drawn');
 	}

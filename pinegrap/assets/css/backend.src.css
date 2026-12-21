@@ -50292,10 +50292,11 @@ html.pg-light-draw,
 html.pg-light-draw [data-bs-theme] {
   --pg-surface-float: var(--pg-surface-1);
 }
-/* The acrylic look's frosted menus and popovers: their plain surface. */
+/* The acrylic look's frosted menus and popovers: their plain surface.
+   !important: the user menu thickens its own glass from #header. */
 html.pg-light-draw .advanced-visuals:not(.toolbar) .menu.backdrop,
 html.pg-light-draw .advanced-visuals:not(.toolbar) .popover.backdrop {
-  --bs-bg-opacity: 1;
+  --bs-bg-opacity: 1 !important;
 }
 /* The dial's glow and bloom are blurred copies of its bar and nothing
    else; the bar and its squares stay. */

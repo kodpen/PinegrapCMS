@@ -28,4 +28,4 @@ description: What a panel screen costs to draw without graphics acceleration: th
 - One effect at a time: a style element with `backdrop-filter: none !important`, `Animation.pause()`; restore after. A browser without acceleration: no `webgl` context, or one started with `--disable-gpu`.
 - With acceleration on, the same page is fluent and shows nothing: a screen check on a developer's machine does not see this fault.
 
-Related: docs/memory/ui/panel-covered-page-still.md, docs/memory/ui/panel-drawer-backdrop.md, docs/memory/ui/dashboard-v2-looks.md, docs/memory/ui/dashboard-v2-status-card-look.md, docs/memory/ui/dashboard-first-paint-cost.md
+Related: docs/memory/ui/panel-light-draw.md, docs/memory/ui/panel-covered-page-still.md, docs/memory/ui/panel-drawer-backdrop.md, docs/memory/ui/dashboard-v2-looks.md, docs/memory/ui/dashboard-v2-status-card-look.md, docs/memory/ui/dashboard-first-paint-cost.md
