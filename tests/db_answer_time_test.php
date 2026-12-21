@@ -100,31 +100,35 @@ function test_db_answer_time_pick_table()
 	pg_assert_same(null, pg_db_answer_time_pick(array(), array()), 'empty catalog');
 }
 
-// Twenty ids spread over the range, ends included; a short range repeats none.
+// Twenty ids spread over the range, ends included; a short range is read
+// round again, so there are always twenty reads.
 function test_db_answer_time_ids()
 {
 	$ids = pg_db_answer_time_ids(1, 1000, 20);
 	pg_assert_same(20, count($ids));
 	pg_assert_same(1, $ids[0]);
 	pg_assert_same(1000, $ids[19]);
-	pg_assert_same($ids, array_values(array_unique($ids)), 'no id twice');
+	pg_assert_same($ids, array_values(array_unique($ids)), 'no id twice on a long range');
 
-	pg_assert_same(array(5, 6, 7), pg_db_answer_time_ids(5, 7, 20), 'a range shorter than the count');
-	pg_assert_same(array(42), pg_db_answer_time_ids(42, 42, 20), 'one row');
+	pg_assert_same(array(5, 6, 7, 5, 6, 7), pg_db_answer_time_ids(5, 7, 6), 'a range shorter than the count');
+	pg_assert_same(array_fill(0, 20, 42), pg_db_answer_time_ids(42, 42, 20), 'one row: twenty reads of it');
 	pg_assert_same(array(), pg_db_answer_time_ids(10, 1, 20), 'an empty table');
 }
 
 function test_db_answer_time_label()
 {
+	pg_assert_same(pg_format_number(0.04, 2), pg_db_answer_ms(0.043), 'two decimals under 1 ms');
+	pg_assert_same(pg_format_number(6.2, 1), pg_db_answer_ms(6.24), 'one decimal under 10 ms');
+	pg_assert_same(pg_format_number(41, 0), pg_db_answer_ms(41.3), 'none from 10 ms on');
 	pg_assert_same('—', pg_db_answer_time_label(null));
 	pg_assert_same(
 		pg_format_number(6.2, 1) . ' ms (slowest ' . pg_format_number(41, 0) . ' ms)',
 		pg_db_answer_time_label(array('median' => 6.2, 'slowest' => 41.0, 'reads' => 20))
 	);
 	pg_assert_same(
-		pg_format_number(0.1, 1) . ' ms (slowest ' . pg_format_number(0.4, 1) . ' ms)',
-		pg_db_answer_time_label(array('median' => 0.12, 'slowest' => 0.4, 'reads' => 20)),
-		'under 10 ms keeps a decimal'
+		pg_format_number(0.12, 2) . ' ms (slowest ' . pg_format_number(1.4, 1) . ' ms)',
+		pg_db_answer_time_label(array('median' => 0.12, 'slowest' => 1.4, 'reads' => 20)),
+		'a fast server'
 	);
 }
 
@@ -155,7 +159,7 @@ function test_db_answer_time_findings()
 	foreach ($findings as $finding) {
 		if ($finding['kind'] == 'answer_slow') {
 			pg_assert_same('warning', $finding['level']);
-			pg_assert_contains(pg_format_number(12.4, 1) . ' ms', $finding['text']);
+			pg_assert_contains(pg_db_answer_ms(12.4) . ' ms', $finding['text']);
 			pg_assert_contains('innodb_buffer_pool_size', $finding['text'], 'says what to do');
 		}
 		if ($finding['kind'] == 'buffer_pool_small') {

@@ -346,14 +346,16 @@ function pg_db_answer_time_pick($catalog, $primary_keys)
 }
 
 /**
- * Key values spread evenly over a table's id range, both ends included and
- * none twice. A value with no row is still a read by key. No database
- * access.
+ * The key values of the reads, spread evenly over a table's id range with
+ * both ends included. A range shorter than the count is read round again,
+ * so a small table still gets every read; a value with no row is still a
+ * read by key. No database access.
  *
  * @param int $min   the smallest id
  * @param int $max   the largest id
  * @param int $count how many reads
- * @return array of int, empty when the range is (an empty table)
+ * @return array of int, $count of them; empty when the range is (an empty
+ *               table)
  */
 function pg_db_answer_time_ids($min, $max, $count)
 {
@@ -365,17 +367,22 @@ function pg_db_answer_time_ids($min, $max, $count)
         return array();
     }
 
-    if ($count == 1 || $max == $min) {
-        return array($min);
-    }
+    $span = $max - $min;
 
     $ids = array();
 
-    for ($i = 0; $i < $count; $i++) {
-        $ids[] = (int) round($min + ($max - $min) * $i / ($count - 1));
+    if ($span + 1 <= $count) {
+        for ($i = 0; $i < $count; $i++) {
+            $ids[] = $min + ($i % ($span + 1));
+        }
+        return $ids;
     }
 
-    return array_values(array_unique($ids));
+    for ($i = 0; $i < $count; $i++) {
+        $ids[] = (int) round($min + $span * $i / max(1, $count - 1));
+    }
+
+    return $ids;
 }
 
 /**
@@ -475,7 +482,7 @@ function pg_db_answer_time($catalog, $read = null)
 
 /**
  * The answer time as the Database Engine screen prints it: "6.2 ms (slowest
- * 41 ms)", one decimal under 10 ms. No database access.
+ * 41 ms)", with pg_db_answer_ms(). No database access.
  *
  * @param array|null $summary pg_db_answer_time()
  * @return string '—' without a figure
@@ -486,15 +493,25 @@ function pg_db_answer_time_label($summary)
         return '—';
     }
 
-    $number = function ($ms) {
-        $ms = (float) $ms;
-        return pg_format_number($ms, ($ms < 10) ? 1 : 0);
-    };
-
     return lang(array(
         'string' => '{var:1} ms (slowest {var:2} ms)',
-        'vars' => array($number($summary['median']), $number($summary['slowest'])),
+        'vars' => array(pg_db_answer_ms($summary['median']), pg_db_answer_ms($summary['slowest'])),
     ));
+}
+
+/**
+ * A read time as the screen and its findings print it: two decimals under
+ * 1 ms (a local server answers in a few hundredths), one under 10 ms, none
+ * from there on. No database access.
+ *
+ * @param float $ms
+ * @return string e.g. '0.04', '6.2', '41'
+ */
+function pg_db_answer_ms($ms)
+{
+    $ms = (float) $ms;
+
+    return pg_format_number($ms, ($ms < 1) ? 2 : (($ms < 10) ? 1 : 0));
 }
 
 /**
@@ -1377,7 +1394,7 @@ function pg_db_table_findings($catalog, $pending, $health, $facts)
             'level' => 'warning',
             'text' => lang(array(
                 'string' => 'The database server answers slowly: a read by key takes {var:1} ms; under 1 ms is usual. Every screen pays this for each of its queries.',
-                'vars' => array(pg_format_number($answer_time['median'], 1)),
+                'vars' => array(pg_db_answer_ms($answer_time['median'])),
             )) . ' ' . $host_sets_pool,
             'bytes' => $innodb_bytes,
         );
