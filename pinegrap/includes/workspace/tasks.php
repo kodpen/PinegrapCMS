@@ -1707,64 +1707,18 @@ function ws_tasks_for_person($tasks, $person)
 }
 
 /**
- * Tasks for a list, filtered, with only what the reader may see.
+ * The conditions of ws_tasks_list()'s filters that do not depend on its
+ * scope, the agent channels or "Made by agents", as SQL on t: shared with
+ * the views' counts (ws_tasks_view_counts()) so a count reads what its list
+ * would. Pure but for the readiness checks.
  *
- * @param array $viewer
- * @param array $filters scope (mine | created | department | channel | all),
- *                       status (open | done | all | a status), department_id,
- *                       channel_id, from, to (due date range), ref_type, ref_id,
- *                       updated_since, delegate (any | none | an assistant's
- *                       key), limit, agent_channels ('' | include |
- *                       only; only the readers that pass it leave agent
- *                       channels' tasks out: ws_tasks_agent_rule()),
- *                       made_by ('' | people | apps: ws_task_made_by_sql()),
- *                       today (Y-m-d: the reader's day the due labels and
- *                       "overdue" read; the site's day when left out),
- *                       ids (int[]: these tasks alone; none when empty),
- *                       search (words of the title), priority (a priority
- *                       or hot), label (a label id; -1 none), stage (a
- *                       column row with its board's stages: ws_tasks_stage_sql()),
- *                       parent (the task whose item it was made of),
- *                       after (a place in the list: ws_tasks_after_sql())
- * @param array|null $more set to the place of the last row read when more
- *                         rows may follow it (ws_tasks_place()), else null
- * @return array[] briefs
+ * @param array $filters ws_tasks_list()'s filters
+ * @return array join (string), where (string[])
  */
-function ws_tasks_list($viewer, $filters, &$more = null)
+function ws_tasks_filters_sql($filters)
 {
-    $more = null;
     $where = array();
     $join = '';
-    $me = (int) $viewer['id'];
-    $scope = (string) ($filters['scope'] ?? 'mine');
-
-    switch ($scope) {
-        case 'created':
-            $where[] = "t.creator_id = '" . $me . "'";
-            break;
-
-        case 'department':
-            $department_id = (int) ($filters['department_id'] ?? 0);
-
-            if ($department_id > 0) {
-                $where[] = "t.department_id = '" . $department_id . "'";
-            } else {
-                $mine = ws_user_department_ids($me);
-                $where[] = empty($mine) ? '0 = 1' : "t.department_id IN (" . implode(',', $mine) . ")";
-            }
-            break;
-
-        case 'channel':
-            $where[] = "t.channel_id = '" . (int) ($filters['channel_id'] ?? 0) . "'";
-            break;
-
-        case 'all':
-            break;
-
-        default:
-            $join = " INNER JOIN ws_task_assignees a ON a.task_id = t.id AND a.user_id = '" . $me . "'";
-            break;
-    }
 
     if (array_key_exists('ids', $filters)) {
         $only = array_values(array_filter(array_map('intval', (array) $filters['ids'])));
@@ -1856,6 +1810,73 @@ function ws_tasks_list($viewer, $filters, &$more = null)
         $where[] = "t.due_date IS NOT NULL AND t.due_date > '0000-00-00' AND t.due_date <= '" . e(ws_tasks_soon_last_day((int) $filters['soon'], (string) ($filters['today'] ?? ''))) . "'";
     }
 
+    return array('join' => $join, 'where' => $where);
+}
+
+/**
+ * Tasks for a list, filtered, with only what the reader may see.
+ *
+ * @param array $viewer
+ * @param array $filters scope (mine | created | department | channel | all),
+ *                       status (open | done | all | a status), department_id,
+ *                       channel_id, from, to (due date range), ref_type, ref_id,
+ *                       updated_since, delegate (any | none | an assistant's
+ *                       key), limit, agent_channels ('' | include |
+ *                       only; only the readers that pass it leave agent
+ *                       channels' tasks out: ws_tasks_agent_rule()),
+ *                       made_by ('' | people | apps: ws_task_made_by_sql()),
+ *                       today (Y-m-d: the reader's day the due labels and
+ *                       "overdue" read; the site's day when left out),
+ *                       ids (int[]: these tasks alone; none when empty),
+ *                       search (words of the title), priority (a priority
+ *                       or hot), label (a label id; -1 none), stage (a
+ *                       column row with its board's stages: ws_tasks_stage_sql()),
+ *                       parent (the task whose item it was made of),
+ *                       after (a place in the list: ws_tasks_after_sql())
+ * @param array|null $more set to the place of the last row read when more
+ *                         rows may follow it (ws_tasks_place()), else null
+ * @return array[] briefs
+ */
+function ws_tasks_list($viewer, $filters, &$more = null)
+{
+    $more = null;
+    $where = array();
+    $join = '';
+    $me = (int) $viewer['id'];
+    $scope = (string) ($filters['scope'] ?? 'mine');
+
+    switch ($scope) {
+        case 'created':
+            $where[] = "t.creator_id = '" . $me . "'";
+            break;
+
+        case 'department':
+            $department_id = (int) ($filters['department_id'] ?? 0);
+
+            if ($department_id > 0) {
+                $where[] = "t.department_id = '" . $department_id . "'";
+            } else {
+                $mine = ws_user_department_ids($me);
+                $where[] = empty($mine) ? '0 = 1' : "t.department_id IN (" . implode(',', $mine) . ")";
+            }
+            break;
+
+        case 'channel':
+            $where[] = "t.channel_id = '" . (int) ($filters['channel_id'] ?? 0) . "'";
+            break;
+
+        case 'all':
+            break;
+
+        default:
+            $join = " INNER JOIN ws_task_assignees a ON a.task_id = t.id AND a.user_id = '" . $me . "'";
+            break;
+    }
+
+    $narrowed = ws_tasks_filters_sql($filters);
+    $join .= $narrowed['join'];
+    $where = array_merge($where, $narrowed['where']);
+
     // An agent channel's tasks stay apart, for the readers that ask
     // (My Tasks, GET /workspace/tasks).
     if (array_key_exists('agent_channels', $filters)) {
@@ -1934,6 +1955,190 @@ function ws_tasks_list($viewer, $filters, &$more = null)
     }
 
     return $out;
+}
+
+/**
+ * Whether "Made by agents" keeps a task in a view: ws_task_made_by_sql() on
+ * one task. Pure.
+ *
+ * @param string $mode  ws_task_made_by_mode()
+ * @param string $scope the view
+ * @param bool   $ready ws_task_app_ready()
+ * @param bool   $app   an application made the task
+ * @return bool
+ */
+function ws_task_made_by_keeps($mode, $scope, $ready, $app)
+{
+    $mode = ws_task_made_by_mode($mode);
+
+    if (!$ready) {
+        return $mode !== 'apps';
+    }
+
+    if (($mode === '') && ($scope === 'created')) {
+        $mode = 'people';
+    }
+
+    if ($mode === 'people') {
+        return !$app;
+    }
+
+    return ($mode === 'apps') ? (bool) $app : true;
+}
+
+/**
+ * My Tasks' views counted from grouped task rows: what each view would list
+ * with the filters set, and how many agent channels' tasks the pressed view
+ * holds whether the "Agent channels" toggle is on or off. The reader may see
+ * a group's tasks as ws_can_see_task() decides. Pure.
+ *
+ * @param array[] $groups channel_id, department_id, assigned (the reader is
+ *                        on it), created (the reader made it), app (an
+ *                        application made it), n
+ * @param array   $context scopes (the views counted), pressed (the view
+ *                         shown), department_id (the department filter),
+ *                         my_departments, lead_departments (int[]), board
+ *                         (bool), readable (channel id => bool), agents
+ *                         (ws_tasks_agent_channels()), agent_mode,
+ *                         made_by, app_ready
+ * @return array views (view => count), agents (int)
+ */
+function ws_tasks_view_counts_tally($groups, $context)
+{
+    $scopes = (array) ($context['scopes'] ?? array());
+    $pressed = (string) ($context['pressed'] ?? '');
+    $department = (int) ($context['department_id'] ?? 0);
+    $mine = array_map('intval', (array) ($context['my_departments'] ?? array()));
+    $lead = array_map('intval', (array) ($context['lead_departments'] ?? array()));
+    $readable = (array) ($context['readable'] ?? array());
+    $agents = (array) ($context['agents'] ?? array());
+    $mode = (string) ($context['agent_mode'] ?? '');
+    $views = array_fill_keys($scopes, 0);
+    $agent_count = 0;
+    $rules = array();
+
+    foreach ($scopes as $scope) {
+        $rules[$scope] = ws_tasks_agent_rule($agents, $mode, 0, $scope === 'mine');
+    }
+
+    foreach ((array) $groups as $group) {
+        $channel = (int) ($group['channel_id'] ?? 0);
+        $dept = (int) ($group['department_id'] ?? 0);
+        $assigned = !empty($group['assigned']);
+        $created = !empty($group['created']);
+        $n = (int) ($group['n'] ?? 0);
+
+        if ($assigned || $created) {
+            $visible = true;
+        } elseif ($channel > 0) {
+            $visible = !empty($readable[$channel]);
+        } else {
+            $visible = !empty($context['board']) || (($dept > 0) && in_array($dept, $lead, true));
+        }
+
+        if (!$visible || ($n <= 0)) {
+            continue;
+        }
+
+        foreach ($scopes as $scope) {
+            switch ($scope) {
+                case 'mine':
+                    $in = $assigned;
+                    break;
+
+                case 'created':
+                    $in = $created;
+                    break;
+
+                case 'department':
+                    $in = ($department > 0) ? ($dept === $department) : in_array($dept, $mine, true);
+                    break;
+
+                case 'all':
+                    $in = !empty($context['board']);
+                    break;
+
+                default:
+                    $in = false;
+            }
+
+            if (!$in || !ws_task_made_by_keeps($context['made_by'] ?? '', $scope, !empty($context['app_ready']), !empty($group['app']))) {
+                continue;
+            }
+
+            if (ws_tasks_agent_keeps($rules[$scope], $channel)) {
+                $views[$scope] += $n;
+            }
+
+            if (($scope === $pressed) && ($channel > 0) && isset($agents[$channel])) {
+                $agent_count += $n;
+            }
+        }
+    }
+
+    return array('views' => $views, 'agents' => $agent_count);
+}
+
+/**
+ * The counts of My Tasks' views (ws_tasks_view_counts_tally()), read with
+ * the list's filters in one grouped query.
+ *
+ * @param array    $viewer
+ * @param array    $filters ws_tasks_list()'s filters, label included
+ * @param string[] $scopes  the views counted (mine, created, department, all)
+ * @return array views (view => count), agents (int)
+ */
+function ws_tasks_view_counts($viewer, $filters, $scopes)
+{
+    $me = (int) $viewer['id'];
+    $board = !empty($viewer['board']);
+    $scopes = array_values(array_filter((array) $scopes, function ($scope) use ($board) {
+        return in_array($scope, array('mine', 'created', 'department'), true) || (($scope === 'all') && $board);
+    }));
+    $department = (int) ($filters['department_id'] ?? 0);
+    $my_departments = ws_user_department_ids($me);
+    $narrowed = ws_tasks_filters_sql(array_diff_key((array) $filters, array_flip(array('ids', 'after', 'stage', 'parent', 'ref_type', 'ref_id'))));
+    $where = $narrowed['where'];
+    $where[] = ws_task_live_sql('t');
+
+    // Every row a counted view can hold: the whole site for the board
+    // holder's "Everyone", else the reader's own and their departments'.
+    if (!$board) {
+        $departments = array_values(array_unique(array_merge($my_departments, ($department > 0) ? array($department) : array())));
+        $where[] = "(a.task_id IS NOT NULL OR t.creator_id = '" . $me . "'"
+            . (empty($departments) ? '' : " OR t.department_id IN (" . implode(',', $departments) . ")") . ")";
+    }
+
+    $app = ws_task_app_ready() ? '(t.app_id > 0)' : '0';
+    $groups = (array) db_items("SELECT t.channel_id, t.department_id, (a.task_id IS NOT NULL) AS assigned,
+        (t.creator_id = '" . $me . "') AS created, " . $app . " AS app, COUNT(*) AS n
+        FROM ws_tasks t LEFT JOIN ws_task_assignees a ON a.task_id = t.id AND a.user_id = '" . $me . "'" . $narrowed['join'] . "
+        WHERE " . implode(' AND ', $where) . "
+        GROUP BY t.channel_id, t.department_id, assigned, created, app");
+
+    // Whether the reader may read each channel the groups name, read at once.
+    $channel_ids = array_values(array_unique(array_filter(array_map('intval', array_column($groups, 'channel_id')))));
+    $readable = array();
+
+    if (!empty($channel_ids)) {
+        foreach ((array) db_items("SELECT * FROM ws_channels WHERE id IN (" . implode(',', $channel_ids) . ")") as $channel) {
+            $readable[(int) $channel['id']] = ws_can_read_channel($viewer, $channel);
+        }
+    }
+
+    return ws_tasks_view_counts_tally($groups, array(
+        'scopes'           => $scopes,
+        'pressed'          => (string) ($filters['scope'] ?? 'mine'),
+        'department_id'    => $department,
+        'my_departments'   => $my_departments,
+        'lead_departments' => $board ? array() : ws_lead_departments($me),
+        'board'            => $board,
+        'readable'         => $readable,
+        'agents'           => ws_tasks_agent_channels(),
+        'agent_mode'       => (string) ($filters['agent_channels'] ?? ''),
+        'made_by'          => (string) ($filters['made_by'] ?? ''),
+        'app_ready'        => ws_task_app_ready(),
+    ));
 }
 
 /**

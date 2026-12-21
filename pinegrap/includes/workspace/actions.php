@@ -6541,8 +6541,17 @@ function ws_handle_action($action, $request)
                 'limit'  => count($noticed_lines),
             )), $noticed_lines);
 
-            // The Board layout: the same tasks, a column a status.
-            $board = (($request['layout'] ?? '') === 'board') ? ws_tasks_status_board($tasks, $filters['status'], $filters['today']) : null;
+            // The Board layout: the same tasks, a column a status, each card
+            // with the cover the reader may open (ws_task_files.php).
+            $board = (($request['layout'] ?? '') === 'board') ? ws_tasks_status_board($tasks, $filters['status'], $filters['today'], ws_task_covers_map($viewer, $tasks)) : null;
+
+            // Every view's count with what the bar sets, and how many agent
+            // channels' tasks the pressed one holds, toggle on or off.
+            $counts = ws_tasks_view_counts($viewer, $filters + array('label' => (int) ($request['label'] ?? 0)), array('mine', 'created', 'department', 'all'));
+
+            if (ws_task_bin_days() > 0) {
+                $counts['views']['deleted'] = ws_task_bin_count($viewer);
+            }
 
             return ws_action_ok(array(
                 'tasks'          => $tasks,
@@ -6550,6 +6559,8 @@ function ws_handle_action($action, $request)
                 'board'          => $board,
                 'agent_channels' => ws_tasks_agent_count($agent_names),
                 'agent_names'    => (object) $agent_names,
+                'view_counts'    => (object) $counts['views'],
+                'agent_tasks'    => $counts['agents'],
                 // The "Made by agents" filter shows once tasks carry the mark.
                 'made_by_ready'  => ws_task_app_ready(),
                 // The Workspace list's count of tasks due today or before

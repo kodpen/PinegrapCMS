@@ -12,10 +12,10 @@ description: My Tasks' Board layout (TM4): List/Board icons kept in ws-tasks-lay
 - A column a status in `ws_task_statuses()` order, each with its dot (`dot: true`); Cancelled only when the status filter is not "Open tasks". With open tasks the Done column is empty: it is there to drop a task in. Cards in the channel board's order (`ws_channel_board_compare()`: priority, due date, newer).
 - A card is built by `ws_channel_board_task_card()`, shared with a channel's board; the due chip reads the reader's day. My Tasks' cards carry no reminder or series mark (not read here). No New task in a column, no figures, no Automations.
 - The columns stay the five statuses, since the board mixes channels: a card names its channel's column as a quiet chip before its label chips, and shows no field line (`workspace-board-places.md`). "Filter" › "Label" narrows it as the list.
-- The add line and the date groups belong to the List layout only; the count line and the view's count follow each board reading.
+- A card wears its cover where the reader may open it (`workspace-tasks-view-counts.md`). The add line and date groups are the List's.
 
 ## Which board answer writes the count line?
-- Only the answer to the latest `load()`. `load()` hands its `serial` to `drawTaskBoard(mine)`; the board's `read()` writes the count line, `views.count()`, `sideDue()` and `agents.shown()` only when `mine === serial`, as the List layout does, and hands the board every answer (the channel board keeps its own serial). A re-read after a move keeps the same `mine`.
+- Only the answer to the latest `load()`. `load()` hands its `serial` to `drawTaskBoard(mine)`; the board's `read()` writes the count line, `taskCounts()` and `sideDue()` only when `mine === serial`, as the List layout does, and hands the board every answer (the channel board keeps its own serial). A re-read after a move keeps the same `mine`.
 - Symptom fixed (#12493): a filter or search changed twice quickly, or Board switched to List, let an earlier, slower `ws_tasks` answer write the old filter's count beside the new cards. Pinned by `tests/workspace_my_tasks_board_serial_test.php`.
 
 ## How is a card moved?

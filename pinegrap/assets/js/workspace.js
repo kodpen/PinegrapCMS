@@ -873,14 +873,7 @@
         function set(next) {
             current = String(next);
             Object.keys(seg.items).forEach(function (key) {
-                var item = seg.items[key];
-                var old = item.querySelector('.pg-seg-count');
-
-                if (old) {
-                    old.remove();
-                }
-
-                item.setAttribute('aria-pressed', (key === current) ? 'true' : 'false');
+                seg.items[key].setAttribute('aria-pressed', (key === current) ? 'true' : 'false');
             });
             choose.value = current;
         }
@@ -890,24 +883,45 @@
             onPick(next);
         }
 
-        function count(number) {
-            var item = seg.items[current];
+        // One view's count beside its name, in the segments and the
+        // narrow bar's select; null takes it away.
+        function countOn(key, number) {
+            var item = seg.items[key];
             var old = item ? item.querySelector('.pg-seg-count') : null;
+            var shown = (number !== null) && (number !== undefined);
 
             if (old) {
                 old.remove();
             }
 
-            if (item && number !== null && number !== undefined) {
+            if (item && shown) {
                 item.appendChild(el('em', 'pg-seg-count', String(number)));
             }
+
+            items.forEach(function (entry, index) {
+                if (String(entry[0]) === String(key) && choose.options[index]) {
+                    choose.options[index].textContent = shown ? entry[1] + ' (' + number + ')' : entry[1];
+                }
+            });
+        }
+
+        // The pressed view's count.
+        function count(number) {
+            countOn(current, number);
+        }
+
+        // Every view's count, view => number; a view left out carries none.
+        function counts(map) {
+            Object.keys(seg.items).forEach(function (key) {
+                countOn(key, (map && typeof map[key] === 'number') ? map[key] : null);
+            });
         }
 
         node.appendChild(seg.node);
         node.appendChild(choose);
         set(value);
 
-        return { node: node, set: set, count: count };
+        return { node: node, set: set, count: count, counts: counts };
     }
 
     // The search field of a bar: the input is given back on .input. A
@@ -32577,27 +32591,56 @@
     // Tasks screen
     // ═══════════════════════════════════════════════════════════════════
 
-    // The "Agent channels" toggle of My Tasks, the Planning Board and the
-    // Work Calendar, as the Decisions screen has it: agent channels' tasks
-    // are left out; on, theirs show alone. It shows once the reader may read
-    // an agent channel (shown(count)), and agents=1 keeps it in the address.
-    function taskAgentsToggle(on, onChange) {
-        var node = button('btn btn-sm btn-text theme-secondary' + (on ? ' active' : '') + (on ? '' : ' d-none'), t('task_agents'), 'bi-robot');
+    // An "Agent channels" switch of a bar, drawn as its other switches
+    // ("Only me", "Notes too"), so on and off read at a glance. It shows
+    // once the reader may read an agent channel (shown(channels)) or while
+    // it is on; away(true) takes it off a view that reads no filter;
+    // count(n) puts how many tasks it holds beside it, none at zero.
+    function agentsSwitch(label, help, on, onChange) {
+        var parts = formParts.switchRow(label, on);
+        var node = parts.row;
+        var number = el('em', 'pg-seg-count');
+        var readable = false;
+        var away = false;
 
-        node.title = t('task_agents_help');
-        node.setAttribute('aria-pressed', on ? 'true' : 'false');
-        node.addEventListener('click', function () {
-            on = !on;
-            node.classList.toggle('active', on);
-            node.setAttribute('aria-pressed', on ? 'true' : 'false');
-            taskAgentsAddress(on);
-            onChange(on);
+        node.classList.add('ws-bar-agents');
+        node.title = help;
+        number.hidden = true;
+        node.appendChild(number);
+
+        function place() {
+            node.classList.toggle('d-none', away || !(parts.input.checked || readable));
+        }
+
+        parts.input.addEventListener('change', function () {
+            place();
+            onChange(parts.input.checked);
         });
-        node.shown = function (count) {
-            node.classList.toggle('d-none', !(on || count > 0));
+        node.shown = function (channels) {
+            readable = channels > 0;
+            place();
         };
+        node.away = function (value) {
+            away = !!value;
+            place();
+        };
+        node.count = function (value) {
+            number.textContent = String(value || 0);
+            number.hidden = !(value > 0);
+        };
+        place();
 
         return node;
+    }
+
+    // The "Agent channels" switch of My Tasks, the Planning Board and the
+    // Work Calendar, as the Decision Timeline has it: agent channels' tasks
+    // are left out; on, theirs show alone. agents=1 keeps it in the address.
+    function taskAgentsToggle(on, onChange) {
+        return agentsSwitch(t('task_agents'), t('task_agents_help'), on, function (next) {
+            taskAgentsAddress(next);
+            onChange(next);
+        });
     }
 
     function taskAgentsAddress(on) {
@@ -32731,9 +32774,8 @@
             state.scope = name;
             views.set(name);
             filter.hide(ownView(name));
-            [agents, searchGroup].forEach(function (control) {
-                control.hidden = ownView(name);
-            });
+            agents.away(ownView(name));
+            searchGroup.hidden = ownView(name);
 
             if (layout) {
                 layout.shown(!ownView(name));
@@ -32816,6 +32858,19 @@
         });
         bar.appendChild(agents);
 
+        // "Show covers" of the Board layout, shared with a channel's Board
+        // (workspace_board_channel.js): a way of drawing the cards, so it
+        // puts no tag under the bar and is not cleared; hidden in List.
+        var covers = window.PGWsChannelBoard && window.PGWsChannelBoard.covers ? formParts.switchRow(t('cb_covers'), window.PGWsChannelBoard.covers()) : null;
+        var coversField = covers ? { label: t('cb_covers'), row: covers.row, off: true, tag: function () { return ''; }, clear: function () {} } : null;
+
+        if (covers) {
+            covers.input.addEventListener('change', function () {
+                window.PGWsChannelBoard.covers(covers.input.checked);
+                load();
+            });
+        }
+
         var filter = barFilter({
             fields: [
                 { label: t('task_status_filter'), control: status, tag: function () { return (state.status !== 'open') ? chosen(status) : ''; }, clear: function () { state.status = 'open'; status.value = 'open'; } },
@@ -32823,7 +32878,8 @@
                 { label: t('priority'), control: priority, tag: function () { return (state.priority && !(state.soon && state.priority === 'hot')) ? t('priority') + ': ' + chosen(priority) : ''; }, clear: function () { state.priority = ''; priority.value = ''; } },
                 madeByField,
                 labelField,
-                { label: t('urgent_soon'), row: soon.row, tag: function () { return state.soon ? t('urgent_soon') : ''; }, clear: function () { setSoon(false); } }
+                { label: t('urgent_soon'), row: soon.row, tag: function () { return state.soon ? t('urgent_soon') : ''; }, clear: function () { setSoon(false); } },
+                coversField
             ].filter(Boolean),
             phone: [{ node: agents }],
             onChange: load
@@ -32922,6 +32978,11 @@
         // and the add line pass it), whose group is then drawn open.
         function load(fresh) {
             var mine = ++serial;
+            var onBoard = !!layout && (layout.value() === 'board') && !ownView(state.scope);
+
+            if (coversField) {
+                coversField.off = !onBoard;
+            }
 
             filter.refresh();
 
@@ -32931,15 +32992,14 @@
                 addLine.shown((state.scope === 'mine') && (state.status === 'open') && !state.search && !filter.isSet() && (state.agent_channels !== 'only'));
             }
 
-            var onBoard = !!layout && (layout.value() === 'board') && !ownView(state.scope);
-
             list.hidden = onBoard;
             boardPane.hidden = !onBoard;
 
+            // The views keep the counts of the last reading; My time
+            // carries none.
             if (state.scope === 'time') {
                 noticePane.hidden = true;
                 countLine.textContent = '';
-                views.count(null);
                 window.PGWsTaskTime.myTime(listBody, partHelpers());
                 return;
             }
@@ -32947,7 +33007,6 @@
             if (state.scope === 'deleted') {
                 noticePane.hidden = true;
                 countLine.textContent = '';
-                views.count(null);
                 taskBinRows(listBody, 0);
                 return;
             }
@@ -32964,12 +33023,11 @@
                     data.tasks.concat(data.noticed || []).forEach(function (task) {
                         task.agent_channel_name = names[task.channel_id] || '';
                     });
-                    agents.shown(data.agent_channels || 0);
+                    taskCounts(data);
                     madeByField.off = !data.made_by_ready;
                     filter.refresh();
                     sideDue(data);
                     drawNoticed(data);
-                    views.count(data.tasks.length);
                     countLine.textContent = data.tasks.length ? t('task_count', data.tasks.length) : t('nothing_found');
 
                     if (data.tasks.length) {
@@ -32979,6 +33037,22 @@
                     }
                 }
             }).catch(fail);
+        }
+
+        // Every view's count with what the bar sets, and how many agent
+        // channels' tasks the pressed view holds beside the switch. An
+        // older answer without view_counts counts the pressed view's list.
+        function taskCounts(data) {
+            var map = data.view_counts || null;
+
+            if (!map) {
+                map = {};
+                map[state.scope] = data.tasks.length;
+            }
+
+            agents.shown(data.agent_channels || 0);
+            agents.count(data.agent_tasks || 0);
+            views.counts(map);
         }
 
         // The Workspace list beside the screen is printed with the page and
@@ -33024,12 +33098,11 @@
                 read: function () {
                     return api('ws_tasks', Object.assign({}, state, { layout: 'board' })).then(function (data) {
                         if (mine === serial) {
-                            agents.shown(data.agent_channels || 0);
+                            taskCounts(data);
                             madeByField.off = !data.made_by_ready;
                             filter.refresh();
                             sideDue(data);
                             drawNoticed(data);
-                            views.count(data.tasks.length);
                             countLine.textContent = data.tasks.length ? t('task_count', data.tasks.length) : t('nothing_found');
                         }
 
@@ -35609,15 +35682,10 @@
 
         // Agent channels' decisions are left out of the list; this shows
         // theirs alone. It shows once the person may read an agent channel.
-        var agentsToggle = button('btn btn-sm btn-text theme-secondary' + (state.agents ? ' active' : '') + (state.agents ? '' : ' d-none'), t('tl_agents'), 'bi-robot');
-        agentsToggle.title = t('tl_agents_help');
-        agentsToggle.setAttribute('aria-pressed', state.agents ? 'true' : 'false');
-        agentsToggle.addEventListener('click', function () {
-            state.agents = !state.agents;
+        var agentsToggle = agentsSwitch(t('tl_agents'), t('tl_agents_help'), state.agents, function (on) {
+            state.agents = on;
             state.channel_id = 0;
             channelSelect.value = '0';
-            agentsToggle.classList.toggle('active', state.agents);
-            agentsToggle.setAttribute('aria-pressed', state.agents ? 'true' : 'false');
             load(true);
         });
         bar.appendChild(agentsToggle);
@@ -36035,7 +36103,7 @@
                     drawSummary(data);
                     drawHidden(data.hidden || []);
                     filter.refresh();
-                    agentsToggle.classList.toggle('d-none', !(state.agents || data.agent_channels > 0));
+                    agentsToggle.shown(data.agent_channels || 0);
                     list.removeAttribute('aria-busy');
 
                     if (!data.items.length) {
