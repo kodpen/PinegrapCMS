@@ -23,6 +23,8 @@ StyleDesigner.definePart('dataviewrows', function (K) {
     var _sdT = K._sdT;
     var _sdListIsSourced = K._sdListIsSourced;
     var _sdDataViewRowsTree = K._sdDataViewRowsTree;
+    var _sdDataViewSampleText = K._sdDataViewSampleText;
+    var createNode = K.createNode;
 
     // The two rows of a designed table the starter writes: the first head
     // row (a tr in a thead) and the widget's main loop (the first loop area
@@ -139,5 +141,59 @@ StyleDesigner.definePart('dataviewrows', function (K) {
         K.render();
     }
 
-    return { switchShow: switchShow, follow: follow };
+    // "Add to the row": a part bound to `col` (its id, name and type)
+    // appended to the widget's main loop row. A table row gets a cell (a
+    // number to the end, as the starter writes it) and the head row its
+    // heading; any other row a paragraph inside the row's one block, or in
+    // the loop itself. Returns whether a part was added. Pure; changes
+    // `layout` in place.
+    /* @pg-site-output */
+    function _sdDataViewAddPart(layout, col) {
+        var parts = _sdDataViewRowsParts(layout);
+        if (!parts.loop || !col || !/^[0-9]+$/.test(String(col.id))) return false;
+        var id = String(col.id), name = String(col.name || ''), type = String(col.type || '');
+        var node = function (tag, props) {
+            var p = { tag: tag };
+            Object.keys(props).forEach(function (k) { p[k] = props[k]; });
+            return createNode('semantic', p, []);
+        };
+        var kids = parts.loop.children || (parts.loop.children = []);
+        var row = (kids.length === 1 && kids[0].type === 'semantic') ? kids[0] : null;
+        var rowTag = row ? String((row.props && row.props.tag) || '').toLowerCase() : '';
+        if (rowTag === 'tr') {
+            var end = (['number', 'money', 'formula'].indexOf(type) !== -1) ? 'text-end' : '';
+            (row.children || (row.children = [])).push(node('td', { cssClass: end, text: _sdDataViewSampleText(type), customName: name, _bindings: { text: '__data_col_' + id } }));
+            if (parts.head) {
+                (parts.head.children || (parts.head.children = [])).push(node('th', { cssClass: end, text: name, customName: _sdT('Column heading'),
+                    _attrs: [{ name: 'scope', value: 'col' }], _bindings: { text: '__data_head_' + id } }));
+            }
+            return true;
+        }
+        var into = (row && ['div', 'article', 'section', 'li', 'figure', 'aside'].indexOf(rowTag) !== -1) ? row : parts.loop;
+        (into.children || (into.children = [])).push(node('p', { cssClass: '', text: _sdDataViewSampleText(type), customName: name, _bindings: { text: '__data_col_' + id } }));
+        return true;
+    }
+
+    // "Add to the row" for column `colId` of the widget's table, as one
+    // undo step.
+    function addColumn(sid, colId) {
+        var cached = sid ? K._sharedCache[sid] : null;
+        if (!cached || !cached.tree) return;
+        if (!K._collab.mayEdit) { K._sdReadOnlyNudge(); return; }
+        var cfg = {};
+        try { cfg = JSON.parse(cached.system_region_config || '{}') || {}; } catch (e) { cfg = {}; }
+        var table = K._sdDataViewTableOf(cfg.table), col = null;
+        ((table && table.columns) || []).forEach(function (c) { if (String(c.id) === String(colId)) col = c; });
+        if (!col) return;
+        var copy = JSON.parse(JSON.stringify(cached.tree));
+        if (!_sdDataViewAddPart(copy, col)) {
+            K.sdToast(_sdT('This layout has no repeated row to add to.'), 'warning');
+            return;
+        }
+        K._sdDataViewTreeStep(sid, copy, null, null);
+        K.render();
+        K.renderProperties();
+    }
+
+    return { switchShow: switchShow, follow: follow, addColumn: addColumn };
 });

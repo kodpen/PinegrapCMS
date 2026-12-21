@@ -9123,6 +9123,9 @@ const StyleDesigner = (function () {
         // bullets clear its line while the words stay where the site puts them.
         'ul > .sd-wrap > .sd-loop-area, ol > .sd-wrap > .sd-loop-area { margin-left:-.5rem; padding-left:.5rem; width:calc(100% + .5rem); }',
         '.sd-list-area.sd-list-off > .sd-loop-band, .sd-list-band-row.sd-list-off .sd-loop-band-cell { background:#b45309; }',
+        // A Data widget's designed rows with a part reading a column closed
+        // to the site (_sdDataViewMarkBand()).
+        '.sd-loop-area > .sd-loop-band.sd-dv-closed, .sd-loop-band-row .sd-loop-band-cell.sd-dv-closed { background:#b45309; }',
         // A list drawn as a row's cells (buildRowListAreaEl()): its band at the
         // top of its first cell, its cells outlined. The table lays its
         // columns out evenly at the canvas width (fixed layout; the builder
@@ -17609,6 +17612,16 @@ const StyleDesigner = (function () {
                 wrapper.setAttribute('data-sd-off-reason', _commentsOff);
             }
         }
+        // Data widget: a part of designed rows reading a column closed to
+        // the site (_sdDataViewBindingOff()).
+        if (_sysWidgetRenderCfg && !wrapper.classList.contains('sd-binding-off')) {
+            var _dvOff = _sdDataViewBindingOff(node, _sysWidgetRenderCfg);
+            if (_dvOff) {
+                wrapper.classList.add('sd-binding-off');
+                wrapper.setAttribute('data-sd-binding-off', '1');
+                wrapper.setAttribute('data-sd-off-reason', _dvOff);
+            }
+        }
         // Product page: the comments block's frame the site leaves out
         // (_sdCivCommentsFrameOff()).
         if (_sysWidgetRenderCfg && !wrapper.classList.contains('sd-binding-off')) {
@@ -19993,7 +20006,7 @@ const StyleDesigner = (function () {
             (n.children || []).forEach(walk);
         })(cached.tree);
         // Designed rows with a main loop: the layout itself is the view.
-        if (cfg.show === 'rows' && !place && _subtreeContainsLoopArea(cached.tree)) return;
+        if (cfg.show === 'rows' && !place && _subtreeContainsLoopArea(cached.tree)) { _sdDataViewMarkBand(inner, cached.tree, cfg); return; }
         var el = place ? inner.querySelector('[data-sd-id="' + place._id + '"]') : null;
         if (!el) el = inner;
         var table = parseInt(cfg.table, 10) || 0;
@@ -20040,7 +20053,12 @@ const StyleDesigner = (function () {
             st.at = Date.now();
             st.ready = !!(res && res.status === 'success' && res.ready);
             st.tables = (res && res.status === 'success' && Array.isArray(res.tables)) ? res.tables : [];
-            if (JSON.stringify([st.ready, st.tables]) !== before && typeof renderProperties === 'function') renderProperties();
+            if (JSON.stringify([st.ready, st.tables]) !== before) {
+                if (typeof renderProperties === 'function') renderProperties();
+                // Designed rows' parts reading a column closed meanwhile fade
+                // (_sdDataViewBindingOff()).
+                if (typeof renderCanvas === 'function') renderCanvas();
+            }
         }).catch(function () {
             st.loading = false;
             st.at = Date.now();
@@ -20200,17 +20218,140 @@ const StyleDesigner = (function () {
 
     // A Data widget's layout replaced as one undo step that also writes its
     // settings back (the step's cfgStep, _sdCommentsCfgStep()): `before`
-    // and `after` are the settings keys it changes. The designed rows part
+    // and `after` are the settings keys it changes; null for a layout
+    // change alone. The designed rows part
     // (style_designer_dataviewrows.js) calls it.
     function _sdDataViewTreeStep(sid, next, before, after) {
         var cached = sid ? _sharedCache[sid] : null;
         if (!cached || !next) return;
         saveState();
-        if (undoStack.length) undoStack[undoStack.length - 1].cfgStep = { sid: sid, before: before, after: after };
+        if (undoStack.length && before && after) undoStack[undoStack.length - 1].cfgStep = { sid: sid, before: before, after: after };
         if (!_sharedSnapshots[sid]) _sharedSnapshots[sid] = _sdSharedTreeJSON(cached.tree);
         _sdTreeObjects(next); _backfillIds(next);
         cached.tree = next;
         _sharedDirty[sid] = true;
+    }
+
+    // The column a designed rows token reads: `__data_col_<id>` (a row's
+    // cell) or `__data_head_<id>` (the column's name), as { kind, id };
+    // null for any other token.
+    function _sdDataViewColumnOf(token) {
+        var m = /^__data_(col|head)_([0-9]+)$/.exec(String(token == null ? '' : token));
+        return m ? { kind: m[1], id: m[2] } : null;
+    }
+
+    // The columns the parts of a layout read: `col` the cells, `head` the
+    // headings, each a map of column id to true. Pure.
+    function _sdDataViewReadIds(tree) {
+        var out = { col: {}, head: {} };
+        (function walk(n) {
+            if (!n) return;
+            var b = (n.props && n.props._bindings) || {};
+            Object.keys(b).forEach(function (k) {
+                var c = _sdDataViewColumnOf(b[k]);
+                if (c) out[c.kind][c.id] = true;
+            });
+            (n.children || []).forEach(walk);
+        })(tree);
+        return out;
+    }
+
+    // Whether one part's bindings read a column the chosen table no longer
+    // opens to the site (the site prints it empty and never names it).
+    // false while the table's columns are not at hand or the table is
+    // closed: the widget's own line says that. Pure.
+    function _sdDataViewClosedRead(bindings, table) {
+        if (!bindings || !table || table.state !== 'open' || !Array.isArray(table.columns)) return false;
+        var open = {};
+        table.columns.forEach(function (c) { open[String(c.id)] = true; });
+        return Object.keys(bindings).some(function (k) {
+            var c = _sdDataViewColumnOf(bindings[k]);
+            return !!(c && !open[c.id]);
+        });
+    }
+
+    // Bind Data's groups for a part of a Data widget showing designed rows:
+    // inside the main loop the row's open columns first, then (anywhere)
+    // the column headings and the view's own values. `table` null (not read
+    // yet, not offered) leaves the view's values alone. Pure.
+    function _sdDataViewBindGroups(table, inLoop) {
+        var cols = (table && table.state === 'open' && Array.isArray(table.columns)) ? table.columns : [];
+        var groups = [];
+        if (inLoop && cols.length) {
+            groups.push({ label: _sdT('Columns of the Data table'), tokens: cols.map(function (c) { return ['__data_col_' + c.id, String(c.name)]; }) });
+        }
+        if (cols.length) {
+            groups.push({ label: _sdT('Column headings'), tokens: cols.map(function (c) { return ['__data_head_' + c.id, String(c.name)]; }) });
+        }
+        groups.push({ label: _sdT('This view'), tokens: [['__data_title', _sdT('Title')], ['__data_more_rows', _sdT('More rows')]] });
+        return groups;
+    }
+
+    // The word of a column's type badge in the binding list.
+    function _sdDataViewTypeWord(type) {
+        if (type === 'number' || type === 'formula') return _sdT('Number');
+        if (type === 'money') return _sdT('Money');
+        if (type === 'date') return _sdT('Date');
+        if (type === 'checkbox') return _sdT('Tick');
+        if (type === 'status') return _sdT('Status');
+        return _sdT('Text');
+    }
+
+    // The name Bind Data gives a designed rows token: the column's name
+    // (its heading said so), the view's values by theirs; a column no
+    // table at hand opens reads as closed.
+    function _sdDataViewTokenLabel(token) {
+        if (token === '__data_title') return _sdT('Title');
+        if (token === '__data_more_rows') return _sdT('More rows');
+        var c = _sdDataViewColumnOf(token);
+        if (!c) return '';
+        var name = '';
+        (_sdDataViewTables.tables || []).some(function (t) {
+            return (t.columns || []).some(function (col) { if (String(col.id) === c.id) { name = String(col.name); return true; } return false; });
+        });
+        if (!name) return _sdT('Column #{var} (closed to the site)', c.id);
+        return c.kind === 'head' ? _sdT('{var} (heading)', name) : name;
+    }
+
+    // The reason a part of a Data widget's designed rows fades on the
+    // canvas: it reads a column closed to the site (_sdDataViewClosedRead()).
+    function _sdDataViewBindingOff(node, cfg) {
+        if (!node || !node.props || !node.props._bindings || !cfg || cfg.regionType !== 'data_view' || cfg.show !== 'rows') return '';
+        return _sdDataViewClosedRead(node.props._bindings, _sdDataViewTableOf(cfg.table)) ? _sdT('Off — this column is closed to the site') : '';
+    }
+
+    // The loop band of designed rows turns amber, with the reason, while a
+    // part of the layout reads a column closed to the site; a table cell,
+    // its own wrapper and so not faded by the wrapper pass, fades here.
+    function _sdDataViewMarkBand(inner, tree, cfg) {
+        var table = _sdDataViewTableOf(cfg.table);
+        var bad = [];
+        (function walk(n) {
+            if (!n) return;
+            if (n.props && n._id && _sdDataViewClosedRead(n.props._bindings, table)) bad.push(n._id);
+            (n.children || []).forEach(walk);
+        })(tree);
+        if (!bad.length) return;
+        bad.forEach(function (id) {
+            inner.querySelectorAll('.sd-wrap[data-sd-id="' + id + '"]').forEach(function (el) {
+                if (el.classList.contains('sd-binding-off')) return;
+                el.classList.add('sd-binding-off');
+                el.setAttribute('data-sd-binding-off', '1');
+                el.setAttribute('data-sd-off-reason', _sdT('Off — this column is closed to the site'));
+                el.title = _sdT('Off — this column is closed to the site');
+            });
+        });
+        var band = inner.querySelector('.sd-loop-area:not(.sd-list-area) > .sd-loop-band') ||
+            inner.querySelector('.sd-loop-band-row:not(.sd-list-band-row) .sd-loop-band-cell');
+        if (!band || band.classList.contains('sd-dv-closed')) return;
+        // The warning takes the band's words: appended, a long band cuts it.
+        band.classList.add('sd-dv-closed');
+        var holder = band.querySelector('.sd-loop-band-inner') || band;
+        var text = holder.querySelector('.sd-loop-band-text');
+        var icon = holder.querySelector('.bi');
+        if (icon) icon.className = 'bi bi-exclamation-triangle';
+        if (text) text.textContent = _sdT('A part reads a column closed to the site');
+        holder.title = _sdT('A part reads a column closed to the site');
     }
 
     // A condition as it starts on a column: its first comparison, and a
@@ -20351,7 +20492,28 @@ const StyleDesigner = (function () {
             body += row(_sdT('Group'), choose('group', cfg.group || 'none', [['none', _sdT('None')], ['sum', _sdT('Sum')], ['count', _sdT('Count')], ['average', _sdT('Average')]]));
             body += row(_sdT('Sort'), choose('sort', cfg.sort || 'none', [['none', _sdT('As in the table')], ['label', _sdT('By label')], ['value', _sdT('By value')]]));
             if ((cfg.sort || 'none') !== 'none') body += wide(_sdT('Direction'), seg('dir', cfg.dir || 'asc', [['asc', _sdT('Ascending')], ['desc', _sdT('Descending')]]));
-        } else if (!isRows) {
+        } else if (isRows) {
+            // Designed rows: each open column with its type, "Bound" while a
+            // part of the layout reads it, and "Add to the row" (the part
+            // dataviewrows' addColumn). Then the order the rows come in.
+            var reads = _sdDataViewReadIds((_sharedCache[sid] && _sharedCache[sid].tree) || null);
+            var lostIds = Object.keys(reads.col).concat(Object.keys(reads.head)).filter(function (id, i, all) { return !byId[id] && all.indexOf(id) === i; });
+            body += wide(_sdT('Columns'), '<div class="sd-dv-list">' + cols.map(function (c) {
+                var bound = !!reads.col[c.id];
+                return '<div class="sd-dv-item">' +
+                    '<span class="sd-dv-col"><span>' + esc(c.name) + '</span><span class="sd-dv-type">' + esc(_sdDataViewTypeWord(c.type)) + '</span></span>' +
+                    '<span class="sd-dv-moves">' +
+                        (bound ? '<span class="sd-dv-bound" title="' + esc(_sdT('Bound')) + '"><span class="bi bi-check-lg" aria-hidden="true"></span><span class="visually-hidden">' + esc(_sdT('Bound')) + '</span></span>' : '') +
+                        '<button type="button" class="sd-icon-btn" data-sw-id="' + sid + '" data-sw-dv-bind-add="' + esc(c.id) + '" title="' + esc(_sdT('Add to the row')) + '" aria-label="' + esc(_sdT('Add {var} to the row', c.name)) + '"><span class="bi bi-plus-lg"></span></button>' +
+                    '</span>' +
+                '</div>';
+            }).join('') + '</div>' +
+                (lostIds.length ? '<div class="sd-dv-hint sd-dv-warn"><span class="bi bi-exclamation-triangle"></span> ' + esc(_sdT('A part reads a column closed to the site')) + '</div>' : '') +
+                hint(esc(_sdT('Bind a part of the row to a column in Bind Data, or add one here.'))));
+            var sortOn = /^[0-9]+$/.test(String(cfg.sort)) && byId[String(cfg.sort)] ? String(cfg.sort) : 'none';
+            body += row(_sdT('Sort by'), choose('sort', sortOn, [['none', _sdT('As the table stands')]].concat(cols.map(function (c) { return [c.id, c.name]; }))));
+            if (sortOn !== 'none') body += wide(_sdT('Direction'), seg('dir', cfg.dir === 'desc' ? 'desc' : 'asc', [['asc', _sdT('A to Z')], ['desc', _sdT('Z to A')]]));
+        } else {
             var picked = Array.isArray(cfg.columns) ? cfg.columns.map(String) : [];
             var ordered = picked.filter(function (id) { return byId[id]; }).map(function (id) { return byId[id]; })
                 .concat(cols.filter(function (c) { return picked.indexOf(c.id) === -1; }));
@@ -20463,6 +20625,12 @@ const StyleDesigner = (function () {
                         cfg[key] = v;
                     }
                 }, (key === 'table') ? function (saved) { _sdPartCall('dataviewrows', 'follow', [sid, prevCfg, saved]).catch(_sdPartFailed); } : null);
+            });
+        });
+        // "Add to the row" in the designed rows' column list.
+        root.querySelectorAll('[data-sw-dv-bind-add]').forEach(function (el) {
+            el.addEventListener('click', function () {
+                _sdPartCall('dataviewrows', 'addColumn', [sidOf(el), el.getAttribute('data-sw-dv-bind-add')]).catch(_sdPartFailed);
             });
         });
         // "Design the rows" on a ready table.
@@ -55328,6 +55496,8 @@ const StyleDesigner = (function () {
             if (cfg && cfg.regionType === 'calendar_event_view') return 'calendar_event_view';
             if (cfg && _SW_ACCOUNT_TYPES[cfg.regionType] === 1) return cfg.regionType;
             if (cfg && cfg.regionType === 'error_page')        return 'error_page';
+            // A Data widget: its designed rows bind to the table's columns.
+            if (cfg && cfg.regionType === 'data_view')         return 'data_view';
             // A comments widget: a thread, or in the recent mode a list.
             if (cfg && cfg.regionType === 'comments')          return _swKindOf(cfg);
             // login_region, cart_link, language_switcher: a palette of their own.
@@ -58190,6 +58360,51 @@ const StyleDesigner = (function () {
                           _sdT('You can bind it to the page\'s comment thread, and inside the loop_area to each comment.')) +
                 '</div>' +
                 rowsHtmlCM
+            );
+        }
+
+        // ── data_view branch — designed rows: the row's open columns inside
+        // the main loop, the headings and the view's values anywhere
+        // (_sdDataViewBindGroups()); a column no longer open stays listed,
+        // named closed, so the part keeps its binding
+        if (regionType === 'data_view') {
+            var dvCfgB = _sdSystemWidgetCfgOf(node) || {};
+            var dvInLoop = _swInMainLoop(node);
+            var dvGroups = _sdDataViewBindGroups(_sdDataViewTableOf(dvCfgB.table), dvInLoop).concat(dvInLoop ? SW_LOOP_POSITION_TOKEN_GROUPS : []);
+            var dvFlat = [];
+            dvGroups.forEach(function (g) { g.tokens.forEach(function (t) { dvFlat.push(t[0]); }); });
+            var rowsHtmlDV = '';
+            bindable.forEach(function (b) {
+                var current = bindings[b.prop] || '';
+                var html = '<option value="">' + esc(_sdT('— No binding —')) + '</option>';
+                dvGroups.forEach(function (g) {
+                    html += '<optgroup label="' + esc(g.label) + '">';
+                    g.tokens.forEach(function (t) {
+                        html += '<option value="' + esc(t[0]) + '"' + (t[0] === current ? ' selected' : '') + '>' + esc(t[1]) + '</option>';
+                    });
+                    html += '</optgroup>';
+                });
+                var lost = !!(current && dvFlat.indexOf(current) === -1 && _sdDataViewColumnOf(current));
+                if (lost) html += '<option value="' + esc(current) + '" selected>' + esc(_sdDataViewTokenLabel(current)) + '</option>';
+                var isCustom = !!(current && !lost && dvFlat.indexOf(current) === -1);
+                html += '<option value="__custom"' + (isCustom ? ' selected' : '') + '>' + esc(_sdT('Custom…')) + '</option>';
+                rowsHtmlDV += row(b.label,
+                    '<select class="form-control form-control-sm sd-sw-bind-sel" data-bind-prop="' + esc(b.prop) + '">' + html + '</select>' +
+                    '<input type="text" class="form-control form-control-sm mt-1 sd-sw-bind-custom"' +
+                    ' data-bind-prop="' + esc(b.prop) + '"' +
+                    ' placeholder="' + esc(_sdT('custom_token_name')) + '"' +
+                    ' value="' + esc(isCustom ? current : '') + '"' +
+                    (isCustom ? '' : ' style="display:none"') + '>' +
+                    (lost ? '<div style="font-size:.66rem;margin-top:3px;line-height:1.4;color:#b45309"><span class="bi bi-exclamation-triangle me-1"></span>' +
+                        esc(_sdT('A part reads a column closed to the site')) + '</div>' : ''));
+            });
+            return sect('bi-link-45deg', _sdT('Bind Data (System Widget)'),
+                '<div style="font-size:.7rem;color:#6366f1;background:rgba(99,102,241,.06);padding:4px 8px;margin-bottom:6px;border-radius:3px;line-height:1.4">' +
+                    '<span class="bi bi-info-circle me-1"></span>' +
+                    _sdT('This element is inside a <strong>{var}</strong> system widget.', _sdT('Data')) + ' ' +
+                    _sdT('Inside the loop_area you can bind it to each row\'s columns; anywhere to the column headings and the view\'s title.') +
+                '</div>' +
+                rowsHtmlDV
             );
         }
 
@@ -76970,6 +77185,13 @@ const StyleDesigner = (function () {
                 if (_swStandardYields(o[0], fields)) return;
                 out.push(_swTokenCondOnly(o) ? { token: o[0], label: _swBindLabel(type, o[0]), cond: true } : { token: o[0], label: _swBindLabel(type, o[0]) });
             });
+        } else if (type === 'data_view') {
+            // Designed rows: the row's columns inside the main loop, the
+            // headings and the view's values anywhere (_sdDataViewBindGroups()).
+            var dvCfg = _sdSystemWidgetCfgOf(node) || {};
+            _sdDataViewBindGroups(_sdDataViewTableOf(dvCfg.table), _swInMainLoop(node)).forEach(function (g) {
+                g.tokens.forEach(function (t) { out.push({ token: t[0], label: t[1] }); });
+            });
         } else {
             _swBindTokenGroups(type).forEach(function (g) {
                 g.tokens.forEach(function (t) { out.push(_swTokenCondOnly(t) ? { token: t[0], label: t[1], cond: true } : { token: t[0], label: t[1] }); });
@@ -77006,6 +77228,7 @@ const StyleDesigner = (function () {
             for (var k = 0; k < opts.length; k++) if (opts[k][0] === token) return opts[k][1];
             return token;
         }
+        if (type === 'data_view') return _sdDataViewTokenLabel(token) || token;
         var groups = _swBindTokenGroups(type);
         for (var i = 0; i < groups.length; i++) {
             for (var j = 0; j < groups[i].tokens.length; j++) {
@@ -108284,6 +108507,7 @@ const StyleDesigner = (function () {
             _sdCustomStyleClassLists: _sdCustomStyleClassLists,
             _sdDataViewPlaceTree: _sdDataViewPlaceTree,
             _sdDataViewRowsTree: _sdDataViewRowsTree,
+            _sdDataViewSampleText: _sdDataViewSampleText,
             _sdDataViewTableOf: _sdDataViewTableOf,
             _sdDataViewTreeStep: _sdDataViewTreeStep,
             _sdDataViewWrite: _sdDataViewWrite,

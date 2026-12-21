@@ -3160,6 +3160,7 @@
     "{var:1}–{var:2} of {var:3}": "{var:1}–{var:2} / {var:3}",
     "{var:2} waits for {var:1}.": "{var:2}, {var:1} kutusunu bekler.",
     "{var:2} was removed by {var:1}": "{var:1}, {var:2} kişisini kanaldan çıkardı",
+    "{var} (heading)": "{var} (başlık)",
     "{var} (legacy)": "{var} (eski)",
     "{var} (not found)": "{var} (bulunamadı)",
     "{var} (not on this form)": "{var} (bu formda yok)",
