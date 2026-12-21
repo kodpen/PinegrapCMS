@@ -6716,4 +6716,20 @@
       min-height: 2.75rem;
     }
   }
+
+  /* The light drawing (pg-light-draw on <html>, backend.src.css): Glass
+     loses the blur behind its cards, so its tint is shown at a higher
+     opacity and the page's wash no longer reads through the text. Edge,
+     shadow and the rest of the style stay. */
+  html.pg-light-draw [data-widget-theme="glass"] .pg-dash-card,
+  html.pg-light-draw .pg-dash-face-f[data-face="glass"] > .pg-dash-face-card {
+    background: color-mix(in srgb, var(--pg-surface-1) 90%, transparent);
+  }
+
+  html.pg-light-draw[data-bs-theme="dark"] [data-widget-theme="glass"] .pg-dash-card,
+  html.pg-light-draw[data-bs-theme="dark"] .pg-dash-face-f[data-face="glass"] > .pg-dash-face-card {
+    background:
+      linear-gradient(var(--pg-surface-hi), var(--pg-surface-hi)),
+      color-mix(in srgb, var(--pg-surface-1) 84%, transparent);
+  }
 }

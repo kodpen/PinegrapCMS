@@ -313,6 +313,7 @@ function output_control_panel_header_includes($include_assistant = true, $help_t
           document.documentElement.setAttribute("data-bs-theme", theme);
         })();   
     </script>
+    ' . pg_light_draw_script() . '
     <style>@layer colors, config, root, reboot, layout, content, forms, components, vendor, custom, helpers, utilities;</style>
     <link rel="stylesheet" type="text/css" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/lib/bootstrap-6/css/bootstrap.min.css?v=' . @filemtime(PG_FUNCTIONS_DIR . '/assets/lib/bootstrap-6/css/bootstrap.min.css') . '"/>
     <style>@import url("' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/fonts/bootstrap-icons/bootstrap-icons.min.css?v=' . @filemtime(PG_FUNCTIONS_DIR . '/assets/fonts/bootstrap-icons/bootstrap-icons.min.css') . '") layer(vendor);</style>
@@ -331,6 +332,83 @@ function output_control_panel_header_includes($include_assistant = true, $help_t
     <style>' . pg_style_tag_css(CUSTOM_CSS) . '</style>';
 
 
+}
+
+/**
+ * A classic script for <head>, before the stylesheets, that gives a browser
+ * drawing with the processor alone the panel's light drawing: it puts
+ * pg-light-draw on <html>, and the panel's sheets then draw no
+ * backdrop-filter and no blurred layer (backend.src.css, pg_dash.src.css).
+ *
+ * Software drawing is read off WebGL: no context at all, or a renderer
+ * named SwiftShader, llvmpipe or (Microsoft) Basic Render. The probe's
+ * answer is kept in sessionStorage, so it runs once a browser session; the
+ * probe's context is released at once. A person who asked for less
+ * transparency (prefers-reduced-transparency: reduce) gets the same class,
+ * read on every page and followed when it changes. A probe that throws
+ * counts as a browser with a graphics card. ES5, no text, nothing fetched.
+ *
+ * @return string HTML: one <script> element
+ */
+function pg_light_draw_script()
+{
+    return <<<'PGLIGHTDRAW'
+<script>
+(function () {
+    var root = document.documentElement;
+    var key = 'pinegrap light draw';
+    var soft = null;
+    try {
+        soft = window.sessionStorage.getItem(key);
+    } catch (e) {
+        soft = null;
+    }
+    if (soft !== '1' && soft !== '0') {
+        soft = '0';
+        try {
+            var canvas = document.createElement('canvas');
+            var gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
+            if (!gl) {
+                soft = '1';
+            } else {
+                var info = gl.getExtension('WEBGL_debug_renderer_info');
+                var name = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER) || '');
+                if (/swiftshader|llvmpipe|basic render/i.test(name)) {
+                    soft = '1';
+                }
+                var lose = gl.getExtension('WEBGL_lose_context');
+                if (lose) {
+                    lose.loseContext();
+                }
+            }
+        } catch (e) {
+            soft = '0';
+        }
+        try {
+            window.sessionStorage.setItem(key, soft);
+        } catch (e) {
+            // A private window without storage probes again on the next page.
+        }
+    }
+    var less = window.matchMedia ? window.matchMedia('(prefers-reduced-transparency: reduce)') : null;
+    function apply() {
+        if (soft === '1' || (less && less.matches)) {
+            root.classList.add('pg-light-draw');
+        } else {
+            root.classList.remove('pg-light-draw');
+        }
+    }
+    apply();
+    if (less) {
+        if (less.addEventListener) {
+            less.addEventListener('change', apply);
+        } else if (less.addListener) {
+            less.addListener(apply);
+        }
+    }
+})();
+</script>
+PGLIGHTDRAW;
 }
 
 /**
