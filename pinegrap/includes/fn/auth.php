@@ -2607,6 +2607,21 @@ function pg_login_refused_message($forgot_password_link = false, $current_passwo
     return $message;
 }
 
+// Where a refused sign-in on the standard form goes back to: the form at
+// $login_url, carrying the posted send_to while it is a path on this site,
+// since the form reads send_to from the query string only. Without it the
+// next, correct try landed on the start page instead of the page asked for.
+function pg_login_refused_url($login_url, $send_to)
+{
+    $send_to = pg_safe_redirect_path($send_to, '/__none__');
+
+    if ($send_to === '/__none__') {
+        return $login_url;
+    }
+
+    return $login_url . '?send_to=' . urlencode($send_to);
+}
+
 // True when this session holds a signed-in user that still exists. Replaces the
 // old pg_session_signed_in()
 // page guard: the session id is the credential now (it is server side and cannot
@@ -6270,6 +6285,20 @@ function pg_set_password_token($value)
     return (is_scalar($value) && !is_bool($value)) ? (string) $value : '';
 }
 
+// The set password screen: the site's set password page ($page_path, what
+// pg_sign_in_screen_url() answers), else the built-in one in the software
+// directory, where the links of a site without that page lead. A refused
+// password and the confirmation go back there; without the fallback both
+// went to the home page, where neither message is printed.
+function pg_set_password_screen_path($page_path, $software_path)
+{
+    if (is_string($page_path) && ($page_path !== '')) {
+        return $page_path;
+    }
+
+    return $software_path . '/set_password.php';
+}
+
 /**
  * The reset link a forgot password request mails: the set password page with
  * the token, and the form's send_to when it names a same-site page other than
@@ -6733,11 +6762,7 @@ function pg_set_password_link($user_id)
         return '';
     }
 
-    $path = pg_sign_in_screen_url('set password', 'set_password.php');
-
-    if (!is_string($path) || ($path === '')) {
-        $path = PATH . SOFTWARE_DIRECTORY . '/set_password.php';
-    }
+    $path = pg_set_password_screen_path(pg_sign_in_screen_url('set password', 'set_password.php'), PATH . SOFTWARE_DIRECTORY);
 
     // A form sent from a page in another language links to that language's
     // set password page; the software directory is left as it is.

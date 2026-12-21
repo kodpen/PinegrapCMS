@@ -1443,6 +1443,7 @@
     "That address did not answer with a calendar.": "Bu adres bir takvim döndürmedi.",
     "That address is inside the network of this server, so it is not read. The import reads public websites only.": "Bu adres sunucunun kendi ağının içinde, bu yüzden okunmaz. İçe aktarma yalnız herkese açık web sitelerini okur.",
     "That address is inside this network and is not called.": "Bu adres bu ağın içinde, çağrılmaz.",
+    "That address is not in your address book.": "Bu adres adres defterinizde değil.",
     "That address is not one of this order's: {var:1}.": "Bu adres bu siparişin adreslerinden biri değil: {var:1}.",
     "That affiliate code is already in use. Please enter a different affiliate code.": "Bu ortaklık kodu zaten kullanılıyor. Lütfen farklı bir ortaklık kodu girin.",
     "That affiliate code is already in use. Please use a different code": "Bu ortaklık kodu zaten kullanılıyor. Lütfen farklı bir kod kullanın",
