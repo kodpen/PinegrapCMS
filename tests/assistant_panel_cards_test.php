@@ -333,7 +333,8 @@ function test_assistant_cards_on_the_lines()
 	pg_assert_contains(', false);', pg_test_function_source('ws_talk_last_line'), 'the dashboard card reads no cards');
 	pg_assert_contains("'work'    => array_merge(ws_talk_work_running(\$open), \$pieces['rows'])", pg_test_function_source('pg_assistant_talk_sync'), 'the running work list comes with each read, the pieces\' lines after it');
 	pg_assert_contains('pg_assistant_panel_chosen()', pg_test_function_source('pg_assistant_talk_open'), 'the picker\'s choice kept for the session');
-	pg_assert_contains('pg_assistant_panel_choose($request[\'assistant\'] ?? \'\');', file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/assistant.php'), 'kept by the state action, whose session stays open');
+	pg_assert_contains('pg_assistant_panel_choose($request[\'assistant\'] ?? \'\');', pg_test_function_source('pg_assistant_panel_state_keep'), 'kept by the state action');
+	pg_assert_contains('pg_panel_assistant_gate(true);', file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/assistant.php'), 'whose session stays open');
 
 	pg_assistant_panel_choose('nobody');
 	pg_assert_same('', pg_assistant_panel_chosen(), 'only an assistant is kept');

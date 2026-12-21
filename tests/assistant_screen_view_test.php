@@ -136,7 +136,8 @@ function test_assistant_screen_view_wiring()
 	}
 
 	pg_assert_contains('ws_talk_screen_view_tokens($request)', assistant_screen_view_test_source('includes/fn/assistant_panel_context.php'));
-	pg_assert_contains('ws_talk_screen_view_keep_switch(', assistant_screen_view_test_source('includes/panel/assistant.php', 'pg_panel_assistant_panel_state'));
+	pg_assert_contains('pg_assistant_panel_state_keep($request)', assistant_screen_view_test_source('includes/panel/assistant.php', 'pg_panel_assistant_panel_state'));
+	pg_assert_contains('ws_talk_screen_view_keep_switch(', assistant_screen_view_test_source('includes/fn/assistant_panel.php', 'pg_assistant_panel_state_keep'));
 	pg_assert_contains("assistant_talk_screen_view.php'", assistant_screen_view_test_source('includes/workspace/bootstrap.php'));
 }
 
@@ -160,6 +161,41 @@ function test_assistant_screen_view_button()
 		unset($_SESSION['pg_assistant_panel_watch']);
 	} else {
 		$_SESSION['pg_assistant_panel_watch'] = $kept;
+	}
+}
+
+// The panel action assistant_panel_state keeps the switch for the next
+// request: watch=1 is kept and read back by the next screen's head, a
+// request without watch (the column opened or shut, an assistant chosen)
+// leaves it as it is, watch=0 turns it off for the following screens too.
+function test_assistant_screen_view_switch_kept_across_requests()
+{
+	$kept = array();
+
+	foreach (array('pg_assistant_panel_watch', 'pg_assistant_panel_open', 'pg_assistant_panel_assistant') as $key) {
+		$kept[$key] = $_SESSION[$key] ?? null;
+		unset($_SESSION[$key]);
+	}
+
+	pg_assert_same(array('open' => true, 'watch' => true), pg_assistant_panel_state_keep(array('open' => 1, 'watch' => 1)), 'the eye pressed');
+	pg_assert_true(pg_assistant_panel_watching(), 'read back on the next request');
+	pg_assert_contains('data-pg-assistant-watch aria-pressed="true"', pg_assistant_panel_column(true, 'view_users.php'), 'the next screen prints it pressed');
+
+	pg_assert_same(array('open' => true, 'watch' => true), pg_assistant_panel_state_keep(array('open' => 1)), 'the column opened on the next screen');
+	pg_assert_same(array('open' => false, 'watch' => true), pg_assistant_panel_state_keep(array('open' => 0)), 'the column shut');
+	pg_assert_same(array('open' => true, 'watch' => true), pg_assistant_panel_state_keep(array('open' => 1, 'assistant' => 'claude')), 'an assistant chosen');
+	pg_assert_true(ws_talk_screen_view_on(), 'still on for the line sent');
+
+	pg_assert_same(array('open' => true, 'watch' => false), pg_assistant_panel_state_keep(array('open' => 1, 'watch' => 0)), 'Stop or the eye again');
+	pg_assert_same(array('open' => true, 'watch' => false), pg_assistant_panel_state_keep(array('open' => 1)), 'stays off');
+	pg_assert_contains('data-pg-assistant-watch aria-pressed="false"', pg_assistant_panel_column(true, 'view_pages.php'), 'off on the following screens');
+
+	foreach ($kept as $key => $value) {
+		if ($value === null) {
+			unset($_SESSION[$key]);
+		} else {
+			$_SESSION[$key] = $value;
+		}
 	}
 }
 
