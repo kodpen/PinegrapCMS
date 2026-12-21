@@ -19993,7 +19993,7 @@ const StyleDesigner = (function () {
             (n.children || []).forEach(walk);
         })(cached.tree);
         // Designed rows with a main loop: the layout itself is the view.
-        if (cfg.show === 'rows' && !place && _sdDataViewRowsParts(cached.tree).loop) return;
+        if (cfg.show === 'rows' && !place && _subtreeContainsLoopArea(cached.tree)) return;
         var el = place ? inner.querySelector('[data-sd-id="' + place._id + '"]') : null;
         if (!el) el = inner;
         var table = parseInt(cfg.table, 10) || 0;
@@ -20188,64 +20188,6 @@ const StyleDesigner = (function () {
         ]);
     }
 
-    // The two rows of a designed table the starter writes: the first head
-    // row (a tr in a thead) and the widget's main loop (the first loop area
-    // without a list source). Either is null when the layout has none.
-    function _sdDataViewRowsParts(tree) {
-        var out = { head: null, loop: null };
-        (function walk(n, parent) {
-            if (!n || (out.head && out.loop)) return;
-            if (_sdListIsSourced(n)) return;
-            if (!out.loop && n.type === 'loop_area') out.loop = n;
-            if (!out.head && n.type === 'semantic' && n.props && n.props.tag === 'tr' && parent && parent.props && parent.props.tag === 'thead') out.head = n;
-            (n.children || []).forEach(function (c) { walk(c, n); });
-        })(tree, null);
-        return out;
-    }
-
-    // What a person may change in the starter's rows, as text: each node's
-    // kind, tag, classes, words, bindings and attributes. Ids and the
-    // editor's own keys are left out.
-    function _sdDataViewRowsSig(parts) {
-        var one = function (n) {
-            if (!n) return null;
-            var p = n.props || {};
-            return [n.type, p.tag || '', p.cssClass || '', p.text || '', JSON.stringify(p._bindings || {}), JSON.stringify(p._attrs || []),
-                (n.children || []).map(one)];
-        };
-        return JSON.stringify([one(parts.head), parts.loop ? (parts.loop.children || []).map(one) : null]);
-    }
-
-    // A designed table's head row and loop row follow another table: when
-    // they are as the starter wrote them for `prevCols` (null: the sample
-    // columns), they are written again from `nextCols`. A row the person
-    // changed is kept. Returns whether the rows were written. Pure; changes
-    // `tree` in place.
-    function _sdDataViewRowsFill(tree, prevCols, nextCols) {
-        var parts = _sdDataViewRowsParts(tree);
-        if (!parts.head || !parts.loop || !Array.isArray(nextCols) || !nextCols.length) return false;
-        var was = _sdDataViewRowsParts(_sdDataViewRowsTree(prevCols));
-        if (_sdDataViewRowsSig(parts) !== _sdDataViewRowsSig(was)) return false;
-        var next = _sdDataViewRowsParts(_sdDataViewRowsTree(nextCols));
-        parts.head.children = next.head.children;
-        parts.loop.children = next.loop.children;
-        return true;
-    }
-
-    // The columns a designed table starter takes for a description on
-    // `table` (_sdDataViewTableOf()): its chosen columns in their order,
-    // else the table's open columns, twelve at most; null without the
-    // table's columns at hand. Pure.
-    function _sdDataViewStarterColumns(cfg, table) {
-        if (!table || !Array.isArray(table.columns) || !table.columns.length) return null;
-        var byId = {};
-        table.columns.forEach(function (c) { byId[String(c.id)] = c; });
-        var picked = (Array.isArray(cfg && cfg.columns) ? cfg.columns : []).map(String).filter(function (id, i, all) {
-            return byId[id] && all.indexOf(id) === i;
-        }).map(function (id) { return byId[id]; });
-        return (picked.length ? picked : table.columns).slice(0, 12);
-    }
-
     // The layout of a chart or a ready table: one part the server draws the
     // view into (_render_system_widget_data_view()).
     /* @pg-site-output */
@@ -20256,71 +20198,19 @@ const StyleDesigner = (function () {
         ]);
     }
 
-    // Whether a layout holds the part a chart or a ready table is drawn in.
-    function _sdDataViewHasPlace(tree) {
-        return (function has(n) {
-            if (!n) return false;
-            if (n.props && n.props._bindings && n.props._bindings.section === 'data_view') return true;
-            return (n.children || []).some(has);
-        })(tree);
-    }
-
-    // "Show as" changed: the layout follows when it cannot draw the new
-    // choice. Designed rows need a main loop (the designed table starter
-    // from the chosen columns, so a ready table's first look stays); a
-    // chart or a ready table needs its part; Only JSON draws no layout.
-    // One undo step brings the layout and the choice back.
-    function _sdDataViewSwitchShow(sid, show) {
+    // A Data widget's layout replaced as one undo step that also writes its
+    // settings back (the step's cfgStep, _sdCommentsCfgStep()): `before`
+    // and `after` are the settings keys it changes. The designed rows part
+    // (style_designer_dataviewrows.js) calls it.
+    function _sdDataViewTreeStep(sid, next, before, after) {
         var cached = sid ? _sharedCache[sid] : null;
-        if (!cached || ['chart', 'rows', 'table', 'json'].indexOf(show) === -1) return;
-        if (!_collab.mayEdit) { _sdReadOnlyNudge(); return; }
-        var cfg = {};
-        try { cfg = JSON.parse(cached.system_region_config || '{}') || {}; } catch (e) { cfg = {}; }
-        if ((cfg.show || 'chart') === show) return;
-        var tree0 = cached.tree || createNode('root', {}, []);
-        var next = null;
-        if (show === 'rows' && !_sdDataViewRowsParts(tree0).loop) {
-            next = _sdDataViewRowsTree(_sdDataViewStarterColumns(cfg, _sdDataViewTableOf(cfg.table)));
-        } else if ((show === 'chart' || show === 'table') && !_sdDataViewHasPlace(tree0)) {
-            next = _sdDataViewPlaceTree();
-        }
-        var before = { show: cfg.show }, after = { show: show };
-        if (next) {
-            saveState();
-            if (undoStack.length) undoStack[undoStack.length - 1].cfgStep = { sid: sid, before: before, after: after };
-            if (!_sharedSnapshots[sid]) _sharedSnapshots[sid] = _sdSharedTreeJSON(cached.tree);
-            _sdTreeObjects(next); _backfillIds(next);
-            cached.tree = next;
-            _sharedDirty[sid] = true;
-            sdToast(_sdT('The layout was replaced for this choice. Undo (Ctrl+Z) brings the previous one back.'), 'success');
-        }
-        _sdDataViewWrite(sid, function (c) { c.show = show; });
-    }
-
-    // Another table chosen for designed rows: the head row and the loop
-    // row the starter wrote follow its columns (_sdDataViewRowsFill()); a
-    // row the person changed is kept. One undo step brings the layout and
-    // the table back.
-    function _sdDataViewRowsFollow(sid, prevCfg, nextCfg) {
-        var cached = sid ? _sharedCache[sid] : null;
-        if (!cached || !cached.tree || nextCfg.show !== 'rows') return;
-        var nextCols = _sdDataViewStarterColumns(nextCfg, _sdDataViewTableOf(nextCfg.table));
-        if (!nextCols) return;
-        var prevCols = prevCfg.table ? _sdDataViewStarterColumns(prevCfg, _sdDataViewTableOf(prevCfg.table)) : null;
-        var copy = JSON.parse(JSON.stringify(cached.tree));
-        if (!_sdDataViewRowsFill(copy, prevCols, nextCols)) return;
-        var keys = ['table', 'label', 'values', 'columns', 'where'], before = {}, after = {};
-        keys.forEach(function (k) {
-            before[k] = (prevCfg[k] === undefined) ? undefined : JSON.parse(JSON.stringify(prevCfg[k]));
-            after[k] = (nextCfg[k] === undefined) ? undefined : JSON.parse(JSON.stringify(nextCfg[k]));
-        });
+        if (!cached || !next) return;
         saveState();
         if (undoStack.length) undoStack[undoStack.length - 1].cfgStep = { sid: sid, before: before, after: after };
         if (!_sharedSnapshots[sid]) _sharedSnapshots[sid] = _sdSharedTreeJSON(cached.tree);
-        _sdTreeObjects(copy); _backfillIds(copy);
-        cached.tree = copy;
+        _sdTreeObjects(next); _backfillIds(next);
+        cached.tree = next;
         _sharedDirty[sid] = true;
-        render();
     }
 
     // A condition as it starts on a column: its first comparison, and a
@@ -20418,17 +20308,17 @@ const StyleDesigner = (function () {
                 '</select>' +
                 pairs.map(function (p) {
                     var on = String(val) === p[0];
-                    return '<button type="button" class="sd-seg' + (on ? ' sd-seg-on' : '') + '" data-seg-val="' + p[0] + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + esc(p[1]) + '</button>';
+                    return '<button type="button" class="sd-seg' + (on ? ' sd-seg-on' : '') + '" data-seg-val="' + p[0] + '" aria-pressed="' + (on ? 'true' : 'false') + '" title="' + esc(p[1]) + '">' + esc(p[1]) + '</button>';
                 }).join('') + '</div>';
         };
         var risk = _sdT('Anyone can copy these rows from the page\'s source; a cached page keeps them as old as the cache.');
         // "As a ready table" only while a finished table is stored: a new
         // table view is designed rows; "Design the rows" turns a stored one
-        // into them (_sdDataViewSwitchShow()).
+        // into them (the part dataviewrows' switchShow).
         var shows = [['chart', _sdT('As a chart')], ['rows', _sdT('As designed rows')]];
         if (isReady) shows.push(['table', _sdT('As a ready table')]);
         shows.push(['json', _sdT('Only JSON')]);
-        body += wide(_sdT('Show as'), seg('show', isTable ? cfg.show : 'chart', shows) +
+        body += wide(_sdT('Show as'), seg('show', isTable ? cfg.show : 'chart', shows).replace('class="sd-seg-grp"', 'class="sd-seg-grp sd-dv-shows"') +
             (isJson ? hint(esc(_sdT('Added to the page\'s source as JSON for tools; nothing is drawn.')) + ' ' + esc(risk)) : '') +
             (isReady ? hint(esc(_sdT('This table is drawn as it is. Design its rows to change their look.'))) +
                 '<button type="button" class="sd-dv-add" data-sw-id="' + sid + '" data-sw-dv-design="1"><span class="bi bi-table"></span> ' + esc(_sdT('Design the rows')) + '</button>' : ''));
@@ -20557,7 +20447,7 @@ const StyleDesigner = (function () {
         root.querySelectorAll('[data-sw-dv]').forEach(function (el) {
             el.addEventListener('change', function () {
                 var key = el.getAttribute('data-sw-dv'), v = el.value;
-                if (key === 'show') { _sdDataViewSwitchShow(sidOf(el), v); return; }
+                if (key === 'show') { _sdPartCall('dataviewrows', 'switchShow', [sidOf(el), v]).catch(_sdPartFailed); return; }
                 var sid = sidOf(el), prevCfg = {};
                 try { prevCfg = JSON.parse((_sharedCache[sid] && _sharedCache[sid].system_region_config) || '{}') || {}; } catch (e) { prevCfg = {}; }
                 _sdDataViewWrite(sid, function (cfg) {
@@ -20572,12 +20462,12 @@ const StyleDesigner = (function () {
                     } else {
                         cfg[key] = v;
                     }
-                }, (key === 'table') ? function (saved) { _sdDataViewRowsFollow(sid, prevCfg, saved); } : null);
+                }, (key === 'table') ? function (saved) { _sdPartCall('dataviewrows', 'follow', [sid, prevCfg, saved]).catch(_sdPartFailed); } : null);
             });
         });
         // "Design the rows" on a ready table.
         root.querySelectorAll('[data-sw-dv-design]').forEach(function (el) {
-            el.addEventListener('click', function () { _sdDataViewSwitchShow(sidOf(el), 'rows'); });
+            el.addEventListener('click', function () { _sdPartCall('dataviewrows', 'switchShow', [sidOf(el), 'rows']).catch(_sdPartFailed); });
         });
         root.querySelectorAll('[data-sw-dv-json]').forEach(function (el) {
             el.addEventListener('change', function () {
@@ -108349,6 +108239,11 @@ const StyleDesigner = (function () {
             _sdCurveNums: _sdCurveNums,
             _sdCurveSign: _sdCurveSign,
             _sdCustomStyleClassLists: _sdCustomStyleClassLists,
+            _sdDataViewPlaceTree: _sdDataViewPlaceTree,
+            _sdDataViewRowsTree: _sdDataViewRowsTree,
+            _sdDataViewTableOf: _sdDataViewTableOf,
+            _sdDataViewTreeStep: _sdDataViewTreeStep,
+            _sdDataViewWrite: _sdDataViewWrite,
             _sdDecodeEntities: _sdDecodeEntities,
             _sdDocLang: _sdDocLang,
             _sdDockSetOpen: _sdDockSetOpen,
@@ -108373,6 +108268,7 @@ const StyleDesigner = (function () {
             _sdLegacyRegionForget: _sdLegacyRegionForget,
             _sdLineDiff: _sdLineDiff,
             _sdLineDiffHtml: _sdLineDiffHtml,
+            _sdListIsSourced: _sdListIsSourced,
             _sdLivePreviewSchedule: _sdLivePreviewSchedule,
             _sdLocale: _sdLocale,
             _sdLookDrawingOf: _sdLookDrawingOf,
@@ -108401,6 +108297,7 @@ const StyleDesigner = (function () {
             _sdPvAsRecords: _sdPvAsRecords,
             _sdPvAsRunning: _sdPvAsRunning,
             _sdPvAsShow: _sdPvAsShow,
+            _sdReadOnlyNudge: _sdReadOnlyNudge,
             _sdRecEditBar: _sdRecEditBar,
             _sdRecEditHtml: _sdRecEditHtml,
             _sdRecEditMarks: _sdRecEditMarks,

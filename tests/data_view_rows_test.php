@@ -271,10 +271,11 @@ function data_view_rows_test_walk($node, &$out)
 }
 
 // Runs $script under Node with the named functions taken from the editor's
-// source; createNode() and _sdT() are stubs. null when Node is missing.
+// core and its designed rows part; createNode() and _sdT() are stubs. null when Node is missing.
 function data_view_rows_test_node($names, $script)
 {
-	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js')
+		. (string) @file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_dataviewrows.js');
 	$code = 1;
 	$out = array();
 
