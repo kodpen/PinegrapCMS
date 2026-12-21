@@ -23,7 +23,8 @@ function test_checkout_terms_drawn_reads_the_control()
 	pg_assert_true(pg_checkout_terms_drawn("<input name='terms' type=checkbox>"), 'single quotes');
 	pg_assert_true(pg_checkout_terms_drawn('<INPUT type="checkbox" name=terms>'), 'unquoted, upper case');
 	pg_assert_false(pg_checkout_terms_drawn('<input type="checkbox" name="legal_contract" value="1">'), 'a legal document box');
-	pg_assert_false(pg_checkout_terms_drawn('<input type="checkbox" name="agree_terms" value="1">'), 'another field ending in terms');
+	pg_assert_true(pg_checkout_terms_drawn('<input type="checkbox" name="agree_terms" value="1">'), 'the designer express order\'s box');
+	pg_assert_false(pg_checkout_terms_drawn('<input type="checkbox" name="my_terms" value="1">'), 'another field ending in terms');
 	pg_assert_false(pg_checkout_terms_drawn('<input type="checkbox" name="terms_extra">'), 'another field starting with terms');
 	pg_assert_false(pg_checkout_terms_drawn('<a href="/terms">terms and conditions</a>'), 'a link only');
 }
