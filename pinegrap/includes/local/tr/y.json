@@ -583,6 +583,7 @@
     "You may not add files, so no video was made.": "Dosya ekleyemediğiniz için video yapılmadı.",
     "You may not add pages to this design. The sketch is kept; someone who may can build it.": "Bu tasarıma sayfa ekleme yetkiniz yok. Çizim saklandı; yetkisi olan biri oluşturabilir.",
     "You may not add pages to this folder.": "Bu klasöre sayfa ekleyemezsiniz.",
+    "You may not add posts there.": "Oraya gönderi ekleyemezsiniz.",
     "You may not add yourself as a watcher because you are already a watcher. <a href=\"javascript:history.go(-1);\">Go back</a>.": "Zaten bir izleyici olduğunuz için kendinizi izleyici olarak ekleyemezsiniz. <a href=\"javascript:history.go(-1);\">Geri git</a>.",
     "You may not change a record of this kind, so this cannot be applied.": "Bu türde kaydı değiştirme yetkiniz yok, bu yüzden uygulanamaz.",
     "You may not change a record of this kind.": "Bu türde kaydı değiştirme yetkiniz yok.",
