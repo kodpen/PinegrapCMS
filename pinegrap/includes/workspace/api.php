@@ -63,6 +63,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_labels.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_task_fields.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_task_checklist.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_task_files.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_task_bin.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_board_imports.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_stages.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_personal_plans.php');
@@ -2263,6 +2264,7 @@ function ws_api_routes()
                 array('name' => 'to', 'in' => 'query', 'type' => 'string', 'max_length' => 10, 'description' => 'YYYY-MM-DD: only the tasks due on this day or earlier.'),
                 array('name' => 'cursor', 'in' => 'query', 'type' => 'string', 'max_length' => 200, 'description' => 'first to read the list page by page, then next_cursor from the previous page.'),
                 array('name' => 'limit', 'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 250, 'default' => 100),
+                array('name' => 'deleted', 'in' => 'query', 'type' => 'bool', 'default' => false, 'description' => 'true (1) lists the bin instead: the deleted tasks the owner may bring back (POST /workspace/tasks/{id}/restore), the latest deleted first, each with deleted_at and restore_until; channel_id and limit narrow it, the other filters are not read and the answer is one page.'),
             ),
         ),
 
@@ -3823,6 +3825,9 @@ function ws_api_routes()
 
     // A task's cover and Duplicate (api_task_files.php).
     $routes = array_merge($routes, ws_task_files_api_routes());
+
+    // A task deleted to the bin and brought back (api_task_bin.php).
+    $routes = array_merge($routes, ws_task_bin_api_routes());
 
     // The person's own: Mark all as read (api_read_all.php), My highlights
     // (api_highlights.php) and Remove preview on their message

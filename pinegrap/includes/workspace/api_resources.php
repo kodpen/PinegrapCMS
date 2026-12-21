@@ -5882,6 +5882,7 @@ function ws_api_task_present($viewer, $task, $warnings = array(), $known = null)
     $waiting = isset($known['waiting']) ? $known['waiting'] : ws_task_delegation_waiting_map(array($id));
     $working = isset($known['working']) ? $known['working'] : ws_task_delegation_open_map(array($id));
     $delegate = (string) ($task['delegate'] ?? '');
+    $bin = ws_api_task_bin_moments($task, ((int) ($task['deleted_at'] ?? 0) > 0) ? ws_task_bin_days() : 30);
     $refs = array();
 
     foreach ((array) db_items("SELECT ref_type, ref_id FROM ws_refs WHERE source_type = 'task' AND source_id = '" . (int) $task['id'] . "'") as $ref) {
@@ -5955,6 +5956,10 @@ function ws_api_task_present($viewer, $task, $warnings = array(), $known = null)
         'parent'            => ((int) ($task['parent_task_id'] ?? 0) > 0) ? (int) $task['parent_task_id'] : null,
         'created_at'        => api_time($task['created_at']),
         'updated_at'        => api_time($task['updated_at']),
+        // In the bin: when it was deleted and the last moment it can be
+        // brought back, both null for a live task (api_task_bin.php).
+        'deleted_at'        => api_time($bin['deleted_at']),
+        'restore_until'     => api_time($bin['restore_until']),
         'warnings'          => array_values($warnings),
     );
 }
@@ -6001,6 +6006,8 @@ function ws_api_task_schema()
         'parent'            => 'integer?',
         'created_at'        => 'datetime',
         'updated_at'        => 'datetime',
+        'deleted_at'        => 'datetime?',
+        'restore_until'     => 'datetime?',
         'warnings'          => array('string'),
     );
 }
@@ -6037,6 +6044,13 @@ function ws_api_tasks_list($params)
 {
     $viewer = ws_api_viewer();
     $scope = (string) ($params['scope'] ?? 'mine');
+
+    // The bin (api_task_bin.php).
+    if (!empty($params['deleted'])) {
+        ws_api_tasks_binned_list($viewer, $params);
+
+        return;
+    }
 
     if (($scope === 'all') && !$viewer['board']) {
         api_fail(403, 'forbidden', lang('Only an owner who holds the team board can list every task.'));
