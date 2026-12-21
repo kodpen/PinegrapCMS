@@ -24,3 +24,13 @@ function test_remove_recipient_refusals_are_translated()
 	pg_assert_same(0, preg_match("/output_error\\('(?!Query failed)[A-Z]/", $source), 'no untranslated refusal');
 	pg_assert_contains("lang('That address is not in your address book.')", $source);
 }
+
+// A refused address on E-mail Preferences (not an address, or another
+// account's) comes back in the box with the error; it was emptied, so the
+// visitor typed the whole address again to fix one letter.
+function test_email_preferences_refusal_keeps_the_typed_address()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/email_preferences.php');
+
+	pg_assert_same(0, substr_count($source, "assign_field_value('email_address', '')"), 'the typed address is not emptied');
+}
