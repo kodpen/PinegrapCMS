@@ -259,9 +259,9 @@ function test_page_clicks_call_sites()
 	pg_assert_contains("require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_clicks.php');", page_clicks_test_source('functions.php'), 'the module is loaded');
 	pg_assert_contains('pg_page_clicks_sweep()', $job, 'the general job sweeps');
 
-	$clicks = strpos($page_view, "isset(\$_POST['c'])");
+	$clicks = strpos($page_view, "if (isset(\$_POST['c'])) {");
 	pg_assert_true($clicks !== false, 'page_view.php takes the clicks part');
-	pg_assert_true($clicks < strpos($page_view, "isset(\$_POST['vp'])"), 'beside and before the speed part of the same beacon');
+	pg_assert_true($clicks < strpos($page_view, "if (isset(\$_POST['vp'])) {"), 'beside and before the speed part of the same beacon');
 	pg_assert_true($clicks < strpos($page_view, '$page_view_payload ='), 'before the page-view payload');
 }
 

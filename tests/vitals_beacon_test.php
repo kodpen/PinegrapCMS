@@ -164,3 +164,22 @@ function test_vitals_is_wired_into_the_page_the_endpoint_and_the_schema()
 	pg_assert_contains('navigator.sendBeacon', $script);
 	pg_assert_contains('event.persisted', $script, 'no figures for a page back from the back-forward cache');
 }
+
+function test_vitals_beacon_alone_opens_no_session()
+{
+	// Sent beside the request for the next page, so with a session it waited
+	// for that page's draw in session_start().
+	$page_view = vitals_beacon_test_source('page_view.php');
+	$gate = "if (isset(\$_POST['vp']) && !isset(\$_POST['c']) && !isset(\$_POST['sc']) && !isset(\$_POST['ad']) && !isset(\$_POST['xg'])) {";
+
+	pg_assert_contains($gate, $page_view, 'only the speed figures alone');
+	pg_assert_true(strpos($page_view, $gate) < strpos($page_view, "define('PG_NO_SESSION', true);"));
+	pg_assert_true(strpos($page_view, "define('PG_NO_SESSION', true);") < strpos($page_view, "include('init.php');"), 'before the session starts');
+	pg_assert_true(strpos($page_view, "\$_SESSION = array();") < strpos($page_view, "include('init.php');"));
+
+	// Every other field a beacon carries is handled before the speed part, so
+	// the gate leaves none of them without its session.
+	foreach (array("isset(\$_POST['sc'])", "isset(\$_POST['ad'])", "isset(\$_POST['c'])") as $field) {
+		pg_assert_true(strpos($page_view, 'if (' . $field . ')') < strpos($page_view, "if (isset(\$_POST['vp'])) {"), $field . ' before vp');
+	}
+}
