@@ -792,7 +792,8 @@ function ws_change_types()
         $types += ws_assist_pn_kinds();
     }
 
-    // A return request moved, a gift card issued (ai_store_kinds.php).
+    // A return request moved, a gift card issued, a commission's status, a
+    // cart quote (ai_store_kinds.php).
     if (function_exists('ws_ai_store_kinds')) {
         $types += ws_ai_store_kinds();
     }
@@ -2837,9 +2838,12 @@ function ws_change_check($viewer, $type, $action, $record, $values)
         case 'page_new':
         case 'page_publish':
             return function_exists('ws_assist_pn_check') ? ws_assist_pn_check($viewer, $type, $action, $record, (array) $values) : '';
-        // A return request moved, a gift card issued or deleted (ai_store_kinds.php).
+        // A return request moved, a gift card issued or deleted, a
+        // commission's status, a cart quote made or cancelled (ai_store_kinds.php).
         case 'return':
         case 'gift_card':
+        case 'commission':
+        case 'cart_quote':
             return function_exists('ws_ai_store_check') ? ws_ai_store_check($viewer, $type, $action, $record, (array) $values) : '';
         // A menu item, a short link, a folder (ai_content_kinds.php).
         case 'menu_item':

@@ -90,6 +90,11 @@ function ws_talk_leave_kinds()
         // card is money (ai_store_kinds.php).
         'return'         => 'asks',
         'gift_card'      => 'asks',
+        // A commission's move is announced and paid records a payment; a
+        // cart quote is announced and neither its making nor its cancel has
+        // an undo (ai_store_kinds.php).
+        'commission'     => 'asks',
+        'cart_quote'     => 'asks',
         // A menu item and a folder go back as they came; a short link's name
         // and destination are tier 3 fields, its delete is asked
         // (ai_content_kinds.php).
