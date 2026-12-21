@@ -82,6 +82,18 @@ function pg_assistant_panel_keep($open)
 }
 
 /**
+ * Is "Watch my screen" on for this session? Read off the session itself:
+ * the header prints the column on screens that load no Workspace module.
+ * The same key as ws_talk_screen_view_on() (assistant_talk_screen_view.php).
+ *
+ * @return bool
+ */
+function pg_assistant_panel_watching()
+{
+    return !empty($_SESSION['pg_assistant_panel_watch']);
+}
+
+/**
  * The file that says a person's column is open, for the process that
  * writes an assistant's answer and cannot read their session: one a
  * person, beside the site's other stamps in data/temp. No table or column.
@@ -252,7 +264,7 @@ function pg_assistant_panel_column($open, $screen)
     $back = h(lang('Back'));
     $workspace = h(lang('Open in Workspace'));
     $watch = h(lang('Watch my screen'));
-    $watching = function_exists('ws_talk_screen_view_on') && ws_talk_screen_view_on();
+    $watching = pg_assistant_panel_watching();
 
     return '
         <aside class="pg-assistant pg-print-none" id="assistant_panel" aria-labelledby="pg_assistant_title" data-pg-assistant-screen="' . h($screen) . '" data-pg-assistant-list-words="' . h(encode_json(array('sort' => lang('Sort'), 'rows' => lang('Rows shown')))) . '" data-pg-assistant-watch-words="' . h(encode_json(array('on' => lang('Watching this screen'), 'stop' => lang('Stop'), 'secret' => lang('This screen is marked secret: nothing on it is read.')))) . '" data-pg-assistant-failed="' . h(lang('An error occurred.')) . '"' . ($open ? '' : ' hidden') . '>

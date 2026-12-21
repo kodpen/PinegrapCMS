@@ -57,7 +57,9 @@
         if (!node || node.hidden || (node.getAttribute && node.getAttribute("aria-hidden") === "true")) {
             return false;
         }
-        if (node.closest && node.closest("[hidden], [aria-hidden='true'], [inert]")) {
+        // Inert by the column itself where it covers the screen on a phone:
+        // the screen behind it is still the one asked about.
+        if (node.closest && node.closest("[hidden], [aria-hidden='true'], [inert]:not([data-pg-assistant-inert])")) {
             return false;
         }
 

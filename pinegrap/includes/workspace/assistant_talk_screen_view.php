@@ -45,7 +45,7 @@ if (!defined('WS_TALK_SCREEN_VIEW_BYTES')) {
 
 /**
  * Is "Watch my screen" on for this session? Off until the person turns it
- * on.
+ * on. The column's head reads the same key (pg_assistant_panel_watching()).
  *
  * @return bool
  */

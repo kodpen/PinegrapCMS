@@ -138,11 +138,7 @@
             pill.className = "pg-assistant-watching";
             var tag = document.createElement("span");
             tag.className = "pg-pill pg-tone-teal";
-            var icon = document.createElement("i");
-            icon.className = "bi bi-eye-fill";
-            icon.setAttribute("aria-hidden", "true");
-            tag.appendChild(icon);
-            tag.appendChild(document.createTextNode(" " + (watchWords.on || "")));
+            tag.textContent = watchWords.on || "";
             var stop = document.createElement("button");
             stop.type = "button";
             stop.className = "pg-button pg-button-quiet pg-button-sm no-popover";

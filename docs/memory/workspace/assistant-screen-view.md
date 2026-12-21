@@ -7,14 +7,14 @@ module: assistant_panel
 ## What is it?
 - Owner (2026-12-21, `workflow/decisions-made-product-271.md`): the assistant sees the screen by the person's own switch. This is its text part (PP10 of `plans/pinegrap-ai-claude-parity.md`).
 - Head of the panel's Assistant column: an eye icon button "Watch my screen" before "Open in Workspace" (`pg_assistant_panel_column()`, `data-pg-assistant-watch`, `aria-pressed`).
-- Off for everybody. Kept for the session as the chosen assistant is: `$_SESSION['pg_assistant_panel_watch']`, written by `api.php assistant_panel_state` with `watch` (`ws_talk_screen_view_keep_switch()`).
+- Off for everybody. Kept for the session as the chosen assistant is: `$_SESSION['pg_assistant_panel_watch']`, written by `api.php assistant_panel_state` with `watch` (`ws_talk_screen_view_keep_switch()`). The head reads it with `pg_assistant_panel_watching()`, not the Workspace module's reader: the dashboard prints the column without that module loaded, and the button then read off after every reload.
 - While on, the Context row shows the pill "Watching this screen" (look A's `.pg-pill.pg-tone-teal`) with a quiet "Stop" (`.pg-assistant-watching`, drawn by `pg_assistant_panel.js` after each mount).
 - Off, nothing more than the screen block is told (`assistant-screen-block.md` holds as it is).
 
 ## What does the text hold?
 - Built in the browser by `assets/js/pg_assistant_watch.js` (`pgAssistantWatch.read()`), read as each line is sent, one value a line:
 - `Screen:` (the page title), the open dialog or drawer first ("Open dialog:", then "Behind it:"), then the screen in drawn order: `Heading:`, `Table:` with `Columns:` and at most 50 visible `Row:` lines, `Field: Label = value` (as typed, unsaved too; a select's chosen text, a box on/off), `Button:`, `Link:`, `Notice:`, last `Focused:`.
-- The focused element is the last one outside the column: typing in the column does not hide it.
+- The focused element is the last one outside the column: typing in the column does not hide it. Below 768 px the screen behind the covering column is inert by the column's own mark (`data-pg-assistant-inert`) and is still read.
 
 ## What is never read?
 - A password field; a field, or a part, marked `data-pg-secret` (a part's text and fields alike); a field whose name, id or autocomplete says key, token, secret, password, passcode, OTP, card number, CVV or IBAN (a safety net beside the mark); a hidden input; anything hidden or inert; the Assistant column; any frame.
