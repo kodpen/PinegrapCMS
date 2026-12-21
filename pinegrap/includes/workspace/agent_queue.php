@@ -1497,6 +1497,13 @@ function ws_agent_brief($agent, $row, $scopes)
         $lines = array_merge($lines, $answered_lines);
     }
 
+    // Asked from a talk line written with "Think deeply" on
+    // (assistant_talk_think.php).
+    if (!$wake && function_exists('ws_talk_think_told')) {
+        $think = ws_talk_think_told(ws_talk_think_of($row));
+        $lines = $think ? array_merge($lines, array(''), $think) : $lines;
+    }
+
     // The files the asking message carries, every file sent with it
     // (ws_file_groups.php).
     $file_lines = ($asking && ((int) $asking['deleted_at'] === 0)) ? ws_file_group_brief_lines(ws_file_group_files($asking, ws_file_group_rows($asking))) : array();
