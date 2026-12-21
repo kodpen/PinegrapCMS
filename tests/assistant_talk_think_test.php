@@ -29,7 +29,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
 function test_assistant_talk_think_offered()
 {
 	pg_assert_true(ws_talk_think_offered('ai'), 'Pinegrap AI takes the mark');
-	pg_assert_false(ws_talk_think_offered('claude'), 'Claude is not told of it yet');
+	pg_assert_true(ws_talk_think_offered('claude'), 'Claude takes it through its brief');
 	pg_assert_false(ws_talk_think_offered('mcp:3'), 'nobody else');
 
 	$list = pg_assistant_panel_assistants(array(
@@ -37,7 +37,25 @@ function test_assistant_talk_think_offered()
 		'ai'     => array('key' => 'ai', 'avatar' => '/a.svg'),
 	));
 
-	pg_assert_same(array(true, false), array_column($list, 'think'), 'the box is told which assistant takes it');
+	pg_assert_same(array(true, true), array_column($list, 'think'), 'the box is told which assistant takes it');
+}
+
+function test_assistant_talk_think_told()
+{
+	pg_assert_same(array(), ws_talk_think_told(false), 'nothing without the mark');
+
+	$told = ws_talk_think_told(true);
+	pg_assert_same(1, count($told), 'one line');
+	pg_assert_true(strpos($told[0], 'The person asked for deep thought') === 0, 'says the person asked for deep thought');
+
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_told.php');
+	pg_assert_true(preg_match('/if \(\$claude && function_exists\(\'ws_talk_think_told\'\)\) \{\s*\$parts = array_merge\(\$parts, ws_talk_think_told\(ws_talk_think_of\(\$row\)\)\);/', $source) === 1, 'Claude\'s talk brief tells it; Pinegrap AI has the header');
+
+	$agent = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/agent_queue.php');
+	pg_assert_true(strpos($agent, '$think = ws_talk_think_told(ws_talk_think_of($row));') !== false, 'an app agent\'s brief tells it');
+
+	$marks = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_think.php');
+	pg_assert_false(strpos($marks, "AND agent = 'ai'") !== false, 'the foot for any assistant\'s answer');
 }
 
 function test_assistant_talk_think_asked()

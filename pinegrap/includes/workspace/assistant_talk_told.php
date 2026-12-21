@@ -765,6 +765,12 @@ function ws_talk_told_parts($asker, $channel, $row, $claude)
         $parts[] = ws_claude_talk_tools_told((int) $row['id']);
     }
 
+    // "Think deeply" was on (assistant_talk_think.php): Pinegrap AI gets it
+    // as its gateway call's header, Claude as this line.
+    if ($claude && function_exists('ws_talk_think_told')) {
+        $parts = array_merge($parts, ws_talk_think_told(ws_talk_think_of($row)));
+    }
+
     $message = ws_message((int) $row['message_id']);
 
     // A reply: the line it answers, told whole however old it is.

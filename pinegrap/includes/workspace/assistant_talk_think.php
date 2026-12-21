@@ -11,6 +11,10 @@
  * site's own; the gateway then turns thinking on for the same model. The
  * answer's foot says "Thought deeply".
  *
+ * Claude, and an application agent asked by such a line, is told it in
+ * its brief instead: "the person asked for deep thought"
+ * (ws_talk_think_told()).
+ *
  * Only an assistant whose way to think longer is known takes the mark
  * (ws_talk_think_offered()); for any other the toggle is drawn disabled
  * with a tip and a mark sent anyway is dropped.
@@ -26,16 +30,15 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
- * Whether a talk's assistant takes "Think deeply": Pinegrap AI does, through
- * its gateway. Claude is not told of it yet: its brief has no line for it.
- * Pure.
+ * Whether a talk's assistant takes "Think deeply": Pinegrap AI through its
+ * gateway, Claude through a line of its brief. Pure.
  *
  * @param string $key ai | claude
  * @return bool
  */
 function ws_talk_think_offered($key)
 {
-    return ((string) $key === 'ai');
+    return in_array((string) $key, array('ai', 'claude'), true);
 }
 
 /**
@@ -94,6 +97,24 @@ function ws_talk_think_of($row)
 }
 
 /**
+ * The brief's lines for the mark: none without it. Claude and an
+ * application agent have no header to carry it, so they are told. Pure.
+ *
+ * @param bool $on ws_talk_think_of()
+ * @return string[]
+ */
+function ws_talk_think_told($on)
+{
+    if (!$on) {
+        return array();
+    }
+
+    return array(
+        'The person asked for deep thought ("Think deeply" was on when they wrote this line): take the time to think the request through, weigh the ways to do it and check your answer before you give it, even when that takes longer.',
+    );
+}
+
+/**
  * The request being answered now asks for deep thought: set by
  * ws_ai_step() around one step, read by ws_ai_http() for its header.
  *
@@ -126,7 +147,8 @@ function ws_ai_think_headers($on)
 
 /**
  * The answer lines whose request was asked with the mark: thought is set
- * on each, for the foot "Thought deeply". One query for the page of lines.
+ * on each, for the foot "Thought deeply", whichever assistant or agent
+ * answered. One query for the page of lines.
  *
  * @param array[] $out ws_talk_view_lines()'s lines
  * @return array[] the same lines
@@ -147,7 +169,7 @@ function ws_talk_think_marks($out)
 
     $thought = array();
 
-    foreach ((array) db_items("SELECT id, reply_message_id FROM ws_ai_requests WHERE reply_message_id IN ('" . implode("','", $ids) . "') AND agent = 'ai'") as $row) {
+    foreach ((array) db_items("SELECT id, reply_message_id FROM ws_ai_requests WHERE reply_message_id IN ('" . implode("','", $ids) . "')") as $row) {
         if (ws_talk_think_of($row)) {
             $thought[(int) $row['reply_message_id']] = true;
         }
