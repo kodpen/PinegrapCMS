@@ -463,3 +463,24 @@ function test_workspace_task_fields_picker_stays_after_save()
 	pg_assert_true(strpos($hold, 'reopen: pickerOn(focus)') !== false, 'New task opens the picker again after a value is held');
 	pg_assert_true(strpos($draw, "if (target && state.reopen && (target.tagName === 'BUTTON'))") !== false, 'New task\'s part opens it with a press on its control');
 }
+
+// A box typed in while the save of the box before it is on its way (Tab,
+// then typing): the drawing that followed the save removed the box, its
+// blur saved the half typed so far, and that save's drawing took the
+// focus away, so the rest of the typing was lost. The box being typed in
+// keeps its text and the focus over the drawing, and its removal saves
+// nothing.
+function test_workspace_task_fields_typing_survives_a_save()
+{
+	$fields = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_task_fields.js');
+	$read = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_task_read.js');
+	$text = substr($fields, strpos($fields, 'function textControl('));
+	$text = substr($text, 0, strpos($text, "\n    function ", 10) ?: strlen($text));
+
+	pg_assert_true(strpos($fields, 'function typedBox(saved)') !== false, 'the box being typed in is read before the drawing');
+	pg_assert_true(strpos($fields, 'var typed = typedBox(key);') !== false, 'the box of the value saved shows it as stored');
+	pg_assert_true(strpos($text, 'if (field.wsTfStay) {') !== false, 'its blur as it is removed saves nothing');
+	pg_assert_true(strpos($text, 'field.value = (typed && (typed.key === rowKey(row))) ? typed.value : row.form;') !== false, 'the new box holds what was typed');
+	pg_assert_true(strpos($fields, 'typed: typed') !== false, 'the task page carries it');
+	pg_assert_true(strpos($read, "window.PGWsTaskFields.typedBox('tf-' + row.id)") !== false, 'New task carries it');
+}

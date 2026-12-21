@@ -2825,10 +2825,13 @@
 
                 held[row.id] = String(value);
                 ctx.h.api('ws_task_field_new', { channel_id: channel, values: JSON.stringify(held) }).then(function (answer) {
-                    // A picker opened meanwhile opens again over the drawing.
+                    // A picker opened meanwhile opens again over the drawing;
+                    // a box typed in meanwhile keeps its text and the focus.
                     if (ctx.fieldChannel === channel) {
+                        var typed = window.PGWsTaskFields.typedBox('tf-' + row.id);
+
                         ctx.fieldDrawer = answer.field_drawer;
-                        newFieldsDraw(ctx, { focus: focus, reopen: pickerOn(focus) });
+                        newFieldsDraw(ctx, { focus: typed ? typed.key : focus, reopen: pickerOn(focus), typed: typed });
                     }
                 }).catch(function (error) {
                     if (ctx.fieldChannel === channel) {
