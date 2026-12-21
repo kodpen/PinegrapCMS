@@ -17,4 +17,4 @@ description: Decisions made, product part 275 (2026-12-21): the daily digest say
 - The site counts, not the assistant: a sheet gathered without credit, with the comparisons the dashboard's brief already works out. The assistant chooses, joins and words, and opens a record for the reason. Why: the credit goes to reading meaning, not to tool rounds that count.
 - A day with nothing on the sheet asks the assistant nothing; the Assistant card says so itself.
 - Unchanged: a mail's words, a customer's name and address stay out; the digest mentions nobody and makes no proposal card (`decisions-made-product-201.md`: no work by itself).
-- Plan: `plans/daily-digest-meaning.md`, steps DG1-DG3, priority 7 (`launch-order-before-new-year.md`).
+- Plan: `plans/daily-digest-meaning.md`, steps DG1-DG3, priority 7: a small plan that can land before the launch (`launch-order-before-new-year.md`).
