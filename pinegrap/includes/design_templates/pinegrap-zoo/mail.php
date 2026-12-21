@@ -44,9 +44,9 @@ $mail_para = function ($text, $class = 'mb-3', $style = 'margin:0 0 16px') use (
 };
 $mail_button = function ($text, $href, $extra = array()) use ($el, $link, $mail_style, $attr) {
     return $el('p', 'my-4', lang('Button'), array(
-        $link($text, $href, 'btn btn-success rounded-pill px-4', array($attr('style',
-            'display:inline-block;padding:10px 22px;border-radius:999px;font-weight:600;text-decoration:none;'
-            . 'background-color:#1f6b46;background-color:var(--bs-success,#1f6b46);color:#ffffff')), $extra),
+        $link($text, $href, 'btn btn-primary px-4', array($attr('style',
+            'display:inline-block;padding:10px 22px;border-radius:6px;font-weight:600;text-decoration:none;'
+            . 'background-color:#1f6b46;background-color:var(--bs-primary,#1f6b46);color:#ffffff;color:var(--pg-on-primary,#ffffff)')), $extra),
     ), $mail_style('margin:24px 0'));
 };
 // A line of details: the label, then the value; the line leaves when the

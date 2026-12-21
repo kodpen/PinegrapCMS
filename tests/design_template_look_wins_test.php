@@ -38,7 +38,7 @@ function _tlw_pending()
 		'pinegrap-playground', 'pinegrap-podcast', 'pinegrap-portfolio', 'pinegrap-realestate',
 		'pinegrap-recruitment', 'pinegrap-restaurant', 'pinegrap-school', 'pinegrap-skiresort',
 		'pinegrap-social', 'pinegrap-sportsclub', 'pinegrap-theatre', 'pinegrap-travel',
-		'pinegrap-veterinary', 'pinegrap-wedding', 'pinegrap-zoo',
+		'pinegrap-veterinary', 'pinegrap-wedding',
 	);
 }
 

@@ -33,8 +33,8 @@ $public_pages = array();
 // A kind of the schedule as the block says it: an icon and a word, never
 // the colour alone.
 $kind_pill = function ($kind) use ($el, $icon, $span, $schedule_kinds) {
-    $look = array('feed' => 'bg-success-subtle text-success-emphasis', 'talk' => 'bg-info-subtle text-info-emphasis');
-    return $el('span', 'badge rounded-pill text-wrap ' . $look[$kind], lang('Status Badge'), array(
+    $look = array('feed' => 'bg-primary-subtle text-primary-emphasis', 'talk' => 'bg-secondary-subtle text-secondary-emphasis');
+    return $el('span', 'badge text-wrap ' . $look[$kind], lang('Status Badge'), array(
         $icon($schedule_kinds[$kind]['icon'], 'me-1'),
         $span($schedule_kinds[$kind]['title'], '', lang('Text')),
     ));
@@ -53,9 +53,9 @@ $today_block = function ($id, $title, $lead, $more_text, $more_href)
             $heading('h3', $s['title'], 'pzo-display h5 fw-bold mb-0'),
             $kind_pill($s['kind']),
         );
-        if ($next) $head[] = $span(lang('Next up'), 'badge rounded-pill text-bg-success', lang('Badge'));
+        if ($next) $head[] = $span(lang('Next up'), 'badge text-bg-primary', lang('Badge'));
         $slots[] = $el('li', 'd-flex gap-3 p-3 rounded-3' . ($next ? ' bg-body shadow-sm' : ''), sprintf(lang('Slot %s'), $n + 1), array(
-            $el('time', 'pg-zoo-time h4 fw-bold mb-0 text-success', lang('Slot Time'), array(), array('text' => $s['time'], '_attrs' => array($attr('datetime', $s['time'])))),
+            $el('time', 'pg-zoo-time h4 fw-bold mb-0 text-primary', lang('Slot Time'), array(), array('text' => $s['time'], '_attrs' => array($attr('datetime', $s['time'])))),
             $el('div', 'flex-grow-1 border-start border-2 ps-3', lang('Slot Details'), array(
                 $el('div', 'd-flex flex-wrap align-items-center gap-2 mb-1', lang('Slot Head'), $head),
                 $para($animal_place($s['animal']), 'small text-body-secondary mb-0'),
@@ -69,7 +69,7 @@ $today_block = function ($id, $title, $lead, $more_text, $more_href)
     );
     $tip_items = array();
     foreach ($tips as $t) {
-        $tip_items[] = $el('li', 'd-flex gap-2', lang('Tip'), array($icon($t[0], 'text-success flex-shrink-0'), $span($t[1], '', lang('Text'))));
+        $tip_items[] = $el('li', 'd-flex gap-2', lang('Tip'), array($icon($t[0], 'text-primary flex-shrink-0'), $span($t[1], '', lang('Text'))));
     }
     return $el('section', 'py-5 bg-body-tertiary', lang('Today\'s Schedule'), array(
         $container(array(
@@ -85,11 +85,11 @@ $today_block = function ($id, $title, $lead, $more_text, $more_href)
                     $rise($el('ol', 'list-unstyled d-grid gap-2 mb-0', lang('Schedule'), $slots)),
                 ), '', '8'),
                 $col(array(
-                    $el('div', 'card h-100 border-0 shadow-sm rounded-4', lang('Tips Card'), array(
+                    $el('div', 'card shadow-sm rounded-4', lang('Tips Card'), array(
                         $el('div', 'card-body p-4', lang('Card Body'), array(
                             $heading('h3', lang('Good to know'), 'pzo-display h5 fw-bold mb-3'),
                             $el('ul', 'list-unstyled d-grid gap-3 mb-4', lang('Tips'), $tip_items),
-                            $link($more_text, $more_href, 'btn btn-outline-success rounded-pill'),
+                            $link($more_text, $more_href, 'btn btn-outline-primary'),
                         )),
                     )),
                 ), '', '4'),
@@ -101,7 +101,7 @@ $today_block = function ($id, $title, $lead, $more_text, $more_href)
 // A conservation level as the blocks say it: an icon and the code with
 // its words ("EN · Endangered").
 $level_pill = function ($status) use ($el, $icon, $span, $conservation) {
-    return $el('span', 'badge rounded-pill text-wrap bg-danger-subtle text-danger-emphasis', lang('Status Badge'), array(
+    return $el('span', 'badge text-wrap bg-danger-subtle text-danger-emphasis', lang('Status Badge'), array(
         $icon('bi-exclamation-diamond-fill', 'me-1'),
         $span(sprintf(lang('%1$s · %2$s'), $conservation[$status]['code'], $conservation[$status]['title']), '', lang('Text')),
     ));
@@ -118,7 +118,7 @@ $spotlight = function ($id, $key) use ($el, $heading, $para, $span, $image, $lin
     foreach ($conservation as $code => $c) {
         $current = $code === $a['status'];
         $levels[] = $el('li', '', lang('Level'), array(
-            $span($c['code'], 'badge rounded-pill ' . ($current ? 'text-bg-success fs-6' : 'bg-secondary-subtle text-secondary-emphasis'), lang('Code')),
+            $span($c['code'], 'badge ' . ($current ? 'text-bg-primary fs-6' : 'bg-secondary-subtle text-secondary-emphasis'), lang('Code')),
             $span($c['title'], 'visually-hidden', lang('Text')),
         ), $current ? array('_attrs' => array($attr('aria-current', 'true'))) : array());
     }
@@ -155,8 +155,8 @@ $spotlight = function ($id, $key) use ($el, $heading, $para, $span, $image, $lin
                     $el('ol', 'list-unstyled d-flex flex-wrap align-items-center gap-1 mb-2', lang('Status Scale'), $levels),
                     $para(sprintf(lang('%s on the red list of threatened species.'), $conservation[$a['status']]['title']), 'small text-body-secondary mb-4'),
                     $el('div', 'd-flex flex-wrap gap-2', lang('Actions'), array(
-                        $link(lang('Adopt an Animal'), '{{page:adopt}}#zoo-adopt-animals', 'btn btn-success rounded-pill px-4'),
-                        $link(lang('Find it on the map'), '{{page:map}}#zoo-map', 'btn btn-outline-secondary rounded-pill px-4'),
+                        $link(lang('Adopt an Animal'), '{{page:adopt}}#zoo-adopt-animals', 'btn btn-primary px-4'),
+                        $link(lang('Find it on the map'), '{{page:map}}#zoo-map', 'btn btn-outline-secondary px-4'),
                     )),
                 ), '', '7'),
             ), '4', '', 'g-lg-5 align-items-center'),
@@ -197,12 +197,12 @@ $map_block = function ($id, $title, $lead, $full) use ($el, $heading, $para, $sp
     $legend = array($rise($el('div', 'row row-cols-1 row-cols-sm-2 g-4 mb-4', lang('Zones'), $zones)));
     if ($full) {
         $items = array();
-        foreach ($amenities as $a) $items[] = $el('li', 'd-flex align-items-center gap-2', lang('Amenity'), array($icon($a[0], 'text-success'), $span($a[1], '', lang('Text'))));
+        foreach ($amenities as $a) $items[] = $el('li', 'd-flex align-items-center gap-2', lang('Amenity'), array($icon($a[0], 'text-primary'), $span($a[1], '', lang('Text'))));
         $legend[] = $heading('h3', lang('Along the way'), 'h6 fw-bold mb-2');
         $legend[] = $el('ul', 'list-unstyled d-flex flex-wrap gap-3 small mb-4', lang('Amenities'), $items);
-        $legend[] = $link(lang('Today\'s feeding times'), '{{page:today}}', 'btn btn-success rounded-pill px-4');
+        $legend[] = $link(lang('Today\'s feeding times'), '{{page:today}}', 'btn btn-primary px-4');
     } else {
-        $legend[] = $link(lang('Open the park map'), '{{page:map}}', 'btn btn-success rounded-pill px-4');
+        $legend[] = $link(lang('Open the park map'), '{{page:map}}', 'btn btn-primary px-4');
     }
     return $el('section', 'py-5', lang('Park Map'), array(
         $container(array(
@@ -210,8 +210,7 @@ $map_block = function ($id, $title, $lead, $full) use ($el, $heading, $para, $sp
             $row(array(
                 $col(array(
                     $el('figure', 'mb-0', lang('Park Map'), array(
-                        $image($photo('park-map', 1200, 900), lang('Map of the zoo with its numbered habitats and the step-free loop'), 'img-fluid w-100 rounded-4 border', array('_attrs' => array($attr('loading', 'lazy')))),
-                        $el('figcaption', 'small text-body-secondary mt-3', lang('Map Caption'), array(), array('text' => lang('The numbers on the map match the signs at each habitat.'))),
+                        $image($photo('park-map', 1200, 900), lang('Park Map'), 'img-fluid w-100 rounded-4 border', array('_attrs' => array($attr('loading', 'lazy')))),
                     )),
                 ), '', '7'),
                 $col($legend, '', '5'),
@@ -239,21 +238,21 @@ $conservation_block = function ($id) use ($el, $heading, $para, $span, $link, $c
     foreach ($projects as $p) {
         $a = $animals[$p['animal']];
         $cols[] = $col(array(
-            $el('article', 'card h-100 border-0 shadow-sm rounded-4', lang('Project Card'), array(
+            $el('article', 'card h-100 shadow-sm rounded-4', lang('Project Card'), array(
                 $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array(
                     $el('div', 'mb-3', lang('Status'), array($level_pill($a['status']))),
                     $heading('h3', $a['title'], 'pzo-display h5 fw-bold mb-1'),
                     $para($p['where'], 'small text-body-secondary mb-3'),
                     $para($p['text'], 'mb-4'),
                     $el('div', 'd-flex align-items-baseline gap-2 mt-auto pt-3 border-top', lang('Impact'), array(
-                        $span($p['figure'], 'pg-zoo-time display-6 fw-bold text-success-emphasis lh-1', lang('Value')),
+                        $span($p['figure'], 'pg-zoo-time display-6 fw-bold text-primary-emphasis lh-1', lang('Value')),
                         $span($p['unit'], 'small', lang('Label')),
                     )),
                 )),
             )),
         ), '6', '4');
     }
-    return $el('section', 'py-5 bg-success-subtle', lang('Conservation Projects'), array(
+    return $el('section', 'py-5 bg-primary-subtle', lang('Conservation Projects'), array(
         $container(array(
             $el('div', 'col-lg-8 mb-5', lang('Section Header'), array(
                 $heading('h2', lang('Conservation in the wild'), 'pzo-display display-6 fw-bold mb-2'),
@@ -261,8 +260,8 @@ $conservation_block = function ($id) use ($el, $heading, $para, $span, $link, $c
             )),
             $rise($row($cols, '4', '', 'mb-5')),
             $el('div', 'd-flex flex-wrap gap-2', lang('Actions'), array(
-                $link(lang('Adopt an Animal'), '{{page:adopt}}', 'btn btn-success rounded-pill px-4'),
-                $link(lang('Conservation News'), '{{page:blog}}', 'btn btn-outline-success rounded-pill px-4'),
+                $link(lang('Adopt an Animal'), '{{page:adopt}}', 'btn btn-primary px-4'),
+                $link(lang('Conservation News'), '{{page:blog}}', 'btn btn-outline-primary px-4'),
             )),
         )),
     ), $searchable($id, lang('conservation, wild, field project, endangered species, protect')));
@@ -280,15 +279,15 @@ $public_pages[] = array(
     'title'            => lang('Homepage'),
     'meta_description' => lang('Feeding times and keeper talks today, animals from six habitats, the park map, tickets, adoptions and our conservation work.'),
     'tree'             => $page(array(
-        $el('section', 'pzo-hero py-5 bg-success-subtle', lang('Hero'), array(
+        $el('section', 'pzo-hero py-5 bg-primary-subtle', lang('Hero'), array(
             $container(array(
                 $row(array(
                     $col(array(
                         $heading('h1', lang('A day among the animals'), 'pzo-display display-4 fw-bold mb-3'),
                         $para($zoo['tagline'] . '.', 'lead mb-4'),
                         $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                            $link(lang('Today at the Zoo'), '{{page:today}}', 'btn btn-success btn-lg rounded-pill px-4'),
-                            $link(lang('Tickets'), '{{page:tickets}}', 'btn btn-outline-success btn-lg rounded-pill px-4'),
+                            $link(lang('Today at the Zoo'), '{{page:today}}', 'btn btn-primary btn-lg px-4'),
+                            $link(lang('Tickets'), '{{page:tickets}}', 'btn btn-outline-primary btn-lg px-4'),
                         )),
                     ), '', '6'),
                     $col(array(
@@ -306,7 +305,7 @@ $public_pages[] = array(
                 $widget('home_animals'),
             )),
         ), $searchable('zoo-home-habitats', lang('animals, habitat, savanna, rainforest, aquarium, farm'))),
-        $map_block('zoo-home-map', lang('Find your way'), lang('Every habitat has a number on the map and on its sign.'), false),
+        $map_block('zoo-home-map', lang('Find your way'), lang('Every habitat has a number; look for it on the sign by the path.'), false),
         $conservation_block('zoo-home-conservation'),
         $el('section', 'py-5', lang('Events'), array(
             $container(array(
@@ -366,7 +365,7 @@ $public_pages[] = array(
     'meta_description' => lang('The zoo\'s numbered habitats by zone, the step-free loop, the café, toilets and first aid, and how to reach the park gate.'),
     'tree'             => $page(array(
         $page_header(lang('Park Map'), $zoo['size'] . '.'),
-        $map_block('zoo-map', lang('Habitats by zone'), lang('The numbers on the map match the signs at each habitat.'), true),
+        $map_block('zoo-map', lang('Habitats by zone'), lang('Every habitat has a number; look for it on the sign by the path.'), true),
         $el('section', 'py-5 bg-body-tertiary', lang('Habitats'), array(
             $container(array(
                 $section_header(lang('The habitats'), lang('Choose a habitat to see who lives there.'), lang('All Animals'), '{{page:animals}}'),
@@ -437,9 +436,9 @@ $public_pages[] = array(
                             $step(3, lang('Come with your class'), lang('School trips include a workshop with an education keeper.')),
                         )),
                         $el('div', 'd-flex flex-wrap gap-2', lang('Actions'), array(
-                            $link(lang('Memberships'), '{{page:memberships}}', 'btn btn-success rounded-pill px-4'),
-                            $link(lang('Ask for a group tour'), '{{page:visit_request}}?' . $query(array('visit' => $visits['tour']['title'])), 'btn btn-outline-success rounded-pill px-4'),
-                            $link(lang('Plan a school trip'), '{{page:visit_request}}?' . $query(array('visit' => $visits['school']['title'])), 'btn btn-outline-success rounded-pill px-4'),
+                            $link(lang('Memberships'), '{{page:memberships}}', 'btn btn-primary px-4'),
+                            $link(lang('Ask for a group tour'), '{{page:visit_request}}?' . $query(array('visit' => $visits['tour']['title'])), 'btn btn-outline-primary px-4'),
+                            $link(lang('Plan a school trip'), '{{page:visit_request}}?' . $query(array('visit' => $visits['school']['title'])), 'btn btn-outline-primary px-4'),
                         )),
                     ), '', '7'),
                 ), '4', '', 'g-lg-5'),
@@ -482,7 +481,7 @@ $public_pages[] = array(
                         $el('div', 'p-4 rounded-4 bg-body shadow-sm', lang('Questions'), array(
                             $heading('h2', lang('Questions about membership?'), 'pzo-display h5 mb-2'),
                             $para(lang('Our membership team answers within a working day.'), 'small text-body-secondary mb-3'),
-                            $link(lang('Contact Us'), '{{page:contact}}', 'btn btn-outline-success rounded-pill'),
+                            $link(lang('Contact Us'), '{{page:contact}}', 'btn btn-outline-primary'),
                         )),
                     ), '', '5'),
                 ), '4', '', 'g-lg-5'),
@@ -498,7 +497,7 @@ $public_pages[] = array(
 $adoptable = function ($key) use ($el, $heading, $para, $image, $col, $attr, $photo, $animals, $pin, $animal_habitat, $level_pill) {
     $a = $animals[$key];
     return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm rounded-4 overflow-hidden', lang('Animal Card'), array(
+        $el('article', 'card h-100 shadow-sm rounded-4 overflow-hidden', lang('Animal Card'), array(
             $el('div', 'ratio ratio-4x3 bg-body-tertiary', lang('Picture Frame'), array(
                 $image($photo('animal-' . $key, 800, 600), $a['title'], 'w-100 h-100 object-fit-cover', array('_attrs' => array($attr('loading', 'lazy')))),
             )),
@@ -637,7 +636,7 @@ $public_widgets = array(
         'slug'   => lang('google-reviews'),
         'config' => array('regionType' => 'google_reviews'),
         'tree'   => $widget_root(array(
-            $el('section', 'py-5 border-top border-success-subtle', lang('Google Reviews'), array(
+            $el('section', 'py-5 border-top border-primary-subtle', lang('Google Reviews'), array(
                 $container(array(
                     $el('div', 'd-flex flex-wrap align-items-end justify-content-between gap-3 mb-4', lang('Section Header'), array(
                         $el('div', '', lang('Title'), array(
@@ -654,7 +653,7 @@ $public_widgets = array(
                         )),
                     )),
                     $row(array($loop(array($col(array(
-                        $el('article', 'card h-100 rounded-4 border-2 border-success-subtle', lang('Review'), array(
+                        $el('article', 'card h-100 rounded-4 border-2 border-primary-subtle', lang('Review'), array(
                             $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array(
                                 $el('div', 'd-flex align-items-center gap-3 mb-3', lang('Author'), array(
                                     $image('', '', 'rounded-circle flex-shrink-0 object-fit-cover', array('width' => '44', 'height' => '44',
@@ -673,13 +672,13 @@ $public_widgets = array(
                                 )),
                                 $el('p', 'mb-4 flex-grow-1', lang('Review text'), array(), array('text' => lang('Review text'),
                                     '_bindings' => array('text' => '__review_text', 'eo_visible_if' => 'review_has_text'))),
-                                $link(lang('Read on Google Maps'), '#', 'small link-success', array(),
+                                $link(lang('Read on Google Maps'), '#', 'small link-primary', array(),
                                     array('target' => '_blank', 'rel' => 'noopener', '_bindings' => array('href' => '__review_url'))),
                             )),
                         ), array('_fx' => array('effect' => 'fade', 'trigger' => 'view'))),
                     ), '6', '4')))), '4'),
                     $el('div', 'd-flex flex-wrap justify-content-between align-items-center gap-2 mt-4 small', lang('Attribution'), array(
-                        $link(lang('See all reviews on Google Maps'), '#', 'link-success', array(),
+                        $link(lang('See all reviews on Google Maps'), '#', 'link-primary', array(),
                             array('target' => '_blank', 'rel' => 'noopener', '_bindings' => array('href' => '__place_maps_url'))),
                         $span('Google Maps', 'text-body-secondary notranslate', lang('Google attribution'),
                             array('_attrs' => array($attr('translate', 'no')), '_bindings' => array('text' => '__google_attribution'))),
