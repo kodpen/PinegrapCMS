@@ -50240,7 +50240,7 @@ main#content.pg-install {
    every frame, also while nobody can see it. The open window and its
    content are left alone. !important: an element's own animation shorthand
    resets the play state, and the card styles' blur rules are more specific. */
-html.pg-page-covered :not(dialog, .drawer, .modal, .offcanvas, dialog *, .drawer *, .modal *, .offcanvas *) {
+html.pg-page-covered :not(dialog, .drawer, dialog *, .drawer *) {
   animation-play-state: paused !important;
 }
 html.pg-page-covered .pg-dash-card:not(dialog *, .drawer *),
