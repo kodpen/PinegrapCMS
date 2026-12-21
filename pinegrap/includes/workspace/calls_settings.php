@@ -387,7 +387,7 @@ function ws_calls_settings_card_html($settings, $admin, $api_url)
                         </div>
                         <div class="sm:col-6">
                             <label class="pg-field-label" for="ws_calls_turn_secret">' . h(lang('Secret')) . '</label>
-                            <input class="pg-input pg-input-sm font-monospace" type="password" name="ws_calls_turn_secret" id="ws_calls_turn_secret" data-pg-secret value="" autocomplete="new-password" aria-describedby="ws_calls_turn_secret-help"' . $disabled . '>
+                            <input data-pg-secret class="pg-input pg-input-sm font-monospace" type="password" name="ws_calls_turn_secret" id="ws_calls_turn_secret" value="" autocomplete="new-password" aria-describedby="ws_calls_turn_secret-help"' . $disabled . '>
                             <div class="pg-field-help" id="ws_calls_turn_secret-help">' . h($secret_help) . '</div>
                             ' . (($admin && $settings['secret_set']) ? '<label class="pg-text-2" for="ws_calls_turn_secret_clear"><input class="pg-checkbox" type="checkbox" name="ws_calls_turn_secret_clear" value="1" id="ws_calls_turn_secret_clear"> <span>' . h(lang('Remove the stored secret')) . '</span></label>' : '') . '
                         </div>

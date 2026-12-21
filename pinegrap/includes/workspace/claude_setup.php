@@ -273,7 +273,7 @@ function ws_claude_connection_card_html($v)
                 </div>
                 <div>
                     <label class="pg-field-label" for="ws_claude_token">' . h(lang('Token')) . '</label>
-                    <span class="pg-input ws-claude-token"><input type="password" name="claude_token" id="ws_claude_token" data-pg-secret value="" maxlength="500" autocomplete="new-password" spellcheck="false" placeholder="' . h($stored ? '••••••••••••••••' : 'sk-ant-oat01-…') . '" aria-describedby="ws_claude_token-help">'
+                    <span class="pg-input ws-claude-token"><input data-pg-secret type="password" name="claude_token" id="ws_claude_token" value="" maxlength="500" autocomplete="new-password" spellcheck="false" placeholder="' . h($stored ? '••••••••••••••••' : 'sk-ant-oat01-…') . '" aria-describedby="ws_claude_token-help">'
                     . '<button type="button" class="pg-icon-button pg-icon-button-sm no-popover" data-ws-claude-eye="ws_claude_token" aria-pressed="false" title="' . h(lang('Show the token')) . '" aria-label="' . h(lang('Show the token')) . '"><i class="bi bi-eye" aria-hidden="true"></i></button>' . $clear . '</span>
                     <div class="pg-field-help" id="ws_claude_token-help">' . h($stored ? lang('Stored and never shown again. Leave it empty to keep it.') : lang('Shown once on claude.ai when the token is generated. It is stored encrypted.')) . '</div>
                 </div>

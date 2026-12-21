@@ -736,7 +736,7 @@ function pg_ad_conversion_ga4_page(array $page, $may_manage, $can_seal)
 				</div>
 				<div>
 					<label class="pg-field-label" for="ga4_mp_api_secret">' . h(lang('API secret')) . '</label>
-					<input type="password" class="pg-input font-monospace" id="ga4_mp_api_secret" name="api_secret" data-pg-secret value="" maxlength="100" autocomplete="new-password" spellcheck="false"
+					<input data-pg-secret type="password" class="pg-input font-monospace" id="ga4_mp_api_secret" name="api_secret" value="" maxlength="100" autocomplete="new-password" spellcheck="false"
 						placeholder="' . h(($stored['secret'] !== '') ? lang('Stored. Leave empty to keep it.') : '') . '">
 					<div class="pg-field-help">' . h(lang('Google Analytics › Admin › Data streams › your stream › Measurement Protocol API secrets › Create. It is stored encrypted and never shown again.')) . '</div>
 				</div>

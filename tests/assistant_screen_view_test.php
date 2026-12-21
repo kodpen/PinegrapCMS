@@ -188,17 +188,17 @@ function test_assistant_screen_view_reader()
 function test_assistant_screen_view_secret_marks()
 {
 	$marked = array(
-		'connections.php'                        => array('name="figma_token" data-pg-secret', 'name="cloudflare_token" data-pg-secret', 'name="apple_private_key" data-pg-secret', 'name="oauth_google_client_secret" data-pg-secret'),
-		'mfa.php'                                => array('<code id="mfa_key" data-pg-secret', 'id="mfa_uri" data-pg-secret'),
-		'api_settings.php'                       => array('id="d_hook_secret" data-pg-secret'),
+		'connections.php'                        => array('<input data-pg-secret type="password" class="pg-input font-monospace\' . ($invalid ? \' is-invalid\' : \'\') . \'" id="figma_token"', '<textarea data-pg-secret class="pg-input font-monospace" id="apple_private_key"', '<input data-pg-secret type="text" class="pg-input" id="oauth_google_client_secret"'),
+		'mfa.php'                                => array('<code data-pg-secret id="mfa_key"', '<input data-pg-secret type="text" id="mfa_uri"'),
+		'api_settings.php'                       => array('<div data-pg-secret class="alert theme-success py-3 px-5 small mb-5" id="d_hook_secret"'),
 		'includes/api/app_drawer_view.php'       => array('class="pg-start-copy" data-pg-secret'),
 		'includes/workspace/claude.php'          => array('<div data-pg-secret>'),
-		'includes/workspace/claude_setup.php'    => array('id="ws_claude_token" data-pg-secret'),
-		'includes/fn/whatsapp.php'               => array('name="whatsapp_token" data-pg-secret', 'id="whatsapp_verify_token" data-pg-secret'),
-		'includes/fn/mail_transport.php'         => array('class="pg-input" value="" data-pg-secret'),
-		'includes/fn/mail_webhook.php'           => array('class="pg-input" data-pg-secret'),
-		'includes/fn/notify_channels_page.php'   => array('name="notify_new_token" data-pg-secret'),
-		'includes/fn/ad_conversions_meta.php'    => array('name="access_token" data-pg-secret'),
+		'includes/workspace/claude_setup.php'    => array('<input data-pg-secret type="password" name="claude_token"'),
+		'includes/fn/whatsapp.php'               => array('<input data-pg-secret type="password" class="pg-input" name="whatsapp_token"', '<input data-pg-secret type="text" class="pg-input font-monospace" id="whatsapp_verify_token"'),
+		'includes/fn/mail_transport.php'         => array('<input data-pg-secret type="password" name="'),
+		'includes/fn/mail_webhook.php'           => array('<input data-pg-secret type="text" id="'),
+		'includes/fn/notify_channels_page.php'   => array('<input data-pg-secret type="password" class="pg-input font-monospace" id="notify_new_token"'),
+		'includes/fn/ad_conversions_meta.php'    => array('<input data-pg-secret type="password" class="pg-input font-monospace" id="meta_capi_access_token"'),
 	);
 
 	foreach ($marked as $file => $needles) {

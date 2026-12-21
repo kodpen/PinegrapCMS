@@ -381,9 +381,9 @@ if (($mode === 'setup') && !empty($pending['codes'])) {
     $body =
         '<p class="fg-secondary mb-5">' . h(lang('Your account must use two-step verification: after your password, a code from an authenticator app on your phone.')) . '</p>
         ' . $key_intro . '
-        <p class="mb-3"><code id="mfa_key" data-pg-secret class="fs-lg user-select-all">' . h(pg_mfa_format_secret($secret)) . '</code></p>
+        <p class="mb-3"><code data-pg-secret id="mfa_key" class="fs-lg user-select-all">' . h(pg_mfa_format_secret($secret)) . '</code></p>
         <div class="input-group input-group-sm mb-7">
-            <input type="text" id="mfa_uri" data-pg-secret class="form-control" readonly="readonly" value="' . h($key_uri) . '" aria-label="' . h(lang('Key link')) . '"/>
+            <input data-pg-secret type="text" id="mfa_uri" class="form-control" readonly="readonly" value="' . h($key_uri) . '" aria-label="' . h(lang('Key link')) . '"/>
             <button type="button" class="btn btn-outline theme-secondary" id="mfa_copy"><i class="bi bi-clipboard me-1" aria-hidden="true"></i>' . h(lang('Copy')) . '</button>
         </div>
         <span class="visually-hidden" role="status" aria-live="polite" id="mfa_copy_status" data-copied="' . h(lang('Copied')) . '" data-refused="' . h(lang('The browser did not let the text be copied. Select it and copy it from here.')) . '"></span>

@@ -696,7 +696,7 @@ function pg_ad_conversion_meta_page(array $page, $may_manage, $can_seal)
 				</div>
 				<div>
 					<label class="pg-field-label" for="meta_capi_access_token">' . h(lang('Access token')) . '</label>
-					<input type="password" class="pg-input font-monospace" id="meta_capi_access_token" name="access_token" data-pg-secret value="" maxlength="512" autocomplete="new-password" spellcheck="false"
+					<input data-pg-secret type="password" class="pg-input font-monospace" id="meta_capi_access_token" name="access_token" value="" maxlength="512" autocomplete="new-password" spellcheck="false"
 						placeholder="' . h(($stored['token'] !== '') ? lang('Stored. Leave empty to keep it.') : '') . '">
 					<div class="pg-field-help">' . h(lang('Events Manager › your pixel › Settings › Conversions API › Generate access token. It is stored encrypted and never shown again.')) . '</div>
 				</div>
