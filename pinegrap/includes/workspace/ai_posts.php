@@ -404,13 +404,21 @@ function ws_ai_posts_scope_refusal($scope, $app_has)
  * The card under the answer of a drafted post: "Draft · Post: <title>",
  * the home's name and Open, the record's own screen. Drawn as a proposal
  * card already decided (pg_assistant_cards.js), with nothing to apply:
- * publishing is the person's on that screen. Pure but for lang().
+ * publishing is the person's on that screen. A reader who may not open
+ * the record gets no Open and a line saying where the draft is kept. Pure
+ * but for lang().
  *
- * @param array $post id, title, home, url
+ * @param array $post  id, title, home, url
+ * @param bool  $opens whether the reader may open the post's address
  * @return array
  */
-function ws_ai_posts_card($post)
+function ws_ai_posts_card($post, $opens = true)
 {
+    $url = $opens ? ws_ai_posts_open_url((string) ($post['url'] ?? '')) : '';
+    $line = (!$opens && (ws_ai_posts_record_id((string) ($post['url'] ?? '')) > 0))
+        ? lang('Saved as a draft in Submitted Forms. It is opened there by someone who manages this form\'s records.')
+        : lang('Saved as a draft. It is published only from its own screen.');
+
     return array(
         'id'          => 0,
         'icon'        => 'bi-journal-text',
@@ -425,14 +433,14 @@ function ws_ai_posts_card($post)
         'note'        => '',
         'alone'       => true,
         'status'      => 'applied',
-        'line'        => lang('Saved as a draft. It is published only from its own screen.'),
+        'line'        => $line,
         'can_apply'   => false,
         'can_dismiss' => false,
         'can_undo'    => false,
         'can_open'    => false,
         'open_flow'   => '',
-        'flow_url'    => (string) ($post['url'] ?? ''),
-        'flow_link'   => ((string) ($post['url'] ?? '') !== '') ? lang('Open the post') : '',
+        'flow_url'    => $url,
+        'flow_link'   => ($url !== '') ? lang('Open the post') : '',
         'no_right'    => '',
         'elsewhere'   => '',
         'compare'     => array(),
@@ -440,23 +448,86 @@ function ws_ai_posts_card($post)
 }
 
 /**
- * The cards of the posts a request drafted, from its work file. Pure but
- * for lang().
+ * The cards of the posts a request drafted, from its work file, each with
+ * Open only where the reader may open it (ws_ai_posts_reader_opens()); no
+ * reader given, every card has it.
  *
- * @param array $file ws_talk_work_file()
+ * @param array      $file   ws_talk_work_file()
+ * @param array|null $viewer ws_viewer() of the reader
  * @return array[]
  */
-function ws_ai_posts_cards($file)
+function ws_ai_posts_cards($file, $viewer = null)
 {
     $cards = array();
 
     foreach ((array) ($file['posts'] ?? array()) as $post) {
         if (is_array($post)) {
-            $cards[] = ws_ai_posts_card($post);
+            $cards[] = ws_ai_posts_card($post, ($viewer === null) || ws_ai_posts_reader_opens($viewer, (string) ($post['url'] ?? '')));
         }
     }
 
     return $cards;
+}
+
+/**
+ * The submitted form behind a post's address, the panel's record screen;
+ * 0 for any other address (a draft article page, a public record page).
+ * Pure.
+ *
+ * @param string $url
+ * @return int
+ */
+function ws_ai_posts_record_id($url)
+{
+    return preg_match('~(?:^|/)(?:edit|view)_submitted_form\.php\?id=(\d+)$~', (string) $url, $match) ? (int) $match[1] : 0;
+}
+
+/**
+ * The address a post's card opens. A draft kept as a submitted form opens
+ * the panel's record screen, edit_submitted_form.php; a card kept before
+ * that address was right still names view_submitted_form.php, a file the
+ * panel never had, so it is turned to the record screen here. Pure.
+ *
+ * @param string $url
+ * @return string
+ */
+function ws_ai_posts_open_url($url)
+{
+    $url = (string) $url;
+
+    return (ws_ai_posts_record_id($url) > 0) ? (string) preg_replace('~view_submitted_form\.php\?id=(\d+)$~', 'edit_submitted_form.php?id=$1', $url) : $url;
+}
+
+/**
+ * Whether the reader may open a post's address. A submitted form opens on
+ * the record screen as edit_submitted_form.php lets it: from the manager
+ * role up, else with the forms right and edit access to the folder of the
+ * form's page. Any other address is the page editor or a public page, whose
+ * own screen decides.
+ *
+ * @param array  $viewer ws_viewer()
+ * @param string $url
+ * @return bool
+ */
+function ws_ai_posts_reader_opens($viewer, $url)
+{
+    $id = ws_ai_posts_record_id($url);
+
+    if ($id <= 0) {
+        return true;
+    }
+
+    if ((int) ($viewer['role'] ?? 3) < 3) {
+        return true;
+    }
+
+    if (empty($viewer['forms']) || !function_exists('pg_folder_edit_access')) {
+        return false;
+    }
+
+    $folder = (int) db_value("SELECT page.page_folder FROM forms LEFT JOIN page ON forms.page_id = page.page_id WHERE forms.id = '" . $id . "'");
+
+    return ($folder > 0) && pg_folder_edit_access($folder, (int) ($viewer['id'] ?? 0), (int) ($viewer['role'] ?? 3));
 }
 
 /**

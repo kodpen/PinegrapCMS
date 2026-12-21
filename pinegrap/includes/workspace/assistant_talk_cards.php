@@ -752,8 +752,9 @@ function ws_talk_extras($viewer, $rows, $changes, $lines)
         $cards = ws_talk_cards_asks($cards, $asks);
 
         $cards = array_merge($cards, (array) ($design_cards[$requests[$id] ?? 0] ?? array()));
-        // The posts it drafted, as decided cards with Open (ai_posts.php).
-        $cards = array_merge($cards, function_exists('ws_ai_posts_cards') ? ws_ai_posts_cards($files[$id]) : array());
+        // The posts it drafted, as decided cards with Open where the reader
+        // may open them (ai_posts.php).
+        $cards = array_merge($cards, function_exists('ws_ai_posts_cards') ? ws_ai_posts_cards($files[$id], $viewer) : array());
         // The tasks it proposed (propose_task), opened or set aside as in a
         // channel.
         $cards = array_merge($cards, array_map('ws_talk_task_card', (array) ($tasks[$id] ?? array())));
