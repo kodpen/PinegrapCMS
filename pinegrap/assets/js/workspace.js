@@ -5297,19 +5297,36 @@
     }
 
     // "Ask the assistant" of a record's menu: the Workspace talk opens with
-    // the record's tag in its field (workspace_ref_drag.js). Only where the
-    // Workspace screen is drawn and the reader may ask an assistant; null
-    // elsewhere. fields: the entry's place in its menu (group, rank).
+    // the record's tag in its field (workspace_ref_drag.js) where the
+    // Workspace screen is drawn and the reader may ask an assistant; on
+    // another panel screen the Assistant column does (pgAssistantPanel.ask(),
+    // pg_assistant_panel.js), once the drawer the menu stood in has closed;
+    // null where neither is. fields: the entry's place in its menu (group,
+    // rank).
     function refAskItem(kind, id, label, iconName, fields) {
         var tag = window.PGWsRefDrag ? window.PGWsRefDrag.pure.token(kind, id) : '';
+        var talkHere = !!(app.center && BOOT.assistants && (BOOT.assistants.rows || []).length);
+        var column = !app.center && window.pgAssistantPanel && window.pgAssistantPanel.ask;
         var item = null;
 
-        if (!tag || !app.center || !BOOT.assistants || !(BOOT.assistants.rows || []).length) {
+        if (!tag || (!talkHere && !column)) {
             return null;
         }
 
         item = { icon: 'bi-stars', label: t('as_ask'), action: function () {
-            app.showAssistant(app.assistantKey || '', { token: tag, label: String(label || ''), icon: iconName || '' });
+            var ref = { token: tag, label: String(label || ''), icon: iconName || '' };
+
+            if (talkHere) {
+                app.showAssistant(app.assistantKey || '', ref);
+                return;
+            }
+
+            // A Bootstrap 6 drawer keeps the page inert till it has closed.
+            Promise.all(Array.prototype.map.call(document.querySelectorAll('dialog.drawer[open]'), function (node) {
+                return pgUI.drawer.hide(node);
+            })).then(function () {
+                window.pgAssistantPanel.ask(ref);
+            });
         } };
 
         Object.keys(fields || {}).forEach(function (key) {
