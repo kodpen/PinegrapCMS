@@ -580,6 +580,10 @@ function pg_design_ai_work_present($lines)
         'place_component'   => lang('Placed a component'),
         'bind_list'         => lang('Bound a list to a collection'),
         'move_to_variables' => lang('Moved values to variables'),
+        'add_site_part'     => lang('Added the pages the site needs'),
+        'add_folder'        => lang('Added a folder'),
+        'add_form'          => lang('Added a form'),
+        'add_page'          => lang('Added a page'),
     );
     $out = array();
 

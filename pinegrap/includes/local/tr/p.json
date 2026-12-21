@@ -251,6 +251,7 @@
     "Page {var:1}: it is no longer on the trial design.": "Sayfa {var:1}: artık deneme tasarımında değil.",
     "Page {var:1}: {var:2}": "Sayfa {var:1}: {var:2}",
     "Page {var}": "Sayfa {var}",
+    "Page “{var:1}”": "“{var:1}” sayfası",
     "Pages": "Sayfalar",
     "Pages ({var:1})": "Sayfalar ({var:1})",
     "Pages It Loads On…": "Yüklendiği Sayfalar…",

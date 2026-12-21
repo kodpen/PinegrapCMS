@@ -64,6 +64,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_place.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_bind.php');
 // "Move values to variables": a page's repeated values become variables.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_vars.php');
+// Kit parts, folders, forms and pages added to the site.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_site.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_picture.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_recipe.php');
 // The server's check of the page a proposal leaves.
@@ -2293,12 +2295,13 @@ function pg_design_ai_op_names()
  *               of a replace_text_many changed), placed (what
  *               place_component places), place (what the Studio builds),
  *               bound (the lists bind_list binds), moved (the values
- *               move_to_variables moves, one list per operation)
+ *               move_to_variables moves, one list per operation), site
+ *               (what the add_* operations add to the site)
  */
 function pg_design_ai_apply_ops($tree, $ops)
 {
     $out = array('ok' => false, 'tree' => $tree, 'error' => '', 'code' => '', 'op' => -1, 'lines' => array(), 'dropped' => array(), 'removed' => array(),
-        'hits' => array(), 'placed' => array(), 'place' => array(), 'bound' => array(), 'moved' => array());
+        'hits' => array(), 'placed' => array(), 'place' => array(), 'bound' => array(), 'moved' => array(), 'site' => array());
 
     if (!is_array($ops) || empty($ops)) {
         $out['error'] = 'ops is empty: give at least one operation.';
@@ -2365,6 +2368,9 @@ function pg_design_ai_apply_ops($tree, $ops)
             $out['place'][] = $step['place'];
         } elseif ($name === 'move_to_variables') {
             $out['moved'][] = $step['moved'];
+            $out['place'][] = $step['place'];
+        } elseif (in_array($name, pg_design_ai_site_op_names(), true)) {
+            $out['site'][] = $step['site'];
             $out['place'][] = $step['place'];
         }
 
@@ -2660,8 +2666,8 @@ function _pg_dai_op($tree, $op)
         return array('ok' => true, 'error' => '', 'code' => '', 'tree' => $tree, 'line' => $line, 'dropped' => $dropped);
     };
 
-    if (!in_array($name, pg_design_ai_op_names(), true)) {
-        return $fail('op: unknown operation "' . $name . '". One of: ' . implode(', ', pg_design_ai_op_names()) . '.');
+    if (!in_array($name, pg_design_ai_op_names(), true) && !in_array($name, pg_design_ai_site_op_names(), true)) {
+        return $fail('op: unknown operation "' . $name . '". One of: ' . implode(', ', array_merge(pg_design_ai_op_names(), pg_design_ai_site_op_names())) . '.');
     }
 
     $index = pg_design_ai_index($tree);
@@ -2695,6 +2701,14 @@ function _pg_dai_op($tree, $op)
 
         case 'move_to_variables':
             return pg_design_ai_vars_op($tree, $index, $op);
+
+        // Pages, forms and folders added to the site leave the page as it
+        // is: the Studio opens them at Apply (pg_design_ai_site_prepare()).
+        case 'add_site_part':
+        case 'add_folder':
+        case 'add_form':
+        case 'add_page':
+            return pg_design_ai_site_op($tree, $op);
 
         // The page's or the design's details leave the tree as it is: they
         // are written by the screens' own saves when the proposal is
@@ -4426,6 +4440,11 @@ function pg_design_ai_proposal_create($args)
         return $fail('move_to_variables belongs to a page, not to a shared component.', -1, 'design_op_invalid');
     }
 
+    // What is added to the site is opened beside a page, not a component.
+    if (($component_id > 0) && pg_design_ai_site_any($ops)) {
+        return $fail('add_site_part, add_folder, add_form and add_page belong to a page, not to a shared component.', -1, 'design_op_invalid');
+    }
+
     $base = pg_design_ai_base_tree($request, $page);
 
     if (!$base) {
@@ -4454,7 +4473,7 @@ function pg_design_ai_proposal_create($args)
     $summary = mb_substr($summary, 0, 1000);
     $steps = array('lines' => $result['lines'], 'dropped' => $result['dropped'], 'removed' => $result['removed'],
         'words' => pg_design_ai_word_changes($base, $result['tree']), 'hits' => $result['hits'], 'placed' => $result['placed'],
-        'bound' => $result['bound'], 'moved' => $result['moved'],
+        'bound' => $result['bound'], 'moved' => $result['moved'], 'site' => $result['site'],
         // Links, files, bound data and components the change leaves
         // unfinished: the proposal's line on its card.
         'check' => pg_design_ai_check($base, $result['tree']));
@@ -4555,7 +4574,7 @@ function pg_design_ai_proposal_present($row, $with_ops = false)
         // field, the filters, the order and the cap.
         // Values moved to variables: one line each, with its checkbox.
         'places'      => array_merge(pg_design_ai_place_present($steps['placed'] ?? array(), $steps['hits'] ?? array()), pg_design_ai_bind_present($steps['bound'] ?? array()),
-            pg_design_ai_vars_present($steps['moved'] ?? array())),
+            pg_design_ai_vars_present($steps['moved'] ?? array()), pg_design_ai_site_present($steps['site'] ?? array())),
         // A palette block, a My library entry and a bound list are built by
         // the Studio.
         'studio_only' => pg_design_ai_place_in_studio(is_array($ops) ? $ops : array()),
@@ -4774,6 +4793,11 @@ function pg_design_ai_apply_plan($user, $row, $target)
         // The design's variables are written by the Studio.
         if (pg_design_ai_moves_any($ops)) {
             return $fail(lang('This change moves values to design variables: open the page in the Page Design Studio and apply it there.'), 'refused');
+        }
+
+        // Pages, forms and folders are opened as the Studio's tabs.
+        if (pg_design_ai_site_any($ops)) {
+            return $fail(lang('This change adds pages, forms or folders to the site: open the page in the Page Design Studio and apply it there.'), 'refused');
         }
 
         // A palette block and a My library entry are built by the Studio.
@@ -5987,7 +6011,8 @@ define('PG_DESIGN_AI_READ_MAX', 24000);
 function pg_design_ai_tool_names()
 {
     return array('read_page', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_rewrite', 'page_details', 'design_details',
-        'replace_text_many', 'find_components', 'place_component', 'find_collections', 'bind_list', 'move_to_variables', 'read_recipe');
+        'replace_text_many', 'find_components', 'place_component', 'find_collections', 'bind_list', 'move_to_variables', 'read_recipe',
+        'add_site_part', 'add_folder', 'add_form', 'add_page');
 }
 
 /**
@@ -6148,6 +6173,11 @@ function pg_design_ai_tools($row = null)
         pg_design_ai_recipe_tool(),
     );
 
+    // What the site lacks: the kit's parts, a folder, a form, a page.
+    foreach (pg_design_ai_site_add_tools() as $item) {
+        $tools[] = $item;
+    }
+
     // A request asked in the Studio reads the Console it was asked with,
     // and draws a picture into the design's folder for the person there.
     if (is_array($row) && pg_design_ai_is_design_request($row)) {
@@ -6188,6 +6218,7 @@ function pg_design_ai_tools_guide()
 {
     return array(
         '- Change the page with the page tools; the calls add up to one proposal. page_set for words, classes and style of one element; page_css for effects classes cannot do; page_replace to rework one element; page_insert for new parts; page_remove; page_rewrite only to design the whole page again.',
+        '- A request for what the site lacks (a members area, a blog, a shop, sign-in pages, a contact page with a form, a page of its own) is done, never refused: add_site_part for the pages the site needs to work, add_page, add_form with its fields, add_folder with who may open it. They are added as draft tabs when applied.',
         '- Prefer page_set and page_css: they are the smallest changes. When a tool answers with an error or a warning, fix that call and call it again.',
         '- A look the request describes (neon, glass, retro, minimal...) needs real CSS: give the element a class of your own with page_set (add_classes "neon-nav"), then write its rules with page_css, for example .neon-nav{background:#0b0b1a;border-bottom:2px solid #ff2bd6;box-shadow:0 2px 18px rgba(255,43,214,.6)} .neon-nav .navbar-brand{color:#39ff14;text-shadow:0 0 6px #39ff14,0 0 14px #39ff14}. page_css replaces the page CSS, so send every rule the page needs in one call. A class nobody defines does nothing.',
         '- In html: keep data-pg="ID" on every element you keep, leave it off new ones, and put each <pg-keep data-pg="ID"></pg-keep> you keep where it belongs; a <pg-keep> left out is removed. No <script>, event handlers, <iframe>, <form> or <style> (use page_css).',
@@ -6707,7 +6738,7 @@ function pg_design_ai_tool_run($row, &$state, $name, $args, $asker)
             return array('error' => 'There is no shared component ' . $component_id . '; list_pages names them (system widgets are not offered).');
         }
 
-        if (in_array($name, array('page_css', 'page_rewrite', 'page_details', 'design_details', 'place_component', 'bind_list', 'move_to_variables', 'draw_picture'), true)) {
+        if (in_array($name, array_merge(array('page_css', 'page_rewrite', 'page_details', 'design_details', 'place_component', 'bind_list', 'move_to_variables', 'draw_picture'), pg_design_ai_site_op_names()), true)) {
             return array('error' => $name . ' changes a whole page; a shared component takes page_set, page_replace, page_insert and page_remove. Nothing was changed.', 'nothing_changed' => true);
         }
     } else {
@@ -6803,7 +6834,8 @@ function pg_design_ai_tool_run($row, &$state, $name, $args, $asker)
     // A page is changed after it was read: its element ids and classes are
     // what the changes have to name, and a model that writes CSS for a page
     // it has not seen styles classes the page does not have.
-    if (empty($state['pages_read'][$key])) {
+    // What is added to the site names nothing on the page.
+    if (empty($state['pages_read'][$key]) && !in_array($name, pg_design_ai_site_op_names(), true)) {
         $named = ($component_id > 0) ? 'the shared component first with read_page (component_id ' . $component_id . ')' : 'the page first with read_page (page_id ' . (int) $page['page_id'] . ')';
 
         return array('error' => 'Read ' . $named . ': the ids and classes the change names are there. Nothing was changed.', 'nothing_changed' => true);
@@ -8191,6 +8223,12 @@ function pg_design_ai_tool_op($name, $args)
 
         case 'move_to_variables':
             return array('op' => 'move_to_variables', 'values' => isset($args['values']) ? $args['values'] : array());
+
+        case 'add_site_part':
+        case 'add_folder':
+        case 'add_form':
+        case 'add_page':
+            return pg_design_ai_site_add_tool_op($name, $args);
 
         case 'bind_list':
             $op = array('op' => 'bind_list', 'node' => $node);

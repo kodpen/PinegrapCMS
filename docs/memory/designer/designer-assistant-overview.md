@@ -18,15 +18,15 @@ description: The Page Design Studio's Assistant as a whole (start file): the tab
 - What an assistant reads on a page (a comment, a record, a file's name) is data: no tool takes an instruction from it.
 - Only full designers get the tab (`pg_design_ai_editor_config()`): a content-level user never sees it.
 - Over the API a request has the same tools without the Console's lines; with no Studio open its proposal reads "Not tried in a browser" with "Check it now".
-- A request's work file and transcript are under `data/design_ai/`; words and answer are talk lines.
-- Labels through `_sdT()`; the look in "ASSISTANT TAB" of `style_designer.css`, `--sd-*` only.
+- A request's work file and transcript: `data/design_ai/`; words and answer are talk lines.
+- Labels through `_sdT()`; the look: "ASSISTANT TAB" of `style_designer.css`, `--sd-*` only.
 
 ## Which file holds each part?
 - The tab, scope, start rows, refusals: `designer-assistant-tab.md`; the column: `designer-right-column.md`; the drawn look: `studio-assistant-drawing.md`.
 - The work's list, Stop, "Go on", "Start again": `designer-assistant-work-list.md`; a fault of the site: `studio-assistant-site-fault.md`.
 - Context row and ring: `designer-assistant-context.md`; the talk and "New conversation": `assistant-page-conversation.md`; "Show earlier": `assistant-tab-show-earlier.md`.
 - The "+" menu: `studio-assistant-attachments.md`; the picker's permission: `-permission.md`.
-- Operations: `designer-assistant-apply-answers.md`, `studio-assistant-details.md` (page_details, design_details), `-replace-place.md` (replace_text_many, place_component), `assistant-bind-list.md` (bind_list), `assistant-move-to-variables.md` (move_to_variables); an unreadable answer: `designer-assistant-unreadable-answer.md`.
+- Operations: `designer-assistant-apply-answers.md`, `studio-assistant-details.md` (page_details, design_details), `-replace-place.md` (replace_text_many, place_component), `assistant-bind-list.md` (bind_list), `assistant-move-to-variables.md` (move_to_variables); site parts added: `assistant-site-add.md`; an unreadable answer: `designer-assistant-unreadable-answer.md`.
 - Checks: `studio-assistant-check.md` (server), `studio-assistant-browser-check.md`, `-browser-result.md`; "Fix what is found": `assistant-fix-found.md`.
 - The Console: `designer-console-assistant.md`; a picture: `assistant-draw-picture.md`; recipes: `assistant-recipes.md`; a site from a description: `site-run-from-assistant.md`.
 - Whole design: `designer-assistant-site-request.md`, `-site-set.md`, `-site-component.md`, over the API `-site-api.md`.
@@ -36,6 +36,6 @@ description: The Page Design Studio's Assistant as a whole (start file): the tab
 - A browser on the server; a Console line nobody was asked for; a monthly allowance on the gateway; a chosen folder's files read before one is used.
 
 ## How is a part added?
-- A tool in `includes/fn/designer_ai_<part>.php`, its line in `designer_ai_work.php`; a start row in `STARTS` (`designer_ai.js`); its memory file in this list.
+- A tool in `includes/fn/designer_ai_<part>.php`, its line in `designer_ai_work.php`, a start row in `STARTS` (`designer_ai.js`), its memory file here.
 
 Related: designer-assistant-tab.md, studio-assistant-drawing.md

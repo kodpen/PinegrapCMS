@@ -505,8 +505,9 @@ function pg_design_ai_place_fields($component, $fields)
 
 /**
  * Whether a list of operations places what only the Studio builds (a
- * palette block, a My library entry, the list widget of a bind_list, or the
- * design's variables of a move_to_variables).
+ * palette block, a My library entry, the list widget of a bind_list, the
+ * design's variables of a move_to_variables, or the pages, forms and
+ * folders an add_* operation adds).
  *
  * @param mixed $ops
  * @return bool
@@ -518,6 +519,10 @@ function pg_design_ai_place_in_studio($ops)
     }
 
     if (function_exists('pg_design_ai_moves_any') && pg_design_ai_moves_any($ops)) {
+        return true;
+    }
+
+    if (function_exists('pg_design_ai_site_any') && pg_design_ai_site_any($ops)) {
         return true;
     }
 
