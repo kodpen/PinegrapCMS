@@ -1311,6 +1311,79 @@ function pg_image_draw_svg_tile($svg, $w, $h)
 }
 
 /**
+ * A picture read for drawing, turned upright as its EXIF says, with an
+ * alpha channel; false for one a browser shows another way (more than one
+ * frame, a colour profile other than sRGB, another colour space), which
+ * the server does not draw.
+ *
+ * @param Imagick $tile
+ * @return bool
+ */
+function pg_image_draw_picture_upright($tile)
+{
+    // A browser shows one frame, in sRGB.
+    $profiles = $tile->getImageProfiles('icc', true);
+
+    if (($tile->getNumberImages() !== 1) || (!empty($profiles['icc']) && (stripos($profiles['icc'], 'sRGB') === false))
+        || !in_array($tile->getImageColorspace(), array(Imagick::COLORSPACE_SRGB, Imagick::COLORSPACE_GRAY), true)) {
+        return false;
+    }
+
+    if (!function_exists('pg_image_apply_imagick_orientation')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/image_engine.php');
+    }
+
+    pg_image_apply_imagick_orientation($tile);
+    $tile->setImagePage(0, 0, 0, 0);
+    $tile->setImageAlphaChannel(Imagick::ALPHACHANNEL_SET);
+
+    return true;
+}
+
+/**
+ * A picture file brought to a size the way pg_image_draw_picture() brings
+ * a large picture near its drawn size, as PNG bytes, for a caller that
+ * draws the same picture small many times and keeps it: a picture drawn
+ * from it shows the same pixels and is not decoded whole again. Under the
+ * drawing's guards (pg_image_draw_guarded()). Not a file of the site: a
+ * site's pictures are changed by pg_process_image_file() alone.
+ *
+ * @param string $path
+ * @param int    $width
+ * @param int    $height
+ * @return string '' when it is not drawn or cannot be read
+ */
+function pg_image_draw_picture_reduced($path, $width, $height)
+{
+    if (!class_exists('Imagick') || ($width < 1) || ($height < 1)) {
+        return '';
+    }
+
+    $png = pg_image_draw_guarded(function () use ($path, $width, $height) {
+        $tile = new Imagick();
+        // A JPEG is decoded near the size it is brought to.
+        $tile->setOption('jpeg:size', (2 * $width) . 'x' . (2 * $height));
+        $tile->readImageBlob((string) file_get_contents($path));
+
+        if (!pg_image_draw_picture_upright($tile)) {
+            $tile->clear();
+
+            return '';
+        }
+
+        $tile->resizeImage((int) $width, (int) $height, Imagick::FILTER_LANCZOS, 1);
+        $tile->setImageFormat('png');
+        $tile->stripImage();
+        $png = $tile->getImageBlob();
+        $tile->clear();
+
+        return $png;
+    });
+
+    return is_string($png) ? $png : '';
+}
+
+/**
  * A picture layer's file read and laid on the canvas: its first bytes
  * name the reader, its first frame is taken, turned upright as its EXIF
  * says, and drawn into its box through one affine map that resamples it
@@ -1329,21 +1402,9 @@ function pg_image_draw_picture($canvas, $item)
     $tile->setFormat($item['format']);
     $tile->readImageBlob((string) file_get_contents($item['path']));
 
-    // A browser shows one frame, in sRGB.
-    $profiles = $tile->getImageProfiles('icc', true);
-
-    if (($tile->getNumberImages() !== 1) || (!empty($profiles['icc']) && (stripos($profiles['icc'], 'sRGB') === false))
-        || !in_array($tile->getImageColorspace(), array(Imagick::COLORSPACE_SRGB, Imagick::COLORSPACE_GRAY), true)) {
+    if (!pg_image_draw_picture_upright($tile)) {
         throw new RuntimeException('A picture a browser shows another way.');
     }
-
-    if (!function_exists('pg_image_apply_imagick_orientation')) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/image_engine.php');
-    }
-
-    pg_image_apply_imagick_orientation($tile);
-    $tile->setImagePage(0, 0, 0, 0);
-    $tile->setImageAlphaChannel(Imagick::ALPHACHANNEL_SET);
 
     $sw = $tile->getImageWidth();
     $sh = $tile->getImageHeight();

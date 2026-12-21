@@ -582,3 +582,53 @@ function test_share_card_etag()
 	pg_assert_false(pg_share_card_etag_matches($signature, $signature), 'a tag without its quotes');
 	pg_assert_false(pg_share_card_etag_matches(array($etag), $signature), 'a header that is no string');
 }
+
+function test_share_card_logo_small_copy_size()
+{
+	pg_assert_same(array(384.0, 96.0), pg_share_card_logo_box(400, 100), 'the box keeps the logo\'s proportions');
+	pg_assert_same(array(480.0, 48.0), pg_share_card_logo_box(1000, 100), 'a wide logo is held to 480 pixels');
+
+	// A logo near its box is drawn as it is.
+	pg_assert_same(null, pg_share_card_logo_small_size(400, 100));
+	pg_assert_same(null, pg_share_card_logo_small_size(768, 192), 'exactly twice its box needs no copy');
+	pg_assert_same(null, pg_share_card_logo_small_size(0, 100));
+
+	// A large logo is kept at twice its box, the size the renderer brings it
+	// to before it places it.
+	pg_assert_same(array(187, 192), pg_share_card_logo_small_size(3900, 4000));
+	pg_assert_same(array(960, 96), pg_share_card_logo_small_size(5000, 500));
+}
+
+function test_share_card_logo_small_copy_path()
+{
+	$one = pg_share_card_logo_small_path('/cache/share', 'logo.png|100|200');
+	$two = pg_share_card_logo_small_path('/cache/share', 'logo.png|101|200');
+
+	pg_assert_true((bool) preg_match('#^/cache/share/logo-[0-9a-f]{32}\.png$#', $one));
+	pg_assert_true($one !== $two, 'a replaced logo gets a copy of its own');
+	pg_assert_same(null, pg_share_card_logo_small(null, '/cache/share'), 'no logo, no copy');
+
+	$logo = array('path' => '/files/logo.png', 'width' => 400, 'height' => 100, 'stamp' => 'logo.png|1|2', 'draw' => true);
+	pg_assert_same($logo, pg_share_card_logo_small($logo, '/cache/share'), 'a small logo is drawn from its own file');
+}
+
+function test_share_card_sweep_logo_copies()
+{
+	$dir = sys_get_temp_dir() . '/pg_share_card_test_' . bin2hex(random_bytes(4));
+	@mkdir($dir, 0755, true);
+	$now = time();
+	$files = array('logo-' . str_repeat('a', 32) . '.png' => $now - 31 * 86400, 'logo-' . str_repeat('b', 32) . '.png' => $now - 86400,
+		'logo-' . str_repeat('c', 32) . '.png.1a2b3c4d.tmp' => $now - 7200, 'logo.png' => $now - 31 * 86400);
+
+	foreach ($files as $name => $time) {
+		file_put_contents($dir . '/' . $name, 'x');
+		touch($dir . '/' . $name, $time);
+	}
+
+	pg_assert_same(2, pg_share_card_sweep($dir, $now), 'an old logo copy and a temporary file of a copy that died');
+	pg_assert_true(is_file($dir . '/logo-' . str_repeat('b', 32) . '.png'), 'a copy drawn from lately stays');
+	pg_assert_true(is_file($dir . '/logo.png'), 'a file not named as a copy is left alone');
+
+	array_map('unlink', (array) glob($dir . '/*'));
+	@rmdir($dir);
+}

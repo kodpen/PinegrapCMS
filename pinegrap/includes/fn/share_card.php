@@ -939,6 +939,100 @@ function pg_share_card_logo_src()
 }
 
 /**
+ * The box the logo is drawn in: 96 pixels high, at most 480 wide, in its
+ * own proportions. Pure.
+ *
+ * @param int $width  the logo's pixels
+ * @param int $height
+ * @return float[] width, height
+ */
+function pg_share_card_logo_box($width, $height)
+{
+    $limits = pg_share_card_limits();
+    $h = (float) $limits['logo']['height'];
+    $w = $h * $width / $height;
+
+    if ($w > $limits['logo']['width']) {
+        $w = (float) $limits['logo']['width'];
+        $h = $w * $height / $width;
+    }
+
+    // A side of an extreme shape that rounds to nothing is refused by the
+    // renderer, which would fail the whole card: each keeps a pixel.
+    return array(max(1.0, round($w, 2)), max(1.0, round($h, 2)));
+}
+
+/**
+ * The size the logo's small copy is made at: the size the renderer brings
+ * a picture to before it places it (twice its box, pg_image_draw_picture()),
+ * so a card drawn from the copy shows the same pixels. null when the logo
+ * is not more than twice its box and is drawn as it is. Pure.
+ *
+ * @param int $width  the logo's pixels
+ * @param int $height
+ * @return int[]|null width, height
+ */
+function pg_share_card_logo_small_size($width, $height)
+{
+    if (($width < 1) || ($height < 1)) {
+        return null;
+    }
+
+    $box = pg_share_card_logo_box($width, $height);
+    $k = max($box[0] / $width, $box[1] / $height);
+
+    return ($k < 0.5) ? array(max(1, (int) round($width * $k * 2)), max(1, (int) round($height * $k * 2))) : null;
+}
+
+/**
+ * Where the small copy of a logo is kept: the card folder, named by the
+ * logo's stamp, so a replaced logo gets a copy of its own. Pure.
+ *
+ * @param string $directory pg_share_card_directory()
+ * @param string $stamp     pg_share_card_logo_file()['stamp']
+ * @return string
+ */
+function pg_share_card_logo_small_path($directory, $stamp)
+{
+    return $directory . '/logo-' . md5((string) $stamp) . '.png';
+}
+
+/**
+ * The logo as a card draws it: from its small copy, made from the file the
+ * first time. A logo of thousands of pixels took most of a card's drawing
+ * to decode and shrink, again for every card. The logo as it is when no
+ * copy is needed or none can be made (the drawing then reads the file and
+ * answers as before).
+ *
+ * @param array|null $logo      pg_share_card_logo_ready()
+ * @param string     $directory pg_share_card_directory()
+ * @return array|null
+ */
+function pg_share_card_logo_small($logo, $directory)
+{
+    $size = $logo ? pg_share_card_logo_small_size((int) $logo['width'], (int) $logo['height']) : null;
+
+    if (!$size) {
+        return $logo;
+    }
+
+    $path = pg_share_card_logo_small_path($directory, $logo['stamp']);
+
+    if (!is_file($path)) {
+        $png = pg_image_draw_picture_reduced($logo['path'], $size[0], $size[1]);
+
+        // A picture the renderer refuses stays the renderer's to refuse.
+        if (($png === '') || !pg_share_card_write($path, $png)) {
+            return $logo;
+        }
+    }
+
+    pg_share_card_keep(array($path), time());
+
+    return array('path' => $path) + $logo;
+}
+
+/**
  * The card's canvas document: the background colour, the logo top left
  * when there is one, the title's lines below it and the site's name at the
  * foot, in the bundled Roboto. Pure.
@@ -957,17 +1051,8 @@ function pg_share_card_document($lines, $name, $colors, $logo)
     $top = $pad + 40;
 
     if ($logo && ($logo['width'] > 0) && ($logo['height'] > 0)) {
-        $height = (float) $limits['logo']['height'];
-        $width = $height * $logo['width'] / $logo['height'];
-
-        if ($width > $limits['logo']['width']) {
-            $width = (float) $limits['logo']['width'];
-            $height = $width * $logo['height'] / $logo['width'];
-        }
-
-        // A side of an extreme shape that rounds to nothing is refused by the
-        // renderer, which would fail the whole card: each keeps a pixel.
-        $layers[] = array('type' => 'image', 'src' => pg_share_card_logo_src(), 'x' => $pad, 'y' => 72, 'w' => max(1.0, round($width, 2)), 'h' => max(1.0, round($height, 2)));
+        $box = pg_share_card_logo_box($logo['width'], $logo['height']);
+        $layers[] = array('type' => 'image', 'src' => pg_share_card_logo_src(), 'x' => $pad, 'y' => 72, 'w' => $box[0], 'h' => $box[1]);
         $top = 72 + $limits['logo']['height'] + 48;
     }
 
@@ -1038,6 +1123,7 @@ function pg_share_card_draw($path, $title, $state, $logo)
             $logo = pg_share_card_logo_ready($logo, pg_image_draw_can(), function ($id) {
                 return function_exists('pg_file_local_copy') ? pg_file_local_copy($id) : '';
             });
+            $logo = pg_share_card_logo_small($logo, $directory);
             $width = $limits['width'] - 2 * $limits['pad'];
             $lines = pg_share_card_wrap($title, pg_share_card_measure($limits['title']['size'], $limits['title']['weight']), $width, $limits['title']['lines']);
             $name = pg_share_card_wrap($state['name'], pg_share_card_measure($limits['name']['size'], $limits['name']['weight']), $width, 1);
@@ -1146,9 +1232,10 @@ function pg_share_card_keep($paths, $now)
 }
 
 /**
- * Removes the cards and orders not asked for or printed in the days kept,
- * failure marks past their hour and locks or temporary files left by a
- * request that died. Other files of the folder are left alone.
+ * Removes the cards, orders and logo copies not asked for, printed or drawn
+ * from in the days kept, failure marks past their hour and locks or temporary
+ * files left by a request that died. Other files of the folder are left
+ * alone.
  *
  * @param string $directory pg_share_card_directory()
  * @param int    $now
@@ -1169,9 +1256,9 @@ function pg_share_card_sweep($directory, $now)
         $name = basename((string) $path);
         $age = (int) $now - (int) @filemtime($path);
 
-        if (preg_match('/^(?:' . $kinds . ')-[0-9]+(?:-[0-9a-f]{32}\.png|\.json|\.json\.lock)$/', $name)) {
+        if (preg_match('/^(?:(?:' . $kinds . ')-[0-9]+(?:-[0-9a-f]{32}\.png|\.json|\.json\.lock)|logo-[0-9a-f]{32}\.png)$/', $name)) {
             $old = $age > $limits['keep'] * 86400;
-        } elseif (preg_match('/^(?:' . $kinds . ')-[0-9]+(?:-[0-9a-f]{32}\.(?:fail|png\.lock)|.*\.tmp)$/', $name)) {
+        } elseif (preg_match('/^(?:(?:' . $kinds . ')-[0-9]+(?:-[0-9a-f]{32}\.(?:fail|png\.lock)|.*\.tmp)|logo-[0-9a-f]{32}\.png\..*\.tmp)$/', $name)) {
             $old = $age > $limits['retry'];
         } else {
             continue;
