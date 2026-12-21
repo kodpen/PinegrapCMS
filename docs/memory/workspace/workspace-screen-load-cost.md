@@ -10,7 +10,7 @@ description: What workspace.php (the channel screen) costs on load, measured on 
 
 ## What was the largest cost, and what was done?
 - The main menu's Workspace list is printed with every workspace screen (`ws_side_payload()` in `nav.php`, through `output_menu()`), and `ws_channels_for()` counted every unread message of every joined channel. With 400,000 messages in 40 channels and a reader far behind, that one query read 200,000 rows: 490 ms of a 540 ms page.
-- Now `ws_side_payload()` calls `ws_channels_for($viewer, false, WS_SIDE_UNREAD_CAP)`: each channel's count stops at 100 (`ws_unread_capped_sql()`, one derived table with `LIMIT` per channel, 50 channels to a `UNION ALL` statement). The same page: 140 ms. Built by PF9c (`[plan:problem-report-faults] PF9c — workspace.php`).
+- Now `ws_side_payload()` calls `ws_channels_for($viewer, false, WS_SIDE_UNREAD_CAP)`: each channel's count stops at 100 (`ws_unread_capped_sql()`, one derived table with `LIMIT` per channel, 50 channels to a `UNION ALL` statement). The same page: 140 ms. PR #17295.
 - Nothing shown changes: every count of the list is drawn as "99+" past 99 (`countBadge()`, the row pill, the tools cells), and a fold's sum passes 99 as soon as one channel reaches 100.
 - Uncapped still: `ws_bootstrap` (non-lean), `ws_sync`, the Today screen (`home.php`), the API's channel list and the other callers of `ws_channels_for()`: an API client reads the whole number. Cap a new caller only when it draws "99+".
 
