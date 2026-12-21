@@ -620,6 +620,7 @@
     "[encrypted text]": "[verschlüsselter Text]",
     "[region] \"regionName\" cannot be empty for the \"{var:1}\" type [id: {var:2}]": "[region] \"regionName\" darf für den Typ \"{var:1}\" nicht leer sein [id: {var:2}]",
     "[semantic] Undefined tag: \"{var:1}\" [id: {var:2}]": "[semantic] Undefiniertes Tag: \"{var:1}\" [id: {var:2}]",
+    "[the recipient's own link, left out of this copy]": "[der eigene Link des Empfängers, in dieser Kopie ausgelassen]",
     "[{var:1}] the \"{var:2}\" prop is missing [id: {var:3}]": "[{var:1}] die Eigenschaft \"{var:2}\" fehlt [id: {var:3}]",
     "^^__checkout_button_label^^. The label of the button that goes to the next page.": "^^__checkout_button_label^^. Die Beschriftung der Schaltfläche, die zur nächsten Seite führt.",
     "^^__quick_add_label^^. The heading text of the quick add block.": "^^__quick_add_label^^. Der Überschriftstext des Schnell-hinzufügen-Blocks.",
