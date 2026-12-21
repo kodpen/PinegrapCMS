@@ -17,7 +17,7 @@ description: What workspace.php (the channel screen) costs on load, measured on 
 ## What is left, with its figure?
 - The mentions count in `ws_channels_for()` (`ws_inbox`, `user_id` + `read_at = 0` + `kind = 'mention'`, grouped by channel): 66 ms with 20,000 unread mentions of one reader (an extreme seed); it reads all of the reader's inbox lines. A covering index would be a schema change: asked through the architect, never added in a step.
 - `ws_notice_apply()`'s inbox reads: about 11 ms and 12 ms at 100,000 inbox lines.
-- `ws_screen_config()` builds the Calendar's `scheduled` block from `ws_events` for four years, two reads a year: 2 ms each at 3,000 events, 56 KB of JSON on an empty site.
+- `ws_screen_config()` builds the Calendar's `scheduled` block (56 KB of JSON on an empty site) and the days off of four years from `ws_events`, read as one span in two queries (`ws_holiday_years()`, PR #17467).
 - The strings (220 KB) go with every load uncompressed unless the server compresses; on IIS or mod_php the monitor's time includes writing the page to a slow client (`platform/performance-monitor-cost.md`).
 - The channel screen's own data comes after the page through `api.php` (`ws_bootstrap` lean), which the performance monitor does not measure.
 

@@ -104,7 +104,7 @@ for ($n = 1; $n <= (int) $argv[2]; $n++) {
 
 $viewer = array('id' => 5, 'role' => 3, 'member' => true);
 $notes = ws_notes_present($viewer, $rows);
-$asked = $GLOBALS['asked'];
+$list_asked = $GLOBALS['asked'];
 $words = array();
 foreach ($notes as $note) {
 	$words[$note['id']] = array($note['name'], $note['excerpt'], $note['channel'] ? $note['channel']['name'] : null);
@@ -114,7 +114,7 @@ $alone = array();
 foreach (array_slice($rows, 0, 8) as $row) {
 	$alone[$row['id']] = array(ws_note_title($viewer, $row), ws_plain_text($viewer, $row['body'], null, true));
 }
-echo json_encode(array('asked' => $asked, 'words' => $words, 'alone' => $alone));
+echo json_encode(array('asked' => $list_asked, 'words' => $words, 'alone' => $alone));
 PHP;
 
 	file_put_contents($file, "<?php\n" . $script);
