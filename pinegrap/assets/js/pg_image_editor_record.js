@@ -119,6 +119,12 @@
             this.pause();
         }
 
+        // One of Record and Follow at a time: Follow armed or running ends
+        // first, the document as it was (Follow's arming ends Record too).
+        if (this.follow && this.followStop) {
+            this.followStop();
+        }
+
         this.recArmed = true;
         this.motionTab = 'keys';
 

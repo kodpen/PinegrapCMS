@@ -93,3 +93,28 @@ function test_image_editor_animate_hunt_record_touch_reach()
 	pg_assert_true($r['inside'], 'a mouse inside the box still starts it');
 	pg_assert_false($r['far'], 'a finger far from the layer does not');
 }
+
+// Record pressed while Follow is armed or running ends Follow first (the
+// document as it was), as Follow's own arming ends Record. Before, both
+// stayed armed: the next press drew Follow's box and both pills showed.
+function test_image_editor_animate_hunt_record_ends_follow()
+{
+	$r = image_editor_animate_hunt_node(
+		'var e = anim(fake([V(), L("a", null, 0)])), out = {}, l, f;' . "\n"
+		. 'e.time = 0; e.sel = ["a"];' . "\n"
+		. 'e.follow = { phase: "armed" }; e.recArm(); out.armed = [e.recArmed, !!e.follow];' . "\n"
+		. 'e.recDisarm(); l = e.layer("a"); f = run(e, l, [{ t: 0, x: 50, y: 50 }, { t: 1000, x: 60, y: 50 }]); e.follow = f; e.followShow(f);' . "\n"
+		. 'out.moving = !!(e.layer("a").anim && e.layer("a").anim.keys);' . "\n"
+		. 'e.recToggle(); out.running = [e.recArmed, !!e.follow, !!(e.layer("a").anim && e.layer("a").anim.keys), e.pushed];' . "\n"
+		. 'console.log(JSON.stringify(out));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_same(array(true, false), $r['armed'], 'Record armed ends an armed Follow');
+	pg_assert_true($r['moving'], 'the run shows its keys while it runs');
+	pg_assert_same(array(true, false, false, 0), $r['running'], 'Record ends a running Follow: its keys go, no undo step');
+}
