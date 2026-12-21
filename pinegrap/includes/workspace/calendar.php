@@ -183,15 +183,15 @@ function ws_calendar($viewer, $month, $person_id = 0, $department_id = 0, $agent
         $open = ws_task_is_open($row['status']);
 
         $window = ws_task_window($row);
-        $first = $window ? $window[0] : $created;
-        $last = $window ? $window[1] : $first;
+        $runs_from = $window ? $window[0] : $created;
+        $runs_to = $window ? $window[1] : $runs_from;
 
         if ($open) {
-            if (($last < $today) && ($first <= $today)) {
-                $last = $today;
+            if (($runs_to < $today) && ($runs_from <= $today)) {
+                $runs_to = $today;
             }
         } elseif ((int) $row['completed_at'] > 0) {
-            $last = max($first, date('Y-m-d', (int) $row['completed_at']));
+            $runs_to = max($runs_from, date('Y-m-d', (int) $row['completed_at']));
         }
 
         if (isset($days[$date])) {
@@ -202,7 +202,7 @@ function ws_calendar($viewer, $month, $person_id = 0, $department_id = 0, $agent
             }
         }
 
-        if (($first > $to) || ($last < $from)) {
+        if (($runs_from > $to) || ($runs_to < $from)) {
             continue;
         }
 
@@ -220,10 +220,10 @@ function ws_calendar($viewer, $month, $person_id = 0, $department_id = 0, $agent
             'labels'   => $dots[$task_id] ?? array(),
         );
 
-        if ($first === $last) {
-            $days[$first]['tasks'][] = $item;
+        if ($runs_from === $runs_to) {
+            $days[$runs_from]['tasks'][] = $item;
         } else {
-            $spans[] = $item + array('span_start' => $first, 'span_end' => $last);
+            $spans[] = $item + array('span_start' => $runs_from, 'span_end' => $runs_to);
         }
     }
 
