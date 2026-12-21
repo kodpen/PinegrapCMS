@@ -45,8 +45,12 @@ function ws_ai_parity_reasons()
  * the family of its longest matching entry), tools (names of
  * ws_ai_tool_names() or of a group of ws_ai_tool_groups()), step (the plan step that brings what is missing, ''
  * when nothing is) and not_for (a key of ws_ai_parity_reasons(), '' when
- * given). A family with channel_tool reads its routes, tools and not_for
- * from ws_channel_tools(). Pure.
+ * given). A family with writes lists each of its write routes (every
+ * method but GET) against the tool that does that write ("propose_change:
+ * <kind>" names the change kind) or the step that owes it; its step is then
+ * read from that list (ws_ai_parity_writes_step()). A family with
+ * channel_tool reads its routes, tools and not_for from ws_channel_tools().
+ * Pure.
  *
  * @return array[] key => family
  */
@@ -66,7 +70,15 @@ function ws_ai_parity()
             'area'   => 'inputs',
             'routes' => array('workspace.files.*', 'workspace.messages.file.*', 'workspace.channels.files.list', 'workspace.channels.library_files.create', 'workspace.channels.office_files.create'),
             'tools'  => array('read_file'),
-            'step'   => 'PP5',
+            'writes' => array(
+                'workspace.files.create'                 => 'PP5e',
+                'workspace.channels.library_files.create' => 'PP5e',
+                'workspace.channels.office_files.create'  => 'PP5e',
+                'workspace.messages.file.replace'        => 'PP5e',
+                'workspace.messages.file.office.edit'    => 'PP5e',
+                'workspace.messages.file.office.replace' => 'PP5e',
+                'workspace.messages.file.office.copy'    => 'PP5e',
+            ),
         ),
         'voice' => array('channel_tool' => 'voice', 'label' => 'Voice message', 'area' => 'inputs', 'step' => ''),
         'screen' => array('label' => 'Looking at the screen again', 'area' => 'inputs', 'routes' => array('workspace.claude.requests.screen'), 'tools' => array('look_at_screen'), 'step' => ''),
@@ -106,7 +118,46 @@ function ws_ai_parity()
             'area'   => 'workspace',
             'routes' => array('workspace.tasks.*', 'workspace.channels.task_fields.*', 'workspace.channels.columns.*', 'workspace.channels.board.get', 'workspace.board_imports.*'),
             'tools'  => array('read_task', 'propose_task', 'add_task_note', 'list_waiting', 'propose_change'),
-            'step'   => 'PP5',
+            'writes' => array(
+                'workspace.tasks.create'                   => 'propose_change:task',
+                'workspace.tasks.update'                   => 'propose_change:task',
+                'workspace.tasks.complete'                 => 'propose_change:task',
+                'workspace.tasks.delete'                   => 'propose_change:task',
+                'workspace.tasks.delete_post'              => 'propose_change:task',
+                'workspace.tasks.changes.propose'          => 'propose_change',
+                'workspace.tasks.notes.create'             => 'add_task_note',
+                'workspace.tasks.notes.update'             => 'PP5e',
+                'workspace.tasks.notes.delete'             => 'PP5e',
+                'workspace.tasks.notes.delete_post'        => 'PP5e',
+                'workspace.tasks.restore'                  => 'PP5e',
+                'workspace.tasks.duplicate'                => 'PP5e',
+                'workspace.tasks.check'                    => 'PP5d',
+                'workspace.tasks.items.create'             => 'PP5d',
+                'workspace.tasks.item_task'                => 'PP5e',
+                'workspace.tasks.column.set'               => 'PP5d',
+                'workspace.tasks.labels.set'               => 'PP5d',
+                'workspace.tasks.cover'                    => 'PP5d',
+                'workspace.tasks.recurrence.set'           => 'PP5e',
+                'workspace.tasks.recurrence.end'           => 'PP5e',
+                'workspace.tasks.delegate'                 => 'PP5e',
+                'workspace.tasks.delegate_stop'            => 'PP5e',
+                'workspace.tasks.time.create'              => 'PP5e',
+                'workspace.tasks.time.update'              => 'PP5e',
+                'workspace.tasks.time.delete'              => 'PP5e',
+                'workspace.tasks.time.delete_post'         => 'PP5e',
+                'workspace.tasks.timer.start'              => 'PP5e',
+                'workspace.tasks.timer.stop'               => 'PP5e',
+                'workspace.channels.columns.create'        => 'PP5e',
+                'workspace.channels.columns.update'        => 'PP5e',
+                'workspace.channels.columns.move'          => 'PP5e',
+                'workspace.channels.columns.delete'        => 'PP5e',
+                'workspace.channels.task_fields.create'    => 'PP5e',
+                'workspace.channels.task_fields.update'    => 'PP5e',
+                'workspace.channels.task_fields.move'      => 'PP5e',
+                'workspace.channels.task_fields.delete'    => 'PP5e',
+                'workspace.board_imports.create'           => 'PP5e',
+                'workspace.board_imports.run'              => 'PP5e',
+            ),
         ),
         'changes' => array(
             'label'  => 'Proposed record changes',
@@ -120,7 +171,24 @@ function ws_ai_parity()
             'area'   => 'workspace',
             'routes' => array('workspace.notes.*', 'workspace.note_groups.*', 'workspace.channels.notes.*'),
             'tools'  => array('search_records', 'read_record', 'propose_change'),
-            'step'   => 'PP5',
+            'writes' => array(
+                'workspace.notes.create'           => 'propose_change:note',
+                'workspace.notes.update'           => 'propose_change:note',
+                'workspace.notes.delete'           => 'PP5e',
+                'workspace.notes.delete_post'      => 'PP5e',
+                'workspace.notes.copy_mine'        => 'PP5e',
+                'workspace.notes.move'             => 'PP5e',
+                'workspace.notes.place'            => 'PP5e',
+                'workspace.notes.channel_edit'     => 'PP5e',
+                'workspace.notes.word.send'        => 'PP5e',
+                'workspace.channels.notes.create'  => 'PP5e',
+                'workspace.channels.notes.word'    => 'PP5e',
+                'workspace.note_groups.create'     => 'PP5e',
+                'workspace.note_groups.update'     => 'PP5e',
+                'workspace.note_groups.order'      => 'PP5e',
+                'workspace.note_groups.delete'     => 'PP5e',
+                'workspace.note_groups.delete_post' => 'PP5e',
+            ),
         ),
         'tables' => array(
             'label'  => 'Data tables',
@@ -153,11 +221,25 @@ function ws_ai_parity()
             'step'   => '',
         ),
         'plans' => array(
-            'label'  => 'Plans, the day and commands',
+            'label'  => 'Plans and the day',
             'area'   => 'workspace',
-            'routes' => array('workspace.plan.*', 'workspace.plan_items.*', 'workspace.personal_plans.*', 'workspace.meeting_link.*', 'workspace.commands.*', 'workspace.my_day.*', 'workspace.time.*', 'workspace.status.*', 'workspace.quiet_hours.*', 'workspace.departments.*'),
+            'routes' => array('workspace.plan.*', 'workspace.plan_items.*', 'workspace.personal_plans.*', 'workspace.meeting_link.*', 'workspace.my_day.*', 'workspace.time.*', 'workspace.status.*', 'workspace.quiet_hours.*', 'workspace.departments.*'),
             'tools'  => array('read_module', 'propose_change'),
-            'step'   => 'PP5',
+            'writes' => array(
+                'workspace.plan_items.create'              => 'propose_change:plan_item',
+                'workspace.plan_items.update'              => 'PP5e',
+                'workspace.plan_items.delete'              => 'PP5e',
+                'workspace.plan_items.delete_post'         => 'PP5e',
+                'workspace.personal_plans.create'          => 'PP5e',
+                'workspace.personal_plans.update'          => 'PP5e',
+                'workspace.personal_plans.delete'          => 'PP5e',
+                'workspace.personal_plans.delete_post'     => 'PP5e',
+                'workspace.status.set'                     => 'PP5e',
+                'workspace.quiet_hours.set'                => 'PP5e',
+                'workspace.meeting_link.meeting_url.set'   => 'PP5e',
+                'workspace.meeting_link.short.set'         => 'PP5e',
+                'workspace.meeting_link.short.delete_post' => 'PP5e',
+            ),
         ),
 
         // ── Store ──
@@ -237,7 +319,7 @@ function ws_ai_parity()
             'label'  => 'Calendars and bookings',
             'area'   => 'content',
             'routes' => array('calendars.*', 'bookings.*', 'volunteer.*'),
-            'tools'  => array('search_records', 'read_record', 'read_module'),
+            'tools'  => array('search_records', 'read_record', 'read_module', 'propose_change'),
             'step'   => 'PP4',
         ),
         'campaigns' => array(
@@ -275,7 +357,7 @@ function ws_ai_parity()
         'agents' => array(
             'label'   => 'Outside agents and the Site API',
             'area'    => 'not_given',
-            'routes'  => array('workspace.claude.*', 'workspace.agent_requests.*', 'workspace.mcp_servers.*', 'workspace.agent_wake.*', 'workspace.agent_feedback.*', 'workspace.agent_report.*', 'workspace.agent_instructions.*', 'workspace.agent_door.*', 'workspace.assistant_requests.*', 'workspace.assist_jobs.*', 'workspace.channels.agents.*', 'workspace.channels.context', 'workspace.messages.agent_feedback', 'meta.*', 'guide.*', 'docs', 'docs.*', 'openapi', 'discovery', 'batch'),
+            'routes'  => array('workspace.claude.*', 'workspace.agent_requests.*', 'workspace.mcp_servers.*', 'workspace.agent_wake.*', 'workspace.agent_feedback.*', 'workspace.agent_report.*', 'workspace.agent_instructions.*', 'workspace.agent_door.*', 'workspace.assistant_requests.*', 'workspace.commands.*', 'workspace.assist_jobs.*', 'workspace.channels.agents.*', 'workspace.channels.context', 'workspace.messages.agent_feedback', 'meta.*', 'guide.*', 'docs', 'docs.*', 'openapi', 'discovery', 'batch'),
             'tools'   => array(),
             'step'    => '',
             'not_for' => 'plumbing',
@@ -285,7 +367,11 @@ function ws_ai_parity()
     $tools = ws_channel_tools();
 
     foreach ($families as $key => $family) {
-        $family += array('routes' => array(), 'tools' => array(), 'step' => '', 'not_for' => '', 'channel_tool' => '');
+        $family += array('routes' => array(), 'tools' => array(), 'step' => '', 'not_for' => '', 'channel_tool' => '', 'writes' => array());
+
+        if (!empty($family['writes'])) {
+            $family['step'] = ws_ai_parity_writes_step($family['writes']);
+        }
 
         // A channel tool's own routes and assistant tools come first; the
         // family may add the routes and tools around it.
@@ -299,6 +385,35 @@ function ws_ai_parity()
     }
 
     return $families;
+}
+
+/**
+ * Whether a write of a family's writes list names a step, not a tool. Pure.
+ *
+ * @param string $value a value of a family's writes
+ * @return bool
+ */
+function ws_ai_parity_is_step($value)
+{
+    return (bool) preg_match('/^PP[0-9]+[a-z]?$/', (string) $value);
+}
+
+/**
+ * The step a family's writes still wait on: the first write that names a
+ * step instead of a tool, '' when every write has its tool. Pure.
+ *
+ * @param string[] $writes route id => tool or step
+ * @return string
+ */
+function ws_ai_parity_writes_step($writes)
+{
+    foreach ((array) $writes as $value) {
+        if (ws_ai_parity_is_step($value)) {
+            return (string) $value;
+        }
+    }
+
+    return '';
 }
 
 /**

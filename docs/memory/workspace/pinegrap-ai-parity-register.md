@@ -8,6 +8,9 @@ description: ws_ai_parity() holds every Site API route in a family against Pineg
 - A family: `label` (English language key), `area` (inputs, workspace, store, content, not_given), `routes`, `tools` (names of `ws_ai_tool_names()`), `step` (the plan step that brings what is missing, '' when nothing is), `not_for` (a key of `ws_ai_parity_reasons()`: security, plumbing, people).
 - Routes are route ids; an entry ending in `.*` holds every id under that prefix. A route belongs to the family of its longest matching entry (`ws_ai_parity_family_of()`), so `workspace.messages.pin` sits in pins while `workspace.messages.*` is messages.
 
+## How are a family's writes listed?
+- In `writes`, route by route: `pinegrap-ai-parity-writes.md`.
+
 ## How are the channel tools folded in?
 - A family with `channel_tool` (canvas, page, question, voice) takes that tool's routes and `assistant_tools` from `ws_channel_tools()` and may add routes and tools around it. The question family is not given (`people`), as the channel tool keeps it from the assistants.
 
@@ -22,3 +25,4 @@ description: ws_ai_parity() holds every Site API route in a family against Pineg
 
 ## What does a later step change?
 - A step that gives Pinegrap AI a family's tool adds the tool to the family and clears its `step` when nothing is left; a step that adds routes places them (the test says where one is missing).
+- The calendars family names `propose_change` (the calendar and booking kinds, PP4c #17327); its step stays PP4 for event locations (PP4e).
