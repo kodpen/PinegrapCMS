@@ -125,3 +125,29 @@ function test_image_editor_area_remove_background_inverted_keeps_subject()
 	pg_assert_same(array('erase', 'image'), $r['layers'], 'the picture erased whole under the piece');
 	pg_assert_true(abs($r['plain'] - 2500) < 1, 'a plain subject selection is the piece as before');
 }
+
+// Keep only with a selection drawn beside the picture keeps the picture
+// as it is: no crop to a pixel, no erase.
+function test_image_editor_area_keep_only_off_picture()
+{
+	$r = image_editor_area_tools_node(
+		'var out = {}, e = fake();' . "\n"
+		. 'var before = JSON.stringify(e.doc.geometry.crop || null);' . "\n"
+		. 'e.doc.selection = { ops: [{ op: "add", kind: "rect", ring: M.areaRect([230, 20], [280, 70]) }], invert: false, feather: 0 };' . "\n"
+		. 'e.areaKeep();' . "\n"
+		. 'out.same = JSON.stringify(e.doc.geometry.crop || null) === before; out.layers = e.doc.layers.length; out.selection = !!e.doc.selection;' . "\n"
+		. 'e = fake(); e.doc.selection = { ops: [{ op: "add", kind: "rect", ring: M.areaRect([150, 20], [280, 70]) }], invert: false, feather: 0 };' . "\n"
+		. 'e.areaKeep(); out.crop = e.doc.geometry.crop;' . "\n"
+		. 'console.log(JSON.stringify(out));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_true($r['same'], 'the crop stays as it was');
+	pg_assert_same(0, $r['layers'], 'nothing is erased');
+	pg_assert_true($r['selection'], 'the selection stays for another try');
+	pg_assert_same(array('x' => 150, 'y' => 20, 'w' => 50, 'h' => 50), $r['crop'], 'a selection half on the picture crops to the part on it');
+}

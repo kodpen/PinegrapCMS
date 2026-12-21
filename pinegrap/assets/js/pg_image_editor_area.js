@@ -978,11 +978,17 @@
         }
 
         var crop = !this.doc.canvas && !g.straighten, c = M.cropBox(this.doc), frame = M.pictureBox(this.doc), id = null;
+        var on = crop ? c : frame, x = Math.max(on.x, geo.x), y = Math.max(on.y, geo.y);
+        var w = Math.min(on.x + on.w, geo.x + geo.w) - x, h = Math.min(on.y + on.h, geo.y + geo.h) - y;
+
+        // A selection drawn beside the picture keeps none of it: the crop
+        // would shrink to a pixel and the rest of the picture be erased.
+        if ((w <= 0) || (h <= 0)) {
+            return;
+        }
 
         if (crop) {
-            var x = Math.max(c.x, geo.x), y = Math.max(c.y, geo.y);
-
-            frame = { x: x, y: y, w: Math.max(1, Math.min(c.x + c.w, geo.x + geo.w) - x), h: Math.max(1, Math.min(c.y + c.h, geo.y + geo.h) - y) };
+            frame = { x: x, y: y, w: Math.max(1, w), h: Math.max(1, h) };
         }
 
         var rest = M.areaRest(rings, frame);
