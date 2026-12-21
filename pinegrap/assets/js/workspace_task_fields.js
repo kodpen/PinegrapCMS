@@ -13,6 +13,8 @@
  *     form, also opened by the tile "New field" of "Add" when the channel
  *     has no field. ctx and parts are handed in by
  *     assets/js/workspace_task_read.js.
+ *     New task draws the same part (parts.hold given): a value is kept
+ *     for the task it makes instead of written.
  *   PGWsTaskFields.open(channelId, changed)
  *     The window "Task fields": the count "4 of 10" in its head, a row a
  *     field (its type's tile, name, type, the switch "On the card", a "⋯"
@@ -75,8 +77,14 @@
     // Writes one value, then draws the page again from the stored task with
     // its "Saved" mark; a refusal stands under the field's control in the
     // store's words and the stored value comes back. focus: the control
-    // focused after the drawing ('' for none).
+    // focused after the drawing ('' for none). New task writes nothing
+    // yet: parts.hold() keeps the value for the task it makes.
     function save(ctx, parts, row, value, focus) {
+        if (parts.hold) {
+            parts.hold(ctx, row, value, (focus === undefined) ? rowKey(row) : focus);
+            return;
+        }
+
         var h = ctx.h;
         var task = ctx.task;
         var drawer = ctx.drawer;

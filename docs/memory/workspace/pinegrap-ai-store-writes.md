@@ -20,6 +20,6 @@ description: Change kinds return (moved, refunded) and gift_card (issued, delete
 
 ## What is left?
 - Pinegrap AI deletes a gift card only once it can read one (PP3 reads, gift cards are not a read kind yet); a return is read through `record_ai_site.php`.
-- Product attributes, offers made new, cart quotes, commissions, store settings: PP4c. The content's menu items, short links and folders: `pinegrap-ai-content-writes.md` (PP4b).
+- Product attributes, offers made new, cart quotes, commissions, store settings, a gift card delete by Pinegrap AI: PP4d. The content's calendars, bookings, comments and submissions: `pinegrap-ai-agenda-writes.md` (PP4c). The content's menu items, short links and folders: `pinegrap-ai-content-writes.md` (PP4b).
 
 Related: docs/memory/plans/pinegrap-ai-claude-parity.md, assistant-job-leave.md, agent-risk-tiers.md, workspace-record-changes.md

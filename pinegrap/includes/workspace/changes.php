@@ -516,18 +516,23 @@ function ws_change_types()
         // A submitted form: complete or not, and the answers of its text
         // fields (text box, text area, e-mail address), as the screen that
         // edits a submitted form writes them. Uploads and lists of choices
-        // stay on that screen.
+        // stay on that screen. A new one is made from such answers, and one
+        // is deleted with its files and thread (ai_agenda_kinds.php).
         'form' => array(
             'label'   => lang('Form'),
             'right'   => 'forms',
             'tag'     => 'form',
             'table'   => 'forms',
-            'actions' => array('update'),
+            'actions' => array('update', 'create', 'delete'),
             'names'   => array('reference_code'),
             'fields'  => array(
                 'complete' => array('bool', 0, lang('Complete'), 'complete'),
                 'answers'  => array('answers', array(50, 10000), lang('Answers'), '__answers'),
             ),
+            'create'  => array(
+                'form_id' => array('int', array(1, 2147483647), lang('Form'), ''),
+            ),
+            'guide'   => 'A submitted form (a record of a form). A new one names form_id (the form\'s page) and answers (text field name => text); complete false saves it for later, else every required field needs an answer. Fields other than text are filled on its screen. delete removes it with its files and comments',
         ),
         // An event of the site's calendars; repeats and reservations stay on
         // the event screen.
@@ -2503,7 +2508,7 @@ function ws_change_check($viewer, $type, $action, $record, $values)
         // A comment of a page's thread; a redirect to a page of the site.
         case 'comment':
         case 'redirect':
-            return is_array($record) ? ws_assist_up_check($type, $record, (array) $values) : '';
+            return is_array($record) ? ws_assist_up_check($type, $record, (array) $values, $action) : '';
 
         // A product or a group in the Recycle Bin is only restored or deleted
         // for good from the panel; the product screens and the quick edit
@@ -2572,6 +2577,11 @@ function ws_change_check($viewer, $type, $action, $record, $values)
             return '';
 
         case 'form':
+            // A new submission and a deletion (ai_agenda_kinds.php).
+            if (($action === 'create') || ($action === 'delete')) {
+                return function_exists('ws_ai_agenda_form_check') ? ws_ai_agenda_form_check($viewer, $action, $record, (array) $values) : lang('Invalid request.');
+            }
+
             // Only the answers that are proposed are laid against the form.
             foreach ((array) ($values['answers'] ?? array()) as $name => $answer) {
                 $kind = $record['__answer_kinds'][$name]['type'] ?? '';
@@ -2836,6 +2846,10 @@ function ws_change_check($viewer, $type, $action, $record, $values)
         case 'short_link':
         case 'folder':
             return function_exists('ws_ai_content_check') ? ws_ai_content_check($viewer, $type, $action, $record, (array) $values) : '';
+        // A calendar, a booking (ai_agenda_kinds.php).
+        case 'calendar':
+        case 'booking':
+            return function_exists('ws_ai_agenda_check') ? ws_ai_agenda_check($viewer, $type, $action, $record, (array) $values) : lang('Invalid request.');
         // The Workspace's writes of ai_ws_kinds.php, by their module's checks.
         case 'table_row':
         case 'flow_state':
@@ -6322,6 +6336,11 @@ function ws_change_write_user($viewer, $action, $record, $values)
  */
 function ws_change_write_form($viewer, $action, $record, $values)
 {
+    // A new submission and a deletion (ai_agenda_kinds.php).
+    if (($action === 'create') || ($action === 'delete')) {
+        return ws_ai_agenda_form_write($viewer, $action, $record, $values);
+    }
+
     $id = (int) $record['id'];
     $set = array();
 

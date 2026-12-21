@@ -10,7 +10,7 @@ description: A whole site from one brief, the "Describe it" start: what it may a
 ## Which rules does every change to it keep?
 - It always makes a new design; every page is a draft tab; it never claims the home page and never writes the live site. Save puts the pages in Drafts, Publish puts them on the site, as for any design (`page-drafts.md`).
 - The plan of pages is shown and approved before anything is made.
-- It makes pages, the menu, the header and footer and the theme only; the site kit's pages come with their folders and widget rows, as a template's do (`site-kit-run.md`). No products or records: those are live data. A Form band is the page's own Custom Form, made by Save (`sketch-form-band.md`). Pictures stay the builder's sample photos.
+- It makes pages, the menu, the header and footer and the theme only; the site kit's pages come with their folders and widget rows, as a template's do (`site-kit-run.md`). No products or records: those are live data. A Form band is the page's own Custom Form, made by Save (`sketch-form-band.md`). A picture band gets a free photo from Openverse, kept as the site's file (`site-photos.md`).
 - A run counts against the daily cap of "Write with AI" (`ui/ai-write.md`), with no cap of its own: the plan screen says how many of the day's drafts the run takes and refuses to start when fewer remain.
 - The brief and the plan live in the browser (`pg_site_brief`, `pg_site_plan`, the sketch); nothing is kept on the server, no table and no column.
 - Pinegrap AI only. Without it, or with "Write with AI" off, the start is shown disabled with its reason, and the set-up card leaves its line out. The browser's model is not used.
@@ -30,5 +30,5 @@ description: A whole site from one brief, the "Describe it" start: what it may a
 - Set-up card line: `pg_launch_journey_describe_line()`; test `tests/launch_journey_test.php`.
 
 ## Was it tried live?
-- Tried live on 2026-12-20 (token counts above). The texts read generic and leave the brief's facts out (#17153); a plan's page names can clash with the site's own (#17154); the pages are mostly plain text bands with no picture in the intro (#17166); the contact form sends nothing (#17168); product detail, cart, checkout and account pages are never made (#17170).
+- Tried live on 2026-12-20 (token counts above): generic texts (#17153, fixed: `sketch-texts-brief.md`), page names clashing with the site's (#17154), plain text bands with no picture (#17166, fixed: `site-photos.md`), a contact form that sent nothing (#17168, fixed: `site-kit-publish.md`), no product detail, cart, checkout or account pages (#17170, fixed: `site-kit-run.md`).
 - Plans: `plans/pinegrap-ai-dev-trial.md`, and `plans/site-complete.md` for the pages, folders, forms and legal pages a made site needs.

@@ -132,6 +132,7 @@
 - assistant-answer-census.md: Census of what an assistant answer carries (each change card, a task, a picture, a link button) on each place it is drawn: finished there, a link on, or a dead end with its bug issue [decision: here]
 - assistant-background-pieces.md: A talk's pieces drawn in the background (AC6): make_video, the server's frame runs and ffmpeg, else the asker's open panel tab; the progress lines, the day a piece waits [decision: here]
 - assistant-canvas-photos.md: Free photos for both assistants' canvases: Pinegrap AI's find_photos, Claude's canvas-photos route, an add of type photo by source and id on the open canvas and on a talk's design, six an answer [decision: decisions-made-product-254.md]
+- assistant-canvas-picture.md: Both assistants see the open Artifact Canvas as a picture: the rules that bind it, Claude's canvas-picture route, and the words on laying a design over a photo [decision: here]
 - assistant-channel-tools.md: An assistant's actions in the request's channel (PP6, #17192): pin, react, its own messages, summary, topic; the asking-words gate, the rule, Claude's channel route, what stays out
 - assistant-claude-canvas-routes.md: Claude's two canvas routes in a person's talk: a design drawn, read and edited in the chat, and steps sent to the open Artifact Canvas; the channel route's refusal in a talk
 - assistant-design-card.md: A design the assistant draws in a talk (AC9): the canvas tools in a talk, its hidden line, the design's card, Download of a design, a video and a document [decision: here]
@@ -171,6 +172,7 @@
 - assistant-talk-rules.md: The rules every change to a person's talk with an assistant keeps: whose talk, what an assistant is told, whose rights act, one server module and two drawings, cost, the words on screen
 - assistant-talk-screen-hunt.md: Bug hunt of what an assistant is told of the screen a talk line was asked on (includes/workspace/assistant_talk_screen.php, 2026-12-19): the faults fixed, what was read clean, the limits left
 - assistant-talk-server.md: A person's talk with an assistant on the server: the channel kind assistant (step 11.0.323), the row found or made, the read/post gates, the action classes, every reader that leaves it out [decision: decisions-made-schema-67.md]
+- assistant-talk-think-deeply.md: "Think deeply", the icon toggle in a talk's writing box: where the mark is kept, the X-Pinegrap-Think header, the foot "Thought deeply", why Claude's toggle is disabled [decision: decisions-made-product-274.md]
 - assistant-talk-told-hunt.md: Bug hunt of what Pinegrap AI and Claude are told of a talk (assistant_talk_told.php): what was checked, what was fixed, what was left
 - assistant-talk-told.md: What Pinegrap AI and Claude are told of a person's talk with them: whole turns, one-line older turns, the limit and its ceiling, read_talk, Compress, New conversation, the Context figure [decision: decisions-made-schema-72.md]
 - assistant-talk-view-hunt.md: Bug hunt of the talk as the Assistant column draws it (assistant_talk_view.php): what was found and fixed, what was checked and holds, what is left
@@ -511,6 +513,7 @@
 - personal-calendar-census-words.md: PC1 census (2026-11-14): words taken beside "plan" (Plan item, Planning Board, /workspace/plan, "#plan") and the names proposed for a private plan [decision: here]
 - personal-plan-repeat-hunt.md: Bug hunt of repeating plans on My calendar (2026-12-19): skipped times came back after a series moved; what read clean [decision: here]
 - personal-plan-steps-hunt.md: The bug hunt of a personal plan's roadmap steps and customer (2026-12-08): a deleted task's step tick and the card and history losing plans to the limit fixed
+- pinegrap-ai-agenda-writes.md: PP4c writes: a comment deleted, a form submission made or deleted, kinds calendar and booking (ai_agenda_kinds.php); rights, ids, the leave
 - pinegrap-ai-content-writes.md: Change kinds menu_item, short_link and folder of ai_content_kinds.php (PP4b): who may propose and apply them, how Pinegrap AI finds their ids, what a leave applies
 - pinegrap-ai-parity-register.md: ws_ai_parity() holds every Site API route in a family against Pinegrap AI's tools, a step or a reason; the test fails on an unplaced route; drawn under the Pinegrap AI card
 - pinegrap-ai-store-writes.md: Change kinds return (moved, refunded) and gift_card (issued, deleted) of ai_store_kinds.php (PP4a): the app's write permission, Claude's route, always asked [decision: here]
@@ -532,6 +535,7 @@
 - quiet-hours-hunt.md: Bug hunt of quiet hours (2026-12-17): what was fixed (zone, send-time hold, a broken zone name), what read clean, what was left
 - quiet-hours-push-pending.md: Inside a person's quiet hours another push waking the device does not draw the held Workspace lines as banners (#13837): pg_panel_push_held() in the push pending list
 - quiet-hours.md: A person's quiet hours (#9844, #9862): set in a channel's Notifications or from a team devices session, ws_profiles.quiet_hours, the rule pg_quiet_hours_left() reads, the person's own only [decision: decisions-made-schema-22.md, decisions-made-workspace-35.md]
+- record-drag-from-panel-lists.md: A panel list's row (products, orders, contacts) carries its record's tag, drags into the Assistant column's field, and its row menu offers "Ask the assistant" (PP17a)
 - record-drag-into-assistant-column.md: The panel's Assistant column as a drop place for a dragged Workspace record and the target of "Ask the assistant" on panel screens (PP16b)
 - record-drag-into-talk.md: A Workspace record dragged into a channel box or a talk's field puts its tag at the caret; data-pg-ref, the drag type, the drop state, "Ask the assistant" (PP16a #17303)
 - reply-box-channel.md: A channel reply's answered message drawn as a small box hooked to the reply (quoteBox() in workspace.js, .ws-msg-replyto), on the Decisions tab, the discussion panel and the guest page too [decision: here]
@@ -1247,7 +1251,8 @@
 - workspace-task-cover-select.md: The task menu's "Select a cover…": its Add / Select menu, the cover box, "From the file manager" (the paperclip's picker), how a picture is added and chosen, the toast [decision: decisions-made-workspace-70.md]
 - workspace-task-due-clears-reminder.md: Clearing a Workspace task's due date clears its reminder, due time and "Remind on every repeat"; a new reminder without a date is still refused; the line the task page and the drawer show [decision: here]
 - workspace-task-duplicate.md: "Duplicate" in a task's menu (BD9): opens New task filled from the task, nothing written until Create the task; what is copied, the ws_task_duplicate panel action, what BD3 and BD5 still wire
-- workspace-task-fields-screens.md: A channel's own task fields on screen: the part "Fields" with controls in place on the task page (TF1), a field made from the task, the window "Task fields", the card line [decision: decisions-made-workspace-62.md, decisions-made-workspace-89.md]
+- workspace-task-fields-new-task.md: The "New task" window draws the channel's task fields part (TF2); values are checked when typed and written with the new task [decision: here]
+- workspace-task-fields-screens.md: A channel's own task fields on screen: the part "Fields" with controls in place on the task page (TF1) and in "New task" (TF2), a field made from the task, the window "Task fields", the card line [decision: decisions-made-workspace-62.md, decisions-made-workspace-89.md]
 - workspace-task-fields.md: A channel's own task fields (BD10a): tables, limits, fixed type, values on the task's path, API routes, workspace.task.fields_changed, templates, export; screens: workspace-task-fields-screens.md [decision: decisions-made-workspace-62.md]
 - workspace-task-files-card.md: The task page's "Files" tiles (BD7, TL2): the binned file left out, the name as sent, "Cover" on the cover's tile, the "⋯" menu with its tick at the right, "Add", a message deleted for everyone [decision: here]
 - workspace-task-files-cover.md: A task's files and cover (BD7): the drawer's "Files" from its file tags, "Use as cover", ws_tasks.cover_file_id, the Board card's cover and "Show covers", from the card, the clip, the API [decision: decisions-made-workspace-55.md, decisions-made-workspace-58.md, decisions-made-workspace-68.md]

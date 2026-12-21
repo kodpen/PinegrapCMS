@@ -294,7 +294,7 @@ function pg_assistant_panel_column($open, $screen)
     $watching = pg_assistant_panel_watching();
 
     return '
-        <aside class="pg-assistant pg-print-none" id="assistant_panel" aria-labelledby="pg_assistant_title" data-pg-assistant-screen="' . h($screen) . '" data-pg-assistant-list-words="' . h(encode_json(array('sort' => lang('Sort'), 'rows' => lang('Rows shown')))) . '" data-pg-assistant-watch-words="' . h(encode_json(array('on' => lang('Watching this screen'), 'stop' => lang('Stop'), 'secret' => lang('This screen is marked secret: nothing on it is read.')))) . '" data-pg-assistant-failed="' . h(lang('An error occurred.')) . '"' . ($open ? '' : ' hidden') . '>
+        <aside class="pg-assistant pg-print-none" id="assistant_panel" aria-labelledby="pg_assistant_title" data-pg-assistant-screen="' . h($screen) . '" data-pg-assistant-list-words="' . h(encode_json(array('sort' => lang('Sort'), 'rows' => lang('Rows shown')))) . '" data-pg-assistant-watch-words="' . h(encode_json(array('on' => lang('Watching this screen'), 'stop' => lang('Stop'), 'secret' => lang('This screen is marked secret: nothing on it is read.')))) . '" data-pg-ref-words="' . h(encode_json(array('as_drop' => lang('Drop to talk about it')))) . '" data-pg-assistant-failed="' . h(lang('An error occurred.')) . '"' . ($open ? '' : ' hidden') . '>
             <div class="pg-assistant-head">
                 <button type="button" class="pg-icon-button pg-icon-button-sm pg-assistant-back no-popover" aria-label="' . $back . '" title="' . $back . '"><i class="bi bi-arrow-left" aria-hidden="true"></i></button>
                 <h2 class="pg-title-status pg-assistant-title" id="pg_assistant_title">' . h(lang('Assistant')) . '</h2>
@@ -353,6 +353,8 @@ function pg_assistant_panel_assistants($assistants)
                 'key'    => $key,
                 'name'   => ws_talk_assistant_name($key),
                 'avatar' => (string) ($assistants[$key]['avatar'] ?? ''),
+                // Whether the writing box's "Think deeply" is offered.
+                'think'  => ws_talk_think_offered($key),
             );
         }
     }
@@ -392,6 +394,11 @@ function pg_assistant_panel_words()
         'fold_one'   => lang('1 line'),
         'fold'       => lang(array('string' => '{var:1} lines', 'vars' => '{n}')),
         'add_file'   => lang('Add a file'),
+        // The writing box's "Think deeply" toggle and an answer's foot.
+        'think'      => lang('Think deeply'),
+        'think_tip'  => lang('Think deeply: the answer takes longer and uses more of the day\'s allowance.'),
+        'think_none' => lang('This assistant cannot be asked to think deeply yet.'),
+        'thought'    => lang('Thought deeply'),
         'from_device'  => lang('From this device'),
         'from_manager' => lang('From the file manager'),
         'too_large'  => lang(array('string' => 'The file is larger than {var:1} MB.', 'vars' => (int) floor(pg_assistant_panel_upload_max() / 1048576))),
@@ -650,7 +657,8 @@ function pg_assistant_talk_open($user, $request)
  * @param array $user    validate_user()
  * @param array $request assistant, body, place (dashboard, workspace or canvas, else the
  *                       panel), place_screen, place_kind, place_id, continues (the
- *                       answered request "Go on" takes up), canvas (the canvas's outline)
+ *                       answered request "Go on" takes up), canvas (the canvas's outline),
+ *                       think (1 while "Think deeply" is on)
  * @return array a respond() answer: message_id, ai, claude
  */
 function pg_assistant_talk_send($user, $request)
@@ -723,6 +731,8 @@ function pg_assistant_talk_send($user, $request)
     ws_talk_canvas_keep((int) ($made['message_id'] ?? 0), (int) $viewer['id'], $canvas['outline']);
     // What the screen shows, while "Watch my screen" is on.
     ws_talk_screen_view_keep((int) ($made['message_id'] ?? 0), (int) $viewer['id'], ws_talk_screen_view_of_request($request, pg_assistant_panel_place($request['place'] ?? '')));
+    // "Think deeply" was on, for an assistant that takes it.
+    ws_talk_think_keep((int) ($made['message_id'] ?? 0), (int) $viewer['id'], ws_talk_think_offered($key) && ws_talk_think_asked($request));
 
     return array('status' => 'success', 'data' => array(
         'message_id' => (int) ($made['message_id'] ?? 0),
@@ -800,7 +810,8 @@ function pg_assistant_panel_library($user)
  *
  * @param array $user    validate_user()
  * @param array $request assistant, body, place (workspace or canvas, else the panel),
- *                       place_screen, place_kind, place_id, canvas (the canvas's outline);
+ *                       place_screen, place_kind, place_id, canvas (the canvas's outline),
+ *                       think (1 while "Think deeply" is on);
  *                       file_id, or the file as the form part "file"
  * @return array a respond() answer: message_id, ai, claude
  */
@@ -858,6 +869,7 @@ function pg_assistant_talk_attach($user, $request)
     $made = $sent['data'] ?? array();
     ws_talk_canvas_keep((int) ($made['message_id'] ?? 0), (int) $viewer['id'], $canvas['outline']);
     ws_talk_screen_view_keep((int) ($made['message_id'] ?? 0), (int) $viewer['id'], ws_talk_screen_view_of_request($request, $place));
+    ws_talk_think_keep((int) ($made['message_id'] ?? 0), (int) $viewer['id'], ws_talk_think_offered($key) && ws_talk_think_asked($request));
 
     // Both actions start Claude's run themselves.
     return array('status' => 'success', 'data' => array(

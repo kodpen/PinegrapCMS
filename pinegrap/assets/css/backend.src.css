@@ -6581,6 +6581,18 @@ body.toolbar {
 .pg-assistant-file-note {
   margin: 0;
 }
+/* "Think deeply" beside the picker; its holder carries the tip while the
+   toggle is disabled. */
+.pg-assistant-think-wrap {
+  display: inline-flex;
+}
+/* An answer's foot "Thought deeply". */
+.pg-assistant-thought {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0 0;
+}
 .pg-assistant-who {
   display: inline-flex;
   align-items: center;
@@ -28802,6 +28814,13 @@ button.ws-file-name {
 }
 #assistant_panel .ws-ref-drop .ws-drop-inner .bi {
   color: var(--pg-accent);
+}
+/* A panel list row's "Ask the assistant" (pg_list_row_ask_item()), or a
+   row menu holding only that, shows only on a screen with the Assistant
+   column (body.pg-assistant-on). */
+body:not(.pg-assistant-on) [data-pg-ref-ask],
+body:not(.pg-assistant-on) [data-pg-ref-ask-menu] {
+  display: none;
 }
 
 /* The channel's catch-up line (catchupNode()): what came while the reader

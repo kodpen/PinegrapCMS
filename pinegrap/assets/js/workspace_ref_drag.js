@@ -1,31 +1,36 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * Workspace - a record dragged into a talk's writing box. A row of the
- * Workspace's own things (a message, a task's list row and Board card, a
- * plan item) carries its tag in data-pg-ref; dragged, it sets a drag type
- * of its own (application/x-pg-ref) beside whatever the row's own drag
- * sets, so a drop anywhere else does nothing new. While such a drag is over
- * the page, each writing box that takes it (a channel's or a discussion's
- * box, the Workspace talk's field, the field of the panel's Assistant
- * column) shows the drop state with "Drop to talk about it"; dropped there,
- * the record's tag goes in at the caret: the chip the # list puts there in
- * a formatted box, the tag's text in a talk's plain field. The line then
- * carries the tag as any tagged line does.
+ * A record dragged into a talk's writing box. A row of the Workspace's own
+ * things (a message, a task's list row and Board card, a plan item) or of a
+ * panel list (a product, an order, a contact) carries its tag in
+ * data-pg-ref; dragged, it sets a drag type of its own
+ * (application/x-pg-ref) beside whatever the row's own drag sets, so a drop
+ * anywhere else does nothing new. While such a drag is over the page, each
+ * writing box that takes it (a channel's or a discussion's box, the
+ * Workspace talk's field, the field of the panel's Assistant column) shows
+ * the drop state with "Drop to talk about it"; dropped there, the record's
+ * tag goes in at the caret: the chip the # list puts there in a formatted
+ * box, the tag's text in a talk's plain field. The line then carries the
+ * tag as any tagged line does.
  *
  *   PGWsRefDrag.mark(node, kind, id, label, icon)
  *     Gives a row its tag; draggable only with a mouse (no drag on a touch
  *     screen; the # list and the row menu's "Ask the assistant" are the
- *     other roads). A row that drags already keeps its own drag.
+ *     other roads). A row that drags already keeps its own drag. A row the
+ *     server drew with data-pg-ref (pg_list_table_row_html()) is made
+ *     draggable when the mouse first comes over it.
  *   PGWsRefDrag.intoTalk(field, ref)
  *     Puts a tag ({token, label, icon}) into a talk's field: "Ask the
- *     assistant" of a row's menu (workspace.js), in the Workspace talk or,
- *     on another panel screen, the Assistant column
- *     (pgAssistantPanel.ask(), pg_assistant_panel.js).
+ *     assistant" of a row's menu (workspace.js, or [data-pg-ref-ask] in a
+ *     panel list's row menu), in the Workspace talk or, on another panel
+ *     screen, the Assistant column (pgAssistantPanel.ask(),
+ *     pg_assistant_panel.js).
  *   PGWsRefDrag.pure
  *     The pure parts, tested in tests/workspace_ref_drag_test.php.
  *
- * Served minified inside assets/js/workspace.min.js (pg_js_bundles()); after editing run
+ * Served minified inside assets/js/backend.min.js (pg_js_bundles()), on
+ * every panel screen, the Workspace's included; after editing run
  * `php tools/build_js.php`.
  *
  * @author      Erdal Güral (Kodpen)
@@ -125,16 +130,27 @@
         return;
     }
 
-    var configNode = document.getElementById('ws-config');
-    var S = {};
-
-    try {
-        S = (JSON.parse((configNode && configNode.textContent) || '{}') || {}).strings || {};
-    } catch (error) {
-        S = {};
-    }
+    // The words: the Workspace's (ws-config), else the Assistant column's
+    // (data-pg-ref-words). Read when first needed: the panel's script runs
+    // in the head, before either is drawn.
+    var S = null;
 
     function t(key) {
+        if (!S || !Object.prototype.hasOwnProperty.call(S, key)) {
+            var configNode = document.getElementById('ws-config');
+            var column = document.getElementById('assistant_panel');
+
+            try {
+                S = (JSON.parse((configNode && configNode.textContent) || '{}') || {}).strings || {};
+
+                if (!Object.prototype.hasOwnProperty.call(S, key) && column) {
+                    S = JSON.parse(column.getAttribute('data-pg-ref-words') || '{}') || {};
+                }
+            } catch (error) {
+                S = {};
+            }
+        }
+
         return Object.prototype.hasOwnProperty.call(S, key) ? String(S[key]) : '';
     }
 
@@ -172,6 +188,43 @@
 
         return node;
     }
+
+    // A row the server drew with its tag becomes draggable once a mouse is
+    // over it: the list's rows come with the page and with each further
+    // page the list reads.
+    document.addEventListener('mouseover', function (event) {
+        var row = (event.target && event.target.closest) ? event.target.closest('[data-pg-ref]:not([draggable])') : null;
+
+        // Only where a box could take it: elsewhere a draggable row would
+        // only stop its words being selected.
+        if (row && canDrag() && document.querySelector('#assistant_panel, .ws-composer, #ws_assistant_field')) {
+            row.draggable = true;
+            row.classList.add('ws-ref-drag');
+        }
+    });
+
+    // "Ask the assistant" of a panel list's row menu: the column opens with
+    // the row's tag in its field.
+    document.addEventListener('click', function (event) {
+        var item = (event.target && event.target.closest) ? event.target.closest('[data-pg-ref-ask]') : null;
+        var row = item ? item.closest('[data-pg-ref]') : null;
+
+        if (!row || !window.pgAssistantPanel || !window.pgAssistantPanel.ask) {
+            return;
+        }
+
+        event.preventDefault();
+
+        var ref = parse(JSON.stringify({
+            token: row.getAttribute('data-pg-ref'),
+            label: row.getAttribute('data-pg-ref-label') || '',
+            icon: row.getAttribute('data-pg-ref-icon') || ''
+        }));
+
+        if (ref) {
+            window.pgAssistantPanel.ask(ref, row.querySelector('[data-bs-toggle="menu"]'));
+        }
+    });
 
     document.addEventListener('dragstart', function (event) {
         var row = (event.target && event.target.closest) ? event.target.closest('[data-pg-ref]') : null;

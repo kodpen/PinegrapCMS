@@ -6,7 +6,7 @@ module: widgets_data_view
 
 ## What does Bind Data offer a part of designed rows?
 - A `data_view` branch in `_propsDataBindingRows()`, its groups from `_sdDataViewBindGroups(table, inLoop)`: inside the main loop "Columns of the Data table" (`__data_col_<id>` per open column) first, then anywhere "Column headings" (`__data_head_<id>`) and "This view" (`__data_title` "Title", `__data_more_rows` "More rows"); the row position tokens inside the loop.
-- `_getSystemWidgetRegionType()` answers `data_view` (before DR3 it fell to `form_list_view`: Bind Data asked for a form and the canvas drew "‹value›"); the canvas now names a bound part by its column, as "‹Region›".
+- `_getSystemWidgetRegionType()` answers `data_view` (before #17297 it fell to `form_list_view`: Bind Data asked for a form and the canvas drew "‹value›"); the canvas now names a bound part by its column, as "‹Region›".
 - `_swBindTokenOptions()` (Value in the text) gives the same tokens; `_swBindLabel('data_view', token)` names them by `_sdDataViewTokenLabel()`: the column's name, a heading as "Name (heading)".
 - A part bound to a column the table no longer opens keeps its binding: the list shows it selected as "Column #n (closed to the site)" with the amber line "A part reads a column closed to the site". Its name is never known: the server never sends a closed column.
 

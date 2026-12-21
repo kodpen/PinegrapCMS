@@ -7,7 +7,9 @@
  * sketch page each; the editor opens on them (?start=describe) and this part
  * makes them one after the other: the page's boxes drawn from the plan's
  * words ("Describe the page"), the page built as a draft tab ("Build the
- * page"), then its texts written section by section ("Write the texts").
+ * page"), its sample pictures replaced by free photos found by the words
+ * its picture bands carry (designer/site_photos), then its texts written
+ * section by section ("Write the texts").
  * The header and footer are made once, from the plan's menu, and placed on
  * every page; the theme came with the address (?answers=). A line at the
  * foot of the screen says how far the run is, with Stop, which keeps what
@@ -33,7 +35,10 @@ StyleDesigner.definePart('siterun', function (K) {
     // What "Describe the page" takes (pg_sketch_ai_input() in
     // includes/fn/sketch_ai.php).
     var MAX_WORDS = 2000;
-    var STEPS = ['draw', 'build', 'write'];
+    var STEPS = ['draw', 'build', 'photos', 'write'];
+    // What one photo request may ask (pg_site_photos_input()).
+    var PHOTO_BANDS = 4;
+    var PHOTO_BAND = 3;
 
     var host = null;
     var run = null;
@@ -149,6 +154,83 @@ StyleDesigner.definePart('siterun', function (K) {
         return !!(plan && plan.kit && Array.isArray(plan.kit.parts) && plan.kit.parts.length && Array.isArray(plan.kit.pages));
     }
 
+    // A sample picture of the builder's (picsum.photos), as an address and
+    // inside a style's url().
+    var SAMPLE = /^https:\/\/picsum\.photos\//;
+    var SAMPLE_URL = /url\((['"]?)https:\/\/picsum\.photos\/[^)'"]*\1\)/;
+
+    function styleOf(node) {
+        var attrs = (node && node.props && Array.isArray(node.props._attrs)) ? node.props._attrs : [];
+        for (var i = 0; i < attrs.length; i++) if (attrs[i] && String(attrs[i].name).toLowerCase() === 'style') return attrs[i];
+        return null;
+    }
+
+    // The built page's bands marked with the words of a free photo
+    // (props._sketchPhoto, PGSketchBuilder), each with its sample
+    // pictures: an image, or a background in a style attribute. At most
+    // PHOTO_BANDS bands and PHOTO_BAND pictures a band; a marked band
+    // without a sample picture is listed with none.
+    function photoSpots(tree) {
+        var out = [];
+        ((tree && tree.children) || []).forEach(function (root) {
+            var q = root && root.props && typeof root.props._sketchPhoto === 'string' ? root.props._sketchPhoto : '';
+            if (!q) return;
+            var slots = [];
+            (function walk(node) {
+                var p = node.props || {};
+                if (node.type === 'content' && p.contentType === 'image' && SAMPLE.test(String(p.src || ''))) slots.push({ node: node, bg: false });
+                else if (SAMPLE_URL.test(String((styleOf(node) || {}).value || ''))) slots.push({ node: node, bg: true });
+                (node.children || []).forEach(walk);
+            })(root);
+            out.push({ root: root, q: q, slots: out.length < PHOTO_BANDS ? slots.slice(0, PHOTO_BAND) : [] });
+        });
+        return out;
+    }
+
+    // The request for the spots' photos: { asks: [{q, n}], skip }.
+    function photoAsk(spots, skip) {
+        return { asks: spots.map(function (s) { return { q: s.q, n: s.slots.length }; }), skip: (skip || []).slice(-60) };
+    }
+
+    // The photos found (one list a spot, {id, url, alt}) in the spots'
+    // pictures, a band with fewer photos than pictures taking them in turn;
+    // every mark taken away. The ids used and how many bands kept their
+    // samples although they asked for photos.
+    function photoFill(spots, photos) {
+        var used = [];
+        var missed = 0;
+        spots.forEach(function (s, i) {
+            delete s.root.props._sketchPhoto;
+            var list = (Array.isArray(photos) && Array.isArray(photos[i]) ? photos[i] : []).filter(function (ph) { return ph && typeof ph.url === 'string' && ph.url; });
+            if (!list.length) { if (s.slots.length) missed++; return; }
+            s.slots.forEach(function (slot, j) {
+                var ph = list[j % list.length];
+                if (used.indexOf(String(ph.id)) === -1) used.push(String(ph.id));
+                if (slot.bg) {
+                    var st = styleOf(slot.node);
+                    var safe = ph.url.replace(/[()'"\s]/g, function (ch) { return '%' + ('0' + ch.charCodeAt(0).toString(16).toUpperCase()).slice(-2); });
+                    st.value = String(st.value).replace(SAMPLE_URL, function () { return 'url(' + safe + ')'; });
+                    return;
+                }
+                slot.node.props.src = ph.url;
+                if (ph.alt) slot.node.props.alt = String(ph.alt);
+            });
+        });
+        return { used: used, missed: missed };
+    }
+
+    // The built fingerprint of each band the photos changed, taken again
+    // (`fp`, sketchbuild's nodeFp()): the band still counts as sample, so
+    // "Write the texts" writes it and "Build again" may build it again.
+    function photoFp(tree, spots, fp) {
+        var secs = tree && tree.props && tree.props._sketch && tree.props._sketch.secs;
+        if (!secs || typeof fp !== 'function') return;
+        spots.forEach(function (s) {
+            var id = s.root.props._sketchId;
+            if (id !== undefined && id !== null && secs[id]) secs[id].fp = fp(s.root);
+        });
+    }
+
     // The pages the site needs to work, counted apart from the plan's on
     // the last line (#17170); '' when the run added none.
     function counted(kitCount) {
@@ -186,7 +268,7 @@ StyleDesigner.definePart('siterun', function (K) {
         var list = pair(plan.pages, host.pages());
         if (!list.length) return false;
         var m = menus(plan.pages);
-        run = { plan: plan, list: list, i: 0, made: 0, loose: [], step: '', tok: 0, end: null, building: null, shared: {}, kit: kitDue(plan) ? -1 : 0, site: { name: String((plan.brief && plan.brief.name) || ''), header: m.header, footer: m.footer } };
+        run = { plan: plan, list: list, i: 0, made: 0, loose: [], samples: [], photoIds: [], step: '', tok: 0, end: null, building: null, shared: {}, kit: kitDue(plan) ? -1 : 0, site: { name: String((plan.brief && plan.brief.name) || ''), header: m.header, footer: m.footer } };
         if (!host.aiOn()) { finish('rose', _sdT('Pinegrap AI is off.'), false); return true; }
         next();
         return true;
@@ -258,6 +340,27 @@ StyleDesigner.definePart('siterun', function (K) {
                 next();
             }, function () { settle(null, _sdT('This part of the editor could not be loaded. Check the connection and try again.')); });
         };
+        // The free photos of the page just built, then its texts. A photo
+        // not found leaves the sample in its place, and the run goes on.
+        var photos = function () {
+            var ai = host.ai();
+            var p = (c.page.built && ai.pageOf) ? ai.pageOf(c.page.built.uid) : null;
+            var tree = (p && ai.treeOf) ? ai.treeOf(p) : null;
+            var spots = (tree && typeof host.photos === 'function') ? photoSpots(tree) : [];
+            if (!spots.length) { write(); return; }
+            run.step = 'photos';
+            draw();
+            var done = function (res) {
+                if (!mine()) return;
+                var got = photoFill(spots, res && res.status === 'success' ? res.photos : null);
+                photoFp(tree, spots, ai.fp);
+                run.photoIds = run.photoIds.concat(got.used);
+                if (got.missed) run.samples.push(host.name(c.page));
+                if (ai.drawPage) ai.drawPage(p);
+                write();
+            };
+            host.photos(photoAsk(spots, run.photoIds)).then(done, function () { done(null); });
+        };
         var build = function () {
             run.step = 'build';
             draw();
@@ -282,7 +385,7 @@ StyleDesigner.definePart('siterun', function (K) {
             job.then(function (r) {
                 if (r && r.refused) r.message = _sdT('You may not add pages to this design. The sketch is kept; someone who may can build it.');
                 if (!settle(r, _sdT('{var:1} could not be built. The sketch is kept as it is.', host.name(c.page)))) return;
-                write();
+                photos();
             }, function () { settle(null, _sdT('This part of the editor could not be loaded. Check the connection and try again.')); });
         };
         if (run.step === 'write') { write(); return; }
@@ -374,7 +477,7 @@ StyleDesigner.definePart('siterun', function (K) {
     // made stay.
     function stop() {
         if (!run || run.end) return;
-        if (run.step === 'build' || run.step === 'kit') { run.tok++; finish('blue', '', true); return; }
+        if (run.step === 'build' || run.step === 'photos' || run.step === 'kit') { run.tok++; finish('blue', '', true); return; }
         host.part('sketchai').then(function (api) { api.stop(); });
     }
 
@@ -414,13 +517,16 @@ StyleDesigner.definePart('siterun', function (K) {
             var c = current();
             var name = c ? host.name(c.page) : '';
             if (run.step === 'kit') return { title: _sdT('Adding the pages the site needs to work'), line: _sdT('Sign-in, account, search and the like.') };
-            var doing = { draw: _sdT('Drawing the sketch of {var:1}', name), build: _sdT('Building {var:1} as a draft', name), write: _sdT('Writing the texts of {var:1}', name) }[run.step] || '';
+            var doing = { draw: _sdT('Drawing the sketch of {var:1}', name), build: _sdT('Building {var:1} as a draft', name), photos: _sdT('Finding free photos for {var:1}', name), write: _sdT('Writing the texts of {var:1}', name) }[run.step] || '';
             return { title: _sdT('Making your site: page {var:1} of {var:2}', [Math.min(run.i + 1, total), total]), line: doing };
         }
         // A page whose form could not be made a Custom Form is named: its
         // form is drawn but saves and sends nothing.
         var pages = loose(run.loose);
         var forms = pages ? ' ' + _sdT('The form on {var:1} saves and sends nothing yet: put a Custom Form widget in its place.', pages) : '';
+        // A page whose picture bands found no free photo keeps the samples.
+        var samples = loose(run.samples);
+        if (samples) forms += ' ' + _sdT('{var:1} keeps sample pictures: no free photo was found for them.', samples);
         if (run.end.tone === 'teal') {
             var also = counted(run.kit);
             return { title: made === 1 ? _sdT('Your site is made: 1 page, as a draft.') : _sdT('Your site is made: {var:1} pages, as drafts.', made), line: (also ? also + ' ' : '') + _sdT('Save keeps them; Publish puts them on the site.') + forms };
@@ -480,6 +586,6 @@ StyleDesigner.definePart('siterun', function (K) {
         stop: stop,
         place: place,
         running: function () { return !!(run && !run.end); },
-        pure: { words: words, texts: texts, menus: menus, pair: pair, stepOf: stepOf, percent: percent, owners: owners, keepWidgets: keepWidgets, kitDue: kitDue, counted: counted, headerPlace: headerPlace, formPlace: formPlace }
+        pure: { words: words, texts: texts, menus: menus, pair: pair, stepOf: stepOf, percent: percent, owners: owners, keepWidgets: keepWidgets, kitDue: kitDue, counted: counted, headerPlace: headerPlace, formPlace: formPlace, photoSpots: photoSpots, photoAsk: photoAsk, photoFill: photoFill, photoFp: photoFp }
     };
 });

@@ -20,6 +20,6 @@ description: Decisions made, product part 274 (2026-12-21): a "Think deeply" tog
 - Architect (2026-12-21): where the toggle stands and that it is kept for the talk; a model assistant with its own key gets its provider's thinking parameter or a disabled toggle; Claude and an app agent are told in the brief; the answer's foot says "Thought deeply".
 
 ## Is it built?
-- Not yet (2026-12-21).
+- Pinegrap AI's half in PP19 #17333 (2026-12-21, `workspace/assistant-talk-think-deeply.md`); Claude's brief line waits for #17323.
 
 Related: docs/memory/plans/pinegrap-ai-claude-parity.md, docs/memory/plans/pinegrap-ai-claude-parity-steps-5.md, docs/memory/workflow/decisions-made-product-272.md

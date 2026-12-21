@@ -368,6 +368,12 @@ function ws_ai_http($method, $path, $payload = null, $timeout = 15)
         $headers[] = 'Authorization: Bearer ' . $key;
     }
 
+    // The request answered now was asked with "Think deeply": the gateway
+    // turns thinking on for the conversation's calls.
+    if ($path === '/chat/completions') {
+        $headers = array_merge($headers, ws_ai_think_headers(ws_ai_thinking()));
+    }
+
     $options = array(
         'response_headers' => true,
         'connect_timeout'  => 8,
@@ -1432,7 +1438,11 @@ function ws_ai_kick($budget = WS_AI_BUDGET)
 
         // The answers of this step add their tokens to the request.
         ws_ai_usage_request((int) $row['id']);
+        // A line sent with "Think deeply" on: its calls carry the mark
+        // (assistant_talk_think.php).
+        ws_ai_thinking(ws_talk_think_of($row));
         $step = ws_ai_step($row);
+        ws_ai_thinking(false);
         ws_ai_usage_request(0);
 
         if ($step === 'held') {
@@ -7060,6 +7070,9 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agent_wake.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agent_shown.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agent_activity.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/edit_hold.php');
+
+// "Think deeply" of a talk's writing box: the mark a request carries.
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_think.php');
 
 // Canvases the assistants draw and edit (tools of ws_ai_step()).
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai.php');

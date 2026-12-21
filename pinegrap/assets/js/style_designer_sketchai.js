@@ -44,7 +44,9 @@ StyleDesigner.definePart('sketchai', function (K) {
 
     // The server's boxes (a page 100 units wide) in frame units, on the
     // grid, inside the frame's width, at least `min`; at most `boxes`; each
-    // with the kind the server kept ('' for none).
+    // with the kind the server kept ('' for none) and what it asks of its
+    // section, only when it asks it: picture (with photo, the words a free
+    // photo is searched by), buttons (1 or 2), slides (3).
     function _saBoxes(list, lim) {
         var grid = lim.grid || 1;
         var k = lim.w / 100;
@@ -57,7 +59,12 @@ StyleDesigner.definePart('sketchai', function (K) {
             var w = Math.min(lim.w - x, snap(Number(b.w) || 0));
             var h = snap(Number(b.h) || 0);
             if (w < lim.min || h < lim.min) return;
-            out.push({ x: x, y: y, w: w, h: h, kind: typeof b.kind === 'string' ? b.kind : '', text: String(b.text || '').slice(0, lim.text) });
+            var box = { x: x, y: y, w: w, h: h, kind: typeof b.kind === 'string' ? b.kind : '', text: String(b.text || '').slice(0, lim.text) };
+            if (b.picture === true) box.picture = true;
+            if (b.picture === true && typeof b.photo === 'string' && b.photo.trim()) box.photo = b.photo.trim().slice(0, 60);
+            if (b.buttons === 1 || b.buttons === 2) box.buttons = b.buttons;
+            if (b.picture === true && b.slides === 3) box.slides = 3;
+            out.push(box);
         });
         return out;
     }

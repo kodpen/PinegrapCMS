@@ -2433,7 +2433,7 @@ function workspace_flows_parity_table()
 		),
 		'change_kinds' => array(
 			array(array('product.update', 'product.delete', 'stock.update', 'order.update', 'product_group.update', 'product_group.delete'), 3, 'change box: shop records'),
-			array(array('contact.update', 'contact.delete', 'erp_account.update', 'form.update'), 3, 'change box: contacts, ERP accounts, form submissions'),
+			array(array('contact.update', 'contact.delete', 'erp_account.update', 'form.update', 'form.delete'), 3, 'change box: contacts, ERP accounts, form submissions'),
 			array(array('user.update', 'page.update', 'page.delete', 'file.update', 'file.delete', 'offer.update', 'offer.delete', 'calendar_event.update', 'calendar_event.delete'), 3, 'change box: users, pages, files, offers, calendar events'),
 		),
 		'change_fields' => array(

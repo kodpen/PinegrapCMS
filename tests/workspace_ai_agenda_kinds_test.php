@@ -1,0 +1,169 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for the calendars, the bookings and the submitted forms an
+ * assistant proposes (includes/workspace/ai_agenda_kinds.php) and for a
+ * comment deleted (includes/workspace/assist_upkeep.php): the permission
+ * Pinegrap AI's application needs, the moves a booking takes, the
+ * calendars a change may not touch, the answers a new submission takes,
+ * the tiers a leave and a channel agent meet, and the hooks that join them
+ * to the change catalogue and to search_records.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+if (!defined('PG_API_PANEL')) {
+	define('PG_API_PANEL', true);
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/api/scopes.php');
+require_once(__DIR__ . '/helpers/source_reader.php');
+
+// Pinegrap AI proposes a calendar or a booking only with the kind's read
+// and write permission; the refusal names what is missing.
+function test_ws_ai_agenda_scope_refusal_names_the_permission()
+{
+	pg_assert_same('', ws_ai_store_scope_refusal('calendar', array('calendars:read', 'calendars:write')), 'a calendar with both');
+	pg_assert_contains('calendars:write', ws_ai_store_scope_refusal('calendar', array('calendars:read')), 'a calendar without the write');
+	pg_assert_same('', ws_ai_store_scope_refusal('booking', array('bookings:read', 'bookings:write')), 'a booking with both');
+
+	$refused = ws_ai_store_scope_refusal('booking', array('calendars:read', 'calendars:write'));
+	pg_assert_contains('bookings:read and bookings:write', $refused, 'both are named');
+	pg_assert_contains('Site Settings > Assistants and agents', $refused, 'where it is granted');
+}
+
+// An application's proposal asks the kind's own read scope.
+function test_ws_ai_agenda_proposals_ask_their_read_scope()
+{
+	$types = ws_ai_agenda_kinds(true);
+
+	pg_assert_same(array('calendars:read'), ws_proposal_scopes(array(array('type' => 'calendar')), $types), 'calendar');
+	pg_assert_same(array('bookings:read'), ws_proposal_scopes(array(array('type' => 'booking')), $types), 'booking');
+	pg_assert_false(isset(ws_ai_agenda_kinds(false)['booking']), 'no booking kind before its tables');
+}
+
+// A new booking is confirmed or requested; a move is one the agenda offers
+// now, a reason only with a cancellation.
+function test_ws_ai_agenda_booking_refusal()
+{
+	pg_assert_same('', ws_ai_agenda_booking_refusal('create', array('name' => 'Ada')), 'confirmed by default');
+	pg_assert_same('', ws_ai_agenda_booking_refusal('create', array('status' => 'requested')), 'requested');
+	pg_assert_true(ws_ai_agenda_booking_refusal('create', array('status' => 'done')) !== '', 'a new one is not done');
+	pg_assert_true(ws_ai_agenda_booking_refusal('create', array('reason' => 'x')) !== '', 'no reason on a new one');
+
+	$moves = array('confirmed', 'cancelled');
+	pg_assert_same('', ws_ai_agenda_booking_refusal('update', array('status' => 'confirmed'), $moves), 'confirmed');
+	pg_assert_same('', ws_ai_agenda_booking_refusal('update', array('status' => 'cancelled', 'reason' => 'Ill'), $moves), 'cancelled with its reason');
+	pg_assert_true(ws_ai_agenda_booking_refusal('update', array('status' => 'confirmed', 'reason' => 'x'), $moves) !== '', 'a reason without a cancellation');
+	pg_assert_true(ws_ai_agenda_booking_refusal('update', array(), $moves) !== '', 'no status');
+	pg_assert_same('It starts later.', ws_ai_agenda_booking_refusal('update', array('status' => 'done'), $moves, 'It starts later.'), 'the wait is told');
+	pg_assert_same(lang('This status cannot be chosen for the booking.'), ws_ai_agenda_booking_refusal('update', array('status' => 'done'), $moves), 'not offered');
+}
+
+// A calendar keeps a unique name and is deleted only while empty.
+function test_ws_ai_agenda_calendar_refusal()
+{
+	pg_assert_same('', ws_ai_agenda_calendar_refusal('create', array('name' => 'Events'), false), 'a free name');
+	pg_assert_same(lang('The name that you entered is already in use, so please enter a different name.'), ws_ai_agenda_calendar_refusal('update', array('name' => 'Events'), true), 'a taken name');
+	pg_assert_same(lang('Name is required.'), ws_ai_agenda_calendar_refusal('update', array('name' => ' '), false), 'no name');
+	pg_assert_same('', ws_ai_agenda_calendar_refusal('delete', array(), false, 0), 'an empty one');
+	pg_assert_same(lang('Please delete or remove all calendar events from this calendar before deleting this calendar.'), ws_ai_agenda_calendar_refusal('delete', array(), false, 3), 'one with events');
+	pg_assert_true(ws_ai_agenda_calendar_refusal('delete', array(), false, null) !== '', 'a failed count');
+}
+
+// A new submission takes the form's text fields; a completed one leaves no
+// required field empty, one saved for later may.
+function test_ws_ai_agenda_form_answers_refusal()
+{
+	$fields = array(
+		array('name' => 'full_name', 'label' => 'Full name', 'type' => 'text box', 'required' => 1),
+		array('name' => 'email', 'label' => 'E-mail', 'type' => 'email address', 'required' => 0),
+		array('name' => 'topic', 'label' => 'Topic', 'type' => 'pick list', 'required' => 0),
+		array('name' => 'agree', 'label' => 'I agree', 'type' => 'check box', 'required' => 1),
+	);
+
+	pg_assert_same('', ws_ai_agenda_form_answers_refusal(array_slice($fields, 0, 3), array('full_name' => 'Ada', 'email' => 'ada@example.com'), true), 'filled');
+	pg_assert_contains('nickname', ws_ai_agenda_form_answers_refusal($fields, array('nickname' => 'A'), false), 'an unknown field');
+	pg_assert_contains('topic', ws_ai_agenda_form_answers_refusal($fields, array('topic' => 'A'), false), 'a field of choices');
+	pg_assert_contains('email', ws_ai_agenda_form_answers_refusal($fields, array('email' => 'no address'), false), 'a bad address');
+	pg_assert_contains('Full name', ws_ai_agenda_form_answers_refusal($fields, array('email' => ''), true), 'a required text left empty');
+	pg_assert_contains('I agree', ws_ai_agenda_form_answers_refusal($fields, array('full_name' => 'Ada'), true), 'a required choice stops it');
+	pg_assert_same('', ws_ai_agenda_form_answers_refusal($fields, array('full_name' => 'Ada'), false), 'saved for later');
+}
+
+// A start is read in the site's zone.
+function test_ws_ai_agenda_start()
+{
+	$zone = date_default_timezone_get();
+	date_default_timezone_set('Europe/Istanbul');
+
+	try {
+		pg_assert_same(gmmktime(7, 30, 0, 3, 2, 2027), ws_ai_agenda_start('2027-03-02 10:30:00'), 'Istanbul is UTC+3');
+		pg_assert_same(0, ws_ai_agenda_start('tomorrow'), 'no time');
+		pg_assert_same(0, ws_ai_agenda_start(''), 'empty');
+	} finally {
+		date_default_timezone_set($zone);
+	}
+}
+
+// A calendar may go at once under a leave but for its delete; a booking is
+// always asked; a deleted comment or submission is tier 3.
+function test_ws_ai_agenda_tiers()
+{
+	$types = ws_ai_agenda_kinds(true);
+	$leave = ws_talk_leave_kinds();
+
+	pg_assert_same('may', $leave['calendar'], 'a calendar is classed may');
+	pg_assert_same('asks', $leave['booking'], 'a booking is classed asks');
+	pg_assert_true(ws_change_tier('calendar', 'update', array('name'), $types) < WS_TIER_IRREVERSIBLE, 'a rename');
+	pg_assert_same(WS_TIER_IRREVERSIBLE, ws_change_tier('calendar', 'delete', array(), $types), 'a calendar deleted');
+	pg_assert_same(WS_TIER_IRREVERSIBLE, ws_change_tier('booking', 'update', array('status'), $types), 'a booking moved');
+	pg_assert_same(WS_TIER_IRREVERSIBLE, ws_change_tier('booking', 'create', array('service_id', 'staff_id', 'start_at', 'name'), $types), 'a booking made');
+	pg_assert_true(!empty($types['booking']['ask_always']), 'never at once for a channel agent');
+
+	$comment = ws_assist_up_types();
+	pg_assert_true(in_array('delete', $comment['comment']['actions'], true), 'a comment is deleted');
+	pg_assert_same(WS_TIER_IRREVERSIBLE, ws_change_tier('comment', 'delete', array(), $comment), 'a comment deleted');
+
+	$form = array('form' => array('actions' => array('update', 'create', 'delete'), 'fields' => array('answers' => array('answers', array(50, 10000), 'Answers', '__answers')),
+		'create' => array('form_id' => array('int', array(1, 2147483647), 'Form', ''))));
+	pg_assert_same(WS_TIER_IRREVERSIBLE, ws_change_tier('form', 'delete', array(), $form), 'a submission deleted');
+	pg_assert_same(WS_TIER_IRREVERSIBLE, ws_change_tier('form', 'create', array('form_id', 'answers'), $form), 'a submission made');
+}
+
+// The text limits fit the columns they are written to.
+function test_ws_ai_agenda_limits_fit_their_columns()
+{
+	$types = ws_ai_agenda_kinds(true);
+
+	pg_assert_same(100, $types['calendar']['fields']['name'][1], 'calendars.name');
+	pg_assert_same(100, $types['booking']['create']['name'][1], 'bookings.name');
+	pg_assert_same(191, $types['booking']['create']['email'][1], 'bookings.email');
+	pg_assert_same(40, $types['booking']['create']['phone'][1], 'bookings.phone');
+	pg_assert_same(array('calendar', 'booking'), array_keys(ws_ai_agenda_read_kinds()), 'search_records kinds');
+}
+
+// The catalogue, its checks, its writers and search_records reach them.
+function test_ws_ai_agenda_kinds_are_wired()
+{
+	pg_assert_contains('ws_ai_agenda_kinds()', pg_test_function_source('ws_ai_content_kinds'), 'the catalogue adds them');
+	pg_assert_contains('ws_ai_agenda_scopes()', pg_test_function_source('ws_ai_content_scopes'), 'their permissions are asked');
+	pg_assert_contains('ws_ai_agenda_allowed(', pg_test_function_source('ws_ai_content_allowed'), 'their rights are asked');
+	pg_assert_contains('ws_ai_agenda_check(', pg_test_function_source('ws_change_check'), 'ws_change_check() checks them');
+	pg_assert_contains('ws_ai_agenda_form_check(', pg_test_function_source('ws_change_check'), 'and a submission made or deleted');
+	pg_assert_contains('ws_ai_agenda_form_write(', pg_test_function_source('ws_change_write_form'), 'which its writer writes');
+	pg_assert_contains('ws_assist_up_comment_delete(', pg_test_function_source('ws_change_write_comment'), 'a comment deleted');
+	pg_assert_contains('$action', pg_test_function_source('ws_change_check'), 'the comment check hears the action');
+	pg_assert_contains('ws_ai_agenda_rows(', pg_test_function_source('ws_ai_content_rows'), 'search_records reads them');
+	pg_assert_contains('ws_ai_seen_record(', pg_test_function_source('ws_ai_content_rows'), 'and marks the ids read');
+	pg_assert_contains('pg_booking_agenda_moves_now(', pg_test_function_source('ws_change_write_booking'), 'a move is checked again at the write');
+}

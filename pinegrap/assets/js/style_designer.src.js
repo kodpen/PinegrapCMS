@@ -20414,6 +20414,20 @@ const StyleDesigner = (function () {
         ]);
     }
 
+    // The columns a designed table starter takes for a description on
+    // `table` (_sdDataViewTableOf()): its chosen columns in their order,
+    // else the table's open columns, twelve at most; null without the
+    // table's columns at hand. Pure.
+    function _sdDataViewStarterColumns(cfg, table) {
+        if (!table || !Array.isArray(table.columns) || !table.columns.length) return null;
+        var byId = {};
+        table.columns.forEach(function (c) { byId[String(c.id)] = c; });
+        var picked = (Array.isArray(cfg && cfg.columns) ? cfg.columns : []).map(String).filter(function (id, i, all) {
+            return byId[id] && all.indexOf(id) === i;
+        }).map(function (id) { return byId[id]; });
+        return (picked.length ? picked : table.columns).slice(0, 12);
+    }
+
     // The layout of a chart or a ready table: one part the server draws the
     // view into (_render_system_widget_data_view()).
     /* @pg-site-output */
@@ -83398,12 +83412,35 @@ const StyleDesigner = (function () {
     // _sdFirstLoopArea() does) and the starter's props on the element
     // holding it; a form
     // list's record goes where the starter marks it (props.starterFields),
-    // drawn from the form's fields as the default layout draws it.
+    // drawn from the form's fields as the default layout draws it. A Data
+    // widget's starter gets `fields` as its columns
+    // (_sdDataViewStarterColumns()); their parts go where it marks them
+    // (props.starterColumns, _sdLgDataColumnNodes()).
     /* @pg-site-output */
     function _sdLgStarterTree(kind, it, fields) {
-        var base = _buildStarterTree(kind, fields ? { formFields: fields } : undefined);
+        var base = _buildStarterTree(kind, (fields && kind !== 'data_view') ? { formFields: fields } : undefined);
         if (!base) return null;
-        if (it.body) return _sdLgStarterBody(kind, it, base);
+        var fill = function (list) {
+            list.forEach(function (n) {
+                if (!n || typeof n !== 'object') return;
+                if (n.props && n.props.starterColumns) {
+                    n.children = _sdLgDataColumnNodes(n.props.starterColumns, fields);
+                    delete n.props.starterColumns;
+                    return;
+                }
+                if (n.props && n.props.starterFields) {
+                    delete n.props.starterFields;
+                    n.children = _swFormFieldNodes(fields || [], 'list');
+                    return;
+                }
+                if (Array.isArray(n.children)) fill(n.children);
+            });
+        };
+        if (it.body) {
+            var body = JSON.parse(JSON.stringify(it.body));
+            fill(body);
+            return _sdLgStarterBody(kind, { key: it.key, label: it.label, body: body }, base);
+        }
         var loop = null, holder = null;
         (function walk(n, parent) {
             if (loop || !n || _sdListIsSourced(n)) return;
@@ -83412,22 +83449,36 @@ const StyleDesigner = (function () {
         })(base, null);
         if (!loop) return null;
         var kids = JSON.parse(JSON.stringify(it.loop));
-        (function fill(list) {
-            list.forEach(function (n) {
-                if (!n || typeof n !== 'object') return;
-                if (n.props && n.props.starterFields) {
-                    delete n.props.starterFields;
-                    n.children = _swFormFieldNodes(fields || [], 'list');
-                    return;
-                }
-                if (Array.isArray(n.children)) fill(n.children);
-            });
-        })(kids);
+        fill(kids);
         loop.children = kids;
         if (holder && holder.props) {
             Object.keys(it.wrap || {}).forEach(function (k) { holder.props[k] = it.wrap[k]; });
         }
         return base;
+    }
+
+    // The parts of a Data widget starter's row (pg_sw_starters('data_view')):
+    // one per column, the first drawn as `spec.lead`, the others as
+    // `spec.rest` ({ tag, cssClass }), each bound to its cell with a sample
+    // by the column's type. `columns` null (no table chosen, or its columns
+    // not at hand) gives the designed table starter's three sample columns,
+    // bound to nothing. Pure.
+    /* @pg-site-output */
+    function _sdLgDataColumnNodes(spec, columns) {
+        if (!Array.isArray(columns)) {
+            columns = [{ id: '', name: _sdT('Name'), type: 'text' }, { id: '', name: _sdT('Amount'), type: 'money' }, { id: '', name: _sdT('Date'), type: 'date' }];
+        }
+        var tagOf = function (s, dflt) {
+            var t = String((s && s.tag) || '').toLowerCase();
+            return /^(h[1-6]|p|div|span|strong)$/.test(t) ? t : dflt;
+        };
+        return columns.slice(0, 12).map(function (c, i) {
+            var s = (i === 0) ? (spec && spec.lead) : (spec && spec.rest);
+            var id = String(c.id == null ? '' : c.id), type = String(c.type || '');
+            var p = { tag: tagOf(s, i === 0 ? 'div' : 'p'), cssClass: String((s && s.cssClass) || ''), text: _sdDataViewSampleText(type), customName: String(c.name || '') };
+            if (/^[0-9]+$/.test(id)) p._bindings = { text: '__data_col_' + id };
+            return createNode('semantic', p, []);
+        });
     }
 
     // Whether node n is the default layout's part a starter marker names
@@ -83616,6 +83667,10 @@ const StyleDesigner = (function () {
                 if (!st) { sdToast(_sdT('This starter could not be built for this widget.'), 'warning'); return; }
                 _sdLgShow(sid, key, si.label, st);
             };
+            if (kind === 'data_view') {
+                showStarter(_sdDataViewStarterColumns(cfg, _sdDataViewTableOf(cfg.table)));
+                return;
+            }
             var sfid = _sdLgFormId(cfg);
             if ((kind === 'form_list_view' || kind === 'form_item_view') && sfid) {
                 _fetchFormFields(sfid, function (fields) { showStarter(fields || []); });
@@ -89111,14 +89166,33 @@ const StyleDesigner = (function () {
                     text: String(b.text || '').replace(/\s+/g, ' ').trim().slice(0, SD_SKETCH.text)
                 });
                 // Drawn by "Describe the page": its words name a system
-                // widget only on their own (PGSketchReader).
-                if (b.from === 'words') page.boxes[page.boxes.length - 1].from = 'words';
+                // widget only on their own (PGSketchReader), and it keeps
+                // what the words asked of its section.
+                if (b.from === 'words') {
+                    page.boxes[page.boxes.length - 1].from = 'words';
+                    _sdSketchAsks(page.boxes[page.boxes.length - 1], b);
+                }
                 out.n = Math.max(out.n, bid + 1);
             });
             out.n = Math.max(out.n, id + 1);
             out.pages.push(page);
         });
         return out;
+    }
+
+    // What a box drawn from words asks of its section, copied from `b`
+    // onto `box` only when asked: a picture (with `photo`, the words a free
+    // photo is searched by), one or two buttons, three slides.
+    function _sdSketchAsks(box, b) {
+        if (!b || b.picture !== true) {
+            if (b && (b.buttons === 1 || b.buttons === 2)) box.buttons = b.buttons;
+            return box;
+        }
+        box.picture = true;
+        if (typeof b.photo === 'string' && b.photo.trim()) box.photo = b.photo.replace(/\s+/g, ' ').trim().slice(0, 60);
+        if (b.buttons === 1 || b.buttons === 2) box.buttons = b.buttons;
+        if (b.slides === 3) box.slides = 3;
+        return box;
     }
 
     // A sketch page's "Page details" as kept (style_designer_sketchdetails.js
@@ -90122,7 +90196,7 @@ const StyleDesigner = (function () {
             keep: function (page, boxes) {
                 var data = _sdSketchData();
                 page.boxes = boxes.map(function (b) {
-                    return { id: data.n++, x: b.x, y: b.y, w: b.w, h: b.h, kind: _sdSketchKind(b.kind) ? b.kind : '', text: b.text, from: 'words' };
+                    return _sdSketchAsks({ id: data.n++, x: b.x, y: b.y, w: b.w, h: b.h, kind: _sdSketchKind(b.kind) ? b.kind : '', text: b.text, from: 'words' }, b);
                 });
                 _sdProto.sk.sel = null;
                 _sdSketchChanged(false, page.boxes.length === 1 ? _sdT('1 box') : _sdT('{var:1} boxes', page.boxes.length));
@@ -90280,7 +90354,8 @@ const StyleDesigner = (function () {
                 return {
                     heading: _sdT('Your heading here'),
                     paragraph: _sdT('Say here what this section is about. This sample text is yours to change.'),
-                    alt: _sdT('Picture')
+                    alt: _sdT('Picture'),
+                    button: _sdT('Learn More')
                 };
             },
             // What the site knows for a new header and footer: its name, the
@@ -108829,6 +108904,7 @@ const StyleDesigner = (function () {
             _sdDataViewPlaceTree: _sdDataViewPlaceTree,
             _sdDataViewRowsTree: _sdDataViewRowsTree,
             _sdDataViewSampleText: _sdDataViewSampleText,
+            _sdDataViewStarterColumns: _sdDataViewStarterColumns,
             _sdDataViewTableOf: _sdDataViewTableOf,
             _sdDataViewTreeStep: _sdDataViewTreeStep,
             _sdDataViewWrite: _sdDataViewWrite,

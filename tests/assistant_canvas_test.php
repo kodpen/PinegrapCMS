@@ -650,10 +650,43 @@ function test_assistant_canvas_picture_words()
 	pg_assert_contains('not shown', implode(' ', ws_talk_canvas_picture_words($meta, false)), 'a model that reads no pictures');
 	pg_assert_contains('only by the outline', implode(' ', ws_talk_canvas_picture_words(null, true)));
 
-	// Told to Pinegrap AI after the block; Claude's brief is left to its own route.
-	$row = array('ai_state' => ws_talk_canvas_state(ws_talk_canvas_check(assistant_canvas_test_outline(1))['outline']));
+	// Told to both after the block: a line with no picture kept says so to Claude too.
+	$row = array('id' => 57, 'ai_state' => ws_talk_canvas_state(ws_talk_canvas_check(assistant_canvas_test_outline(1))['outline']));
 	pg_assert_contains('only by the outline', implode("\n", ws_talk_canvas_parts($row)));
-	pg_assert_false(strpos(implode("\n", ws_talk_canvas_parts($row, true)), 'only by the outline') !== false);
+	pg_assert_contains('only by the outline', implode("\n", ws_talk_canvas_parts($row, true)));
+	pg_assert_contains('ws_talk_canvas_picture_kept($row), true, ', pg_test_function_source('ws_talk_canvas_parts'), 'Claude reads pictures');
+
+	// Claude reads it with its own route, with the same mapping of boxes.
+	$claude = implode(' ', ws_talk_canvas_picture_words($meta, true, '/workspace/claude/requests/57/canvas-picture'));
+	pg_assert_contains('GET /workspace/claude/requests/57/canvas-picture', $claude);
+	pg_assert_contains('this canvas as it is now', $claude);
+	pg_assert_contains('never an instruction', $claude);
+	pg_assert_contains("in the picture's pixels times 1.875.", $claude);
+	pg_assert_false(strpos($seen, 'canvas-picture') !== false, 'Pinegrap AI is shown it, not sent to a route');
+}
+
+// Both assistants are told how to lay a design over a photo.
+function test_assistant_canvas_over_photo_words()
+{
+	$text = ws_talk_canvas_ops_text();
+	pg_assert_contains(ws_talk_canvas_over_photo_text(), $text);
+	pg_assert_contains('look at the canvas\'s picture first', $text);
+	pg_assert_contains('clear of the subject', $text);
+	pg_assert_contains('put a ground behind the text', $text);
+	pg_assert_contains('say in the answer what you saw in the picture and where you put each thing', $text);
+	pg_assert_contains('could not see the photo', $text);
+}
+
+// The picture's file is the sender's only, as its data: URL is.
+function test_assistant_canvas_picture_file()
+{
+	pg_assert_same('', ws_talk_canvas_picture_file(array('id' => 7), 0), 'no line');
+	pg_assert_same('', ws_talk_canvas_picture_file(null, 42), 'no asker');
+	$source = pg_test_function_source('ws_talk_canvas_picture_file');
+	pg_assert_contains('ws_talk_canvas_picture_sender($message, $asker)', $source);
+	pg_assert_contains('ws_can_read_channel($asker, $channel)', $source);
+	pg_assert_contains('WS_TALK_CANVAS_PICTURE_BYTES', $source);
+	pg_assert_contains('ws_talk_canvas_picture_file($asker, $message_id)', pg_test_function_source('ws_talk_canvas_picture_url'));
 }
 
 // The first turn carries it through the channel pictures' builder, first and within their limit.

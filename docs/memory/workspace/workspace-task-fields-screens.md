@@ -1,6 +1,6 @@
 ---
 name: workspace-task-fields-screens
-description: A channel's own task fields on screen: the part "Fields" with controls in place on the task page (TF1), a field made from the task, the window "Task fields", the card line
+description: A channel's own task fields on screen: the part "Fields" with controls in place on the task page (TF1) and in "New task" (TF2), a field made from the task, the window "Task fields", the card line
 ---
 
 ## Where are the parts?
@@ -9,28 +9,29 @@ description: A channel's own task fields on screen: the part "Fields" with contr
 
 ## What does the task page show?
 - A part "Fields" under the chip line and above the description, drawn only when the channel has a field; its heading as the page's other parts (`.ws-tr-label`).
-- `fieldCells()` in `workspace_task_read.js` (pure, `tests/workspace_task_read_test.php`) gives the cells, one a field in the window's order, empty or not, and three flags: `edit` and `add` for who manages the channel (`add` only under `WS_TASK_FIELDS_MAX`), `fresh` for a channel with no field.
-- A cell: the name in 12 px quiet ink, under it the 36 px control; two columns, one and 44 px under 576 px.
+- `fieldCells()` in `workspace_task_read.js` (pure, tested): a cell a field in the window's order, empty or not, and three flags: `edit` and `add` for who manages the channel (`add` only under `WS_TASK_FIELDS_MAX`), `fresh` for a channel with no field.
+- A cell: the 12 px quiet name (an ellipsis when long) over the 36 px control; two columns in the drawer and on the page, one and 44 px under 576 px.
 - Text, number, money: a `pg-input` box (figures `inputmode="decimal"`, money's currency after it). Enter or leaving it saves; Esc puts the stored value back.
-- Status: the head's choice pill (`ws-tr-status`) in the choice's tone; it opens the menu of choices with "None". Person: a button with the face and first name, or "Nobody" quiet; it opens the people picker. Date: a button with the date, or "No date" quiet; it opens the page's month (`pickDate()`, `own`) with "Clear"; "With the time" opens the date box. Checkbox: the look's switch, saved at once.
+- Status: the head's choice pill (`ws-tr-status`) in the choice's tone; it opens the menu of choices with "None". Person: a button with the face and first name, or "Nobody" quiet; it opens the people picker. Date: a button with the date, or "No date" quiet; it opens the page's month (`pickDate()`, `own`) with "Clear"; "With the time": the date box. Checkbox: the look's switch, saved at once.
 - One value a post: `ws_task_field_value`, written by `ws_task_update()`. A save draws the page again with the head's "Saved"; a refusal stands under its control (`.ws-tr-why` in the cell) and the stored value comes back.
-- Who may not change the task reads the values as text, an empty one as "—". No field is a chip or a tile of "Add" any more.
+- Who may not change the task reads the values as text, an empty one as "—". No field is a chip or a tile of "Add". "New task": `workspace-task-fields-new-task.md`.
 
 ## How is a field made from the task?
-- For who manages the channel (`field_drawer.manage`, `ws_can_manage_channel()`): the heading's quiet icon button "Edit fields" opens the window "Task fields"; after the last cell the dashed "Add a field" opens the window's add form in the part (`addForm()`: Name, Type, the type's options, "The type is chosen once.", "Cancel", "Add"). After "Add" the page is read again and the new field's control has the focus.
-- A channel with no field: no part. "Add" ends with the group "This channel's fields" and one tile "New field" with the line "A value of your own on every task of this channel, such as a budget, a stage or a customer."; it opens the same form in the box's place.
+- For who manages the channel (`field_drawer.manage`): the heading's quiet icon button "Edit fields" opens the window; after the last cell the dashed "Add a field" opens the add form in the part (`addForm()`: Name, Type, the type's options, "The type is chosen once.", "Cancel", "Add"). After "Add" the page is read again, the new control focused.
+- A channel with no field: no part. "Add" ends with the group "This channel's fields" and one tile "New field"; it opens the same form in the box's place; after "Add" the part is drawn, the control focused.
 - "Task fields" stays in the task's and the board's "⋯".
 
 ## What does the window "Task fields" do?
-- A dialog 520 px wide (a bottom sheet below 768 px): "4 of 10" by the title, a row a field (type tile, name, type, the switch "On the card", a round "⋯").
+- A 520 px dialog (bottom sheet below 768 px): "4 of 10" by the title, a row a field (type tile, name, type, "On the card", "⋯").
 - With no field it says "No fields yet. A field is a value of your own on every task of this channel, such as a budget, a stage or a customer."
-- The switch saves at once; a third is refused. "⋯": Rename, Choices (status only), Move up, Move down, Delete the field (asks first).
+- The switch saves at once; a third is refused. "⋯": Rename, Choices (status), Move up/down, Delete the field (asks).
 - The foot: "Add a field" (the task page's form, `newFieldFields()`, `formNode()`) and "2 fields can be on the card."; at ten fields the limit's line.
 
 ## What else shows them?
-- The channel Board's card: `field_line`, the fields "On the card" (two at most) as one 12 px line under the labels; no other view. "Duplicate" carries the values (`ws_task_duplicate_defaults()`).
+- The channel Board's card: `field_line`, the fields "On the card" (two at most) as one 12 px line under the labels. "Duplicate" carries the values (`ws_task_duplicate_defaults()`) into the "New task" part.
 
 ## Why?
-- Owner (2026-12-21, `workflow/decisions-made-workspace-89.md`): one value took ten presses and nothing on the task said fields exist. Step TF1; TF2 draws the part in "New task".
+- Owner (2026-12-21, `workflow/decisions-made-workspace-89.md`): one value took ten presses and nothing on the task said fields exist. TF1 (#17315) page, TF2 (#17330) "New task".
+- Unchanged: the card line, limits, types, API, value writes (`workspace-task-fields.md`).
 
 Related: docs/memory/workspace/workspace-task-fields.md, docs/memory/workspace/workspace-task-page-top.md, docs/memory/workspace/workspace-board-depth-fields-share-drawing.md

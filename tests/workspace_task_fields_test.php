@@ -400,3 +400,32 @@ function test_workspace_task_fields_date_picker_saves()
 	pg_assert_true(strpos($pick, "box.addEventListener('keydown', function (event) {") !== false, 'Enter is heard on the picker, not on the hidden field');
 	pg_assert_true(strpos($pick, "field.addEventListener('keydown'") === false, 'no key listener on the hidden field');
 }
+
+// New task's part "Fields": the values come as their controls hold them
+// (the column form's text) and are checked as the new task stores them;
+// the first refused one names its field, so the window says it under that
+// control and stays open.
+function test_workspace_task_fields_new_task_values()
+{
+	$fields = ws_task_fields_test_fields();
+	$team = array(12, 14);
+	$new = function ($sent) use ($fields, $team) {
+		$rules = ws_task_field_new_values($fields, $sent, $team);
+
+		return $rules['ok'] ? $rules['values'] : $rules['error'] . ':' . $rules['field_id'];
+	};
+
+	pg_assert_same(array('1' => 'Call first', '3' => 1250, '4' => '2026-12-31', '5' => 12, '6' => 'review', '7' => true),
+		$new(array(1 => 'Call first', 2 => '', 3 => '12.50', 4 => '2026-12-31', 5 => '12', 6 => 'review', 7 => '1')), 'each control\'s text as the task stores it, an empty one left out');
+	pg_assert_same(array(), $new(array(7 => '', 1 => '  ')), 'an unticked switch and a blank box keep nothing');
+	pg_assert_same('not_number:2', $new(array(1 => 'ok', 2 => 'twelve')), 'a refused value names its field');
+	pg_assert_same('not_person:5', $new(array(5 => '99')), 'somebody outside the team');
+	pg_assert_same('field_unknown:9', $new(array(9 => 'x')), 'a field of another channel');
+	pg_assert_same('fields_invalid:0', $new('x'), 'not an object');
+	pg_assert_true(in_array('ws_task_field_new', ws_task_field_panel_actions(), true), 'the window\'s action is answered');
+
+	$actions = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
+
+	pg_assert_true(strpos($actions, "ws_task_field_new_check((int) \$fields['channel_id'], (string) \$request['field_values'])") !== false, 'ws_task_save checks the values before the task is made');
+	pg_assert_true(strpos($actions, "ws_task_update(\$viewer, \$made, array('fields' => \$field_values));") !== false, 'and writes them on the task\'s own write path');
+}

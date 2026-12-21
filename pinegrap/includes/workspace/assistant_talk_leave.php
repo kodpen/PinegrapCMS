@@ -96,6 +96,10 @@ function ws_talk_leave_kinds()
         'menu_item'      => 'may',
         'short_link'     => 'may',
         'folder'         => 'may',
+        // A calendar goes back as it came (its delete is asked); a booking
+        // mails the customer (ai_agenda_kinds.php).
+        'calendar'       => 'may',
+        'booking'        => 'asks',
     );
 }
 

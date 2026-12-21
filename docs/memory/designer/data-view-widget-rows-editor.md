@@ -17,7 +17,11 @@ module: widgets_data_view
 - A ready table shows "This table is drawn as it is. Design its rows to change their look." and "Design the rows" (the same switch to rows). Nothing changes a stored table until the person chooses.
 - The loop is the widget's one main loop: delete and copy protection and the one-loop drop rule hold as for every system widget (`_isDeleteProtected()`).
 
+## Which gallery starters has the Data widget?
+- Layout Template › Starters: "Data cards" (a card per row, three to a line from `lg`) and "Data list" (a `list-group` item per row), whole layouts in `pg_sw_starters('data_view')`: the title (`h2.h5` bound `__data_title`), the row in its own loop, "No rows to show." and "%d more rows" as the table starter.
+- The row's marked element (`props.starterColumns`: `lead` and `rest`, a tag and classes) gets one part per column from `_sdLgDataColumnNodes()`: the widget's chosen columns, else the open ones, twelve at most (`_sdDataViewStarterColumns()`, in the core since #17336), the first as `lead`; no table chosen gives the three sample columns, bound to nothing. Choosing a table later refills only a table starter's rows.
+
 ## Where is it tested?
-- `tests/data_view_rows_test.php`: the PHP tree, the editor's twin node for node under Node, the fallback for a layout without a loop, the fit keeping rows, the refill of an unchanged row only, the loop's delete protection.
+- `tests/widget_starters_test.php`: the two starters' shape and bindings; `tests/data_view_rows_test.php`: the column parts under Node, and the PHP tree, the editor's twin node for node under Node, the fallback for a layout without a loop, the fit keeping rows, the refill of an unchanged row only, the loop's delete protection.
 
 Related: docs/memory/designer/data-view-widget-rows.md, docs/memory/designer/data-view-widget-panel.md, docs/memory/designer/system-widget-change-checklist.md

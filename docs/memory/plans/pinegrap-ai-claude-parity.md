@@ -25,6 +25,7 @@ priority: 6
 
 - PP5 (L) Writing, Workspace: tasks, notes, flows, mail.
 - PP5c (S) The register after PP5: no family names it.
+- PP5d (M) A task's parts: cover, files, checklist.
 
 - PP6 (M) Channel: messages, pins, summary, polls.
 

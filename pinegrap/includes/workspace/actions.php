@@ -6010,6 +6010,21 @@ function ws_handle_action($action, $request)
                 }
             }
 
+            // New task's channel field values (its part "Fields"), checked
+            // before anything is written; a refusal is said under the
+            // field's control ('tf-<id>').
+            $field_values = array();
+
+            if (!$current && isset($request['field_values']) && ((int) ($fields['channel_id'] ?? 0) > 0) && ws_task_fields_ready()) {
+                $field_check = ws_task_field_new_check((int) $fields['channel_id'], (string) $request['field_values']);
+
+                if (!$field_check['ok']) {
+                    return ws_action_error($field_check['error'], $field_check['key']);
+                }
+
+                $field_values = $field_check['values'];
+            }
+
             // What the task would look like after the save, for the check.
             $after = array(
                 'id'               => $task_id,
@@ -6064,6 +6079,16 @@ function ws_handle_action($action, $request)
 
             if (!$result['ok']) {
                 return ws_action_error($result['error'], $result['field']);
+            }
+
+            // The values go in on the task's own write path, as the task
+            // drawer's part "Fields" writes them (ws_task_update()). They
+            // were checked above: the task is made either way, so a second
+            // press never makes it twice.
+            $made = empty($field_values) ? null : ws_task($result['task_id']);
+
+            if (is_array($made)) {
+                ws_task_update($viewer, $made, array('fields' => $field_values));
             }
 
             // A duplicate wears its source's chosen cover, or none, while

@@ -885,7 +885,8 @@ function pg_product_list_days($days)
  *                       without choices when left out),
  *                       'more_images' => pg_product_more_images(),
  *                       'zones' => pg_product_list_zones())
- * @return array array('id', 'class', 'cells' => column key => pg_list_cell())
+ * @return array array('id', 'class', 'cells' => column key => pg_list_cell(),
+ *               'ref' => pg_list_table_ref())
  */
 function pg_product_list_row($product, $view, $context)
 {
@@ -902,7 +903,8 @@ function pg_product_list_row($product, $view, $context)
         return pg_list_cell($html, $class, pg_list_edit_cell_attributes($quick_edit, $field, $id, pg_pb_quick_edit_value($field, $product)));
     };
 
-    $buttons = '<button type="button" class="m-1 btn-data-control btn btn-outline theme-primary border-2 " title="' . lang('Edit') . '" onclick="window.location.href=\'edit_product.php?id=' . $id . '\'"><i class="bi bi-pencil"></i></button>';
+    $buttons = '<a class="pg-icon-button pg-icon-button-sm" href="edit_product.php?id=' . $id . '" title="' . h(lang('Edit')) . '" aria-label="' . h(lang('Edit')) . '"><i class="bi bi-pencil" aria-hidden="true"></i></a>';
+    $menu = '';
 
     if ($barcodes) {
         // What the label prints beside the barcode (pgPrintProductBarcode()).
@@ -913,8 +915,11 @@ function pg_product_list_row($product, $view, $context)
             'productImageSrc' => $product['image_name'] ? OUTPUT_PATH . $product['image_name'] : '',
         );
 
-        $buttons .= '<button type="button" class="m-1 btn-data-control btn btn-outline theme-secondary border-2" title="' . lang('Print Barcode') . '" data-pg-barcode-product="' . h(encode_json($label)) . '" onclick="pgPrintProductBarcode(' . $id . ', this)"><i class="bi bi-printer"></i></button>';
+        $menu .= '<li><button type="button" class="menu-item" data-pg-barcode-product="' . h(encode_json($label)) . '" onclick="pgPrintProductBarcode(' . $id . ', this)"><i class="bi bi-printer me-3" aria-hidden="true"></i>' . h(lang('Print Barcode')) . '</button></li>';
     }
+
+    // Print Barcode and "Ask the assistant" (the row's tag, below).
+    $buttons .= ' ' . pg_list_row_ask_menu($menu);
 
     // The name opens the product, from a click or a double-click or Enter
     // on the row (data-pg-open); the SEO column's bar opens the analysis.
@@ -1145,7 +1150,8 @@ function pg_product_list_row($product, $view, $context)
 
     $cells['actions'] = pg_list_cell($buttons, 'align-middle action-buttons');
 
-    return array('id' => $id, 'class' => '', 'cells' => $cells);
+    // The row drags into the Assistant column's field as the product's tag.
+    return array('id' => $id, 'class' => '', 'cells' => $cells, 'ref' => pg_list_table_ref('product', $id, (string) $product['name'], 'bi-box-seam'));
 }
 
 /**

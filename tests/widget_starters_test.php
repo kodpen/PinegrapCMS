@@ -62,6 +62,22 @@ function widget_starters_test_palette($var)
 	return $names[1];
 }
 
+// The first names of the ['__name', label] pairs inside designer function
+// $fn (a kind offered by a function rather than a palette).
+function widget_starters_test_function_pairs($fn)
+{
+	$source = widget_starters_test_designer();
+
+	if (!preg_match('/function ' . preg_quote($fn, '/') . '\([^)]*\)\s*\{/', $source, $m, PREG_OFFSET_CAPTURE)) {
+		return array();
+	}
+
+	$body = widget_starters_test_block($source, $m[0][1] + strlen($m[0][0]) - 1);
+	preg_match_all("/\['(__[a-z0-9_]+)'\s*,/", $body, $names);
+
+	return $names[1];
+}
+
 // The "Show only when" flags SW_VISIBILITY_FLAGS lists for $type.
 function widget_starters_test_flags($type)
 {
@@ -127,6 +143,11 @@ function widget_starters_test_contract($kind)
 	foreach (isset($palettes[$kind]) ? $palettes[$kind] : array() as $var) {
 		$values = array_merge($values, widget_starters_test_palette($var));
 	}
+	// A Data widget's designed rows are offered by Bind Data's groups; their
+	// columns' tokens are written by the editor when a starter is tried.
+	if ($kind === 'data_view') {
+		$values = widget_starters_test_function_pairs('_sdDataViewBindGroups');
+	}
 	// The row values of the lists the kind offers (an order preview's
 	// gift cards, for one).
 	foreach (pg_sw_kind_lists($kind) as $source) {
@@ -174,7 +195,7 @@ function widget_starters_test_keep_needle($key)
 function test_widget_starters_gallery_listing()
 {
 	$kinds = pg_sw_starter_kinds();
-	pg_assert_same(array('catalog_listing', 'form_list_view', 'comments_recent', 'catalog_item_view', 'shopping_cart', 'order_preview', 'form_item_view'), $kinds, 'seven kinds have starters');
+	pg_assert_same(array('catalog_listing', 'form_list_view', 'comments_recent', 'catalog_item_view', 'shopping_cart', 'order_preview', 'form_item_view', 'data_view'), $kinds, 'eight kinds have starters');
 
 	foreach ($kinds as $kind) {
 		$items = pg_sw_starter_layouts($kind);
@@ -192,7 +213,7 @@ function test_widget_starters_gallery_listing()
 
 	// The detail widgets hold forms and controls outside a repeated part:
 	// their starters are whole layouts.
-	foreach (array('catalog_item_view', 'shopping_cart', 'order_preview', 'form_item_view') as $kind) {
+	foreach (array('catalog_item_view', 'shopping_cart', 'order_preview', 'form_item_view', 'data_view') as $kind) {
 		foreach (pg_sw_starter_layouts($kind) as $item) {
 			pg_assert_true(count($item['body']) > 0, $kind . '/' . $item['key'] . ': a whole layout');
 		}
@@ -302,6 +323,8 @@ function test_widget_starters_wiring()
 	pg_assert_contains('delete n.props.starterFields', $designer, 'the record marker is not saved');
 	pg_assert_contains('_sdLgStarterBody(kind, it, base)', $designer, 'a whole-layout starter is built from the default layout');
 	pg_assert_contains('n.props.starterKeep', $designer, 'a marker takes the default layout\'s part');
+	pg_assert_contains('delete n.props.starterColumns', $designer, 'the Data row marker is not saved');
+	pg_assert_contains('showStarter(_sdDataViewStarterColumns(cfg, _sdDataViewTableOf(cfg.table)))', $designer, 'a Data starter takes the widget\'s chosen columns');
 
 	$panel = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/shared_component.php');
 	pg_assert_contains("case 'starter_layouts':", $panel, 'the panel answers the gallery');
@@ -382,5 +405,39 @@ function test_widget_starters_product_values_survive_a_variant_switch()
 			if (!isset($b['text'], $b['show_if'])) continue;
 			pg_assert_false($b['show_if'] === $b['text'], 'catalog_item_view/' . $item['key'] . ': ' . $b['text'] . ' is not cut on the server');
 		}
+	}
+}
+
+// A Data widget's starter (a card grid, a list) is a whole layout: the
+// view's title, one repeated row whose one marked element takes the
+// chosen columns' parts, the empty-state line and the rows left out, as
+// the designed table starter has them.
+function test_widget_starters_data_rows()
+{
+	$items = pg_sw_starter_layouts('data_view');
+	pg_assert_same(array('cards', 'list'), array_column($items, 'key'), 'Data cards and Data list');
+
+	foreach ($items as $item) {
+		$where = 'data_view/' . $item['key'];
+		$marked = array();
+		$bound = array();
+
+		foreach (widget_starters_test_nodes($item['body']) as $node) {
+			if ($node['type'] === 'loop_area') {
+				foreach (widget_starters_test_nodes($node['children']) as $inner) {
+					if (isset($inner['props']['starterColumns'])) $marked[] = $inner;
+				}
+			}
+			foreach (isset($node['props']['_bindings']) ? $node['props']['_bindings'] : array() as $value) $bound[] = $value;
+		}
+
+		pg_assert_same(1, count($marked), $where . ': one place for the columns, inside the repeated row');
+		pg_assert_same(array(), $marked[0]['children'], $where . ': the marked element holds nothing yet');
+		foreach (array('lead', 'rest') as $part) {
+			$spec = $marked[0]['props']['starterColumns'][$part];
+			pg_assert_same(array('tag', 'cssClass'), array_keys($spec), $where . ': ' . $part . ' is a tag and its classes');
+			pg_assert_true((bool) preg_match('/^(h[1-6]|p|div|span|strong)$/', $spec['tag']), $where . ': ' . $part . ' is a tag the editor writes');
+		}
+		pg_assert_same(array('__data_title', 'no_data_rows', '__data_more_rows'), $bound, $where . ': the title, the empty state and the rows left out');
 	}
 }

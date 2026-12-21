@@ -125,10 +125,11 @@ function pg_sketch_ai_kinds()
 /**
  * The boxes of a description's answer, in units of a page 100 wide: kept
  * inside the width, at most PG_SKETCH_AI_BOXES, each rectangle once, the
- * heading tidied, a known kind kept ('' for none or another). The editor
- * makes them frame units; the reader takes the kind over the heading.
+ * heading tidied, a known kind kept ('' for none or another), and what the
+ * box asks (pg_sketch_ai_box_asks()). The editor makes them frame units;
+ * the reader takes the kind over the heading.
  *
- * @param mixed $answer {"boxes": [{x, y, w, h, kind, text}]}
+ * @param mixed $answer {"boxes": [{x, y, w, h, kind, text, picture, photo, buttons, slides}]}
  * @return array
  */
 function pg_sketch_ai_boxes($answer)
@@ -164,13 +165,36 @@ function pg_sketch_ai_boxes($answer)
 
         $seen[$key] = true;
         $kind = (isset($b['kind']) && is_string($b['kind'])) ? strtolower(trim($b['kind'])) : '';
-        $out[] = $box + array(
-            'kind' => in_array($kind, pg_sketch_ai_kinds(), true) ? $kind : '',
-            'text' => pg_sketch_ai_plain(isset($b['text']) ? $b['text'] : '', 80),
-        );
+        $kind = in_array($kind, pg_sketch_ai_kinds(), true) ? $kind : '';
+        $box += array('kind' => $kind, 'text' => pg_sketch_ai_plain(isset($b['text']) ? $b['text'] : '', 80));
+        $out[] = $box + pg_sketch_ai_box_asks($b, $kind);
     }
 
     return $out;
+}
+
+/**
+ * What a box of a description's answer asks of its section beyond its
+ * kind: a picture, with the words a free photo is searched by (English, at
+ * most 60 characters, only with a picture); 0 to 2 buttons; three slides,
+ * only for an intro with a picture. Pure.
+ *
+ * @param array  $b    the answer's box
+ * @param string $kind the box's kept kind
+ * @return array picture, buttons, slides, photo
+ */
+function pg_sketch_ai_box_asks($b, $kind)
+{
+    $picture = isset($b['picture']) && ($b['picture'] === true || $b['picture'] === 1 || $b['picture'] === 'true');
+    $buttons = (isset($b['buttons']) && is_numeric($b['buttons'])) ? max(0, min(2, (int) $b['buttons'])) : 0;
+    $slides = (isset($b['slides']) && is_numeric($b['slides']) && (int) $b['slides'] >= 2) ? 3 : 0;
+
+    return array(
+        'picture' => $picture,
+        'buttons' => $buttons,
+        'slides'  => ($picture && $kind === 'intro') ? $slides : 0,
+        'photo'   => $picture ? pg_sketch_ai_plain(isset($b['photo']) ? $b['photo'] : '', 60) : '',
+    );
 }
 
 /**
@@ -315,14 +339,18 @@ function pg_sketch_ai_messages($in, $language)
             'You plan the wireframe of one web page from its owner\'s description, the way a designer draws boxes on paper.',
             'The page is 100 units wide; y and h are in the same units, from the top of the page.',
             'From top to bottom: a header (full width, about 8 high), an intro, the bands the page needs (cards, features, text, pictures, a gallery, a form, a call to action) and a footer (full width).',
-            'Inside a band of cards, features or pictures give one box per item, side by side with equal widths and gaps. A button is a small box.',
+            'Inside a band of cards, features or pictures give one box per item, side by side with equal widths and gaps.',
             'text is the heading of the box in ' . $language . ', at most six words, or an empty string.',
             'kind says what the box is, one of: ' . implode(', ', pg_sketch_ai_kinds()) . '; an empty string for a button or a box inside another box.',
             'catalog lists the shop\'s products, blog its posts, booking takes appointments: use them only on the page that is for them, never because a heading mentions products, posts or appointments.',
+            'picture is true for a band that shows a photo (an intro, a picture, a gallery, cards with pictures); photo is then two to four English words a free photo of it is searched by, about the business and the band, e.g. "olive grove harvest".',
+            'buttons is how many buttons a band has, 0 to 2; a button is not drawn as a box of its own then.',
+            'The home page\'s intro has a picture and one or two buttons; it may be a carousel of three slides: slides 3.',
+            'Never more than two text bands in a row. A page about the business has at least one band with a picture or a gallery. A page ends with a call to action or a form before the footer.',
         );
         // The shared rules, then the answer's shape as the last line.
         $rules = array_merge($rules, pg_ai_prompt_rules('writer', ''));
-        $rules[] = 'Answer only with JSON: {"boxes": [{"x": 0, "y": 0, "w": 100, "h": 8, "kind": "header", "text": ""}]}, at most ' . PG_SKETCH_AI_BOXES . ' boxes.';
+        $rules[] = 'Answer only with JSON: {"boxes": [{"x": 0, "y": 0, "w": 100, "h": 8, "kind": "header", "text": ""}, {"x": 0, "y": 8, "w": 100, "h": 40, "kind": "intro", "text": "…", "picture": true, "photo": "…", "buttons": 2}]}, at most ' . PG_SKETCH_AI_BOXES . ' boxes.';
 
         return array(
             array('role' => 'system', 'content' => implode("\n", $rules)),
