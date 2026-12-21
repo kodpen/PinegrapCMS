@@ -18,6 +18,11 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+// How long a mark of pg_update_replacing_mark() holds the integrity check back
+// at most, in seconds: longer than an extraction takes, short enough that a
+// replacement that died half way is checked again within the hour.
+define('PG_UPDATE_REPLACING_MAX', 900);
+
 // ----------------------------------------------------------------------------
 // Performance monitor
 // ----------------------------------------------------------------------------
@@ -3440,6 +3445,89 @@ function pg_update_build_delete($path = null)
 }
 
 /**
+ * Where an update, a repair or a rollback marks that it is writing the
+ * software files (data/temp/update_replacing.json).
+ *
+ * @return string
+ */
+function pg_update_replacing_path()
+{
+    return PG_FUNCTIONS_DIR . '/data/temp/update_replacing.json';
+}
+
+/**
+ * Marks the start of a file replacement. Between the first file written and
+ * the build file naming the new build, the files on disk are neither build,
+ * and the hourly integrity check would report hundreds of them as missing or
+ * tampered (pg_update_replacing_active()).
+ *
+ * @param string|null $path pg_update_replacing_path() when null
+ * @return bool
+ */
+function pg_update_replacing_mark($path = null)
+{
+    $path = ($path === null) ? pg_update_replacing_path() : (string) $path;
+
+    if (!is_dir(dirname($path))) {
+        @mkdir(dirname($path), 0755, true);
+    }
+
+    return @file_put_contents($path, json_encode(array('started' => time()))) !== false;
+}
+
+/**
+ * Ends the mark of pg_update_replacing_mark().
+ *
+ * @param string|null $path pg_update_replacing_path() when null
+ * @return void
+ */
+function pg_update_replacing_clear($path = null)
+{
+    $path = ($path === null) ? pg_update_replacing_path() : (string) $path;
+
+    if (is_file($path)) {
+        @unlink($path);
+    }
+}
+
+/**
+ * Is a mark's start recent enough to count? A replacement that died half way
+ * (a fatal error, a killed request) leaves its mark behind; after
+ * PG_UPDATE_REPLACING_MAX seconds it no longer holds the checks back. Pure.
+ *
+ * @param mixed $mark the decoded mark file
+ * @param int   $now
+ * @return bool
+ */
+function pg_update_replacing_fresh($mark, $now)
+{
+    if (!is_array($mark) || !isset($mark['started']) || !is_int($mark['started'])) {
+        return false;
+    }
+
+    $age = (int) $now - $mark['started'];
+
+    return ($age >= -60) && ($age < PG_UPDATE_REPLACING_MAX);
+}
+
+/**
+ * Is an update, a repair or a rollback writing the software files now?
+ *
+ * @param string|null $path pg_update_replacing_path() when null
+ * @return bool
+ */
+function pg_update_replacing_active($path = null)
+{
+    $path = ($path === null) ? pg_update_replacing_path() : (string) $path;
+
+    if (!is_file($path)) {
+        return false;
+    }
+
+    return pg_update_replacing_fresh(json_decode((string) @file_get_contents($path), true), time());
+}
+
+/**
  * What the build file holds once a pin is installed: its beta build, or null
  * (no file) for a stable package or a beta one without a build.
  *
@@ -3558,8 +3646,9 @@ function pg_vendor_update_record_build($pin, $installed_build)
 /**
  * What a finished update or repair leaves behind, written by the replace step
  * itself: the Site Log line, the notice shown after the upgrade, the update
- * flag cleared and, for a repair, the System Status and file integrity caches
- * dropped, so they look at the new files. Once the files are in place the
+ * flag cleared, the mark of the file replacement ended
+ * (pg_update_replacing_mark()) and, for a repair, the System Status and file
+ * integrity caches dropped, so they look at the new files. Once the files are in place the
  * code is ahead of config.version (a newer version, or the running one set
  * back an entry to rerun its steps), so validate_user() sends every panel
  * address to the upgrade screen: a completion address the screen opened next
@@ -3571,6 +3660,8 @@ function pg_vendor_update_record_build($pin, $installed_build)
  */
 function pg_vendor_update_finish($pin, $repair)
 {
+    pg_update_replacing_clear();
+
     if ($repair) {
         $text = lang(array('string' => 'Software repaired with the {var:1} package from the update server.', 'vars' => array((string) $pin['version'])));
         $notice = lang('Software files repaired.');
@@ -5177,11 +5268,14 @@ function pg_update_rollback($name)
     // The running code's version, before its versions.php may be replaced.
     $code_version = pg_code_version();
 
+    pg_update_replacing_mark();
+
     $extract = pg_extract_archive($work . '/software.zip', $root . '/');
 
     pg_backup_delete_tree($work);
 
     if (!$extract['ok']) {
+        pg_update_replacing_clear();
         log_activity(lang(array('string' => 'software rollback extraction failed: {var:1}', 'vars' => array($extract['message']))), isset($_SESSION['sessionusername']) ? $_SESSION['sessionusername'] : 'SYSTEM');
         $result['message'] = $extract['message'];
         return $result;
@@ -5234,6 +5328,7 @@ function pg_update_rollback($name)
 
     // The build the files belong to, or none for a stable install.
     pg_update_build_restore($manifest);
+    pg_update_replacing_clear();
 
     $result['ok'] = true;
     $result['message'] = lang(array(

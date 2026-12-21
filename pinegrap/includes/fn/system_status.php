@@ -323,6 +323,17 @@ function pg_integrity_release_tags($version, $git_ref = '')
     return array_values(array_unique($tags));
 }
 
+// How many beta tags of a version the files on disk choose among. The newest
+// ALWAYS are fetched every time (their extra files protect a retired build's
+// files from Quarantine); older ones, newest first, up to MAX, only while no
+// tree matches the files: a site with no build file (a fresh install from the
+// full package, files copied by hand) cannot update to another build of its
+// version (#3204), so it stays on its build while newer betas are tagged, and
+// once three newer existed its 4,000 files were judged by another build's
+// tree and some 500 reported as missing or tampered.
+define('PG_INTEGRITY_BETA_TAGS_ALWAYS', 3);
+define('PG_INTEGRITY_BETA_TAGS_MAX', 12);
+
 // The git_ref of the beta build this installation runs, '' when none is
 // recorded. The update channel does not matter: a site switched back to
 // Stable keeps the beta's files until a stable release replaces them (that
@@ -447,9 +458,10 @@ function pg_integrity_http_get($url, $headers)
  *
  * With the software directory given ($base_path) the files on disk choose
  * the tag among the build on record ($git_ref, from data/update_build.json),
- * v<version> and the newest beta builds of the version: the tree with the
- * fewest files missing or changed, then the one listing more files, then the
- * earlier. The record cannot be trusted alone: only the updater writes it, so
+ * v<version> and the beta builds of the version (the newest three always,
+ * older ones only while no tree matches exactly, PG_INTEGRITY_BETA_TAGS_MAX
+ * at most): the tree with the fewest files missing or changed, then the one
+ * listing more files, then the earlier. The record cannot be trusted alone: only the updater writes it, so
  * files put in place by hand (FTP, a backup, the old updater, which writes no
  * build file at all) leave it naming another build, and every file that build
  * lacks read as unknown. A file changed on a tampered site matches no tag, so
@@ -496,8 +508,15 @@ function pg_integrity_github_reference($version, $ignored_files, $git_ref = '', 
     $tried = [];
     $tags = pg_integrity_release_tags($version, $git_ref);
     $listed = false;
+    $betas_tried = 0;
 
     while (true) {
+        // Past the newest PG_INTEGRITY_BETA_TAGS_ALWAYS betas an older build
+        // is asked only while no tree matches the files exactly.
+        if ($listed && ($betas_tried >= PG_INTEGRITY_BETA_TAGS_ALWAYS) && ($best !== null) && ($best_count === 0)) {
+            break;
+        }
+
         $tag = array_shift($tags);
 
         if ($tag === null) {
@@ -505,9 +524,9 @@ function pg_integrity_github_reference($version, $ignored_files, $git_ref = '', 
                 break;
             }
 
-            // Then the newest beta builds of the version.
+            // Then the beta builds of the version, newest first.
             $listed = true;
-            $beta_tags = pg_integrity_beta_tags($version, $get);
+            $beta_tags = pg_integrity_beta_tags($version, $get, PG_INTEGRITY_BETA_TAGS_MAX);
 
             // GitHub could not be asked for them.
             if ($beta_tags === false) {
@@ -523,6 +542,11 @@ function pg_integrity_github_reference($version, $ignored_files, $git_ref = '', 
         }
 
         $tried[] = $tag;
+
+        if ($listed) {
+            $betas_tried++;
+        }
+
         $reference = pg_integrity_github_tree($version, $git_ref, $tag, $ignored_files, $get);
 
         if ($reference === 404) {
@@ -798,6 +822,13 @@ function check_directory_file_integrity()
         if (is_array($saved_state)) {
             $state = array_merge($state, $saved_state);
         }
+    }
+
+    // An update, a repair or a rollback is writing the files: they are
+    // neither build until it ends, so nothing is hashed or fetched now and
+    // the last answer stands (pg_update_replacing_mark()).
+    if (function_exists('pg_update_replacing_active') && pg_update_replacing_active()) {
+        return is_string($state['last_local_result']) ? $state['last_local_result'] : 'unable_to_fetch_reference';
     }
 
     $save_state = function () use (&$state, $state_file) {

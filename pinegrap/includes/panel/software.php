@@ -638,9 +638,16 @@ function pg_panel_software_update($request, $action)
             // — and everything after it is silently never created, while
             // the screen reports a successful update. That is why an
             // update could leave files missing and need repairing by hand.
+            // From the first file written until the build file names the
+            // new build, the hourly integrity check and its alert wait
+            // (pg_update_replacing_active()).
+            pg_update_replacing_mark();
+
             $extract = pg_extract_archive($filename, $path);
 
             if (!$extract['ok']) {
+                pg_update_replacing_clear();
+
                 log_activity(lang(array('string' => 'software update extraction failed: {var:1}', 'vars' => array($extract['message'])))
                     . (!empty($extract['missing']) ? ' ' . lang(array('string' => 'Missing: {var:1}', 'vars' => array(implode(', ', array_slice($extract['missing'], 0, 10))))) : '')
                     . (!empty($extract['stale']) ? ' ' . lang(array('string' => 'Not replaced: {var:1}', 'vars' => array(implode(', ', array_slice($extract['stale'], 0, 10))))) : '')
@@ -682,6 +689,7 @@ function pg_panel_software_update($request, $action)
             $build_error = pg_vendor_update_record_build($pin, $installed_build);
 
             if ($build_error !== '') {
+                pg_update_replacing_clear();
                 log_activity(lang(array('string' => 'software update {var:1}: {var:2}', 'vars' => array($pin['version'], $build_error))));
                 respond(array(
                     'status' => 'error',
