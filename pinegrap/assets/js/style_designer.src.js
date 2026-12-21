@@ -6668,9 +6668,10 @@ const StyleDesigner = (function () {
                     // Filter out delete-protected nodes (loop_area) and emit one toast if blocked
                     var _had_protected = selectedNodes.some(_isDeleteProtected);
                     if (_had_protected && typeof sdToast === 'function') {
-                        sdToast(selectedNodes.some(_subtreeContainsLoopArea)
+                        sdToast((selectedNodes.some(_subtreeContainsLoopArea)
                             ? _sdT('A loop area cannot be deleted — the other selected elements were removed.')
-                            : _sdT('The part the Data widget draws its chart or table in cannot be deleted — the other selected elements were removed.'), 'warning');
+                            : _sdT('The part the Data widget draws its chart or table in cannot be deleted — the other selected elements were removed.'))
+                            + ' ' + _sdT('To delete the widget, select only its outer, green box and press Delete.'), 'warning', 7000);
                     }
                     saveState();
                     selectedNodes.filter(function(n) {
@@ -14738,11 +14739,16 @@ const StyleDesigner = (function () {
             delBtn.type = 'button';
             delBtn.className = 'sd-del bi bi-trash';
             delBtn.title = _sdT('Delete');
-            if (_isDeleteProtected(node)) {
+            if (_isDeleteProtected(node) && _sdWidgetDeleteInfo(node).why === 'ask') {
+                // Asks whether the whole widget goes (_sdDeleteProtectedAsk()).
+                delBtn.title = _sdT('Delete the widget…');
+                delBtn.addEventListener('click', function (e) { e.stopPropagation(); if (!node.props._locked && !hasLockedAncestor(node)) onDelete(node); });
+                if (!_sdCanEditNode(node)) delBtn.style.display = 'none';
+            } else if (_isDeleteProtected(node)) {
                 delBtn.style.opacity = '0.4';
                 delBtn.style.cursor = 'not-allowed';
                 delBtn.title = _sdDeleteRefusal(node, true);
-                delBtn.addEventListener('click', function (e) { e.stopPropagation(); _blockDeleteWithToast(node); });
+                delBtn.addEventListener('click', function (e) { e.stopPropagation(); _sdDeleteProtectedAsk(node); });
             } else {
                 delBtn.addEventListener('click', function(e) { e.stopPropagation(); if (!node.props._locked && !hasLockedAncestor(node)) onDelete(node); });
                 if (!_sdCanEditNode(node)) delBtn.style.display = 'none';
@@ -17932,11 +17938,16 @@ const StyleDesigner = (function () {
                 delBtn.type = 'button';
                 delBtn.className = 'sd-del bi bi-trash';
                 delBtn.title = _sdT('Delete');
-                if (_isDeleteProtected(node)) {
+                if (_isDeleteProtected(node) && _sdWidgetDeleteInfo(node).why === 'ask') {
+                    // Asks whether the whole widget goes (_sdDeleteProtectedAsk()).
+                    delBtn.title = _sdT('Delete the widget…');
+                    delBtn.addEventListener('click', function (e) { e.stopPropagation(); if (!node.props._locked && !hasLockedAncestor(node)) onDelete(node); });
+                    if (!_sdCanEditNode(node)) delBtn.style.display = 'none';
+                } else if (_isDeleteProtected(node)) {
                     delBtn.style.opacity = '0.4';
                     delBtn.style.cursor = 'not-allowed';
                     delBtn.title = _sdDeleteRefusal(node, true);
-                    delBtn.addEventListener('click', function (e) { e.stopPropagation(); _blockDeleteWithToast(node); });
+                    delBtn.addEventListener('click', function (e) { e.stopPropagation(); _sdDeleteProtectedAsk(node); });
                 } else {
                     delBtn.addEventListener('click', function (e) { e.stopPropagation(); if (!node.props._locked && !hasLockedAncestor(node)) onDelete(node); });
                     if (!_sdCanEditNode(node)) delBtn.style.display = 'none';
@@ -29077,6 +29088,71 @@ const StyleDesigner = (function () {
         if (typeof sdToast === 'function') sdToast(_sdDeleteRefusal(node, false), 'warning');
         return true;
     }
+
+    // How a Delete on a protected part goes (pure): 'ask' offers to delete
+    // the widget's placement on the open page; otherwise the refusal says
+    // where the widget is deleted: 'multi' (several elements selected),
+    // 'nested' (the widget sits inside a shared component, deleting it there
+    // changes other pages), 'nopage' (the open page does not show it, or the
+    // part is in no system widget's layout).
+    // o: { sid, widget, place, onPage, multi }.
+    function _sdWidgetDeleteCase(o) {
+        if (!o || !o.sid || !o.widget || !o.place) return 'nopage';
+        if (o.multi) return 'multi';
+        return o.onPage ? 'ask' : 'nested';
+    }
+    // The case for `node` on the open page, with the widget and its
+    // placement: { why, sid, place, name }.
+    function _sdWidgetDeleteInfo(node, multi) {
+        var own = _findParentInShared(node);
+        var sid = own ? own.sid : 0;
+        var cached = sid ? _sharedCache[sid] : null;
+        var place = sid ? _sdPlacementOnPage(sid) : null;
+        // A locked placement is not deleted from here either.
+        if (place && (place.props._locked || hasLockedAncestor(place))) place = null;
+        var why = _sdWidgetDeleteCase({ sid: sid, widget: !!(cached && cached.system_region_config), place: place,
+                                         onPage: !!(place && findParent(place, tree)), multi: !!multi });
+        return { why: why, sid: sid, place: place, name: (cached && cached.name) || '' };
+    }
+    // The refusal toast for a protected part, with where its widget is
+    // deleted instead.
+    function _sdWidgetDeleteRefusal(node, info) {
+        var msg = _sdDeleteRefusal(node, false), where;
+        if (info.why === 'multi') where = _sdT('To delete the widget, select only its outer, green box and press Delete.');
+        else if (info.why === 'nested') where = _sdT('The widget "{var}" is placed inside a shared component: it is deleted there, from its outer, green box, and that changes every page showing the component.', info.name);
+        else where = _sdT('The widget is deleted from a page that shows it, by its outer, green box.');
+        return msg + ' ' + where;
+    }
+    // Delete on a part its widget cannot do without: asks whether the whole
+    // widget goes from this page (its placement, as Delete on its outer box:
+    // one Undo brings it back, the widget stays in the System list); where
+    // that cannot be asked, the toast says where the widget is deleted.
+    // False when `node` is not protected.
+    function _sdDeleteProtectedAsk(node, multi) {
+        if (!_isDeleteProtected(node)) return false;
+        var info = _sdWidgetDeleteInfo(node, multi);
+        if (info.why !== 'ask') {
+            if (typeof sdToast === 'function') sdToast(esc(_sdWidgetDeleteRefusal(node, info)), 'warning', 7000);
+            return true;
+        }
+        var place = info.place;
+        var msg = _sdT('This part cannot be deleted on its own: the widget draws in it. Delete the whole widget "{var}" from this page?', info.name);
+        var go = function (ok) {
+            if (!ok || !findParent(place, tree)) return;
+            // The selected part goes with the widget: the panel must not
+            // keep showing it.
+            selectedNode = null;
+            selectedNodes = [];
+            onDelete(place);
+        };
+        if (typeof window.pgConfirm === 'function') {
+            window.pgConfirm({ title: _sdT('Delete the widget?'), message: msg,
+                               confirmText: _sdT('Delete the widget'), cancelText: _sdT('Cancel'), variant: 'danger' }).then(go);
+        } else {
+            go(window.confirm(msg));
+        }
+        return true;
+    }
     // Loop_area is a singleton inside its system widget — duplicating it
     // would orphan tokens and break the per-row render.
     function _blockDuplicateWithToast(node) {
@@ -29091,7 +29167,7 @@ const StyleDesigner = (function () {
 
     function onDelete(node) {
         if (!_sdMayEdit(node)) return;
-        if (_blockDeleteWithToast(node)) return;
+        if (_sdDeleteProtectedAsk(node)) return;
         saveState();
         var p = findParent(node, tree);
         if (p) {
@@ -38465,9 +38541,10 @@ const StyleDesigner = (function () {
                 render();
             }}, targets));
             items.push(_sdGuardItem({ icon: 'bi-trash', label: _sdT('Delete') + (multi ? ' (' + targets.length + ')' : ''), danger: true, handler: function() {
+                if (targets.length === 1 && _sdDeleteProtectedAsk(targets[0])) return;
                 saveState();
                 targets.forEach(function(tgt) {
-                    if (_blockDeleteWithToast(tgt)) return;
+                    if (_sdDeleteProtectedAsk(tgt, true)) return;
                     var owner = _sdAnyParent(tgt);
                     if (!owner) return;
                     owner.parent.children = owner.parent.children.filter(function(c) { return c._id !== tgt._id; });
@@ -39933,9 +40010,10 @@ const StyleDesigner = (function () {
             recItem,
             { sep: true },
             _sdGuardItem({ icon: 'bi-trash', label: _sdT('Delete') + (multi ? ' (' + targets.length + ')' : ''), danger: true, handler: function() {
+                if (targets.length === 1 && _sdDeleteProtectedAsk(targets[0])) return;
                 saveState();
                 targets.filter(function(n) { return n.type !== 'root' && !n.props._locked && !hasLockedAncestor(n); }).forEach(function(n) {
-                    if (_blockDeleteWithToast(n)) return;
+                    if (_sdDeleteProtectedAsk(n, true)) return;
                     var owner = _sdAnyParent(n);
                     if (!owner) return;
                     owner.parent.children = owner.parent.children.filter(function(c) { return c !== n; });
@@ -106941,7 +107019,7 @@ const StyleDesigner = (function () {
                 if (selectedNodes.length > 1) {
                     saveState();
                     selectedNodes.filter(function(n) { return n.type !== 'root' && !n.props._locked && !hasLockedAncestor(n); }).forEach(function(n) {
-                        if (_blockDeleteWithToast(n)) return;
+                        if (_sdDeleteProtectedAsk(n, true)) return;
                         var owner = _sdAnyParent(n);
                         if (!owner) return;
                         var at = owner.parent.children.indexOf(n);
