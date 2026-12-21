@@ -89,12 +89,15 @@
         var task = ctx.task;
         var drawer = ctx.drawer;
         var key = rowKey(row);
+        var next = (focus === undefined) ? key : focus;
 
         h.api('ws_task_field_value', { task_id: task.id, field_id: row.id, value: value }).then(function () {
             return h.api('ws_task_get', { task_id: task.id });
         }).then(function (got) {
+            // A box left by a press on another field's picker: that picker
+            // opened meanwhile and opens again over the new drawing.
             if (parts.stillShown(drawer, task.id)) {
-                parts.redraw(ctx, got.task, { saved: true, focus: (focus === undefined) ? key : focus });
+                parts.redraw(ctx, got.task, { saved: true, focus: next, reopen: parts.pickerOn(next) ? 'field' : '' });
             }
 
             drawer.changed();

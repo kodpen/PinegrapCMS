@@ -1421,10 +1421,15 @@
         return !!window.PGWsTaskFields && fieldCells(ctx.task, { editable: ctx.editable }).cells.some(function (cell) { return cell.key === key; });
     }
 
+    // Whether the picker open is the one of the control with this key.
+    function pickerOn(key) {
+        return !!(key && picker && (picker.opener.getAttribute('data-ws-tr-key') === key));
+    }
+
     // What workspace_task_fields.js is handed.
     function fieldParts() {
         return {
-            redraw: redraw, stillShown: stillShown, option: option, closePicker: closePicker, why: why, refresh: refresh,
+            redraw: redraw, stillShown: stillShown, option: option, closePicker: closePicker, why: why, refresh: refresh, pickerOn: pickerOn,
             month: function (ctx, box, own) { pickDate(ctx, box, '', own); },
             toggle: function (ctx, anchor, opener, fill) {
                 if (picker && (picker.opener === opener)) {
@@ -2804,7 +2809,9 @@
 
         var target = state.focus ? ctx.fieldsBox.querySelector('[data-ws-tr-key="' + state.focus + '"]') : null;
 
-        if (target) {
+        if (target && state.reopen && (target.tagName === 'BUTTON')) {
+            target.click();
+        } else if (target) {
             target.focus({ preventScroll: true });
         }
     }
@@ -2818,9 +2825,10 @@
 
                 held[row.id] = String(value);
                 ctx.h.api('ws_task_field_new', { channel_id: channel, values: JSON.stringify(held) }).then(function (answer) {
+                    // A picker opened meanwhile opens again over the drawing.
                     if (ctx.fieldChannel === channel) {
                         ctx.fieldDrawer = answer.field_drawer;
-                        newFieldsDraw(ctx, { focus: focus });
+                        newFieldsDraw(ctx, { focus: focus, reopen: pickerOn(focus) });
                     }
                 }).catch(function (error) {
                     if (ctx.fieldChannel === channel) {
