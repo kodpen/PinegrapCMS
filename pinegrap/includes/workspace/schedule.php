@@ -642,7 +642,7 @@ function ws_plan_grid_told($viewer, $grid)
     // channel and its department alone, so each pair is asked once.
     $places = array();
 
-    foreach ((array) db_items("SELECT id, creator_id, channel_id, department_id FROM ws_tasks WHERE id IN (" . implode(',', $ids) . ")") as $task) {
+    foreach ((array) db_items("SELECT id, creator_id, channel_id, department_id FROM ws_tasks WHERE id IN (" . implode(',', $ids) . ") AND " . ws_task_live_sql()) as $task) {
         $on_it = $people[(int) $task['id']] ?? array();
         $place = (((int) $task['creator_id'] === (int) $viewer['id']) || in_array((int) $viewer['id'], $on_it, true))
             ? 'own' : (int) $task['channel_id'] . '-' . (int) $task['department_id'];
