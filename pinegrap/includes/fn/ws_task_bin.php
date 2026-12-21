@@ -512,6 +512,17 @@ function ws_task_bin_settle($task, $binned)
 {
     $task_id = (int) $task['id'];
 
+    // The sync sends a touched message again (ws_message_touch()).
+    if (function_exists('ws_interact_ready') && ws_interact_ready()) {
+        db("UPDATE ws_messages SET touched_at = '" . time() . "'
+            WHERE channel_id = '" . (int) $task['channel_id'] . "' AND kind = 'task' AND task_id = '" . $task_id . "'");
+
+        // The card of a task made in a discussion or moved to another channel.
+        if ((int) ($task['source_message_id'] ?? 0) > 0) {
+            ws_message_touch((int) $task['source_message_id']);
+        }
+    }
+
     if (((int) ($task['parent_task_id'] ?? 0) > 0) && function_exists('ws_task_progress_refresh')) {
         ws_task_progress_refresh((int) $task['parent_task_id']);
     }

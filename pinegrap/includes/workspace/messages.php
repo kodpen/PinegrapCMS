@@ -607,6 +607,9 @@ function ws_message_payload($viewer, $row, $refs, $people, $tasks, $assignees, $
 
     if (($row['kind'] === 'task') && isset($tasks[(int) $row['task_id']])) {
         $payload['task_html'] = ws_task_card_html($viewer, $tasks[(int) $row['task_id']], $assignees[(int) $row['task_id']] ?? array());
+    } elseif (($row['kind'] === 'task') && ((int) $row['task_id'] > 0) && !$deleted) {
+        // The card of a deleted task says so instead of standing empty.
+        $payload['task_html'] = '<div class="ws-task-card ws-task-card-hidden">' . h(ws_task_number($row['task_id']) . ' · ' . lang('This task was deleted.')) . '</div>';
     }
 
     return $payload;

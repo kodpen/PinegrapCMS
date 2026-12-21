@@ -12148,6 +12148,7 @@
     "This task no longer exists.": "Bu görev artık yok.",
     "This task repeats. Move only this copy, or the copies after it as well?": "Bu görev tekrarlıyor. Yalnız bu kopya mı taşınsın, sonraki kopyalar da mı?",
     "This task runs {var:1} days, longer than the time between copies. No copy is handed out within the days of the one before, so the dates in between are passed over. To repeat for a period instead, put its last day in Repeat ends.": "Bu görev {var:1} gün sürüyor, kopyalar arasındaki süreden uzun. Bir kopyanın süresi içinde yeni kopya açılmaz, aradaki tarihler atlanır. Belli bir süre boyunca tekrarlamak istiyorsanız o sürenin son gününü Tekrarın sonu'na yazın.",
+    "This task was deleted.": "Bu görev silindi.",
     "This task's channel has no board.": "Bu görevin kanalında pano yok.",
     "This team member could not be found. They may have moved on.": "Bu ekip üyesi bulunamadı. Ekipten ayrılmış olabilir.",
     "This telescope night could not be found. It may have passed, or the page was renamed.": "Bu teleskop gecesi bulunamadı. Tarihi geçmiş ya da sayfanın adı değişmiş olabilir.",

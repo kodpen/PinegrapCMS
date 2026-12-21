@@ -61,3 +61,11 @@ function test_workspace_task_bin_hunt_unread_lines_leave_the_badges()
 	pg_assert_contains('ws_bell_sync_read(', workspace_task_bin_hunt_body('/includes/workspace/notify.php', 'ws_inbox_task_binned'), 'the bell follows');
 	pg_assert_contains('ws_inbox_delete(', workspace_task_bin_hunt_body('/includes/fn/ws_task_bin.php', 'ws_task_delete_final'), 'deleted for good, its lines go');
 }
+
+function test_workspace_task_bin_hunt_card_says_deleted()
+{
+	$messages = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/messages.php');
+
+	pg_assert_contains("lang('This task was deleted.')", $messages, 'the card of a deleted task');
+	pg_assert_contains('touched_at', workspace_task_bin_hunt_body('/includes/fn/ws_task_bin.php', 'ws_task_bin_settle'), 'a channel open on a screen draws it again');
+}
