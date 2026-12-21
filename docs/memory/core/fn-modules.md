@@ -553,6 +553,7 @@ description: Generated from the module field of the memory files: each includes/
 - `seo_record`: [[record-pages-measured-hunt]], [[seo-record-audit-rows]], [[seo-record-screen-forms]], [[seo-record-screens]]
 - `seo_settings_fold`: [[settings-seo]]
 - `seo_settings_open`: [[settings-seo-open-rows]]
+- `session_release`: [[settings-pane-session-release]]
 - `settings_fields`: [[workspace-setting-change]]
 - `share_card`: [[share-card]], [[share-card-draw-cost]], [[share-card-hunt]], [[share-card-order]]
 - `sheet_import`: [[sheet-import-door-safety]], [[sheet-import-upload]]
