@@ -130,3 +130,32 @@ function test_image_editor_looks_hunt_drawn_shadow_region()
 	pg_assert_true(($r['rect']['x'] <= 30 - 9) && ($r['rect']['x'] + $r['rect']['w'] >= 350 + 9), 'the rect\'s filter holds its shadow 20 px left and its blur');
 	pg_assert_true(($r['rect']['y'] <= 100 - 9) && ($r['rect']['y'] + $r['rect']['h'] >= 150 + 9), 'the rect\'s filter holds its shadow 40 px down and its blur');
 }
+
+// A text with a shadow and an opacity under 1 is saved as the stage draws
+// it: the shadow falls from the opaque text and the opacity covers both,
+// so the shadow never shows through the letters. Each drawImage of the
+// text with a shadow is recorded with the alpha it was put on with.
+function test_image_editor_looks_hunt_text_shadow_under_opacity()
+{
+	$r = image_editor_looks_hunt_node(
+		'var puts = [];' . "\n"
+		. 'function ctx(canvas) { var o = { canvas: canvas, globalAlpha: 1, shadowColor: "transparent", font: "", m: { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 },' . "\n"
+		. ' getTransform: function () { return this.m; }, setTransform: function () {}, measureText: function (s) { return { width: String(s).length * 10 }; },' . "\n"
+		. ' drawImage: function () { if (this.shadowColor !== "transparent") { puts.push({ alpha: this.globalAlpha, main: this.main === true }); } } };' . "\n"
+		. ' return new Proxy(o, { get: function (t, k) { return (k in t) ? t[k] : function () {}; } }); }' . "\n"
+		. 'Node.prototype.getContext = function () { return this.ctx || (this.ctx = ctx(this)); };' . "\n"
+		. 'var e = fake([]), main = document.createElement("canvas"); main.width = 400; main.height = 300; var g = main.getContext("2d"); g.main = true;' . "\n"
+		. 'var l = { id: "t", type: "text", text: "Hello", x: 60, y: 80, w: 280, h: 100, size: 64, font: "Arial", color: "#222222", opacity: 0.5, shadow: { color: "#ff0000", blur: 0.1, dx: 0.05, dy: 0.05 } };' . "\n"
+		. 'g.globalAlpha = 0.5; Editor.layerTypes.text.paint.call(e, g, l);' . "\n"
+		. 'var solid = puts.splice(0); g.globalAlpha = 1; Editor.layerTypes.text.paint.call(e, g, Object.assign({}, l, { opacity: 1 }));' . "\n"
+		. 'console.log(JSON.stringify({ half: solid, full: puts }));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_same(array(array('alpha' => 1, 'main' => false)), $r['half'], 'a half-clear text\'s shadow is cast at full alpha on a canvas of its own, then laid on at its opacity');
+	pg_assert_same(array(array('alpha' => 1, 'main' => true)), $r['full'], 'an opaque text casts its shadow straight onto the picture');
+}
