@@ -5,7 +5,7 @@ module: image_editor
 ---
 
 ## How do the Keep and Remove brushes work?
-- With a subject op in the selection (`M.subjectIndex()`: the last one) the Select area panel shows "Refine the subject": Keep or Remove (they set `areaDefaults.kind` to `keep`/`remove`, so no shape tile is on), the brush size in screen pixels, and the soft edge.
+- With a subject op in the selection (`M.subjectIndex()`: the last one) the Select area panel shows "Refine the subject": Keep or Remove (they set `areaDefaults.kind` to `keep`/`remove`, so no shape tile is on; once the subject op is gone, by Deselect, a new shape or undo, `areaKind()` picks the Rectangle again: before #17423 a press then did nothing and no tile was on), the brush size in screen pixels, and the soft edge.
 - A stroke (`M.subjectStroke()`: `{ keep, r, pts }` in the turned space, points a quarter radius apart) goes to the cutter with all the op's earlier strokes (at most 60), carried into its pixels; the cut runs again from the op's `box` (`strokeLabels()` in the worker): the box, grown to take in each Keep stroke with twice its radius, is left to the cut, the rest is background, stroke pixels are hard labels, a later stroke over an earlier one. The new rings and the strokes go in as one undo step; a selection changed meanwhile drops the answer. Each cut starts from the box, not the last mask, so the result depends only on picture, box and strokes.
 - The strokes show on the picture (green Keep, red Remove) while a brush is picked; the one being cut shows till the answer.
 
