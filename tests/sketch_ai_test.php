@@ -264,7 +264,8 @@ var sec = { type: 'semantic', props: {}, children: [
     { type: 'content', props: { contentType: 'heading', text: 'Your &amp; <b>heading</b>' }, children: [] },
     { type: 'content', props: { contentType: 'image', text: 'x' }, children: [] },
     { type: 'shared_ref', props: {}, children: [{ type: 'content', props: { contentType: 'paragraph', text: 'no' } }] },
-    { type: 'content', props: { contentType: 'link', text: '' } }
+    { type: 'content', props: { contentType: 'link', text: '' } },
+    { type: 'component', props: { componentType: 'btn', text: 'Learn More', href: '#' }, children: [] }
 ] };
 console.log(JSON.stringify(P.items(sec).map(function (i) { return [i.type, i.text]; })));
 var fp = function (n) { return n.fp; };
@@ -282,7 +283,7 @@ JS;
 		array('x' => 0, 'y' => 0, 'w' => 800, 'h' => 64, 'kind' => 'catalog', 'text' => 'To'),
 		array('x' => 720, 'y' => 80, 'w' => 80, 'h' => 160, 'kind' => '', 'text' => ''),
 	), json_decode($out[0], true), 'boxes in frame units, inside the width, tiny ones dropped, the kind carried');
-	pg_assert_same(array(array('heading', 'Your & heading')), json_decode($out[1], true), 'only text items with words, none inside a shared component');
+	pg_assert_same(array(array('heading', 'Your & heading'), array('link', 'Learn More')), json_decode($out[1], true), 'only text items with words, none inside a shared component; a button\'s label asked as a link\'s');
 	pg_assert_same(array('sample' => array('2'), 'edited' => 1), json_decode($out[2], true), 'shared parts left out, an edited section counted');
 }
 

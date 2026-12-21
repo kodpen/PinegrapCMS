@@ -1873,6 +1873,7 @@
     "{var:1} line{suffix:1} · {var:2} unit{suffix:2}": "{var:1} kalem · {var:2} adet",
     "{var:1} linked file(s) are not in the upload or cannot be kept here.": "Bağlantı verilen {var:1} dosya yüklenenler arasında yok ya da burada tutulamaz.",
     "{var:1} links": "{var:1} bağlantı",
+    "{var:1} links lead nowhere": "{var:1} bağlantı hiçbir yere gitmiyor",
     "{var:1} link{suffix:1} pointed to a page that was not carried.": "{var:1} bağlantı taşınmayan bir sayfayı gösteriyordu.",
     "{var:1} link{suffix:1} to a page visitors cannot reach": "{var:1} bağlantı ziyaretçinin erişemeyeceği sayfaya gidiyor",
     "{var:1} link{suffix:1} with an empty address": "{var:1} bağlantının adresi boş",

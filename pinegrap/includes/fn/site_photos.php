@@ -114,7 +114,8 @@ function pg_site_photos_pick($records, $n, $used)
 
 /**
  * The editor's request (designer/site_photos): for each band, the photos
- * found and kept as the site's files, in its order: {id, url, alt}. A band
+ * found and kept as the site's files, in its order: {id, url, alt, width,
+ * height} (the kept file's size in pixels, 0 when unknown). A band
  * whose search or download failed gets fewer or none; the run keeps its
  * samples there.
  *
@@ -171,7 +172,8 @@ function pg_site_photos_request($request, $user)
                 $used[] = strtolower((string) $record['id']);
 
                 if ($file !== null) {
-                    $kept[] = array('id' => (string) $record['id'], 'url' => (string) $file['url'], 'alt' => mb_substr(trim((string) $record['title']), 0, 120));
+                    $kept[] = array('id' => (string) $record['id'], 'url' => (string) $file['url'], 'alt' => mb_substr(trim((string) $record['title']), 0, 120),
+                        'width' => isset($file['width']) ? (int) $file['width'] : 0, 'height' => isset($file['height']) ? (int) $file['height'] : 0);
                 }
             }
         }

@@ -214,6 +214,15 @@ StyleDesigner.definePart('siterun', function (K) {
                 }
                 slot.node.props.src = ph.url;
                 if (ph.alt) slot.node.props.alt = String(ph.alt);
+                // The kept file's size as the picture's width and height,
+                // so the page does not jump while it loads; a size given
+                // already stays.
+                var w = parseInt(ph.width, 10) || 0;
+                var h = parseInt(ph.height, 10) || 0;
+                if (w > 0 && h > 0 && String(slot.node.props.width || '') === '' && String(slot.node.props.height || '') === '') {
+                    slot.node.props.width = String(w);
+                    slot.node.props.height = String(h);
+                }
             });
         });
         return { used: used, missed: missed };
@@ -229,6 +238,106 @@ StyleDesigner.definePart('siterun', function (K) {
             var id = s.root.props._sketchId;
             if (id !== undefined && id !== null && secs[id]) secs[id].fp = fp(s.root);
         });
+    }
+
+    // ── The check before "Site is ready" ──
+
+    // Whether a node is a link or a button with an address of its own.
+    function linkish(node) {
+        var p = (node && node.props) || {};
+        if (node.type === 'content') return p.contentType === 'link' || p.contentType === 'button';
+        if (node.type === 'component') return p.componentType === 'btn';
+        return node.type === 'semantic' && p.tag === 'a';
+    }
+
+    // Every node of `top` that passes `hit`, outside shared components.
+    function walkAll(top, hit) {
+        var out = [];
+        (function walk(n) {
+            if (!n || typeof n !== 'object') return;
+            if (hit(n)) out.push(n);
+            if (n.type !== 'shared_ref') (n.children || []).forEach(walk);
+        })(top);
+        return out;
+    }
+
+    // The addresses of the plan pages whose tab took another name than the
+    // plan gave it: { old href: new href }, each with the site's path.
+    // `rows` are { from, to } page names.
+    function renames(rows, path) {
+        var out = {};
+        var base = String(path == null ? '/' : path);
+        (Array.isArray(rows) ? rows : []).forEach(function (r) {
+            var from = String((r && r.from) || '');
+            var to = String((r && r.to) || '');
+            if (from && to && from !== to) out[base + from] = base + to;
+        });
+        return out;
+    }
+
+    // The links and buttons of `tree` that lead to a renamed page's old
+    // address made to lead to its new one. How many changed.
+    function relink(tree, map) {
+        var n = 0;
+        walkAll(tree, linkish).forEach(function (node) {
+            var href = String(node.props.href || '');
+            if (Object.prototype.hasOwnProperty.call(map || {}, href)) { node.props.href = map[href]; n++; }
+        });
+        return n;
+    }
+
+    // The page a sample button of plan page `index` leads to: the page
+    // standing for the kit's contact page, else the plan's first page,
+    // else its second; never the page itself. -1 for none.
+    function buttonTarget(plan, index) {
+        var pages = (plan && Array.isArray(plan.pages)) ? plan.pages : [];
+        var stands = (plan && plan.kit && plan.kit.stands) || {};
+        var contact = stands.contact !== undefined ? parseInt(stands.contact, 10) : -1;
+        var picks = [contact, 0, 1].filter(function (i) { return i >= 0 && i < pages.length && i !== index; });
+        return picks.length ? picks[0] : -1;
+    }
+
+    // The builder's sample buttons (a Button with "#" or no address) made
+    // to lead to `href`. How many changed.
+    function buttonLinks(tree, href) {
+        if (!href) return 0;
+        var list = walkAll(tree, function (node) {
+            var p = node.props || {};
+            return node.type === 'component' && p.componentType === 'btn' && (String(p.href || '') === '#' || String(p.href || '') === '');
+        });
+        list.forEach(function (node) { node.props.href = href; });
+        return list.length;
+    }
+
+    // What the check leaves on a page, from its findings' codes: links
+    // that lead nowhere, forms that send nothing, a missing H1 not fixed.
+    function left(found, fixedH1) {
+        var out = { links: 0, forms: 0, h1: 0 };
+        (Array.isArray(found) ? found : []).forEach(function (f) {
+            var code = f && f.code;
+            if (code === 'link_broken' || code === 'link_empty') out.links++;
+            else if (code === 'form_no_action') out.forms++;
+            else if (code === 'h1_missing') out.h1 = 1;
+        });
+        if (fixedH1) out.h1 = 0;
+        return out;
+    }
+
+    // The last line's words of what the check left, page by page; pages
+    // already named for their form (`loosePages`) are not named for it
+    // again. '' when nothing is left.
+    function reviewLine(rows, loosePages) {
+        var named = Array.isArray(loosePages) ? loosePages : [];
+        var parts = [];
+        (Array.isArray(rows) ? rows : []).forEach(function (r) {
+            var bits = [];
+            if (r.links === 1) bits.push(_sdT('1 link leads nowhere'));
+            else if (r.links > 1) bits.push(_sdT('{var:1} links lead nowhere', r.links));
+            if (r.forms && named.indexOf(r.name) === -1) bits.push(_sdT('a form sends nothing'));
+            if (r.h1) bits.push(_sdT('no H1'));
+            if (bits.length) parts.push(String(r.name || '') + ': ' + bits.join(', '));
+        });
+        return parts.length ? _sdT('Check before you publish: {var:1}.', parts.join('; ')) : '';
     }
 
     // The pages the site needs to work, counted apart from the plan's on
@@ -268,7 +377,7 @@ StyleDesigner.definePart('siterun', function (K) {
         var list = pair(plan.pages, host.pages());
         if (!list.length) return false;
         var m = menus(plan.pages);
-        run = { plan: plan, list: list, i: 0, made: 0, loose: [], samples: [], photoIds: [], step: '', tok: 0, end: null, building: null, shared: {}, kit: kitDue(plan) ? -1 : 0, site: { name: String((plan.brief && plan.brief.name) || ''), header: m.header, footer: m.footer } };
+        run = { plan: plan, list: list, i: 0, made: 0, loose: [], samples: [], photoIds: [], step: '', tok: 0, end: null, building: null, shared: {}, kit: kitDue(plan) ? -1 : 0, kitKeys: [], later: [], left: null, site: { name: String((plan.brief && plan.brief.name) || ''), header: m.header, footer: m.footer } };
         if (!host.aiOn()) { finish('rose', _sdT('Pinegrap AI is off.'), false); return true; }
         next();
         return true;
@@ -401,7 +510,7 @@ StyleDesigner.definePart('siterun', function (K) {
     // run's header and footer (host.kit()). run.kit is -1 while they are
     // due, then how many were added.
     function kit() {
-        if (run.kit !== -1) { finish('teal', '', false); return; }
+        if (run.kit !== -1) { review(); return; }
         var tok = ++run.tok;
         run.step = 'kit';
         draw();
@@ -409,10 +518,62 @@ StyleDesigner.definePart('siterun', function (K) {
             if (!run || run.end || run.tok !== tok) return;
             if (!r || !r.ok) { finish('rose', (r && r.message) || _sdT('The pages the site needs could not be added.'), true); return; }
             run.kit = r.count || 0;
-            finish('teal', '', false);
+            run.kitKeys = Array.isArray(r.keys) ? r.keys.slice() : [];
+            run.later = Array.isArray(r.later) ? r.later.slice() : [];
+            review();
         }, function () {
             if (run && !run.end && run.tok === tok) finish('rose', _sdT('The pages the site needs could not be added.'), true);
         });
+    }
+
+    // The check before "Site is ready": the sample buttons of the plan's
+    // pages lead to a page of the plan, links to a renamed page to its new
+    // address, then every made page (the plan's and the kit's) goes
+    // through the Publish check (host.review()), which fixes a missing H1;
+    // what is left is named on the last line. A failed check leaves the
+    // pages as they are and the site is ready all the same.
+    function review() {
+        if (typeof host.review !== 'function' || run.left) { finish('teal', '', false); return; }
+        var tok = ++run.tok;
+        run.step = 'check';
+        draw();
+        var ai = host.ai();
+        var path = '/';
+        try { path = String(host.build().site().path || '/'); } catch (e) { path = '/'; }
+        var made = [];
+        run.list.forEach(function (it) {
+            var sp = host.page('k:' + it.id);
+            var p = (sp && sp.built && ai.pageOf) ? ai.pageOf(sp.built.uid) : null;
+            var tab = p && host.tab ? host.tab(p) : null;
+            if (tab) made.push({ it: it, p: p, tab: tab, index: run.plan.pages.indexOf(it.plan), name: host.name(sp) });
+        });
+        var map = renames(made.map(function (m) { return { from: String(m.it.plan.address || ''), to: m.tab.name }; }), path);
+        made.forEach(function (m) {
+            var tree = ai.treeOf ? ai.treeOf(m.p) : null;
+            if (!tree) return;
+            var to = buttonTarget(run.plan, m.index);
+            var target = to >= 0 ? made.filter(function (x) { return x.index === to; })[0] : null;
+            var changed = relink(tree, map) + buttonLinks(tree, target ? path + target.tab.name : '');
+            if (changed && ai.drawPage) ai.drawPage(m.p);
+        });
+        ['header', 'footer'].forEach(function (kind) {
+            var s = run.shared[kind];
+            var tree = (s && typeof host.shared === 'function') ? host.shared(s.id) : null;
+            if (tree && relink(tree, map) && typeof host.sharedChanged === 'function') host.sharedChanged(s.id);
+        });
+        var keys = made.map(function (m) { return m.tab.key; }).concat(run.kitKeys);
+        var done = function (rows) {
+            if (!run || run.end || run.tok !== tok) return;
+            run.left = (Array.isArray(rows) ? rows : []).map(function (r) {
+                var l = left(r.found, r.fixed > 0);
+                // A plan page goes by the name the run's line gave it.
+                var own = made.filter(function (m) { return m.tab.key === r.key; })[0];
+                l.name = own ? own.name : String(r.name || '');
+                return l;
+            });
+            finish('teal', '', false);
+        };
+        host.review(keys).then(done, function () { done([]); });
     }
 
     // The first node of `top` (itself included) for which `hit(node)` is
@@ -478,6 +639,8 @@ StyleDesigner.definePart('siterun', function (K) {
     function stop() {
         if (!run || run.end) return;
         if (run.step === 'build' || run.step === 'photos' || run.step === 'kit') { run.tok++; finish('blue', '', true); return; }
+        // Stop during the check: the site is ready, unchecked.
+        if (run.step === 'check') { run.tok++; run.left = []; finish('teal', '', false); return; }
         host.part('sketchai').then(function (api) { api.stop(); });
     }
 
@@ -517,6 +680,7 @@ StyleDesigner.definePart('siterun', function (K) {
             var c = current();
             var name = c ? host.name(c.page) : '';
             if (run.step === 'kit') return { title: _sdT('Adding the pages the site needs to work'), line: _sdT('Sign-in, account, search and the like.') };
+            if (run.step === 'check') return { title: _sdT('Checking the pages before they are ready'), line: _sdT('Links, forms and headings, as Publish checks them.') };
             var doing = { draw: _sdT('Drawing the sketch of {var:1}', name), build: _sdT('Building {var:1} as a draft', name), photos: _sdT('Finding free photos for {var:1}', name), write: _sdT('Writing the texts of {var:1}', name) }[run.step] || '';
             return { title: _sdT('Making your site: page {var:1} of {var:2}', [Math.min(run.i + 1, total), total]), line: doing };
         }
@@ -529,6 +693,9 @@ StyleDesigner.definePart('siterun', function (K) {
         if (samples) forms += ' ' + _sdT('{var:1} keeps sample pictures: no free photo was found for them.', samples);
         if (run.end.tone === 'teal') {
             var also = counted(run.kit);
+            var checked = reviewLine(run.left, run.loose);
+            if (checked) forms += ' ' + checked;
+            if (run.later.length) forms += ' ' + _sdT('Legal pages left for later: {var:1}.', run.later.join(', '));
             return { title: made === 1 ? _sdT('Your site is made: 1 page, as a draft.') : _sdT('Your site is made: {var:1} pages, as drafts.', made), line: (also ? also + ' ' : '') + _sdT('Save keeps them; Publish puts them on the site.') + forms };
         }
         var kept = (made === 1 ? _sdT('1 page is made; the others wait as sketches.') : _sdT('{var:1} pages are made; the others wait as sketches.', made)) + forms;
@@ -586,6 +753,6 @@ StyleDesigner.definePart('siterun', function (K) {
         stop: stop,
         place: place,
         running: function () { return !!(run && !run.end); },
-        pure: { words: words, texts: texts, menus: menus, pair: pair, stepOf: stepOf, percent: percent, owners: owners, keepWidgets: keepWidgets, kitDue: kitDue, counted: counted, headerPlace: headerPlace, formPlace: formPlace, photoSpots: photoSpots, photoAsk: photoAsk, photoFill: photoFill, photoFp: photoFp }
+        pure: { words: words, texts: texts, menus: menus, pair: pair, stepOf: stepOf, percent: percent, owners: owners, keepWidgets: keepWidgets, kitDue: kitDue, counted: counted, headerPlace: headerPlace, formPlace: formPlace, photoSpots: photoSpots, photoAsk: photoAsk, photoFill: photoFill, photoFp: photoFp, renames: renames, relink: relink, buttonTarget: buttonTarget, buttonLinks: buttonLinks, left: left, reviewLine: reviewLine }
     };
 });

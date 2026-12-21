@@ -138,7 +138,7 @@ function test_site_kit_run_wiring()
 {
 	$core = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	pg_assert_true(strpos($core, 'kit: _sdSiteRunKit,') !== false, 'the run\'s host adds the kit');
-	pg_assert_true(strpos($core, "_pgApiPost('site_kit', { kit: plan.kit, pages: pages })") !== false, 'from the action');
+	pg_assert_true(strpos($core, "_pgApiPost('site_kit', { kit: plan.kit, pages: pages, legal: Array.isArray(plan.legal) ? plan.legal : [] })") !== false, 'from the action, with the plan\'s legal rows');
 	pg_assert_true(strpos($core, '_pgTemplateApply(res, { kit: true, frame:') !== false, 'through the template\'s tabs');
 	pg_assert_true(strpos($core, "if (!kit) _pages = _pages.filter(") !== false && strpos($core, 'if (firstKey && !kit) _pgTabsSwitch(firstKey)') !== false, 'the run\'s tabs and the active one stay');
 	pg_assert_true(strpos($core, "document.getElementById('sd-feature-starters')") !== false, 'the feature pages are not written twice');

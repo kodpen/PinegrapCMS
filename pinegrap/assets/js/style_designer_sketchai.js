@@ -70,18 +70,21 @@ StyleDesigner.definePart('sketchai', function (K) {
     }
 
     // The sample texts of a section's tree in their order: headings,
-    // paragraphs and links with words, outside shared components; at most
-    // MAX_ITEMS, none the server would read as empty (only Markdown marks,
-    // which pg_sketch_ai_plain() takes out), so the server keeps each one.
+    // paragraphs, links and buttons with words (a button's label is asked
+    // as a link's, a label of at most four words), outside shared
+    // components; at most MAX_ITEMS, none the server would read as empty
+    // (only Markdown marks, which pg_sketch_ai_plain() takes out), so the
+    // server keeps each one.
     function _saItems(node) {
         var out = [];
         var TYPES = { heading: true, paragraph: true, link: true };
         (function walk(n) {
             if (!n || n.type === 'shared_ref' || out.length >= MAX_ITEMS) return;
             var p = n.props || {};
-            if (n.type === 'content' && TYPES[p.contentType]) {
+            var type = (n.type === 'content' && TYPES[p.contentType]) ? p.contentType : (n.type === 'component' && p.componentType === 'btn' ? 'link' : '');
+            if (type) {
                 var text = String(p.text || '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#0?39;/g, '\'').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
-                if (text && text.replace(/(\*\*|__|^#+\s*|`)/g, '').trim()) out.push({ node: n, type: p.contentType, text: text });
+                if (text && text.replace(/(\*\*|__|^#+\s*|`)/g, '').trim()) out.push({ node: n, type: type, text: text });
             }
             (n.children || []).forEach(walk);
         })(node);
