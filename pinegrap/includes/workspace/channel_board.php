@@ -11,8 +11,9 @@
  * The tasks are the channel's tasks as ws_tasks_list() gives them, so a card
  * is shown only to somebody who may see the task. A finished task stays
  * on the board for WS_CHANNEL_BOARD_DONE_DAYS days, the older ones a click
- * away. Cards are sorted by priority, then by due date: there is no order of
- * the reader's own.
+ * away. Cards are sorted by priority, then by due date; "By status" then
+ * puts the cards dropped at a place by hand under the others, in the order
+ * they were put (board_place.php), the same for every reader.
  *
  * Moving a card is done by the actions that already change a task
  * (ws_task_status, ws_task_save, ws_task_move), with their checks and their
@@ -554,7 +555,7 @@ function ws_channel_board_merge_briefs($briefs, $more)
  * @param array  $brief      ws_task_brief() plus can_edit
  * @param string $today      Y-m-d, the day the due chip is read on
  * @param array  $priorities ws_task_priorities()
- * @param array  $extra      series_latest, reminder, completed_at
+ * @param array  $extra      series_latest, reminder, completed_at, board_position
  * @return array
  */
 function ws_channel_board_task_card($brief, $today, $priorities, $extra = array())
@@ -597,6 +598,9 @@ function ws_channel_board_task_card($brief, $today, $priorities, $extra = array(
         'series_latest'  => !empty($extra['series_latest']),
         'reminder'       => !empty($extra['reminder']),
         'completed_at'   => (int) ($extra['completed_at'] ?? 0),
+        // Its place in its column on the channel's Board, 0 never placed
+        // by hand (board_place.php).
+        'board_position' => (int) ($extra['board_position'] ?? 0),
         'can_edit'       => !empty($brief['can_edit']),
         'can_delete'     => !empty($brief['can_delete']),
         // The task's unread notification lines (My Tasks' dot).
@@ -773,6 +777,7 @@ function ws_channel_board_tasks($viewer, $channel, $options)
             'series_latest' => isset($newest[(int) $brief['id']]),
             'reminder'      => (($row['remind_minutes'] ?? null) !== null) && ((int) ($row['remind_at'] ?? 0) > 0),
             'completed_at'  => (int) ($row['completed_at'] ?? 0),
+            'board_position' => (int) ($row['board_position'] ?? 0),
             'field_line'    => $field_lines[(int) $brief['id']] ?? array(),
         ));
     }
@@ -896,6 +901,14 @@ function ws_channel_board($viewer, $channel, $options = array())
             break;
     }
 
+    // "By status": the cards put at a place by hand under the others
+    // (board_place.php).
+    if ($group_by === 'status') {
+        foreach ($columns as $index => $entry) {
+            $columns[$index]['items'] = ws_board_place_order($entry['items']);
+        }
+    }
+
     // "By status" also feeds the Timeline view: each card names the tasks
     // on the board it waits for (task_links.php), its arrows.
     if ($group_by === 'status') {
@@ -917,6 +930,8 @@ function ws_channel_board($viewer, $channel, $options = array())
         'counts'   => $counts,
         'members'  => $members,
         'can_post' => ws_can_post_channel($viewer, $channel),
+        // A card dropped between two keeps that place ("By status" only).
+        'can_place' => ($group_by === 'status') && ws_board_place_ready(),
         // What the column menu and "Add a column" need ("By status" only).
         'stages'   => ($group_by === 'status') ? ws_channel_board_stage_options($can_manage, !empty($own_stages) ? count($own_stages) : count(ws_task_statuses())) : null,
         'stamp'    => ws_channel_board_stamp($channel),
@@ -1208,6 +1223,11 @@ function ws_channel_board_js_strings()
         'cb_target'        => ws_js_template('Over the column {var:1}', 1),
         'cb_dropped'       => ws_js_template('Put in the column {var:1}', 1),
         'cb_cancel_move'   => lang('Left where it was.'),
+        // A drop between two cards ("By status", board_place.php).
+        'cb_lifted_place'  => ws_js_template('{var:1} picked up. Left and right arrows choose a column, up and down a place in it, Enter puts it down, Esc leaves it where it was.', 1),
+        'cb_place_at'      => ws_js_template('Place {var:1} of {var:2}', 2),
+        'cb_move_up'       => lang('Move up'),
+        'cb_move_down'     => lang('Move down'),
         'cb_count'         => ws_js_template('{var:1} cards', 1),
         'cb_figures'       => lang('What the board holds'),
         'cb_figure_help'   => lang('Show only these tasks. Press again to show them all.'),

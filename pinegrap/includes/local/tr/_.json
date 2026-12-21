@@ -2328,6 +2328,7 @@
     "{var:1} person will be notified when a {var:2} is added.": "{var:2} eklendiğinde {var:1} kişiye bildirim gönderilir.",
     "{var:1} person(s)": "{var:1} kişi",
     "{var:1} picked up. Left and right arrows choose a column, Enter puts it down, Esc leaves it where it was.": "{var:1} tutuldu. Sol ve sağ oklar sütunu seçer, Enter bırakır, Esc yerinde bırakır.",
+    "{var:1} picked up. Left and right arrows choose a column, up and down a place in it, Enter puts it down, Esc leaves it where it was.": "{var:1} alındı. Sağ ve sol oklar bir sütun, yukarı ve aşağı oklar sütunda bir yer seçer; Enter bırakır, Esc olduğu yerde bırakır.",
     "{var:1} pictures": "{var:1} görsel",
     "{var:1} pictures go to the file manager": "{var:1} resim dosya yöneticisine gider",
     "{var:1} pictures, {var:2} vectors": "{var:1} resim, {var:2} vektör",

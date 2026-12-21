@@ -950,8 +950,10 @@
             list.appendChild(cardNode(self, item, column, index));
         });
 
-        // The dashed drop place, shown while a card is over this column.
-        if ((!self.source || self.source.slots) && (column.drop !== null)) {
+        // The dashed drop place, shown while a card is over this column. A
+        // board that keeps a card's place opens it at the pointer instead
+        // (placeAt()).
+        if ((!self.source || self.source.slots) && (column.drop !== null) && !placing(self)) {
             var slot = k.el('div', 'ws-cb-slot');
 
             slot.setAttribute('aria-hidden', 'true');
@@ -977,17 +979,26 @@
             node.appendChild(more);
         }
 
-        // Dropped here with the mouse.
+        // Dropped here with the mouse; on a board that keeps a card's place,
+        // between the cards the pointer is over, its own column too.
         node.addEventListener('dragover', function (event) {
-            if (self.drag && (column.drop !== null) && (self.drag.column !== index)) {
+            if (self.drag && (column.drop !== null) && ((self.drag.column !== index) || placing(self))) {
                 event.preventDefault();
                 event.dataTransfer.dropEffect = 'move';
                 node.classList.add('ws-cb-drop');
+
+                if (placing(self)) {
+                    placeAt(self, list, column, index, pointerBefore(self, list, event.clientY));
+                }
             }
         });
         node.addEventListener('dragleave', function (event) {
             if (!node.contains(event.relatedTarget)) {
                 node.classList.remove('ws-cb-drop');
+
+                if (self.placeNode && (self.placeNode.parentNode === list)) {
+                    placeOff(self);
+                }
             }
         });
         node.addEventListener('drop', function (event) {
@@ -998,7 +1009,12 @@
                 var drag = self.drag;
 
                 self.drag = null;
-                move(self, drag.item, drag.column, index);
+
+                if (placing(self)) {
+                    dropAtPlace(self, drag, list, index);
+                } else {
+                    move(self, drag.item, drag.column, index);
+                }
             }
         });
 
@@ -1049,14 +1065,27 @@
         if (movable) {
             card.draggable = true;
             card.addEventListener('dragstart', function (event) {
-                self.drag = { item: item, column: columnIndex };
+                self.drag = { item: item, column: columnIndex, card: card, height: card.offsetHeight };
                 card.classList.add('ws-cb-dragging');
                 event.dataTransfer.effectAllowed = 'move';
                 event.dataTransfer.setData('text/plain', String(item.id));
+
+                // The card leaves its place, which stays open under the
+                // pointer; after the browser has taken the drag's picture.
+                if (placing(self)) {
+                    window.setTimeout(function () {
+                        if (self.drag && (self.drag.card === card)) {
+                            placeAt(self, card.parentNode, column, columnIndex, card);
+                            card.style.display = 'none';
+                        }
+                    }, 0);
+                }
             });
             card.addEventListener('dragend', function () {
                 card.classList.remove('ws-cb-dragging');
+                card.style.display = '';
                 self.drag = null;
+                placeOff(self);
                 self.columnNodes.forEach(function (node) { node.classList.remove('ws-cb-drop'); });
             });
         }
@@ -1095,7 +1124,7 @@
             };
         } else if (item.kind === 'task') {
             menu = function () {
-                return k.taskMenu({ id: item.id, number: item.number, title: item.title, status: item.status, open: item.open, due_date: item.due_date || '', can_edit: item.can_edit, can_delete: item.can_delete, cover: item.cover || '', files_count: item.files_count }, reload, stageMoveItems(self, item, columnIndex));
+                return k.taskMenu({ id: item.id, number: item.number, title: item.title, status: item.status, open: item.open, due_date: item.due_date || '', can_edit: item.can_edit, can_delete: item.can_delete, cover: item.cover || '', files_count: item.files_count }, reload, stageMoveItems(self, item, columnIndex).concat(placeMoveItems(self, item, columnIndex)));
             };
         }
 
@@ -1700,6 +1729,225 @@
         }
     }
 
+    // ── A card dropped between two (includes/workspace/board_place.php) ──
+    // "By status" of a channel's Board keeps the place a card is put at,
+    // the same for every reader: while a card is dragged, the place it will
+    // take opens at the pointer, the card's size; the drop writes the
+    // column and the place in one save (ws_task_place), and a refusal puts
+    // the card back with the board read again.
+    function placing(self) {
+        return !self.source && !!(self.data && self.data.can_place);
+    }
+
+    // A column's cards without the one in hand.
+    function others(column, item) {
+        return column.items.filter(function (entry) {
+            return !((entry.kind === item.kind) && (entry.id === item.id));
+        });
+    }
+
+    // The card the place opens above: the first one shown whose middle is
+    // under the pointer; null for the column's end.
+    function pointerBefore(self, list, y) {
+        var cards = list.querySelectorAll('.ws-cb-card');
+
+        for (var i = 0; i < cards.length; i++) {
+            if ((self.drag && (cards[i] === self.drag.card)) || (cards[i].style.display === 'none')) {
+                continue;
+            }
+
+            var box = cards[i].getBoundingClientRect();
+
+            if (y < box.top + (box.height / 2)) {
+                return cards[i];
+            }
+        }
+
+        return null;
+    }
+
+    // Opens the place in list, above the card before (null: at the end),
+    // the size of the card in hand; dashed and worded as the column's drop
+    // place. Moved only when it stands elsewhere, so it does not flicker.
+    function placeAt(self, list, column, index, before) {
+        var k = kit();
+        var node = self.placeNode;
+        var height = (self.drag && self.drag.height) || (self.lifted && self.lifted.height) || 54;
+
+        if (!list) {
+            return;
+        }
+
+        if (!node) {
+            node = k.el('div', 'ws-cb-slot ws-cb-place');
+            node.setAttribute('aria-hidden', 'true');
+            self.placeNode = node;
+        }
+
+        if (node.getAttribute('data-ws-cb-col') !== String(index)) {
+            clear(node);
+
+            // In its own column the place speaks of nothing but itself.
+            if (!(self.drag && (self.drag.column === index)) && !(self.lifted && (self.lifted.item && (columnOfLifted(self) === index)))) {
+                node.appendChild(k.icon('bi-arrow-down-short', ''));
+                node.appendChild(document.createTextNode(dropText(self, column)));
+            }
+
+            node.setAttribute('data-ws-cb-col', String(index));
+        }
+
+        node.style.minHeight = height + 'px';
+        node.style.display = 'flex';
+
+        if ((node.parentNode === list) && (node.nextSibling === before)) {
+            return;
+        }
+
+        list.insertBefore(node, before);
+    }
+
+    // The column the lifted card stands in.
+    function columnOfLifted(self) {
+        var columns = (self.data && self.data.columns) || [];
+
+        for (var i = 0; i < columns.length; i++) {
+            if (columns[i].items.indexOf(self.lifted.item) !== -1) {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    function placeOff(self) {
+        if (self.placeNode && self.placeNode.parentNode) {
+            self.placeNode.parentNode.removeChild(self.placeNode);
+        }
+
+        if (self.placeNode) {
+            self.placeNode.removeAttribute('data-ws-cb-col');
+        }
+    }
+
+    // The keyboard's place: opened in the column chosen, before the card
+    // that stands at lifted.place without the one in hand.
+    function keyPlace(self, lifted, card) {
+        var column = self.data.columns[lifted.target];
+        var list = self.columnNodes[lifted.target] && self.columnNodes[lifted.target].querySelector('.ws-cb-list');
+        var rest = others(column, lifted.item);
+        var at = rest[lifted.place];
+        var before = at ? list.querySelector('[data-ws-cb-card="' + at.kind + ':' + at.id + '"]') : null;
+
+        lifted.height = card.offsetHeight;
+
+        // Where it stands already: no place opens.
+        if ((lifted.target === columnOfLifted(self)) && (lifted.place === lifted.from)) {
+            placeOff(self);
+            return;
+        }
+
+        placeAt(self, list, column, lifted.target, before);
+    }
+
+    // The mouse's drop: the cards on either side of the open place name
+    // where it goes. Put there at once; the board is read again after.
+    function dropAtPlace(self, drag, list, toIndex) {
+        var node = self.placeNode;
+
+        if (!node || (node.parentNode !== list)) {
+            move(self, drag.item, drag.column, toIndex);
+            return;
+        }
+
+        var near = function (from, way) {
+            for (var at = from[way]; at; at = at[way]) {
+                if ((at !== drag.card) && at.classList.contains('ws-cb-card')) {
+                    return at;
+                }
+            }
+
+            return null;
+        };
+        var cardId = function (at) {
+            return at ? parseInt(String(at.getAttribute('data-ws-cb-card')).split(':')[1], 10) || 0 : 0;
+        };
+        var above = near(node, 'previousElementSibling');
+        var below = near(node, 'nextElementSibling');
+        var after = cardId(above);
+        var before = cardId(below);
+        var rest = others(self.data.columns[toIndex], drag.item);
+        var from = self.data.columns[drag.column].items.indexOf(drag.item);
+        var still = (toIndex === drag.column) && ((rest[from - 1] ? rest[from - 1].id : 0) === after) && ((rest[from] ? rest[from].id : 0) === before);
+
+        list.insertBefore(drag.card, node);
+        drag.card.style.display = '';
+        placeOff(self);
+
+        if (!still) {
+            place(self, drag.item, drag.column, toIndex, after, before);
+        }
+    }
+
+    // Writes a card's column and its place among the cards after and
+    // before (0: none), then reads the board again.
+    function place(self, item, fromIndex, toIndex, after, before) {
+        var k = kit();
+        var to = self.data.columns[toIndex];
+
+        if (!to || (to.drop === null) || (to.drop === undefined)) {
+            k.toast(t('cb_no_drop'), 'warning');
+            reload();
+            return;
+        }
+
+        k.api('ws_task_place', { task_id: item.id, stage: to.drop, after: after, before: before }).then(function () {
+            if (fromIndex !== toIndex) {
+                k.toast(t('task_saved'), 'success');
+            }
+
+            reload();
+        }).catch(function (error) {
+            k.fail(error);
+            reload();
+        });
+    }
+
+    // "Move up" and "Move down" in a card's menu on a phone, where a card
+    // is not dragged: one place in its column.
+    function placeMoveItems(self, item, columnIndex) {
+        var column = self.data && self.data.columns && self.data.columns[columnIndex];
+
+        if (!placing(self) || !item.can_edit || !column || !(window.matchMedia && window.matchMedia(PHONE).matches)) {
+            return [];
+        }
+
+        var items = column.items;
+        var at = items.indexOf(item);
+        var out = [];
+
+        if (at > 0) {
+            out.push({
+                label: t('cb_move_up'),
+                icon: 'bi-arrow-up',
+                action: function () {
+                    place(self, item, columnIndex, columnIndex, (at > 1) ? items[at - 2].id : 0, items[at - 1].id);
+                }
+            });
+        }
+
+        if ((at >= 0) && (at < items.length - 1)) {
+            out.push({
+                label: t('cb_move_down'),
+                icon: 'bi-arrow-down',
+                action: function () {
+                    place(self, item, columnIndex, columnIndex, items[at + 1].id, (at + 2 < items.length) ? items[at + 2].id : 0);
+                }
+            });
+        }
+
+        return out.length ? ['-'].concat(out) : [];
+    }
+
     // The keyboard: Enter opens a card; Space picks it up, the arrows choose
     // a column, Enter puts it down, Esc leaves it. Up and down go from card
     // to card, left and right from column to column.
@@ -1717,14 +1965,41 @@
                     lifted.target = next;
                     markTarget(self, next);
                     say(self, t('cb_target', columns[next].title));
+
+                    if (lifted.place !== undefined) {
+                        lifted.place = Math.min(lifted.place, others(columns[next], item).length);
+                        keyPlace(self, lifted, card);
+                    }
+                }
+            } else if (((event.key === 'ArrowUp') || (event.key === 'ArrowDown')) && (lifted.place !== undefined)) {
+                event.preventDefault();
+
+                var step = lifted.place + ((event.key === 'ArrowDown') ? 1 : -1);
+
+                if ((step >= 0) && (step <= others(columns[lifted.target], item).length)) {
+                    lifted.place = step;
+                    keyPlace(self, lifted, card);
+                    say(self, t('cb_place_at', step + 1, others(columns[lifted.target], item).length + 1));
                 }
             } else if (event.key === 'Enter' || event.key === ' ') {
                 event.preventDefault();
                 self.lifted = null;
                 card.classList.remove('ws-cb-lifted');
                 markTarget(self, -1);
+                placeOff(self);
 
-                if (lifted.target !== columnIndex) {
+                if (lifted.place !== undefined) {
+                    var rest = others(columns[lifted.target], item);
+                    var after = (lifted.place > 0) ? rest[lifted.place - 1].id : 0;
+                    var before = (lifted.place < rest.length) ? rest[lifted.place].id : 0;
+
+                    if ((lifted.target !== columnIndex) || (lifted.place !== lifted.from)) {
+                        say(self, t('cb_dropped', columns[lifted.target].title));
+                        place(self, item, columnIndex, lifted.target, after, before);
+                    } else {
+                        say(self, t('cb_cancel_move'));
+                    }
+                } else if (lifted.target !== columnIndex) {
                     say(self, t('cb_dropped', columns[lifted.target].title));
                     move(self, item, columnIndex, lifted.target);
                 } else {
@@ -1749,7 +2024,15 @@
             event.preventDefault();
             self.lifted = { item: item, target: columnIndex };
             card.classList.add('ws-cb-lifted');
-            say(self, t('cb_lifted', item.title));
+
+            // A board that keeps a card's place: up and down choose one.
+            if (placing(self)) {
+                self.lifted.from = columns[columnIndex].items.indexOf(item);
+                self.lifted.place = self.lifted.from;
+                say(self, t('cb_lifted_place', item.title));
+            } else {
+                say(self, t('cb_lifted', item.title));
+            }
         } else if ((event.key === 'ArrowDown') || (event.key === 'ArrowUp')) {
             event.preventDefault();
 
@@ -1779,6 +2062,7 @@
         self.lifted = null;
         card.classList.remove('ws-cb-lifted');
         markTarget(self, -1);
+        placeOff(self);
         say(self, t('cb_cancel_move'));
     }
 

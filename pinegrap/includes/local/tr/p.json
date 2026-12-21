@@ -1795,6 +1795,7 @@
     "Place to stay": "Konaklama yeri",
     "Place your content with drag and drop.": "Sürükle-bırak ile içerikleri yerleştir.",
     "Place your map here": "Haritanızı buraya yerleştirin",
+    "Place {var:1} of {var:2}": "Sıra {var:1} / {var:2}",
     "Placed": "İşe yerleşti",
     "Placed a component": "Bir bileşen yerleştirdi",
     "Placed an order": "Sipariş verdi",
