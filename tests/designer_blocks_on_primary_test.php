@@ -67,7 +67,7 @@ function pg_test_on_primary_contrast($a, $b)
 // Bootstrap's own; 'none' is a design without a palette.
 function pg_test_on_primary_palettes()
 {
-	$light = array('--bs-primary' => '#0d6efd', '--bs-body-bg' => '#ffffff');
+	$light = array('--bs-primary' => '#0d6efd', '--bs-body-bg' => '#ffffff', '--bs-white' => '#ffffff');
 	$dark = array('--bs-body-bg' => '#212529');
 	$out = array('none' => array('light' => $light, 'dark' => array_merge($light, $dark)));
 	foreach (glob(dirname(__DIR__) . '/pinegrap/assets/css/themes/palettes/*.css') as $file) {
