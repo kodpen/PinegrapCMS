@@ -497,21 +497,31 @@ function ws_change_types()
             ),
             'create_reversible' => true,
         ),
-        // An offer is switched on or off, described and dated here; its rules
-        // are built on the offer screen.
+        // An offer is switched on or off, described and dated here. A new
+        // one takes its conditions and results as POST /offers does and is
+        // checked by the same api_offer_create_check() (ai_store_kinds.php);
+        // its create-only fields keep it asked.
         'offer' => array(
-            'label'   => lang('Offer'),
-            'right'   => 'ecommerce',
-            'tag'     => 'offer',
-            'table'   => 'offers',
-            'actions' => array('update', 'delete'),
-            'names'   => array('code'),
-            'fields'  => array(
+            'label'    => lang('Offer'),
+            'right'    => 'ecommerce',
+            'tag'      => 'offer',
+            'table'    => 'offers',
+            'actions'  => array('update', 'delete', 'create'),
+            'required' => array('code'),
+            'names'    => array('code'),
+            'fields'   => array(
                 'status'      => array('enum', array('enabled', 'disabled'), lang('Status'), 'status'),
                 'description' => array('text', 255, lang('Description'), 'description'),
                 'start_date'  => array('date', 0, lang('Start date'), 'start_date'),
                 'end_date'    => array('date', 0, lang('End date'), 'end_date'),
             ),
+            'create'   => array(
+                'code'         => array('text', 50, lang('Offer Code'), ''),
+                'require_code' => array('bool', 0, lang('Require Code'), ''),
+                'conditions'   => array('objects', array(20, 4000), lang('Conditions'), ''),
+                'actions'      => array('objects', array(20, 4000), lang('Results'), ''),
+            ),
+            'guide'    => 'A new one names code and actions (its results), with conditions, status (enabled, the default, or disabled), require_code, description, start_date and end_date as needed. conditions and actions are lists of objects as POST /offers takes them, amounts in minor units: a condition {type: subtotal, amount}, {type: products, product_ids, quantity}, {type: product_group, group_ids, quantity}, {type: cart_quantity, quantity}, {type: usage_limit, total_limit, customer_limit}, {type: new_customer, mode, days}, {type: contact_group, contact_group_id}; a result {type: discount_order, amount or percentage}, {type: discount_product, target, product_id or group_id, amount or percentage}, {type: add_product, product_id, quantity}, {type: discount_shipping, percentage, shipping_method_ids}. An update changes only status, description and the dates',
         ),
         // A submitted form: complete or not, and the answers of its text
         // fields (text box, text area, e-mail address), as the screen that
@@ -983,6 +993,9 @@ function ws_change_value($field, $value)
 
             return is_array($lines) ? $lines : null;
 
+        case 'objects':
+            return ws_change_objects($value, $field[1]);
+
         case 'variants':
             $rows = ws_change_variant_rows($value, $field[1]);
 
@@ -1199,6 +1212,57 @@ function ws_change_value_refusal($field, $value, $label)
     }
 
     return lang(array('string' => '{var:1} does not have a value of the right kind.', 'vars' => (string) $label));
+}
+
+/**
+ * A list of objects as an API route takes them (an offer's conditions and
+ * results): JSON text or a list, each entry an object, at most so many and
+ * so long as JSON. The route's own reader checks what each holds. Pure.
+ *
+ * @param mixed $value
+ * @param array $limit [at most, longest as JSON]
+ * @return array|null
+ */
+function ws_change_objects($value, $limit)
+{
+    if (is_string($value)) {
+        $value = (trim($value) === '') ? array() : json_decode($value, true);
+    }
+
+    if (!is_array($value) || ($value !== array_values($value)) || (count($value) > (int) $limit[0])) {
+        return null;
+    }
+
+    foreach ($value as $row) {
+        if (!is_array($row) || empty($row) || ($row === array_values($row))) {
+            return null;
+        }
+    }
+
+    $json = json_encode($value, JSON_UNESCAPED_UNICODE);
+
+    return (is_string($json) && (mb_strlen($json) <= (int) $limit[1])) ? $value : null;
+}
+
+/**
+ * One object of ws_change_objects() as a card reads it: "key value" pairs,
+ * a list's items joined. Pure.
+ *
+ * @param array $row
+ * @return string
+ */
+function ws_change_object_text($row)
+{
+    $pairs = array();
+
+    foreach ((array) $row as $key => $item) {
+        $item = is_array($item) ? implode(', ', array_map(function ($one) {
+            return is_scalar($one) ? (string) $one : json_encode($one);
+        }, $item)) : (is_bool($item) ? ($item ? 'true' : 'false') : (string) $item);
+        $pairs[] = $key . ' ' . $item;
+    }
+
+    return implode(', ', $pairs);
 }
 
 /**
@@ -2743,6 +2807,11 @@ function ws_change_check($viewer, $type, $action, $record, $values)
             return '';
 
         case 'offer':
+            // A new one as POST /offers checks it (ai_store_kinds.php).
+            if ($action === 'create') {
+                return function_exists('ws_ai_store_offer_check') ? ws_ai_store_offer_check((array) $values) : lang('Invalid request.');
+            }
+
             // The offer screen needs a start date; an empty end date is the
             // open end (ws_change_offer_date_column()).
             if (array_key_exists('start_date', $values) && ((string) $values['start_date'] === '')) {
@@ -2839,11 +2908,13 @@ function ws_change_check($viewer, $type, $action, $record, $values)
         case 'page_publish':
             return function_exists('ws_assist_pn_check') ? ws_assist_pn_check($viewer, $type, $action, $record, (array) $values) : '';
         // A return request moved, a gift card issued or deleted, a
-        // commission's status, a cart quote made or cancelled (ai_store_kinds.php).
+        // commission's status, a cart quote made or cancelled, a product
+        // attribute (ai_store_kinds.php).
         case 'return':
         case 'gift_card':
         case 'commission':
         case 'cart_quote':
+        case 'product_attribute':
             return function_exists('ws_ai_store_check') ? ws_ai_store_check($viewer, $type, $action, $record, (array) $values) : '';
         // A menu item, a short link, a folder (ai_content_kinds.php).
         case 'menu_item':
@@ -3710,6 +3781,12 @@ function ws_change_show($type, $name, $value, $limit = 300)
 
         case 'price_rules':
             return empty($value) ? lang('(empty)') : lang(array('string' => '{var:1} attributes set the prices', 'vars' => count((array) $value)));
+
+        // An offer's conditions or results, each as its keys and values.
+        case 'objects':
+            $text = implode(' · ', array_map('ws_change_object_text', array_filter((array) $value, 'is_array')));
+
+            return ($text === '') ? lang('(empty)') : ((mb_strlen($text) > $limit) ? rtrim(mb_substr($text, 0, $limit - 1)) . '…' : $text);
 
         case 'enum':
             return ws_change_enum_label($type, $value);
@@ -4739,8 +4816,9 @@ function ws_change_audit_target($type, $action, array $done, array $values = arr
         return array();
     }
 
+    // A new offer is recorded by the editor's save (_pg_offer_save()).
     if ($action === 'create') {
-        return array('table' => $tables[$type], 'action' => 'create');
+        return ($type === 'offer') ? array() : array('table' => $tables[$type], 'action' => 'create');
     }
 
     if ($action === 'delete') {
@@ -6575,6 +6653,10 @@ function ws_change_write_file($viewer, $action, $record, $values)
  */
 function ws_change_write_offer($viewer, $action, $record, $values)
 {
+    if ($action === 'create') {
+        return ws_ai_store_offer_create($viewer, (array) $values);
+    }
+
     $id = (int) $record['id'];
 
     if ($action === 'delete') {
