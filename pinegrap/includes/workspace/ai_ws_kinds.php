@@ -42,7 +42,7 @@ function ws_ai_wk_scopes()
         'plan_item'  => array('scopes' => array('tasks:read', 'tasks:write'), 'fields' => array()),
         'memory'     => array('scopes' => array('workspace:read', 'workspace:write'), 'fields' => array()),
         'mail_reply' => array('scopes' => array('workspace:read', 'workspace:write'), 'fields' => array('send' => array('workspace:mail_send'))),
-    );
+    ) + (function_exists('ws_ai_nk_scopes') ? ws_ai_nk_scopes() : array());
 }
 
 /**
@@ -208,6 +208,11 @@ function ws_ai_wk_kinds()
 
     // A file posted in a channel, a message's file edited (ai_file_kinds.php).
     $kinds += ws_ai_wf_kinds();
+
+    // Notes and note groups (ai_note_kinds.php).
+    if (function_exists('ws_ai_nk_kinds')) {
+        $kinds += ws_ai_nk_kinds();
+    }
 
     return $kinds;
 }
