@@ -312,14 +312,14 @@ StyleDesigner.definePart('siterun', function (K) {
         });
     }
 
-    // The first node of `tree` (itself included) for which `hit(node)` is
+    // The first node of `top` (itself included) for which `hit(node)` is
     // true, with its parent and place: { node, parent, at } or null.
-    function findIn(tree, hit, parent, at) {
-        if (!tree || typeof tree !== 'object') return null;
-        if (hit(tree)) return { node: tree, parent: parent || null, at: at === undefined ? -1 : at };
-        var kids = Array.isArray(tree.children) ? tree.children : [];
+    function findIn(top, hit, parent, at) {
+        if (!top || typeof top !== 'object') return null;
+        if (hit(top)) return { node: top, parent: parent || null, at: at === undefined ? -1 : at };
+        var kids = Array.isArray(top.children) ? top.children : [];
         for (var i = 0; i < kids.length; i++) {
-            var f = findIn(kids[i], hit, tree, i);
+            var f = findIn(kids[i], hit, top, i);
             if (f) return f;
         }
         return null;
@@ -338,13 +338,13 @@ StyleDesigner.definePart('siterun', function (K) {
     // run's header: `wrap(refs)` placed at the end of the navbar's
     // collapse, after the menu, else of its container, else of the
     // header. False when the header already places one of them.
-    function headerPlace(tree, refs, wrap) {
-        if (!tree || !Array.isArray(refs) || !refs.length) return false;
+    function headerPlace(head, refs, wrap) {
+        if (!head || !Array.isArray(refs) || !refs.length) return false;
         var ids = refs.map(refId);
-        if (findIn(tree, function (n) { return ids.indexOf(refId(n)) !== -1 && refId(n) > 0; })) return false;
-        var at = findIn(tree, function (n) { return hasClass(n, 'navbar-collapse'); })
-            || findIn(tree, function (n) { return hasClass(n, 'container') || hasClass(n, 'container-fluid'); });
-        var box = at ? at.node : tree;
+        if (findIn(head, function (n) { return ids.indexOf(refId(n)) !== -1 && refId(n) > 0; })) return false;
+        var at = findIn(head, function (n) { return hasClass(n, 'navbar-collapse'); })
+            || findIn(head, function (n) { return hasClass(n, 'container') || hasClass(n, 'container-fluid'); });
+        var box = at ? at.node : head;
         if (!Array.isArray(box.children)) box.children = [];
         box.children.push(wrap(refs));
         return true;
@@ -354,15 +354,15 @@ StyleDesigner.definePart('siterun', function (K) {
     // page: in place of the page's Form band (`isForm(node)`), else in
     // `wrap([ref])` before the footer (the reference to `footId`), else at
     // the end of the page.
-    function formPlace(tree, ref, isForm, wrap, footId) {
-        if (!tree || !ref) return false;
-        var f = findIn(tree, isForm);
+    function formPlace(page, ref, isForm, wrap, footId) {
+        if (!page || !ref) return false;
+        var f = findIn(page, isForm);
         if (f && f.parent) {
             f.parent.children.splice(f.at, 1, ref);
             return true;
         }
-        if (!Array.isArray(tree.children)) tree.children = [];
-        var kids = tree.children;
+        if (!Array.isArray(page.children)) page.children = [];
+        var kids = page.children;
         var at = kids.length;
         if (footId && kids.length && refId(kids[kids.length - 1]) === parseInt(footId, 10)) at = kids.length - 1;
         kids.splice(at, 0, wrap([ref]));
