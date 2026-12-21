@@ -389,7 +389,8 @@ function ws_digest_sheet_stock($asker, $now)
 
     if (isset($readable['product'])) {
         $bin = pg_schema_has('products', 'recycled') ? ' AND p.recycled = 0' : '';
-        $cancelled = pg_schema_has('orders', 'cancelled_at') ? ' AND o.cancelled_at = 0' : '';
+        // cancelled_at is NULL on an order never cancelled.
+        $cancelled = pg_schema_has('orders', 'cancelled_at') ? ' AND COALESCE(o.cancelled_at, 0) = 0' : '';
         $products = (array) db_items("SELECT p.id, p.name, p.inventory_quantity AS stock, SUM(oi.quantity) AS sold
             FROM order_items oi
             INNER JOIN orders o ON o.id = oi.order_id
