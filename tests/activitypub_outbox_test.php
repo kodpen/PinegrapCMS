@@ -207,3 +207,32 @@ function test_activitypub_outbox_content_keeps_full_and_special_addresses()
 	pg_assert_true(strpos($html, 'href="//cdn.example/y"') !== false, 'a protocol-relative address stays');
 	pg_assert_same('', pg_ap_content_html('  ', $site));
 }
+
+function test_activitypub_outbox_record_view_pick_keeps_the_forms_record_views()
+{
+	$form_of = function ($cfg) {
+		return (int) ($cfg['custom_form_page_id'] ?? 0);
+	};
+	$configs = array(
+		12 => array('regionType' => 'form_item_view', 'custom_form_page_id' => 290, 'access_control' => 'private'),
+		7  => array('regionType' => 'form_item_view', 'custom_form_page_id' => 290),
+		8  => array('regionType' => 'form_list_view', 'custom_form_page_id' => 290),
+		9  => array('regionType' => 'form_item_view', 'custom_form_page_id' => 291),
+		10 => null,
+		0  => array('regionType' => 'form_item_view', 'custom_form_page_id' => 290),
+	);
+
+	pg_assert_same(array(7, 12), pg_ap_record_view_pick($configs, 290, $form_of), 'record views of the form, any access, in id order');
+	pg_assert_same(array(), pg_ap_record_view_pick($configs, 555, $form_of), 'a form with no record view');
+	pg_assert_same(array(), pg_ap_record_view_pick(array(), 290, $form_of));
+}
+
+function test_activitypub_outbox_tree_names_sql_is_binary_and_covers_both_spellings()
+{
+	pg_assert_same(
+		"(t LIKE CAST('%\"sharedId\":7%' AS BINARY) OR t LIKE CAST('%\"sharedId\":\"7\"%' AS BINARY)"
+		. " OR t LIKE CAST('%\"sharedId\":12%' AS BINARY) OR t LIKE CAST('%\"sharedId\":\"12\"%' AS BINARY))",
+		pg_ap_tree_names_sql('t', array(7, '12', 7, 0, -3)));
+	pg_assert_same('(TRUE = FALSE)', pg_ap_tree_names_sql('t', array()), 'no id matches no page');
+	pg_assert_same('(TRUE = FALSE)', pg_ap_tree_names_sql('t', array('x', 0)));
+}
