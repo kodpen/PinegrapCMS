@@ -5,7 +5,7 @@ description: Forum template look: pf- User Styles, Figtree and JetBrains Mono, t
 
 ## How does the look ship?
 - One User Styles entry of `pf-` rules (`pg_design_template_user_styles(array(), $forum_css)`): no block rule is shipped or used. Tokens only; the accent `--pf-accent:var(--pg-primary-fg,var(--bs-link-color))`; `color-mix()` only under `@supports`, after a plain `--bs-tertiary-bg`; no `!important`, `:first-child`, `:last-child` or combinator (`test_forum_css`).
-- Fonts: Figtree 400-700 for text and headings ([[design-template-forum-theme]]), JetBrains Mono 400/600 for `code`, `kbd`, `pre` and `samp`.
+- Fonts: Figtree 400-700 for all text ([[design-template-forum-theme]]), JetBrains Mono 400/600 for `code`, `kbd`, `pre` and `samp`.
 - `.pf-tint` comes after `.pf-card`: in the other order every `pf-card pf-tint` box lost its tint.
 
 ## Which shapes are worth knowing?
