@@ -792,6 +792,11 @@ function ws_change_types()
         $types += ws_ai_store_kinds();
     }
 
+    // A menu item, a short link, a folder (ai_content_kinds.php).
+    if (function_exists('ws_ai_content_kinds')) {
+        $types += ws_ai_content_kinds();
+    }
+
     // A table row, a flow switched or run, a plan item, a memory entry, an
     // e-mail answer (ai_ws_kinds.php).
     if (function_exists('ws_ai_wk_kinds')) {
@@ -2098,6 +2103,11 @@ function ws_change_record($type, $id)
         $row = ws_ai_wk_record_of($type, $row);
     }
 
+    // Whether a menu item opens a new window.
+    if (function_exists('ws_ai_content_record_of')) {
+        $row = ws_ai_content_record_of($type, $row);
+    }
+
     return $row;
 }
 
@@ -2443,6 +2453,14 @@ function ws_change_allowed($viewer, $type, $record_id = 0)
 
     if ($page !== null) {
         return $page;
+    }
+
+    // A menu item: its menu's; a short link: a manager's; a folder: whoever
+    // may edit it (ai_content_kinds.php).
+    $content = function_exists('ws_ai_content_allowed') ? ws_ai_content_allowed($viewer, $type, $record_id) : null;
+
+    if ($content !== null) {
+        return $content;
     }
 
     return true;
@@ -2813,6 +2831,11 @@ function ws_change_check($viewer, $type, $action, $record, $values)
         case 'return':
         case 'gift_card':
             return function_exists('ws_ai_store_check') ? ws_ai_store_check($viewer, $type, $action, $record, (array) $values) : '';
+        // A menu item, a short link, a folder (ai_content_kinds.php).
+        case 'menu_item':
+        case 'short_link':
+        case 'folder':
+            return function_exists('ws_ai_content_check') ? ws_ai_content_check($viewer, $type, $action, $record, (array) $values) : '';
         // The Workspace's writes of ai_ws_kinds.php, by their module's checks.
         case 'table_row':
         case 'flow_state':
