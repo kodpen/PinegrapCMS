@@ -33,7 +33,7 @@ description: The Page Design Studio's Assistant as a whole (start file): the tab
 - A proposal's "Compare" before Apply: `designer-proposal-compare.md`.
 
 ## What was left out?
-- A browser on the server; a monthly allowance on the gateway; reading a chosen folder's files first.
+- A browser on the server; a monthly allowance on the gateway; a folder's files read first.
 
 ## How is a part added?
 - A tool in `includes/fn/designer_ai_<part>.php`, its line in `designer_ai_work.php`, a start row in `STARTS` (`designer_ai.js`), its memory file here.

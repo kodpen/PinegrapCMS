@@ -19,12 +19,12 @@ module: designer_ai_site
 - The page is left as it is: `pg_design_ai_site_op()` answers `site` (the card) and `places`, `{kind: 'site', add}` each, in order. Only the Studio applies it (`pg_design_ai_place_in_studio()`); Apply all, the Workspace and the API say "This change adds pages, forms or folders to the site: open the page in the Page Design Studio and apply it there.".
 - `aiBridge().place()` hands the places to `_sdAiSiteAll()` (`style_designer.src.js`): one `designer/ai_site_add` request each, in order, then `_pgTemplateApply(res, {kit: true, frame})` as the "Describe it" run adds its kit. Each page is framed in the shared components the open page starts and ends with; an e-mail page keeps its mail frame.
 - `pg_design_ai_site_prepare()` checks the add again (the browser's copy is not trusted), cuts the template (`pg_design_ai_site_template()`, pure, from hello-pinegrap with `pg_site_kit_template()`) and opens it with `pg_design_template_prepare_from()`. A full designer only.
-- The kit's folders the site has (site › public, registration, private) are taken again, a setting naming one (`{{folder:key}}`, where a form saves) given its id; else they are made. A folder alone opens with no page and joins the page settings' folder list.
+- The kit's folders the site has (site › public, registration, private) are taken again, a setting naming one (`{{folder:key}}`, where a form saves) given its id; else made. A folder alone opens with no page and joins the page settings' folder list.
 - Nothing the design has open or the site has saved is added again: `assistant-add-capability.md`.
 - The tabs are drafts; leaving unpublished discards their widget rows. A folder is made on Apply and stays.
 
 ## What do the person and the model see?
-- Card (`pg_design_ai_site_present()`): "Pages the site needs to work" with the parts and the page count, "Folder “…”", "Form “…”" with its fields (a required one marked *), "Page “…”", each with who may open it and "When applied".
+- Card (`pg_design_ai_site_present()`): "Pages the site needs to work" with the parts and the page count, "Folder “…”", "Form “…”" with its fields (a required one marked *), "Page “…”", each with who may open it.
 - Work list: "Added the pages the site needs", "Added a folder", "Added a form", "Added a page". They need no read_page first.
 - The instructions' line: a request for what the site lacks is done with these tools, never refused (`pg_design_ai_tools_guide()`).
 
@@ -32,6 +32,6 @@ module: designer_ai_site
 - The guide's API sub-topic; the header's login region and cart link (SC3b's); Take back of the tabs (closing one drops it).
 
 ## Tests?
-- `tests/designer_ai_site_add_test.php`.
+- `designer_ai_site_add_test.php`.
 
 Related: docs/memory/designer/assistant-add-capability.md, docs/memory/designer/assistant-page-photo.md, docs/memory/designer/site-kit-run.md, docs/memory/designer/assistant-move-to-variables.md, docs/memory/plans/site-complete-studio.md
