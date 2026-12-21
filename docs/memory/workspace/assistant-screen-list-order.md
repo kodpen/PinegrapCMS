@@ -18,10 +18,10 @@ description: A list screen's Sort: and Rows shown: in a talk's screen block, rea
 - A line sent before this change has neither, and the block is as before.
 
 ## What is the assistant told to do with it?
-- `ws_talk_screen_order_line()` after the block, when a sort is told: the person sees the Sort line's order; Pinegrap AI's search_records takes no sort, Claude's Site API list reads take only their own sort; when what it read is in another order, it says which order in the answer and never calls those records the ones on the screen.
+- `ws_talk_screen_order_line()` after the block, when a sort is told: the person sees the Sort line's order; Pinegrap AI's search_records sorts only orders, products and customers by its own values, Claude's Site API list reads take only their own sort; when what it read is in another order, it says which order in the answer and never calls those records the ones on the screen.
 
 ## Can the read tools read in the screen's order?
-- No, at the time of writing: search_records has no sort argument; GET /products sorts only `oldest`/`newest` by last change; GET /orders `placed`/`placed_desc`; the other list routes mostly `oldest`/`newest` by id. Adding sort parameters was left as a decision question for the architect in the PR.
+- Partly. search_records sorts orders (date, total), products (name, stock, price) and customers (spent, orders) (`workspace-ai-search-shop-records.md`, PT2); other kinds keep their own order. GET /products sorts only `oldest`/`newest` by last change; GET /orders `placed`/`placed_desc`; the other list routes mostly `oldest`/`newest` by id.
 
 ## Tests?
 - `tests/assistant_screen_sort_test.php` (parts read off the line in English and Turkish, the block's lines, the order sentence, the JS parts in Node).

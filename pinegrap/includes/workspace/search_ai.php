@@ -14,9 +14,12 @@
  *   (ws_ai_loop_channel_allowed()); a line cut at 300 characters with its
  *   channel and date.
  * - search_records with filters: tasks by assignee (me or a person),
- *   status and a due range; calendar events and plan items by a date range.
- *   The records found are resolved for the person who asked
- *   (ws_refs_resolve()), as an unfiltered search_records resolves them.
+ *   status and a due range; calendar events and plan items by a date range;
+ *   orders by status, date range and total, products by stock and whether
+ *   on sale, customers (contacts) by their orders and total spent, each
+ *   sorted as asked. The records found are resolved for the person who
+ *   asked (ws_refs_resolve()), as an unfiltered search_records resolves
+ *   them.
  *
  * Nothing is written. Every answer reaches the model inside the tool
  * answer's data block (ws_ai_tool_message()): what people wrote is data,
@@ -124,18 +127,490 @@ function ws_search_ai_record_properties($types)
 {
     $types = (array) $types;
     $out = array();
+    $task = in_array('task', $types, true);
+    $order = in_array('order', $types, true);
+    $product = in_array('product', $types, true);
+    $contact = in_array('contact', $types, true);
 
-    if (in_array('task', $types, true)) {
+    if ($task) {
         $out['assignee'] = array('type' => 'string', 'description' => 'Tasks only: "me" for the person who asked, or a person as <@user:ID>, their id or their name.');
-        $out['status'] = array('type' => 'string', 'enum' => array_merge(array('open'), array_keys(ws_search_ai_task_statuses())), 'description' => 'Tasks only: open is every task neither done nor cancelled.');
     }
 
-    if (array_intersect(array('task', 'calendar_event', 'plan'), $types)) {
-        $out['from'] = array('type' => 'string', 'description' => 'YYYY-MM-DD. A task due on or after this day; a calendar event or plan item that is on or after it.');
-        $out['to'] = array('type' => 'string', 'description' => 'YYYY-MM-DD. A task due on or before this day; a calendar event or plan item that is on or before it.');
+    if ($task || $order) {
+        $statuses = array_merge($task ? array_merge(array('open'), array_keys(ws_search_ai_task_statuses())) : array(), $order ? ws_search_ai_order_statuses() : array());
+        $out['status'] = array('type' => 'string', 'enum' => array_values(array_unique($statuses)),
+            'description' => trim(($task ? 'A task: open is every task neither done nor cancelled. ' : '') . ($order ? 'An order: ' . implode(', ', ws_search_ai_order_statuses()) . '.' : '')));
+    }
+
+    if (array_intersect(array('task', 'calendar_event', 'plan', 'order', 'contact'), $types)) {
+        $about = array();
+
+        if ($task) {
+            $about[] = 'a task due';
+        }
+
+        if (array_intersect(array('calendar_event', 'plan'), $types)) {
+            $about[] = 'a calendar event or plan item that is';
+        }
+
+        if ($order) {
+            $about[] = 'an order placed';
+        }
+
+        $customer = $contact ? ' A customer (contact) counts only the orders placed in the range.' : '';
+
+        $out['from'] = array('type' => 'string', 'description' => 'YYYY-MM-DD.' . ($about ? ' ' . ucfirst(implode('; ', $about)) . ' on or after this day.' : '') . $customer);
+        $out['to'] = array('type' => 'string', 'description' => 'YYYY-MM-DD.' . ($about ? ' ' . ucfirst(implode('; ', $about)) . ' on or before this day.' : '') . $customer);
+    }
+
+    if ($order) {
+        $out['min_total'] = array('type' => 'number', 'description' => 'Orders only: a total of at least this, in the shop\'s currency (150 or 150.50).');
+        $out['max_total'] = array('type' => 'number', 'description' => 'Orders only: a total of at most this, in the shop\'s currency.');
+    }
+
+    if ($product) {
+        $out['stock_below'] = array('type' => 'integer', 'description' => 'Products only: products whose stock is counted and below this number.');
+        $out['enabled'] = array('type' => 'boolean', 'description' => 'Products only: true for products on sale, false for disabled ones.');
+    }
+
+    $sorts = array();
+
+    foreach (ws_search_ai_sorts() as $kind => $values) {
+        if (in_array($kind, $types, true)) {
+            $sorts = array_merge($sorts, $values);
+        }
+    }
+
+    if (!empty($sorts)) {
+        $about = array();
+
+        if ($order) {
+            $about[] = 'an order by newest, oldest, total_desc or total_asc (newest when left out)';
+        }
+
+        if ($product) {
+            $about[] = 'a product by name, stock_asc, stock_desc, price_asc or price_desc';
+        }
+
+        if ($contact) {
+            $about[] = 'a customer (contact) by spent_desc (total spent) or orders_desc (number of orders), each hit with both';
+        }
+
+        $out['sort'] = array('type' => 'string', 'enum' => array_values(array_unique($sorts)), 'description' => 'Sorts ' . implode('; ', $about) . '. The answer says the order it read.');
     }
 
     return $out;
+}
+
+/**
+ * What search_records' filters find, in words for its description, for
+ * the kinds offered. Pure.
+ *
+ * @param string[] $types the kinds search_records offers
+ * @return string '' when no kind is filtered
+ */
+function ws_search_ai_filters_words($types)
+{
+    $types = (array) $types;
+    $words = array(
+        'task'    => 'a task by assignee, status and its due date (from, to)',
+        'dated'   => 'a calendar event or plan item by its date (from, to)',
+        'order'   => 'an order by status, the days it was placed (from, to) and its total (min_total, max_total), sorted by date or total (the biggest orders: sort total_desc)',
+        'product' => 'a product by stock_below and enabled, sorted by name, stock or price (low stock: stock_below, read lowest first)',
+        'contact' => 'a customer (contact) by the orders placed (from, to), sorted by total spent or number of orders, each with both',
+    );
+    $out = array();
+
+    foreach ($words as $kind => $text) {
+        if (($kind === 'dated') ? array_intersect(array('calendar_event', 'plan'), $types) : in_array($kind, $types, true)) {
+            $out[] = $text;
+        }
+    }
+
+    return implode('; ', $out);
+}
+
+/**
+ * The statuses search_records filters orders on (orders.status; an
+ * incomplete order is a cart, never found). Pure.
+ *
+ * @return string[]
+ */
+function ws_search_ai_order_statuses()
+{
+    return array('complete', 'exported', 'cancelled');
+}
+
+/**
+ * The sorts search_records takes for each shop kind, the first the default
+ * (a product filtered by stock_below is read stock_asc). Pure.
+ *
+ * @return array kind => sort values
+ */
+function ws_search_ai_sorts()
+{
+    return array(
+        'order'   => array('newest', 'oldest', 'total_desc', 'total_asc'),
+        'product' => array('name', 'stock_asc', 'stock_desc', 'price_asc', 'price_desc'),
+        'contact' => array('spent_desc', 'orders_desc'),
+    );
+}
+
+/**
+ * The order a sort reads in, in words for the model. Pure.
+ *
+ * @param string $sort a value of ws_search_ai_sorts()
+ * @return string
+ */
+function ws_search_ai_sort_words($sort)
+{
+    $words = array(
+        'newest'      => 'newest first',
+        'oldest'      => 'oldest first',
+        'total_desc'  => 'total, highest first',
+        'total_asc'   => 'total, lowest first',
+        'name'        => 'name, A to Z',
+        'stock_asc'   => 'stock, lowest first (stock not counted last)',
+        'stock_desc'  => 'stock, highest first (stock not counted last)',
+        'price_asc'   => 'price, lowest first',
+        'price_desc'  => 'price, highest first',
+        'spent_desc'  => 'total spent, highest first',
+        'orders_desc' => 'number of orders, most first',
+    );
+
+    return $words[$sort] ?? '';
+}
+
+/**
+ * The arguments search_records takes for each shop kind besides the query.
+ * Pure.
+ *
+ * @return array kind => argument names
+ */
+function ws_search_ai_shop_arguments()
+{
+    return array(
+        'order'   => array('status', 'from', 'to', 'min_total', 'max_total', 'sort'),
+        'product' => array('stock_below', 'enabled', 'sort'),
+        'contact' => array('from', 'to', 'sort'),
+    );
+}
+
+/**
+ * An amount a model writes in the shop's currency, as minor units: '' when
+ * it is empty, false when it is not an amount of zero or more. Pure.
+ *
+ * @param mixed $value
+ * @return int|string|false
+ */
+function ws_search_ai_money($value)
+{
+    if (($value === null) || (is_string($value) && (trim($value) === ''))) {
+        return '';
+    }
+
+    if (is_bool($value) || !is_scalar($value)) {
+        return false;
+    }
+
+    $text = trim((string) $value);
+
+    // "150,50" is a decimal comma; a comma with a dot is a thousands mark.
+    $text = (strpos($text, '.') === false) ? str_replace(',', '.', $text) : str_replace(',', '', $text);
+
+    if (!is_numeric($text) || ((float) $text < 0)) {
+        return false;
+    }
+
+    return (int) round((float) $text * 100);
+}
+
+/**
+ * A whole number of zero or more a model writes: '' when it is empty,
+ * false when it is not one. Pure.
+ *
+ * @param mixed $value
+ * @return int|string|false
+ */
+function ws_search_ai_whole($value)
+{
+    if (($value === null) || (is_string($value) && (trim($value) === ''))) {
+        return '';
+    }
+
+    if (is_bool($value) || !is_scalar($value) || !preg_match('/^[0-9]{1,9}$/', trim((string) $value))) {
+        return false;
+    }
+
+    return (int) trim((string) $value);
+}
+
+/**
+ * A yes or no a model writes: '' when it is empty, 1 or 0, false when it is
+ * neither. Pure.
+ *
+ * @param mixed $value
+ * @return int|string|false
+ */
+function ws_search_ai_flag($value)
+{
+    if (is_bool($value)) {
+        return $value ? 1 : 0;
+    }
+
+    if (($value === null) || (is_string($value) && (trim($value) === ''))) {
+        return '';
+    }
+
+    $text = is_scalar($value) ? strtolower(trim((string) $value)) : '';
+
+    if (in_array($text, array('true', '1', 'yes'), true)) {
+        return 1;
+    }
+
+    return in_array($text, array('false', '0', 'no'), true) ? 0 : false;
+}
+
+/**
+ * The filter of a search of orders, products or customers from the tool's
+ * arguments, or an error the model is told. Pure.
+ *
+ * @param string $type order, product or contact
+ * @param array  $args
+ * @return array filter (status, from, to, min, max, stock_below, enabled,
+ *               sort), error ('' when none)
+ */
+function ws_search_ai_shop_filter($type, $args)
+{
+    $args = (array) $args;
+    $allowed = ws_search_ai_shop_arguments()[$type] ?? array();
+    $kind = array('order' => 'an order', 'product' => 'a product', 'contact' => 'a customer (contact)')[$type] ?? 'a record';
+    $fail = function ($error) {
+        return array('filter' => array(), 'error' => $error);
+    };
+
+    foreach (array('assignee', 'status', 'from', 'to', 'min_total', 'max_total', 'stock_below', 'enabled', 'sort') as $key) {
+        $given = array_key_exists($key, $args) && (is_bool($args[$key]) || (is_scalar($args[$key]) && (trim((string) $args[$key]) !== '')));
+
+        if ($given && !in_array($key, $allowed, true)) {
+            return $fail($key . ' is not a filter of ' . $kind . '; it takes ' . implode(', ', $allowed) . '.');
+        }
+    }
+
+    $filter = array('status' => '', 'from' => '', 'to' => '', 'min' => '', 'max' => '', 'stock_below' => '', 'enabled' => '', 'sort' => '');
+
+    if (in_array('from', $allowed, true)) {
+        $range = ws_search_ai_range($args);
+
+        if ($range['error'] !== '') {
+            return $fail($range['error']);
+        }
+
+        $filter['from'] = $range['from'];
+        $filter['to'] = $range['to'];
+    }
+
+    if ($type === 'order') {
+        $filter['status'] = strtolower(trim(is_scalar($args['status'] ?? null) ? (string) $args['status'] : ''));
+
+        if (($filter['status'] !== '') && !in_array($filter['status'], ws_search_ai_order_statuses(), true)) {
+            return $fail('An order\'s status is ' . implode(', ', ws_search_ai_order_statuses()) . '.');
+        }
+
+        $filter['min'] = ws_search_ai_money($args['min_total'] ?? '');
+        $filter['max'] = ws_search_ai_money($args['max_total'] ?? '');
+
+        if (($filter['min'] === false) || ($filter['max'] === false)) {
+            return $fail('Write min_total and max_total as an amount, such as 150 or 150.50.');
+        }
+
+        if (($filter['min'] !== '') && ($filter['max'] !== '') && ($filter['min'] > $filter['max'])) {
+            return $fail('min_total is above max_total.');
+        }
+    }
+
+    if ($type === 'product') {
+        $filter['stock_below'] = ws_search_ai_whole($args['stock_below'] ?? '');
+        $filter['enabled'] = ws_search_ai_flag($args['enabled'] ?? '');
+
+        if ($filter['stock_below'] === false) {
+            return $fail('stock_below is a whole number.');
+        }
+
+        if ($filter['enabled'] === false) {
+            return $fail('enabled is true or false.');
+        }
+    }
+
+    $sorts = ws_search_ai_sorts()[$type] ?? array();
+    $sort = strtolower(trim(is_scalar($args['sort'] ?? null) ? (string) $args['sort'] : ''));
+
+    if (($sort !== '') && !in_array($sort, $sorts, true)) {
+        return $fail('Sort ' . $kind . ' by ' . implode(', ', $sorts) . '.');
+    }
+
+    if ($sort === '') {
+        $sort = (($type === 'product') && ($filter['stock_below'] !== '')) ? 'stock_asc' : (string) reset($sorts);
+    }
+
+    $filter['sort'] = $sort;
+
+    return array('filter' => $filter, 'error' => '');
+}
+
+/**
+ * The SQL that finds orders by a word or number, their status, the days
+ * they were placed on and their total, in the order asked; with each its
+ * total in the shop's currency (base_total). Never a cart (incomplete).
+ * Pure but for escaping.
+ *
+ * @param string $query  an order number, or a word of the billing name
+ * @param array  $filter ws_search_ai_shop_filter()'s filter
+ * @param int    $limit
+ * @param int    $offset the rows of the pages read before
+ * @param string $total  SQL of the order's total in base minor units
+ *                       (pg_order_base_sql('o.total', 'o'))
+ * @return string
+ */
+function ws_search_ai_order_sql($query, $filter, $limit, $offset = 0, $total = 'o.total')
+{
+    $where = array("o.status <> 'incomplete'");
+    $query = trim((string) $query);
+    $number = ltrim($query, '#');
+
+    if (preg_match('/^[0-9][0-9-]{0,30}$/', $number)) {
+        $where[] = "(o.order_number LIKE '" . e(escape_like($number)) . "%'" . (ctype_digit($number) ? " OR o.id = '" . (int) $number . "'" : '') . ")";
+    } elseif ($query !== '') {
+        $like = e(escape_like($query));
+        $where[] = "(o.billing_first_name LIKE '%" . $like . "%' OR o.billing_last_name LIKE '%" . $like . "%' OR o.billing_company LIKE '%" . $like . "%')";
+    }
+
+    if (in_array((string) ($filter['status'] ?? ''), ws_search_ai_order_statuses(), true)) {
+        $where[] = "o.status = '" . $filter['status'] . "'";
+    }
+
+    $times = ws_search_ai_range_times((string) ($filter['from'] ?? ''), (string) ($filter['to'] ?? ''));
+
+    if ($times['start'] > 0) {
+        $where[] = "o.order_date >= '" . (int) $times['start'] . "'";
+    }
+
+    if ($times['end'] > 0) {
+        $where[] = "o.order_date < '" . (int) $times['end'] . "'";
+    }
+
+    if (($filter['min'] ?? '') !== '') {
+        $where[] = $total . " >= '" . (int) $filter['min'] . "'";
+    }
+
+    if (($filter['max'] ?? '') !== '') {
+        $where[] = $total . " <= '" . (int) $filter['max'] . "'";
+    }
+
+    $orders = array(
+        'oldest'     => 'o.order_date, o.id',
+        'total_desc' => 'base_total DESC, o.id DESC',
+        'total_asc'  => 'base_total, o.id DESC',
+    );
+
+    return "SELECT o.id, o.order_date, " . $total . " AS base_total FROM orders o WHERE " . implode(' AND ', $where) . "
+        ORDER BY " . ($orders[$filter['sort'] ?? ''] ?? 'o.order_date DESC, o.id DESC') . "
+        LIMIT " . ws_search_ai_limit_sql($limit, $offset);
+}
+
+/**
+ * The SQL that finds products by a word or number, their stock and whether
+ * they are on sale, in the order asked; never one in the Recycle Bin.
+ * Pure but for escaping.
+ *
+ * @param string $query
+ * @param array  $filter ws_search_ai_shop_filter()'s filter
+ * @param int    $limit
+ * @param int    $offset the rows of the pages read before
+ * @param string $live   the Recycle Bin's condition
+ *                       (pg_catalog_bin_live_sql('products'))
+ * @return string
+ */
+function ws_search_ai_product_sql($query, $filter, $limit, $offset = 0, $live = '')
+{
+    $where = array('1 = 1');
+    $query = trim((string) $query);
+
+    if ($query !== '') {
+        $like = e(escape_like($query));
+        $number = ltrim($query, '#');
+        $where[] = "(products.name LIKE '%" . $like . "%' OR products.short_description LIKE '%" . $like . "%'"
+            . (preg_match('/^[0-9]{1,10}$/', $number) ? " OR products.id = '" . (int) $number . "'" : '') . ")";
+    }
+
+    // Stock is a figure only where it is counted (products.inventory).
+    if (($filter['stock_below'] ?? '') !== '') {
+        $where[] = "products.inventory = '1' AND products.inventory_quantity < '" . (int) $filter['stock_below'] . "'";
+    }
+
+    if (($filter['enabled'] ?? '') !== '') {
+        $where[] = "products.enabled = '" . ((int) $filter['enabled'] ? 1 : 0) . "'";
+    }
+
+    $orders = array(
+        'stock_asc'  => "(products.inventory = '1') DESC, products.inventory_quantity, products.id",
+        'stock_desc' => "(products.inventory = '1') DESC, products.inventory_quantity DESC, products.id",
+        'price_asc'  => 'products.price, products.id',
+        'price_desc' => 'products.price DESC, products.id',
+    );
+
+    return "SELECT products.id, products.inventory, products.inventory_quantity, products.price FROM products
+        WHERE " . implode(' AND ', $where) . (string) $live . "
+        ORDER BY " . ($orders[$filter['sort'] ?? ''] ?? "COALESCE(NULLIF(products.short_description, ''), products.name), products.id") . "
+        LIMIT " . ws_search_ai_limit_sql($limit, $offset);
+}
+
+/**
+ * The SQL that finds customers (contacts) by their orders: how many and
+ * the total spent in the shop's currency, over the orders sold (complete
+ * or exported, never a cart or a cancelled order) placed in the range;
+ * the most spent or the most orders first. Pure but for escaping.
+ *
+ * @param string $query  a word of the contact's name, company or e-mail
+ * @param array  $filter ws_search_ai_shop_filter()'s filter
+ * @param int    $limit
+ * @param int    $offset the rows of the pages read before
+ * @param string $total  SQL of the order's total in base minor units
+ * @return string
+ */
+function ws_search_ai_customer_sql($query, $filter, $limit, $offset = 0, $total = 'o.total')
+{
+    $where = array("o.status IN ('complete', 'exported')", "o.contact_id > 0");
+    $query = trim((string) $query);
+    $join = '';
+
+    if ($query !== '') {
+        $like = e(escape_like($query));
+        $join = ' JOIN contacts c ON c.id = o.contact_id';
+        $where[] = "(c.first_name LIKE '%" . $like . "%' OR c.last_name LIKE '%" . $like . "%'"
+            . " OR CONCAT(c.first_name, ' ', c.last_name) LIKE '%" . $like . "%'"
+            . " OR c.company LIKE '%" . $like . "%' OR c.email_address LIKE '%" . $like . "%')";
+    }
+
+    $times = ws_search_ai_range_times((string) ($filter['from'] ?? ''), (string) ($filter['to'] ?? ''));
+
+    if ($times['start'] > 0) {
+        $where[] = "o.order_date >= '" . (int) $times['start'] . "'";
+    }
+
+    if ($times['end'] > 0) {
+        $where[] = "o.order_date < '" . (int) $times['end'] . "'";
+    }
+
+    $order = (($filter['sort'] ?? '') === 'orders_desc')
+        ? 'orders DESC, spent DESC, o.contact_id DESC'
+        : 'spent DESC, orders DESC, o.contact_id DESC';
+
+    return "SELECT o.contact_id AS id, COUNT(*) AS orders, SUM(" . $total . ") AS spent FROM orders o" . $join . "
+        WHERE " . implode(' AND ', $where) . "
+        GROUP BY o.contact_id
+        ORDER BY " . $order . "
+        LIMIT " . ws_search_ai_limit_sql($limit, $offset);
 }
 
 /**
@@ -155,7 +630,7 @@ function ws_search_ai_task_statuses()
  */
 function ws_search_ai_filtered_kinds()
 {
-    return array('task', 'calendar_event', 'plan');
+    return array('task', 'calendar_event', 'plan', 'order', 'product', 'contact');
 }
 
 /**
@@ -228,8 +703,9 @@ function ws_search_ai_range_times($from, $to)
  */
 function ws_search_ai_filters_given($args)
 {
-    foreach (array('assignee', 'status', 'from', 'to') as $key) {
-        if (is_scalar($args[$key] ?? null) && (trim((string) $args[$key]) !== '')) {
+    foreach (array('assignee', 'status', 'from', 'to', 'min_total', 'max_total', 'stock_below', 'enabled', 'sort') as $key) {
+        // enabled false is a filter too.
+        if (is_bool($args[$key] ?? null) || (is_scalar($args[$key] ?? null) && (trim((string) $args[$key]) !== ''))) {
             return true;
         }
     }
@@ -499,6 +975,10 @@ function ws_search_ai_plan_ids($rows, $times)
  */
 function ws_search_ai_records($asker, &$state, $type, $query, $args)
 {
+    if (isset(ws_search_ai_shop_arguments()[$type])) {
+        return ws_search_ai_shop_records($asker, $state, $type, $query, $args);
+    }
+
     $range = ws_search_ai_range($args);
 
     if ($range['error'] !== '') {
@@ -587,6 +1067,112 @@ function ws_search_ai_records($asker, &$state, $type, $query, $args)
 
     return array('results' => $found, 'count' => count($found),
         'note' => empty($found) ? 'Nothing matched these filters.' : (($type === 'task') ? 'Read a task with read_task before you state its details.' : 'Read a record with read_record before you state its details.'));
+}
+
+/**
+ * search_records with a filter or a sort for orders, products and
+ * customers (contacts): the rows the shop's tables give in the order asked,
+ * each resolved for the person who asked as the plain search resolves it
+ * (ws_refs_resolve(): a record they may not see, as a contact outside their
+ * contact groups, is left out and the next page read).
+ *
+ * @param array  $asker
+ * @param array  $state the conversation, by reference
+ * @param string $type  order, product or contact, readable
+ * @param string $query
+ * @param array  $args  the tool's arguments
+ * @return array what the model is told
+ */
+function ws_search_ai_shop_records($asker, &$state, $type, $query, $args)
+{
+    if (!defined('ECOMMERCE') || (ECOMMERCE !== true)) {
+        return array('error' => 'The shop is not on for this site.');
+    }
+
+    $made = ws_search_ai_shop_filter($type, $args);
+
+    if ($made['error'] !== '') {
+        return array('error' => $made['error']);
+    }
+
+    $filter = $made['filter'];
+    $total = function_exists('pg_order_base_sql') ? pg_order_base_sql('o.total', 'o') : 'o.total';
+    $live = function_exists('pg_catalog_bin_live_sql') ? pg_catalog_bin_live_sql('products') : '';
+    $page = WS_SEARCH_AI_RECORDS_MAX * 3;
+    $found = array();
+
+    // A page at a time, past the records the person may not see, until the
+    // answer is full or WS_SEARCH_AI_RECORDS_SCAN rows were read.
+    for ($offset = 0; ($offset < WS_SEARCH_AI_RECORDS_SCAN) && (count($found) < WS_SEARCH_AI_RECORDS_MAX); $offset += $page) {
+        if ($type === 'order') {
+            $sql = ws_search_ai_order_sql($query, $filter, $page, $offset, $total);
+        } elseif ($type === 'product') {
+            $sql = ws_search_ai_product_sql($query, $filter, $page, $offset, $live);
+        } else {
+            $sql = ws_search_ai_customer_sql($query, $filter, $page, $offset, $total);
+        }
+
+        $rows = (array) db_items($sql);
+        $tokens = array();
+
+        foreach ($rows as $row) {
+            $tokens[] = array('sigil' => '#', 'type' => $type, 'id' => (int) $row['id']);
+        }
+
+        $resolved = $tokens ? ws_refs_resolve($asker, $tokens) : array();
+
+        foreach ($rows as $row) {
+            $ref = $resolved[$type . ':' . (int) $row['id']] ?? null;
+
+            if (!$ref || empty($ref['known'])) {
+                continue;
+            }
+
+            $item = array('tag' => '<#' . $type . ':' . (int) $row['id'] . '>', 'name' => (string) $ref['label'],
+                'about' => trim($ref['meta'] . (($ref['status'] !== '') ? ' · ' . $ref['status'] : ''), ' ·'));
+            $item += ws_search_ai_shop_figures($type, $row);
+
+            $found[] = $item;
+            ws_ai_seen_add($state, $item['tag']);
+
+            if (count($found) >= WS_SEARCH_AI_RECORDS_MAX) {
+                break;
+            }
+        }
+
+        if (count($rows) < $page) {
+            break;
+        }
+    }
+
+    return array('results' => $found, 'count' => count($found), 'sorted' => ws_search_ai_sort_words($filter['sort']),
+        'note' => empty($found)
+            ? 'Nothing matched these filters.'
+            : 'Read in the order named. ' . (($type === 'product') ? '' : 'Amounts are in the shop\'s currency. ') . 'Read a record with read_record before you state more of its details.');
+}
+
+/**
+ * The figures a shop hit carries beside its name, from the row its search
+ * read: an order's date and total, a product's stock and price, a
+ * customer's orders and total spent. Pure but for the money's format.
+ *
+ * @param string $type order, product or contact
+ * @param array  $row
+ * @return array
+ */
+function ws_search_ai_shop_figures($type, $row)
+{
+    if ($type === 'order') {
+        return array('placed' => ((int) ($row['order_date'] ?? 0) > 0) ? date('Y-m-d', (int) $row['order_date']) : '',
+            'total' => ws_money_out((int) round((float) ($row['base_total'] ?? 0))));
+    }
+
+    if ($type === 'product') {
+        return array('stock' => ((int) ($row['inventory'] ?? 0) === 1) ? (int) $row['inventory_quantity'] : 'not counted',
+            'price' => ws_money_out((int) ($row['price'] ?? 0)));
+    }
+
+    return array('orders' => (int) ($row['orders'] ?? 0), 'spent' => ws_money_out((int) round((float) ($row['spent'] ?? 0))));
 }
 
 /**
