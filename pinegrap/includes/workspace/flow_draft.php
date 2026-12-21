@@ -2528,13 +2528,15 @@ function ws_flow_ai_proposal_change($args, $graph)
 /**
  * read_flow: one flow the person who asked reaches, with its boxes and
  * arrows, or the flows whose name holds a word, each saying whether they
- * may change it.
+ * may change it. Each flow given is noted as read, so propose_change may
+ * switch it or run it (kind flow_state, ai_ws_kinds.php).
  *
- * @param array $asker
- * @param array $args id, query
+ * @param array      $asker
+ * @param array      $args  id, query
+ * @param array|null $state the conversation, by reference
  * @return array what the model is told
  */
-function ws_flow_ai_read($asker, $args)
+function ws_flow_ai_read($asker, $args, &$state = null)
 {
     if (!ws_flows_ready() || !ws_can_schedule($asker)) {
         return array('error' => 'Flows cannot be read here.');
@@ -2552,6 +2554,10 @@ function ws_flow_ai_read($asker, $args)
         $version = ((int) $flow['version_id'] > 0) ? ws_flow_version((int) $flow['version_id']) : null;
         $graph = ws_flow_ai_read_graph($flow, is_array($version) ? ws_flow_graph_of($version) : null);
         $boxes = array();
+
+        if (is_array($state) && function_exists('ws_ai_seen_record')) {
+            ws_ai_seen_record($state, 'flow_state', (int) $flow['id']);
+        }
 
         foreach ($graph['nodes'] as $node) {
             $boxes[] = array('id' => $node['id'], 'kind' => $node['kind'], 'label' => $node['label'], 'settings' => $node['config']);
@@ -2577,6 +2583,10 @@ function ws_flow_ai_read($asker, $args)
         }
 
         $found[] = array('id' => (int) $flow['id'], 'name' => (string) $flow['name'], 'status' => (string) $flow['status'], 'may_change' => ($flow['access'] === 'edit'));
+
+        if (is_array($state) && function_exists('ws_ai_seen_record')) {
+            ws_ai_seen_record($state, 'flow_state', (int) $flow['id']);
+        }
 
         if (count($found) >= 20) {
             break;

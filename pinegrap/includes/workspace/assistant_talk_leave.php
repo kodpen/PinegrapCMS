@@ -70,6 +70,14 @@ function ws_talk_leave_kinds()
         'task'           => 'may',
         'task_note'      => 'may',
         'note'           => 'may',
+        // A flow run and a mail sent are tier 3 fields, asked one by one
+        // (ai_ws_kinds.php); a row, a switch, a plan item, a memory entry and
+        // a drafted answer may go at once.
+        'table_row'      => 'may',
+        'flow_state'     => 'may',
+        'plan_item'      => 'may',
+        'memory'         => 'may',
+        'mail_reply'     => 'may',
         'page_text'      => 'may',
         'comment'        => 'asks',
         'form_new'       => 'may',

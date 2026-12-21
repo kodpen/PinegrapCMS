@@ -770,6 +770,12 @@ function ws_change_types()
         $types += ws_assist_pn_kinds();
     }
 
+    // A table row, a flow switched or run, a plan item, a memory entry, an
+    // e-mail answer (ai_ws_kinds.php).
+    if (function_exists('ws_ai_wk_kinds')) {
+        $types += ws_ai_wk_kinds();
+    }
+
     return $types;
 }
 
@@ -2051,6 +2057,11 @@ function ws_change_record($type, $id)
         $row = ws_assist_pn_record_of($type, $row);
     }
 
+    // A table row's cells by column name, whether a flow is switched on.
+    if (function_exists('ws_ai_wk_record_of')) {
+        $row = ws_ai_wk_record_of($type, $row);
+    }
+
     return $row;
 }
 
@@ -2749,6 +2760,13 @@ function ws_change_check($viewer, $type, $action, $record, $values)
         case 'page_new':
         case 'page_publish':
             return function_exists('ws_assist_pn_check') ? ws_assist_pn_check($viewer, $type, $action, $record, (array) $values) : '';
+        // The Workspace's writes of ai_ws_kinds.php, by their module's checks.
+        case 'table_row':
+        case 'flow_state':
+        case 'plan_item':
+        case 'memory':
+        case 'mail_reply':
+            return function_exists('ws_ai_wk_check') ? ws_ai_wk_check($viewer, $type, $action, $record, (array) $values) : '';
     }
 
     return '';

@@ -3397,6 +3397,13 @@ function ws_ai_propose_change($row, &$state, $args)
         return array('error' => 'A ' . $type . ' takes these actions: ' . implode(', ', $types[$type]['actions']) . '.');
     }
 
+    // A Workspace kind its application lacks the permission for (ai_ws_kinds.php).
+    $lacks_ws = function_exists('ws_ai_wk_scope_refusal') ? ws_ai_wk_scope_refusal($type, $field, $value, (array) (ws_ai_app()['scopes'] ?? array())) : '';
+
+    if ($lacks_ws !== '') {
+        return array('error' => $lacks_ws);
+    }
+
     // An existing record must be one the conversation named or the tools
     // found: an id made up would change the wrong record.
     if ($action !== 'create') {
@@ -3416,7 +3423,8 @@ function ws_ai_propose_change($row, &$state, $args)
     if (is_string($value)) {
         $trimmed = trim($value);
 
-        if (($trimmed !== '') && ($trimmed[0] === '[')) {
+        // A JSON list, or an object (a table row's cells, a form's answers).
+        if (($trimmed !== '') && (($trimmed[0] === '[') || ($trimmed[0] === '{'))) {
             $decoded = json_decode($trimmed, true);
             $value = is_array($decoded) ? $decoded : $value;
         }
@@ -5874,7 +5882,7 @@ function ws_ai_tool_run($row, &$state, $name, $args)
             return function_exists('ws_flow_ai_propose') ? ws_flow_ai_propose($row, $state, $args) : array('error' => 'A flow cannot be drafted for this request.');
 
         case 'read_flow':
-            return (function_exists('ws_flow_ai_offered') && ws_flow_ai_offered($row, $asker)) ? ws_flow_ai_read($asker, $args) : array('error' => 'Flows cannot be read here.');
+            return (function_exists('ws_flow_ai_offered') && ws_flow_ai_offered($row, $asker)) ? ws_flow_ai_read($asker, $args, $state) : array('error' => 'Flows cannot be read here.');
 
         case 'add_task_note':
             if ($note || $task) {
@@ -6944,6 +6952,10 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/report_ai.php');
 // Messages searched across the channels, tasks and dated records by filter
 // (tools of ws_ai_step()).
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/search_ai.php');
+
+// The Workspace's writes proposed as changes: a table row, a flow switched or
+// run, a plan item, a memory entry, an e-mail answer (ws_change_types()).
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_ws_kinds.php');
 
 // A flow's last runs and what waits for a person (tools of ws_ai_step()).
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/runs_ai.php');
