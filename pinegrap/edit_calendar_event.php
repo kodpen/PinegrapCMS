@@ -396,46 +396,10 @@ if (!$_POST) {
             exit();
         }
 
-        // Check to see if the start or end date were modified
-        $query =
-            "SELECT
-                start_time,
-                recurrence_type,
-                recurrence_month_type,
-                recurrence_day_sun,
-                recurrence_day_mon,
-                recurrence_day_tue,
-                recurrence_day_wed,
-                recurrence_day_thu,
-                recurrence_day_fri,
-                recurrence_day_sat
-            FROM calendar_events
-            WHERE id = ?";
-        $result = db_q($query, array((string) $liveform->get_field_value('id'))) or output_error('Query failed.');
-
-        $row = mysqli_fetch_assoc($result);
-        $stored_schedule = array(
-            'start_time' => $row['start_time'],
-            'recurrence_type' => $row['recurrence_type'],
-            'recurrence_month_type' => $row['recurrence_month_type'],
-            'recurrence_days' => array(),
-        );
-        $posted_schedule = array(
-            'start_time' => prepare_form_data_for_input($start_time, 'date and time'),
-            'recurrence_type' => $liveform->get_field_value('recurrence_type'),
-            'recurrence_month_type' => $liveform->get_field_value('recurrence_month_type'),
-            'recurrence_days' => array(),
-        );
-
-        foreach (array('sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat') as $day) {
-            $stored_schedule['recurrence_days'][$day] = $row['recurrence_day_' . $day];
-            $posted_schedule['recurrence_days'][$day] = $liveform->get_field_value('recurrence_day_' . $day);
-        }
-
         // A removed instance is stored by its number in the series: when the
         // instances move to other days, the numbers would remove other days,
         // so they are cleared. A new clock time keeps them.
-        if (pg_calendar_event_exceptions_moved($stored_schedule, $posted_schedule)) {
+        if (pg_calendar_event_form_exceptions_cleared($liveform, $liveform->get_field_value('id'), prepare_form_data_for_input($start_time, 'date and time'))) {
             // delete calendar event exceptions (if any)
             $query = "DELETE FROM calendar_event_exceptions WHERE calendar_event_id = ?";
             $result = db_q($query, array((string) $liveform->get_field_value('id'))) or output_error('Query failed.');
