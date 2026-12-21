@@ -14,7 +14,7 @@
  * the plan screen in the pane's .sd-sp (pg_site_plan_screen()): a row a
  * page to rename, reorder, remove, put in a menu, a page to add; the
  * theme as the five questions' answers; under "Pages the site needs to
- * work" the site kit's pages the plan adds by rule (pg_site_kit_plan()),
+ * work" the site kit's pages the plan adds by rule (pg_site_plan_kit()),
  * each with who may open it, renamed but never removed; the line on the day's drafts the
  * run takes, which stops "Make my site" when fewer are left. "Make my
  * site" hands the pages over as the new design's sketch (pg_proto_sketch_new,
@@ -28,7 +28,7 @@
  * pg_site_plan_unique() and pg_site_plan_cost()
  * (includes/fn/site_plan.php): tests/site_plan_screen_test.php.
  * checkKit() makes the kit rows' addresses unique after the plan's, as
- * pg_site_kit_plan_rows() does (includes/fn/site_kit.php).
+ * pg_site_plan_kit_rows() does (includes/fn/site_plan.php).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -245,7 +245,7 @@
         return { pages: pages, codes: codes };
     }
 
-    // The kit's rows as "Make my site" takes them (kit: pg_site_kit_plan()):
+    // The kit's rows as "Make my site" takes them (kit: pg_site_plan_kit()):
     // a kit page a plan row stands for (its `kit`, the first one) waits
     // behind that row; every other row keeps its name, its address from
     // the name once renamed (auto), unique after the plan's addresses.
@@ -741,7 +741,7 @@
     }
 
     // Marks the plan's rows that stand for a kit page (stands: kit key =>
-    // the row's address, pg_site_kit_plan_rows()).
+    // the row's address, pg_site_plan_kit_rows()).
     function standsOn(pages, kit) {
         var stands = (kit && kit.stands && typeof kit.stands === 'object') ? kit.stands : {};
 

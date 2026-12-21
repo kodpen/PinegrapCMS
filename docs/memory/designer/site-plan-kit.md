@@ -1,20 +1,20 @@
 ---
 name: site-plan-kit
 description: The site kit a "Describe it" plan adds by rule (SC2): its parts, the "Pages the site needs to work" rows, who may open each, addresses unique with the site
-module: site_kit
+module: site_plan
 ---
 
 ## Which parts does a plan add?
-- `pg_site_kit_plan_parts($brief, $pages, $shop_on)`, by rule, never by the model: account, search and error always; shop when ECOMMERCE is on and the brief sells (kind `shop`, or a page of products); blog (with staff, which it needs) when a page is a blog or news; inbox when a page is a contact page.
-- A page's kind is `pg_site_kit_plan_role($name, $address)`: a word of the name or address folded as an address (contact, iletisim, ulasin; blog, news, haber(ler), duyuru(lar); shop, store, products, urunler, magaza, catalog, katalog), or the whole name of the brief's chip (Contact us, Blog, Products) in the panel's language.
+- `pg_site_plan_kit_parts($brief, $pages, $shop_on)`, by rule, never by the model: account, search and error always; shop when ECOMMERCE is on and the brief sells (kind `shop`, or a page of products); blog (with staff, which it needs) when a page is a blog or news; inbox when a page is a contact page.
+- A page's kind is `pg_site_plan_kit_role($name, $address)`: a word of the name or address folded as an address (contact, iletisim, ulasin; blog, news, haber(ler), duyuru(lar); shop, store, products, urunler, magaza, catalog, katalog), or the whole name of the brief's chip (Contact us, Blog, Products) in the panel's language.
 - Plan site-complete SC2 (`plans/site-complete-kits.md`); SC3 makes the pages.
 
 ## What does the plan's answer carry?
-- `plan.kit` = `pg_site_kit_plan()`: `parts`, `rows` (key, part, name, address, who, elsewhere) and `stands` (kit key => plan page address); null when hello-pinegrap is missing. Kit pages are not drawn, so they take no draft and do not count in the 12 pages.
-- `name` is the template title translated (`pg_site_kit_page_names()`); `who` comes from the template folder (`pg_site_kit_access()`): public `everyone`, registration `members`, anything else `staff` (e-mail pages too).
+- `plan.kit` = `pg_site_plan_kit()`: `parts`, `rows` (key, part, name, address, who, elsewhere) and `stands` (kit key => plan page address); null when hello-pinegrap is missing. Kit pages are not drawn, so they take no draft and do not count in the 12 pages.
+- `name` is the template title translated (`pg_site_plan_kit_names()`); `who` comes from the template folder (`pg_site_plan_kit_access()`): public `everyone`, registration `members`, anything else `staff` (e-mail pages too).
 
 ## How are the addresses kept unique?
-- `pg_site_kit_plan_rows()`: the template's page name (`login`, `contact-us`), with -2, -3 (`pg_site_plan_unique()`) against the plan's addresses and the site's (`pg_site_plan_site_taken()`, #17154). `elsewhere` is true when the site already used the template's address: the row says "The site has such a page in another design; this design makes its own."
+- `pg_site_plan_kit_rows()`: the template's page name (`login`, `contact-us`), with -2, -3 (`pg_site_plan_unique()`) against the plan's addresses and the site's (`pg_site_plan_site_taken()`, #17154). `elsewhere` is true when the site already used the template's address: the row says "The site has such a page in another design; this design makes its own."
 - The screen's twin `checkKit()` (`assets/js/designer_describe.js`) gives the addresses after the plan rows' own; a renamed kit row takes its address from the name, checked within the plan only, as a plan row is.
 
 ## What is a plan page that stands for a kit page?

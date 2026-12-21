@@ -2,7 +2,7 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * Tests for the site kit a "Describe it" plan adds (includes/fn/site_kit.php):
+ * Tests for the site kit a "Describe it" plan adds (includes/fn/site_plan.php):
  * which parts the plan's pages and brief bring by rule, who may open each
  * kit page, the plan page that stands for a kit page, the kit's addresses
  * unique against the plan's and the site's (#17154), and the plan screen's
@@ -30,7 +30,7 @@ function _site_plan_kit_rows($parts, $pages, $site = null)
 {
 	$kit = pg_site_kit_template(_tpl_threads_tpl(pg_site_kit_source_id()), $parts);
 
-	return pg_site_kit_plan_rows($kit, $pages, $site);
+	return pg_site_plan_kit_rows($kit, $pages, $site);
 }
 
 function _site_plan_kit_row($rows, $key)
@@ -46,15 +46,15 @@ function _site_plan_kit_row($rows, $key)
 // A plan page's kind, from a word of its name or address.
 function test_site_plan_kit_role()
 {
-	pg_assert_same('contact', pg_site_kit_plan_role('İletişim', 'iletisim'));
-	pg_assert_same('contact', pg_site_kit_plan_role('Bize ulaşın', 'bize-ulasin'));
-	pg_assert_same('contact', pg_site_kit_plan_role('Get in touch', 'contact'), 'the address counts');
-	pg_assert_same('blog', pg_site_kit_plan_role('News & Notes', 'news'));
-	pg_assert_same('blog', pg_site_kit_plan_role('Haberler', 'haberler'));
-	pg_assert_same('shop', pg_site_kit_plan_role('Ürünler', 'urunler'));
-	pg_assert_same('shop', pg_site_kit_plan_role('Our Store', 'store'));
-	pg_assert_same('', pg_site_kit_plan_role('About', 'about'));
-	pg_assert_same('', pg_site_kit_plan_role('Contacts lens care', 'lens-care'), 'a word, not a part of one');
+	pg_assert_same('contact', pg_site_plan_kit_role('İletişim', 'iletisim'));
+	pg_assert_same('contact', pg_site_plan_kit_role('Bize ulaşın', 'bize-ulasin'));
+	pg_assert_same('contact', pg_site_plan_kit_role('Get in touch', 'contact'), 'the address counts');
+	pg_assert_same('blog', pg_site_plan_kit_role('News & Notes', 'news'));
+	pg_assert_same('blog', pg_site_plan_kit_role('Haberler', 'haberler'));
+	pg_assert_same('shop', pg_site_plan_kit_role('Ürünler', 'urunler'));
+	pg_assert_same('shop', pg_site_plan_kit_role('Our Store', 'store'));
+	pg_assert_same('', pg_site_plan_kit_role('About', 'about'));
+	pg_assert_same('', pg_site_plan_kit_role('Contacts lens care', 'lens-care'), 'a word, not a part of one');
 }
 
 // The parts come by rule: the account, search and error always; the shop
@@ -66,22 +66,22 @@ function test_site_plan_kit_parts_by_rule()
 	$shop = array('kind' => 'shop');
 	$plain = array(_site_plan_kit_page('Home page', 'home'), _site_plan_kit_page('About', 'about'));
 
-	pg_assert_same(array('account', 'search', 'error'), pg_site_kit_plan_parts($company, $plain, true), 'the core always');
-	pg_assert_same(array('account', 'search', 'error'), pg_site_kit_plan_parts($shop, $plain, false), 'no shop while it is off');
-	pg_assert_same(array('account', 'shop', 'search', 'error'), pg_site_kit_plan_parts($shop, $plain, true), 'a shop site with the shop on');
-	pg_assert_same(array('account', 'shop', 'search', 'error'), pg_site_kit_plan_parts($company, array(_site_plan_kit_page('Products', 'products')), true), 'a page of products sells');
-	pg_assert_same(array('account', 'staff', 'blog', 'search', 'error'), pg_site_kit_plan_parts($company, array(_site_plan_kit_page('News', 'news')), false), 'the blog brings the staff area');
-	pg_assert_same(array('account', 'inbox', 'search', 'error'), pg_site_kit_plan_parts($company, array(_site_plan_kit_page('Contact us', 'contact-us')), false), 'the inbox with a contact page');
-	pg_assert_same(array('account', 'search', 'error'), pg_site_kit_plan_parts(null, null, true), 'nothing given');
+	pg_assert_same(array('account', 'search', 'error'), pg_site_plan_kit_parts($company, $plain, true), 'the core always');
+	pg_assert_same(array('account', 'search', 'error'), pg_site_plan_kit_parts($shop, $plain, false), 'no shop while it is off');
+	pg_assert_same(array('account', 'shop', 'search', 'error'), pg_site_plan_kit_parts($shop, $plain, true), 'a shop site with the shop on');
+	pg_assert_same(array('account', 'shop', 'search', 'error'), pg_site_plan_kit_parts($company, array(_site_plan_kit_page('Products', 'products')), true), 'a page of products sells');
+	pg_assert_same(array('account', 'staff', 'blog', 'search', 'error'), pg_site_plan_kit_parts($company, array(_site_plan_kit_page('News', 'news')), false), 'the blog brings the staff area');
+	pg_assert_same(array('account', 'inbox', 'search', 'error'), pg_site_plan_kit_parts($company, array(_site_plan_kit_page('Contact us', 'contact-us')), false), 'the inbox with a contact page');
+	pg_assert_same(array('account', 'search', 'error'), pg_site_plan_kit_parts(null, null, true), 'nothing given');
 }
 
 // Who may open a kit page follows its folder.
 function test_site_plan_kit_access()
 {
-	pg_assert_same('everyone', pg_site_kit_access('public'));
-	pg_assert_same('members', pg_site_kit_access('registration'));
-	pg_assert_same('staff', pg_site_kit_access('private'));
-	pg_assert_same('staff', pg_site_kit_access(''), 'unknown is closed');
+	pg_assert_same('everyone', pg_site_plan_kit_access('public'));
+	pg_assert_same('members', pg_site_plan_kit_access('registration'));
+	pg_assert_same('staff', pg_site_plan_kit_access('private'));
+	pg_assert_same('staff', pg_site_plan_kit_access(''), 'unknown is closed');
 
 	$rows = _site_plan_kit_rows(array('account', 'blog'), array());
 	pg_assert_same('everyone', _site_plan_kit_row($rows, 'login')['who']);
@@ -92,7 +92,7 @@ function test_site_plan_kit_access()
 	pg_assert_same('blog', _site_plan_kit_row($rows, 'blog_new')['part']);
 	pg_assert_same(array('account', 'staff', 'blog'), $rows['parts']);
 	foreach ($rows['rows'] as $r) {
-		pg_assert_true(isset(pg_site_kit_page_names()[$r['key']]), $r['key'] . ' has a translated name');
+		pg_assert_true(isset(pg_site_plan_kit_names()[$r['key']]), $r['key'] . ' has a translated name');
 	}
 }
 
@@ -137,7 +137,7 @@ function test_site_plan_kit_unique_addresses()
 function test_site_plan_kit_in_request()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/site_plan.php');
-	pg_assert_contains("'kit'   => pg_site_kit_plan(\$in['brief'], \$pages, \$site)", $source);
+	pg_assert_contains("'kit'   => pg_site_plan_kit(\$in['brief'], \$pages, \$site)", $source);
 }
 
 // The screen's twin: a kit row stood for by a plan row waits behind it and
