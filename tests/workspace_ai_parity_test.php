@@ -24,19 +24,26 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/translate/api.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/claude.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_parity.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_leave.php');
 
 // Every route id the Site API can answer: its own and every module's,
 // whichever modules this site has switched on.
 function ws_ai_parity_test_route_ids()
 {
+	return array_keys(ws_ai_parity_test_methods());
+}
+
+// Every route id with its method.
+function ws_ai_parity_test_methods()
+{
 	$routes = array_merge(api_all_routes(), ws_api_routes(), erp_api_routes(), translate_api_routes());
-	$ids = array();
+	$methods = array();
 
 	foreach ($routes as $route) {
-		$ids[$route['id']] = true;
+		$methods[$route['id']] = strtoupper((string) $route['method']);
 	}
 
-	return array_keys($ids);
+	return $methods;
 }
 
 // Every route is in a family, so a route added later fails here until it
@@ -98,7 +105,7 @@ function test_ws_ai_parity_tool_or_reason()
 	foreach (ws_ai_parity() as $key => $family) {
 		pg_assert_true(in_array($family['area'], array('inputs', 'workspace', 'store', 'content', 'not_given'), true), $key . ': known area');
 		pg_assert_true($family['label'] !== '', $key . ': has a label');
-		pg_assert_true(($family['step'] === '') || (bool) preg_match('/^PP([2-9]|1[0-8])$/', $family['step']), $key . ': step ' . $family['step'] . ' is a step of the plan');
+		pg_assert_true(($family['step'] === '') || (bool) preg_match('/^PP([2-9]|1[0-9])[a-z]?$/', $family['step']), $key . ': step ' . $family['step'] . ' is a step of the plan');
 
 		if ($family['not_for'] !== '') {
 			pg_assert_true(isset($reasons[$family['not_for']]), $key . ': its reason is listed');
@@ -175,4 +182,79 @@ function test_ws_ai_parity_state()
 	pg_assert_same('partial', ws_ai_parity_state(array('tools' => array('read_channel'), 'step' => 'PP6') + $base));
 	pg_assert_same('missing', ws_ai_parity_state(array('step' => 'PP5') + $base));
 	pg_assert_same('not_for', ws_ai_parity_state(array('not_for' => 'security') + $base));
+}
+
+// A family with a writes list holds every write route it has, and only
+// those; each write names a tool the family gives (a change kind that
+// the leave card classes) or the step that owes it, and the family's step is read from it.
+function test_ws_ai_parity_writes_listed()
+{
+	$families = ws_ai_parity();
+	$methods = ws_ai_parity_test_methods();
+	// A kind's table may be missing without a database (ws_change_types()
+	// drops it), so the leave card's classes name the kinds.
+	$kinds = ws_talk_leave_kinds();
+	$listed = 0;
+
+	foreach ($families as $key => $family) {
+		if (empty($family['writes'])) {
+			continue;
+		}
+
+		$listed++;
+
+		foreach ($methods as $id => $method) {
+			if (($method !== 'GET') && (ws_ai_parity_family_of($id, $families) === $key)) {
+				pg_assert_true(isset($family['writes'][$id]), $key . ': write route ' . $id . ' is listed');
+			}
+		}
+
+		foreach ($family['writes'] as $id => $value) {
+			pg_assert_true(isset($methods[$id]) && ($methods[$id] !== 'GET'), $key . ': ' . $id . ' is a write route');
+			pg_assert_same($key, ws_ai_parity_family_of($id, $families), $key . ': ' . $id . ' is a route of the family');
+
+			if (ws_ai_parity_is_step($value)) {
+				continue;
+			}
+
+			$parts = explode(':', $value, 2);
+			pg_assert_contains($parts[0], $family['tools'], $key . ': ' . $id . ' is done by a tool of the family');
+
+			if (isset($parts[1])) {
+				pg_assert_same('propose_change', $parts[0], $key . ': a kind is named on propose_change');
+				pg_assert_true(isset($kinds[$parts[1]]), $key . ': change kind ' . $parts[1] . ' exists');
+			}
+		}
+
+		pg_assert_same(ws_ai_parity_writes_step($family['writes']), $family['step'], $key . ': its step is read from its writes');
+	}
+
+	pg_assert_true($listed >= 4, 'files, tasks, notes and plans list their writes');
+}
+
+// PP5 is finished: no family names it, and the four Workspace families
+// list their writes.
+function test_ws_ai_parity_no_family_names_pp5()
+{
+	$families = ws_ai_parity();
+
+	foreach ($families as $key => $family) {
+		pg_assert_true($family['step'] !== 'PP5', $key . ': does not name PP5');
+	}
+
+	foreach (array('files', 'tasks', 'notes', 'plans') as $key) {
+		pg_assert_true(!empty($families[$key]['writes']), $key . ': lists its writes');
+	}
+
+	pg_assert_same('agents', ws_ai_parity_family_of('workspace.commands.register', $families), 'an application\'s commands are plumbing');
+	pg_assert_contains('propose_change', $families['calendars']['tools'], 'calendars and bookings are proposed');
+}
+
+// The step a writes list waits on.
+function test_ws_ai_parity_writes_step()
+{
+	pg_assert_same('', ws_ai_parity_writes_step(array('a' => 'propose_change:task', 'b' => 'add_task_note')));
+	pg_assert_same('PP5d', ws_ai_parity_writes_step(array('a' => 'propose_change:task', 'b' => 'PP5d')));
+	pg_assert_true(ws_ai_parity_is_step('PP12'));
+	pg_assert_true(!ws_ai_parity_is_step('propose_change'));
 }
