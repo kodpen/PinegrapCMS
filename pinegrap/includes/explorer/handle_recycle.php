@@ -417,9 +417,16 @@ function pg_explorer_handle_recycle_delete($type, $request, $user)
 // the root when that folder is gone or is itself in the bin by now. The
 // reason is '' for the folder it came from, 'gone' or 'binned' for the root.
 // $map is pg_explorer_folder_map(); $bin_id is 0 when there is no bin.
-function pg_explorer_restore_target($original_parent_id, $map, $bin_id, $root_id)
+// $hidden_ids are folders that exist but this person does not see (a direct
+// message's folder, left out of $map): reason 'hidden' and no folder, as the
+// root would open the item to everybody.
+function pg_explorer_restore_target($original_parent_id, $map, $bin_id, $root_id, $hidden_ids = array())
 {
     $target_id = (int) $original_parent_id;
+
+    if (($target_id > 0) && in_array($target_id, array_map('intval', (array) $hidden_ids), true)) {
+        return array('id' => 0, 'reason' => 'hidden');
+    }
 
     if (($target_id <= 0) || (isset($map[$target_id]) == false)) {
         return array('id' => (int) $root_id, 'reason' => 'gone');
@@ -665,8 +672,15 @@ function pg_explorer_handle_recycle_restore($type, $request, $user)
 
         // Back to where it came from; to the root when that place is
         // gone or is itself in the bin by now.
-        $target = pg_explorer_restore_target($entry['original_parent_id'], $folder_map, pg_recycle_folder_id(false), $root_id);
+        $target = pg_explorer_restore_target($entry['original_parent_id'], $folder_map, pg_recycle_folder_id(false), $root_id, pg_explorer_direct_folders_hidden());
         $target_id = $target['id'];
+
+        // It came from a direct message's folder this person is not in: it
+        // stays in the bin for the two people of that message.
+        if ($target['reason'] === 'hidden') {
+            $errors[] = lang(array('string' => '{var:1} stays in the Recycle Bin: it came from a folder you cannot open.', 'vars' => array(pg_recycle_display_name($item_kind, $item_id))));
+            continue;
+        }
 
         if (check_edit_access($target_id) == false) {
             $errors[] = lang('You do not have access to move items to the folder that you selected.');

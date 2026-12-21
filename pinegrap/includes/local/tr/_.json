@@ -2644,6 +2644,7 @@
     "{var:1} statements": "{var:1} ifade",
     "{var:1} stays a user and no longer reads the accounting.": "{var:1} kullanıcı olarak kalır ve artık muhasebeyi okuyamaz.",
     "{var:1} stays connected: the site's e-mail is still sent through it.": "{var:1} bağlı kalır: sitenin e-postası onun üzerinden gönderilmeye devam eder.",
+    "{var:1} stays in the Recycle Bin: it came from a folder you cannot open.": "{var:1} Geri Dönüşüm Kutusunda kalıyor: açamadığınız bir klasörden geldi.",
     "{var:1} steps": "{var:1} adım",
     "{var:1} steps jump back on the page.": "{var:1} adım sayfada geri atlıyor.",
     "{var:1} still calls {var:2} ({var:3}): a designer changes it in the trial's copy.": "{var:1} hâlâ {var:2} çağırıyor ({var:3}): bir tasarımcı bunu denemenin kopyasında değiştirir.",
