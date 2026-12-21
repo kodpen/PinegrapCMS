@@ -75,7 +75,11 @@ function test_webhook_channel_group_every_workspace_event_names_its_channel()
 	$sites = array();
 	$groups = array();
 
-	foreach (glob(PG_FUNCTIONS_DIR . '/includes/workspace/*.php') as $file) {
+	// The bin of tasks is an includes/fn/ module (ws_task_bin.php) and
+	// announces its own two events.
+	$files = array_merge(glob(PG_FUNCTIONS_DIR . '/includes/workspace/*.php'), array(PG_FUNCTIONS_DIR . '/includes/fn/ws_task_bin.php'));
+
+	foreach ($files as $file) {
 		$source = file_get_contents($file);
 
 		if (preg_match_all("~pg_announce\('(workspace\.[a-z_.]+)',~", $source, $found, PREG_OFFSET_CAPTURE)) {

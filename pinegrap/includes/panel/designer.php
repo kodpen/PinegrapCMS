@@ -1188,6 +1188,23 @@ function pg_panel_designer($request, $action)
             respond($tp);
             break;
 
+        // The pages a "Describe it" site needs to work (the site kit of its
+        // approved plan), opened as template_prepare opens a template's: the
+        // run adds them as draft tabs (pg_site_kit_prepare()).
+        case 'site_kit':
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_kit.php');
+            $sk = pg_site_kit_prepare(
+                (isset($request['kit']) && is_array($request['kit'])) ? $request['kit'] : array(),
+                (isset($request['pages']) && is_array($request['pages'])) ? $request['pages'] : array(),
+                $user);
+            if (empty($sk['ok'])) {
+                respond(array('status' => 'error', 'message' => isset($sk['error']) ? $sk['error'] : lang('An error occurred')));
+            }
+            unset($sk['ok']);
+            $sk['status'] = 'success';
+            respond($sk);
+            break;
+
         // The palettes and looks the design's template suggests, which the
         // Theme pane lists first (pg_design_template_suggestions()), and its
         // ready themes in order (pg_design_template_pairs()). An id no

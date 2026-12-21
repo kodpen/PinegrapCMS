@@ -20,6 +20,9 @@ module: ws_file_groups
 - The decision is pure: `ws_agent_files_refusal($files, $ai_state)` in `includes/fn/ws_file_groups.php` gives '' or the error text.
 - The files of the message a request answers are not counted: the brief names none of them.
 
+## Does Pinegrap AI hold it?
+- Yes, since PP2: its answer is sent back once the same way, naming read_file (`ai-read-file.md`).
+
 ## What do agents read of it?
 - The answer route's description (and so its MCP tool) names `files_unread (read files)`; its details say what to do.
 - The instructions: "A 409 files_unread answer means you answered without reading the request's files: read the files it names, then answer again; if you cannot read one, say so in the answer. It is said once a request." Their version moved with it.

@@ -10,7 +10,7 @@ module: widgets_data_view
 - `tests/data_view_widget_test.php`.
 
 ## What does the layout hold?
-- One part bound `_bindings.section = 'data_view'` (starter: `div.pg-data-view-place`, named "Data view"). The renderer replaces that part's children with the view; a layout without the part gets the view after it.
+- A chart or a ready table: one part bound `_bindings.section = 'data_view'` (`div.pg-data-view-place`, "Data view"). A new widget starts with designed rows (`data-view-widget-rows-editor.md`). The renderer replaces that part's children with the view; a layout without the part gets the view after it.
 - On the canvas the part takes no typed text and cannot be deleted (Delete gives a toast); its hint reads "Data view (filled from the chosen Data table)" (`bound-section-part-canvas.md`, #16651).
 - A view that prints nothing prints no layout either (`pg_data_view_widget_place()`): a visitor of a closed or refused table sees no heading around an empty box.
 - Designed rows (`show: 'rows'`): no place part is filled; the layout's main loop prints once per row (`data-view-widget-rows.md`).

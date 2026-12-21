@@ -1284,7 +1284,7 @@ const StyleDesigner = (function () {
                                 var tcfg = null;
                                 try { tcfg = JSON.parse(item.system_region_config || 'null'); } catch (e) {}
                                 if (tcfg && tcfg.template_origin && _swIsType(_swKindOf(tcfg))) {
-                                    var st = _buildStarterTree(_swKindOf(tcfg));
+                                    var st = _buildStarterTree(_swKindOf(tcfg), { dataView: tcfg });
                                     _sdTreeObjects(st); _backfillIds(st); _normalizeToggleableShowState(st);
                                     _sharedSnapshots[sid] = _sdSharedTreeJSON(parsed);
                                     _sharedCache[sid].tree = st;
@@ -19992,6 +19992,8 @@ const StyleDesigner = (function () {
             if (n.props && n.props._bindings && n.props._bindings.section === 'data_view') { place = n; return; }
             (n.children || []).forEach(walk);
         })(cached.tree);
+        // Designed rows with a main loop: the layout itself is the view.
+        if (cfg.show === 'rows' && !place && _subtreeContainsLoopArea(cached.tree)) return;
         var el = place ? inner.querySelector('[data-sd-id="' + place._id + '"]') : null;
         if (!el) el = inner;
         var table = parseInt(cfg.table, 10) || 0;
@@ -20059,20 +20061,25 @@ const StyleDesigner = (function () {
     // and filter only on open columns, a chart's values numbers (five, a
     // donut one; none to count rows), a table's columns twelve at most,
     // three conditions, five colours, the row limit in its range. Only JSON
-    // ('json') reads its rows as a table does; a chart or a table keeps
-    // "Also add as JSON" as `json: 1`, nothing when off. Without the
+    // ('json') and designed rows ('rows') read their rows as a table does;
+    // designed rows add no column and may sort by an open column. A chart,
+    // a table or designed rows keep "Also add as JSON" as `json: 1`,
+    // nothing when off. Without the
     // table's columns at hand (not read yet, not offered) it is left as it
     // is. Pure; changes `cfg` in place and returns it.
     function _sdDataViewFit(cfg, table) {
         if (!cfg || !table || !Array.isArray(table.columns)) return cfg;
         var cols = table.columns, byId = {}, open = [], nums = [];
         cols.forEach(function (c) { byId[String(c.id)] = c; open.push(String(c.id)); if (c.number) nums.push(String(c.id)); });
-        var isTable = cfg.show === 'table' || cfg.show === 'json';
+        var isRows = cfg.show === 'rows';
+        var isTable = cfg.show === 'table' || cfg.show === 'json' || isRows;
         if (!isTable) cfg.show = 'chart';
         if (cfg.show !== 'json' && (cfg.json === 1 || cfg.json === true || cfg.json === '1')) cfg.json = 1; else delete cfg.json;
         if (['bar', 'stacked_bar', 'line', 'area', 'donut'].indexOf(cfg.kind) === -1) cfg.kind = 'bar';
         if (['none', 'sum', 'count', 'average'].indexOf(cfg.group) === -1) cfg.group = 'none';
-        if (['none', 'label', 'value'].indexOf(cfg.sort) === -1) cfg.sort = 'none';
+        var byColumn = isRows && /^[0-9]+$/.test(String(cfg.sort)) && open.indexOf(String(cfg.sort)) !== -1;
+        if (byColumn) cfg.sort = String(cfg.sort);
+        else if (['none', 'label', 'value'].indexOf(cfg.sort) === -1) cfg.sort = 'none';
         if (cfg.dir !== 'desc') cfg.dir = 'asc';
         var uniq = function (list, allowed, max) {
             var out = [];
@@ -20083,7 +20090,7 @@ const StyleDesigner = (function () {
             return out;
         };
         cfg.columns = uniq(cfg.columns, open, 12);
-        if (isTable && !cfg.columns.length) cfg.columns = open.slice(0, 12);
+        if (isTable && !isRows && !cfg.columns.length) cfg.columns = open.slice(0, 12);
         cfg.values = uniq(cfg.values, nums, cfg.kind === 'donut' ? 1 : 5);
         var label = String(cfg.label == null ? '' : cfg.label);
         if (isTable) {
@@ -20116,6 +20123,94 @@ const StyleDesigner = (function () {
         if (typeof cfg.title !== 'string') cfg.title = '';
         cfg.title = cfg.title.replace(/[\r\n]+/g, ' ').slice(0, 120);
         return cfg;
+    }
+
+    // A sample cell's text in the designed table starter, by the column's
+    // type (pg_data_view_rows_sample_text()).
+    function _sdDataViewSampleText(type) {
+        if (type === 'number' || type === 'formula') return '1,250';
+        if (type === 'money') return '1,250.00';
+        if (type === 'date') {
+            var d = new Date(), two = function (n) { return (n < 10 ? '0' : '') + n; };
+            return d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate());
+        }
+        if (type === 'checkbox') return '\u2713';
+        return _sdT('Sample text');
+    }
+
+    // The designed table starter of a Data widget (show 'rows'), node for
+    // node pg_data_view_rows_default_tree(): a caption bound to the title,
+    // a head row of column names, one loop row of cells (a number column to
+    // the end), the empty-state line and the line saying how many rows were
+    // left out. `columns`: each id, name and type, twelve at most; null
+    // gives three sample columns bound to nothing.
+    /* @pg-site-output */
+    function _sdDataViewRowsTree(columns) {
+        var sem = function (tag, props, kids) {
+            var p = { tag: tag };
+            Object.keys(props || {}).forEach(function (k) { p[k] = props[k]; });
+            return createNode('semantic', p, kids || []);
+        };
+        if (!Array.isArray(columns)) {
+            columns = [{ id: '', name: _sdT('Name'), type: 'text' }, { id: '', name: _sdT('Amount'), type: 'money' }, { id: '', name: _sdT('Date'), type: 'date' }];
+        }
+        var heads = [], cells = [];
+        columns.slice(0, 12).forEach(function (c) {
+            var id = String(c.id == null ? '' : c.id), type = String(c.type || '');
+            var end = (['number', 'money', 'formula'].indexOf(type) !== -1) ? 'text-end' : '';
+            var head = { cssClass: end, text: String(c.name || ''), customName: _sdT('Column heading'), _attrs: [{ name: 'scope', value: 'col' }] };
+            var cell = { cssClass: end, text: _sdDataViewSampleText(type), customName: String(c.name || '') };
+            if (id !== '') {
+                head._bindings = { text: '__data_head_' + id };
+                cell._bindings = { text: '__data_col_' + id };
+            }
+            heads.push(sem('th', head));
+            cells.push(sem('td', cell));
+        });
+        return createNode('root', {}, [
+            sem('div', { cssClass: 'table-responsive', customName: _sdT('Data table') }, [
+                sem('table', { cssClass: 'table table-sm align-middle', customName: _sdT('Table') }, [
+                    sem('caption', { cssClass: 'caption-top', text: _sdT('Data'), customName: _sdT('Title'), _bindings: { text: '__data_title' } }),
+                    sem('thead', { cssClass: '', customName: _sdT('Table Head') }, [
+                        sem('tr', { cssClass: '', customName: _sdT('Header Row') }, heads)
+                    ]),
+                    sem('tbody', { cssClass: '', customName: _sdT('Table Body') }, [
+                        createNode('loop_area', {}, [
+                            sem('tr', { cssClass: '', customName: _sdT('Data row') }, cells)
+                        ])
+                    ])
+                ])
+            ]),
+            sem('p', { cssClass: 'text-body-secondary small mb-0', text: _sdT('No rows to show.'), customName: _sdT('No rows'),
+                _bindings: { eo_visible_if: 'no_data_rows' } }),
+            sem('p', { cssClass: 'text-body-secondary small mb-0 pg-hide-if-empty', text: _sdT('%d more rows').replace('%d', '12'),
+                customName: _sdT('More rows'), _bindings: { text: '__data_more_rows' } })
+        ]);
+    }
+
+    // The layout of a chart or a ready table: one part the server draws the
+    // view into (_render_system_widget_data_view()).
+    /* @pg-site-output */
+    function _sdDataViewPlaceTree() {
+        return createNode('root', {}, [
+            createNode('semantic', { tag: 'div', cssClass: 'pg-data-view-place', customName: _sdT('Data view'),
+                _bindings: { section: 'data_view' } })
+        ]);
+    }
+
+    // A Data widget's layout replaced as one undo step that also writes its
+    // settings back (the step's cfgStep, _sdCommentsCfgStep()): `before`
+    // and `after` are the settings keys it changes. The designed rows part
+    // (style_designer_dataviewrows.js) calls it.
+    function _sdDataViewTreeStep(sid, next, before, after) {
+        var cached = sid ? _sharedCache[sid] : null;
+        if (!cached || !next) return;
+        saveState();
+        if (undoStack.length) undoStack[undoStack.length - 1].cfgStep = { sid: sid, before: before, after: after };
+        if (!_sharedSnapshots[sid]) _sharedSnapshots[sid] = _sdSharedTreeJSON(cached.tree);
+        _sdTreeObjects(next); _backfillIds(next);
+        cached.tree = next;
+        _sharedDirty[sid] = true;
     }
 
     // A condition as it starts on a column: its first comparison, and a
@@ -20191,7 +20286,9 @@ const StyleDesigner = (function () {
         var cols = cur.columns, byId = {};
         cols.forEach(function (c) { byId[c.id] = c; });
         var isJson = cfg.show === 'json';
-        var isTable = cfg.show === 'table' || isJson;
+        var isRows = cfg.show === 'rows';
+        var isReady = cfg.show === 'table';
+        var isTable = isReady || isJson || isRows;
         // A row whose control needs the panel's whole width (cards, check
         // lists, segments, the filter) stands it under its label.
         var wide = function (label, ctrl) {
@@ -20211,12 +20308,20 @@ const StyleDesigner = (function () {
                 '</select>' +
                 pairs.map(function (p) {
                     var on = String(val) === p[0];
-                    return '<button type="button" class="sd-seg' + (on ? ' sd-seg-on' : '') + '" data-seg-val="' + p[0] + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + esc(p[1]) + '</button>';
+                    return '<button type="button" class="sd-seg' + (on ? ' sd-seg-on' : '') + '" data-seg-val="' + p[0] + '" aria-pressed="' + (on ? 'true' : 'false') + '" title="' + esc(p[1]) + '">' + esc(p[1]) + '</button>';
                 }).join('') + '</div>';
         };
         var risk = _sdT('Anyone can copy these rows from the page\'s source; a cached page keeps them as old as the cache.');
-        body += wide(_sdT('Show as'), seg('show', isJson ? 'json' : (isTable ? 'table' : 'chart'), [['chart', _sdT('As a chart')], ['table', _sdT('As a table')], ['json', _sdT('Only JSON')]]) +
-            (isJson ? hint(esc(_sdT('Added to the page\'s source as JSON for tools; nothing is drawn.')) + ' ' + esc(risk)) : ''));
+        // "As a ready table" only while a finished table is stored: a new
+        // table view is designed rows; "Design the rows" turns a stored one
+        // into them (the part dataviewrows' switchShow).
+        var shows = [['chart', _sdT('As a chart')], ['rows', _sdT('As designed rows')]];
+        if (isReady) shows.push(['table', _sdT('As a ready table')]);
+        shows.push(['json', _sdT('Only JSON')]);
+        body += wide(_sdT('Show as'), seg('show', isTable ? cfg.show : 'chart', shows).replace('class="sd-seg-grp"', 'class="sd-seg-grp sd-dv-shows"') +
+            (isJson ? hint(esc(_sdT('Added to the page\'s source as JSON for tools; nothing is drawn.')) + ' ' + esc(risk)) : '') +
+            (isReady ? hint(esc(_sdT('This table is drawn as it is. Design its rows to change their look.'))) +
+                '<button type="button" class="sd-dv-add" data-sw-id="' + sid + '" data-sw-dv-design="1"><span class="bi bi-table"></span> ' + esc(_sdT('Design the rows')) + '</button>' : ''));
         if (!isJson) {
             var jsonOn = cfg.json === 1 || cfg.json === true || cfg.json === '1';
             body += wide(_sdT('Also add as JSON'),
@@ -20246,7 +20351,7 @@ const StyleDesigner = (function () {
             body += row(_sdT('Group'), choose('group', cfg.group || 'none', [['none', _sdT('None')], ['sum', _sdT('Sum')], ['count', _sdT('Count')], ['average', _sdT('Average')]]));
             body += row(_sdT('Sort'), choose('sort', cfg.sort || 'none', [['none', _sdT('As in the table')], ['label', _sdT('By label')], ['value', _sdT('By value')]]));
             if ((cfg.sort || 'none') !== 'none') body += wide(_sdT('Direction'), seg('dir', cfg.dir || 'asc', [['asc', _sdT('Ascending')], ['desc', _sdT('Descending')]]));
-        } else {
+        } else if (!isRows) {
             var picked = Array.isArray(cfg.columns) ? cfg.columns.map(String) : [];
             var ordered = picked.filter(function (id) { return byId[id]; }).map(function (id) { return byId[id]; })
                 .concat(cols.filter(function (c) { return picked.indexOf(c.id) === -1; }));
@@ -20319,13 +20424,21 @@ const StyleDesigner = (function () {
 
     // One write of the Data widget's settings: the change, then the
     // description held to its table (_sdDataViewFit()); the panel and the
-    // canvas are drawn again once it is saved.
-    function _sdDataViewWrite(sid, mutate) {
+    // canvas are drawn again once it is saved. `then`, if given, gets the
+    // settings as saved first.
+    function _sdDataViewWrite(sid, mutate, then) {
         if (!sid || typeof _sdPatchSysCfgOut !== 'function') return;
         _sdPatchSysCfgOut(sid, function (cfg) {
             mutate(cfg);
             _sdDataViewFit(cfg, _sdDataViewTableOf(cfg.table));
-        }, { afterSave: function () { renderProperties(); render(); } });
+        }, { afterSave: function () {
+            if (typeof then === 'function') {
+                var saved = {};
+                try { saved = JSON.parse((_sharedCache[sid] && _sharedCache[sid].system_region_config) || '{}') || {}; } catch (e) { saved = {}; }
+                then(saved);
+            }
+            renderProperties(); render();
+        } });
     }
 
     // The Data widget panel's controls (_sdDataViewPanel()).
@@ -20334,7 +20447,10 @@ const StyleDesigner = (function () {
         root.querySelectorAll('[data-sw-dv]').forEach(function (el) {
             el.addEventListener('change', function () {
                 var key = el.getAttribute('data-sw-dv'), v = el.value;
-                _sdDataViewWrite(sidOf(el), function (cfg) {
+                if (key === 'show') { _sdPartCall('dataviewrows', 'switchShow', [sidOf(el), v]).catch(_sdPartFailed); return; }
+                var sid = sidOf(el), prevCfg = {};
+                try { prevCfg = JSON.parse((_sharedCache[sid] && _sharedCache[sid].system_region_config) || '{}') || {}; } catch (e) { prevCfg = {}; }
+                _sdDataViewWrite(sid, function (cfg) {
                     if (key === 'table') {
                         // Another table: its columns have other ids.
                         cfg.table = parseInt(v, 10) || 0;
@@ -20346,8 +20462,12 @@ const StyleDesigner = (function () {
                     } else {
                         cfg[key] = v;
                     }
-                });
+                }, (key === 'table') ? function (saved) { _sdPartCall('dataviewrows', 'follow', [sid, prevCfg, saved]).catch(_sdPartFailed); } : null);
             });
+        });
+        // "Design the rows" on a ready table.
+        root.querySelectorAll('[data-sw-dv-design]').forEach(function (el) {
+            el.addEventListener('click', function () { _sdPartCall('dataviewrows', 'switchShow', [sidOf(el), 'rows']).catch(_sdPartFailed); });
         });
         root.querySelectorAll('[data-sw-dv-json]').forEach(function (el) {
             el.addEventListener('change', function () {
@@ -73614,9 +73734,10 @@ const StyleDesigner = (function () {
             // An open search results page of this design, so a new widget shows keywords at once.
             if (cfg.search_page_name === undefined) cfg.search_page_name = _sdTagCloudDefaultPage();
         } else if (newType === 'data_view') {
-            // A Data view's description (pg_data_view_check()): a bar chart
-            // until its panel names a table and its columns.
-            if (cfg.show === undefined) cfg.show = 'chart';
+            // A Data view's description (pg_data_view_check()): designed
+            // rows (the designed table starter) until its panel names a
+            // table; a chart's kind ready for "As a chart".
+            if (cfg.show === undefined) cfg.show = 'rows';
             if (cfg.kind === undefined) cfg.kind = 'bar';
             if (cfg.group === undefined) cfg.group = 'none';
             if (cfg.columns === undefined) cfg.columns = [];
@@ -81407,13 +81528,14 @@ const StyleDesigner = (function () {
             }
 
             case 'data_view': {
-                // One part where the chart or the table is placed. Mirrors
-                // _render_system_widget_data_view(): the server draws the
-                // view into the part bound as section 'data_view'.
-                return createNode('root', {}, [
-                    createNode('semantic', { tag: 'div', cssClass: 'pg-data-view-place', customName: _sdT('Data view'),
-                        _bindings: { section: 'data_view' } })
-                ]);
+                // Designed rows: the designed table starter, three sample
+                // columns until a table is chosen (opts.dataColumns), node
+                // for node pg_data_view_rows_default_tree(). A chart or a
+                // ready table (opts.dataView, the stored description) has
+                // one part the server draws the view into.
+                var dvShow = (opts.dataView && opts.dataView.show) || 'rows';
+                if (dvShow === 'chart' || dvShow === 'table') return _sdDataViewPlaceTree();
+                return _sdDataViewRowsTree(Array.isArray(opts.dataColumns) ? opts.dataColumns : null);
             }
 
             case 'google_reviews': {
@@ -83031,7 +83153,7 @@ const StyleDesigner = (function () {
                 });
                 return;
             }
-            var t = _buildStarterTree(cfg.regionType || kind);
+            var t = _buildStarterTree(cfg.regionType || kind, { dataView: cfg });
             if (!t) { sdToast(_sdT('There is no default layout for this widget type.'), 'warning'); return; }
             _sdLgShow(sid, key, label, t);
             return;
@@ -88504,6 +88626,7 @@ const StyleDesigner = (function () {
             aiOn: function () { return !!(_design && _design.sketchAi); },
             part: function (name) { return _sdPartLoad(name).then(function () { return _sdPartApis[name]; }); },
             ref: _sdSketchRef,
+            kit: _sdSiteRunKit,
             zoom: function (frameId) { if (_sdProto.open) _sdProtoZoomTo(frameId); },
             el: read.el,
             announce: read.announce
@@ -99031,10 +99154,15 @@ const StyleDesigner = (function () {
         var wcfg = null;
         try { wcfg = JSON.parse(w.system_region_config || 'null'); } catch (e) { wcfg = null; }
         var kind = _swKindOf(wcfg);
-        return (kind && _swIsType(kind)) ? _buildStarterTree(kind) : null;
+        return (kind && _swIsType(kind)) ? _buildStarterTree(kind, { dataView: wcfg }) : null;
     }
 
-    function _pgTemplateApply(res) {
+    // `opts.kit`: the site kit of a "Describe it" run (_sdSiteRunKit()):
+    // its tabs go after the design's, the blank tab, the design's name
+    // and the active tab stay, and `opts.frame(tree, sp)` places each
+    // page's content in the site's header and footer.
+    function _pgTemplateApply(res, opts) {
+        var kit = !!(opts && opts.kit);
         // The widget rows, straight into the cache the way a prefetch would
         // have put them, so the canvas draws the pages at once.
         (res.widgets || []).forEach(function (w) {
@@ -99091,10 +99219,10 @@ const StyleDesigner = (function () {
         }
         // The design's name, unless the operator has typed one.
         var nameEl = document.getElementById('sd-style-name');
-        if (nameEl && !nameEl.value && res.style_name) nameEl.value = res.style_name;
+        if (!kit && nameEl && !nameEl.value && res.style_name) nameEl.value = res.style_name;
         // The blank tab a new design opens with makes room for the pages.
         _pgTabsPersistActive();
-        _pages = _pages.filter(function (p) {
+        if (!kit) _pages = _pages.filter(function (p) {
             var pt = _pgTreeOf(p);
             return !(p.page_id === 0 && !p.page_name && (!pt || !pt.children || !pt.children.length));
         });
@@ -99103,6 +99231,7 @@ const StyleDesigner = (function () {
         res.pages.forEach(function (sp) {
             _pgNewTabSeq++;
             var pt = sp.tree || createDefaultTree();
+            if (kit && opts.frame) pt = opts.frame(pt, sp) || pt;
             _backfillIds(pt);
             _normalizeToggleableShowState(pt);
             // The key the server chose: widget settings name the page by it
@@ -99147,8 +99276,44 @@ const StyleDesigner = (function () {
                 return (ref.indexOf('key:') === 0 && tplKeyMap[ref.slice(4)]) ? ('tab:' + tplKeyMap[ref.slice(4)]) : ref;
             });
         }
-        if (firstKey) _pgTabsSwitch(firstKey); else _pgTabsRender();
+        if (firstKey && !kit) _pgTabsSwitch(firstKey); else _pgTabsRender();
         if (typeof _refreshSystemTab === 'function') _refreshSystemTab();
+    }
+
+    // The pages the site of a "Describe it" run needs to work (its plan's
+    // site kit, designer/site_kit): draft tabs after the run's pages, each
+    // framed in the run's header and footer (`shared`: kind => { id, name });
+    // an e-mail page keeps its mail frame. Their layouts are the starters'
+    // and their words the template's, so nothing is drawn or written by
+    // Pinegrap AI. The kit holds every feature page, so the first save
+    // writes none of them again (#sd-feature-starters goes). Answers
+    // { ok, count } or { ok: false, message }.
+    function _sdSiteRunKit(plan, shared) {
+        if (!plan || !plan.kit || !Array.isArray(plan.kit.parts) || !plan.kit.parts.length) return Promise.resolve({ ok: true, count: 0 });
+        var pages = (Array.isArray(plan.pages) ? plan.pages : []).map(function (p) { return { name: String((p && p.name) || ''), address: String((p && p.address) || '') }; });
+        return _pgApiPost('site_kit', { kit: plan.kit, pages: pages }).then(function (res) {
+            if (!res || res.status !== 'success' || !Array.isArray(res.pages)) {
+                return { ok: false, message: (res && res.message) || _sdT('The pages the site needs could not be added.') };
+            }
+            var mail = Array.isArray(res.email_pages) ? res.email_pages : [];
+            var ref = function (kind) {
+                var s = shared && shared[kind];
+                return s ? _sdSketchRef(s.id, s.name) : null;
+            };
+            _pgTemplateApply(res, { kit: true, frame: function (tree, sp) {
+                if (mail.indexOf(sp.key) !== -1 || !tree || !Array.isArray(tree.children)) return tree;
+                var head = ref('header');
+                var foot = ref('footer');
+                if (head) tree.children.unshift(head);
+                if (foot) tree.children.push(foot);
+                return tree;
+            } });
+            var field = document.getElementById('sd-feature-starters');
+            if (field && res.pages.length && field.parentNode) field.parentNode.removeChild(field);
+            return { ok: true, count: res.pages.length };
+        }, function () {
+            return { ok: false, message: _sdT('Network error.') };
+        });
     }
 
     // add_system_style.php?start=figma&import=<id>: the pages a Figma import
@@ -108117,6 +108282,11 @@ const StyleDesigner = (function () {
             _sdCurveNums: _sdCurveNums,
             _sdCurveSign: _sdCurveSign,
             _sdCustomStyleClassLists: _sdCustomStyleClassLists,
+            _sdDataViewPlaceTree: _sdDataViewPlaceTree,
+            _sdDataViewRowsTree: _sdDataViewRowsTree,
+            _sdDataViewTableOf: _sdDataViewTableOf,
+            _sdDataViewTreeStep: _sdDataViewTreeStep,
+            _sdDataViewWrite: _sdDataViewWrite,
             _sdDecodeEntities: _sdDecodeEntities,
             _sdDocLang: _sdDocLang,
             _sdDockSetOpen: _sdDockSetOpen,
@@ -108141,6 +108311,7 @@ const StyleDesigner = (function () {
             _sdLegacyRegionForget: _sdLegacyRegionForget,
             _sdLineDiff: _sdLineDiff,
             _sdLineDiffHtml: _sdLineDiffHtml,
+            _sdListIsSourced: _sdListIsSourced,
             _sdLivePreviewSchedule: _sdLivePreviewSchedule,
             _sdLocale: _sdLocale,
             _sdLookDrawingOf: _sdLookDrawingOf,
@@ -108169,6 +108340,7 @@ const StyleDesigner = (function () {
             _sdPvAsRecords: _sdPvAsRecords,
             _sdPvAsRunning: _sdPvAsRunning,
             _sdPvAsShow: _sdPvAsShow,
+            _sdReadOnlyNudge: _sdReadOnlyNudge,
             _sdRecEditBar: _sdRecEditBar,
             _sdRecEditHtml: _sdRecEditHtml,
             _sdRecEditMarks: _sdRecEditMarks,

@@ -5801,6 +5801,34 @@ function ws_handle_action($action, $request)
                 'decision_id' => $created['decision_id'],
             ));
 
+        // "Delete" in a task's menu puts it in the bin (ws_task_bin.php);
+        // the toast's "Undo" and "Restore" in "Deleted tasks" bring it back;
+        // "Delete for good" in that view's row menu ends it at once.
+        case 'ws_task_delete':
+            $result = ws_task_delete($viewer, ws_task((int) ($request['task_id'] ?? 0)));
+
+            return $result['ok'] ? ws_action_ok(array('task_id' => (int) $request['task_id'], 'days' => ws_task_bin_days())) : ws_action_error($result['error']);
+
+        case 'ws_task_restore':
+        case 'ws_task_purge':
+            $task = ws_task_binned((int) ($request['task_id'] ?? 0));
+            $result = ($action === 'ws_task_purge') ? ws_task_purge($viewer, $task) : ws_task_restore($viewer, $task);
+
+            return $result['ok'] ? ws_action_ok(array('task_id' => (int) $request['task_id'])) : ws_action_error($result['error']);
+
+        case 'ws_task_bin':
+            $channel_id = (int) ($request['channel_id'] ?? 0);
+
+            if ($channel_id > 0) {
+                $channel = ws_action_channel($viewer, $request);
+
+                if (!is_array($channel)) {
+                    return ws_action_error($channel);
+                }
+            }
+
+            return ws_action_ok(array('tasks' => ws_task_bin_list($viewer, $channel_id), 'days' => ws_task_bin_days()));
+
         case 'ws_task_duplicate':
             // "Duplicate" in a task's menu: the values "New task" opens with.
             // Nothing is written here; ws_task_save makes the copy.

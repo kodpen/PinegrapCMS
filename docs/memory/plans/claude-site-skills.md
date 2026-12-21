@@ -13,6 +13,7 @@ priority: 6
 - Architect (2026-12-10): the site's server goes to the directory as an MCP connector with a URL pattern, the directory's own form for an address that is each customer's (`api/claude-connector-form.md`). It no longer waits for an answer by mail (before: `workflow/decisions-made-product-189.md`); the form's first step shows whether the pattern is open to Kodpen.
 - Architect (2026-12-10): the refused submission is neither appealed nor patched, and `main` of the plugin's repository stays at `3d9a39c`. Once the trial on the test site shows the skills arriving over the connection, the owner withdraws the submission and the bundle leaves the directory.
 - Owner (2026-12-10): a connection by sign-in is never offered a route marked `moves_money`, whichever app it is (`workflow/decisions-made-product-202.md`, step KS2). The directory accepts no connector that transfers money.
+- Owner (2026-12-21, `workflow/decisions-made-product-273.md`): no router or relay on pinegrap.com; a box on `/claude` takes the person to Claude with their own site's address (`claude-site-skills-connect-page.md`, KS8b and KS8c).
 - Not proposed: a hub server run by Kodpen with one address for all sites (`workflow/decisions-made-product-51.md` left it open). It would put Kodpen between a customer and their site, against the privacy policy's first line.
 
 ## What becomes of the plan claude-plugin-bundle?

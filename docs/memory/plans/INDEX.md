@@ -32,7 +32,8 @@
 - canvas-assistant-sees-picture.md: Plan (owner 2026-12-21): the Artifact Canvas's assistant is sent the canvas as a picture, so a design is laid over a photo's subject knowingly; steps SP1-SP2
 - claude-plugin-bundle-steps.md: Plan claude-plugin-bundle, steps CB1 to CB4: the census, the checks, the bundle, the "Connect to Claude" button, the first submission (refused); the rest moved to the plan claude-site-skills
 - claude-plugin-bundle.md: Plan (owner 2026-11-14): a Pinegrap plugin bundle for Claude's directory, in its own repository: first submitted as skills only with the site's server as a connector, a fuller version later
-- claude-site-skills-steps-2.md: Plan claude-site-skills, steps KS5 to KS9: the connector form with a URL pattern, the bundle leaves the directory, the plugin's repository and the pinegrap.com pages after it, the close-out
+- claude-site-skills-connect-page.md: Plan claude-site-skills, steps KS8b and KS8c: the address box on pinegrap.com/claude that takes a person to Claude with their own site's address, the answer of the site it reads
+- claude-site-skills-steps-2.md: Plan claude-site-skills, steps KS5 to KS9: the connector form with a URL pattern, the bundle leaves the directory, the repository and pages after it, the connect page, the close-out
 - claude-site-skills-steps.md: Plan claude-site-skills, steps KS1 to KS4: the site serves its skills over MCP, no money route for a connection by sign-in, every tool run once, the trial on the test site
 - claude-site-skills.md: Plan (owner 2026-12-10): after the directory refused the Claude plugin, a site serves its skills over MCP itself and its server goes to the directory as a connector; the bundle leaves the directory
 - comment-thread-look-server.md: Plan comment-thread-look, steps CTL1 and CTL5: a member's like of a comment (rule, door, counts, privacy, API) and the writer's own edit and delete of a comment
@@ -75,9 +76,9 @@
 - pinegrap-ai-claude-parity-steps-2.md: Steps PP4-PP8 of plans/pinegrap-ai-claude-parity.md: writing in the store and content, writing in the Workspace, channel tools, model and gateway, the parity trial
 - pinegrap-ai-claude-parity-steps-3.md: Steps PP9-PP12 of plans/pinegrap-ai-claude-parity.md: the census of what an answer leaves unfinished, "Watch my screen" as text, looking again while working, the screen as a picture
 - pinegrap-ai-claude-parity-steps-4.md: Steps PP13-PP14 of plans/pinegrap-ai-claude-parity.md: Pinegrap AI finds where a site keeps its posts, reads the earlier ones and drafts a post there; article pages and the document card
-- pinegrap-ai-claude-parity-steps-5.md: Steps PP15-PP18 of plans/pinegrap-ai-claude-parity.md: an assistant reads back what it made in a talk, a record dropped into the writing box, Claude's missing halves of today's talk tools
+- pinegrap-ai-claude-parity-steps-5.md: Steps PP15-PP19 of plans/pinegrap-ai-claude-parity.md: an assistant reads back what it made in a talk, a record dropped into the writing box, Claude's missing halves of the talk tools, Think deeply
 - pinegrap-ai-claude-parity-steps.md: Steps PP1-PP3 of plans/pinegrap-ai-claude-parity.md: the register held by a test, the inputs (images, files, PDFs), the read families Pinegrap AI lacks
-- pinegrap-ai-claude-parity.md: Plan (owner 2026-12-20): Pinegrap AI does all Claude and an app agent do, within the app's scopes and the asker's rights, asking for a permission as Claude does; PP1-PP18
+- pinegrap-ai-claude-parity.md: Plan (owner 2026-12-20): Pinegrap AI does all Claude and an app agent do, within the app's scopes and the asker's rights, asking for a permission as Claude does; PP1-PP19
 - pinegrap-ai-dev-trial.md: Plan (owner 2026-12-20): what a day of Pinegrap AI on a test site showed beyond its eight issues: each step's size against the daily tokens, shop questions search_records cannot answer; PT1-PT2
 - pinegrap-ai-icon.md: Plan (owner 2026-12-10): Pinegrap AI gets its own picture, the mascot's helmet crop, in the Workspace and on the dashboard's Assistant card instead of the sparkle; steps PA1-PA2
 - problem-report-faults-checks.md: Plan problem-report-faults, part checks: PF10 integrity and scans failing on beta builds, PF11 requests served while an update replaces files; both read and reported, not changed

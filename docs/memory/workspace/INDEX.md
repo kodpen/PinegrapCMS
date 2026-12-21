@@ -100,6 +100,7 @@
 - agent-wakes.md: An app agent's scheduled wakes (every N minutes, once at a time) made by the general job, /wake in a channel, the agent-wake API routes, and the brief an app agent reads (A4b1, #8246) [decision: decisions-made-workspace-10.md]
 - agent-words-wake.md: An application's API message and an agent's answer wake the agents they name or answer: only a mention or a reply counts, the asking application named, the braked line once an hour [decision: decisions-made-workspace-23.md]
 - ai-features-pinegrap-ai.md: The AI features that answer inside a click run only with Pinegrap AI (owner 2026-11-29, poll 277): the thirteen calls, why a site chooses no other assistant, where a person does pick one [decision: decisions-made-product-127.md]
+- ai-read-file.md: Pinegrap AI reads a message's file with read_file (text, Office, PDF as a file part), within the asker's rights and size limits; its answer is sent back once when the request's files were never read
 - ai-request-stable-start.md: The order of an assistant request's system text and first message so two requests of one talk start with the same bytes for the providers' prompt cache
 - ai-search-runs-hunt.md: Bug hunt of Pinegrap AI's search_messages, filtered search_records, read_flow_runs and list_waiting (search_ai.php, runs_ai.php): what was fixed, what read clean
 - ai-token-counter-hunt.md: Bug hunt of Pinegrap AI's daily token counter (includes/fn/ai_quota.php, ws_ai_quota_refresh(), the licence card and the settings row): the three faults fixed in PR #13848 and what read clean
@@ -509,6 +510,8 @@
 - personal-plan-steps-hunt.md: The bug hunt of a personal plan's roadmap steps and customer (2026-12-08): a deleted task's step tick and the card and history losing plans to the limit fixed
 - pinegrap-ai-parity-register.md: ws_ai_parity() holds every Site API route in a family against Pinegrap AI's tools, a step or a reason; the test fails on an unplaced route; drawn under the Pinegrap AI card
 - pinegrap-ai-store-writes.md: Change kinds return (moved, refunded) and gift_card (issued, deleted) of ai_store_kinds.php (PP4a): the app's write permission, Claude's route, always asked [decision: here]
+- pinegrap-ai-workspace-writes-more.md: Pinegrap AI proposes a table row, a flow switched or run, a plan item, a memory entry, an e-mail answer (a send always asks); permissions; Claude's routes [decision: here]
+- pinegrap-ai-workspace-writes.md: Pinegrap AI writing tasks and Workspace notes (PP5a): a task made, its status, assignees and closing; a note changed in place; the permission each asks; Claude's routes beside them
 - plan-board-grid.md: Planning Board (workspace_board.php) Turkish name, grid columns, why .ws-board's min-width equals the grid minimum (#3815), its toolbar wrapping on a phone [decision: here]
 - poll-agent-question-box.md: The agent question's box (agentQuestionNode() in workspace.js, AQ4b #9722): who it asks, the click or one Send, "Other" as a words field, the answered state, taken back; the Decisions tab line
 - poll-agent-question-dry-run.md: A dry run of POST /workspace/channels/{id}/polls reports the settings an agent question keeps (anonymous false, closes_at null) and agent_question (#9812)
@@ -548,6 +551,7 @@
 - table-window-sheet-paste-quotes.md: The table window and the writing box read a sheet's quoted cells on paste (#16401); a shut item of a letter's or number's menu is dimmed (#16402)
 - tags-neutral-in-shared-texts.md: Texts read by others than their writer (a discussion's title, a task made of a reply, webhook and flow texts) read a # tag as a neutral word, a message tag as its number (PR #16901) [decision: here]
 - task-app-mark.md: Task application mark (ws_tasks.app_id, #9994): routes that write it, "Made by <application>", the "Made by agents" filter on My Tasks, created_by_app and made_by in the API [decision: decisions-made-schema-23.md]
+- task-bin-screens.md: The screens of the Workspace task bin (TD2): Delete in the task menu, the confirm, the Undo toast, the Deleted tasks view of the Tasks screen and a channel's list, Restore and Delete for good
 - task-bin.md: The bin of Workspace tasks (11.0.338, TD1): ws_tasks.deleted_at, the one gate ws_task_live_sql() every reader adds, who may delete, what a deleted task stops, the sweep, the census test
 - task-delegation-hunt.md: Hunt of the area task-delegation (bug-hunt-areas-13, 2026-11-29, PR #12500): includes/workspace/delegation.php and its API doors; what it fixed, what read clean
 - task-label-names-hunt.md: Task label names: taken case not counted by the general and the Turkish rule (ws_label_names_same(), task field names too, bringing a label back); a refused label write answers save_failed
@@ -618,9 +622,11 @@
 - workspace-ai-allowance-refusal.md: What a Pinegrap AI request does when the gateway refuses a call for the licence's allowance (429 quota_exceeded): each reason, the hold, the translated sentence, the answer already written (#17155)
 - workspace-ai-answer-mention.md: The asker's mention in front of Pinegrap AI's channel answer, and why a leading plain "@name" of the asker is dropped (#17156)
 - workspace-ai-call-timeout.md: How long one Pinegrap AI model call may take (500 s, PG_AI_CALL_TIMEOUT 20-600), why it is no longer 55 s, what still cuts a call off, the levers to measure before changing limits [decision: here]
+- workspace-ai-channel-images.md: Pinegrap AI sees the pictures attached in a channel (#17190): which go with a request, the limits, the image_url parts, view_image, a model without vision
 - workspace-ai-flow-runs-waiting.md: Pinegrap AI's read_flow_runs (a flow's last runs, the failed box and its sentence) and list_waiting (open approvals, agent questions, unread inbox lines; read only) (agent-reach AR6)
 - workspace-ai-overview.md: Start file of the workspace-ai-* cluster: Pinegrap AI in the Workspace (tool loop, agent-reach reading tools, Rewrite with AI, timeouts, token counter), which file holds each
 - workspace-ai-post-tools.md: Pinegrap AI's post tools find_post_homes, read_posts and draft_post (ai_posts.php): what a home is, the shape a post is read in, a draft never live, the card "Draft · Post", Claude's routes
+- workspace-ai-read-module.md: Pinegrap AI's read_module (parity PP3b): accounting, translations, calendars, bookings, the team's plan and memory; app scope first; forms left on their tag
 - workspace-ai-read-notes-rows.md: Pinegrap AI's record kinds note and table_row (agent-reach AR3): who reaches which note or row, the channel gate, the word search, 20 rows an answer, the notes lock
 - workspace-ai-read-report.md: Pinegrap AI's read_report (agent-reach AR2): the reports and routes it reads, periods, the asker as the caller, a closed channel, figures only, the cash flow apart
 - workspace-ai-read-site-records.md: Pinegrap AI's record kinds comment, campaign, return and subscription (agent-reach AR4): scope and panel right of each, the API row rules, a comment answered through the comment change kind
@@ -651,6 +657,7 @@
 - workspace-api-person-card.md: GET /workspace/channels/{id}/members/{user_id}, the person card of a channel in the API and MCP (api_person_card.php): what it returns, who may call it, seen only for a manager [decision: here]
 - workspace-api-plan.md: GET /workspace/plan: what a cell and a row carry (task entries with their flags, plan items, the undated count), where they come from, agent channels' tasks left out
 - workspace-api-sync-inbox.md: Keeping a Workspace app current through the API: GET /workspace/sync cursor marks, inbox deletions and reach changes for changed_since, hidden messages and touched_at, assistants carried on [decision: here]
+- workspace-api-task-bin.md: Tasks bin in the API, MCP, webhooks and assistants (TD3): DELETE and restore, deleted=1 on the list, two events, a delete proposed as a task change, asked every time
 - workspace-api-task-links.md: A task's links over the Workspace API (#10343): links on GET /workspace/tasks/{id} in the task drawer's shape, bare ids on the lists, null without the table
 - workspace-api-task-reminder.md: A task's due time and e-mail reminder over the Workspace API and MCP (PR #1742): due_time, remind_minutes on the task writes and answers, how null clears them, the drawer's checks they go through
 - workspace-api-task-time.md: Task time over the Workspace API (PR #2288): GET /workspace/time (own rows across tasks, range, hidden task, running timer, total) and POST /workspace/tasks/{id}/time/{entry_id}/update

@@ -63,6 +63,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_labels.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_task_fields.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_task_checklist.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_task_files.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_task_bin.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_board_imports.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_stages.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_personal_plans.php');
@@ -177,6 +178,8 @@ function ws_webhook_events()
         'workspace.task.labels_changed' => 'The labels of a workspace task changed: labels holds the label ids it carries now, added and removed the ids put on and taken off (read the labels with GET /workspace/labels?channel_id=)',
         'workspace.task.fields_changed' => 'Values of a workspace task\'s channel fields changed: fields holds its values now by field id, changed the ids whose value changed (read the fields with GET /workspace/channels/{id}/task-fields)',
         'workspace.task.updated'        => 'A workspace task changed in a way the other task events do not tell: changed lists what (title, description, start_date, due_date, priority, channel_id, blocked_by, cover, ticks); read the task with GET /workspace/tasks/{id}. Status, people, column, labels and field values have their own events; tasks written by a bulk import (a Trello board) are not announced',
+        'workspace.task.deleted'        => 'A workspace task was deleted to the bin, from the task menu or the API: the task as it was and by, who deleted it. It can be brought back (POST /workspace/tasks/{id}/restore) until the bin\'s days pass; deleted for good, it is not announced again',
+        'workspace.task.restored'       => 'A workspace task was brought back from the bin: the task as it is again and by, who restored it',
         'workspace.board.changed'       => 'A column, a label or a task field of a workspace channel\'s board was made, changed, moved or removed (a label is archived or restored, never moved or deleted): part, action, id and by; read the board again with GET /workspace/channels/{id}/board. channel_id is 0 for a label of the whole team. The tasks a deleted column moves to another are touched, not announced',
         'workspace.message.created'     => 'A message was written in a public workspace channel. Private channels are never announced',
         'workspace.message.transcribed' => 'A voice message in a public workspace channel was transcribed: the message (id, channel_id, sender_id or app_id), its file (file_id, file_name, duration_ms) and the machine text (transcript, language, provider, model). Private channels and discussions are never announced',
@@ -230,6 +233,8 @@ function ws_webhook_event_scopes()
         'workspace.task.labels_changed'          => 'tasks:read',
         'workspace.task.fields_changed'          => 'tasks:read',
         'workspace.task.updated'                 => 'tasks:read',
+        'workspace.task.deleted'                 => 'tasks:read',
+        'workspace.task.restored'                => 'tasks:read',
         'workspace.board.changed'                => 'tasks:read',
         'workspace.message.created'              => 'workspace:read',
         'workspace.message.transcribed'          => 'workspace:read',
@@ -2261,6 +2266,7 @@ function ws_api_routes()
                 array('name' => 'to', 'in' => 'query', 'type' => 'string', 'max_length' => 10, 'description' => 'YYYY-MM-DD: only the tasks due on this day or earlier.'),
                 array('name' => 'cursor', 'in' => 'query', 'type' => 'string', 'max_length' => 200, 'description' => 'first to read the list page by page, then next_cursor from the previous page.'),
                 array('name' => 'limit', 'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 250, 'default' => 100),
+                array('name' => 'deleted', 'in' => 'query', 'type' => 'bool', 'default' => false, 'description' => 'true (1) lists the bin instead: the deleted tasks the owner may bring back (POST /workspace/tasks/{id}/restore), the latest deleted first, each with deleted_at and restore_until; channel_id and limit narrow it, the other filters are not read and the answer is one page.'),
             ),
         ),
 
@@ -3821,6 +3827,9 @@ function ws_api_routes()
 
     // A task's cover and Duplicate (api_task_files.php).
     $routes = array_merge($routes, ws_task_files_api_routes());
+
+    // A task deleted to the bin and brought back (api_task_bin.php).
+    $routes = array_merge($routes, ws_task_bin_api_routes());
 
     // The person's own: Mark all as read (api_read_all.php), My highlights
     // (api_highlights.php) and Remove preview on their message

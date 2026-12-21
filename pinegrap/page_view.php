@@ -23,6 +23,17 @@
 //
 // A session, on purpose: the visitor's row in visitors is found again through
 // it on the next page, as when pages are drawn.
+//
+// Except for the page speed beacon on its own (vp, without the clicks, search
+// click, pop-up or goal fields): it reads and writes nothing of the session.
+// It is sent when the visitor leaves a page, alongside the request for the
+// next one, and PHP lets one request of a session run at a time, so with a
+// session it waited in session_start() until the next page was drawn.
+if (isset($_POST['vp']) && !isset($_POST['c']) && !isset($_POST['sc']) && !isset($_POST['ad']) && !isset($_POST['xg'])) {
+    define('PG_NO_SESSION', true);
+
+    $_SESSION = array();
+}
 
 include('init.php');
 

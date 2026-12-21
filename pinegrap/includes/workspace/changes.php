@@ -55,6 +55,10 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/product_reach.php');
 // The site settings fields a change may name (kind setting).
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/settings_fields.php');
 
+// The checks of a task or a note change and the data they write (kinds task
+// and note below).
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_ws_writes.php');
+
 /**
  * The most changes one answer may carry.
  */
@@ -548,22 +552,34 @@ function ws_change_types()
                 'calendar_ids' => array('ids', 'calendar', lang('Calendars'), ''),
             ),
         ),
-        // A task of the workspace (tasks.php): its words, its state and its
-        // dates. Who is on it and its channel stay on the task's own screen.
+        // A task of the workspace (tasks.php): made, or its words, its state
+        // (done or cancelled closes it), its dates and the people on it
+        // changed, through the checks of New task and of the task's own
+        // screen (ai_ws_writes.php). A new one may stand in a channel; moving
+        // one to another channel stays on its screen. A delete puts it in the
+        // bin (ws_task_bin.php); as a deletion it is asked every time, under a
+        // leave too (ws_change_tier()).
         'task' => array(
-            'label'   => lang('Task'),
-            'right'   => '',
-            'tag'     => 'task',
-            'table'   => 'ws_tasks',
-            'actions' => array('update'),
-            'names'   => array('title'),
-            'fields'  => array(
+            'label'    => lang('Task'),
+            'right'    => '',
+            'tag'      => 'task',
+            'table'    => 'ws_tasks',
+            'actions'  => array('update', 'create', 'delete'),
+            'required' => array('title'),
+            'names'    => array('title'),
+            'fields'   => array(
                 'title'       => array('text', 255, lang('Title'), 'title'),
                 'description' => array('long', 8000, lang('Description'), 'description'),
                 'status'      => array('enum', array_keys(ws_task_statuses()), lang('Status'), 'status'),
                 'priority'    => array('enum', array_keys(ws_task_priorities()), lang('Priority'), 'priority'),
                 'start_date'  => array('date', 0, lang('Start date'), 'start_date'),
                 'due_date'    => array('date', 0, lang('Due date'), 'due_date'),
+                // The whole list, as the task's screen sets it; read by
+                // ws_change_record().
+                'assignees'   => array('ids', 'person', lang('Assigned to'), '__assignees'),
+            ),
+            'create'   => array(
+                'channel_id' => array('ids', 'channel', lang('Channel'), ''),
             ),
         ),
         // A note on a task (task_work.php), written in the name of the
@@ -584,14 +600,15 @@ function ws_change_types()
                 'task_id' => array('ids', 'task', lang('Task'), ''),
             ),
         ),
-        // A note of the workspace (notes.php), kept for the person who
-        // applies it, private until they share it.
+        // A note of the workspace (notes.php): a new one kept for the person
+        // who applies it, private until they share it, or one they may change
+        // changed in place, its whole text replaced (ai_ws_writes.php).
         'note' => array(
             'label'    => lang('Workspace note'),
             'right'    => '',
             'tag'      => '',
             'table'    => 'ws_notes',
-            'actions'  => array('create'),
+            'actions'  => array('create', 'update'),
             'required' => array('title', 'body'),
             'names'    => array('title'),
             'fields'   => array(
@@ -773,6 +790,12 @@ function ws_change_types()
     // A return request moved, a gift card issued (ai_store_kinds.php).
     if (function_exists('ws_ai_store_kinds')) {
         $types += ws_ai_store_kinds();
+    }
+
+    // A table row, a flow switched or run, a plan item, a memory entry, an
+    // e-mail answer (ai_ws_kinds.php).
+    if (function_exists('ws_ai_wk_kinds')) {
+        $types += ws_ai_wk_kinds();
     }
 
     return $types;
@@ -1071,6 +1094,8 @@ function ws_change_value($field, $value)
 
             $types = ws_change_types();
             $table = $types[$field[1]]['table'] ?? (ws_change_id_tables()[$field[1]] ?? '');
+            // People are rows of the user table, by user_id.
+            $key = $types[$field[1]]['key'] ?? (($table === 'user') ? 'user_id' : 'id');
 
             if ($table === '') {
                 return null;
@@ -1079,7 +1104,7 @@ function ws_change_value($field, $value)
             // Only records that are there: not ones in the Recycle Bin.
             $live = (function_exists('waf_table_has_column') && waf_table_has_column($table, 'recycled')) ? " AND recycled = '0'" : '';
 
-            if ((int) db_value("SELECT COUNT(*) FROM " . $table . " WHERE id IN (" . implode(',', $ids) . ")" . $live) !== count($ids)) {
+            if ((int) db_value("SELECT COUNT(*) FROM " . $table . " WHERE " . $key . " IN (" . implode(',', $ids) . ")" . $live) !== count($ids)) {
                 return null;
             }
 
@@ -1857,8 +1882,13 @@ function ws_change_current_value($field, $row)
         case 'words':
             return ws_assist_pt_map($raw);
 
-        // A sales quote's account: one id, as the field takes it.
+        // A sales quote's account: one id, as the field takes it; a task's
+        // people: the list ws_change_record() read.
         case 'ids':
+            if (is_array($raw)) {
+                return array_values(array_map('intval', $raw));
+            }
+
             return ((int) $raw > 0) ? array((int) $raw) : array();
 
         case 'erp_lines':
@@ -1998,6 +2028,13 @@ function ws_change_record($type, $id)
         $row = ws_pr_record($row);
     }
 
+    // The people on a task, in the order of their ids.
+    if ($type === 'task') {
+        $people = array_map('intval', (array) ws_task_assignee_ids($row['id']));
+        sort($people);
+        $row['__assignees'] = $people;
+    }
+
     // A page's folder, a draft's being where Publish puts it.
     if (($type === 'page') && function_exists('ws_page_reach_record')) {
         $row = ws_page_reach_record($row);
@@ -2056,6 +2093,11 @@ function ws_change_record($type, $id)
         $row = ws_assist_pn_record_of($type, $row);
     }
 
+    // A table row's cells by column name, whether a flow is switched on.
+    if (function_exists('ws_ai_wk_record_of')) {
+        $row = ws_ai_wk_record_of($type, $row);
+    }
+
     return $row;
 }
 
@@ -2067,7 +2109,7 @@ function ws_change_record($type, $id)
  */
 function ws_change_id_tables()
 {
-    return array('calendar' => 'calendars');
+    return array('calendar' => 'calendars', 'person' => 'user');
 }
 
 /**
@@ -2348,6 +2390,12 @@ function ws_change_allowed($viewer, $type, $record_id = 0)
         $task = ws_task($record_id);
 
         return $task && ws_can_edit_task($viewer, $task);
+    }
+
+    // A note changed in place: its owner, or a person it is shared with to
+    // change.
+    if (($type === 'note') && ($record_id > 0)) {
+        return !empty($viewer['member']) && (bool) ws_note_for($viewer, $record_id, 'edit');
     }
 
     if (in_array($type, array('task', 'task_note', 'note'), true)) {
@@ -2715,14 +2763,21 @@ function ws_change_check($viewer, $type, $action, $record, $values)
 
             return ws_change_calendar_event_room_refusal($record, $values);
 
+        // A task made or changed, a note written or changed in place
+        // (ai_ws_writes.php).
         case 'task':
-            if (!ws_can_edit_task($viewer, $record)) {
-                return lang('You cannot change this task.');
+            // Deleting is for the task's maker or whoever manages its
+            // channel, as the task menu's Delete.
+            if ($action === 'delete') {
+                $check = ws_task_delete_check($viewer, $record);
+
+                return $check['ok'] ? '' : $check['error'];
             }
 
-            $check = ws_task_validate($viewer, $values, $record);
+            return ws_ai_ws_task_check($viewer, $action, $record, (array) $values);
 
-            return $check['ok'] ? '' : $check['error'];
+        case 'note':
+            return ws_ai_ws_note_check($viewer, $action, $record, (array) $values);
 
         case 'erp_quote':
             return ($action === 'invoice') ? ws_change_erp_quote_invoice_refusal($record) : ws_change_erp_quote_refusal($values);
@@ -2758,6 +2813,13 @@ function ws_change_check($viewer, $type, $action, $record, $values)
         case 'return':
         case 'gift_card':
             return function_exists('ws_ai_store_check') ? ws_ai_store_check($viewer, $type, $action, $record, (array) $values) : '';
+        // The Workspace's writes of ai_ws_kinds.php, by their module's checks.
+        case 'table_row':
+        case 'flow_state':
+        case 'plan_item':
+        case 'memory':
+        case 'mail_reply':
+            return function_exists('ws_ai_wk_check') ? ws_ai_wk_check($viewer, $type, $action, $record, (array) $values) : '';
     }
 
     return '';
@@ -3539,6 +3601,11 @@ function ws_change_show($type, $name, $value, $limit = 300)
                 return implode(', ', $names);
             }
 
+            // People by their names.
+            if ($field[1] === 'person') {
+                return ws_change_people_names($value);
+            }
+
             return implode(', ', array_map(function ($id) {
                 return '#' . (int) $id;
             }, (array) $value));
@@ -3636,6 +3703,11 @@ function ws_change_show($type, $name, $value, $limit = 300)
  */
 function ws_change_ids_tokens($field, $ids)
 {
+    // People by their names: a mention would tell them.
+    if ($field[1] === 'person') {
+        return ws_change_people_names($ids);
+    }
+
     $types = ws_change_types();
     $tag = $types[$field[1]]['tag'] ?? '';
 
@@ -6654,13 +6726,34 @@ function ws_change_write_calendar_event($viewer, $action, $record, $values)
  */
 function ws_change_write_task($viewer, $action, $record, $values)
 {
+    // A new task, made as New task makes it, by the person who applies it.
+    if ($action === 'create') {
+        $made = ws_task_create($viewer, ws_ai_ws_task_data($values) + array('app_id' => 0));
+
+        if (!$made['ok']) {
+            return array('ok' => false, 'error' => $made['error'], 'id' => 0);
+        }
+
+        ws_change_log(lang(array('string' => 'Task {var:1} was made in the Workspace, on an assistant\'s proposal.', 'vars' => ws_task_number($made['task_id']))));
+
+        return array('ok' => true, 'error' => '', 'id' => (int) $made['task_id']);
+    }
+
     $task = ws_task($record['id']);
 
     if (!$task) {
         return array('ok' => false, 'error' => lang('That task could not be found.'), 'id' => 0);
     }
 
-    $done = ws_task_update($viewer, $task, $values);
+    // Into the bin, where it can be brought back; the bin writes its own
+    // Site Log line and announces workspace.task.deleted.
+    if ($action === 'delete') {
+        $done = ws_task_delete($viewer, $task);
+
+        return array('ok' => (bool) $done['ok'], 'error' => (string) $done['error'], 'id' => (int) $task['id'], 'binned' => (bool) $done['ok']);
+    }
+
+    $done = ws_task_update($viewer, $task, ws_ai_ws_task_data($values));
 
     if (!$done['ok']) {
         return array('ok' => false, 'error' => $done['error'], 'id' => (int) $task['id']);
@@ -6712,22 +6805,22 @@ function ws_change_write_task_note($viewer, $action, $record, $values)
 }
 
 /**
- * A note of the workspace, kept for the person who applies it.
+ * A note of the workspace: a new one kept for the person who applies it, or
+ * one they may change, changed in place.
  *
  * @return array ok, error, id
  */
 function ws_change_write_note($viewer, $action, $record, $values)
 {
-    $saved = ws_note_save($viewer, array(
-        'title' => (string) ($values['title'] ?? ''),
-        'body'  => (string) ($values['body'] ?? ''),
-    ));
+    // Its version is kept and the others who keep it are told, as on the
+    // notes screen.
+    $saved = ws_note_save($viewer, ws_ai_ws_note_data($action, $record, $values));
 
     if (!$saved['ok']) {
         return array('ok' => false, 'error' => $saved['error'], 'id' => 0);
     }
 
-    ws_change_log(lang('A note was added in the Workspace, on Claude\'s proposal.'));
+    ws_change_log(($action === 'update') ? lang('A note was changed in the Workspace, on an assistant\'s proposal.') : lang('A note was added in the Workspace, on Claude\'s proposal.'));
 
     return array('ok' => true, 'error' => '', 'id' => (int) $saved['note_id']);
 }

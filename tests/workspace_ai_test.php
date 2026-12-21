@@ -1,0 +1,176 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for the pictures Pinegrap AI is shown from a channel
+ * (includes/workspace/ai_images.php): the asking message's picture is sent
+ * as an image_url part, a file the asker may not open is not, the limits
+ * hold, and a model that reads no pictures is sent none.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_images.php');
+
+// A candidate: a message's file.
+function workspace_ai_test_file($message_id, $name = 'image.png')
+{
+	return array('message_id' => $message_id, 'file_id' => $message_id + 1000, 'name' => $name);
+}
+
+// Every file may be opened and reads as a data: URL naming its message.
+function workspace_ai_test_open($candidate)
+{
+	return true;
+}
+
+function workspace_ai_test_read($candidate)
+{
+	return 'data:image/jpeg;base64,' . base64_encode('m' . (int) $candidate['message_id']);
+}
+
+// A picture of the given size written to a temporary file; '' without GD.
+function workspace_ai_test_png($width, $height, $alpha = false)
+{
+	if (!function_exists('imagecreatetruecolor')) {
+		return '';
+	}
+
+	$image = imagecreatetruecolor($width, $height);
+
+	if ($alpha) {
+		imagealphablending($image, false);
+		imagesavealpha($image, true);
+		imagefill($image, 0, 0, imagecolorallocatealpha($image, 10, 20, 30, 100));
+	} else {
+		imagefill($image, 0, 0, imagecolorallocate($image, 200, 30, 30));
+	}
+
+	$path = tempnam(sys_get_temp_dir(), 'pgimg');
+	imagepng($image, $path);
+	unset($image);
+
+	return $path;
+}
+
+function test_workspace_ai_image_of_the_asking_message_is_sent()
+{
+	$picked = ws_ai_images_pick(array(workspace_ai_test_file(4713)), true, 'workspace_ai_test_open', 'workspace_ai_test_read');
+
+	pg_assert_same(1, count($picked['shown']), 'the picture is shown');
+	pg_assert_same(4713, $picked['shown'][0]['message_id'], 'its message');
+
+	$content = ws_ai_image_content('The request', array($picked['shown'][0]['url']));
+
+	pg_assert_same(array('type' => 'text', 'text' => 'The request'), $content[0], 'the words first');
+	pg_assert_same('image_url', $content[1]['type'], 'then an image_url part');
+	pg_assert_same('data:image/jpeg;base64,' . base64_encode('m4713'), $content[1]['image_url']['url'], 'with a data: URL');
+	pg_assert_same('Only words', ws_ai_image_content('Only words', array()), 'no picture: the text alone');
+	pg_assert_contains('image.png (message 4713)', implode("\n", ws_ai_images_lines($picked)), 'the line names what was shown');
+}
+
+function test_workspace_ai_image_the_asker_may_not_open_is_not_sent()
+{
+	$read = array();
+	$picked = ws_ai_images_pick(array(workspace_ai_test_file(1), workspace_ai_test_file(2)), true, function ($candidate) {
+		return (int) $candidate['message_id'] !== 2;
+	}, function ($candidate) use (&$read) {
+		$read[] = (int) $candidate['message_id'];
+
+		return workspace_ai_test_read($candidate);
+	});
+
+	pg_assert_same(array(1), array_column($picked['shown'], 'message_id'), 'only the one the asker may open');
+	pg_assert_same(array(), $picked['not_shown'], 'the other is not even named');
+	pg_assert_same(array(1), $read, 'and never read');
+}
+
+function test_workspace_ai_image_limits_hold()
+{
+	$candidates = array(
+		workspace_ai_test_file(1), workspace_ai_test_file(2, 'b.JPG'), workspace_ai_test_file(3, 'c.gif'),
+		workspace_ai_test_file(4, 'report.pdf'), workspace_ai_test_file(5, 'logo.svg'), workspace_ai_test_file(6, 'd.webp'),
+		workspace_ai_test_file(7, 'e.jpeg'), workspace_ai_test_file(8), workspace_ai_test_file(1),
+	);
+	$picked = ws_ai_images_pick($candidates, true, 'workspace_ai_test_open', 'workspace_ai_test_read');
+
+	pg_assert_same(array(1, 2, 3, 6), array_column($picked['shown'], 'message_id'), 'four pictures, PNG, JPEG, GIF and WebP only, each once');
+	pg_assert_same(array(7, 8), array_column($picked['not_shown'], 'message_id'), 'the rest named');
+	pg_assert_same(array('limit', 'limit'), array_column($picked['not_shown'], 'reason'), 'over the limit');
+
+	$room = ws_ai_images_pick(array(workspace_ai_test_file(9)), true, 'workspace_ai_test_open', 'workspace_ai_test_read', WS_AI_IMAGE_MAX - ws_ai_images_count(array('images' => array(array('at' => 1, 'files' => array(1, 2, 3, 4))))));
+	pg_assert_same(array(), $room['shown'], 'view_image finds no room after four');
+
+	$unreadable = ws_ai_images_pick(array(workspace_ai_test_file(10)), true, 'workspace_ai_test_open', function () {
+		return '';
+	});
+	pg_assert_same('unreadable', $unreadable['not_shown'][0]['reason'], 'a file that is not a picture');
+
+	pg_assert_same(array(1568, 784), ws_ai_image_fit(4000, 2000), 'the long side scaled to 1568');
+	pg_assert_same(array(784, 1568), ws_ai_image_fit(1000, 2000), 'a tall one too');
+	pg_assert_same(array(800, 600), ws_ai_image_fit(800, 600), 'a small one stays');
+}
+
+function test_workspace_ai_image_is_scaled_and_sent_as_jpeg_or_png()
+{
+	$path = workspace_ai_test_png(2000, 1000);
+
+	if ($path === '') {
+		pg_assert_true(true, 'no GD here');
+		return;
+	}
+
+	$url = ws_ai_image_data_url($path);
+	unlink($path);
+
+	pg_assert_same(0, strpos($url, 'data:image/jpeg;base64,'), 'an opaque picture as JPEG');
+	$size = getimagesizefromstring(base64_decode(substr($url, strlen('data:image/jpeg;base64,'))));
+	pg_assert_same(array(1568, 784), array($size[0], $size[1]), 'scaled down');
+
+	$path = workspace_ai_test_png(40, 30, true);
+	$url = ws_ai_image_data_url($path);
+	unlink($path);
+	pg_assert_same(0, strpos($url, 'data:image/png;base64,'), 'a transparent one as PNG');
+
+	$path = tempnam(sys_get_temp_dir(), 'pgtxt');
+	file_put_contents($path, 'not a picture');
+	pg_assert_same('', ws_ai_image_data_url($path), 'a file that is not a picture');
+	unlink($path);
+}
+
+function test_workspace_ai_image_left_out_for_a_model_without_vision()
+{
+	$read = array();
+	$picked = ws_ai_images_pick(array(workspace_ai_test_file(4713), workspace_ai_test_file(4714)), false, 'workspace_ai_test_open', function ($candidate) use (&$read) {
+		$read[] = 1;
+
+		return workspace_ai_test_read($candidate);
+	});
+
+	pg_assert_same(array(), $picked['shown'], 'nothing shown');
+	pg_assert_same(array(), $read, 'nothing read');
+	pg_assert_same(array('vision', 'vision'), array_column($picked['not_shown'], 'reason'), 'both named');
+
+	$lines = implode("\n", ws_ai_images_lines($picked));
+	pg_assert_contains('image.png (message 4714) not shown', $lines, 'the line says not shown');
+	pg_assert_contains('never describe it', $lines, 'and that it is not to be described');
+}
+
+function test_workspace_ai_image_named_messages_and_transparency()
+{
+	pg_assert_same(array(4713, 4714, 12), ws_ai_image_named_ids('mesaj 4713 ve message #4714, <#message:12> ve yine mesaj 4713'), 'the numbers a request names');
+	pg_assert_same(array(), ws_ai_image_named_ids('2 messages ago'), 'no number');
+
+	pg_assert_true(ws_ai_image_has_alpha(str_repeat("\0", 25) . chr(6), IMAGETYPE_PNG), 'a PNG with alpha');
+	pg_assert_false(ws_ai_image_has_alpha(str_repeat("\0", 25) . chr(2), IMAGETYPE_PNG), 'an RGB PNG');
+	pg_assert_true(ws_ai_image_has_alpha('RIFF....WEBPVP8L', IMAGETYPE_WEBP), 'a lossless WebP');
+	pg_assert_false(ws_ai_image_has_alpha('RIFF....WEBPVP8 ', IMAGETYPE_WEBP), 'a lossy WebP');
+	pg_assert_false(ws_ai_image_has_alpha('', IMAGETYPE_JPEG), 'a JPEG never');
+}

@@ -1,0 +1,649 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Workspace - the Workspace writes Pinegrap AI proposes as change kinds of
+ * ws_change_types(), beside tasks and notes: a row of a data table added or
+ * changed, a flow switched on or off or run, a plan item put on the board,
+ * an entry written into a channel's memory, and an answer to an e-mail
+ * conversation drafted or sent. Each is applied by the person who asked, in
+ * their own name and with the module's own checks (the screens' and the
+ * Site API's), so nothing here reaches further than they do. Claude and the
+ * applications propose the same kinds through workspace.changes.propose.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+/**
+ * The permissions of the application each kind is proposed under: the
+ * scopes the Site API's own routes ask for the same write (POST
+ * /workspace/tables/{id}/rows, /workspace/flows/{id}/pause,
+ * /workspace/plan-items, /workspace/channels/{id}/memory,
+ * /workspace/mail/drafts). A field listed under fields asks its own on top:
+ * a mail sent asks workspace:mail_send, as POST
+ * /workspace/mail/conversations/{id}/reply does. Pure.
+ *
+ * @return array kind => scopes (string[]), fields (field => string[])
+ */
+function ws_ai_wk_scopes()
+{
+    return array(
+        'table_row'  => array('scopes' => array('workspace:read', 'workspace:write'), 'fields' => array()),
+        'flow_state' => array('scopes' => array('workspace:read', 'workspace:write'), 'fields' => array()),
+        'plan_item'  => array('scopes' => array('tasks:read', 'tasks:write'), 'fields' => array()),
+        'memory'     => array('scopes' => array('workspace:read', 'workspace:write'), 'fields' => array()),
+        'mail_reply' => array('scopes' => array('workspace:read', 'workspace:write'), 'fields' => array('send' => array('workspace:mail_send'))),
+    );
+}
+
+/**
+ * Why Pinegrap AI may not propose this field of a change of this kind: its
+ * application lacks a permission it is written with. The words name the
+ * permission and where it is granted, with the hint Claude gets on an
+ * insufficient_scope answer, so the model asks the person for it rather
+ * than trying another way. A send asked off (value false) asks nothing
+ * more. Pure but for the hint.
+ *
+ * @param string   $type   a kind of ws_change_types()
+ * @param string   $field  the field proposed, '' for none
+ * @param mixed    $value  its value
+ * @param string[] $scopes the application's permissions
+ * @return string the refusal, '' when it may
+ */
+function ws_ai_wk_scope_refusal($type, $field, $value, $scopes)
+{
+    $kinds = ws_ai_wk_scopes();
+
+    if (!isset($kinds[(string) $type])) {
+        return '';
+    }
+
+    $needed = $kinds[(string) $type]['scopes'];
+    $off = in_array($value, array(false, 0, '0', 'false', 'no', ''), true);
+
+    if (isset($kinds[(string) $type]['fields'][(string) $field]) && !$off) {
+        $needed = array_merge($needed, $kinds[(string) $type]['fields'][(string) $field]);
+    }
+
+    $lacking = array_values(array_diff(array_unique($needed), (array) $scopes));
+
+    if (empty($lacking)) {
+        return '';
+    }
+
+    $hint = function_exists('pg_agent_guide_hint') ? pg_agent_guide_hint('insufficient_scope') : null;
+
+    return 'Pinegrap AI\'s application lacks the permission ' . implode(' and ', $lacking) . ' for a ' . $type . ' change. '
+        . 'Tell the person who asked that an administrator grants it on the Pinegrap AI row of Site Settings > Assistants and agents, and propose nothing of this kind.'
+        . (is_array($hint) ? ' ' . $hint['hint'] : '');
+}
+
+/**
+ * The kinds this file adds to ws_change_types(), each only where its module
+ * is there. A flow run and a mail sent are tier 3 (tier3): neither can be
+ * taken back, so no leave applies one at once and no card offers to undo it
+ * (ws_change_tier(), ws_talk_leave_may()).
+ *
+ * @return array kind => as ws_change_types() holds one
+ */
+function ws_ai_wk_kinds()
+{
+    $scopes = ws_ai_wk_scopes();
+    $kinds = array();
+
+    if (function_exists('ws_wtables_ready') && ws_wtables_ready()) {
+        $kinds['table_row'] = array(
+            'label'    => lang('Table row'),
+            'right'    => '',
+            'tag'      => '',
+            'scope'    => $scopes['table_row']['scopes'][0],
+            'table'    => 'ws_wtable_rows',
+            'actions'  => array('create', 'update'),
+            'required' => array('table_id'),
+            'names'    => array('__label'),
+            'fields'   => array(
+                // Column name => value, as read_record names them; only the
+                // columns given change.
+                'cells' => array('answers', array(50, 4000), lang('Cells'), '__cells'),
+            ),
+            'create'   => array(
+                'table_id' => array('int', array(1, 2147483647), lang('Table'), ''),
+            ),
+            // A new row goes to the table's bin like any row.
+            'create_reversible' => true,
+            'guide'    => 'cells is a JSON object of column name => value, as read_record gives them (money in minor units, a date as YYYY-MM-DD, a status by its label or key, a person by user id). A new row takes table_id (a table_id read_record or search_records gave); a change only the columns named',
+        );
+    }
+
+    if (function_exists('ws_flows_ready') && ws_flows_ready()) {
+        $kinds['flow_state'] = array(
+            'label'   => lang('Flow'),
+            'right'   => '',
+            'tag'     => '',
+            'scope'   => $scopes['flow_state']['scopes'][0],
+            'table'   => 'ws_flows',
+            'actions' => array('update'),
+            'names'   => array('name'),
+            'fields'  => array(
+                'live' => array('bool', 0, lang('Switched on'), '__live'),
+                'run'  => array('bool', 0, lang('Run now'), ''),
+            ),
+            'tier3'   => array('run'),
+            'guide'   => 'id is a flow read_flow gave. live false pauses a live flow, live true resumes a paused one (its owner only). run true starts a run of a live flow started by hand, as the person who applies it; it cannot be taken back',
+        );
+    }
+
+    if (function_exists('ws_event_save') && function_exists('ws_event_kinds')) {
+        $kinds['plan_item'] = array(
+            'label'    => lang('Plan item'),
+            'right'    => '',
+            'tag'      => '',
+            'scope'    => $scopes['plan_item']['scopes'][0],
+            'table'    => 'ws_events',
+            'actions'  => array('create'),
+            'required' => array('start_date'),
+            'names'    => array('title'),
+            'fields'   => array(
+                'kind'       => array('enum', array_keys(ws_event_kinds()), lang('Kind'), 'kind'),
+                'title'      => array('text', 255, lang('Title'), 'title'),
+                'note'       => array('long', 500, lang('Note'), 'note'),
+                'start_date' => array('date', 0, lang('Start date'), ''),
+                'end_date'   => array('date', 0, lang('End date'), ''),
+                'all_day'    => array('bool', 0, lang('All day'), 'all_day'),
+                'start_time' => array('text', 5, lang('Start time'), ''),
+                'end_time'   => array('text', 5, lang('End time'), ''),
+            ),
+            'guide'    => 'A meeting, a customer visit, leave, a holiday or another item on the planning board and the calendar, for the person who applies it. start_time and end_time are HH:MM when not all_day; leave and holidays are whole days',
+        );
+    }
+
+    if (function_exists('ws_memory_ready') && ws_memory_ready()) {
+        $kinds['memory'] = array(
+            'label'    => lang('Channel memory'),
+            'right'    => '',
+            'tag'      => '',
+            'scope'    => $scopes['memory']['scopes'][0],
+            'table'    => 'ws_channel_memory',
+            'actions'  => array('create'),
+            'required' => array('channel_id'),
+            'names'    => array('title'),
+            'fields'   => array(
+                'channel_id' => array('int', array(1, 2147483647), lang('Channel'), 'channel_id'),
+                'title'      => array('text', defined('WS_MEMORY_TITLE_MAX') ? WS_MEMORY_TITLE_MAX : 150, lang('Title'), 'title'),
+                'text'       => array('long', defined('WS_MEMORY_TEXT_MAX') ? WS_MEMORY_TEXT_MAX : 4000, lang('Text'), 'text'),
+                'tags'       => array('text', 360, lang('Tags'), 'tags'),
+            ),
+            'guide'    => 'An entry the members and agents of a channel keep knowing: one topic, a title that says it. channel_id is the channel\'s id as <#channel:ID> names it, the request\'s own channel unless the person names another; tags separated by commas',
+        );
+    }
+
+    if (function_exists('ws_mail_reply_send') && function_exists('ws_mail_drafts_ready') && ws_mail_drafts_ready()) {
+        $kinds['mail_reply'] = array(
+            'label'    => lang('E-mail answer'),
+            'right'    => '',
+            'tag'      => '',
+            'scope'    => $scopes['mail_reply']['scopes'][0],
+            'table'    => 'ws_mail_conversations',
+            'actions'  => array('create'),
+            'required' => array('conversation_id'),
+            'names'    => array(),
+            'fields'   => array(
+                'conversation_id' => array('int', array(1, 2147483647), lang('Conversation'), ''),
+                'text'            => array('long', defined('WS_MAIL_REPLY_MAX') ? WS_MAIL_REPLY_MAX : 50000, lang('Text'), ''),
+                'send'            => array('bool', 0, lang('Send now'), ''),
+            ),
+            'tier3'    => array('send'),
+            'guide'    => 'An answer to a conversation read_mail_conversation gave (conversation_id), kept as a draft for the person to send; send true sends it in their name when they apply it, which is asked every time and cannot be taken back',
+        );
+    }
+
+    return $kinds;
+}
+
+/**
+ * A row's stored cells by column name, each as one line of text: the shape
+ * the cells field of a table_row change compares against. A list is its
+ * items one a line, a status its choice's label, an empty cell left out,
+ * a column without a name "column ID". Pure.
+ *
+ * @param array $columns column id => column (name, type)
+ * @param array $cells   column id => stored value
+ * @return array name => text
+ */
+function ws_ai_wk_cells_named($columns, $cells)
+{
+    $out = array();
+
+    foreach ((array) $columns as $column_id => $column) {
+        $value = $cells[(string) $column_id] ?? null;
+
+        // A list one item a line, as the store takes a list back; a status
+        // by the label its choice shows.
+        if (is_array($value)) {
+            $value = implode("\n", array_map(function ($item) {
+                return is_scalar($item) ? (string) $item : json_encode($item);
+            }, $value));
+        } elseif ((($column['type'] ?? '') === 'status') && is_scalar($value)) {
+            foreach ((array) ($column['options']['choices'] ?? array()) as $choice) {
+                if (is_array($choice) && ((string) ($choice['key'] ?? '') === (string) $value) && ((string) ($choice['label'] ?? '') !== '')) {
+                    $value = (string) $choice['label'];
+                }
+            }
+        }
+
+        if (($value === null) || ((string) $value === '')) {
+            continue;
+        }
+
+        $name = trim((string) ($column['name'] ?? ''));
+        $out[($name !== '') ? $name : ('column ' . (int) $column_id)] = (string) $value;
+    }
+
+    return $out;
+}
+
+/**
+ * Cells named by column name turned into the store's column ids, the name
+ * matched without regard to case ("column ID" names a column by its id).
+ * A status column takes its choice's label as well as its key. Pure.
+ *
+ * @param array $columns column id => column (name, type, options)
+ * @param array $named   name => value
+ * @return array cells (column id => value), unknown (the names no column has)
+ */
+function ws_ai_wk_cells_by_id($columns, $named)
+{
+    $ids = array();
+
+    foreach ((array) $columns as $column_id => $column) {
+        $ids[mb_strtolower(trim((string) ($column['name'] ?? '')))] = (string) $column_id;
+        $ids['column ' . (int) $column_id] = (string) $column_id;
+    }
+
+    $cells = array();
+    $unknown = array();
+
+    foreach ((array) $named as $name => $value) {
+        $id = $ids[mb_strtolower(trim((string) $name))] ?? null;
+
+        if ($id === null) {
+            $unknown[] = (string) $name;
+
+            continue;
+        }
+
+        $column = $columns[$id] ?? array();
+
+        if ((($column['type'] ?? '') === 'status') && is_string($value)) {
+            foreach ((array) ($column['options']['choices'] ?? array()) as $choice) {
+                $label = is_array($choice) ? (string) ($choice['label'] ?? '') : '';
+
+                if (($label !== '') && (mb_strtolower($label) === mb_strtolower(trim($value)))) {
+                    $value = (string) ($choice['key'] ?? $value);
+
+                    break;
+                }
+            }
+        }
+
+        $cells[$id] = $value;
+    }
+
+    return array('cells' => $cells, 'unknown' => $unknown);
+}
+
+/**
+ * Why a flow cannot take this change as it is now: switched on only from
+ * paused, off only from live, run only while live. Pure.
+ *
+ * @param string $status ws_flows.status (draft, live, paused, binned)
+ * @param array  $values live, run
+ * @return string '' when it can
+ */
+function ws_ai_wk_flow_refusal($status, $values)
+{
+    $status = (string) $status;
+
+    if (array_key_exists('live', $values) && array_key_exists('run', $values) && !empty($values['run'])) {
+        return lang('Switch a flow on or off, or run it, in one change at a time.');
+    }
+
+    if (array_key_exists('live', $values)) {
+        if (!empty($values['live']) && ($status !== 'paused')) {
+            return ($status === 'live') ? lang('The flow is already switched on.') : lang('Only a paused flow can be resumed.');
+        }
+
+        if (empty($values['live']) && ($status !== 'live')) {
+            return lang('Only a live flow can be paused.');
+        }
+    }
+
+    if (!empty($values['run']) && ($status !== 'live')) {
+        return lang('Only a live flow can be run.');
+    }
+
+    if (array_key_exists('run', $values) && empty($values['run']) && !array_key_exists('live', $values)) {
+        return lang('Nothing would change.');
+    }
+
+    return '';
+}
+
+/**
+ * A plan item change's values as ws_event_save() takes them: about the
+ * person who applies it, the end day the start day when left out, the times
+ * only when not all day. Pure.
+ *
+ * @param array $values kind, title, note, start_date, end_date, all_day, start_time, end_time
+ * @return array the data, or error (a field whose value cannot be one)
+ */
+function ws_ai_wk_plan_data($values)
+{
+    foreach (array('start_time', 'end_time') as $field) {
+        $time = trim((string) ($values[$field] ?? ''));
+
+        if (($time !== '') && !preg_match('/^([01]?[0-9]|2[0-3]):[0-5][0-9]$/', $time)) {
+            return array('error' => $field);
+        }
+    }
+
+    $start = (string) ($values['start_date'] ?? '');
+
+    return array(
+        'id'            => 0,
+        'kind'          => (string) (($values['kind'] ?? '') !== '' ? $values['kind'] : 'meeting'),
+        'scope'         => 'people',
+        'department_id' => 0,
+        'people'        => array(),
+        'title'         => (string) ($values['title'] ?? ''),
+        'note'          => (string) ($values['note'] ?? ''),
+        'start'         => $start,
+        'end'           => ((string) ($values['end_date'] ?? '') !== '') ? (string) $values['end_date'] : $start,
+        'all_day'       => !empty($values['all_day']) ? 1 : 0,
+        'start_time'    => empty($values['all_day']) ? trim((string) ($values['start_time'] ?? '')) : '',
+        'end_time'      => empty($values['all_day']) ? trim((string) ($values['end_time'] ?? '')) : '',
+    );
+}
+
+/**
+ * What ws_change_record() adds to a record of these kinds: a table row's
+ * cells by column name and its label, whether a flow is switched on.
+ *
+ * @param string $type
+ * @param array  $row  as read from the kind's table
+ * @return array
+ */
+function ws_ai_wk_record_of($type, $row)
+{
+    if ($type === 'table_row') {
+        $table = ws_wtable((int) $row['table_id']);
+        $columns = ws_wtable_columns((int) $row['table_id']);
+        $row['__cells'] = ws_ai_wk_cells_named($columns, ws_wtable_cells_decode($row['cells'] ?? null));
+        $row['__label'] = ($table ? (string) $table['name'] : lang('Table')) . ' #' . ws_wtable_row_label($row);
+    }
+
+    if ($type === 'flow_state') {
+        $row['__live'] = ((string) $row['status'] === 'live') ? 1 : 0;
+    }
+
+    return $row;
+}
+
+/**
+ * What else a change of these kinds must satisfy for the person who would
+ * apply it, asked when it is proposed and again when it is applied: the
+ * module's own write check, made with their rights.
+ *
+ * @param array      $viewer
+ * @param string     $type
+ * @param string     $action
+ * @param array|null $record
+ * @param array      $values field => new value
+ * @return string why not, or ''
+ */
+function ws_ai_wk_check($viewer, $type, $action, $record, $values)
+{
+    switch ($type) {
+        case 'table_row':
+            $table = ws_wtable(($action === 'create') ? (int) ($values['table_id'] ?? 0) : (int) ($record['table_id'] ?? 0));
+
+            if (!$table || !ws_wtable_may(ws_wtable_access($viewer, $table), 'write')) {
+                return lang('There is no such table, or you may not change it.');
+            }
+
+            $cells = ws_ai_wk_cells_by_id(ws_wtable_columns((int) $table['id']), (array) ($values['cells'] ?? array()));
+
+            if (!empty($cells['unknown'])) {
+                return lang(array('string' => 'The table has no column {var:1}.', 'vars' => implode(', ', $cells['unknown'])));
+            }
+
+            $checked = ($action === 'create')
+                ? ws_wtable_row_create_check($viewer, $table, array('cells' => $cells['cells']))
+                : ws_wtable_row_update_check($viewer, $table, ws_wtable_row((int) $table['id'], (int) $record['id']), array('cells' => $cells['cells'], 'revision' => (int) ($record['revision'] ?? 0)));
+
+            return $checked['ok'] ? '' : ws_ai_wk_table_refusal($checked);
+
+        case 'flow_state':
+            $flow = ws_flow_for($viewer, (int) ($record['id'] ?? 0), 'view');
+
+            if (!$flow) {
+                return lang('There is no such flow, or you may not read it.');
+            }
+
+            $refusal = ws_ai_wk_flow_refusal((string) $flow['status'], $values);
+
+            if ($refusal !== '') {
+                return $refusal;
+            }
+
+            if (!empty($values['run'])) {
+                $checked = ws_flow_run_start_check($viewer, $flow, array());
+            } else {
+                $checked = !empty($values['live']) ? ws_flow_resume_check($viewer, $flow) : ws_flow_pause_check($viewer, $flow);
+            }
+
+            return $checked['ok'] ? '' : (string) $checked['error'];
+
+        case 'plan_item':
+            $data = ws_ai_wk_plan_data($values);
+
+            if (isset($data['error'])) {
+                return lang(array('string' => '{var:1} is a time as HH:MM.', 'vars' => $data['error']));
+            }
+
+            $checked = ws_event_save_check($viewer, $data);
+
+            return $checked['ok'] ? '' : (string) $checked['error'];
+
+        case 'memory':
+            $channel = ws_channel((int) ($values['channel_id'] ?? 0));
+
+            if (!$channel) {
+                return lang('Name the channel whose memory it goes into.');
+            }
+
+            $checked = ws_memory_check($viewer, $channel, array('title' => $values['title'] ?? '', 'text' => $values['text'] ?? '', 'tags' => $values['tags'] ?? ''));
+
+            return $checked['ok'] ? '' : (string) $checked['error'];
+
+        case 'mail_reply':
+            if (!empty($values['send'])) {
+                $checked = ws_mail_reply_check($viewer, (int) ($values['conversation_id'] ?? 0), (string) ($values['text'] ?? ''));
+
+                return $checked['ok'] ? '' : ws_mail_reply_error_text((string) $checked['error'], (string) ($checked['detail'] ?? ''));
+            }
+
+            $checked = ws_mail_draft_create_check($viewer, array('conversation_id' => (int) ($values['conversation_id'] ?? 0), 'text' => (string) ($values['text'] ?? '')));
+
+            return $checked['ok'] ? '' : ws_mail_draft_error_text((string) $checked['error'], (string) ($checked['detail'] ?? ''));
+    }
+
+    return '';
+}
+
+/**
+ * A data table's refusal in the table screen's words.
+ *
+ * @param array $result a ws_wtable_*_check() refusal
+ * @return string
+ */
+function ws_ai_wk_table_refusal($result)
+{
+    if (function_exists('ws_wtable_screen_refusal_text')) {
+        return ws_wtable_screen_refusal_text($result);
+    }
+
+    return lang(array('string' => 'Refused: {var:1}.', 'vars' => (string) ($result['error'] ?? '')));
+}
+
+/* ---------------------------------------------------------------------------
+   The writers (ws_change_write())
+   --------------------------------------------------------------------------- */
+
+/**
+ * A row added to a table or changed, as the person who applies it, on the
+ * row's revision as it is now: a row changed since the proposal meets the
+ * check again with its new cells shown on the card.
+ *
+ * @return array ok, error, id (the row)
+ */
+function ws_change_write_table_row($viewer, $action, $record, $values)
+{
+    $table = ws_wtable(($action === 'create') ? (int) ($values['table_id'] ?? 0) : (int) ($record['table_id'] ?? 0));
+
+    if (!$table) {
+        return array('ok' => false, 'error' => lang('That table could not be found.'), 'id' => 0);
+    }
+
+    $cells = ws_ai_wk_cells_by_id(ws_wtable_columns((int) $table['id']), (array) ($values['cells'] ?? array()));
+
+    if ($action === 'create') {
+        $done = ws_wtable_row_create($viewer, $table, array('cells' => $cells['cells']));
+        $id = (int) ($done['row_id'] ?? 0);
+    } else {
+        $row = ws_wtable_row((int) $table['id'], (int) $record['id']);
+        $done = $row ? ws_wtable_row_update($viewer, $table, $row, array('cells' => $cells['cells'], 'revision' => (int) $row['revision'])) : ws_wtable_refusal('not_found', '', 404);
+        $id = (int) ($record['id'] ?? 0);
+    }
+
+    if (empty($done['ok'])) {
+        return array('ok' => false, 'error' => ws_ai_wk_table_refusal($done), 'id' => 0);
+    }
+
+    return array('ok' => true, 'error' => '', 'id' => $id);
+}
+
+/**
+ * A flow paused, resumed or run, as the person who applies it: a run's
+ * starter and a resume's owner are theirs, as on the flow's own screen.
+ *
+ * @return array ok, error, id (the flow)
+ */
+function ws_change_write_flow_state($viewer, $action, $record, $values)
+{
+    $flow = ws_flow_for($viewer, (int) ($record['id'] ?? 0), 'view');
+
+    if (!$flow) {
+        return array('ok' => false, 'error' => lang('That flow could not be found.'), 'id' => 0);
+    }
+
+    if (!empty($values['run'])) {
+        $done = ws_flow_run_start($viewer, $flow, array());
+    } else {
+        $done = !empty($values['live']) ? ws_flow_resume($viewer, $flow) : ws_flow_pause($viewer, $flow);
+    }
+
+    if (empty($done['ok'])) {
+        return array('ok' => false, 'error' => (string) ($done['error'] ?? lang('That could not be saved.')), 'id' => 0);
+    }
+
+    return array('ok' => true, 'error' => '', 'id' => (int) $flow['id']);
+}
+
+/**
+ * A plan item about the person who applies it.
+ *
+ * @return array ok, error, id (the item)
+ */
+function ws_change_write_plan_item($viewer, $action, $record, $values)
+{
+    $data = ws_ai_wk_plan_data($values);
+
+    if (isset($data['error'])) {
+        return array('ok' => false, 'error' => lang(array('string' => '{var:1} is a time as HH:MM.', 'vars' => $data['error'])), 'id' => 0);
+    }
+
+    $done = ws_event_save($viewer, $data);
+
+    if (empty($done['ok'])) {
+        return array('ok' => false, 'error' => (string) $done['error'], 'id' => 0);
+    }
+
+    return array('ok' => true, 'error' => '', 'id' => (int) $done['event_id']);
+}
+
+/**
+ * An entry of a channel's memory, written by the person who applies it.
+ *
+ * @return array ok, error, id (the entry)
+ */
+function ws_change_write_memory($viewer, $action, $record, $values)
+{
+    $channel = ws_channel((int) ($values['channel_id'] ?? 0));
+    $checked = $channel ? ws_memory_check($viewer, $channel, array('title' => $values['title'] ?? '', 'text' => $values['text'] ?? '', 'tags' => $values['tags'] ?? '')) : null;
+
+    if (!$checked || !$checked['ok']) {
+        return array('ok' => false, 'error' => $checked ? (string) $checked['error'] : lang('Name the channel whose memory it goes into.'), 'id' => 0);
+    }
+
+    $id = ws_memory_save((int) $channel['id'], $checked['values'], 'user', (int) $viewer['id']);
+
+    return array('ok' => ($id > 0), 'error' => ($id > 0) ? '' : lang('That could not be saved.'), 'id' => (int) $id);
+}
+
+/**
+ * An answer to an e-mail conversation: kept as a draft for the person who
+ * applies it, or with send sent now in their name (ws_mail_reply_send(), as
+ * the Site API's reply route sends). The draft names Pinegrap AI as the
+ * application it came through, on the Drafts view.
+ *
+ * @return array ok, error, id (the conversation)
+ */
+function ws_change_write_mail_reply($viewer, $action, $record, $values)
+{
+    $conversation_id = (int) ($values['conversation_id'] ?? 0);
+    $text = (string) ($values['text'] ?? '');
+
+    if (!empty($values['send'])) {
+        $sent = ws_mail_reply_send($viewer, $conversation_id, $text);
+
+        return empty($sent['ok'])
+            ? array('ok' => false, 'error' => ws_mail_reply_error_text((string) $sent['error'], (string) ($sent['detail'] ?? '')), 'id' => 0)
+            : array('ok' => true, 'error' => '', 'id' => $conversation_id);
+    }
+
+    $checked = ws_mail_draft_create_check($viewer, array('conversation_id' => $conversation_id, 'text' => $text));
+
+    if (!$checked['ok']) {
+        return array('ok' => false, 'error' => ws_mail_draft_error_text((string) $checked['error'], (string) ($checked['detail'] ?? '')), 'id' => 0);
+    }
+
+    $id = ws_mail_draft_insert($viewer, $checked, time());
+
+    if ($id <= 0) {
+        return array('ok' => false, 'error' => lang('The draft could not be kept.'), 'id' => 0);
+    }
+
+    if (function_exists('ws_mail_draft_keep_app') && function_exists('ws_ai_config')) {
+        ws_mail_draft_keep_app($id, (int) ws_ai_config()['app_id']);
+    }
+
+    return array('ok' => true, 'error' => '', 'id' => $conversation_id);
+}

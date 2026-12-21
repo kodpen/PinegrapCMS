@@ -1016,7 +1016,8 @@ function pg_assistant_panel_lasts($viewer, $assistants)
  * assistant_talk_decide: Apply, Dismiss, Undo or Open as a flow on a proposal's card in
  * the column, for a change proposed in the person's own talk, through the
  * Workspace card's own actions (ws_talk_decide()); Take back on a design
- * proposal's card too (pg_design_ai_talk_decide()). With message_id and
+ * proposal's card too (pg_design_ai_talk_decide()); "Open the task" or
+ * Dismiss on a proposed task's card (ws_talk_task_decide()). With message_id and
  * all, "Apply all" or "Dismiss all" of that answer's waiting changes in the
  * one request (ws_talk_decide_all()); a design proposal is decided on its
  * own card.
@@ -1044,6 +1045,18 @@ function pg_assistant_talk_decide($user, $request)
 
         return $done['ok']
             ? array('status' => 'success', 'data' => array('cards' => $done['cards'], 'bulk' => $done['bulk'], 'sentence' => $done['sentence']))
+            : array('status' => 'error', 'message' => $done['error']);
+    }
+
+    // A task proposed in the talk (ws_ai_drafts): opened or set aside
+    // through the channel's own actions.
+    $task = ws_talk_task_of($request['change_id'] ?? '');
+
+    if ($task > 0) {
+        $done = ws_talk_task_decide($viewer, $talk, $task, $decision);
+
+        return $done['ok']
+            ? array('status' => 'success', 'data' => array('card' => $done['card']))
             : array('status' => 'error', 'message' => $done['error']);
     }
 

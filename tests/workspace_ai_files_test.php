@@ -1,0 +1,136 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for Pinegrap AI reading a message's file (includes/workspace/
+ * ai_files.php): the kind each file is read as, the text cut to its limit,
+ * an Office file's text, a PDF carried as a file part and given its bytes
+ * only when sent, and the rule that sends back once an answer to a request
+ * whose files were never read. Reading a file needs the database and is
+ * held in source here.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+if (!defined('PG_API_PANEL')) {
+	define('PG_API_PANEL', true);
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_parity.php');
+
+function test_workspace_ai_file_read_as()
+{
+	pg_assert_same('text', ws_ai_file_read_as('notes.txt'));
+	pg_assert_same('text', ws_ai_file_read_as('README.MD'));
+	pg_assert_same('office', ws_ai_file_read_as('budget.xlsx'));
+	pg_assert_same('office', ws_ai_file_read_as('letter.docx'));
+	pg_assert_same('office', ws_ai_file_read_as('deck.pptx'));
+	pg_assert_same('office', ws_ai_file_read_as('list.csv'), 'a csv is read as a sheet');
+	pg_assert_same('pdf', ws_ai_file_read_as('offer.PDF'));
+	pg_assert_same('picture', ws_ai_file_read_as('screen.png'));
+	pg_assert_same('', ws_ai_file_read_as('archive.zip'));
+	pg_assert_same('', ws_ai_file_read_as('clip.mp4'));
+}
+
+function test_workspace_ai_file_text_cut()
+{
+	pg_assert_same(array('text' => 'abc', 'cut' => false), ws_ai_file_text_cut('abc', 10));
+	pg_assert_same(array('text' => 'abcde', 'cut' => true), ws_ai_file_text_cut('abcdefgh', 5));
+	pg_assert_same(array('text' => 'çğış', 'cut' => true), ws_ai_file_text_cut('çğışöü', 4), 'cut by characters, not bytes');
+}
+
+function test_workspace_ai_file_office_text()
+{
+	$sheet = ws_ai_file_office_text(array('sheets' => array(
+		array('name' => 'Prices', 'rows' => array(
+			array('n' => 1, 'cells' => array(0 => 'Item', 1 => 'Price')),
+			array('n' => 2, 'cells' => array(0 => 'Tea', 2 => '40')),
+		)),
+	)));
+	pg_assert_same("# Sheet: Prices\n1\tItem\tPrice\n2\tTea\t\t40", $sheet);
+
+	$document = ws_ai_file_office_text(array('html' => '<h1>Offer</h1><p>Dear customer,</p><ul><li>One</li></ul>'));
+	pg_assert_same("# Offer\nDear customer,\n- One", $document);
+
+	$slides = ws_ai_file_office_text(array('slides' => array(
+		array('n' => 1, 'title' => 'Plan', 'items' => array(array('type' => 'text', 'text' => 'Start', 'level' => 0), array('type' => 'picture', 'alt' => 'logo')), 'notes' => array('Say hello')),
+	)));
+	pg_assert_same("# Slide 1: Plan\nStart\n[picture: logo]\nNotes: Say hello", $slides);
+
+	pg_assert_same('', ws_ai_file_office_text(array()), 'nothing read, no text');
+}
+
+function test_workspace_ai_file_pdf_part_and_expand()
+{
+	$part = ws_ai_file_pdf_part(51, 'offer.pdf');
+	pg_assert_same(array('type' => 'file', 'file' => array('filename' => 'offer.pdf', 'pg_message' => 51)), $part);
+
+	$payload = array('model' => 'm', 'messages' => array(
+		array('role' => 'user', 'content' => 'plain'),
+		array('role' => 'user', 'content' => array(array('type' => 'text', 'text' => 'Files:'), $part)),
+	));
+
+	$read = function ($id) {
+		return ($id === 51) ? '%PDF-1.4' : null;
+	};
+	$sent = ws_ai_file_parts_expand($payload, $read);
+	pg_assert_same('plain', $sent['messages'][0]['content'], 'a text message is left alone');
+	pg_assert_same(array('type' => 'file', 'file' => array('filename' => 'offer.pdf', 'file_data' => 'data:application/pdf;base64,' . base64_encode('%PDF-1.4'))), $sent['messages'][1]['content'][1]);
+
+	$gone = ws_ai_file_parts_expand($payload, function ($id) {
+		return null;
+	});
+	pg_assert_same('text', $gone['messages'][1]['content'][1]['type'], 'a file gone since is said in words');
+	pg_assert_true(strpos($gone['messages'][1]['content'][1]['text'], 'offer.pdf') !== false, 'naming it');
+}
+
+function test_workspace_ai_file_parts_flush()
+{
+	$state = array('messages' => array(array('role' => 'user', 'content' => 'x')));
+	ws_ai_file_parts_flush($state);
+	pg_assert_same(1, count($state['messages']), 'nothing due, nothing added');
+
+	$state['file_parts_due'] = array(ws_ai_file_pdf_part(51, 'offer.pdf'));
+	ws_ai_file_parts_flush($state);
+	pg_assert_same(2, count($state['messages']));
+	pg_assert_same('user', $state['messages'][1]['role']);
+	pg_assert_same('text', $state['messages'][1]['content'][0]['type']);
+	pg_assert_same('file', $state['messages'][1]['content'][1]['type']);
+	pg_assert_true(empty($state['file_parts_due']), 'shown once');
+}
+
+function test_workspace_ai_files_unread_note()
+{
+	$files = array(array('message_id' => 50, 'file_id' => 95, 'name' => 'plan.pdf', 'kind' => 'pdf'));
+
+	pg_assert_same('', ws_ai_files_unread_note(array(), array()), 'no file, passes');
+	pg_assert_same('', ws_ai_files_unread_note($files, array('files_read' => true)), 'read, passes');
+	pg_assert_same('', ws_ai_files_unread_note($files, array('files_warned' => true)), 'said once');
+
+	$note = ws_ai_files_unread_note($files, array());
+	pg_assert_true(strpos($note, 'read_file') !== false, 'names the tool');
+	pg_assert_true(strpos($note, 'plan.pdf (pdf, message 50)') !== false, 'names the file');
+	pg_assert_true(strpos($note, 'GET ') === false, 'no route');
+}
+
+function test_workspace_ai_files_wired()
+{
+	$ai = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php');
+	pg_assert_true(in_array('read_file', ws_ai_tool_names(), true), 'read_file is a tool name');
+	pg_assert_true(strpos($ai, '$tools[] = ws_ai_file_tool($tool);') !== false, 'offered');
+	pg_assert_true(strpos($ai, "case 'read_file':") !== false, 'run');
+	pg_assert_true(strpos($ai, 'ws_ai_file_parts_expand($payload)') !== false, 'a PDF\'s bytes added when sent');
+	pg_assert_true(strpos($ai, 'ws_ai_file_parts_flush($state);') !== false, 'parts shown after the turn');
+	pg_assert_true(strpos($ai, 'ws_ai_files_answer_note($row, $state)') !== false, 'the answer sent back once');
+
+	$parity = ws_ai_parity();
+	pg_assert_true(in_array('read_file', $parity['files']['tools'], true), 'the register holds it');
+}

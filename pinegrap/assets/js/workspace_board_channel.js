@@ -504,8 +504,15 @@
         self.scale = scale;
         bar.appendChild(scale.node);
 
-        // Open, closed or all tasks, in the List view, as the Tasks tab had.
-        var status = k.form.select([['open', t('open_tasks')], ['closed', t('closed_tasks')], ['all', t('all_tasks')]], prefs.status, true);
+        // Open, closed or all tasks, in the List view, as the Tasks tab had;
+        // and the channel's tasks in the bin, once the bin is there.
+        var statuses = [['open', t('open_tasks')], ['closed', t('closed_tasks')], ['all', t('all_tasks')]];
+
+        if ((k.cfg || {}).task_bin_days) {
+            statuses.push(['deleted', t('task_bin_view')]);
+        }
+
+        var status = k.form.select(statuses, prefs.status, true);
 
         status.classList.add('w-auto');
         status.setAttribute('aria-label', t('task_status_filter'));
@@ -1081,7 +1088,7 @@
             };
         } else if (item.kind === 'task') {
             menu = function () {
-                return k.taskMenu({ id: item.id, number: item.number, title: item.title, status: item.status, open: item.open, due_date: item.due_date || '', can_edit: item.can_edit, cover: item.cover || '', files_count: item.files_count }, reload, stageMoveItems(self, item, columnIndex));
+                return k.taskMenu({ id: item.id, number: item.number, title: item.title, status: item.status, open: item.open, due_date: item.due_date || '', can_edit: item.can_edit, can_delete: item.can_delete, cover: item.cover || '', files_count: item.files_count }, reload, stageMoveItems(self, item, columnIndex));
             };
         }
 

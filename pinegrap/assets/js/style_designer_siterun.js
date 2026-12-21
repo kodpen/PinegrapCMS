@@ -143,6 +143,19 @@ StyleDesigner.definePart('siterun', function (K) {
         return changed;
     }
 
+    // Whether the plan names pages the site needs to work. A plan made
+    // before the kit, or handed over by the Assistant tab, names none.
+    function kitDue(plan) {
+        return !!(plan && plan.kit && Array.isArray(plan.kit.parts) && plan.kit.parts.length && Array.isArray(plan.kit.pages));
+    }
+
+    // The pages the site needs to work, counted apart from the plan's on
+    // the last line (#17170); '' when the run added none.
+    function counted(kitCount) {
+        if (!(kitCount > 0)) return '';
+        return kitCount === 1 ? _sdT('Also 1 page the site needs to work.') : _sdT('Also {var:1} pages the site needs to work: sign-in, account and the like.', kitCount);
+    }
+
     // ── The run ──
 
     // The approved plan, taken once: a reload does not make the site
@@ -173,7 +186,7 @@ StyleDesigner.definePart('siterun', function (K) {
         var list = pair(plan.pages, host.pages());
         if (!list.length) return false;
         var m = menus(plan.pages);
-        run = { plan: plan, list: list, i: 0, made: 0, loose: [], step: '', tok: 0, end: null, building: null, shared: {}, site: { name: String((plan.brief && plan.brief.name) || ''), header: m.header, footer: m.footer } };
+        run = { plan: plan, list: list, i: 0, made: 0, loose: [], step: '', tok: 0, end: null, building: null, shared: {}, kit: kitDue(plan) ? -1 : 0, site: { name: String((plan.brief && plan.brief.name) || ''), header: m.header, footer: m.footer } };
         if (!host.aiOn()) { finish('rose', _sdT('Pinegrap AI is off.'), false); return true; }
         next();
         return true;
@@ -217,7 +230,7 @@ StyleDesigner.definePart('siterun', function (K) {
         }
         var c = current();
         while (!c && run.i < run.list.length) { run.i++; c = current(); }
-        if (!c) { finish('teal', '', false); return; }
+        if (!c) { kit(); return; }
         var tok = ++run.tok;
         var mine = function () { return run && !run.end && run.tok === tok; };
         // The plan's name and purpose as the page's title and description,
@@ -280,12 +293,31 @@ StyleDesigner.definePart('siterun', function (K) {
         }, function () { settle(null, _sdT('This part of the editor could not be loaded. Check the connection and try again.')); });
     }
 
+    // The pages the site needs to work (the plan's site kit), once every
+    // plan page is made: added as draft tabs in one request, framed in the
+    // run's header and footer (host.kit()). run.kit is -1 while they are
+    // due, then how many were added.
+    function kit() {
+        if (run.kit !== -1) { finish('teal', '', false); return; }
+        var tok = ++run.tok;
+        run.step = 'kit';
+        draw();
+        host.kit(run.plan, run.shared).then(function (r) {
+            if (!run || run.end || run.tok !== tok) return;
+            if (!r || !r.ok) { finish('rose', (r && r.message) || _sdT('The pages the site needs could not be added.'), true); return; }
+            run.kit = r.count || 0;
+            finish('teal', '', false);
+        }, function () {
+            if (run && !run.end && run.tok === tok) finish('rose', _sdT('The pages the site needs could not be added.'), true);
+        });
+    }
+
     // Stop: what is under way stops as its own Stop does (the drawing
     // drops its answer, the writing keeps the texts written); the pages
     // made stay.
     function stop() {
         if (!run || run.end) return;
-        if (run.step === 'build') { run.tok++; finish('blue', '', true); return; }
+        if (run.step === 'build' || run.step === 'kit') { run.tok++; finish('blue', '', true); return; }
         host.part('sketchai').then(function (api) { api.stop(); });
     }
 
@@ -324,6 +356,7 @@ StyleDesigner.definePart('siterun', function (K) {
         if (!run.end) {
             var c = current();
             var name = c ? host.name(c.page) : '';
+            if (run.step === 'kit') return { title: _sdT('Adding the pages the site needs to work'), line: _sdT('Sign-in, account, search and the like.') };
             var doing = { draw: _sdT('Drawing the sketch of {var:1}', name), build: _sdT('Building {var:1} as a draft', name), write: _sdT('Writing the texts of {var:1}', name) }[run.step] || '';
             return { title: _sdT('Making your site: page {var:1} of {var:2}', [Math.min(run.i + 1, total), total]), line: doing };
         }
@@ -332,7 +365,8 @@ StyleDesigner.definePart('siterun', function (K) {
         var pages = loose(run.loose);
         var forms = pages ? ' ' + _sdT('The form on {var:1} saves and sends nothing yet: put a Custom Form widget in its place.', pages) : '';
         if (run.end.tone === 'teal') {
-            return { title: made === 1 ? _sdT('Your site is made: 1 page, as a draft.') : _sdT('Your site is made: {var:1} pages, as drafts.', made), line: _sdT('Save keeps them; Publish puts them on the site.') + forms };
+            var also = counted(run.kit);
+            return { title: made === 1 ? _sdT('Your site is made: 1 page, as a draft.') : _sdT('Your site is made: {var:1} pages, as drafts.', made), line: (also ? also + ' ' : '') + _sdT('Save keeps them; Publish puts them on the site.') + forms };
         }
         var kept = (made === 1 ? _sdT('1 page is made; the others wait as sketches.') : _sdT('{var:1} pages are made; the others wait as sketches.', made)) + forms;
         if (run.end.tone === 'blue') return { title: _sdT('Stopped.'), line: kept };
@@ -389,6 +423,6 @@ StyleDesigner.definePart('siterun', function (K) {
         stop: stop,
         place: place,
         running: function () { return !!(run && !run.end); },
-        pure: { words: words, texts: texts, menus: menus, pair: pair, stepOf: stepOf, percent: percent, owners: owners, keepWidgets: keepWidgets }
+        pure: { words: words, texts: texts, menus: menus, pair: pair, stepOf: stepOf, percent: percent, owners: owners, keepWidgets: keepWidgets, kitDue: kitDue, counted: counted }
     };
 });

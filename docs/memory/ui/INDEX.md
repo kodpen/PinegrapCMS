@@ -36,6 +36,7 @@
 - assistant-panel-hunt.md: Bug hunt of the panel's Assistant column (2026-12-18): phone width keeps Tab in the column, the about line wraps whole, a new answer is announced as words; what read clean
 - assistant-panel-screen.md: The top bar's Ask the assistant button and its phone item, and what a panel screen names to the Assistant column: its record or its list or report line
 - assistant-panel-talk.md: The panel Assistant column's states and words, the api.php actions assistant_talk_open/_send/_sync/_stop and assistant_panel_state, what they read, polling, focus and Escape
+- assistant-panel-task-card.md: A task an assistant proposes in a talk (propose_task): its card under the answer, Open the task and Dismiss through the channel's own actions (#17246, #17290)
 - assistant-panel.md: The panel's Assistant column #assistant_panel: when it is drawn, docked/over/covering widths, the kept open state, its parts [decision: decisions-made-product-201.md, decisions-made-product-230.md]
 - assistant-talk-drawing.md: Drawing of the assistant talk (owner 2026-12-14, in git at 6bf738f1e0): five sheets, which board shows which screen, what it fixes for every place that shows the talk, what is not on it [decision: decisions-made-product-233.md]
 - assistant-writing-box.md: The Assistant's writing box: "+" with From the file manager, the picker in the Workspace, the context ring's look, the picker list's floating surface [decision: here]

@@ -626,11 +626,13 @@ function pg_panel_software_update($request, $action)
             $path = _PATH . "/../";
 
             // pg_extract_archive() checks archive consistency BEFORE
-            // touching anything, refuses to start while a file on disk
-            // cannot be replaced (another owner, read-only), then proves
-            // every entry landed on disk with the archive's own size and
-            // CRC afterwards - not merely that a file of that name exists,
-            // which an old copy the server kept would satisfy.
+            // touching anything, unpacks into a staging folder under
+            // data/temp and proves it there, refuses to start while a file
+            // on disk cannot be replaced (another owner, read-only), moves
+            // only the files that differ into place by rename (added files
+            // first, entry points last), then proves each with the
+            // archive's own size and CRC - not merely that a file of that
+            // name exists, which an old copy the server kept would satisfy.
             //
             // The previous code called extractTo() and discarded its
             // return value. Extraction stops at the first entry it cannot
@@ -659,6 +661,12 @@ function pg_panel_software_update($request, $action)
                 );
                 echo encode_json($response);
                 exit();
+            }
+
+            // A file a rename could not replace (held open on Windows) was
+            // copied over its target instead: written in place, as before.
+            if (!empty($extract['copied'])) {
+                log_activity(lang(array('string' => 'software update: {var:1} file(s) could not be renamed into place and were copied over the old ones', 'vars' => array($extract['copied']))));
             }
 
             // The package's files are in place: its archive is not reused by

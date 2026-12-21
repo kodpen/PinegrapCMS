@@ -29,6 +29,10 @@
  *   draft's card has "Open as a flow" (filled) and "Dismiss": opened, the
  *   new flow's editor opens, and the card's line reads "Opened as a flow ·
  *   15:24 · Open the flow".
+ *   A task the answer proposed (built by ws_talk_task_card()) has its
+ *   people, due day, priority and words as rows, then "Open the task"
+ *   (filled, the same open button) and "Dismiss": opened, the line reads
+ *   "Opened as T-12 by Zehra · Open the task", linking the task.
  * - leave(): above the first proposal of a job of several steps, the card
  *   that asks "May the assistant apply this job's steps without asking?"
  *   with "For this job" (filled), "This time" (quiet) and "No" (ghost);
@@ -328,7 +332,8 @@
         if (data.status === "pending") {
             var foot = el("div", "pg-assistant-card-foot");
             var apply = data.can_apply ? button("pg-button-fill", words.apply) : null;
-            // A flow draft is opened as a new flow, never applied.
+            // A flow draft is opened as a new flow and a proposed task as a
+            // task: neither is applied.
             var open = data.can_open ? button("pg-button-fill", data.open_flow) : null;
             var look = (data.compare && data.compare.length) ? button("pg-button-quiet", words.compare) : null;
             var studio = null;

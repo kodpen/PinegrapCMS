@@ -39,6 +39,7 @@
 - page-clicks-switch.md: The Clicks and scrolling switch (CM3 #9913): the page_clicks settings text, its one reader and one saver in page_clicks.php, who may turn it on and from where [decision: here]
 - page-clicks.md: Clicks and scroll depth counter (page_click_daily, #9902): row kinds, the beacon in page_view.php and its gate, the fold, the 200-element bound, figures, 400-day sweep, the hunt of 10214 [decision: decisions-made-schema-23.md]
 - page-noindex-switch.md: What the per-page noindex/nofollow switch does (meta tag, header, sitemap; no robots.txt line), its four screens, the sitemap query rule, the PHP/JS lockstep (2026.4.3). [decision: decisions-made-product-167.md]
+- page-view-beacon-session-wait.md: Why page_view.php had slow hits (PF9a): beacons waited for the session lock behind the next page; the speed beacon alone opens no session now; what still waits
 - page-view-beacon.md: How a visit answered from the page file cache is still counted (PR #1402): the signed beacon in the stored copy, page_view.php, what it counts and what it cannot
 - page-vitals-beacon.md: Real-user LCP/INP/CLS beacon into page_vitals_hourly (11.0.149, #5040): which pages carry it, day-signed page id, rate limit, validation, buckets, upsert, 400-day sweep
 - page-vitals-figures.md: Page speed figures from page_vitals_hourly: the p75 estimate from buckets and sums, the figures of a row, site / pages / trend readers, the reports/vitals API route and MCP tool

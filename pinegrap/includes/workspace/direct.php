@@ -458,6 +458,7 @@ function ws_direct_action_classes()
         'ws_channel_decisions' => 'item',
         'ws_channel_notes'     => 'item',
         'ws_channel_tasks'     => 'item',
+        'ws_task_bin'          => 'item',
         'ws_channel_board'     => 'item',
         'ws_command_suggest'   => 'item',
         'ws_scheduled_message_save' => 'item',
