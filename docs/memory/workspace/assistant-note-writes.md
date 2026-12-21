@@ -27,6 +27,6 @@ description: Pinegrap AI proposes a note kept in a group, moved, shared to chang
 ## What is not done yet?
 - The check at proposal time: `ws_change_check()` (`changes.php`) has no case for these kinds, so a refusal shows when the change is applied (each writer asks `ws_ai_nk_check()` first). The case lines wait for `changes.php` to be free.
 - A plan item changed or deleted, the asker's status and quiet hours: the next part of PP5g.
-- PR: the PP5g notes part.
+- PR #17395 (PP5g, notes part).
 
 Related: pinegrap-ai-workspace-writes.md, pinegrap-ai-workspace-writes-more.md, pinegrap-ai-parity-writes.md, docs/memory/plans/pinegrap-ai-claude-parity-steps-7.md
