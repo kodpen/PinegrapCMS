@@ -11,7 +11,8 @@ description: The Data widget's panel (#16003): the tables it offers (those the p
 - Asked again when the panel is drawn 30 s after the last answer (`_sdDataViewTablesGet()`), the canvas's views with it.
 
 ## What does the panel hold, top to bottom?
-- "Data table", "Show as" ("As a chart" / "As a table" / "Only JSON", a button group); a chart or table then "Also add as JSON" with a risk note. Owner (2026-12-19): `data-view-widget-json.md`. A chart: "Kind" as five cards ("Bar chart", "Stacked bar", "Line chart", "Area chart", "Donut chart"), "Labels" (one column), "Values" (number columns, five at most, a donut one; hidden when Group is Count), "Group" and "Sort" as lists, "Direction" as two segments.
+- "Data table", "Show as" ("As a chart" / "As designed rows" / "As a ready table" while stored / "Only JSON"; `data-view-widget-rows-editor.md`), "Also add as JSON" (`data-view-widget-json.md`).
+- A chart: "Kind" as five cards ("Bar chart", "Stacked bar", "Line chart", "Area chart", "Donut chart"), "Labels" (one column), "Values" (number columns, five at most, a donut one; hidden when Group is Count), "Group" and "Sort" as lists, "Direction" as two segments.
 - Wide controls stand under their label (`sd-row-stack`) to fit the 390 px panel. Not "Chart" / "Area" (Turkish "Tablo" / "Bölge" elsewhere).
 - A table or Only JSON: "Columns", an ordered check list with up and down, twelve at most.
 - Then "Rows" (0-50 labels, 0-100 rows), "Filter" (three conditions: column, comparison, value; a checkbox as Ticked / Not ticked, a status by its choices, money in cents), "Title" (120 letters), and for a chart "Colours": Automatic or up to five swatches in the order ticked, from the worn palette (main, second, accent) and Bootstrap's Success, Info, Warning, Danger.

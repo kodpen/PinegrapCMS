@@ -383,6 +383,132 @@ function pg_data_view_widget_escape($values)
 }
 
 /**
+ * A sample cell's text in the designed table starter, by the column's
+ * type: what the canvas shows until real rows are drawn there.
+ *
+ * @param string $type
+ * @return string
+ */
+function pg_data_view_rows_sample_text($type)
+{
+    switch ((string) $type) {
+        case 'number':
+        case 'formula':
+            return '1,250';
+        case 'money':
+            return '1,250.00';
+        case 'date':
+            return date('Y-m-d');
+        case 'checkbox':
+            return "\u{2713}";
+    }
+
+    return lang('Sample text');
+}
+
+/**
+ * The designed table starter of a Data widget (show 'rows'), node for node
+ * the editor's _sdDataViewRowsTree(): the ready table's look (a caption
+ * bound to the title, a head row of column names, one loop row of cells,
+ * a number column to the end), then the empty-state line and the line
+ * saying how many rows were left out. $columns: each id, name and type,
+ * twelve at most; null gives three sample columns bound to nothing. Also
+ * the server's fallback for a designed view whose layout holds no main
+ * loop (pg_data_view_widget_rows_view()). Pure but for lang().
+ *
+ * @param array|null $columns
+ * @return array
+ */
+function pg_data_view_rows_default_tree($columns = null)
+{
+    $sem = function ($tag, $props = array(), $children = array()) {
+        return array('type' => 'semantic', 'props' => array('tag' => $tag) + $props, 'children' => $children);
+    };
+
+    if (!is_array($columns)) {
+        $columns = array(
+            array('id' => '', 'name' => lang('Name'), 'type' => 'text'),
+            array('id' => '', 'name' => lang('Amount'), 'type' => 'money'),
+            array('id' => '', 'name' => lang('Date'), 'type' => 'date'),
+        );
+    }
+
+    $heads = array();
+    $cells = array();
+
+    foreach (array_slice(array_values($columns), 0, PG_DATA_VIEW_COLUMNS_MAX) as $column) {
+        $id = (string) ($column['id'] ?? '');
+        $type = (string) ($column['type'] ?? '');
+        $end = in_array($type, array('number', 'money', 'formula'), true) ? 'text-end' : '';
+        $head = array('cssClass' => $end, 'text' => (string) ($column['name'] ?? ''), 'customName' => lang('Column heading'),
+            '_attrs' => array(array('name' => 'scope', 'value' => 'col')));
+        $cell = array('cssClass' => $end, 'text' => pg_data_view_rows_sample_text($type), 'customName' => (string) ($column['name'] ?? ''));
+
+        if ($id !== '') {
+            $head['_bindings'] = array('text' => '__data_head_' . $id);
+            $cell['_bindings'] = array('text' => '__data_col_' . $id);
+        }
+
+        $heads[] = $sem('th', $head);
+        $cells[] = $sem('td', $cell);
+    }
+
+    return array('type' => 'root', 'props' => array(), 'children' => array(
+        $sem('div', array('cssClass' => 'table-responsive', 'customName' => lang('Data table')), array(
+            $sem('table', array('cssClass' => 'table table-sm align-middle', 'customName' => lang('Table')), array(
+                $sem('caption', array('cssClass' => 'caption-top', 'text' => lang('Data'), 'customName' => lang('Title'),
+                    '_bindings' => array('text' => '__data_title'))),
+                $sem('thead', array('cssClass' => '', 'customName' => lang('Table Head')), array(
+                    $sem('tr', array('cssClass' => '', 'customName' => lang('Header Row')), $heads),
+                )),
+                $sem('tbody', array('cssClass' => '', 'customName' => lang('Table Body')), array(
+                    array('type' => 'loop_area', 'props' => array(), 'children' => array(
+                        $sem('tr', array('cssClass' => '', 'customName' => lang('Data row')), $cells),
+                    )),
+                )),
+            )),
+        )),
+        $sem('p', array('cssClass' => 'text-body-secondary small mb-0', 'text' => lang('No rows to show.'), 'customName' => lang('No rows'),
+            '_bindings' => array('eo_visible_if' => 'no_data_rows'))),
+        $sem('p', array('cssClass' => 'text-body-secondary small mb-0 pg-hide-if-empty', 'text' => str_replace('%d', '12', lang('%d more rows')),
+            'customName' => lang('More rows'), '_bindings' => array('text' => '__data_more_rows'))),
+    ));
+}
+
+/**
+ * The columns a designed table starter takes from a view that is shown:
+ * the description's chosen columns in their order, else the open columns
+ * in the table's order, twelve at most; each id, name and type. Only the
+ * open columns pg_data_view_rows() handed out. Pure.
+ *
+ * @param array $read pg_data_view_rows() of a view that is shown
+ * @return array
+ */
+function pg_data_view_rows_starter_columns($read)
+{
+    $open = (array) ($read['columns'] ?? array());
+    $ids = array();
+
+    foreach ((array) ($read['data']['columns'] ?? array()) as $id) {
+        if (isset($open[$id]) && !in_array((string) $id, $ids, true)) {
+            $ids[] = (string) $id;
+        }
+    }
+
+    if (!$ids) {
+        $ids = array_map('strval', array_keys($open));
+    }
+
+    $out = array();
+
+    foreach (array_slice($ids, 0, PG_DATA_VIEW_COLUMNS_MAX) as $id) {
+        $out[] = array('id' => $id, 'name' => (string) ($open[$id]['name'] ?? ''), 'type' => (string) ($open[$id]['type'] ?? ''));
+    }
+
+    return $out;
+}
+
+/**
  * Designed rows (show 'rows'): the widget's layout with its main loop
  * (_split_widget_tree()) printed once per visible row, each row's parts
  * reading __data_col_<column id>, the rest of the layout printed once with
@@ -417,6 +543,13 @@ function pg_data_view_widget_rows_view($tree, $cfg, $user_id, $staff, $reader, $
     $read = $got['read'];
     $widget_id = (int) $widget_id;
     $tree = is_array($tree) ? $tree : array('type' => 'root', 'props' => array(), 'children' => array());
+
+    // A layout with no main loop (a chart's or a ready table's, or none)
+    // draws the designed table starter from the view's columns.
+    if (_split_widget_tree($tree)['loop_children'] === null) {
+        $tree = pg_data_view_rows_default_tree(pg_data_view_rows_starter_columns($read));
+    }
+
     $static_tokens = pg_data_view_static_tokens($read);
 
     _eo_apply_visibility_bindings($tree, array('has_data_rows' => (bool) $read['rows'], 'no_data_rows' => !$read['rows']));

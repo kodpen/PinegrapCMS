@@ -2029,7 +2029,7 @@ JS;
 	// Every place that builds a starter from a stored config reads the kind.
 	$js = comments_widget_designer_test_source('assets/js/style_designer.src.js');
 	pg_assert_contains('_swTemplateStarterTree(w)', comments_widget_designer_test_js_function($js, '_pgTemplateApply'), 'opening a template');
-	pg_assert_contains('_buildStarterTree(_swKindOf(tcfg))', $js, 'the repair of a template placeholder');
+	pg_assert_contains('_buildStarterTree(_swKindOf(tcfg), { dataView: tcfg })', $js, 'the repair of a template placeholder (a Data widget by its stored settings)');
 	pg_assert_contains('_SW_NO_MESSAGES[_swKindOf(mcfg)]', $js, 'the Messages drop on load');
 	pg_assert_contains('opts.regionType !== _swKindOf(cfg)', comments_widget_designer_test_js_function($js, '_swForkForThisPage'), 'the copy');
 	pg_assert_contains('_swTypeInfo(_swKindOf(itemCfg))', $js, 'the System palette names and draws each widget by its kind');

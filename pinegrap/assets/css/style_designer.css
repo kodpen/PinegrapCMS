@@ -5633,6 +5633,9 @@ body.sd-resizing * { cursor: col-resize !important; }
    lists; a filter's condition as its column, comparison, value and
    remove on one wrapping line; colour swatches with their order. */
 .sd-dv-hint { margin-top: 3px; font-size: .66rem; line-height: 1.35; color: var(--sd-text-muted); }
+/* The Data widget's "Show as": up to four long choices, two a line. */
+.sd-seg-grp.sd-dv-shows { flex-wrap: wrap; height: auto; }
+.sd-seg-grp.sd-dv-shows .sd-seg { flex: 1 1 calc(50% - 2px); }
 .sd-dv-kinds { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 4px; }
 .sd-dv-kind {
     display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; min-height: 44px;
