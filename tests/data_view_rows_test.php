@@ -764,3 +764,42 @@ function test_data_view_rows_add_part_beside_the_columns()
 	pg_assert_same('div', $out['list'][1]['tag'], 'a list item gets the tag of its column part');
 	pg_assert_same(array('text' => '__data_col_12'), $out['list'][1]['_bindings'], 'bound to the column');
 }
+
+// A Data cards or Data list starter chosen before its table: its sample
+// parts follow the table chosen later, or every row on the site printed
+// "Sample text". A part the person changed is kept.
+function test_data_view_rows_refill_a_gallery_starter()
+{
+	$a = '[{ id: "11", name: "Region", type: "text", number: false }, { id: "12", name: "Revenue", type: "money", number: true }]';
+	$b = '[{ id: "21", name: "City", type: "text", number: false }, { id: "22", name: "Opened", type: "date", number: false }, { id: "23", name: "Count", type: "number", number: true }]';
+	$out = data_view_rows_test_node(array('_sdDataViewSampleText', '_sdDataViewRowsTree', '_sdDataViewRowsParts', '_sdDataViewRowsSig', '_sdDataViewRowsFill',
+		'_sdDataViewColumnsFill', '_sdListIsSourced', '_sdLgDataColumnNodes'),
+		'var cards = function (cols) { return { type: "root", props: {}, children: [{ type: "loop_area", props: {}, children: [{ type: "semantic", props: { tag: "div", cssClass: "col-12" }, children: [' .
+		' { type: "semantic", props: { tag: "div", cssClass: "card-body" }, children: _sdLgDataColumnNodes({ lead: { tag: "h3", cssClass: "h6 card-title" }, rest: { tag: "p", cssClass: "card-text small mb-1" } }, cols) }] }] }] }; };' .
+		'var body = function (t) { return t.children[0].children[0].children[0].children; };' .
+		'var t1 = cards(null); body(t1)[2].props.text = "2026-01-02"; var r1 = _sdDataViewColumnsFill(t1, null, ' . $a . ');' .
+		'var r2 = _sdDataViewColumnsFill(t1, ' . $a . ', ' . $b . ');' .
+		'var t3 = cards(' . $a . '); body(t3)[1].props.text = "Revenue:"; var r3 = _sdDataViewColumnsFill(t3, ' . $a . ', ' . $b . ');' .
+		'var t4 = _sdDataViewRowsTree(null); var r4 = _sdDataViewColumnsFill(t4, null, ' . $a . ');' .
+		'out = { r1: r1, r2: r2, r3: r3, r4: r4, t1: body(t1).map(function (n) { return n.props; }), t3: JSON.stringify(t3) };');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_true($out['r1'], 'the samples give way to the chosen table\'s columns');
+	pg_assert_true($out['r2'], 'parts the starter wrote follow another table');
+	pg_assert_same(3, count($out['t1']), 'one part per column');
+	pg_assert_same('h3', $out['t1'][0]['tag'], 'the first as the lead');
+	pg_assert_same('h6 card-title', $out['t1'][0]['cssClass'], 'with its classes');
+	pg_assert_same(array('text' => '__data_col_21'), $out['t1'][0]['_bindings'], 'bound to the new table\'s column');
+	pg_assert_same('p', $out['t1'][2]['tag'], 'the others as the rest');
+	pg_assert_same('card-text small mb-1', $out['t1'][2]['cssClass'], 'with their classes');
+	pg_assert_same(array('text' => '__data_col_23'), $out['t1'][2]['_bindings'], 'bound in order');
+	pg_assert_false($out['r3'], 'parts the person changed are kept');
+	pg_assert_contains('__data_col_11', $out['t3'], 'their bindings kept');
+	pg_assert_false($out['r4'], 'a table row is left to the table starter\'s own refill');
+
+	$part = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_dataviewrows.js');
+	pg_assert_contains('_sdDataViewRowsFill(copy, prevCols, nextCols) && !_sdDataViewColumnsFill(copy, prevCols, nextCols)', $part, 'another table refills either starter');
+}

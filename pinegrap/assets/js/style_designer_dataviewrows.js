@@ -74,6 +74,48 @@ StyleDesigner.definePart('dataviewrows', function (K) {
         return true;
     }
 
+    // A Data cards or Data list starter's column parts follow another
+    // table: in the main loop, the block whose children are just the parts
+    // _sdLgDataColumnNodes() wrote for `prevCols` (null: the sample
+    // columns), each with the sample, name and binding the starter gave it,
+    // is written again from `nextCols`, the first as its lead part, the
+    // others as its second. A table row is the table starter's
+    // (_sdDataViewRowsFill()); a part whose words or binding the person
+    // changed keeps them all, while changed classes carry over. Returns whether the parts were written. Pure; changes `layout` in
+    // place.
+    function _sdDataViewColumnsFill(layout, prevCols, nextCols) {
+        var loop = _sdDataViewRowsParts(layout).loop;
+        if (!loop || !Array.isArray(nextCols) || !nextCols.length) return false;
+        var was = _sdDataViewRowsParts(_sdDataViewRowsTree(prevCols)).loop;
+        var cells = (was && was.children && was.children[0] && was.children[0].children) || [];
+        if (!cells.length) return false;
+        var day = function (t) { t = String(t || ''); return /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(t) ? '0000-00-00' : t; };
+        var same = function (n, cell) {
+            var p = (n && n.props) || {}, c = cell.props || {};
+            return n.type === 'semantic' && !(n.children || []).length && day(p.text) === day(c.text)
+                && String(p.customName || '') === String(c.customName || '') && JSON.stringify(p._bindings || {}) === JSON.stringify(c._bindings || {})
+                && !(p._attrs || []).length;
+        };
+        var holder = null;
+        (function walk(n) {
+            if (holder || !n || _sdListIsSourced(n)) return;
+            var kids = n.children || [];
+            var tag = String((n.props && n.props.tag) || '').toLowerCase();
+            if (n !== loop && tag !== 'tr' && kids.length === cells.length && kids.every(function (k, i) { return same(k, cells[i]); })) { holder = n; return; }
+            kids.forEach(walk);
+        })(loop);
+        if (!holder) return false;
+        var spec = function (n) { return n ? { tag: n.props.tag, cssClass: n.props.cssClass || '' } : null; };
+        var lead = spec(holder.children[0]), rest = spec(holder.children[1]) || { tag: 'p', cssClass: '' };
+        holder.children = nextCols.slice(0, 12).map(function (c, i) {
+            var s = (i === 0) ? lead : rest, id = String(c.id == null ? '' : c.id), type = String(c.type || '');
+            var p = { tag: s.tag, cssClass: s.cssClass, text: _sdDataViewSampleText(type), customName: String(c.name || '') };
+            if (/^[0-9]+$/.test(id)) p._bindings = { text: '__data_col_' + id };
+            return createNode('semantic', p, []);
+        });
+        return true;
+    }
+
     // Whether a layout holds the part a chart or a ready table is drawn in.
     function _sdDataViewHasPlace(layout) {
         return (function has(n) {
@@ -110,7 +152,8 @@ StyleDesigner.definePart('dataviewrows', function (K) {
     }
 
     // Another table chosen for designed rows: the head row and the loop
-    // row the starter wrote follow its columns (_sdDataViewRowsFill()); a
+    // row the starter wrote follow its columns (_sdDataViewRowsFill()), or
+    // a gallery starter's column parts (_sdDataViewColumnsFill()); a
     // row the person changed is kept. One undo step brings the layout and
     // the table back.
     function follow(sid, prevCfg, nextCfg) {
@@ -121,7 +164,7 @@ StyleDesigner.definePart('dataviewrows', function (K) {
         if (!nextCols) return;
         var prevCols = prevCfg.table ? _sdDataViewStarterColumns(prevCfg, K._sdDataViewTableOf(prevCfg.table)) : null;
         var copy = JSON.parse(JSON.stringify(cached.tree));
-        if (!_sdDataViewRowsFill(copy, prevCols, nextCols)) return;
+        if (!_sdDataViewRowsFill(copy, prevCols, nextCols) && !_sdDataViewColumnsFill(copy, prevCols, nextCols)) return;
         var before = {}, after = {};
         ['table', 'label', 'values', 'columns', 'where'].forEach(function (k) {
             before[k] = (prevCfg[k] === undefined) ? undefined : JSON.parse(JSON.stringify(prevCfg[k]));
