@@ -1676,6 +1676,7 @@
     "{var:1} is in the Recycle Bin. Restore it first.": "{var:1} Geri Dönüşüm Kutusunda. Önce geri yükleyin.",
     "{var:1} is in this flow already.": "{var:1} bu akışta zaten var.",
     "{var:1} is in use (lock wait timeout); it will be tried again": "{var:1} kullanımda (kilit bekleme süresi doldu); yeniden denenecek",
+    "{var:1} is inside a folder in the Recycle Bin. Restore that folder, or drag it out to a folder.": "{var:1} Geri Dönüşüm Kutusundaki bir klasörün içinde. O klasörü geri yükleyin ya da öğeyi sürükleyip bir klasöre bırakın.",
     "{var:1} is invalid": "{var:1} geçersiz",
     "{var:1} is invalid.": "{var:1} geçersiz.",
     "{var:1} is large ({var:2} rows, {var:3}) and was left on MyISAM; convert it from the Database Engine screen when the site is quiet": "{var:1} büyük ({var:2} satır, {var:3}), MyISAM'da bırakıldı; site sakinken Veritabanı Motoru ekranından dönüştürün",

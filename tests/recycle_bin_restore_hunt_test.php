@@ -100,3 +100,16 @@ function test_recycle_restore_style_kept_when_row_not_written()
 	$restore = substr($handler, strpos($handler, 'function pg_explorer_handle_recycle_restore('));
 	pg_assert_contains("\$page_style_left_name = pg_recycle_style_left_name(\$page_style_in_bin);", $restore, 'failed style restore noted');
 }
+
+// Restore on a row inside a binned folder (it has no bin record of its own)
+// answered "0 item(s) were restored" as a success and did nothing; it now
+// says which folder to restore.
+function test_recycle_restore_row_inside_binned_folder()
+{
+	$handler = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_recycle.php');
+	$restore = substr($handler, strpos($handler, 'function pg_explorer_handle_recycle_restore('));
+	$no_entry = substr($restore, strpos($restore, 'if (!$entry) {'), 600);
+
+	pg_assert_contains('pg_recycle_entry_in_bin($item_kind, $item_id, $folder_map)', $no_entry, 'asks where the row is');
+	pg_assert_contains("is inside a folder in the Recycle Bin. Restore that folder, or drag it out to a folder.", $no_entry, 'says what to do');
+}

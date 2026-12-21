@@ -598,6 +598,14 @@ function pg_explorer_handle_recycle_restore($type, $request, $user)
             WHERE (item_type = '" . e($item_kind) . "') AND (item_id = '" . e($item_id) . "')");
 
         if (!$entry) {
+            $nested_name = in_array($item_kind, array('folder', 'page', 'file'), true) ? pg_recycle_display_name($item_kind, $item_id) : '';
+
+            // A row inside a binned folder has no record of its own: the
+            // folder that went in comes back with it.
+            if (($nested_name !== '') && pg_recycle_entry_in_bin($item_kind, $item_id, $folder_map)) {
+                $errors[] = lang(array('string' => '{var:1} is inside a folder in the Recycle Bin. Restore that folder, or drag it out to a folder.', 'vars' => array($nested_name)));
+            }
+
             continue;
         }
 
