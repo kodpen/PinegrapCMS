@@ -131,6 +131,17 @@ function timeRow(cal, form) {
     out.otherInForm = other.getAttribute('form');
 })();
 
+(function () {
+    var field = new El(doc, 'input');
+    doc.body.appendChild(field);
+    var control = DT.attach(field, { mode: 'date', iso: '0999-01-01' }), cal = control.calendar;
+    out.attachBefore = [cal.opts.selectedDates, cal.opts.selectedYear === undefined];
+    control.set('9999-12-31', '');
+    control.set('2026-05-05', '');
+    out.setAfter = cal.sets[0].selectedDates;
+    out.setInside = [cal.sets[1].selectedDates, cal.sets[1].selectedYear, cal.sets[1].selectedMonth];
+})();
+
 console.log(JSON.stringify(out));
 JS;
 }
@@ -162,4 +173,20 @@ function test_pg_datetime_hunt_time_row_is_kept_out_of_the_form()
 
 	pg_assert_same('pg-vc-no-form', isset($r['timeRowInForm']) ? $r['timeRowInForm'] : null, 'a focused time box names no form: Enter does not submit');
 	pg_assert_same(null, array_key_exists('otherInForm', $r) ? $r['otherInForm'] : 'missing', 'other boxes keep their form');
+}
+
+// A date before the calendar's first day (a typed 1/1/0999) or after the
+// library's last (a stored 31/12/9999) threw in the library, and its days
+// could not be picked until the page was loaded again.
+function test_pg_datetime_hunt_dates_the_library_cannot_draw_are_not_given()
+{
+	$r = pg_datetime_hunt_test_result();
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_same(array(array(), true), isset($r['attachBefore']) ? $r['attachBefore'] : null, 'a field holding 0999-01-01 opens on no date and no month of its own');
+	pg_assert_same(array(), isset($r['setAfter']) ? $r['setAfter'] : null, 'a typed 9999-12-31 is not given to the library');
+	pg_assert_same(array(array('2026-05-05'), 2026, 4), isset($r['setInside']) ? $r['setInside'] : null, 'a date inside its days still moves it');
 }

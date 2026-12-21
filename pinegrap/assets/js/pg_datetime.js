@@ -148,6 +148,19 @@
     // four-digit years only.
     var FIRST_DAY = '1000-01-01';
 
+    // The library's own last day. A later date, like one before FIRST_DAY,
+    // throws in it ("Invalid time value") and leaves the calendar picking
+    // nothing until the page is loaded again.
+    var LAST_DAY = '2470-12-31';
+
+    // The date a calendar is given to show: '' for one before FIRST_DAY or
+    // after LAST_DAY (a typed 1/1/0999, a stored 31/12/9999 "no end"),
+    // which the library cannot draw. ISO text compares as dates.
+    function shownDate(iso) {
+        var day = String(iso || '');
+        return (day && day >= FIRST_DAY && day <= LAST_DAY) ? day : '';
+    }
+
     // ------------------------------------------------------------ library
 
     var waiting = [], loading = false;
@@ -669,6 +682,7 @@
     // date and time without drawing it again.
     function attach(box, options) {
         var o = options || {}, mode = o.mode || 'date', inline = !!o.inline, target = box, wrap = null, offs = [], demand = null, popup = null;
+        var iso = shownDate(o.iso);
         // The calendar takes over the element it is drawn in, classes
         // included, so it gets a box of its own inside ours.
         if (inline) {
@@ -710,7 +724,7 @@
             locale: o.locale || 'en',
             firstWeekday: o.firstWeekday || 0,
             selectionDatesMode: 'single',
-            selectedDates: o.iso ? [o.iso] : [],
+            selectedDates: iso ? [iso] : [],
             // A second click on the chosen day keeps it, as jQuery UI did.
             enableDateToggle: false,
             onInit: function (self) {
@@ -788,7 +802,7 @@
             };
         }
         assign(calendarOptions, themeOptions(theme));
-        assign(calendarOptions, monthOf(o.iso));
+        assign(calendarOptions, monthOf(iso));
         // Bound before the library's own listeners on the box, so its keys
         // run first (popupKeys()).
         if (!inline) {
@@ -799,8 +813,9 @@
         calendar.init();
         return {
             calendar: calendar,
-            set: function (iso, hhmm) {
-                var next = mode === 'time' ? {} : assign({ selectedDates: iso ? [iso] : [] }, monthOf(iso));
+            set: function (value, hhmm) {
+                var day = shownDate(value);
+                var next = mode === 'time' ? {} : assign({ selectedDates: day ? [day] : [] }, monthOf(day));
                 if (mode !== 'date') {
                     next.selectedTime = libraryTime(hhmm, timeMode);
                 }
