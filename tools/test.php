@@ -11,7 +11,7 @@
  *         With a filter, only test files whose name contains it, and test
  *         functions whose name contains it, are run.
  * Exit:   0 when every test passes, 1 on any failure or error (or when a
- *         filter matched nothing).
+ *         filter matched nothing, or a test ended the run).
  *
  * Adding a test file: create tests/<subject>_test.php with the Pinegrap
  * header and the gate `if (!defined('PG_TEST_RUNNER')) { exit; }`, then write
@@ -187,6 +187,19 @@ $passed = 0;
 $failed = 0;
 $errors = 0;
 
+// Product code that ends its request (exit() after an answer or an error
+// screen, as a query without a connection does) would end the run inside the test that called it, with exit code 0
+// and every later test left out. The run is red then, and names the test.
+$GLOBALS['pg_test_running'] = 'the loading of the tests';
+$GLOBALS['pg_test_finished'] = false;
+
+register_shutdown_function(function () {
+	if (!$GLOBALS['pg_test_finished']) {
+		echo "\n" . 'STOPPED: the run ended in ' . $GLOBALS['pg_test_running'] . ' before its last test: product code called exit().' . "\n";
+		exit(1);
+	}
+});
+
 foreach ($files as $file) {
 
 	$file_name = basename($file);
@@ -240,6 +253,7 @@ foreach ($files as $file) {
 		}
 
 		$GLOBALS['pg_test_failures'] = array();
+		$GLOBALS['pg_test_running'] = $file_name . ' ' . $function . '()';
 		$error = null;
 
 		try {
@@ -270,6 +284,7 @@ foreach ($files as $file) {
 
 }
 
+$GLOBALS['pg_test_finished'] = true;
 echo "\n";
 
 if (($passed + $failed + $errors) === 0) {

@@ -376,7 +376,7 @@ function test_designer_parts_cut_from_the_core_use_only_the_kit()
 			preg_match_all('/(?:function\s+|var\s+|let\s+|const\s+)([A-Za-z_$][A-Za-z0-9_$]*)/', $js, $own);
 			$own = array_flip($own[1]);
 			$bare = preg_replace(array("~//[^\n]*~", '~/\*.*?\*/~s', "~'(?:[^'\\\\\n]|\\\\.)*'~", '~"(?:[^"\\\\\n]|\\\\.)*"~'), ' ', $js);
-			preg_match_all('/(?<![.\w$])([A-Za-z_$][A-Za-z0-9_$]*)(?!\s*:(?!:))/', $bare, $ids);
+			preg_match_all('/(?<![.\w$])([A-Za-z_$][A-Za-z0-9_$]*+)(?!\s*:(?!:))/', $bare, $ids);
 
 			foreach (array_unique($ids[1]) as $id) {
 				if (isset($core[$id]) && !isset($own[$id])) {

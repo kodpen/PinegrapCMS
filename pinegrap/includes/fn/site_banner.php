@@ -106,6 +106,7 @@ function pg_site_banner_messages($in, $guide)
         . 'Draw a calm illustration of the subject in flat shapes and soft colours that fill the whole board, with no empty white. '
         . 'Answer with the <svg> element alone: xmlns="http://www.w3.org/2000/svg", width="' . PG_SITE_BANNER_WIDTH . '" height="' . PG_SITE_BANNER_HEIGHT . '", '
         . 'no scripts, no outside addresses, no pictures as data, no text elements, at most 60 elements. '
+        . "\n" . implode("\n", pg_ai_prompt_rules('writer', '')) . "\n"
         . "Draw it by this guide:\n\n" . (string) $guide;
     $user = 'Subject: ' . (($in['q'] !== '') ? $in['q'] : $in['name']) . "\n";
 

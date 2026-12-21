@@ -16,7 +16,7 @@ module: site_banner
 - A drawing takes one draft of the site's daily allowance (`pg_ai_write_usage_take()`); 4 requests a minute a person.
 
 ## How is it drawn and kept?
-- Pinegrap AI answers one SVG of 1600 x 900, no words in it, from the intro's photo words, the brief's name and line, and the canvas guide draw_canvas gives (`ws_canvas_guide_text()`).
+- Pinegrap AI answers one SVG of 1600 x 900, no words in it, from the intro's photo words, the brief's name and line, the writer's shared rules (`pg_ai_prompt_rules()`) and the canvas guide draw_canvas gives (`ws_canvas_guide_text()`).
 - The SVG goes the draw_canvas way: `ws_canvas_from_svg()` into a canvas document (maker Pinegrap AI), `pg_image_draw_document()` to a PNG on the server; no browser draws it, so a server that cannot draw refuses.
 - The PNG is a site file in the public folder "Photos" under the top folder (`pg_design_ai_attach_top_folder()`, as the free photos), named "Banner <words>"; its document is the file's newest version (source agent, picture server), so it opens in the Artifact Canvas with its layers.
 - The answer: `banner` {url, alt, width, height}; no id, so the run's skip list never holds it.

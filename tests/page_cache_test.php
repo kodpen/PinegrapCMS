@@ -732,7 +732,7 @@ function test_page_cache_ws_change_dirties()
 	// A comment published, hidden or answered by an assistant, and a form's
 	// page taken back to the bin, stayed as before on the stored pages: the
 	// writers of the assistant modules were sorted nowhere.
-	$dirty = array('page', 'file', 'product', 'product_group', 'variant_set', 'offer', 'form', 'calendar_event',
+	$dirty = array('page', 'file', 'product', 'product_group', 'variant_set', 'product_attribute', 'offer', 'form', 'calendar_event', 'calendar', 'event_location',
 		'comment', 'form_new', 'page_publish', 'page_text', 'translation', 'record_translation', 'setting', 'menu_item', 'short_link');
 
 	foreach ($dirty as $type) {
@@ -745,10 +745,14 @@ function test_page_cache_ws_change_dirties()
 	// that answered 404 (never stored); a return request and a gift card are
 	// shown on no page a visitor is served from the store. The Workspace's own
 	// records (a table row, a flow, a plan item, a memory entry, a mail) are
-	// written as their screens write them, which leave the stored pages alone.
+	// written as their screens write them, which leave the stored pages alone;
+	// so are a mail campaign, a contact group, a booking (its free times are
+	// asked for as the visitor picks a day), a file of a channel or a message,
+	// a commission and a quote made of a cart.
 	$clean = array('stock', 'order', 'contact', 'erp_account', 'erp_quote', 'channel', 'user', 'task', 'task_note', 'task_file', 'note',
 		'page_new', 'record_new', 'product_new', 'review_date', 'record_review_date', 'redirect', 'return', 'gift_card',
-		'table_row', 'flow_state', 'plan_item', 'memory', 'mail_reply', 'folder');
+		'table_row', 'flow_state', 'plan_item', 'memory', 'mail_reply', 'folder',
+		'booking', 'campaign', 'contact_group', 'channel_file', 'message_file', 'commission', 'cart_quote');
 
 	foreach (array_merge($clean, array('')) as $type) {
 		pg_assert_false(pg_page_cache_ws_change_dirties($type, array('ok' => true, 'id' => 4)), $type);
