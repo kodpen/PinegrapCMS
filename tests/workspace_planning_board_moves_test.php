@@ -85,3 +85,14 @@ function test_workspace_planning_board_a_drop_where_it_came_from_changes_nothing
 	pg_assert_contains("(from.from_date === day.date) && (from.from_user_id === row.person.id)", $board, 'the same cell saves nothing');
 	pg_assert_contains("item.addEventListener('dragend', function () { dragged = null; });", $board, 'a drag given up leaves nothing to drop');
 }
+
+// The menu of a cell's "+" is the screen's floating menu: one drawn inside
+// the board was cut at its edge on the last row and took no keys.
+function test_workspace_planning_board_the_add_menu_floats_over_the_board()
+{
+	$add = workspace_planning_board_moves_body('addHere', 8);
+
+	pg_assert_contains('ctxMenu(', $add, 'the floating menu');
+	pg_assert_false(strpos($add, 'appendChild') !== false, 'nothing is drawn in the cell');
+	pg_assert_contains("menuButton(button('ws-board-add'", workspace_planning_board_moves_body('startBoard'), 'the button says it opens a menu');
+}

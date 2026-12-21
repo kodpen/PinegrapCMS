@@ -33590,7 +33590,7 @@
                         box.appendChild(el('span', 'ws-board-pct', cell.holiday ? t('holiday') : t('away')));
                     }
 
-                    var plus = button('ws-board-add', '', 'bi-plus', t('add_here'));
+                    var plus = menuButton(button('ws-board-add', '', 'bi-plus', t('add_here')));
                     plus.addEventListener('click', function (event) {
                         event.stopPropagation();
                         addHere(row.person, day.date, plus);
@@ -33691,37 +33691,14 @@
             }).catch(fail);
         }
 
+        // The menu of a cell's "+", over the board and not cut at its edge.
         function addHere(member, date, anchor) {
-            var menu = el('div', 'menu show');
-            menu.style.position = 'absolute';
-            menu.style.zIndex = 30;
-            menu.style.top = '1.6rem';
-            menu.style.right = '0';
+            var box = anchor.getBoundingClientRect();
 
-            var task = button('menu-item pg-link-body-emphasis', t('new_task'), 'bi-check2-square');
-            task.addEventListener('click', function () {
-                menu.remove();
-                taskDrawer.open(0, { assignees: [member.id], due_date: date }, load);
-            });
-
-            var item = button('menu-item pg-link-body-emphasis', t('add_plan_item'), 'bi-calendar-plus');
-            item.addEventListener('click', function () {
-                menu.remove();
-                eventForm(null, { people: [member.id], start: date }, load);
-            });
-
-            menu.appendChild(task);
-            menu.appendChild(item);
-            anchor.parentNode.appendChild(menu);
-
-            setTimeout(function () {
-                document.addEventListener('click', function close(event) {
-                    if (!menu.contains(event.target)) {
-                        menu.remove();
-                        document.removeEventListener('click', close);
-                    }
-                });
-            }, 0);
+            ctxMenu(Math.max(8, box.right - 220), box.bottom + 4, [
+                { icon: 'bi-check2-square', label: t('new_task'), action: function () { taskDrawer.open(0, { assignees: [member.id], due_date: date }, load); } },
+                { icon: 'bi-calendar-plus', label: t('add_plan_item'), action: function () { eventForm(null, { people: [member.id], start: date }, load); } }
+            ]);
         }
 
         function showConflicts() {
