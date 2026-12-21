@@ -21,6 +21,25 @@
 
 include('init.php');
 
+// A session that ended while the dialog stayed open (a sign-out in another
+// tab, the session's lifetime): validate_user() sends the login screen, which
+// the dialog reads as a broken answer and says only that the pane could not
+// be loaded or saved. The expired answer says why, and the dialog reloads to
+// the sign-in on it.
+if (pg_session_user_id(isset($_SESSION) ? $_SESSION : array()) === 0) {
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store');
+    set_response_code(401);
+
+    print json_encode(array(
+        'status'  => 'error',
+        'message' => lang('Your session has expired. Please sign in again.'),
+        'expired' => true,
+    ), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
+    exit;
+}
+
 $user = validate_user();
 
 include_once('liveform.class.php');

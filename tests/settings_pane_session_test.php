@@ -104,3 +104,22 @@ function test_settings_pane_lets_go_before_the_build()
 	pg_assert_true($settle !== false && $settle < $print, 'every answer writes back what the build took first');
 	pg_assert_true(strpos($source, "array('software/liveforms/settings')", $respond) !== false, 'but never the settings form');
 }
+
+function test_settings_pane_answers_an_ended_session_in_json()
+{
+	// A session that ended while the dialog was open (a sign-out in another
+	// tab) must get the dialog's expired answer, not validate_user()'s
+	// redirect to the login screen, which the dialog read as a broken answer.
+	$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/settings_pane.php');
+
+	$check    = strpos($source, 'pg_session_user_id(isset($_SESSION)');
+	$validate = strpos($source, '$user = validate_user();');
+
+	pg_assert_true($check !== false && $validate !== false && $check < $validate, 'the signed-out check comes before validate_user()');
+	pg_assert_true(strpos(substr($source, $check, 900), "'expired' => true") !== false, 'and answers expired, which the dialog reloads on');
+	pg_assert_true(strpos(substr($source, $check, 900), 'set_response_code(401)') !== false, 'with 401');
+
+	$later = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/includes/settings/later.php');
+
+	pg_assert_true(strpos($later, 'answer.message') !== false, 'a later part shows the server\'s sentence when it gives one');
+}

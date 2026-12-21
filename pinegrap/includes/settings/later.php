@@ -127,7 +127,7 @@ function pg_settings_later_script()
             return el.matches(\'.is-open, dialog[open]\');
         }
 
-        function failed(box) {
+        function failed(box, message) {
             var line = document.createElement(\'p\');
             var again = document.createElement(\'button\');
 
@@ -135,7 +135,7 @@ function pg_settings_later_script()
             box.removeAttribute(\'aria-busy\');
             box.setAttribute(\'data-pg-set-later-state\', \'failed\');
             line.className = \'pg-text-meta mb-0\';
-            line.textContent = words.failed + \' \';
+            line.textContent = (message || words.failed) + \' \';
             again.type = \'button\';
             again.className = \'pg-button pg-button-quiet pg-button-sm\';
             again.textContent = words.again;
@@ -160,7 +160,9 @@ function pg_settings_later_script()
                 })
                 .then(function (answer) {
                     if (!answer || answer.status !== \'success\' || typeof answer.html !== \'string\') {
-                        failed(box);
+                        // The sentence the server gives, when it gives one: a session
+                        // that ended says so instead of a bare failure.
+                        failed(box, (answer && typeof answer.message === \'string\') ? answer.message : \'\');
                         return;
                     }
 
