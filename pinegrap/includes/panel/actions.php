@@ -414,7 +414,7 @@ function pg_panel_actions()
         'ws_record_refs', 'ws_record_fields', 'ws_record_fields_save',
         'ws_record_create',
         'ws_task_get', 'ws_task_cover', 'ws_task_check', 'ws_task_save',
-        'ws_task_duplicate',
+        'ws_task_duplicate', 'ws_task_delete', 'ws_task_restore', 'ws_task_purge', 'ws_task_bin',
         'ws_task_fields', 'ws_task_field_save', 'ws_task_field_move', 'ws_task_field_delete', 'ws_task_field_value',
         'ws_labels', 'ws_label_save', 'ws_label_archive', 'ws_task_labels',
         'ws_task_status', 'ws_task_move', 'ws_tasks', 'ws_board',

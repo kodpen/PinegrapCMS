@@ -617,6 +617,20 @@ function ws_js_strings()
         'copy_link'              => lang('Copy the link'),
         'copy_number'            => lang('Copy the task number'),
         'duplicate_task'         => lang('Duplicate'),
+        'task_delete_ask'        => lang('Delete this task?'),
+        'task_delete_note'       => ws_js_template('It can be brought back for {var:1} days.', 1),
+        'task_deleted'           => lang('Task deleted'),
+        'task_undo'              => lang('Undo'),
+        'task_restored'          => lang('Task restored'),
+        'task_restore'           => lang('Restore'),
+        'task_bin_view'          => lang('Deleted tasks'),
+        'task_bin_empty'         => lang('No deleted tasks.'),
+        'task_bin_by'            => ws_js_template('Deleted by {var:1}, {var:2}', 2),
+        'task_bin_left'          => ws_js_template('{var:1} days left', 1),
+        'task_purge'             => lang('Delete for good'),
+        'task_purge_ask'         => lang('Delete this task for good?'),
+        'task_purge_note'        => lang('It cannot be brought back.'),
+        'task_purged'            => lang('Task deleted for good'),
         'task_copy_note'         => ws_js_template('A copy of {var:1}. Its dates, notes and time spent are not copied.', 1),
         'copy_text'              => lang('Copy the text'),
         // A reader's highlights (assets/js/workspace_highlights.js).
@@ -1371,6 +1385,8 @@ function ws_screen_config($viewer, $mode, $extra = array())
         'calc'         => function_exists('ws_calc_js_config') ? ws_calc_js_config() : array(),
         'task_time'    => ws_task_time_ready() ? array('ready' => true, 'manager' => ws_task_time_is_manager($viewer)) : array('ready' => false),
         'task_links'   => ws_task_links_ready(),
+        // The bin of tasks (ws_task_bin.php): its days, 0 before the upgrade.
+        'task_bin_days' => ws_task_bin_ready() ? ws_task_bin_days() : 0,
         // The person's own quiet hours, set in a channel's Notifications (notify.php).
         'quiet_hours'  => (!empty($viewer['member']) && function_exists('ws_quiet_hours_ready') && ws_quiet_hours_ready()) ? array('ready' => true, 'value' => ws_quiet_hours_get((int) $viewer['id'])) : array('ready' => false),
         // The person's own status and the marks beside names

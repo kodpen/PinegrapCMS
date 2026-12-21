@@ -27,6 +27,7 @@ function workspace_task_bin_census_allowed()
 	return array(
 		'includes/fn/ws_task_bin.php::ws_task_binned'                    => 'reads the bin itself: restore and the purge',
 		'includes/fn/ws_task_bin.php::ws_task_bin_purge'                 => 'the sweep reads the binned tasks whose days are over',
+		'includes/fn/ws_task_bin.php::ws_task_bin_list'                  => 'the "Deleted tasks" view reads the bin itself',
 		'includes/workspace/claude.php::ws_claude_draft_orphan_task'     => 'finds the task a stuck draft already made, binned or not, so it is never made twice',
 		'includes/workspace/flow_runs.php::ws_flow_step_task_find'       => 'a retried flow step finds the task it made, binned or not, so it is never made twice',
 		'includes/workspace/guests.php::ws_guest_check'                  => 'a checklist made into a task stays the task\'s while it is in the bin, so a restore finds it as it was',

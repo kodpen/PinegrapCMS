@@ -452,6 +452,7 @@ function ws_task_detail($viewer, $task)
     $detail['created_label'] = ws_time_label($task['created_at']);
     $detail['completed_label'] = ((int) $task['completed_at'] > 0) ? ws_time_label($task['completed_at']) : '';
     $detail['can_edit'] = ws_can_edit_task($viewer, $task, $assignees);
+    $detail['can_delete'] = ws_task_can_delete($viewer, $task);
     // The columns of the channel's board the task may be put in
     // (channel_stages.php): its own, or the five statuses.
     $detail['stages'] = (($detail['channel'] !== null) && ws_channel_stages_ready()) ? ws_channel_stages_view($channel) : array();
@@ -1918,6 +1919,8 @@ function ws_tasks_list($viewer, $filters, &$more = null)
 
         $brief = ws_task_brief($row, $assignees[$task_id] ?? array());
         $brief['can_edit'] = ws_can_edit_task($viewer, $row, $assignees[$task_id] ?? array());
+        // "Delete" in the row's menu (ws_task_bin.php).
+        $brief['can_delete'] = ws_task_can_delete($viewer, $row);
         $out[] = $brief;
 
         if (count($out) >= $limit) {

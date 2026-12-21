@@ -5393,7 +5393,153 @@
         items.push({ icon: 'bi-hash', label: t('copy_number'), pair: true, action: function () { copyText(task.number || String(task.id)); } });
         items.push({ icon: 'bi-link-45deg', label: t('copy_link'), pair: true, action: function () { copyText(absoluteUrl(CFG.urls.tasks + '?task=' + task.id)); } });
 
+        // Last, under its own line, for who made the task or manages its
+        // channel (task.can_delete): to the bin, brought back for its days.
+        if (task.can_delete) {
+            items.push('-');
+            items.push({ icon: 'bi-trash', label: t('delete'), danger: true, action: function () { deleteTask(task, onChange); } });
+        }
+
         return items;
+    }
+
+    // "Delete" of a task's menu: asked first, then the task goes to the bin
+    // (ws_task_delete). The drawer open on it shuts and the list behind it
+    // is drawn again; the toast's "Undo" brings the task back.
+    function deleteTask(task, onChange) {
+        var note = el('p', 'fg-secondary mb-0', t('task_delete_note', CFG.task_bin_days || 30));
+
+        ask(t('task_delete_ask'), t('delete'), true, note).then(function (yes) {
+            if (!yes) {
+                return;
+            }
+
+            api('ws_task_delete', { task_id: task.id }).then(function () {
+                // The drawer's own list is the one behind it: the menu's
+                // onChange of the task page would open the task again.
+                var open = !!(taskDrawer.task && (taskDrawer.task.id === task.id));
+                var redraw = open ? taskDrawer.onSaved : onChange;
+
+                if (open) {
+                    taskDrawer.task = null;
+                    hideOffcanvas(taskDrawer.node);
+                }
+
+                if (redraw) {
+                    redraw(0);
+                }
+
+                toast(t('task_deleted'), 'success', { label: t('task_undo'), delay: 8000, onClick: function () {
+                    api('ws_task_restore', { task_id: task.id }).then(function () {
+                        toast(t('task_restored'), 'success');
+
+                        if (redraw) {
+                            redraw(task.id);
+                        }
+                    }).catch(fail);
+                } });
+            }).catch(fail);
+        });
+    }
+
+    // "Deleted tasks": the binned tasks the reader may bring back (all of
+    // them, or one channel's), each with who deleted it, when and the days
+    // left; "Restore" on the row and "Delete for good" in its "⋯", asked
+    // first. Nothing here opens the task: it is in the bin.
+    function taskBinRows(container, channelId) {
+        clear(container);
+        container.appendChild(skeleton(3));
+
+        api('ws_task_bin', { channel_id: channelId || 0 }).then(function (data) {
+            clear(container);
+
+            if (!data.tasks.length) {
+                container.appendChild(emptyState('tasks', t('task_bin_empty')));
+                return;
+            }
+
+            data.tasks.forEach(function (task) {
+                container.appendChild(taskBinRow(task, channelId, function () { taskBinRows(container, channelId); }));
+            });
+        }).catch(function (error) {
+            clear(container);
+            fail(error);
+        });
+    }
+
+    function taskBinRow(task, channelId, redraw) {
+        var row = el('div', 'ws-list-row ws-bin-row');
+        var main = el('div', 'ws-grow');
+        var title = el('div', 'ws-row-title');
+        var sub = el('div', 'ws-row-sub');
+        var parts = [];
+
+        row.appendChild(icon('bi-trash', 'fg-secondary'));
+        title.appendChild(el('span', 'fg-secondary me-1', task.number));
+        title.appendChild(document.createTextNode(task.title));
+        main.appendChild(title);
+
+        if (task.deleted_by) {
+            parts.push(t('task_bin_by', task.deleted_by, task.deleted_label));
+        } else {
+            parts.push(task.deleted_label);
+        }
+
+        if (task.channel && !channelId) {
+            parts.push('#' + task.channel);
+        }
+
+        sub.appendChild(document.createTextNode(parts.join(' · ') + ' · '));
+        sub.appendChild(el('span', (task.days_left <= 3) ? 'fg-danger' : '', t('task_bin_left', task.days_left)));
+        main.appendChild(sub);
+        row.appendChild(main);
+
+        var restore = lookButton('pg-button pg-button-quiet pg-button-sm', t('task_restore'), 'bi-arrow-counterclockwise');
+        restore.addEventListener('click', function () {
+            restore.disabled = true;
+            api('ws_task_restore', { task_id: task.id }).then(function () {
+                toast(t('task_restored'), 'success');
+                redraw();
+            }).catch(function (error) {
+                restore.disabled = false;
+                fail(error);
+            });
+        });
+        row.appendChild(restore);
+
+        var more = menuButton(button('pg-icon-button pg-icon-button-sm', '', 'bi-three-dots', t('more')));
+        var menu = function () {
+            return [
+                { header: task.number + ' · ' + task.title },
+                { icon: 'bi-arrow-counterclockwise', label: t('task_restore'), action: function () { restore.click(); } },
+                task.can_purge ? '-' : null,
+                task.can_purge ? { icon: 'bi-trash', label: t('task_purge'), danger: true, action: function () { purgeTask(task, redraw); } } : null
+            ].filter(Boolean);
+        };
+
+        more.addEventListener('click', function (event) {
+            var box = more.getBoundingClientRect();
+
+            event.stopPropagation();
+            ctxMenu(Math.max(8, box.right - 240), box.bottom + 4, menu());
+        });
+        row.appendChild(more);
+        onContext(row, menu);
+
+        return row;
+    }
+
+    function purgeTask(task, redraw) {
+        ask(t('task_purge_ask'), t('task_purge'), true, el('p', 'fg-secondary mb-0', t('task_purge_note'))).then(function (yes) {
+            if (!yes) {
+                return;
+            }
+
+            api('ws_task_purge', { task_id: task.id }).then(function () {
+                toast(t('task_purged'), 'success');
+                redraw();
+            }).catch(fail);
+        });
     }
 
     // Moves a task to another day (and person), asking first when that
@@ -29787,7 +29933,14 @@
             var self = this;
             var pane = self.pane;
             var bar = el('div', 'pg-toolbar ws-pane-toolbar mb-3');
-            var status = select([['open', t('open_tasks')], ['closed', t('closed_tasks')], ['all', t('all_tasks')]], self.taskStatus || 'open');
+            var statuses = [['open', t('open_tasks')], ['closed', t('closed_tasks')], ['all', t('all_tasks')]];
+
+            // The channel's tasks in the bin (taskBinRows()).
+            if (CFG.task_bin_days) {
+                statuses.push(['deleted', t('task_bin_view')]);
+            }
+
+            var status = select(statuses, self.taskStatus || 'open');
             status.classList.add('w-auto');
             status.setAttribute('aria-label', t('task_status_filter'));
             status.addEventListener('change', function () {
@@ -29802,6 +29955,15 @@
             });
             bar.appendChild(add);
             pane.appendChild(bar);
+
+            if (self.taskStatus === 'deleted') {
+                var bin = el('div', 'ws-bin-list');
+
+                pane.appendChild(bin);
+                taskBinRows(bin, self.channel.id);
+                return;
+            }
+
             self.taskListInto(pane, { status: self.taskStatus || 'open' });
         },
 
@@ -32449,6 +32611,11 @@
             scopeList.push(['time', t('tt_my_time')]);
         }
 
+        // The tasks in the bin the reader may bring back (taskBinRows()).
+        if (CFG.task_bin_days) {
+            scopeList.push(['deleted', t('task_bin_view')]);
+        }
+
         var views = barViews(t('tasks_views'), scopeList, state.scope, function (name) {
             pickScope(name);
         });
@@ -32468,18 +32635,22 @@
 
         bar.appendChild(views.node);
 
-        // The time view (PGWsTaskTime.myTime()) reads none of the task
-        // filters, so they leave the bar while it is shown.
+        // The time view (PGWsTaskTime.myTime()) and "Deleted tasks" read
+        // none of the task filters, so they leave the bar while one is shown.
+        function ownView(name) {
+            return (name === 'time') || (name === 'deleted');
+        }
+
         function setScope(name) {
             state.scope = name;
             views.set(name);
-            filter.hide(name === 'time');
+            filter.hide(ownView(name));
             [agents, searchGroup].forEach(function (control) {
-                control.hidden = (name === 'time');
+                control.hidden = ownView(name);
             });
 
             if (layout) {
-                layout.shown(name !== 'time');
+                layout.shown(!ownView(name));
             }
         }
 
@@ -32674,7 +32845,7 @@
                 addLine.shown((state.scope === 'mine') && (state.status === 'open') && !state.search && !filter.isSet() && (state.agent_channels !== 'only'));
             }
 
-            var onBoard = !!layout && (layout.value() === 'board') && (state.scope !== 'time');
+            var onBoard = !!layout && (layout.value() === 'board') && !ownView(state.scope);
 
             list.hidden = onBoard;
             boardPane.hidden = !onBoard;
@@ -32684,6 +32855,14 @@
                 countLine.textContent = '';
                 views.count(null);
                 window.PGWsTaskTime.myTime(listBody, partHelpers());
+                return;
+            }
+
+            if (state.scope === 'deleted') {
+                noticePane.hidden = true;
+                countLine.textContent = '';
+                views.count(null);
+                taskBinRows(listBody, 0);
                 return;
             }
 
@@ -32779,7 +32958,7 @@
                     }
                 },
                 menu: function (item, extra) {
-                    return taskMenu({ id: item.id, number: item.number, title: item.title, status: item.status, open: item.open, due_date: item.due_date || '', can_edit: item.can_edit, cover: item.cover || '', files_count: item.files_count }, load, extra);
+                    return taskMenu({ id: item.id, number: item.number, title: item.title, status: item.status, open: item.open, due_date: item.due_date || '', can_edit: item.can_edit, can_delete: item.can_delete, cover: item.cover || '', files_count: item.files_count }, load, extra);
                 }
             });
         }
