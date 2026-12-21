@@ -1061,6 +1061,13 @@
             });
         }
 
+        // A task card carries its tag: dragged into a writing box, the tag
+        // goes in there (workspace_ref_drag.js); the board's own places
+        // keep taking the card's own drag.
+        if ((item.kind === 'task') && window.PGWsRefDrag) {
+            window.PGWsRefDrag.mark(card, 'task', item.id, item.title, 'bi-check2-square');
+        }
+
         card.addEventListener('click', function () { openCard(self, item); });
         card.addEventListener('keydown', function (event) { cardKey(self, event, card, item, columnIndex, movable); });
 

@@ -131,7 +131,7 @@ function test_workspace_ref_drag_text_insert()
 	pg_assert_same(array('value' => '<#task:12> ', 'caret' => 11), $answer[0], 'an empty box');
 	pg_assert_same(array('value' => 'Look at <#task:12> ', 'caret' => 19), $answer[1], 'after a word');
 	pg_assert_same(array('value' => 'Look at <#task:12> ', 'caret' => 19), $answer[2], 'after a space');
-	pg_assert_same(array('value' => 'Look at <#task:12>  please', 'caret' => 18), $answer[3], 'before a space');
+	pg_assert_same(array('value' => 'Look at <#task:12> please', 'caret' => 18), $answer[3], 'before a space');
 	pg_assert_same(array('value' => 'Look at <#task:12> please', 'caret' => 19), $answer[4], 'between two words');
 	pg_assert_same(array('value' => 'Look at <#task:12> please', 'caret' => 18), $answer[5], 'over a selection');
 	pg_assert_same(array('value' => 'abc <#task:12> ', 'caret' => 15), $answer[6], 'a caret past the end is the end');

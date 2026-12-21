@@ -5296,6 +5296,39 @@
         return items;
     }
 
+    // "Ask the assistant" of a record's menu: the Workspace talk opens with
+    // the record's tag in its field (workspace_ref_drag.js). Only where the
+    // Workspace screen is drawn and the reader may ask an assistant; null
+    // elsewhere. fields: the entry's place in its menu (group, rank).
+    function refAskItem(kind, id, label, iconName, fields) {
+        var tag = window.PGWsRefDrag ? window.PGWsRefDrag.pure.token(kind, id) : '';
+        var item = null;
+
+        if (!tag || !app.center || !BOOT.assistants || !(BOOT.assistants.rows || []).length) {
+            return null;
+        }
+
+        item = { icon: 'bi-stars', label: t('as_ask'), action: function () {
+            app.showAssistant(app.assistantKey || '', { token: tag, label: String(label || ''), icon: iconName || '' });
+        } };
+
+        Object.keys(fields || {}).forEach(function (key) {
+            item[key] = fields[key];
+        });
+
+        return item;
+    }
+
+    // A row of the Workspace's own things carries its tag: dragged with a
+    // mouse into a writing box, the tag goes in (workspace_ref_drag.js).
+    function refMark(node, kind, id, label, iconName) {
+        if (window.PGWsRefDrag) {
+            window.PGWsRefDrag.mark(node, kind, id, label, iconName);
+        }
+
+        return node;
+    }
+
     // What can be done with a task wherever it is drawn: a list row, a card
     // in a channel, a bar on the board, a line in the calendar.
     // For who may change the task (task.can_edit), "Add a cover…" ("Change
@@ -5327,6 +5360,12 @@
 
         if (!(opts && opts.isOpen)) {
             items.push({ icon: 'bi-box-arrow-up-right', label: t('open_task'), action: function () { taskDrawer.open(task.id, null, onChange); } });
+        }
+
+        var askTask = refAskItem('task', task.id, task.title, 'bi-check2-square');
+
+        if (askTask) {
+            items.push(askTask);
         }
 
         if (window.PGWsTaskCover && !(opts && opts.noEase)) {
@@ -14686,7 +14725,9 @@
         // Assistant draws (pgAssistantTalk.mount(), pg_assistant_talk.js),
         // read through the same api.php actions; its lines carry the place
         // "Workspace". Not the screen's composer, commands or mention list.
-        showAssistant: function (key) {
+        // ref ({token, label, icon}): a record's tag put in the field once
+        // the talk is drawn ("Ask the assistant" of a row's menu).
+        showAssistant: function (key, ref) {
             var self = this;
             var rows = (BOOT.assistants && BOOT.assistants.rows) || [];
             var row = null;
@@ -14825,6 +14866,11 @@
 
                 if (self.assistantTalk) {
                     self.assistantTalk.focus();
+                }
+
+                // "Ask the assistant" of a record's menu: its tag in the field.
+                if (ref && window.PGWsRefDrag) {
+                    window.PGWsRefDrag.intoTalk(document.getElementById('ws_assistant_field'), ref);
                 }
             }).fail(function () {
                 clear(talk).appendChild(el('p', 'pg-text-2', t('error_generic')));
@@ -18366,6 +18412,10 @@
             node.setAttribute('data-ws-message', message.id);
             node.setAttribute('data-ws-tone', senderTone(message.sender));
 
+            if (!message.deleted && (message.kind !== 'system')) {
+                refMark(node, 'message', message.id, t('mr_label', message.id), 'bi-chat-quote');
+            }
+
             // A Tab stop of the pane's one (messageKeys()), named by its
             // sender and time row.
             node.tabIndex = -1;
@@ -19309,6 +19359,12 @@
                 items.push({ icon: 'bi-chat-quote', label: t('mr_copy'), group: 'more', rank: 80, action: function () {
                     copyText('<#message:' + message.id + '>');
                 } });
+
+                var askMessage = refAskItem('message', message.id, t('mr_label', message.id), 'bi-chat-quote', { group: 'more', rank: 85 });
+
+                if (askMessage) {
+                    items.push(askMessage);
+                }
             }
 
             if (self.unreadOffered(message)) {
@@ -32470,6 +32526,7 @@
 
             row.addEventListener('click', openTask);
             pressKeys(row, openTask);
+            refMark(row, 'task', task.id, task.title, 'bi-check2-square');
 
             onContext(row, function () {
                 var people = task.assignees.map(function (member) {
@@ -32909,6 +32966,7 @@
         var rowParts = {
             progressBar: progressBar,
             menu: function (row, task, onChange) {
+                refMark(row, 'task', task.id, task.title, 'bi-check2-square');
                 onContext(row, function () {
                     var people = task.assignees.map(function (member) {
                         return { icon: 'bi-chat-dots', label: t('direct_message_to', member.name), action: function () { directMessage(member.id); } };
@@ -33289,11 +33347,16 @@
                         };
 
                         item.addEventListener('click', openEvent);
+
+                        // A plan item carries its tag (<#plan:N>).
+                        refMark(item, 'plan', event.id, event.title, 'bi-calendar-week');
+
                         onContext(item, function () {
                             return [
                                 { header: event.title },
                                 event.meeting_url ? { icon: 'bi-camera-video', label: t('meeting_join'), action: function () { joinMeeting(event.meeting_url); } } : null,
                                 { icon: 'bi-pencil', label: t('edit'), action: openEvent },
+                                refAskItem('plan', event.id, event.title, 'bi-calendar-week'),
                                 { icon: 'bi-trash', label: t('delete'), danger: true, action: function () {
                                     ask(t('delete_item_confirm'), t('delete'), true).then(function (yes) {
                                         if (yes) {

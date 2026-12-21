@@ -240,5 +240,9 @@ function ws_talk_side_js_strings()
         'as_title'   => lang('Assistants'),
         'as_private' => lang('Only you see this'),
         'as_new'     => lang('New conversation'),
+        // A record dragged into a writing box, and a row menu's way to the
+        // talk with the record's tag (assets/js/workspace_ref_drag.js).
+        'as_ask'     => lang('Ask the assistant'),
+        'as_drop'    => lang('Drop to talk about it'),
     );
 }

@@ -28648,6 +28648,23 @@ button.ws-file-name {
   max-width: 22rem;
 }
 
+/* A record dragged over the page (workspace_ref_drag.js): each writing box
+   that takes it shows the drop state over itself, its words on one line,
+   lit while the record is over it. */
+.ws-ref-drop-box {
+  position: relative;
+}
+.ws-drop-overlay.ws-ref-drop {
+  inset: 0;
+}
+.ws-ref-drop .ws-drop-inner {
+  flex-direction: row;
+  gap: .5rem;
+}
+.ws-drop-overlay.ws-ref-drop.is-over {
+  background: color-mix(in srgb, var(--ws-accent) 18%, transparent);
+}
+
 /* The channel's catch-up line (catchupNode()): what came while the reader
    was away, the way to it, the late tasks, Pinegrap AI's summary. A quiet
    pill on the conversation's surface in the rounder scope, no line and no
