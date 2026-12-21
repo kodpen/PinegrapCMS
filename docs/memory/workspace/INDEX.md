@@ -132,6 +132,7 @@
 - assistant-answer-census.md: Census of what an assistant answer carries (each change card, a task, a picture, a link button) on each place it is drawn: finished there, a link on, or a dead end with its bug issue [decision: here]
 - assistant-background-pieces.md: A talk's pieces drawn in the background (AC6): make_video, the server's frame runs and ffmpeg, else the asker's open panel tab; the progress lines, the day a piece waits [decision: here]
 - assistant-canvas-photos.md: Free photos for both assistants' canvases: Pinegrap AI's find_photos, Claude's canvas-photos route, an add of type photo by source and id on the open canvas and on a talk's design, six an answer [decision: decisions-made-product-254.md]
+- assistant-canvas-picture.md: Both assistants see the open Artifact Canvas as a picture: the rules that bind it, Claude's canvas-picture route, and the words on laying a design over a photo [decision: here]
 - assistant-channel-tools.md: An assistant's actions in the request's channel (PP6, #17192): pin, react, its own messages, summary, topic; the asking-words gate, the rule, Claude's channel route, what stays out
 - assistant-claude-canvas-routes.md: Claude's two canvas routes in a person's talk: a design drawn, read and edited in the chat, and steps sent to the open Artifact Canvas; the channel route's refusal in a talk
 - assistant-design-card.md: A design the assistant draws in a talk (AC9): the canvas tools in a talk, its hidden line, the design's card, Download of a design, a video and a document [decision: here]
@@ -171,6 +172,7 @@
 - assistant-talk-rules.md: The rules every change to a person's talk with an assistant keeps: whose talk, what an assistant is told, whose rights act, one server module and two drawings, cost, the words on screen
 - assistant-talk-screen-hunt.md: Bug hunt of what an assistant is told of the screen a talk line was asked on (includes/workspace/assistant_talk_screen.php, 2026-12-19): the faults fixed, what was read clean, the limits left
 - assistant-talk-server.md: A person's talk with an assistant on the server: the channel kind assistant (step 11.0.323), the row found or made, the read/post gates, the action classes, every reader that leaves it out [decision: decisions-made-schema-67.md]
+- assistant-talk-think-deeply.md: "Think deeply", the icon toggle in a talk's writing box: where the mark is kept, the X-Pinegrap-Think header, the foot "Thought deeply", why Claude's toggle is disabled [decision: decisions-made-product-274.md]
 - assistant-talk-told-hunt.md: Bug hunt of what Pinegrap AI and Claude are told of a talk (assistant_talk_told.php): what was checked, what was fixed, what was left
 - assistant-talk-told.md: What Pinegrap AI and Claude are told of a person's talk with them: whole turns, one-line older turns, the limit and its ceiling, read_talk, Compress, New conversation, the Context figure [decision: decisions-made-schema-72.md]
 - assistant-talk-view-hunt.md: Bug hunt of the talk as the Assistant column draws it (assistant_talk_view.php): what was found and fixed, what was checked and holds, what is left
