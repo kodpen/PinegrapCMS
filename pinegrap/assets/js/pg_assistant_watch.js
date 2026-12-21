@@ -227,7 +227,8 @@
     function tableLines(table, out) {
         var caption = table.caption ? words(table.caption, 120) : (table.getAttribute("aria-label") || "");
         var head = table.tHead ? table.tHead.rows[0] : null;
-        var rows = Array.prototype.filter.call(table.tBodies.length ? table.tBodies[0].rows : table.rows, function (row) {
+        // Every body and the foot: a grouped table has a body a group.
+        var rows = Array.prototype.filter.call(table.rows, function (row) {
             return (row !== head) && (!table.tHead || !table.tHead.contains(row)) && shown(row);
         });
 
@@ -296,7 +297,7 @@
             } else if (tag === "table") {
                 inTable = node;
                 tableLines(node, out);
-            } else if ((tag === "button") || (role === "button") || ((tag === "input") && /^button$/.test(node.type))) {
+            } else if ((tag === "button") || (role === "button") || ((tag === "input") && /^(submit|button|reset)$/.test(node.type))) {
                 var button = shown(node) ? nameOf(node) : "";
 
                 if (button) {
@@ -305,7 +306,7 @@
             } else if ((tag === "input") || (tag === "select") || (tag === "textarea") || (node.isContentEditable && !node.parentElement.isContentEditable)) {
                 var type = String(node.type || "").toLowerCase();
 
-                if ((type === "hidden") || (type === "submit") || (type === "button") || !shown(node)) {
+                if ((type === "hidden") || !shown(node)) {
                     continue;
                 }
                 var line = fieldLine(node);
@@ -363,19 +364,26 @@
         });
     }
 
-    // Cuts the lines to MAX characters with "N more".
+    // Cuts the lines to MAX characters with "N more"; the focused element
+    // is said on a long screen too, before that count.
     function joined(lines, focused) {
         var kept = [];
-        var size = 0;
+        var size = focused ? focused.length + 1 : 0;
+        var more = 0;
 
-        lines = focused ? lines.concat([focused]) : lines;
         for (var i = 0; i < lines.length; i++) {
             if (size + lines[i].length + 1 > MAX - 16) {
-                kept.push((lines.length - i) + " more");
+                more = lines.length - i;
                 break;
             }
             kept.push(lines[i]);
             size += lines[i].length + 1;
+        }
+        if (focused) {
+            kept.push(focused);
+        }
+        if (more) {
+            kept.push(more + " more");
         }
 
         return kept.join("\n");
