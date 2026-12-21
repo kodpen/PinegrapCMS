@@ -502,7 +502,7 @@ function pg_db_answer_time_label($summary)
 /**
  * A read time as the screen and its findings print it: two decimals under
  * 1 ms (a local server answers in a few hundredths), one under 10 ms, none
- * from there on. No database access.
+ * from there on, judged on the rounded figure. No database access.
  *
  * @param float $ms
  * @return string e.g. '0.04', '6.2', '41'
@@ -511,7 +511,13 @@ function pg_db_answer_ms($ms)
 {
     $ms = (float) $ms;
 
-    return pg_format_number($ms, ($ms < 1) ? 2 : (($ms < 10) ? 1 : 0));
+    // The decimals follow the figure as printed: 9.97 rounds to 10 and is
+    // printed as "10", 0.998 as "1.0".
+    if (round($ms, 2) < 1) {
+        return pg_format_number($ms, 2);
+    }
+
+    return pg_format_number($ms, (round($ms, 1) < 10) ? 1 : 0);
 }
 
 /**
