@@ -294,6 +294,34 @@ JS
 	pg_assert_same(null, $out['empty'], 'no maker: the footer falls back and has no block');
 }
 
+// A form band is the 'form' widget, placed by the caller; its spare is the
+// contact block, built as any block (typed heading, the section rhythm), for
+// a caller that cannot make the widget. A kept form stays as it was.
+function test_sketch_builder_form_is_a_widget_with_a_spare()
+{
+	$out = sketch_builder_test_node(<<<'JS'
+var edited = n('semantic', {tag: 'section', customName: 'Mine'});
+var page = B.build([sec('f', 'form', {heading: 'Write to us'}), sec('g', 'form')], {make: make, kept: {g: edited}, names: {form: 'Contact'}});
+var form = page.body[0];
+out = {
+	part: [form.kind, form.widget, form.block, form.node],
+	spare: [form.spare.props._sketchId, headingOf(form.spare), /var\(--pg-var-space-section/.test(form.spare.props.inlineStyle || ''), form.spare !== starters['contact-form']],
+	kept: [page.body[1].kept, page.body[1].node === edited, page.body[1].spare],
+	made: made
+};
+JS
+	);
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('form', 'form', 'contact-form', null), $out['part'], 'a form is the form widget; its block is named');
+	pg_assert_same(array('f', 'Write to us', true, true), $out['spare'], 'the spare is the contact block, a copy, with the typed heading and the rhythm');
+	pg_assert_same(array(true, true, null), $out['kept'], 'an edited form is given back as it is, with no spare');
+	pg_assert_same(array('contact-form'), $out['made'], 'only the band built asks for the block');
+}
+
 // What the site knows: a new header and footer of the site's name and the
 // pages' links (at most six, by address under the site path), the intro from
 // "Page details", the kind's name on a section with no typed word, and the

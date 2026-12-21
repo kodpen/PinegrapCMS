@@ -5149,6 +5149,7 @@
     "The form just opened an account for the visitor": "Form ziyaretçi için az önce bir hesap açtı",
     "The form layout will look like this when displayed within a page.": "Form düzeni, bir sayfada görüntülendiğinde böyle görünecektir.",
     "The form name that you entered is already in use. Please enter a different form name.": "Girdiğiniz form adı zaten kullanılıyor. Lütfen farklı bir form adı girin.",
+    "The form on {var:1} saves and sends nothing yet: put a Custom Form widget in its place.": "{var:1} sayfasındaki form henüz hiçbir şeyi kaydetmiyor ve göndermiyor: yerine bir Özel Form widget'ı koyun.",
     "The form opens an account for you. Your consultation's page shows its status, and you can write to your lawyer there.": "Form sizin için bir hesap açar. Danışmanlık talebinizin sayfası durumunu gösterir; avukatınıza oradan yazabilirsiniz.",
     "The form opens with the event filled in: add how many seats you need.": "Form etkinlik yazılı olarak açılır: kaç kişilik yer istediğinizi ekleyin.",
     "The form reads its controls by name: {var}.": "Form, alanlarını adlarına göre okur: {var}.",

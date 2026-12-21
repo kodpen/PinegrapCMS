@@ -89573,6 +89573,40 @@ const StyleDesigner = (function () {
         });
     }
 
+    // The sketch's form: a Custom Form widget whose fields are the page's
+    // own form, made by the page's Save (pg_cf_reconcile_page_form()). Name,
+    // email, subject and message, the email tied to the contact; the CAPTCHA
+    // and the Send button as on a new form.
+    /* @pg-site-output */
+    function _sdSketchFormTree() {
+        return _ensureMessagesNode(_cfBuildFromFields([
+            { name: 'name', label: _sdT('Name'), type: 'text box', required: true },
+            { name: 'email', label: _sdT('Email'), type: 'email address', required: true, contact_field: 'email_address' },
+            { name: 'subject', label: _sdT('Subject'), type: 'text box' },
+            { name: 'message', label: _sdT('Message'), type: 'text area', required: true, rows: 5 }
+        ], 0, ''));
+    }
+
+    // Form widgets the sketch made whose page has not taken them yet.
+    var _sdSketchNewForms = {};
+
+    // A page given a form widget the sketch made is told at the site's own
+    // address, as a form placed from the palette is (_cfSeedNotifyAddress());
+    // a page with a form or an address already keeps it.
+    function _sdSketchSeedForm(p, children) {
+        var found = false;
+        (children || []).forEach(function (n) {
+            var sid = (n && n.type === 'shared_ref' && n.props) ? (parseInt(n.props.sharedId, 10) || 0) : 0;
+            if (sid && _sdSketchNewForms[sid]) { found = true; delete _sdSketchNewForms[sid]; }
+        });
+        var addr = (_design && _design.siteEmail) ? String(_design.siteEmail).trim() : '';
+        if (!found || !addr || !p) return;
+        var fs = _cfPageSettings(p);
+        if (fs.exists || String(fs.notify_email || '').trim() !== '') return;
+        fs.notify_email = addr;
+        _cfNotifySeeded[p.key] = true;
+    }
+
     // The design's own header (first child of a page) or footer (last
     // child): a shared component other pages place, not a system widget.
     function _sdSketchDesignShared(kind) {
@@ -89597,7 +89631,7 @@ const StyleDesigner = (function () {
     // widgets it places, the new draft tab and the History entry before a
     // page is built again.
     function _sdSketchBuildHost() {
-        var SW = { catalog: 'catalog_listing', blog: 'form_list_view', booking: 'booking' };
+        var SW = { catalog: 'catalog_listing', blog: 'form_list_view', booking: 'booking', form: 'custom_form' };
         return {
             page: _sdSketchPage,
             on: function () { return _sdProto.sketchOn; },
@@ -89685,7 +89719,10 @@ const StyleDesigner = (function () {
                 var type = SW[kind];
                 if (!type) return Promise.reject(new Error('no widget ' + kind));
                 var cfg = _swTypeDefaults({}, type);
-                return _sdSketchMakeRow(_swAutoName(type, null, null), _buildStarterTree(type), cfg).then(function (row) {
+                var form = type === 'custom_form';
+                if (form) cfg.form_source = 'page';
+                return _sdSketchMakeRow(_swAutoName(type, null, null), form ? _sdSketchFormTree() : _buildStarterTree(type), cfg).then(function (row) {
+                    if (form) _sdSketchNewForms[row.id] = true;
                     if (typeof _refreshSystemTab === 'function') _refreshSystemTab();
                     return _sdSketchRef(row.id, row.name);
                 });
@@ -89712,6 +89749,7 @@ const StyleDesigner = (function () {
                 };
                 p.nodeIdCounter = reindex(p.tree);
                 p.baseline = _pgBaselineOf(p);
+                _sdSketchSeedForm(p, children);
                 // A site made from "Describe it" in the New design window:
                 // its pages follow each other in the plan's order, and the
                 // blank tab the new design opened with makes room for them,
@@ -89744,6 +89782,7 @@ const StyleDesigner = (function () {
                 tree.children = children;
                 tree.props = tree.props || {};
                 tree.props._sketch = meta;
+                _sdSketchSeedForm(p, children);
                 nodeIdCounter = Math.max(nodeIdCounter, reindex(tree));
                 render();
                 return true;

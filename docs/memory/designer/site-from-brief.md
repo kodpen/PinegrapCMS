@@ -10,7 +10,7 @@ description: A whole site from one brief, the "Describe it" start: what it may a
 ## Which rules does every change to it keep?
 - It always makes a new design; every page is a draft tab; it never claims the home page and never writes the live site. Save puts the pages in Drafts, Publish puts them on the site, as for any design (`page-drafts.md`).
 - The plan of pages is shown and approved before anything is made.
-- It makes pages, the menu, the header and footer and the theme only. No products, records or forms: those are live data, not drafts of a design. Pictures stay the builder's sample photos.
+- It makes pages, the menu, the header and footer and the theme only. No products or records: those are live data. A Form band is the page's own Custom Form, made by Save (`sketch-form-band.md`). Pictures stay the builder's sample photos.
 - A run counts against the daily cap of "Write with AI" (`ui/ai-write.md`), with no cap of its own: the plan screen says how many of the day's drafts the run takes and refuses to start when fewer remain.
 - The brief and the plan live in the browser (`pg_site_brief`, `pg_site_plan`, the sketch); nothing is kept on the server, no table and no column.
 - Pinegrap AI only. Without it, or with "Write with AI" off, the start is shown disabled with its reason, and the set-up card leaves its line out. The browser's model is not used.

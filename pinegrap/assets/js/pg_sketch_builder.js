@@ -14,8 +14,11 @@
  * - build(sections, opts): {header, footer, body}. The first header section
  *   is the header, the last footer section the footer (the caller makes them
  *   the design's shared components); the rest is the body, in order. Each
- *   part is {section, kind, block, widget, unsure, kept, node}; a widget part
- *   has node null and is placed by the caller.
+ *   part is {section, kind, block, widget, unsure, kept, node, spare}; a
+ *   widget part has node null and is placed by the caller. A form is the
+ *   'form' widget (a Custom Form that saves and sends what is typed); its
+ *   `spare` is the palette's contact block, built as any block, for a
+ *   caller that cannot make the widget.
  * - opts.make(type): the starter tree of a palette block type, or null
  *   (createFromPalette() in the editor). opts.node(type, props, children):
  *   a new node (createNode()). opts.words: {heading, paragraph, alt}, the
@@ -56,7 +59,10 @@
 
     // Kinds built from the palette's blocks; the rest are built here or are
     // system widgets.
-    var WIDGETS = {catalog: 'catalog', blog: 'blog', booking: 'booking'};
+    var WIDGETS = {catalog: 'catalog', blog: 'blog', booking: 'booking', form: 'form'};
+
+    // Widget kinds that also get their block built, as the part's spare.
+    var SPARE = {form: true};
 
     // Kinds whose block holds a row of equal columns the sketch counts.
     var COUNTED = {features: true, cards: true, gallery: true};
@@ -381,7 +387,8 @@
             widget: WIDGETS[kind] || null,
             unsure: !!section.unsure,
             kept: false,
-            node: null
+            node: null,
+            spare: null
         };
 
         if (opts.kept && section.id && Object.prototype.hasOwnProperty.call(opts.kept, section.id) && opts.kept[section.id]) {
@@ -389,7 +396,7 @@
             item.node = opts.kept[section.id];
             return item;
         }
-        if (item.widget) {
+        if (item.widget && !SPARE[kind]) {
             return item;
         }
 
@@ -444,7 +451,11 @@
             addStyle(root, RHYTHM);
         }
         root.props._sketchId = section.id || '';
-        item.node = root;
+        if (item.widget) {
+            item.spare = root;
+        } else {
+            item.node = root;
+        }
         return item;
     }
 
