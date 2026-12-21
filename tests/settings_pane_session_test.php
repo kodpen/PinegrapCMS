@@ -123,3 +123,28 @@ function test_settings_pane_answers_an_ended_session_in_json()
 
 	pg_assert_true(strpos($later, 'answer.message') !== false, 'a later part shows the server\'s sentence when it gives one');
 }
+
+function test_settings_pane_build_that_fails_keeps_the_form()
+{
+	// The pane read drops the settings form from the stored session when it
+	// lets go; a build that throws never hands its notices over, so the form
+	// (a tool's sentence waiting for the first pane) is written back, as it
+	// stayed in the session before the read let go.
+	$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/settings_pane.php');
+
+	$build = strpos($source, '$fragment = pg_settings_fragment(');
+	$catch = strpos($source, 'catch (Throwable $error)', $build);
+	$end   = strpos($source, '}', strpos($source, 'pg_settings_pane_respond(', $catch));
+
+	pg_assert_true($build !== false && $catch !== false, 'the pane build has its catch');
+	pg_assert_true(strpos(substr($source, $catch, $end - $catch), ', 500, true)') !== false, 'which answers keeping the form');
+	pg_assert_true(strpos($source, 'function pg_settings_pane_respond($payload, $status = 200, $keep_form = false)') !== false, 'respond can keep it');
+
+	// The settle against a stored copy without the form writes it back
+	// when nothing is skipped.
+	$written = array('software' => array('token' => 'abc', 'liveforms' => array()));
+	$memory  = array('software' => array('token' => 'abc', 'liveforms' => array('settings' => array(0 => array('notice' => 'Saved in Cloudflare.')))));
+
+	pg_assert_same(array(array('software', 'liveforms', 'settings')), pg_session_changed_paths($written, $memory, array()), 'kept: the form is one part');
+	pg_assert_same(array(), pg_session_changed_paths($written, $memory, array('software/liveforms/settings')), 'skipped: lost');
+}
