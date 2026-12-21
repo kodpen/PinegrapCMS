@@ -92,6 +92,7 @@
 - cookie-consent-new-question.md: A page that asks about a category the visitor has not answered yet: allowed scripts start while it waits, closing refuses only the new category (PR #11461)
 - cookie-consent-notice.md: Cookie notice: Settings, Reject all and Accept all drawn alike, nothing pre-ticked; Consent Mode v2 default at the top of <head>, update before held scripts start; focus [decision: decisions-made-product-194.md, decisions-made-product-87.md, decisions-made-product.md]
 - create-file-hunt.md: Bug hunt of the File Manager's Create File screen (create_file.php) and check_if_file_exists.php (2026-12-09): four fixes, what read clean, what is left
+- cron-jobs-start-together.md: Many sites on one hosting account: their cron jobs start on the same second every five minutes and hit the account's CPU limit; what was read on one account (2026-12-21) and what follows
 - cron-page-render-request-url.md: Which cron jobs define REQUEST_URL before they draw a page as an e-mail, and why a job without it died on a custom form.
 - curl-run-callers.md: Which outgoing calls use pg_curl_run(), what moving each changed (VERIFYHOST, proxy, http refused, TLS settings), which stay raw and why.
 - curl-run-wrapper.md: pg_curl_run() for fixed vendor hosts: what it sets, its answer, the opt-in address rule and allow_http, where its callers are listed.

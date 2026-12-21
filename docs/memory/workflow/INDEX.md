@@ -518,6 +518,7 @@
 - decisions-made-workspace-86.md: Decisions made, workspace part 86 (2026-12-19): an assistant job narrowed to a folder or a form is limited in its changes only; it may still read any record by its id
 - decisions-made-workspace-87.md: Decisions made, workspace part 87 (2026-12-20): the task window drawn again for a phone and the desktop; "Make a task" of a checklist item in a row menu on a phone, the pill in words on a desktop
 - decisions-made-workspace-88.md: Decisions made, workspace part 88 (2026-12-21): a Workspace task can be deleted and brought back for 30 days; one column on ws_tasks is approved for it
+- decisions-made-workspace-89.md: Decisions made, workspace part 89 (2026-12-21): a channel's own task fields stand on the task as controls in place, not as chips behind "Add"
 - decisions-made-workspace-9.md: Decisions list, workspace part 9 (2026-11-08 on): agent channels by slash command, decisions apart; markable agent messages; memory by title; GitHub OAuth; SVG canvases; model assistant vs ai_access
 - decisions-made-workspace.md: Decisions list, workspace part: a typed @username in /task, a flow change box's rights, bulk product cards, model assistants, the Workspace list, the retired scheduled form
 - decisions-made.md: The decisions list: places reviewed and kept as they are on purpose; how to treat it and who adds to it, then the code and files that look dead or wrong but stay.

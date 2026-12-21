@@ -1204,6 +1204,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-workspace-87.md: Is the task window drawn again? (owner, 2026-12-20, agent channel message 4737)
 - decisions-made-workspace-87.md: Where is "Make a task" of a task's checklist item? (owner, 2026-12-20, agent channel poll 333, message 4738)
 - decisions-made-workspace-88.md: Can a Workspace task be deleted? (owner, 2026-12-21, agent channel poll 336, message 4764)
+- decisions-made-workspace-89.md: Do a channel's own fields stand on the task as controls? (owner, 2026-12-21, agent channel message 4880)
 - decisions-made-workspace-9.md: How does a channel become an agent channel? (owner, 2026-11-08, in the architect's window)
 - decisions-made-workspace-9.md: Where do an agent channel's decisions show? (owner, 2026-11-08, in the architect's window)
 - decisions-made-workspace-9.md: May agents' messages be marked? (owner, 2026-11-08, #8188)
