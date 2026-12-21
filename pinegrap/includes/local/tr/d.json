@@ -115,6 +115,7 @@
     "Data view (filled from the chosen Data table)": "Veri görünümü (seçilen Veri tablosundan doldurulur)",
     "Data {var:1}": "Veri {var:1}",
     "Database": "Veritabanı",
+    "Database Answer Time": "Veritabanı Yanıt Süresi",
     "Database Engine": "Veritabanı Motoru",
     "Database Engine: {var:1}": "Veritabanı Motoru: {var:1}",
     "Database Health": "Veritabanı Sağlığı",

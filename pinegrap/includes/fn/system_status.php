@@ -3227,6 +3227,28 @@ function get_system_status_checks()
         );
     }
 
+    // 🗄️ Database answer time: drawn only while the database server has been
+    // slow for the last six hours, from the general job's hourly record
+    // (pg_db_answer_hourly_run()). Never measured here: this is a page build.
+    // Not scored: a slow server is the host's, and the site cannot fix it.
+    if (function_exists('pg_db_answer_slow_row')) {
+        $answer_slow = pg_db_answer_slow_row(pg_db_answer_record_read(), time());
+
+        if ($answer_slow !== null) {
+            $output .= $makeIcon(
+                'bi-hourglass-split',
+                'fg-warning',
+                'Database Answer Time',
+                lang(array(
+                    'string' => 'The database server answers slowly: over the last six hours a read by key took {var:1} ms; under 1 ms is usual. Every screen pays this for each of its queries. The host sets innodb_buffer_pool_size; nothing on the site changes it.',
+                    'vars'   => array(pg_db_answer_ms($answer_slow)),
+                )),
+                pg_db_answer_ms($answer_slow) . ' ms',
+                'database_engine.php'
+            );
+        }
+    }
+
     // 🗄️ Storage engine: the tables still on MyISAM.
     //
     // The 2026.4.8 upgrade moves every table within its size limits to InnoDB

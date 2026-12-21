@@ -515,6 +515,226 @@ function pg_db_answer_ms($ms)
 }
 
 /**
+ * How many hourly medians the record keeps: two days, so the last day's
+ * range is always whole.
+ *
+ * @return int
+ */
+function pg_db_answer_record_keep()
+{
+    return 48;
+}
+
+/**
+ * The file the hourly run keeps its medians in. A cache file, not a table:
+ * it is rebuilt by the next run if it is lost.
+ *
+ * @return string
+ */
+function pg_db_answer_record_path()
+{
+    return PG_FUNCTIONS_DIR . '/data/temp/db_answer_time.json';
+}
+
+/**
+ * A record in its one shape, whatever the file held. No database access.
+ *
+ * @param mixed $record a decoded record file
+ * @return array array('checked_at' => unix time of the last run, 0 if none,
+ *               'medians' => list of array('at' => unix time, 'ms' => float),
+ *               oldest first)
+ */
+function pg_db_answer_record_clean($record)
+{
+    $clean = array('checked_at' => 0, 'medians' => array());
+
+    if (!is_array($record)) {
+        return $clean;
+    }
+
+    $clean['checked_at'] = isset($record['checked_at']) ? max(0, (int) $record['checked_at']) : 0;
+
+    foreach ((isset($record['medians']) && is_array($record['medians'])) ? $record['medians'] : array() as $row) {
+        if (is_array($row) && isset($row['at'], $row['ms']) && is_numeric($row['ms'])) {
+            $clean['medians'][] = array('at' => (int) $row['at'], 'ms' => (float) $row['ms']);
+        }
+    }
+
+    return $clean;
+}
+
+/**
+ * The record with one more run: stamped, its median (if it gave one) added,
+ * the oldest past pg_db_answer_record_keep() dropped. No database access.
+ *
+ * @param array      $record pg_db_answer_record_clean()
+ * @param int        $at     unix time of the run
+ * @param float|null $median_ms null when nothing could be measured
+ * @return array
+ */
+function pg_db_answer_record_add($record, $at, $median_ms)
+{
+    $record = pg_db_answer_record_clean($record);
+    $record['checked_at'] = (int) $at;
+
+    if ($median_ms !== null) {
+        $record['medians'][] = array('at' => (int) $at, 'ms' => (float) $median_ms);
+    }
+
+    $record['medians'] = array_slice($record['medians'], -pg_db_answer_record_keep());
+
+    return $record;
+}
+
+/**
+ * Whether the hourly run is due: an hour since the last one, or none yet.
+ * No database access.
+ *
+ * @param array $record pg_db_answer_record_clean()
+ * @param int   $now    unix time
+ * @return bool
+ */
+function pg_db_answer_record_due($record, $now)
+{
+    $record = pg_db_answer_record_clean($record);
+
+    return ((int) $now - $record['checked_at']) >= 3600;
+}
+
+/**
+ * The medians of the record taken in the last $seconds. No database access.
+ *
+ * @param array $record  pg_db_answer_record_clean()
+ * @param int   $now     unix time
+ * @param int   $seconds the window
+ * @return array of float
+ */
+function pg_db_answer_recent($record, $now, $seconds)
+{
+    $record = pg_db_answer_record_clean($record);
+    $from = (int) $now - (int) $seconds;
+    $values = array();
+
+    foreach ($record['medians'] as $row) {
+        if (($row['at'] > $from) && ($row['at'] <= (int) $now)) {
+            $values[] = $row['ms'];
+        }
+    }
+
+    return $values;
+}
+
+/**
+ * The median of the last six hours' medians when it is slow
+ * (pg_db_answer_slow()): System Status draws its warning row only then. One
+ * slow hour among six does not raise it. No database access.
+ *
+ * @param array $record pg_db_answer_record_clean()
+ * @param int   $now    unix time
+ * @return float|null null for a healthy server or no record
+ */
+function pg_db_answer_slow_row($record, $now)
+{
+    $median = pg_db_answer_median(pg_db_answer_recent($record, $now, 6 * 3600));
+
+    return pg_db_answer_slow($median) ? $median : null;
+}
+
+/**
+ * The lowest and highest hourly median of the last 24 hours. No database
+ * access.
+ *
+ * @param array $record pg_db_answer_record_clean()
+ * @param int   $now    unix time
+ * @return array|null array('low' => float, 'high' => float, 'runs' => int),
+ *                    or null when the record holds none
+ */
+function pg_db_answer_day_range($record, $now)
+{
+    $values = pg_db_answer_recent($record, $now, 24 * 3600);
+
+    if (count($values) == 0) {
+        return null;
+    }
+
+    return array('low' => min($values), 'high' => max($values), 'runs' => count($values));
+}
+
+/**
+ * The day's range as the Database Engine screen prints it beside the measure
+ * of the moment: "last 24 hours 4.1–22 ms". No database access.
+ *
+ * @param array|null $range pg_db_answer_day_range()
+ * @return string '' without a range
+ */
+function pg_db_answer_day_label($range)
+{
+    if (!is_array($range) || !isset($range['low'], $range['high'])) {
+        return '';
+    }
+
+    return lang(array(
+        'string' => 'last 24 hours {var:1}–{var:2} ms',
+        'vars' => array(pg_db_answer_ms($range['low']), pg_db_answer_ms($range['high'])),
+    ));
+}
+
+/**
+ * The record as the file holds it.
+ *
+ * @return array pg_db_answer_record_clean()
+ */
+function pg_db_answer_record_read()
+{
+    $path = pg_db_answer_record_path();
+
+    if (!is_file($path)) {
+        return pg_db_answer_record_clean(null);
+    }
+
+    return pg_db_answer_record_clean(@json_decode((string) @file_get_contents($path), true));
+}
+
+/**
+ * The general job's hourly pass: DA1's measure (pg_db_answer_time(), twenty
+ * reads by key) once an hour, its median kept in the record file. The file
+ * is stamped before the reads, so a run that stops halfway is not retried on
+ * every tick. Between runs this is one small file read.
+ *
+ * @param callable|null $read stands in for the reads (pg_db_answer_time())
+ * @return array|null the measure, or null when not due or nothing measured
+ */
+function pg_db_answer_hourly_run($read = null)
+{
+    $now = time();
+    $record = pg_db_answer_record_read();
+
+    if (!pg_db_answer_record_due($record, $now)) {
+        return null;
+    }
+
+    $path = pg_db_answer_record_path();
+
+    if (!is_dir(dirname($path))) {
+        @mkdir(dirname($path), 0755, true);
+    }
+
+    $stamped = pg_db_answer_record_add($record, $now, null);
+
+    if (@file_put_contents($path, json_encode($stamped), LOCK_EX) === false) {
+        return null;
+    }
+
+    $summary = pg_db_answer_time(pg_db_table_catalog(), $read);
+
+    if (is_array($summary) && isset($summary['median'])) {
+        @file_put_contents($path, json_encode(pg_db_answer_record_add($record, $now, $summary['median'])), LOCK_EX);
+    }
+
+    return $summary;
+}
+
+/**
  * A statement on this table that another connection is running right now,
  * of the kinds given: typically the ALTER or OPTIMIZE a timed-out request
  * started, which the server carries on with after the web server has given

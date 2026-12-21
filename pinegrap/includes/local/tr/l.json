@@ -1984,6 +1984,7 @@
     "large print, audio, easy read, step-free, hearing loop, wheelchair": "büyük punto, ses, kolay okuma, basamaksız, işitme döngüsü, tekerlekli sandalye",
     "large print, easy read, audio, phone, help with a form": "büyük punto, kolay okuma, ses, telefon, form doldurmada yardım",
     "larger than the upload limit": "yükleme sınırından büyük",
+    "last 24 hours {var:1}–{var:2} ms": "son 24 saat {var:1}–{var:2} ms",
     "last 30 days": "son 30 gün",
     "last 6 hours": "son 6 saat",
     "last backup {var:1}": "son yedek {var:1}",

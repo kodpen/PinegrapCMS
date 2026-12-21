@@ -2148,6 +2148,17 @@ pg_password_wrap_run();
     pg_job_part_failed($pg_job_thrown);
 }
 
+pg_job_part('db_answer_time');
+try {
+// How long the database server takes to answer a read by key
+// (pg_db_answer_hourly_run(), includes/fn/db_maintenance.php): twenty reads
+// once an hour, the median kept in a cache file System Status and Database
+// Engine read. Between runs, one small file read.
+pg_db_answer_hourly_run();
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
+
 // Every part has run: a stop point an earlier tick left is past. The
 // dispatched job below is no part of the general job; its own end is its own.
 pg_job_parts_done();
