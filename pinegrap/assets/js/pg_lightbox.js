@@ -181,6 +181,9 @@
 
         function updateClass() {
             stage.classList.toggle('pgl-grabbing', !!dragStart);
+            // The stylesheet drops the transform transition while this is set,
+            // so a zoomed picture follows the pointer instead of easing behind it.
+            stage.classList.toggle('pgl-dragging', !!dragStart);
             stage.classList.toggle('pgl-pinching', Object.keys(pointers).length >= 2);
             stage.classList.toggle('pgl-zoomed',   isZoomed());
         }
