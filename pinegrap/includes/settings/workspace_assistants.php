@@ -42,6 +42,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistants_help.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_site_card.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_use.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/settings/fold.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/settings/later.php');
 
 $ws_form = !empty($pg_settings_in_dialog) ? 'pg_settings_modal_form' : 'pg_settings_page_form';
 $ws_viewer = ws_viewer($user);
@@ -96,18 +97,20 @@ $ws_card = ws_agents_settings_card($ws_viewer, $ws_form, $ws_all);
 if ($ws_card !== '') {
     $ws_apps = ws_agents_settings_apps();
     $ws_agents = ws_agents_list();
-    $ws_counts = function_exists('ws_agent_activity_read_counts') ? ws_agent_activity_read_counts($ws_agents) : array();
     // Every agent's open and today's requests, read once for the drawers
     // and the row's line.
     $ws_requests = ws_agent_request_counts($ws_agents, $ws_now);
-    $ws_parts['ws-agents'] = array('html' => $ws_card) + ws_assistants_fold_agents(ws_assistants_fold_facts_agents($ws_agents, $ws_requests, $ws_now));
+    $ws_parts['ws-agents'] = array('html' => $ws_card . pg_settings_later_script()) + ws_assistants_fold_agents(ws_assistants_fold_facts_agents($ws_agents, $ws_requests, $ws_now));
 
+    // Each drawer's Requests (its figures and its waiting and failed
+    // requests, read a row at a time) come when the drawer first opens.
     foreach ($ws_agents as $ws_agent) {
-        $pg_settings_modals[] = ws_settings_agent_drawer($ws_agent, $ws_viewer, $ws_apps, $ws_counts, $ws_form, !empty($pg_settings_in_dialog), $ws_requests);
+        $pg_settings_modals[] = ws_settings_agent_drawer($ws_agent, $ws_viewer, $ws_apps, array(), $ws_form, !empty($pg_settings_in_dialog), $ws_requests,
+            pg_settings_later_url('workspace_assistants', 'agent-requests-' . (int) $ws_agent['id'], !empty($pg_settings_in_dialog)));
     }
 
     if ((int) $ws_viewer['role'] === 0) {
-        $pg_settings_modals[] = ws_settings_agent_drawer(null, $ws_viewer, $ws_apps, $ws_counts, $ws_form, !empty($pg_settings_in_dialog));
+        $pg_settings_modals[] = ws_settings_agent_drawer(null, $ws_viewer, $ws_apps, array(), $ws_form, !empty($pg_settings_in_dialog));
     }
 
     // More than five agents: every one in the drawer "Show all N" opens.

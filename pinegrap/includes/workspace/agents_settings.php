@@ -491,7 +491,7 @@ function ws_agents_settings_form($agent, $apps, $admin, $form)
                 ? array('name' => $name('key_clear'), 'id' => $p . 'key-use-' . $provider_id, 'attrs' => $disabled)
                 : null;
             $rows .= '<div class="col-12' . (($shown && ($chosen === $provider_id)) ? '' : ' d-none') . '" data-ws-agent-when="provider=' . h($provider_id) . '">'
-                . pg_ai_connection_block_html($provider_id, ws_model_provider_name($provider_id), pg_ai_connection_ready($provider_id), $own, 'pgset-ws-agents') . '</div>';
+                . pg_ai_connection_block_html($provider_id, ws_model_provider_name($provider_id), ws_agents_settings_connected($provider_id), $own, 'pgset-ws-agents') . '</div>';
         }
 
         if ($own_key) {
@@ -883,9 +883,13 @@ function ws_agents_settings_card($viewer, $form, &$all = null)
  * @param array      $counts    ws_agent_activity_read_counts()
  * @param string     $form      the settings form's id
  * @param bool       $in_dialog pg_settings_drawer()'s
+ * @param array|null $requests  ws_agent_request_counts() of every agent, read here when null
+ * @param string     $later     the address its Requests are read from when the
+ *                              drawer first opens (pg_settings_later_url()); ''
+ *                              draws them now from $counts
  * @return string HTML
  */
-function ws_settings_agent_drawer($agent, $viewer, $apps, $counts, $form, $in_dialog, $requests = null)
+function ws_settings_agent_drawer($agent, $viewer, $apps, $counts, $form, $in_dialog, $requests = null, $later = '')
 {
     $admin = ((int) $viewer['role'] === 0);
     $foot = ws_agents_settings_buttons($agent, $admin, $form);
@@ -905,7 +909,13 @@ function ws_settings_agent_drawer($agent, $viewer, $apps, $counts, $form, $in_di
     $error = ($state !== '') ? '<p class="pg-text-2 mb-0" data-ws-agent-door-state>' . h($state) . '</p>' : '';
     $error .= ($door_error !== '') ? '<div class="alert theme-danger small py-3">' . h($door_error) . '</div>' : '';
     $error .= ws_agent_door_double($agent) ? '<div class="alert theme-danger small py-3" data-ws-agent-door-double>' . h(ws_agent_door_double_words()) . '</div>' : '';
-    $activity = function_exists('ws_agent_activity_block') ? ws_agent_activity_block($viewer, $agent, $counts, $form) : '';
+    // Its requests hold no field: a pane with a later address draws skeleton
+    // lines and reads them when the drawer first opens.
+    if (($later !== '') && function_exists('pg_settings_later_html')) {
+        $activity = !empty(ws_agent_activity_keys($agent)) ? pg_settings_later_html($later) : '';
+    } else {
+        $activity = function_exists('ws_agent_activity_block') ? ws_agent_activity_block($viewer, $agent, $counts, $form) : '';
+    }
     $role = ws_agent_role_label($agent['role'] ?? '');
 
     // Who it is at the top, then what it is doing now, its requests, how to
@@ -922,4 +932,69 @@ function ws_settings_agent_drawer($agent, $viewer, $apps, $counts, $form, $in_di
         . ws_agents_settings_form($agent, $apps, $admin, $form);
 
     return pg_settings_drawer('pgset-ws-agent-' . (int) $agent['id'], '@' . h($agent['handle']) . ' · ' . h($agent['name']), $body, $in_dialog, $foot);
+}
+
+/**
+ * Does the provider's connection hold a key? Read once a request: the form is
+ * drawn for every model agent and Add an agent, and each asked every
+ * provider (seven reads a drawer). A save writes before the pane is drawn.
+ *
+ * @param string $provider a model provider key
+ * @return bool
+ */
+function ws_agents_settings_connected($provider)
+{
+    static $ready = array();
+
+    $provider = (string) $provider;
+
+    if (!array_key_exists($provider, $ready)) {
+        $ready[$provider] = pg_ai_connection_ready($provider);
+    }
+
+    return $ready[$provider];
+}
+
+/**
+ * The agent a later part names: agent-requests-<id>. Pure.
+ *
+ * @param string $part
+ * @return int the agent's id, 0 for any other name
+ */
+function ws_settings_agents_later_id($part)
+{
+    return (is_string($part) && preg_match('/^agent-requests-([1-9][0-9]{0,9})$/', $part, $match)) ? (int) $match[1] : 0;
+}
+
+/**
+ * An agent drawer's Requests, read when the drawer first opens
+ * (includes/settings/later.php): its figures and its waiting and failed
+ * requests with their buttons, which post the settings form by its id.
+ *
+ * @param string $part      agent-requests-<id>
+ * @param array  $user      validate_user()
+ * @param bool   $in_dialog the Site Settings dialog asks, not the page
+ * @return string|null HTML, null when the agent is not there
+ */
+function ws_settings_agents_later_part($part, $user, $in_dialog)
+{
+    $id = ws_settings_agents_later_id($part);
+
+    if (($id <= 0) || !ws_agents_ready() || !function_exists('ws_agent_activity_block')) {
+        return null;
+    }
+
+    // The pane's gate was asked; the Agents card is drawn for every reader
+    // of the pane once the agents' table is there.
+    $viewer = ws_viewer($user);
+    $form = $in_dialog ? 'pg_settings_modal_form' : 'pg_settings_page_form';
+    $agent = ws_agent($id);
+
+    if (!$agent || empty(ws_agent_activity_keys($agent))) {
+        return null;
+    }
+
+    $counts = function_exists('ws_agent_activity_read_counts') ? ws_agent_activity_read_counts(array($agent)) : array();
+
+    return ws_agent_activity_block($viewer, $agent, $counts, $form);
 }
