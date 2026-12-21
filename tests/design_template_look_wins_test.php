@@ -34,7 +34,7 @@ function _tlw_pending()
 		'pinegrap-forum', 'pinegrap-gallery', 'pinegrap-gym', 'pinegrap-homeservices',
 		'pinegrap-hotel', 'pinegrap-launch', 'pinegrap-library', 'pinegrap-magazine',
 		'pinegrap-marina', 'pinegrap-market', 'pinegrap-museum', 'pinegrap-music',
-		'pinegrap-news', 'pinegrap-pharmacy', 'pinegrap-photo', 'pinegrap-planetarium',
+		'pinegrap-news', 'pinegrap-pharmacy', 'pinegrap-photo',
 		'pinegrap-playground', 'pinegrap-portfolio', 'pinegrap-realestate',
 		'pinegrap-recruitment', 'pinegrap-restaurant', 'pinegrap-school', 'pinegrap-skiresort',
 		'pinegrap-social', 'pinegrap-sportsclub', 'pinegrap-theatre', 'pinegrap-travel',
