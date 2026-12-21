@@ -593,7 +593,8 @@ function pg_db_answer_record_add($record, $at, $median_ms)
 }
 
 /**
- * Whether the hourly run is due: an hour since the last one, or none yet.
+ * Whether the hourly run is due: an hour since the last one, none yet, or a
+ * last one stamped ahead of the clock.
  * No database access.
  *
  * @param array $record pg_db_answer_record_clean()
@@ -603,6 +604,12 @@ function pg_db_answer_record_add($record, $at, $median_ms)
 function pg_db_answer_record_due($record, $now)
 {
     $record = pg_db_answer_record_clean($record);
+
+    // A stamp ahead of the clock (the server's time was set back) would hold
+    // the run off until that hour came round again.
+    if ($record['checked_at'] > (int) $now) {
+        return true;
+    }
 
     return ((int) $now - $record['checked_at']) >= 3600;
 }

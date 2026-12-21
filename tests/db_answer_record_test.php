@@ -66,6 +66,7 @@ function test_db_answer_record_due_once_an_hour()
 	pg_assert_true(pg_db_answer_record_due(null, 1700000000), 'never run');
 	pg_assert_false(pg_db_answer_record_due(array('checked_at' => 1000), 1000 + 3599), 'within the hour');
 	pg_assert_true(pg_db_answer_record_due(array('checked_at' => 1000), 1000 + 3600), 'an hour on');
+	pg_assert_true(pg_db_answer_record_due(array('checked_at' => 1000 + 7200), 1000), 'a stamp in the future (the clock was set back) does not stop the run until then');
 }
 
 function test_db_answer_slow_row_reads_the_last_six_hours()
