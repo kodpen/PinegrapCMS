@@ -57,7 +57,7 @@ function pg_datetime_hunt_test_harness()
 	return <<<'JS'
 function El(doc, tag) {
     this.ownerDocument = doc; this.tagName = tag.toUpperCase(); this.children = []; this.parentNode = null;
-    this.listeners = {}; this.attributes = {}; this.className = ''; this.hidden = false; this.value = ''; this.form = null;
+    this.listeners = {}; this.attributes = {}; this.className = ''; this.hidden = false; this.value = ''; this.form = null; this.style = {};
     var self = this;
     this.classList = { add: function (c) { self.className = (self.className + ' ' + c).trim(); } };
 }
@@ -94,7 +94,8 @@ var win = { document: doc, setTimeout: function (f) { timers.push(f); }, addEven
 win.VanillaCalendarPro = { Calendar: function (target, opts) {
     var self = this;
     this.opts = opts;
-    this.context = { mainElement: target, selectedDates: (opts.selectedDates || []).slice() };
+    this.context = { mainElement: opts.inputMode ? new El(doc, 'div') : target, selectedDates: (opts.selectedDates || []).slice() };
+    this.show = function () { if (opts.onShow) { opts.onShow(self); } };
     this.init = function () { if (opts.onInit) { opts.onInit(self); } };
     this.set = function (next) { self.sets.push(next); };
     this.sets = [];
@@ -140,6 +141,26 @@ function timeRow(cal, form) {
     control.set('2026-05-05', '');
     out.setAfter = cal.sets[0].selectedDates;
     out.setInside = [cal.sets[1].selectedDates, cal.sets[1].selectedYear, cal.sets[1].selectedMonth];
+})();
+
+// A popup on the page in a phone's window 640 high, 386 high: under a
+// field whose top is at 338 it fits neither below nor above.
+(function () {
+    var field = new El(doc, 'input');
+    doc.body.appendChild(field);
+    win.innerHeight = 640;
+    win.pageYOffset = 0;
+    var control = DT.attach(field, { mode: 'datetime' }), main = control.calendar.context.mainElement;
+    main.offsetHeight = 386;
+    var at = function (top) {
+        field.getBoundingClientRect = function () { return { left: 16, top: top, bottom: top + 21 }; };
+        main.style.top = (top + 25) + 'px';
+        control.calendar.show();
+        return main.style.top;
+    };
+    out.pageNeither = at(338);
+    out.pageAbove = at(500);
+    out.pageBelow = at(100);
 })();
 
 out.dottedTime = [DT.parseTime('17.30'), DT.parseTime('9.05'), DT.parseTime('5.30 PM'), DT.parseTime('17.30.15'), DT.parseTime('17.3'), DT.parseTime('24.00')];
@@ -207,4 +228,20 @@ function test_pg_datetime_hunt_dotted_time_is_read()
 
 	pg_assert_same(array('17:30', '09:05', '17:30', '17:30', '', ''), isset($r['dottedTime']) ? $r['dottedTime'] : null, 'the dotted time is read; a wrong one still is not');
 	pg_assert_same('2026-11-13 17:30', isset($r['dottedDateTime']) ? $r['dottedDateTime'] : null, 'a dotted date with a dotted time is read');
+}
+
+// A tall popup over a field near the top of a phone's page opened above it
+// when there was more room above than below, and ran off the top of the
+// page: its month and arrows could not be reached.
+function test_pg_datetime_hunt_popup_stays_on_the_page()
+{
+	$r = pg_datetime_hunt_test_result();
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_same('363px', isset($r['pageNeither']) ? $r['pageNeither'] : null, 'fitting neither side, it stays under the field, where the page scrolls');
+	pg_assert_same('114px', isset($r['pageAbove']) ? $r['pageAbove'] : null, 'fitting above only, it opens above');
+	pg_assert_same('125px', isset($r['pageBelow']) ? $r['pageBelow'] : null, 'fitting below, it stays below');
 }

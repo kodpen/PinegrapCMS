@@ -312,7 +312,7 @@
     // helper reads them); above the box when it opens there.
     function placeOnPage(box, cal) {
         var height = cal.offsetHeight || 0, f = height ? box.getBoundingClientRect() : null, root = document.documentElement;
-        if (f && opensAbove(f, height)) {
+        if (f && opensAbove(f, height, true)) {
             cal.style.top = (f.top + (window.pageYOffset || 0) - ((root && root.clientTop) || 0) - height) + 'px';
         }
     }
@@ -320,11 +320,19 @@
     // A calendar under a field near the bottom of the window would be cut
     // off: a dialog does not scroll the page, and the last field of a screen
     // (a store credit's last day) has no page left under it. It opens above
-    // the field when it does not fit below and there is more room above, as
-    // the browser's own picker does.
-    function opensAbove(field, height) {
+    // the field when it does not fit below and fits above, as the browser's
+    // own picker does. When it fits on neither side, a dialog takes the
+    // side with more room; on the page (`scrolls`) it stays below, where
+    // the page scrolls to it: above, a tall popup over a field near the top
+    // of a phone's page ran off the top of the page, its month and arrows
+    // out of reach.
+    function opensAbove(field, height, scrolls) {
         var view = window.innerHeight || (document.documentElement && document.documentElement.clientHeight) || 0;
-        return !!(height && view && (view - field.bottom < height) && (field.top > view - field.bottom));
+        var below = view - field.bottom;
+        if (!height || !view || below >= height) {
+            return false;
+        }
+        return field.top >= height || (!scrolls && field.top > below);
     }
 
     function monthOf(iso) {
