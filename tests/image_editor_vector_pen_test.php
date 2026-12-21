@@ -222,3 +222,29 @@ function test_image_editor_vector_pen_undo_under_edit_points()
 	pg_assert_same(null, $r['cEditing'], 'the editing of a path undone away ends when the view is drawn');
 	pg_assert_same('', $r['cHint'], 'and its hint is not shown');
 }
+
+// The scissors on a path of more contours (outlined letters): its other
+// contours stay with the first piece only, where they were; the other
+// pieces do not carry a copy of them.
+function test_image_editor_vector_pen_scissors_keep_contours_once()
+{
+	$r = image_editor_vector_pen_node(
+		'var k = function (x, y) { return { x: x, y: y, ix: x, iy: y, ox: x, oy: y, s: false }; };' . "\n"
+		. 'var e = fake(), l = Object.assign({ id: "p", type: "path", stroke: 2, color: "#000000", fill: "solid" }, M.pathLayer([k(10, 10), k(60, 10), k(60, 60), k(10, 60)], true));' . "\n"
+		. 'var sub = [k(100, 10), k(150, 10), k(150, 60)].map(function (o) { return M.moveKnot(o, o.x - l.x, o.y - l.y); });' . "\n"
+		. 'Object.assign(l, M.refitPath(l, M.pathKnots(l), [{ knots: sub, closed: true }])); e.doc.layers = [l];' . "\n"
+		. 'var before = M.subKnots(l)[0].knots.map(function (o) { return [Math.round(o.x + l.x), Math.round(o.y + l.y)]; });' . "\n"
+		. 'e.lineCut([35, 0], [35, 80]);' . "\n"
+		. 'var at = function (p) { return M.subKnots(p).map(function (s) { return s.knots.map(function (o) { var q = M.drawnPoint(p, o.x, o.y); return [Math.round(q[0]), Math.round(q[1])]; }); }); };' . "\n"
+		. 'console.log(JSON.stringify({ pieces: e.doc.layers.length, subs: e.doc.layers.map(function (p) { return (p.subs || []).length; }), first: at(e.doc.layers[0])[0], before: before }));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_same(2, $r['pieces'], 'the square is cut in two');
+	pg_assert_same(array(1, 0), $r['subs'], 'the other contour stays with the first piece only');
+	pg_assert_same($r['before'], $r['first'], 'where it was');
+}

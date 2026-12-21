@@ -599,7 +599,9 @@
                     return;
                 }
 
-                var frame = Object.assign({}, l, { closed: false }), fits = pieces.map(function (piece) { return M.refitPath(frame, piece.knots); });
+                // A path's other contours (outlined letters) stay with the
+                // first piece; the other pieces get none.
+                var frame = Object.assign({}, l, { closed: false }), fits = pieces.map(function (piece, i) { return M.refitPath(frame, piece.knots, i ? [] : undefined); });
 
                 SHAPE_FIELDS.forEach(function (key) { delete l[key]; });
                 l.type = 'path';
@@ -613,6 +615,7 @@
                     Object.keys(fit).forEach(function (key) { o[key] = fit[key]; });
 
                     if (i) {
+                        delete o.subs;
                         o.id = M.newId(doc);
                         doc.layers.splice(at + i, 0, o);
                     }
