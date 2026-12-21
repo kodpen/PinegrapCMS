@@ -10906,6 +10906,7 @@
     "This browser cannot read QR codes with the camera. Type the code instead.": "Bu tarayıcı kamerayla QR kodu okuyamıyor. Bunun yerine kodu yazın.",
     "This browser cannot read QR codes. Open your phone's camera and point it at the poster.": "Bu tarayıcı QR kodu okuyamıyor. Telefonunuzun kamerasını açıp afişe tutun.",
     "This browser cannot read barcodes with the camera. Type the code instead.": "Bu tarayıcı kamerayla barkod okuyamıyor. Kodu yazın.",
+    "This browser cannot share the screen.": "Bu tarayıcı ekranı paylaşamıyor.",
     "This browser cannot test calls.": "Bu tarayıcı aramaları deneyemez.",
     "This browser could not play this sound.": "Bu tarayıcı bu sesi çalamadı.",
     "This browser has no Translator API. Use desktop Chrome 138 or Edge 148 and newer, or choose another engine.": "Bu tarayıcıda Translator API yok. Masaüstü Chrome 138 ya da Edge 148 ve üstünü kullanın ya da başka bir motor seçin.",

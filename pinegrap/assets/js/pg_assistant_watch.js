@@ -18,6 +18,10 @@
  * window.pgAssistantWatch.read(column) returns the text, at most MAX
  * characters with "N more" where it is cut; nothing is sent from here.
  *
+ * "Also as a picture" (pgAssistantWatch.picture): the browser's own
+ * sharing of this tab, the pointer drawn in it; frame() gives one JPEG of
+ * it with the secret parts above covered, none on a secret screen.
+ *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
  * @copyright   2017–2026 Kodpen
@@ -348,5 +352,215 @@
         }));
     }
 
-    window.pgAssistantWatch = {read: read, MAX: MAX};
+    // "Also as a picture": one frame of this tab, through the browser's own
+    // screen sharing, goes with each line and each look while it is on.
+    // The frame is drawn from the shared video at once (a canvas reads a
+    // playing video synchronously), the parts never read as text are
+    // covered first, and it is scaled so its long side is at most EDGE
+    // (the server's WS_TALK_SCREEN_PICTURE_EDGE, the model's own limit).
+    // Nothing is recorded: a frame lives with its request.
+    var EDGE = 1568;
+    var BYTES = 614400;
+    var QUALITIES = [0.8, 0.7, 0.6, 0.5, 0.4];
+    var PREFIX = "data:image/jpeg;base64,";
+    var sharing = null;
+
+    // The size a frame is drawn at: its long side at most edge. Pure.
+    function pictureFit(width, height, edge) {
+        var w = Math.max(1, Math.round(width || 0));
+        var h = Math.max(1, Math.round(height || 0));
+        var long = Math.max(w, h);
+
+        edge = edge || EDGE;
+        if (long <= edge) {
+            return {w: w, h: h};
+        }
+
+        return {w: Math.max(1, Math.round(w * edge / long)), h: Math.max(1, Math.round(h * edge / long))};
+    }
+
+    // Is the shared frame this tab's viewport: the same shape, within 2%.
+    // A window or a whole screen has another shape (the browser's own bars
+    // at least), and the covers would miss the fields they hide. Pure.
+    function pictureShape(frame, view) {
+        if (!frame || !view || !(frame.w > 0) || !(frame.h > 0) || !(view.w > 0) || !(view.h > 0)) {
+            return false;
+        }
+
+        return Math.abs((frame.w / frame.h) / (view.w / view.h) - 1) <= 0.02;
+    }
+
+    // The viewport's boxes (CSS pixels) as the frame's, a few pixels wider
+    // on each side, cut to the frame; empty ones dropped. Pure.
+    function pictureCovers(boxes, view, frame) {
+        var sx = frame.w / Math.max(1, view.w);
+        var sy = frame.h / Math.max(1, view.h);
+
+        return (boxes || []).map(function (box) {
+            var left = Math.max(0, Math.floor((box.x - 4) * sx));
+            var top = Math.max(0, Math.floor((box.y - 4) * sy));
+            var right = Math.min(frame.w, Math.ceil((box.x + box.w + 4) * sx));
+            var bottom = Math.min(frame.h, Math.ceil((box.y + box.h + 4) * sy));
+
+            return {x: left, y: top, w: right - left, h: bottom - top};
+        }).filter(function (box) {
+            return (box.w > 0) && (box.h > 0);
+        });
+    }
+
+    // Where the parts never read as text stand on the screen now: a
+    // password or a field named or marked secret, a part marked secret.
+    function secretBoxes() {
+        var boxes = [];
+        var seen = [];
+
+        Array.prototype.forEach.call(document.querySelectorAll("input, textarea, select, [contenteditable], [data-pg-secret]"), function (node) {
+            var field = /^(input|textarea|select)$/i.test(node.tagName);
+
+            if ((field && !secretField(node)) || (!field && !secretPart(node)) || (seen.indexOf(node) >= 0)) {
+                return;
+            }
+            seen.push(node);
+            Array.prototype.forEach.call(node.getClientRects(), function (rect) {
+                if ((rect.width > 0) && (rect.height > 0)) {
+                    boxes.push({x: rect.left, y: rect.top, w: rect.width, h: rect.height});
+                }
+            });
+        });
+
+        return boxes;
+    }
+
+    function pictureOn() {
+        return !!sharing;
+    }
+
+    // Can this browser share a tab at all.
+    function pictureCan() {
+        return !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia);
+    }
+
+    function pictureStop() {
+        var was = sharing;
+
+        sharing = null;
+        if (was) {
+            was.stream.getTracks().forEach(function (track) {
+                track.stop();
+            });
+            was.video.srcObject = null;
+        }
+    }
+
+    // Asks the browser to share this tab, the pointer drawn in it. ended()
+    // runs when the person stops the sharing in the browser. A window or a
+    // screen chosen instead is let go at once.
+    function pictureStart(ended) {
+        if (!pictureCan()) {
+            return Promise.reject(new Error("unsupported"));
+        }
+        pictureStop();
+
+        return navigator.mediaDevices.getDisplayMedia({
+            video: {displaySurface: "browser", cursor: "always", frameRate: 5},
+            audio: false,
+            preferCurrentTab: true,
+            selfBrowserSurface: "include",
+            surfaceSwitching: "exclude",
+            monitorTypeSurfaces: "exclude"
+        }).then(function (stream) {
+            var track = stream.getVideoTracks()[0];
+            var settings = (track && track.getSettings) ? track.getSettings() : {};
+
+            if (!track || (settings.displaySurface && settings.displaySurface !== "browser")) {
+                stream.getTracks().forEach(function (each) {
+                    each.stop();
+                });
+                throw new Error("not_tab");
+            }
+
+            var video = document.createElement("video");
+
+            video.muted = true;
+            video.playsInline = true;
+            video.srcObject = stream;
+            sharing = {stream: stream, video: video};
+            track.addEventListener("ended", function () {
+                if (sharing && sharing.stream === stream) {
+                    pictureStop();
+                    if (ended) {
+                        ended();
+                    }
+                }
+            });
+
+            return video.play().catch(function (error) {
+                pictureStop();
+                throw error;
+            });
+        });
+    }
+
+    // The frame as it stands now, as a JPEG data: URL; '' while off, on a
+    // screen marked secret, for a frame that is not this tab's shape, or
+    // one that does not fit BYTES.
+    function pictureFrame() {
+        var video = sharing ? sharing.video : null;
+
+        if (!video || (video.readyState < 2) || document.querySelector("[data-pg-secret='screen']")) {
+            return "";
+        }
+
+        var frame = {w: video.videoWidth, h: video.videoHeight};
+        var view = {w: window.innerWidth, h: window.innerHeight};
+
+        if (!pictureShape(frame, view)) {
+            return "";
+        }
+
+        var size = pictureFit(frame.w, frame.h, EDGE);
+        var canvas = document.createElement("canvas");
+        var context = canvas.getContext("2d");
+
+        if (!context) {
+            return "";
+        }
+        canvas.width = size.w;
+        canvas.height = size.h;
+        try {
+            context.drawImage(video, 0, 0, size.w, size.h);
+        } catch (e) {
+            return "";
+        }
+        context.fillStyle = "#6c757d";
+        pictureCovers(secretBoxes(), view, size).forEach(function (box) {
+            context.fillRect(box.x, box.y, box.w, box.h);
+        });
+
+        for (var i = 0; i < QUALITIES.length; i++) {
+            var url = canvas.toDataURL("image/jpeg", QUALITIES[i]);
+
+            if ((url.indexOf(PREFIX) === 0) && (Math.floor((url.length - PREFIX.length) * 3 / 4) <= BYTES)) {
+                return url;
+            }
+        }
+
+        return "";
+    }
+
+    window.pgAssistantWatch = {
+        read: read,
+        MAX: MAX,
+        EDGE: EDGE,
+        picture: {
+            can: pictureCan,
+            on: pictureOn,
+            start: pictureStart,
+            stop: pictureStop,
+            frame: pictureFrame,
+            fit: pictureFit,
+            shape: pictureShape,
+            covers: pictureCovers
+        }
+    };
 })();
