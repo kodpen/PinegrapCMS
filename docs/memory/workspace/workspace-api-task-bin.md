@@ -1,6 +1,6 @@
 ---
 name: workspace-api-task-bin
-description: Tasks bin in the API, MCP, webhooks and assistants (TD3): DELETE and restore, deleted=1 on the list, two events, a delete proposed as a task change, asked every time
+description: Tasks bin in the API, MCP, webhooks and assistants (PR #17275): DELETE and restore, deleted=1 on the list, two events, a delete proposed as a task change, asked every time
 ---
 
 ## Which routes?
@@ -17,7 +17,7 @@ description: Tasks bin in the API, MCP, webhooks and assistants (TD3): DELETE an
 
 ## How do the assistants delete a task?
 - Never through the routes: a key of Claude's or Pinegrap AI's application (`ws_api_is_assistant()`) gets 403 on the delete.
-- Both propose it as a change: kind `task` has the action `delete` in `ws_change_types()`. Pinegrap AI's `propose_change` and Claude's answer changes read the actions from there, so the two-way rule (`workflow/decisions-made-product-272.md`) holds with no tool of its own (the plan called it `delete_task`).
+- Both propose it as a change: kind `task` has the action `delete` in `ws_change_types()`. Pinegrap AI's `propose_change` and Claude's answer changes read the actions from there, so the two-way rule (`workflow/decisions-made-product-272.md`) holds with no `delete_task` tool of its own.
 - A deletion is tier 3 (`ws_change_tier()`): the card asks every time, under a job's leave too. Applied, `ws_change_write_task()` calls `ws_task_delete()` and returns `binned`, so the audit reads it as moved to the bin; the check is `ws_task_delete_check()`.
 
-Related: docs/memory/workspace/task-bin.md, docs/memory/plans/task-delete.md, docs/memory/workspace/assistant-job-leave.md
+Related: docs/memory/workspace/task-bin.md, docs/memory/workflow/decisions-made-workspace-88.md, docs/memory/workspace/assistant-job-leave.md
