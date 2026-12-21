@@ -17,6 +17,14 @@ description: Steps PP4-PP8 of plans/pinegrap-ai-claude-parity.md: writing in the
 - For each of the four: list the family's write routes Claude has beside Pinegrap AI's tools. Where every write has its tool the line is cleared, with the test. A write that is missing is added through the leave card, or named with the step that owes it.
 - About 300 lines; more than that is split and said in the PR. After PP5b.
 
+## What does PP5d change?
+- Owner (2026-12-21, to the architect), after covers were put on the tester's tasks by hand: "pinegrap ai ve claude assistanı da bu şekilde görevlere arkaplan ekleme, görevi düzenleme gibi yeteneklere sahip olmalı. eksiği varsa ekleyelim".
+- Pinegrap AI's `task` change kind writes title, description, status, priority, start and due date and assignees only (`workspace/pinegrap-ai-workspace-writes.md`). Added to it, each checked as its own route checks it: due time, estimate, labels, the board column, a checklist item added or ticked, the cover (a picture the task tags, 0 or -1).
+- A file on a task has no route: an application posts it into a channel, writes the tag into the description by hand and calls the cover route (`workflow/human-tester-task-cover.md`). New: `POST /workspace/tasks/{id}/files` (a form part, `content_base64` up to 1 MB as a tool, or `file_id` of a file the owner may open), written as the drawer's "Add a file" writes it, with `cover` to choose it in the same call.
+- Claude gets the route as a tool; Pinegrap AI a change kind `task_file` for a picture the conversation already holds (an attachment, a canvas it saved).
+- Not here: drawing the picture (`change_canvas`); a task's file still shows in its channel as the drawer's does.
+- The register's tasks line names no step after it; its writes join PP5c's test. About 600 lines. After PP5c.
+
 ## What does PP6 change?
 - Messages: post in a channel the asker may post in, edit or delete its own, react, schedule.
 - Pins (#17192): `pin_message` / `unpin_message` through `ws_channel_pin_message()`, only when the asking message asks and the asker may pin; the line names Pinegrap AI and the asker. The API's routes take a person's own session only, so the @Claude routine gets the same rule as a route of its key.
