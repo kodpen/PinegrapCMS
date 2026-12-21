@@ -10100,6 +10100,9 @@
             self.task = task;
             self.refsChanged = null;
             self.notesDrawn = null;
+            // New task's part "Fields" (workspace_task_read.js) sets these.
+            self.newFieldValues = null;
+            self.fieldRefused = null;
             // Records only: the people on the task have their own field.
             self.refs = (task ? task.refs : (defaults.refs || [])).filter(function (ref) {
                 return !ref.token || ref.token.indexOf('<#') === 0;
@@ -10527,6 +10530,13 @@
                 data.cover_file_id = this.defaults.cover_file_id;
             }
 
+            // New task's channel field values, as its part "Fields" holds them.
+            var held = (!this.task && this.newFieldValues) ? this.newFieldValues() : null;
+
+            if (held) {
+                data.field_values = JSON.stringify(held);
+            }
+
             return data;
         },
 
@@ -10589,8 +10599,9 @@
                     : t('task_created'), 'success');
 
                 // A duplicate's task field values are written once the copy
-                // is made, on its own write path (task_fields.php).
-                var copied = (!self.task && self.defaults && self.defaults.fields) ? self.defaults.fields : null;
+                // is made, on its own write path (task_fields.php), unless
+                // New task's part "Fields" sent them with the task.
+                var copied = (!self.task && !data.field_values && self.defaults && self.defaults.fields) ? self.defaults.fields : null;
                 var after = (copied && Object.keys(copied).length && result.task_id)
                     ? api('ws_task_field_value', { task_id: result.task_id, values: JSON.stringify(copied) }).catch(fail)
                     : Promise.resolve();
@@ -10601,6 +10612,11 @@
                     }
                 });
             }).catch(function (error) {
+                // A channel field's refusal stands under its control.
+                if (error && error.field && (String(error.field).indexOf('tf-') === 0) && self.fieldRefused && self.fieldRefused(String(error.field), error.message)) {
+                    return;
+                }
+
                 fail(error);
 
                 if (error.field && self.fields[error.field === 'assignees' ? 'people' : error.field]) {

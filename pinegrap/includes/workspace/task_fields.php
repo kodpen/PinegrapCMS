@@ -779,6 +779,66 @@ function ws_task_fields_check($task, $asked)
 }
 
 /**
+ * The values typed in New task's part "Fields", each as its control holds
+ * it (field id => the workflow tables' column form text), checked as the
+ * new task will store them: the first refused one answers with its field.
+ * Pure but for the team read when no ids are given.
+ *
+ * @param array[]    $fields   the fields of the new task's channel
+ * @param mixed      $sent     field id => form text
+ * @param int[]|null $team_ids
+ * @return array ok, error, field_id, values
+ */
+function ws_task_field_new_values($fields, $sent, $team_ids = null)
+{
+    if (!is_array($sent)) {
+        return ws_task_field_values_rules($fields, '', $sent, $team_ids);
+    }
+
+    $by_id = array();
+
+    foreach ((array) $fields as $field) {
+        $by_id[(string) (int) $field['id']] = $field;
+    }
+
+    $asked = array();
+
+    foreach ($sent as $key => $form) {
+        $key = (string) $key;
+        $asked[$key] = isset($by_id[$key])
+            ? ws_wtable_screen_cell_from_form(ws_task_field_column($by_id[$key]), is_scalar($form) ? (string) $form : '')
+            : $form;
+    }
+
+    return ws_task_field_values_rules($fields, '', $asked, $team_ids);
+}
+
+/**
+ * New task's values checked against its channel's fields (sent as JSON,
+ * field id => form text): ws_task_save checks them before the task is
+ * made, the window when a value is typed. A refusal names its field as
+ * the screen's key ('tf-<id>').
+ *
+ * @param int    $channel_id
+ * @param string $json
+ * @return array ok, error (a sentence), key, values
+ */
+function ws_task_field_new_check($channel_id, $json)
+{
+    $fields = ws_task_fields((int) $channel_id);
+    $sent = json_decode((string) $json, true);
+    $rules = ws_task_field_new_values($fields, is_array($sent) ? $sent : array());
+
+    if (!$rules['ok']) {
+        $field = ws_task_field((int) $channel_id, $rules['field_id']);
+
+        return array('ok' => false, 'error' => ws_task_field_error_text($rules['error'], is_array($field) ? (string) $field['name'] : ''), 'key' => 'tf-' . (int) $rules['field_id'], 'values' => array());
+    }
+
+    return array('ok' => true, 'error' => '', 'key' => '', 'values' => $rules['values']);
+}
+
+/**
  * Writes a task's values, the whole set as ws_task_fields_check() gave it,
  * and announces workspace.task.fields_changed when a value changed.
  *
@@ -897,7 +957,7 @@ function ws_task_fields_apply_template($viewer, $channel, $rows, $new_channel)
  */
 function ws_task_field_panel_actions()
 {
-    return array('ws_task_fields', 'ws_task_field_save', 'ws_task_field_move', 'ws_task_field_delete', 'ws_task_field_value');
+    return array('ws_task_fields', 'ws_task_field_save', 'ws_task_field_move', 'ws_task_field_delete', 'ws_task_field_value', 'ws_task_field_new');
 }
 
 /**
@@ -1204,6 +1264,41 @@ function ws_task_field_panel_action($action, $request)
 
     if (!is_array($channel)) {
         return ws_action_error($channel);
+    }
+
+    // New task's part "Fields": the channel's fields with the values held
+    // for the task not made yet. A duplicate's stored values each go along
+    // on their own, as ws_task_field_value writes them; a value typed in
+    // the window is checked with the rest, a refusal answered under its
+    // control (field 'tf-<id>').
+    if ($action === 'ws_task_field_new') {
+        $fields = ws_task_fields((int) $channel['id']);
+        $values = array();
+
+        if (isset($request['stored'])) {
+            $sent = json_decode((string) $request['stored'], true);
+
+            foreach (is_array($sent) ? $sent : array() as $field_id => $value) {
+                $one = ws_task_field_values_rules($fields, '', array((string) $field_id => $value));
+
+                if ($one['ok']) {
+                    $values += $one['values'];
+                }
+            }
+        } else {
+            $check = ws_task_field_new_check((int) $channel['id'], (string) ($request['values'] ?? '{}'));
+
+            if (!$check['ok']) {
+                return ws_action_error($check['error'], $check['key']);
+            }
+
+            $values = $check['values'];
+        }
+
+        return ws_action_ok(array('field_drawer' => array(
+            'rows'   => ws_task_field_rows($fields, $values, ws_task_field_people($fields, array($values))),
+            'manage' => false,
+        )));
     }
 
     $answer = function () use ($viewer, $channel) {

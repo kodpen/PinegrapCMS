@@ -24,6 +24,8 @@
  *     New task: the title, a quiet description line and chips (the people,
  *     "Due date", the column it starts in, "Add" with what the old "More"
  *     held); the chips write the hidden form, "Create the task" sends it.
+ *     A channel with fields gets the task page's part "Fields" under the
+ *     chips; its values are kept and go with the task (field_values).
  *
  * On a phone a picker is a sheet from the bottom edge and a Back arrow takes
  * Close's place (backend.src.css, .ws-tr). Served minified inside
@@ -2732,6 +2734,103 @@
         title.after(anchor);
     }
 
+    // New task's part "Fields": the task page's part, drawn under the chips
+    // from the channel's fields with the values held for the task not made
+    // yet (ws_task_field_new). A value chosen is checked at once and kept,
+    // a refusal stands under its control; "Create the task" sends them as
+    // field_values (ws_task_save checks them before the task is made).
+    // stored: a duplicate's values, each kept as "Duplicate" writes it.
+    function newFieldsLoad(ctx, stored) {
+        var f = ctx.drawer.fields;
+        var channel = f.channel ? (parseInt(f.channel.value, 10) || 0) : 0;
+        var data = { channel_id: channel };
+
+        ctx.fieldChannel = channel;
+        ctx.fieldDrawer = null;
+        ctx.h.clear(ctx.fieldsBox);
+
+        if (!channel || !window.PGWsTaskFields) {
+            return;
+        }
+
+        if (stored && Object.keys(stored).length) {
+            data.stored = JSON.stringify(stored);
+        }
+
+        ctx.h.api('ws_task_field_new', data).then(function (answer) {
+            if ((ctx.fieldChannel === channel) && document.body.contains(ctx.fieldsBox)) {
+                ctx.fieldDrawer = answer.field_drawer;
+                newFieldsDraw(ctx, {});
+            }
+        }).catch(function () {});
+    }
+
+    // The values as the controls hold them, a text box or a switch as it
+    // stands (a box typed in and left by "Create the task" counts); null
+    // when the channel has no field.
+    function newFieldsHeld(ctx) {
+        var rows = (ctx.fieldDrawer && ctx.fieldDrawer.rows) || [];
+        var held = {};
+
+        if (!rows.length) {
+            return null;
+        }
+
+        rows.forEach(function (row) {
+            var live = ctx.fieldsBox.querySelector('input[data-ws-tr-key="tf-' + row.id + '"]');
+            var value = String(row.form);
+
+            if (live) {
+                value = (live.type === 'checkbox') ? (live.checked ? '1' : '') : live.value.trim();
+            }
+
+            held[row.id] = value;
+        });
+
+        return held;
+    }
+
+    function newFieldsDraw(ctx, state) {
+        var part = { drawer: ctx.drawer, h: ctx.h, body: ctx.body, editable: true, state: state, task: { id: 0, channel_id: ctx.fieldChannel, field_drawer: ctx.fieldDrawer } };
+        var out = fieldCells(part.task, { editable: true, max: 0 });
+
+        ctx.h.clear(ctx.fieldsBox);
+
+        if (!out.cells.length) {
+            return;
+        }
+
+        ctx.fieldsBox.appendChild(window.PGWsTaskFields.part(part, newFieldParts(ctx), out));
+
+        var target = state.focus ? ctx.fieldsBox.querySelector('[data-ws-tr-key="' + state.focus + '"]') : null;
+
+        if (target) {
+            target.focus({ preventScroll: true });
+        }
+    }
+
+    // The task page's helpers, with hold() in the place of a write.
+    function newFieldParts(ctx) {
+        return Object.assign(fieldParts(), {
+            hold: function (part, row, value, focus) {
+                var channel = ctx.fieldChannel;
+                var held = newFieldsHeld(ctx) || {};
+
+                held[row.id] = String(value);
+                ctx.h.api('ws_task_field_new', { channel_id: channel, values: JSON.stringify(held) }).then(function (answer) {
+                    if (ctx.fieldChannel === channel) {
+                        ctx.fieldDrawer = answer.field_drawer;
+                        newFieldsDraw(ctx, { focus: focus });
+                    }
+                }).catch(function (error) {
+                    if (ctx.fieldChannel === channel) {
+                        newFieldsDraw(ctx, { why: { key: 'tf-' + row.id, text: (error && error.message) ? error.message : ctx.h.t('error_generic') }, focus: 'tf-' + row.id });
+                    }
+                });
+            }
+        });
+    }
+
     // On a phone New task is a sheet on the keyboard: the drawer's bottom
     // follows the visual viewport's (--ws-tr-kb).
     function keyboardFit(node) {
@@ -2793,6 +2892,8 @@
         ctx.factsBox = h.el('div', 'ws-tr-facts ws-tr-nt-facts');
         facts.appendChild(ctx.factsBox);
         top.appendChild(facts);
+        ctx.fieldsBox = h.el('div', 'ws-tr-nt-fields');
+        top.appendChild(ctx.fieldsBox);
         f.warnings.className = 'ws-tr-nt-warn';
         top.appendChild(f.warnings);
         body.appendChild(top);
@@ -2808,6 +2909,10 @@
 
             if (key === 'channel') {
                 newHead(ctx);
+
+                if (ctx.fieldChannel !== (parseInt(f.channel.value, 10) || 0)) {
+                    newFieldsLoad(ctx);
+                }
             }
 
             newChips(ctx);
@@ -2831,8 +2936,24 @@
             }
         };
 
+        // The values go with "Create the task"; a refused one is said
+        // under its control and the window stays open.
+        drawer.newFieldValues = function () {
+            return newFieldsHeld(ctx);
+        };
+        drawer.fieldRefused = function (key, text) {
+            if (!ctx.fieldsBox.querySelector('[data-ws-tr-row="' + key + '"]')) {
+                return false;
+            }
+
+            newFieldsDraw(ctx, { why: { key: key, text: text }, focus: key });
+
+            return true;
+        };
+
         newHead(ctx);
         newChips(ctx);
+        newFieldsLoad(ctx, (drawer.defaults || {}).fields);
         keyboardFit(node);
 
         if (node.wsTrKeyboard) {
