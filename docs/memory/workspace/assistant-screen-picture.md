@@ -5,14 +5,14 @@ module: assistant_panel
 ---
 
 ## What is it?
-- PP12 of `plans/pinegrap-ai-claude-parity.md`, after the text (`assistant-screen-view.md`) and the look (`assistant-screen-look.md`). Owner (2026-12-21, `workflow/decisions-made-product-271.md`): the assistant sees the screen by the person's own switch.
+- PP12 of `plans/pinegrap-ai-claude-parity.md`, after the text (`assistant-screen-view.md`) and the look (`assistant-screen-look.md`) (owner's decision: `workflow/decisions-made-product-271.md`).
 - A chevron menu beside the eye in the column head (`pg_assistant_panel_watch_menu()`): one entry "Also as a picture" (`data-pg-assistant-picture`, `role="menuitemcheckbox"`). Choosing it turns the text on too, then asks the browser to share this tab.
 - While on, the Context pill row shows "Watching this screen" and "As a picture". "Stop" or the eye ends both. "Stop sharing" in the browser ends the picture only; the text stays.
 - The sharing lives with the page: a new panel screen starts with the picture off (only a press may ask the browser for it). The text switch is kept for the session as before.
 
 ## How is the frame taken?
-- `pgAssistantWatch.picture` (`assets/js/pg_assistant_watch.js`): `getDisplayMedia` with `displaySurface: "browser"`, `preferCurrentTab`, `cursor: "always"` (the pointer drawn in), 5 frames a second, no audio. A window or a screen chosen instead is let go at once ("Share this tab only ...").
-- `frame()` draws the playing video onto a canvas at once, so the line's fields stay synchronous (`opts.extra`). No frame when the frame's shape is not the viewport's within 2% (`shape()`): the covers would miss.
+- `pgAssistantWatch.picture` (`assets/js/pg_assistant_watch.js`): `getDisplayMedia` with `displaySurface: "browser"`, `preferCurrentTab`, `cursor: "always"` (the pointer drawn in), 5 frames a second, no audio. A window, a screen or another tab (capture handle) chosen instead is let go at once.
+- `frame()` draws the playing video onto a canvas at once, so the line's fields stay synchronous (`opts.extra`). No frame when its shape is not the viewport's within 2% (`shape()`) or a secret part moved in the last 0.8 s: the covers would miss.
 - Covered before the JPEG is made, grey boxes four CSS pixels wider: a password field, a field named or marked secret, a part marked `data-pg-secret` (the same tests as the text). A screen marked `data-pg-secret="screen"` gives no frame.
 - Long side at most 1,568 px (`EDGE`, `fit()`), JPEG at quality 0.8 down to 0.4 until it fits 600 KB. Firefox and Safari cannot share a tab: the entry is disabled with "This browser cannot share the screen."
 
@@ -32,4 +32,4 @@ module: assistant_panel
 ## Tests?
 - `tests/assistant_screen_picture_test.php` (scaling on both sides, the shape and the covers under Node, the secret rule, the words, keys).
 
-Related: assistant-screen-view.md, assistant-screen-look.md, workspace-ai-channel-images.md, ui/image-editor-assistant-picture.md
+Related: assistant-screen-watch-hunt.md, assistant-screen-view.md, assistant-screen-look.md, workspace-ai-channel-images.md, ui/image-editor-assistant-picture.md

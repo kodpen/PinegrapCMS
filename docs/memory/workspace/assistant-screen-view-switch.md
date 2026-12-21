@@ -15,9 +15,10 @@ module: assistant_panel
 
 ## What does the eye do with the action's answer?
 - `watch(on)` draws the switch at once, then takes `data.watch` from the answer: a keep that failed or was refused turns the eye and pill back off on this screen, instead of the next screen showing it off. A later press's answer wins over an earlier one's.
+- Every open tab follows the kept answer (`BroadcastChannel` "pg_assistant_watch"): "Stop" in one tab ends the reading and the tab sharing in all.
 
 ## Was "forgotten on the next page" (#17285) reproduced?
 - No. On a sandbox with one and with six PHP workers: list screens and the dashboard, leaving right after the press, closing and reopening the column, Stop. The eye and pill came back on every next screen and the next line carried that screen's text (`watch_chars`).
 - Pinned by `test_assistant_screen_view_switch_kept_across_requests` (`tests/assistant_screen_view_test.php`).
 
-Related: assistant-screen-view.md, ui/assistant-panel.md
+Related: assistant-screen-watch-hunt.md, assistant-screen-view.md, ui/assistant-panel.md

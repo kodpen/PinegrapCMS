@@ -15,7 +15,7 @@ module: assistant_panel
 
 ## How does the running process know the switch?
 - The switch lives in the session (`$_SESSION['pg_assistant_panel_watch']`), which the process running a request cannot read. So it is also stamped in `data/temp/assistant_watch_<user id>`, beside the column's open stamp.
-- Written when the switch is turned on (`ws_talk_screen_view_keep_switch($on, $user_id)`), refreshed by the column's open, send and attach (`ws_ai_screen_keep()`) and every sync while on; taken away when it is turned off. Holds 60 s without a refresh (`WS_AI_SCREEN_WATCH_TTL`).
+- Written when the switch is turned on (`ws_talk_screen_view_keep_switch($on, $user_id)`), refreshed by the column's open, send and attach (`ws_ai_screen_keep()`) and every sync while on; taken away, with the last look's text, when it is turned off. Holds 60 s without a refresh (`WS_AI_SCREEN_WATCH_TTL`).
 - The column is open by `pg_assistant_panel_open_for()`.
 
 ## How does the look get its text?
