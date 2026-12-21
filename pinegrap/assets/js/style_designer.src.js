@@ -89111,14 +89111,33 @@ const StyleDesigner = (function () {
                     text: String(b.text || '').replace(/\s+/g, ' ').trim().slice(0, SD_SKETCH.text)
                 });
                 // Drawn by "Describe the page": its words name a system
-                // widget only on their own (PGSketchReader).
-                if (b.from === 'words') page.boxes[page.boxes.length - 1].from = 'words';
+                // widget only on their own (PGSketchReader), and it keeps
+                // what the words asked of its section.
+                if (b.from === 'words') {
+                    page.boxes[page.boxes.length - 1].from = 'words';
+                    _sdSketchAsks(page.boxes[page.boxes.length - 1], b);
+                }
                 out.n = Math.max(out.n, bid + 1);
             });
             out.n = Math.max(out.n, id + 1);
             out.pages.push(page);
         });
         return out;
+    }
+
+    // What a box drawn from words asks of its section, copied from `b`
+    // onto `box` only when asked: a picture (with `photo`, the words a free
+    // photo is searched by), one or two buttons, three slides.
+    function _sdSketchAsks(box, b) {
+        if (!b || b.picture !== true) {
+            if (b && (b.buttons === 1 || b.buttons === 2)) box.buttons = b.buttons;
+            return box;
+        }
+        box.picture = true;
+        if (typeof b.photo === 'string' && b.photo.trim()) box.photo = b.photo.replace(/\s+/g, ' ').trim().slice(0, 60);
+        if (b.buttons === 1 || b.buttons === 2) box.buttons = b.buttons;
+        if (b.slides === 3) box.slides = 3;
+        return box;
     }
 
     // A sketch page's "Page details" as kept (style_designer_sketchdetails.js
@@ -90122,7 +90141,7 @@ const StyleDesigner = (function () {
             keep: function (page, boxes) {
                 var data = _sdSketchData();
                 page.boxes = boxes.map(function (b) {
-                    return { id: data.n++, x: b.x, y: b.y, w: b.w, h: b.h, kind: _sdSketchKind(b.kind) ? b.kind : '', text: b.text, from: 'words' };
+                    return _sdSketchAsks({ id: data.n++, x: b.x, y: b.y, w: b.w, h: b.h, kind: _sdSketchKind(b.kind) ? b.kind : '', text: b.text, from: 'words' }, b);
                 });
                 _sdProto.sk.sel = null;
                 _sdSketchChanged(false, page.boxes.length === 1 ? _sdT('1 box') : _sdT('{var:1} boxes', page.boxes.length));
@@ -90280,7 +90299,8 @@ const StyleDesigner = (function () {
                 return {
                     heading: _sdT('Your heading here'),
                     paragraph: _sdT('Say here what this section is about. This sample text is yours to change.'),
-                    alt: _sdT('Picture')
+                    alt: _sdT('Picture'),
+                    button: _sdT('Learn More')
                 };
             },
             // What the site knows for a new header and footer: its name, the

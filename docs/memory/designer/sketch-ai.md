@@ -19,7 +19,7 @@ module: sketch_ai
 
 ## How does "Describe the page" run?
 - The window as drawn (`designer-sketch-drawing-ai.md`): the field keeps the last words sent for that page (in memory); an amber line names the boxes it replaces; Ctrl+Enter draws, Escape closes.
-- The model answers boxes on a page 100 units wide (`pg_sketch_ai_boxes()`); the part makes them frame units on the grid (`_saBoxes()`), at least `SD_SKETCH.min`. They replace the page's boxes through the read host's `keep()`: `kind: ''`, one sketch undo step, the reader gives the kinds. The line "Sketch drawn from your words: n boxes." has "Undo" (the sketch's undo); it goes once the boxes change.
+- The model answers boxes on a page 100 units wide (`pg_sketch_ai_boxes()`), made frame units on the grid (`_saBoxes()`). They replace the page's boxes (`keep()`, one sketch undo step) with `from: 'words'`, their kind (`describe-widget-placement.md`) and their asks (`site-photos.md`). The line "Sketch drawn from your words: n boxes." has "Undo" (the sketch's undo); it goes once the boxes change.
 - Busy: spinner, "Drawing the sketch…" and "Stop" in the head, the boxes dimmed and taking no pointer. Stop or Escape drops the answer: "Stopped. The page is as it was."
 
 ## How does "Write the texts" run?
