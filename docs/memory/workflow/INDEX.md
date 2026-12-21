@@ -270,6 +270,7 @@
 - decisions-made-product-271.md: Decisions made, product part 271 (2026-12-21): an assistant sees the screen by the person's own switch; its gaps are found by us; it drafts a blog post where the site keeps posts
 - decisions-made-product-272.md: Decisions made, product part 272 (2026-12-21): what is built for Pinegrap AI holds for the Claude assistant too, both ways and for good; a record is dragged into a talk
 - decisions-made-product-273.md: Decisions made, product part 273 (2026-12-21): no router or relay on pinegrap.com for a site's MCP traffic; a box on pinegrap.com/claude takes the person to Claude with their own site's address
+- decisions-made-product-274.md: Decisions made, product part 274 (2026-12-21): a "Think deeply" toggle in the assistant's writing box; Pinegrap AI answers such a line with Haiku 5.5 and thinking on
 - decisions-made-product-28.md: Decisions list, product part 28 (2026-11-04 afternoon on): expense repeats, duplicated campaign profiles, the new logo, the image editor's selection bar and Cut to a layer
 - decisions-made-product-29.md: Decisions list, product part 29 (2026-11-04 evening on): the external API does not delete a store credit card; a gift card line takes at most 100 units
 - decisions-made-product-3.md: Decisions list, product part 3 (2026-10-29 on): SVG and ZPL labels, the first international label driver, get_catalog.php's dead top-item block, the PHP 5 remnants, converted common regions' rows
