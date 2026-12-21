@@ -2505,7 +2505,7 @@ function ws_ai_claims_done($text)
  */
 function ws_ai_tool_names()
 {
-    return array('answer', 'fail', 'load_tools', 'read_channel', 'read_task', 'search_records', 'read_record', 'propose_task', 'propose_change', 'propose_bulk_change', 'propose_scheduled_action', 'propose_flow', 'read_flow', 'add_task_note', 'send_voice_message', 'read_page', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_rewrite', 'draw_canvas', 'read_canvas', 'edit_canvas', 'make_live_page', 'read_live_page', 'edit_live_page', 'list_mail', 'read_mail_conversation', 'read_report', 'search_messages', 'read_flow_runs', 'list_waiting', 'read_talk', 'ask_page_design', 'change_canvas', 'find_photos', 'find_screen');
+    return array('answer', 'fail', 'load_tools', 'read_channel', 'read_task', 'search_records', 'read_record', 'propose_task', 'propose_change', 'propose_bulk_change', 'propose_scheduled_action', 'propose_flow', 'read_flow', 'add_task_note', 'send_voice_message', 'read_page', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_rewrite', 'draw_canvas', 'read_canvas', 'edit_canvas', 'make_live_page', 'read_live_page', 'edit_live_page', 'list_mail', 'read_mail_conversation', 'read_report', 'search_messages', 'read_flow_runs', 'list_waiting', 'read_talk', 'ask_page_design', 'change_canvas', 'find_photos', 'find_screen', 'find_post_homes', 'read_posts', 'draft_post');
 }
 
 /**
@@ -5120,6 +5120,10 @@ function ws_ai_tools($row)
     // Report figures, read through the API's report routes (report_ai.php).
     $tools = array_merge($tools, ws_report_ai_tools($tool, ws_report_ai_offered($row, $asker)));
 
+    // Where the site keeps its posts, read and drafted through the API's
+    // form routes (ai_posts.php).
+    $tools = array_merge($tools, ws_ai_posts_tools($tool, $row, $asker));
+
     // The screens the person who asked may open, to name as links
     // (assistant_talk_screens.php): a request of a channel or a talk.
     if (!$note && !$task && $asker) {
@@ -5372,6 +5376,11 @@ function ws_ai_tool_groups()
             'about' => 'draw a picture, make a video of a canvas',
             'words' => $picture,
         ),
+        'post' => array(
+            'tools' => array('find_post_homes', 'read_posts', 'draft_post'),
+            'about' => 'find where the site keeps its posts, read them and draft a new post there',
+            'words' => array('blog', 'makale', 'gönderi', 'gonderi', 'yazı', 'yazi', 'haber', 'duyuru', 'içerik', 'icerik', 'post', 'article', 'news', 'announcement', 'koleksiyon', 'collection'),
+        ),
         'document' => array(
             'tools' => array('write_document'),
             'about' => 'write a document as its own card',
@@ -5606,6 +5615,10 @@ function ws_ai_tool_run($row, &$state, $name, $args)
 
     if (in_array($name, ws_page_ai_tool_names(), true)) {
         return ws_page_ai_tool_run($row, $state, $name, $args, $asker);
+    }
+
+    if (in_array($name, ws_ai_posts_tool_names(), true)) {
+        return ws_ai_posts_tool_run($row, $state, $name, (array) $args, $asker);
     }
 
     // The open canvas's operations, kept for the answer's line
@@ -6948,3 +6961,6 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/digest_ai.php');
 // Notes and Data table rows the assistants read as record kinds (tools of
 // ws_ai_step()).
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/record_ai.php');
+
+// Posts drafted where the site keeps them (tools of ws_ai_step()).
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_posts.php');

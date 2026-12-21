@@ -1,0 +1,257 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for Pinegrap AI's post tools (includes/workspace/ai_posts.php): the
+ * homes of a site of each kind, the shape a post is read in, a draft that is
+ * never live, the refusals and the card under the answer.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+if (!defined('PG_API_ENTRY')) {
+	define('PG_API_ENTRY', true);
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/api/response.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/api/scopes.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/api/schema.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/api/router.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/api.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_parity.php');
+
+// A blog's fields as api_form_fields_present() gives them.
+function workspace_ai_posts_test_fields()
+{
+	return array(
+		array('name' => 'title', 'label' => 'Title', 'type' => 'text box', 'role' => 'title', 'required' => true, 'rich_text' => false, 'options' => array()),
+		array('name' => 'body', 'label' => 'Body', 'type' => 'text area', 'role' => null, 'required' => false, 'rich_text' => true, 'options' => array()),
+		array('name' => 'cover', 'label' => 'Cover', 'type' => 'file upload', 'role' => 'cover', 'required' => false, 'rich_text' => false, 'options' => array()),
+		array('name' => 'date', 'label' => 'Date', 'type' => 'date', 'role' => null, 'required' => false, 'rich_text' => false, 'options' => array()),
+		array('name' => 'tags', 'label' => 'Tags', 'type' => 'check box', 'role' => null, 'required' => false, 'rich_text' => false, 'options' => array(
+			array('value' => 'news', 'publishes' => null),
+			array('value' => 'guides', 'publishes' => null),
+		)),
+		array('name' => 'status', 'label' => 'Status', 'type' => 'pick list', 'role' => 'status', 'required' => false, 'rich_text' => false, 'options' => array(
+			array('value' => 'Published', 'publishes' => true),
+			array('value' => 'Draft', 'publishes' => false),
+		)),
+	);
+}
+
+// A site of the older kind (a form shown by a form item view page), one made
+// in the Page Design Studio (the blog form, a collection, a plain form with a
+// record page), and a form no page shows.
+function test_ws_ai_posts_home_kinds()
+{
+	pg_assert_same('blog', ws_ai_posts_home_kind(12, 12, false, false), 'the blog form is a home before a page shows it');
+	pg_assert_same('blog', ws_ai_posts_home_kind(12, 12, true, true), 'the blog form is a blog, collection or not');
+	pg_assert_same('collection', ws_ai_posts_home_kind(14, 12, true, true), 'a collection with a record page');
+	pg_assert_same('form', ws_ai_posts_home_kind(15, 12, false, true), 'a plain form with a record page (the older kind, or the Studio)');
+	pg_assert_same('', ws_ai_posts_home_kind(16, 12, true, false), 'a collection no page shows is no home');
+	pg_assert_same('', ws_ai_posts_home_kind(17, 0, false, false), 'a contact form is no home');
+	pg_assert_same('', ws_ai_posts_home_kind(0, 0, false, false), 'no blog form: page 0 is never the blog');
+}
+
+function test_ws_ai_posts_home_present()
+{
+	$home = ws_ai_posts_home_present(array('page_id' => 12, 'name' => 'Blog', 'posts' => 7), 'blog', 'studio', workspace_ai_posts_test_fields());
+
+	pg_assert_same(12, $home['home']);
+	pg_assert_same('Blog', $home['name']);
+	pg_assert_same('blog', $home['kind']);
+	pg_assert_same('studio', $home['page']);
+	pg_assert_same(7, $home['posts']);
+	pg_assert_true($home['has_status'], 'the Status field is told');
+	pg_assert_true($home['has_date'], 'a date field is told');
+	pg_assert_same(6, count($home['fields']));
+	pg_assert_same('title', $home['fields'][0]['role']);
+	pg_assert_true($home['fields'][1]['rich_text'], 'the body is rich text');
+	pg_assert_same(array('Published', 'Draft'), $home['fields'][5]['options']);
+
+	$classic = ws_ai_posts_home_present(array('page_id' => 30, 'name' => 'News'), 'form', 'classic', array(
+		array('name' => 'Subject', 'label' => 'Subject', 'type' => 'text box', 'role' => null, 'options' => array()),
+	));
+
+	pg_assert_same('classic', $classic['page']);
+	pg_assert_false($classic['has_status'], 'no Status field on a form of the older kind');
+	pg_assert_false($classic['has_date']);
+	pg_assert_false(isset($classic['fields'][0]['role']), 'no role is left out');
+}
+
+// Two homes or more: the assistant asks which; none: it says where a blog is
+// made and makes none.
+function test_ws_ai_posts_homes_note()
+{
+	pg_assert_contains('Make none yourself', ws_ai_posts_homes_note(0));
+	pg_assert_contains('Page Design Studio', ws_ai_posts_homes_note(0));
+	pg_assert_contains('read_posts', ws_ai_posts_homes_note(1));
+	pg_assert_contains('ask which one', ws_ai_posts_homes_note(2));
+	pg_assert_contains('do not draft', ws_ai_posts_homes_note(3));
+}
+
+function test_ws_ai_posts_body_shape()
+{
+	$html = '<h2>Why it <em>matters</em></h2><p>One two three.</p><h3>Steps</h3><ul><li>Four</li></ul><p><img src="/a.jpg"> <a href="/x">five</a></p>';
+	$shape = ws_ai_posts_body_shape($html);
+
+	pg_assert_same(array('h2: Why it matters', 'h3: Steps'), $shape['headings']);
+	pg_assert_same(2, $shape['paragraphs']);
+	pg_assert_same(1, $shape['pictures']);
+	pg_assert_same(1, $shape['links']);
+	pg_assert_same(1, $shape['lists']);
+	pg_assert_same(9, $shape['words'], 'headings and text, words split by the tags');
+	pg_assert_same(0, ws_ai_posts_body_shape('')['words']);
+}
+
+function test_ws_ai_posts_post_present()
+{
+	$long = str_repeat('a', WS_AI_POSTS_VALUE_MAX + 50);
+	$post = ws_ai_posts_post_present(array(
+		'id'           => 41,
+		'submitted_at' => '2026-12-01T10:00:00Z',
+		'url'          => 'https://example.com/blog/first',
+		'values'       => array(
+			array('name' => 'title', 'value' => 'First post'),
+			array('name' => 'body', 'value' => '<h2>Intro</h2><p>Hello there.</p>'),
+			array('name' => 'cover', 'value' => 'cover.jpg', 'url' => 'https://example.com/cover.jpg'),
+			array('name' => 'tags', 'value' => 'news'),
+			array('name' => 'tags', 'value' => 'guides'),
+			array('name' => 'summary', 'value' => $long),
+		),
+	), workspace_ai_posts_test_fields());
+
+	pg_assert_same(41, $post['id']);
+	pg_assert_same('https://example.com/blog/first', $post['url']);
+	pg_assert_same('First post', $post['values']['title']);
+	pg_assert_same(array('h2: Intro'), $post['values']['body']['headings'], 'the body is read as its shape');
+	pg_assert_false(isset($post['values']['body']['html']), 'never the whole body');
+	pg_assert_same(array('picture' => 'https://example.com/cover.jpg'), $post['values']['cover']);
+	pg_assert_same(array('news', 'guides'), $post['values']['tags'], 'a choice per item, kept as a list');
+	pg_assert_same(WS_AI_POSTS_VALUE_MAX + 1, mb_strlen($post['values']['summary']), 'a long value is cut');
+}
+
+// A draft is saved for later and holds the Status option that does not
+// publish, whatever the model sent.
+function test_ws_ai_posts_draft_never_live()
+{
+	$input = ws_ai_posts_draft_input(12, array('title' => 'New', 'body' => '<p>Text</p>', 'status' => 'Published', 'tags' => array('news', 'guides'), 'cover' => '88'), workspace_ai_posts_test_fields());
+
+	pg_assert_true(is_array($input));
+	pg_assert_same(false, $input['complete'], 'saved for later');
+	pg_assert_same(12, $input['id']);
+
+	$status = array();
+	$tags = array();
+	$cover = null;
+
+	foreach ($input['values'] as $item) {
+		if ($item['name'] === 'status') {
+			$status[] = $item['value'];
+		}
+
+		if ($item['name'] === 'tags') {
+			$tags[] = $item['value'];
+		}
+
+		if ($item['name'] === 'cover') {
+			$cover = $item;
+		}
+	}
+
+	pg_assert_same(array('Draft'), $status, 'the Status field holds the option that does not publish, once');
+	pg_assert_same(array('news', 'guides'), $tags, 'a choice is repeated per value');
+	pg_assert_same(88, $cover['file_id'], 'a picture field by its file id');
+
+	$plain = ws_ai_posts_draft_input(30, array('Subject' => 'Hi'), array(array('name' => 'Subject', 'type' => 'text box', 'role' => null)));
+
+	pg_assert_same(false, $plain['complete'], 'a home with no Status field is saved for later too');
+	pg_assert_same(array(array('name' => 'Subject', 'value' => 'Hi')), $plain['values']);
+	pg_assert_same(array('name' => '', 'value' => ''), ws_ai_posts_draft_status(array(array('name' => 'Subject', 'type' => 'text box'))));
+}
+
+function test_ws_ai_posts_draft_refusals()
+{
+	pg_assert_contains('values must be', ws_ai_posts_draft_input(12, array(), workspace_ai_posts_test_fields()));
+	pg_assert_contains('values must be', ws_ai_posts_draft_input(12, 'text', workspace_ai_posts_test_fields()));
+	pg_assert_contains('"author" is not a field', ws_ai_posts_draft_input(12, array('author' => 'x'), workspace_ai_posts_test_fields()));
+
+	$app = ws_ai_posts_scope_refusal('forms:write', false);
+	pg_assert_contains('forms:write', $app);
+	pg_assert_contains('Site Settings > Assistants and agents', $app, 'says where the permission is granted');
+	pg_assert_contains('Nothing was written', $app);
+	pg_assert_contains('Nothing was read', ws_ai_posts_scope_refusal('forms:read', false));
+	pg_assert_contains('The person who asked may not add records', ws_ai_posts_scope_refusal('forms:write', true));
+}
+
+function test_ws_ai_posts_title()
+{
+	$fields = workspace_ai_posts_test_fields();
+
+	pg_assert_same('New post', ws_ai_posts_title(array('body' => '<p>x</p>', 'title' => ' New post '), $fields));
+	pg_assert_same('Hello', ws_ai_posts_title(array('Subject' => 'Hello'), array()));
+	pg_assert_same('Short', ws_ai_posts_title(array('body' => '<p>x</p>', 'other' => 'Short'), array()));
+	pg_assert_same('', ws_ai_posts_title(array(), $fields));
+}
+
+// The card: "Draft · Post: <title>", the home, Open; nothing to apply.
+function test_ws_ai_posts_card()
+{
+	$card = ws_ai_posts_card(array('id' => 5, 'title' => 'New post', 'home' => 'Blog', 'url' => 'https://example.com/panel/view_submitted_form.php?id=5'));
+
+	pg_assert_same('Draft', $card['action']);
+	pg_assert_same('Post', $card['kind']);
+	pg_assert_same('New post', $card['name']);
+	pg_assert_same('Blog', $card['rows'][0]['to']);
+	pg_assert_same('applied', $card['status'], 'drawn decided: no Apply, no Dismiss');
+	pg_assert_false($card['can_apply']);
+	pg_assert_false($card['can_undo']);
+	pg_assert_same('Open', $card['flow_link']);
+	pg_assert_contains('view_submitted_form.php?id=5', $card['flow_url']);
+	pg_assert_same(1, count(ws_ai_posts_cards(array('posts' => array(array('title' => 'A')), 'lines' => array()))));
+	pg_assert_same(array(), ws_ai_posts_cards(array('lines' => array())));
+}
+
+// The tools are Pinegrap AI's, grouped, and stand in the register's forms
+// family, whose routes Claude reaches over MCP.
+function test_ws_ai_posts_registered()
+{
+	$names = ws_ai_tool_names();
+	$groups = ws_ai_tool_groups();
+
+	foreach (ws_ai_posts_tool_names() as $name) {
+		pg_assert_true(in_array($name, $names, true), $name . ' is in ws_ai_tool_names()');
+		pg_assert_true(in_array($name, $groups['post']['tools'], true), $name . ' is in the post group');
+	}
+
+	$families = ws_ai_parity();
+
+	foreach (ws_ai_posts_tool_names() as $name) {
+		pg_assert_true(in_array($name, $families['forms']['tools'], true), $name . ' is in the forms family');
+	}
+
+	pg_assert_same('forms', ws_ai_parity_family_of('forms.submission_create', $families), 'Claude\'s route of draft_post');
+	pg_assert_same('forms', ws_ai_parity_family_of('forms.submissions', $families), 'Claude\'s route of read_posts');
+	pg_assert_true(in_array('post', ws_ai_tool_groups_called('Bloga bir makale yaz', false, array()), true), 'a Turkish request calls the group');
+}
+
+// The draft goes through the API's own create route, never a write of its
+// own, and the input the route gets is the one tested above.
+function test_ws_ai_posts_draft_route()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/ai_posts.php');
+
+	pg_assert_contains("ws_ai_posts_route_run('forms.submission_create'", $source);
+	pg_assert_contains('ws_ai_posts_draft_input($id, $values', $source);
+	pg_assert_false(strpos($source, 'pg_submitted_form_create(') !== false, 'no second write path');
+	pg_assert_false(strpos($source, "'complete' => true") !== false, 'never complete');
+}

@@ -222,7 +222,7 @@ function ws_ai_parity()
             'label'  => 'Forms',
             'area'   => 'content',
             'routes' => array('forms.*'),
-            'tools'  => array('search_records', 'read_record'),
+            'tools'  => array('search_records', 'read_record', 'find_post_homes', 'read_posts', 'draft_post'),
             'step'   => 'PP3',
         ),
         'calendars' => array(

@@ -668,6 +668,8 @@ function ws_talk_extras($viewer, $rows, $changes, $lines)
         $cards = ws_talk_cards_asks($cards, $asks);
 
         $cards = array_merge($cards, (array) ($design_cards[$requests[$id] ?? 0] ?? array()));
+        // The posts it drafted, as decided cards with Open (ai_posts.php).
+        $cards = array_merge($cards, function_exists('ws_ai_posts_cards') ? ws_ai_posts_cards($files[$id]) : array());
 
         $lines[$index]['steps'] = ws_talk_work_rows($work[$id]);
         $lines[$index]['cards'] = $cards;
