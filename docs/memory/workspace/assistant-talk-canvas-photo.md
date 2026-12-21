@@ -21,7 +21,7 @@ module: image_editor
 - An editor loaded before the change sends none: `photo` is null, no "Kind:" line, no sentence, no refusal, as before.
 
 ## What is not covered here?
-- That the assistant does not see what the photo shows: `plans/canvas-assistant-sees-picture.md`.
+- What the photo shows: the canvas's picture, `assistant-canvas-picture.md`.
 
 ## Tests?
 - `tests/assistant_canvas_test.php` (`test_assistant_canvas_photo_outline`, `_photo_browser`), `tests/assistant_canvas_steps_test.php` (`test_assistant_canvas_steps_photo_board`).
