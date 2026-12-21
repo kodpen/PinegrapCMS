@@ -336,8 +336,8 @@
             return true;
         }
 
-        if ((k === 'Delete' || k === 'Backspace') && this.nodeEdit && (this.knot !== null)) {
-            var l = this.layer(this.nodeEdit), knots = l ? M.pathKnots(l) : [];
+        if ((k === 'Delete' || k === 'Backspace') && this.editedKnot()) {
+            var l = this.layer(this.nodeEdit), knots = M.pathKnots(l);
 
             if (knots.length > 2) {
                 knots.splice(this.knot, 1);
@@ -358,6 +358,23 @@
         }
 
         return false;
+    };
+
+    // Whether the points edited still have a chosen one: an undo or a redo
+    // can take the path away, turn it back into a shape or take the point,
+    // and then the editing or the choice ends.
+    Editor.prototype.editedKnot = function () {
+        var l = this.nodeEdit ? this.layer(this.nodeEdit) : null;
+
+        if (this.nodeEdit && (!l || (l.type !== 'path'))) {
+            this.nodeEdit = null;
+        }
+
+        if ((this.knot !== null) && (!l || !this.nodeEdit || !(l.knots || [])[this.knot])) {
+            this.knot = null;
+        }
+
+        return this.knot !== null;
     };
 
     // Escape drops the path being drawn, or ends the editing.
@@ -396,6 +413,8 @@
 
             return;
         }
+
+        this.editedKnot();
 
         if (this.nodeEdit) {
             this.hint.textContent = t('hintNodes');

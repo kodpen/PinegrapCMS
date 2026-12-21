@@ -191,3 +191,34 @@ function test_image_editor_vector_pen_finger_reach()
 	pg_assert_same(1, $r['added'], 'a double tap 12 px off the line adds a point');
 	pg_assert_true($r['editing'], 'a double tap 10 px off a path edits its points');
 }
+
+// An undo under Edit points that turns the path back into a shape (or
+// takes it away) ends the editing: Delete then removes the selected
+// shape, not a point it has no more. A chosen point an undo took away is
+// no longer chosen, and Delete adds no empty undo step.
+function test_image_editor_vector_pen_undo_under_edit_points()
+{
+	$r = image_editor_vector_pen_node(
+		'var del = function (e) { return Editor.keys[0].call(e, { key: "Delete", target: null, preventDefault: none }, false, "Delete"); };' . "\n"
+		. 'var a = line(fake()); a.finishPath(false); var id = a.doc.layers[0].id; a.editPoints(id); a.knot = 1;' . "\n"
+		. 'a.doc.layers[0] = { id: id, type: "rect", x: 10, y: 10, w: 100, h: 50, rot: 0 };' . "\n"
+		. 'var aTaken = del(a);' . "\n"
+		. 'var b = line(fake()); b.finishPath(false); b.editPoints(b.doc.layers[0].id); b.knot = 2;' . "\n"
+		. 'b.doc.layers[0].knots = b.doc.layers[0].knots.slice(0, 2); var steps = b.steps, bTaken = del(b);' . "\n"
+		. 'var c = line(fake()); c.finishPath(false); c.editPoints(c.doc.layers[0].id); c.doc.layers = [];' . "\n"
+		. 'c.hint = { textContent: "" }; c.ready = false; c.viewRect = function () { return { x: 0, y: 0, w: 200, h: 100 }; }; c.renderVector();' . "\n"
+		. 'console.log(JSON.stringify({ aTaken: aTaken, aEditing: a.nodeEdit, bSteps: b.steps - steps, bKnot: b.knot, cEditing: c.nodeEdit, cHint: c.hint.textContent }));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_false($r['aTaken'], 'Delete goes on to the selection');
+	pg_assert_same(null, $r['aEditing'], 'the editing of a path turned back into a shape ends');
+	pg_assert_same(0, $r['bSteps'], 'no empty undo step for a point that is gone');
+	pg_assert_same(null, $r['bKnot'], 'the gone point is no longer chosen');
+	pg_assert_same(null, $r['cEditing'], 'the editing of a path undone away ends when the view is drawn');
+	pg_assert_same('', $r['cHint'], 'and its hint is not shown');
+}
