@@ -186,7 +186,9 @@ function test_maintenance_tools_widget_reads_the_list()
 	$pane = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/maintenance_scan.php');
 
 	pg_assert_contains('pg_maintenance_tools_widget_html(', $widget, 'the widget draws the list');
-	pg_assert_contains('pg_maintenance_tools_list(', $pane, 'the row reads the same list');
+	$tools = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/maintenance_tools.php');
+	pg_assert_contains('pg_maintenance_tools_row_part(', $pane, 'the row is drawn by its part');
+	pg_assert_contains('pg_maintenance_tools_row_lines(pg_maintenance_tools_list(', $tools, 'which reads the same list');
 	pg_assert_same(false, strpos($widget, 'id="purge_cache"'), 'no tool drawn by hand in the widget');
 }
 
@@ -277,4 +279,40 @@ function test_maintenance_tools_table_scan_confirm_says_writes_wait()
 	$myisam = maintenance_tools_test_line(pg_maintenance_tools_list(maintenance_tools_test_facts(array('myisam_tables' => 3)), 2), 'database_deep_check');
 	pg_assert_contains('wait', $myisam['action']['confirm'], 'a MyISAM or Aria table: the confirm says writes wait');
 	pg_assert_same('database_deep_check', $myisam['action']['action'], 'the scan still reads every table');
+}
+
+// The status checks rebuild in the request that finds their ten-minute cache
+// stale (file hashes, the write permission walk, the CA store probe: 12 s on
+// a sandbox). The dialog's pane, and the search index that draws every pane,
+// read the cache alone and leave the Tools row to a request of its own; the
+// page path, which has no script, still reads the checks.
+function test_maintenance_tools_row_after_the_pane_when_uncached()
+{
+	$pane = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/maintenance_scan.php');
+
+	pg_assert_contains("\$mscan_status = !empty(\$pg_settings_in_dialog) ? pg_system_status_cache_read() : null;", $pane, 'the dialog reads the cache only');
+	pg_assert_contains('pg_maintenance_tools_row_later_html()', $pane, 'a waiting row without it');
+	pg_assert_contains('data-pg-later aria-busy="true"', $pane, 'marked for the script');
+	pg_assert_true(strpos($pane, 'get_system_status_checks(') === false, 'the pane never builds the checks itself');
+
+	$later = pg_maintenance_tools_row_later_html();
+	pg_assert_contains('data-pg-tools-failed=', $later, 'the failed words ride along');
+	pg_assert_contains('data-pg-tools-retry=', $later, 'and the retry label');
+	pg_assert_false(pg_maintenance_tools_row_later_face()['attention'], 'a waiting row asks for no attention');
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/panel/actions.php');
+	$actions = pg_panel_actions();
+	pg_assert_true(isset($actions['maintenance_tools_row']), 'the action is listed');
+	pg_assert_same('pg_panel_maintenance_tools_row', $actions['maintenance_tools_row']['handler'], 'its handler');
+	pg_assert_false($actions['maintenance_tools_row']['write'], 'a read');
+
+	$handler = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/security.php');
+	$at = strpos($handler, 'function pg_panel_maintenance_tools_row(');
+	pg_assert_true($at !== false, 'the handler exists');
+	$body = substr($handler, $at, 1200);
+	pg_assert_true(strpos($body, 'session_write_close()') < strpos($body, 'get_system_status_checks()'), 'the session is closed before the checks');
+
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+	pg_assert_contains("scope.querySelector('#pg_mscan_tools[data-pg-later]')", $js, 'the injected pane asks for its row');
+	pg_assert_contains("action: 'maintenance_tools_row'", $js, 'through the action');
 }

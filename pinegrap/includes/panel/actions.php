@@ -333,6 +333,9 @@ function pg_panel_actions()
         'security_scan_act' => array('file' => 'security.php', 'handler' => 'pg_panel_security_scan_act', 'exempt' => false, 'any_role' => true, 'token' => true, 'write' => true),
         // Scan now in Site Settings > Maintenance scan: Manager and above;
         // the handler checks the role and the token.
+        // Site Settings > Maintenance scan's Tools row after the pane, when
+        // the status checks were not cached; a read, the session closed.
+        'maintenance_tools_row' => array('file' => 'security.php', 'handler' => 'pg_panel_maintenance_tools_row', 'exempt' => false, 'any_role' => true, 'token' => true, 'write' => false),
         'maintenance_scan_step' => array('file' => 'security.php', 'handler' => 'pg_panel_maintenance_scan_step', 'exempt' => false, 'any_role' => true, 'token' => true, 'write' => true),
         // Fix the selected in the same pane: POST only, Manager and above; the
         // handler checks the method, the role and the token, and each fix

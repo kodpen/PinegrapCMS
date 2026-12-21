@@ -204,7 +204,7 @@ function test_maintenance_scan_pane_category_and_anchors()
 	}
 
 	pg_assert_contains('<div id="pg_scan_list">', $pane, 'the findings list keeps its id');
-	pg_assert_contains('pg_maintenance_tools_row_html(', $pane, 'the tools drawn as before');
+	pg_assert_contains('pg_maintenance_tools_row_part(', $pane, 'the tools drawn as before (pg_maintenance_tools_row_html() through their part)');
 	pg_assert_same(false, strpos($pane, 'card-header'), 'the row head names the part');
 	pg_assert_same(false, strpos($pane, 'form-text'), 'help as a text line');
 }
