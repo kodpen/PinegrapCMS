@@ -282,6 +282,31 @@ function test_design_themes_catalog_bridge_reads_what_a_pale_colour_sets()
 	pg_assert_same(4, substr_count($bridge, "%23fff'"), 'four white fallbacks');
 }
 
+// A solid button keeps the brand colour as its fill, so a dark one is found on
+// a dark page by its border: every state draws it in the line colour, and so
+// does the filled hover of the outline button. A palette without a line keeps
+// the border it had.
+function test_design_themes_catalog_bridge_draws_the_filled_button_border_in_the_line_colour()
+{
+	$bridge = (string)@file_get_contents(pg_design_theme_dir() . '/bridge.css');
+	foreach (array('primary', 'secondary') as $role) {
+		$line = 'var(--pg-' . $role . '-line, var(--bs-' . $role . '))';
+		$solid = '.btn-' . $role;
+		$outline = '.btn-outline-' . $role;
+		pg_assert_same('var(--bs-' . $role . ')', design_themes_catalog_test_raw($bridge, $solid, '--bs-btn-bg'), $solid . ': the fill stays the brand colour');
+		foreach (array($solid, $outline) as $selector) {
+			foreach (array('--bs-btn-border-color', '--bs-btn-disabled-border-color') as $var) {
+				pg_assert_same($line, design_themes_catalog_test_raw($bridge, $selector, $var), $selector . ': ' . $var . ' takes the line colour');
+			}
+		}
+		foreach (array('hover', 'active') as $state) {
+			$var = '--bs-btn-' . $state . '-border-color';
+			pg_assert_same(1, preg_match('/^var\(--pg-' . $role . '-line, var\(--pg-' . $role . '-' . $state . ', #[0-9a-f]{6}\)\)$/', (string)design_themes_catalog_test_raw($bridge, $solid, $var)), $solid . ': ' . $var . ' takes the line colour, the state colour without one');
+			pg_assert_same($line, design_themes_catalog_test_raw($bridge, $outline, $var), $outline . ': ' . $var . ' takes the line colour');
+		}
+	}
+}
+
 // Danger text and the outline danger button read 4.5:1 in dark mode (#9097):
 // Bootstrap keeps its light red there. Light mode and fills stay Bootstrap's.
 function test_design_themes_catalog_bridge_gives_dark_mode_a_readable_danger()

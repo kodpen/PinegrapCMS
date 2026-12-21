@@ -14,8 +14,9 @@
  *   --pg-primary-fg / --pg-secondary-fg      the colour as text on the page
  *   --pg-primary-hover / -active (+ -rgb)    button states
  *   --pg-primary-focus-border                border of a focused control
- * A palette whose colour is too pale to be seen on a white page sets two
- * more, and nothing changes without them:
+ * A palette whose colour is too pale to be seen on a white page, or too dark
+ * on a dark one, sets the first of these, a pale primary the marks too;
+ * nothing changes without them:
  *   --pg-primary-line / --pg-secondary-line  the colour as a line (+ -rgb)
  *   --pg-check-mark, -radio-, -dash-, -switch-   the marks of a checked control
  * A palette of four colours sets two more groups:
@@ -27,20 +28,24 @@
 
 /* ── Buttons ─────────────────────────────────────────────────────────────── */
 
+/* A filled button keeps the brand colour as its fill in both colour modes. Its
+   border is drawn in the line colour, so a colour as dark as the dark page
+   still shows the button's shape. */
+
 .btn-primary {
     --bs-btn-color: var(--pg-on-primary, #fff);
     --bs-btn-bg: var(--bs-primary);
-    --bs-btn-border-color: var(--bs-primary);
+    --bs-btn-border-color: var(--pg-primary-line, var(--bs-primary));
     --bs-btn-hover-color: var(--pg-on-primary, #fff);
     --bs-btn-hover-bg: var(--pg-primary-hover, #0b5ed7);
-    --bs-btn-hover-border-color: var(--pg-primary-hover, #0a58ca);
+    --bs-btn-hover-border-color: var(--pg-primary-line, var(--pg-primary-hover, #0a58ca));
     --bs-btn-focus-shadow-rgb: var(--pg-primary-line-rgb, var(--bs-primary-rgb));
     --bs-btn-active-color: var(--pg-on-primary, #fff);
     --bs-btn-active-bg: var(--pg-primary-active, #0a58ca);
-    --bs-btn-active-border-color: var(--pg-primary-active, #0a53be);
+    --bs-btn-active-border-color: var(--pg-primary-line, var(--pg-primary-active, #0a53be));
     --bs-btn-disabled-color: var(--pg-on-primary, #fff);
     --bs-btn-disabled-bg: var(--bs-primary);
-    --bs-btn-disabled-border-color: var(--bs-primary);
+    --bs-btn-disabled-border-color: var(--pg-primary-line, var(--bs-primary));
 }
 
 .btn-outline-primary {
@@ -48,11 +53,11 @@
     --bs-btn-border-color: var(--pg-primary-line, var(--bs-primary));
     --bs-btn-hover-color: var(--pg-on-primary, #fff);
     --bs-btn-hover-bg: var(--bs-primary);
-    --bs-btn-hover-border-color: var(--bs-primary);
+    --bs-btn-hover-border-color: var(--pg-primary-line, var(--bs-primary));
     --bs-btn-focus-shadow-rgb: var(--pg-primary-line-rgb, var(--bs-primary-rgb));
     --bs-btn-active-color: var(--pg-on-primary, #fff);
     --bs-btn-active-bg: var(--bs-primary);
-    --bs-btn-active-border-color: var(--bs-primary);
+    --bs-btn-active-border-color: var(--pg-primary-line, var(--bs-primary));
     --bs-btn-disabled-color: var(--pg-primary-fg, var(--bs-primary));
     --bs-btn-disabled-border-color: var(--pg-primary-line, var(--bs-primary));
 }
@@ -60,17 +65,17 @@
 .btn-secondary {
     --bs-btn-color: var(--pg-on-secondary, #fff);
     --bs-btn-bg: var(--bs-secondary);
-    --bs-btn-border-color: var(--bs-secondary);
+    --bs-btn-border-color: var(--pg-secondary-line, var(--bs-secondary));
     --bs-btn-hover-color: var(--pg-on-secondary, #fff);
     --bs-btn-hover-bg: var(--pg-secondary-hover, #5c636a);
-    --bs-btn-hover-border-color: var(--pg-secondary-hover, #565e64);
+    --bs-btn-hover-border-color: var(--pg-secondary-line, var(--pg-secondary-hover, #565e64));
     --bs-btn-focus-shadow-rgb: var(--pg-secondary-line-rgb, var(--bs-secondary-rgb));
     --bs-btn-active-color: var(--pg-on-secondary, #fff);
     --bs-btn-active-bg: var(--pg-secondary-active, #565e64);
-    --bs-btn-active-border-color: var(--pg-secondary-active, #51585e);
+    --bs-btn-active-border-color: var(--pg-secondary-line, var(--pg-secondary-active, #51585e));
     --bs-btn-disabled-color: var(--pg-on-secondary, #fff);
     --bs-btn-disabled-bg: var(--bs-secondary);
-    --bs-btn-disabled-border-color: var(--bs-secondary);
+    --bs-btn-disabled-border-color: var(--pg-secondary-line, var(--bs-secondary));
 }
 
 .btn-outline-secondary {
@@ -78,11 +83,11 @@
     --bs-btn-border-color: var(--pg-secondary-line, var(--bs-secondary));
     --bs-btn-hover-color: var(--pg-on-secondary, #fff);
     --bs-btn-hover-bg: var(--bs-secondary);
-    --bs-btn-hover-border-color: var(--bs-secondary);
+    --bs-btn-hover-border-color: var(--pg-secondary-line, var(--bs-secondary));
     --bs-btn-focus-shadow-rgb: var(--pg-secondary-line-rgb, var(--bs-secondary-rgb));
     --bs-btn-active-color: var(--pg-on-secondary, #fff);
     --bs-btn-active-bg: var(--bs-secondary);
-    --bs-btn-active-border-color: var(--bs-secondary);
+    --bs-btn-active-border-color: var(--pg-secondary-line, var(--bs-secondary));
     --bs-btn-disabled-color: var(--pg-secondary-fg, var(--bs-secondary));
     --bs-btn-disabled-border-color: var(--pg-secondary-line, var(--bs-secondary));
 }
