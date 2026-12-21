@@ -220,6 +220,7 @@
 - channel-api-not-built.md: What of channels and their agents has no API route, on purpose or by its nature (comparison 2026-11-15): private channel opened by an admin, templates, guest links, settings cards [decision: here]
 - claude-code-mcp-sign-in.md: How Claude Code signs in to a site's mcp.php (2026-12-11): the answer with no token, which Claude Code runs where and as whom, claude mcp login for a connector and a server
 - claude-connect-button.md: The "Connect to Claude" button on the panel's OAuth connection guide: Claude's install link with the site's name and MCP file address, who sees it, the https rule [decision: here]
+- claude-connect-page.md: What the "Find my site" box on pinegrap.com/claude reads from a site: the oauth-protected-resource address, resource, resource_name, open origin header, 404; from 2026.4.10
 - claude-connector-form-answers.md: The answers proposed to the owner for the connector form of Claude's directory (2026-12-11), field by field with the fact each rests on, and what is open before he submits
 - claude-connector-form-open.md: Open before the owner submits Claude's connector form (2026-12-11): the partner note on URL pattern, the voice tool against the AI media acknowledgment, the icon, the test account [decision: decisions-made-product-210.md, decisions-made-product-247.md]
 - claude-connector-form-source.md: The connector form of Claude's directory, opening it and its first step Source (seen 2026-12-11): who may open it, the server, the four URL options with their fields, the sign-in choices
