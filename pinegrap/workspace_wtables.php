@@ -792,12 +792,11 @@ $import_upload = function ($table_id, $intro) use ($self_url) {
                     </form>';
 };
 
-// A note's table brought in the same way: one choice per table.
-$note_choices = null;
-$import_note = function ($table_id, $intro) use ($self_url, $viewer, &$note_choices) {
-    if ($note_choices === null) {
-        $note_choices = ws_wtable_import_note_choices($viewer);
-    }
+// A note's table brought in the same way: one choice per table. Every note
+// of the person is read for it, so the window that holds it asks for it when
+// it first opens (?wt_later=notes, ws_wtable_screen_later_html()).
+$import_note = function ($table_id, $intro) use ($self_url, $viewer) {
+    $note_choices = ws_wtable_import_note_choices($viewer);
 
     if (empty($note_choices)) {
         return '<p class="small fg-secondary mb-0">' . h(lang('None of your notes holds a table yet.')) . '</p>';
@@ -822,6 +821,20 @@ $import_note = function ($table_id, $intro) use ($self_url, $viewer, &$note_choi
                         <button type="submit" class="pg-button pg-button-quiet pg-button-sm">' . h(lang('Read the table')) . '</button>
                     </form>';
 };
+
+$import_note_intro = $table
+    ? lang('A table in one of your notes whose first row names the columns: each fills the column of its name. The note stays as it is.')
+    : lang('A table in one of your notes: its first row names the columns. The note stays as it is.');
+$import_note_later = ws_wtable_screen_later_html($self_url . '?' . ($table ? 'id=' . (int) $table['id'] . '&' : '') . 'wt_later=notes');
+
+if (($_GET['wt_later'] ?? '') === 'notes') {
+    // Notes are the Workspace's, and rows come in by whoever may write them.
+    $later_ok = $workspace_on && (!$table || ws_wtable_may($table['access'], 'write'));
+
+    header('Content-Type: application/json; charset=utf-8');
+    echo pg_json_encode_answer(array('ok' => $later_ok, 'html' => $later_ok ? $import_note($table ? (int) $table['id'] : 0, $import_note_intro) : ''));
+    exit;
+}
 
 $import_card = '';
 
@@ -1101,7 +1114,7 @@ if (!$table) {
             // Notes are the Workspace's.
             . ($workspace_on ? '
             <h6 class="pg-group-label mt-5" id="ws-wt-import-note">' . h(lang('Table from a note')) . '</h6>
-            ' . $import_note(0, lang('A table in one of your notes: its first row names the columns. The note stays as it is.')) : '') . '
+            ' . $import_note_later : '') . '
         </div>
     </dialog>';
 
@@ -1169,6 +1182,54 @@ if (!$table) {
         ));
         exit;
     }
+
+    // The rows a row link field of the row drawer may pick, every row of the
+    // linked table: read when the drawer first opens.
+    if (($_GET['wt_later'] ?? '') === 'choices') {
+        $later_column = is_string($_GET['column'] ?? null) ? ($columns[(string) (int) $_GET['column']] ?? null) : null;
+        $later_choices = ($can_write && $later_column && ($later_column['type'] === 'row')) ? ws_wtable_link_choices($viewer, $later_column) : null;
+        $later_items = array();
+
+        foreach ((array) $later_choices as $key => $label) {
+            $later_items[] = array((string) $key, $label);
+        }
+
+        header('Content-Type: application/json; charset=utf-8');
+        echo pg_json_encode_answer(array('ok' => ($later_choices !== null), 'items' => $later_items));
+        exit;
+    }
+
+    // What more than one part of the screen shows is read once: the rows
+    // the row links point at, the tables and the channels the person
+    // reaches. No count of unread messages is drawn, so none is counted
+    // further than the main menu does.
+    $linked_kept = array();
+    $reached_tables = null;
+    $reached = function () use ($viewer, &$reached_tables) {
+        if ($reached_tables === null) {
+            $reached_tables = ws_wtables_reached($viewer, 'all');
+        }
+
+        return $reached_tables;
+    };
+    $viewer_channels = null;
+    $channels_read = function () use ($viewer, &$viewer_channels) {
+        if ($viewer_channels === null) {
+            $viewer_channels = ws_channels_for($viewer, false, WS_SIDE_UNREAD_CAP);
+        }
+
+        return $viewer_channels;
+    };
+
+    // Which view is open: the table's page of rows is read for the table view
+    // alone, as the others read the rows they show themselves.
+    $calendar_id = ws_wtable_calendar_column_id($columns, $_GET['by'] ?? 0);
+    $on_calendar = ($calendar_id > 0) && (($_GET['view'] ?? '') === 'calendar');
+    $gallery_id = ws_wtable_gallery_column_id($columns, $_GET['by'] ?? 0);
+    $on_gallery = !empty($columns) && (($_GET['view'] ?? '') === 'gallery');
+    $board_id = ws_wtable_board_column_id($columns, $_GET['by'] ?? 0);
+    $on_board = ($board_id > 0) && (($_GET['view'] ?? '') === 'board');
+    $on_table = !$on_calendar && !$on_gallery && !$on_board;
     $after = (is_string($_GET['after'] ?? null) && ((int) $_GET['after'] > 0)) ? (int) $_GET['after'] : 0;
     // Two rows may share a position: the page goes on after the last row's id too.
     $after_id = ($after && is_string($_GET['after_id'] ?? null) && ((int) $_GET['after_id'] > 0)) ? (int) $_GET['after_id'] : 0;
@@ -1208,14 +1269,16 @@ if (!$table) {
         $after = 0;
         $after_id = 0;
         $query_rows = ws_wtable_query_rows($columns, ws_wtable_rows($id, $columns), $query);
-        $page = ws_wtable_query_page($query_rows, $from, 100);
+        $page = $on_table ? ws_wtable_query_page($query_rows, $from, 100) : null;
     } else {
-        $page = ws_wtable_rows_page($id, $columns, $after, 100, $after_id);
+        $page = $on_table ? ws_wtable_rows_page($id, $columns, $after, 100, $after_id) : null;
 
-        if ($totals_all) {
+        if ($totals_all && $on_table) {
             $query_rows = ws_wtable_rows($id, $columns);
         }
     }
+
+    $page = $page ?? array('rows' => array(), 'next' => null);
 
     // What a link to this page of rows carries: the query and the page.
     $page_qs = $query_qs . ($query_on ? ($from ? '&from=' . $from : '') : ws_wtable_screen_after_qs($after, $after_id));
@@ -1223,8 +1286,6 @@ if (!$table) {
     // The calendar view: the rows on the days of a date column, a month at
     // a time, the query bar's filter and sort applied. Its address keeps
     // the view, the column and the month in place of the page.
-    $calendar_id = ws_wtable_calendar_column_id($columns, $_GET['by'] ?? 0);
-    $on_calendar = ($calendar_id > 0) && (($_GET['view'] ?? '') === 'calendar');
     $calendar_month = ws_wtable_calendar_month($_GET['month'] ?? '', date('Y-m-d'));
     $calendar_qs = $on_calendar ? ws_wtable_calendar_qs($calendar_id, $calendar_month) : '';
 
@@ -1236,8 +1297,6 @@ if (!$table) {
     // query bar's filter and sort applied, the covers from a record link
     // column that holds files. Its address keeps the view, the column and
     // the page's offset.
-    $gallery_id = ws_wtable_gallery_column_id($columns, $_GET['by'] ?? 0);
-    $on_gallery = !empty($columns) && (($_GET['view'] ?? '') === 'gallery');
     $gallery_from = ($on_gallery && is_string($_GET['from'] ?? null) && ((int) $_GET['from'] > 0)) ? (int) $_GET['from'] : 0;
     $gallery_qs = $on_gallery ? ws_wtable_gallery_qs($gallery_id) : '';
 
@@ -1249,19 +1308,23 @@ if (!$table) {
     // channel Board tab's component (assets/js/workspace_board_channel.js).
     // Its address keeps the view and the column beside the query.
     $status_columns = ws_wtable_board_status_columns($columns);
-    $board_id = ws_wtable_board_column_id($columns, $_GET['by'] ?? 0);
-    $on_board = ($board_id > 0) && (($_GET['view'] ?? '') === 'board');
     $board_qs = $on_board ? '&view=board&by=' . $board_id : '';
 
     // What the address of the view shown keeps beside the query.
     $view_qs = $calendar_qs . $gallery_qs . $board_qs;
 
-    // The lookups of the rows shown, worked out for the reader.
-    $page['rows'] = ws_wtable_joined_fill($viewer, $columns, $page['rows']);
-    $lookup_targets = ws_wtable_joined_targets($viewer, $columns);
-    $person_ids = ws_wtable_lookup_person_ids($lookup_targets, $page['rows']);
+    // The row ?row= names, for the row form.
+    $edit_id = ($can_write && !empty($columns) && is_string($_GET['row'] ?? null) && ((int) $_GET['row'] > 0)) ? (int) $_GET['row'] : 0;
+    $edit_stored = ($edit_id > 0) ? ws_wtable_row($id, $edit_id) : null;
+    $edit = $edit_stored ? (ws_wtable_joined_fill($viewer, $columns, array(ws_wtable_row_out($edit_stored, $columns)), $linked_kept)[0] ?? null) : null;
 
-    foreach ($page['rows'] as $row) {
+    // The lookups of the rows shown, worked out for the reader.
+    $page['rows'] = ws_wtable_joined_fill($viewer, $columns, $page['rows'], $linked_kept);
+    $lookup_targets = ws_wtable_joined_targets($viewer, $columns);
+    $shown_rows = $edit ? array_merge($page['rows'], array($edit)) : $page['rows'];
+    $person_ids = ws_wtable_lookup_person_ids($lookup_targets, $shown_rows);
+
+    foreach ($shown_rows as $row) {
         foreach ($columns as $column_id => $column) {
             if (($column['type'] === 'person') && !empty($row['cells'][$column_id])) {
                 $person_ids[] = (int) $row['cells'][$column_id];
@@ -1286,8 +1349,8 @@ if (!$table) {
     // The texts of the rows that row link cells point at, and how many rows
     // link to each row shown, for its delete confirmation.
     $people = ws_wtable_people_with_lookups(ws_wtable_people_with_links(empty($person_ids) ? array() : ws_people(array_unique($person_ids)),
-        ws_wtable_link_texts($viewer, $columns, array_merge($page['rows'], $bin_rows))), $lookup_targets);
-    $link_counts = $can_write ? ws_wtable_link_counts($id, array_column($page['rows'], 'id')) : array();
+        ws_wtable_link_texts($viewer, $columns, array_merge($shown_rows, $bin_rows), $linked_kept)), $lookup_targets);
+    $link_counts = ($can_write && !empty($page['rows'])) ? ws_wtable_link_counts($id, array_column($page['rows'], 'id')) : array();
 
     // The rows: each column's cells take the width and alignment of the
     // type they show (a lookup or rollup that of the column it reads).
@@ -1435,10 +1498,12 @@ if (!$table) {
     $filter_tags = array();
 
     if (!empty($columns)) {
+        // A row link column's rows are listed on the lines that compare it.
         $row_choices = array();
+        $compared = array_map('intval', array_column((array) $screen_query['typed'], 'column'));
 
         foreach ($columns as $column_id => $column) {
-            if ($column['type'] === 'row') {
+            if (($column['type'] === 'row') && in_array((int) $column_id, $compared, true)) {
                 $row_choices[(string) $column_id] = ws_wtable_link_choices($viewer, $column);
             }
         }
@@ -1454,14 +1519,6 @@ if (!$table) {
     $row_form = '';
 
     if ($can_write && !empty($columns)) {
-        $edit_id = (is_string($_GET['row'] ?? null) && ((int) $_GET['row'] > 0)) ? (int) $_GET['row'] : 0;
-        $edit = null;
-
-        if ($edit_id > 0) {
-            $stored = ws_wtable_row($id, $edit_id);
-            $edit = $stored ? (ws_wtable_joined_fill($viewer, $columns, array(ws_wtable_row_out($stored, $columns)))[0] ?? null) : null;
-        }
-
         $mine = ($state && ((int) $state['table'] === $id) && ((int) $state['row'] === ($edit ? (int) $edit['id'] : 0))) ? $state : null;
         $fields = '';
 
@@ -1531,8 +1588,10 @@ if (!$table) {
                 case 'row':
                     // The linked table's rows by their key or first text; a
                     // table the person does not read is not listed, and its
-                    // link is not sent, so the row keeps it.
-                    $linked = ws_wtable_link_choices($viewer, $column);
+                    // link is not sent, so the row keeps it. The field
+                    // stands on the row it links to; the others are read
+                    // when the drawer opens (?wt_later=choices).
+                    $linked = ws_wtable_link_choice_now($viewer, $column, $value, $linked_kept);
 
                     if ($linked === null) {
                         $input = '<input type="text" class="pg-input pg-input-sm" id="' . $field_id . '" value="' . h(($value !== '') ? ws_wtable_link_unread_text() : '') . '" disabled>';
@@ -1545,7 +1604,8 @@ if (!$table) {
                         $choices .= '<option value="' . (int) $key . '"' . (((string) $key === $value) ? ' selected' : '') . '>' . h($label) . '</option>';
                     }
 
-                    $input = '<select class="pg-input pg-input-sm' . $invalid . '" name="' . h($name) . '" id="' . $field_id . '" data-pg-combobox>' . $choices . '</select>';
+                    $input = '<select class="pg-input pg-input-sm' . $invalid . '" name="' . h($name) . '" id="' . $field_id . '" data-pg-combobox'
+                        . ' data-ws-wt-choices="' . h($table_url . '&wt_later=choices&column=' . (int) $column_id) . '">' . $choices . '</select>';
                     break;
 
                 case 'date':
@@ -1619,7 +1679,8 @@ if (!$table) {
     }
 
     // The column form fields of one type: the options it takes.
-    $option_fields = function ($type, $column, $prefix) use ($viewer, $id, $columns) {
+    $rollup_choices = null;
+    $option_fields = function ($type, $column, $prefix) use ($viewer, $id, $columns, $reached, &$rollup_choices) {
         $options = $column ? (array) $column['options'] : array();
         $out = '';
 
@@ -1677,7 +1738,7 @@ if (!$table) {
                 $linked = $column ? ws_wtable_link_table($column) : 0;
                 $tables = '';
 
-                foreach (ws_wtables_reached($viewer, 'all') as $item) {
+                foreach ($reached() as $item) {
                     $tables .= '<option value="' . (int) $item['id'] . '"' . (((int) $item['id'] === $linked) ? ' selected' : '') . '>'
                         . h(((int) $item['id'] === (int) $id) ? lang(array('string' => '{var:1} (this table)', 'vars' => $item['name'])) : $item['name']) . '</option>';
                 }
@@ -1718,7 +1779,9 @@ if (!$table) {
                 $picked = $rolled ? $rolled['table'] . ':' . $rolled['link'] . ':' . $rolled['column'] : '';
                 $picks = '';
 
-                foreach (ws_wtable_rollup_choices($viewer, $id) as $value => $label) {
+                $rollup_choices = $rollup_choices ?? ws_wtable_rollup_choices($viewer, $id, $reached());
+
+                foreach ($rollup_choices as $value => $label) {
                     $picks .= '<option value="' . h($value) . '"' . (($value === $picked) ? ' selected' : '') . '>' . h($label) . '</option>';
                 }
 
@@ -1823,7 +1886,7 @@ if (!$table) {
     foreach ($columns as $column_id => $column) {
         $line = '<div class="d-flex align-items-center gap-3">'
             . '<div class="flex-grow-1 min-w-0"><span class="fw-semibold">' . h($column['name']) . '</span> <span class="small fg-secondary">· ' . h($types[$column['type']] ?? $column['type'])
-            . (($column['type'] === 'row') ? ' · ' . h(ws_wtable_link_readable($viewer, ws_wtable_link_table($column)) ? (string) (ws_wtable(ws_wtable_link_table($column))['name'] ?? '') : lang('A table you do not read')) : '')
+            . (($column['type'] === 'row') ? ' · ' . h((string) (ws_wtable_link_table_read($viewer, ws_wtable_link_table($column))['name'] ?? lang('A table you do not read'))) : '')
             . (($column['type'] === 'lookup') ? ' · ' . h(ws_wtable_lookup_column_label($viewer, $column, $columns)) : '')
             . (($column['type'] === 'rollup') ? ' · ' . h(ws_wtable_rollup_column_label($viewer, $column)) : '') . '</span>'
             . (ws_wtable_is_key($column) ? ' <span class="badge theme-secondary fw-normal"><i class="bi bi-key me-1" aria-hidden="true"></i>' . h(lang('Key')) . '</span>' : '') . '</div>';
@@ -1896,7 +1959,7 @@ if (!$table) {
         '<h6 class="pg-group-label mt-0">' . h(lang('Rows from a file')) . '</h6>'
         . $import_upload($id, lang('A CSV, Excel or OpenDocument file whose first row names the columns: each fills the column of its name.'))
         . ($workspace_on ? '<h6 class="pg-group-label mt-5" id="ws-wt-import-note-rows">' . h(lang('Rows from a note')) . '</h6>'
-        . $import_note($id, lang('A table in one of your notes whose first row names the columns: each fills the column of its name. The note stays as it is.')) : '')) : '';
+        . $import_note_later : '')) : '';
 
     // The name and description.
     $details_card = $can_write ? ws_wtable_screen_drawer('ws-wt-details', 'bi-card-text', 'gray', lang('Name and description'), '
@@ -1943,7 +2006,7 @@ if (!$table) {
 
         $targets .= '</optgroup>' . ($workspace_on ? '<optgroup label="' . h(lang('Channels')) . '">' : '');
 
-        foreach ($workspace_on ? ws_channels_for($viewer) : array() as $channel) {
+        foreach ($workspace_on ? $channels_read() : array() as $channel) {
             if (in_array((string) $channel['kind'], array('public', 'private'), true) && empty($channel['archived']) && (($home === null) || ((int) $channel['id'] !== (int) $home['id']))) {
                 $targets .= '<option value="channel:' . (int) $channel['id'] . '">#' . h($channel['name']) . '</option>';
             }
@@ -2023,7 +2086,7 @@ if (!$table) {
                     <ul class="list-unstyled mb-0">' . $bin_lines . '</ul>');
     }
 
-    $home_card = $workspace_on ? ws_wtable_home_drawer($viewer, $table, $self_url) : '';
+    $home_card = $workspace_on ? ws_wtable_home_drawer($viewer, $table, $self_url, $can_manage ? $channels_read() : null) : '';
     $owner_note = '';
     $problems = ws_wtable_workspace_problems($workspace_on, ($home !== null) ? (string) $home['name'] : null, $channel_shares);
 
@@ -2170,15 +2233,11 @@ if (!$table) {
             $by .= '</div>';
         }
 
-        $gallery_rows = ws_wtable_rows($id, $columns);
-
-        if ($query_on) {
-            $gallery_rows = ws_wtable_query_rows($columns, $gallery_rows, $query);
-        }
+        $gallery_rows = $query_on ? $query_rows : ws_wtable_rows($id, $columns);
 
         $gallery_count = count($gallery_rows);
         $gallery_page = ws_wtable_query_page($gallery_rows, $gallery_from, WS_WTABLE_GALLERY_CARDS);
-        $gallery_rows = ws_wtable_joined_fill($viewer, $columns, $gallery_page['rows']);
+        $gallery_rows = ws_wtable_joined_fill($viewer, $columns, $gallery_page['rows'], $linked_kept);
         $gallery_lookups = ws_wtable_joined_targets($viewer, $columns);
         $gallery_person_ids = ws_wtable_lookup_person_ids($gallery_lookups, $gallery_rows);
 
@@ -2191,7 +2250,7 @@ if (!$table) {
         }
 
         $gallery_people = ws_wtable_people_with_lookups(ws_wtable_people_with_links(empty($gallery_person_ids) ? array() : ws_people(array_unique($gallery_person_ids)),
-            ws_wtable_link_texts($viewer, $columns, $gallery_rows)), $gallery_lookups);
+            ws_wtable_link_texts($viewer, $columns, $gallery_rows, $linked_kept)), $gallery_lookups);
         $cards = array();
 
         foreach ($gallery_rows as $row) {
@@ -2251,11 +2310,7 @@ if (!$table) {
             $by .= '</div>';
         }
 
-        $calendar_rows = ws_wtable_rows($id, $columns);
-
-        if ($query_on) {
-            $calendar_rows = ws_wtable_query_rows($columns, $calendar_rows, $query);
-        }
+        $calendar_rows = $query_on ? $query_rows : ws_wtable_rows($id, $columns);
 
         $calendar_days = ws_wtable_calendar_days($calendar_month, date('Y-m-d'));
         $placed = ws_wtable_calendar_place($columns, $calendar_rows, $calendar_id, $calendar_days);
@@ -2358,7 +2413,7 @@ if (!$table) {
     if ($show['code'] === '') {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/library.php');
 
-        $show_assets = pg_image_editor_data_show_assets(pg_image_editor_data_show_config($show['table'], $show['channel'], $show['channel'] ? array() : ws_library_channels($viewer)));
+        $show_assets = pg_image_editor_data_show_assets(pg_image_editor_data_show_config($show['table'], $show['channel'], $show['channel'] ? array() : ws_library_channels($viewer, $channels_read())));
     }
 
     // The bar: New row, the views, "Filter" on the table view, and "⋯" with
@@ -2627,6 +2682,65 @@ $shell . '
         var other = tab.parentNode.querySelector("[data-ws-share-tab]:not([aria-selected=true])");
         if (other) { e.preventDefault(); shareTab(other.dataset.wsShareTab); other.focus(); }
     });
+
+    // A part the page left out until its window first opens: the notes of an
+    // Import window, and the rows a row link field of the row drawer may pick.
+    // The field stands on its own row meanwhile, so a save sends the same.
+    var laterWords = ' . json_encode(array('wait' => lang('Loading…'), 'failed' => lang('This part could not be loaded.'), 'again' => lang('Try again')), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) . ';
+    function laterRead(url, line, put) {
+        line.textContent = laterWords.wait;
+        window.fetch(url, { credentials: "same-origin", headers: { Accept: "application/json" } }).then(function (response) {
+            return response.json();
+        }).then(function (answer) {
+            if (!answer.ok) { throw new Error(laterWords.failed); }
+            line.remove();
+            put(answer);
+        }).catch(function () {
+            var again = document.createElement("button");
+            again.type = "button";
+            again.className = "pg-button pg-button-quiet pg-button-sm";
+            again.textContent = laterWords.again;
+            again.addEventListener("click", function () { laterRead(url, line, put); });
+            line.textContent = laterWords.failed + " ";
+            line.appendChild(again);
+        });
+    }
+    function laterFill(select, items) {
+        var value = select.value;
+        var options = document.createDocumentFragment();
+        while (select.options.length > 1) { select.remove(1); }
+        items.forEach(function (item) { options.appendChild(new Option(item[1], item[0])); });
+        select.appendChild(options);
+        select.value = value;
+        if (select.selectedIndex < 0) { select.selectedIndex = 0; }
+        if (window.pgCombobox) { window.pgCombobox.refresh(select); }
+    }
+    function laterOpen(host) {
+        host.querySelectorAll("[data-ws-wt-later], [data-ws-wt-choices]").forEach(function (part) {
+            var url = part.dataset.wsWtLater || part.dataset.wsWtChoices;
+            var line = document.createElement("div");
+            line.className = "pg-field-help";
+            line.setAttribute("role", "status");
+            if (part.tagName === "SELECT") {
+                part.removeAttribute("data-ws-wt-choices");
+                part.parentNode.appendChild(line);
+                laterRead(url, line, function (answer) { laterFill(part, answer.items); });
+            } else {
+                part.removeAttribute("data-ws-wt-later");
+                part.textContent = "";
+                part.appendChild(line);
+                laterRead(url, line, function (answer) { part.innerHTML = answer.html; });
+            }
+        });
+    }
+    if (window.pgUI) {
+        window.pgUI.ready(function () {
+            document.querySelectorAll("dialog.drawer, dialog.dialog").forEach(function (host) {
+                if (!host.querySelector("[data-ws-wt-later], [data-ws-wt-choices]")) { return; }
+                window.pgUI[host.classList.contains("drawer") ? "drawer" : "dialog"].on(host, "show", function () { laterOpen(host); }, { once: true });
+            });
+        });
+    }
 
     // An address whose hash names a drawer, or something inside one (a
     // column with a refused type change), opens it: a save posted from a

@@ -186,19 +186,26 @@ function ws_wtable_home_set($viewer, $table, $channel_id)
  * The tables that belong to a channel the person reads, the latest changed
  * first, each with its access; binned ones are left out.
  *
- * @param array $viewer
+ * @param array      $viewer
+ * @param array|null $shares table id => its shares with the person and with
+ *                           channels; read a table at a time when not given
  * @return array[] ws_wtables rows with access
  */
-function ws_wtables_of_channels($viewer)
+function ws_wtables_of_channels($viewer, $shares = null)
 {
     if (!ws_wtable_home_ready() || empty($viewer['member'])) {
         return array();
     }
 
     $channel_ids = array();
+    $homes = array_values(array_map('intval', (array) db_values("SELECT DISTINCT channel_id FROM ws_wtables WHERE channel_id > 0" . ws_wtable_live_sql())));
 
-    foreach ((array) db_values("SELECT DISTINCT channel_id FROM ws_wtables WHERE channel_id > 0" . ws_wtable_live_sql()) as $channel_id) {
-        $channel = ws_wtable_home_channel((int) $channel_id);
+    // Their rows and the person's memberships, each in one read.
+    ws_wtable_home_channel($homes[0] ?? 0, $homes);
+    ws_channels_can_read_ahead($viewer, array_map('ws_wtable_home_channel', $homes));
+
+    foreach ($homes as $channel_id) {
+        $channel = ws_wtable_home_channel($channel_id);
 
         if ($channel && ws_can_read_channel($viewer, $channel)) {
             $channel_ids[] = (int) $channel_id;
@@ -213,7 +220,7 @@ function ws_wtables_of_channels($viewer)
         WHERE channel_id IN ('" . implode("','", $channel_ids) . "')" . ws_wtable_live_sql() . " ORDER BY updated_at DESC, id DESC");
 
     foreach ($rows as $i => $row) {
-        $rows[$i]['access'] = ws_wtable_access($viewer, $row);
+        $rows[$i]['access'] = ws_wtable_access($viewer, $row, is_array($shares) ? (array) ($shares[(int) $row['id']] ?? array()) : null);
     }
 
     return $rows;
@@ -248,14 +255,15 @@ function ws_wtables_binned_of_channels($viewer)
  * The channels the person may move a table into: the public and private
  * ones they may write in, in the order of their channel list.
  *
- * @param array $viewer
+ * @param array        $viewer
+ * @param array[]|null $channels ws_channels_for(), read when not given
  * @return array[] id, name, kind
  */
-function ws_wtable_home_choices($viewer)
+function ws_wtable_home_choices($viewer, $channels = null)
 {
     $out = array();
 
-    foreach (ws_wtable_home_ready() ? ws_channels_for($viewer) : array() as $channel) {
+    foreach (!ws_wtable_home_ready() ? array() : (is_array($channels) ? $channels : ws_channels_for($viewer)) as $channel) {
         if (in_array((string) $channel['kind'], ws_wtable_home_kinds(), true) && empty($channel['archived'])) {
             $out[] = array('id' => (int) $channel['id'], 'name' => (string) $channel['name'], 'kind' => (string) $channel['kind']);
         }
@@ -310,12 +318,13 @@ function ws_wtable_home_note($home, $access)
  * for whoever manages it the form that moves it. Empty for a person's table
  * seen by somebody it is shared with, and before the step has run.
  *
- * @param array  $viewer
- * @param array  $table    ws_wtable_for(), with access
- * @param string $self_url the screen's address
+ * @param array        $viewer
+ * @param array        $table    ws_wtable_for(), with access
+ * @param string       $self_url the screen's address
+ * @param array[]|null $channels ws_channels_for(), read when not given
  * @return string HTML
  */
-function ws_wtable_home_drawer($viewer, $table, $self_url)
+function ws_wtable_home_drawer($viewer, $table, $self_url, $channels = null)
 {
     $home = ws_wtable_home($table);
     $manage = ws_wtable_may((string) $table['access'], 'manage');
@@ -330,7 +339,7 @@ function ws_wtable_home_drawer($viewer, $table, $self_url)
         $options = '<option value="0"' . (($home === null) ? ' selected' : '') . '>' . h(lang('My own tables')) . '</option>';
         $listed = false;
 
-        foreach (ws_wtable_home_choices($viewer) as $channel) {
+        foreach (ws_wtable_home_choices($viewer, $channels) as $channel) {
             $here = ($home !== null) && ((int) $home['id'] === $channel['id']);
             $listed = $listed || $here;
             $options .= '<option value="' . $channel['id'] . '"' . ($here ? ' selected' : '') . '>#' . h($channel['name']) . '</option>';

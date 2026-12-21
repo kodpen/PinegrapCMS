@@ -129,7 +129,7 @@ function ws_rights($user)
     $excluded = ((int) db_value("SELECT excluded FROM ws_profiles WHERE user_id = '" . $id . "'") === 1);
 
     if ($role < 3) {
-        $member = !$excluded;
+        $member = ws_rights_is_member($role, 0, $excluded);
         $rights['member'] = $member;
         $rights['assign'] = $member;
         $rights['board'] = $member;
@@ -139,7 +139,7 @@ function ws_rights($user)
         return $cache[$id] = $rights;
     }
 
-    if (!empty($user['manage_workspace']) && !$excluded) {
+    if (ws_rights_is_member($role, $user['manage_workspace'] ?? 0, $excluded)) {
         $rights['member'] = true;
         $rights['assign'] = !empty($user['manage_workspace_assign']);
         $rights['board'] = !empty($user['manage_workspace_board']);
@@ -156,6 +156,53 @@ function ws_rights($user)
     }
 
     return $cache[$id] = $rights;
+}
+
+/**
+ * Is an account in the team: staff (roles 0-2), or a basic user holding
+ * user.manage_workspace, unless its profile takes it out. Pure.
+ *
+ * @param int   $role
+ * @param mixed $manage_workspace the stored column
+ * @param bool  $excluded         ws_profiles.excluded
+ * @return bool
+ */
+function ws_rights_is_member($role, $manage_workspace, $excluded)
+{
+    return !$excluded && (((int) $role < 3) || !empty($manage_workspace));
+}
+
+/**
+ * Which of these accounts are in the team, as ws_rights() answers for one,
+ * in one query however many are asked. An account that is not there is not.
+ *
+ * @param int[] $user_ids
+ * @return array user id => bool
+ */
+function ws_members_among($user_ids)
+{
+    $ids = array_values(array_unique(array_filter(array_map('intval', (array) $user_ids), function ($id) {
+        return $id > 0;
+    })));
+
+    if (empty($ids)) {
+        return array();
+    }
+
+    $out = array_fill_keys($ids, false);
+
+    if (!ws_ready()) {
+        return $out;
+    }
+
+    foreach ((array) db_items("SELECT u.user_id, u.user_role, u.manage_workspace, p.excluded
+        FROM user u
+        LEFT JOIN ws_profiles p ON p.user_id = u.user_id
+        WHERE u.user_id IN (" . implode(',', $ids) . ")") as $row) {
+        $out[(int) $row['user_id']] = ws_rights_is_member($row['user_role'], $row['manage_workspace'], (int) $row['excluded'] === 1);
+    }
+
+    return $out;
 }
 
 /**
@@ -259,28 +306,62 @@ function ws_channel($channel_id)
 }
 
 /**
+ * Several channel rows in one query; a channel that is not there is left
+ * out.
+ *
+ * @param int[] $channel_ids
+ * @return array channel id => row
+ */
+function ws_channels_by_id($channel_ids)
+{
+    $ids = array_values(array_unique(array_filter(array_map('intval', (array) $channel_ids), function ($id) {
+        return $id > 0;
+    })));
+    $out = array();
+
+    foreach (empty($ids) ? array() : (array) db_items("SELECT * FROM ws_channels WHERE id IN (" . implode(',', $ids) . ")") as $row) {
+        $out[(int) $row['id']] = $row;
+    }
+
+    return $out;
+}
+
+/**
  * The membership row of one account in one channel.
  *
- * @param int $channel_id
- * @param int $user_id
+ * @param int   $channel_id
+ * @param int   $user_id
+ * @param int[] $also       the other channels the caller is about to ask,
+ *                          read in the same query
  * @return array|null
  */
-function ws_channel_membership($channel_id, $user_id)
+function ws_channel_membership($channel_id, $user_id, $also = array())
 {
     static $cache = array();
 
     // The generation moves whenever the request changes a membership, so a
     // row written a moment ago is never answered from before it existed.
-    $key = (int) ($GLOBALS['ws_membership_generation'] ?? 0) . ':' . (int) $channel_id . ':' . (int) $user_id;
+    $generation = (int) ($GLOBALS['ws_membership_generation'] ?? 0);
+    $wanted = array();
 
-    if (!array_key_exists($key, $cache)) {
-        $row = db_item("SELECT * FROM ws_channel_members
-            WHERE channel_id = '" . (int) $channel_id . "' AND user_id = '" . (int) $user_id . "'");
-
-        $cache[$key] = is_array($row) ? $row : null;
+    foreach (array_merge(array($channel_id), (array) $also) as $id) {
+        if (!array_key_exists($generation . ':' . (int) $id . ':' . (int) $user_id, $cache)) {
+            $wanted[(int) $id] = (int) $id;
+        }
     }
 
-    return $cache[$key];
+    if (!empty($wanted)) {
+        foreach ($wanted as $id) {
+            $cache[$generation . ':' . $id . ':' . (int) $user_id] = null;
+        }
+
+        foreach ((array) db_items("SELECT * FROM ws_channel_members
+            WHERE channel_id IN (" . implode(',', $wanted) . ") AND user_id = '" . (int) $user_id . "'") as $row) {
+            $cache[$generation . ':' . (int) $row['channel_id'] . ':' . (int) $user_id] = $row;
+        }
+    }
+
+    return $cache[$generation . ':' . (int) $channel_id . ':' . (int) $user_id];
 }
 
 /**
@@ -405,6 +486,28 @@ function ws_can_read_channel($rights, $channel)
     }
 
     return ($rights['role'] < 3) && ws_audit_open($channel['id']);
+}
+
+/**
+ * Reads the person's membership of the private channels among these rows in
+ * one query, before ws_can_read_channel() asks it for each of them.
+ *
+ * @param array   $rights
+ * @param array[] $channels ws_channels rows
+ */
+function ws_channels_can_read_ahead($rights, $channels)
+{
+    $private = array();
+
+    foreach ((array) $channels as $channel) {
+        if (is_array($channel) && ((string) $channel['kind'] === 'private')) {
+            $private[] = (int) $channel['id'];
+        }
+    }
+
+    if (!empty($rights['member']) && !empty($private)) {
+        ws_channel_membership($private[0], (int) $rights['id'], $private);
+    }
 }
 
 /**
