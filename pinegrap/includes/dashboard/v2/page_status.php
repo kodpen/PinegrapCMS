@@ -253,3 +253,110 @@ function pg_dashboard_v2_status($user, $status = null, $off = false, $tools = nu
             </script>
         </section>' . $changelog['dialog'];
 }
+
+/**
+ * The System Status card when its checks are not cached: the card's frame
+ * with its heading and a skeleton, filled after the page by api.php's
+ * dashboard_status, which builds the checks and answers
+ * pg_dashboard_v2_status()'s markup. Building them runs the file integrity
+ * check, the write permission walk and the CA store probe, seconds on a slow
+ * disk or network, and the first paint no longer waits for them. The card
+ * keeps the id, head and hidden state the edit script reads
+ * (pg_dash_edit.js drawStatus()); the answer takes them over. A failed
+ * request leaves a line with Try again.
+ *
+ * @param array $user the row validate_user() returned
+ * @param bool  $off  the card is switched off in the top section
+ * @return string HTML; '' for a role the card is not drawn for
+ */
+function pg_dashboard_v2_status_later($user, $off = false)
+{
+    if (!isset($user['role']) || ($user['role'] >= 3)) {
+        return '';
+    }
+
+    $strings = array(
+        'error' => lang('This card could not be loaded.'),
+        'retry' => lang('Try again'),
+    );
+
+    return '
+        <section class="card pg-dash-card pg-dash-status" id="pg_dash_status"' . ($off ? ' data-off="1" hidden' : '') . ' aria-labelledby="pg_dash_status_title" aria-busy="true" data-pg-later="1">
+            <div class="pg-dash-status-head">
+                <h2 class="pg-dash-status-title" id="pg_dash_status_title"><span class="pg-dash-status-icon" aria-hidden="true"><i class="bi bi-activity"></i></span>' . h(lang('System Status')) . '</h2>
+            </div>
+            <div class="pg-dash-skeleton pg-dash-status-later" aria-hidden="true"><span class="pg-dash-skeleton-line"></span><span class="pg-dash-skeleton-line"></span><span class="pg-dash-skeleton-line"></span></div>
+            <script>
+                pgUI.ready(function () {
+                    var strings = ' . pg_dashboard_v2_json($strings) . ';
+
+                    function load() {
+                        var card = document.getElementById("pg_dash_status");
+
+                        if (!card || !card.hasAttribute("data-pg-later")) {
+                            return;
+                        }
+
+                        $.ajax({
+                            contentType: "application/json",
+                            url: "api.php",
+                            type: "POST",
+                            dataType: "json",
+                            data: JSON.stringify({action: "dashboard_status"})
+                        }).done(function (answer) {
+                            if (!answer || (answer.status !== "success") || (typeof answer.html !== "string")) {
+                                failed();
+                                return;
+                            }
+
+                            var now = document.getElementById("pg_dash_status");
+                            var off = now.hasAttribute("data-off");
+                            var hidden = now.hidden;
+                            var $html = $($.parseHTML(answer.html, document, true));
+                            $(now).replaceWith($html);
+
+                            var card = document.getElementById("pg_dash_status");
+
+                            if (card) {
+                                card.toggleAttribute("data-off", off);
+                                card.hidden = hidden;
+                            }
+                        }).fail(failed);
+                    }
+
+                    function failed() {
+                        var card = document.getElementById("pg_dash_status");
+                        var box = card ? card.querySelector(".pg-dash-status-later") : null;
+
+                        if (!box) {
+                            return;
+                        }
+
+                        card.removeAttribute("aria-busy");
+                        box.className = "pg-dash-card-error pg-dash-status-later";
+                        box.removeAttribute("aria-hidden");
+                        box.textContent = "";
+
+                        var line = document.createElement("p");
+                        line.textContent = strings.error;
+                        box.appendChild(line);
+
+                        var retry = document.createElement("button");
+                        retry.type = "button";
+                        retry.className = "pg-button pg-button-quiet pg-button-sm";
+                        retry.textContent = strings.retry;
+                        retry.addEventListener("click", function () {
+                            card.setAttribute("aria-busy", "true");
+                            box.className = "pg-dash-skeleton pg-dash-status-later";
+                            box.setAttribute("aria-hidden", "true");
+                            box.textContent = "";
+                            load();
+                        });
+                        box.appendChild(retry);
+                    }
+
+                    load();
+                });
+            </script>
+        </section>';
+}
