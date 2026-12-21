@@ -169,6 +169,7 @@ function test_workspace_ref_drag_wiring()
 	$workspace = workspace_ref_drag_test_file('assets/js/workspace.js');
 	$board = workspace_ref_drag_test_file('assets/js/workspace_board_channel.js');
 	$strings = workspace_ref_drag_test_file('includes/workspace/assistant_talk_side.php');
+	$column = workspace_ref_drag_test_file('assets/js/pg_assistant_panel.js');
 
 	pg_assert_true(strpos($bundle, "assets/js/workspace_ref_drag.js\n") !== false, 'in the Workspace bundle');
 	pg_assert_true(strpos($bundle, 'workspace_ref_drag.js') < strpos($bundle, "assets/js/workspace.js"), 'before workspace.js');
@@ -176,7 +177,7 @@ function test_workspace_ref_drag_wiring()
 	pg_assert_true(strpos($module, '(hover: hover) and (pointer: fine)') !== false, 'no drag on a touch screen');
 	pg_assert_true(strpos($module, 'data-pg-ref') !== false, 'rows carry data-pg-ref');
 	pg_assert_true(strpos($module, 'ws_assistant_field') !== false, 'the Workspace talk takes a drop');
-	pg_assert_true(strpos($module, 'pg-assistant-field') === false, 'the panel column is not this module\'s');
+	pg_assert_true(strpos($module, '#assistant_panel #pg_assistant_field') !== false, 'the panel\'s Assistant column takes a drop');
 	pg_assert_true(strpos($module, '.wsEditor') !== false, 'a channel box takes the chip');
 
 	// The rows.
@@ -187,6 +188,13 @@ function test_workspace_ref_drag_wiring()
 	pg_assert_true(strpos($workspace, 'function refAskItem(') !== false, 'one maker of the menu entry');
 	pg_assert_true(substr_count($workspace, 'refAskItem(') >= 3, 'task menu, message menu, plan item menu');
 	pg_assert_true(strpos($workspace, "showAssistant: function (key, ref)") !== false, 'the talk opens with the chip');
+	pg_assert_true(strpos($workspace, 'window.pgAssistantPanel.ask(ref)') !== false, 'on another panel screen the column opens with the chip');
+	pg_assert_true(strpos($workspace, "pgUI.drawer.hide(node)") !== false, 'once the drawer the menu stood in has closed');
+
+	// The column: ask() puts the tag in once its talk is drawn, through
+	// the same insert as a drop.
+	pg_assert_true(strpos($column, 'ask: function (ref, from)') !== false, 'pgAssistantPanel.ask()');
+	pg_assert_true(strpos($column, 'PGWsRefDrag.intoTalk(field, ref)') !== false, 'the tag goes in as a drop puts it');
 
 	// The texts.
 	pg_assert_true(strpos($strings, "'as_ask'") !== false && strpos($strings, "lang('Ask the assistant')") !== false, 'Ask the assistant');

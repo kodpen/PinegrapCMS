@@ -28664,6 +28664,19 @@ button.ws-file-name {
 .ws-drop-overlay.ws-ref-drop.is-over {
   background: color-mix(in srgb, var(--ws-accent) 18%, transparent);
 }
+/* The panel's Assistant column stands outside the workspace's scope: its
+   writing box's accent and corners. */
+#assistant_panel .ws-drop-overlay.ws-ref-drop {
+  border-color: var(--pg-accent);
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--pg-accent) 10%, transparent);
+}
+#assistant_panel .ws-drop-overlay.ws-ref-drop.is-over {
+  background: color-mix(in srgb, var(--pg-accent) 18%, transparent);
+}
+#assistant_panel .ws-ref-drop .ws-drop-inner .bi {
+  color: var(--pg-accent);
+}
 
 /* The channel's catch-up line (catchupNode()): what came while the reader
    was away, the way to it, the late tasks, Pinegrap AI's summary. A quiet

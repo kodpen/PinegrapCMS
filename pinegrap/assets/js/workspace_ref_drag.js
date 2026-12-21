@@ -7,23 +7,25 @@
  * of its own (application/x-pg-ref) beside whatever the row's own drag
  * sets, so a drop anywhere else does nothing new. While such a drag is over
  * the page, each writing box that takes it (a channel's or a discussion's
- * box, the Workspace talk's field) shows the drop state with "Drop to talk
- * about it"; dropped there, the record's tag goes in at the caret: the chip
- * the # list puts there in a formatted box, the tag's text in the talk's
- * plain field. The line then carries the tag as any tagged line does.
+ * box, the Workspace talk's field, the field of the panel's Assistant
+ * column) shows the drop state with "Drop to talk about it"; dropped there,
+ * the record's tag goes in at the caret: the chip the # list puts there in
+ * a formatted box, the tag's text in a talk's plain field. The line then
+ * carries the tag as any tagged line does.
  *
  *   PGWsRefDrag.mark(node, kind, id, label, icon)
  *     Gives a row its tag; draggable only with a mouse (no drag on a touch
  *     screen; the # list and the row menu's "Ask the assistant" are the
  *     other roads). A row that drags already keeps its own drag.
  *   PGWsRefDrag.intoTalk(field, ref)
- *     Puts a tag ({token, label, icon}) into the Workspace talk's field:
- *     "Ask the assistant" of a row's menu (workspace.js).
+ *     Puts a tag ({token, label, icon}) into a talk's field: "Ask the
+ *     assistant" of a row's menu (workspace.js), in the Workspace talk or,
+ *     on another panel screen, the Assistant column
+ *     (pgAssistantPanel.ask(), pg_assistant_panel.js).
  *   PGWsRefDrag.pure
  *     The pure parts, tested in tests/workspace_ref_drag_test.php.
  *
- * The panel's Assistant column is not a drop place here. Served minified
- * inside assets/js/workspace.min.js (pg_js_bundles()); after editing run
+ * Served minified inside assets/js/workspace.min.js (pg_js_bundles()); after editing run
  * `php tools/build_js.php`.
  *
  * @author      Erdal Güral (Kodpen)
@@ -196,8 +198,12 @@
 
     // ── Writing boxes ──────────────────────────────────────────────────
 
+    // The plain fields of a talk: the Workspace talk's, the panel's
+    // Assistant column's (pg_assistant_panel.js, shut while hidden).
+    var TALK_FIELDS = '#ws_assistant_field, #assistant_panel #pg_assistant_field';
+
     // The boxes that take a dragged record: a channel's or a discussion's
-    // (a formatted box), the Workspace talk's field.
+    // (a formatted box), a talk's field.
     function boxes() {
         var found = [];
 
@@ -209,12 +215,13 @@
             }
         });
 
-        var talk = document.getElementById('ws_assistant_field');
-        var talkBox = talk ? talk.closest('form') : null;
+        Array.prototype.forEach.call(document.querySelectorAll(TALK_FIELDS), function (talk) {
+            var talkBox = talk.closest('form');
 
-        if (talkBox && !talk.disabled && talkBox.getClientRects().length) {
-            found.push(talkBox);
-        }
+            if (talkBox && !talk.disabled && talkBox.getClientRects().length) {
+                found.push(talkBox);
+            }
+        });
 
         return found;
     }
@@ -396,7 +403,7 @@
         if (rich && rich.wsEditor) {
             intoRich(rich.wsEditor, ref, event.clientX, event.clientY);
         } else {
-            intoTalk(box.querySelector('#ws_assistant_field'), ref);
+            intoTalk(box.querySelector(TALK_FIELDS), ref);
         }
     }, true);
 

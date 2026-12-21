@@ -29,6 +29,12 @@
  * screen (the dashboard's Assistant card), with the talk read again when
  * fresh is set: a line was just written into it, and on key's talk.
  *
+ * window.pgAssistantPanel.ask(ref) opens it with a record's tag ({token,
+ * label, icon}) at the caret of its field: "Ask the assistant" of a
+ * Workspace record's menu on a panel screen (workspace.js). A record
+ * dragged onto the field puts its tag there the same way
+ * (workspace_ref_drag.js, PGWsRefDrag.intoTalk()).
+ *
  * Opening puts the focus in the field, closing gives it back to the
  * button. Escape shuts the column only where it lies over the page or
  * covers it (below 1200 px), never where it is docked. Where it covers the
@@ -91,6 +97,9 @@
         var talk = null;
         var opener = null;
         var focusWanted = false;
+        // A record's tag waiting for the field: put there once the talk is
+        // drawn (ask()).
+        var tagWanted = null;
         // The assistant chosen in the picker; the server keeps it too.
         var chosen = "";
         // The assistant whose talk is drawn.
@@ -209,8 +218,20 @@
             pgAssistantTalk.send({action: "assistant_panel_state", open: open ? 1 : 0});
         }
 
+        // The waiting tag into the field, where the drag puts one.
+        function putTag() {
+            var ref = tagWanted;
+            var field = column.querySelector("#pg_assistant_field");
+
+            tagWanted = null;
+            if (ref && field && window.PGWsRefDrag && window.PGWsRefDrag.intoTalk) {
+                window.PGWsRefDrag.intoTalk(field, ref);
+            }
+        }
+
         function failed(message) {
             state = "failed";
+            tagWanted = null;
             talkBox.textContent = "";
             var line = document.createElement("p");
             line.className = "pg-text-2 pg-assistant-failed";
@@ -352,6 +373,9 @@
                     talk.focus();
                 }
                 focusWanted = false;
+                if (talk && tagWanted) {
+                    putTag();
+                }
             }).fail(function () {
                 failed("");
             }).always(function () {
@@ -472,6 +496,15 @@
                     load();
                 } else if (talk) {
                     talk.focus();
+                }
+            },
+            // ref: a record's tag for the field, put there at once when the
+            // talk is drawn, else once it is.
+            ask: function (ref, from) {
+                tagWanted = ref || null;
+                window.pgAssistantPanel.open(from, false);
+                if (state === "drawn" && talk) {
+                    putTag();
                 }
             }
         };
