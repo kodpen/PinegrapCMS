@@ -74,7 +74,7 @@ $exhibition_pages[] = array(
     'tree'             => $page(array(
         $page_header(lang('Exhibitions'), lang('What is on the walls now, what opens next and what we have shown before. Every opening night is open to all.'), array(
             $el('div', 'mt-4', lang('Buttons'), array(
-                $el('a', 'btn btn-sm btn-outline-primary rounded-0 px-3 d-inline-flex align-items-center gap-2', lang('Link'), array(
+                $el('a', 'btn btn-sm btn-outline-primary px-3 d-inline-flex align-items-center gap-2', lang('Link'), array(
                     $icon('bi-calendar3'),
                     $span(lang('See the Calendar'), '', lang('Link Text')),
                 ), array('href' => '{{page:calendar}}')),
@@ -138,7 +138,7 @@ $exhibition_pages[] = array(
     'tree'             => $page(array(
         $page_header(lang('Exhibition Calendar'), lang('Opening nights, artist talks and tours, month by month. Every event at the gallery is free and open to all.'), array(
             $el('div', 'mt-4', lang('Buttons'), array(
-                $link(lang('See the Exhibitions'), '{{page:exhibitions}}', 'btn btn-sm btn-outline-primary rounded-0 px-3'),
+                $link(lang('See the Exhibitions'), '{{page:exhibitions}}', 'btn btn-sm btn-outline-primary px-3'),
             )),
         )),
         $el('section', 'py-5', lang('Calendar'), array(
@@ -152,7 +152,7 @@ $exhibition_pages[] = array(
                             $icon('bi-door-open', 'd-block fs-2 text-primary mb-2'),
                             $heading('h2', lang('Coming to an event?'), 'pgl-display h4 mb-2'),
                             $para(lang('Opening nights start at six and need no ticket. For a quiet look before or after, book a private viewing.'), 'small text-body-secondary mb-3'),
-                            $link(lang('Book a Private Viewing'), '{{page:viewing}}', 'btn btn-primary rounded-0 w-100 mb-2'),
+                            $link(lang('Book a Private Viewing'), '{{page:viewing}}', 'btn btn-primary w-100 mb-2'),
                             $link(lang('Plan Your Visit'), '{{page:visit}}', 'btn btn-link link-body-emphasis'),
                         ), array('_fx' => array('effect' => 'fade', 'trigger' => 'view'))),
                     ), '', '4'),
@@ -360,7 +360,7 @@ $exhibition_widgets['exhibition_detail'] = array(
                 $icon('bi-easel2', 'display-5 text-body-tertiary'),
                 $heading('h2', lang('Exhibition not found'), 'pgl-display h3 mt-3'),
                 $para($exhibition_not_found, 'text-body-secondary mb-4', $bind('not_found')),
-                $link(lang('See the Exhibitions'), '{{page:exhibitions}}', 'btn btn-primary rounded-0 px-4'),
+                $link(lang('See the Exhibitions'), '{{page:exhibitions}}', 'btn btn-primary px-4'),
             ), $show_when('record_not_found')),
             $el('article', '', lang('Exhibition'), array(
                 $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-4', lang('Toolbar'), array(
@@ -374,7 +374,7 @@ $exhibition_widgets['exhibition_detail'] = array(
                     $photo('exhibition-' . $exhibition_sample_key, 1600, 1200), lang('Main Picture')),
                 $el('header', 'd-flex flex-wrap align-items-end justify-content-between gap-3 pb-4 mb-5 border-bottom', lang('Exhibition Header'), array(
                     $el('div', '', lang('Title'), array(
-                        $span($exhibition_statuses[$exhibition_sample['status']], 'badge rounded-0 text-bg-primary mb-3', lang('Status'), $bind('status')),
+                        $span($exhibition_statuses[$exhibition_sample['status']], 'badge text-bg-primary mb-3', lang('Status'), $bind('status')),
                         $heading('h1', $exhibition_sample['title'], 'pgl-display display-3 mb-1', $bind('title')),
                         $para($exhibition_artists($exhibition_sample_key), 'pgl-eyebrow text-uppercase fw-semibold text-primary mb-0', $bind('artists')),
                     )),
@@ -397,7 +397,7 @@ $exhibition_widgets['exhibition_detail'] = array(
                             $para($gallery['address'], 'small text-body-secondary mb-4'),
                             // The viewing request starts with this
                             // exhibition chosen (?exhibition=, its title).
-                            $link(lang('Book a Private Viewing'), '#', 'btn btn-primary rounded-0 w-100 mb-2', array(),
+                            $link(lang('Book a Private Viewing'), '#', 'btn btn-primary w-100 mb-2', array(),
                                 $gl_page_link('viewing', array('exhibition' => 'title'))),
                             $link(lang('Plan Your Visit'), '{{page:visit}}', 'btn btn-link link-body-emphasis'),
                         )),

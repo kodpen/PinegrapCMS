@@ -110,17 +110,21 @@ $carrental_fonts = array(
 // descendants and pseudo-classes only, so they hold on the editor's canvas
 // too. Colours are tokens only, so they follow any palette in both themes.
 $carrental_css = implode("\n", array(
-    ':root,[data-bs-theme]{--pg-font-heading:"Archivo",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;'
+    // The template's fonts and the weights drawn for them belong to its own
+    // look and to a design with no look; any other look gives its own type.
+    '[data-pg-look="modern-soft"],[data-pg-look="modern-soft"] [data-bs-theme],[data-pg-look=""],[data-pg-look=""] [data-bs-theme]{--pg-font-heading:"Archivo",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;'
         . '--pg-font-body:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;'
         . '--pg-heading-weight:600;--pg-display-weight:700;--pg-heading-tracking:-.01em;--pg-heading-line-height:1.15}',
     'h1,h2,h3,h4,h5,h6,.h1,.h2,.h3,.h4,.h5,.h6,.display-1,.display-2,.display-3,.display-4,.display-5,.display-6{font-family:var(--pg-font-heading)}',
     'body{font-family:var(--pg-font-body)}',
     // Titles: the grotesque, bold and drawn a little tighter.
-    '.pcr-display{font-family:var(--pg-font-heading);font-weight:700;letter-spacing:-.02em}',
+    '.pcr-display{font-family:var(--pg-font-heading)}',
+    ':is([data-pg-look="modern-soft"],[data-pg-look=""]) .pcr-display{font-weight:700;letter-spacing:-.02em}',
     // The small line over a title: spaced capitals.
     '.pcr-eyebrow{letter-spacing:.12em;font-size:.75rem}',
     // The company's name in the header and the footer.
-    '.pcr-brand{font-family:var(--pg-font-heading);font-weight:700;letter-spacing:-.01em}',
+    '.pcr-brand{font-family:var(--pg-font-heading)}',
+    ':is([data-pg-look="modern-soft"],[data-pg-look=""]) .pcr-brand{font-weight:700;letter-spacing:-.01em}',
     // A daily rate: figures of one width.
     '.pcr-price{font-variant-numeric:tabular-nums}',
     // The home page's first section: a soft wash of the primary colour from
@@ -156,7 +160,7 @@ $carrental_css = implode("\n", array(
 
 return array(
     'name'        => lang('Car Rental'),
-    'version'     => '2.1.1',
+    'version'     => '2.1.2',
     // Switched on at the first Publish where they are off: the forms the
     // booking, business and contact pages are, and the map of the locations
     // page.

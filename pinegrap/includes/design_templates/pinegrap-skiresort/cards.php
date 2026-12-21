@@ -292,7 +292,7 @@ $area_card = function ($key) use ($el, $para, $link, $col, $icon, $areas, $query
 };
 
 // The state of a slope or a lift as a badge, bound to its Status field.
-$status_badge = function ($text, $class = 'badge rounded-pill text-bg-primary') use ($span, $bind) {
+$status_badge = function ($text, $class = 'badge text-bg-primary') use ($span, $bind) {
     return $span($text, $class, lang('Status'), $bind('status'));
 };
 
@@ -474,7 +474,7 @@ $lesson_card = function ($key) use ($el, $heading, $para, $span, $link, $col, $l
         $el('article', 'card h-100 border-0 shadow-sm p-4', lang('Lesson Card'), array(
             $span($age_groups[$l['age']], 'psk-eyebrow d-block small text-uppercase fw-semibold text-primary mb-1', lang('Ages')),
             $heading('h3', $l['title'], 'psk-display h5 mb-1'),
-            $span($levels[$l['level']], 'badge rounded-pill bg-primary-subtle text-primary-emphasis align-self-start mb-2', lang('Level')),
+            $span($levels[$l['level']], 'badge bg-primary-subtle text-primary-emphasis align-self-start mb-2', lang('Level')),
             $para($l['length'], 'small fw-semibold mb-1'),
             $span($lesson_price_text($key), 'psk-price d-block small fw-bold text-primary mb-2', lang('Price')),
             $para($l['summary'], 'small text-body-secondary mb-3'),
@@ -619,7 +619,7 @@ $form_step = function ($n, $title) use ($el, $span, $heading) {
 // The record's Edit button, shown to whoever may edit the submissions of
 // its form; it opens the record in the control panel and comes back.
 $edit_button = function ($text = '') use ($link) {
-    return $link($text !== '' ? $text : lang('Edit'), '#', 'btn btn-sm btn-outline-secondary rounded-pill', array(),
+    return $link($text !== '' ? $text : lang('Edit'), '#', 'btn btn-sm btn-outline-secondary', array(),
         array('_bindings' => array('href' => '__edit_url', 'eo_visible_if' => 'can_edit')));
 };
 
@@ -664,10 +664,10 @@ $comment_thread = function ($w) use ($el, $heading, $para, $link, $span, $attr, 
     $badges = array(
         $span(lang('Jane Cooper'), 'fw-semibold', lang('Name'), $bind('__comment_name')),
         $span('jane', 'small text-body-secondary', lang('User Name'), array('_bindings' => array('text' => '__comment_staff_name', 'eo_visible_if' => 'is_staff'))),
-        $span(lang('Badge'), 'badge rounded-pill text-bg-secondary', lang('Badge'), array('_bindings' => array('text' => '__comment_badge', 'eo_visible_if' => 'comment_has_badge'))),
+        $span(lang('Badge'), 'badge text-bg-secondary', lang('Badge'), array('_bindings' => array('text' => '__comment_badge', 'eo_visible_if' => 'comment_has_badge'))),
     );
     if ($w['reply']) {
-        $badges[] = $span(lang('Featured'), 'badge rounded-pill text-bg-primary', lang('Featured'), $show_when('comment_is_featured'));
+        $badges[] = $span(lang('Featured'), 'badge text-bg-primary', lang('Featured'), $show_when('comment_is_featured'));
     }
     $card = $el('div', 'card border-0 bg-body-tertiary rounded-4 flex-grow-1', lang('Comment Card'), array(
         $el('div', 'card-body p-4', lang('Card Body'), array(
@@ -742,11 +742,11 @@ $comment_thread = function ($w) use ($el, $heading, $para, $link, $span, $attr, 
     }
     $fields[] = $el('div', 'mb-3', lang('CAPTCHA'), array(), array('_bindings' => array('section' => 'comment_captcha')));
     $fields[] = $el('div', '', lang('Send Button'), array(
-        $el('button', 'btn btn-primary rounded-pill px-4', lang('Send Button'), array(), array('text' => $w['submit'], '_attrs' => array($attr('type', 'submit')), '_bindings' => array('action' => 'comment_submit'))),
+        $el('button', 'btn btn-primary px-4', lang('Send Button'), array(), array('text' => $w['submit'], '_attrs' => array($attr('type', 'submit')), '_bindings' => array('action' => 'comment_submit'))),
     ));
 
     $small_button = function ($text, $action) use ($el, $attr) {
-        return $el('button', 'btn btn-sm btn-outline-secondary rounded-pill', lang('Send Button'), array(), array('text' => $text, '_attrs' => array($attr('type', 'submit')), '_bindings' => array('action' => $action)));
+        return $el('button', 'btn btn-sm btn-outline-secondary', lang('Send Button'), array(), array('text' => $text, '_attrs' => array($attr('type', 'submit')), '_bindings' => array('action' => $action)));
     };
 
     $children = array(
@@ -801,7 +801,7 @@ $staff_bar = function () use ($el, $link, $span) {
     };
     return $el('div', 'border-bottom small', lang('Staff Bar'), array(
         $el('div', 'container d-flex flex-wrap align-items-center gap-4 py-2', lang('Staff Bar Container'), array(
-            $span(lang('Staff'), 'badge rounded-pill text-bg-primary', lang('Staff Badge')),
+            $span(lang('Staff'), 'badge text-bg-primary', lang('Staff Badge')),
             $el('nav', 'nav nav-underline gap-4', lang('Staff Links'), array(
                 $item('staff', lang('Staff Area')),
                 $item('staff_lessons', lang('Lesson Requests')),
@@ -891,7 +891,7 @@ $post_card = function () use ($el, $para, $span, $link, $col, $optional_image, $
 // anybody may open.
 $ai_summary = function () use ($el, $link, $icon, $span, $attr, $bind, $show_when) {
     $assistant = function ($text, $token) use ($link, $attr) {
-        return $link($text, '#', 'btn btn-sm btn-outline-primary rounded-pill', array($attr('rel', 'noopener nofollow')),
+        return $link($text, '#', 'btn btn-sm btn-outline-primary', array($attr('rel', 'noopener nofollow')),
             array('target' => '_blank', '_bindings' => array('href' => $token)));
     };
     return $el('aside', 'p-3 rounded-4 bg-body-tertiary mb-4', lang('AI Summary'), array(
@@ -902,7 +902,7 @@ $ai_summary = function () use ($el, $link, $icon, $span, $attr, $bind, $show_whe
             $assistant('Claude', '__ai_claude_url'),
             $assistant('Perplexity', '__ai_perplexity_url'),
             $assistant('Google AI', '__ai_google_url'),
-            $el('button', 'btn btn-sm btn-primary rounded-pill', lang('Summarize Here Button'), array(), array(
+            $el('button', 'btn btn-sm btn-primary', lang('Summarize Here Button'), array(), array(
                 'text' => lang('Summarize here'), '_bindings' => array('action' => 'ai_summarize'))),
         )),
         $el('div', 'small mt-3', lang('Summary Box'), array(), array_merge(

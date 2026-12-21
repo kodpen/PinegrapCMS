@@ -155,7 +155,7 @@ $shop_works_note = function () use ($el, $heading, $para, $link, $row, $col, $ic
                 $icon_tile($icon_name, 'mb-3'),
                 $heading('h3', $title, 'pgl-display h5 mb-2'),
                 $para($text, 'small text-body-secondary mb-3'),
-                $link($link_text, $href, 'btn btn-sm btn-outline-primary rounded-0 px-3'),
+                $link($link_text, $href, 'btn btn-sm btn-outline-primary px-3'),
             )),
         ), '6');
     };
@@ -173,7 +173,7 @@ $shop_works_note = function () use ($el, $heading, $para, $link, $row, $col, $ic
 // the price filter.
 $shop_chips = array();
 foreach ($shop_ranges as $key => $r) {
-    $shop_chips[] = $el('a', 'btn btn-sm btn-outline-secondary rounded-0 px-3 d-inline-flex align-items-center gap-2', $r['title'], array(
+    $shop_chips[] = $el('a', 'btn btn-sm btn-outline-secondary px-3 d-inline-flex align-items-center gap-2', $r['title'], array(
         $icon($r['icon']),
         $span($r['title'], '', lang('Link Text')),
     ), array('href' => $shop_group_url($key)));

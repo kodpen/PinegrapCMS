@@ -44,7 +44,7 @@ $status_pill = function ($status) use ($el, $icon, $span, $run_statuses) {
         'closed'  => array('bg-danger-subtle text-danger-emphasis', 'bi-x-circle-fill'),
         'on_hold' => array('bg-warning-subtle text-warning-emphasis', 'bi-pause-circle-fill'),
     );
-    return $el('span', 'badge rounded-pill text-wrap ' . $look[$status][0], lang('Status Badge'), array(
+    return $el('span', 'badge text-wrap ' . $look[$status][0], lang('Status Badge'), array(
         $icon($look[$status][1], 'me-1'),
         $span($run_statuses[$status], '', lang('Text')),
     ));
@@ -185,10 +185,10 @@ $snow_report = function ($id) use ($el, $heading, $para, $span, $container, $row
     foreach (array(lang('Low danger'), lang('Moderate danger'), lang('Considerable danger'), lang('High danger'), lang('Very high danger')) as $n => $name) {
         $today = $n === 1;
         $kids = array(
-            $span((string)($n + 1), 'badge rounded-pill ' . ($today ? 'text-bg-primary' : 'text-bg-secondary'), lang('Level')),
+            $span((string)($n + 1), 'badge ' . ($today ? 'text-bg-primary' : 'text-bg-secondary'), lang('Level')),
             $span($name, $today ? 'fw-bold' : '', lang('Text')),
         );
-        if ($today) $kids[] = $span(lang('Today'), 'badge rounded-pill bg-warning-subtle text-warning-emphasis ms-auto', lang('Today'));
+        if ($today) $kids[] = $span(lang('Today'), 'badge bg-warning-subtle text-warning-emphasis ms-auto', lang('Today'));
         $levels[] = $el('li', 'd-flex align-items-center gap-2 py-1', lang('Danger Level'), $kids,
             $today ? array('_attrs' => array($attr('aria-current', 'true'))) : array());
     }
@@ -244,7 +244,7 @@ $pass_cards = function ($id, $title, $lead, $buttons)
         $head = $c[4]
             ? $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-1', lang('Card Head'), array(
                 $heading('h3', $c[0], 'psk-display h4 fw-bold mb-0'),
-                $span(lang('Most chosen'), 'badge rounded-pill text-bg-primary', lang('Badge')),
+                $span(lang('Most chosen'), 'badge text-bg-primary', lang('Badge')),
             ))
             : $heading('h3', $c[0], 'psk-display h4 fw-bold mb-1');
         $cols[] = $col(array(

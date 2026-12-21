@@ -115,13 +115,13 @@ $account_pages[] = array(
             $container(array(
                 $row(array(
                     $col(array(
-                        $span(lang('Staff only'), 'badge rounded-pill text-bg-primary mb-3', lang('Badge')),
+                        $span(lang('Staff only'), 'badge text-bg-primary mb-3', lang('Badge')),
                         $heading('h1', lang('Welcome to the staff area'), 'pcr-display display-6 fw-bold mb-3'),
                         $para(lang('The booking requests, the business enquiries, the fleet, the conversations and the Road Trip Journal are kept here. Open a request, answer with the price and press Change Status when the car is held; what you write under it reaches the renter by e-mail.'), 'lead text-body-secondary mb-4'),
                         $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                            $link(lang('Booking Requests'), '{{page:staff_bookings}}', 'btn btn-primary rounded-pill px-4'),
-                            $link(lang('Business Enquiries'), '{{page:staff_enquiries}}', 'btn btn-outline-primary rounded-pill px-4'),
-                            $link(lang('Open the control panel'), $panel_url, 'btn btn-outline-secondary rounded-pill px-4'),
+                            $link(lang('Booking Requests'), '{{page:staff_bookings}}', 'btn btn-primary px-4'),
+                            $link(lang('Business Enquiries'), '{{page:staff_enquiries}}', 'btn btn-outline-primary px-4'),
+                            $link(lang('Open the control panel'), $panel_url, 'btn btn-outline-secondary px-4'),
                         )),
                     ), '', '8'),
                 )),
@@ -378,7 +378,7 @@ $account_widgets = array(
         'tree'   => $widget_root(array(
             $el('div', 'd-flex align-items-center gap-1 gap-sm-2', lang('Signed Out'), array(
                 $link(lang('Log In'), '#', 'btn btn-sm btn-link link-body-emphasis text-decoration-none text-nowrap', array(), array('_bindings' => array('href' => '__login_url'))),
-                $link(lang('Sign Up'), '#', 'btn btn-sm btn-outline-primary rounded-pill text-nowrap', array(), array('_bindings' => array('href' => '__register_url'))),
+                $link(lang('Sign Up'), '#', 'btn btn-sm btn-outline-primary text-nowrap', array(), array('_bindings' => array('href' => '__register_url'))),
             ), $show_when('is_signed_out')),
             $el('div', 'dropdown', lang('Signed In'), array(
                 $el('button', 'btn btn-link d-flex align-items-center gap-2 p-0 border-0 link-body-emphasis text-decoration-none text-nowrap dropdown-toggle', lang('Account Button'), array(
@@ -430,25 +430,25 @@ $account_widgets = array(
                             $para(lang('Welcome back'), 'small text-body-secondary mb-1'),
                             $heading('h1', lang('Jane Cooper'), 'pcr-display h4 fw-semibold mb-1', $bind('__display_name')),
                             $para(lang('jane.cooper@example.com'), 'small text-body-secondary mb-3', $bind('email_address')),
-                            $link(lang('Log out'), '#', 'btn btn-sm btn-outline-secondary rounded-pill', array(), array('_bindings' => array('href' => '__logout_url'))),
+                            $link(lang('Log out'), '#', 'btn btn-sm btn-outline-secondary', array(), array('_bindings' => array('href' => '__logout_url'))),
                         )),
                         $el('nav', 'list-group', lang('Account Menu'), $account_links, array('_attrs' => array($attr('aria-label', lang('My Account'))))),
                     ), '', '4'),
                     $col(array(
                         $request_card(lang('Booking Requests Card'), 'bi-calendar2-check', lang('Your booking requests'),
                             lang('Follow your request until the car is held, read the price we send and write to the rental desk.'), array(
-                                $link(lang('My Bookings'), '{{page:my_bookings}}', 'btn btn-primary rounded-pill px-4'),
-                                $link(lang('Book a Car'), '{{page:book}}', 'btn btn-outline-primary rounded-pill px-4'),
+                                $link(lang('My Bookings'), '{{page:my_bookings}}', 'btn btn-primary px-4'),
+                                $link(lang('Book a Car'), '{{page:book}}', 'btn btn-outline-primary px-4'),
                             ), 'p-4 rounded-4 border mb-4'),
                         $request_card(lang('Business Card'), 'bi-briefcase', lang('Business and long-term rentals'),
                             lang('See the offers for your company\'s cars, or ask about a car for a month or more.'), array(
-                                $link(lang('My Enquiries'), '{{page:my_enquiries}}', 'btn btn-primary rounded-pill px-4'),
-                                $link(lang('Business Rentals'), '{{page:business}}', 'btn btn-outline-primary rounded-pill px-4'),
+                                $link(lang('My Enquiries'), '{{page:my_enquiries}}', 'btn btn-primary px-4'),
+                                $link(lang('Business Rentals'), '{{page:business}}', 'btn btn-outline-primary px-4'),
                             ), 'p-4 rounded-4 border mb-4'),
                         $request_card(lang('Fleet Card'), 'bi-car-front', lang('Your next trip'),
                             lang('Choose a class from the fleet, or start from one of this season\'s deals.'), array(
-                                $link(lang('Our Fleet'), '{{page:fleet}}', 'btn btn-primary rounded-pill px-4'),
-                                $link(lang('Deals'), '{{page:deals}}', 'btn btn-outline-primary rounded-pill px-4'),
+                                $link(lang('Our Fleet'), '{{page:fleet}}', 'btn btn-primary px-4'),
+                                $link(lang('Deals'), '{{page:deals}}', 'btn btn-outline-primary px-4'),
                             ), 'p-4 rounded-4 border mb-4'),
                         $heading('h2', lang('My Orders'), 'h5 fw-semibold mb-3', $show_when('has_orders')),
                         $el('div', '', lang('Order History'), array(), array('_bindings' => array('section' => 'order_history'))),
@@ -590,7 +590,7 @@ $account_widgets = array(
             $field('cr-post-summary', lang('Summary'), pg_cf_with_role($textarea('cr-post-summary', 'summary', 3), 'description')),
             $field('cr-post-cover', lang('Cover Image'), pg_cf_with_role($file('cr-post-cover', 'cover_image', 'public', 'image/*'), 'media')),
             $field('cr-post-content', lang('Content'), $textarea('cr-post-content', 'content', 14)),
-            $submit(lang('Publish'), 'btn btn-primary rounded-pill px-4'),
+            $submit(lang('Publish'), 'btn btn-primary px-4'),
             $loop(array()),
         )),
     ),
@@ -610,7 +610,7 @@ $account_widgets = array(
                 $col(array($field('cr-staff-phone', lang('Phone'), $input('cr-staff-phone', 'tel', 'phone', 'off', false))), '6'),
             ), '3'),
             $field('cr-staff-bio', lang('A few words'), $textarea('cr-staff-bio', 'bio', 3, false)),
-            $submit(lang('Add'), 'btn btn-primary rounded-pill px-4'),
+            $submit(lang('Add'), 'btn btn-primary px-4'),
             $loop(array()),
         )),
     ),
@@ -634,7 +634,7 @@ $account_widgets = array(
                     array($attr('step', 'any'), $attr('min', '-180'), $attr('max', '180'))))), '6'),
             ), '3'),
             $field('cr-place-way', lang('How to get here'), $textarea('cr-place-way', 'getting_here', 2, false)),
-            $submit(lang('Add'), 'btn btn-primary rounded-pill px-4'),
+            $submit(lang('Add'), 'btn btn-primary px-4'),
             $loop(array()),
         )),
     ),

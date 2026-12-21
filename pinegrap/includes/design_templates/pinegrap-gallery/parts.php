@@ -407,7 +407,7 @@ $section_header = function ($eyebrow, $title, $more_text = '', $more_href = '') 
 // A numbered step of a short how-to.
 $step = function ($n, $title, $text) use ($el, $heading, $para, $span) {
     return $el('li', 'd-flex gap-3 mb-4', lang('Step'), array(
-        $span((string)$n, 'badge rounded-pill text-bg-primary fs-6 align-self-start', lang('Step Number')),
+        $span((string)$n, 'badge text-bg-primary fs-6 align-self-start', lang('Step Number')),
         $el('div', '', lang('Text'), array(
             $heading('h3', $title, 'h6 fw-bold mb-1'),
             $para($text, 'text-body-secondary mb-0'),
@@ -510,7 +510,7 @@ $hang = function ($id, $eyebrow, $title, $lead, $hang, $more_text, $more_href, $
                     $heading('h2', $title, 'pgl-display display-6 mb-2'),
                     $para($lead, 'text-body-secondary mb-3 mb-md-0'),
                 )),
-                $link($more_text, $more_href, 'btn btn-outline-primary rounded-0 px-4 flex-shrink-0'),
+                $link($more_text, $more_href, 'btn btn-outline-primary px-4 flex-shrink-0'),
             )), array('effect' => 'fade', 'trigger' => 'view', 'duration' => 700)),
             $fx($el('ul', 'pg-ag-wall', lang('Works'), $items, array('_attrs' => array(
                 $attr('role', 'region'), $attr('aria-label', lang('Works on the walls')), $attr('tabindex', '0'),
@@ -550,7 +550,7 @@ $roster = function ($id, $eyebrow, $title, $lead, $more_text, $more_href, $topic
                     $span($eyebrow, 'd-block small fw-semibold text-uppercase text-body-secondary mb-2', lang('Eyebrow')),
                     $heading('h2', $title, 'pgl-display display-6 mb-3'),
                     $para($lead, 'text-body-secondary mb-4'),
-                    $link($more_text, $more_href, 'btn btn-outline-primary rounded-0 px-4'),
+                    $link($more_text, $more_href, 'btn btn-outline-primary px-4'),
                 )), array('effect' => 'fade', 'trigger' => 'view', 'duration' => 700))), '4'),
                 $col(array($fx($el('ol', 'pg-ag-roster', lang('Artists'), $items),
                     array('effect' => 'slide-up', 'trigger' => 'view', 'stagger' => 80))), '8'),
@@ -588,8 +588,8 @@ $private_view = function ($id, $key, $evening, $topics = '')
                     $fact(lang('Where'), $gallery['address']),
                 )),
                 $el('div', 'd-flex flex-wrap justify-content-center gap-2 mb-4', lang('Buttons'), array(
-                    $link(lang('Request a Private Viewing'), '{{page:viewing}}?' . $query(array('exhibition' => $x['title'])), 'btn btn-primary rounded-0 px-4'),
-                    $link(lang('See the Exhibitions'), '{{page:exhibitions}}?' . $query(array('status' => $exhibition_statuses[$x['status']])), 'btn btn-outline-primary rounded-0 px-4'),
+                    $link(lang('Request a Private Viewing'), '{{page:viewing}}?' . $query(array('exhibition' => $x['title'])), 'btn btn-primary px-4'),
+                    $link(lang('See the Exhibitions'), '{{page:exhibitions}}?' . $query(array('status' => $exhibition_statuses[$x['status']])), 'btn btn-outline-primary px-4'),
                 )),
                 $para(lang('Entry is free and everyone is welcome; no need to book for the opening night.'), 'small text-body-secondary mb-0'),
             )), array('effect' => 'scale', 'trigger' => 'view', 'duration' => 900)),

@@ -115,12 +115,12 @@ $account_pages[] = array(
             $container(array(
                 $row(array(
                     $col(array(
-                        $span(lang('Staff only'), 'badge rounded-0 text-bg-primary mb-3', lang('Badge')),
+                        $span(lang('Staff only'), 'badge text-bg-primary mb-3', lang('Badge')),
                         $heading('h1', lang('Welcome to the staff area'), 'pgl-display display-6 mb-3'),
                         $para(lang('The artwork enquiries, the private viewing requests and the conversations are kept here. Open a request, answer it and press Change Status; what you write under it reaches the collector by e-mail.'), 'lead text-body-secondary mb-4'),
                         $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                            $link(lang('Open the control panel'), $panel_url, 'btn btn-primary rounded-0 px-4'),
-                            $link(lang('All Enquiries'), '{{page:staff_enquiries}}', 'btn btn-outline-primary rounded-0 px-4'),
+                            $link(lang('Open the control panel'), $panel_url, 'btn btn-primary px-4'),
+                            $link(lang('All Enquiries'), '{{page:staff_enquiries}}', 'btn btn-outline-primary px-4'),
                         )),
                     ), '', '8'),
                 )),
@@ -369,7 +369,7 @@ $account_widgets = array(
         'tree'   => $widget_root(array(
             $el('div', 'd-flex align-items-center gap-1 gap-sm-2', lang('Signed Out'), array(
                 $link(lang('Log In'), '#', 'btn btn-sm btn-link link-body-emphasis text-decoration-none text-nowrap', array(), array('_bindings' => array('href' => '__login_url'))),
-                $link(lang('Sign Up'), '#', 'btn btn-sm btn-outline-primary rounded-0 text-nowrap', array(), array('_bindings' => array('href' => '__register_url'))),
+                $link(lang('Sign Up'), '#', 'btn btn-sm btn-outline-primary text-nowrap', array(), array('_bindings' => array('href' => '__register_url'))),
             ), $show_when('is_signed_out')),
             $el('div', 'dropdown', lang('Signed In'), array(
                 $el('button', 'btn btn-link d-flex align-items-center gap-2 p-0 border-0 link-body-emphasis text-decoration-none text-nowrap dropdown-toggle', lang('Account Button'), array(
@@ -381,7 +381,7 @@ $account_widgets = array(
                     $attr('data-bs-toggle', 'dropdown'),
                     $attr('aria-expanded', 'false'),
                 ))),
-                $el('ul', 'dropdown-menu dropdown-menu-end rounded-0 shadow-sm', lang('Account Menu'), array(
+                $el('ul', 'dropdown-menu dropdown-menu-end shadow-sm', lang('Account Menu'), array(
                     $el('li', 'px-3 py-2', lang('Account Summary'), array(
                         $span(lang('Jane Cooper'), 'd-block fw-semibold', lang('Full Name'), $bind('__user_name')),
                         $span(lang('jane.cooper@example.com'), 'd-block small text-body-secondary', lang('Email'), $bind('__user_email')),
@@ -422,20 +422,20 @@ $account_widgets = array(
                             $para(lang('Welcome back'), 'small text-body-secondary mb-1'),
                             $heading('h1', lang('Jane Cooper'), 'pgl-display h3 mb-1', $bind('__display_name')),
                             $para(lang('jane.cooper@example.com'), 'small text-body-secondary mb-3', $bind('email_address')),
-                            $link(lang('Log out'), '#', 'btn btn-sm btn-outline-secondary rounded-0', array(), array('_bindings' => array('href' => '__logout_url'))),
+                            $link(lang('Log out'), '#', 'btn btn-sm btn-outline-secondary', array(), array('_bindings' => array('href' => '__logout_url'))),
                         )),
                         $el('nav', 'list-group list-group-flush border', lang('Account Menu'), $account_links, array('_attrs' => array($attr('aria-label', lang('My Account'))))),
                     ), '', '4'),
                     $col(array(
                         $account_card(lang('Enquiries Card'), 'bi-envelope-paper', lang('Your artwork enquiries'),
                             lang('Read the gallery\'s answers about the works you asked about: the price, the condition and the delivery.'), array(
-                                $link(lang('My Enquiries'), '{{page:my_enquiries}}', 'btn btn-primary rounded-0 px-4'),
-                                $link(lang('See the Works'), '{{page:works}}', 'btn btn-outline-primary rounded-0 px-4'),
+                                $link(lang('My Enquiries'), '{{page:my_enquiries}}', 'btn btn-primary px-4'),
+                                $link(lang('See the Works'), '{{page:works}}', 'btn btn-outline-primary px-4'),
                             )),
                         $account_card(lang('Viewings Card'), 'bi-calendar2-check', lang('Your private viewings'),
                             lang('See whether your visit is confirmed, or book a quiet hour with an exhibition.'), array(
-                                $link(lang('My Viewings'), '{{page:my_viewings}}', 'btn btn-outline-primary rounded-0 px-4'),
-                                $link(lang('Book a Private Viewing'), '{{page:viewing}}', 'btn btn-outline-primary rounded-0 px-4'),
+                                $link(lang('My Viewings'), '{{page:my_viewings}}', 'btn btn-outline-primary px-4'),
+                                $link(lang('Book a Private Viewing'), '{{page:viewing}}', 'btn btn-outline-primary px-4'),
                             )),
                         $heading('h2', lang('My Orders'), 'pgl-display h5 mb-3', $show_when('has_orders')),
                         $el('div', 'mb-4', lang('Order History'), array(), array('_bindings' => array('section' => 'order_history'))),
@@ -445,7 +445,7 @@ $account_widgets = array(
                                 $span(lang('A question that is not about a work?'), '', lang('Text')),
                             )),
                             $para(lang('A visit, an exhibition or anything else: write from the contact page, and the answer comes to your inbox.'), 'small text-body-secondary mb-3'),
-                            $link(lang('Open my inbox'), '{{page:inbox}}', 'btn btn-sm btn-outline-primary rounded-0'),
+                            $link(lang('Open my inbox'), '{{page:inbox}}', 'btn btn-sm btn-outline-primary'),
                         )),
                     ), '', '8'),
                 ), '4', '', 'g-lg-5'),

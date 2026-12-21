@@ -188,7 +188,7 @@ $cover_band = function ($more = false, $extra = array()) use ($el, $heading, $pa
     foreach ($covers as $c) {
         $n++;
         $head = array($heading('h3', $c['title'], 'h4 fw-bold mb-0'));
-        if ($c['chosen']) $head[] = $span(lang('Most chosen'), 'badge rounded-pill text-bg-primary text-wrap', lang('Badge'));
+        if ($c['chosen']) $head[] = $span(lang('Most chosen'), 'badge text-bg-primary text-wrap', lang('Badge'));
         $meter = array();
         if ($c['meter'] !== '') {
             $meter[] = $fx($el('div', 'progress-bar ' . $c['meter'], lang('Bar')),

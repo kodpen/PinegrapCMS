@@ -89,9 +89,9 @@ $fleet_grid = function () use ($widget_root, $row, $loop, $car_card) {
 $fleet_filter_bar = function () use ($el, $link, $span, $attr, $query, $class_titles, $transmission_titles, $fuel_titles) {
     $chips = function ($label, $param, $values) use ($el, $link, $span, $query) {
         $children = array($span($label, 'small fw-semibold text-body-secondary me-1', lang('Label')));
-        $children[] = $link(lang('All'), '{{page:fleet}}', 'btn btn-sm btn-outline-secondary rounded-pill');
+        $children[] = $link(lang('All'), '{{page:fleet}}', 'btn btn-sm btn-outline-secondary');
         foreach ($values as $v) {
-            $children[] = $link($v, '{{page:fleet}}?' . $query(array($param => $v)), 'btn btn-sm btn-outline-secondary rounded-pill');
+            $children[] = $link($v, '{{page:fleet}}?' . $query(array($param => $v)), 'btn btn-sm btn-outline-secondary');
         }
         return $el('div', 'd-flex flex-wrap align-items-center gap-2 mb-2', $label, $children);
     };
