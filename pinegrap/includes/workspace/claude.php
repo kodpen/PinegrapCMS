@@ -2098,6 +2098,9 @@ Work through the queue:
       "tasks": [{"title": "...", "description": "...", "assignees": [user ids],
       "due_date": "YYYY-MM-DD", "priority": "low|normal|high|urgent"}], at most 10.
       Somebody in the channel opens them with one click.
+      Asked in a channel to pin or unpin a message, react, post a message of
+      its own, change or delete one of yours, or set the summary or topic, do it
+      with POST /workspace/claude/requests/{id}/channel (action and its fields).
       Asked in the person's talk with you to change a page's content or its
       design (texts, sections, layout, colours, pictures; not its details), call
       POST /workspace/claude/requests/{id}/page-design with page_id (the page
