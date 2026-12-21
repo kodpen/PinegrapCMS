@@ -81,8 +81,11 @@
 - open-version-schema-census.md: Plan (owner 2026-12-15): before the launch, every table, column, index and row that only 2026.11.0's migration adds and nothing uses any more leaves the step that adds it
 - pinegrap-ai-claude-parity-census.md: Plan pinegrap-ai-claude-parity: each family of what Claude and an app agent reach (API route groups, inputs, channel tools) against Pinegrap AI today, and its step or reason
 - pinegrap-ai-claude-parity-steps-2.md: Steps PP4-PP8 of plans/pinegrap-ai-claude-parity.md: writing in the store and content, writing in the Workspace, channel tools, model and gateway, the parity trial
+- pinegrap-ai-claude-parity-steps-3.md: Steps PP9-PP12 of plans/pinegrap-ai-claude-parity.md: the census of what an answer leaves unfinished, "Watch my screen" as text, looking again while working, the screen as a picture
+- pinegrap-ai-claude-parity-steps-4.md: Steps PP13-PP14 of plans/pinegrap-ai-claude-parity.md: Pinegrap AI finds where a site keeps its posts, reads the earlier ones and drafts a post there; article pages and the document card
+- pinegrap-ai-claude-parity-steps-5.md: Steps PP15-PP18 of plans/pinegrap-ai-claude-parity.md: an assistant reads back what it made in a talk, a record dropped into the writing box, Claude's missing halves of today's talk tools
 - pinegrap-ai-claude-parity-steps.md: Steps PP1-PP3 of plans/pinegrap-ai-claude-parity.md: the register held by a test, the inputs (images, files, PDFs), the read families Pinegrap AI lacks
-- pinegrap-ai-claude-parity.md: Plan (owner 2026-12-20): Pinegrap AI does all Claude and an app agent do, within the app's scopes and the asker's rights, asking for a permission as Claude does; PP1-PP8
+- pinegrap-ai-claude-parity.md: Plan (owner 2026-12-20): Pinegrap AI does all Claude and an app agent do, within the app's scopes and the asker's rights, asking for a permission as Claude does; PP1-PP18
 - pinegrap-ai-dev-trial.md: Plan (owner 2026-12-20): what a day of Pinegrap AI on a test site showed beyond its eight issues: each step's size against the daily tokens, shop questions search_records cannot answer; PT1-PT2
 - pinegrap-ai-icon.md: Plan (owner 2026-12-10): Pinegrap AI gets its own picture, the mascot's helmet crop, in the Workspace and on the dashboard's Assistant card instead of the sparkle; steps PA1-PA2
 - problem-report-faults-checks.md: Plan problem-report-faults, part checks: PF10 integrity and scans failing on beta builds, PF11 requests served while an update replaces files; both read and reported, not changed
@@ -108,6 +111,7 @@
 - storefront-api-routes-cart.md: Storefront API design note: the cart routes (create, read, add/update/remove line, coupon, shipping choice), their scopes and the cart code each one calls instead of copying it
 - storefront-api-routes-checkout.md: Storefront API design note: checkout routes (create from cart, totals, payment intent through the payment driver layer, confirm), the totals functions they call, guest checkout
 - storefront-api-routes-customer.md: Storefront API design note: customer routes (sign-in, sign-up, refresh, sign-out, password reset, profile, orders, addresses, returns) with scopes, limits and the website code each one calls
+- task-delete.md: Plan (owner 2026-12-21): a Workspace task is deleted to a bin and brought back for 30 days; steps TD1-TD3: the column and every reader, the screens, the API and the assistants
 - task-window-third-look.md: Plan (owner 2026-12-20): the task window drawn again for a phone and the desktop; a checklist row's words take the row, "Make a task" in a row menu on a phone, the writing box's buttons; step TW1
 - template-second-round-steps.md: Steps of plans/template-second-round.md: TS1 the look's key and the test, TS2 to TS15 the theme pass by groups of templates, TF1 sample events, TF2 to TF16 the features by the same groups
 - template-second-round-templates-1.md: Review behind plan template-second-round, templates hello to architecture: buttons with a fixed corner, share of home colours that follow the palette, feature candidates of each

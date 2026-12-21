@@ -68,6 +68,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-panel-23.md: What did the architect settle? (2026-12-18, the owner's to change)
 - decisions-made-panel-24.md: Does a drawer blur the page behind it? (owner, 2026-12-18, agent channel poll 307, channel message 3576)
 - decisions-made-panel-24.md: Which dim, and how is the blur taken off? (architect's settlement, 2026-12-18, the owner's to change)
+- decisions-made-panel-25.md: Do the bell's drawer and the Settings window blur the page behind them? (owner, 2026-12-21, agent channel message 4753)
 - decisions-made-panel-3.md: Why is jquery-multiselect-checkbox no Bootstrap 6 component? (owner, 2026-10-25)
 - decisions-made-panel-3.md: Which screens must never look worse? (owner, 2026-10-25)
 - decisions-made-panel-3.md: Which Bootstrap 6 components did the owner name? (2026-10-25)
@@ -520,6 +521,11 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-27.md: Contact group filled by rules: "joined a group" starts flows and campaign profiles once per contact (#6599, owner, 2026-11-04)
 - decisions-made-product-27.md: May a store credit card be deleted from the gift card screen? (#6688)
 - decisions-made-product-270.md: Who writes the daily digest where nobody chose? (owner, 2026-12-20, agent channel poll 334, message 4744)
+- decisions-made-product-271.md: How does an assistant see the screen a person is on? (owner, 2026-12-21, agent channel poll 335, message 4754)
+- decisions-made-product-271.md: Who finds what the assistant lacks? (owner, 2026-12-21, agent channel message 4753)
+- decisions-made-product-271.md: Does Pinegrap AI put a blog post on the site? (owner, 2026-12-21, agent channel message 4756)
+- decisions-made-product-272.md: Does a feature of one assistant hold for the other? (owner, 2026-12-21, agent channel message 4760)
+- decisions-made-product-272.md: Can a record be dragged into a talk? (owner, 2026-12-21, agent channel message 4760)
 - decisions-made-product-28.md: Does a changed expense update its active repeat? (#6687)
 - decisions-made-product-28.md: Does a duplicated campaign profile start enabled? (#6706)
 - decisions-made-product-28.md: A selection bar in the image editor on a phone (owner, 2026-11-04)
@@ -1193,6 +1199,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-workspace-86.md: Does the narrowing of an assistant job limit what it reads? (owner, 2026-12-19, agent channel poll 326, channel message 4325)
 - decisions-made-workspace-87.md: Is the task window drawn again? (owner, 2026-12-20, agent channel message 4737)
 - decisions-made-workspace-87.md: Where is "Make a task" of a task's checklist item? (owner, 2026-12-20, agent channel poll 333, message 4738)
+- decisions-made-workspace-88.md: Can a Workspace task be deleted? (owner, 2026-12-21, agent channel poll 336, message 4764)
 - decisions-made-workspace-9.md: How does a channel become an agent channel? (owner, 2026-11-08, in the architect's window)
 - decisions-made-workspace-9.md: Where do an agent channel's decisions show? (owner, 2026-11-08, in the architect's window)
 - decisions-made-workspace-9.md: May agents' messages be marked? (owner, 2026-11-08, #8188)
@@ -2198,6 +2205,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workflow/architect-opens-approved-plan.md: Working rule (2026-12-17): once the owner's decisions a plan needs are made, the architect marks all its steps free at once; opening steps to workers is never asked of the owner
 - workflow/architect-wake.md: What wakes the architect session (owner, 2026-11-16): being named in the agent channel or a message in its window, by the push door or the cloud waiter; no hourly check; a pause he names
 - workflow/architect-weighs-owner-proposal.md: Working rule (2026-11-29): the architect weighs a way the owner proposes before drawing it and says plainly where it is unsound or will cost later; no automatic yes
+- workflow/architect-work-is-a-plan-step.md: Work the architect hands on is a plan step the free-work list shows or a bug issue, never only a coordinator named in the agent channel; how a step line is written and checked
 - workflow/architect.md: The architect: decides technical questions, asks the owner schema and product-behaviour ones by a channel poll, records his answer with its channel message; supplies coordinators on request
 - workflow/bug-hunt.md: A bug hunt (owner 2026-11-15): in a place no plan step or bug issue fills, in an area the coordinator picks itself (owner 2026-11-30); fixes in its own PR, facts in the topic folder
 - workflow/ci-workflows.md: GitHub Actions workflows: what each runs and when, the PHP versions of the checks (8.6 and 7.1), action versions (major tags, node24) and how to bump them, the Node line

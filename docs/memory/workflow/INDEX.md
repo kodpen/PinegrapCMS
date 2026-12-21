@@ -27,6 +27,7 @@
 - architect-waiter-economy.md: The cloud architect's waiter in the economy mode of 2026-11-29: asks every 300 s, ends only when named, restarts inside the one-hour prompt cache (measured), its exit codes, a scratch script
 - architect-wake.md: What wakes the architect session (owner, 2026-11-16): being named in the agent channel or a message in its window, by the push door or the cloud waiter; no hourly check; a pause he names [decision: here]
 - architect-weighs-owner-proposal.md: Working rule (2026-11-29): the architect weighs a way the owner proposes before drawing it and says plainly where it is unsound or will cost later; no automatic yes [decision: here]
+- architect-work-is-a-plan-step.md: Work the architect hands on is a plan step the free-work list shows or a bug issue, never only a coordinator named in the agent channel; how a step line is written and checked [decision: here]
 - architect.md: The architect: decides technical questions, asks the owner schema and product-behaviour ones by a channel poll, records his answer with its channel message; supplies coordinators on request [decision: decisions-made-panel-4.md, decisions-made-schema.md]
 - auto-memory-off.md: Claude Code's auto memory (MEMORY.md) is off for this repository (2026-11-23, #11186): memory lives in docs/memory; what it cost
 - branch-guards.md: tools/check_pr.php (#1878): fails a trailer, a wrong author or committer, a changelog.txt or config.php change; warns above 1,000 product lines; asks a Screen check where markup is added
@@ -67,6 +68,7 @@
 - decisions-made-panel-22.md: Decisions list, panel part 22 (2026-12-18): the Artifact Canvas takes a dropped or pasted picture, video or sound as a layer, within the person's rights; no outside address fetched (architect)
 - decisions-made-panel-23.md: Decisions list, panel part 23 (2026-12-18): the Artifact Canvas's side panel is redrawn as the drawing shows; the drop sign of the same drawing
 - decisions-made-panel-24.md: Decisions list, panel part 24 (2026-12-18): a drawer's backdrop only dims the page, it no longer blurs it; the dim is the look's scrim by the architect's settlement (poll 307)
+- decisions-made-panel-25.md: Decisions list, panel part 25 (2026-12-21): the bell's drawer and the Settings window build no blur over the page behind them; the page is only dimmed by the look's scrim
 - decisions-made-panel-3.md: Decisions list, panel part 3: Bootstrap 6 choices of 2026-10-25 (multiselect kept, liked screens, Stepper, Avatar, password meter, old browser notice); the Site Settings dialog's drawer (2026-11-11)
 - decisions-made-panel-4.md: Decisions list, panel part 4: the bell (owner 2026-11-11): a right drawer, rows as the dashboard's Next up rows, module chips, unread only, asked of me, search, in-place actions, read when opened
 - decisions-made-panel-5.md: Decisions list, panel part 5 (2026-11-11 on): the dashboard's notes card as a My Notes shortcut, last online times, the world map without city names (#8672); the report screens' renewal (#8673)
@@ -265,6 +267,8 @@
 - decisions-made-product-269.md: Decisions made, product part 269 (2026-12-20): Delete on a required widget part offers to delete the widget; a part's panel reaches the widget's options; one-piece widget parts are opened
 - decisions-made-product-27.md: Decisions list, product part 27 (2026-11-04 midday on): image editor rail groups, Import, SVG layer, context menu; group-join triggers; no Delete for a store credit card on the gift card screen
 - decisions-made-product-270.md: Decisions made, product part 270 (2026-12-20): the daily digest is written by Pinegrap AI where nobody chose a writer; Claude stays a choice and a stored choice stays
+- decisions-made-product-271.md: Decisions made, product part 271 (2026-12-21): an assistant sees the screen by the person's own switch; its gaps are found by us; it drafts a blog post where the site keeps posts
+- decisions-made-product-272.md: Decisions made, product part 272 (2026-12-21): what is built for Pinegrap AI holds for the Claude assistant too, both ways and for good; a record is dragged into a talk
 - decisions-made-product-28.md: Decisions list, product part 28 (2026-11-04 afternoon on): expense repeats, duplicated campaign profiles, the new logo, the image editor's selection bar and Cut to a layer
 - decisions-made-product-29.md: Decisions list, product part 29 (2026-11-04 evening on): the external API does not delete a store credit card; a gift card line takes at most 100 units
 - decisions-made-product-3.md: Decisions list, product part 3 (2026-10-29 on): SVG and ZPL labels, the first international label driver, get_catalog.php's dead top-item block, the PHP 5 remnants, converted common regions' rows
@@ -511,6 +515,7 @@
 - decisions-made-workspace-85.md: Decisions made, workspace part 85 (2026-12-19): an agent needs a person's approval to change a contact's member link or expiry date and a product's stock tracking or backorder setting
 - decisions-made-workspace-86.md: Decisions made, workspace part 86 (2026-12-19): an assistant job narrowed to a folder or a form is limited in its changes only; it may still read any record by its id
 - decisions-made-workspace-87.md: Decisions made, workspace part 87 (2026-12-20): the task window drawn again for a phone and the desktop; "Make a task" of a checklist item in a row menu on a phone, the pill in words on a desktop
+- decisions-made-workspace-88.md: Decisions made, workspace part 88 (2026-12-21): a Workspace task can be deleted and brought back for 30 days; one column on ws_tasks is approved for it
 - decisions-made-workspace-9.md: Decisions list, workspace part 9 (2026-11-08 on): agent channels by slash command, decisions apart; markable agent messages; memory by title; GitHub OAuth; SVG canvases; model assistant vs ai_access
 - decisions-made-workspace.md: Decisions list, workspace part: a typed @username in /task, a flow change box's rights, bulk product cards, model assistants, the Workspace list, the retired scheduled form
 - decisions-made.md: The decisions list: places reviewed and kept as they are on purpose; how to treat it and who adds to it, then the code and files that look dead or wrong but stay.
