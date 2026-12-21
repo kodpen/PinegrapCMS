@@ -126,8 +126,13 @@ function test_assistant_cards_decided_through_the_workspace_card()
 	// Only a change of the person's own talk, and only through the
 	// Workspace card's actions: no second road writes a change.
 	pg_assert_contains("(int) \$row['channel_id'] !== (int) \$talk['id']", $decide, 'a change of another channel is refused');
-	pg_assert_contains("'apply' => 'ws_ai_change_apply', 'dismiss' => 'ws_ai_change_dismiss', 'undo' => 'ws_agent_change_undo'", $decide);
+	pg_assert_same(array('apply' => 'ws_ai_change_apply', 'dismiss' => 'ws_ai_change_dismiss', 'undo' => 'ws_agent_change_undo', 'open' => 'ws_flow_from_draft'), ws_talk_decide_actions());
+	pg_assert_contains('$actions = ws_talk_decide_actions();', $decide);
 	pg_assert_contains('ws_handle_action($actions[$decision]', $decide);
+	// Opened as a flow: the editor's address of the flow the Workspace's
+	// own action made.
+	pg_assert_contains("ws_talk_flow_url((int) (\$done['data']['flow_id'] ?? 0))", $decide);
+	pg_assert_contains("'flow_url', 'left'", pg_test_function_source('pg_assistant_talk_decide'), 'the panel answer carries them');
 	pg_assert_false(strpos($decide, 'UPDATE ') !== false, 'nothing written here');
 
 	// The Workspace's apply lets only the asker with the right decide.
@@ -189,7 +194,9 @@ function test_assistant_cards_decided_together()
 	$panel = pg_test_function_source('pg_assistant_talk_decide');
 	pg_assert_contains('ws_talk_decide_all($viewer, $talk, (int) ($request[\'message_id\'] ?? 0), $decision)', $panel, 'one request for the answer');
 	pg_assert_contains("'bulk' => \$done['bulk']", $panel, 'a single decision keeps the row up');
-	pg_assert_contains("array_key_exists('bulk', \$done)", $panel, 'a design proposal\'s decision leaves the row as it is');
+	// Only the keys the decision answered: a design proposal's has no bulk,
+	// so the row stays as it is.
+	pg_assert_contains("array_intersect_key(\$done, array_flip(array('card', 'bulk', 'flow_url', 'left')))", $panel, 'a design proposal\'s decision leaves the row as it is');
 	pg_assert_contains('pg_design_ai_talk_decide($viewer, $talk, $proposal, $decision)', $panel, 'the design proposal\'s road stays');
 	pg_assert_contains("ws_talk_bulk(\$cards)", pg_test_function_source('ws_talk_extras'), 'each answer carries its row');
 
@@ -257,6 +264,54 @@ function test_assistant_cards_on_the_lines()
 	pg_assistant_panel_choose('claude');
 	pg_assert_same('claude', pg_assistant_panel_chosen());
 	unset($_SESSION['pg_assistant_panel_assistant']);
+}
+
+// A flow draft (propose_flow, or a scheduled action drafted from a
+// sentence) under an answer: "Open as a flow" and Dismiss while it waits
+// for its person, the opened flow's link after; a bulk change still says
+// where it is decided.
+function test_assistant_cards_flow_draft()
+{
+	foreach (array('OUTPUT_PATH' => '/', 'OUTPUT_SOFTWARE_DIRECTORY' => 'pinegrap') as $name => $value) {
+		if (!defined($name)) {
+			define($name, $value);
+		}
+	}
+
+	$draft = array('channel_id' => 3, 'sentence' => '', 'data' => array('name' => 'Morning digest'), 'notes' => array());
+
+	foreach (array('flow', 'scheduled') as $type) {
+		$waiting = ws_talk_change_card(pg_test_talk_change(array('type' => $type, 'action' => 'draft', 'action_label' => 'Draft', 'record_label' => 'Morning digest', 'can_apply' => false, 'draft' => $draft, 'flow_id' => 0)), 'bi-diagram-3');
+		pg_assert_true($waiting['can_open'], $type . ': a waiting draft opens as a flow');
+		pg_assert_same(lang('Open as a flow'), $waiting['open_flow'], $type . ': the button\'s words');
+		pg_assert_true($waiting['can_dismiss'], $type . ': and may be dismissed');
+		pg_assert_false($waiting['can_apply'], $type . ': never applied');
+		pg_assert_same('', $waiting['elsewhere'], $type . ': no dead "Decide it in the Workspace." line');
+		pg_assert_same('', $waiting['flow_url'], $type . ': no flow yet');
+	}
+
+	// Not the person it waits for, or no longer allowed: the entry carries
+	// no draft, so no button.
+	$other = ws_talk_change_card(pg_test_talk_change(array('type' => 'flow', 'action' => 'draft', 'can_apply' => false, 'can_dismiss' => false, 'draft' => null)), '');
+	pg_assert_false($other['can_open'], 'no draft, no Open as a flow');
+	pg_assert_same('', $other['elsewhere'], 'nor a line sending them elsewhere');
+
+	$opened = ws_talk_change_card(pg_test_talk_change(array('type' => 'flow', 'action' => 'draft', 'status' => 'applied', 'decided' => '15:24', 'can_apply' => false, 'can_dismiss' => false, 'draft' => null, 'flow_id' => 12)), '');
+	pg_assert_same(lang(array('string' => 'Opened as a flow · {var:1}', 'vars' => '15:24')), $opened['line']);
+	pg_assert_same('/pinegrap/workspace_flows.php?flow=12', $opened['flow_url'], 'the opened flow\'s link');
+	pg_assert_same(lang('Open the flow'), $opened['flow_link']);
+	pg_assert_false($opened['can_open'] || $opened['can_undo'], 'opened: nothing more to press but the link');
+
+	$bulk = ws_talk_change_card(pg_test_talk_change(array('action' => 'bulk', 'flow_id' => 12)), '');
+	pg_assert_false($bulk['can_open'], 'a bulk change is not opened as a flow');
+	pg_assert_same('', $bulk['flow_url'], 'nor links one');
+
+	$cards = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_cards.js');
+	pg_assert_contains('var open = data.can_open ? button("pg-button-fill", data.open_flow) : null;', $cards);
+	pg_assert_contains('act("open", deciding);', $cards);
+	pg_assert_contains('window.location.href = after.go;', $cards, 'opened: the flow\'s editor');
+	pg_assert_contains('flow.href = data.flow_url;', $cards, 'the decided line links the flow');
+	pg_assert_contains('after.go = answer.data.flow_url;', file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js'));
 }
 
 function test_assistant_cards_script()

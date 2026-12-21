@@ -2434,7 +2434,7 @@ function ws_ai_proposed_words($text, $state)
     }
 
     if (ws_ai_only_drafts($state)) {
-        return rtrim((string) $text) . "\n\n" . lang('Nothing runs until you open the flow and publish it.');
+        return rtrim((string) $text) . "\n\n" . lang('Nothing runs until you press Open as a flow on the card below and publish it.');
     }
 
     return rtrim((string) $text) . "\n\n" . lang('Nothing is changed until you press Apply under the proposal.');
@@ -2466,7 +2466,7 @@ function ws_ai_only_drafts($state)
 function ws_ai_proposed_line($state)
 {
     if (ws_ai_only_drafts($state)) {
-        return lang('I drafted the flow below. Nothing runs until you open it and publish it.');
+        return lang('I drafted the flow below. Nothing runs until you press Open as a flow on its card and publish it.');
     }
 
     return lang('I propose it below. Nothing is changed until you press Apply under it.');

@@ -982,7 +982,7 @@ function pg_assistant_panel_lasts($viewer, $assistants)
 }
 
 /**
- * assistant_talk_decide: Apply, Dismiss or Undo on a proposal's card in
+ * assistant_talk_decide: Apply, Dismiss, Undo or Open as a flow on a proposal's card in
  * the column, for a change proposed in the person's own talk, through the
  * Workspace card's own actions (ws_talk_decide()); Take back on a design
  * proposal's card too (pg_design_ai_talk_decide()). With message_id and
@@ -992,8 +992,9 @@ function pg_assistant_panel_lasts($viewer, $assistants)
  *
  * @param array $user    validate_user()
  * @param array $request assistant, change_id, decision (apply, dismiss,
- *                       undo); or message_id, all, decision (apply, dismiss)
- * @return array a respond() answer: card and bulk, or cards, bulk and sentence
+ *                       undo, open); or message_id, all, decision (apply, dismiss)
+ * @return array a respond() answer: card and bulk (after open also flow_url
+ *               and left), or cards, bulk and sentence
  */
 function pg_assistant_talk_decide($user, $request)
 {
@@ -1024,7 +1025,7 @@ function pg_assistant_talk_decide($user, $request)
     return $done['ok']
         // A design proposal's decision answers no row: the row the
         // answer's changes keep stays as it is.
-        ? array('status' => 'success', 'data' => array_key_exists('bulk', $done) ? array('card' => $done['card'], 'bulk' => $done['bulk']) : array('card' => $done['card']))
+        ? array('status' => 'success', 'data' => array_intersect_key($done, array_flip(array('card', 'bulk', 'flow_url', 'left'))))
         : array('status' => 'error', 'message' => $done['error']);
 }
 

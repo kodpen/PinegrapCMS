@@ -289,10 +289,11 @@ function test_workspace_scheduled_draft_ai_words()
 	pg_assert_true(ws_ai_only_drafts($drafts), 'only a draft');
 	pg_assert_false(ws_ai_only_drafts($mixed), 'a task beside it');
 	pg_assert_false(ws_ai_only_drafts(array('proposals' => array())), 'nothing proposed');
-	pg_assert_same(lang('I drafted the flow below. Nothing runs until you open it and publish it.'), ws_ai_proposed_line($drafts), 'the words for a draft');
+	pg_assert_same(lang('I drafted the flow below. Nothing runs until you press Open as a flow on its card and publish it.'), ws_ai_proposed_line($drafts), 'the words for a draft');
 	pg_assert_same(lang('I propose it below. Nothing is changed until you press Apply under it.'), ws_ai_proposed_line($mixed), 'the words for the rest');
-	pg_assert_same(lang('I drafted the flow below. Nothing runs until you open it and publish it.'), ws_ai_proposed_words('Ayarladım.', $drafts), 'a short "I set it up" replaced');
-	pg_assert_same(rtrim(str_repeat('Ayarladım. ', 30)) . "\n\n" . lang('Nothing runs until you open the flow and publish it.'), ws_ai_proposed_words(str_repeat('Ayarladım. ', 30), $drafts), 'a long one gets the flow line');
+	pg_assert_same(lang('I drafted the flow below. Nothing runs until you press Open as a flow on its card and publish it.'), ws_ai_proposed_words('Ayarladım.', $drafts), 'a short "I set it up" replaced');
+	pg_assert_false(stripos(ws_ai_proposed_line($drafts) . ws_ai_proposed_words(str_repeat('Ayarladım. ', 30), $drafts), 'Flows screen') !== false, 'never the Flows screen, where the draft is not listed');
+	pg_assert_same(rtrim(str_repeat('Ayarladım. ', 30)) . "\n\n" . lang('Nothing runs until you press Open as a flow on the card below and publish it.'), ws_ai_proposed_words(str_repeat('Ayarladım. ', 30), $drafts), 'a long one gets the flow line');
 }
 
 // A morning summary: what each person missed rides on the task e-mail, and

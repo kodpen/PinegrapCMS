@@ -942,7 +942,7 @@ function ws_scheduled_draft_ai_step($row, $state, $steps)
 
         $told = 'The scheduled action was drafted from "' . $sentence . '" and waits under your answer: '
             . json_encode(array('name' => (string) $result['data']['name'], 'steps' => $steps_said, 'left_open' => $open), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)
-            . ' Nothing runs until ' . ws_person_name($asker['id']) . ' opens it as a flow on the Flows canvas, completes what is left open and publishes it.'
+            . ' Nothing runs until ' . ws_person_name($asker['id']) . ' presses Open as a flow on the draft\'s card under your answer, completes what is left open on the canvas and publishes it. Never send them to the Flows screen: the draft is not listed there until it is opened.'
             . ' In your answer say that in a sentence or two, with what is left open; the steps are shown on the draft, so do not list them all.';
     } else {
         $told = 'The scheduled action "' . $sentence . '" could not be drafted: ' . $result['error']
