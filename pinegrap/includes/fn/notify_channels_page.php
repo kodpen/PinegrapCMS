@@ -338,7 +338,7 @@ function pg_notify_page_add_form($kind, $groups, $events)
         $where = '
 				<div>
 					<label class="pg-field-label" for="notify_new_token">' . h(lang('Bot token')) . '</label>
-					<input type="password" class="pg-input font-monospace" id="notify_new_token" name="notify_new_token" value="" maxlength="100" autocomplete="new-password" spellcheck="false">
+					<input data-pg-secret type="password" class="pg-input font-monospace" id="notify_new_token" name="notify_new_token" value="" maxlength="100" autocomplete="new-password" spellcheck="false">
 				</div>
 				<div>
 					<label class="pg-field-label" for="notify_new_chat_id">' . h(lang('Chat ID')) . '</label>

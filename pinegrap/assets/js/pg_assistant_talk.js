@@ -55,7 +55,9 @@
  * or "canvas" where no panel screen is behind the talk), placeId (the
  * record of the place's own kind, or a function answering it: the canvas's
  * file), extra (a function answering more fields for the line: the
- * canvas's outline), here (the place whose lines do not fold), under (a
+ * canvas's outline; the panel's screen text), watched (a function
+ * answering that text's length for the Context figure, 0 while it is not
+ * sent), here (the place whose lines do not fold), under (a
  * function answering a node for under an answer, or null: the steps the
  * answer ran on the open canvas), sent (a function told the id of each
  * line this holder sent: the canvas runs only answers to its own lines,
@@ -1513,6 +1515,13 @@
                 request.id = about.id;
             } else if (aboutOn && about.view && opts.source) {
                 request.view = opts.source;
+            }
+
+            // The length of the screen's text while "Watch my screen" is
+            // on, for the Context's This screen (the panel's column).
+            var watched = (typeof opts.watched === "function") ? opts.watched() : 0;
+            if (watched > 0) {
+                request.watch_chars = watched;
             }
 
             return request;

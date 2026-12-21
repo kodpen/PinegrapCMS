@@ -557,7 +557,7 @@ if (!$object_storage_ready) {
                     </div>
                     <div class="pg-f-md">
                         <label for="object_storage_secret" class="form-label">' . lang('Secret Key') . '</label>
-                        <input type="password" name="object_storage_secret" id="object_storage_secret" class="form-control" value="" autocomplete="new-password" placeholder="' . h($object_storage['secret_stored'] ? lang('Saved') : '') . '" />
+                        <input data-pg-secret type="password" name="object_storage_secret" id="object_storage_secret" class="form-control" value="" autocomplete="new-password" placeholder="' . h($object_storage['secret_stored'] ? lang('Saved') : '') . '" />
                     </div>' . pg_maintenance_settings_switch('object_storage_path_style', (bool) $object_storage['path_style'], lang('Path-style addresses'), lang('The bucket goes in the path; MinIO and most self-hosted stores need it.')) . '
                     <div class="col-12">
                         <p class="pg-text-meta fg-secondary mb-0">' . lang('The secret is stored encrypted and never shown. Leave its box empty to keep it.') . '</p>

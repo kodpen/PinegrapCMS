@@ -154,7 +154,7 @@ function api_app_value_box($id, $value, $label_id, $masked = false) {
 		return '<div class="pg-start-copy"><code id="' . $id . '">' . h($value) . '</code>' . $copy . '</div>';
 	}
 
-	return '<div class="pg-start-copy"><code id="' . $id . '" hidden>' . h($value) . '</code><code aria-hidden="true" data-mask-of="' . $id . '">'
+	return '<div class="pg-start-copy" data-pg-secret><code id="' . $id . '" hidden>' . h($value) . '</code><code aria-hidden="true" data-mask-of="' . $id . '">'
 		. str_repeat('&bull;', 24) . '</code>'
 		. '<button type="button" class="pg-icon-button pg-icon-button-sm api-reveal" data-reveal="' . $id . '" aria-pressed="false" aria-label="' . h(lang('Show')) . '"><i class="bi bi-eye" aria-hidden="true"></i></button>'
 		. $copy . '</div>';
