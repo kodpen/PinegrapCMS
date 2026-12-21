@@ -79,7 +79,7 @@ $ask_band = function ($title, $text) use ($el, $heading, $para, $link, $containe
                     $heading('h2', $title, 'pmu-display h3 mb-1'),
                     $para($text, 'text-body-secondary mb-0'),
                 )),
-                $link(lang('Contact Us'), '{{page:contact}}', 'btn btn-primary rounded-pill px-4 text-nowrap'),
+                $link(lang('Contact Us'), '{{page:contact}}', 'btn btn-primary px-4 text-nowrap'),
             )),
         )),
     ));
@@ -112,8 +112,8 @@ $public_pages[] = array(
         // sleeve and disc, the two ways on and its track listing (Music:
         // Release Hero); everything comes in on load.
         $release_hero($lead_key, 'mu-home-release', 'h1', 'pmu-hero py-5 bg-body text-body', array(
-            $link(lang('Listen now'), '{{page:discography}}', 'btn btn-primary btn-lg rounded-pill px-4'),
-            $link(lang('Tour Dates'), '{{page:tour}}', 'btn btn-secondary btn-lg rounded-pill px-4'),
+            $link(lang('Listen now'), '{{page:discography}}', 'btn btn-primary btn-lg px-4'),
+            $link(lang('Tour Dates'), '{{page:tour}}', 'btn btn-secondary btn-lg px-4'),
         ), 'dark'),
 
         // The next shows, read from the Shows collection from today on.
@@ -153,7 +153,7 @@ $public_pages[] = array(
         $story_band('mu-home-band', lang('The Band'), lang('Four friends and a rehearsal room'),
             array($artist['story']),
             $photo('home-band', 1200, 900), lang('Four musicians in a small rehearsal room'), true,
-            array($link(lang('Meet the Band'), '{{page:about}}', 'btn btn-outline-primary rounded-pill px-4')),
+            array($link(lang('Meet the Band'), '{{page:about}}', 'btn btn-outline-primary px-4')),
             lang('members, line-up, biography, history')),
 
         $el('section', 'py-5 bg-body-tertiary', lang('From the News'), array(

@@ -195,7 +195,7 @@ $admission_pages[] = array(
                                 $span(lang('A brother or sister?'), '', lang('Text')),
                             )),
                             $para(lang('Send an application for another child; your details are filled in for you.'), 'small text-body-secondary mb-3'),
-                            $link(lang('Apply Now'), '{{page:apply}}', 'btn btn-sm btn-primary rounded-pill px-3'),
+                            $link(lang('Apply Now'), '{{page:apply}}', 'btn btn-sm btn-primary px-3'),
                         )),
                     ), '', '4'),
                 ), '4', '', 'g-lg-5'),
@@ -379,7 +379,7 @@ $ad_application_row = function ($staff = false) use ($el, $span, $bind, $ad_item
     return $el('a', 'list-group-item list-group-item-action p-3', lang('Admission Application'), array(
         $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-1', lang('Top Line'), array(
             $el('span', 'fw-semibold', lang('Child'), $ad_child_name()),
-            $span($application_statuses[0], 'badge rounded-pill bg-primary-subtle text-primary-emphasis', lang('Status'), $bind('status')),
+            $span($application_statuses[0], 'badge bg-primary-subtle text-primary-emphasis', lang('Status'), $bind('status')),
         )),
         $el('div', 'd-flex flex-wrap column-gap-3 row-gap-1 small text-body-secondary', lang('Details'), $items),
     ), array('href' => '#', '_bindings' => array('href' => 'form_item_view')));
@@ -392,7 +392,7 @@ $ad_visit_row = function () use ($el, $span, $bind, $ad_item, $ad_parent_name, $
     return $el('div', 'list-group-item p-3', lang('Visit Request'), array(
         $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-1', lang('Top Line'), array(
             $el('span', 'fw-semibold', lang('Parent or Guardian'), $ad_parent_name()),
-            $span($visit_statuses[0], 'badge rounded-pill bg-primary-subtle text-primary-emphasis', lang('Status'), $bind('status')),
+            $span($visit_statuses[0], 'badge bg-primary-subtle text-primary-emphasis', lang('Status'), $bind('status')),
         )),
         $el('div', 'd-flex flex-wrap column-gap-3 row-gap-1 small text-body-secondary', lang('Details'), array(
             $ad_item('bi-calendar-heart', lang('Preferred Day'), array($span($ad_sample_day, '', lang('Preferred Day'), $bind('preferred_day')))),
@@ -570,7 +570,7 @@ $admission_widgets = array(
             $agree('sh-ap-consent', 'consent', lang('I agree that the school keeps these details about me and my child to consider the application, as its privacy notice explains.'), true),
             $captcha(),
             $el('div', 'd-flex flex-wrap align-items-center gap-3', lang('Send Area'), array(
-                $submit(lang('Send the Application'), 'btn btn-primary btn-lg rounded-pill px-4'),
+                $submit(lang('Send the Application'), 'btn btn-primary btn-lg px-4'),
                 $para(lang('The admissions office calls you within a week.'), 'small text-body-secondary mb-0'),
             )),
             $loop(array()),
@@ -589,7 +589,7 @@ $admission_widgets = array(
                             $icon('bi-clipboard-x', 'display-5 text-body-tertiary'),
                             $heading('h2', lang('Application not found'), 'h3 fw-semibold mt-3'),
                             $para($ad_missing, 'text-body-secondary mb-4', $bind('not_found')),
-                            $link(lang('My Applications'), '{{page:my_applications}}', 'btn btn-primary rounded-pill px-4'),
+                            $link(lang('My Applications'), '{{page:my_applications}}', 'btn btn-primary px-4'),
                         ), $show_when('record_not_found')),
                         $el('div', '', lang('Record'), array(
                             $el('div', 'alert alert-success d-flex gap-2', lang('Sent Notice'), array(
@@ -622,7 +622,7 @@ $admission_widgets = array(
                                             $para(lang('Admission Application'), 'psh-eyebrow small text-uppercase fw-semibold text-primary mb-1'),
                                             $heading('h1', $ad_sample_programme, 'psh-display h3 mb-0', $bind('programme')),
                                         )),
-                                        $span($application_statuses[0], 'badge rounded-pill bg-primary-subtle text-primary-emphasis fs-6', lang('Status'), $bind('status')),
+                                        $span($application_statuses[0], 'badge bg-primary-subtle text-primary-emphasis fs-6', lang('Status'), $bind('status')),
                                     )),
                                     $el('dl', 'row small mb-0', lang('Details'), array_merge(
                                         $ad_detail(lang('Child'), '', lang('Child'), $ad_child_name(), true),
@@ -722,7 +722,7 @@ $admission_widgets = array(
             $agree('sh-vs-consent', 'consent', lang('I agree that the school keeps these details to arrange the visit, as its privacy notice explains.'), true),
             $captcha(),
             $el('div', 'd-flex flex-wrap align-items-center gap-3', lang('Send Area'), array(
-                $submit(lang('Ask for a Visit'), 'btn btn-primary btn-lg rounded-pill px-4'),
+                $submit(lang('Ask for a Visit'), 'btn btn-primary btn-lg px-4'),
                 $para(lang('The office calls you within two working days.'), 'small text-body-secondary mb-0'),
             )),
             $loop(array()),

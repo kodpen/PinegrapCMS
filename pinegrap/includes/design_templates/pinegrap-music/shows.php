@@ -165,7 +165,7 @@ $show_pages[] = array(
                         $heading('h2', lang('Your ticket at the door'), 'pmu-display h4 mb-1'),
                         $para(lang('A place bought on an event\'s page comes by e-mail as a ticket with its own code; show it at the door from your phone.'), 'text-body-secondary mb-0'),
                     )),
-                    $link(lang('See the tour dates'), '{{page:tour}}', 'btn btn-primary rounded-pill px-4'),
+                    $link(lang('See the tour dates'), '{{page:tour}}', 'btn btn-primary px-4'),
                 ))),
             )),
         ), $searchable('mu-calendar', lang('calendar, dates, this month, concert, signing, listening party, tickets'))),
@@ -310,10 +310,10 @@ $show_widgets['show_detail'] = array(
                     $col(array(
                         $el('aside', 'card border-0 shadow-sm rounded-4', lang('Tickets'), array(
                             $el('div', 'card-body p-4', lang('Card Body'), array(
-                                $span($ticket_states[$show_sample['state']]['title'], 'badge rounded-pill ' . $ticket_states[$show_sample['state']]['badge'] . ' mb-3', lang('Ticket State'), $bind('ticket_state')),
+                                $span($ticket_states[$show_sample['state']]['title'], 'badge ' . $ticket_states[$show_sample['state']]['badge'] . ' mb-3', lang('Ticket State'), $bind('ticket_state')),
                                 $para(lang('Tickets are sold by the venue or a ticket service; the button opens its page.'), 'small text-body-secondary mb-3'),
-                                $mu_record_link(lang('Tickets'), 'ticket_url', 'btn btn-primary rounded-pill w-100 mb-2'),
-                                $link(lang('Join the Mailing List'), '{{page:newsletter}}', 'btn btn-outline-primary rounded-pill w-100'),
+                                $mu_record_link(lang('Tickets'), 'ticket_url', 'btn btn-primary w-100 mb-2'),
+                                $link(lang('Join the Mailing List'), '{{page:newsletter}}', 'btn btn-outline-primary w-100'),
                             )),
                         )),
                     ), '', '5'),

@@ -154,7 +154,7 @@ $school_fonts = array(
 // descendants and pseudo-classes only, so they hold on the editor's canvas
 // too. Colours are tokens only, so they follow any palette in both themes.
 $school_css = implode("\n", array(
-    ':root,[data-bs-theme]{--pg-font-heading:"Nunito",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;'
+    '[data-pg-look="playful"],[data-pg-look="playful"] [data-bs-theme],[data-pg-look=""],[data-pg-look=""] [data-bs-theme]{--pg-font-heading:"Nunito",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;'
         . '--pg-font-body:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;'
         . '--pg-heading-weight:800;--pg-display-weight:800;--pg-heading-tracking:-.005em;--pg-heading-line-height:1.2}',
     'h1,h2,h3,h4,h5,h6,.h1,.h2,.h3,.h4,.h5,.h6,.display-1,.display-2,.display-3,.display-4,.display-5,.display-6{font-family:var(--pg-font-heading)}',
@@ -210,7 +210,7 @@ $school_css = implode("\n", array(
 
 return array(
     'name'        => lang('Private School'),
-    'version'     => '2.1.0',
+    'version'     => '2.1.1',
     // Switched on at the first Publish where they are off: the designed
     // forms (events, applications, visits), the calendars (the school
     // calendar's term dates and days) and the courses (home learning).

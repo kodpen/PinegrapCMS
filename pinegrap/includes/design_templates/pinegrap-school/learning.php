@@ -74,7 +74,7 @@ $hl_list = function ($tag, $row_name) use ($el, $link, $span, $hl_mark) {
         $el('li', 'list-group-item', lang('Row'), array(
             $el('div', 'd-flex flex-wrap justify-content-between align-items-center column-gap-3 row-gap-1', lang('Line'), array(
                 $link($row_name, '#', 'link-body-emphasis', array($hl_mark('link')), array('_label' => lang('Name'))),
-                $span(lang('Open'), 'badge rounded-pill text-bg-primary', lang('State'), array('_attrs' => array($hl_mark('state')))),
+                $span(lang('Open'), 'badge text-bg-primary', lang('State'), array('_attrs' => array($hl_mark('state')))),
             )),
         ), array('_attrs' => array($hl_mark('item')))),
     ), array('_attrs' => array($hl_mark('list'))));
@@ -100,7 +100,7 @@ $hl_progress = function ($class, $title_class) use ($el, $heading, $para, $attr,
 $hl_links = array();
 foreach ($hl_course['lessons'] as $n => $l) {
     $hl_links[] = $el('a', 'list-group-item list-group-item-action d-flex align-items-center gap-2', $l['title'], array(
-        $span((string)($n + 1), 'badge rounded-pill text-bg-primary', lang('Step Number')),
+        $span((string)($n + 1), 'badge text-bg-primary', lang('Step Number')),
         $span($l['title'], 'flex-grow-1', lang('Lesson Title')),
         $span(sprintf(lang('%d min'), $l['minutes']), 'small text-body-secondary text-nowrap', lang('Length')),
     ), array('href' => '{{page:learning_' . $l['key'] . '}}'));
@@ -116,8 +116,8 @@ $learning_pages[] = array(
     'tree'             => $page(array(
         $page_header($hl_course['title'], $hl_course['summary'], array(
             $el('div', 'd-flex flex-wrap gap-2 mt-3', lang('Buttons'), array(
-                $link(lang('Start the first lesson'), '{{page:learning_' . $hl_course['lessons'][0]['key'] . '}}', 'btn btn-primary rounded-pill px-4'),
-                $link(lang('My Learning'), '{{page:my_learning}}', 'btn btn-outline-secondary rounded-pill px-4'),
+                $link(lang('Start the first lesson'), '{{page:learning_' . $hl_course['lessons'][0]['key'] . '}}', 'btn btn-primary px-4'),
+                $link(lang('My Learning'), '{{page:my_learning}}', 'btn btn-outline-secondary px-4'),
             )),
         )),
         $el('section', 'py-5', lang('Classroom'), array(
@@ -129,7 +129,7 @@ $learning_pages[] = array(
                             $hl_block('lessons', 'p-4 rounded-4 border mb-4', lang('Course Lessons'), array(
                                 $heading('h2', lang('The lessons'), 'psh-display h5 mb-3'),
                                 $hl_list('ol', lang('Lesson name')),
-                                $link(lang('Continue'), '#', 'btn btn-primary rounded-pill px-4', array($hl_mark('next'), $attr('hidden', '')), array('_label' => lang('Continue'))),
+                                $link(lang('Continue'), '#', 'btn btn-primary px-4', array($hl_mark('next'), $attr('hidden', '')), array('_label' => lang('Continue'))),
                             )),
                         ), array('_fx' => $hl_fade)),
                         $heading('h2', lang('Lessons'), 'psh-display h4 mb-3'),
@@ -157,7 +157,7 @@ foreach ($hl_course['lessons'] as $n => $l) {
     $steps = array();
     foreach ($l['steps'] as $sn => $t) {
         $steps[] = $el('li', 'd-flex align-items-center gap-3 mb-3', lang('Step'), array(
-            $span((string)($sn + 1), 'badge rounded-pill text-bg-primary fs-6', lang('Step Number')),
+            $span((string)($sn + 1), 'badge text-bg-primary fs-6', lang('Step Number')),
             $span($t, '', lang('Text')),
         ));
     }
@@ -179,14 +179,14 @@ foreach ($hl_course['lessons'] as $n => $l) {
                     $el('ol', 'list-unstyled mb-4', lang('Steps'), $steps, array('_fx' => $hl_rise)),
                     // "Mark as done" and the line a press brings.
                     $hl_block('done', 'mb-4', lang('Mark as Done'), array(
-                        $el('button', 'btn btn-success rounded-pill px-4', lang('Mark as done'), array(), array('text' => lang('Mark as done'), '_attrs' => array(
+                        $el('button', 'btn btn-success px-4', lang('Mark as done'), array(), array('text' => lang('Mark as done'), '_attrs' => array(
                             $attr('type', 'button'), $hl_mark('press'), $attr('aria-pressed', 'false'),
                         ))),
                         $para(lang('Lesson done.'), 'small text-body-secondary mt-2 mb-0', array('_attrs' => array($hl_mark('status'), $attr('role', 'status'), $attr('hidden', '')))),
                     )),
                     $el('div', 'd-flex flex-wrap gap-2 pt-4 border-top', lang('Buttons'), array_merge(
-                        $next ? array($link(lang('Next lesson'), '{{page:learning_' . $next['key'] . '}}', 'btn btn-primary rounded-pill px-4')) : array(),
-                        array($link(lang('Back to the classroom'), '{{page:learning}}', 'btn btn-outline-secondary rounded-pill px-4'))
+                        $next ? array($link(lang('Next lesson'), '{{page:learning_' . $next['key'] . '}}', 'btn btn-primary px-4')) : array(),
+                        array($link(lang('Back to the classroom'), '{{page:learning}}', 'btn btn-outline-secondary px-4'))
                     )),
                 ), '', '8'))))),
             )),
@@ -217,7 +217,7 @@ $learning_pages[] = array(
                         $el('div', 'card-body p-4', lang('Card Body'), array(
                             $heading('h2', $hl_course['title'], 'psh-display h5 mb-2'),
                             $para($hl_course['summary'], 'text-body-secondary mb-3'),
-                            $link(lang('Open the classroom'), '{{page:learning}}', 'btn btn-primary rounded-pill px-4'),
+                            $link(lang('Open the classroom'), '{{page:learning}}', 'btn btn-primary px-4'),
                         )),
                     ), array('_fx' => $hl_fade)),
                 ), '', '7'),
@@ -225,7 +225,7 @@ $learning_pages[] = array(
                     $el('aside', 'p-4 rounded-4 bg-body-tertiary', lang('How to Get In'), array(
                         $heading('h2', lang('No access yet?'), 'psh-display h5 mb-2'),
                         $para(lang('The class teacher opens home learning for your account at the start of term. Write to the school office if the classroom does not open for you.'), 'small text-body-secondary mb-3'),
-                        $link(lang('Write to Us'), '{{page:contact}}', 'btn btn-sm btn-outline-primary rounded-pill'),
+                        $link(lang('Write to Us'), '{{page:contact}}', 'btn btn-sm btn-outline-primary'),
                     )),
                 ), '', '5'),
             ), '4', '', 'g-lg-5'))),

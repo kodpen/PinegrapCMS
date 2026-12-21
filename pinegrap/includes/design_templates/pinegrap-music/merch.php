@@ -148,7 +148,7 @@ $merch_pages[] = array(
                         $el('div', 'p-4 rounded-4 bg-body-tertiary', lang('Box'), array(
                             $heading('h3', lang('At the shows'), 'pmu-display h5 mb-2'),
                             $para(lang('The merch table is open at every show, before and after the set. Order online and say so in the order notes, and we bring it to the show of your choice.'), 'text-body-secondary mb-3'),
-                            $link(lang('Tour Dates'), '{{page:tour}}', 'btn btn-primary rounded-pill px-4'),
+                            $link(lang('Tour Dates'), '{{page:tour}}', 'btn btn-primary px-4'),
                         )),
                     ), '', '6'),
                 ), '4', '', 'g-lg-5'),
@@ -209,7 +209,7 @@ $merch_card = function ($m) use ($el, $link, $span, $col, $bind, $icon_tile, $me
                 )),
                 $el('div', 'd-flex align-items-center justify-content-between gap-3 mt-auto pt-3', lang('Buy Line'), array(
                     $span($money($m['price']), 'fw-semibold fs-5', lang('Price'), $bind('__price_formatted')),
-                    $merch_button(lang('Add to cart'), 'primary', 'position-relative z-2 text-nowrap rounded-pill',
+                    $merch_button(lang('Add to cart'), 'primary', 'position-relative z-2 text-nowrap',
                         array('size' => 'sm', '_bindings' => array('action' => 'catalog_add_to_cart'))),
                 )),
             )),
