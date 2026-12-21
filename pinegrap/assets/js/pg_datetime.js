@@ -638,6 +638,19 @@
         };
     }
 
+    // The time row's Hour and Minute boxes of a calendar drawn inside a
+    // <form> (a drawer, Bundle settings' Publish time) belonged to it: Enter
+    // there, which takes the typed number, submitted the whole form half
+    // edited, and the form posted 'hour' and 'minute'. A box focused is
+    // taken out of the form (a form attribute naming no form); Enter still
+    // fires its change.
+    function outOfForm(event) {
+        var input = event.target;
+        if (input && input.form && input.closest && input.closest('[data-vc-time-input]')) {
+            input.setAttribute('form', 'pg-vc-no-form');
+        }
+    }
+
     // A calendar for the typed box `box`, as a popup under it, or in a
     // drawer drawn after it and opened on demand (options.inline, onDemand()).
     //   options.mode           'date' (the default), 'datetime' (the time row
@@ -705,6 +718,9 @@
                 dressed(main);
                 if (popup && main && main !== box) {
                     popup.drawn(main);
+                }
+                if (mode !== 'date' && main && main !== box) {
+                    main.addEventListener('focusin', outOfForm);
                 }
                 // Done is ours: the library has no such button.
                 if (mode !== 'date' && main && main !== box) {
