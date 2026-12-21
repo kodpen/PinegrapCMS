@@ -89129,10 +89129,43 @@ const StyleDesigner = (function () {
             part: function (name) { return _sdPartLoad(name).then(function () { return _sdPartApis[name]; }); },
             ref: _sdSketchRef,
             kit: _sdSiteRunKit,
+            photos: function (ask) { return _pgApiPost('site_photos', ask); },
+            review: _sdSiteRunReview,
+            tab: function (p) { return p ? { key: String(p.key), name: String(p.page_name || ''), title: String(p.page_title || p.page_name || '') } : null; },
+            shared: function (id) { var c = _sharedCache[parseInt(id, 10) || 0]; return c && c.tree ? c.tree : null; },
+            sharedChanged: function (id) { _sharedDirty[parseInt(id, 10) || 0] = true; },
             zoom: function (frameId) { if (_sdProto.open) _sdProtoZoomTo(frameId); },
             el: read.el,
             announce: read.announce
         };
+    }
+
+    // The Publish check of the run's pages before "Site is ready"
+    // (the part 'publishcheck'), one page after another: each page's
+    // findings ({ id, code }) by its tab, a missing H1 fixed as the sheet's
+    // "Fix" does (the first heading made the H1). A page the check could
+    // not read answers no findings.
+    function _sdSiteRunReview(keys) {
+        return _sdPartLoad('publishcheck').then(function () {
+            var pc = _sdPartApis.publishcheck;
+            var out = [];
+            return (keys || []).reduce(function (chain, key) {
+                return chain.then(function () {
+                    return new Promise(function (resolve) {
+                        pc.forget([key]);
+                        pc.check([key], function () {
+                            var shown = pc.state(key).shown || [];
+                            var fixed = 0;
+                            shown.forEach(function (f) { if (f.code === 'h1_missing' && pc.fix(key, f.id)) fixed++; });
+                            var p = _pgPageByKey(key);
+                            out.push({ key: key, name: p ? String(p.page_title || p.page_name || '') : '', fixed: fixed,
+                                       found: shown.map(function (f) { return { id: f.id, code: f.code }; }) });
+                            resolve();
+                        });
+                    });
+                });
+            }, Promise.resolve()).then(function () { return out; });
+        }, function () { return []; });
     }
 
     // A stored sketch made safe to draw: numbers whole and finite, boxes
@@ -99820,7 +99853,8 @@ const StyleDesigner = (function () {
             var tab = address ? _pages.filter(function (t) { return !(t.page_id > 0) && t.page_name === address; })[0] : null;
             return { name: String((p && p.name) || ''), address: address, tab: tab ? String(tab.key) : '' };
         });
-        return _pgApiPost('site_kit', { kit: plan.kit, pages: pages }).then(function (res) {
+        var before = _pages.map(function (t) { return String(t.key); });
+        return _pgApiPost('site_kit', { kit: plan.kit, pages: pages, legal: Array.isArray(plan.legal) ? plan.legal : [] }).then(function (res) {
             if (!res || res.status !== 'success' || !Array.isArray(res.pages)) {
                 return { ok: false, message: (res && res.message) || _sdT('The pages the site needs could not be added.') };
             }
@@ -99841,7 +99875,13 @@ const StyleDesigner = (function () {
             if (Array.isArray(res.kit_parts) && res.kit_parts.length) _sdSiteKitParts = res.kit_parts.slice();
             var field = document.getElementById('sd-feature-starters');
             if (field && res.pages.length && field.parentNode) field.parentNode.removeChild(field);
-            return { ok: true, count: res.pages.length };
+            // The kit's tabs, for the run's check before "Site is ready",
+            // and the legal pages the plan left for later.
+            // The e-mail pages are left out: their links are filled in when
+            // the mail is sent.
+            var mailTabs = res.pages.filter(function (sp) { return sp && mail.indexOf(sp.key) !== -1; }).map(function (sp) { return String(sp.tab_key || ''); });
+            var keys = _pages.map(function (t) { return String(t.key); }).filter(function (k) { return before.indexOf(k) === -1 && mailTabs.indexOf(k) === -1; });
+            return { ok: true, count: res.pages.length, keys: keys, later: Array.isArray(res.legal_later) ? res.legal_later.map(String) : [] };
         }, function () {
             return { ok: false, message: _sdT('Network error.') };
         });

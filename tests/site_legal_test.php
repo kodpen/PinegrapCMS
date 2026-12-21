@@ -20,6 +20,8 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_plan.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_legal.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_kit.php');
 
 function _site_legal_row($rows, $key)
 {
@@ -232,4 +234,52 @@ function _site_legal_node($body)
 	pg_assert_same(0, $code, 'node ran: ' . implode("\n", $lines));
 
 	return json_decode(implode("\n", $lines), true);
+}
+
+// The run reads the plan's kept rows: only a missing row with a known
+// answer acts; "It is at…" needs a page, "Make it" on the documents row is
+// its switch; a found row, an unknown key or answer and a repeat are dropped.
+function test_site_legal_plan_rows()
+{
+	$rows = pg_site_legal_plan(array(
+		array('key' => 'kvkk', 'status' => 'missing', 'answer' => 'make', 'name' => 'KVKK Aydınlatma Metni', 'address' => 'KVKK Aydınlatma'),
+		array('key' => 'kvkk', 'status' => 'missing', 'answer' => 'later'),
+		array('key' => 'privacy', 'status' => 'found', 'answer' => '', 'page' => 4),
+		array('key' => 'cookies', 'status' => 'missing', 'answer' => 'later'),
+		array('key' => 'terms', 'status' => 'missing', 'answer' => 'page', 'page' => '12'),
+		array('key' => 'returns', 'status' => 'missing', 'answer' => 'page', 'page' => 0),
+		array('key' => 'documents', 'status' => 'missing', 'answer' => 'make'),
+		array('key' => 'seller', 'status' => 'missing', 'answer' => 'write'),
+		array('key' => 'nothing', 'status' => 'missing', 'answer' => 'make'),
+		'kvkk',
+	));
+
+	pg_assert_same(array('kvkk', 'cookies', 'terms', 'documents'), array_keys($rows));
+	pg_assert_same(array('answer' => 'make', 'page' => 0, 'name' => 'KVKK Aydınlatma Metni', 'address' => 'kvkk-aydinlatma'), $rows['kvkk'], 'a page to make keeps its name, its address folded');
+	pg_assert_same(12, $rows['terms']['page'], '"It is at…" with its page');
+	pg_assert_same('make', $rows['documents']['answer'], 'the documents row is switched on');
+	pg_assert_same(array(), pg_site_legal_plan('x'), 'no rows');
+}
+
+// The kit with the legal answers: a page a "make" row, named as the plan
+// said; the documents switch carried as a marker part; "Later" named.
+function test_site_legal_kit()
+{
+	$kit = array('pages' => array(array('key' => 'login', 'name' => 'login')), 'kit_parts' => array('account', 'shop'));
+	$out = pg_site_legal_kit($kit, pg_site_legal_plan(array(
+		array('key' => 'kvkk', 'status' => 'missing', 'answer' => 'make', 'name' => 'Aydınlatma', 'address' => 'aydinlatma'),
+		array('key' => 'returns', 'status' => 'missing', 'answer' => 'make', 'name' => '', 'address' => ''),
+		array('key' => 'cookies', 'status' => 'missing', 'answer' => 'later'),
+		array('key' => 'terms', 'status' => 'missing', 'answer' => 'page', 'page' => 9),
+		array('key' => 'documents', 'status' => 'missing', 'answer' => 'make'),
+	)), array());
+
+	pg_assert_same(array('login', 'legal_kvkk', 'legal_returns'), array_column($out['pages'], 'key'), 'the made pages after the kit\'s');
+	pg_assert_same(array('aydinlatma', 'Aydınlatma', 'public'), array($out['pages'][1]['name'], $out['pages'][1]['title'], $out['pages'][1]['folder']), 'named and titled as the plan said, in the public folder');
+	$tree = $out['pages'][1]['tree'];
+	pg_assert_same(array('root', 'main', 'h1'), array($tree['type'], $tree['children'][0]['props']['tag'], $tree['children'][0]['children'][0]['children'][0]['children'][0]['props']['tag']), 'a template page: one root, the content in <main>, its H1 first');
+	pg_assert_same(pg_site_legal_page('returns', array())['name'], $out['pages'][2]['name'], 'no name given: the builder\'s');
+	pg_assert_same(array('account', 'shop', 'legal_documents'), $out['kit_parts'], '"Switch it on" goes to Publish as a marker part');
+	pg_assert_same(array(pg_site_legal_names()['cookies']), $out['legal_later'], 'a later row is named');
+	pg_assert_true(!in_array('legal_documents', pg_site_kit_resolve_parts($out['kit_parts']), true), 'the kit itself ignores the marker');
 }

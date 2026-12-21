@@ -1,6 +1,6 @@
 ---
 name: site-plan-legal
-description: The legal check of a "Describe it" plan (SC4): the "Legal pages" rows, how each is found, the three answers, the legal page builder, what the run does after SC3
+description: The legal check of a "Describe it" plan (SC4): the "Legal pages" rows, how each is found, the three answers, the legal page builder, what the run does with the answers, what is left
 module: site_legal
 ---
 
@@ -25,11 +25,10 @@ module: site_legal
 - Seller information takes Pinegrap's own values from `pg_legal_document_seller()` (trade name, address, tax office, tax number, e-mail); MERSİS and phone stay fill-in lines.
 - No model writes any of it: `tests/site_legal_test.php` checks the module calls no AI.
 
-## What is left for after SC3?
-- The run does not read `pg_site_plan.legal` yet: the run's files were held by SC3 (#17282). After it lands, the run makes each "make" page with `pg_site_legal_page()` through the template Publish path, sets the KVKK page in the settings and the checkout's Terms Page to the page made or chosen, and switches the legal documents on for "Switch it on".
-- A "Later" row then stays on the run's last line and on the set-up card.
+## What does the run do with the answers?
+- `site-plan-legal-run.md`: the pages made, the documents switch, "Later" on the last line, and what is still left (the KVKK page, the Terms Page, the set-up card).
 
 ## Tests?
-- `tests/site_legal_test.php`: needs, rows from settings and pages, not needed, the builder, no model, and the Node twin of the answers and the kept rows.
+- `tests/site_legal_test.php`: needs, rows from settings and pages, not needed, the builder, no model, the Node twin of the answers and the kept rows, the run's rows and the kit with them.
 
 Related: docs/memory/designer/site-plan-kit.md, docs/memory/designer/site-plan-screen.md, docs/memory/commerce/checkout-kvkk-notice.md

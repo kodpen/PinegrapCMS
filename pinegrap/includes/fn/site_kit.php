@@ -439,12 +439,16 @@ function pg_site_kit_rows_by_key($rows, $tpl_id)
  * found again, a row a widget, the pages as the editor's tabs with their
  * form and comment settings. The kit is never the home page.
  *
+ * The plan's legal answers (pg_site_plan.legal) add the legal pages it
+ * makes (pg_site_legal_kit()); the answer names the rows left for later.
+ *
  * @param array $plan_kit   the plan's kit (parts, pages, stands)
  * @param array $plan_pages the plan's pages
  * @param array $user       the user opening it
- * @return array pg_design_template_prepare_from()'s answer, with 'header_widgets'
+ * @param array $legal      the plan's legal rows
+ * @return array pg_design_template_prepare_from()'s answer, with 'header_widgets', 'legal_later'
  */
-function pg_site_kit_prepare($plan_kit, $plan_pages, $user)
+function pg_site_kit_prepare($plan_kit, $plan_pages, $user, $legal = array())
 {
     $parts = (is_array($plan_kit) && isset($plan_kit['parts']) && is_array($plan_kit['parts'])) ? $plan_kit['parts'] : array();
     $parts = pg_site_kit_resolve_parts(array_filter($parts, 'is_string'));
@@ -457,11 +461,17 @@ function pg_site_kit_prepare($plan_kit, $plan_pages, $user)
     if (!is_array($kit)) return array('ok' => false, 'error' => lang('The template could not be found.'));
     $kit['id'] = pg_site_kit_source_id();
     $kit = pg_site_kit_for_plan($kit, $plan_kit, $plan_pages);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_legal.php');
+    if (!function_exists('pg_legal_document_seller') && is_file(PG_FUNCTIONS_DIR . '/includes/fn/legal_documents.php')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/legal_documents.php');
+    }
+    $kit = pg_site_legal_kit($kit, pg_site_legal_plan($legal));
     $tp = pg_design_template_prepare_from($kit, $user);
     if (empty($tp['ok'])) return $tp;
     $tp['home_key'] = '';
     $tp['email_pages'] = pg_site_kit_email_pages();
     $tp['kit_parts'] = $kit['kit_parts'];
+    $tp['legal_later'] = $kit['legal_later'];
     // The header's widgets as rows, for the run's header to place.
     $rows = pg_site_kit_rows_by_key($tp['widgets'], $kit['id']);
     $tp['header_widgets'] = array();

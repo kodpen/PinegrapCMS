@@ -565,6 +565,14 @@ function pg_panel_designer($request, $action)
             respond(pg_sketch_ai_request($request, $user));
             break;
 
+        // Free photos for the picture bands a "Describe it" run built:
+        // searched on Openverse and kept as files in the "Photos" folder;
+        // no page is changed until the editor saves.
+        case 'site_photos':
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_photos.php');
+            respond(pg_site_photos_request($request, $user));
+            break;
+
         // The plan of pages of the New design window's "Describe it"
         // start: one Pinegrap AI call, nothing written on the server.
         case 'site_plan':
@@ -1196,7 +1204,8 @@ function pg_panel_designer($request, $action)
             $sk = pg_site_kit_prepare(
                 (isset($request['kit']) && is_array($request['kit'])) ? $request['kit'] : array(),
                 (isset($request['pages']) && is_array($request['pages'])) ? $request['pages'] : array(),
-                $user);
+                $user,
+                (isset($request['legal']) && is_array($request['legal'])) ? $request['legal'] : array());
             if (empty($sk['ok'])) {
                 respond(array('status' => 'error', 'message' => isset($sk['error']) ? $sk['error'] : lang('An error occurred')));
             }
@@ -1250,6 +1259,12 @@ function pg_panel_designer($request, $action)
                 $ts_items = is_array($ts_kit) ? ($ts_run
                     ? pg_design_template_publish_run(pg_site_kit_setup_template($ts_kit), $user)
                     : pg_design_template_publish_preview(pg_site_kit_setup_template($ts_kit), $user)) : array();
+                // "Switch it on" of the plan's legal documents row, carried
+                // as the marker part 'legal_documents' (pg_site_legal_kit()).
+                if (in_array('legal_documents', $request['kit'], true) && pg_design_template_publish_may($user)) {
+                    require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_legal.php');
+                    $ts_items = array_merge($ts_items, pg_site_legal_documents_setup($ts_run));
+                }
                 respond(array(
                     'status'  => 'success',
                     'items'   => $ts_items,

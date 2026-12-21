@@ -339,3 +339,133 @@ function pg_site_legal_page($key, $seller = null)
         ),
     );
 }
+
+/**
+ * The plan's kept legal rows (pg_site_plan.legal, legalPlan() in
+ * assets/js/designer_describe.js) that ask the run for something: a
+ * missing row answered "Make it in this design" (for the documents row:
+ * "Switch it on"), "It is at…" with its page, or "Later". A found row,
+ * an unknown key or answer and a second row of a key are dropped. Pure
+ * but for the address fold of site_plan.php.
+ *
+ * @param mixed $legal the plan's rows
+ * @return array key => answer (make, page, later), page (int), name, address
+ */
+function pg_site_legal_plan($legal)
+{
+    $items = pg_site_legal_items();
+    $max = function_exists('pg_site_plan_limits') ? pg_site_plan_limits()['address'] : 60;
+    $out = array();
+
+    foreach (is_array($legal) ? $legal : array() as $r) {
+        $key = (is_array($r) && isset($r['key']) && is_string($r['key'])) ? $r['key'] : '';
+
+        if (!isset($items[$key]) || isset($out[$key]) || !isset($r['status']) || $r['status'] !== 'missing') {
+            continue;
+        }
+
+        $answer = (isset($r['answer']) && is_string($r['answer'])) ? $r['answer'] : '';
+        $row = array('answer' => $answer, 'page' => 0, 'name' => '', 'address' => '');
+
+        if ($answer === 'page') {
+            $row['page'] = (isset($r['page']) && is_numeric($r['page'])) ? max(0, (int) $r['page']) : 0;
+
+            if (!$items[$key]['page'] || !$row['page']) {
+                continue;
+            }
+        } elseif ($answer === 'make' && $items[$key]['page']) {
+            $row['name'] = (isset($r['name']) && is_scalar($r['name'])) ? trim(mb_substr((string) $r['name'], 0, 255)) : '';
+            $address = (isset($r['address']) && is_scalar($r['address']) && function_exists('pg_site_plan_fold')) ? pg_site_plan_fold((string) $r['address']) : '';
+            $row['address'] = mb_substr($address, 0, $max);
+        } elseif ($answer !== 'make' && $answer !== 'later') {
+            continue;
+        }
+
+        $out[$key] = $row;
+    }
+
+    return $out;
+}
+
+/**
+ * The run's kit with the plan's legal answers: a legal page for each
+ * "Make it in this design" row (pg_site_legal_page(), named and titled as
+ * the plan's row says, its content in a root's <main>) among the kit's pages, the marker part
+ * 'legal_documents' in `kit_parts` for "Switch it on" (switched on at
+ * Publish, pg_site_legal_documents_setup()), and the names of the rows
+ * left for later (`legal_later`) for the run's last line. Pure but for
+ * lang() and the seller's details.
+ *
+ * @param array      $kit    pg_site_kit_for_plan()
+ * @param array      $rows   pg_site_legal_plan()
+ * @param array|null $seller pg_legal_document_seller(); read when null
+ * @return array the kit
+ */
+function pg_site_legal_kit($kit, $rows, $seller = null)
+{
+    $names = pg_site_legal_names();
+    $kit['legal_later'] = array();
+    $kit['pages'] = (isset($kit['pages']) && is_array($kit['pages'])) ? $kit['pages'] : array();
+    $kit['kit_parts'] = (isset($kit['kit_parts']) && is_array($kit['kit_parts'])) ? $kit['kit_parts'] : array();
+
+    foreach (is_array($rows) ? $rows : array() as $key => $row) {
+        if ($row['answer'] === 'later') {
+            $kit['legal_later'][] = $names[$key];
+        } elseif ($row['answer'] === 'make' && $key === 'documents') {
+            $kit['kit_parts'][] = 'legal_documents';
+        } elseif ($row['answer'] === 'make') {
+            $page = pg_site_legal_page($key, $seller);
+
+            if (!$page) {
+                continue;
+            }
+            if ($row['address'] !== '') {
+                $page['name'] = $row['address'];
+            }
+            if ($row['name'] !== '') {
+                $page['title'] = $row['name'];
+            }
+
+            // A template page is one root node with its content in <main>,
+            // as the kit's own pages are (pg_feature_pages_framed_tree()):
+            // the run frames it in its header and footer.
+            $page['tree'] = array('type' => 'root', 'props' => array('cssClass' => ''), 'children' => array(
+                array('type' => 'semantic', 'props' => array('tag' => 'main', 'cssClass' => '', 'customName' => lang('Main Content')), 'children' => $page['tree']),
+            ));
+
+            $kit['pages'][] = $page;
+        }
+    }
+
+    return $kit;
+}
+
+/**
+ * The legal documents switch (Settings › Legal Documents) at the Publish
+ * of a run whose plan answered "Switch it on": listed while it is off, and
+ * switched on with `run`. Nothing when it is on already or the column is
+ * not there yet.
+ *
+ * @param bool $run switch it on now
+ * @return array the Publish sheet's items (pg_design_template_features_items())
+ */
+function pg_site_legal_documents_setup($run)
+{
+    if (!function_exists('pg_schema_has') || !pg_schema_has('config', 'ecommerce_legal_documents')) {
+        return array();
+    }
+    if ((int) db_value("SELECT ecommerce_legal_documents FROM config LIMIT 1") === 1) {
+        return array();
+    }
+    if ($run && db("UPDATE config SET ecommerce_legal_documents = '1', last_modified_timestamp = UNIX_TIMESTAMP()") === false) {
+        return array();
+    }
+
+    return array(array(
+        'setup' => 'features',
+        'key'   => 'legal_documents',
+        'label' => pg_site_legal_names()['documents'],
+        'icon'  => 'bi-toggle-on',
+        'line'  => '',
+    ));
+}

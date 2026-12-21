@@ -25,8 +25,9 @@ module: site_photos
 - `photoFill()` puts the file addresses in (a band with fewer photos takes them in turn), the title as alt, and takes every mark away. No photo, or an error: the samples stay, the run goes on, and the last line says "… keeps sample pictures: no free photo was found for them."
 - Stop during the photos stops as a build does; "Go on" goes to the texts.
 
-## Is it wired yet?
-- Not yet. The action `designer/site_photos` (a `case` in `includes/panel/designer.php` calling `pg_site_photos_request()`, `site_photos` in the page cache's clean list) and the run host's `photos` (`_pgApiPost('site_photos', ask)` in `_sdSiteRunHost()`) wait for #17311, which holds both PHP files. Until then the run has no `host.photos` and skips the step; the builder's marks stay inert.
+## How is it wired?
+- The action `designer/site_photos` (`includes/panel/designer.php`, `pg_site_photos_request()`, in the page cache's clean list) and the run host's `photos` (`_pgApiPost('site_photos', ask)` in `_sdSiteRunHost()`), since #17347 (#17329 left them while the files were held).
+- Each photo comes with its kept file's `width` and `height`; `photoFill()` writes them on an image that has no size of its own, so the page does not jump while it loads (the Publish check's `img_no_size`).
 
 ## What is left of SC6?
 - SC6b: a banner drawn on the Artifact Canvas (`draw_canvas`) when Pinegrap AI may draw. Not built.

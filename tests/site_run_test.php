@@ -664,3 +664,134 @@ JS
 	pg_assert_same(array('/a.jpg', 'https://example.com/own.jpg', '/b.jpg'), $out['u1'], 'the run places the photos');
 	pg_assert_true($out['line'], 'the page that found none is named on the last line');
 }
+
+/**
+ * The check before "Site is ready" (SC7 of plan site-complete), its pure
+ * parts: a renamed page's old address, the links moved to the new one, the
+ * page a sample button leads to, the buttons given it, what the findings
+ * leave and the last line's words; a photo's size on its picture.
+ */
+function test_site_run_check_pure()
+{
+	$out = site_run_test_node(<<<'JS'
+var P = part.pure;
+function link(href) { return { type: 'content', props: { contentType: 'link', text: 'x', href: href }, children: [] }; }
+function btn(href) { return { type: 'component', props: { componentType: 'btn', text: 'Go', href: href }, children: [] }; }
+var map = P.renames([{ from: 'contact', to: 'contact-2' }, { from: 'home', to: 'home' }, { from: '', to: 'x' }], '/site/');
+var t = { children: [{ type: 'semantic', props: {}, children: [link('/site/contact'), link('/site/home'), btn('#'), btn(''), btn('/site/about'), { type: 'shared_ref', props: {}, children: [btn('#')] }] }] };
+var moved = P.relink(t, map);
+var given = P.buttonLinks(t, '/site/contact-2');
+var plan = { pages: [{ address: 'home' }, { address: 'about' }, { address: 'contact' }], kit: { stands: { contact: 2 } } };
+var img = { type: 'content', props: { contentType: 'image', src: 'https://picsum.photos/1/1' }, children: [] };
+var own = { type: 'content', props: { contentType: 'image', src: 'https://picsum.photos/2/2', width: '50%' }, children: [] };
+var spots = P.photoSpots({ children: [{ type: 'semantic', props: { _sketchPhoto: 'sea' }, children: [img, own] }] });
+P.photoFill(spots, [[{ id: 'a', url: '/a.jpg', width: 1200, height: 800 }]]);
+out = {
+	map: map,
+	moved: moved,
+	given: given,
+	hrefs: t.children[0].children.slice(0, 5).map(function (n) { return n.props.href; }),
+	inShared: t.children[0].children[5].children[0].props.href,
+	none: P.buttonLinks(t, ''),
+	targets: [P.buttonTarget(plan, 0), P.buttonTarget(plan, 2), P.buttonTarget({ pages: [{}, {}] }, 0), P.buttonTarget({ pages: [{}] }, 0)],
+	left: [P.left([{ code: 'link_broken' }, { code: 'link_empty' }, { code: 'form_no_action' }, { code: 'h1_missing' }, { code: 'sample_text' }], false), P.left([{ code: 'h1_missing' }], true)],
+	line: P.reviewLine([{ name: 'About', links: 2, forms: 1, h1: 1 }, { name: 'Contact', links: 1, forms: 1, h1: 0 }, { name: 'Home', links: 0, forms: 0, h1: 0 }], ['Contact']),
+	empty: P.reviewLine([{ name: 'Home', links: 0, forms: 0, h1: 0 }], []),
+	sizes: [[img.props.width, img.props.height], [own.props.width, own.props.height || '']]
+};
+JS
+	);
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('/site/contact' => '/site/contact-2'), $out['map'], 'only a page whose tab took another name');
+	pg_assert_same(array(1, 2), array($out['moved'], $out['given']), 'one link moved, two sample buttons given an address');
+	pg_assert_same(array('/site/contact-2', '/site/home', '/site/contact-2', '/site/contact-2', '/site/about'), $out['hrefs'], 'a button with its own address stays');
+	pg_assert_same('#', $out['inShared'], 'never inside a shared component');
+	pg_assert_same(0, $out['none'], 'no page to lead to: the buttons stay');
+	pg_assert_same(array(2, 0, 1, -1), $out['targets'], 'the contact page, else the first page, else the second; never the page itself');
+	pg_assert_same(array(array('links' => 2, 'forms' => 1, 'h1' => 1), array('links' => 0, 'forms' => 0, 'h1' => 0)), $out['left'], 'what is left; a fixed H1 is not');
+	pg_assert_same('Check before you publish: About: 2 links lead nowhere, a form sends nothing, no H1; Contact: 1 link leads nowhere.', $out['line'], 'a page already named for its form is not named for it again');
+	pg_assert_same('', $out['empty']);
+	pg_assert_same(array(array('1200', '800'), array('50%', '')), $out['sizes'], 'a photo\'s size on its picture; a size given stays');
+}
+
+/**
+ * In a run: after the kit, every made page (the plan's and the kit's)
+ * goes through the Publish check; the plan pages' sample buttons lead to
+ * the contact page first; what is left and the legal pages left for later
+ * are on the last line; a fixed H1 is not named.
+ */
+function test_site_run_check_in_a_run()
+{
+	$out = site_run_test_node(<<<'JS'
+var log = [];
+var pages = [{ id: 1, name: 'Home', boxes: [{ id: 1 }], details: { address: 'home' } }, { id: 2, name: 'Contact', boxes: [{ id: 1 }], details: { address: 'contact' } }];
+var trees = {
+	u1: { children: [{ type: 'semantic', props: {}, children: [{ type: 'component', props: { componentType: 'btn', text: 'Go', href: '#' }, children: [] }] }] },
+	u2: { children: [{ type: 'semantic', props: {}, children: [{ type: 'component', props: { componentType: 'btn', text: 'Go', href: '#' }, children: [] }] }] }
+};
+var tabs = { u1: { key: 't1', page_name: 'home' }, u2: { key: 't2', page_name: 'contact' } };
+var built = {};
+var ai = { draw: function () { return Promise.resolve({ ok: true }); }, write: function () { log.push('write'); return Promise.resolve({ ok: true }); }, stop: function () {} };
+var build = { auto: function (b, f) { var p = pages.filter(function (x) { return 'k:' + x.id === f; })[0]; p.built = { uid: 'u' + p.id }; built['u' + p.id] = true; return Promise.resolve({ ok: true }); } };
+var host = {
+	pages: function () { return pages; },
+	page: function (f) { return pages.filter(function (p) { return 'k:' + p.id === f; })[0] || null; },
+	name: function (p) { return p.name; },
+	ai: function () { return { pageOf: function (uid) { return built[uid] ? tabs[uid] : null; }, treeOf: function (p) { return trees[p.key === 't1' ? 'u1' : 'u2']; }, drawPage: function (p) { log.push('draw ' + p.key); } }; },
+	build: function () { return { site: function () { return { name: 'S', path: '/' }; }, shared: function () { return Promise.resolve(null); } }; },
+	aiOn: function () { return true; },
+	part: function (n) { return Promise.resolve(n === 'sketchai' ? ai : build); },
+	ref: function () { return null; },
+	kit: function () { log.push('kit'); return Promise.resolve({ ok: true, count: 3, keys: ['k1', 'k2', 'k3'], later: ['Cookie Policy'] }); },
+	tab: function (p) { return { key: p.key, name: p.page_name, title: p.page_name }; },
+	review: function (keys) {
+		log.push('review ' + keys.join(','));
+		return Promise.resolve([
+			{ key: 't1', name: 'home', fixed: 1, found: [{ id: 'a', code: 'h1_missing' }] },
+			{ key: 't2', name: 'contact', fixed: 0, found: [{ id: 'b', code: 'link_empty' }, { id: 'c', code: 'h1_missing' }] },
+			{ key: 'k1', name: 'Sign in', fixed: 0, found: [] }
+		]);
+	},
+	zoom: function () {},
+	el: function (tag, cls, text) { var e = new El(tag, cls); if (text) e.textContent = text; return e; },
+	announce: function (t) { log.push('say ' + t); }
+};
+part.start(host, { brief: { name: 'S' }, pages: [{ name: 'Home', address: 'home', menu: 'main' }, { name: 'Contact', address: 'contact', menu: 'main' }], kit: { parts: ['inbox'], pages: [], stands: { contact: 1 } } });
+setTimeout(function () {
+	var line = document.body.children[0].innerHTML;
+	out = {
+		log: log,
+		hrefs: [trees.u1.children[0].children[0].props.href, trees.u2.children[0].children[0].props.href],
+		line: line.indexOf('Check before you publish: Contact: 1 link leads nowhere, no H1.') !== -1 && line.indexOf('Home:') === -1,
+		later: line.indexOf('Legal pages left for later: Cookie Policy.') !== -1
+	};
+	console.log(JSON.stringify(out));
+}, 30);
+JS
+	. "\n");
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('write', 'write', 'kit', 'draw t1', 'draw t2', 'review t1,t2,k1,k2,k3', 'say Your site is made: 2 pages, as drafts.'), $out['log'], 'the check after the kit, on every made page');
+	pg_assert_same(array('/contact', '/home'), $out['hrefs'], 'the sample buttons lead to the contact page; on it, to the first page');
+	pg_assert_true($out['line'], 'what is left is named by the page\'s name; a fixed H1 is not');
+	pg_assert_true($out['later'], 'the legal pages left for later are named');
+}
+
+// The free photos reach a run: the action, its page-cache list, the host.
+function test_site_run_photos_wiring()
+{
+	$panel = file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/designer.php');
+	pg_assert_true((bool) preg_match("/case 'site_photos':\\s*require_once\\(PG_FUNCTIONS_DIR \\. '\\/includes\\/fn\\/site_photos\\.php'\\);\\s*respond\\(pg_site_photos_request\\(\\\$request, \\\$user\\)\\);/", $panel), 'the action answers the photos');
+	require_once PG_FUNCTIONS_DIR . '/includes/fn/page_cache.php';
+	pg_assert_true(in_array('site_photos', pg_page_cache_panel_sub_actions()['designer']['clean'], true), 'it changes no stored page');
+	$core = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	pg_assert_true(strpos($core, "photos: function (ask) { return _pgApiPost('site_photos', ask); },") !== false, 'the run\'s host asks for them');
+	pg_assert_true(strpos($core, 'review: _sdSiteRunReview,') !== false && strpos($core, "_sdPartLoad('publishcheck')") !== false, 'the run\'s check is the Publish check');
+}
