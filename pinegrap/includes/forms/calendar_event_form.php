@@ -510,6 +510,53 @@ function pg_calendar_event_form_check_location($liveform, $calendar_event_locati
 }
 
 /**
+ * Whether saving the form clears the event's removed instances: the stored
+ * first day or repeat pattern differs from the posted one, so the instance
+ * numbers would point at other days (pg_calendar_event_exceptions_moved()).
+ * The room check then checks every instance, and edit_calendar_event.php
+ * deletes the removed ones. False when the event is not found.
+ *
+ * @param liveform $liveform          the posted form
+ * @param mixed    $calendar_event_id the edited event
+ * @param string   $posted_start      the posted start, 'Y-m-d H:i'
+ * @return bool
+ */
+function pg_calendar_event_form_exceptions_cleared($liveform, $calendar_event_id, $posted_start)
+{
+    $result = db_q(
+        "SELECT start_time, recurrence_type, recurrence_month_type,
+            recurrence_day_sun, recurrence_day_mon, recurrence_day_tue, recurrence_day_wed,
+            recurrence_day_thu, recurrence_day_fri, recurrence_day_sat
+        FROM calendar_events
+        WHERE id = ?", array((string) $calendar_event_id));
+    $row = $result ? mysqli_fetch_assoc($result) : null;
+
+    if (!$row) {
+        return false;
+    }
+
+    $stored = array(
+        'start_time' => $row['start_time'],
+        'recurrence_type' => $row['recurrence_type'],
+        'recurrence_month_type' => $row['recurrence_month_type'],
+        'recurrence_days' => array(),
+    );
+    $posted = array(
+        'start_time' => (string) $posted_start,
+        'recurrence_type' => $liveform->get_field_value('recurrence_type'),
+        'recurrence_month_type' => $liveform->get_field_value('recurrence_month_type'),
+        'recurrence_days' => array(),
+    );
+
+    foreach (array('sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat') as $day) {
+        $stored['recurrence_days'][$day] = $row['recurrence_day_' . $day];
+        $posted['recurrence_days'][$day] = $liveform->get_field_value('recurrence_day_' . $day);
+    }
+
+    return pg_calendar_event_exceptions_moved($stored, $posted);
+}
+
+/**
  * Checks a submitted calendar event and marks every error on the form.
  *
  * @param liveform $liveform          The submitted form (fields in session)
@@ -678,16 +725,18 @@ function pg_calendar_event_form_validate($liveform, $calendar_event_id = '0')
         // bookings are read once for all instances.
         } elseif ($selected_locations) {
             $calendar_event_exceptions = array();
+            $check_window = pg_calendar_event_form_check_window($start_time, $end_time);
 
-            if ($calendar_event_id != '0') {
+            // The save clears the removed instances when the instances move
+            // to other days (pg_calendar_event_exceptions_moved()): every
+            // instance is checked then, as every one will take place.
+            if (($calendar_event_id != '0') && !pg_calendar_event_form_exceptions_cleared($liveform, $calendar_event_id, $check_window['start'])) {
                 $result = db_q("SELECT recurrence_number FROM calendar_event_exceptions WHERE calendar_event_id = ?", array((string) $calendar_event_id));
 
                 while ($result && ($row = mysqli_fetch_assoc($result))) {
                     $calendar_event_exceptions[] = $row['recurrence_number'];
                 }
             }
-
-            $check_window = pg_calendar_event_form_check_window($start_time, $end_time);
 
             $dates = pg_calendar_event_recurrence_dates(
                 substr($check_window['start'], 0, 10),
