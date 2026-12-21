@@ -1239,7 +1239,7 @@ function pg_panel_designer($request, $action)
                     'status'  => 'success',
                     'items'   => $ts_items,
                     'heading' => $ts_run ? lang('Set up on the site') : lang('Publish also sets up the site'),
-                    'note'    => $ts_run ? '' : pg_design_template_publish_note($ts_items),
+                    'note'    => ($ts_run || !$ts_items) ? '' : lang('The pages the site needs to work use these: Publish switches them on in Site Settings, Features, where you can switch them off later.'),
                     'replace' => null,
                 ));
             }

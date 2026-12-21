@@ -13,7 +13,7 @@ module: site_kit
 - The answer's `stood` (key, tab, widget, formSettings filled) is placed by `pure.formPlace()`: in place of the page's Form band (a `custom_form` reference), else in a section before the footer. The page takes the contact page's form settings: conversation page, notification and reply e-mail pages. The Form band's row stays unplaced.
 
 ## What does Publish set up for the kit?
-- `_sdSiteKitParts` (the answer's `kit_parts`) is the bridge's `kit()`: the Publish sheet sends `designer/template_setup` with `kit` instead of a template (`pg_site_kit_setup_template()`): the switches the pages need (`pg_site_kit_features()`: forms for a page with a form, commerce with the shop), listed above the pages and switched on before the save, once (`kitDone()`). No page is replaced: the kit's names are unique against the site's. Unlike a template's, it runs after a Save too.
+- `_sdSiteKitParts` (the answer's `kit_parts`) is the bridge's `kit()`: the Publish sheet sends `designer/template_setup` with `kit` instead of a template (`pg_site_kit_setup_template()`): the switches the pages need (`pg_site_kit_features()`: forms for a page with a form, commerce with the shop), listed above the pages under the kit's own note ("The pages the site needs to work use these: …") and switched on before the save, once (`kitDone()`). No page is replaced: the kit's names are unique against the site's. Unlike a template's, it runs after a Save too.
 
 ## Tests?
 - `tests/site_kit_publish_test.php`: the switches, the stood form and tab links, rows by key, the header and form placing in Node, the wiring.
