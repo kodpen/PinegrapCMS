@@ -166,12 +166,38 @@
             pictureItem.addEventListener("click", pictureSwitch);
         }
 
+        // The switch is the session's, so every open tab follows it: a tab
+        // left on would go on reading its screen after "Stop" elsewhere.
+        var tabs = null;
+
+        try {
+            tabs = window.BroadcastChannel ? new BroadcastChannel("pg_assistant_watch") : null;
+        } catch (e) {
+            tabs = null;
+        }
+        if (tabs) {
+            tabs.onmessage = function (event) {
+                var on = !!(event.data && event.data.on);
+
+                if (on !== watching) {
+                    watching = on;
+                    pictureNote = "";
+                    drawWatch();
+                }
+            };
+        }
+
         // The pill in the Context row while the switch is on: the row is
         // drawn again with each talk, so the pill is put back after it.
         function drawWatch() {
             var row = column.querySelector(".pg-assistant-context");
             var pill = column.querySelector(".pg-assistant-watching");
 
+            // No sharing outlives the switch: turned off in another tab, a
+            // keep that failed, or "Stop" while the browser still asked.
+            if (!watching && picture && picture.on()) {
+                picture.stop();
+            }
             if (watchButton) {
                 watchButton.setAttribute("aria-pressed", watching ? "true" : "false");
                 var eye = watchButton.querySelector(".bi");
@@ -245,6 +271,9 @@
             pgAssistantTalk.send({action: "assistant_panel_state", open: isOpen() ? 1 : 0, watch: asked ? 1 : 0}).done(function (answer) {
                 var kept = (answer && answer.status === "success" && answer.data) ? !!answer.data.watch : before;
 
+                if (tabs && watching === asked) {
+                    tabs.postMessage({on: kept});
+                }
                 // A later press has its own answer coming.
                 if (watching === asked && kept !== asked) {
                     watching = kept;

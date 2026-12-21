@@ -841,7 +841,7 @@ function pg_carrier_webhook_card_row($key, $settings)
         return '
                                                                                         <div class="col-12">
                                                                                             <label class="form-label" for="' . h($input) . '">' . lang('Status Webhook Address') . '</label>
-                                                                                            <input class="form-control" type="text" id="' . h($input) . '" value="' . h(pg_carrier_webhook_url($key, $token)) . '" readonly="readonly"/>
+                                                                                            <input data-pg-secret class="form-control" type="text" id="' . h($input) . '" value="' . h(pg_carrier_webhook_url($key, $token)) . '" readonly="readonly"/>
                                                                                             <div class="form-text">' . $help . '</div>
                                                                                         </div>';
     }

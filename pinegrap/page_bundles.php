@@ -429,7 +429,7 @@ if (isset($_SESSION['software']['page_bundle_share_made'][(int) $bundle['id']]))
     $output_share_made = '
     <div class="alert theme-success my-3" role="status">
         <label for="page_bundle_share_made" class="form-label">' . h(lang('Address')) . '</label>
-        <input type="text" id="page_bundle_share_made" class="form-control" readonly value="' . h($made_url) . '" onfocus="this.select();">
+        <input data-pg-secret type="text" id="page_bundle_share_made" class="form-control" readonly value="' . h($made_url) . '" onfocus="this.select();">
     </div>';
 }
 
@@ -450,7 +450,7 @@ if ($output_preview !== '' && pg_proto_link_bundles_ready()) {
         }
 
         $address = ($link['url'] !== '')
-            ? '<input type="text" class="form-control form-control-sm mt-3" readonly value="' . h($link['url']) . '" aria-label="' . h(lang('Address')) . '" onfocus="this.select();">'
+            ? '<input data-pg-secret type="text" class="form-control form-control-sm mt-3" readonly value="' . h($link['url']) . '" aria-label="' . h(lang('Address')) . '" onfocus="this.select();">'
             : '<div class="form-text">' . h(lang('This address cannot be shown again. Revoke the link and make a new one.')) . '</div>';
 
         $share_rows .= '
