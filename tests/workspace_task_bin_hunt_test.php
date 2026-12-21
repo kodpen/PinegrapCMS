@@ -79,3 +79,13 @@ function test_workspace_task_bin_hunt_links_leave_out_deleted()
 	pg_assert_contains('ws_task_links_map(', workspace_task_bin_hunt_body('/includes/workspace/task_links.php', 'ws_task_links_detail'), 'Dependencies');
 	pg_assert_contains('ws_task_links_map(', workspace_task_bin_hunt_body('/includes/workspace/api_resources.php', 'ws_api_task_present'), 'blocked_by and blocks of one task');
 }
+
+function test_workspace_task_bin_hunt_question_closes_on_a_quick_press()
+{
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$start = strpos($js, '    function ask(message, okLabel, danger, details, options)');
+	$body = substr($js, $start, strpos($js, '    function askClosed()', $start) - $start);
+
+	pg_assert_contains('pgUI.dialog.hide(dialog);', $body, 'waits for the opening, then closes');
+	pg_assert_false(strpos($body, "\n                modal.hide();"), 'Bootstrap drops a hide asked while it opens');
+}

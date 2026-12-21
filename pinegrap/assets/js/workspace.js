@@ -1659,7 +1659,10 @@
 
             ok.onclick = function () {
                 answered = true;
-                modal.hide();
+                // Not modal.hide(): Bootstrap drops a hide asked while the
+                // question is still opening, and a quick press would leave
+                // it over the screen.
+                pgUI.dialog.hide(dialog);
                 resolve(true);
             };
 
