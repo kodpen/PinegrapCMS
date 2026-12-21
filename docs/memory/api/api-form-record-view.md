@@ -25,7 +25,7 @@ description: GET /forms/{id}/record-view and MCP tool forms_record_view (FP4): p
 
 ## What does a submission add?
 - `visible` (FormSubmission): complete, with a reference code, a public page shows the form, and it passes the kept filters with the record view's strict rule (`pg_sw_record_filter_clause(..., true)`); `api_form_visible_ids()`, one read per page of submissions. False for all when the view's own filters close it (all rows, strict).
-- `preview_url` (always a string) and `preview_kind` (`page` / `panel`), from `api_form_submission_preview()`: `page` is the record's public `url` when `visible` is true and a record page exists; otherwise `panel`, the absolute `view_submitted_form.php?id=…` of the panel (sign-in, only staff who may read the form's records). A draft, a future-dated record and a form with no public record page all answer `panel`.
+- `preview_url` (always a string) and `preview_kind` (`page` / `panel`), from `api_form_submission_preview()`: `page` is the record's public `url` when `visible` is true and a record page exists; otherwise `panel`, the panel's absolute `edit_submitted_form.php?id=…` (sign-in; `view_submitted_form.php`, no file, until #17377). A draft, a future-dated record or no record page: `panel`.
 - Architect (2026-12-01, #12724): no address opens a hidden record signed out, no preview mode on the record page, head/feed/sitemap rules unchanged (`designer/record-view-filters.md`). Staff see a not-live record on its page (`designer/record-view-staff-preview.md`); `preview_url` stays `panel`.
 
 Tests: `tests/api_form_record_view_test.php`.

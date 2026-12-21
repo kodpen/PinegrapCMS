@@ -26,7 +26,7 @@ description: Pinegrap AI's post tools find_post_homes, read_posts and draft_post
 - The route runs with `api_current_app()` set to Pinegrap AI's key owned by the asker, and `sessionusername` for the log, all restored after (`ws_ai_posts_route_run()`).
 
 ## What does the person see?
-- In a talk, a card under the answer: "Draft · Post: <title>", Where: the home, the line "Saved as a draft. It is published only from its own screen." and "Open the post" (`preview_url`: `view_submitted_form.php`; a draft has no live page).
+- In a talk and the panel's Assistant column, a card: "Draft · Post: <title>", Where: the home, "Saved as a draft. It is published only from its own screen." and "Open the post" (`workspace-ai-post-card-open.md`).
 - Document card's draft post: `workspace-ai-post-document-card.md`.
 - Drawn by the proposal card of `pg_assistant_cards.js` as a decided card (status applied, `flow_url` the link); `ws_talk_extras()` adds it from the work file's `posts`.
 

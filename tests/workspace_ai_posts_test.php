@@ -220,7 +220,7 @@ function test_ws_ai_posts_title()
 // The card: "Draft · Post: <title>", the home, Open; nothing to apply.
 function test_ws_ai_posts_card()
 {
-	$card = ws_ai_posts_card(array('id' => 5, 'title' => 'New post', 'home' => 'Blog', 'url' => 'https://example.com/panel/view_submitted_form.php?id=5'));
+	$card = ws_ai_posts_card(array('id' => 5, 'title' => 'New post', 'home' => 'Blog', 'url' => 'https://example.com/panel/edit_submitted_form.php?id=5'));
 
 	pg_assert_same('Draft', $card['action']);
 	pg_assert_same('Post', $card['kind']);
@@ -230,9 +230,54 @@ function test_ws_ai_posts_card()
 	pg_assert_false($card['can_apply']);
 	pg_assert_false($card['can_undo']);
 	pg_assert_same('Open the post', $card['flow_link']);
-	pg_assert_contains('view_submitted_form.php?id=5', $card['flow_url']);
+	pg_assert_same('https://example.com/panel/edit_submitted_form.php?id=5', $card['flow_url']);
 	pg_assert_same(1, count(ws_ai_posts_cards(array('posts' => array(array('title' => 'A')), 'lines' => array()))));
 	pg_assert_same(array(), ws_ai_posts_cards(array('lines' => array())));
+}
+
+// A draft kept as a submitted form opens the panel's record screen, which
+// exists; a card kept with the old view_submitted_form.php address opens it
+// too; a published post's public page and a draft page's editor are left as
+// they are.
+function test_ws_ai_posts_open_url()
+{
+	pg_assert_true(is_file(dirname(__DIR__) . '/pinegrap/edit_submitted_form.php'), 'the record screen is a panel file');
+	pg_assert_false(is_file(dirname(__DIR__) . '/pinegrap/view_submitted_form.php'), 'the old address names no file');
+
+	pg_assert_same(5, ws_ai_posts_record_id('https://example.com/pinegrap/edit_submitted_form.php?id=5'));
+	pg_assert_same(5, ws_ai_posts_record_id('https://example.com/pinegrap/view_submitted_form.php?id=5'));
+	pg_assert_same(0, ws_ai_posts_record_id('https://example.com/blog/hello'), 'a published post');
+	pg_assert_same(0, ws_ai_posts_record_id('/pinegrap/edit_page.php?id=4'), 'a draft page');
+
+	pg_assert_same('https://example.com/pinegrap/edit_submitted_form.php?id=5', ws_ai_posts_open_url('https://example.com/pinegrap/view_submitted_form.php?id=5'), 'kept before the fix');
+	pg_assert_same('https://example.com/pinegrap/edit_submitted_form.php?id=5', ws_ai_posts_open_url('https://example.com/pinegrap/edit_submitted_form.php?id=5'));
+	pg_assert_same('https://example.com/blog/hello', ws_ai_posts_open_url('https://example.com/blog/hello'), 'a published post opens its page');
+	pg_assert_same('/pinegrap/edit_page.php?id=4', ws_ai_posts_open_url('/pinegrap/edit_page.php?id=4'));
+
+	$old = ws_ai_posts_card(array('id' => 5, 'title' => 'A', 'home' => 'Blog', 'url' => 'https://example.com/pinegrap/view_submitted_form.php?id=5'));
+	pg_assert_same('https://example.com/pinegrap/edit_submitted_form.php?id=5', $old['flow_url'], 'an earlier card opens too');
+
+	$live = api_form_submission_preview('https://example.com/blog/hello', true, 5, 'https://example.com/pinegrap/');
+	pg_assert_same('https://example.com/blog/hello', ws_ai_posts_card(array('url' => $live['url']))['flow_url'], 'published: the public page');
+	$draft = api_form_submission_preview('https://example.com/blog/hello', false, 5, 'https://example.com/pinegrap/');
+	pg_assert_same('https://example.com/pinegrap/edit_submitted_form.php?id=5', ws_ai_posts_card(array('url' => $draft['url']))['flow_url'], 'a draft: the record screen');
+}
+
+// A reader who may not open the record gets no Open and is told where the
+// draft is kept; a manager opens it without a folder check.
+function test_ws_ai_posts_card_reader_may_not_open()
+{
+	$post = array('id' => 5, 'title' => 'A', 'home' => 'Blog', 'url' => 'https://example.com/pinegrap/edit_submitted_form.php?id=5');
+	$card = ws_ai_posts_card($post, false);
+
+	pg_assert_same('', $card['flow_url']);
+	pg_assert_same('', $card['flow_link']);
+	pg_assert_contains('Submitted Forms', $card['line']);
+	pg_assert_same('Blog', $card['rows'][0]['to'], 'the home is still named');
+
+	pg_assert_true(ws_ai_posts_reader_opens(array('id' => 1, 'role' => 2, 'forms' => true), $post['url']), 'a manager');
+	pg_assert_false(ws_ai_posts_reader_opens(array('id' => 1, 'role' => 3, 'forms' => false), $post['url']), 'no forms right');
+	pg_assert_true(ws_ai_posts_reader_opens(array('id' => 1, 'role' => 3, 'forms' => false), '/pinegrap/edit_page.php?id=4'), 'a page decides itself');
 }
 
 // The tools are Pinegrap AI's, grouped, and stand in the register's forms
