@@ -20,6 +20,7 @@ description: Claude's two canvas routes in a person's talk: a design drawn, read
 - `POST /workspace/channels/{id}/canvases`, a canvas edit and `GET /workspace/messages/{id}/canvas` on a talk's message, called by Claude (key or the asker's connection) with an open request in that talk: 409 `talk`, naming both routes for that request (`ws_api_claude_talk_canvas_stop()`).
 
 ## Photos, and what is not here?
+- The open canvas's picture: `GET /workspace/claude/requests/{id}/canvas-picture` (`assistant-canvas-picture.md`).
 - Free photos: `GET /workspace/claude/requests/{id}/canvas-photos` and an add of type photo on both routes (`assistant-canvas-photos.md`). Attaching a drawn picture to an existing product is separate (AR5).
 
 ## Tests?

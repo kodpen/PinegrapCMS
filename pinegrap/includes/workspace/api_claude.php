@@ -342,6 +342,21 @@ function ws_claude_api_routes()
         ),
 
         array(
+            'id'          => 'workspace.claude.requests.canvas_picture',
+            'method'      => 'GET',
+            'path'        => '/workspace/claude/requests/{id}/canvas-picture',
+            'scope'       => 'workspace:read',
+            'handler'     => 'ws_api_claude_canvas_picture',
+            'binary'      => true,
+            'mcp'         => false,
+            'summary'     => 'The picture of the canvas a talk line was asked from',
+            'description' => 'For a request asked from the Assistant tab of an open Artifact Canvas: the picture its line carried, the open scene flattened as a JPEG of at most 1024 px on its long side, as its own bytes rather than JSON. The brief\'s canvas block gives its size and how a box of the outline maps onto its pixels. Read it before sending steps with POST /workspace/claude/requests/{id}/canvas-steps: see what a photo shows and where its subject is. Only the person who asked, while the request is open and they may read the talk; the picture is kept two days. 404 not_found when the line brought none (the brief then says so); 409 when the request is closed or not of a talk, not_canvas when it was not asked from an open canvas.',
+            'params'      => array(
+                array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+            ),
+        ),
+
+        array(
             'id'          => 'workspace.claude.requests.canvas_photos',
             'method'      => 'GET',
             'path'        => '/workspace/claude/requests/{id}/canvas-photos',
@@ -431,6 +446,7 @@ function ws_api_claude_session_routes()
         'workspace.claude.requests.picture',
         'workspace.claude.requests.canvas',
         'workspace.claude.requests.canvas_steps',
+        'workspace.claude.requests.canvas_picture',
         'workspace.claude.requests.canvas_photos',
         'workspace.claude.requests.document',
         'workspace.claude.requests.work',
@@ -1944,6 +1960,31 @@ function ws_api_claude_canvas_steps($params)
     }
 
     api_ok(array('operations' => (int) $result['operations'], 'note' => (string) $result['note']));
+}
+
+/**
+ * GET /workspace/claude/requests/{id}/canvas-picture: the picture the
+ * request's line carried from the open Artifact Canvas, the JPEG kept
+ * beside the work files (assistant_talk_canvas.php), sent only for the
+ * line's own sender while the request is open and the talk readable.
+ */
+function ws_api_claude_canvas_picture($params)
+{
+    $viewer = ws_api_claude_guard('workspace.claude.requests.canvas_picture');
+    $talk = ws_api_claude_talk_request($viewer, $params['id'], lang('The canvas\'s picture is read this way only for a request of a talk with an assistant.'));
+    $row = $talk['row'];
+
+    if (!is_array(ws_talk_canvas_asked((int) $row['id']))) {
+        api_fail(409, 'not_canvas', lang(array('string' => 'This request was not asked from an open canvas: draw or change a design of the talk with POST /workspace/claude/requests/{var:1}/canvas.', 'vars' => (int) $row['id'])));
+    }
+
+    $path = (ws_talk_canvas_picture_kept($row) !== null) ? ws_talk_canvas_picture_file($talk['asker'], (int) $row['message_id']) : '';
+
+    if ($path === '') {
+        api_fail(404, 'not_found', lang('No picture of the canvas came with this line: work from the canvas block alone and say that you could not see the photo.'));
+    }
+
+    api_send_file($path, 'image/jpeg', 'canvas-' . (int) $row['id'] . '.jpg', true);
 }
 
 /**
