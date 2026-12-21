@@ -324,9 +324,10 @@ function ws_side_payload($viewer, $screen)
     }
 
     // A notification is counted on the row or the tools dock's cell it
-    // belongs to; 'notices' is their sum (notice_places.php).
+    // belongs to; 'notices' is their sum (notice_places.php). A channel's
+    // unread count stops at WS_SIDE_UNREAD_CAP: the list shows "99+" past 99.
     $nav = ws_side_nav(ws_nav_groups($viewer));
-    $places = ws_notice_apply($viewer, ws_channels_for($viewer), ws_threads_for($viewer), $nav['tools']);
+    $places = ws_notice_apply($viewer, ws_channels_for($viewer, false, WS_SIDE_UNREAD_CAP), ws_threads_for($viewer), $nav['tools']);
     $nav['tools'] = $places['tools'];
 
     return array(
