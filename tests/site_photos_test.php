@@ -4,7 +4,7 @@
  *
  * Free photos for the pages of a "Describe it" run
  * (includes/fn/site_photos.php): what a request may ask, the search words,
- * the photos picked past the ones already used, and the action's wiring.
+ * and the photos picked past the ones already used.
  * No network: nothing here asks Openverse.
  *
  * @author      Erdal Güral (Kodpen)
@@ -67,16 +67,4 @@ function test_site_photos_pick()
 
 	pg_assert_same(array(array('id' => 'A1'), array('id' => 'c3')), pg_site_photos_pick($records, 2, array('b2')), 'used and repeated ids skipped');
 	pg_assert_same(array(), pg_site_photos_pick(null, 2, array()), 'no records');
-}
-
-/**
- * The designer action asks the module; the run's host posts it.
- */
-function test_site_photos_wiring()
-{
-	$panel = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/designer.php');
-	$core = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
-
-	pg_assert_true(strpos($panel, "case 'site_photos':") !== false && strpos($panel, 'pg_site_photos_request($request, $user)') !== false, 'the action');
-	pg_assert_true(strpos($core, "photos: function (ask) { return _pgApiPost('site_photos', ask); }") !== false, 'the run\'s host');
 }

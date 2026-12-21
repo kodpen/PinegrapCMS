@@ -20,14 +20,17 @@ module: site_photos
 - A band with a picture and photo words gets `props._sketchPhoto` (the words) on its root for the run.
 
 ## Where do the free photos come from?
-- After a page is built and before its texts, the run (`style_designer_siterun.js`, step `photos`, line "Finding free photos for …") lists the marked bands and their sample pictures (`photoSpots()`: images and `url()` backgrounds, at most 4 bands and 3 pictures a band) and posts `designer/site_photos` (designers only).
+- After a page is built and before its texts, the run (`style_designer_siterun.js`, step `photos`, line "Finding free photos for …") lists the marked bands and their sample pictures (`photoSpots()`: images and `url()` backgrounds, at most 4 bands and 3 pictures a band) and posts `designer/site_photos` (designers only; see the wiring below).
 - `pg_site_photos_request()` (`includes/fn/site_photos.php`) searches Openverse (`ws_canvas_photo_search()`, CC0 and public domain only, no credit needed), skips ids the run used on earlier pages, and keeps each photo as a site file (`ws_canvas_photo_keep()`) in the public folder "Photos" under the top folder (`pg_design_ai_attach_top_folder()`). At most 6 a page; 12 requests a minute a person.
 - `photoFill()` puts the file addresses in (a band with fewer photos takes them in turn), the title as alt, and takes every mark away. No photo, or an error: the samples stay, the run goes on, and the last line says "… keeps sample pictures: no free photo was found for them."
-- Stop during the photos stops as during a build; "Go on" goes to the texts, the page keeps its samples.
+- Stop during the photos stops as a build does; "Go on" goes to the texts.
+
+## Is it wired yet?
+- Not yet. The action `designer/site_photos` (a `case` in `includes/panel/designer.php` calling `pg_site_photos_request()`, `site_photos` in the page cache's clean list) and the run host's `photos` (`_pgApiPost('site_photos', ask)` in `_sdSiteRunHost()`) wait for #17311, which holds both PHP files. Until then the run has no `host.photos` and skips the step; the builder's marks stay inert.
 
 ## What is left of SC6?
 - SC6b: a banner drawn on the Artifact Canvas (`draw_canvas`) when Pinegrap AI may draw. Not built.
-- The other parts of SC6 landed earlier: the brief in the texts (#17153, `sketch-texts-brief.md`), a catalog only on its own page (#17165, `describe-widget-placement.md`), the kit's contact form on the contact page (#17168, `site-kit-publish.md`).
+- The rest of SC6 landed before: #17153, #17165, #17168.
 
 ## Tests?
-- `tests/sketch_ai_test.php` (the asks), `tests/sketch_builder_test.php` (carousel, seeds, tones, buttons), `tests/site_run_test.php` (spots, fill, the run's order, the last line), `tests/site_photos_test.php` (input, words, pick, wiring). Openverse itself is not asked in tests.
+- `sketch_ai_test.php`, `sketch_builder_test.php`, `site_run_test.php`, `site_photos_test.php`; Openverse is not asked.
