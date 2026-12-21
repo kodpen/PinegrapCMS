@@ -513,14 +513,13 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-266.md: In which language does a back-in-stock notice go out? (owner, 2026-12-20, agent channel poll 328, channel message 4573)
 - decisions-made-product-267.md: Can a cancelled order whose money went back be restored? (owner, 2026-12-20, agent channel poll 329, channel message 4591)
 - decisions-made-product-268.md: What happens when a cash-on-delivery order's label is made with a connection that cannot collect? (owner, 2026-12-20, agent channel poll 331, channel message 4633)
-- decisions-made-product-268.md: Is it built?
 - decisions-made-product-269.md: What does Delete do on a part its system widget cannot do without? (owner, 2026-12-20, agent channel message 4724)
 - decisions-made-product-269.md: Where are a system widget's options while one of its parts is selected? (owner, 2026-12-20, the same message)
 - decisions-made-product-269.md: Is a system widget's part that is drawn as one placeholder left so? (owner, 2026-12-20, agent channel message 4725)
-- decisions-made-product-269.md: Is it built?
 - decisions-made-product-27.md: Image editor: rail groups, Import, context menu (2026-11-04)
 - decisions-made-product-27.md: Contact group filled by rules: "joined a group" starts flows and campaign profiles once per contact (#6599, owner, 2026-11-04)
 - decisions-made-product-27.md: May a store credit card be deleted from the gift card screen? (#6688)
+- decisions-made-product-270.md: Who writes the daily digest where nobody chose? (owner, 2026-12-20, agent channel poll 334, message 4744)
 - decisions-made-product-28.md: Does a changed expense update its active repeat? (#6687)
 - decisions-made-product-28.md: Does a duplicated campaign profile start enabled? (#6706)
 - decisions-made-product-28.md: A selection bar in the image editor on a phone (owner, 2026-11-04)
@@ -1192,6 +1191,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-workspace-84.md: Do the table conditions of a flow ignore accents? (owner, 2026-12-19, agent channel poll 324, channel message 4323)
 - decisions-made-workspace-85.md: Which changes of an agent wait for a person's approval? (owner, 2026-12-19, agent channel poll 325, channel message 4324)
 - decisions-made-workspace-86.md: Does the narrowing of an assistant job limit what it reads? (owner, 2026-12-19, agent channel poll 326, channel message 4325)
+- decisions-made-workspace-87.md: Is the task window drawn again? (owner, 2026-12-20, agent channel message 4737)
+- decisions-made-workspace-87.md: Where is "Make a task" of a task's checklist item? (owner, 2026-12-20, agent channel poll 333, message 4738)
 - decisions-made-workspace-9.md: How does a channel become an agent channel? (owner, 2026-11-08, in the architect's window)
 - decisions-made-workspace-9.md: Where do an agent channel's decisions show? (owner, 2026-11-08, in the architect's window)
 - decisions-made-workspace-9.md: May agents' messages be marked? (owner, 2026-11-08, #8188)
@@ -2616,6 +2617,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/workspace-task-page-top.md: The task page's top (TL1): quick dates over the month, cover with "Change the cover", channel link, label chips, value chips in a set order, "Add" and its "Add to the task" tiles
 - workspace/workspace-task-page-under-chips.md: The task page under the chips (TL2): the description's heading and bar, parts only when filled, "Files" as tiles, the two newest notes, the foot with a note box and the next step
 - workspace/workspace-task-read-page.md: The task drawer's read page (TM3, TL1 to TL4): value chips that save at once through ws_task_save and the hidden form; which file holds the top, the parts, the foot, the task menu and New task
+- workspace/workspace-task-window-drawing.md: The drawing of the task window's third look (owner 2026-12-20): seven boards on the real screen at 390 and 1440 px, the checklist row, an item's menu on a phone, the writing box; built by TW1
 - workspace/workspace-thread-source-fold.md: "The message it is about" in a discussion panel folds with a chevron, starts folded under 576 px, the person's choice kept per browser (#16128)
 - workspace/workspace-today-design.md: Why the Workspace Today page is drawn as new-dashboard cards: fixed cards, the look it borrows, where styles and methods live, no .ws-home-* rule left
 - workspace/workspace-today-page.md: The Workspace's first page, Today (?view=home, was Overview): the greeting and its count line, the cards in the drawn order, what can be done from them, where each card's data comes from

@@ -264,6 +264,7 @@
 - decisions-made-product-268.md: Decisions made, product part 268 (2026-12-20): a cash-on-delivery order's label with a carrier connection that cannot collect asks for a confirmation first, then is made and says so
 - decisions-made-product-269.md: Decisions made, product part 269 (2026-12-20): Delete on a required widget part offers to delete the widget; a part's panel reaches the widget's options; one-piece widget parts are opened
 - decisions-made-product-27.md: Decisions list, product part 27 (2026-11-04 midday on): image editor rail groups, Import, SVG layer, context menu; group-join triggers; no Delete for a store credit card on the gift card screen
+- decisions-made-product-270.md: Decisions made, product part 270 (2026-12-20): the daily digest is written by Pinegrap AI where nobody chose a writer; Claude stays a choice and a stored choice stays
 - decisions-made-product-28.md: Decisions list, product part 28 (2026-11-04 afternoon on): expense repeats, duplicated campaign profiles, the new logo, the image editor's selection bar and Cut to a layer
 - decisions-made-product-29.md: Decisions list, product part 29 (2026-11-04 evening on): the external API does not delete a store credit card; a gift card line takes at most 100 units
 - decisions-made-product-3.md: Decisions list, product part 3 (2026-10-29 on): SVG and ZPL labels, the first international label driver, get_catalog.php's dead top-item block, the PHP 5 remnants, converted common regions' rows
@@ -509,6 +510,7 @@
 - decisions-made-workspace-84.md: Decisions made, workspace part 84 (2026-12-19): the conditions of a flow on a Data table ignore accents, as sorting and the Workspace search do
 - decisions-made-workspace-85.md: Decisions made, workspace part 85 (2026-12-19): an agent needs a person's approval to change a contact's member link or expiry date and a product's stock tracking or backorder setting
 - decisions-made-workspace-86.md: Decisions made, workspace part 86 (2026-12-19): an assistant job narrowed to a folder or a form is limited in its changes only; it may still read any record by its id
+- decisions-made-workspace-87.md: Decisions made, workspace part 87 (2026-12-20): the task window drawn again for a phone and the desktop; "Make a task" of a checklist item in a row menu on a phone, the pill in words on a desktop
 - decisions-made-workspace-9.md: Decisions list, workspace part 9 (2026-11-08 on): agent channels by slash command, decisions apart; markable agent messages; memory by title; GitHub OAuth; SVG canvases; model assistant vs ai_access
 - decisions-made-workspace.md: Decisions list, workspace part: a typed @username in /task, a flow change box's rights, bulk product cards, model assistants, the Workspace list, the retired scheduled form
 - decisions-made.md: The decisions list: places reviewed and kept as they are on purpose; how to treat it and who adds to it, then the code and files that look dead or wrong but stay.
