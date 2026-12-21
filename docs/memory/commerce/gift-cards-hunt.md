@@ -1,6 +1,6 @@
 ---
 name: gift-cards-hunt
-description: Bug hunts of the gift card screens, the gift card on a cart and an order, issuing and redeeming (2026-12-11 #15052, 2026-12-18 #16177): what was fixed, what read clean, what was left
+description: Bug hunts of the gift card screens, the gift card on a cart and an order, issuing and redeeming (2026-12-11 #15052, 2026-12-18 #16177, 2026-12-21): what was fixed, what read clean, what was left
 ---
 
 ## What did the hunt of 2026-12-11 fix?
@@ -24,3 +24,6 @@ description: Bug hunts of the gift card screens, the gift card on a cart and an 
 ## What read clean on 2026-12-18?
 - `includes/fn/gift_card_list_edit.php` (quick edit guards, change check, cells), `includes/fn/gift_card_recipients.php` and its callers (order preview, `cart_action.php`, the express order's quantity change).
 - `pg_order_complete_gift_cards()` partial use and concurrent spend, `pg_gift_card_applied_discount()`, the checkout list's per-card split, the express order's apply and recipient checks, Add Gift Card, the API list search.
+
+## What did the hunt of 2026-12-21 cover?
+- Buying a card at checkout, its mail, redeeming (partial use, balance, expiry), a cancelled or refunded order a card paid, the Gift Cards list and Edit Gift Card. Findings follow when its PR lands.
