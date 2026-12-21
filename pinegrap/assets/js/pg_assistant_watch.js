@@ -13,7 +13,8 @@
  * part's text and fields alike), a field whose name says it holds a key,
  * token, secret or password, a hidden input, anything hidden, the
  * Assistant column itself, a frame (another origin's or not). A screen
- * marked data-pg-secret="screen" gives its name only.
+ * marked data-pg-secret="screen" gives its name only. A secret part inside
+ * a cell, a notice or a button says "(not read)" there.
  *
  * window.pgAssistantWatch.read(column) returns the text, at most MAX
  * characters with "N more" where it is cut; nothing is sent from here.
@@ -37,7 +38,8 @@
     var ROWS = 50;
     // A field named for a key, token, secret or password is never read,
     // marked or not (a safety net beside data-pg-secret).
-    var SECRET_NAME = /(secret|token|api[_-]?key|private[_-]?key|access[_-]?key|passw|passcode|otp|cvv|cvc|iban|card[_-]?number)/i;
+    var SECRET_NAME = /(secret|token|(api|private|access|subscription|licen[cs]e|signing)[_-]?key|passw|passcode|pwd|otp|one-time-code|recovery[_-]?code|verification[_-]?number|cvv|cvc|csc|iban|(card|cc)[_-]?number)/i;
+    var UNREAD = "(not read)";
     // The last element outside the column that had the focus: typing in the
     // column moves it there.
     var lastFocus = null;
@@ -70,6 +72,73 @@
         return !!(node.getClientRects && node.getClientRects().length);
     }
 
+    // Not drawn though it may keep its place on the page: a shut drawer is
+    // visibility: hidden, a shut <details> keeps its content unseen.
+    function unseen(node) {
+        var style = window.getComputedStyle ? window.getComputedStyle(node) : null;
+
+        if (style && ((style.display === "none") || (style.visibility === "hidden") || (style.visibility === "collapse"))) {
+            return true;
+        }
+
+        return !!(node.checkVisibility && style && (style.display !== "contents") && !node.checkVisibility());
+    }
+
+    // What a node says, in its order: its text, each field in it by its
+    // value, and "(not read)" in place of a secret part or field. Nothing
+    // of a part that is not seen. bare: without the fields' values (a label
+    // drawn around its field).
+    function words(node, max, bare) {
+        var out = [];
+
+        (function walk(parent) {
+            Array.prototype.forEach.call(parent.childNodes || [], function (child) {
+                if (child.nodeType === 3) {
+                    out.push(child.nodeValue);
+                    return;
+                }
+                if (child.nodeType !== 1) {
+                    return;
+                }
+
+                var tag = child.tagName.toLowerCase();
+                var field = /^(input|select|textarea)$/.test(tag);
+                var type = field ? String(child.type || "").toLowerCase() : "";
+
+                if (/^(script|style|template|svg|iframe)$/.test(tag) || child.hidden || (type === "hidden") || unseen(child)) {
+                    return;
+                }
+                if (field) {
+                    if (bare || ((type === "radio") && !child.checked)) {
+                        return;
+                    }
+                    var value = /^(submit|button|reset)$/.test(type) ? child.value : valueOf(child);
+
+                    out.push(" ", (value === null) ? UNREAD : value, " ");
+                    return;
+                }
+                if (child.hasAttribute("data-pg-secret")) {
+                    out.push(" ", UNREAD, " ");
+                    return;
+                }
+
+                // Words of two blocks never run into one.
+                var style = window.getComputedStyle ? window.getComputedStyle(child) : null;
+                var apart = !style || (style.display !== "inline");
+
+                if (apart) {
+                    out.push(" ");
+                }
+                walk(child);
+                if (apart) {
+                    out.push(" ");
+                }
+            });
+        })(node);
+
+        return clean(out.join(""), max);
+    }
+
     function secretPart(node) {
         return !!(node.closest && node.closest("[data-pg-secret]"));
     }
@@ -86,13 +155,13 @@
         var by = field.getAttribute("aria-labelledby");
 
         if (field.labels && field.labels.length) {
-            label = field.labels[0].textContent;
+            label = secretPart(field.labels[0]) ? "" : words(field.labels[0], 120, true);
         }
         if (!clean(label) && by) {
             label = by.split(/\s+/).map(function (id) {
                 var node = document.getElementById(id);
 
-                return node ? node.textContent : "";
+                return (node && !secretPart(node)) ? words(node, 120, true) : "";
             }).join(" ");
         }
 
@@ -100,7 +169,10 @@
     }
 
     function nameOf(node) {
-        return clean(node.getAttribute("aria-label") || node.textContent || node.getAttribute("title") || "", 120);
+        // A button drawn as an input is named by its value.
+        var own = /^input$/i.test(node.tagName) ? node.value : words(node, 120);
+
+        return clean(node.getAttribute("aria-label") || own || node.getAttribute("title") || "", 120);
     }
 
     // A field's value as it stands; null for a field never read.
@@ -112,7 +184,7 @@
             return null;
         }
         if (field.isContentEditable && (tag !== "input") && (tag !== "textarea")) {
-            return clean(field.innerText);
+            return words(field);
         }
         if (tag === "select") {
             return Array.prototype.filter.call(field.options, function (option) {
@@ -142,40 +214,27 @@
             return "";
         }
         if (value === null) {
-            return (type === "hidden") ? "" : "Field: " + (labelOf(field) || "?") + " = (not read)";
+            return (type === "hidden") ? "" : "Field: " + (labelOf(field) || "?") + " = " + UNREAD;
         }
 
         return "Field: " + (labelOf(field) || "?") + " = " + (value === "" ? "(empty)" : value);
     }
 
     function cellText(cell) {
-        var fields = cell.querySelectorAll("input, select, textarea");
-
-        if (secretPart(cell)) {
-            return "(not read)";
-        }
-        if (fields.length) {
-            return Array.prototype.map.call(fields, function (field) {
-                var value = valueOf(field);
-
-                return (value === null) ? "" : value;
-            }).filter(Boolean).join(", ");
-        }
-
-        return clean(cell.innerText, 120);
+        return secretPart(cell) ? UNREAD : words(cell, 120);
     }
 
     function tableLines(table, out) {
-        var caption = table.caption ? clean(table.caption.textContent, 120) : (table.getAttribute("aria-label") || "");
+        var caption = table.caption ? words(table.caption, 120) : (table.getAttribute("aria-label") || "");
         var head = table.tHead ? table.tHead.rows[0] : null;
         var rows = Array.prototype.filter.call(table.tBodies.length ? table.tBodies[0].rows : table.rows, function (row) {
-            return (row !== head) && shown(row);
+            return (row !== head) && (!table.tHead || !table.tHead.contains(row)) && shown(row);
         });
 
         out.push("Table" + (caption ? ": " + clean(caption, 120) : "") + " (" + rows.length + " rows shown)");
         if (head) {
             out.push("Columns: " + Array.prototype.map.call(head.cells, function (cell) {
-                return clean(cell.innerText, 60);
+                return secretPart(cell) ? "" : words(cell, 60);
             }).filter(Boolean).join(" | "));
         }
         rows.slice(0, ROWS).forEach(function (row) {
@@ -190,12 +249,14 @@
         }
     }
 
-    // One part of the screen, in the order it is drawn.
-    function partLines(root, column, out) {
+    // One part of the screen, in the order it is drawn; told: the parts
+    // already said.
+    function partLines(root, column, out, told) {
         var walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT, {
             acceptNode: function (node) {
                 var tag = node.tagName.toLowerCase();
 
+                // An open dialog is told once, before the screen behind it.
                 if ((node === column) || (tag === "iframe") || (tag === "frame") || (tag === "script") || (tag === "style") || (tag === "template") || (tag === "svg")) {
                     return NodeFilter.FILTER_REJECT;
                 }
@@ -227,7 +288,7 @@
             }
 
             if (/^h[1-6]$/.test(tag) || (role === "heading")) {
-                var heading = clean(node.textContent, 160);
+                var heading = words(node, 160);
 
                 if (heading) {
                     out.push("Heading: " + heading);
@@ -235,6 +296,12 @@
             } else if (tag === "table") {
                 inTable = node;
                 tableLines(node, out);
+            } else if ((tag === "button") || (role === "button") || ((tag === "input") && /^button$/.test(node.type))) {
+                var button = shown(node) ? nameOf(node) : "";
+
+                if (button) {
+                    out.push("Button: " + button + (node.disabled ? " (disabled)" : "") + ((node.getAttribute("aria-pressed") === "true") ? " (pressed)" : ""));
+                }
             } else if ((tag === "input") || (tag === "select") || (tag === "textarea") || (node.isContentEditable && !node.parentElement.isContentEditable)) {
                 var type = String(node.type || "").toLowerCase();
 
@@ -246,12 +313,6 @@
                 if (line) {
                     out.push(line);
                 }
-            } else if ((tag === "button") || (role === "button") || ((tag === "input") && /^(submit|button)$/.test(node.type))) {
-                var button = nameOf(node);
-
-                if (button) {
-                    out.push("Button: " + button + (node.disabled ? " (disabled)" : "") + ((node.getAttribute("aria-pressed") === "true") ? " (pressed)" : ""));
-                }
             } else if ((tag === "a") && node.hasAttribute("href")) {
                 var link = nameOf(node);
 
@@ -259,7 +320,7 @@
                     out.push("Link: " + link);
                 }
             } else if ((role === "alert") || (role === "status") || node.classList.contains("alert")) {
-                var notice = clean(node.textContent);
+                var notice = words(node);
 
                 if (notice) {
                     out.push("Notice: " + notice);
@@ -281,7 +342,9 @@
         var tag = active.tagName.toLowerCase();
 
         if ((tag === "input") || (tag === "select") || (tag === "textarea")) {
-            return "Focused: " + fieldLine(active).replace(/^Field: /, "field ");
+            var line = fieldLine(active);
+
+            return line ? "Focused: " + line.replace(/^Field: /, "field ") : "";
         }
 
         var name = secretPart(active) ? "" : nameOf(active);
@@ -301,10 +364,11 @@
     }
 
     // Cuts the lines to MAX characters with "N more".
-    function joined(lines) {
+    function joined(lines, focused) {
         var kept = [];
         var size = 0;
 
+        lines = focused ? lines.concat([focused]) : lines;
         for (var i = 0; i < lines.length; i++) {
             if (size + lines[i].length + 1 > MAX - 16) {
                 kept.push((lines.length - i) + " more");
@@ -317,39 +381,35 @@
         return kept.join("\n");
     }
 
-    function read(column, words) {
+    function read(column, says) {
         var out = [];
         var title = clean(document.title, 160);
         var main = document.querySelector(".software-content") || document.body;
 
-        words = words || {};
+        says = says || {};
         out.push("Screen: " + (title || location.pathname.split("/").pop()));
 
         if (document.querySelector("[data-pg-secret='screen']")) {
-            out.push(words.secret || "This screen is marked secret: nothing on it is read.");
+            out.push(says.secret || "This screen is marked secret: nothing on it is read.");
 
             return out.join("\n");
         }
 
-        dialogs(column).forEach(function (node) {
+        var open = dialogs(column);
+
+        open.forEach(function (node) {
             out.push("Open " + (node.classList.contains("drawer") ? "drawer" : "dialog") + ":");
             partLines(node, column, out);
         });
         if (out.length > 1) {
             out.push("Behind it:");
         }
-        partLines(main, column, out);
-
-        var focused = focusLine(column);
-
-        if (focused) {
-            out.push(focused);
-        }
+        partLines(main, column, out, open);
 
         // Neighbouring repeats (a button drawn twice for two widths) once.
         return joined(out.filter(function (line, index) {
             return (index === 0) || (line !== out[index - 1]);
-        }));
+        }), focusLine(column));
     }
 
     // "Also as a picture": one frame of this tab, through the browser's own
@@ -550,6 +610,8 @@
 
     window.pgAssistantWatch = {
         read: read,
+        // The reader's parts, for its tests.
+        told: {words: words, name: nameOf, shown: shown, secret: secretField, joined: joined},
         MAX: MAX,
         EDGE: EDGE,
         picture: {

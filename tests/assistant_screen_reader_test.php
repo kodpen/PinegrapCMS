@@ -88,6 +88,7 @@ function test_assistant_screen_reader_secret_inside()
 		. 'cell: T.words(el("td", {}, ["Key ", el("code", {"data-pg-secret": ""}, ["MADE-UP-1"])])),'
 		. 'deep: T.words(el("div", {role: "alert"}, ["Copy it now: ", el("p", {}, [el("span", {"data-pg-secret": ""}, [el("b", {}, ["MADE-UP-2"])])]), "Done"])),'
 		. 'button: T.name(el("button", {}, ["Copy ", el("code", {"data-pg-secret": ""}, ["MADE-UP-3"])])),'
+		. 'label: T.words(el("label", {}, ["Name ", el("input", {type: "text", value: "Ada"}), el("b", {"data-pg-secret": ""}, ["MADE-UP-5"])]), 120, true),'
 		. 'field: T.words(el("td", {}, [el("input", {type: "password", value: "MADE-UP-4"})]))'
 		. '}));');
 
@@ -101,6 +102,7 @@ function test_assistant_screen_reader_secret_inside()
 	pg_assert_same('Copy it now: (not read) Done', $got['deep']);
 	pg_assert_same('Copy (not read)', $got['button']);
 	pg_assert_same('(not read)', $got['field']);
+	pg_assert_same('Name (not read)', $got['label'], 'a label around its field says no value');
 }
 
 // A cell's words and its fields' values together, in their order; a hidden
