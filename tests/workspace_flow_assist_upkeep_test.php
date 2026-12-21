@@ -26,7 +26,7 @@ function test_workspace_flow_assist_upkeep_kinds()
 
 	pg_assert_same(array('comment', 'redirect'), array_keys($types));
 	pg_assert_same('', $types['comment']['tag'], 'no tag: the gate reads it as its source lists it');
-	pg_assert_same(array('update'), $types['comment']['actions']);
+	pg_assert_same(array('update', 'delete'), $types['comment']['actions']);
 	pg_assert_same(array('published', 'reply'), array_keys($types['comment']['fields']));
 	pg_assert_same('__reply', $types['comment']['fields']['reply'][3]);
 	pg_assert_same(array('page'), array_keys($types['redirect']['fields']));

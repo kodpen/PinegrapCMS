@@ -1,0 +1,791 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Workspace - the calendars, the bookings of the staff agenda and the
+ * submitted forms an assistant proposes beside the kinds of changes.php: a
+ * calendar made, renamed or deleted while empty; a booking made on a free
+ * time or moved (confirmed, no-show, done, cancelled); a form submission
+ * made from the answers of its text fields, or deleted. Calendar and
+ * booking are kinds of ws_change_types() (joined through
+ * ws_ai_content_kinds()); a submission is the kind form, whose create and
+ * delete this file checks and writes. Pinegrap AI proposes one with
+ * propose_change only while its application holds the kind's permissions
+ * (ws_ai_store_scope_refusal()), and finds the ids with search_records
+ * (record_ai_site.php), which marks them read; Claude and an application
+ * propose with workspace.changes.propose. The person who asked applies it
+ * with their own rights, as the calendar screens, the agenda
+ * (edit_booking.php), the submitted form screens and the Site API's routes
+ * (/calendars, /bookings, /forms/{id}/submissions) write it.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+/**
+ * The permissions of the application each kind is read and written under:
+ * the scopes of the Site API's calendars and bookings routes. Pure.
+ *
+ * @return array kind => read, write
+ */
+function ws_ai_agenda_scopes()
+{
+    return array(
+        'calendar' => array('read' => 'calendars:read', 'write' => 'calendars:write'),
+        'booking'  => array('read' => 'bookings:read', 'write' => 'bookings:write'),
+    );
+}
+
+/**
+ * The statuses a booking change takes: a new one confirmed or requested, a
+ * booking moved as the agenda offers it. Pure.
+ *
+ * @return string[]
+ */
+function ws_ai_agenda_booking_statuses()
+{
+    return array('confirmed', 'requested', 'no_show', 'done', 'cancelled');
+}
+
+/**
+ * The kinds this file adds to ws_change_types(), only where the site runs
+ * them: calendars unless they are switched off, bookings once their tables
+ * were made. A booking reaches the customer (a confirmation or a
+ * cancellation is mailed), so every field of it is tier 3 and ask_always
+ * keeps a channel agent of any tier from having one applied at once.
+ *
+ * @param bool|null $bookings whether the bookings' tables are there; null reads it
+ * @return array kind => as ws_change_types() holds one
+ */
+function ws_ai_agenda_kinds($bookings = null)
+{
+    $scopes = ws_ai_agenda_scopes();
+    $kinds = array();
+
+    if (!defined('CALENDARS') || (CALENDARS === true)) {
+        $kinds['calendar'] = array(
+            'label'    => lang('Calendar'),
+            'right'    => 'calendars',
+            'tag'      => '',
+            'scope'    => $scopes['calendar']['read'],
+            'table'    => 'calendars',
+            'actions'  => array('create', 'update', 'delete'),
+            'required' => array('name'),
+            'names'    => array('name'),
+            'fields'   => array(
+                'name' => array('text', 100, lang('Name'), 'name'),
+            ),
+            'guide'    => 'A calendar holds events (kind calendar_event, which names its calendar_ids). Its name is unique among calendars. delete removes only an empty one: its events are deleted or moved first',
+        );
+    }
+
+    if (($bookings === null) ? ws_ai_agenda_bookings_ready() : (bool) $bookings) {
+        $kinds['booking'] = array(
+            'label'      => lang('Booking'),
+            'right'      => '',
+            'tag'        => '',
+            'scope'      => $scopes['booking']['read'],
+            'table'      => 'bookings',
+            'actions'    => array('create', 'update'),
+            'required'   => array('name'),
+            'names'      => array('name'),
+            'fields'     => array(
+                'status' => array('enum', ws_ai_agenda_booking_statuses(), lang('Status'), 'status'),
+                'reason' => array('long', 500, lang('Reason'), ''),
+            ),
+            'create'     => array(
+                'service_id' => array('int', array(1, 2147483647), lang('Service'), ''),
+                'staff_id'   => array('int', array(1, 2147483647), lang('Staff member'), ''),
+                'start_at'   => array('datetime', 0, lang('Time'), ''),
+                'name'       => array('text', 100, lang('Name'), 'name'),
+                'email'      => array('text', 191, lang('E-mail address'), 'email'),
+                'phone'      => array('text', 40, lang('Phone'), 'phone'),
+                'notes'      => array('long', 2000, lang('Notes'), ''),
+            ),
+            'tier3'      => array('status', 'reason'),
+            'ask_always' => true,
+            'guide'      => 'A new one books a free time of the staff agenda: service_id, staff_id (read_module bookings lists services, staff and their free starts), start_at in the site\'s time zone, name, an e-mail address or a phone, status confirmed (the customer is mailed) or requested. update moves status to confirmed, no_show, done (no_show and done from its start) or cancelled (reason, added to its notes; the customer is told). Its time and customer are changed on the agenda',
+        );
+    }
+
+    return $kinds;
+}
+
+/**
+ * Whether the bookings' tables are there.
+ *
+ * @return bool
+ */
+function ws_ai_agenda_bookings_ready()
+{
+    if (!function_exists('pg_booking_ready') && file_exists(PG_FUNCTIONS_DIR . '/includes/fn/bookings.php')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/bookings.php');
+    }
+
+    return function_exists('pg_booking_ready') && pg_booking_ready();
+}
+
+/**
+ * The agenda's and the calendars' write helpers.
+ */
+function ws_ai_agenda_load()
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/bookings.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_writes.php');
+}
+
+/* ---------------------------------------------------------------------------
+   Pure parts
+   --------------------------------------------------------------------------- */
+
+/**
+ * A start given as the site's local date and time, as a unix instant (the
+ * agenda's slots are instants; the site's zone is PHP's default zone). 0
+ * when it is no time. Pure but for the zone.
+ *
+ * @param string $value Y-m-d H:i:s
+ * @return int
+ */
+function ws_ai_agenda_start($value)
+{
+    $value = trim((string) $value);
+
+    if (!preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}(:\d{2})?$/', $value)) {
+        return 0;
+    }
+
+    try {
+        return (new DateTime($value, new DateTimeZone(date_default_timezone_get())))->getTimestamp();
+    } catch (Exception $exception) {
+        return 0;
+    }
+}
+
+/**
+ * Whether a booking may take this change: a new one confirmed or requested;
+ * a move one the agenda offers the booking now, a reason only with a
+ * cancellation. Pure but for lang().
+ *
+ * @param string   $action
+ * @param array    $values
+ * @param string[] $moves  pg_booking_agenda_moves_now() of the booking (update)
+ * @param string   $wait   why the asked move waits, '' for none (update)
+ * @return string why not, or ''
+ */
+function ws_ai_agenda_booking_refusal($action, $values, $moves = array(), $wait = '')
+{
+    $status = (string) ($values['status'] ?? '');
+
+    if ($action === 'create') {
+        if (($status !== '') && !in_array($status, array('confirmed', 'requested'), true)) {
+            return lang('A new booking is confirmed or requested.');
+        }
+
+        return array_key_exists('reason', (array) $values) ? lang('A reason goes with a cancellation only.') : '';
+    }
+
+    if ($status === '') {
+        return lang('Choose the status the booking moves to.');
+    }
+
+    if (array_key_exists('reason', (array) $values) && ($status !== 'cancelled')) {
+        return lang('A reason goes with a cancellation only.');
+    }
+
+    if (!in_array($status, (array) $moves, true)) {
+        return ($wait !== '') ? (string) $wait : lang('This status cannot be chosen for the booking.');
+    }
+
+    return '';
+}
+
+/**
+ * Whether a calendar may take this change: a name on a new or renamed one,
+ * not another calendar's, and a delete only of one that holds no event.
+ * Pure but for lang().
+ *
+ * @param string    $action
+ * @param array     $values
+ * @param bool|null $taken  another calendar has the name; null when unknown
+ * @param int|null  $events the calendar's events (delete); null when unknown
+ * @return string why not, or ''
+ */
+function ws_ai_agenda_calendar_refusal($action, $values, $taken = false, $events = 0)
+{
+    if ($action === 'delete') {
+        if ($events === null) {
+            return lang('The calendar could not be read.');
+        }
+
+        return ((int) $events > 0) ? lang('Please delete or remove all calendar events from this calendar before deleting this calendar.') : '';
+    }
+
+    if (array_key_exists('name', (array) $values) && (trim((string) $values['name']) === '')) {
+        return lang('Name is required.');
+    }
+
+    if ($taken === null) {
+        return lang('The calendar could not be read.');
+    }
+
+    return $taken ? lang('The name that you entered is already in use, so please enter a different name.') : '';
+}
+
+/**
+ * Whether a new submission may be made from these answers: each named field
+ * is a text field of the form (text box, text area, e-mail address) with a
+ * valid address where it takes one, and a completed record leaves no
+ * required field empty. Fields of other kinds (choices, uploads, dates) are
+ * filled on the submitted form's screen. Pure but for lang().
+ *
+ * @param array $fields   the form's writable fields (pg_submitted_form_fields())
+ * @param array $answers  field name => text
+ * @param bool  $complete
+ * @return string why not, or ''
+ */
+function ws_ai_agenda_form_answers_refusal($fields, $answers, $complete)
+{
+    $text = array();
+
+    foreach ((array) $fields as $field) {
+        if (in_array((string) $field['type'], array('text box', 'text area', 'email address'), true) && ((string) $field['name'] !== '') && !isset($text[(string) $field['name']])) {
+            $text[(string) $field['name']] = $field;
+        }
+    }
+
+    foreach ((array) $answers as $name => $answer) {
+        if (!isset($text[(string) $name])) {
+            return lang(array('string' => '{var:1} is no text field of this form. Fill it on the submitted form\'s screen.', 'vars' => array((string) $name)));
+        }
+
+        if (((string) $text[(string) $name]['type'] === 'email address') && ((string) $answer !== '') && !filter_var((string) $answer, FILTER_VALIDATE_EMAIL)) {
+            return lang(array('string' => '{var:1} takes an e-mail address.', 'vars' => (string) $name));
+        }
+    }
+
+    if (!$complete) {
+        return '';
+    }
+
+    foreach ((array) $fields as $field) {
+        if (!empty($field['required']) && (trim((string) ($answers[(string) $field['name']] ?? '')) === '')) {
+            $caption = trim((string) ($field['label'] ?? '')) !== '' ? trim((string) $field['label']) : (string) $field['name'];
+
+            return lang(array('string' => '{var:1} is required.', 'vars' => $caption));
+        }
+    }
+
+    return '';
+}
+
+/* ---------------------------------------------------------------------------
+   Rights and checks
+   --------------------------------------------------------------------------- */
+
+/**
+ * Which staff member's bookings the person reaches: null for every one, a
+ * staff id for a user who is a staff member, false for none.
+ *
+ * @param array $viewer
+ * @return int|null|false
+ */
+function ws_ai_agenda_booking_scope($viewer)
+{
+    ws_ai_agenda_load();
+
+    return pg_booking_agenda_user_scope(array('id' => (int) ($viewer['id'] ?? 0), 'role' => (int) ($viewer['role'] ?? 9)));
+}
+
+/**
+ * ws_change_allowed() for this file's kinds: null for another kind. A new
+ * calendar is made below the user role (add_calendar.php); a calendar is
+ * changed by whoever it is given to; a booking by whoever reaches the
+ * agenda, a staff member only their own.
+ *
+ * @param array  $viewer
+ * @param string $type
+ * @param int    $record_id
+ * @return bool|null
+ */
+function ws_ai_agenda_allowed($viewer, $type, $record_id = 0)
+{
+    if ($type === 'calendar') {
+        return ((int) $record_id <= 0) ? ((int) ($viewer['role'] ?? 9) < 3) : ws_change_calendar_access($viewer, (int) $record_id);
+    }
+
+    if ($type === 'booking') {
+        $scope = ws_ai_agenda_booking_scope($viewer);
+
+        if (($scope === false) || ((int) $record_id <= 0)) {
+            return $scope !== false;
+        }
+
+        return (bool) db_value("SELECT id FROM bookings WHERE bookings.id = '" . (int) $record_id . "'" . pg_booking_agenda_scope_sql($scope));
+    }
+
+    return null;
+}
+
+/**
+ * The enabled services, by id.
+ *
+ * @return array
+ */
+function ws_ai_agenda_services()
+{
+    return array_filter(pg_booking_agenda_services(), function ($service) {
+        return (int) $service['enabled'] === 1;
+    });
+}
+
+/**
+ * A new booking's fields as the agenda reads them.
+ *
+ * @param array $values
+ * @return array
+ */
+function ws_ai_agenda_booking_fields($values)
+{
+    return array(
+        'service_id' => (int) ($values['service_id'] ?? 0),
+        'staff_id'   => (int) ($values['staff_id'] ?? 0),
+        'start_at'   => ws_ai_agenda_start((string) ($values['start_at'] ?? '')),
+        'name'       => (string) ($values['name'] ?? ''),
+        'email'      => (string) ($values['email'] ?? ''),
+        'phone'      => (string) ($values['phone'] ?? ''),
+        'notes'      => (string) ($values['notes'] ?? ''),
+    );
+}
+
+/**
+ * Why a new booking cannot be made: the agenda's checks of its fields, and
+ * its start still free. '' when it can.
+ *
+ * @param array $viewer
+ * @param array $values
+ * @return string
+ */
+function ws_ai_agenda_booking_create_refusal($viewer, $values)
+{
+    $fields = ws_ai_agenda_booking_fields($values);
+    $services = ws_ai_agenda_services();
+    $staff = pg_booking_offered_staff(pg_booking_agenda_staff(), ws_ai_agenda_booking_scope($viewer));
+    $errors = pg_booking_agenda_check($fields, $services, $staff);
+
+    if (!empty($errors)) {
+        return (string) reset($errors);
+    }
+
+    $free = pg_booking_agenda_free_slots($services[$fields['service_id']], $staff[$fields['staff_id']], date('Y-m-d', $fields['start_at']), time());
+
+    return in_array($fields['start_at'], $free, true) ? '' : lang('This time is not free. Choose another one.');
+}
+
+/**
+ * ws_change_check() for this file's kinds: asked when the change is
+ * proposed and again when it is applied.
+ *
+ * @param array      $viewer
+ * @param string     $type
+ * @param string     $action
+ * @param array|null $record
+ * @param array      $values
+ * @return string why not, or ''
+ */
+function ws_ai_agenda_check($viewer, $type, $action, $record, $values)
+{
+    $values = (array) $values;
+    ws_ai_agenda_load();
+
+    if (($action !== 'create') && !is_array($record)) {
+        return lang('Record not found.');
+    }
+
+    if (ws_ai_agenda_allowed($viewer, $type, is_array($record) ? (int) $record['id'] : 0) === false) {
+        return lang('Access denied.');
+    }
+
+    if ($type === 'calendar') {
+        $id = is_array($record) ? (int) $record['id'] : 0;
+        $taken = (($action !== 'delete') && array_key_exists('name', $values)) ? pg_calendar_name_taken(trim((string) $values['name']), $id) : false;
+
+        return ws_ai_agenda_calendar_refusal($action, $values, $taken, ($action === 'delete') ? pg_calendar_event_count($id) : 0);
+    }
+
+    if ($type !== 'booking') {
+        return '';
+    }
+
+    if ($action === 'create') {
+        $refusal = ws_ai_agenda_booking_refusal('create', $values);
+
+        return ($refusal !== '') ? $refusal : ws_ai_agenda_booking_create_refusal($viewer, $values);
+    }
+
+    $status = (string) ($values['status'] ?? '');
+
+    return ws_ai_agenda_booking_refusal($action, $values, pg_booking_agenda_moves_now($record, time()),
+        ($status !== '') ? pg_booking_agenda_move_wait($record, $status, time()) : '');
+}
+
+/* ---------------------------------------------------------------------------
+   Writers
+   --------------------------------------------------------------------------- */
+
+/**
+ * A calendar made, renamed, or deleted while empty, as the calendar screens
+ * and /calendars do it. The calendar pages show its name, so the stored
+ * pages are made old.
+ *
+ * @param array      $viewer
+ * @param string     $action
+ * @param array|null $record
+ * @param array      $values
+ * @return array ok, error, id
+ */
+function ws_change_write_calendar($viewer, $action, $record, $values)
+{
+    ws_ai_agenda_load();
+    $id = is_array($record) ? (int) $record['id'] : 0;
+
+    if ($action === 'delete') {
+        // Checked again here: an event may have been put on it since.
+        if ((int) pg_calendar_event_count($id) !== 0) {
+            return array('ok' => false, 'error' => lang('Please delete or remove all calendar events from this calendar before deleting this calendar.'), 'id' => $id);
+        }
+
+        if (!pg_calendar_delete($id)) {
+            return array('ok' => false, 'error' => lang('The calendar could not be deleted.'), 'id' => $id);
+        }
+
+        ws_change_log(lang(array('string' => 'Calendar ({var:1}) was deleted in the Workspace.', 'vars' => array((string) $record['name']))));
+    } else {
+        $name = trim((string) ($values['name'] ?? ($record['name'] ?? '')));
+        $id = pg_calendar_save($id, $name, (int) $viewer['id']);
+
+        if ($id <= 0) {
+            return array('ok' => false, 'error' => lang('The calendar could not be saved.'), 'id' => 0);
+        }
+
+        ws_change_log(($action === 'create')
+            ? lang(array('string' => 'Calendar ({var:1}) was created in the Workspace.', 'vars' => array($name)))
+            : lang(array('string' => 'Calendar ({var:1}) was modified in the Workspace.', 'vars' => array($name))));
+    }
+
+    if (function_exists('pg_page_cache_mark_dirty')) {
+        pg_page_cache_mark_dirty();
+    }
+
+    return array('ok' => true, 'error' => '', 'id' => $id);
+}
+
+/**
+ * A booking made on a free time, or moved, as the agenda does it: a new one
+ * through the visitor's confirm (pg_booking_confirm()), which refuses a time
+ * taken meanwhile; a move through the agenda's status write, which refuses
+ * a booking changed meanwhile, then its audit line and its announcement
+ * (the customer's mail).
+ *
+ * @param array      $viewer
+ * @param string     $action
+ * @param array|null $record
+ * @param array      $values
+ * @return array ok, error, id
+ */
+function ws_change_write_booking($viewer, $action, $record, $values)
+{
+    ws_ai_agenda_load();
+    $now = time();
+
+    if ($action === 'create') {
+        $fields = ws_ai_agenda_booking_fields($values);
+        $services = ws_ai_agenda_services();
+
+        if (!isset($services[$fields['service_id']])) {
+            return array('ok' => false, 'error' => lang('Choose a service this staff member gives.'), 'id' => 0);
+        }
+
+        $status = ((string) ($values['status'] ?? '') === 'requested') ? 'requested' : 'confirmed';
+        $written = pg_booking_confirm(array('service' => $services[$fields['service_id']]) + $fields, $status, $now, 'panel');
+
+        if ($written['answer'] === 'taken') {
+            return array('ok' => false, 'error' => lang('This time has just been taken. Choose another one.'), 'id' => 0);
+        }
+
+        if ($written['answer'] !== 'ok') {
+            return array('ok' => false, 'error' => lang('The booking could not be saved.'), 'id' => 0);
+        }
+
+        pg_booking_agenda_audit('create', $written['id'], array(), (array) db_item("SELECT * FROM bookings WHERE id = '" . (int) $written['id'] . "'"));
+
+        return array('ok' => true, 'error' => '', 'id' => (int) $written['id']);
+    }
+
+    $id = is_array($record) ? (int) $record['id'] : 0;
+    $status = (string) ($values['status'] ?? '');
+
+    if (($id <= 0) || !in_array($status, pg_booking_agenda_moves_now($record, $now), true)) {
+        return array('ok' => false, 'error' => lang('This status cannot be chosen for the booking.'), 'id' => $id);
+    }
+
+    $customer = pg_booking_customer($record);
+
+    if ($status === 'cancelled') {
+        $customer['notes'] = pg_booking_cancel_notes($customer['notes'], (string) ($values['reason'] ?? ''), lang('Cancelled'));
+    }
+
+    // A visitor's live hold confirmed goes through the visitor's confirm,
+    // which stores the manage token and announces the booking.
+    if (((string) $record['status'] === 'held') && ($status === 'confirmed')) {
+        $done = (pg_booking_confirm(array('id' => $id) + $customer, $status, $now, 'panel')['answer'] === 'ok');
+    } else {
+        $done = pg_booking_agenda_status_write($record, $status, $customer, $now);
+    }
+
+    if (!$done) {
+        return array('ok' => false, 'error' => ((int) mysqli_errno(db::$con) === 1062)
+            ? lang('Another booking has this time. Move or cancel it before confirming this one.')
+            : lang('The booking was changed meanwhile. Check it and save again.'), 'id' => $id);
+    }
+
+    pg_booking_agenda_audit(($status === 'cancelled') ? 'cancel' : 'update', $id, $record, (array) db_item("SELECT * FROM bookings WHERE id = '" . $id . "'"));
+    pg_booking_agenda_move_announce($record, $status, $now);
+
+    return array('ok' => true, 'error' => '', 'id' => $id);
+}
+
+/* ---------------------------------------------------------------------------
+   Submitted forms: the kind form made and deleted (changes.php)
+   --------------------------------------------------------------------------- */
+
+/**
+ * The submitted form helpers.
+ */
+function ws_ai_agenda_form_load()
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_writes.php');
+    include_once(PG_FUNCTIONS_DIR . '/liveform.class.php');
+}
+
+/**
+ * The form a new submission names: its page, folder and name, or null.
+ *
+ * @param int $form_id the form's page
+ * @return array|null
+ */
+function ws_ai_agenda_form_page($form_id)
+{
+    $row = db_item("SELECT page.page_id, page.page_folder, page.page_name, custom_form_pages.form_name
+        FROM page LEFT JOIN custom_form_pages ON custom_form_pages.page_id = page.page_id
+        WHERE page.page_id = '" . (int) $form_id . "' AND " . pg_form_page_sql('page') . " LIMIT 1");
+
+    return is_array($row) ? $row : null;
+}
+
+/**
+ * ws_change_check() of a submission made or deleted: the form is one the
+ * person may edit the folder of, and the answers fit its text fields.
+ *
+ * @param array      $viewer
+ * @param string     $action
+ * @param array|null $record
+ * @param array      $values
+ * @return string why not, or ''
+ */
+function ws_ai_agenda_form_check($viewer, $action, $record, $values)
+{
+    if ($action === 'delete') {
+        return is_array($record) ? '' : lang('Record not found.');
+    }
+
+    ws_ai_agenda_form_load();
+    $form = ws_ai_agenda_form_page((int) ($values['form_id'] ?? 0));
+
+    if ($form === null) {
+        return lang('There is no form with that id.');
+    }
+
+    if (!pg_folder_edit_access((int) $form['page_folder'], (int) $viewer['id'], (int) $viewer['role'])) {
+        return lang('Access denied.');
+    }
+
+    $fields = array_filter((array) pg_submitted_form_fields((int) $form['page_id']), function ($field) {
+        return pg_submitted_form_field_writable($field, true);
+    });
+
+    return ws_ai_agenda_form_answers_refusal($fields, (array) ($values['answers'] ?? array()), !array_key_exists('complete', $values) || !empty($values['complete']));
+}
+
+/**
+ * A submission made from the answers of its text fields, or deleted, as
+ * POST and DELETE /forms/{id}/submissions do it: the screen's checks and
+ * write (pg_submitted_form_create(), no notification mail), a completed one
+ * announced as a visitor's is; a delete with its files, signatures, views
+ * and comment thread (pg_submitted_form_delete()).
+ *
+ * @param array      $viewer
+ * @param string     $action
+ * @param array|null $record
+ * @param array      $values
+ * @return array ok, error, id
+ */
+function ws_ai_agenda_form_write($viewer, $action, $record, $values)
+{
+    ws_ai_agenda_form_load();
+
+    if ($action === 'delete') {
+        $id = is_array($record) ? (int) $record['id'] : 0;
+
+        if (($id <= 0) || (pg_submitted_form_delete($id) === false)) {
+            return array('ok' => false, 'error' => lang('The submission could not be deleted.'), 'id' => $id);
+        }
+
+        ws_change_log(lang(array('string' => 'The submitted form ({var:1}) was deleted in the Workspace.', 'vars' => (string) $record['reference_code'])));
+
+        return array('ok' => true, 'error' => '', 'id' => $id);
+    }
+
+    $form = ws_ai_agenda_form_page((int) ($values['form_id'] ?? 0));
+
+    if ($form === null) {
+        return array('ok' => false, 'error' => lang('There is no form with that id.'), 'id' => 0);
+    }
+
+    $form_id = (int) $form['page_id'];
+    $fields = pg_submitted_form_fields($form_id);
+    $complete = !array_key_exists('complete', $values) || !empty($values['complete']);
+    $pretty_urls = check_if_pretty_urls_are_enabled($form_id);
+    $liveform = new liveform('ws_form_submission', $form_id);
+    $liveform->remove_form();
+
+    foreach ((array) $fields as $field) {
+        if (array_key_exists((string) $field['name'], (array) ($values['answers'] ?? array()))) {
+            $liveform->assign_field_value($field['id'], (string) $values['answers'][(string) $field['name']]);
+        }
+    }
+
+    pg_submitted_form_create_check($liveform, $fields, $form_id, $complete, true, $pretty_urls, array());
+    $errors = $liveform->field_error_texts();
+
+    if ($errors) {
+        $liveform->remove_form();
+
+        return array('ok' => false, 'error' => strip_tags((string) current($errors)), 'id' => 0);
+    }
+
+    $created = pg_submitted_form_create($liveform, $fields, $form_id, $complete, (int) $viewer['id'], true, $pretty_urls, array(), false);
+    $liveform->remove_form();
+
+    if ($created === false) {
+        return array('ok' => false, 'error' => lang('The submission could not be saved.'), 'id' => 0);
+    }
+
+    // A completed record tells whoever listens, as a visitor's submission
+    // does, and its texts go to the languages that translate on save.
+    if ($complete) {
+        pg_announce('form.submitted', array(
+            'id'             => (int) $created['id'],
+            'form_id'        => $form_id,
+            'form_name'      => ((string) $form['form_name'] !== '') ? (string) $form['form_name'] : (string) $form['page_name'],
+            'reference_code' => $created['reference_code'],
+            'contact_id'     => null,
+        ));
+
+        if (function_exists('pg_tr_records_saved')) {
+            pg_tr_records_saved($form_id, (int) $viewer['id']);
+        }
+    }
+
+    ws_change_log(lang(array('string' => 'The submitted form ({var:1}) was created in the Workspace.', 'vars' => (string) $created['reference_code'])));
+
+    return array('ok' => true, 'error' => '', 'id' => (int) $created['id']);
+}
+
+/* ---------------------------------------------------------------------------
+   Reading: search_records and read_record (record_ai_site.php)
+   --------------------------------------------------------------------------- */
+
+/**
+ * The kinds search_records reads of this file. Pure.
+ *
+ * @return array kind => label, scope
+ */
+function ws_ai_agenda_read_kinds()
+{
+    return array(
+        'calendar' => array('label' => 'Calendars', 'scope' => 'calendars:read'),
+        'booking'  => array('label' => 'Bookings', 'scope' => 'bookings:read'),
+    );
+}
+
+/**
+ * Whether the person may read a kind of this file: calendars with the
+ * calendars right, bookings where the agenda is theirs.
+ *
+ * @param array  $viewer
+ * @param string $kind
+ * @return bool
+ */
+function ws_ai_agenda_read_right($viewer, $kind)
+{
+    if ($kind === 'calendar') {
+        return !empty($viewer['calendars']) && (!defined('CALENDARS') || (CALENDARS === true));
+    }
+
+    return ws_ai_agenda_bookings_ready() && (ws_ai_agenda_booking_scope($viewer) !== false);
+}
+
+/**
+ * Rows of a kind by a number (the id) or a word of the name, newest first.
+ * Marking them read is the caller's (ws_ai_content_rows()).
+ *
+ * @param array  $viewer
+ * @param string $kind
+ * @param string $try
+ * @param int    $id   one row by id
+ * @param int    $max
+ * @return array[]
+ */
+function ws_ai_agenda_rows($viewer, $kind, $try, $id, $max)
+{
+    $try = trim((string) $try);
+    $like = e(escape_like($try));
+
+    if ($kind === 'calendar') {
+        $where = ($id > 0) ? "id = '" . (int) $id . "'" : (ctype_digit($try) ? "id = '" . (int) $try . "'"
+            : (($try !== '') ? "name LIKE '%" . $like . "%'" : '1 = 1'));
+        $rows = (array) db_items("SELECT id, name, (SELECT COUNT(*) FROM calendar_events_calendars_xref x WHERE x.calendar_id = calendars.id) AS events
+            FROM calendars WHERE " . $where . " ORDER BY id DESC LIMIT " . (int) $max);
+
+        return array_values(array_filter($rows, function ($row) use ($viewer) {
+            return ws_change_calendar_access($viewer, (int) $row['id']);
+        }));
+    }
+
+    $scope = ws_ai_agenda_booking_scope($viewer);
+
+    if ($scope === false) {
+        return array();
+    }
+
+    $where = ($id > 0) ? "b.id = '" . (int) $id . "'" : (ctype_digit($try) ? "b.id = '" . (int) $try . "'"
+        : (($try !== '') ? "(b.name LIKE '%" . $like . "%' OR b.email LIKE '%" . $like . "%' OR b.phone LIKE '%" . $like . "%')" : '1 = 1'));
+    $rows = (array) db_items("SELECT b.id, b.service_id, s.name AS service, b.staff_id, b.start_at, b.end_at, b.status, b.hold_until, b.name, b.email, b.phone
+        FROM bookings b LEFT JOIN booking_services s ON s.id = b.service_id
+        WHERE " . $where . str_replace('bookings.', 'b.', pg_booking_agenda_scope_sql($scope)) . " ORDER BY b.id DESC LIMIT " . (int) $max);
+
+    foreach ($rows as $i => $row) {
+        $rows[$i]['start'] = date('Y-m-d H:i', (int) $row['start_at']);
+        $rows[$i]['moves'] = pg_booking_agenda_moves_now($row, time());
+        unset($rows[$i]['start_at'], $rows[$i]['end_at'], $rows[$i]['hold_until']);
+    }
+
+    return $rows;
+}
