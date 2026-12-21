@@ -18769,7 +18769,7 @@
             if (message.task_html) {
                 var card = el('div');
                 setHtml(card, message.task_html);
-                self.bindCard(card.firstElementChild);
+                self.bindCard(card.firstElementChild, !!message.task_can_delete);
                 main.appendChild(card);
             }
 
@@ -24393,18 +24393,21 @@
                 if (holder.firstElementChild) {
                     var fresh = holder.firstElementChild;
                     card.parentNode.replaceChild(fresh, card);
-                    self.bindCard(fresh);
+                    self.bindCard(fresh, !!card.wsCanDelete);
                 }
             });
         },
 
-        // A task card in the conversation gets the task's menu.
-        bindCard: function (card) {
+        // A task card in the conversation gets the task's menu, with
+        // "Delete" for who may (message.task_can_delete).
+        bindCard: function (card, canDelete) {
             var self = this;
 
             if (!card || !card.hasAttribute('data-ws-task-card')) {
                 return;
             }
+
+            card.wsCanDelete = canDelete;
 
             onContext(card, function () {
                 var title = card.querySelector('.ws-task-card-title');
@@ -24415,7 +24418,8 @@
                     number: number ? number.textContent : '',
                     title: title ? title.textContent : '',
                     status: card.getAttribute('data-ws-status') || '',
-                    due_date: card.getAttribute('data-ws-due') || ''
+                    due_date: card.getAttribute('data-ws-due') || '',
+                    can_delete: canDelete
                 }, function () { self.sync(); });
             });
         },

@@ -99,3 +99,9 @@ function test_workspace_task_bin_hunt_view_follows()
 	pg_assert_contains('taskBinRefused(error, redraw)', $js, 'a row somebody else took is drawn away');
 	pg_assert_contains('views.counts(data.view_counts || {});', $js, 'the views\' counts');
 }
+
+function test_workspace_task_bin_hunt_card_menu_deletes()
+{
+	pg_assert_contains('[\'task_can_delete\'] = ws_task_can_delete(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/messages.php'), 'who may');
+	pg_assert_contains('can_delete: canDelete', (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js'), 'the card\'s menu');
+}
