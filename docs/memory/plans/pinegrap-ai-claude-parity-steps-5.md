@@ -29,7 +29,7 @@ description: Steps PP15-PP19 of plans/pinegrap-ai-claude-parity.md: an assistant
 - Owner (2026-12-21, agent channel message 4844): "birde derin düşün düğmesi olursa iyi olur".
 - The writing box of the panel's Assistant column and of the Workspace talk gains an icon toggle "Think deeply" beside the assistant chooser, copied from the look's icon toggle: off by default, kept for the talk until pressed again. Its tip says an answer takes longer and uses more of the day's allowance.
 - A line sent while it is on carries the mark with its request, kept where the request's other marks are.
-- Pinegrap AI: the gateway call names the mark beside the job; the gateway picks the model and turns thinking on. Which model is the owner's, asked by poll (message 4845); the gateway is changed outside this repository.
+- Pinegrap AI: the gateway call names the mark beside the job; the gateway turns thinking on and keeps Haiku 5.5 (owner 2026-12-21, `workflow/decisions-made-product-274.md`); the gateway is changed outside this repository.
 - A model assistant with its own key: the provider's thinking parameter where `workspace/model-assistants.md` names one; elsewhere the toggle is disabled with a tip.
 - Claude and an app agent: the brief says the person asked for deep thought.
 - The answer's foot says "Thought deeply". Any time. About 500 lines; no schema.
