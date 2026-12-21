@@ -1351,7 +1351,8 @@
         var end = k.el('span', 'ws-cb-card-end');
 
         // The cover: the picture chosen in the task's "Files", else its first
-        // one, across the card's top; the channel's Board alone sends it.
+        // one, across the card's top; a channel's Board and My Tasks' Board
+        // send it.
         if (item.cover && prefs.covers) {
             var cover = k.el('img', 'ws-cb-cover');
 
@@ -3283,6 +3284,16 @@
         takesFiles: takesFiles,
         // The view the tab shows, for the screen's address.
         view: function () { return prefs.view; },
+        // "Show covers" for another board that draws these cards (My
+        // Tasks'): read with no argument, kept per browser when set.
+        covers: function (on) {
+            if (on !== undefined) {
+                prefs.covers = !!on;
+                storeCovers(prefs.covers);
+            }
+
+            return prefs.covers;
+        },
         isOpen: function () { return !!(board && document.body.contains(board.pane)); }
     };
 })();

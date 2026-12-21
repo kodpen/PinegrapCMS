@@ -135,3 +135,41 @@ function test_workspace_my_tasks_board_card_keeps_a_task_the_reader_may_not_chan
 	pg_assert_same(false, $card['can_edit'], 'not movable');
 	pg_assert_same('', $card['due_tone'], 'no due date, no tone');
 }
+
+/**
+ * The covers two readers get for task 7, which tags the picture 31: the
+ * first may open it, the second may not (ws_refs_resolve() gives no url).
+ */
+function ws_my_tasks_board_test_covers($may_open)
+{
+	$resolved = array('file:31' => array('label' => 'shelf.png', 'url' => $may_open ? '/shelf.png' : '', 'known' => $may_open));
+	$files = ws_task_files_list(array(31), $resolved, array(31 => 900), array());
+
+	return ws_task_covers_from_read(array(7 => 0), array(7 => array('files' => $files, 'product_url' => '')));
+}
+
+function test_workspace_my_tasks_board_card_wears_the_cover_the_reader_may_open()
+{
+	$brief = ws_my_tasks_board_test_brief(7, 'todo');
+	$covers = ws_my_tasks_board_test_covers(true);
+	$card = ws_tasks_status_board(array($brief), 'open', '2026-11-25', $covers)['columns'][0]['items'][0];
+
+	pg_assert_same(ws_file_thumb_url('/shelf.png'), $card['cover'], 'the card-sized copy, as on the channel\'s Board');
+	pg_assert_same($covers[7]['url'], ws_tasks_with_covers(array(ws_channel_board_task_card($brief, '2026-11-25', ws_task_priorities())), $covers)[0]['cover'], 'the channel\'s Board puts on the same cover');
+}
+
+function test_workspace_my_tasks_board_card_has_no_cover_the_reader_may_not_open()
+{
+	$covers = ws_my_tasks_board_test_covers(false);
+	$card = ws_tasks_status_board(array(ws_my_tasks_board_test_brief(7, 'todo')), 'open', '2026-11-25', $covers)['columns'][0]['items'][0];
+
+	pg_assert_same(array(), $covers, 'no cover for this reader');
+	pg_assert_same('', $card['cover'], 'the card wears none');
+}
+
+function test_workspace_my_tasks_board_card_has_no_cover_without_the_map()
+{
+	$card = ws_tasks_status_board(array(ws_my_tasks_board_test_brief(7, 'todo')), 'open', '2026-11-25')['columns'][0]['items'][0];
+
+	pg_assert_same('', $card['cover'], 'no covers read, none worn');
+}

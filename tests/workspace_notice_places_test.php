@@ -557,6 +557,7 @@ function test_workspace_notice_records_reach_my_tasks_and_the_flow_list()
 	// ws_tasks_list() keeps its rule of who may see a task for the ids.
 	$list = pg_test_function_source('ws_tasks_list');
 
-	pg_assert_contains("\$where[] = empty(\$only) ? '0 = 1' : \"t.id IN (\" . implode(',', \$only) . \")\";", $list);
+	pg_assert_contains('$narrowed = ws_tasks_filters_sql($filters);', $list, 'the ids are read by the shared filters');
+	pg_assert_contains("\$where[] = empty(\$only) ? '0 = 1' : \"t.id IN (\" . implode(',', \$only) . \")\";", pg_test_function_source('ws_tasks_filters_sql'));
 	pg_assert_contains('if (!ws_can_see_task($viewer, $row, $assignees[$task_id] ?? array())) {', $list);
 }

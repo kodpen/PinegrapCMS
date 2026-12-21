@@ -236,6 +236,34 @@ function ws_task_can_delete($viewer, $task)
 }
 
 /**
+ * How many tasks "Deleted tasks" lists for the person (ws_task_bin_list()),
+ * read as one grouped query: their own binned tasks, and every binned task
+ * of a channel they manage.
+ *
+ * @param array $viewer
+ * @return int
+ */
+function ws_task_bin_count($viewer)
+{
+    if (!ws_task_bin_ready()) {
+        return 0;
+    }
+
+    $me = (int) $viewer['id'];
+    $count = 0;
+
+    foreach ((array) db_items("SELECT channel_id, SUM(creator_id = '" . $me . "') AS own, COUNT(*) AS n
+        FROM ws_tasks WHERE deleted_at > 0 GROUP BY channel_id") as $row) {
+        $channel_id = (int) $row['channel_id'];
+        $manages = ($channel_id > 0) && ws_task_can_delete($viewer, array('creator_id' => 0, 'channel_id' => $channel_id));
+        $count += $manages ? (int) $row['n'] : (int) $row['own'];
+    }
+
+    // The view lists at most 200 tasks.
+    return min(200, $count);
+}
+
+/**
  * The "Deleted tasks" view: the binned tasks the person may bring back,
  * the last deleted first, with who deleted them, when, and the days left.
  * channel_id narrows it to one channel's tasks.

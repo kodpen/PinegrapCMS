@@ -588,8 +588,8 @@ function ws_channel_board_task_card($brief, $today, $priorities, $extra = array(
         'assignees'      => array_map('ws_channel_board_face', (array) ($brief['assignees'] ?? array())),
         'progress'       => $brief['progress'] ?? null,
         'notes_count'    => (int) ($brief['notes_count'] ?? 0),
-        // The paper clip's count; the cover is read for the channel's
-        // Board alone (ws_channel_board()), '' elsewhere.
+        // The paper clip's count; the cover is put on by the boards that
+        // read it (ws_tasks_with_covers()), '' elsewhere.
         'files_count'    => (int) ($brief['files_count'] ?? 0),
         'cover_file_id'  => (int) ($brief['cover_file_id'] ?? 0),
         'cover'          => '',
@@ -617,17 +617,38 @@ function ws_channel_board_task_card($brief, $today, $priorities, $extra = array(
 }
 
 /**
+ * Cards with their covers: the url of each card's cover in the reader's
+ * ws_task_covers_map(), the card's own '' where the reader has none. Pure.
+ *
+ * @param array[] $cards  each with id and cover
+ * @param array   $covers ws_task_covers_map(): task id => (url)
+ * @return array[]
+ */
+function ws_tasks_with_covers($cards, $covers)
+{
+    foreach ((array) $cards as $index => $card) {
+        if (isset($covers[(int) $card['id']]['url'])) {
+            $cards[$index]['cover'] = (string) $covers[(int) $card['id']]['url'];
+        }
+    }
+
+    return $cards;
+}
+
+/**
  * My Tasks' Board layout (workspace_tasks.php): the tasks the bar chose, as
  * cards in a column a status, each column a place a card is put to change
- * its status. Cancelled stands only when the list holds closed tasks. Pure
- * but for the words.
+ * its status. Cancelled stands only when the list holds closed tasks. A
+ * card wears the cover the reader's ws_task_covers_map() gives it, as on a
+ * channel's Board. Pure but for the words.
  *
  * @param array[] $briefs ws_tasks_list() rows, in any order
  * @param string  $status the list's status filter: open, closed or all
  * @param string  $today  Y-m-d, the reader's day
+ * @param array   $covers ws_task_covers_map() read with the reader's rights
  * @return array group_by, columns (key, title, icon, dot, drop, add, items, more), can_post
  */
-function ws_tasks_status_board($briefs, $status, $today)
+function ws_tasks_status_board($briefs, $status, $today, $covers = array())
 {
     $priorities = ws_task_priorities();
     $icons = array('todo' => 'bi-circle', 'doing' => 'bi-play-circle', 'waiting' => 'bi-pause-circle', 'done' => 'bi-check2-circle', 'cancelled' => 'bi-x-circle');
@@ -636,6 +657,8 @@ function ws_tasks_status_board($briefs, $status, $today)
     foreach ((array) $briefs as $brief) {
         $cards[] = ws_channel_board_task_card($brief, $today, $priorities);
     }
+
+    $cards = ws_tasks_with_covers($cards, $covers);
 
     usort($cards, 'ws_channel_board_compare');
 
@@ -797,13 +820,7 @@ function ws_channel_board($viewer, $channel, $options = array())
     $tasks = ws_channel_board_figure_filter($tasks, $figure, $today, $now);
 
     // The cards' covers (ws_task_files.php), read for all of them at once.
-    $covers = ws_task_covers_map($viewer, $tasks);
-
-    foreach ($tasks as $index => $task) {
-        if (isset($covers[(int) $task['id']])) {
-            $tasks[$index]['cover'] = $covers[(int) $task['id']]['url'];
-        }
-    }
+    $tasks = ws_tasks_with_covers($tasks, ws_task_covers_map($viewer, $tasks));
     $cutoff = strtotime('-' . WS_CHANNEL_BOARD_DONE_DAYS . ' days', strtotime($today . ' 00:00:00'));
     $done_hidden = 0;
 

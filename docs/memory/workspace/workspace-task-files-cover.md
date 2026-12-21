@@ -20,10 +20,10 @@ module: ws_task_files
 - Yes (BE1, BE2, owner 2026-12-11): the card's "⋯" and the task menu's "Select a cover…" / "Change the cover…" offer "Add" (the file chooser) and "Select" (the cover box, the file manager's picker) (`workspace-board-card-menu.md`); a picture dropped on a channel Board card is added and becomes its cover, with "Undo" (`workspace-board-file-drop.md`). Both write as the drawer does: `ws_attach` (`ws_library_attach` for a file manager pick), `ws_task_save`, `ws_task_cover`.
 
 ## Where does the cover and the paper clip show?
-- Channel Board: the cover 16:9 across the card's top, its 320 px copy (`ws_file_thumb_url()`), read for all cards at once in `ws_channel_board()` (`ws_task_covers_map()`).
+- Channel Board and My Tasks' Board (#17353): the cover 16:9 across the card's top, its 320 px copy (`ws_file_thumb_url()`), read for all cards at once (`ws_task_covers_map()`).
 - "Show covers" is a switch row at the foot of the Board's "Filter", on at first, kept per browser (`localStorage` `ws-board-covers`); it puts no tag under the bar and is hidden in the List view. Off, it also hides the cover of a task's card message in the conversation (`html.ws-covers-off`).
 - The cover's margins, width and top corners read the card's `--ws-cb-pad-top`, `--ws-cb-pad-x` and `--ws-cb-radius`, set beside its padding and corner in `.ws-pane-board .ws-cb-card`. Before #13401 they followed an overridden padding: the picture stuck out 3 px.
-- The paper clip with the count (`files_count` of `ws_tasks_list()`, one query for the list) on Board cards (My Tasks' Board too), List view and My Tasks rows; never a picture there.
+- The paper clip with the count (`files_count` of `ws_tasks_list()`, one query for the list) on Board cards, List view and My Tasks rows; no picture in a list.
 - The clip counts only tagged files that still have a row in `files`, as the drawer's list does (`ws_task_files_count_map()`, the pure `ws_task_files_count_existing()`). Before #13401 a deleted file was counted (#13207).
 - A card's last line keeps its faces: it does not wrap; the due text ends in an ellipsis and under 260 px the steps' bar goes ("3/8" stays).
 - On a phone a switch row of "Filter" ("Show covers", "Show cancelled") is at least 40 px high.

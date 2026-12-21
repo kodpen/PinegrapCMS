@@ -389,10 +389,25 @@ function ws_task_covers_map($viewer, $tasks)
     }
 
     $chosen = array_filter($chosen, function ($value) { return $value >= 0; });
+
+    return ws_task_covers_from_read($chosen, ws_task_files_read($viewer, ws_task_file_refs_map(array_keys($chosen))));
+}
+
+/**
+ * The covers of tasks from their files as one reader sees them: a task whose
+ * pictures the reader may not open has none. Pure.
+ *
+ * @param int[]   $chosen task id => cover_file_id (0 the first picture)
+ * @param array[] $read   ws_task_files_read() for that reader
+ * @return array task id => ws_task_cover_choice() with url the picture's
+ *               card-sized copy
+ */
+function ws_task_covers_from_read($chosen, $read)
+{
     $out = array();
 
-    foreach (ws_task_files_read($viewer, ws_task_file_refs_map(array_keys($chosen))) as $task_id => $read) {
-        $cover = ws_task_cover_choice($chosen[$task_id] ?? 0, ws_task_files_thumbs($read['files']), $read['product_url']);
+    foreach ((array) $read as $task_id => $task_read) {
+        $cover = ws_task_cover_choice($chosen[$task_id] ?? 0, ws_task_files_thumbs($task_read['files']), $task_read['product_url']);
 
         if ($cover) {
             $out[$task_id] = $cover;
