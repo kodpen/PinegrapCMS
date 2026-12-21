@@ -24,5 +24,12 @@ header_remove('Expires');
 header('X-Robots-Tag: noindex');
 
 $signed_in = (bool) pg_session_signed_in();
+$view = $signed_in ? pg_session_view_key() : '';
 
-echo json_encode(array('signed_in' => $signed_in, 'view' => $signed_in ? pg_session_view_key() : ''));
+// Read only: let go of the session lock now, so the screen being loaded
+// again behind this answer does not wait for the rest of this request.
+if (session_status() === PHP_SESSION_ACTIVE) {
+    session_write_close();
+}
+
+echo json_encode(array('signed_in' => $signed_in, 'view' => $view));

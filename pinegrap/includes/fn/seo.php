@@ -6142,10 +6142,48 @@ function perf_monitor_init()
     register_shutdown_function('perf_monitor_shutdown');
 }
 
+/**
+ * Whether perf_monitor_shutdown() is on its first call and should put
+ * itself at the end of the shutdown queue instead of recording now; marks
+ * the state so the second call records.
+ *
+ * @param array $state $GLOBALS['perf_monitor']
+ * @return bool
+ */
+function pg_perf_shutdown_defer(array &$state)
+{
+    if (!empty($state['deferred'])) {
+        return false;
+    }
+
+    $state['deferred'] = true;
+
+    return true;
+}
+
 function perf_monitor_shutdown()
 {
     if (empty($GLOBALS['perf_monitor'])) {
         return;
+    }
+
+    // Run last. Registered by init.php before any other shutdown function, so
+    // the first call only puts itself at the end of the queue: the session
+    // can then be written and closed below without losing what a later
+    // shutdown function puts into $_SESSION or does to it.
+    if (pg_perf_shutdown_defer($GLOBALS['perf_monitor'])) {
+        register_shutdown_function('perf_monitor_shutdown');
+        return;
+    }
+
+    // Let go of the session before the database work. PHP writes and unlocks
+    // the session only after every shutdown function, so a response already
+    // finished below kept the lock through the insert and the sweep: the
+    // next request of the same browser (toolbar.php, session_state.php,
+    // consent_answer.php, a panel screen) waited in session_start() for a
+    // page that had already answered, seconds when perf_stats was busy.
+    if (function_exists('session_status') && (session_status() === PHP_SESSION_ACTIVE)) {
+        @session_write_close();
     }
 
     // Flush the response before doing DB work, so logging never sits on the

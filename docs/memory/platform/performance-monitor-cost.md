@@ -11,6 +11,7 @@ description: Performance monitor cost rules (perf_monitor_shutdown()): hourly pe
 
 ## What must the monitor never do on the request path?
 - `fastcgi_finish_request()` is PHP-FPM only. mod_php, CGI and IIS lack it, so the shutdown work runs before the response completes and the visitor waits. The `$flushed` flag keeps the sweep (1 in 200 requests: retention `PERF_MONITOR_RETENTION_DAYS`, 30 days, then the `PERF_MONITOR_MAX_ROWS` cap of 200,000 buckets) off a request that could not flush.
+- It never holds the session through its database work: it runs last among the shutdown functions and closes the session before finishing the response, or the next request of the same browser waits for its insert (`session-lock-light-requests.md`, PR #17234).
 - Indexes are write cost: `idx_peak_memory`, `idx_script` and `idx_duration` on `perf_log` were never used by a report and were dropped (2026.3.1).
 
 ## Why is there no percentile?
