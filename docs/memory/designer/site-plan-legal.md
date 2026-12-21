@@ -1,0 +1,35 @@
+---
+name: site-plan-legal
+description: The legal check of a "Describe it" plan (SC4): the "Legal pages" rows, how each is found, the three answers, the legal page builder, what the run does after SC3
+module: site_legal
+---
+
+## Which items does the check list?
+- `pg_site_legal_items()` (`includes/fn/site_legal.php`), in order: KVKK notice, privacy policy, cookie policy (a site that collects personal data: the kit's account or inbox part); legal documents, returns and withdrawal, terms of sale, seller information, accessibility statement (the shop part). `pg_site_legal_needs($parts)`.
+- The list is the plan's (`plans/site-complete-legal.md`); the legal list for Turkey is the owner's to confirm.
+
+## How is a row found?
+- KVKK notice: only the page set in Settings › Visitors and privacy (`ECOMMERCE_KVKK_PAGE_ID`), while the page is there. Terms of sale: only the first checkout page's Terms Page (`express_order_pages`, then `order_preview_pages`, `terms_page_id`). Legal documents: the switch `ECOMMERCE_LEGAL_DOCUMENTS`.
+- The others: a site page whose name, folded as an address, holds a word of the item (`gizlilik`, `cerez`, `iade`, `cayma`, `satici`, `erisilebilirlik`, their English words).
+- A KVKK or terms row not set but with a page recognised by its name has it as `suggest`; the screen starts that row answered "It is at…" that page.
+- `pg_site_legal_rows()` is pure; `pg_site_legal_site()` reads the site (pages by name, at most `PG_SITE_LEGAL_PICK` = 500, also the picker's list).
+
+## What does the plan screen show?
+- "Legal pages" under the kit's rows: a row an item, needed ones first; a pill Already there (teal, with "On the page /…" or the switch's place), Missing (amber), Not needed (gray).
+- A missing row asks with a `pg-seg`: "Make it in this design", "It is at…" (then a select of the site's pages), "Later". The documents row has "Switch it on" and "Later", no page.
+- "Make my site" refuses while a missing row has no answer ("Choose an answer.") or "It is at…" has no page ("Choose the page."), and focuses it.
+- Kept in `pg_site_plan.legal` (`legalPlan()`): a needed row each, `key`, `status`, `answer`; `page` for a found row or "It is at…"; `name` and `address` (unique after the plan's and the kit's addresses) for a page made here.
+
+## What does a made legal page hold?
+- `pg_site_legal_page($key)`: the template page format (`legal_<key>`, public folder, the item's name as title and address): an h1, the line "Complete every line that starts with "Fill in" before you publish this page, and have it checked.", then an h2 a section (`pg_site_legal_sections()`) with its "Fill in: …" line, muted and italic.
+- Seller information takes Pinegrap's own values from `pg_legal_document_seller()` (trade name, address, tax office, tax number, e-mail); MERSİS and phone stay fill-in lines.
+- No model writes any of it: `tests/site_legal_test.php` checks the module calls no AI.
+
+## What is left for after SC3?
+- The run does not read `pg_site_plan.legal` yet: the run's files were held by SC3 (#17282). After it lands, the run makes each "make" page with `pg_site_legal_page()` through the template Publish path, sets the KVKK page in the settings and the checkout's Terms Page to the page made or chosen, and switches the legal documents on for "Switch it on".
+- A "Later" row then stays on the run's last line and on the set-up card.
+
+## Tests?
+- `tests/site_legal_test.php`: needs, rows from settings and pages, not needed, the builder, no model, and the Node twin of the answers and the kept rows.
+
+Related: docs/memory/designer/site-plan-kit.md, docs/memory/designer/site-plan-screen.md, docs/memory/commerce/checkout-kvkk-notice.md

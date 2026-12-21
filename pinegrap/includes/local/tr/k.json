@@ -1,4 +1,5 @@
 {
+    "KVKK Notice": "KVKK Aydınlatma Metni",
     "KVKK Notice Page": "KVKK Aydınlatma Metni Sayfası",
     "KVKK consent": "KVKK onayı",
     "KVKK notice": "KVKK aydınlatma metni",
@@ -352,6 +353,7 @@
     "Know your numbers": "Değerlerinizi bilin",
     "Known Gaps": "Bilinen Eksikler",
     "Known carriers": "Kayıtlı taşıyıcılar",
+    "Known issues": "Bilinen sorunlar",
     "Known limitation (loop_area)": "Bilinen kısıtlama (loop_area)",
     "Known limitations": "Bilinen kısıtlar",
     "Known limitations are listed once the first full check has finished.": "Bilinen kısıtlamalar ilk tam denetim bittiğinde listelenir.",
