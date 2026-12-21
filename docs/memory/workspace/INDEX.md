@@ -514,6 +514,7 @@
 - personal-plan-repeat-hunt.md: Bug hunt of repeating plans on My calendar (2026-12-19): skipped times came back after a series moved; what read clean [decision: here]
 - personal-plan-steps-hunt.md: The bug hunt of a personal plan's roadmap steps and customer (2026-12-08): a deleted task's step tick and the card and history losing plans to the limit fixed
 - pinegrap-ai-agenda-writes.md: PP4c writes: a comment deleted, a form submission made or deleted, kinds calendar and booking (ai_agenda_kinds.php); rights, ids, the leave
+- pinegrap-ai-campaign-writes.md: PP4e writes: kinds campaign, contact_group and event_location (ai_campaign_kinds.php); rights, ids, the leave, the shared contact group delete, what changes.php still owes
 - pinegrap-ai-content-writes.md: Change kinds menu_item, short_link and folder of ai_content_kinds.php (PP4b): who may propose and apply them, how Pinegrap AI finds their ids, what a leave applies
 - pinegrap-ai-parity-register.md: ws_ai_parity() holds every Site API route in a family against Pinegrap AI's tools, a step or a reason; the test fails on an unplaced route; drawn under the Pinegrap AI card
 - pinegrap-ai-store-writes.md: Change kinds return (moved, refunded) and gift_card (issued, deleted) of ai_store_kinds.php (PP4a): the app's write permission, Claude's route, always asked [decision: here]
@@ -535,7 +536,8 @@
 - quiet-hours-hunt.md: Bug hunt of quiet hours (2026-12-17): what was fixed (zone, send-time hold, a broken zone name), what read clean, what was left
 - quiet-hours-push-pending.md: Inside a person's quiet hours another push waking the device does not draw the held Workspace lines as banners (#13837): pg_panel_push_held() in the push pending list
 - quiet-hours.md: A person's quiet hours (#9844, #9862): set in a channel's Notifications or from a team devices session, ws_profiles.quiet_hours, the rule pg_quiet_hours_left() reads, the person's own only [decision: decisions-made-schema-22.md, decisions-made-workspace-35.md]
-- record-drag-from-panel-lists.md: A panel list's row (products, orders, contacts) carries its record's tag, drags into the Assistant column's field, and its row menu offers "Ask the assistant" (PP17a)
+- record-drag-from-file-manager.md: The File Manager's files and pages carry their record tag (<#file:N>, <#page:N>), drag into the Assistant column's field, and the right-click menu offers "Ask the assistant" (PP17b)
+- record-drag-from-panel-lists.md: A panel list's row (products, orders, contacts, pages, submitted forms) carries its record's tag, drags into the Assistant column's field; its row menu offers "Ask the assistant" (PP17)
 - record-drag-into-assistant-column.md: The panel's Assistant column as a drop place for a dragged Workspace record and the target of "Ask the assistant" on panel screens (PP16b)
 - record-drag-into-talk.md: A Workspace record dragged into a channel box or a talk's field puts its tag at the caret; data-pg-ref, the drag type, the drop state, "Ask the assistant" (PP16a #17303)
 - reply-box-channel.md: A channel reply's answered message drawn as a small box hooked to the reply (quoteBox() in workspace.js, .ws-msg-replyto), on the Decisions tab, the discussion panel and the guest page too [decision: here]
@@ -635,10 +637,11 @@
 - workspace-ai-channel-images.md: Pinegrap AI sees the pictures attached in a channel (#17190): which go with a request, the limits, the image_url parts, view_image, a model without vision
 - workspace-ai-flow-runs-waiting.md: Pinegrap AI's read_flow_runs (a flow's last runs, the failed box and its sentence) and list_waiting (open approvals, agent questions, unread inbox lines; read only) (agent-reach AR6)
 - workspace-ai-overview.md: Start file of the workspace-ai-* cluster: Pinegrap AI in the Workspace (tool loop, agent-reach reading tools, Rewrite with AI, timeouts, token counter), which file holds each
+- workspace-ai-owner-row-functions.md: A Site API read narrowed by the calling application's owner has a _for row function taking the owner; Pinegrap AI runs it with the asker, never a made-up application (PP3c)
 - workspace-ai-post-document-card.md: The document card's "Save as a draft post" in a talk with Pinegrap AI: one home a button, more a menu, the fields a document fills, draft_post's writer, never live
 - workspace-ai-post-pages.md: Article pages as a home of posts (kind page): a folder of pages of one design, each a long body; read as posts, drafted as a new page change copying the newest article, never published
 - workspace-ai-post-tools.md: Pinegrap AI's post tools find_post_homes, read_posts and draft_post (ai_posts.php): what a home is, the shape a post is read in, a draft never live, the card "Draft · Post", Claude's routes
-- workspace-ai-read-module.md: Pinegrap AI's read_module (parity PP3b): accounting, translations, calendars, bookings, the team's plan and memory; app scope first; forms left on their tag
+- workspace-ai-read-module.md: Pinegrap AI's read_module (PP3b, PP3c): accounting, translations, calendars, bookings, volunteers, forms, campaigns, the team's plan and memory; app scope first
 - workspace-ai-read-notes-rows.md: Pinegrap AI's record kinds note and table_row (agent-reach AR3): who reaches which note or row, the channel gate, the word search, 20 rows an answer, the notes lock
 - workspace-ai-read-report.md: Pinegrap AI's read_report (agent-reach AR2): the reports and routes it reads, periods, the asker as the caller, a closed channel, figures only, the cash flow apart
 - workspace-ai-read-site-records.md: Pinegrap AI's record kinds comment, campaign, return and subscription (agent-reach AR4): scope and panel right of each, the API row rules, a comment answered through the comment change kind
