@@ -24,6 +24,7 @@ function test_message_values_commerce_are_escaped()
 		array('add_order.php', '$liveform_order->add_notice(lang(array(\'string\' => \'Invoice {var:1} created.\', \'vars\' => array(h($res[\'result\'][\'invoice\'][\'number\'])))));', 1),
 		array('add_order.php', '$liveform_order->mark_error(\'_error\', h($warning));', 1),
 		array('add_product.php', '$liveform_target->add_notice(lang(array(\'string\' => \'product ({var:1}) was created\', \'vars\' => array(h($result[\'name\'])))));', 2),
+		array('add_product_group.php', '$notice_liveform->add_notice(lang(array(\'string\' => \'The product group, {var:1}, was added.\', \'vars\' => array(h($_POST[\'name\'])))));', 1),
 		array('add_return.php', '$target->mark_error(\'_error\', h($message));', 1),
 		array('add_return.php', '$liveform->mark_error($refusal[\'field\'], h($refusal[\'message\']));', 1),
 		array('add_return.php', '$liveform_return->add_notice(h(pg_return_staff_notice($recorded)));', 1),
