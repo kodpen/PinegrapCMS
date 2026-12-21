@@ -1824,6 +1824,123 @@ function pg_extract_archive_clear($destination, array $entries)
     return array();
 }
 
+/**
+ * Whether an update package entry is an entry point: a file at the top of
+ * the package (index.php, the server files) or directly in its software
+ * folder (init.php, functions.php, every URL-called script). A request starts
+ * in one of these and reaches the rest through them, so they are written
+ * after every file they may require.
+ *
+ * @param string $entry a package entry name, '/' separated
+ * @return bool
+ */
+function pg_update_entry_is_entry_point($entry)
+{
+    $parts = explode('/', str_replace('\\', '/', (string) $entry));
+
+    return (count($parts) === 1) || ((count($parts) === 2) && ($parts[0] === 'pinegrap'));
+}
+
+/**
+ * Which package entries differ from the live tree, in package order: 'added'
+ * for a file not on the disk, 'changed' for one whose size or content hash
+ * is not the package's. An entry missing from $live counts as added. Repair
+ * Software calls this with the files as they are on the disk, never with a
+ * stored list, so a file changed by hand is still rewritten.
+ *
+ * @param array $staged entry => array('size' => int, 'hash' => string)
+ * @param array $live   entry => null when absent, or array('size' => int,
+ *                      'hash' => string); 'hash' may be '' when the sizes
+ *                      already differ and the file was not read
+ * @return array entry => 'added'|'changed'
+ */
+function pg_update_changed_set(array $staged, array $live)
+{
+    $changed = array();
+
+    foreach ($staged as $entry => $file) {
+        $on_disk = array_key_exists($entry, $live) ? $live[$entry] : null;
+
+        if (!is_array($on_disk)) {
+            $changed[$entry] = 'added';
+        } elseif (((int) $on_disk['size'] !== (int) $file['size'])
+            || !hash_equals((string) $file['hash'], (string) $on_disk['hash'])) {
+            $changed[$entry] = 'changed';
+        }
+    }
+
+    return $changed;
+}
+
+/**
+ * The order the changed files are put in place. Forward (an update, Repair
+ * Software): added files first, changed ones next, entry points last, so a
+ * file a request requires is there before the file that requires it. Reverse
+ * (a rollback): the same states walked back, entry points first, then the
+ * other files; pg_update_rollback_delete_order() removes the added ones after
+ * that. Package order within each group.
+ *
+ * @param array $changed entry => 'added'|'changed', pg_update_changed_set()
+ * @param bool  $reverse
+ * @return array entry names
+ */
+function pg_update_write_order(array $changed, $reverse = false)
+{
+    $groups = array('added' => array(), 'changed' => array(), 'entry' => array());
+
+    foreach ($changed as $entry => $kind) {
+        $entry = (string) $entry;
+
+        if (pg_update_entry_is_entry_point($entry)) {
+            $groups['entry'][] = $entry;
+        } else {
+            $groups[($kind === 'added') ? 'added' : 'changed'][] = $entry;
+        }
+    }
+
+    return $reverse
+        ? array_merge($groups['entry'], $groups['changed'], $groups['added'])
+        : array_merge($groups['added'], $groups['changed'], $groups['entry']);
+}
+
+/**
+ * The order a rollback deletes the files the update added: the update's own
+ * order of writing them, walked back, so an entry point the update added
+ * goes first and a file it required last.
+ *
+ * @param array $added entry names, in package order
+ * @return array entry names
+ */
+function pg_update_rollback_delete_order(array $added)
+{
+    $kinds = array();
+
+    foreach ($added as $entry) {
+        $kinds[(string) $entry] = 'added';
+    }
+
+    return array_reverse(pg_update_write_order($kinds));
+}
+
+/**
+ * Whether the disk takes an update's staging folder: the unpacked package,
+ * plus a margin for the files copied where a rename is refused and for what
+ * the site writes meanwhile. An unknown free space (disk_free_space()
+ * disabled or failing) does not refuse.
+ *
+ * @param int|float|false|null $free   bytes free, or false/null when unknown
+ * @param int|float            $needed bytes of the unpacked package
+ * @return bool
+ */
+function pg_update_disk_enough($free, $needed)
+{
+    if (($free === false) || ($free === null)) {
+        return true;
+    }
+
+    return (float) $free >= (float) $needed + max((float) $needed / 10, 5 * 1048576);
+}
+
 // ----------------------------------------------------------------------------
 // Shared by the update screen and the Repair Software screen
 // ----------------------------------------------------------------------------
