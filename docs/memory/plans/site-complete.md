@@ -1,6 +1,6 @@
 ---
 name: site-complete
-description: Plan (owner 2026-12-20): "Describe it" and the Studio assistant make a site that works alone: its required pages, folders and forms, legal pages checked, edge requests done or asked; SC1-SC8
+description: Plan (owner 2026-12-20): "Describe it" and the Studio assistant make a site that works alone: its required pages, folders and forms, legal pages checked, edge requests done or asked; SC1-SC8b
 priority: 6
 ---
 
@@ -26,10 +26,14 @@ priority: 6
 - SC5 (M) Capabilities from the brief (member posting, collections, booking); what cannot be made is said before the run.
 
 - SC6 (M) Content and pictures: the brief in the texts, kinds and pictures from the drawing, free photos, a carousel, Canvas pictures.
+- SC6b (S) A banner drawn on the Canvas when Pinegrap AI may draw.
 
 - SC7 (S) A completeness check before "Site is ready".
 
 - SC8 (L) The Studio assistant reaches the same after the run.
+- SC8b (M) The Studio assistant adds a capability, finds photos, draws a Canvas picture.
+
+- Done: SC3 #17309, SC6 #17329, SC8 #17311.
 
 ## Where is each step written?
 - SC1-SC3 `site-complete-kits.md`, SC4 `site-complete-legal.md`, SC5-SC8 `site-complete-studio.md`.

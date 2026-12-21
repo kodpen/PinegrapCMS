@@ -23,5 +23,9 @@ description: Plan site-complete, SC5-SC8: capabilities from the brief (member po
 - New tools, each a proposal a person applies: add a kit part or a capability to the design; a folder with its access; a form with its fields; a page of a type; `find_photos` and a Canvas picture for a page.
 - A later request ("a page where members post recipes, members only") is then done with the same builders, not refused for want of a tool.
 
+## What do SC6b and SC8b change?
+- SC6b, left by SC6a (#17329): a banner drawn on the Artifact Canvas (`draw_canvas`) for a made site when Pinegrap AI may draw; without that right the run keeps the free photo. `designer/site-photos.md` names it.
+- SC8b, left by SC8a (#17311): the Studio assistant's tools for adding a capability to the design (member posting, collections, booking) with SC5's builders, `find_photos`, and a Canvas picture for a page; each a proposal a person applies. After SC6b.
+
 ## Tests?
 - Each step its own. SC5 maps a forum brief and a shop brief to their rows.
