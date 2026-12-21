@@ -10,7 +10,7 @@ description: Decisions made, product part 265 (2026-12-20): after the Bike Shop 
 - Before: the pause stood until his word on the trial (`decisions-made-product-264.md`).
 - The trial: Bike Shop, made under the guards, installed on a fresh local site and looked at by the architect. No copy and the system widgets in place; two kinds of fault that the tests did not catch, issues #17102 and #17103 (`designer/design-template-bikeshop-trial.md`).
 - Offered: open after two more guards; Bike Shop fixed and looked at again first; stay closed. Owner: "Açılsın, önce iki koruma daha".
-- So, in this order: Bike Shop's two issues are fixed; a test refuses a sample sentence left unbound inside a listing; a rule of the brief refuses a sentence that says what a sample picture shows. Then the second round opens one group at a time, and a new template only with a brief; the architect looks at each template after it lands.
+- So, in this order: Bike Shop's two issues are fixed; a test refuses a sample sentence left unbound inside a listing; a rule of the brief refuses a sentence that says what a sample picture shows. Then the second round opens, and a new template only with a brief; the architect looks at each template after it lands. The groups went one at a time, the architect's arrangement, until the owner's word of 2026-12-21 (`coordinator-no-plans.md`).
 - Until both guards have landed the pause stands as it is (`coordinator-no-plans.md`).
 
 ## What is the architect's, not his?

@@ -1,22 +1,23 @@
 ---
 name: coordinator-no-plans
-description: Design template work is open under guards since 2026-12-20 (one group at a time, a new template only with a brief), low priority; bug issues are work like plan steps; bug hunts
+description: Design template work: the shipped templates' second round runs side by side since 2026-12-21, a new template only with a brief, low priority; bug issues are work like plan steps
 ---
 
 ## Are the design template plans paused?
-- Not since 2026-12-20: template work is open under the guards (next question). Before, owner (2026-11-09): no step of a `plans/design-template-*` plan (new templates and the polishing round) was given out, and no new design template was started.
+- Not since 2026-12-20: template work is open (next question). Before, owner (2026-11-09): no step of a `plans/design-template-*` plan (new templates and the polishing round) was given out, and no new design template was started.
 - `tools/free_work.php` prints the low-priority list as "paused" while `FREE_WORK_LOW_PRIORITY_PAUSED` is true; setting it back to false lists those steps again, after the main list.
 - A template PR already open is finished by its own session and lands as usual; it takes no next template step.
 - The exceptions are the owner's of 2026-11-11, his own line and two workers of one more coordinator: [[design-template-owner-line]].
-- Owner (2026-12-04): new templates still wait, and polishing the shipped ones widens to what a template lacks (`decisions-made-product-154.md`). That work was plan template-refresh, now closed (`designer/design-template-refresh-rules.md`). A template's `-1` and `-2` of the polishing round follow its feature change, given out by the same coordinator, at most two workers on the round at a time (his number of 2026-11-11). No new template is started.
 - Owner (2026-12-06, agent channel message 805; 2026-12-08, `decisions-made-product-184.md`): the shipped templates get a second round, the theme pass and the 2026.11.0 features they lack. It is plan `template-second-round`, taken like any plan's steps; new templates still wait.
 - Why it was paused: coordinators still took template steps first while feature plan steps waited.
 
-## How is template work given out since 2026-12-20?
+## How is template work given out now?
 - Owner (2026-12-20, `decisions-made-product-265.md`): after the Bike Shop trial the other template work opens once the last guard (TG8) and Bike Shop's issues #17102 and #17103 have landed. They landed on 2026-12-20 (#17128, #17118); the guards are in `designer/design-template-guards.md`.
-- The second round (`plans/template-second-round-steps.md`) is given out one group at a time: the next group starts when the one before it has landed and the architect has looked at it.
-- A new template is started only with a brief the architect wrote (`designer/design-template-brief.md`); `tools/free_work.php` still prints the `design-template-*` plans as paused for that reason.
-- The architect opens each landed template (`architect-looks-at-landed-screen.md`); what differs is a `bug` issue.
+- Owner (2026-12-21, agent channel message 4997): "artık şablon tasarımlarını iyileştirmeye girebiliriz koordinatörlerimiz opus 5.6 tasarım konusunda daha yetenekliler güveniriz". Read by the architect as: improving the shipped templates no longer goes one group at a time, and no group waits for the architect's look at the one before it (the rule from 2026-12-20 until then).
+- The second round's groups are steps the free-work list shows, at priority 2: TS3 to TS15 (`plans/template-second-round-steps.md`) side by side, each TF after its TS (`-steps-2.md`). One template file is still one worker's at a time.
+- The polishing round has no step left: every shipped template of `plans/design-template-own-looks-order.md` is done (the last landed on 2026-12-08). `tools/free_work.php` still prints a "paused" line for the design template plans; it names no step.
+- A new template is started only with a brief the architect wrote (`designer/design-template-brief.md`): his word was about improving, not new ones.
+- The architect still opens each landed template (`architect-looks-at-landed-screen.md`); what differs is a `bug` issue, and nothing waits for the look.
 
 ## Are design template plans low priority?
 - Yes (owner, 2026-11-08): every `plans/design-template-*` plan, new templates and the polishing round alike, and any plan whose description says "low priority".
