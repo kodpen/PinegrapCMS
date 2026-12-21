@@ -89,3 +89,13 @@ function test_workspace_task_bin_hunt_question_closes_on_a_quick_press()
 	pg_assert_contains('pgUI.dialog.hide(dialog);', $body, 'waits for the opening, then closes');
 	pg_assert_false(strpos($body, "\n                modal.hide();"), 'Bootstrap drops a hide asked while it opens');
 }
+
+function test_workspace_task_bin_hunt_view_follows()
+{
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+
+	pg_assert_contains('function taskBinRows(container, channelId, redraw, alive)', $js, 'a late answer asks whether the view is still shown');
+	pg_assert_contains('return mine === serial; }', $js, 'the Tasks screen');
+	pg_assert_contains('taskBinRefused(error, redraw)', $js, 'a row somebody else took is drawn away');
+	pg_assert_contains('views.counts(data.view_counts || {});', $js, 'the views\' counts');
+}

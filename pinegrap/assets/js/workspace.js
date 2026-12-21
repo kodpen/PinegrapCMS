@@ -5518,12 +5518,18 @@
     // "Deleted tasks": the binned tasks the reader may bring back (all of
     // them, or one channel's), each with who deleted it, when and the days
     // left; "Restore" on the row and "Delete for good" in its "⋯", asked
-    // first. Nothing here opens the task: it is in the bin.
-    function taskBinRows(container, channelId) {
+    // first. Nothing here opens the task: it is in the bin. redraw(): a task
+    // left the bin, or had left it already; alive(): the view is still the
+    // one shown, so a late answer never draws over another view.
+    function taskBinRows(container, channelId, redraw, alive) {
         clear(container);
         container.appendChild(skeleton(3));
 
         api('ws_task_bin', { channel_id: channelId || 0 }).then(function (data) {
+            if (!alive()) {
+                return;
+            }
+
             clear(container);
 
             if (!data.tasks.length) {
@@ -5532,12 +5538,25 @@
             }
 
             data.tasks.forEach(function (task) {
-                container.appendChild(taskBinRow(task, channelId, function () { taskBinRows(container, channelId); }));
+                container.appendChild(taskBinRow(task, channelId, redraw));
             });
         }).catch(function (error) {
-            clear(container);
-            fail(error);
+            if (alive()) {
+                clear(container);
+                fail(error);
+            }
         });
+    }
+
+    // The server refused, so the row is out of date: somebody else brought
+    // the task back or deleted it for good. A lost connection carries no
+    // code and leaves the row as it is.
+    function taskBinRefused(error, redraw) {
+        fail(error);
+
+        if (error && (typeof error.code === 'string')) {
+            redraw();
+        }
     }
 
     function taskBinRow(task, channelId, redraw) {
@@ -5573,7 +5592,7 @@
                 redraw();
             }).catch(function (error) {
                 restore.disabled = false;
-                fail(error);
+                taskBinRefused(error, redraw);
             });
         });
         row.appendChild(restore);
@@ -5609,7 +5628,7 @@
             api('ws_task_purge', { task_id: task.id }).then(function () {
                 toast(t('task_purged'), 'success');
                 redraw();
-            }).catch(fail);
+            }).catch(function (error) { taskBinRefused(error, redraw); });
         });
     }
 
@@ -30079,7 +30098,7 @@
             // "Deleted tasks" of the filter: the channel's tasks in the bin.
             if (filters.status === 'deleted') {
                 list.className = 'ws-bin-list';
-                taskBinRows(list, channel.id);
+                taskBinRows(list, channel.id, redraw, function () { return list.isConnected; });
                 return;
             }
 
@@ -33010,7 +33029,10 @@
             if (state.scope === 'deleted') {
                 noticePane.hidden = true;
                 countLine.textContent = '';
-                taskBinRows(listBody, 0);
+                taskBinRows(listBody, 0, function () {
+                    load();
+                    binCounts();
+                }, function () { return mine === serial; });
                 return;
             }
 
@@ -33056,6 +33078,15 @@
             agents.shown(data.agent_channels || 0);
             agents.count(data.agent_tasks || 0);
             views.counts(map);
+        }
+
+        // A task left the bin: the views' counts and the side's are read
+        // again, as "Deleted tasks" reads only its own rows.
+        function binCounts() {
+            api('ws_tasks', Object.assign({}, state, { scope: 'mine' })).then(function (data) {
+                views.counts(data.view_counts || {});
+                sideDue(data);
+            }).catch(function () {});
         }
 
         // The Workspace list beside the screen is printed with the page and
