@@ -10,7 +10,7 @@ description: Order of work for the launch before New Year (owner 2026-12-21): bu
 ## Which order follows? (architect, 2026-12-21)
 - Open `bug` issues first, as always.
 - Then the steps left of begun plans and their close-outs (`plan-order-begun-first.md`).
-- Then the small plans that can be finished before the launch, raised to priority 7: `problem-report-faults` (faults seen on running beta sites; finished and closed 2026-12-21, `platform/problem-report-first-reading.md`), `digest-default-writer`, `task-window-third-look`, `task-delete` (finished: `workspace/task-bin.md`), `task-fields-in-place`, `settings-pane-wait`, `database-answer-time`, `panel-fluent-drawing`.
+- Then the small plans that can be finished before the launch, raised to priority 7: `problem-report-faults` (faults seen on running beta sites; finished and closed 2026-12-21, `platform/problem-report-first-reading.md`), `digest-default-writer`, `task-window-third-look`, `task-delete` (finished: `workspace/task-bin.md`), `task-fields-in-place` (finished: `workspace/workspace-task-fields-screens.md`), `settings-pane-wait`, `database-answer-time`, `panel-fluent-drawing`.
 - The large new plans stay 6 and take a place only when no step above is free: `pinegrap-ai-claude-parity`, `site-complete`. They are not expected to be whole by New Year and do not hold the launch.
 
 ## Why a number and not a message?
