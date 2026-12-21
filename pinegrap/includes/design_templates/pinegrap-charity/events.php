@@ -88,7 +88,7 @@ $event_card = function () use ($el, $span, $para, $icon, $col, $image, $bind, $b
                 )),
             )),
             $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array(
-                $span($event_sample['kind'], 'badge rounded-pill bg-primary-subtle text-primary-emphasis align-self-start mb-2', lang('Kind'), $bind('kind')),
+                $span($event_sample['kind'], 'badge bg-primary-subtle text-primary-emphasis align-self-start mb-2', lang('Kind'), $bind('kind')),
                 $el('h3', 'h5 fw-bold mb-2', lang('Event Title'), array(
                     $link($event_sample['title'], '#', 'link-body-emphasis text-decoration-none', array(),
                         array('_bindings' => array('text' => 'title', 'href' => 'form_item_view'))),
@@ -331,7 +331,7 @@ $event_widgets = array(
                         $col(array(
                             $optional_image('image', 'title', 'object-fit-cover', 'ratio ratio-16x9 rounded-4 overflow-hidden bg-body-tertiary mb-4',
                                 $photo('event-open-evening', 1200, 675), $event_sample['title']),
-                            $span($event_sample['kind'], 'badge rounded-pill bg-primary-subtle text-primary-emphasis mb-2', lang('Kind'), $bind('kind')),
+                            $span($event_sample['kind'], 'badge bg-primary-subtle text-primary-emphasis mb-2', lang('Kind'), $bind('kind')),
                             $heading('h1', $event_sample['title'], 'display-6 fw-semibold mb-3', $bind('title')),
                             $el('div', 'pg-field-value lead text-body-secondary', lang('Summary'), array(), array_merge(
                                 array('text' => $event_sample['summary']), $bind('summary'))),

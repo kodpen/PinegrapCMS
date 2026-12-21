@@ -28,16 +28,16 @@ function _tlw_pending()
 {
 	return array(
 		'pinegrap-appstudio', 'pinegrap-architecture', 'pinegrap-bakery', 'pinegrap-brewery',
-		'pinegrap-campsite', 'pinegrap-carrental', 'pinegrap-charity', 'pinegrap-cityhall',
+		'pinegrap-campsite', 'pinegrap-carrental', 'pinegrap-cityhall',
 		'pinegrap-clinic', 'pinegrap-construction', 'pinegrap-coworking', 'pinegrap-dealership',
 		'pinegrap-drivingschool', 'pinegrap-ferry', 'pinegrap-filmstudio', 'pinegrap-florist',
-		'pinegrap-forum', 'pinegrap-gallery', 'pinegrap-gym', 'pinegrap-homeservices',
-		'pinegrap-hotel', 'pinegrap-launch', 'pinegrap-library', 'pinegrap-magazine',
+		'pinegrap-forum', 'pinegrap-gallery', 'pinegrap-homeservices',
+		'pinegrap-hotel', 'pinegrap-launch', 'pinegrap-library',
 		'pinegrap-marina', 'pinegrap-market', 'pinegrap-museum', 'pinegrap-music',
 		'pinegrap-news', 'pinegrap-pharmacy', 'pinegrap-photo', 'pinegrap-planetarium',
 		'pinegrap-playground', 'pinegrap-podcast', 'pinegrap-portfolio', 'pinegrap-realestate',
 		'pinegrap-recruitment', 'pinegrap-restaurant', 'pinegrap-school', 'pinegrap-skiresort',
-		'pinegrap-social', 'pinegrap-sportsclub', 'pinegrap-theatre', 'pinegrap-travel',
+		'pinegrap-social', 'pinegrap-sportsclub', 'pinegrap-theatre',
 		'pinegrap-veterinary', 'pinegrap-wedding', 'pinegrap-zoo',
 	);
 }
