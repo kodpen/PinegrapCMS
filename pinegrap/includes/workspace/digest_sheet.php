@@ -3,7 +3,11 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Workspace - the daily digest's sheet: what needs somebody, gathered by the
- * site with no assistant and only what the asker may read.
+ * site with no assistant and only what the asker may read. A row is one of
+ * four kinds (waiting, changed, ahead, broke) with its facts in words and
+ * its record's tag. Pinegrap AI is given the sheet and words it; a sheet
+ * with no rows asks nothing of it, and the day is marked quiet in the
+ * ws_daily_digest row so the sheet is gathered once.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -13,4 +17,803 @@
 
 if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
+}
+
+/** The records of one kind a row names, the oldest first; the rest are counted. */
+define('WS_DIGEST_SHEET_NAMED', 5);
+
+/** How far, in percent, a figure must stand from the usual day to be a row. */
+define('WS_DIGEST_SHEET_DEVIATION', 30);
+
+/** The fewest visits a usual day must have before a change in them is a row. */
+define('WS_DIGEST_SHEET_VISITS_FLOOR', 20);
+
+/**
+ * The kinds of row, in the order the sheet lists them.
+ *
+ * @return string[]
+ */
+function ws_digest_sheet_kinds()
+{
+    return array('waiting', 'changed', 'ahead', 'broke');
+}
+
+/**
+ * One row of the sheet. Pure.
+ *
+ * @param string $kind  waiting, changed, ahead or broke
+ * @param string $topic a ws_digest_topics() key
+ * @param string $facts what it is, in plain English words
+ * @param string $tag   its record's tag such as <#order:12>, '' for none
+ * @return array kind, topic, facts, tag
+ */
+function ws_digest_sheet_row($kind, $topic, $facts, $tag = '')
+{
+    return array(
+        'kind'  => in_array($kind, ws_digest_sheet_kinds(), true) ? $kind : 'changed',
+        'topic' => (string) $topic,
+        'facts' => trim((string) $facts),
+        'tag'   => (string) $tag,
+    );
+}
+
+/**
+ * How long something has waited, in words the model reads. Pure.
+ *
+ * @param int $since
+ * @param int $now
+ * @return string
+ */
+function ws_digest_sheet_age($since, $now)
+{
+    $seconds = max(0, (int) $now - (int) $since);
+
+    if ($seconds < 3600) {
+        return 'under an hour';
+    }
+
+    if ($seconds < 172800) {
+        $hours = (int) floor($seconds / 3600);
+
+        return $hours . (($hours === 1) ? ' hour' : ' hours');
+    }
+
+    return (int) floor($seconds / 86400) . ' days';
+}
+
+/**
+ * The working days (Monday to Friday) gone by since a time: whole days
+ * after its own, up to today's midnight in the site's zone. Pure.
+ *
+ * @param int $since
+ * @param int $now
+ * @return int
+ */
+function ws_digest_sheet_working_days($since, $now)
+{
+    $day = strtotime('+1 day', strtotime(date('Y-m-d', (int) $since)));
+    $today = strtotime(date('Y-m-d', (int) $now));
+    $count = 0;
+
+    // A month at most: an older order is left behind anyway.
+    for ($i = 0; ($day < $today) && ($i < 31); $i++) {
+        if ((int) date('N', $day) <= 5) {
+            $count++;
+        }
+
+        $day = strtotime('+1 day', $day);
+    }
+
+    return $count;
+}
+
+/**
+ * The mail rows: one a mailbox, its conversations open with no answer for
+ * over a day, their count and the oldest one's age. Never a subject, a name
+ * or an address. Pure.
+ *
+ * @param array[] $boxes name, channel_id, count, oldest (last_in_at)
+ * @param int     $now
+ * @return array[]
+ */
+function ws_digest_sheet_mail_rows($boxes, $now)
+{
+    $rows = array();
+
+    foreach ((array) $boxes as $box) {
+        $count = (int) ($box['count'] ?? 0);
+
+        if ($count <= 0) {
+            continue;
+        }
+
+        $rows[] = ws_digest_sheet_row('waiting', 'mail', sprintf(
+            'Mailbox "%s": %d %s open with no answer for over a day; the oldest has waited %s.',
+            (string) $box['name'],
+            $count,
+            ($count === 1) ? 'conversation' : 'conversations',
+            ws_digest_sheet_age((int) $box['oldest'], $now)
+        ), ((int) ($box['channel_id'] ?? 0) > 0) ? '<#channel:' . (int) $box['channel_id'] . '>' : '');
+    }
+
+    return $rows;
+}
+
+/**
+ * The order rows of one kind: the oldest WS_DIGEST_SHEET_NAMED, each with
+ * its tag and how long it waits, then how many more. Pure.
+ *
+ * @param string  $kind   shipping, refund or payment
+ * @param array[] $orders id, since (the time it waits from), oldest first
+ * @param int     $now
+ * @return array[]
+ */
+function ws_digest_sheet_order_rows($kind, $orders, $now)
+{
+    $about = array(
+        'shipping' => 'Paid and not shipped for over two working days',
+        'refund'   => 'A refund asked for and not answered',
+        'payment'  => 'A payment waited for over a day',
+    );
+    $orders = array_values((array) $orders);
+    $rows = array();
+
+    foreach (array_slice($orders, 0, WS_DIGEST_SHEET_NAMED) as $order) {
+        $rows[] = ws_digest_sheet_row('waiting', 'orders',
+            $about[$kind] . ': waiting ' . ws_digest_sheet_age((int) $order['since'], $now) . '.',
+            '<#order:' . (int) $order['id'] . '>');
+    }
+
+    $more = count($orders) - WS_DIGEST_SHEET_NAMED;
+
+    if ($more > 0) {
+        $rows[] = ws_digest_sheet_row('waiting', 'orders', $about[$kind] . ': ' . $more . ' more ' . (($more === 1) ? 'order' : 'orders') . ' besides these.');
+    }
+
+    return $rows;
+}
+
+/**
+ * The rows of what waits for the asker's answer: approvals and agent
+ * questions with their age, the oldest WS_DIGEST_SHEET_NAMED of each, then
+ * how many more. Pure.
+ *
+ * @param array[] $approvals  title, message_id, created_at
+ * @param array[] $questions  message_id, created_at
+ * @param int     $now
+ * @return array[]
+ */
+function ws_digest_sheet_waiting_rows($approvals, $questions, $now)
+{
+    $rows = array();
+    $lists = array(
+        'approval' => array((array) $approvals, 'An approval asked for'),
+        'question' => array((array) $questions, 'An agent\'s question'),
+    );
+
+    foreach ($lists as $kind => $list) {
+        $entries = $list[0];
+        usort($entries, function ($a, $b) {
+            return (int) $a['created_at'] - (int) $b['created_at'];
+        });
+
+        foreach (array_slice($entries, 0, WS_DIGEST_SHEET_NAMED) as $entry) {
+            $title = ($kind === 'approval') ? trim((string) ($entry['title'] ?? '')) : '';
+
+            $rows[] = ws_digest_sheet_row('waiting', 'approvals',
+                $list[1] . (($title !== '') ? ' ("' . $title . '")' : '') . ' waits for an answer: ' . ws_digest_sheet_age((int) $entry['created_at'], $now) . '.',
+                '<#message:' . (int) $entry['message_id'] . '>');
+        }
+
+        $more = count($entries) - WS_DIGEST_SHEET_NAMED;
+
+        if ($more > 0) {
+            $rows[] = ws_digest_sheet_row('waiting', 'approvals', $more . ' more ' . (($kind === 'approval') ? 'approvals' : 'agent questions') . ' wait besides these.');
+        }
+    }
+
+    return $rows;
+}
+
+/**
+ * The rows of flows that failed: the flow and its id (read_flow reads it),
+ * the box that failed last, how many runs failed since yesterday. Pure.
+ *
+ * @param array[] $flows id, name, runs, box (the box that failed, '' unknown)
+ * @return array[]
+ */
+function ws_digest_sheet_flow_rows($flows)
+{
+    $rows = array();
+
+    foreach ((array) $flows as $flow) {
+        $runs = (int) ($flow['runs'] ?? 0);
+
+        if ($runs <= 0) {
+            continue;
+        }
+
+        $box = trim((string) ($flow['box'] ?? ''));
+
+        $rows[] = ws_digest_sheet_row('broke', 'flows', sprintf(
+            'Flow "%s" (id %d): %d %s failed since yesterday%s.',
+            (string) $flow['name'],
+            (int) $flow['id'],
+            $runs,
+            ($runs === 1) ? 'run' : 'runs',
+            ($box !== '') ? ', last at its box "' . $box . '"' : ''
+        ));
+    }
+
+    return $rows;
+}
+
+/**
+ * How far a figure stands from the average of the four same weekdays before
+ * it, in whole percent; null when there is no usual day to stand against
+ * (fewer than four weeks, or an average under the floor). Pure.
+ *
+ * @param int   $value
+ * @param int[] $before the four weeks before, the same weekday
+ * @param int   $floor  the smallest average worth comparing
+ * @return int|null
+ */
+function ws_digest_sheet_deviation($value, $before, $floor = 1)
+{
+    $before = array_values(array_map('intval', (array) $before));
+
+    if (count($before) < 4) {
+        return null;
+    }
+
+    $average = array_sum($before) / count($before);
+
+    if (($average <= 0) || ($average < $floor)) {
+        return null;
+    }
+
+    return (int) round((((int) $value - $average) / $average) * 100);
+}
+
+/**
+ * A figure's row, only when it stands WS_DIGEST_SHEET_DEVIATION percent or
+ * more from the usual day. Pure.
+ *
+ * @param string $what   visits or orders
+ * @param string $when   yesterday, or today so far
+ * @param int    $value
+ * @param int[]  $before the four same weekdays before it
+ * @param string $weekday the weekday's English name
+ * @param int    $floor
+ * @return array|null
+ */
+function ws_digest_sheet_figure_row($what, $when, $value, $before, $weekday, $floor = 1)
+{
+    $deviation = ws_digest_sheet_deviation($value, $before, $floor);
+
+    if (($deviation === null) || (abs($deviation) < WS_DIGEST_SHEET_DEVIATION)) {
+        return null;
+    }
+
+    $average = (int) round(array_sum(array_map('intval', $before)) / 4);
+
+    return ws_digest_sheet_row('changed', 'figures', sprintf(
+        '%s %s: %d, %d%% %s the average of the four %ss before (%d).',
+        ucfirst($what),
+        $when,
+        (int) $value,
+        abs($deviation),
+        ($deviation > 0) ? 'above' : 'below',
+        $weekday,
+        $average
+    ));
+}
+
+/**
+ * The rows of the reads the dashboard's brief works out, called and not
+ * written again: traffic against orders (pg_dashboard_brief_traffic_order_reads())
+ * and pages slower than the day before (pg_dashboard_brief_pages_slower()).
+ * Pure but for lang() in the reads.
+ *
+ * @param array    $perf          pg_dashboard_brief_perf_window()
+ * @param int|null $orders_today  orders in the last day, null when not read
+ * @param int|null $orders_before orders in the day before it
+ * @return array[]
+ */
+function ws_digest_sheet_read_rows($perf, $orders_today, $orders_before)
+{
+    $rows = array();
+    $move = (($perf['hits_today'] ?? null) !== null) && (($perf['hits_before'] ?? null) !== null)
+        ? pg_dashboard_brief_traffic_move($perf['hits_today'], $perf['hits_before'])
+        : '';
+
+    foreach (pg_dashboard_brief_traffic_order_reads($move === 'up', $move === 'down', $orders_today, $orders_before) as $read) {
+        $rows[] = ws_digest_sheet_row('changed', 'figures', (string) $read['text']);
+    }
+
+    if ((($perf['perf_today'] ?? null) !== null) && (($perf['perf_before'] ?? null) !== null)
+        && pg_dashboard_brief_pages_slower($perf['perf_today'], $perf['perf_before'])) {
+        $rows[] = ws_digest_sheet_row('changed', 'figures', sprintf(
+            'Pages answered in %d ms on average over the last day, against %d ms the day before; the performance log names the slow pages.',
+            (int) $perf['perf_today'],
+            (int) $perf['perf_before']
+        ));
+    }
+
+    return $rows;
+}
+
+/**
+ * The sheet as the data block's text, one row a line: its kind, its facts,
+ * its tag. Pure.
+ *
+ * @param array[] $rows ws_digest_sheet()
+ * @return string
+ */
+function ws_digest_sheet_text($rows)
+{
+    $lines = array();
+
+    foreach ((array) $rows as $row) {
+        $lines[] = '- [' . $row['kind'] . '] ' . $row['facts'] . (($row['tag'] !== '') ? ' ' . $row['tag'] : '');
+    }
+
+    return implode("\n", $lines);
+}
+
+/**
+ * The chosen topics the asker may read, in the topics' order: e-mail and
+ * what waits through the gates the assistant's tools use, orders for whoever
+ * reads orders, figures for a manager (as the dashboard's brief).
+ *
+ * @param array    $row    ws_ai_requests row (or its shape before it is made)
+ * @param array    $asker  ws_ai_viewer()
+ * @param string[] $topics ws_digest_config()['topics']
+ * @return string[]
+ */
+function ws_digest_sheet_topics($row, $asker, $topics)
+{
+    if (!is_array($asker) || !$asker) {
+        return array();
+    }
+
+    $readable = array(
+        'mail'      => function () use ($row, $asker) {
+            return function_exists('ws_mail_ai_offered') && ws_mail_ai_offered($row, $asker);
+        },
+        'orders'    => function () use ($asker) {
+            return !empty($asker['ecommerce']) && isset(ws_ai_readable_types($asker)['order']);
+        },
+        'approvals' => function () use ($row, $asker) {
+            return function_exists('ws_runs_ai_waiting_offered') && ws_runs_ai_waiting_offered($row, $asker);
+        },
+        'flows'     => function () use ($row, $asker) {
+            return function_exists('ws_runs_ai_flows_offered') && ws_runs_ai_flows_offered($row, $asker);
+        },
+        'figures'   => function () use ($asker) {
+            return ((int) $asker['role'] < 3);
+        },
+    );
+    $out = array();
+
+    foreach (array_keys(ws_digest_topics()) as $key) {
+        if (in_array($key, (array) $topics, true) && $readable[$key]()) {
+            $out[] = $key;
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * Gathers the sheet: the rows of the topics given, read with the asker's
+ * rights and no assistant, waiting first, then changed, ahead and broke.
+ *
+ * @param array    $asker  ws_ai_viewer()
+ * @param string[] $topics ws_digest_sheet_topics()
+ * @param int      $now
+ * @return array[] ws_digest_sheet_row()
+ */
+function ws_digest_sheet($asker, $topics, $now)
+{
+    $read = array(
+        'mail'      => 'ws_digest_sheet_mail',
+        'orders'    => 'ws_digest_sheet_orders',
+        'approvals' => 'ws_digest_sheet_waiting',
+        'flows'     => 'ws_digest_sheet_flows',
+        'figures'   => 'ws_digest_sheet_figures',
+    );
+    $rows = array();
+
+    foreach ((array) $topics as $topic) {
+        if (isset($read[$topic])) {
+            $rows = array_merge($rows, (array) call_user_func($read[$topic], $asker, (int) $now));
+        }
+    }
+
+    return ws_digest_sheet_sorted($rows);
+}
+
+/**
+ * The rows by kind, in ws_digest_sheet_kinds()' order, each kind's rows as
+ * they came. Pure.
+ *
+ * @param array[] $rows
+ * @return array[]
+ */
+function ws_digest_sheet_sorted($rows)
+{
+    $out = array();
+
+    foreach (ws_digest_sheet_kinds() as $kind) {
+        foreach ((array) $rows as $row) {
+            if ($row['kind'] === $kind) {
+                $out[] = $row;
+            }
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * E-mail: by mailbox, the conversations of the channels the asker reaches
+ * whose newest mail came in over a day ago and has no answer.
+ *
+ * @param array $asker
+ * @param int   $now
+ * @return array[]
+ */
+function ws_digest_sheet_mail($asker, $now)
+{
+    $channel_ids = ws_mail_ai_channel_ids($asker);
+
+    if (empty($channel_ids)) {
+        return array();
+    }
+
+    $found = (array) db_items("SELECT box_id, MIN(channel_id) AS channel_id, COUNT(*) AS count, MIN(last_in_at) AS oldest
+        FROM ws_mail_conversations
+        WHERE channel_id IN (" . implode(',', array_map('intval', $channel_ids)) . ") AND message_id > 0
+            AND status <> 'closed' AND last_in_at > last_out_at AND last_in_at <= '" . ((int) $now - 86400) . "'
+        GROUP BY box_id
+        ORDER BY oldest ASC");
+    $boxes = array();
+
+    foreach ($found as $row) {
+        $box = ws_mail_box((int) $row['box_id']);
+        $boxes[] = array('name' => $box ? (string) $box['name'] : '', 'channel_id' => (int) $row['channel_id'], 'count' => (int) $row['count'], 'oldest' => (int) $row['oldest']);
+    }
+
+    return ws_digest_sheet_mail_rows($boxes, $now);
+}
+
+/**
+ * Orders: paid and not shipped for over two working days, a refund asked
+ * and not answered, a payment waited for over a day; the Operations Desk's
+ * reads where it has them, so the sheet and the dashboard never disagree.
+ *
+ * @param array $asker
+ * @param int   $now
+ * @return array[]
+ */
+function ws_digest_sheet_orders($asker, $now)
+{
+    // The Operations Desk's file wants the widgets' loader (its gate and
+    // shared helpers) outside the dashboard too.
+    if (!function_exists('pg_dashboard_ops_shipments')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/widgets.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/widgets/widget_9.php');
+    }
+
+    $rows = array();
+    $shipping = array();
+
+    if (defined('ECOMMERCE_SHIPPING') && ECOMMERCE_SHIPPING) {
+        foreach ((array) pg_dashboard_ops_shipments(100) as $parcel) {
+            $id = (int) $parcel['order_id'];
+
+            if (!isset($shipping[$id]) && (ws_digest_sheet_working_days((int) $parcel['order_date'], $now) > 2)) {
+                $shipping[$id] = array('id' => $id, 'since' => (int) $parcel['order_date']);
+            }
+        }
+    }
+
+    $rows = array_merge($rows, ws_digest_sheet_order_rows('shipping', $shipping, $now));
+    $refunds = array();
+
+    if (pg_schema_has('orders', 'refund_status')) {
+        foreach ((array) pg_dashboard_ops_refund_list(100) as $order) {
+            $refunds[] = array('id' => (int) $order['id'], 'since' => (int) $order['cancelled_at']);
+        }
+    }
+
+    $rows = array_merge($rows, ws_digest_sheet_order_rows('refund', $refunds, $now));
+    $payments = array();
+
+    // pg_order_awaiting_payment() in SQL: the order is complete, its money
+    // has not arrived.
+    if (pg_schema_has('orders', 'paid_at')) {
+        $found = (array) db_items("SELECT id, order_date FROM orders
+            WHERE status IN ('complete', 'exported') AND paid_at = 0
+                AND ((payment_method = 'Offline Payment') OR " . pg_order_payment_may_pend_sql('orders') . ")
+                AND order_date <= '" . ((int) $now - 86400) . "' AND order_date >= '" . ((int) $now - (30 * 86400)) . "'
+            ORDER BY order_date ASC, id ASC LIMIT 100");
+
+        foreach ($found as $order) {
+            $payments[] = array('id' => (int) $order['id'], 'since' => (int) $order['order_date']);
+        }
+    }
+
+    return array_merge($rows, ws_digest_sheet_order_rows('payment', $payments, $now));
+}
+
+/**
+ * Approvals and agent questions waiting for the asker's answer, in the
+ * channels the assistant may tell of for them.
+ *
+ * @param array $asker
+ * @param int   $now
+ * @return array[]
+ */
+function ws_digest_sheet_waiting($asker, $now)
+{
+    $approvals = array();
+    $questions = array();
+    $waiting = function_exists('ws_approvals_waiting') ? (array) ws_approvals_waiting($asker, 50) : array();
+    $ids = array_map('intval', array_column($waiting, 'id'));
+    $made = $ids ? (array) db_items("SELECT id, created_at FROM ws_approvals WHERE id IN (" . implode(',', $ids) . ")") : array();
+    $made = array_column($made, 'created_at', 'id');
+
+    foreach ($waiting as $approval) {
+        if (ws_runs_ai_channel($asker, (int) $approval['channel']['id'])) {
+            $approvals[] = array('title' => (string) $approval['title'], 'message_id' => (int) $approval['message_id'], 'created_at' => (int) ($made[(int) $approval['id']] ?? $now));
+        }
+    }
+
+    foreach ((function_exists('ws_agent_questions_for') ? (array) ws_agent_questions_for($asker, 50) : array()) as $question) {
+        if (ws_runs_ai_channel($asker, (int) $question['channel']['id'])) {
+            $questions[] = array('message_id' => (int) $question['message_id'], 'created_at' => (int) ($question['created_at'] ?? $now));
+        }
+    }
+
+    return ws_digest_sheet_waiting_rows($approvals, $questions, $now);
+}
+
+/**
+ * Flows whose runs failed since yesterday's midnight, of the flows the
+ * asker reaches, each with how many and the box the newest stopped at.
+ *
+ * @param array $asker
+ * @param int   $now
+ * @return array[]
+ */
+function ws_digest_sheet_flows($asker, $now)
+{
+    $flows = array();
+
+    foreach ((array) ws_flows_list($asker) as $flow) {
+        $flows[(int) $flow['id']] = $flow;
+    }
+
+    $since = strtotime('-1 day', strtotime(date('Y-m-d', (int) $now)));
+    $page = ws_flow_runs_across($asker, $flows, array('status' => 'failed', 'limit' => 100), function ($run) use ($since) {
+        return ((int) $run['started_at'] >= $since) && ws_runs_ai_run_reached($run);
+    });
+    $newest = array();
+    $counts = array();
+
+    foreach ((array) $page['rows'] as $run) {
+        $flow_id = (int) $run['flow_id'];
+        $counts[$flow_id] = ($counts[$flow_id] ?? 0) + 1;
+
+        // Newest first: the first run of a flow is its newest.
+        if (!isset($newest[$flow_id])) {
+            $newest[$flow_id] = $run;
+        }
+    }
+
+    $boxes = ws_runs_ai_failed_boxes(array_values($newest));
+    $out = array();
+
+    foreach ($newest as $flow_id => $run) {
+        $out[] = array(
+            'id'   => $flow_id,
+            'name' => (string) $flows[$flow_id]['name'],
+            'runs' => (int) $counts[$flow_id],
+            'box'  => (string) ($boxes[(int) $run['id']]['box'] ?? ''),
+        );
+    }
+
+    return ws_digest_sheet_flow_rows($out);
+}
+
+/**
+ * Figures: visits (the visitor roll-up) and orders, yesterday and today so
+ * far, each against the same weekday of the four weeks before; then the
+ * reads the dashboard's brief works out.
+ *
+ * @param array $asker
+ * @param int   $now
+ * @return array[]
+ */
+function ws_digest_sheet_figures($asker, $now)
+{
+    if (!function_exists('pg_dashboard_brief_perf_window')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/brief.php');
+    }
+
+    $rows = array();
+    $midnight = strtotime(date('Y-m-d', (int) $now));
+    $hour = (int) date('G', (int) $now);
+    $yesterday = strtotime('-1 day', $midnight);
+    $shop = !empty($asker['ecommerce']);
+
+    // Yesterday whole; today only the hours gone by, against the same hours.
+    $windows = array(
+        'yesterday'   => array($yesterday, 24),
+        'today so far' => array($midnight, $hour),
+    );
+
+    foreach ($windows as $when => $window) {
+        list($day, $hours) = $window;
+
+        if ($hours <= 0) {
+            continue;
+        }
+
+        $days = array($day);
+
+        for ($week = 1; $week <= 4; $week++) {
+            $days[] = strtotime('-' . (7 * $week) . ' days', $day);
+        }
+
+        $weekday = date('l', $day);
+        $visits = ws_digest_sheet_visits($days, $hours);
+
+        if ($visits !== null) {
+            $row = ws_digest_sheet_figure_row('visits', $when, $visits[0], array_slice($visits, 1), $weekday, WS_DIGEST_SHEET_VISITS_FLOOR);
+
+            if ($row) {
+                $rows[] = $row;
+            }
+        }
+
+        if ($shop) {
+            $orders = ws_digest_sheet_order_counts($days, $hours);
+            $row = ws_digest_sheet_figure_row('orders', $when, $orders[0], array_slice($orders, 1), $weekday);
+
+            if ($row) {
+                $rows[] = $row;
+            }
+        }
+    }
+
+    $orders_today = null;
+    $orders_before = null;
+
+    if ($shop) {
+        $counted = db_item("SELECT
+                SUM(CASE WHEN order_date >= " . ((int) $now - 86400) . " THEN 1 ELSE 0 END) AS today,
+                SUM(CASE WHEN order_date < " . ((int) $now - 86400) . " THEN 1 ELSE 0 END) AS before_today
+            FROM orders WHERE status != 'incomplete' AND order_date >= " . ((int) $now - 172800));
+        $orders_today = (int) ($counted['today'] ?? 0);
+        $orders_before = (int) ($counted['before_today'] ?? 0);
+    }
+
+    return array_merge($rows, ws_digest_sheet_read_rows(pg_dashboard_brief_perf_window($now), $orders_today, $orders_before));
+}
+
+/**
+ * The new visitors of each day given, its first $hours hours, from the
+ * hourly roll-up; null without it.
+ *
+ * @param int[] $days  midnights
+ * @param int   $hours 1-24
+ * @return int[]|null in the order of $days
+ */
+function ws_digest_sheet_visits($days, $hours)
+{
+    if (!pg_schema_has('visitor_stats_hourly')) {
+        return null;
+    }
+
+    $dates = array();
+
+    foreach ($days as $day) {
+        $dates[] = "'" . e(date('Y-m-d', $day)) . "'";
+    }
+
+    $found = (array) db_items("SELECT stat_date, SUM(new_visitors) AS visits FROM visitor_stats_hourly
+        WHERE stat_date IN (" . implode(',', $dates) . ") AND stat_hour < " . (int) $hours . "
+        GROUP BY stat_date");
+    $by_date = array_column($found, 'visits', 'stat_date');
+    $out = array();
+
+    foreach ($days as $day) {
+        $out[] = (int) ($by_date[date('Y-m-d', $day)] ?? 0);
+    }
+
+    return $out;
+}
+
+/**
+ * The orders (not baskets) of each day given, its first $hours hours.
+ *
+ * @param int[] $days  midnights
+ * @param int   $hours 1-24
+ * @return int[] in the order of $days
+ */
+function ws_digest_sheet_order_counts($days, $hours)
+{
+    $sums = array();
+
+    foreach (array_values($days) as $i => $day) {
+        $end = ($hours >= 24) ? strtotime('+1 day', $day) : strtotime('+' . (int) $hours . ' hours', $day);
+        $sums[] = "SUM(CASE WHEN order_date >= " . (int) $day . " AND order_date < " . (int) $end . " THEN 1 ELSE 0 END) AS d" . $i;
+    }
+
+    $found = (array) db_item("SELECT " . implode(', ', $sums) . " FROM orders
+        WHERE status != 'incomplete' AND order_date >= " . (int) min($days));
+    $out = array();
+
+    foreach (array_keys(array_values($days)) as $i) {
+        $out[] = (int) ($found['d' . $i] ?? 0);
+    }
+
+    return $out;
+}
+
+/**
+ * Is the assistant asked? Only when the sheet has a row; with no topic the
+ * person may read, it is asked too, so its failure says why on the
+ * Assistant card. Pure.
+ *
+ * @param string[] $topics ws_digest_sheet_topics()
+ * @param array[]  $rows   ws_digest_sheet()
+ * @return bool
+ */
+function ws_digest_sheet_asks($topics, $rows)
+{
+    return empty($topics) || !empty($rows);
+}
+
+/**
+ * Marks today quiet in the ws_daily_digest row: the sheet had nothing, so
+ * nothing is asked today and the Assistant card says so. The row is
+ * written as stored, with only the mark changed, so its writer stays as
+ * the administrator chose it (ws_digest_writer()).
+ *
+ * @param int $now
+ * @return bool
+ */
+function ws_digest_sheet_mark_quiet($now)
+{
+    if (!pg_schema_has('config_text')) {
+        return false;
+    }
+
+    $stored = json_decode((string) db_value("SELECT value FROM config_text WHERE name = '" . e(WS_DIGEST_SETTING) . "'"), true);
+
+    if (!is_array($stored)) {
+        return false;
+    }
+
+    $stored['quiet'] = date('Y-m-d', (int) $now);
+    $ok = pg_config_text_save(WS_DIGEST_SETTING, json_encode($stored));
+    ws_digest_config(true);
+
+    return $ok;
+}
+
+/**
+ * Is today marked quiet? Pure.
+ *
+ * @param array $digest ws_digest_config()
+ * @param int   $now
+ * @return bool
+ */
+function ws_digest_sheet_quiet($digest, $now)
+{
+    return ((string) ($digest['quiet'] ?? '') !== '') && ((string) $digest['quiet'] === date('Y-m-d', (int) $now));
 }

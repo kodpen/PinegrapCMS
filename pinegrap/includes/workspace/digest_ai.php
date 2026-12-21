@@ -6,9 +6,11 @@
  * digest's hour, ws_ai_tick() queues one ws_ai_requests row in the digest's
  * channel, carrying the daily summary mark and asked in the name of the
  * administrator who switched the digest on, so every tool answers only what
- * that person may read. The run is a reading one: at most eight lines from
- * the chosen topics, text only, mentioning nobody and proposing nothing.
- * The setting is the ws_daily_digest row of config_text (digest.php).
+ * that person may read. The site gathers the sheet first (digest_sheet.php);
+ * a sheet with nothing on it asks nothing. The run reads the sheet and
+ * writes at most five lines of what needs somebody and why, text only,
+ * mentioning nobody and proposing nothing. The setting is the
+ * ws_daily_digest row of config_text (digest.php).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -20,8 +22,10 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/digest_sheet.php');
+
 /** The most lines a digest posts. */
-define('WS_DIGEST_AI_LINES', 8);
+define('WS_DIGEST_AI_LINES', 5);
 
 /**
  * Is today's digest due for Pinegrap AI? On, written by Pinegrap AI, a
@@ -77,30 +81,16 @@ function ws_digest_ai_asker_id($digest, $owner_id)
 }
 
 /**
- * The tools a digest may call: reading ones, and answer and fail. A topic's
- * tool is among them only when the topic was chosen; records are read for
- * every topic, as the lines carry their tags. Pure.
+ * The tools a digest may call: answer and fail, and the reading ones that
+ * open a row's record for the reason. The sheet holds what was counted, so
+ * list_mail and read_report are not among them. Pure.
  *
- * @param string[] $topics ws_digest_config()['topics']
+ * @param string[] $topics ws_digest_config()['topics'], kept for the callers
  * @return string[]
  */
-function ws_digest_ai_tool_names($topics)
+function ws_digest_ai_tool_names($topics = array())
 {
-    $names = array('answer', 'fail', 'search_records', 'read_record', 'read_task');
-    $topics = (array) $topics;
-
-    foreach (ws_digest_topics() as $key => $topic) {
-        if (in_array($key, $topics, true) && !in_array($topic['tool'], $names, true)) {
-            $names[] = $topic['tool'];
-        }
-    }
-
-    // A flow's runs are read by its id, found with read_flow.
-    if (in_array('flows', $topics, true)) {
-        $names[] = 'read_flow';
-    }
-
-    return $names;
+    return array('answer', 'fail', 'search_records', 'read_record', 'read_task', 'read_flow', 'read_flow_runs');
 }
 
 /**
@@ -128,7 +118,7 @@ function ws_digest_ai_tools($tools, $topics)
             $tool['function']['parameters'] = array(
                 'type'       => 'object',
                 'properties' => (object) array(
-                    'text' => array('type' => 'string', 'description' => 'At most ' . WS_DIGEST_AI_LINES . ' lines, one fact each, with its record\'s tag such as <#order:1045>. No mentions of people, no proposals.'),
+                    'text' => array('type' => 'string', 'description' => 'At most ' . WS_DIGEST_AI_LINES . ' lines, each saying what needs somebody and why, ending with what to do, with its record\'s tag such as <#order:1045>. No mentions of people, no proposals.'),
                 ),
                 'required'   => array('text'),
             );
@@ -141,39 +131,30 @@ function ws_digest_ai_tools($tools, $topics)
 }
 
 /**
- * What Pinegrap AI is asked, built from the chosen topics. Pure.
+ * What Pinegrap AI is asked: the sheet as a data block and the rules of a
+ * line. Pure.
  *
- * @param string[] $topics   ws_digest_config()['topics']
- * @param string   $language ws_ai_language_name()
+ * @param array[] $rows     ws_digest_sheet()
+ * @param string  $language ws_ai_language_name()
  * @return string
  */
-function ws_digest_ai_instruction($topics, $language)
+function ws_digest_ai_instruction($rows, $language)
 {
-    $about = array(
-        'mail'      => 'E-mail: with list_mail, how many conversations came in today in each mailbox, one line per mailbox with its name and the count. Never a customer\'s address or name, never a subject or the words of a mail.',
-        'orders'    => 'Orders: with search_records and read_record, today\'s new orders and the orders waiting for payment, shipping or a refund, each with its tag such as <#order:ID>.',
-        'approvals' => 'Waiting for approval: with list_waiting, the approvals and agent questions still waiting, each with its record\'s tag.',
-        'flows'     => 'Flows that failed: with read_flow and read_flow_runs, the flows whose runs failed since yesterday, each with its tag and the box that failed.',
-        'figures'   => 'Figures: with read_report, yesterday\'s and this month\'s main figures (visitors, sales), as numbers.',
-    );
-
     $lines = array(
-        'Write today\'s daily digest of this site for everybody who reads this channel.',
-        'Cover only these topics, in this order:',
+        'Write today\'s daily digest of this site for everybody who reads this channel: what needs somebody and why.',
+        'The site gathered the sheet below. Each row is one of four kinds: waiting (something waits, and for how long), changed (something differs from a usual day), ahead (something comes), broke (something failed). Its facts are counted already; do not count again.',
+        '',
+        pg_ai_data_block('digest sheet', ws_digest_sheet_text($rows)),
+        '',
+        'Rules:',
+        '- At most ' . WS_DIGEST_AI_LINES . ' lines, the ones that matter most. Rows that are one event become one line.',
+        '- A line tells what waits and how long, what changed and the likely reason, what comes, or what broke and why, and ends with what to do, in words.',
+        '- Never a line that only counts, never a zero, never "nothing new". A number only inside a sentence that says what it means against the usual.',
+        '- Keep a row\'s record tag such as <#order:1045> in its line. Use only tags the sheet or your tools gave you. You may open a row\'s record with your tools to find the reason.',
+        '- Text only: no greeting, no heading, no table. Mention nobody: no <@user:ID>, no @everyone.',
+        '- Propose nothing: no tasks, no changes, no proposal cards. Never a customer\'s name or address, a mail\'s subject or its words.',
+        '- Write in ' . $language . '.',
     );
-
-    foreach (array_keys(ws_digest_topics()) as $key) {
-        if (in_array($key, (array) $topics, true)) {
-            $lines[] = '- ' . $about[$key];
-        }
-    }
-
-    $lines[] = 'Rules:';
-    $lines[] = '- At most ' . WS_DIGEST_AI_LINES . ' lines in all, the ones most worth knowing first. Each line is one fact, short, with its record\'s tag where it has one. Use only ids you have read.';
-    $lines[] = '- A topic with nothing to tell gets no line. With nothing at all to tell, write one line saying so.';
-    $lines[] = '- Text only: no greeting, no heading, no table. Mention nobody: no <@user:ID>, no @everyone.';
-    $lines[] = '- Propose nothing and ask for nothing: no tasks, no changes, no advice.';
-    $lines[] = '- Write in ' . $language . '.';
 
     return implode("\n", $lines);
 }
@@ -243,10 +224,28 @@ function ws_digest_ai_queue($now)
         return false;
     }
 
+    // A quiet day: the sheet was gathered and had nothing.
+    if (ws_digest_sheet_quiet($digest, $now)) {
+        return false;
+    }
+
     $app = ws_ai_app();
     $asker_id = ws_digest_ai_asker_id($digest, $app ? (int) $app['owner_user_id'] : 0);
 
     if (($asker_id <= 0) || !ws_channel($digest['channel_id'])) {
+        return false;
+    }
+
+    // The sheet, gathered without the assistant: nothing on it asks
+    // nothing and spends no token, and the day is marked so it is gathered
+    // once (ws_digest_sheet_asks()).
+    $asker = ws_ai_viewer($asker_id);
+    $shape = array('channel_id' => (int) $digest['channel_id'], 'message_id' => 0, 'agent' => 'ai', 'mcp_server_id' => 0, 'assist_job_id' => 0);
+    $topics = ws_digest_sheet_topics($shape, $asker, $digest['topics']);
+
+    if (!ws_digest_sheet_asks($topics, $topics ? ws_digest_sheet($asker, $topics, (int) $now) : array())) {
+        ws_digest_sheet_mark_quiet((int) $now);
+
         return false;
     }
 
@@ -340,22 +339,27 @@ function ws_digest_ai_start($row, $asker)
         return array('ok' => false, 'error' => $refusal, 'state' => null);
     }
 
-    // Only the topics whose tool the person may use: a topic Pinegrap AI
-    // cannot read for them is left out, not guessed at.
-    $offered = array();
-
-    foreach (ws_ai_tools($row) as $tool) {
-        $offered[] = (string) ($tool['function']['name'] ?? '');
-    }
-
-    $topics = array_values(array_intersect((array) ws_digest_config()['topics'], ws_digest_topics_offered($offered)));
+    // Only the topics the person may read: a topic the sheet cannot read
+    // for them is left out, not guessed at.
+    $topics = ws_digest_sheet_topics($row, $asker, ws_digest_config()['topics']);
 
     if (!$topics) {
         return array('ok' => false, 'error' => lang('None of the digest\'s topics can be read for the person who switched it on.'), 'state' => null);
     }
 
+    // Gathered again as the run starts, the request may have waited on the
+    // licence's hold: what was settled since is not told. Nothing left asks
+    // nothing, and the day reads quiet.
+    $sheet = ws_digest_sheet($asker, $topics, time());
+
+    if (!$sheet) {
+        ws_digest_sheet_mark_quiet(time());
+
+        return array('ok' => false, 'error' => lang('Nothing needs you today.'), 'state' => null);
+    }
+
     $readable = ws_ai_readable_types($asker);
-    $instruction = ws_digest_ai_instruction($topics, ws_ai_language_name());
+    $instruction = ws_digest_ai_instruction($sheet, ws_ai_language_name());
 
     $state = array(
         'messages'  => array(

@@ -417,7 +417,8 @@ function pg_dashboard_v2_ai_digest_rows($viewer, $body, $url)
  *                     (may switch it on), settings_url, avatar (Pinegrap
  *                     AI's picture), reads (the person reads its channel),
  *                     ready (the writer is ready; true when left out),
- *                     now_hour, today (null, or status, error, rows,
+ *                     now_hour, quiet (today's sheet had nothing, so
+ *                     nothing was asked), today (null, or status, error, rows,
  *                     message_url, message_id), yesterday (null, or rows,
  *                     message_url, message_id), ask (the card's field asks
  *                     the writer: key; or null)
@@ -465,6 +466,11 @@ function pg_dashboard_v2_ai_digest_data($facts)
         $data['state'] = 'today';
         $data['rows'] = $today['rows'];
         $shown = $today;
+    } elseif (!empty($facts['quiet'])) {
+        // The sheet had nothing: no request was made, or the one waiting
+        // found nothing left as it started.
+        $data['state'] = 'today';
+        $data['text'] = lang('Nothing needs you today.');
     } elseif ($today && (($today['status'] ?? '') === 'answered')) {
         // Closed with no lines: Claude's no_answer, or its message deleted.
         // It is done, so not "being written" for the rest of the day.
@@ -581,6 +587,7 @@ function pg_dashboard_v2_ai_digest($viewer, $talk)
             $facts['ready'] = isset(ws_digest_writers()[$writer]);
             $facts['avatar'] = PATH . SOFTWARE_DIRECTORY . '/assets/images/pinegrap-ai.svg';
             $facts['now_hour'] = (int) date('G', $now);
+            $facts['quiet'] = ($writer === 'ai') && function_exists('ws_digest_sheet_quiet') && ws_digest_sheet_quiet($digest, $now);
             $facts['today'] = pg_dashboard_v2_ai_digest_request($viewer, $writer, $channel['id'], $midnight, $now + 1, false);
             $facts['yesterday'] = pg_dashboard_v2_ai_digest_request($viewer, $writer, $channel['id'], strtotime('-1 day', $midnight), $midnight, true);
             // Asked about only where the card's field asks its writer.
