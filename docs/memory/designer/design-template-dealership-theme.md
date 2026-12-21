@@ -5,7 +5,7 @@ description: Car Dealership template 2.2.2: its fonts only under its own look (c
 
 ## What did 2.2.2 change?
 - Its fonts and heading tokens (Barlow, Inter, weights, tracking) are declared only under `[data-pg-look="corporate"]` and `[data-pg-look=""]` with their `[data-bs-theme]` descendants: any other look gives its own type ([[design-template-look-wins]]). `pdl-brand`, `pdl-display` and `pdl-price` read the token, so they take the worn look's heading font.
-- Buttons lost `rounded-pill`: the vehicle list's filter chips, the page tabs, the finance request's calls and Send, the staff page. Badges lost it too: request statuses, step numbers, comment badges, Staff and Staff only. The look's `--pg-radius-*` gives the corner.
+- Buttons lost `rounded-pill`: the stock finder's New, Used and All Cars, the vehicle list's filter chips, the finance request's calls and Send, the staff page. Badges lost it too: request statuses, step numbers, comment badges, Staff and Staff only. The look's `--pg-radius-*` gives the corner.
 - Sample portraits (`$portrait`, parts.php) went from the Cobalt palette's blue `dbeafe/1e3a8a` to the neutral `f1f5f9/334155`, as Marketplace's: under another palette they stood out.
 
 ## What keeps a fixed colour, and why?

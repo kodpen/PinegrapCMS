@@ -337,12 +337,13 @@ $account_bar_tree = function () use ($el, $widget, $shared, $lang_switcher) {
 // finds products, makers and pages alike. It stands without the shop.
 $search_box = function ($id, $class = '') use ($el, $attr, $icon) {
     return $el('form', $class, lang('Search Form'), array(
+        // Outside the group: as its first child it would square the field's corner.
+        $el('label', 'visually-hidden', lang('Label'), array(), array('text' => lang('Search the market'), '_attrs' => array($attr('for', $id)))),
         $el('div', 'input-group', lang('Search Box'), array(
-            $el('label', 'visually-hidden', lang('Label'), array(), array('text' => lang('Search the market'), '_attrs' => array($attr('for', $id)))),
-            $el('input', 'form-control rounded-start-pill', lang('Field'), array(), array('id' => $id, '_attrs' => array(
+            $el('input', 'form-control', lang('Field'), array(), array('id' => $id, '_attrs' => array(
                 $attr('type', 'search'), $attr('name', 'query'), $attr('placeholder', lang('Bowls, rings, prints…')),
             ))),
-            $el('button', 'btn btn-primary rounded-end-pill px-3', lang('Search Button'), array($icon('bi-search')), array('_attrs' => array(
+            $el('button', 'btn btn-primary px-3', lang('Search Button'), array($icon('bi-search')), array('_attrs' => array(
                 $attr('type', 'submit'), $attr('aria-label', lang('Search')),
             ))),
         )),

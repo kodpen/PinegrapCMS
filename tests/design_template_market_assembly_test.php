@@ -271,10 +271,10 @@ function test_market_assembly_follows_the_theme()
 	$fixed = array();
 	foreach ($nodes as $n) {
 		$cls = ' ' . (isset($n['props']['cssClass']) ? $n['props']['cssClass'] : '') . ' ';
-		if (strpos($cls, ' btn ') !== false && strpos($cls, ' rounded-pill ') !== false) $pill_buttons[] = trim($cls);
+		if (preg_match('/ (btn|form-control) /', $cls) && preg_match('/ rounded-(start-|end-)?pill /', $cls)) $pill_buttons[] = trim($cls);
 		if (preg_match('/ (text-bg-warning|border-warning|bg-warning-subtle|alert-light) /', $cls)) $fixed[] = trim($cls);
 	}
-	pg_assert_same(array(), $pill_buttons, 'no button with rounded-pill: the look gives the corner');
+	pg_assert_same(array(), $pill_buttons, 'no button or field with a pill of its own: the look gives the corner');
 	pg_assert_same(array(), $fixed, 'no status yellow or light alert in place of the palette');
 	pg_assert_true(count($nodes) > 1000, 'the trees were walked');
 

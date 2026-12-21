@@ -8,6 +8,7 @@ description: Marketplace template 1.1.1 (market-1): what was fixed so its pages 
 - Sample portraits (`$member_portrait`, account.php) went from the Sunset palette's orange `ffedd5/c2410c` to the neutral `f1f5f9/334155`: under Pine they stood out.
 - The page header's breadcrumb Homepage link was `link-secondary`, now `link-body-emphasis`, as in the other polished templates.
 - 1.2.1: its fonts and heading tokens (Fraunces, DM Sans, weights, tracking) are declared only under `[data-pg-look="organic"]` and `[data-pg-look=""]` with their `[data-bs-theme]` descendants: any other look gives its own type ([[design-template-look-wins]]).
+- 1.2.1: the search box lost `rounded-start-pill` / `rounded-end-pill`. Its hidden label stands before the `input-group`: as the group's first child it squares the field's start corner.
 
 ## What keeps a fixed colour, and why?
 - The rating stars of the comment threads and the gift guide keep `text-warning`, with the rating in words beside them. The e-mails keep their inline orange: a mail client reads no theme.
