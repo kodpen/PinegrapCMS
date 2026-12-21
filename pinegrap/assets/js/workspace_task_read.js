@@ -138,15 +138,11 @@
         { key: 'time', icon: 'bi-stopwatch', tone: 'teal', text: 'tt_title' }
     ];
 
-    // Whether a channel field holds a value: a checkbox only when ticked.
-    function fieldFilled(row) {
-        return (row.type === 'checkbox') ? (String(row.form) === '1') : (String(row.text || '') !== '');
-    }
-
     // The chips a task gives, in the drawing's order: people, due, priority,
-    // starts, estimate, repeat, remind, department, the channel's fields.
-    // Normal priority shows none; without a due date who may change the
-    // task gets the dashed "Due date" in its place, and "Add" last.
+    // starts, estimate, repeat, remind, department. Normal priority shows
+    // none; without a due date who may change the task gets the dashed "Due
+    // date" in its place, and "Add" last. The channel's own fields stand in
+    // the part "Fields" (fieldCells()), never as chips.
     // facts: { repeat, remind, editable }.
     function chipKeys(task, facts) {
         var keys = [];
@@ -184,12 +180,6 @@
         if (task.department) {
             keys.push('department');
         }
-
-        ((task.field_drawer && task.field_drawer.rows) || []).forEach(function (row) {
-            if (fieldFilled(row)) {
-                keys.push('tf-' + row.id);
-            }
-        });
 
         if (facts.editable) {
             keys.push('add');
@@ -247,13 +237,28 @@
         });
     }
 
-    // Under "This channel's fields": one tile a field with no value.
-    function fieldTiles(task, icons) {
-        return ((task.field_drawer && task.field_drawer.rows) || []).filter(function (row) {
-            return (row.type === 'checkbox') ? (String(row.form) !== '1') : (String(row.text || '') === '');
-        }).map(function (row) {
-            return { key: 'tf-' + row.id, id: row.id, name: row.name, icon: (icons || {})[row.type] || 'bi-sliders' };
+    // The part "Fields": one cell a channel field in the window's order,
+    // empty or not; who may not change the task reads it as text ("—" when
+    // empty). Who manages the channel gets "Edit fields" (edit) and, under
+    // the limit, the dashed "Add a field" (add); a channel with no field
+    // draws no part and gives them the tile "New field" in "Add" (fresh).
+    // facts: { editable, max }.
+    function fieldCells(task, facts) {
+        var drawer = task.field_drawer || null;
+        var rows = (drawer && drawer.rows) || [];
+        var manage = !!(drawer && drawer.manage);
+        var cells = rows.map(function (row) {
+            var text = String(row.text || '');
+
+            return { key: 'tf-' + row.id, id: row.id, name: row.name, type: row.type, read: !facts.editable, text: text || '\u2014', row: row };
         });
+
+        return {
+            cells: cells,
+            edit: manage && (cells.length > 0),
+            add: manage && (cells.length > 0) && (cells.length < (facts.max || 0)),
+            fresh: manage && !!facts.editable && !cells.length
+        };
     }
 
     // ── The parts under the description (pure) ───────────────────────────
