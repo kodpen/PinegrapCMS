@@ -501,3 +501,61 @@ console.log(JSON.stringify({ rule: rule, kept: kept, versions: after, tool: e.as
 	pg_assert_same('layers', $got['versions'] ?? null, 'Versions pressed shows the Layers tab');
 	pg_assert_same('layers', $got['tool'] ?? null, 'another tool pressed shows the Layers tab');
 }
+
+// #17223: the outline says photo or blank canvas; one without the field is taken as before.
+function test_assistant_canvas_photo_outline()
+{
+	$outline = assistant_canvas_test_outline(1);
+
+	$photo = $outline;
+	$photo['photo'] = true;
+	$kept = ws_talk_canvas_check(json_encode($photo))['outline'];
+	pg_assert_same(true, $kept['photo'], 'a photo');
+	pg_assert_contains('Kind: a photo', ws_talk_canvas_text($kept));
+	pg_assert_same(true, ws_talk_canvas_asked_of($kept)['photo'], 'kept beside the work list');
+
+	$parts = ws_talk_canvas_parts(array('ai_state' => ws_talk_canvas_state($kept)));
+	pg_assert_contains('no background, scene, size or look to change', implode("\n", $parts), 'the assistant is told in a sentence');
+	pg_assert_contains('a shape added above the photo', implode("\n", $parts));
+
+	$blank = $outline;
+	$blank['photo'] = false;
+	$kept = ws_talk_canvas_check($blank)['outline'];
+	pg_assert_same(false, $kept['photo'], 'a blank canvas');
+	pg_assert_contains('Kind: a blank canvas', ws_talk_canvas_text($kept));
+	pg_assert_same(false, ws_talk_canvas_asked_of($kept)['photo']);
+	pg_assert_false(strpos(implode("\n", ws_talk_canvas_parts(array('ai_state' => ws_talk_canvas_state($kept)))), 'above the photo') !== false, 'no photo sentence on a blank canvas');
+
+	// An editor loaded before the field: as today, neither line nor refusal.
+	$kept = ws_talk_canvas_check($outline)['outline'];
+	pg_assert_same(null, $kept['photo']);
+	pg_assert_false(strpos(ws_talk_canvas_text($kept), 'Kind:') !== false);
+	pg_assert_same(null, ws_talk_canvas_asked_of($kept)['photo']);
+
+	$odd = $outline;
+	$odd['photo'] = 'yes';
+	pg_assert_false(ws_talk_canvas_check($odd)['ok'], 'photo of the wrong shape');
+}
+
+// The browser's outline: a document with no board is a photo.
+function test_assistant_canvas_photo_browser()
+{
+	$got = assistant_canvas_test_node(<<<'JS'
+var board = { v: 1, source: null, geometry: { rot: 0 }, artboard: { width: 800, height: 600, background: '#fff' }, layers: [] };
+var photo = { v: 1, source: { w: 1200, h: 800 }, geometry: { rot: 0 }, layers: [] };
+console.log(JSON.stringify({
+    board: M.assistOutline(board, { scope: 'canvas', sel: [], size: { w: 800, h: 600 } }).photo,
+    photo: M.assistOutline(photo, { scope: 'canvas', sel: [], size: { w: 1200, h: 800 } }).photo
+}));
+JS
+	);
+
+	if ($got === null) {
+		pg_assert_true(true, 'node is not available');
+		return;
+	}
+
+	pg_assert_same(null, $got['error'] ?? null);
+	pg_assert_same(false, $got['board']);
+	pg_assert_same(true, $got['photo']);
+}

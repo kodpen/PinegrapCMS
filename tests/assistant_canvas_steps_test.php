@@ -292,3 +292,39 @@ JS
 	pg_assert_same(array('image', '/kupa.png', 7, 300, 200), $got['image'], 'the height kept to the picture\'s shape');
 	pg_assert_same(array(320, 213), $got['imageFit'], 'no size: 40 % of the board at most');
 }
+
+// #17223: on a photo the board's steps are refused at the tool call, with the reason.
+function test_assistant_canvas_steps_photo_board()
+{
+	$asked = assistant_canvas_steps_asked();
+	$asked['photo'] = true;
+	$board = array(
+		'background' => array('op' => 'background', 'color' => '#0a1f44'),
+		'scene'      => array('op' => 'scene', 'name' => 'Two'),
+		'size'       => array('op' => 'size', 'w' => 800, 'h' => 600),
+		'look'       => array('op' => 'look', 'look' => 'bold'),
+	);
+
+	foreach ($board as $why => $op) {
+		$got = ws_talk_canvas_ops_check(array(array('op' => 'add', 'type' => 'text', 'text' => 'a'), $op), $asked, 'assistant_canvas_steps_file');
+		pg_assert_false($got['ok'], $why);
+		pg_assert_contains('Operation 1: this canvas is a photo', $got['error'], $why);
+		pg_assert_contains('a ground is a shape added above the photo', $got['error'], $why);
+	}
+
+	// A ground as a shape above the photo passes.
+	pg_assert_true(ws_talk_canvas_ops_check(array(array('op' => 'add', 'type' => 'shape', 'shape' => 'rectangle', 'x' => 0, 'y' => 0, 'w' => 800, 'h' => 600, 'color' => '#0a1f44')), $asked)['ok']);
+
+	// A blank canvas, and an outline without the field, as before.
+	foreach (array(false, null) as $photo) {
+		$asked['photo'] = $photo;
+		pg_assert_true(ws_talk_canvas_ops_check(array($board['background']), $asked)['ok'], var_export($photo, true));
+	}
+
+	unset($asked['photo']);
+	pg_assert_true(ws_talk_canvas_ops_check(array($board['size']), $asked)['ok'], 'a work file kept before the field');
+
+	// Claude's canvas-steps route takes the same check.
+	pg_assert_contains('ws_talk_canvas_tool_run(', pg_test_function_source('ws_api_claude_canvas_steps'));
+	pg_assert_contains('ws_talk_canvas_ops_check(', pg_test_function_source('ws_talk_canvas_tool_run'));
+}
