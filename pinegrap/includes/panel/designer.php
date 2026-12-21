@@ -1205,6 +1205,21 @@ function pg_panel_designer($request, $action)
             respond($sk);
             break;
 
+        // A page, form, folder or part of the site kit an applied Assistant
+        // proposal adds (pg_design_ai_site_prepare()): opened as
+        // template_prepare opens a template, for the Studio to add as draft
+        // tabs.
+        case 'ai_site_add':
+            require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
+            $sa = pg_design_ai_site_prepare((isset($request['add']) && is_array($request['add'])) ? $request['add'] : array(), $user);
+            if (empty($sa['ok'])) {
+                respond(array('status' => 'error', 'message' => isset($sa['error']) ? $sa['error'] : lang('An error occurred')));
+            }
+            unset($sa['ok']);
+            $sa['status'] = 'success';
+            respond($sa);
+            break;
+
         // The palettes and looks the design's template suggests, which the
         // Theme pane lists first (pg_design_template_suggestions()), and its
         // ready themes in order (pg_design_template_pairs()). An id no

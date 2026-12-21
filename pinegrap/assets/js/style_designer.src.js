@@ -99590,6 +99590,48 @@ const StyleDesigner = (function () {
         render();
     }
 
+    // What an applied Assistant proposal adds to the site (places of kind
+    // 'site', pg_design_ai_site_op()): each opened by the server the way a
+    // template opens (designer/ai_site_add) and added as draft tabs after
+    // the design's, one after another so a folder is made once and a part
+    // another one needs is not added twice. A page is
+    // framed in the shared components the open page starts and ends with
+    // (its header and footer); an e-mail page keeps its mail frame.
+    // Answers how many could not be added.
+    function _sdAiSiteAll(items) {
+        if (!items.length) return Promise.resolve(0);
+        var active = _pgActivePage();
+        var top = (active && tree && Array.isArray(tree.children)) ? tree.children : [];
+        var isRef = function (n) { return !!(n && n.type === 'shared_ref' && n.props && n.props.sharedId); };
+        var head = [];
+        var foot = [];
+        for (var i = 0; i < top.length && isRef(top[i]); i++) head.push(top[i]);
+        for (var j = top.length - 1; j >= head.length && isRef(top[j]); j--) foot.unshift(top[j]);
+        var ref = function (n) { return _sdSketchRef(n.props.sharedId, n.props.sharedName || ''); };
+        return items.reduce(function (chain, it) {
+            return chain.then(function (missed) {
+                // The kit pages the design has open already: not added
+                // twice, and named by their tabs (pg_design_ai_site_link_held()).
+                var held = _pages.filter(function (p) { return !!p.tplKey; }).map(function (p) {
+                    return { key: p.tplKey, tab: p.key, name: p.page_name || '' };
+                });
+                return _pgApiPost('ai_site_add', { add: Object.assign({}, it.add, { held: held }) }).then(function (res) {
+                    if (!res || res.status !== 'success' || !Array.isArray(res.pages)) {
+                        if (res && res.message) sdToast(esc(res.message), 'warning', 8000);
+                        return missed + 1;
+                    }
+                    var mail = Array.isArray(res.email_pages) ? res.email_pages : [];
+                    _pgTemplateApply(res, { kit: true, frame: function (pt, sp) {
+                        if (mail.indexOf(sp.key) !== -1 || !pt || !Array.isArray(pt.children)) return pt;
+                        pt.children = head.map(ref).concat(pt.children, foot.map(ref));
+                        return pt;
+                    } });
+                    return missed;
+                }, function () { return missed + 1; });
+            });
+        }, Promise.resolve(0));
+    }
+
     // add_system_style.php?start=figma&import=<id>: the pages a Figma import
     // made in the New design window (pg_figma_import_ready()) open as
     // unsaved tabs the way a template's do. Its shared components are rows
@@ -109483,7 +109525,10 @@ const StyleDesigner = (function () {
                 var bound = _swBindAll(list || []);
                 var isVars = function (it) { return it && it.kind === 'variables'; };
                 var moved = _sdVarsMoveAll(bound.rest.filter(isVars), skip, step);
-                var jobs = bound.rest.filter(function (it) { return !isVars(it); }).map(function (it) {
+                // Pages, forms and folders added to the site open as tabs.
+                var isSite = function (it) { return it && it.kind === 'site'; };
+                var added = _sdAiSiteAll(bound.rest.filter(isSite));
+                var jobs = bound.rest.filter(function (it) { return !isVars(it) && !isSite(it); }).map(function (it) {
                     var made = (it.kind === 'library')
                         ? _sdPartCall('mylibrary', 'place', [it.id]).catch(function () { return null; })
                         : Promise.resolve(it.kind === 'block' ? createFromPalette('component', { componentType: String(it.id) }) : null);
@@ -109505,9 +109550,9 @@ const StyleDesigner = (function () {
                         else parent.children.splice(at, 0, put);
                         _sdPlaceDialogOpener(d.node);
                     });
-                    return Promise.all([bound.done, moved]).then(function (not) {
+                    return Promise.all([bound.done, moved, added]).then(function (not) {
                         render();
-                        return missed + not[0] + not[1];
+                        return missed + not[0] + not[1] + not[2];
                     });
                 });
             },
