@@ -78,6 +78,10 @@ function ws_talk_leave_kinds()
         'page_new'       => 'may',
         'page_publish'   => 'asks',
         'setting'        => 'asks',
+        // A return's move mails the customer or sends money back; a gift
+        // card is money (ai_store_kinds.php).
+        'return'         => 'asks',
+        'gift_card'      => 'asks',
     );
 }
 

@@ -13,5 +13,6 @@ description: Look A's list table inside an edit screen (SH8): .pg-embedded-table
 - Add and Edit Product Group, the products card (`pg_product_group_form_products_card()`). Every row comes from `pg_product_group_form_row($item, $in_group, $image_cell)`: the group's products and child groups in `edit_product_group.php`, the offered ones in `pg_product_group_form_unselected_rows()`, and the Load More answer (`get_unselected_products`, `includes/panel/commerce.php`), which before SH8 had its own copy (sort order `maxlength` 4, decimal mask, no price `data-sort`).
 - Select All is a bare `.pg-checkbox` in the heading (was a `.switch`); Load More is `pg-button pg-button-quiet pg-button-sm`, its script hides `.pg-embedded-table-foot` after the last batch. Edit is a link (was a button with `onclick`).
 - Names keep their green or red and the Disabled word, as the products list on the driver does.
+- The Name and Short Description cells carry `text-break`: a 100-character ID with no space widened the table to 2,580 px at 1,440 (#17257).
 
 Test: `tests/look_embedded_table_test.php`.

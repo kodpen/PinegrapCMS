@@ -126,6 +126,27 @@ function ws_claude_api_routes()
         ),
 
         array(
+            'id'          => 'workspace.claude.requests.channel',
+            'method'      => 'POST',
+            'path'        => '/workspace/claude/requests/{id}/channel',
+            'scope'       => 'workspace:write',
+            'handler'     => 'ws_api_claude_channel_act',
+            'dry_run'     => true,
+            'mcp'         => false,
+            'returns'     => 'WorkspaceClaudeChannelAct',
+            'summary'     => 'Pin, react, post or change the summary in the channel a request was asked in',
+            'description' => 'For the application chosen for Claude only, on an open request asked in a channel (not a talk, a task, a note or a flow\'s job): one action done for the person who asked, with their rights, only when the asking message asks for it in so many words, the same rule Pinegrap AI\'s channel tools keep. pin pins message_id (a message, a note, a decision or a task card) and unpin takes the pin off (message_id the pinned one, 0 for any), where the person may write and the channel is no discussion; the channel\'s line names Claude and the person. react leaves emoji on message_id (on false takes it back). post writes text as a message of its own in that channel; edit and delete change or delete one of Claude\'s own messages there. summary replaces the Summary tab\'s text with text; topic sets the channel\'s topic, for a person who owns the channel. Asking for what already is changes nothing. A refusal is 422 with the reason on action, 409 once the request is closed.',
+            'params'      => array(
+                array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+                array('name' => 'action', 'in' => 'body', 'type' => 'enum', 'values' => array('pin', 'unpin', 'react', 'post', 'edit', 'delete', 'summary', 'topic'), 'required' => true),
+                array('name' => 'message_id', 'in' => 'body', 'type' => 'int', 'min' => 0, 'default' => 0, 'description' => 'The message pinned, reacted to, changed or deleted.'),
+                array('name' => 'text', 'in' => 'body', 'type' => 'string', 'max_length' => 20000, 'default' => '', 'description' => 'post and edit: the message; summary: the whole summary; topic: at most 255 characters. Empty clears a summary or a topic.'),
+                array('name' => 'emoji', 'in' => 'body', 'type' => 'string', 'max_length' => 32, 'default' => ''),
+                array('name' => 'on', 'in' => 'body', 'type' => 'bool', 'default' => true, 'description' => 'react: false takes the emoji back.'),
+            ),
+        ),
+
+        array(
             'id'          => 'workspace.claude.requests.claim',
             'method'      => 'POST',
             'path'        => '/workspace/claude/requests/{id}/claim',
@@ -1160,6 +1181,57 @@ function ws_api_claude_talk_card_schema()
         'text'       => 'string',
         'rows'       => array('string'),
         'file'       => array('id' => 'integer', 'name' => 'string', 'url' => 'string'),
+    );
+}
+
+/**
+ * POST /workspace/claude/requests/{id}/channel: one action in the channel
+ * the request was asked in, through ws_ai_channel_act(), the function
+ * Pinegrap AI's channel tools use, so both assistants keep one rule.
+ */
+function ws_api_claude_channel_act($params)
+{
+    $viewer = ws_api_claude_guard('workspace.claude.requests.channel');
+    $row = ws_api_claude_request_or_404($params['id']);
+
+    if (!in_array($row['status'], array('queued', 'sent', 'running'), true)) {
+        api_fail(409, 'closed', lang('This request is already closed.'));
+    }
+
+    $row = ws_api_claude_request_for_caller($viewer, $row['id']);
+    $asker = ws_ai_viewer((int) $row['requested_by']);
+    $app = ws_claude_app();
+    $who = array('app' => $app, 'owner' => $app ? ws_ai_viewer((int) $app['owner_user_id']) : null, 'name' => 'Claude');
+    $action = (string) $params['action'];
+
+    if (!$asker) {
+        api_fail(409, 'closed', lang('The person who asked is no longer a member of the workspace.'));
+    }
+
+    $checked = ws_ai_channel_act($row, $asker, $action, $params, $who, true);
+
+    if (!$checked['ok']) {
+        api_fail_validation($checked['error'], 'action');
+    }
+
+    api_dry_run_stop('done', 'workspace_claude_request', array('id' => (int) $row['id'], 'action' => $action));
+
+    $done = ws_ai_channel_act($row, $asker, $action, $params, $who);
+
+    if (!$done['ok']) {
+        api_fail_validation($done['error'], 'action');
+    }
+
+    api_ok(array('request_id' => (int) $row['id'], 'action' => $action, 'message_id' => (int) $done['message_id']));
+}
+
+// What ws_api_claude_channel_act() returns.
+function ws_api_claude_channel_act_schema()
+{
+    return array(
+        'request_id' => 'integer',
+        'action'     => 'string',
+        'message_id' => 'integer',
     );
 }
 

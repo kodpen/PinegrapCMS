@@ -13,7 +13,9 @@
  * "Plan my site" asks the plan of pages (designer › site_plan) and draws
  * the plan screen in the pane's .sd-sp (pg_site_plan_screen()): a row a
  * page to rename, reorder, remove, put in a menu, a page to add; the
- * theme as the five questions' answers; the line on the day's drafts the
+ * theme as the five questions' answers; under "Pages the site needs to
+ * work" the site kit's pages the plan adds by rule (pg_site_plan_kit()),
+ * each with who may open it, renamed but never removed; the line on the day's drafts the
  * run takes, which stops "Make my site" when fewer are left. "Make my
  * site" hands the pages over as the new design's sketch (pg_proto_sketch_new,
  * which the design takes as its own when it opens; one empty frame a page with its address, as the Canva start does) and
@@ -25,6 +27,8 @@
  * unique() and cost() are the twins of pg_site_plan_address(),
  * pg_site_plan_unique() and pg_site_plan_cost()
  * (includes/fn/site_plan.php): tests/site_plan_screen_test.php.
+ * checkKit() makes the kit rows' addresses unique after the plan's, as
+ * pg_site_plan_kit_rows() does (includes/fn/site_plan.php).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -239,6 +243,44 @@
         }
 
         return { pages: pages, codes: codes };
+    }
+
+    // The kit's rows as "Make my site" takes them (kit: pg_site_plan_kit()):
+    // a kit page a plan row stands for (its `kit`, the first one) waits
+    // behind that row; every other row keeps its name, its address from
+    // the name once renamed (auto), unique after the plan's addresses.
+    // stands gives each stood-for kit key its plan row's index; codes.rows
+    // names the rows without a name by key. Pure.
+    function checkKit(rows, kit, limits) {
+        var made = checkPlan(rows, limits).pages;
+        var taken = {};
+        var stands = {};
+        var out = [];
+        var bad = {};
+
+        made.forEach(function (p) {
+            taken[p.address] = true;
+        });
+        (Array.isArray(rows) ? rows : []).forEach(function (p, i) {
+            if (p && typeof p.kit === 'string' && p.kit !== '' && !Object.prototype.hasOwnProperty.call(stands, p.kit)) {
+                stands[p.kit] = i;
+            }
+        });
+        ((kit && Array.isArray(kit.rows)) ? kit.rows : []).forEach(function (r) {
+            if (!r || Object.prototype.hasOwnProperty.call(stands, r.key)) {
+                return;
+            }
+            var name = text(r.name);
+            var at = unique(address((r.auto || !r.address) ? name : r.address, limits.address), taken, limits.address || 60);
+
+            if (name === '') {
+                bad[r.key] = 'name';
+            }
+            taken[at] = true;
+            out.push({ key: r.key, part: r.part, name: name, address: at, who: r.who, elsewhere: !!r.elsewhere });
+        });
+
+        return { rows: out, stands: stands, codes: Object.keys(bad).length ? { rows: bad } : {} };
     }
 
     // The new design's sketch: one empty frame a page, side by side right
@@ -672,8 +714,10 @@
                     return { name: p.name, address: p.address, purpose: p.purpose, sections: p.sections, menu: p.menu, auto: false };
                 }),
                 theme: answer.plan.theme || {},
+                kit: kitOf(answer.plan.kit),
                 drafts: answer.drafts || { cap: 0, left: 0, run: 0 }
             };
+            standsOn(s.plan.pages, answer.plan.kit);
             s.planFor = key;
             showPlan(s);
         }).catch(function () {
@@ -681,6 +725,45 @@
             drawFoot(s);
             say(s, s.P.network);
         });
+    }
+
+    // The kit of the plan's answer as the screen keeps it, null for none.
+    function kitOf(kit) {
+        if (!kit || !Array.isArray(kit.rows)) {
+            return null;
+        }
+        return {
+            parts: Array.isArray(kit.parts) ? kit.parts : [],
+            rows: kit.rows.map(function (r) {
+                return { key: r.key, part: r.part, name: r.name, address: r.address, who: r.who, elsewhere: !!r.elsewhere, auto: false };
+            })
+        };
+    }
+
+    // Marks the plan's rows that stand for a kit page (stands: kit key =>
+    // the row's address, pg_site_plan_kit_rows()).
+    function standsOn(pages, kit) {
+        var stands = (kit && kit.stands && typeof kit.stands === 'object') ? kit.stands : {};
+
+        Object.keys(stands).forEach(function (key) {
+            pages.some(function (p) {
+                if (p.address === stands[key] && !p.kit) {
+                    p.kit = key;
+                    return true;
+                }
+                return false;
+            });
+        });
+    }
+
+    function kitRow(s, key) {
+        var found = null;
+
+        (s.plan.kit ? s.plan.kit.rows : []).some(function (r) {
+            found = r.key === key ? r : null;
+            return !!found;
+        });
+        return found;
     }
 
     function setupPlan(s) {
@@ -727,6 +810,16 @@
                 paintAddresses(s);
                 if (text(t.value) !== '') {
                     markRow(s, i, '');
+                }
+            } else if (t.hasAttribute('data-sp-kit-name')) {
+                var r = kitRow(s, t.getAttribute('data-sp-kit-name'));
+                if (r) {
+                    r.name = t.value;
+                    r.auto = true;
+                    paintAddresses(s);
+                    if (text(t.value) !== '') {
+                        markKit(s, r.key, '');
+                    }
                 }
             } else if (t.id === 'sd-sp-brand') {
                 s.plan.theme.brand = t.value.toLowerCase();
@@ -802,12 +895,56 @@
             + '<div class="pg-field-help pg-field-error" id="' + id + '-error" hidden></div>'
             + '<div class="pg-text-meta sd-sp-line" id="' + id + '-line"><span id="' + id + '-address">/' + esc(at) + '</span>'
             + ' · <span' + (n ? ' title="' + esc(p.sections.join('\n')) + '"' : '') + '>' + esc(n ? (n === 1 ? P.section1 : fill(P.sections, [n])) : P.added) + '</span>'
+            + (p.kit && P.stands && P.stands[p.kit] ? '<span class="sd-sp-purpose">' + esc(P.stands[p.kit]) + '</span>' : '')
             + (p.purpose ? '<span class="sd-sp-purpose">' + esc(p.purpose) + '</span>' : '') + '</div>'
             + '</div>'
             + '<select class="pg-input sd-sp-menu" data-sp-menu="' + i + '" aria-label="' + esc(P.menuLabel) + '">' + menus + '</select>'
             + '<span class="sd-sp-acts">' + icon('up', 'bi-arrow-up', P.up, i === 0) + icon('down', 'bi-arrow-down', P.down, i === last)
             + icon('remove', 'bi-trash3', P.remove, false) + '</span>'
             + '</li>';
+    }
+
+    // A kit page's row: its name to rename, its address, who may open it,
+    // and a word when the site has such a page in another design. No
+    // move and no Remove: the site needs it to work.
+    function drawKitRow(s, r) {
+        var P = s.P;
+        var id = 'sd-sp-kit-' + r.key;
+        var tone = { everyone: 'gray', members: 'blue', staff: 'amber' }[r.who] || 'amber';
+
+        return '<li class="pg-card-inner-row sd-sp-row">'
+            + '<div class="pg-look-grow sd-sp-main">'
+            + '<input type="text" class="pg-input sd-sp-name" value="' + esc(r.name) + '" maxlength="' + s.PL.name + '" data-sp-kit-name="' + esc(r.key) + '"'
+            + ' aria-label="' + esc(P.name + ': ' + r.name) + '" aria-describedby="' + id + '-error ' + id + '-line">'
+            + '<div class="pg-field-help pg-field-error" id="' + id + '-error" hidden></div>'
+            + '<div class="pg-text-meta sd-sp-line" id="' + id + '-line"><span id="' + id + '-address">/' + esc(r.address) + '</span>'
+            + (r.elsewhere ? '<span class="sd-sp-purpose">' + esc(P.elsewhere) + '</span>' : '') + '</div>'
+            + '</div>'
+            + '<span class="pg-pill pg-tone-' + tone + ' sd-sp-who">' + esc((P.who || {})[r.who] || r.who) + '</span>'
+            + '</li>';
+    }
+
+    // "Pages the site needs to work": the kit's rows by part, in the
+    // parts' order; '' when the plan has no kit.
+    function drawKit(s) {
+        var P = s.P;
+
+        if (!s.plan.kit) {
+            return '';
+        }
+
+        var rows = checkKit(s.plan.pages, s.plan.kit, s.PL).rows;
+        var html = '';
+
+        s.plan.kit.parts.forEach(function (part) {
+            var mine = rows.filter(function (r) { return r.part === part; });
+            if (mine.length) {
+                html += '<div class="pg-group-label sd-sp-part">' + esc((P.parts || {})[part] || part) + '</div>'
+                    + '<ul class="pg-card sd-sp-pages">' + mine.map(function (r) { return drawKitRow(s, r); }).join('') + '</ul>';
+            }
+        });
+
+        return '<div class="sd-sp-head mt-4"><h3 class="sd-sp-title">' + esc(P.kit) + '</h3><p class="pg-text-meta mb-0">' + esc(P.kitLead) + '</p></div>' + html;
     }
 
     // The plan screen drawn again from s.plan; `focus` is the selector of
@@ -823,6 +960,7 @@
             + '<div class="pg-field-help pg-field-error" id="sd-sp-pages-error" hidden></div>'
             + '<button type="button" class="pg-button pg-button-quiet sd-sp-add" data-sp-act="add"' + (pages.length >= s.PL.pages ? ' disabled' : '') + '>'
             + '<i class="bi bi-plus-lg" aria-hidden="true"></i>' + esc(P.add) + '</button>'
+            + drawKit(s)
             + '<div class="sd-sp-head mt-4"><h3 class="sd-sp-title">' + esc(P.theme) + '</h3><p class="pg-text-meta mb-0">' + esc(P.themeLead) + '</p></div>'
             + '<div class="pg-card sd-sp-theme">' + drawTheme(s) + '</div>';
 
@@ -854,11 +992,36 @@
                 where.textContent = '/' + p.address;
             }
         });
+        if (s.plan.kit) {
+            checkKit(s.plan.pages, s.plan.kit, s.PL).rows.forEach(function (r) {
+                var at = s.sp.querySelector('#sd-sp-kit-' + r.key + '-address');
+                if (at) {
+                    at.textContent = '/' + r.address;
+                }
+            });
+        }
     }
 
     function markRow(s, i, code) {
         var input = s.sp.querySelector('[data-sp-name="' + i + '"]');
         var box = s.sp.querySelector('#sd-sp-row-' + i + '-error');
+
+        if (box) {
+            box.textContent = code ? s.P.nameEmpty : '';
+            box.hidden = !code;
+        }
+        if (input) {
+            if (code) {
+                input.setAttribute('aria-invalid', 'true');
+            } else {
+                input.removeAttribute('aria-invalid');
+            }
+        }
+    }
+
+    function markKit(s, key, code) {
+        var input = s.sp.querySelector('[data-sp-kit-name="' + key + '"]');
+        var box = s.sp.querySelector('#sd-sp-kit-' + key + '-error');
 
         if (box) {
             box.textContent = code ? s.P.nameEmpty : '';
@@ -898,17 +1061,23 @@
         var result = checkPlan(s.plan.pages, s.PL);
         var box = s.sp.querySelector('#sd-sp-pages-error');
         var rows = result.codes.rows || {};
+        var kit = s.plan.kit ? checkKit(s.plan.pages, s.plan.kit, s.PL) : null;
+        var kitBad = (kit && kit.codes.rows) || {};
 
         s.plan.pages.forEach(function (p, i) {
             markRow(s, i, rows[i] || '');
+        });
+        (s.plan.kit ? s.plan.kit.rows : []).forEach(function (r) {
+            markKit(s, r.key, kitBad[r.key] || '');
         });
         if (box) {
             box.textContent = result.codes.pages === 'none' ? s.P.noPages : '';
             box.hidden = result.codes.pages !== 'none';
         }
-        if (Object.keys(rows).length || result.codes.pages) {
+        if (Object.keys(rows).length || result.codes.pages || Object.keys(kitBad).length) {
             var first = Object.keys(rows)[0];
-            var at = first != null ? s.sp.querySelector('[data-sp-name="' + first + '"]') : s.sp.querySelector('[data-sp-act="add"]');
+            var at = first != null ? s.sp.querySelector('[data-sp-name="' + first + '"]')
+                : (result.codes.pages ? s.sp.querySelector('[data-sp-act="add"]') : s.sp.querySelector('[data-sp-kit-name="' + Object.keys(kitBad)[0] + '"]'));
             if (at) {
                 at.focus();
             }
@@ -921,11 +1090,27 @@
         var theme = answersOf(s.plan.theme);
 
         try {
-            window.localStorage.setItem(PLAN_KEY, JSON.stringify({ brief: s.plan.brief, pages: result.pages, theme: theme }));
+            window.localStorage.setItem(PLAN_KEY, JSON.stringify({ brief: s.plan.brief, pages: result.pages, theme: theme, kit: kitPlan(s.plan.kit, kit) }));
             window.localStorage.setItem(SKETCH_KEY, JSON.stringify(sketchOf(result.pages)));
         } catch (e) { }
 
         window.location.href = s.href + (Object.keys(theme).length ? '&answers=' + encodeURIComponent(JSON.stringify(theme)) : '');
+    }
+
+    // The kit the approved plan carries for the run: its parts, the rows
+    // shown (key, name, address) and the plan pages that stand for a kit
+    // page (kit key => index in the plan's pages); null for none. Pure.
+    function kitPlan(kit, checked) {
+        if (!kit || !checked) {
+            return null;
+        }
+        return {
+            parts: kit.parts.slice(),
+            pages: checked.rows.map(function (r) {
+                return { key: r.key, name: r.name, address: r.address };
+            }),
+            stands: checked.stands
+        };
     }
 
     function drawFoot(s) {
@@ -998,6 +1183,9 @@
         unique: unique,
         cost: cost,
         checkPlan: checkPlan,
+        checkKit: checkKit,
+        kitPlan: kitPlan,
+        standsOn: standsOn,
         sketchOf: sketchOf,
         answersOf: answersOf
     };

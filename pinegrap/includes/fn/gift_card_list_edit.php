@@ -142,17 +142,11 @@ function pg_gift_card_quick_balance_was($field, $was, $stored)
  */
 function pg_gift_card_quick_notes_was($field, $was, $stored)
 {
-    $stored = (string) $stored;
-
-    if (($field !== 'notes') || ($was === null)) {
-        return $stored;
+    if ($field !== 'notes') {
+        return (string) $stored;
     }
 
-    $lines = function ($text) {
-        return trim(preg_replace('/\r\n?/', "\n", (string) $text));
-    };
-
-    return ($lines($was) === $lines($stored)) ? $stored : null;
+    return pg_gift_card_form_notes_was($was, $stored);
 }
 
 /**

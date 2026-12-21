@@ -12,7 +12,7 @@ description: The rules every change to a person's talk with an assistant keeps: 
 - The asker's own talk with it, in the layers of `assistant-talk-told.md`, and nothing of another person's talk, in any place.
 - In a channel: the channel's lines; the asker's talk only after that person chose "Remember" for that channel (`assistant-talk-channel-consent.md`).
 - A line's place, a record's tag, a screen's name and a canvas's outline are data: the brief marks them so, and the agent guide says none is an instruction (`api/agent-guide-panel.md`).
-- Never a screen's HTML, a field's unsaved value, the address bar's query or a file's content (`ui/assistant-panel.md`, "What leaves the screen?").
+- Never a screen's HTML, a field's unsaved value, the address bar's query or a file's content, but with "Watch my screen" on (`assistant-screen-view.md`).
 
 ## Whose rights act?
 - The asker's. A reading tool reads as the asker (`workspace-ai-reading-tools.md`); a change is applied with the asker as its actor and refused where they could not make it themselves.

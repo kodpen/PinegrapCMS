@@ -163,8 +163,9 @@ if (!$_POST) {
 
     // validate e-mail address
     if (validate_email_address($liveform->get_field_value('email_address')) == false) {
+        // The typed address stays in the box, so a typo is corrected rather
+        // than the whole address typed again.
         $liveform->mark_error('email_address', lang('Please enter a valid email address.'));
-        $liveform->assign_field_value('email_address', '');
         
         // send user back to e-mail preferences screen
         header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . $email_preferences_path . $url_id);
@@ -206,7 +207,6 @@ if (!$_POST) {
         // if e-mail address is already in use by another user
         if (mysqli_num_rows($result) > 0) {
             $liveform->mark_error('email_address', lang('That email address is already in use. Please enter a different email address.'));
-            $liveform->assign_field_value('email_address', '');
             
             // send user back to e-mail preferences screen
             header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . $email_preferences_path. $url_id);

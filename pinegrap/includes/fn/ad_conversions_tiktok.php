@@ -651,7 +651,7 @@ function pg_ad_conversion_tiktok_page(array $page, $may_manage, $can_seal)
 				</div>
 				<div>
 					<label class="pg-field-label" for="tiktok_events_access_token">' . h(lang('Access token')) . '</label>
-					<input type="password" class="pg-input font-monospace" id="tiktok_events_access_token" name="access_token" value="" maxlength="512" autocomplete="new-password" spellcheck="false"
+					<input data-pg-secret type="password" class="pg-input font-monospace" id="tiktok_events_access_token" name="access_token" value="" maxlength="512" autocomplete="new-password" spellcheck="false"
 						placeholder="' . h(($stored['token'] !== '') ? lang('Stored. Leave empty to keep it.') : '') . '">
 					<div class="pg-field-help">' . h(lang('TikTok Events Manager › your pixel › Settings › Events API › Generate access token. It is stored encrypted and never shown again.')) . '</div>
 				</div>

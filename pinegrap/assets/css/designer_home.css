@@ -1813,6 +1813,14 @@ button.sdh-page:hover {
     gap: .25rem;
   }
 
+  .sd-sp-part {
+    margin-bottom: .375rem;
+  }
+
+  .sd-sp-who {
+    flex: none;
+  }
+
   .sd-sp-var-v {
     margin-inline-start: auto;
   }

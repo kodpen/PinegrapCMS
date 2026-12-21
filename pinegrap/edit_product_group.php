@@ -706,7 +706,7 @@ if (!$_POST) {
     } else {
         // A blank name, an over-long name or short description or a sort order
         // that is no whole number sends the user back to the form.
-        if (pg_product_group_form_mark_problems($liveform, pg_product_group_form_post_problems($_POST), lang('Name is required.'))) {
+        if (pg_product_group_form_mark_problems($liveform, pg_product_group_form_post_problems($_POST), lang(array('string'=>'{var:1} is required','vars'=>array(lang('Product Group Name')))) . '.')) {
             
             $liveform->add_fields_to_session();
             header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_product_group.php?id=' . $id);

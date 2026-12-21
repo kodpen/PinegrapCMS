@@ -265,6 +265,34 @@ function pg_gift_card_form_quantity($value)
 }
 
 /**
+ * The notes a save may be written over (pg_gift_card_form_write()'s
+ * notes_was): the stored ones while they are the ones the screen opened
+ * with ($was), so a line a cancelled order added since, with the expiration
+ * date it set, is not overwritten; the stored ones too when the screen sent
+ * none (a form opened before it did). Line ends are compared as "\n" and the
+ * ends trimmed: a browser posts a stored "\r\n" as "\n". Null when the notes
+ * changed meanwhile. Pure.
+ *
+ * @param mixed  $was    the notes the screen opened with, null when not sent
+ * @param string $stored the notes read now
+ * @return string|null
+ */
+function pg_gift_card_form_notes_was($was, $stored)
+{
+    $stored = (string) $stored;
+
+    if (($was === null) || !is_scalar($was)) {
+        return $stored;
+    }
+
+    $lines = function ($text) {
+        return trim(preg_replace('/\r\n?/', "\n", (string) $text));
+    };
+
+    return ($lines($was) === $lines($stored)) ? $stored : null;
+}
+
+/**
  * Whether an amount (major units, as pg_normalize_amount() returns it) fits
  * the gift_cards amount and balance columns once rounded to minor units.
  *

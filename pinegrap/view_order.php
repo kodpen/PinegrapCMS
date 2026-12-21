@@ -2023,7 +2023,7 @@ if (!$_POST) {
                 </div>
                 <div class="d-flex justify-content-between gap-3">
                     <span class="translateable fg-secondary">' . lang('Amount') . '</span>
-                    <span class="text-end text-break">' . pg_format_money($applied_gift_card['amount'] / 100, BASE_CURRENCY_SYMBOL) . '</span>
+                    <span class="text-end text-break">' . $order_amount($applied_gift_card['amount'] / 100) . '</span>
                 </div>';
 
             // Only a Givex redemption writes an authorization number; the

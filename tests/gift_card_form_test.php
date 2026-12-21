@@ -177,6 +177,27 @@ function test_gift_card_form_edit_keeps_the_balance_guard()
 }
 
 /**
+ * Edit Gift Card saves its notes and expiration date only over the notes it
+ * opened with: cancelling the card's order meanwhile adds a line and
+ * expires the card, and a save of a screen opened before made it spendable
+ * again and lost the line a restore of the order reads.
+ */
+function test_gift_card_form_notes_was_is_the_one_the_screen_opened_with()
+{
+	pg_assert_same('Old', pg_gift_card_form_notes_was('Old', 'Old'), 'unchanged since the screen opened');
+	pg_assert_same("One\r\nTwo", pg_gift_card_form_notes_was("One\nTwo", "One\r\nTwo"), 'the stored notes, whatever line ends the browser posted');
+	pg_assert_same('', pg_gift_card_form_notes_was('', ''), 'no notes either side');
+	pg_assert_same(null, pg_gift_card_form_notes_was('', 'This gift card was automatically expired because order #1001 was cancelled. It had no expiration date.'), 'a cancellation line added since is not overwritten');
+	pg_assert_same(null, pg_gift_card_form_notes_was('Old', "Old\nOrder 1001 was cancelled."), 'a line added below the old notes');
+	pg_assert_same('Old', pg_gift_card_form_notes_was(null, 'Old'), 'a form that did not send it writes as before');
+	pg_assert_same('Old', pg_gift_card_form_notes_was(array('x'), 'Old'), 'an array posted counts as not sent');
+
+	$edit = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_gift_card.php');
+	pg_assert_contains("'type' => 'hidden', 'name' => 'notes_was'", $edit, 'the edit screen draws notes_was');
+	pg_assert_contains("\$save['notes_was'] = \$notes_was;", $edit, 'and saves over those notes');
+}
+
+/**
  * The save bar's icons are hidden from screen readers: the Material Icons
  * ligatures were read out, naming the buttons "saveKaydet" and "deleteSil".
  */

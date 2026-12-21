@@ -2380,7 +2380,9 @@
     }
 
     // A line asked elsewhere: the person's words a filled bubble at the
-    // right, the assistant's plain text with its cards, read only.
+    // right, the assistant's plain text with its cards, read only. What
+    // waits there or was made there (pictures, results, links) is named
+    // under it with a link to the Workspace's talk, where it is finished.
     function lineHtml(l) {
         var text = esc(l.text).replace(/\n/g, '<br>');
 
@@ -2388,11 +2390,39 @@
             return '<div class="sd-ai-me">' + text + '</div>';
         }
 
+        var cards = l.cards || [];
+        var waiting = cards.some(function (c) { return !!c.waiting; });
+
         return '<div class="sd-ai-said' + (l.from === 'note' ? ' sd-ai-muted' : '') + '">' + text + '</div>' +
-            (l.cards || []).map(function (c) {
+            cards.map(function (c) {
                 return '<div class="sd-ai-ro"><div class="sd-ai-ro-h"><span>' + esc(c.title) + '</span><em>' + esc(c.state) + '</em></div>' +
                     ((c.rows || []).length ? '<ul>' + c.rows.map(function (r) { return '<li>' + esc(r) + '</li>'; }).join('') + '</ul>' : '') + '</div>';
-            }).join('');
+            }).join('') +
+            lineAway(waiting, String(l.pieces || ''));
+    }
+
+    // The row under a line asked elsewhere: "Decide it in the Workspace."
+    // for a waiting card, the pieces it made, and "Open in Workspace".
+    function lineAway(waiting, pieces) {
+        var agent = state.talk && state.talk.agent ? String(state.talk.agent) : String(state.agent || '');
+
+        if ((!waiting && !pieces) || !cfg.workspaceUrl || !agent) {
+            return '';
+        }
+
+        var said = [];
+
+        if (waiting) {
+            said.push(esc(t('decide_in_workspace')));
+        }
+
+        if (pieces) {
+            said.push('<span class="sd-ai-away-pieces">' + esc(pieces) + '</span>');
+        }
+
+        return '<div class="sd-ai-away">' + said.join(' · ') +
+            ' <a class="sd-ai-link" href="' + esc(cfg.workspaceUrl + encodeURIComponent(agent)) + '" target="_blank" rel="noopener">' +
+            esc(t('open_workspace')) + '<span class="bi bi-box-arrow-up-right" aria-hidden="true"></span></a></div>';
     }
 
     // The conversations before the last New conversation: one folded row,

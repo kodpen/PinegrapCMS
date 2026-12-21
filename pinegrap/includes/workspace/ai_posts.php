@@ -1,0 +1,831 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Workspace - Pinegrap AI's post tools: where the site keeps its posts
+ * (find_post_homes), the newest live posts of one home (read_posts) and a
+ * new post written there as a draft (draft_post).
+ *
+ * A home is a form whose records the site shows on a public record page (a
+ * designed record view of the Page Design Studio or a classic form item
+ * view page), and the site's blog form even before a page shows it. Its
+ * kind: blog, collection or form.
+ *
+ * The posts are read and written through the Site API's own form routes
+ * (forms.submissions, forms.submission_create), run in this request as the
+ * person who asked, with Pinegrap AI's key narrowed to what that person may
+ * delegate: the same checks, rich text cleaning and answer Claude gets over
+ * MCP. A draft is always saved for later and, where the home has a Status
+ * field, holds the option that does not publish: it is never live, and
+ * publishing is the person's on the record's screen.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+/** Homes find_post_homes lists at most. */
+define('WS_AI_POSTS_HOMES_MAX', 12);
+
+/** Posts read_posts reads at most. */
+define('WS_AI_POSTS_READ_MAX', 5);
+
+/** Options of a choice field find_post_homes names at most. */
+define('WS_AI_POSTS_OPTIONS_MAX', 25);
+
+/** Characters of a plain value read_posts gives at most. */
+define('WS_AI_POSTS_VALUE_MAX', 300);
+
+/**
+ * The tools of this file. Pure.
+ *
+ * @return string[]
+ */
+function ws_ai_posts_tool_names()
+{
+    return array('find_post_homes', 'read_posts', 'draft_post');
+}
+
+/**
+ * Whether a form is a home of posts, and of which kind: blog (the site's
+ * blog form), collection (a collection with a record page) or form (a plain
+ * form with a record page); '' when no page shows its records and it is not
+ * the blog form. Pure.
+ *
+ * @param int  $page_id       the form's page id
+ * @param int  $blog_id       pg_blog_form_page_id()
+ * @param bool $is_collection custom_form_pages.collection
+ * @param bool $record_page   a public page shows its records
+ * @return string
+ */
+function ws_ai_posts_home_kind($page_id, $blog_id, $is_collection, $record_page)
+{
+    if (((int) $page_id > 0) && ((int) $page_id === (int) $blog_id)) {
+        return 'blog';
+    }
+
+    if (!$record_page) {
+        return '';
+    }
+
+    return $is_collection ? 'collection' : 'form';
+}
+
+/**
+ * A home as the model reads it: its id, name, kind, the page that shows a
+ * record (studio: a designed record view; classic: a form item view page;
+ * none), how many live posts it holds, its fields (an information field,
+ * which takes no answer, left out; a label and a long option list cut) and
+ * whether it holds a Status field and a date. Pure.
+ *
+ * @param array   $form   page_id, name, posts
+ * @param string  $kind   ws_ai_posts_home_kind()
+ * @param string  $page   studio, classic or none
+ * @param array[] $fields api_form_fields_present()
+ * @return array
+ */
+function ws_ai_posts_home_present($form, $kind, $page, $fields)
+{
+    $out = array();
+    $status = false;
+    $date = false;
+
+    foreach ((array) $fields as $field) {
+        // Words the form shows between its fields: nothing is answered there.
+        if ((string) $field['type'] === 'information') {
+            continue;
+        }
+
+        $one = array('name' => (string) $field['name'], 'label' => mb_substr((string) $field['label'], 0, 80), 'type' => (string) $field['type']);
+
+        if ((string) ($field['role'] ?? '') !== '') {
+            $one['role'] = (string) $field['role'];
+        }
+
+        if (!empty($field['rich_text'])) {
+            $one['rich_text'] = true;
+        }
+
+        if (!empty($field['required'])) {
+            $one['required'] = true;
+        }
+
+        if (!empty($field['options'])) {
+            $one['options'] = array();
+
+            foreach (array_slice((array) $field['options'], 0, WS_AI_POSTS_OPTIONS_MAX) as $option) {
+                $one['options'][] = (string) $option['value'];
+            }
+
+            if (count((array) $field['options']) > WS_AI_POSTS_OPTIONS_MAX) {
+                $one['more_options'] = count((array) $field['options']) - WS_AI_POSTS_OPTIONS_MAX;
+            }
+        }
+
+        $status = $status || ((string) ($field['role'] ?? '') === 'status');
+        $date = $date || in_array((string) $field['type'], array('date', 'date and time'), true);
+        $out[] = $one;
+    }
+
+    return array(
+        'home'       => (int) $form['page_id'],
+        'name'       => (string) $form['name'],
+        'kind'       => (string) $kind,
+        'page'       => (string) $page,
+        'posts'      => (int) ($form['posts'] ?? 0),
+        'has_status' => $status,
+        'has_date'   => $date,
+        'fields'     => $out,
+    );
+}
+
+/**
+ * What the model is told to do with the homes found. Pure.
+ *
+ * @param int $count
+ * @return string
+ */
+function ws_ai_posts_homes_note($count)
+{
+    if ((int) $count === 0) {
+        return 'The site keeps no posts where the person who asked may write. Say so, and that a blog is made in the Page Design Studio (a blog or a collection with a record page) or with a form shown by a form item view page. Make none yourself.';
+    }
+
+    if ((int) $count === 1) {
+        return 'Read the earlier posts of this home with read_posts, then write the new one in their shape with draft_post.';
+    }
+
+    return 'The site keeps posts in more than one place. Unless the request names one, name them in your answer and ask which one to write in; do not draft before you know.';
+}
+
+/**
+ * A body's shape, never its text: the headings in order, its length in
+ * characters and words, its paragraphs, pictures and links. Pure.
+ *
+ * @param string $html
+ * @return array
+ */
+function ws_ai_posts_body_shape($html)
+{
+    $html = (string) $html;
+    $headings = array();
+
+    if (preg_match_all('/<h([1-6])\b[^>]*>(.*?)<\/h\1>/is', $html, $matches, PREG_SET_ORDER)) {
+        foreach ($matches as $match) {
+            $text = trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags($match[2]), ENT_QUOTES, 'UTF-8')));
+
+            if ($text !== '') {
+                $headings[] = 'h' . $match[1] . ': ' . mb_substr($text, 0, 120);
+            }
+        }
+    }
+
+    $plain = trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags(preg_replace('/<(br|\/p|\/h[1-6]|\/li|\/div)\b[^>]*>/i', ' $0', $html)), ENT_QUOTES, 'UTF-8')));
+
+    return array(
+        'headings'   => array_slice($headings, 0, 30),
+        'characters' => mb_strlen($plain),
+        'words'      => ($plain === '') ? 0 : count(preg_split('/\s+/u', $plain)),
+        'paragraphs' => preg_match_all('/<p\b/i', $html),
+        'pictures'   => preg_match_all('/<img\b/i', $html),
+        'links'      => preg_match_all('/<a\b/i', $html),
+        'lists'      => preg_match_all('/<(ul|ol)\b/i', $html),
+        'opening'    => mb_substr($plain, 0, 200),
+    );
+}
+
+/**
+ * A post as read_posts gives it: its id, when it was written, its address,
+ * and every field's value, a rich text field as its shape, a picture as its
+ * address, a long value cut. Pure.
+ *
+ * @param array   $post   a FormSubmission (api_form_submission_present())
+ * @param array[] $fields api_form_fields_present()
+ * @return array
+ */
+function ws_ai_posts_post_present($post, $fields)
+{
+    $rich = array();
+
+    foreach ((array) $fields as $field) {
+        if (!empty($field['rich_text'])) {
+            $rich[(string) $field['name']] = true;
+        }
+    }
+
+    $values = array();
+
+    foreach ((array) ($post['values'] ?? array()) as $value) {
+        $name = (string) ($value['name'] ?? '');
+
+        if ($name === '') {
+            continue;
+        }
+
+        if (!empty($value['url'])) {
+            $one = array('picture' => (string) $value['url']);
+        } elseif (isset($rich[$name])) {
+            $one = ws_ai_posts_body_shape((string) ($value['value'] ?? ''));
+        } else {
+            $text = (string) ($value['value'] ?? '');
+            $one = (mb_strlen($text) > WS_AI_POSTS_VALUE_MAX) ? mb_substr($text, 0, WS_AI_POSTS_VALUE_MAX) . '…' : $text;
+        }
+
+        // A check box group gives one item a choice: kept as a list.
+        if (array_key_exists($name, $values)) {
+            $values[$name] = array_merge((array) $values[$name], array($one));
+        } else {
+            $values[$name] = $one;
+        }
+    }
+
+    return array(
+        'id'      => (int) ($post['id'] ?? 0),
+        'written' => (string) ($post['submitted_at'] ?? ''),
+        'url'     => (string) ($post['url'] ?? ''),
+        'values'  => $values,
+    );
+}
+
+/**
+ * The value of the Status field a draft holds: the first option that does
+ * not publish, '' when the home has no Status field or no such option.
+ * Pure.
+ *
+ * @param array[] $fields api_form_fields_present()
+ * @return array name, value; both '' when none
+ */
+function ws_ai_posts_draft_status($fields)
+{
+    foreach ((array) $fields as $field) {
+        if ((string) ($field['role'] ?? '') !== 'status') {
+            continue;
+        }
+
+        foreach ((array) ($field['options'] ?? array()) as $option) {
+            if (($option['publishes'] ?? null) === false) {
+                return array('name' => (string) $field['name'], 'value' => (string) $option['value']);
+            }
+        }
+    }
+
+    return array('name' => '', 'value' => '');
+}
+
+/**
+ * The input of forms.submission_create for a draft: the values as the API
+ * takes them ({name, value}, a choice repeated per value, an upload field's
+ * file by file_id), the Status field set to the option that does not
+ * publish whatever was sent, and complete false, so the record is saved
+ * for later and never live. A sentence for the model when the values are
+ * not a set of field names. Pure.
+ *
+ * @param int     $home
+ * @param mixed   $values name => value (text, a list of choices, or a file id)
+ * @param array[] $fields api_form_fields_present()
+ * @return array|string
+ */
+function ws_ai_posts_draft_input($home, $values, $fields)
+{
+    if (!is_array($values) || empty($values)) {
+        return 'values must be an object of field name => value, with at least the title and the body.';
+    }
+
+    $by_name = array();
+
+    foreach ((array) $fields as $field) {
+        $by_name[(string) $field['name']] = $field;
+    }
+
+    $status = ws_ai_posts_draft_status($fields);
+    $items = array();
+
+    foreach ($values as $name => $value) {
+        $name = (string) $name;
+
+        if (!isset($by_name[$name])) {
+            return 'values: "' . $name . '" is not a field of this home. Its fields: ' . implode(', ', array_keys($by_name)) . '.';
+        }
+
+        // The Status field is written below, never as sent.
+        if (($status['name'] !== '') && ($name === $status['name'])) {
+            continue;
+        }
+
+        if ((string) $by_name[$name]['type'] === 'file upload') {
+            if (is_scalar($value) && preg_match('/^[1-9][0-9]{0,9}$/', trim((string) $value))) {
+                $items[] = array('name' => $name, 'value' => '', 'file_id' => (int) $value);
+            }
+
+            continue;
+        }
+
+        foreach (is_array($value) ? array_values($value) : array($value) as $one) {
+            if (is_scalar($one)) {
+                $items[] = array('name' => $name, 'value' => (string) $one);
+            }
+        }
+    }
+
+    if ($status['name'] !== '') {
+        $items[] = array('name' => $status['name'], 'value' => $status['value']);
+    }
+
+    return array('id' => (int) $home, 'values' => $items, 'complete' => false);
+}
+
+/**
+ * A post's title: the value of the field whose role is title, else of a
+ * field named title or subject, else the first short value. Pure.
+ *
+ * @param array   $values name => value as draft_post was given them
+ * @param array[] $fields api_form_fields_present()
+ * @return string
+ */
+function ws_ai_posts_title($values, $fields)
+{
+    $values = (array) $values;
+    $pick = '';
+
+    foreach ((array) $fields as $field) {
+        if (((string) ($field['role'] ?? '') === 'title') && isset($values[(string) $field['name']])) {
+            $pick = (string) $field['name'];
+        }
+    }
+
+    foreach (array('title', 'Title', 'subject', 'Subject') as $name) {
+        if (($pick === '') && isset($values[$name])) {
+            $pick = $name;
+        }
+    }
+
+    foreach ($values as $name => $value) {
+        if (($pick === '') && is_scalar($value) && (trim((string) $value) !== '') && (mb_strlen((string) $value) <= 200) && (strpos((string) $value, '<') === false)) {
+            $pick = (string) $name;
+        }
+    }
+
+    $title = ($pick !== '') && is_scalar($values[$pick]) ? trim((string) $values[$pick]) : '';
+
+    return mb_substr($title, 0, 200);
+}
+
+/**
+ * Why a post tool cannot run for want of a permission, in words for the
+ * model: the app lacks the scope (the person who may grant it, and where,
+ * as Claude's insufficient_scope hint says), or the person who asked lacks
+ * the right. Pure.
+ *
+ * @param string $scope    forms:read or forms:write
+ * @param bool   $app_has  Pinegrap AI's key holds it
+ * @return string
+ */
+function ws_ai_posts_scope_refusal($scope, $app_has)
+{
+    if (!$app_has) {
+        return 'Pinegrap AI\'s application lacks the permission ' . $scope . '. Ask the person to grant it to the application on its row in Site Settings > Assistants and agents, or do the job with a tool you hold. Nothing was ' . (($scope === 'forms:write') ? 'written' : 'read') . '.';
+    }
+
+    return 'The person who asked may not ' . (($scope === 'forms:write') ? 'add records to' : 'read the records of') . ' this form in the panel, so it is not done for them. Say so.';
+}
+
+/**
+ * The card under the answer of a drafted post: "Draft · Post: <title>",
+ * the home's name and Open, the record's own screen. Drawn as a proposal
+ * card already decided (pg_assistant_cards.js), with nothing to apply:
+ * publishing is the person's on that screen. Pure but for lang().
+ *
+ * @param array $post id, title, home, url
+ * @return array
+ */
+function ws_ai_posts_card($post)
+{
+    return array(
+        'id'          => 0,
+        'icon'        => 'bi-journal-text',
+        'kind'        => lang('Post'),
+        'action'      => lang('Draft'),
+        'name'        => ((string) ($post['title'] ?? '') !== '') ? (string) $post['title'] : lang('Untitled'),
+        'record_html' => '',
+        'rows'        => array(array('label' => lang('Where'), 'from' => '', 'to' => (string) ($post['home'] ?? ''), 'html' => '')),
+        'more'        => 0,
+        'hidden'      => false,
+        'warning'     => '',
+        'note'        => '',
+        'alone'       => true,
+        'status'      => 'applied',
+        'line'        => lang('Saved as a draft. It is published only from its own screen.'),
+        'can_apply'   => false,
+        'can_dismiss' => false,
+        'can_undo'    => false,
+        'can_open'    => false,
+        'open_flow'   => '',
+        'flow_url'    => (string) ($post['url'] ?? ''),
+        'flow_link'   => ((string) ($post['url'] ?? '') !== '') ? lang('Open the post') : '',
+        'no_right'    => '',
+        'elsewhere'   => '',
+        'compare'     => array(),
+    );
+}
+
+/**
+ * The cards of the posts a request drafted, from its work file. Pure but
+ * for lang().
+ *
+ * @param array $file ws_talk_work_file()
+ * @return array[]
+ */
+function ws_ai_posts_cards($file)
+{
+    $cards = array();
+
+    foreach ((array) ($file['posts'] ?? array()) as $post) {
+        if (is_array($post)) {
+            $cards[] = ws_ai_posts_card($post);
+        }
+    }
+
+    return $cards;
+}
+
+/**
+ * Whether a request is given the post tools: a person asked, outside an
+ * MCP server's alias, a flow's assistant job and the Studio's own page
+ * request. The channel is asked when a tool runs (ws_ai_posts_tool_run()).
+ *
+ * @param array      $row   ws_ai_requests row
+ * @param array|null $asker
+ * @return bool
+ */
+function ws_ai_posts_offered($row, $asker)
+{
+    if (!$asker || ((int) ($row['mcp_server_id'] ?? 0) > 0) || ((int) ($row['assist_job_id'] ?? 0) > 0)) {
+        return false;
+    }
+
+    if (((int) ($row['page_id'] ?? 0) > 0) && function_exists('pg_design_ai_is_design_request') && pg_design_ai_is_design_request($row)) {
+        return false;
+    }
+
+    return true;
+}
+
+/**
+ * The tools, in the chat API's function format.
+ *
+ * @param callable   $tool  ws_ai_tools()'s maker
+ * @param array      $row
+ * @param array|null $asker
+ * @return array[]
+ */
+function ws_ai_posts_tools($tool, $row, $asker)
+{
+    if (!ws_ai_posts_offered($row, $asker)) {
+        return array();
+    }
+
+    return array(
+        $tool('find_post_homes', 'Find where the site keeps its posts (blog articles, news, collection records shown on a page): each home\'s id, name, kind, its fields and whether it holds a status and a date. Use it before writing a post.', array(), array()),
+        $tool('read_posts', 'Read the newest live posts of one home: every field\'s value, a body as its shape (headings, length, pictures). Write a new post in the same shape and language.', array(
+            'home'  => array('type' => 'integer', 'description' => 'The home\'s id, from find_post_homes.'),
+            'count' => array('type' => 'integer', 'description' => 'How many, 1 to ' . WS_AI_POSTS_READ_MAX . '. ' . WS_AI_POSTS_READ_MAX . ' when left out.'),
+        ), array('home')),
+        $tool('draft_post', 'Write a new post in one home as a draft: saved for later, never live; the person publishes it on its own screen. Rich text keeps only clean HTML (no class, no h1, pictures only from this site); what was removed is told back.', array(
+            'home'   => array('type' => 'integer', 'description' => 'The home\'s id, from find_post_homes.'),
+            'values' => array('type' => 'object', 'description' => 'Field name => value, by the names find_post_homes gives: text, HTML for a rich text field, a list of option values for a multiple choice, a file id for a picture field. A Status field is set to the draft option for you.'),
+        ), array('home', 'values')),
+    );
+}
+
+/**
+ * The person who asked as the API's owner, and the scopes the routes run
+ * with; an error sentence when a scope is not held.
+ *
+ * @param array  $asker ws_ai_viewer()
+ * @param string $scope
+ * @return array owner, scopes, app; or error
+ */
+function ws_ai_posts_caller($asker, $scope)
+{
+    ws_report_ai_api_load();
+
+    $app = ws_ai_app();
+
+    if (!$app || !api_has_scope((array) ($app['scopes'] ?? array()), $scope)) {
+        return array('error' => ws_ai_posts_scope_refusal($scope, false));
+    }
+
+    $owner = api_load_owner((int) $asker['id']);
+
+    if ($owner === null) {
+        return array('error' => 'The person who asked is no longer an active user.');
+    }
+
+    $scopes = ws_report_ai_scopes($owner);
+
+    if (!api_has_scope($scopes, $scope)) {
+        return array('error' => ws_ai_posts_scope_refusal($scope, true));
+    }
+
+    return array('owner' => $owner, 'scopes' => $scopes, 'app' => $app);
+}
+
+/**
+ * Runs one form route in this request as the person who asked: the
+ * request's application is Pinegrap AI's key with the asker as its owner,
+ * its answer is caught before api_send() sends it, and the request's own
+ * state is put back.
+ *
+ * @param string $id     the route id
+ * @param array  $path   path values
+ * @param array  $input  query or body
+ * @param array  $caller ws_ai_posts_caller()
+ * @return array status, body
+ */
+function ws_ai_posts_route_run($id, $path, $input, $caller)
+{
+    $route = ws_report_ai_route($id);
+
+    if (!$route) {
+        return array('status' => 404, 'body' => null);
+    }
+
+    $route['path_values'] = $path;
+
+    if (!isset($_SESSION) || !is_array($_SESSION)) {
+        $_SESSION = array();
+    }
+
+    $saved = array(
+        'method'    => api_request_method(),
+        'path'      => api_request_path(),
+        'input'     => api_request_input(),
+        'body_keys' => api_request_body_keys(),
+        'route'     => api_current_route(),
+        'scopes'    => api_current_scopes(),
+        'app'       => api_current_app(),
+        'capture'   => api_send_capture(),
+        'dry_run'   => api_header('X-Dry-Run'),
+        'user'      => array_key_exists('sessionusername', $_SESSION) ? $_SESSION['sessionusername'] : null,
+    );
+
+    $status = 500;
+    $body = null;
+
+    api_request_method((string) $route['method']);
+    api_request_path((string) $route['path']);
+    api_request_input($input);
+    api_request_body_keys(($route['method'] === 'GET') ? array() : array_keys($input));
+    api_current_route($route);
+    api_current_scopes($caller['scopes']);
+    api_current_app(array(
+        'id'      => (int) $caller['app']['id'],
+        'name'    => (string) $caller['app']['name'],
+        'api_key' => (string) $caller['app']['api_key'],
+        'scopes'  => $caller['scopes'],
+        'owner'   => $caller['owner'],
+    ));
+    api_header('X-Dry-Run', '');
+    api_send_capture(true);
+    // A screen's writer that logs reads the name from the session.
+    $_SESSION['sessionusername'] = (string) ($caller['owner']['username'] ?? '');
+
+    try {
+        call_user_func($route['handler'], api_validate_input($route, $input));
+        api_fail_server();
+    } catch (ApiAnswerCaptured $answer) {
+        $status = $answer->status;
+        $body = $answer->body;
+    } catch (Exception $fault) {
+        $body = null;
+    } catch (Error $fault) {
+        $body = null;
+    } finally {
+        api_send_capture($saved['capture']);
+        api_request_method($saved['method']);
+        api_request_path($saved['path']);
+        api_request_input($saved['input']);
+        api_request_body_keys($saved['body_keys']);
+        api_current_scopes($saved['scopes']);
+        api_header('X-Dry-Run', (string) $saved['dry_run']);
+
+        if ($saved['app'] !== null) {
+            api_current_app($saved['app']);
+        }
+
+        if ($saved['route'] !== null) {
+            api_current_route($saved['route']);
+        }
+
+        if ($saved['user'] === null) {
+            unset($_SESSION['sessionusername']);
+        } else {
+            $_SESSION['sessionusername'] = $saved['user'];
+        }
+    }
+
+    return array('status' => (int) $status, 'body' => $body);
+}
+
+/**
+ * A route's refusal in words for the model.
+ *
+ * @param array  $done ws_ai_posts_route_run()
+ * @param string $what
+ * @return string
+ */
+function ws_ai_posts_refusal($done, $what)
+{
+    $error = is_array($done['body']) ? (array) ($done['body']['error'] ?? array()) : array();
+    $message = (string) ($error['message'] ?? '');
+    $field = (string) ($error['field'] ?? '');
+
+    if ($done['status'] === 404) {
+        return 'That home is not one the person who asked may open.';
+    }
+
+    return $what . (($message !== '') ? ': ' . $message . (($field !== '') ? ' (' . $field . ')' : '') : '.');
+}
+
+/**
+ * The homes the person who asked may write in, the blog form first.
+ *
+ * @param array $caller ws_ai_posts_caller()
+ * @return array[] ws_ai_posts_home_present(), with the fields kept as read
+ */
+function ws_ai_posts_homes($caller)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/blog_form.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/activitypub_outbox.php');
+
+    $blog = (int) pg_blog_form_page_id();
+    $reach = api_form_owner_filter($caller['owner'], 'page.page_id');
+    $binned = function_exists('pg_designer_not_binned_sql') ? pg_designer_not_binned_sql('page.page_folder') : '';
+    $collections = function_exists('pg_coll_ready') && pg_coll_ready();
+
+    $rows = db_items("SELECT page.page_id, page.page_name, custom_form_pages.form_name"
+        . ($collections ? ', custom_form_pages.collection' : '') . ",
+            (SELECT COUNT(*) FROM forms WHERE forms.page_id = page.page_id AND forms.complete = '1') AS posts
+        FROM page
+        LEFT JOIN custom_form_pages ON custom_form_pages.page_id = page.page_id
+        WHERE " . pg_form_page_sql('page') . $binned . (($reach !== '') ? ' AND ' . $reach : '') . "
+        ORDER BY (page.page_id = '" . $blog . "') DESC, page.page_id ASC");
+
+    $homes = array();
+
+    foreach ((array) $rows as $row) {
+        $id = (int) $row['page_id'];
+        $designed = (pg_ap_record_page($id) !== null);
+        $page = $designed ? 'studio' : ((api_form_classic_record_page($id) !== null) ? 'classic' : 'none');
+        $kind = ws_ai_posts_home_kind($id, $blog, !empty($row['collection']), $page !== 'none');
+
+        if ($kind === '') {
+            continue;
+        }
+
+        $name = ((string) $row['form_name'] !== '') ? (string) $row['form_name'] : (string) $row['page_name'];
+        $fields = api_form_fields_present($id);
+        $home = ws_ai_posts_home_present(array('page_id' => $id, 'name' => $name, 'posts' => (int) $row['posts']), $kind, $page, $fields);
+        $home['__fields'] = $fields;
+        $homes[$id] = $home;
+
+        if (count($homes) >= WS_AI_POSTS_HOMES_MAX) {
+            break;
+        }
+    }
+
+    return $homes;
+}
+
+/**
+ * Keeps a drafted post in the request's work file, for the card under the
+ * answer.
+ *
+ * @param array $row
+ * @param array $post id, title, home, url
+ * @return void
+ */
+function ws_ai_posts_keep($row, $post)
+{
+    if (!function_exists('ws_talk_work_file_change') || ((int) ($row['id'] ?? 0) <= 0)) {
+        return;
+    }
+
+    ws_talk_work_file_change((int) $row['id'], function ($file) use ($post) {
+        $file['posts'] = array_slice(array_merge((array) ($file['posts'] ?? array()), array($post)), -10);
+
+        return $file;
+    });
+}
+
+/**
+ * Runs a post tool.
+ *
+ * @param array      $row
+ * @param array      $state by reference
+ * @param string     $name
+ * @param array      $args
+ * @param array|null $asker
+ * @return array
+ */
+function ws_ai_posts_tool_run($row, &$state, $name, $args, $asker)
+{
+    if (!ws_ai_posts_offered($row, $asker)) {
+        return array('error' => 'Posts cannot be read or written here.');
+    }
+
+    if (!ws_report_ai_channel_passes(ws_report_ai_request_channel($row))) {
+        return array('error' => 'Posts are not read or written for a channel closed to the assistant.');
+    }
+
+    $scope = ($name === 'draft_post') ? 'forms:write' : 'forms:read';
+    $caller = ws_ai_posts_caller($asker, $scope);
+
+    if (!empty($caller['error'])) {
+        return array('error' => $caller['error']);
+    }
+
+    $homes = ws_ai_posts_homes($caller);
+
+    if ($name === 'find_post_homes') {
+        $list = array();
+
+        foreach ($homes as $home) {
+            unset($home['__fields']);
+            $list[] = $home;
+        }
+
+        return array('homes' => $list, 'note' => ws_ai_posts_homes_note(count($list)));
+    }
+
+    $id = is_scalar($args['home'] ?? null) ? (int) $args['home'] : 0;
+
+    if (!isset($homes[$id])) {
+        return array('error' => 'home must be the id of a home find_post_homes gave.');
+    }
+
+    $home = $homes[$id];
+
+    if ($name === 'read_posts') {
+        $count = is_scalar($args['count'] ?? null) ? (int) $args['count'] : WS_AI_POSTS_READ_MAX;
+        $count = max(1, min(WS_AI_POSTS_READ_MAX, $count));
+        $done = ws_ai_posts_route_run('forms.submissions', array('id' => $id), array('complete' => 'true', 'sort' => 'newest', 'limit' => '30'), $caller);
+
+        if ($done['status'] !== 200) {
+            return array('error' => ws_ai_posts_refusal($done, 'The posts could not be read'));
+        }
+
+        $posts = array();
+
+        foreach ((array) ($done['body']['data'] ?? array()) as $post) {
+            if (!empty($post['visible']) && (count($posts) < $count)) {
+                $posts[] = ws_ai_posts_post_present($post, $home['__fields']);
+            }
+        }
+
+        return array(
+            'home'  => $home['name'],
+            'posts' => $posts,
+            'note'  => empty($posts) ? 'No live post yet: write the new one by the fields alone.' : 'Write the new post in the same shape: its headings, its length, the fields it fills, its language.',
+        );
+    }
+
+    $values = is_array($args['values'] ?? null) ? $args['values'] : null;
+    $input = ws_ai_posts_draft_input($id, $values, $home['__fields']);
+
+    if (is_string($input)) {
+        return array('error' => $input);
+    }
+
+    unset($input['id']);
+    $done = ws_ai_posts_route_run('forms.submission_create', array('id' => $id), $input, $caller);
+
+    if ($done['status'] !== 201) {
+        return array('error' => ws_ai_posts_refusal($done, 'The draft was not written'));
+    }
+
+    $made = (array) $done['body'];
+    $post = array(
+        'id'    => (int) ($made['id'] ?? 0),
+        'title' => ws_ai_posts_title($values, $home['__fields']),
+        'home'  => $home['name'],
+        'url'   => (string) ($made['preview_url'] ?? ''),
+    );
+
+    ws_ai_posts_keep($row, $post);
+    $state['post_drafted'] = (int) ($state['post_drafted'] ?? 0) + 1;
+
+    return array(
+        'drafted' => true,
+        'id'      => $post['id'],
+        'visible' => !empty($made['visible']),
+        'open'    => $post['url'],
+        'removed' => (array) ($made['removed'] ?? array()),
+        'note'    => 'Saved as a draft for later; nothing is live. Say so in one or two sentences, that the person publishes it from its screen, and name what removed lists, if anything.',
+    );
+}

@@ -1,0 +1,256 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for Pinegrap AI's store and content reads (includes/workspace/
+ * ai_reads.php): read_site is named, grouped, offered and handled; each
+ * kind is a GET route of the Site API under its own scope, the one Claude
+ * reads; the application's scope is checked before the person's, and its
+ * refusal names the permission to grant; each query carries only what the
+ * route declares; a gift card's code is cut; nothing is written.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+if (!defined('PG_API_ENTRY')) {
+	define('PG_API_ENTRY', true);
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/api/response.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/api/scopes.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/api/schema.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/api/router.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/agent_guide_hints.php');
+
+function workspace_ai_reads_source($file, $function)
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+
+	return preg_match('/\nfunction ' . preg_quote($function, '/') . '\(.*?\n\}\n/s', $source, $match) ? $match[0] : '';
+}
+
+function workspace_ai_reads_routes()
+{
+	$routes = array();
+
+	foreach (api_all_routes() as $route) {
+		$routes[$route['id']] = $route;
+	}
+
+	return $routes;
+}
+
+// The tool is Pinegrap AI's: named, offered behind its gate, handled, in a
+// tool group, in the register's store and content families.
+function test_workspace_ai_reads_named_offered_handled()
+{
+	pg_assert_true(in_array('read_site', ws_ai_tool_names(), true), 'read_site is named');
+	pg_assert_contains("case 'read_site':", workspace_ai_reads_source('includes/workspace/ai.php', 'ws_ai_tool_run'), 'handled');
+	pg_assert_contains('ws_ai_reads_tools($tool, ws_ai_reads_offered($row, $asker))', workspace_ai_reads_source('includes/workspace/ai.php', 'ws_ai_tools'), 'offered behind its gate');
+
+	$groups = ws_ai_tool_groups();
+
+	pg_assert_same(array('read_site'), $groups['site']['tools'], 'loaded with its group');
+	pg_assert_true(in_array('site', ws_ai_tool_groups_called('Bekleyen iadeleri listele', false, array()), true), 'called by its words');
+
+	$families = ws_ai_parity();
+
+	foreach (array('catalogue', 'orders', 'customers', 'offers', 'store_settings', 'pages') as $key) {
+		pg_assert_true(in_array('read_site', $families[$key]['tools'], true), $key . ' is read with read_site');
+		pg_assert_same('PP4', $families[$key]['step'], $key . ': its writes are what is left');
+	}
+}
+
+// Each kind is a GET route Claude reads, under the scope the catalogue
+// says; each query parameter it fills is one the route declares.
+function test_workspace_ai_reads_catalogue_matches_routes()
+{
+	$routes = workspace_ai_reads_routes();
+	$families = ws_ai_parity();
+
+	foreach (ws_ai_reads_catalogue() as $key => $kind) {
+		pg_assert_true(in_array($kind['area'], array('store', 'content'), true), $key . ': store or content');
+
+		foreach (array('list', 'get') as $which) {
+			if ($kind[$which] === '') {
+				continue;
+			}
+
+			pg_assert_true(isset($routes[$kind[$which]]), $key . ': ' . $kind[$which] . ' is a route');
+			$route = $routes[$kind[$which]];
+
+			pg_assert_same('GET', $route['method'], $kind[$which] . ' reads');
+			pg_assert_same($kind['scope'], $route['scope'], $kind[$which] . ' is under ' . $kind['scope']);
+			pg_assert_true(in_array(ws_ai_parity_family_of($kind[$which], $families), array('catalogue', 'orders', 'customers', 'offers', 'store_settings', 'pages'), true), $kind[$which] . ' is in a store or content family');
+		}
+
+		$params = array();
+		$paged = false;
+
+		foreach ($routes[$kind['list']]['params'] as $param) {
+			$params[] = $param['name'];
+			$paged = $paged || ($param['name'] === 'cursor');
+		}
+
+		foreach (array('search', 'status', 'of') as $field) {
+			if ($kind[$field] !== '') {
+				pg_assert_true(in_array($kind[$field], $params, true), $key . ': ' . $kind[$field] . ' is a parameter of ' . $kind['list']);
+			}
+		}
+
+		pg_assert_same(!$paged, in_array($kind['list'], ws_ai_reads_unpaged(), true), $kind['list'] . ' is unpaged only when it takes no cursor');
+
+		if ($kind['get'] !== '') {
+			pg_assert_contains('{id}', $routes[$kind['get']]['path'], $kind['get'] . ' takes the id in its path');
+		}
+	}
+}
+
+// The application's scope is checked first; then the person's.
+function test_workspace_ai_reads_scope_order()
+{
+	pg_assert_same('app', ws_ai_reads_refused_by('gift_cards:read', array('orders:read'), array('orders:read')), 'the application lacks it');
+	pg_assert_same('app', ws_ai_reads_refused_by('gift_cards:read', array('orders:read'), array('gift_cards:read')), 'the application first, whatever the person holds');
+	pg_assert_same('person', ws_ai_reads_refused_by('gift_cards:read', array('gift_cards:read'), array('orders:read')), 'the person may not delegate it');
+	pg_assert_same('', ws_ai_reads_refused_by('gift_cards:read', array('gift_cards:read'), array('gift_cards:read')), 'both hold it');
+	pg_assert_same('', ws_ai_reads_refused_by('products:read', api_scopes_expand(array('products:write')), array('products:read')), 'a write includes its read');
+
+	$source = workspace_ai_reads_source('includes/workspace/ai_reads.php', 'ws_ai_reads_read');
+
+	pg_assert_true(strpos($source, 'ws_ai_reads_refused_by(') < strpos($source, 'ws_report_ai_route_run('), 'no route runs before the scopes are checked');
+	pg_assert_true(strpos($source, 'ws_report_ai_channel_passes(') < strpos($source, 'ws_report_ai_route_run('), 'nor in a channel closed to the assistant');
+}
+
+// The refusal names the permission and where it is granted, with the hint
+// Claude gets on insufficient_scope.
+function test_workspace_ai_reads_scope_refusal()
+{
+	$text = ws_ai_reads_scope_refusal('gift_cards:read');
+	$hint = pg_agent_guide_hint('insufficient_scope');
+
+	pg_assert_contains('gift_cards:read', $text, 'names the permission');
+	pg_assert_contains('Site Settings > Assistants and agents > Pinegrap AI', $text, 'and where it is granted');
+	pg_assert_contains($hint['hint'], $text, 'with Claude\'s hint');
+	pg_assert_contains('Do not guess', $text);
+}
+
+// The kinds offered: none to an MCP alias, a flow's job or a Studio
+// request; the store's only to a person who runs the store.
+function test_workspace_ai_reads_offered()
+{
+	$store = array('id' => 5, 'ecommerce' => true);
+	$content = array('id' => 6, 'ecommerce' => false);
+	$all = array_keys(ws_ai_reads_catalogue());
+
+	pg_assert_same($all, ws_ai_reads_offered_for(array('channel_id' => 3), $store, false), 'every kind');
+	pg_assert_same(array(), ws_ai_reads_offered_for(array('channel_id' => 3), null, false), 'no asker');
+	pg_assert_same(array(), ws_ai_reads_offered_for(array('mcp_server_id' => 2), $store, false), 'an MCP server\'s alias');
+	pg_assert_same(array(), ws_ai_reads_offered_for(array('assist_job_id' => 2), $store, false), 'a flow\'s job');
+	pg_assert_same(array(), ws_ai_reads_offered_for(array('page_id' => 2), $store, true), 'a Studio request');
+
+	$offered = ws_ai_reads_offered_for(array('channel_id' => 3), $content, false);
+
+	pg_assert_true(in_array('menus', $offered, true) && in_array('short_links', $offered, true), 'content without the store right');
+	pg_assert_false(in_array('orders', $offered, true) || in_array('gift_cards', $offered, true), 'no store kind without it');
+
+	pg_assert_same(array(), ws_ai_reads_tools(function () {
+		return array();
+	}, array()), 'no kind, no tool');
+}
+
+// The tool's arguments, flat; the enum is the kinds offered; nothing is
+// changed.
+function test_workspace_ai_reads_tool_shape()
+{
+	$tool = function ($name, $description, $properties, $required) {
+		return array('name' => $name, 'description' => $description, 'properties' => $properties, 'required' => $required);
+	};
+
+	$made = ws_ai_reads_tools($tool, array('menus', 'gift_cards'));
+
+	pg_assert_same(1, count($made));
+	pg_assert_same('read_site', $made[0]['name']);
+	pg_assert_same(array('menus', 'gift_cards'), $made[0]['properties']['kind']['enum']);
+	pg_assert_same(array('kind'), $made[0]['required']);
+	pg_assert_contains('Nothing is changed', $made[0]['description']);
+
+	foreach ($made[0]['properties'] as $key => $property) {
+		pg_assert_true(in_array($property['type'], array('string', 'integer'), true), $key . ' is flat');
+	}
+}
+
+// The query: only the parameters the kind declares, the limit bounded, no
+// limit on a route that lists everything at once.
+function test_workspace_ai_reads_query()
+{
+	$catalogue = ws_ai_reads_catalogue();
+
+	pg_assert_same(array('status' => 'pending', 'order_id' => '1045', 'limit' => '20'), ws_ai_reads_query($catalogue['returns'], array('search' => 'mug', 'status' => 'pending', 'of_id' => 1045)), 'search is dropped where the kind has none');
+	pg_assert_same(array('q' => 'kampanya', 'limit' => '50', 'cursor' => 'abc'), ws_ai_reads_query($catalogue['short_links'], array('search' => ' kampanya ', 'limit' => 900, 'cursor' => 'abc')), 'the limit is bounded');
+	pg_assert_same(array('limit' => '5'), ws_ai_reads_query($catalogue['menus'], array('limit' => 5, 'of_id' => 'x', 'status' => array('a'))), 'values that are not one are dropped');
+	pg_assert_same(array(), ws_ai_reads_query($catalogue['zones'], array('limit' => 5, 'cursor' => 'abc')), 'no limit where the route takes none');
+}
+
+// A gift card's code shows its last four digits only; the cursor is told
+// as has_more and next_cursor.
+function test_workspace_ai_reads_answer()
+{
+	$list = ws_ai_reads_answer('gift_cards', array(
+		'data' => array(array('id' => 1, 'code' => '1234567890123456', 'code_display' => '1234-5678-9012-3456', 'balance' => 500)),
+		'page' => array('has_more' => true, 'next_cursor' => 'n1'),
+	));
+
+	pg_assert_same('…3456', $list['data'][0]['code']);
+	pg_assert_false(isset($list['data'][0]['code_display']), 'the printed code is taken out');
+	pg_assert_same(500, $list['data'][0]['balance']);
+	pg_assert_true($list['has_more']);
+	pg_assert_same('n1', $list['next_cursor']);
+	pg_assert_false(isset($list['page']));
+
+	$one = ws_ai_reads_answer('gift_cards', array('id' => 1, 'code' => '1234567890123456', 'code_display' => '1234-5678-9012-3456'));
+
+	pg_assert_same('…3456', $one['code'], 'one card too');
+	pg_assert_same(array('id' => 2, 'name' => 'Main'), ws_ai_reads_answer('menus', array('id' => 2, 'name' => 'Main')), 'other kinds as the route answers');
+}
+
+// Nothing is written: no SQL and no write function in the file.
+function test_workspace_ai_reads_writes_nothing()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/ai_reads.php');
+
+	pg_assert_false((bool) preg_match('/\bdb\(|INSERT |UPDATE |DELETE |ws_change_write/i', $source), 'no write');
+}
+
+// No kind's handler reads the calling application: a panel request has
+// none (api_current_app()).
+function test_workspace_ai_reads_no_application_needed()
+{
+	$routes = workspace_ai_reads_routes();
+
+	foreach (ws_ai_reads_catalogue() as $key => $kind) {
+		foreach (array('list', 'get') as $which) {
+			if ($kind[$which] === '') {
+				continue;
+			}
+
+			$handler = (string) $routes[$kind[$which]]['handler'];
+			$source = '';
+
+			foreach (glob(PG_FUNCTIONS_DIR . '/includes/api/resources/*.php') as $file) {
+				$source .= workspace_ai_reads_source(substr($file, strlen(PG_FUNCTIONS_DIR) + 1), $handler);
+			}
+
+			pg_assert_true($source !== '', $handler . ' is found');
+			pg_assert_false(strpos($source, 'api_current_app()') !== false, $kind[$which] . ' needs no application');
+		}
+	}
+}

@@ -303,7 +303,8 @@ $liveform->remove_form();
 
     // Back to the Catalog Manager, which shows the notice as a toast.
     $notice_liveform = new liveform('view_product_groups');
-    $notice_liveform->add_notice(lang(array('string' => 'The product group, {var:1}, was added.', 'vars' => $_POST['name'])));
+    // A notice is HTML: the typed name goes in escaped.
+    $notice_liveform->add_notice(lang(array('string' => 'The product group, {var:1}, was added.', 'vars' => array(h($_POST['name'])))));
 
     header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/view_product_groups.php');
 }
