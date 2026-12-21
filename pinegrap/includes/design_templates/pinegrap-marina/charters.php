@@ -62,9 +62,9 @@ $mn_filter_bar = function ($page_key, $groups) use ($el, $link, $span, $query) {
     $navs = array();
     foreach ($groups as $g) {
         $children = array($span($g['label'], 'small fw-semibold text-body-secondary me-1', lang('Label')));
-        $children[] = $link(lang('All'), '{{page:' . $page_key . '}}', 'btn btn-sm btn-outline-secondary rounded-pill');
+        $children[] = $link(lang('All'), '{{page:' . $page_key . '}}', 'btn btn-sm btn-outline-secondary');
         foreach ($g['values'] as $v) {
-            $children[] = $link($v, '{{page:' . $page_key . '}}?' . $query(array($g['param'] => $v)), 'btn btn-sm btn-outline-secondary rounded-pill');
+            $children[] = $link($v, '{{page:' . $page_key . '}}?' . $query(array($g['param'] => $v)), 'btn btn-sm btn-outline-secondary');
         }
         $navs[] = $el('div', 'd-flex flex-wrap align-items-center gap-2 mb-2', $g['label'], $children);
     }
@@ -298,8 +298,8 @@ $charter_widgets['boat_detail'] = array(
                     $edit_button(),
                 )),
                 $el('div', 'd-flex flex-wrap gap-2 mb-2', lang('Badges'), array(
-                    $span($boat_type($boat_sample_key), 'badge rounded-pill bg-primary-subtle text-primary-emphasis', lang('Type'), $bind('type')),
-                    $span($boat_skipper($boat_sample_key), 'badge rounded-pill text-bg-secondary', lang('Skipper'), $bind('skipper')),
+                    $span($boat_type($boat_sample_key), 'badge bg-primary-subtle text-primary-emphasis', lang('Type'), $bind('type')),
+                    $span($boat_skipper($boat_sample_key), 'badge text-bg-secondary', lang('Skipper'), $bind('skipper')),
                 )),
                 $heading('h1', $boat_sample['name'], 'pmn-display display-6 mb-2', $bind('title')),
                 $para($boat_sample['summary'], 'lead text-body-secondary mb-3', $bind('summary')),
@@ -336,10 +336,10 @@ $charter_widgets['boat_detail'] = array(
                                 $para($charter_note, 'small text-body-secondary mb-3'),
                                 // Opens the charter enquiry with this boat
                                 // chosen (?boat=).
-                                $link(lang('Ask about this boat'), '#', 'btn btn-primary rounded-pill w-100 mb-2', array(),
+                                $link(lang('Ask about this boat'), '#', 'btn btn-primary w-100 mb-2', array(),
                                     $mn_page_link('charter_enquiry', array('boat' => 'title'))),
                                 // Opens the list on this boat's type (?type=).
-                                $link(lang('More boats of this type'), '#', 'btn btn-outline-secondary rounded-pill w-100', array(),
+                                $link(lang('More boats of this type'), '#', 'btn btn-outline-secondary w-100', array(),
                                     $mn_page_link('charters', array('type' => 'type'))),
                             )),
                         )),
