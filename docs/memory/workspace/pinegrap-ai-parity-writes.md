@@ -13,6 +13,6 @@ description: The parity register's writes lists (PP5c): each write route of file
 ## What does a later step change?
 - A step that gives a write replaces the step named on it with the tool (`propose_change:<kind>` for a kind of the leave card); when no write names a step, the family's line is cleared.
 - A new write route of such a family fails the test until listed.
-- PR #17xxx (PP5c).
+- PR #17348 (PP5c).
 
 Related: pinegrap-ai-parity-register.md, pinegrap-ai-workspace-writes.md, pinegrap-ai-workspace-writes-more.md, docs/memory/plans/pinegrap-ai-claude-parity.md
