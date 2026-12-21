@@ -417,8 +417,22 @@
         this.history.key = null;
     };
 
+    // The shape or brush a press draws. The Keep and Remove brushes need a
+    // subject op; once it went (Deselect, a new shape, undo) the picked
+    // brush would leave the stage without a press and the panel without a
+    // picked tile, so the Rectangle is picked again.
+    Editor.prototype.areaKind = function () {
+        var d = this.areaDefaults;
+
+        if (((d.kind === 'keep') || (d.kind === 'remove')) && !this.subjectOp()) {
+            d.kind = 'rect';
+        }
+
+        return d.kind;
+    };
+
     Editor.prototype.areaDown = function (e) {
-        var p = this.toDoc(e.clientX, e.clientY), kind = this.areaDefaults.kind, op = this.areaOp(e), k = this.view.k;
+        var p = this.toDoc(e.clientX, e.clientY), kind = this.areaKind(), op = this.areaOp(e), k = this.view.k;
 
         e.preventDefault();
 
@@ -441,7 +455,7 @@
         }
 
         if ((kind === 'keep') || (kind === 'remove')) {
-            if (!this.subjectOp() || this.subjectBusy) {
+            if (this.subjectBusy) {
                 return;
             }
 
@@ -1322,6 +1336,8 @@
     Editor.prototype.areaPanel = function (body) {
         var self = this, d = this.areaDefaults, sel = this.doc.selection, has = this.areaSelected();
         var kinds = [], chosen = '', top = [];
+
+        this.areaKind();
 
         body.classList.add('pgie-parts');
 

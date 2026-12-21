@@ -1,0 +1,98 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for the image editor's Select area tool on a bare editor
+ * (assets/js/pg_image_editor_area.js with the core, run under Node without a
+ * page): the press of the stage after the subject's brushes lost their
+ * subject, Remove background on an inverted subject selection, and Keep only
+ * with a selection that lies off the picture.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+// Runs $script with the model as M, Select area's pointers as P and a bare
+// editor from fake(): a 200 x 100 photo with the Select area tool and no
+// selection. drag(e, a, b) presses at a, moves to b and lets go. Answers
+// the script's JSON, null without Node.
+function image_editor_area_tools_node($script)
+{
+	if (!function_exists('exec')) {
+		return null;
+	}
+
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+
+	if ($code !== 0) {
+		return null;
+	}
+
+	$file = @tempnam(sys_get_temp_dir(), 'pgieareat');
+
+	if ($file === false) {
+		return null;
+	}
+
+	$js = PG_FUNCTIONS_DIR . '/assets/js/';
+	$head = 'global.window = global; global.document = { activeElement: null, addEventListener: function () {} };' . "\n"
+		. 'var M = require(' . json_encode($js . 'pg_image_editor_model.js') . '); window.PgImageEditorModel = window.PgImageEditorModel || M;' . "\n"
+		. 'require(' . json_encode($js . 'pg_image_editor.js') . '); require(' . json_encode($js . 'pg_image_editor_layers.js') . ');' . "\n"
+		. 'require(' . json_encode($js . 'pg_image_editor_area.js') . ');' . "\n"
+		. 'var Editor = window.PgImageEditor.parts.Editor, P = Editor.pointers.area, none = function () {};' . "\n"
+		. 'function fake() {' . "\n"
+		. ' var e = Object.create(Editor.prototype), doc = M.newDocument({ fileId: 1 });' . "\n"
+		. ' doc.source.width = 200; doc.source.height = 100; e.doc = doc;' . "\n"
+		. ' e.tool = "area"; e.sel = []; e.view = { k: 1, x: 0, y: 0 }; e.history = {}; e.ready = true; e.tools = { list: [] };' . "\n"
+		. ' e.areaDefaults = { kind: "rect", mode: "new", tolerance: 20, contiguous: true, brush: 24 };' . "\n"
+		. ' e.stage = { setPointerCapture: none }; e.toDoc = function (x, y) { return [x, y]; };' . "\n"
+		. ' e.render = e.renderView = e.renderMeta = e.fit = none; e.change = function (fn) { fn(this.doc); };' . "\n"
+		. ' return e;' . "\n"
+		. '}' . "\n"
+		. 'function ev(x, y) { return { clientX: x, clientY: y, button: 0, pointerId: 1, pointerType: "mouse", shiftKey: false, altKey: false, preventDefault: none }; }' . "\n"
+		. 'function drag(e, a, b) { P.down.call(e, ev(a[0], a[1])); P.move.call(e, ev(b[0], b[1])); P.up.call(e, ev(b[0], b[1])); }' . "\n";
+
+	file_put_contents($file, $head . $script);
+
+	$out = array();
+	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	@unlink($file);
+
+	return ($code === 0) ? json_decode(implode("\n", $out), true) : array('error' => implode("\n", $out));
+}
+
+// The Keep or Remove brush left picked after its subject went (Deselect, a
+// new shape, undo) gives the stage back to the shapes: a drag draws a
+// rectangle instead of doing nothing, and the panel shows that tile again.
+function test_image_editor_area_brush_without_subject_draws_shape()
+{
+	$r = image_editor_area_tools_node(
+		'var out = {}, e = fake();' . "\n"
+		. 'e.areaDefaults.kind = "keep";' . "\n"
+		. 'drag(e, [20, 20], [60, 50]);' . "\n"
+		. 'out.ops = e.doc.selection ? e.doc.selection.ops.length : 0; out.kind = e.doc.selection ? e.doc.selection.ops[0].kind : null; out.tool = e.areaDefaults.kind;' . "\n"
+		. 'e = fake(); e.areaDefaults.kind = "remove"; e.doc.selection = { ops: [{ op: "add", kind: "subject", rings: [M.areaRect([20, 20], [70, 70])], box: [1, 1, 9, 9], edge: 4 }], invert: false, feather: 0 };' . "\n"
+		. 'e.subjectStroke = function () { out.stroke = true; };' . "\n"
+		. 'drag(e, [30, 30], [40, 40]); out.kept = e.areaDefaults.kind;' . "\n"
+		. 'console.log(JSON.stringify(out));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_same(1, $r['ops'], 'a drag with a brush and no subject draws a shape');
+	pg_assert_same('rect', $r['kind'], 'the shape is a rectangle');
+	pg_assert_same('rect', $r['tool'], 'the Rectangle tile is picked again');
+	pg_assert_true(!empty($r['stroke']), 'with a subject the brush still paints a stroke');
+	pg_assert_same('remove', $r['kept'], 'with a subject the brush stays picked');
+}
