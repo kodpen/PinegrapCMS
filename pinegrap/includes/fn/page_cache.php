@@ -2125,7 +2125,8 @@ function pg_page_cache_announce_dirties($event)
  * variant set, an offer (prices), a form record, a calendar event, and the
  * assistants' writes: a comment published, hidden or answered, a form's
  * page (taken back to the bin), a draft published, a page's text, a
- * translation. A new page or record (a draft), a new product (not on sale),
+ * translation, a menu item, a short link (a stored 404 under its name). A
+ * new page or record (a draft), a new product (not on sale), a folder,
  * a review date and a redirect over an address that answered 404 are on
  * no stored page. The
  * workspace scripts are left out of pg_page_cache_request_dirties(), and
@@ -2145,7 +2146,7 @@ function pg_page_cache_ws_change_dirties($type, $done)
     }
 
     return in_array((string) $type, array('page', 'file', 'product', 'product_group', 'variant_set', 'offer', 'form', 'calendar_event',
-        'comment', 'form_new', 'page_publish', 'page_text', 'translation', 'record_translation', 'setting'), true);
+        'comment', 'form_new', 'page_publish', 'page_text', 'translation', 'record_translation', 'setting', 'menu_item', 'short_link'), true);
 }
 
 /**
