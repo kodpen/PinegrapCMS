@@ -529,6 +529,7 @@
 - quiet-hours-hunt.md: Bug hunt of quiet hours (2026-12-17): what was fixed (zone, send-time hold, a broken zone name), what read clean, what was left
 - quiet-hours-push-pending.md: Inside a person's quiet hours another push waking the device does not draw the held Workspace lines as banners (#13837): pg_panel_push_held() in the push pending list
 - quiet-hours.md: A person's quiet hours (#9844, #9862): set in a channel's Notifications or from a team devices session, ws_profiles.quiet_hours, the rule pg_quiet_hours_left() reads, the person's own only [decision: decisions-made-schema-22.md, decisions-made-workspace-35.md]
+- record-drag-into-talk.md: A Workspace record (message, task, plan item) dragged into a channel box or the Workspace talk puts its tag at the caret; data-pg-ref, the drag type, the drop state, "Ask the assistant" (PP16a)
 - reply-box-channel.md: A channel reply's answered message drawn as a small box hooked to the reply (quoteBox() in workspace.js, .ws-msg-replyto), on the Decisions tab, the discussion panel and the guest page too [decision: here]
 - saved-replies-hunt.md: Second bug hunt of Workspace saved replies (2026-12-19): the e-mail/WhatsApp/SMS answer filled {customer}/{order} from the box's channel; fixed; what read clean and what was left
 - scheduled-actions-hunt.md: The bug hunt in scheduled actions (2026-12-01, PR #12707): scheduled.php and scheduled_draft.php, when one runs, its rules, one started by another; the two faults fixed, what read clean
@@ -1223,6 +1224,7 @@
 - workspace-scheduling-one-place.md: Scheduled work set up only on the flow canvas (no Scheduled flow window; channel_message template), Start a flow only where one can start, no new start_action boxes (#8394)
 - workspace-screen-companion-scripts.md: Why the Flows canvas and the channel Board tab wait for their own bundle (workspace_flow.js, workspace_board_channel.js) instead of racing ws_bootstrap; the "script did not load" fallback (#2516)
 - workspace-screen-frame.md: Every Workspace screen but the channel one is padded by .ws-shell-main (no screen list); its one-line bar (#11104-#11238); the panel's foot (#11075); sticky columns; the MCP servers card on a phone
+- workspace-screen-load-cost.md: What workspace.php (the channel screen) costs on load, measured on a seeded sandbox: the menu's unread count capped at 100 per channel (WS_SIDE_UNREAD_CAP), what is left and its figures
 - workspace-screen-messages.md: Server-drawn Workspace screens show liveform errors, warnings and notices as corner toasts through ws_screen_messages(), never the panel's Notice/Warning/Error boxes (#6799)
 - workspace-search-hunt.md: Bug hunts of the Workspace search box (Ctrl+K, palette.php; #13658, #16015): "#" direct message, Turkish i, people order, / in capitals, scope, Enter; what read clean and was left
 - workspace-setting-change.md: Site settings as a Workspace proposal kind (setting, plan step AR3): the named list of 17 fields, the shared check the cards' saves use, who proposes and applies, what never reaches one, the card [decision: here]

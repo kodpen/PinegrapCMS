@@ -42,6 +42,7 @@ Server config, router, redirects, updates and TLS, system status, images and upl
 - `office-sheet-*`: 26 files; start at `office-sheets.md`.
 - `page-cache-*`: 7 files.
 - `problem-report-*`: 9 files; start at `problem-report.md`.
+- `share-card-*`: 6 files; start at `share-card.md`.
 - `sheet-reader-*`: 6 files; start at `sheet-reader.md`.
 - `short-link-*`: 8 files.
 - `vendor-api-*`: 9 files.

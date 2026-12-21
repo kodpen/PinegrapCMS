@@ -472,6 +472,7 @@
 - server-config-web-root-rules.md: includes/server_config.php: why web-root web.config/.htaccess rules live in one list, how to add a block, default-must-pass-detect invariant, repair rules.
 - session-lock-light-requests.md: Why toolbar.php, session_state.php and consent_answer.php waited seconds: the session lock, held by a finished request through the performance monitor's insert; the fix (PF4)
 - share-card-address.md: The share card (og:image drawn from the title, logo and site name): its address and signature, the order file, the draw under a lock, the 404 cases, the sweep
+- share-card-draw-cost.md: What a get_share_card.php request costs, measured (PR for plan step PF9d): no session, a served card in milliseconds, a drawing 100-130 ms, a large PNG logo once per logo through its small copy
 - share-card-hunt.md: The bug hunt of share cards (PR #16129): what was fixed, what read clean, what was left
 - share-card-order.md: The share card's order file (cache/share/<kind>-<id>.json): one entry per language and printing page, which entry answers a request, and why a served card keeps it from the sweep
 - share-card-page.md: The share card's switch and colours in Site Settings, SEO, Social Sharing, which pages print a card as og:image, the sample and the record warning
