@@ -532,6 +532,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-273.md: What stays open?
 - decisions-made-product-274.md: Is there a "Think deeply" button? (owner, 2026-12-21, agent channel message 4844)
 - decisions-made-product-274.md: Which model answers a "Think deeply" line? (owner, 2026-12-21, agent channel poll, message 4845)
+- decisions-made-product-275.md: What does the daily digest say? (owner, 2026-12-21, agent channel message 4927)
+- decisions-made-product-276.md: May Pinegrap AI read a person's own plans? (owner, 2026-12-21, agent channel poll, message 4934)
 - decisions-made-product-28.md: Does a changed expense update its active repeat? (#6687)
 - decisions-made-product-28.md: Does a duplicated campaign profile start enabled? (#6706)
 - decisions-made-product-28.md: A selection bar in the image editor on a phone (owner, 2026-11-04)
@@ -961,6 +963,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-schema-75.md: May a Data table's site access get five columns and a table? (owner, 2026-12-17, poll of agent channel message 3120)
 - decisions-made-schema-76.md: How many decimals does a store currency's exchange rate keep? (owner, 2026-12-18, agent channel poll 303, channel message 3468)
 - decisions-made-schema-77.md: Does a marketplace category record that its attributes were read? (owner, 2026-12-19, agent channel poll 318, channel message 4317)
+- decisions-made-schema-78.md: Does a Board card keep the place it is dropped at? (owner, 2026-12-21, to the architect)
+- decisions-made-schema-78.md: How did the architect settle the rest? (architect, 2026-12-21)
 - decisions-made-schema-8.md: The Assistant card's daily summary (architect, 2026-11-02, #5014, #5227)
 - decisions-made-schema-8.md: The 2026-11 feature plans (architect, 2026-11-02; shapes in the issues)
 - decisions-made-schema-9.md: Which columns were approved?
@@ -1214,6 +1218,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-workspace-9.md: How do users connect GitHub to a channel? (owner, 2026-11-08, in the architect's window)
 - decisions-made-workspace-9.md: How do agents make and change canvases? (owner, 2026-11-08, in the architect's window)
 - decisions-made-workspace-9.md: Does a channel closed to Pinegrap AI keep a model assistant out? (owner, 2026-11-10, #8413)
+- decisions-made-workspace-90.md: What does My Tasks show of cards, counts and agent channels? (owner, 2026-12-21, to the architect)
 - decisions-made-workspace.md: Does a typed @name in /task assign?
 - decisions-made-workspace.md: Whose rights does a flow's change box write with?
 - decisions-made-workspace.md: How big is a bulk product card, and what does it announce?
@@ -2002,7 +2007,6 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/image-editor-actions.md: The Artifact Canvas's selection bar, over the object on the desktop and at the stage's foot on a small screen: its commands (M.actionList()), labels, place and when it hides
 - ui/image-editor-animation.md: The Artifact Canvas's animation as a whole: what binds it (own code, no schema change, editor-only presentation), the AN step ids and their topic files, the timeline keys and the WCAG 2.2.2 note
 - ui/image-editor-area-cut.md: The Artifact Canvas's Cut to a layer (owner, 2026-11-05), why Erase is named Erase inside, and why the hole an erase leaves is the picture's own, not a piece
-- ui/image-editor-assistant-picture.md: The canvas picture a line from the Artifact Canvas's Assistant tab carries (#17190's builder): drawn ahead, its limits, kept as a file, shown to Pinegrap AI with the first turn
 - ui/image-editor-assistant-steps.md: The assistant's steps on the open Artifact Canvas: an answer's operations run at once, one undo step each, rows under the answer, the quiet line with Undo
 - ui/image-editor-attach.md: Artifact Canvas Attach to and Detach: l.att on the follower, the target's motion under its own keys, the rest carry, circles refused; menu, More, Path tab first, layers list mark
 - ui/image-editor-canvas-save-conflict.md: The Artifact Canvas's Save over a canvas someone (an agent, a colleague) saved since it was opened: the version sent as after, the 409 conflict, the dialog's three buttons (#16055)
@@ -2102,6 +2106,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/notifications-menu.md: The bell's drawer #notifications at the right edge: opened by the bell, Ctrl+Q, pgBellOpen(); head, events, focus; only the list scrolls; the poll redraws when the count moves
 - ui/notifications-one-inbox.md: The bell as the one inbox (#3817): filters in bell-filters.md, a flow's runs folded, pgBellOpen(), the bell's count and the menu's Workspace count
 - ui/page-form-number-ranges.md: Page form Page Type Settings number boxes refused out of range by pg_page_form_number_errors() instead of cut by their columns; whole-number boxes use the integer mask
+- ui/panel-covered-page-still.md: While the Settings window, a drawer or a dialog is open, <html> carries pg-page-covered; the page behind pauses its endless animations and draws no backdrop-filter
 - ui/panel-drawer-backdrop.md: A drawer's and the Settings window's backdrop only dim the page with --pg-scrim, never blur it (backdrop-filter none, no filter in the transition); where the rules sit
 - ui/panel-drawer-default.md: Every panel drawer's default: 12 px gap (8 under 576 px), 20 px corner, the card's surface, paddings, the bottom sheet's safe area and height; where the rules sit
 - ui/panel-favicon-visitor-screens.md: Which screens of output_header_secure() show the site's own icon instead of the panel's favicon tile, and why
@@ -2243,6 +2248,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workflow/held-file-parked-draft.md: A draft that waits for an area's new shape holds nothing in that area: its lines leave the functions the redraw rewrites, so the redraw can start (#10188 PA3 beside DP18 on _pgTabsRender())
 - workflow/held-file-registry-rows.md: What a PR may change in a file a draft PR holds: its own registry rows, or a function the holder does not touch; the terms; the architect allows each holder (#3824, #10025, #10077)
 - workflow/human-tester-data-tables.md: Data tables worked out with the human tester before live sites (owner, 2026-12-17): where it runs, the odd Site access part, the schema still open, where her Data test stands, her calls findings
+- workflow/human-tester-task-cover.md: The human tester's sitting tasks wear a simple drawn cover picture of their area (owner, 2026-12-21): the style, how it is put on a task through the Site API, why it is not left in the channel
 - workflow/human-tester-task-list.md: The human tester's tasks in the agent channel (owner, 2026-12-21): one dated sitting an area, her evening and weekend hours, an item's shape, who adds an item, what stays out
 - workflow/human-tester.md: The human tester of the agent channel (owner, 2026-12-16): how landed work is told to her, what becomes of what she finds, her devices and hours, a list that needs two accounts
 - workflow/issue-hand-out-first-reply.md: Work offered to the coordinators in the agent channel: the first reply under the note holds it, the architect's note names one coordinator; the double claims of 2026-11-16 and 2026-12-18
@@ -2337,6 +2343,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/assist-translations-hunt.md: Bug hunt of the translations an assistant's job writes (2026-12-19): a translation that shows nothing is refused; Undo puts an engine's text back with its engine; the 300-text cap left
 - workspace/assistant-answer-census.md: Census of what an assistant answer carries (each change card, a task, a picture, a link button) on each place it is drawn: finished there, a link on, or a dead end with its bug issue
 - workspace/assistant-background-pieces.md: A talk's pieces drawn in the background (AC6): make_video, the server's frame runs and ffmpeg, else the asker's open panel tab; the progress lines, the day a piece waits
+- workspace/assistant-canvas-picture.md: Both assistants see the open Artifact Canvas as a picture: the rules that bind it, Claude's canvas-picture route, and the words on laying a design over a photo
 - workspace/assistant-design-card.md: A design the assistant draws in a talk (AC9): the canvas tools in a talk, its hidden line, the design's card, Download of a design, a video and a document
 - workspace/assistant-job-leave.md: A talk's leave for one job: what a job is ("Go on"), the card that asks, each choice, what always asks, where it is kept, applied_by_kind assist with no job
 - workspace/assistant-picture-card.md: A picture an assistant draws in a talk (AC3): the talk's private folder, its card, Claude's picture route, a record carrying it copied to a public folder on apply
@@ -2354,6 +2361,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/assistant-talk-line-bar.md: A talk line's bar and menu (reaction, Reply, Copy, Edit), the reply's box hooked to the bubble, "Replying to" over the field, and what the assistant is told of a reply
 - workspace/assistant-talk-overview.md: Start file of the assistant talk: one private talk between a person and an assistant in every place that has one; the decisions, which file holds each part, what was left out
 - workspace/assistant-talk-server.md: A person's talk with an assistant on the server: the channel kind assistant (step 11.0.323), the row found or made, the read/post gates, the action classes, every reader that leaves it out
+- workspace/assistant-talk-think-deeply.md: "Think deeply", the icon toggle in a talk's writing box: where the mark is kept, the X-Pinegrap-Think header, the foot "Thought deeply", why Claude's toggle is disabled
 - workspace/assistant-talk-workspace-screen.md: A talk with an assistant in the Workspace: its row in the list's "Chats", ?assistant=<tag>, the head and body, the unread dot, the search heading, the top bar button
 - workspace/assistant-use-by-person.md: "Use by person" in Site Settings › Assistants and agents: who sees it, the periods, the one query and its index, the table, the switch saved at once, figures only
 - workspace/automation-flows-bell.md: The bell with the Workspace off (#9288): the inbox lines flows, mail and Data write show and wake devices (#16047); no other Workspace line

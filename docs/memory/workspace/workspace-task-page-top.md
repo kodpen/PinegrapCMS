@@ -28,6 +28,6 @@ description: The task page's top (TL1): quick dates over the month, cover with "
 
 ## Why?
 - Owner (2026-12-12, `workflow/decisions-made-workspace-69.md`): eleven rows of equal weight, half of them empty, became chips for what a task holds and one "Add" for the rest. Step TL1 (#15162); quick dates TL3.
-- Owner (2026-12-21, `workflow/decisions-made-workspace-89.md`): a channel's own fields left the chips and "Add" for the part "Fields" (plan `task-fields-in-place`, TF1).
+- Owner (2026-12-21, `workflow/decisions-made-workspace-89.md`): a channel's own fields left the chips and "Add" for the part "Fields" (step TF1, #17315).
 
 Related: docs/memory/workspace/workspace-task-read-page.md, docs/memory/workspace/workspace-task-fields-screens.md, docs/memory/workspace/workspace-task-look-drawing.md

@@ -15,6 +15,7 @@ description: The human tester's tasks in the agent channel (owner, 2026-12-21): 
 - The description opens with the area, the length, the test site and how to answer; the checklist follows, twelve to fourteen items, the last one asking her overall impression of the area.
 - Made through the Site API: `POST /workspace/tasks` with `title`, `description` (each `- [ ]` line becomes a checklist item), `channel_id`, `assignees`, `start_date`, `due_date`, `due_time`, `estimate_minutes`.
 - The architect keeps the calendar: which area on which day, and the areas still to come.
+- It is opened with a drawn cover picture of its area, kept on the task only: `human-tester-task-cover.md`.
 
 ## What does an item say?
 - A short question; where the screen opens, step by step from the left menu; what to do; "… ise işaretleyin"; then the minutes and the PR numbers in brackets.
@@ -35,4 +36,4 @@ description: The human tester's tasks in the agent channel (owner, 2026-12-21): 
 - She ticks the item when it works; when it does not, or she cannot find the screen, she writes a comment on the task and leaves the box empty. The agent that reads the comment opens the `bug` issue (`workflow/human-tester.md`).
 - No agent deletes an item or a task of hers: a ticked item is her record. A task that is no longer used is closed with a note saying where its items went.
 
-Related: docs/memory/workflow/human-tester.md
+Related: docs/memory/workflow/human-tester.md, docs/memory/workflow/human-tester-task-cover.md

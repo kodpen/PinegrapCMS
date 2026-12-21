@@ -1426,6 +1426,7 @@
 - studio-assistant-browser-result.md: The browser check's result (SA8): kept on the proposal, the tool result an assistant reads, the card's line and "Check it now", when it runs by itself, what is left
 - studio-assistant-check-hunt.md: Bug hunt of the Studio Assistant's server check after a proposal, the fixes it offers and the browser result read back (#16974): what was fixed, what read clean, what was left
 - studio-assistant-check.md: The server's check after every Assistant proposal (SA7): links, files, bound data, unfinished components; only new problems; answered once, then the card's line
+- studio-assistant-design-routes.md: The check of the Site API design routes against the Studio assistant's tools (PP4e): which tool covers each route, which are no tool on purpose, which PP4f owes
 - studio-assistant-details.md: Page details and design details as Assistant proposals (SA5): the operations page_details and design_details, their fields, how the Studio and the saved page apply them, the start rows, the B3 card
 - studio-assistant-drawing.md: Drawing of the Studio's Assistant tab (2026-12-11, in git at 52b0856fee): which board belongs to which step SA1 to SA13, what it fixes for the tab, the writing box, proposals, checks, the Console [decision: decisions-made-product-204.md]
 - studio-assistant-overview.md: Start file of the studio-assistant-* cluster: which file holds which part of the Studio Assistant's proposals, checks and permission; the whole Assistant is designer-assistant-overview.md

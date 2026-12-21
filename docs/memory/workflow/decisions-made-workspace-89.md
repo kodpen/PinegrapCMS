@@ -16,6 +16,6 @@ description: Decisions made, workspace part 89 (2026-12-21): a channel's own tas
 - No poll: his words name the change. What stays as it is: ten fields a channel, two on the Board card, the seven types, the type chosen once, the window "Task fields" for renaming, order and deleting.
 - No new data: no table, column or API route; a value is written as today.
 - For running sites: fields and values stay; after the update the same values stand in the part instead of chips.
-- The architect's part: plan `task-fields-in-place` (steps TF1, TF2).
+- The architect's part: steps TF1 (#17315) and TF2 (#17330), finished 2026-12-21; the rules now: `workspace/workspace-task-fields-screens.md`.
 
 Related: docs/memory/workflow/decisions-made-workspace-69.md, docs/memory/workflow/decisions-made-workspace-62.md, docs/memory/workspace/workspace-task-fields-screens.md

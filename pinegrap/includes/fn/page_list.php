@@ -450,7 +450,7 @@ function pg_page_list_columns($view)
     $columns['sitemap'] = array('heading' => lang('Site Map'), 'kind' => 'check', 'sort' => 'page.sitemap', 'editable' => 'select');
     $columns['impact'] = array('heading' => lang('Impact'), 'kind' => 'number', 'sort' => pg_seo_impact_sql('page.seo_score', 'page.seo_checked_at'));
     $columns['last_modified'] = array('heading' => lang('Last Modified'), 'width' => '10rem', 'kind' => 'date', 'sort' => 'page.page_timestamp');
-    $columns['actions'] = array('heading' => lang('Action'), 'width' => '9rem', 'kind' => 'actions');
+    $columns['actions'] = array('heading' => lang('Action'), 'width' => '7.5rem', 'kind' => 'actions');
 
     return $columns;
 }
@@ -750,7 +750,7 @@ function pg_page_list_style_cells($view, $pages)
  * @param array $view  pg_page_list_view()
  * @param array $pages records of the list's read (pg_page_list_select())
  * @return array rows as pg_list_table_page() hands them on: id, class,
- *               cells by column key
+ *               cells by column key, ref (pg_list_table_ref())
  */
 function pg_page_list_rows($view, $pages)
 {
@@ -807,13 +807,19 @@ function pg_page_list_rows($view, $pages)
         // A draft has no sheet of its own; a variant draft opens its live page's.
         $experiment_sheet = ($experiments_open && $visual)
             ? pg_experiment_sheet_page_for_row($id, pg_page_is_draft($page['page_folder']), $experiment_states[$id] ?? null) : 0;
+        // Edit and Preview; Experiments and "Ask the assistant" (the row's
+        // tag, below) in the row menu.
+        $menu = ($experiment_sheet > 0)
+            ? '<li><a class="menu-item" href="page_experiments.php?page_id=' . $experiment_sheet . '"><i class="bi bi-signpost-split me-3" aria-hidden="true"></i>' . h(lang('Experiments')) . '</a></li>'
+            : '';
         $cells['actions'] = pg_list_cell(
-            '<a class="m-1 btn-data-control btn btn-outline theme-primary border-2" title="' . h(lang('Edit')) . '" aria-label="' . h(lang('Edit')) . '" href="' . h($edit_url) . '"><i class="bi bi-pencil" aria-hidden="true"></i></a>'
-            . '<a class="m-1 btn-data-control btn btn-outline theme-secondary border-2" title="' . h(lang('Preview')) . '" aria-label="' . h(lang('Preview')) . '" href="' . h($link_url) . '"><i class="bi bi-link" aria-hidden="true"></i></a>'
-            . (($experiment_sheet > 0) ? '<a class="m-1 btn-data-control btn btn-outline theme-secondary border-2" title="' . h(lang('Experiments')) . '" aria-label="' . h(lang('Experiments')) . '" href="page_experiments.php?page_id=' . $experiment_sheet . '"><i class="bi bi-signpost-split" aria-hidden="true"></i></a>' : ''),
+            '<a class="pg-icon-button pg-icon-button-sm" title="' . h(lang('Edit')) . '" aria-label="' . h(lang('Edit')) . '" href="' . h($edit_url) . '"><i class="bi bi-pencil" aria-hidden="true"></i></a> '
+            . '<a class="pg-icon-button pg-icon-button-sm" title="' . h(lang('Preview')) . '" aria-label="' . h(lang('Preview')) . '" href="' . h($link_url) . '"><i class="bi bi-link" aria-hidden="true"></i></a> '
+            . pg_list_row_ask_menu($menu),
             'align-middle text-nowrap action-buttons');
 
-        $rows[] = array('id' => $id, 'class' => '', 'cells' => pg_list_cells_export($cells, pg_page_list_export_figures($page)));
+        $rows[] = array('id' => $id, 'class' => '', 'cells' => pg_list_cells_export($cells, pg_page_list_export_figures($page)),
+            'ref' => pg_list_table_ref('page', $id, (string) $page['page_name'], 'bi-window'));
     }
 
     return $rows;

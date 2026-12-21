@@ -21,7 +21,7 @@ description: Change kinds menu_item, short_link and folder of ai_content_kinds.p
 - A menu item and a short link mark the page cache dirty (`pg_page_cache_ws_change_dirties()`); a folder does not.
 
 ## What is left?
-- A comment deleted, a submission made or deleted, calendars and bookings: `pinegrap-ai-agenda-writes.md` (PP4c). Campaigns, contact groups, the translations routes, event locations and the design routes check: PP4e. The store's rest: PP4d.
+- A comment deleted, a submission made or deleted, calendars and bookings: `pinegrap-ai-agenda-writes.md` (PP4c). Campaigns, contact groups, event locations: `pinegrap-ai-campaign-writes.md` (PP4e); the design routes check: `designer/studio-assistant-design-routes.md`; the translations routes and the design tools it names: PP4f. The store's rest: PP4d.
 - Pages and files were already kinds of changes.php (page update/delete, file update/delete/create from a canvas); a file upload is not proposed (it needs the bytes).
 
 Related: pinegrap-ai-store-writes.md, workspace-record-changes.md, assistant-job-leave.md, docs/memory/plans/pinegrap-ai-claude-parity.md

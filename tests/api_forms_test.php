@@ -111,7 +111,9 @@ function test_api_forms_every_route_applies_the_folder_rule()
 			continue;
 		}
 
-		$source = api_forms_test_function_source($route['handler']);
+		// A read handler passes its application's owner to its row function,
+		// which holds the body.
+		$source = api_forms_test_function_source(function_exists($route['handler'] . '_for') ? $route['handler'] . '_for' : $route['handler']);
 
 		pg_assert_true(
 			(strpos($source, 'api_form_owner_filter(') !== false) || (strpos($source, 'api_form_submission_owned(') !== false) || (strpos($source, 'api_application_program_reached(') !== false),
@@ -443,7 +445,7 @@ function test_api_forms_record_url_pattern()
 // GET /forms/{id} carries the facts; the list does not run their queries.
 function test_api_forms_get_carries_the_form_facts()
 {
-	pg_assert_contains('api_form_facts(', api_forms_test_function_source('api_forms_get'), 'single form');
+	pg_assert_contains('api_form_facts(', api_forms_test_function_source('api_forms_get_for'), 'single form');
 	pg_assert_false(strpos(api_forms_test_function_source('api_forms_list'), 'api_form_facts(') !== false, 'not per row of the list');
 	pg_assert_contains('wysiwyg', api_forms_test_function_source('api_form_fields_present'), 'the rich-text flag is read');
 }
@@ -677,7 +679,7 @@ function test_api_forms_submission_url()
 	pg_assert_same(null, api_form_submission_present($row, array())['url'], 'no page');
 
 	pg_assert_contains("\$row['record_url'] = api_form_submission_url(\$row)", api_forms_test_function_source('api_form_submission_owned'), 'one submission');
-	pg_assert_contains("\$row['record_url'] = api_form_submission_url(\$row)", api_forms_test_function_source('api_form_submissions'), 'the list');
+	pg_assert_contains("\$row['record_url'] = api_form_submission_url(\$row)", api_forms_test_function_source('api_form_submissions_for'), 'the list');
 }
 
 // A picture for a form's posts goes to the public upload folder of the form's

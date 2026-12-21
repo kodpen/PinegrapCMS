@@ -255,6 +255,12 @@ function ws_talk_view_lines($viewer, $rows, $extras = true)
         }
     }
 
+    // An answer to a line sent with "Think deeply" says so in its foot
+    // (assistant_talk_think.php).
+    if ($extras && function_exists('ws_talk_think_marks')) {
+        $out = ws_talk_think_marks($out);
+    }
+
     // Under each answer: its request's work list, its proposals' cards and
     // its link buttons (assistant_talk_cards.php).
     return ($extras && function_exists('ws_talk_extras')) ? ws_talk_extras($viewer, $rows, $changes, $out) : $out;

@@ -361,6 +361,10 @@ foreach ($engine_catalog as $engine_row) {
 
 $engine_facts = pg_db_server_facts();
 
+// Twenty reads by key, timed when the screen is opened; the findings below
+// read the figure from the facts.
+$engine_facts['answer_time'] = pg_db_answer_time($engine_catalog);
+
 $engine_health = pg_db_health_report();
 
 $engine_findings = pg_db_table_findings($engine_catalog, $engine_pending, $engine_health, $engine_facts);
@@ -1223,6 +1227,7 @@ $fact_rows = array(
     'innodb_file_per_table' => $fact_switch($engine_facts['file_per_table']),
     'innodb_strict_mode' => $fact_switch($engine_facts['strict_mode']),
     lang('Buffer pool') => $fact_size($engine_facts['buffer_pool']),
+    lang('Query answer time') => pg_db_answer_time_label($engine_facts['answer_time']),
     lang('Page size') => $fact_size($engine_facts['page_size']),
     'max_allowed_packet' => $fact_size($engine_facts['max_allowed_packet']),
     lang('Isolation level') => $fact($engine_facts['isolation']),

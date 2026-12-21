@@ -1,12 +1,11 @@
 ---
 name: pinegrap-ai-claude-parity
-description: Plan (owner 2026-12-20): Pinegrap AI does all Claude and an app agent do, within the app's scopes and the asker's rights, asking for a permission as Claude does; PP1-PP19
+description: Plan (owner 2026-12-20): Pinegrap AI does all Claude and an app agent do, within the app's scopes and the asker's rights, asking for a permission as Claude does; PP1-PP20
 priority: 6
 ---
 
 ## What is asked?
 - Owner (2026-12-20): Pinegrap AI, the software's own assistant, has no feature less than Claude or an agent, "uygulama anahtarının izin verdiği seviyede", and asks to widen a permission the way Claude does.
-- The architect reviews it before any step is given out (channel, 2026-12-20).
 - Owner (2026-12-21, `workflow/decisions-made-product-271.md`): what it lacks is found by us (PP9, PP8), and it sees the screen by the person's own switch (PP10-PP12), and drafts a post where the site keeps its posts (PP13-PP14).
 
 ## What differs?
@@ -20,11 +19,13 @@ priority: 6
 
 - PP3 (L) Reading: the read families it lacks.
 - PP3c (M) Reading: the kinds PP3b left out.
+- PP3d (M) Reading: the Workspace reads PP3c left.
 
 - PP4 (L) Writing, store and content.
 
 - PP5 (L) Writing, Workspace: tasks, notes, flows, mail.
 - PP5c (S) The register after PP5: no family names it.
+- PP5d (M) A task's parts: cover, files, checklist.
 
 - PP6 (M) Channel: messages, pins, summary, polls.
 
@@ -54,8 +55,10 @@ priority: 6
 
 - PP19 (S) A "Think deeply" toggle in the writing box.
 
+- PP20 (M) A person's own plans, read in their own talk.
+
 ## Where is each step written?
-- PP1-PP3 `pinegrap-ai-claude-parity-steps.md`, PP4-PP8 `pinegrap-ai-claude-parity-steps-2.md`, PP9-PP12 `pinegrap-ai-claude-parity-steps-3.md`, PP13-PP14 `pinegrap-ai-claude-parity-steps-4.md`, PP15-PP19 `pinegrap-ai-claude-parity-steps-5.md`.
+- In `pinegrap-ai-claude-parity-steps.md` (PP1-PP3) and its numbered files: `-steps-2` PP4-PP8, `-steps-3` PP9-PP12, `-steps-4` PP13-PP14, `-steps-5` PP15-PP19, `-steps-6` PP20.
 
 ## Which rules bind every step?
 - Scopes and rights: a tool works only within the Pinegrap AI app's scopes (`ws_ai_app()`) and the asker's own rights, as `ws_ai_readable_types()` does now.

@@ -903,11 +903,17 @@ function api_form_visible_ids($form_page_id, $ids) {
 // GET /forms/{id}/record-view.
 function api_form_record_view($params) {
 
-	$app = api_current_app();
+	api_form_record_view_for(api_current_app()['owner'], $params);
+
+}
+
+// api_form_record_view() for one owner: the calling application's, or the person
+// Pinegrap AI reads for, who has no application.
+function api_form_record_view_for($owner, $params) {
 
 	$id = (int)$params['id'];
 
-	$reach = api_form_owner_filter($app['owner'], 'form_fields.page_id');
+	$reach = api_form_owner_filter($owner, 'form_fields.page_id');
 
 	$exists = api_row("SELECT form_fields.page_id FROM form_fields
 		WHERE form_fields.page_id = '" . $id . "'" . (($reach !== '') ? " AND " . $reach : '') . "
