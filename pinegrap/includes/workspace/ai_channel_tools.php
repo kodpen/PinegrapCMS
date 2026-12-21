@@ -74,8 +74,33 @@ function ws_ai_channel_stems()
 }
 
 /**
+ * The short English stems that ask only as a word of their own or with an
+ * English ending (ws_ai_channel_word_end()): as a bare stem "pin" would
+ * match "Pinegrap", "like" "likely", "post" the Turkish "posta" and "edit"
+ * "editor". Pure.
+ *
+ * @return string[]
+ */
+function ws_ai_channel_whole_words()
+{
+    return array('pin', 'unpin', 'like', 'post', 'send', 'edit', 'fix');
+}
+
+/**
+ * The pattern of the English endings such a stem may take, before the end
+ * of the word: pins, pinned, pinning, liked, posting, fixes. Pure.
+ *
+ * @return string
+ */
+function ws_ai_channel_word_end()
+{
+    return '(?:s|es|d|ed|ned|ing|ning)?(?![\p{L}\p{N}])';
+}
+
+/**
  * Does the asking message ask for this action: one of its stems at the
- * start of a word? The model may not do it on its own initiative. Pure.
+ * start of a word (a short English one as the whole word)? The model may
+ * not do it on its own initiative. Pure.
  *
  * @param string $words  the asking message
  * @param string $action a value of ws_ai_channel_tool_actions()
@@ -91,8 +116,12 @@ function ws_ai_channel_asked($words, $action)
 
     $text = mb_strtolower(str_replace('İ', 'i', (string) $words), 'UTF-8');
 
+    $whole = ws_ai_channel_whole_words();
+
     foreach ($stems[$action] as $stem) {
-        if (preg_match('/(?<![\p{L}\p{N}])' . preg_quote($stem, '/') . '/u', $text)) {
+        $end = in_array($stem, $whole, true) ? ws_ai_channel_word_end() : '';
+
+        if (preg_match('/(?<![\p{L}\p{N}])' . preg_quote($stem, '/') . $end . '/u', $text)) {
             return true;
         }
     }

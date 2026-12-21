@@ -201,3 +201,23 @@ function test_ws_ai_channel_parity_families()
 	pg_assert_same('pins', ws_ai_parity_family_of('workspace.claude.requests.channel', $families));
 	pg_assert_same('not_for', ws_ai_parity_state($families['question']), 'polls stay out');
 }
+
+// A short English stem asks only as a word of its own or with an English
+// ending: "Pinegrap", "likely", "poster" or "editor" ask for nothing.
+function test_ws_ai_channel_asked_short_english_words_whole()
+{
+	pg_assert_true(!ws_ai_channel_asked('Pinegrap AI, siparişleri listele', 'pin'), 'Pinegrap is no pin');
+	pg_assert_true(!ws_ai_channel_asked('pinegrap.com sayfasını oku', 'unpin'));
+	pg_assert_true(!ws_ai_channel_asked('@ai is that likely?', 'react'), 'likely is no like');
+	pg_assert_true(!ws_ai_channel_asked('@ai postayı kontrol et', 'post'), 'posta is no post');
+	pg_assert_true(!ws_ai_channel_asked('@ai who is the editor here', 'edit'));
+	pg_assert_true(!ws_ai_channel_asked('@ai read the fixture list', 'edit'));
+	pg_assert_true(!ws_ai_channel_asked('@ai the sender is who?', 'post'));
+
+	pg_assert_true(ws_ai_channel_asked('@ai pinned message must go, unpin it', 'unpin'));
+	pg_assert_true(ws_ai_channel_asked('@ai keep this pinned', 'pin'));
+	pg_assert_true(ws_ai_channel_asked('@ai like it', 'react'));
+	pg_assert_true(ws_ai_channel_asked('@ai post it here', 'post'));
+	pg_assert_true(ws_ai_channel_asked('@ai edited version please', 'edit'));
+	pg_assert_true(ws_ai_channel_asked('@ai fixes go in your last message', 'edit'));
+}
