@@ -177,6 +177,19 @@ function ws_format_text($text)
         return $keep('<a href="' . $match[2] . '" target="_blank" rel="noopener noreferrer">' . $emphasis($match[1]) . '</a>');
     }, $html);
 
+    // [text](/path): an address on this site, as an answer of the assistant
+    // writes a page of the site. One slash only and no backslash, so it can
+    // never be read as another host (//host, /\host).
+    $html = preg_replace_callback('#\[([^\]\n\x01]{1,300})\]\((/(?![/\\\\])' . ws_text_address_char('()\\\\') . '{0,1000})\)#', function ($match) use ($keep, $emphasis) {
+        return $keep('<a href="' . $match[2] . '" target="_blank" rel="noopener noreferrer">' . $emphasis($match[1]) . '</a>');
+    }, $html);
+
+    // Any other [text](address) is not linked: its text alone, never the
+    // marks and the address as written.
+    $html = preg_replace_callback('#\[([^\]\n\x01]{1,300})\]\(' . ws_text_address_char('()') . '{1,1000}\)#', function ($match) use ($keep, $emphasis) {
+        return $keep($emphasis($match[1]));
+    }, $html);
+
     // Bare web addresses.
     $html = preg_replace_callback('#\bhttps?://' . ws_text_address_char() . '{2,500}#i', function ($match) use ($keep) {
         list($url, $tail) = ws_text_address_split($match[0]);
@@ -1104,7 +1117,8 @@ function ws_plain_text($viewer, $body, $refs = null, $note = false, $neutral = f
         $text = preg_replace('/^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/m', '', $text);
         $text = preg_replace('/^\s*(?:```|~~~).*$/m', '', $text);
         $text = preg_replace('/^\s*:::\s+(.+)$/mu', '$1:', $text);
-        $text = preg_replace('#\[([^\]\n]{1,300})\]\(((?:https?://|mailto:)[^\s()<>"]{1,1000})\)#i', '$1', $text);
+        // A link reads as its text, whatever its address (ws_format_text()).
+        $text = preg_replace('#\[([^\]\n]{1,300})\]\([^\s()<>"]{1,1000}\)#', '$1', $text);
         $text = preg_replace('/(?<![\p{L}\p{N}_])_([^_\n]{1,300}?)_(?![\p{L}\p{N}_])/u', '$1', $text);
         // A highlight only as a pair (ws_format_text()): "a == b" keeps its signs.
         $text = preg_replace('/(?<!=)==(?=\S)([^=\n]{1,300}?)(?<=\S)==(?!=)/u', '$1', $text);
