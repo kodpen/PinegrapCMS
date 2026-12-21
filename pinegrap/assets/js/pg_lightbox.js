@@ -600,6 +600,9 @@
 
     function onKeydown(e) {
         if (e.defaultPrevented) return;
+        // Ctrl+F, Ctrl+plus/minus/0 and Alt+Left are the browser's find,
+        // page zoom and history back; only the bare keys (and Shift) are ours.
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
         switch (e.key) {
             case 'Escape':     e.preventDefault(); close(); break;
             case 'Tab':        trapTab(e); break;

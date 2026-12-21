@@ -88,3 +88,11 @@ function test_lightbox_zoom_drag_follows_the_pointer()
 	pg_assert_contains('.pgl-stage.pgl-dragging .pgl-img', $css, 'the stylesheet drops the transition while a drag runs');
 	pg_assert_contains("stage.classList.toggle('pgl-dragging', !!dragStart);", $js, 'a drag sets the class the stylesheet waits for, so a zoomed pan follows the pointer without the 0.2 s ease');
 }
+
+function test_lightbox_zoom_leaves_browser_shortcuts()
+{
+	$keys = lightbox_zoom_function(lightbox_zoom_source(), 'onKeydown');
+
+	pg_assert_contains('if (e.ctrlKey || e.metaKey || e.altKey) return;', $keys, 'Ctrl/Cmd/Alt shortcuts (find, page zoom, history back) stay with the browser');
+	pg_assert_true(strpos($keys, 'e.ctrlKey || e.metaKey || e.altKey') < strpos($keys, "case 'f':"), 'the modifier check runs before F, + and the arrows are read');
+}
