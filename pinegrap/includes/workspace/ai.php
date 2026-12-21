@@ -2505,7 +2505,7 @@ function ws_ai_claims_done($text)
  */
 function ws_ai_tool_names()
 {
-    return array('answer', 'fail', 'load_tools', 'read_channel', 'read_task', 'search_records', 'read_record', 'propose_task', 'propose_change', 'propose_bulk_change', 'propose_scheduled_action', 'propose_flow', 'read_flow', 'add_task_note', 'send_voice_message', 'read_page', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_rewrite', 'draw_canvas', 'read_canvas', 'edit_canvas', 'make_live_page', 'read_live_page', 'edit_live_page', 'list_mail', 'read_mail_conversation', 'read_report', 'search_messages', 'read_flow_runs', 'list_waiting', 'read_talk', 'read_card', 'ask_page_design', 'change_canvas', 'find_photos', 'find_screen');
+    return array_merge(array('answer', 'fail', 'load_tools', 'read_channel', 'read_task', 'search_records', 'read_record', 'propose_task', 'propose_change', 'propose_bulk_change', 'propose_scheduled_action', 'propose_flow', 'read_flow', 'add_task_note', 'send_voice_message', 'read_page', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_rewrite', 'draw_canvas', 'read_canvas', 'edit_canvas', 'make_live_page', 'read_live_page', 'edit_live_page', 'list_mail', 'read_mail_conversation', 'read_report', 'search_messages', 'read_flow_runs', 'list_waiting', 'read_talk', 'read_card', 'ask_page_design', 'change_canvas', 'find_photos', 'find_screen'), ws_ai_channel_tool_names());
 }
 
 /**
@@ -5241,6 +5241,10 @@ function ws_ai_tools($row)
         }
     }
 
+    // Pins, emoji, the assistant's own messages, the summary and the topic
+    // of the request's channel, each as its words ask (ai_channel_tools.php).
+    $tools = array_merge($tools, ws_ai_channel_tools($row, $tool));
+
     // The daily digest reads and writes its lines, nothing more
     // (digest_ai.php).
     return ws_digest_ai_is_request($row) ? ws_digest_ai_tools($tools, ws_digest_config()['topics']) : $tools;
@@ -5605,6 +5609,10 @@ function ws_ai_tool_run($row, &$state, $name, $args)
     // Tools the first step left out, given from the next one on.
     if ($name === 'load_tools') {
         return ws_ai_load_tools_run($row, $state, (array) $args);
+    }
+
+    if (in_array($name, ws_ai_channel_tool_names(), true)) {
+        return ws_ai_channel_tool_run($row, $asker, $name, (array) $args);
     }
 
     if (in_array($name, ws_page_ai_tool_names(), true)) {
@@ -6947,6 +6955,9 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/search_ai.php');
 
 // A flow's last runs and what waits for a person (tools of ws_ai_step()).
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/runs_ai.php');
+
+// What an assistant does in the request's channel (tools of ws_ai_step()).
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_channel_tools.php');
 
 // The daily digest Pinegrap AI writes (ws_ai_tick() queues it).
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/digest_ai.php');

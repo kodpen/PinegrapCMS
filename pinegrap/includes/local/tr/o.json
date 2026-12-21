@@ -1427,6 +1427,7 @@
     "Only the application Claude works through may answer a workspace request.": "Çalışma Alanı isteğini yalnız Claude'un çalıştığı uygulama yanıtlayabilir.",
     "Only the application Claude works through may use this endpoint.": "Bu ucu yalnız Claude'un çalıştığı uygulama kullanabilir.",
     "Only the application that made this proposal can apply it here; a designer applies the others.": "Bu öneriyi burada yalnızca onu yapan uygulama uygulayabilir; diğerlerini bir tasarımcı uygular.",
+    "Only the assistant's own messages can be changed or deleted.": "Yalnızca asistanın kendi mesajları değiştirilebilir ya da silinebilir.",
     "Only the beginning is shown. Download the file to see all of it.": "Yalnız başı gösteriliyor. Tamamını görmek için dosyayı indirin.",
     "Only the boxes inside the loop may lead into its End box {var:1}.": "{var:1} Son kutusuna yalnızca döngünün içindeki kutular ok verebilir.",
     "Only the browser's built-in AI can describe an image.": "Görseli yalnızca tarayıcının yerleşik yapay zekâsı tarif edebilir.",
