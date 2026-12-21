@@ -2101,6 +2101,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/notifications-menu.md: The bell's drawer #notifications at the right edge: opened by the bell, Ctrl+Q, pgBellOpen(); head, events, focus; only the list scrolls; the poll redraws when the count moves
 - ui/notifications-one-inbox.md: The bell as the one inbox (#3817): filters in bell-filters.md, a flow's runs folded, pgBellOpen(), the bell's count and the menu's Workspace count
 - ui/page-form-number-ranges.md: Page form Page Type Settings number boxes refused out of range by pg_page_form_number_errors() instead of cut by their columns; whole-number boxes use the integer mask
+- ui/panel-covered-page-still.md: While the Settings window, a drawer or a dialog is open, <html> carries pg-page-covered; the page behind pauses its endless animations and draws no backdrop-filter
 - ui/panel-drawer-backdrop.md: A drawer's and the Settings window's backdrop only dim the page with --pg-scrim, never blur it (backdrop-filter none, no filter in the transition); where the rules sit
 - ui/panel-drawer-default.md: Every panel drawer's default: 12 px gap (8 under 576 px), 20 px corner, the card's surface, paddings, the bottom sheet's safe area and height; where the rules sit
 - ui/panel-favicon-visitor-screens.md: Which screens of output_header_secure() show the site's own icon instead of the panel's favicon tile, and why

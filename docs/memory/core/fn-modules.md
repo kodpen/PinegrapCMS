@@ -169,7 +169,7 @@ description: Generated from the module field of the memory files: each includes/
 - `data_site_tab`: [[data-site-access-cols]], [[data-site-access-grid]], [[data-site-access-summary]], [[data-site-access-tab]], [[data-site-access-tab-hunt]], [[data-site-fixed-stale]]
 - `data_tables`: [[data-site-overview]], [[data-tables-api]], [[data-tables-gate]], [[data-tables-screen]], [[main-menu-data-row]]
 - `data_view`: [[data-site-overview]], [[data-view]], [[data-view-overview]], [[data-view-widget-hunt]], [[data-view-widget-json]], [[data-view-widget-look]], [[data-view-widget-rows]]
-- `db_maintenance`: [[crashed-myisam-table-repair]], [[database-engine-hunt]]
+- `db_maintenance`: [[crashed-myisam-table-repair]], [[database-answer-time-measure]], [[database-engine-hunt]]
 - `delivery_problems`: [[delivery-problems-desk]], [[delivery-problems-hunt]], [[delivery-problems-settings]]
 - `delivery_scorecard`: [[delivery-tower-scorecard]]
 - `delivery_tower`: [[delivery-tower-rules]], [[delivery-tower-segments]]
