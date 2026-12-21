@@ -91,6 +91,32 @@ function ws_task_delete_allowed($user_id, $task, $manages_channel)
     return ((int) ($task['channel_id'] ?? 0) > 0) && (bool) $manages_channel;
 }
 
+/**
+ * The whole days a binned task has left before the sweep takes it, at least
+ * 0. Pure.
+ *
+ * @param int $deleted_at
+ * @param int $days the Recycle Bin's days
+ * @param int $now
+ * @return int
+ */
+function ws_task_bin_days_left($deleted_at, $days, $now)
+{
+    return max(0, (int) ceil((ws_task_bin_expires_at($deleted_at, $days) - (int) $now) / 86400));
+}
+
+/**
+ * Who deleted the task, read from its channel line ("<@user:N> deleted the
+ * task …"): the first person tagged, 0 when none. Pure.
+ *
+ * @param string $body the system line's text
+ * @return int user id
+ */
+function ws_task_bin_deleter_from_line($body)
+{
+    return preg_match('/<@user:(\d+)>/', (string) $body, $match) ? (int) $match[1] : 0;
+}
+
 /* ---------------------------------------------------------------------------
    Readiness and settings
    --------------------------------------------------------------------------- */
@@ -180,6 +206,89 @@ function ws_task_bin_invoiced($task_id)
     }
 
     return (bool) db_value("SELECT id FROM ws_task_time WHERE task_id = '" . (int) $task_id . "' AND invoice_id > 0 LIMIT 1");
+}
+
+/**
+ * May the person delete the task, for the menus: the rule of
+ * ws_task_delete_check() without the refusal's words; who manages each
+ * channel is asked once a request.
+ *
+ * @param array $viewer
+ * @param array $task a ws_tasks row or a brief (creator_id, channel_id)
+ * @return bool
+ */
+function ws_task_can_delete($viewer, $task)
+{
+    static $manages = array();
+
+    if (!ws_task_bin_ready() || !is_array($task)) {
+        return false;
+    }
+
+    $channel_id = (int) ($task['channel_id'] ?? 0);
+    $key = (int) ($viewer['id'] ?? 0) . ':' . $channel_id;
+
+    if (($channel_id > 0) && !isset($manages[$key])) {
+        $manages[$key] = ws_can_manage_channel($viewer, ws_channel($channel_id));
+    }
+
+    return ws_task_delete_allowed((int) ($viewer['id'] ?? 0), $task, ($channel_id > 0) && $manages[$key]);
+}
+
+/**
+ * The "Deleted tasks" view: the binned tasks the person may bring back,
+ * the last deleted first, with who deleted them, when, and the days left.
+ * channel_id narrows it to one channel's tasks.
+ *
+ * @param array $viewer
+ * @param int   $channel_id 0 for every task the person may bring back
+ * @return array[] id, number, title, channel, deleted_by, deleted_label, days_left, can_purge
+ */
+function ws_task_bin_list($viewer, $channel_id = 0)
+{
+    if (!ws_task_bin_ready()) {
+        return array();
+    }
+
+    $where = ((int) $channel_id > 0) ? " AND channel_id = '" . (int) $channel_id . "'" : '';
+    $days = ws_task_bin_days();
+    $now = time();
+    $out = array();
+
+    foreach ((array) db_items("SELECT * FROM ws_tasks WHERE deleted_at > 0" . $where . " ORDER BY deleted_at DESC, id DESC LIMIT 500") as $task) {
+        if (!ws_task_restore_check($viewer, $task)['ok']) {
+            continue;
+        }
+
+        // A personal task is deleted by its maker alone; a channel's task
+        // names who did in the line its delete wrote.
+        $deleter = (int) $task['creator_id'];
+
+        if ((int) $task['channel_id'] > 0) {
+            $deleter = ws_task_bin_deleter_from_line((string) db_value("SELECT body FROM ws_messages
+                WHERE channel_id = '" . (int) $task['channel_id'] . "' AND task_id = '" . (int) $task['id'] . "' AND kind = 'system'
+                AND created_at >= '" . (int) $task['deleted_at'] . "' ORDER BY id LIMIT 1"));
+        }
+
+        $channel = ((int) $task['channel_id'] > 0) ? ws_channel($task['channel_id']) : null;
+
+        $out[] = array(
+            'id'            => (int) $task['id'],
+            'number'        => ws_task_number($task['id']),
+            'title'         => (string) $task['title'],
+            'channel'       => ($channel && ws_can_read_channel($viewer, $channel)) ? (string) $channel['name'] : '',
+            'deleted_by'    => ($deleter > 0) ? ws_person_name($deleter) : '',
+            'deleted_label' => ws_time_label($task['deleted_at']),
+            'days_left'     => ws_task_bin_days_left($task['deleted_at'], $days, $now),
+            'can_purge'     => !ws_task_bin_invoiced($task['id']),
+        );
+
+        if (count($out) >= 200) {
+            break;
+        }
+    }
+
+    return $out;
 }
 
 /* ---------------------------------------------------------------------------
@@ -421,6 +530,40 @@ function ws_task_delete_final($task_id)
     }
 
     return true;
+}
+
+/**
+ * "Delete for good" in a row of "Deleted tasks": the same people who may
+ * bring the task back; a task with time on an invoice stays in the bin.
+ *
+ * @param array      $viewer
+ * @param array|null $task a binned task (ws_task_binned())
+ * @return array ok, error, code, status
+ */
+function ws_task_purge($viewer, $task)
+{
+    $check = ws_task_restore_check($viewer, $task);
+
+    if (!$check['ok']) {
+        return $check;
+    }
+
+    if (ws_task_bin_invoiced($task['id'])) {
+        return ws_task_bin_refusal('invoiced', lang('Time on this task is on an invoice, so it stays in the bin.'), 409);
+    }
+
+    if (!ws_task_delete_final($task['id'])) {
+        return ws_task_bin_refusal('not_found', lang('This task no longer exists.'), 404);
+    }
+
+    if (function_exists('log_activity')) {
+        log_activity(lang(array(
+            'string' => 'workspace task ({var:1}) was deleted for good',
+            'vars'   => ws_task_number($task['id']),
+        )), (string) ($_SESSION['sessionusername'] ?? ($viewer['username'] ?? '')));
+    }
+
+    return $check;
 }
 
 /**
