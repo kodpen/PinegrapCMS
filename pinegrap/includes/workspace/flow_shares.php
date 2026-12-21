@@ -369,7 +369,7 @@ function ws_flow_channel_readable($viewer, $channel_id, $also = array())
     }
 
     if (!empty($wanted)) {
-        $channels = ws_channels_by_id($wanted);
+        $channels = ws_channels_by_ids($wanted);
         ws_channels_can_read_ahead($viewer, $channels);
 
         foreach ($wanted as $id) {

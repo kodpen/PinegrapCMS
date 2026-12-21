@@ -400,7 +400,7 @@ function ws_library_send($viewer, $channel, $file_id, $body = '', $options = arr
 function ws_library_channels($viewer, $briefs = null)
 {
     $briefs = is_array($briefs) ? $briefs : ws_channels_for($viewer);
-    $channels = ws_channels_by_id(array_column($briefs, 'id'));
+    $channels = ws_channels_by_ids(array_column($briefs, 'id'));
     ws_channels_can_read_ahead($viewer, $channels);
 
     return ws_library_postable($briefs, function ($id) use ($viewer, $channels) {

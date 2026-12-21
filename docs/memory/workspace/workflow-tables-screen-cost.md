@@ -23,7 +23,7 @@ description: What a Data table's page (workspace_wtables.php) costs: queries, CP
 - About 45 of the 73 are the panel's own (sign-in, config, main menu, footer).
 
 ## How are they read together?
-- `$also`: a function that remembers its answers takes the others about to be asked and reads them in the same query: `ws_wtable_home_channel()`, `ws_flow_channel_readable()`, `ws_channel_membership()`, `ws_wtable_owner_present()`, `ws_wtable_lookup_columns_of()`. A new loop over tables or channels calls it once with the whole list first.
+- `$also`: a function that remembers its answers takes the others about to be asked and reads them in the same query: `ws_wtable_home_channel()`, `ws_flow_channel_readable()`, `ws_wtable_owner_present()`, `ws_wtable_lookup_columns_of()`. A new loop over tables or channels calls it once with the whole list first; `ws_channels_can_read_ahead()` does it for the person's memberships.
 - `ws_wtables_reached()` reads the shares once and hands each table its own (`ws_wtable_access($viewer, $table, $shares)`). `ws_members_among()` and `ws_rights()` share one rule, `ws_rights_is_member()`.
 - `$kept`: the screen gives `ws_wtable_joined_fill()` and `ws_wtable_link_texts()` one array, so a linked row is read once (`ws_wtable_link_rows_kept()`). A request that writes rows passes none.
 - `$reached()` and `$channels_read()` in the screen: one list each for all drawers.

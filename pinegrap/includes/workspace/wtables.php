@@ -1275,7 +1275,7 @@ function ws_wtable_home_channel($channel_id, $also = array())
         }
     }
 
-    $channels = ws_channels_by_id($wanted);
+    $channels = ws_channels_by_ids($wanted);
 
     foreach ($wanted as $id) {
         $channel = $channels[$id] ?? null;

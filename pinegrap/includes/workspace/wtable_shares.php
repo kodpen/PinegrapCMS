@@ -367,7 +367,7 @@ function ws_wtable_shares_list($viewer, $table)
     }
 
     $people = empty($user_ids) ? array() : ws_people(array_unique($user_ids));
-    $channels = ws_channels_by_id(array_column(array_filter($rows, function ($row) {
+    $channels = ws_channels_by_ids(array_column(array_filter($rows, function ($row) {
         return (string) $row['target_type'] === 'channel';
     }), 'target_id'));
     ws_channels_can_read_ahead($viewer, $channels);
