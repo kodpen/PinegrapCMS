@@ -11,7 +11,7 @@ module: image_editor
 - The base can be deleted once every save drawn on it is gone.
 
 ## Why?
-- A save's document opens on its base's pixels (`pg_file_versions_open_state()`). With the base gone the file opened as flat pixels and its texts were no longer layers; an editor open on that base could no longer save (#17427, PR #PRNO).
+- A save's document opens on its base's pixels (`pg_file_versions_open_state()`). With the base gone the file opened as flat pixels and its texts were no longer layers; an editor open on that base could no longer save (#17427, PR #17454).
 
 ## Where is it tested?
 - `tests/image_editor_version_base_delete_test.php`: both actions run on a fake table.

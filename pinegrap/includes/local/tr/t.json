@@ -12215,7 +12215,7 @@
     "This value is already used in another row.": "Bu değer başka bir satırda zaten kullanılıyor.",
     "This value is not one of the message's values.": "Bu değer mesajın değerlerinden biri değil.",
     "This variant set has no products. They may have been deleted.": "Bu varyant setinde ürün yok. Ürünler silinmiş olabilir.",
-    "This version cannot be deleted while a later save is drawn on it: the texts and shapes of that save could no longer be changed.": "Bu sürüm, üzerine çizilmiş sonraki bir kayıt durdukça silinemez: o kaydın yazıları ve şekilleri artık değiştirilemezdi.",
+    "This version cannot be deleted while a later save is drawn on it: the texts and shapes of that save could no longer be changed.": "Üzerine çizilmiş sonraki bir kayıt durdukça bu sürüm silinemez: silinirse o kaydın yazıları ve şekilleri bir daha değiştirilemez.",
     "This version has nothing to repeat.": "Bu sürümde yeniden çalıştırılacak bir şey yok.",
     "This version of the flow does not exist.": "Akışın bu sürümü yok.",
     "This version touches your database. It is recommended that you make a backup from the Backups area of the File Manager before you upgrade.": "Bu sürüm veritabanınıza dokunuyor. Yükseltmeden önce Dosya Yöneticisi › Yedekler ekranından bir yedek almanız önerilir.",
