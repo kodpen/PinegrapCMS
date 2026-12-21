@@ -149,6 +149,7 @@
 - assistant-screen-block.md: What an assistant is told of the screen a talk line was asked on (the brief's screen block), one page's figures (page report, GET /reports/pages page_id) and its "Open visitors" button [decision: decisions-made-product-271.md]
 - assistant-screen-links.md: The assistant names a screen as a link (Notes, Tasks, Planning Board, a panel screen): the brief's screens block, find_screen, the link check of an answer, the screen link buttons (#17183)
 - assistant-screen-list-order.md: A list screen's Sort: and Rows shown: in a talk's screen block, read from the list when the line goes; the answer names the order it read when its tool cannot sort so [decision: here]
+- assistant-screen-view-switch.md: "Watch my screen" kept from screen to screen: the session key, the assistant_panel_state action, the eye taking the action's answer, #17285 not reproduced
 - assistant-screen-view.md: "Watch my screen" as text: the panel Assistant's eye button, what the text holds and never reads, the data-pg-secret mark, the screen_view block [decision: decisions-made-product-271.md]
 - assistant-talk-ask-hunt.md: Bug hunt of asking in an assistant talk: the fault fixed (Pinegrap AI answered a talk's later question first), what is sound, the Studio tab's bell question answered [decision: here]
 - assistant-talk-ask.md: Asking in a person's talk with an assistant: the talk's own assistant asked with no name, refusals, the answer as the next line through its person, one question at a time, the place tag and its words [decision: here]

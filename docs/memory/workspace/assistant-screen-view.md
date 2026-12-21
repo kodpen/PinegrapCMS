@@ -7,7 +7,7 @@ module: assistant_panel
 ## What is it?
 - Owner (2026-12-21, `workflow/decisions-made-product-271.md`): the assistant sees the screen by the person's own switch. This is its text part (PP10 of `plans/pinegrap-ai-claude-parity.md`).
 - Head of the panel's Assistant column: an eye icon button "Watch my screen" before "Open in Workspace" (`pg_assistant_panel_column()`, `data-pg-assistant-watch`, `aria-pressed`).
-- Off for everybody. Kept for the session as the chosen assistant is: `$_SESSION['pg_assistant_panel_watch']`, written by `api.php assistant_panel_state` with `watch` (`ws_talk_screen_view_keep_switch()`). The head reads it with `pg_assistant_panel_watching()`, not the Workspace module's reader: the dashboard prints the column without that module loaded, and the button then read off after every reload.
+- Off for everybody; kept for the session from screen to screen (`assistant-screen-view-switch.md`).
 - While on, the Context row shows the pill "Watching this screen" (look A's `.pg-pill.pg-tone-teal`) with a quiet "Stop" (`.pg-assistant-watching`, drawn by `pg_assistant_panel.js` after each mount).
 - Off, nothing more than the screen block is told (`assistant-screen-block.md` holds as it is).
 

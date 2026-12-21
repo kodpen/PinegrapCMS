@@ -86,17 +86,16 @@ function pg_panel_assistant_panel_state($request, $action)
     validate_token();
     $user = pg_panel_assistant_gate(true);
 
-    pg_assistant_panel_keep(!empty($request['open']));
-    // The picker's choice is kept with it.
-    pg_assistant_panel_choose($request['assistant'] ?? '');
-    // So is "Watch my screen", when the head's button sent it.
-    if (isset($request['watch'])) {
-        ws_talk_screen_view_keep_switch(!empty($request['watch']), (int) $user['id']);
+    // Open or shut, the picker's choice and "Watch my screen" when sent.
+    $kept = pg_assistant_panel_state_keep($request);
+    // The switch is stamped for the process that runs a request (ai_screen.php).
+    if (isset($request['watch']) && function_exists('ws_ai_screen_watch_mark')) {
+        ws_ai_screen_watch_mark((int) $user['id'], !empty($request['watch']));
     }
     // Kept for the process that writes an answer too: it cannot read the session.
     pg_assistant_panel_mark((int) $user['id'], !empty($request['open']));
 
-    respond(array('status' => 'success', 'data' => array('open' => pg_assistant_panel_is_open(), 'watch' => ws_talk_screen_view_on())));
+    respond(array('status' => 'success', 'data' => $kept));
 }
 
 function pg_panel_assistant_talk_open($request, $action)

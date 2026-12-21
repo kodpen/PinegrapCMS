@@ -155,10 +155,28 @@
             row.hidden = false;
         }
 
+        // The switch is drawn at once, then as the session kept it: a keep
+        // that failed shows off here instead of on the next screen.
         function watch(on) {
-            watching = !!on;
+            var before = watching;
+            var asked = !!on;
+
+            watching = asked;
             drawWatch();
-            pgAssistantTalk.send({action: "assistant_panel_state", open: isOpen() ? 1 : 0, watch: watching ? 1 : 0});
+            pgAssistantTalk.send({action: "assistant_panel_state", open: isOpen() ? 1 : 0, watch: asked ? 1 : 0}).done(function (answer) {
+                var kept = (answer && answer.status === "success" && answer.data) ? !!answer.data.watch : before;
+
+                // A later press has its own answer coming.
+                if (watching === asked && kept !== asked) {
+                    watching = kept;
+                    drawWatch();
+                }
+            }).fail(function () {
+                if (watching === asked) {
+                    watching = before;
+                    drawWatch();
+                }
+            });
         }
 
         if (watchButton) {
