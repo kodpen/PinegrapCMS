@@ -39,7 +39,7 @@ $result = db_q($query, array((string) $_GET['id'])) or output_error('Query faile
 
 // if recipient does not exist, output error
 if (mysqli_num_rows($result) == 0) {
-    output_error('The recipient could not be removed because it does not exist. <a href="javascript:history.go(-1)">Go back</a>.');
+    output_error(lang('Record not found.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.', 404);
 }
 
 // The signed-in account, by the session's id, in order to see if it has
@@ -54,7 +54,7 @@ $result = db_q($query, array((string) $_GET['id'])) or output_error('Query faile
 
 // if recipient does not have access to remove recipient, output error
 if (mysqli_num_rows($result) == 0) {
-    output_error('Access denied. You do not have access to remove this recipient. <a href="javascript:history.go(-1)">Go back</a>.');
+    output_error(lang('That address is not in your address book.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.', 403);
 }
 
 // remove recipient from address book
