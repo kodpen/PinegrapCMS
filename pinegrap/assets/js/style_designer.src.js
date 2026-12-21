@@ -99319,7 +99319,8 @@ const StyleDesigner = (function () {
     // What an applied Assistant proposal adds to the site (places of kind
     // 'site', pg_design_ai_site_op()): each opened by the server the way a
     // template opens (designer/ai_site_add) and added as draft tabs after
-    // the design's, one after another so a folder is made once. A page is
+    // the design's, one after another so a folder is made once and a part
+    // another one needs is not added twice. A page is
     // framed in the shared components the open page starts and ends with
     // (its header and footer); an e-mail page keeps its mail frame.
     // Answers how many could not be added.
@@ -99335,7 +99336,12 @@ const StyleDesigner = (function () {
         var ref = function (n) { return _sdSketchRef(n.props.sharedId, n.props.sharedName || ''); };
         return items.reduce(function (chain, it) {
             return chain.then(function (missed) {
-                return _pgApiPost('ai_site_add', { add: it.add }).then(function (res) {
+                // The kit pages the design has open already: not added
+                // twice, and named by their tabs (pg_design_ai_site_link_held()).
+                var held = _pages.filter(function (p) { return !!p.tplKey; }).map(function (p) {
+                    return { key: p.tplKey, tab: p.key, name: p.page_name || '' };
+                });
+                return _pgApiPost('ai_site_add', { add: Object.assign({}, it.add, { held: held }) }).then(function (res) {
                     if (!res || res.status !== 'success' || !Array.isArray(res.pages)) {
                         if (res && res.message) sdToast(esc(res.message), 'warning', 8000);
                         return missed + 1;

@@ -232,6 +232,38 @@ function test_designer_ai_site_add_templates()
 	pg_assert_same(array('search'), $part['kit_parts']);
 }
 
+function test_designer_ai_site_add_pages_held_are_not_added_twice()
+{
+	$src = _tpl_threads_tpl(pg_site_kit_source_id());
+	$shop = pg_design_ai_site_template(array('kind' => 'part', 'parts' => array('account', 'shop')), $src);
+	$held = array();
+
+	foreach (pg_site_kit_parts()['account']['pages'] as $key) {
+		$held[] = array('key' => $key, 'tab' => 'tplab12_' . $key, 'name' => 'acc-' . $key);
+	}
+
+	$held[] = array('key' => 'Bad Key', 'tab' => 'x');
+	$tpl = pg_design_ai_site_link_held($shop, $held);
+	$keys = array_column($tpl['pages'], 'key');
+
+	pg_assert_same(array(), array_values(array_intersect($keys, pg_site_kit_parts()['account']['pages'])), 'the account the design holds is not added again');
+	pg_assert_true(in_array('cart', $keys, true), 'the shop is');
+
+	foreach ($tpl['widgets'] as $w) {
+		pg_assert_true($w['page'] === '' || in_array($w['page'], $keys, true), 'a widget goes with its page');
+	}
+
+	$json = json_encode(array($tpl['pages'], $tpl['widgets']));
+	pg_assert_true(strpos($json, '{{tab:login}}') === false, 'no setting names the login page the design does not get');
+
+	if (strpos(json_encode(array($shop['pages'], $shop['widgets'])), '{{tab:login}}') !== false) {
+		pg_assert_true(strpos($json, 'tab:tplab12_login') !== false, 'it names the open tab');
+	}
+
+	pg_assert_same('acc-login', $tpl['page_links']['login'], 'a link reaches the open page by its address');
+	pg_assert_same($shop, pg_design_ai_site_link_held($shop, array()), 'nothing held, nothing changed');
+}
+
 function test_designer_ai_site_add_tools()
 {
 	foreach (pg_design_ai_site_op_names() as $name) {
@@ -253,7 +285,7 @@ function test_designer_ai_site_add_wiring()
 	pg_assert_true(in_array('ai_site_add', pg_page_cache_panel_sub_actions()['designer']['clean'], true), 'it writes no page');
 
 	$core = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
-	pg_assert_true(strpos($core, "_pgApiPost('ai_site_add', { add: it.add })") !== false, 'the Studio asks for each');
+	pg_assert_true(strpos($core, "_pgApiPost('ai_site_add', { add: Object.assign({}, it.add, { held: held }) })") !== false, 'the Studio asks for each, with the kit pages it holds');
 	pg_assert_true(strpos($core, 'var added = _sdAiSiteAll(bound.rest.filter(isSite));') !== false, 'from the Apply\'s places');
 
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');

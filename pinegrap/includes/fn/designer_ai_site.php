@@ -405,6 +405,74 @@ function pg_design_ai_site_present($site)
     return $out;
 }
 
+/**
+ * The template without the pages the design has open already (its tabs
+ * opened from the kit, or from a template made of it, by template key):
+ * a part needed by another one is not added twice. A setting naming such a
+ * page ({{tab:key}}) names its open tab, and a link ({{page:key}}) its
+ * address. Pure.
+ *
+ * @param array $tpl  pg_design_ai_site_template()
+ * @param mixed $held the design's tabs: list of {key, tab, name}
+ * @return array the template
+ */
+function pg_design_ai_site_link_held($tpl, $held)
+{
+    $tabs = array();
+    $names = array();
+
+    foreach ((array) $held as $h) {
+        $key = is_array($h) && is_string($h['key'] ?? null) ? $h['key'] : '';
+        $tab = is_array($h) && is_string($h['tab'] ?? null) ? $h['tab'] : '';
+
+        if (!preg_match('/^[a-z0-9_-]+$/', $key) || !preg_match('/^[A-Za-z0-9_-]+$/', $tab)) {
+            continue;
+        }
+
+        $tabs[$key] = $tab;
+        $name = is_string($h['name'] ?? null) ? trim($h['name']) : '';
+
+        if ($name !== '') {
+            $names[$key] = mb_substr($name, 0, 255);
+        }
+    }
+
+    if (!$tabs) {
+        return $tpl;
+    }
+
+    $tpl['pages'] = array_values(array_filter((array) ($tpl['pages'] ?? array()), function ($p) use ($tabs) {
+        return !isset($tabs[(string) ($p['key'] ?? '')]);
+    }));
+    $tpl['widgets'] = array_filter((array) ($tpl['widgets'] ?? array()), function ($w) use ($tabs) {
+        return !isset($tabs[(string) ($w['page'] ?? '')]);
+    });
+    $tpl['page_links'] = array_merge((array) ($tpl['page_links'] ?? array()), $names);
+
+    $walk = function ($value) use (&$walk, $tabs) {
+        if (is_array($value)) {
+            foreach ($value as $k => $v) {
+                $value[$k] = $walk($v);
+            }
+
+            return $value;
+        }
+
+        if (!is_string($value) || strpos($value, '{{tab:') === false) {
+            return $value;
+        }
+
+        return preg_replace_callback('/\{\{tab:([a-z0-9_-]+)\}\}/', function ($m) use ($tabs) {
+            return isset($tabs[$m[1]]) ? 'tab:' . $tabs[$m[1]] : $m[0];
+        }, $value);
+    };
+
+    $tpl['pages'] = $walk($tpl['pages']);
+    $tpl['widgets'] = $walk($tpl['widgets']);
+
+    return $tpl;
+}
+
 /* ---------------------------------------------------------------------------
    The template each addition opens as
    --------------------------------------------------------------------------- */
@@ -592,7 +660,8 @@ function pg_design_ai_site_template($add, $src)
  * public, registration, private, made by an earlier addition or a
  * "Describe it" run) are taken again rather than made a second time.
  *
- * @param mixed $add  the place's add, as the Studio sends it back
+ * @param mixed $add  the place's add, as the Studio sends it back, with
+ *                    'held': the design's tabs (key, tab, name)
  * @param array $user
  * @return array pg_design_template_prepare_from()'s answer, with 'email_pages'
  */
@@ -623,6 +692,15 @@ function pg_design_ai_site_prepare($add, $user)
     }
 
     $tpl = pg_design_ai_site_template($check['add'], $src);
+
+    // What the design has open already is not added again.
+    if ($check['add']['kind'] !== 'folder') {
+        $tpl = pg_design_ai_site_link_held($tpl, is_array($add) ? ($add['held'] ?? array()) : array());
+
+        if (!$tpl['pages']) {
+            return array('ok' => true, 'pages' => array(), 'widgets' => array(), 'shared' => array(), 'folders' => array(), 'home_key' => '', 'email_pages' => array());
+        }
+    }
 
     // The kit's folders found again: the root folder "site" under the
     // site's root, and its child of each access.
