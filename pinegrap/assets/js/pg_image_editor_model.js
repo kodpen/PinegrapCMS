@@ -14623,14 +14623,15 @@
         return groupBreak(layers, gid);
     }
 
-    // The mask as a save's canvas cuts with it: its shape drawn solid and
-    // fully opaque, without line, gradient, shadow, eraser's strokes or
-    // motion, as an SVG <clipPath> takes only the shape's area. A text
-    // keeps its letters and its background box.
+    // The mask as the stage and a save's canvas cut with it: its shape
+    // drawn solid and fully opaque, without line, gradient, shadow,
+    // eraser's strokes or motion, as an SVG <clipPath> takes only the
+    // shape's area. A text keeps its letters and its background box, its
+    // letters filled: no picture, hollow, echo or splice.
     function clipSolid(l) {
         var c = clone(l);
 
-        ['clipMask', 'grp', 'gfx', 'hidden', 'shadow', 'grad', 'bgGrad', 'erase', 'ink', 'outline', 'anim', 'att'].forEach(function (k) { delete c[k]; });
+        ['clipMask', 'grp', 'gfx', 'hidden', 'shadow', 'grad', 'bgGrad', 'erase', 'ink', 'outline', 'anim', 'att', 'pic', 'hollow', 'echo', 'splice'].forEach(function (k) { delete c[k]; });
         c.opacity = 1;
         c.color = '#000000';
 

@@ -267,7 +267,10 @@
         var self = this;
 
         M.clipMasks(layers || this.doc.layers, l).reverse().forEach(function (m) {
-            var type = kind(m), drawn = type.node ? type.node.call(self, M.clone(m)) : null, cp, outer, inner, id;
+            // The mask's solid shape (M.clipSolid()), as the save's canvas
+            // cuts: a text's gradient or picture fill would add its cover
+            // rect, or keep its letters only inside a clip path of its own.
+            var type = kind(m), drawn = type.node ? type.node.call(self, M.clipSolid(m)) : null, cp, outer, inner, id;
 
             if (!drawn) {
                 return;
