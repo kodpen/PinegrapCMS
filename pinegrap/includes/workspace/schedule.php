@@ -940,13 +940,15 @@ function ws_conflict_type($cell)
  * @param array  $viewer
  * @param string $from
  * @param string $to
+ * @param string|null $agent_channels which tasks weigh, as in ws_board()
  * @return array[]
  */
-function ws_conflicts($viewer, $from, $to)
+function ws_conflicts($viewer, $from, $to, $agent_channels = null)
 {
+    $agent_rule = ($agent_channels === null) ? null : ws_tasks_agent_rule(ws_tasks_agent_channels(), $agent_channels);
     $scope = ws_board_scope($viewer);
     $user_ids = ($scope === true) ? ws_team_ids() : $scope;
-    $grid = ws_plan_grid_told($viewer, ws_plan_grid($user_ids, $from, $to));
+    $grid = ws_plan_grid_told($viewer, ws_plan_grid($user_ids, $from, $to, null, 0, false, $agent_rule));
     $people = ws_people($user_ids);
     $out = array();
 

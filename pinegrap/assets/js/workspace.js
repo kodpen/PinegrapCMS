@@ -33381,11 +33381,7 @@
         }
 
         function conflictRange() {
-            var to = new Date(state.from + 'T12:00:00');
-
-            to.setDate(to.getDate() + 13);
-
-            return { from: state.from, to: to.toISOString().slice(0, 10) };
+            return { from: state.from, to: dayText(state.from, 13), agent_channels: state.agent_channels };
         }
 
         // Only the answer to the latest question is counted.

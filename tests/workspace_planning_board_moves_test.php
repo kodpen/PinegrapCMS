@@ -118,3 +118,21 @@ function test_workspace_planning_board_narrows_by_department_and_person()
 	pg_assert_same(array(array(5, 6), 0), ws_board_people(array(4, 5, 6), array(5, 6), 4), 'a person outside the department picked falls away, as on the Work Calendar');
 	pg_assert_same(array(array(4, 5), 0), ws_board_people(array(4, 5), null, 8), 'somebody the reader may not see is not picked');
 }
+
+// Clashes counts the two weeks from the board's first day on the reader's
+// own calendar, and the tasks the board weighs.
+function test_workspace_planning_board_clashes_read_the_boards_days_and_tasks()
+{
+	$range = workspace_planning_board_moves_node('var state = { from: "2030-01-07", agent_channels: "only" };'
+		. workspace_planning_board_moves_body('dayText', 8) . workspace_planning_board_moves_body('conflictRange', 8)
+		. 'console.log(JSON.stringify(conflictRange()));', 'Pacific/Auckland');
+
+	if ($range !== null) {
+		pg_assert_same(array('from' => '2030-01-07', 'to' => '2030-01-20', 'agent_channels' => 'only'), $range, 'fourteen days east of the date line too');
+	}
+
+	$schedule = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/schedule.php');
+	$start = strpos($schedule, "\nfunction ws_conflicts(");
+	pg_assert_contains('ws_tasks_agent_rule(ws_tasks_agent_channels(), $agent_channels)', substr($schedule, $start, strpos($schedule, "\n}\n", $start) - $start), 'agent channels\' tasks are left out as on the board');
+	pg_assert_contains("ws_conflicts(\$viewer, \$from, \$to, ws_agent_channel_mode(\$request['agent_channels'] ?? ''))", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php'), 'the action says which');
+}
