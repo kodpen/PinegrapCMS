@@ -98,3 +98,49 @@ function test_calendar_event_exception_unremove_checks_the_room_through_the_wind
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/update_calendar_event_exception.php');
 	pg_assert_true(strpos($source, 'pg_calendar_event_exception_unremove_window(') !== false, 'Unremove does not take the instance window from the shared function');
 }
+
+function pg_test_exception_event($start, $type = 'week', $days = array())
+{
+	return array(
+		'start_time' => $start,
+		'recurrence_type' => $type,
+		'recurrence_month_type' => 'day_of_the_month',
+		'recurrence_days' => $days + array('sun' => '0', 'mon' => '0', 'tue' => '0', 'wed' => '0', 'thu' => '0', 'fri' => '0', 'sat' => '0'),
+	);
+}
+
+function test_calendar_event_exceptions_stay_when_only_the_clock_time_changes()
+{
+	// 18:00 moved to 18:30: every repeat keeps its day, so a removed one
+	// stays removed (before, any time change brought them all back).
+	pg_assert_false(pg_calendar_event_exceptions_moved(
+		pg_test_exception_event('2027-07-05 18:00:00'),
+		pg_test_exception_event('2027-07-05 18:30')));
+	// The same time typed again, whatever the site's clock change does.
+	pg_assert_false(pg_calendar_event_exceptions_moved(
+		pg_test_exception_event('2027-07-05 10:00:00'),
+		pg_test_exception_event('2027-07-05 10:00')));
+}
+
+function test_calendar_event_exceptions_go_when_the_repeat_days_move()
+{
+	pg_assert_true(pg_calendar_event_exceptions_moved(
+		pg_test_exception_event('2027-07-05 10:00:00'),
+		pg_test_exception_event('2027-07-06 10:00')));
+	pg_assert_true(pg_calendar_event_exceptions_moved(
+		pg_test_exception_event('2027-07-05 10:00:00', 'week'),
+		pg_test_exception_event('2027-07-05 10:00', 'month')));
+
+	$month_day = pg_test_exception_event('2027-07-05 10:00:00', 'month');
+	$month_week = $month_day;
+	$month_week['recurrence_month_type'] = 'day_of_the_week';
+	pg_assert_true(pg_calendar_event_exceptions_moved($month_day, $month_week));
+
+	pg_assert_true(pg_calendar_event_exceptions_moved(
+		pg_test_exception_event('2027-07-05 10:00:00', 'day', array('mon' => '1', 'wed' => '1')),
+		pg_test_exception_event('2027-07-05 10:00', 'day', array('mon' => '1', 'thu' => '1'))));
+	// The weekday boxes mean nothing to a weekly repeat.
+	pg_assert_false(pg_calendar_event_exceptions_moved(
+		pg_test_exception_event('2027-07-05 10:00:00', 'week', array('mon' => '1')),
+		pg_test_exception_event('2027-07-05 10:00', 'week', array('fri' => '1'))));
+}

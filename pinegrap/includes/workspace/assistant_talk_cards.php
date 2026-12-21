@@ -223,7 +223,7 @@ function ws_talk_work_tool($row, $name, $args, $result)
  */
 function ws_talk_work_label($tool)
 {
-    $read = array('read_channel', 'read_task', 'read_record', 'read_flow', 'read_page', 'read_canvas', 'read_live_page', 'read_mail_conversation', 'read_flow_runs', 'read_talk', 'read_module');
+    $read = array('read_channel', 'read_task', 'read_record', 'read_flow', 'read_page', 'read_canvas', 'read_live_page', 'read_mail_conversation', 'read_flow_runs', 'read_talk', 'read_site', 'read_module');
     $propose = array('propose_task', 'propose_change', 'propose_bulk_change', 'propose_scheduled_action', 'propose_flow');
 
     if ($tool === 'read_report') {
@@ -724,6 +724,8 @@ function ws_talk_extras($viewer, $rows, $changes, $lines)
         $cards = ws_talk_cards_asks($cards, $asks);
 
         $cards = array_merge($cards, (array) ($design_cards[$requests[$id] ?? 0] ?? array()));
+        // The posts it drafted, as decided cards with Open (ai_posts.php).
+        $cards = array_merge($cards, function_exists('ws_ai_posts_cards') ? ws_ai_posts_cards($files[$id]) : array());
 
         $lines[$index]['steps'] = ws_talk_work_rows($work[$id]);
         $lines[$index]['cards'] = $cards;

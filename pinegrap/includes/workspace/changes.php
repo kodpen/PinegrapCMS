@@ -770,6 +770,11 @@ function ws_change_types()
         $types += ws_assist_pn_kinds();
     }
 
+    // A return request moved, a gift card issued (ai_store_kinds.php).
+    if (function_exists('ws_ai_store_kinds')) {
+        $types += ws_ai_store_kinds();
+    }
+
     return $types;
 }
 
@@ -2749,6 +2754,10 @@ function ws_change_check($viewer, $type, $action, $record, $values)
         case 'page_new':
         case 'page_publish':
             return function_exists('ws_assist_pn_check') ? ws_assist_pn_check($viewer, $type, $action, $record, (array) $values) : '';
+        // A return request moved, a gift card issued or deleted (ai_store_kinds.php).
+        case 'return':
+        case 'gift_card':
+            return function_exists('ws_ai_store_check') ? ws_ai_store_check($viewer, $type, $action, $record, (array) $values) : '';
     }
 
     return '';
@@ -3470,6 +3479,11 @@ function ws_change_enum_label($type, $value)
 
     if ($type === 'task') {
         $labels = ws_task_statuses() + ws_task_priorities();
+    }
+
+    // A return's status as its screen names it.
+    if (($type === 'return') && function_exists('pg_return_status_label') && (pg_return_status_label((string) $value) !== '')) {
+        return pg_return_status_label((string) $value);
     }
 
     return $labels[(string) $value] ?? (string) $value;

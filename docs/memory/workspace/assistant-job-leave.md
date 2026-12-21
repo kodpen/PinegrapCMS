@@ -23,7 +23,7 @@ description: A talk's leave for one job: what a job is ("Go on"), the card that 
 - "Take it back" on the quiet line "Leave given for this job": `back_at` set; from the next change on nothing is applied; what was applied keeps its Undo. Then "Leave taken back for this job".
 
 ## Which changes always ask?
-- `ws_talk_leave_kinds()` classes every kind of `ws_change_types()` may or asks; a kind not listed asks and `tests/assistant_job_leave_test.php` fails. Asks: order (its fields reach the customer), comment (a reply goes to a visitor), page_publish (a post), user, setting, erp_account, erp_quote.
+- `ws_talk_leave_kinds()` classes every kind of `ws_change_types()` may or asks; a kind not listed asks and `tests/assistant_job_leave_test.php` fails. Asks: order (its fields reach the customer), comment (a reply goes to a visitor), page_publish (a post), user, setting, erp_account, erp_quote, return, gift_card.
 - A may kind still asks when `ws_change_tier()` gives tier 3 (deletion, invoice, money field, a field it does not know, an order's status).
 - Under a standing leave such a card says "This cannot be undone, so it is asked." (`asks` on the card).
 - A change the person could not make is refused by `ws_change_apply()` and stays a proposal. The Studio's proposals and Console are not reached.
