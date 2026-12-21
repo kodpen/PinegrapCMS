@@ -19,10 +19,12 @@ priority: 6
 - PP2 (M) Inputs: images, files, PDFs.
 
 - PP3 (L) Reading: the read families it lacks.
+- PP3c (M) Reading: the kinds PP3b left out.
 
 - PP4 (L) Writing, store and content.
 
 - PP5 (L) Writing, Workspace: tasks, notes, flows, mail.
+- PP5c (S) The register after PP5: no family names it.
 
 - PP6 (M) Channel: messages, pins, summary, polls.
 

@@ -19,3 +19,9 @@ description: Steps PP1-PP3 of plans/pinegrap-ai-claude-parity.md: the register h
 - Each read family the census marks missing gets a type of `search_records` / `read_record` (`ws_ref_types()`), or a read tool where a record is not a tag: a file's content, calendar events, a note, an ERP report, a translation's progress, a store setting.
 - Every read checks the app's scope first. Without it the answer names the permission to grant, as the binding rule says.
 - Split into PP3a (store and content) and PP3b (Workspace, ERP, translations) when over 1,000 lines; no schema.
+
+## What does PP3c change?
+- PP3a (#17269) and PP3b (#17279) landed. PP3b left out the reads whose rows are narrowed by the calling application: forms and their submissions (`api_forms_*` read `api_current_app()['owner']`), quote templates, the ERP dashboard and the cash reports (`erp_api_owner()`), volunteers, campaigns, and the rest of the plans family (my day, time, departments, commands, personal plans, meeting link).
+- The row function takes the owner or viewer as a parameter: the route passes its application's, the assistant passes the asker. A panel request is never given a made-up application; PP3b's test that fails on `api_current_app()`, `erp_api_owner()` or `ws_api_viewer()` in a kind's handler stays.
+- A report among them (ERP dashboard, cash) is read through `read_report` when it is one; the others through `read_module` or a record kind, as PP3b did. Scope first, then the asker's rights; nothing is written.
+- Done when `ws_ai_parity()` names PP3 on no family. A kind that cannot be read without a decision is written into the PR with its reason, and asked. No schema. About 700 lines; after PP3b.
