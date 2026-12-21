@@ -11,7 +11,7 @@ description: Why page_view.php had slow hits (PF9a): beacons waited for the sess
 ## What does page_view.php do now?
 - A post carrying `vp` and none of `c`, `sc`, `ad`, `xg` defines `PG_NO_SESSION` (with `$_SESSION = array()`) before `init.php`: the speed branch reads nothing of the session (rate limit by address, signature by day, `pg_request_is_automated()` by user agent). Staff never get the beacon (`pg_vitals_beacon_wanted()`).
 - Measured after the fix, the same 3 s hold: speed beacon 9 ms, still counted; its answer no longer sets a session cookie for a visitor who had none.
-- Pinned by `test_vitals_beacon_alone_opens_no_session` in `tests/vitals_beacon_test.php` (PR for PF9a).
+- Pinned by `test_vitals_beacon_alone_opens_no_session` in `tests/vitals_beacon_test.php` (PR #17289).
 
 ## Which beacons still wait for the session, and why?
 - The page-view payload (`p`/`s`): `init_tracking()` finds and stores `visitor_id` in the session; without it every cached page would open a new visitor row.
