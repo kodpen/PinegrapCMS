@@ -14,6 +14,6 @@ description: The "New task" window draws the channel's task fields part (TF2); v
 - Server: `ws_task_field_new` in `ws_task_field_panel_action()` (`task_fields.php`); the check and the write in `ws_task_save` (`includes/workspace/actions.php`).
 
 ## Why?
-- Owner (2026-12-21, `workflow/decisions-made-workspace-89.md`): values are typed while the task is made, not after. Step TF2 of `plans/task-fields-in-place.md`.
+- Owner (2026-12-21, `workflow/decisions-made-workspace-89.md`): values are typed while the task is made, not after. Step TF2 (#17330).
 
 Related: docs/memory/workspace/workspace-task-fields-screens.md, docs/memory/workspace/workspace-task-fields.md
