@@ -12,7 +12,7 @@ description: The editor's shared component cache: prefetch keeps a changed entry
 ## When does a component get its snapshot?
 - `_sdSharedBaseline()` at the end of `render()` and `renderSelectionOnly()`: every cached tree without a snapshot and not dirty gets one, so the first draw of a widget (loaded, added from the palette, made by a template) records what its row holds. After the draw, because the draw may mirror canvas state into the tree.
 - A dirty entry gets none: its row may hold something else; the flush sends a dirty entry without a snapshot as it is.
-- The "editing a shared component" toast shows once per component (`_sharedWarned`).
+- The toast on the first selection inside a component: rules in `shared-component-edit-warning.md`.
 
 ## What marks a component dirty?
 - The selection: `_sdTrackSharedEditing()` runs in `render()`, `renderSelectionOnly()` and `_sdInlineSelect()` and marks the component holding `selectedNode`.
