@@ -8,6 +8,7 @@ module: widgets_data_view
 - `div.table-responsive > table.table.table-sm.align-middle`: `caption.caption-top` bound `__data_title`, `thead > tr > th[scope=col]` bound `__data_head_<id>`, `tbody > loop_area > tr > td` bound `__data_col_<id>` (number, money, formula `text-end`), then `p` "No rows to show." (`no_data_rows`) and `p.pg-hide-if-empty` bound `__data_more_rows`: the ready table's look.
 - Three places: `pg_data_view_rows_default_tree()` (PHP), `_sdDataViewRowsTree()` (`_buildStarterTree('data_view')`), the server fallback above; `tests/data_view_rows_test.php` compares PHP and JS node for node under Node.
 - No table chosen: three sample columns "Name", "Amount", "Date" bound to nothing. Choosing a table (and another one later) writes the head row and loop row again from its columns only while they are as the starter wrote them (the part's `_sdDataViewRowsFill()`); a row the person changed is kept.
+- Any `Y-m-d` sample reads alike in that check (`data-view-rows-hunt.md`).
 
 ## How does a widget get designed rows?
 - A new widget starts with `show: 'rows'` and the starter (`_swTypeDefaults()`).
@@ -19,7 +20,8 @@ module: widgets_data_view
 
 ## Which gallery starters has the Data widget?
 - Layout Template › Starters: "Data cards" (a card per row, three to a line from `lg`) and "Data list" (a `list-group` item per row), whole layouts in `pg_sw_starters('data_view')`: the title (`h2.h5` bound `__data_title`), the row in its own loop, "No rows to show." and "%d more rows" as the table starter.
-- The row's marked element (`props.starterColumns`: `lead` and `rest`, a tag and classes) gets one part per column from `_sdLgDataColumnNodes()`: the widget's chosen columns, else the open ones, twelve at most (`_sdDataViewStarterColumns()`, in the core since #17336), the first as `lead`; no table chosen gives the three sample columns, bound to nothing. Choosing a table later refills only a table starter's rows.
+- The row's marked element (`props.starterColumns`: `lead` and `rest`, a tag and classes) gets one part per column from `_sdLgDataColumnNodes()`: the widget's chosen columns, else the open ones, twelve at most (`_sdDataViewStarterColumns()`, in the core since #17336), the first as `lead`; no table chosen gives the three sample columns, bound to nothing.
+- Choosing a table later writes those parts again from its columns while their words and bindings are as written (`_sdDataViewColumnsFill()`, `data-view-rows-hunt.md`).
 
 ## Where is it tested?
 - `tests/widget_starters_test.php`: the two starters' shape and bindings; `tests/data_view_rows_test.php`: the column parts under Node, and the PHP tree, the editor's twin node for node under Node, the fallback for a layout without a loop, the fit keeping rows, the refill of an unchanged row only, the loop's delete protection.
