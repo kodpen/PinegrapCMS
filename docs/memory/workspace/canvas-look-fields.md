@@ -24,6 +24,6 @@ description: The modern looks an assistant's change_canvas or an agent's style a
 
 ## Tests?
 - `tests/canvas_look_fields_test.php` (values, kinds, patch, change_canvas, an agent's ground, the guide, the canvas under Node).
-- Added by plan `plans/canvas-modern-looks.md`, step ML20.
+- Added by plan `ui/image-editor-modern-looks.md`, step ML20.
 
 Related: workspace/assistant-talk-canvas.md, workspace/agent-canvas-guide.md, platform/image-server-draw.md

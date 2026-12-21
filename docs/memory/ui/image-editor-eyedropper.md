@@ -16,6 +16,6 @@ module: image_editor
 - Escape leaves first of all (`Editor.escapes.unshift`); a second press on the button leaves too. While it is on the status line says "Click a color. Esc to leave." (an `Editor.views` hook, since `render()` sets the tool's hint).
 
 ## Where did it come from?
-- Plan `plans/canvas-modern-looks.md`, step ML15, with copy and paste style (`image-editor-style-copy.md`). Labels in `pg_image_editor_strings_style()`.
+- Plan `image-editor-modern-looks.md`, step ML15, with copy and paste style (`image-editor-style-copy.md`). Labels in `pg_image_editor_strings_style()`.
 
 Related: docs/memory/ui/image-editor-colour-control.md, docs/memory/ui/image-editor-style-copy.md

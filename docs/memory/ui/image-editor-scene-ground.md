@@ -15,6 +15,6 @@ module: image_editor
 - A text's `bgGrad` has no such trap: a closed scene's layers are its own arrays.
 
 ## Where did it come from?
-- Plan `plans/canvas-modern-looks.md`, step ML2, PR #16676; the played scene's ground fixed by #16729.
+- Plan `image-editor-modern-looks.md`, step ML2, PR #16676; the played scene's ground fixed by #16729.
 
 Related: docs/memory/ui/image-editor-fill-grounds.md, docs/memory/ui/image-editor-scenes.md, docs/memory/ui/image-editor-scenes-play.md

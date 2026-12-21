@@ -29,6 +29,6 @@ module: image_editor
 - Tests: `tests/image_editor_look_test.php`.
 
 ## Where did it come from?
-- Plan `plans/canvas-modern-looks.md`, step ML16.
+- Plan `image-editor-modern-looks.md`, step ML16.
 
 Related: docs/memory/ui/image-editor-text-styles.md, docs/memory/ui/image-editor-site-colors.md, docs/memory/ui/image-editor-panel-turned.md

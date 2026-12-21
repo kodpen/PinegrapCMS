@@ -27,6 +27,6 @@ module: image_editor
 - `tests/image_editor_style_test.php`: each family's fields, an element, a picture, the cross pass, the radius and line refit, the menu rows, the labels.
 
 ## Where did it come from?
-- Plan `plans/canvas-modern-looks.md`, step ML15; the eyedropper beside it: `image-editor-eyedropper.md`.
+- Plan `image-editor-modern-looks.md`, step ML15; the eyedropper beside it: `image-editor-eyedropper.md`.
 
 Related: docs/memory/ui/image-editor-eyedropper.md, docs/memory/ui/image-editor-menu.md, docs/memory/ui/image-editor-keys.md

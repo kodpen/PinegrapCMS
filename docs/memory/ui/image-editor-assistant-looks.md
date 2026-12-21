@@ -21,6 +21,6 @@ module: image_editor
 - look: `M.lookApply(doc, look)` with the look of `LOOKS_READY` of that id; the new document's parts replace the old. Row "Applied a look" (`assistDidLook`, `pg_image_editor_strings_assistant()`). On a picture `noboard`, an unknown id `nofit`.
 
 ## Tests?
-- `tests/canvas_look_fields_test.php` under Node. Added by plan `plans/canvas-modern-looks.md`, step ML20.
+- `tests/canvas_look_fields_test.php` under Node. Added by plan `image-editor-modern-looks.md`, step ML20.
 
 Related: ui/image-editor-assistant-steps.md, workspace/assistant-talk-canvas-looks.md, ui/image-editor-looks.md

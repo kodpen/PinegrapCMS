@@ -32,6 +32,6 @@ module: image_editor
 - `pg_image_draw_plan()` leaves a board with a non-empty `grad` to a browser ('board'); `pg_image_draw_film()` does the same for a stored scene with one; a text's `bgGrad` is an unknown field ('text'). Tests: `image_draw_test.php`, `picture_server_frames_test.php`.
 
 ## Where did it come from?
-- Plan `plans/canvas-modern-looks.md`, step ML2, PR #16676, drawn in `ui/image-editor-fill-drawing.md`.
+- Plan `image-editor-modern-looks.md`, step ML2, PR #16676, drawn in `ui/image-editor-fill-drawing.md`.
 
 Related: docs/memory/ui/image-editor-scene-ground.md, docs/memory/ui/image-editor-fill.md, docs/memory/ui/image-editor-scenes.md, docs/memory/platform/image-server-draw.md

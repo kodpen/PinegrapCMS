@@ -25,6 +25,6 @@ module: image_editor
 - The Blend row on a photo at 1440 and 390 (the Options sheet), light and dark.
 
 ## Where did it come from?
-- Plan `plans/canvas-modern-looks.md`, step ML4.
+- Plan `image-editor-modern-looks.md`, step ML4.
 
 Related: docs/memory/ui/image-editor-blend.md, docs/memory/platform/image-editor-save.md, docs/memory/ui/image-editor-render.md

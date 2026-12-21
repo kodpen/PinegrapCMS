@@ -29,6 +29,6 @@ module: image_editor
 ## What does not follow it?
 - A saved SVG moves whole layers only (`image-editor-svg-motion.md`): a unit motion is left at rest there, and the save's line adds "Words and letters that appear one by one stay still in an SVG file." (a still note, `pg_image_editor_svg.js`).
 - The server's frames leave such a document to a browser: `pg_picture_motion_held()` answers `unit` (`tests/picture_motion_test.php`).
-- Tests: `tests/image_editor_motion_test.php` (units, boxes, cuts, timing). Added by plan `plans/canvas-modern-looks.md`, step ML12.
+- Tests: `tests/image_editor_motion_test.php` (units, boxes, cuts, timing). Added by plan `image-editor-modern-looks.md`, step ML12.
 
 Related: docs/memory/ui/image-editor-motion.md, docs/memory/ui/image-editor-text.md, docs/memory/ui/image-editor-svg-motion.md

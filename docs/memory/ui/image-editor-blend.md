@@ -28,6 +28,6 @@ module: image_editor
 - Sandbox, 1440 and 390, both themes (2026-12-19): a multiply ellipse and a screen group over a gradient ground, and a multiply layer under a clipping mask: stage and saved PNG within 1 level at every sampled point; undo, redo and Duplicate keep it; on a photo no row.
 
 ## Where did it come from?
-- Plan `plans/canvas-modern-looks.md`, step ML3.
+- Plan `image-editor-modern-looks.md`, step ML3.
 
-Related: docs/memory/ui/image-editor-blend-photo.md, docs/memory/ui/image-editor-fill.md, docs/memory/ui/image-editor-groups-look.md, docs/memory/ui/image-editor-clip-mask.md, docs/memory/plans/canvas-modern-looks-premix.md
+Related: docs/memory/ui/image-editor-blend-photo.md, docs/memory/ui/image-editor-fill.md, docs/memory/ui/image-editor-groups-look.md, docs/memory/ui/image-editor-clip-mask.md, docs/memory/ui/image-editor-modern-looks.md

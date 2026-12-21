@@ -18,9 +18,9 @@ description: change_canvas's modern looks: the looks on add and style, the groun
 - How the canvas runs them: `ui/image-editor-assistant-looks.md`.
 
 ## What is left?
-- The Assistant tab's ready prompt "Make it more modern" (`plans/canvas-modern-looks-steps-4.md`, ML20): the tab has no ready prompts yet, so the row is a screen change of its own.
+- The Assistant tab's ready prompt "Make it more modern" (ML20): the tab has no ready prompts yet, so the row is a screen change of its own.
 
 ## Tests?
-- `tests/canvas_look_fields_test.php`. Added by plan `plans/canvas-modern-looks.md`, step ML20.
+- `tests/canvas_look_fields_test.php`. Added by plan `ui/image-editor-modern-looks.md`, step ML20.
 
 Related: workspace/assistant-talk-canvas.md, workspace/canvas-look-fields.md, ui/image-editor-assistant-looks.md

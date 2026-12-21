@@ -24,6 +24,6 @@ module: image_editor
 ## What does not follow it?
 - The server's own drawing leaves a text with `grad`, `pic` or `hollow` to a browser (it does not know the fields; `tests/image_editor_text_test.php`).
 - A .pptx scene keeps such a text as a picture (`slideBox()` answers null). Text to outlines (`outlineText()`) fills with the colour.
-- Added by plan `plans/canvas-modern-looks.md`, step ML9.
+- Added by plan `image-editor-modern-looks.md`, step ML9.
 
 Related: docs/memory/ui/image-editor-text.md, docs/memory/ui/image-editor-fill.md, docs/memory/ui/image-editor-text-curve.md
