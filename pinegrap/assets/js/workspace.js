@@ -5472,29 +5472,27 @@
         var main = el('div', 'ws-grow');
         var title = el('div', 'ws-row-title');
         var sub = el('div', 'ws-row-sub');
-        var parts = [];
 
         row.appendChild(icon('bi-trash', 'fg-secondary'));
         title.appendChild(el('span', 'fg-secondary me-1', task.number));
         title.appendChild(document.createTextNode(task.title));
         main.appendChild(title);
 
-        if (task.deleted_by) {
-            parts.push(t('task_bin_by', task.deleted_by, task.deleted_label));
-        } else {
-            parts.push(task.deleted_label);
-        }
+        // Who and when, the days left (red in the last three), then the
+        // channel, which a narrow row may cut short.
+        sub.appendChild(document.createTextNode((task.deleted_by ? t('task_bin_by', task.deleted_by, task.deleted_label) : task.deleted_label) + ' · '));
+        sub.appendChild(el('span', (task.days_left <= 3) ? 'fg-danger' : '', t('task_bin_left', task.days_left)));
 
         if (task.channel && !channelId) {
-            parts.push('#' + task.channel);
+            sub.appendChild(document.createTextNode(' · #' + task.channel));
         }
 
-        sub.appendChild(document.createTextNode(parts.join(' · ') + ' · '));
-        sub.appendChild(el('span', (task.days_left <= 3) ? 'fg-danger' : '', t('task_bin_left', task.days_left)));
         main.appendChild(sub);
         row.appendChild(main);
 
-        var restore = lookButton('pg-button pg-button-quiet pg-button-sm', t('task_restore'), 'bi-arrow-counterclockwise');
+        // From 576 px "Restore" stands on the row; under it the row's "⋯"
+        // holds it, so the title and the days left keep the room.
+        var restore = lookButton('pg-button pg-button-quiet pg-button-sm d-none sm:d-inline-flex', t('task_restore'), 'bi-arrow-counterclockwise');
         restore.addEventListener('click', function () {
             restore.disabled = true;
             api('ws_task_restore', { task_id: task.id }).then(function () {
@@ -29955,15 +29953,6 @@
             });
             bar.appendChild(add);
             pane.appendChild(bar);
-
-            if (self.taskStatus === 'deleted') {
-                var bin = el('div', 'ws-bin-list');
-
-                pane.appendChild(bin);
-                taskBinRows(bin, self.channel.id);
-                return;
-            }
-
             self.taskListInto(pane, { status: self.taskStatus || 'open' });
         },
 
@@ -29980,6 +29969,13 @@
             var redraw = filters.onChange || function () { self.drawCenter(); };
 
             body.appendChild(list);
+
+            // "Deleted tasks" of the filter: the channel's tasks in the bin.
+            if (filters.status === 'deleted') {
+                list.className = 'ws-bin-list';
+                taskBinRows(list, channel.id);
+                return;
+            }
 
             api('ws_channel_tasks', {
                 channel_id: channel.id,

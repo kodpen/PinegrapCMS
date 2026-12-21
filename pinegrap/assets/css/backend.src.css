@@ -21413,6 +21413,12 @@ a.ws-chip-message:hover,
   width: 1.25rem;
   color: var(--pg-fg-2);
 }
+/* A row that deletes or leaves (item.danger) in the danger colour, as in
+   the menu it stands for on a wide screen (.ws-ctx .ws-ctx-danger). */
+.ws-tools-sheet-item.ws-ctx-danger,
+.ws-tools-sheet-item.ws-ctx-danger > .bi {
+  color: var(--pg-danger-fg-emphasis);
+}
 /* The task menu as a sheet on a phone (menuSheet()): the status steps as
    a line of four tiles, the next one in the success tone; the two copy
    buttons side by side at the end. */
