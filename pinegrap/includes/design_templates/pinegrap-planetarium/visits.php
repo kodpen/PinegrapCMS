@@ -92,7 +92,7 @@ $visitor_name = function () use ($span, $bind) {
 
 // The status of a request as a pill.
 $visit_status_pill = function ($class = '') use ($span, $bind, $visit_statuses) {
-    return $span($visit_statuses[0], trim('badge rounded-pill bg-primary-subtle text-primary-emphasis ' . $class), lang('Status'), $bind('status'));
+    return $span($visit_statuses[0], trim('badge bg-primary-subtle text-primary-emphasis ' . $class), lang('Status'), $bind('status'));
 };
 
 // A request in a list, linked to its page: its visit and status, then its

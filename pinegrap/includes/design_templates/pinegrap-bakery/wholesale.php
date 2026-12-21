@@ -177,7 +177,7 @@ $wholesale_widgets = array(
             $agree('bky-we-consent', 'consent', lang('I agree that the bakery keeps these details to answer my enquiry and supply my business, as its privacy notice explains.'), true),
             $captcha(),
             $el('div', 'd-flex flex-wrap align-items-center gap-3', lang('Send Area'), array(
-                $submit(lang('Send the Enquiry'), 'btn btn-primary btn-lg rounded-pill px-4'),
+                $submit(lang('Send the Enquiry'), 'btn btn-primary btn-lg px-4'),
                 $para(lang('We answer within two working days. Nothing is agreed until you say so.'), 'small text-body-secondary mb-0'),
             )),
             $loop(array()),
