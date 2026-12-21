@@ -123,7 +123,15 @@
         return 'link';
     }
 
-    var pure = { token: token, parse: parse, textInsert: textInsert, dropEffect: dropEffect };
+    // Whether a press on a tagged row starts the record's drag: with a
+    // mouse, while a box on the page takes a record, and not on words the
+    // press selects (a message's text). A draggable row's words cannot be
+    // selected, so the row drags only where a drop can land.
+    function rowDrags(mouse, boxesShown, onWords) {
+        return !!mouse && (boxesShown > 0) && !onWords;
+    }
+
+    var pure = { token: token, parse: parse, textInsert: textInsert, dropEffect: dropEffect, rowDrags: rowDrags };
 
     // Under Node (the tests) only the pure parts.
     if (typeof document === 'undefined') {
@@ -203,6 +211,26 @@
             row.classList.add('ws-ref-drag');
         }
     });
+
+    // The words of a row a press selects rather than drags: a message's
+    // text. Its face, name and time still drag the message.
+    var WORDS = '.ws-msg-body';
+
+    // Each press decides whether the row it lands on drags: the Assistant
+    // column may have closed, or the channel's Board tab shows no box,
+    // since the row was made draggable. A Board card keeps its own drag
+    // (it carries no ws-ref-drag).
+    document.addEventListener('mousedown', function (event) {
+        var row = (event.target && event.target.closest) ? event.target.closest('.ws-ref-drag[data-pg-ref]') : null;
+
+        if (!row) {
+            return;
+        }
+
+        var words = event.target.closest(WORDS);
+
+        row.draggable = rowDrags(canDrag(), boxes().length, !!(words && row.contains(words)));
+    }, true);
 
     // "Ask the assistant" of a panel list's row menu: the column opens with
     // the row's tag in its field.

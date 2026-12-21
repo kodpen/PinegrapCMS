@@ -163,6 +163,30 @@ function test_workspace_ref_drag_effect()
 // (the Workspace's and a record's drawer included);
 // the rows mark themselves; the menus offer "Ask the assistant"; the texts
 // come from the server; no drag is offered on a touch screen.
+// Whether a press on a tagged row starts the record's drag: only with a
+// mouse, only while a box on the page takes a record (a closed Assistant
+// column or a channel's Board tab has none), never on a message's words,
+// which a press selects.
+function test_workspace_ref_drag_row_drags()
+{
+	$answer = workspace_ref_drag_test_run(array(
+		array('rowDrags', array(true, 1, false)),
+		array('rowDrags', array(true, 0, false)),
+		array('rowDrags', array(true, 2, true)),
+		array('rowDrags', array(false, 1, false)),
+	));
+
+	if ($answer === null) {
+		return;
+	}
+
+	pg_assert_same(array(true, false, false, false), $answer);
+
+	$module = workspace_ref_drag_test_file('assets/js/workspace_ref_drag.js');
+	pg_assert_true(strpos($module, "document.addEventListener('mousedown'") !== false, 'each press decides');
+	pg_assert_true(strpos($module, "'.ws-msg-body'") !== false, 'a message\'s words select');
+}
+
 function test_workspace_ref_drag_wiring()
 {
 	$bundle = workspace_ref_drag_test_file('includes/asset_lists/js/backend.txt');
