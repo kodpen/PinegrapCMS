@@ -742,9 +742,10 @@ function test_page_cache_ws_change_dirties()
 
 	// A new page or record is saved as a draft, a new product is not on
 	// sale, a review date is the panel's, a redirect stands on an address
-	// that answered 404 (never stored).
+	// that answered 404 (never stored); a return request and a gift card are
+	// shown on no page a visitor is served from the store.
 	$clean = array('stock', 'order', 'contact', 'erp_account', 'erp_quote', 'channel', 'user', 'task', 'task_note', 'note',
-		'page_new', 'record_new', 'product_new', 'review_date', 'record_review_date', 'redirect');
+		'page_new', 'record_new', 'product_new', 'review_date', 'record_review_date', 'redirect', 'return', 'gift_card');
 
 	foreach (array_merge($clean, array('')) as $type) {
 		pg_assert_false(pg_page_cache_ws_change_dirties($type, array('ok' => true, 'id' => 4)), $type);
