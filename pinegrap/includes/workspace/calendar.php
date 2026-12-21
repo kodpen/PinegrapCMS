@@ -357,17 +357,18 @@ function ws_calendar($viewer, $month, $person_id = 0, $department_id = 0, $agent
         }
     }
 
-    // Messages per channel per hour, read grouped; the hour is turned into a
-    // day here, in the site's own time zone, not the database's.
+    // Messages per channel per quarter of an hour, read grouped; the quarter
+    // is turned into a day here, in the site's own time zone, not the
+    // database's. Every zone's midnight falls on a quarter, not on an hour.
     $talk = array();
     $channel_totals = array();
     $sender_filter = ($person_id > 0) ? " AND sender_kind = 'user' AND sender_id = '" . $person_id . "'" : '';
 
-    foreach ((array) db_items("SELECT channel_id, FLOOR(created_at / 3600) AS hour_bucket, COUNT(*) AS n
+    foreach ((array) db_items("SELECT channel_id, FLOOR(created_at / 900) AS quarter, COUNT(*) AS n
         FROM ws_messages
         WHERE created_at BETWEEN '" . (int) $from_ts . "' AND '" . (int) $to_ts . "'
         AND deleted_at = 0 AND kind <> 'system'" . $sender_filter . "
-        GROUP BY channel_id, hour_bucket") as $row) {
+        GROUP BY channel_id, quarter") as $row) {
 
         $channel_id = (int) $row['channel_id'];
 
@@ -375,7 +376,7 @@ function ws_calendar($viewer, $month, $person_id = 0, $department_id = 0, $agent
             continue;
         }
 
-        $date = date('Y-m-d', ((int) $row['hour_bucket']) * 3600 + 1800);
+        $date = date('Y-m-d', ((int) $row['quarter']) * 900);
 
         if (!isset($days[$date])) {
             continue;

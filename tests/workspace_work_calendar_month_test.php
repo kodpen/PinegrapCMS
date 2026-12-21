@@ -182,3 +182,28 @@ function test_workspace_work_calendar_people_keep_their_figures_beside_a_picked_
 	pg_assert_same(2, $month['totals']['tasks'], 'the month\'s figures are the picked person\'s');
 	pg_assert_same(array(), $month['weeks'][1]['1']['tasks'], 'the grid shows no task of somebody else');
 }
+
+// A zone half an hour off the hour: midnight falls inside a clock hour of
+// the database's time, and each side of it is its own day.
+function test_workspace_work_calendar_counts_a_message_on_its_own_day_in_a_half_hour_zone()
+{
+	$month = workspace_work_calendar_test_run(array('month' => '2030-05', 'zone' => 'Asia/Kolkata', 'messages' => array(
+		strtotime('2030-05-07 23:40:00 +0530'), strtotime('2030-05-07 23:59:59 +0530'), strtotime('2030-05-08 00:10:00 +0530'),
+	)));
+
+	if ($month === null) {
+		return;
+	}
+
+	$counts = array();
+
+	foreach ($month['weeks'] as $week) {
+		foreach ($week as $day) {
+			if ($day['messages'] > 0) {
+				$counts[$day['date']] = $day['messages'];
+			}
+		}
+	}
+
+	pg_assert_same(array('2030-05-07' => 2, '2030-05-08' => 1), $counts, 'before midnight and after it');
+}
