@@ -351,7 +351,7 @@ function ws_channel_tab_counts($channel)
         'decisions' => (int) db_value("SELECT COUNT(*) FROM ws_messages
             WHERE channel_id = '" . $channel_id . "' AND kind IN ('decision', 'note') AND deleted_at = 0"),
         'tasks'     => (int) db_value("SELECT COUNT(*) FROM ws_tasks
-            WHERE channel_id = '" . $channel_id . "' AND status NOT IN ('done', 'cancelled')"),
+            WHERE channel_id = '" . $channel_id . "' AND status NOT IN ('done', 'cancelled') AND " . ws_task_live_sql()),
         // Every file of the channel, as ws_channel_file_rows() reads them
         // without its page limit: the tab says how many there are.
         'files'     => (int) db_value("SELECT COUNT(*) FROM ws_messages

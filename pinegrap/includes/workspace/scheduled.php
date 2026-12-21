@@ -742,6 +742,7 @@ function ws_scheduled_metric_value($viewer, $key, $param = 0, $since = 0)
     $today = date('Y-m-d');
     $midnight = strtotime($today . ' 00:00:00');
     $channel = ws_scheduled_metric_channel_sql($metric, $param, function_exists('ws_tasks_agent_channels') ? ws_tasks_agent_channels() : array());
+    $channel .= ' AND ' . ws_task_live_sql();
     $open = "status NOT IN ('done', 'cancelled')";
     $value = 0;
 
@@ -4679,7 +4680,7 @@ function ws_scheduled_task_digest($viewer, $row, $action, $context)
     }
 
     $today = date('Y-m-d');
-    $where = array("t.status IN ('todo', 'doing', 'waiting')");
+    $where = array("t.status IN ('todo', 'doing', 'waiting')", ws_task_live_sql('t'));
 
     if ($channel_id > 0) {
         $where[] = "t.channel_id = '" . $channel_id . "'";

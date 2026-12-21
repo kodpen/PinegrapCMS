@@ -47,7 +47,7 @@ function pg_dashboard_widget_27($request, $user)
     // is left, and this is what was cleared.
     $done_week = (int) db_value("SELECT COUNT(DISTINCT t.id) FROM ws_tasks t
         INNER JOIN ws_task_assignees a ON a.task_id = t.id AND a.user_id = '" . (int) $rights['id'] . "'
-        WHERE t.status = 'done' AND t.completed_at >= '" . (int) strtotime('monday this week') . "'");
+        WHERE t.status = 'done' AND t.completed_at >= '" . (int) strtotime('monday this week') . "' AND " . ws_task_live_sql('t'));
 
     $lanes = array(
         'late' => array(

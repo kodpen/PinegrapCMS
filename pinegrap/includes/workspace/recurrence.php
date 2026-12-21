@@ -665,7 +665,7 @@ function ws_recurrence_projections($from, $to)
 
     $tasks = array();
 
-    foreach ((array) db_items("SELECT * FROM ws_tasks WHERE id IN (" . implode(',', array_unique($task_ids)) . ")") as $task) {
+    foreach ((array) db_items("SELECT * FROM ws_tasks WHERE id IN (" . implode(',', array_unique($task_ids)) . ") AND " . ws_task_live_sql()) as $task) {
         $tasks[(int) $task['id']] = $task;
     }
 
@@ -1461,6 +1461,14 @@ function ws_recurrence_run($today = null)
         // or comes while it is still open, is passed over rather than handed
         // out on top of it.
         $newest = ws_task($series['last_task_id']);
+
+        // A newest copy in the bin makes no next one; brought back, the
+        // series goes on from the date it has reached.
+        if (!$newest && ws_task_is_binned((int) $series['last_task_id'])) {
+            $summary['passed']++;
+            continue;
+        }
+
         $held = ws_recurrence_held_until($newest);
 
         $copy = ws_recurrence_copy_dates($date, $lead, (int) ($newest['department_id'] ?? 0));

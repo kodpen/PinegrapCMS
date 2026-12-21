@@ -61,7 +61,7 @@ function ws_subtask_rows($parent_ids)
 
     $out = array();
 
-    foreach ((array) db_items("SELECT * FROM ws_tasks WHERE parent_task_id IN (" . implode(',', $parent_ids) . ") ORDER BY id LIMIT 2000") as $row) {
+    foreach ((array) db_items("SELECT * FROM ws_tasks WHERE parent_task_id IN (" . implode(',', $parent_ids) . ") AND " . ws_task_live_sql() . " ORDER BY id LIMIT 2000") as $row) {
         $out[(int) $row['parent_task_id']][] = $row;
     }
 
@@ -298,7 +298,7 @@ function ws_subtask_status_changed($viewer, $task, $previous)
 
     $statuses = array();
 
-    foreach ((array) db_items("SELECT status FROM ws_tasks WHERE parent_task_id = '" . $parent_id . "'") as $row) {
+    foreach ((array) db_items("SELECT status FROM ws_tasks WHERE parent_task_id = '" . $parent_id . "' AND " . ws_task_live_sql()) as $row) {
         $statuses[] = (string) $row['status'];
     }
 
@@ -497,5 +497,5 @@ function ws_subtask_ids($task_id)
         return array();
     }
 
-    return array_map('intval', (array) db_values("SELECT id FROM ws_tasks WHERE parent_task_id = '" . (int) $task_id . "' ORDER BY id LIMIT 500"));
+    return array_map('intval', (array) db_values("SELECT id FROM ws_tasks WHERE parent_task_id = '" . (int) $task_id . "' AND " . ws_task_live_sql() . " ORDER BY id LIMIT 500"));
 }

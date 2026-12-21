@@ -144,7 +144,7 @@ function ws_channel_briefing($viewer, $channel, $membership)
         ORDER BY id DESC LIMIT 1");
 
     $open = (array) db_items("SELECT t.id, t.due_date, t.status FROM ws_tasks t
-        WHERE t.channel_id = '" . $channel_id . "' AND t.status IN ('todo', 'doing', 'waiting')");
+        WHERE t.channel_id = '" . $channel_id . "' AND t.status IN ('todo', 'doing', 'waiting') AND " . ws_task_live_sql('t'));
 
     $open_ids = array();
 
@@ -159,7 +159,7 @@ function ws_channel_briefing($viewer, $channel, $membership)
     $waiting = $task_counts['waiting'];
 
     $done_week = (int) db_value("SELECT COUNT(*) FROM ws_tasks
-        WHERE channel_id = '" . $channel_id . "' AND status = 'done' AND completed_at >= '" . ($now - 7 * 86400) . "'");
+        WHERE channel_id = '" . $channel_id . "' AND status = 'done' AND completed_at >= '" . ($now - 7 * 86400) . "' AND " . ws_task_live_sql());
 
     $decision = db_item("SELECT id, body, marked_at FROM ws_messages
         WHERE channel_id = '" . $channel_id . "' AND kind = 'decision' AND deleted_at = 0
@@ -503,7 +503,7 @@ function ws_dashboard_signals($viewer)
             SUM(CASE WHEN t.status = 'waiting' THEN 1 ELSE 0 END) AS waiting_count
         FROM ws_tasks t
         INNER JOIN ws_task_assignees a ON a.task_id = t.id AND a.user_id = '" . $me . "'
-        WHERE t.status IN ('todo', 'doing', 'waiting')");
+        WHERE t.status IN ('todo', 'doing', 'waiting') AND " . ws_task_live_sql('t'));
 
     $out['open'] = (int) ($counts['open_count'] ?? 0);
     $out['overdue'] = (int) ($counts['overdue_count'] ?? 0);
@@ -519,7 +519,7 @@ function ws_dashboard_signals($viewer)
     $done = db_item("SELECT " . ws_tasks_agent_count_sql(ws_tasks_agent_out_sql('channel_id')) . " AS team_count,
             SUM(CASE WHEN completed_by = '" . $me . "' THEN 1 ELSE 0 END) AS mine_count
         FROM ws_tasks
-        WHERE status = 'done' AND completed_at >= '" . (int) $week_ago . "'");
+        WHERE status = 'done' AND completed_at >= '" . (int) $week_ago . "' AND " . ws_task_live_sql());
 
     $out['done_week'] = (int) ($done['mine_count'] ?? 0);
 
@@ -535,14 +535,14 @@ function ws_dashboard_signals($viewer)
     if (ws_task_work_ready()) {
         $doing = db_item("SELECT t.id, t.title, t.items_total, t.items_done FROM ws_tasks t
             INNER JOIN ws_task_assignees a ON a.task_id = t.id AND a.user_id = '" . $me . "'
-            WHERE t.status = 'doing' AND t.items_total > 0
+            WHERE t.status = 'doing' AND t.items_total > 0 AND " . ws_task_live_sql('t') . "
             ORDER BY t.updated_at DESC LIMIT 1");
     }
 
     if (!is_array($doing)) {
         $doing = db_item("SELECT t.id, t.title FROM ws_tasks t
             INNER JOIN ws_task_assignees a ON a.task_id = t.id AND a.user_id = '" . $me . "'
-            WHERE t.status = 'doing'
+            WHERE t.status = 'doing' AND " . ws_task_live_sql('t') . "
             ORDER BY t.updated_at DESC LIMIT 1");
     }
 
@@ -561,12 +561,12 @@ function ws_dashboard_signals($viewer)
     // finished one would keep "Your task list is clear." off the greeting and,
     // as the newest line, hide an older handed-over task still open.
     $out['new_tasks'] = (int) db_value("SELECT COUNT(*) FROM ws_inbox i
-        INNER JOIN ws_tasks t ON t.id = i.task_id AND t.status IN ('todo', 'doing', 'waiting')
+        INNER JOIN ws_tasks t ON t.id = i.task_id AND t.status IN ('todo', 'doing', 'waiting') AND " . ws_task_live_sql('t') . "
         WHERE i.user_id = '" . $me . "' AND i.kind = 'assigned' AND i.read_at = 0");
 
     if ($out['new_tasks'] > 0) {
         $assigned = db_item("SELECT i.task_id, i.actor_id FROM ws_inbox i
-            INNER JOIN ws_tasks t ON t.id = i.task_id AND t.status IN ('todo', 'doing', 'waiting')
+            INNER JOIN ws_tasks t ON t.id = i.task_id AND t.status IN ('todo', 'doing', 'waiting') AND " . ws_task_live_sql('t') . "
             WHERE i.user_id = '" . $me . "' AND i.kind = 'assigned' AND i.read_at = 0
             ORDER BY i.id DESC LIMIT 1");
 
@@ -752,11 +752,11 @@ function ws_recap_channel($viewer, $channel, $since_id)
     $out['tasks'] = (int) db_value("SELECT COUNT(*) FROM ws_task_assignees a
         INNER JOIN ws_tasks t ON t.id = a.task_id
         WHERE a.user_id = '" . $me . "' AND a.assigned_at > '" . $since . "' AND a.assigned_by <> '" . $me . "'
-        AND t.channel_id = '" . $channel_id . "' AND t.status IN ('todo', 'doing', 'waiting')");
+        AND t.channel_id = '" . $channel_id . "' AND t.status IN ('todo', 'doing', 'waiting') AND " . ws_task_live_sql('t'));
 
     $out['done'] = (int) db_value("SELECT COUNT(*) FROM ws_tasks
         WHERE channel_id = '" . $channel_id . "' AND status = 'done'
-        AND completed_at > '" . $since . "' AND completed_by <> '" . $me . "'");
+        AND completed_at > '" . $since . "' AND completed_by <> '" . $me . "' AND " . ws_task_live_sql());
 
     if (function_exists('ws_approvals_ready') && ws_approvals_ready()) {
         $out['approvals'] = (int) db_value("SELECT COUNT(*) FROM ws_approval_people p
@@ -1139,7 +1139,7 @@ function ws_recap_person($viewer, $channel_id = 0)
         WHERE user_id = '" . $me . "' AND kind = 'mention' AND read_at = 0" . $in_channel);
 
     $out['tasks'] = (int) db_value("SELECT COUNT(*) FROM ws_inbox i
-        INNER JOIN ws_tasks t ON t.id = i.task_id AND t.status IN ('todo', 'doing', 'waiting')
+        INNER JOIN ws_tasks t ON t.id = i.task_id AND t.status IN ('todo', 'doing', 'waiting') AND " . ws_task_live_sql('t') . "
         WHERE i.user_id = '" . $me . "' AND i.kind = 'assigned' AND i.read_at = 0"
         . (($channel_id > 0) ? " AND t.channel_id = '" . $channel_id . "'" : ''));
 

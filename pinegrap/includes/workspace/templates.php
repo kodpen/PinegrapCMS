@@ -1672,7 +1672,7 @@ function ws_template_from_channel($viewer, $channel)
     }
 
     $rows = (array) db_items("SELECT * FROM ws_tasks
-        WHERE channel_id = '" . (int) $channel['id'] . "' AND status IN ('todo', 'doing', 'waiting')
+        WHERE channel_id = '" . (int) $channel['id'] . "' AND status IN ('todo', 'doing', 'waiting') AND " . ws_task_live_sql() . "
         ORDER BY (due_date IS NULL), due_date, id LIMIT " . WS_TEMPLATE_TASKS_MAX);
     $labels_ready = function_exists('ws_labels_ready') && ws_labels_ready();
     $task_labels = $labels_ready ? ws_task_labels_map(array_column($rows, 'id')) : array();

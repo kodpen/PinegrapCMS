@@ -2544,7 +2544,7 @@ function ws_guest_signature($context)
     // no message: the sum of its tasks' times grows with every change.
     $tasks = function_exists('ws_task') ? (int) db_value("SELECT SUM(t.updated_at) FROM ws_messages m
         INNER JOIN ws_tasks t ON t.id = m.task_id
-        WHERE m.channel_id = '" . $channel_id . "' AND m.kind = 'task' AND m.task_id > 0 AND m.deleted_at = 0
+        WHERE m.channel_id = '" . $channel_id . "' AND m.kind = 'task' AND m.task_id > 0 AND m.deleted_at = 0 AND " . ws_task_live_sql('t') . "
         AND m.id > '" . ws_guest_room_floor($channel_id) . "'") : 0;
 
     return ws_guest_signature_mark(is_array($row) ? $row : null, $tasks);

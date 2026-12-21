@@ -332,8 +332,8 @@ function ws_conversation_timeline_tools($viewer, $rows, $bodies = array(), $refs
         }
     }
 
-    $made = (array) db_items("SELECT id, title, status, source_message_id, channel_id, creator_id, department_id FROM ws_tasks WHERE source_message_id IN (" . $in . ") ORDER BY id");
-    $carded = empty($cards) ? array() : (array) db_items("SELECT id, title, status, source_message_id, channel_id, creator_id, department_id FROM ws_tasks WHERE id IN (" . implode(',', array_keys($cards)) . ")");
+    $made = (array) db_items("SELECT id, title, status, source_message_id, channel_id, creator_id, department_id FROM ws_tasks WHERE source_message_id IN (" . $in . ") AND " . ws_task_live_sql() . " ORDER BY id");
+    $carded = empty($cards) ? array() : (array) db_items("SELECT id, title, status, source_message_id, channel_id, creator_id, department_id FROM ws_tasks WHERE id IN (" . implode(',', array_keys($cards)) . ") AND " . ws_task_live_sql());
     $resolve(array_map(function ($task) { return $task['title']; }, array_merge($made, $carded)));
     $seen = array();
 

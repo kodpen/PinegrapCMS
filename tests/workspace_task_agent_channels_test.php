@@ -152,6 +152,6 @@ function test_workspace_task_agents_counts_unchanged_before_the_upgrade()
 	pg_assert_same("SELECT COUNT(DISTINCT t.id) AS open_tasks,
             COUNT(DISTINCT CASE WHEN t.due_date IS NOT NULL AND t.due_date > '0000-00-00' AND t.due_date < '2026-11-16' THEN t.id END) AS late
         FROM ws_tasks t INNER JOIN ws_task_assignees a ON a.task_id = t.id
-        WHERE a.user_id IN (3,4) AND t.status IN ('todo', 'doing', 'waiting')", pg_dashboard_v2_team_counts_sql(array(3, 4), '2026-11-16', ''), 'the team count as it was');
+        WHERE a.user_id IN (3,4) AND t.status IN ('todo', 'doing', 'waiting') AND " . ws_task_live_sql('t'), pg_dashboard_v2_team_counts_sql(array(3, 4), '2026-11-16', ''), 'the team count as it was');
 	pg_assert_same("((ws_tasks.creator_id = '8') OR EXISTS (SELECT 1 FROM ws_task_assignees a WHERE a.task_id = ws_tasks.id AND a.user_id = '8'))", pg_dashboard_v2_pipeline_tasks_sql(8, ''), 'the tasks box as it was');
 }

@@ -216,7 +216,7 @@ function ws_task_reminders_waiting()
     }
 
     return (bool) db_value("SELECT id FROM ws_tasks
-        WHERE reminded_at = 0 AND remind_at > 0 AND remind_at <= '" . time() . "'
+        WHERE reminded_at = 0 AND remind_at > 0 AND remind_at <= '" . time() . "' AND " . ws_task_live_sql() . "
         LIMIT 1");
 }
 
@@ -482,7 +482,7 @@ function ws_task_reminder_sync($task_id)
         return;
     }
 
-    $task = db_item("SELECT id, due_date, due_time, remind_minutes, remind_at FROM ws_tasks WHERE id = '" . (int) $task_id . "'");
+    $task = db_item("SELECT id, due_date, due_time, remind_minutes, remind_at FROM ws_tasks WHERE id = '" . (int) $task_id . "' AND " . ws_task_live_sql());
 
     if (!is_array($task)) {
         return;
@@ -575,7 +575,7 @@ function ws_task_reminder_series_set($task_id, $each)
         return;
     }
 
-    $series_id = (int) db_value("SELECT recurrence_id FROM ws_tasks WHERE id = '" . (int) $task_id . "'");
+    $series_id = (int) db_value("SELECT recurrence_id FROM ws_tasks WHERE id = '" . (int) $task_id . "' AND " . ws_task_live_sql());
 
     if ($series_id > 0) {
         db("UPDATE ws_task_recurrences SET remind_each = '" . ($each ? 1 : 0) . "' WHERE id = '" . $series_id . "'");
@@ -770,7 +770,7 @@ function ws_task_reminders_run($limit = WS_TASK_REMIND_BATCH)
     $now = time();
 
     foreach ((array) db_values("SELECT id FROM ws_tasks
-        WHERE reminded_at = 0 AND remind_at > 0 AND remind_at <= '" . $now . "'
+        WHERE reminded_at = 0 AND remind_at > 0 AND remind_at <= '" . $now . "' AND " . ws_task_live_sql() . "
         ORDER BY remind_at LIMIT " . max(1, (int) $limit)) as $task_id) {
 
         // Claimed first: a second run that read the same row finds it taken.
@@ -948,7 +948,7 @@ function ws_task_overdue_run($limit = WS_TASK_OVERDUE_BATCH)
     // A task without a time goes overdue the morning after its date, so the
     // dates one day before the stretch can hold one too.
     $rows = (array) db_items("SELECT id, creator_id, title, status, channel_id, due_date" . (ws_task_reminders_ready() ? ', due_time' : '') . " FROM ws_tasks
-        WHERE status IN ('todo', 'doing', 'waiting')
+        WHERE status IN ('todo', 'doing', 'waiting') AND " . ws_task_live_sql() . "
         AND due_date >= '" . date('Y-m-d', $from - 86400) . "' AND due_date <= '" . date('Y-m-d', $now) . "'
         ORDER BY due_date, id LIMIT " . max(1, (int) $limit));
 

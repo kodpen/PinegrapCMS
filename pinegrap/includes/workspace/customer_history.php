@@ -676,7 +676,7 @@ function ws_customer_history_ref_rows($viewer, $channel, $identity, $before, $li
     }
 
     if (!empty($task_ids) && ($viewer['history_tasks'] ?? true)) {
-        $tasks = (array) db_items("SELECT * FROM ws_tasks WHERE id IN (" . implode(',', $task_ids) . ")" . $after . " ORDER BY created_at DESC, id DESC");
+        $tasks = (array) db_items("SELECT * FROM ws_tasks WHERE id IN (" . implode(',', $task_ids) . ") AND " . ws_task_live_sql() . $after . " ORDER BY created_at DESC, id DESC");
         $assignees = ws_task_assignees_map(array_keys($task_ids));
 
         foreach ($tasks as $task) {
