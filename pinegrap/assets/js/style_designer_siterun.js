@@ -149,12 +149,11 @@ StyleDesigner.definePart('siterun', function (K) {
         return !!(plan && plan.kit && Array.isArray(plan.kit.parts) && plan.kit.parts.length && Array.isArray(plan.kit.pages));
     }
 
-    // The last line's count: the plan's pages, then the pages the site
-    // needs to work apart (#17170), in the editor's language.
-    function counted(made, kitCount) {
-        var head = made === 1 ? _sdT('Your site is made: 1 page, as a draft.') : _sdT('Your site is made: {var:1} pages, as drafts.', made);
-        if (!(kitCount > 0)) return head;
-        return head + ' ' + (kitCount === 1 ? _sdT('Also 1 page the site needs to work.') : _sdT('Also {var:1} pages the site needs to work: sign-in, account and the like.', kitCount));
+    // The pages the site needs to work, counted apart from the plan's on
+    // the last line (#17170); '' when the run added none.
+    function counted(kitCount) {
+        if (!(kitCount > 0)) return '';
+        return kitCount === 1 ? _sdT('Also 1 page the site needs to work.') : _sdT('Also {var:1} pages the site needs to work: sign-in, account and the like.', kitCount);
     }
 
     // ── The run ──
@@ -357,7 +356,7 @@ StyleDesigner.definePart('siterun', function (K) {
         if (!run.end) {
             var c = current();
             var name = c ? host.name(c.page) : '';
-            if (run.step === 'kit') return { title: _sdT('Adding the pages the site needs to work'), line: _sdT('Sign-in, account, search and the like, in the site\'s header and footer.') };
+            if (run.step === 'kit') return { title: _sdT('Adding the pages the site needs to work'), line: _sdT('Sign-in, account, search and the like.') };
             var doing = { draw: _sdT('Drawing the sketch of {var:1}', name), build: _sdT('Building {var:1} as a draft', name), write: _sdT('Writing the texts of {var:1}', name) }[run.step] || '';
             return { title: _sdT('Making your site: page {var:1} of {var:2}', [Math.min(run.i + 1, total), total]), line: doing };
         }
@@ -366,7 +365,8 @@ StyleDesigner.definePart('siterun', function (K) {
         var pages = loose(run.loose);
         var forms = pages ? ' ' + _sdT('The form on {var:1} saves and sends nothing yet: put a Custom Form widget in its place.', pages) : '';
         if (run.end.tone === 'teal') {
-            return { title: counted(made, run.kit), line: _sdT('Save keeps them; Publish puts them on the site.') + forms };
+            var also = counted(run.kit);
+            return { title: made === 1 ? _sdT('Your site is made: 1 page, as a draft.') : _sdT('Your site is made: {var:1} pages, as drafts.', made), line: (also ? also + ' ' : '') + _sdT('Save keeps them; Publish puts them on the site.') + forms };
         }
         var kept = (made === 1 ? _sdT('1 page is made; the others wait as sketches.') : _sdT('{var:1} pages are made; the others wait as sketches.', made)) + forms;
         if (run.end.tone === 'blue') return { title: _sdT('Stopped.'), line: kept };

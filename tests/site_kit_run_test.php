@@ -117,7 +117,7 @@ setTimeout(function () {
 	var acts = document.body.children[0].children[document.body.children[0].children.length - 1];
 	acts.children[0].handlers.click({ stopPropagation: function () {} });
 	setTimeout(function () {
-		out = { first: first, after: log.slice(first.length), pure: [part.pure.kitDue(null), part.pure.kitDue({ kit: { parts: [], pages: [] } }), part.pure.counted(2, 0), part.pure.counted(1, 1)] };
+		out = { first: first, after: log.slice(first.length), line: document.body.children[0].innerHTML.indexOf('Also 28 pages the site needs to work: sign-in, account and the like. Save keeps them') !== -1, pure: [part.pure.kitDue(null), part.pure.kitDue({ kit: { parts: [], pages: [] } }), part.pure.counted(0), part.pure.counted(1)] };
 		console.log(JSON.stringify(out));
 	}, 20);
 }, 20);
@@ -129,8 +129,9 @@ JS
 	}
 
 	pg_assert_same(array('draw', 'build', 'write', 'kit account,search {"header":{"id":11,"name":"header"}}', 'say No kit.'), $out['first'], 'the kit comes after every page, with the run\'s header; a refusal ends with its reason');
-	pg_assert_same(array('kit account,search {"header":{"id":11,"name":"header"}}', 'say Your site is made: 1 page, as a draft. Also 28 pages the site needs to work: sign-in, account and the like.'), $out['after'], '"Try again" asks for the kit alone; the last line counts it apart');
-	pg_assert_same(array(false, false, 'Your site is made: 2 pages, as drafts.', 'Your site is made: 1 page, as a draft. Also 1 page the site needs to work.'), $out['pure'], 'no kit, no count');
+	pg_assert_same(array('kit account,search {"header":{"id":11,"name":"header"}}', 'say Your site is made: 1 page, as a draft.'), $out['after'], '"Try again" asks for the kit alone');
+	pg_assert_true($out['line'], 'the line under the title counts the kit apart');
+	pg_assert_same(array(false, false, '', 'Also 1 page the site needs to work.'), $out['pure'], 'no kit, no count');
 }
 
 function test_site_kit_run_wiring()
