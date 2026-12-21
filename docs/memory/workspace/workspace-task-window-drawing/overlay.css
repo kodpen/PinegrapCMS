@@ -1,0 +1,78 @@
+/* Drawing overlay for the task window (laid over the real screen on a sandbox).
+   Every rule reads a class or a token of backend.src.css; no fill, size or
+   shape of its own. */
+
+/* 1. A checklist row of the task's own list: the box, the item's words over
+      "who · when", and one end part. The words take the row's width. */
+.ws-tr-desc-text .ws-check {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 8px;
+  align-items: start;
+}
+.ws-tr-desc-text .ws-check > label {
+  grid-column: 1;
+  align-items: flex-start;
+  padding: 7px 0;
+}
+.ws-tr-desc-text .ws-check > label > .check {
+  margin-top: 1px;
+}
+.ws-tr-desc-text .ws-check-who {
+  grid-column: 1;
+  grid-row: 2;
+  margin: -4px 0 7px 32px;
+  white-space: normal;
+}
+.ws-tr-desc-text .ws-check > .ws-check-make,
+.ws-tr-desc-text .ws-check > .ws-check-task,
+.ws-tr-desc-text .ws-check > .ws-check-more {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  margin: 2px 0 0;
+}
+.ws-tr-desc-text .ws-check > .ws-check-make-pill {
+  margin-top: 6px;
+}
+
+/* 2. The row's menu button, for a screen that cannot point: the pill in words
+      stays where a pointer hovers. */
+.ws-check-more {
+  display: none;
+  color: var(--pg-fg-3);
+}
+@media (hover: none), (max-width: 575.98px) {
+  .ws-tr-desc-text .ws-check-make-pill {
+    display: none;
+  }
+  .ws-tr-desc-text .ws-check-more {
+    display: inline-grid;
+  }
+  /* A finger leaves no hover behind. */
+  .ws-tr-desc .ws-check:has(.ws-check-make-pill):hover {
+    background: none;
+  }
+  /* An item made into a task: its tag under the words. */
+  .ws-tr-desc-text .ws-check > .ws-check-task {
+    grid-column: 1;
+    grid-row: 3;
+    margin: -2px 0 8px 32px;
+    justify-self: start;
+  }
+}
+
+/* 3. The description's writing box on a narrow window: the tools on one line,
+      "Cancel" and "Save" on the next, at the right. */
+@media (max-width: 575.98px) {
+  .ws-tr-desc .ws-note-actions {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+  .ws-tr-desc .ws-note-actions > .ws-grow {
+    flex-basis: 100%;
+    height: 0;
+  }
+  .ws-tr-desc .ws-note-actions > .ws-grow + .pg-button {
+    margin-left: auto;
+  }
+}
