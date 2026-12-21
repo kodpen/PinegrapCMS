@@ -35,10 +35,15 @@ StyleDesigner.registerBlockFamily(function (kit) {
         // second surface, a hairline edge and the large shadow. From lg up
         // the plate is wider than its column and runs past the band's right
         // edge, which the band clips. The plate keeps its round shape while
-        // the photo is still loading or missing.
+        // the photo is still loading or missing, and the photo gives up its
+        // own height for it. The edge is a border: a look without shadows
+        // sets the shadow to none, which a list of shadows may not hold.
+        //
+        // In this and the rules below a line in the theme's colour takes
+        // the palette's line shade: an ink primary is as dark as a dark page.
         'pg-restaurant-plate':   '.pg-restaurant-plate { width: min(100%, 30rem); aspect-ratio: 1 / 1; margin-inline: auto; padding: clamp(.75rem, 2.5vw, 1.5rem); border-radius: 50%; ' +
-                                 'background-color: var(--bs-secondary-bg); box-shadow: 0 0 0 1px var(--bs-border-color), var(--bs-box-shadow-lg); } ' +
-                                 '.pg-restaurant-plate img { display: block; width: 100%; aspect-ratio: 1 / 1; object-fit: cover; border-radius: 50%; } ' +
+                                 'border: 1px solid var(--bs-border-color); background-color: var(--bs-secondary-bg); box-shadow: var(--bs-box-shadow-lg); } ' +
+                                 '.pg-restaurant-plate img { display: block; width: 100%; height: auto; aspect-ratio: 1 / 1; object-fit: cover; border-radius: 50%; } ' +
                                  '@media (min-width: 992px) { .pg-restaurant-plate { width: 115%; margin-inline: 0; } }',
         // Tonight's slip: a dashed tear line under its title, its times in
         // figures that line up.
@@ -50,7 +55,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
         // the theme's colour; the prices in figures that line up.
         'pg-restaurant-menu':    '.pg-restaurant-menu { outline: 1px solid var(--bs-border-color); outline-offset: -.75rem; } ' +
                                  '.pg-restaurant-menu .pg-restaurant-courses { margin: 0; padding: 0; list-style: none; } ' +
-                                 '.pg-restaurant-menu .pg-restaurant-courses li::before { content: ""; display: block; width: 2.5rem; margin: 1.25rem auto; border-top: 1px solid var(--bs-primary); } ' +
+                                 '.pg-restaurant-menu .pg-restaurant-courses li::before { content: ""; display: block; width: 2.5rem; margin: 1.25rem auto; border-top: 1px solid var(--pg-primary-line, var(--bs-primary)); } ' +
                                  '.pg-restaurant-menu .pg-restaurant-price { font-variant-numeric: tabular-nums; }',
         // The chef's counter: the kitchen's stations on a band warmed by the
         // theme's colour, the counter as a thick bar in that colour, the
@@ -60,17 +65,17 @@ StyleDesigner.registerBlockFamily(function (kit) {
                                  'background-color: var(--bs-secondary-bg); } ' +
                                  '@supports (background: color-mix(in srgb, red 50%, blue)) { .pg-restaurant-counter .pg-restaurant-kitchen { ' +
                                  'background: radial-gradient(ellipse 75% 130% at 50% 0%, color-mix(in srgb, var(--bs-primary) 35%, var(--bs-secondary-bg)), var(--bs-secondary-bg) 75%); } } ' +
-                                 '.pg-restaurant-counter .pg-restaurant-bar { height: 1.25rem; border-radius: 0 0 var(--bs-border-radius-lg) var(--bs-border-radius-lg); background-color: var(--bs-primary); } ' +
+                                 '.pg-restaurant-counter .pg-restaurant-bar { height: 1.25rem; border-radius: 0 0 var(--bs-border-radius-lg) var(--bs-border-radius-lg); background-color: var(--pg-primary-line, var(--bs-primary)); } ' +
                                  '.pg-restaurant-counter .pg-restaurant-seats { display: flex; justify-content: center; gap: clamp(.5rem, 3vw, 1.75rem); margin-top: 1rem; } ' +
                                  '.pg-restaurant-counter .pg-restaurant-seat { display: flex; align-items: center; justify-content: center; width: clamp(2rem, 9vw, 3.25rem); aspect-ratio: 1 / 1; ' +
-                                 'border: 2px solid var(--bs-primary); border-radius: 50%; font-weight: 700; font-variant-numeric: tabular-nums; ' +
+                                 'border: 2px solid var(--pg-primary-line, var(--bs-primary)); border-radius: 50%; font-weight: 700; font-variant-numeric: tabular-nums; ' +
                                  'color: var(--bs-emphasis-color); background-color: var(--bs-body-bg); }',
         // The evening at the counter: each moment's time in a narrow column
         // beside what happens, on hairlines under a rule in the theme's
         // colour. The times are in the body's strongest colour: a dark
         // palette's primary, as Burgundy's, is under 4.5:1 for small text on
         // a dark page.
-        'pg-restaurant-evening': '.pg-restaurant-evening { margin: 0; padding: 0; list-style: none; border-top: 2px solid var(--bs-primary); } ' +
+        'pg-restaurant-evening': '.pg-restaurant-evening { margin: 0; padding: 0; list-style: none; border-top: 2px solid var(--pg-primary-line, var(--bs-primary)); } ' +
                                  '.pg-restaurant-evening li { display: grid; grid-template-columns: 3.5rem minmax(0, 1fr); gap: 1rem; align-items: baseline; padding: .75rem 0; ' +
                                  'border-bottom: 1px solid var(--bs-border-color); } ' +
                                  '.pg-restaurant-evening time { font-weight: 600; font-variant-numeric: tabular-nums; color: var(--bs-emphasis-color); }',
@@ -158,8 +163,10 @@ StyleDesigner.registerBlockFamily(function (kit) {
             slip
         ]), { effect: 'slide-up', trigger: 'load', duration: 800 });
         var dish = fx(kit.tag('figure', 'm-0', _sdT('Signature Dish'), [
+            // w-100 repeats the rule's width: the canvas widens a picture's
+            // wrapper by the class, so a small picture fills the plate there.
             kit.div('pg-restaurant-plate', _sdT('Dinner Plate'), [
-                kit.img('restaurant-plate', 1000, 1000, _sdT('Slow-roasted lamb shoulder with smoked aubergine on a stoneware plate, seen from above'), '')
+                kit.img('restaurant-plate', 1000, 1000, _sdT('Slow-roasted lamb shoulder with smoked aubergine on a stoneware plate, seen from above'), 'w-100')
             ]),
             kit.tag('figcaption', 'mt-4 text-center text-lg-start', _sdT('Caption'), [
                 kit.p(_sdT('Slow-Roasted Lamb Shoulder'), 'fw-semibold text-body-emphasis mb-1'),
@@ -239,9 +246,9 @@ StyleDesigner.registerBlockFamily(function (kit) {
             kit.p(text, 'mb-0')
         ]);
     };
-    // A station of the kitchen behind the counter, as a pill.
+    // A station of the kitchen behind the counter, as a badge.
     var station = function (icon, text) {
-        return kit.div('badge rounded-pill border bg-body text-body-emphasis text-wrap fw-semibold d-inline-flex align-items-center gap-2 px-3 py-2', text, [
+        return kit.div('badge border bg-body text-body-emphasis text-wrap fw-semibold d-inline-flex align-items-center gap-2 px-3 py-2', text, [
             kit.icon(icon),
             kit.h('span', text)
         ]);

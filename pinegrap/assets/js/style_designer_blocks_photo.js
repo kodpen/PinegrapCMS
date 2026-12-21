@@ -22,27 +22,34 @@ StyleDesigner.registerBlockFamily(function (kit) {
 
     var _SD_BLOCK_CSS = {
         // A strip of film: sprocket holes along both edges, the frames in a
-        // row that scrolls sideways on a narrow screen.
-        'pg-photo-strip': '.pg-photo-strip { position: relative; padding: 1.75rem .75rem; background: var(--bs-emphasis-color); color: var(--bs-body-bg); } ' +
-                          '.pg-photo-strip::before, .pg-photo-strip::after { content: ""; position: absolute; left: 0; right: 0; height: .5rem; background: repeating-linear-gradient(90deg, var(--bs-body-bg) 0 .75rem, transparent .75rem 1.5rem); opacity: .6; } ' +
+        // row that scrolls sideways on a narrow screen. Film is dark in both
+        // modes. A frame gives up its picture's own height, and its width
+        // holds on the canvas, where every node sits in a wrapper.
+        'pg-photo-strip': '.pg-photo-strip { position: relative; padding: 1.75rem .75rem; background: var(--bs-black); color: var(--bs-white); } ' +
+                          '.pg-photo-strip::before, .pg-photo-strip::after { content: ""; position: absolute; left: 0; right: 0; height: .5rem; background: repeating-linear-gradient(90deg, var(--bs-white) 0 .75rem, transparent .75rem 1.5rem); opacity: .6; } ' +
                           '.pg-photo-strip::before { top: .625rem; } .pg-photo-strip::after { bottom: .625rem; } ' +
-                          '.pg-photo-strip > ol > li { flex: 0 0 15rem; } ' +
-                          '.pg-photo-strip img { width: 100%; aspect-ratio: 3 / 2; object-fit: cover; background: var(--bs-secondary-bg); }',
+                          '.pg-photo-strip li { flex: none; width: 15rem; } ' +
+                          '.pg-photo-strip img { width: 100%; height: auto; aspect-ratio: 3 / 2; object-fit: cover; background: var(--bs-secondary-bg); }',
         // Proofs on a contact sheet; a picked frame is ringed in the theme
-        // colour.
+        // colour, in the palette's line shade: an ink primary is as dark as
+        // a dark page.
         'pg-photo-sheet': '.pg-photo-sheet { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; padding: 1rem; background: var(--bs-tertiary-bg); border: 1px solid var(--bs-border-color); } ' +
-                          '.pg-photo-sheet > li { position: relative; } ' +
-                          '.pg-photo-sheet img { width: 100%; aspect-ratio: 3 / 2; object-fit: cover; background: var(--bs-secondary-bg); } ' +
-                          '.pg-photo-sheet .pg-photo-picked { outline: 3px solid var(--bs-primary); outline-offset: 2px; }',
-        // A photograph's settings: figures in even columns, values in the
+                          '.pg-photo-sheet li { position: relative; } ' +
+                          '.pg-photo-sheet img { width: 100%; height: auto; aspect-ratio: 3 / 2; object-fit: cover; background: var(--bs-secondary-bg); } ' +
+                          '.pg-photo-sheet .pg-photo-picked { outline: 3px solid var(--pg-primary-line, var(--bs-primary)); outline-offset: 2px; }',
+        // A step's number in a round mark.
+        'pg-photo-step':  '.pg-photo-step { width: 2rem; height: 2rem; }',
+        // A photograph's settings: a line as wide as their text (the row
+        // reaches half a gutter past it on both sides), figures in even columns, values in the
         // monospace face like a camera's readout.
-        'pg-photo-exif':  '.pg-photo-exif { font-variant-numeric: tabular-nums; border-top: 1px solid var(--bs-border-color); } ' +
+        'pg-photo-exif':  '.pg-photo-exif { font-variant-numeric: tabular-nums; position: relative; } ' +
+                          '.pg-photo-exif::before { content: ""; position: absolute; top: 0; left: .5rem; right: .5rem; border-top: 1px solid var(--bs-border-color); } ' +
                           '.pg-photo-exif dd { font-family: var(--bs-font-monospace); }'
     };
 
     var _SD_BLOCK_CSS_NEEDS = {
         'photo-hero':     ['pg-photo-strip'],
-        'photo-proofing': ['pg-photo-sheet'],
+        'photo-proofing': ['pg-photo-sheet', 'pg-photo-step'],
         'photo-shot':     ['pg-photo-exif']
     };
 
@@ -55,10 +62,12 @@ StyleDesigner.registerBlockFamily(function (kit) {
 
     // ── Filmstrip hero ──────────────────────────────────────────────────
     // A frame of the strip: its picture, its number and the kind of work.
+    // w-100 repeats the rule's width: the canvas widens a picture's wrapper
+    // by the class, so a small picture fills its frame there.
     var frame = function (n, seed, alt, kind) {
         return kit.tag('li', '', _sdT('Frame {var}', n), [
             kit.tag('figure', 'mb-0', _sdT('Frame'), [
-                kit.img(seed, 600, 400, alt, 'rounded-1'),
+                kit.img(seed, 600, 400, alt, 'w-100 rounded-1'),
                 kit.tag('figcaption', 'd-flex justify-content-between gap-2 small mt-2', _sdT('Caption'), [
                     kit.h('span', ('0' + n).slice(-2), 'font-monospace'),
                     kit.h('span', kind, 'fw-semibold text-uppercase')
@@ -72,8 +81,8 @@ StyleDesigner.registerBlockFamily(function (kit) {
             kit.h('h1', _sdT('Photos that feel like you'), 'display-3 mb-3'),
             kit.p(_sdT('Weddings, portraits, families and brands, photographed in natural light and delivered in a private gallery.'), 'lead text-body-secondary mb-4'),
             kit.div('d-flex flex-wrap justify-content-center gap-2', _sdT('Buttons'), [
-                kit.link(_sdT('See the Galleries'), '#', 'btn btn-primary btn-lg rounded-pill px-4', _sdT('Galleries Link')),
-                kit.link(_sdT('Book a Shoot'), '#', 'btn btn-outline-primary btn-lg rounded-pill px-4', _sdT('Booking Link'))
+                kit.link(_sdT('See the Galleries'), '#', 'btn btn-primary btn-lg px-4', _sdT('Galleries Link')),
+                kit.link(_sdT('Book a Shoot'), '#', 'btn btn-outline-primary btn-lg px-4', _sdT('Booking Link'))
             ])
         ]);
         var strip = kit.div('pg-photo-strip rounded-3', _sdT('Filmstrip'), [
@@ -97,11 +106,11 @@ StyleDesigner.registerBlockFamily(function (kit) {
     var proof = function (n, picked) {
         var number = ('0' + n).slice(-2);
         var kids = [
-            kit.img('photo-proof-' + n, 360, 240, _sdT('Proof frame {var}', number), picked ? 'pg-photo-picked rounded-1' : 'rounded-1'),
+            kit.img('photo-proof-' + n, 360, 240, _sdT('Proof frame {var}', number), picked ? 'pg-photo-picked w-100 rounded-1' : 'w-100 rounded-1'),
             kit.h('span', number, 'position-absolute top-0 start-0 m-1 badge bg-body text-body font-monospace')
         ];
         if (picked) {
-            kids.push(kit.div('position-absolute top-0 end-0 m-1 badge bg-primary', _sdT('Picked'), [
+            kids.push(kit.div('position-absolute top-0 end-0 m-1 badge text-bg-primary', _sdT('Picked'), [
                 kit.icon('bi-heart-fill'),
                 kit.h('span', _sdT('Selected'), 'visually-hidden')
             ]));
@@ -110,7 +119,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
     };
     var how = function (n, title, text) {
         return kit.tag('li', 'd-flex gap-3 mb-3', _sdT('Step {var}', n), [
-            kit.h('span', String(n), 'd-inline-flex align-items-center justify-content-center flex-shrink-0 rounded-circle bg-primary-subtle text-primary-emphasis fw-semibold p-2 lh-1'),
+            kit.h('span', String(n), 'pg-photo-step d-inline-flex align-items-center justify-content-center flex-shrink-0 rounded-circle bg-primary-subtle text-primary-emphasis fw-semibold lh-1'),
             kit.div('', _sdT('Step Text'), [
                 kit.h('h3', title, 'h6 mb-1'),
                 kit.p(text, 'small text-body-secondary mb-0')
@@ -134,7 +143,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                             how(3, _sdT('Send your selection'), _sdT('We edit your favourites by hand and tell you when they are ready.'))
                         ]),
                         kit.p(_sdT('Your selection: {var}', '04, 07, 11'), 'small fw-semibold font-monospace mb-3'),
-                        kit.link(_sdT('Open the Client Area'), '#', 'btn btn-outline-primary rounded-pill px-4', _sdT('Client Area Link'))
+                        kit.link(_sdT('Open the Client Area'), '#', 'btn btn-outline-primary px-4', _sdT('Client Area Link'))
                     ]), { effect: 'slide-up', trigger: 'view', duration: 700 })
                 ], '5'),
                 kit.col(_sdT('Contact Sheet'), [
@@ -168,7 +177,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                         kit.h('h2', _sdT('One window, one minute of light'), 'display-6 mb-3'),
                         kit.p(_sdT('Late in the afternoon the sun reaches the north window at an angle for a few minutes. We waited for it, asked her to turn slowly, and took this on the third turn.'), 'text-body-secondary mb-4'),
                         kit.h('h3', _sdT('Camera settings'), 'h6 text-uppercase fw-semibold mb-2'),
-                        kit.tag('dl', 'pg-photo-exif row row-cols-2 row-cols-sm-3 g-3 pt-3 mb-4', _sdT('Settings'), [
+                        kit.tag('dl', 'pg-photo-exif row row-cols-2 row-cols-sm-3 g-3 mt-0 mb-4', _sdT('Settings'), [
                             setting(_sdT('Lens'), '85 mm'),
                             setting(_sdT('Aperture'), 'f/1.8'),
                             setting(_sdT('Shutter'), '1/250 s'),
@@ -176,7 +185,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                             setting(_sdT('Light'), _sdT('Window light')),
                             setting(_sdT('Edit'), _sdT('By hand'))
                         ]),
-                        kit.link(_sdT('See the gallery'), '#', 'btn btn-outline-primary rounded-pill px-4', _sdT('Gallery Link'))
+                        kit.link(_sdT('See the gallery'), '#', 'btn btn-outline-primary px-4', _sdT('Gallery Link'))
                     ]), { effect: 'slide-up', trigger: 'view', duration: 700, delay: 150 })
                 ], '5')
             ], 'g-lg-5 align-items-center')

@@ -31,10 +31,11 @@ function designer_blocks_drawn_test_rules($family)
 	return $part['rules'];
 }
 
-// The class list of the first node whose classes begin with $class.
+// The class list of the first node whose classes begin with $class (a rule
+// name alone, as in the list of needs, is no class list).
 function designer_blocks_drawn_test_classes($family, $class)
 {
-	$found = preg_match('/\'(' . preg_quote($class, '/') . '(?: [^\']*)?)\'\s*,/', designer_blocks_drawn_test_file($family), $m);
+	$found = preg_match('/\'(' . preg_quote($class, '/') . ' [^\']+)\'\s*[,)]/', designer_blocks_drawn_test_file($family), $m);
 	pg_assert_true((bool) $found, $family . ' writes a node with ' . $class);
 	return $found ? explode(' ', $m[1]) : array();
 }
@@ -121,4 +122,14 @@ function test_designer_blocks_drawn_corners_come_from_the_look()
 	foreach (array('restaurant', 'wedding', 'photo') as $family) {
 		pg_assert_same(false, strpos(designer_blocks_drawn_test_file($family), 'rounded-pill'), $family . ' fixes no pill corner on a button or a badge');
 	}
+}
+
+// The canvas shrinks a picture's wrapper to the picture unless the picture
+// has the class, so a small picture would not fill its place there.
+function test_designer_blocks_drawn_pictures_fill_their_place_on_the_canvas()
+{
+	pg_assert_same(1, preg_match('/kit\.img\(\'restaurant-plate\',.*\'w-100\'\)/', designer_blocks_drawn_test_file('restaurant')), 'the dish fills its plate');
+	$photo = designer_blocks_drawn_test_file('photo');
+	pg_assert_same(1, preg_match('/kit\.img\(seed,.*\'w-100 rounded-1\'\)/', $photo), 'a picture fills its frame');
+	pg_assert_same(1, preg_match('/\'pg-photo-picked w-100 rounded-1\' : \'w-100 rounded-1\'/', $photo), 'a proof fills its place');
 }

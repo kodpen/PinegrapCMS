@@ -172,13 +172,13 @@ function test_designer_blocks_photo_blocks_draw_sound_trees()
 function test_designer_blocks_photo_rules_reach_the_stylesheet()
 {
 	$part = _pg_designer_block_css_parse(designer_blocks_photo_test_file());
-	pg_assert_same(array('pg-photo-strip', 'pg-photo-sheet', 'pg-photo-exif'), array_keys($part['rules']), 'the family\'s rules');
+	pg_assert_same(array('pg-photo-strip', 'pg-photo-sheet', 'pg-photo-step', 'pg-photo-exif'), array_keys($part['rules']), 'the family\'s rules');
 	pg_assert_same(array('pg-photo-strip'), $part['needs']['photo-hero'], 'the hero needs the filmstrip');
-	pg_assert_same(array('pg-photo-sheet'), $part['needs']['photo-proofing'], 'the contact sheet needs its grid');
+	pg_assert_same(array('pg-photo-sheet', 'pg-photo-step'), $part['needs']['photo-proofing'], 'the contact sheet needs its grid and the step marks');
 	pg_assert_same(array('pg-photo-exif'), $part['needs']['photo-shot'], 'behind the shot needs the settings rule');
 	$source = _pg_designer_block_css_source();
 	pg_assert_true(isset($source['rules']['pg-photo-sheet']), 'the block stylesheet holds the family\'s rules');
-	foreach ($part['rules'] as $css) {
+	foreach (array_diff_key($part['rules'], array('pg-photo-step' => 1)) as $css) {
 		pg_assert_true((bool) preg_match('/var\\(--bs-[a-z-]+\\)/', $css), 'a rule colours with a theme variable: ' . $css);
 	}
 	pg_assert_true(strpos($part['rules']['pg-photo-strip'], 'content: ""') !== false, 'the sprocket holes survive the reader');
