@@ -1313,7 +1313,9 @@ function pg_panel_designer($request, $action)
             } else {
                 $dp_message = ($dp['changed'] > 1) ? str_replace('{var}', $dp['changed'], lang('{var} pages were published.')) : lang('The page was published.');
             }
-            if ($dp['home'] > 0) $dp_message .= ' ' . lang('The home page stays on the site.');
+            // Named, so the operator knows which address the site root
+            // still answers with after the design came off.
+            if ($dp['home'] > 0) $dp_message .= ' ' . pg_designer_home_stays_note($dp['home_names']);
             if (!empty($dp['held'])) $dp_message .= ' ' . str_replace('{var}', (int)$dp['held'], lang('{var} drafts wait for approval on a prototype link and stay off the site.'));
             require_once(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
             $dp_counts = pg_designer_design_draft_counts(array($dp_style_id));

@@ -83,6 +83,8 @@ function pg_recycle_page($page_id, $user)
         "INSERT INTO recycle_bin (item_type, item_id, original_parent_id, deleted_at, deleted_by)
         VALUES ('page', '" . e($page['page_id']) . "', '" . e((int) $page['page_folder']) . "', UNIX_TIMESTAMP(), '" . e($user['id']) . "')");
 
+    pg_recycle_keep_home_mark('page', $page['page_id']);
+
     pg_audit_record('recycle', 'page', (int) $page['page_id'], $audit_before);
 
     return array('status' => 'binned', 'message' => '', 'home' => ($page['page_home'] === 'yes'));

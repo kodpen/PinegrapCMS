@@ -390,6 +390,9 @@ function pg_explorer_handle_recycle_delete($type, $request, $user)
                     UNIX_TIMESTAMP(),
                     '" . e($user['id']) . "')");
 
+            // A page that was the home page, or a folder holding it.
+            pg_recycle_keep_home_mark($item_kind, $item_id);
+
             if ($audit_table !== '') {
                 pg_audit_record('recycle', $audit_table, $item_id, $audit_before);
             }
@@ -511,6 +514,11 @@ function pg_explorer_handle_recycle_restore($type, $request, $user)
     // style stays in the bin. Each is said in the answer.
     $notes = array();
 
+    // Pages the bin record kept as the home page, and the folders holding
+    // the names a restored folder could not get back.
+    $home_marks = array();
+    $name_holders = array();
+
     // A page style comes back with the pages that went into the bin
     // with it. They are added to this restore right behind it, so they
     // travel the same path as any other page and are counted with the
@@ -578,7 +586,7 @@ function pg_explorer_handle_recycle_restore($type, $request, $user)
         }
 
         $entry = db_item(
-            "SELECT id, original_parent_id
+            "SELECT id, original_parent_id" . (pg_recycle_style_ready() ? ", item_data" : "") . "
             FROM recycle_bin
             WHERE (item_type = '" . e($item_kind) . "') AND (item_id = '" . e($item_id) . "')");
 
@@ -724,6 +732,20 @@ function pg_explorer_handle_recycle_restore($type, $request, $user)
 
         $notes = array_merge($notes, pg_explorer_restore_style_note($item_name, $page_style_left_name));
 
+        // A folder given a "[1]" name: which folder holds its own name, so
+        // the operator can find it (it may be archived or out of sight).
+        if (($item_kind === 'folder') && (($released['from'] ?? '') !== '') && ($released['from'] !== ($released['to'] ?? ''))) {
+            $holder = pg_explorer_name_holder((string) $released['from'], $item_id);
+
+            if ($holder) {
+                $notes[] = pg_explorer_restore_holder_note($released['from'], $holder);
+                $name_holders[] = $holder;
+            }
+        }
+
+        // The pages that were the home page when they went in.
+        $home_marks = array_merge($home_marks, pg_recycle_home_marks($entry['item_data'] ?? ''));
+
         db("DELETE FROM recycle_bin WHERE id = '" . e($entry['id']) . "'");
 
         if ($audit_table !== '') {
@@ -737,12 +759,191 @@ function pg_explorer_handle_recycle_restore($type, $request, $user)
         log_activity(lang(array('string' => '{var:1} item(s) were restored from the Recycle Bin.', 'vars' => $restored)), $_SESSION['sessionusername']);
     }
 
+    // A page that was the home page comes back as an ordinary page: the
+    // answer says so and offers the flag back; nothing moves until the
+    // operator presses it (explorer_make_home).
+    $home_offer = pg_explorer_restore_home_offer($home_marks, $user);
+
+    if ($home_offer) {
+        $notes[] = pg_explorer_restore_home_note($home_offer);
+    }
+
     respond(array(
         'status' => pg_explorer_bin_status($restored, $errors),
         'request' => $type,
         'restored' => $restored,
         'errors' => $errors,
+        'home_offer' => $home_offer ? array('id' => $home_offer['id'], 'name' => $home_offer['name']) : null,
+        'name_holders' => $name_holders,
         'message' => pg_explorer_restore_message($restored, $errors, $notes)));
+}
+
+// The folder that holds a name a restored folder wanted: its id, its path
+// from the top and whether the File Manager shows it (an archived folder
+// or a direct message's folder is out of sight). null when none holds it.
+function pg_explorer_name_holder($name, $except_id)
+{
+    $row = db_item(
+        "SELECT folder_id FROM folder
+        WHERE (folder_name = '" . e($name) . "') AND (folder_id <> '" . e((int) $except_id) . "')
+        ORDER BY folder_id
+        LIMIT 1");
+
+    if (!$row) {
+        return null;
+    }
+
+    $all = array();
+
+    foreach ((array) db_items("SELECT folder_id, folder_name, folder_parent, folder_archived FROM folder") as $folder) {
+        $all[(int) $folder['folder_id']] = $folder;
+    }
+
+    $holder_id = (int) $row['folder_id'];
+    $visible = isset(pg_explorer_folder_map()[$holder_id]) && check_edit_access($holder_id);
+
+    return pg_explorer_holder_entry($all, $holder_id, pg_explorer_root_folder_id(), $visible);
+}
+
+// The holder's entry from the whole folder table: its path below the root
+// folder (names joined with " / "), archived when it or a folder above it
+// is. Pure.
+function pg_explorer_holder_entry($all, $holder_id, $root_id, $visible)
+{
+    $holder_id = (int) $holder_id;
+
+    if (!isset($all[$holder_id])) {
+        return null;
+    }
+
+    $names = array();
+    $archived = false;
+    $current = $holder_id;
+    $guard = array();
+
+    while (($current > 0) && isset($all[$current]) && !isset($guard[$current])) {
+        $guard[$current] = true;
+
+        if (!empty($all[$current]['folder_archived'])) {
+            $archived = true;
+        }
+
+        if ($current == (int) $root_id) {
+            break;
+        }
+
+        array_unshift($names, (string) $all[$current]['folder_name']);
+        $current = (int) $all[$current]['folder_parent'];
+    }
+
+    return array(
+        'id' => $holder_id,
+        'path' => implode(' / ', $names),
+        'archived' => $archived,
+        'visible' => (bool) $visible);
+}
+
+// The note naming the folder that holds a restored folder's name. Plain
+// text, like the other notes.
+function pg_explorer_restore_holder_note($name, $holder)
+{
+    if ($holder['archived']) {
+        return lang(array('string' => 'The name {var:1} is held by the archived folder {var:2}.', 'vars' => array((string) $name, $holder['path'])));
+    }
+
+    if (!$holder['visible']) {
+        return lang(array('string' => 'The name {var:1} is held by the folder {var:2}, which you cannot open in the File Manager.', 'vars' => array((string) $name, $holder['path'])));
+    }
+
+    return lang(array('string' => 'The name {var:1} is held by the folder {var:2}.', 'vars' => array((string) $name, $holder['path'])));
+}
+
+// Of the pages a restore's bin records kept as the home page, the one to
+// offer the flag back to: out of the bin and the Drafts folder, not the
+// home page now, and only to somebody who may set the home page. Returns
+// array('id', 'name', 'current') or null.
+function pg_explorer_restore_home_offer($page_ids, $user)
+{
+    if (!$page_ids || ((int) $user['role'] >= 3)) {
+        return null;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_home.php');
+
+    $ids = implode(',', array_map('intval', $page_ids));
+    $pages = (array) db_items("SELECT page_id, page_name, page_folder, page_home FROM page WHERE page_id IN (" . $ids . ") ORDER BY page_id");
+    $current = db_item("SELECT page_id, page_name FROM page WHERE page_home = 'yes' ORDER BY page_id LIMIT 1");
+
+    return pg_explorer_pick_home_offer($pages, $current ? $current : null, pg_page_home_off_site_folder_ids());
+}
+
+// The pure part of pg_explorer_restore_home_offer(): the first page still
+// off the home flag that may take it, with the current home page's name
+// ('' when the site has none).
+function pg_explorer_pick_home_offer($pages, $current, $off_site_ids)
+{
+    foreach ((array) $pages as $page) {
+        if ((string) $page['page_home'] === 'yes') {
+            return null;
+        }
+
+        if (!pg_page_home_claimable($page['page_folder'], $off_site_ids)) {
+            continue;
+        }
+
+        return array(
+            'id' => (int) $page['page_id'],
+            'name' => (string) $page['page_name'],
+            'current' => $current ? (string) $current['page_name'] : '');
+    }
+
+    return null;
+}
+
+// The sentence for the offer: which page was the home page and which one
+// is now. Plain text.
+function pg_explorer_restore_home_note($offer)
+{
+    if ($offer['current'] === '') {
+        return lang(array('string' => '{var:1} was the home page; the site has no home page now.', 'vars' => array($offer['name'])));
+    }
+
+    return lang(array('string' => '{var:1} was the home page; the home page now is {var:2}.', 'vars' => array($offer['name'], $offer['current'])));
+}
+
+// Makes a page the home page again from the offer a restore made. The
+// flag moves from the current home page only on this request.
+function pg_explorer_handle_make_home($type, $request, $user)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_home.php');
+
+    $page_id = (int) ($request['page_id'] ?? 0);
+    $page = ($page_id > 0) ? db_item("SELECT page_id, page_name, page_folder FROM page WHERE page_id = '" . e($page_id) . "'") : null;
+
+    if (!$page) {
+        respond(array('status' => 'error', 'message' => lang('Invalid request.')));
+    }
+
+    if (((int) $user['role'] >= 3) || (check_edit_access($page['page_folder']) == false)) {
+        respond(array('status' => 'error', 'message' => lang('Access denied')));
+    }
+
+    if (!pg_page_home_claimable($page['page_folder'], pg_page_home_off_site_folder_ids())) {
+        respond(array('status' => 'error', 'message' => lang(array('string' => '{var:1} cannot be the home page while it is in the Drafts folder or the Recycle Bin.', 'vars' => array($page['page_name'])))));
+    }
+
+    $audit_before = pg_audit_fetch('page', $page_id);
+
+    pg_page_home_claim($page_id);
+
+    pg_audit_record('update', 'page', $page_id, $audit_before);
+
+    log_activity(lang(array('string' => 'page ({var:1}) was made the home page', 'vars' => array($page['page_name']))), $_SESSION['sessionusername']);
+
+    respond(array(
+        'status' => 'success',
+        'request' => $type,
+        'message' => lang(array('string' => '{var:1} is the home page again.', 'vars' => array($page['page_name'])))));
 }
 
 // Deletes bin entries for good; all:true empties the bin, and without the

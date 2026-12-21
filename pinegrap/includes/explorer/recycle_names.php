@@ -81,7 +81,9 @@ function pg_recycle_submissions_refusal($name, $page_id, $count)
 // the flag went on answering the root on some requests - drawn with a design
 // that may already have been deleted. The flag leaves with the row, and
 // unlike the name it is not handed back on restore: a page coming out of the
-// bin is an ordinary page until somebody makes it the home page again.
+// bin is an ordinary page until somebody makes it the home page again. The
+// pages it took the flag from are remembered for the bin record written next
+// (pg_recycle_keep_home_mark()), so the restore can offer the flag back.
 //
 // The whole bin is swept rather than the one row: a folder carries its pages
 // in with it, and those rows have no bin record of their own. The folder tree
@@ -122,9 +124,98 @@ function pg_recycle_drop_home()
         }
     }
 
+    $in = implode(',', array_keys($ids));
+
+    pg_recycle_home_pending(array_map('intval', (array) db_values("SELECT page_id FROM page WHERE page_home = 'yes' AND page_folder IN (" . $in . ")")));
+
     // 'no', not '': page_home is ENUM('no','yes') and a strict server rejects
     // a value outside the list.
-    db("UPDATE page SET page_home = 'no' WHERE page_home = 'yes' AND page_folder IN (" . implode(',', array_keys($ids)) . ")");
+    db("UPDATE page SET page_home = 'no' WHERE page_home = 'yes' AND page_folder IN (" . $in . ")");
+}
+
+// The pages pg_recycle_drop_home() took the home flag from in this request
+// and no bin record has kept yet. With $add the ids join the list; with
+// $take the list is returned and emptied.
+function pg_recycle_home_pending($add = array(), $take = false)
+{
+    static $pending = array();
+
+    foreach ((array) $add as $page_id) {
+        if ((int) $page_id > 0) {
+            $pending[(int) $page_id] = true;
+        }
+    }
+
+    if ($take) {
+        $taken = array_keys($pending);
+        $pending = array();
+
+        return $taken;
+    }
+
+    return array_keys($pending);
+}
+
+// A bin record's item_data with the pages that were the home page added
+// under 'was_home'; what else the record keeps stays. Pure.
+function pg_recycle_home_mark_data($item_data, $page_ids)
+{
+    $data = json_decode((string) $item_data, true);
+    $data = is_array($data) ? $data : array();
+
+    $ids = pg_recycle_home_marks($item_data);
+
+    foreach ((array) $page_ids as $page_id) {
+        if (((int) $page_id > 0) && !in_array((int) $page_id, $ids, true)) {
+            $ids[] = (int) $page_id;
+        }
+    }
+
+    $data['was_home'] = $ids;
+
+    return json_encode($data);
+}
+
+// The pages a bin record keeps as having been the home page. Pure.
+function pg_recycle_home_marks($item_data)
+{
+    $data = json_decode((string) $item_data, true);
+
+    if (!is_array($data) || !isset($data['was_home']) || !is_array($data['was_home'])) {
+        return array();
+    }
+
+    $ids = array();
+
+    foreach ($data['was_home'] as $page_id) {
+        if (((int) $page_id > 0) && !in_array((int) $page_id, $ids, true)) {
+            $ids[] = (int) $page_id;
+        }
+    }
+
+    return $ids;
+}
+
+// Called right after a page's or folder's bin record is written: the pages
+// that lost the home flag on the way in are kept in that record, so a
+// restore can say the page was the home page and offer it back. Needs the
+// item_data column (2026.4.10); before that nothing is kept, as before.
+function pg_recycle_keep_home_mark($item_kind, $item_id)
+{
+    if ((($item_kind !== 'page') && ($item_kind !== 'folder')) || ((int) $item_id <= 0)) {
+        return;
+    }
+
+    $page_ids = pg_recycle_home_pending(array(), true);
+
+    if (!$page_ids || !function_exists('pg_recycle_style_ready') || !pg_recycle_style_ready()) {
+        return;
+    }
+
+    $where = "(item_type = '" . e($item_kind) . "') AND (item_id = '" . e((int) $item_id) . "')";
+    $kept = db_value("SELECT item_data FROM recycle_bin WHERE " . $where . " LIMIT 1");
+
+    db("UPDATE recycle_bin SET item_data = '" . e(pg_recycle_home_mark_data($kept, $page_ids)) . "' WHERE " . $where);
 }
 
 // Park the name of a row on its way into the bin. Best effort by design: if the
