@@ -11,3 +11,5 @@ body .pg-subnav { -webkit-backdrop-filter: none; backdrop-filter: none; backgrou
 /* The closing call repainted a full-width gradient on every frame for a drift nobody sees. */
 body .ph-cta { animation: none; background-position: 50% 50%; }
 @keyframes nx-lang { 0% { opacity: 0; transform: translateY(.4em); } 3%, 22% { opacity: 1; transform: none; } 25%, 100% { opacity: 0; transform: translateY(-.3em); } }
+/* The glow behind the closing call follows the height of its section, so a short one does not cut it off in a straight line. */
+body .ph-cta::before { top: 50%; height: 100%; aspect-ratio: auto; border-radius: 0; background: radial-gradient(closest-side, color-mix(in oklch, var(--pg-neon-1) 16%, transparent), transparent); }
