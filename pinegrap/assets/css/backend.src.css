@@ -50298,4 +50298,42 @@ html.pg-page-covered #content[data-panel-backdrop] {
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
 }
+/* ── The light drawing ────────────────────────────────────────────────────
+   A browser that draws with the processor alone, or a person who asked for
+   less transparency, gets pg-light-draw on <html> from the panel head's
+   probe (pg_light_draw_script()). A backdrop-filter over a large area is
+   the one effect such a browser cannot afford, so none is drawn anywhere
+   on the panel and the Workspace, the top layer's ::backdrop included; the
+   blurred layers of the System Status dial are not drawn; the frosted
+   floating surfaces take their plain, opaque face. Colours, edges, shadows
+   and endless animations stay. !important: the blur rules this undoes are
+   spread over the sheet, many more specific than this. */
+html.pg-light-draw *,
+html.pg-light-draw *::before,
+html.pg-light-draw *::after,
+html.pg-light-draw *::backdrop {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+/* The floating surfaces (palettes, pickers, the save bar, popovers) were
+   86 % opaque over their blur; without it the page behind would read
+   through the text. */
+html.pg-light-draw,
+html.pg-light-draw [data-bs-theme] {
+  --pg-surface-float: var(--pg-surface-1);
+}
+/* The acrylic look's frosted menus and popovers: their plain surface.
+   !important: the user menu thickens its own glass from #header. */
+html.pg-light-draw .advanced-visuals:not(.toolbar) .menu.backdrop,
+html.pg-light-draw .advanced-visuals:not(.toolbar) .popover.backdrop {
+  --bs-bg-opacity: 1 !important;
+}
+/* The dial's glow and bloom are blurred copies of its bar and nothing
+   else; the bar and its squares stay. */
+html.pg-light-draw .pg-health-layer-glow,
+html.pg-light-draw .pg-health-layer-bloom,
+html.pg-light-draw .pg-health-flow-glow,
+html.pg-light-draw .pg-health-flow-bloom {
+  display: none !important;
+}
 }
