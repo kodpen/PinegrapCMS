@@ -108,3 +108,63 @@ function test_designer_ai_attach_pick_folder_takes_a_public_one_only()
 	pg_assert_same(0, pg_design_ai_attach_pick_folder(array(12), array(), array()), 'none public: a new one is made');
 	pg_assert_same(0, pg_design_ai_attach_pick_folder(array(), array(), array(4)), 'none found');
 }
+
+// Runs `$code` in Node with window.PgDesignerAIAttach loaded as A; its `out`
+// comes back decoded. Null when Node cannot run.
+function designer_ai_attach_test_node($code)
+{
+	$out = array();
+	$status = 1;
+
+	if (!function_exists('exec')) {
+		return null;
+	}
+
+	@exec('node --version 2>&1', $out, $status);
+
+	if ($status !== 0) {
+		return null;
+	}
+
+	// No editor: the file stops at its guard, after the pure rules.
+	$script = "var window = {}, document = {};\n"
+		. file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/designer_ai.js') . "\n"
+		. "var A = window.PgDesignerAIAttach || {}, out = null;\n"
+		. $code . "\n"
+		. 'console.log(JSON.stringify(out));';
+	$tmp = @tempnam(sys_get_temp_dir(), 'pgat');
+
+	if ($tmp === false) {
+		return null;
+	}
+
+	file_put_contents($tmp, $script);
+	$out = array();
+	@exec('node ' . escapeshellarg($tmp) . ' 2>&1', $out, $status);
+	@unlink($tmp);
+
+	pg_assert_same(0, $status, 'the Node script runs: ' . implode("\n", array_slice($out, 0, 8)));
+
+	return json_decode(implode("\n", $out), true);
+}
+
+// Picked files beyond the room left are told, never dropped without a word;
+// one already in the box takes no room from a new one.
+function test_designer_ai_attach_take_keeps_the_limit_and_says_so()
+{
+	$res = designer_ai_attach_test_node('var have = [{ kind: "file", id: 1 }, { kind: "folder", id: 2 }];'
+		. ' out = ['
+		. '  A.take(have, [{ kind: "file", id: 1 }, { kind: "file", id: 3 }, { kind: "file", id: 4 }], 4),'
+		. '  A.take(have, [{ kind: "file", id: 3 }, { kind: "file", id: 4 }, { kind: "file", id: 5 }], 4),'
+		. '  A.take([], [{ kind: "file", id: 3 }, { kind: "file", id: 3 }, { kind: "folder", id: 3 }, { kind: "file", id: 0 }], 6),'
+		. '  A.take(have, [], 2)];');
+
+	if ($res === null) {
+		return;
+	}
+
+	pg_assert_same(array('take' => array(array('kind' => 'file', 'id' => 3), array('kind' => 'file', 'id' => 4)), 'over' => false), $res[0], 'the one in the box already takes no room');
+	pg_assert_same(array('take' => array(array('kind' => 'file', 'id' => 3), array('kind' => 'file', 'id' => 4)), 'over' => true), $res[1], 'past the room: the rest is told');
+	pg_assert_same(array('take' => array(array('kind' => 'file', 'id' => 3), array('kind' => 'folder', 'id' => 3)), 'over' => false), $res[2], 'each once, a file and a folder apart, no id none');
+	pg_assert_same(array('take' => array(), 'over' => false), $res[3], 'nothing picked, nothing told');
+}
