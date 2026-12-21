@@ -98,3 +98,84 @@ function test_picker_folder_mode_takes_the_open_folder()
 	pg_assert_true(strpos($source, 'this.folderPick = !!this.opts.folders') !== false, 'folders: true opens the folder mode');
 	pg_assert_true(strpos($source, 'this.result = this.openFolderPick();') !== false, 'Choose hands back the open folder');
 }
+
+// A same-named folder that is private, or binned, is never the design's
+// folder: a picture uploaded into it would not show to visitors.
+function test_designer_ai_attach_pick_folder_takes_a_public_one_only()
+{
+	pg_assert_same(12, pg_design_ai_attach_pick_folder(array(9, 12, 15), array(9), array(9, 12, 15)), 'the first public one outside the Recycle Bin');
+	pg_assert_same(15, pg_design_ai_attach_pick_folder(array('12', '15'), array(), array(15)), 'a private one of the same name is passed over');
+	pg_assert_same(0, pg_design_ai_attach_pick_folder(array(12), array(), array()), 'none public: a new one is made');
+	pg_assert_same(0, pg_design_ai_attach_pick_folder(array(), array(), array(4)), 'none found');
+}
+
+// Runs `$code` in Node with window.PgDesignerAIAttach loaded as A; its `out`
+// comes back decoded. Null when Node cannot run.
+function designer_ai_attach_test_node($code)
+{
+	$out = array();
+	$status = 1;
+
+	if (!function_exists('exec')) {
+		return null;
+	}
+
+	@exec('node --version 2>&1', $out, $status);
+
+	if ($status !== 0) {
+		return null;
+	}
+
+	// No editor: the file stops at its guard, after the pure rules.
+	$script = "var window = {}, document = {};\n"
+		. file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/designer_ai.js') . "\n"
+		. "var A = window.PgDesignerAIAttach || {}, out = null;\n"
+		. $code . "\n"
+		. 'console.log(JSON.stringify(out));';
+	$tmp = @tempnam(sys_get_temp_dir(), 'pgat');
+
+	if ($tmp === false) {
+		return null;
+	}
+
+	file_put_contents($tmp, $script);
+	$out = array();
+	@exec('node ' . escapeshellarg($tmp) . ' 2>&1', $out, $status);
+	@unlink($tmp);
+
+	pg_assert_same(0, $status, 'the Node script runs: ' . implode("\n", array_slice($out, 0, 8)));
+
+	return json_decode(implode("\n", $out), true);
+}
+
+// Picked files beyond the room left are told, never dropped without a word;
+// one already in the box takes no room from a new one.
+function test_designer_ai_attach_take_keeps_the_limit_and_says_so()
+{
+	$res = designer_ai_attach_test_node('var have = [{ kind: "file", id: 1 }, { kind: "folder", id: 2 }];'
+		. ' out = ['
+		. '  A.take(have, [{ kind: "file", id: 1 }, { kind: "file", id: 3 }, { kind: "file", id: 4 }], 4),'
+		. '  A.take(have, [{ kind: "file", id: 3 }, { kind: "file", id: 4 }, { kind: "file", id: 5 }], 4),'
+		. '  A.take([], [{ kind: "file", id: 3 }, { kind: "file", id: 3 }, { kind: "folder", id: 3 }, { kind: "file", id: 0 }], 6),'
+		. '  A.take(have, [], 2)];');
+
+	if ($res === null) {
+		return;
+	}
+
+	pg_assert_same(array('take' => array(array('kind' => 'file', 'id' => 3), array('kind' => 'file', 'id' => 4)), 'over' => false), $res[0], 'the one in the box already takes no room');
+	pg_assert_same(array('take' => array(array('kind' => 'file', 'id' => 3), array('kind' => 'file', 'id' => 4)), 'over' => true), $res[1], 'past the room: the rest is told');
+	pg_assert_same(array('take' => array(array('kind' => 'file', 'id' => 3), array('kind' => 'folder', 'id' => 3)), 'over' => false), $res[2], 'each once, a file and a folder apart, no id none');
+	pg_assert_same(array('take' => array(), 'over' => false), $res[3], 'nothing picked, nothing told');
+}
+
+// A folder's count past its first page counts what the picker lists, not
+// every row of the folder: design files and a canvas file's language
+// pictures stay out, as they do from the list.
+function test_designer_ai_attach_folder_count_follows_the_picker()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_attach.php');
+
+	pg_assert_true(strpos($source, '"SELECT COUNT(*) FROM files WHERE " . pg_picker_where_for($kinds[\'file\'], $user, $entry[\'id\'])') !== false, 'the count uses the picker\'s condition for the folder');
+	pg_assert_true(strpos($source, "AND attachment = 0 AND name != ''") === false, 'no condition of its own');
+}
