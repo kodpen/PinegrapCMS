@@ -92,9 +92,12 @@
     }
 
     // '5:00 PM', '5 pm', '17:00' or '17:00:00' to '17:00'; '' otherwise.
-    // 12 AM is midnight, 12 PM noon.
+    // 12 AM is midnight, 12 PM noon. The dotted '17.30' is read too, the
+    // Turkish way of writing a time (as the dotted date is): refused, it
+    // emptied a native time store and a text store posted it for the server
+    // to refuse.
     function parseTime(text) {
-        var m = /^(\d{1,2})(?::(\d{2}))?(?::\d{2})?\s*([ap])?\.?\s*m?\.?$/i.exec(String(text || '').trim());
+        var m = /^(\d{1,2})(?:[:.](\d{2}))?(?:[:.]\d{2})?\s*([ap])?\.?\s*m?\.?$/i.exec(String(text || '').trim());
         if (!m || (!m[2] && !m[3])) {
             return '';
         }

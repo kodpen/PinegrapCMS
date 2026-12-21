@@ -142,6 +142,9 @@ function timeRow(cal, form) {
     out.setInside = [cal.sets[1].selectedDates, cal.sets[1].selectedYear, cal.sets[1].selectedMonth];
 })();
 
+out.dottedTime = [DT.parseTime('17.30'), DT.parseTime('9.05'), DT.parseTime('5.30 PM'), DT.parseTime('17.30.15'), DT.parseTime('17.3'), DT.parseTime('24.00')];
+out.dottedDateTime = DT.parseDateTime('13.11.2026 17.30', 'day_month');
+
 console.log(JSON.stringify(out));
 JS;
 }
@@ -189,4 +192,19 @@ function test_pg_datetime_hunt_dates_the_library_cannot_draw_are_not_given()
 	pg_assert_same(array(array(), true), isset($r['attachBefore']) ? $r['attachBefore'] : null, 'a field holding 0999-01-01 opens on no date and no month of its own');
 	pg_assert_same(array(), isset($r['setAfter']) ? $r['setAfter'] : null, 'a typed 9999-12-31 is not given to the library');
 	pg_assert_same(array(array('2026-05-05'), 2026, 4), isset($r['setInside']) ? $r['setInside'] : null, 'a date inside its days still moves it');
+}
+
+// A Turkish person writes a time with a dot ('17.30', as the dotted date
+// 13.11.2026 is read): it was no time, a native time store was emptied and
+// a text store posted it for the server to refuse.
+function test_pg_datetime_hunt_dotted_time_is_read()
+{
+	$r = pg_datetime_hunt_test_result();
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_same(array('17:30', '09:05', '17:30', '17:30', '', ''), isset($r['dottedTime']) ? $r['dottedTime'] : null, 'the dotted time is read; a wrong one still is not');
+	pg_assert_same('2026-11-13 17:30', isset($r['dottedDateTime']) ? $r['dottedDateTime'] : null, 'a dotted date with a dotted time is read');
 }
