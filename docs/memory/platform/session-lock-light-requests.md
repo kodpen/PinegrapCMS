@@ -25,4 +25,5 @@ module: seo
 
 ## What still makes them wait?
 - A page of the same browser that is itself slow holds the session for its whole run, unless it closes it (panel polls: `ui/panel-background-polls.md`). Those pages were measured one by one (PRs #17289, #17298, #17295, #17302, #17300); what is left slow on Settings is `ui/settings-pane-cost.md` and the plan `settings-pane-wait`.
+- `settings_pane.php` reads (a pane, the search index) close it before building (`settings-pane-session-release.md`).
 - `page_view.php` (PR #17289): the page speed beacon alone opens no session now; the other beacons still wait (`visitors/page-view-beacon-session-wait.md`).
