@@ -113,8 +113,10 @@ function test_assistant_screen_look_switch_stamp()
 		pg_assert_false(ws_ai_screen_watching($user), 'off for everybody');
 		ws_talk_screen_view_keep_switch(true, $user);
 		pg_assert_true(ws_ai_screen_watching($user));
+		ws_ai_screen_ask_write($user, array('asked' => microtime(true), 'request' => 3, 'answered' => microtime(true), 'text' => 'Screen: Orders'));
 		ws_talk_screen_view_keep_switch(false, $user);
 		pg_assert_false(ws_ai_screen_watching($user));
+		pg_assert_false(is_file(ws_ai_screen_path($user, 'look')), 'the last look\'s text goes with the switch');
 
 		// Opening a talk or sending a line refreshes it only while on.
 		ws_ai_screen_keep($user);
