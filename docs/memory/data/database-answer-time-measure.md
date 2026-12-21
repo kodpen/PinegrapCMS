@@ -13,7 +13,7 @@ module: db_maintenance
 
 ## Where is it shown?
 - Database Engine (`database_engine.php`), the server facts card: "Query answer time" under "Buffer pool", as "6.2 ms (slowest 41 ms)" (`pg_db_answer_time_label()`). `pg_db_answer_ms()` prints every figure: two decimals under 1 ms (a sandbox shows "0.05 ms"), one under 10 ms, none above.
-- Measured each time the screen is opened and put into the facts as `answer_time`; never in a page build of another screen (DA2 keeps an hourly record for System Status, `plans/database-answer-time.md`).
+- Measured each time the screen is opened and put into the facts as `answer_time`; never in a page build of another screen. The general job keeps an hourly record for System Status and the day's range (`database-answer-time-record.md`).
 
 ## Which findings does it give?
 - Both in the Findings card through `pg_db_table_findings()`, level warning, ordered among warnings by this database's InnoDB bytes. Both end with "The host sets innodb_buffer_pool_size; nothing on the site changes it."

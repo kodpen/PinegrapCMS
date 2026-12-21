@@ -1217,6 +1217,15 @@ if ($engine_facts['collation'] !== null) {
     $fact_charset .= ' / ' . $engine_facts['collation'];
 }
 
+// The measure of the moment, and beside it the range of the general job's
+// hourly medians over the last day (pg_db_answer_hourly_run()).
+$fact_answer = pg_db_answer_time_label($engine_facts['answer_time']);
+$fact_answer_day = pg_db_answer_day_label(pg_db_answer_day_range(pg_db_answer_record_read(), time()));
+
+if ($fact_answer_day !== '') {
+    $fact_answer .= ' · ' . $fact_answer_day;
+}
+
 $fact_rows = array(
     lang('Version') => $fact($engine_facts['version']),
     lang('Database') => $fact($engine_facts['database']),
@@ -1227,7 +1236,7 @@ $fact_rows = array(
     'innodb_file_per_table' => $fact_switch($engine_facts['file_per_table']),
     'innodb_strict_mode' => $fact_switch($engine_facts['strict_mode']),
     lang('Buffer pool') => $fact_size($engine_facts['buffer_pool']),
-    lang('Query answer time') => pg_db_answer_time_label($engine_facts['answer_time']),
+    lang('Query answer time') => $fact_answer,
     lang('Page size') => $fact_size($engine_facts['page_size']),
     'max_allowed_packet' => $fact_size($engine_facts['max_allowed_packet']),
     lang('Isolation level') => $fact($engine_facts['isolation']),
