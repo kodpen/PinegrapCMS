@@ -61,6 +61,20 @@ function test_product_row_draws_the_look_parts()
 	pg_assert_false(strpos($row, 'Tea <b>') !== false, 'the name is escaped');
 }
 
+// An ID / SKU or short description of up to 100 characters with no space
+// (a code, a URL slug) set the column to its whole width: the table grew to
+// 2,580 px at 1,440 and pushed Short Description, Price and Sorting out of
+// view. Both text cells break such a word.
+function test_text_cells_break_a_long_word()
+{
+	$row = pg_product_group_form_row(array(
+		'id' => 9, 'type' => 'product', 'name' => str_repeat('W', 100), 'enabled' => 1,
+		'short_description' => str_repeat('x', 100), 'price' => 1, 'sort_order' => '0',
+	), false, '');
+
+	pg_assert_same(2, preg_match_all('/<td class="[^"]*\bpg-embedded-table-text\b[^"]*\btext-break\b/', $row), 'name and short description break a long word');
+}
+
 function test_child_group_row_keeps_its_fixed_mark()
 {
 	$row = pg_product_group_form_row(array(
