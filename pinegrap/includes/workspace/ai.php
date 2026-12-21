@@ -2505,7 +2505,7 @@ function ws_ai_claims_done($text)
  */
 function ws_ai_tool_names()
 {
-    return array_merge(array('answer', 'fail', 'load_tools', 'read_channel', 'read_task', 'search_records', 'read_record', 'propose_task', 'propose_change', 'propose_bulk_change', 'propose_scheduled_action', 'propose_flow', 'read_flow', 'add_task_note', 'send_voice_message', 'read_page', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_rewrite', 'draw_canvas', 'read_canvas', 'edit_canvas', 'make_live_page', 'read_live_page', 'edit_live_page', 'list_mail', 'read_mail_conversation', 'read_report', 'search_messages', 'read_flow_runs', 'list_waiting', 'read_talk', 'read_card', 'ask_page_design', 'change_canvas', 'find_photos', 'find_screen', 'find_post_homes', 'read_posts', 'draft_post'), ws_ai_channel_tool_names());
+    return array_merge(array('answer', 'fail', 'load_tools', 'read_channel', 'read_task', 'search_records', 'read_record', 'propose_task', 'propose_change', 'propose_bulk_change', 'propose_scheduled_action', 'propose_flow', 'read_flow', 'add_task_note', 'send_voice_message', 'read_page', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_rewrite', 'draw_canvas', 'read_canvas', 'edit_canvas', 'make_live_page', 'read_live_page', 'edit_live_page', 'list_mail', 'read_mail_conversation', 'read_report', 'read_site', 'search_messages', 'read_flow_runs', 'list_waiting', 'read_talk', 'read_card', 'ask_page_design', 'change_canvas', 'find_photos', 'find_screen', 'find_post_homes', 'read_posts', 'draft_post'), ws_ai_channel_tool_names());
 }
 
 /**
@@ -5139,6 +5139,9 @@ function ws_ai_tools($row)
     // form routes (ai_posts.php).
     $tools = array_merge($tools, ws_ai_posts_tools($tool, $row, $asker));
 
+    // Store and content records, read through the API's GET routes (ai_reads.php).
+    $tools = array_merge($tools, ws_ai_reads_tools($tool, ws_ai_reads_offered($row, $asker)));
+
     // The screens the person who asked may open, to name as links
     // (assistant_talk_screens.php): a request of a channel or a talk.
     if (!$note && !$task && $asker) {
@@ -5360,6 +5363,7 @@ function ws_ai_tool_groups()
             'about' => 'read the figures of the site\'s reports (sales, visitors, sources...)',
             'words' => array('rapor', 'report', 'ziyaret', 'visit', 'trafik', 'traffic', 'satış', 'satis', 'sales', 'sold', 'sattı', 'ciro', 'revenue', 'gelir', 'kazan', 'kaç', 'how many', 'how much', 'toplam', 'total', 'ortalama', 'average', 'dönüşüm', 'donusum', 'conversion', 'kaynak', 'source', 'istatistik', 'statistic', 'analiz', 'analy', 'performans', 'performance', 'en çok', 'most', 'alacak', 'borç', 'aging', 'tıkla', 'click', 'arama', 'search term', 'hız', 'speed', 'vitals', 'sepet', 'cart'),
         ),
+        'site' => ws_ai_reads_group(),
         'screen' => array(
             'tools' => array('find_screen'),
             'about' => 'find a screen of the panel or the Workspace and its address, to name it as a link',
@@ -5865,6 +5869,9 @@ function ws_ai_tool_run($row, &$state, $name, $args)
 
         case 'read_report':
             return ws_report_ai_read($row, $asker, $state, (array) $args);
+
+        case 'read_site':
+            return ws_ai_reads_read($row, $asker, (array) $args);
 
         case 'find_screen':
             return (((int) ($row['note_id'] ?? 0) === 0) && ((int) ($row['task_id'] ?? 0) === 0)) ? ws_talk_find_screen_run($asker, (array) $args) : array('error' => 'Screens are not found here.');
@@ -6973,6 +6980,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/page_ai.php');
 // ws_ai_step()).
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_ai.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/report_ai.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_reads.php');
 
 // Messages searched across the channels, tasks and dated records by filter
 // (tools of ws_ai_step()).
