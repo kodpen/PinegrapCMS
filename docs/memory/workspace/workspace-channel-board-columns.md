@@ -26,7 +26,7 @@ description: The Board tab's own columns (BD2, #13184; menu redrawn by TL5): "By
 - "Move left" / "Move right" enabled (the sandbox had one column a status, so both were dimmed; the path is the same `ws_channel_stage_move`), and Safari and Firefox (Chromium only) (#15232).
 
 ## How does a move write?
-- "By status" drops a card at a place: `ws_task_place` writes the column through the same doors, then the place (`workspace-board-card-place.md`). Elsewhere a drop on a column the channel made: `ws_task_stage` (`ws_task_set_stage()`); on a default column: `ws_task_status`. The drop place reads "Drop here: goes to “name”" on own columns.
+- A drop: `ws_task_place`, the column then the place (`workspace-board-card-place.md`). "Move to": `ws_task_stage` (`ws_task_set_stage()`) on an own column, else `ws_task_status`. The drop place reads "Drop here: goes to “name”" on own columns.
 - The card's context menu adds "Move to" rows of the columns (a tick on its own; a status with several columns prefixes its status name) when the channel made columns.
 - Over the work limit the pill reads "7/5" in amber; nothing is refused.
 
