@@ -1550,6 +1550,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - designer/custom-form-sync.md: custom_form field derivation on the server, per-page ids map and its PHP round-trip trap, name/group rules (_cfEnsureNames), RSS roles per widget.
 - designer/custom-form-translate-switch.md: Per-field "Include in translation" switch of custom forms (form_fields.translate_values, step 11.0.26): three-state _cf.translate, extraction and render skip, legacy screens, stale store and pages
 - designer/custom-style.md: Per-element custom style: a User Styles rule keyed by a pgs- class, pg_custom_style.js, the Styles "This element" card and Attributes css row, Split, where it is off
+- designer/data-view-overview.md: Start file of the Data widget (kind data_view) cluster: what it is, what binds it, its parts by their labels, which file holds what
 - designer/data-view-widget-canvas.md: The Data widget on the canvas: drawn for the person designing when they read the table, the line saying who sees it on the site, the sample, when the answer is asked again
 - designer/data-view-widget-json.md: The Data widget's JSON output: "Show as" › "Only JSON" and the "Also add as JSON" switch, the script element tools read, its shape, who gets it, money in minor units
 - designer/data-view-widget.md: The Data system widget (kind data_view, #15984): where it is registered, its layout's bound part, who it reads for and its staff line, the page cache
