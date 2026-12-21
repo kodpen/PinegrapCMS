@@ -18,10 +18,10 @@ description: Steps of plans/template-second-round.md: TS1 the look's key and the
 - TS11 (M) Homeservices, veterinary, filmstudio, brewery.
 - TS12 (M) Carrental, gallery, skiresort, recruitment.
 - TS13 (M) Bakery, podcast, planetarium.
-- TS14 (M) News: its colours follow the palette on 40% of the home's paints.
+- TS14 (M) News: its colours follow the palette on 40% of the home's paints. With it the button corners of clinic (4 buttons) and playground (28), which no other step holds.
 - TS15 (M) Zoo: 565 status colour classes carry its green, tied to the palette.
 - Done: TS1 #14276, TS2 #17179.
-- hello, playground, store, boutique, bookshop, clinic and cafe already follow the look; they are not on the test's list.
+- hello, store, boutique, bookshop and cafe already follow the look and are not on the test's list; clinic and playground are on it for their button corners alone (TS14).
 
 ## Which steps add the features?
 - TF1 (S, product). A template's `events` key: on Publish a sample calendar and a few events dated from the day of publishing, only where the site has no calendar, as `catalog` and `booking` do (`designer/design-template-booking.md`).

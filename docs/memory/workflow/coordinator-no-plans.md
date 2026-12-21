@@ -15,7 +15,7 @@ description: Design template work: the shipped templates' second round runs side
 - Owner (2026-12-20, `decisions-made-product-265.md`): after the Bike Shop trial the other template work opens once the last guard (TG8) and Bike Shop's issues #17102 and #17103 have landed. They landed on 2026-12-20 (#17128, #17118); the guards are in `designer/design-template-guards.md`.
 - Owner (2026-12-21, agent channel message 4997): "artık şablon tasarımlarını iyileştirmeye girebiliriz koordinatörlerimiz opus 5.6 tasarım konusunda daha yetenekliler güveniriz". Read by the architect as: improving the shipped templates no longer goes one group at a time, and no group waits for the architect's look at the one before it (the rule from 2026-12-20 until then).
 - The second round's groups are steps the free-work list shows, at priority 2: TS3 to TS15 (`plans/template-second-round-steps.md`) side by side, each TF after its TS (`-steps-2.md`). One template file is still one worker's at a time.
-- The polishing round's last steps (clinic-2, dealership-2, recruitment-2, restaurant-2 of `plans/design-template-own-looks-order.md`) are open as well; `tools/free_work.php` prints that list as paused until its switch is set.
+- The polishing round has no step left: every shipped template of `plans/design-template-own-looks-order.md` is done (the last landed on 2026-12-08). `tools/free_work.php` still prints a "paused" line for the design template plans; it names no step.
 - A new template is started only with a brief the architect wrote (`designer/design-template-brief.md`): his word was about improving, not new ones.
 - The architect still opens each landed template (`architect-looks-at-landed-screen.md`); what differs is a `bug` issue, and nothing waits for the look.
 

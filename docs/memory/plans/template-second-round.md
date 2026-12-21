@@ -24,7 +24,7 @@ priority: 2
 ## What does the plan leave out?
 - No new template. The picker of looks and palettes (install, New design, the designer's Theme pane) is drawn and asked apart.
 - A range of days (hotel, carrental, travel, campsite, ferry, marina), a queue link and live chat: the product has no part a template can place; named, not built.
-- The polishing round's open steps stay in `plans/design-template-own-looks-order.md`.
+- The polishing round: its steps are in `plans/design-template-own-looks-order.md`, all landed by 2026-12-08.
 
 ## How do the two arms meet in one file?
 - A template's feature step waits for its theme step, and both wait while another PR holds the template's files (`workflow/claim-work.md`).
