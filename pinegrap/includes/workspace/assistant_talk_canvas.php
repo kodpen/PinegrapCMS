@@ -348,6 +348,20 @@ function ws_talk_canvas_picture_write($message_id, $jpeg)
 }
 
 /**
+ * Whether a message is a live line the asker sent themselves. Pure.
+ *
+ * @param array|null $message ws_messages row
+ * @param array|null $asker
+ * @return bool
+ */
+function ws_talk_canvas_picture_sender($message, $asker)
+{
+    return is_array($message) && is_array($asker) && ((int) ($message['deleted_at'] ?? 0) === 0)
+        && (($message['sender_kind'] ?? '') === 'user') && ((int) ($message['sender_id'] ?? 0) > 0)
+        && ((int) $message['sender_id'] === (int) ($asker['id'] ?? 0));
+}
+
+/**
  * A line's picture as a data: URL, for the person who sent the line only
  * and while they may still read its talk; '' otherwise.
  *
@@ -365,7 +379,7 @@ function ws_talk_canvas_picture_url($asker, $message_id)
 
     $message = ws_message((int) $message_id);
 
-    if (!$message || ((int) ($message['deleted_at'] ?? 0) > 0) || ((int) $message['user_id'] !== (int) ($asker['id'] ?? 0))) {
+    if (!ws_talk_canvas_picture_sender($message, $asker)) {
         return '';
     }
 

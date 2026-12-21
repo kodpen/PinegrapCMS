@@ -10,7 +10,9 @@
  * in the browser and an operation outside the selection refused there;
  * the answer's operations (change_canvas): checked for their shape and the
  * scope, offered only on a request asked from the canvas, carried on the
- * answer's line, and run and undone on the canvas as undo steps.
+ * answer's line, and run and undone on the canvas as undo steps; the
+ * canvas's picture beside the outline: checked, kept apart from the
+ * request's state, read back for its sender only and told to Pinegrap AI.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -626,6 +628,14 @@ function test_assistant_canvas_picture_checked()
 	pg_assert_contains("/data/assistant_talk/canvas-42.jpg", ws_talk_canvas_picture_path(42));
 	pg_assert_same('', ws_talk_canvas_picture_path(0));
 	pg_assert_contains('ws_talk_canvas_picture_write(', pg_test_function_source('ws_talk_canvas_keep'));
+
+	// Read back only for the person who sent the line.
+	$line = array('sender_kind' => 'user', 'sender_id' => 7, 'deleted_at' => 0);
+	pg_assert_true(ws_talk_canvas_picture_sender($line, array('id' => 7)));
+	pg_assert_false(ws_talk_canvas_picture_sender($line, array('id' => 8)), 'another person');
+	pg_assert_false(ws_talk_canvas_picture_sender(array('sender_kind' => 'app') + $line, array('id' => 7)), 'an application with the same id');
+	pg_assert_false(ws_talk_canvas_picture_sender(array('deleted_at' => 5) + $line, array('id' => 7)), 'a deleted line');
+	pg_assert_false(ws_talk_canvas_picture_sender(null, array('id' => 7)));
 }
 
 // What Pinegrap AI is told of the picture: the canvas as it is now, data, and the boxes against its pixels.

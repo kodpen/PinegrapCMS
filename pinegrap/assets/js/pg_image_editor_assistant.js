@@ -151,6 +151,33 @@
         }, PICTURE_WAIT);
     };
 
+    // A photo's base as the server draws it (fetchBase(): crop, turns,
+    // colour, redaction), fetched again only when what it is drawn from
+    // changed; an artboard has none.
+    Editor.prototype.assistPictureBase = function () {
+        var self = this, key;
+
+        if (this.doc.artboard) {
+            return Promise.resolve(null);
+        }
+
+        if (!this.fetchBase || !this.opts.fileId) {
+            return Promise.reject(new Error('base'));
+        }
+
+        key = JSON.stringify([Object.assign({}, this.doc, { layers: [], scenes: [] }), this.redactMasks ? this.redactMasks() : null, this.areaMasks ? this.areaMasks() : null]);
+
+        if (this.assistBase && (this.assistBase.key === key)) {
+            return Promise.resolve(this.assistBase.img);
+        }
+
+        return this.fetchBase(false, '').then(function (img) {
+            self.assistBase = { key: key, img: img };
+
+            return img;
+        });
+    };
+
     // The open scene at rest, flattened on white (a JPEG has no alpha), by
     // the editor's own export: { data, scale, x, y }, x and y the canvas
     // point at its top left. A newer drawing wins; a failed one leaves none.
@@ -166,10 +193,31 @@
         size = M.assistPictureSize(box);
         turn = this.assistPicTurn = (this.assistPicTurn || 0) + 1;
 
-        this.renderFrame(null, size.w, size.h, null, view).then(function (canvas) {
+        this.assistPictureBase().then(function (base) {
+            var lent = self.animBase;
+
+            // A newer drawing, or the export dialog (which owns animBase)
+            // open: this one stops.
+            if ((turn !== self.assistPicTurn) || self.animBox) {
+                return null;
+            }
+
+            // renderFrame() paints a photo's base from animBase.
+            self.animBase = base;
+
+            return self.renderFrame(null, size.w, size.h, null, view).then(function (canvas) {
+                self.animBase = lent;
+
+                return canvas;
+            }, function (error) {
+                self.animBase = lent;
+
+                throw error;
+            });
+        }).then(function (canvas) {
             var flat = document.createElement('canvas'), g, data;
 
-            if (turn !== self.assistPicTurn) {
+            if (!canvas || (turn !== self.assistPicTurn)) {
                 return;
             }
 
@@ -845,9 +893,10 @@
         this.assistSent = {};
         this.assistJobs = {};
         // The canvas's picture drawn last (assistPictureDraw()), the
-        // drawing under way and its timer.
+        // drawing under way, its timer and the photo's base it drew on.
         this.assistPic = null;
         this.assistPicTurn = 0;
         this.assistPicTimer = 0;
+        this.assistBase = null;
     });
 }(window.PgImageEditor.parts));
