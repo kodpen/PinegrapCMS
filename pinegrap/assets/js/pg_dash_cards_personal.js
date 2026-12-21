@@ -1305,7 +1305,8 @@
         }
 
         function save() {
-            var text = box.value.replace(/\s+$/, "");
+            var sent = box.value;
+            var text = sent.replace(/\s+$/, "");
             if (saving) {
                 return;
             }
@@ -1330,8 +1331,10 @@
             }).done(function (answer) {
                 var made = (answer && answer.status === "success" && answer.data) ? answer.data.note : null;
                 if (made && made.id) {
-                    box.value = "";
-                    grow(false);
+                    // Text written while the save ran stays in the box.
+                    var rest = (box.value.indexOf(sent) === 0) ? box.value.slice(sent.length).replace(/^\s+/, "") : box.value;
+                    box.value = rest;
+                    grow(rest !== "");
                     add(made);
                     say(L.saved, made.id);
                     return;

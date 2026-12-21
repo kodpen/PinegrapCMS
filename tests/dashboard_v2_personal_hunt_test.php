@@ -220,3 +220,32 @@ function test_dashboard_v2_pins_search_answer_after_short_query()
 
 	pg_assert_same(array(0, ''), $res, 'nothing listed under a query too short to search');
 }
+
+// A My notes card with no notes yet.
+function dashboard_v2_personal_hunt_test_notes()
+{
+	return 'var notes = {rows: [], shown: 5, most: 100, api: "api.php", note_url: "n?note=", url: "n", link: "All notes",'
+		. ' labels: {label: "Add a note", hint: "Hint", save: "Save", cancel: "Cancel", saved: "Saved", open: "Open", failed: "No", none: "None", locked: "Locked"}};'
+		. ' var body = new Node("div"); D.renderers.notes(body, notes, {id: "notes"});'
+		. ' var form = body.all(function (n) { return n.tagName === "FORM"; })[0];'
+		. ' var box = body.all(function (n) { return n.tagName === "TEXTAREA"; })[0];'
+		. ' var made = {status: "success", data: {note: {id: 9, name: "First", updated: "now"}}};';
+}
+
+// Text written while a note was being saved was emptied with it when the
+// save answered; the box now keeps what was added after the saved text.
+function test_dashboard_v2_notes_keeps_text_written_while_saving()
+{
+	$res = dashboard_v2_personal_hunt_test_node(dashboard_v2_personal_hunt_test_notes()
+		. ' box.focus(); box.value = "First"; box.fire("input");'
+		. ' box.fire("keydown", {ctrlKey: true, key: "Enter"});'
+		. ' box.value = "First\nSecond"; box.fire("input");'
+		. ' ajax.answer(0, made);'
+		. ' out = [ajax.sent[0].request.body, box.value, form.classList.contains("is-open")];');
+
+	if ($res === null) {
+		return;
+	}
+
+	pg_assert_same(array('First', 'Second', true), $res, 'the second note stays in the open box');
+}
