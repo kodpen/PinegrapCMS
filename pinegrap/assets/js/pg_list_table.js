@@ -2259,6 +2259,17 @@
             tr.className = data.class;
         }
 
+        // The record's tag (pg_list_table_ref()): the row can be dragged
+        // into the Assistant column's field (workspace_ref_drag.js).
+        if (data.ref && data.ref.token) {
+            tr.setAttribute('data-pg-ref', data.ref.token);
+            tr.setAttribute('data-pg-ref-label', data.ref.label || '');
+
+            if (data.ref.icon) {
+                tr.setAttribute('data-pg-ref-icon', data.ref.icon);
+            }
+        }
+
         this.columns.forEach(function (column) {
             var cell = (data.cells && data.cells[column.key]) || { html: '', class: '' };
             var label = column.heading;

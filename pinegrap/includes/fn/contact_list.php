@@ -1130,7 +1130,7 @@ function pg_contact_list_columns($filter, $shows_groups, $scores = false)
     }
 
     $columns['last_modified'] = array('heading' => lang('Last Modified'), 'width' => '10rem', 'kind' => 'date', 'sort' => 'contacts.timestamp');
-    $columns['actions'] = array('heading' => lang('Action'), 'width' => '5rem', 'kind' => 'actions');
+    $columns['actions'] = array('heading' => lang('Action'), 'width' => '5.5rem', 'kind' => 'actions');
 
     return $columns;
 }
@@ -1161,7 +1161,7 @@ function pg_contact_list_hot_columns(array $columns, $shows_groups, $followed = 
         $columns['groups'] = array('heading' => lang('Contact Groups'), 'width' => '12rem');
     }
 
-    $columns['actions'] = array('heading' => lang('Action'), 'width' => '12rem', 'kind' => 'actions');
+    $columns['actions'] = array('heading' => lang('Action'), 'width' => '14rem', 'kind' => 'actions');
 
     return $columns;
 }
@@ -1238,6 +1238,8 @@ function pg_contact_list_hot_row($contact, $filter, $picture, $group_names, $rem
         $actions .= ' <button type="button" class="pg-button pg-button-quiet pg-button-sm" data-pg-remind="' . $id . '" data-pg-remind-name="' . h($name) . '"><i class="bi bi-alarm" aria-hidden="true"></i> ' . h(lang('Remind me')) . '</button>';
     }
 
+    $actions .= ' ' . pg_list_row_ask_menu();
+
     return array('id' => (string) $id, 'class' => '', 'cells' => pg_list_cells_export(array(
         'picture' => pg_list_cell(pg_contact_list_edit_link($id, $name, $list_url, $picture), 'align-middle text-start'),
         'contact' => pg_list_cell('<a class="pg-link-secondary" href="' . $edit_url . '">' . h($name) . '</a>'
@@ -1248,7 +1250,7 @@ function pg_contact_list_hot_row($contact, $filter, $picture, $group_names, $rem
         'followed_by' => pg_list_cell((string) ($contact['followed_by_cell'] ?? ''), 'align-middle'),
         'groups' => pg_list_cell($group_names),
         'actions' => pg_list_cell($actions, 'align-middle text-nowrap action-buttons'),
-    ), pg_contact_list_export_figures($contact)));
+    ), pg_contact_list_export_figures($contact)), 'ref' => pg_list_table_ref('contact', $id, $name, 'bi-person-vcard'));
 }
 
 /**
@@ -1817,7 +1819,7 @@ function pg_contact_list_row($contact, $user, $filter, $group_names, $file_name,
         'first_name' => pg_list_cell(h($contact['first_name'])),
         'last_name' => pg_list_cell(h($contact['last_name'])),
         'company' => pg_list_cell(h($contact['company'])),
-        'actions' => pg_list_cell('<a class="btn-data-control m-1 btn btn-outline theme-primary border-2" title="' . h(lang('Edit')) . '" aria-label="' . h(lang('Edit')) . '" href="' . $edit_url . '"><i class="bi bi-pencil" aria-hidden="true"></i></a>', 'align-middle text-nowrap action-buttons'),
+        'actions' => pg_list_cell('<a class="pg-icon-button pg-icon-button-sm" title="' . h(lang('Edit')) . '" aria-label="' . h(lang('Edit')) . '" href="' . $edit_url . '"><i class="bi bi-pencil" aria-hidden="true"></i></a> ' . pg_list_row_ask_menu(), 'align-middle text-nowrap action-buttons'),
     );
 
     $user_cell = '';
@@ -1885,7 +1887,9 @@ function pg_contact_list_row($contact, $user, $filter, $group_names, $file_name,
         }
     }
 
-    return array('id' => (string) $id, 'class' => '', 'cells' => pg_list_cells_export($cells, pg_contact_list_export_figures($contact)));
+    // The row drags into the Assistant column's field as the contact's tag.
+    return array('id' => (string) $id, 'class' => '', 'cells' => pg_list_cells_export($cells, pg_contact_list_export_figures($contact)),
+        'ref' => pg_list_table_ref('contact', $id, pg_contact_list_row_name($contact), 'bi-person-vcard'));
 }
 
 /**

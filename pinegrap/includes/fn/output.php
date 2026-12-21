@@ -3144,6 +3144,9 @@ function output_header($properties = false)
         $output_ask_drawer = pg_assistant_panel_column($output_assistant_open, $output_assistant_screen);
         $output_ask_script = pg_js_bundle_tags_once('assets/js/pg_assistant.min.js');
         $output_body_class .= pg_assistant_panel_body_class($output_assistant_open);
+        // A list row's "Ask the assistant" is shown only where the column is
+        // (pg_list_row_ask_item()).
+        $output_body_class .= ' pg-assistant-on';
     }
 
 
