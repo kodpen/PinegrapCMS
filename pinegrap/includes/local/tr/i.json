@@ -1660,6 +1660,7 @@
     "It could be": "Şunlardan biri olabilir",
     "It could be {var:1} or {var:2}: both fit the words.": "{var:1} veya {var:2} olabilir: ikisi de metne uyuyor.",
     "It could not be applied.": "Uygulanamadı.",
+    "It could not be dismissed.": "Reddedilemedi.",
     "It could not be loaded.": "Yüklenemedi.",
     "It could not be published:": "Yayınlanamadı:",
     "It could not be saved:": "Kaydedilemedi:",

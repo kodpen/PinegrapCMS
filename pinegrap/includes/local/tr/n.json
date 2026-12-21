@@ -3986,6 +3986,8 @@
     "Nothing was unpacked: the web server cannot write these paths in {var:1}: {var:2}. Give the web server's user write permission on them, or delete them over FTP, and run it again.": "Hiçbir şey açılmadı: web sunucusu {var:1} içindeki şu yollara yazamıyor: {var:2}. Web sunucusunun kullanıcısına bunlarda yazma izni verin ya da bunları FTP ile silin ve yeniden çalıştırın.",
     "Nothing was uploaded.": "Hiçbir şey yüklenmedi.",
     "Nothing was uploaded. The request was {var:1} and this server accepts at most {var:2} in one upload. Send fewer files at a time, or raise post_max_size and upload_max_filesize on the server.": "Hiçbir şey yüklenmedi. İstek {var:1} boyutundaydı, bu sunucu ise tek yüklemede en fazla {var:2} kabul ediyor. Aynı anda daha az dosya gönderin veya sunucuda post_max_size ve upload_max_filesize değerlerini yükseltin.",
+    "Nothing was waiting to be applied.": "Uygulanmayı bekleyen bir değişiklik yoktu.",
+    "Nothing was waiting to be dismissed.": "Reddedilmeyi bekleyen bir değişiklik yoktu.",
     "Nothing wasted": "Hiçbir şey israf edilmez",
     "Nothing while the site keeps it turned off.": "Site kapalı tuttuğu sürece hiçbir şey.",
     "Nothing would change.": "Hiçbir şey değişmezdi.",
