@@ -422,6 +422,24 @@
         }
     });
 
+    // The top bar's Undo and Redo buttons do as the keys below: inside the
+    // mode they step through the crop's own changes. Otherwise they undid
+    // the document's step before Crop (a photo just placed went away) and
+    // the crop box was thrown away with it.
+    ['undo', 'redo'].forEach(function (name) {
+        var own = Editor.prototype[name];
+
+        Editor.prototype[name] = function () {
+            if (this.layerCropping()) {
+                this.layerCropStep(name === 'undo');
+
+                return;
+            }
+
+            return own.apply(this, arguments);
+        };
+    });
+
     // Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y step through the crop's own changes
     // and never reach the document's history while the box is unapplied.
     Editor.keys.unshift(function (e, mod, k) {
