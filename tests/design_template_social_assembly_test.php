@@ -229,8 +229,8 @@ function test_social_assembly_samples_kept()
 }
 
 // The pages follow the palette and the look: no button carries its own
-// rounded-pill (the look gives the corner, so Modern Soft and Pill differ;
-// badges keep theirs), no status yellow or light alert stands in for the
+// rounded-pill and no badge does (the look gives the corner, so Modern Soft
+// and Pill differ), no status yellow or light alert stands in for the
 // palette, and the page header's breadcrumb is the body's emphasis colour.
 // The e-mails keep their inline colours: a mail client reads no theme.
 function test_social_assembly_follows_the_theme()
@@ -245,16 +245,16 @@ function test_social_assembly_follows_the_theme()
 	}
 	$pill_buttons = array();
 	$fixed = array();
-	$badges = 0;
+	$pill_badges = array();
 	foreach ($nodes as $n) {
 		$cls = ' ' . (isset($n['props']['cssClass']) ? $n['props']['cssClass'] : '') . ' ';
 		if (strpos($cls, ' btn ') !== false && strpos($cls, ' rounded-pill ') !== false) $pill_buttons[] = trim($cls);
-		if (strpos($cls, ' badge ') !== false && strpos($cls, ' rounded-pill ') !== false) $badges++;
+		if (strpos($cls, ' badge ') !== false && strpos($cls, ' rounded-pill ') !== false) $pill_badges[] = trim($cls);
 		if (preg_match('/ (text-bg-warning|border-warning|bg-warning-subtle|alert-light|bg-white|bg-light|text-dark|text-muted) /', $cls)) $fixed[] = trim($cls);
 	}
 	pg_assert_same(array(), $pill_buttons, 'no button with rounded-pill: the look gives the corner');
 	pg_assert_same(array(), $fixed, 'no fixed light colour or status yellow in place of the palette');
-	pg_assert_true($badges > 0, 'badges keep their pill');
+	pg_assert_same(array(), $pill_badges, 'no badge with rounded-pill either');
 	pg_assert_true(count($nodes) > 1000, 'the trees were walked');
 
 	$parts = _test_sc_asm_parts();

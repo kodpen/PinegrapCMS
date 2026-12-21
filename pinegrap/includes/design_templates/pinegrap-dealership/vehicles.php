@@ -90,9 +90,9 @@ $vehicle_grid = function () use ($widget_root, $row, $loop, $vehicle_card) {
 $vehicle_filter_bar = function ($page_key, $with_condition) use ($el, $link, $span, $query, $fuel_titles, $condition_titles) {
     $chips = function ($label, $param, $values) use ($el, $link, $span, $query, $page_key) {
         $children = array($span($label, 'small fw-semibold text-body-secondary me-1', lang('Label')));
-        $children[] = $link(lang('All'), '{{page:' . $page_key . '}}', 'btn btn-sm btn-outline-secondary rounded-pill');
+        $children[] = $link(lang('All'), '{{page:' . $page_key . '}}', 'btn btn-sm btn-outline-secondary');
         foreach ($values as $v) {
-            $children[] = $link($v, '{{page:' . $page_key . '}}?' . $query(array($param => $v)), 'btn btn-sm btn-outline-secondary rounded-pill');
+            $children[] = $link($v, '{{page:' . $page_key . '}}?' . $query(array($param => $v)), 'btn btn-sm btn-outline-secondary');
         }
         return $el('div', 'd-flex flex-wrap align-items-center justify-content-center gap-2', $label, $children);
     };

@@ -405,7 +405,7 @@ $request_row = function ($name, $title_field, $title_sample, $status_sample, $de
     return $el('a', 'list-group-item list-group-item-action p-3', $name, array(
         $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-1', lang('Top Line'), array(
             $title,
-            $span($status_sample, 'badge rounded-pill bg-primary-subtle text-primary-emphasis', lang('Status'), $bind('status')),
+            $span($status_sample, 'badge bg-primary-subtle text-primary-emphasis', lang('Status'), $bind('status')),
         )),
         $el('div', 'd-flex flex-wrap column-gap-3 row-gap-1 small text-body-secondary', lang('Details'), $items),
     ), array('href' => '#', '_bindings' => array('href' => 'form_item_view')));
@@ -501,7 +501,7 @@ $record_title = function ($kind, $title_nodes, $status_sample) use ($el, $para, 
             $para($kind, 'small text-uppercase fw-semibold text-primary mb-1'),
             $el('h1', 'h3 fw-semibold mb-0', lang('Heading'), $title_nodes),
         )),
-        $span($status_sample, 'badge rounded-pill bg-primary-subtle text-primary-emphasis fs-6', lang('Status'), $bind('status')),
+        $span($status_sample, 'badge bg-primary-subtle text-primary-emphasis fs-6', lang('Status'), $bind('status')),
     ));
 };
 // A long text the record carries, in a soft box that leaves when empty.

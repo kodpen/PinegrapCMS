@@ -8,8 +8,9 @@ description: Social Community template's psc- look, and 1.0.3 (social-1): what w
 
 ## What was fixed?
 - 1.0.4: the photo grids use the family tile and count chip; the `psc-tile` rules were removed ([[design-template-social-pages]]).
-- 48 buttons lost `rounded-pill` (header and join band calls, account and staff buttons, topic and people filters, comment Send, Edit, the report pages' links, the standard pages' buttons): the look gives the corner, so Modern Soft and Pill now differ. Badges keep their pill.
+- 48 buttons lost `rounded-pill` (header and join band calls, account and staff buttons, topic and people filters, comment Send, Edit, the report pages' links, the standard pages' buttons): the look gives the corner, so Modern Soft and Pill now differ. Badges lost it in 1.0.5: the topic, step numbers, comment badges, Staff and Staff only, the report statuses.
 - The page header's breadcrumb Homepage link was `link-secondary`, now `link-body-emphasis`, as in the other polished templates.
+- 1.0.5: its fonts and heading tokens (Figtree, Inter, weights, tracking) are declared only under `[data-pg-look="modern-soft"]` and `[data-pg-look=""]` with their `[data-bs-theme]` descendants: any other look gives its own type ([[design-template-look-wins]]).
 
 ## What keeps a fixed colour, and why?
 - The footer keeps `data-bs-theme="dark"`: a dark band in both modes, its colours still the palette's dark ones.

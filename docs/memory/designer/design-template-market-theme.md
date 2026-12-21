@@ -4,9 +4,10 @@ description: Marketplace template 1.1.1 (market-1): what was fixed so its pages 
 ---
 
 ## What was fixed?
-- 50 buttons lost `rounded-pill` (hero and maker band, the category and maker filter chips, the shop chips, the comment and request Send buttons, the `$submit` default, account, staff and inbox buttons, the request pages' links, the AI summary): the look gives the corner, so Organic and Pill now differ. Badges keep their pill.
+- 50 buttons lost `rounded-pill` (hero and maker band, the category and maker filter chips, the shop chips, the comment and request Send buttons, the `$submit` default, account, staff and inbox buttons, the request pages' links, the AI summary): the look gives the corner, so Organic and Pill now differ. Badges lost it in 1.2.1: the step numbers, the comment badges, Staff and Staff only, a maker's category, the request statuses.
 - Sample portraits (`$member_portrait`, account.php) went from the Sunset palette's orange `ffedd5/c2410c` to the neutral `f1f5f9/334155`: under Pine they stood out.
 - The page header's breadcrumb Homepage link was `link-secondary`, now `link-body-emphasis`, as in the other polished templates.
+- 1.2.1: its fonts and heading tokens (Fraunces, DM Sans, weights, tracking) are declared only under `[data-pg-look="organic"]` and `[data-pg-look=""]` with their `[data-bs-theme]` descendants: any other look gives its own type ([[design-template-look-wins]]).
 
 ## What keeps a fixed colour, and why?
 - The rating stars of the comment threads and the gift guide keep `text-warning`, with the rating in words beside them. The e-mails keep their inline orange: a mail client reads no theme.

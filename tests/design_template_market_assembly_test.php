@@ -326,7 +326,7 @@ function _test_mk_asm_labelled($tree, $label)
 function test_market_assembly_pages_on_the_market_blocks()
 {
 	$tpl = _test_mk_asm_tpl();
-	pg_assert_same('1.2.0', $tpl['version'], 'the version moved');
+	pg_assert_true(version_compare($tpl['version'], '1.2.0', '>='), 'the version moved');
 	$dir = PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-market';
 	include $dir . '/parts.php';
 	$home = _test_mk_asm_page('home');

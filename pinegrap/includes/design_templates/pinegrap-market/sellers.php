@@ -81,7 +81,7 @@ $seller_list_card = function () use ($el, $para, $link, $span, $icon, $col, $bin
                 $el('p', 'd-flex flex-wrap align-items-center gap-2 small text-body-secondary mb-2', lang('Place and Category'), array(
                     $icon('bi-geo-alt'),
                     $span($cities[$s['city']], '', lang('City'), $bind('city')),
-                    $span($categories[$s['category']]['title'], 'badge rounded-pill bg-primary-subtle text-primary-emphasis', lang('Category'), $bind('category')),
+                    $span($categories[$s['category']]['title'], 'badge bg-primary-subtle text-primary-emphasis', lang('Category'), $bind('category')),
                 )),
                 $el('h3', 'h5 fw-bold mb-1 position-static', lang('Title'), array(
                     $link($s['name'], '#', 'stretched-link link-body-emphasis text-decoration-none', array(),

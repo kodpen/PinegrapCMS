@@ -118,12 +118,12 @@ $lang_switcher = function ($class = '', $variant = 'secondary') {
 $photo = function ($seed, $width, $height) {
     return 'https://picsum.photos/seed/pinegrap-dealership-' . $seed . '/' . (int)$width . '/' . (int)$height . '.jpg';
 };
-// A sample portrait: initials on the palette's colour. The
-// initials follow the name in the site's language.
+// A sample portrait: initials on a neutral grey that suits any
+// palette in either theme. The initials follow the name in the site's language.
 $portrait = function ($name, $size = 480) {
     $initials = '';
     foreach (array_slice(preg_split('/\s+/u', trim($name)), 0, 2) as $w) $initials .= mb_strtoupper(mb_substr($w, 0, 1, 'UTF-8'), 'UTF-8');
-    return 'https://placehold.co/' . (int)$size . 'x' . (int)$size . '/dbeafe/1e3a8a?text=' . rawurlencode($initials !== '' ? $initials : 'A');
+    return 'https://placehold.co/' . (int)$size . 'x' . (int)$size . '/f1f5f9/334155?text=' . rawurlencode($initials !== '' ? $initials : 'A');
 };
 
 // ── The dealer: its stock, its services and the ways to pay ─────────────
@@ -860,10 +860,10 @@ $comment_thread = function ($w) use ($el, $heading, $para, $link, $span, $attr, 
     $badges = array(
         $span(lang('Jane Cooper'), 'fw-semibold', lang('Name'), $bind('__comment_name')),
         $span('jane', 'small text-body-secondary', lang('User Name'), array('_bindings' => array('text' => '__comment_staff_name', 'eo_visible_if' => 'is_staff'))),
-        $span(lang('Badge'), 'badge rounded-pill text-bg-secondary', lang('Badge'), array('_bindings' => array('text' => '__comment_badge', 'eo_visible_if' => 'comment_has_badge'))),
+        $span(lang('Badge'), 'badge text-bg-secondary', lang('Badge'), array('_bindings' => array('text' => '__comment_badge', 'eo_visible_if' => 'comment_has_badge'))),
     );
     if ($w['reply']) {
-        $badges[] = $span(lang('Featured'), 'badge rounded-pill text-bg-primary', lang('Featured'), $show_when('comment_is_featured'));
+        $badges[] = $span(lang('Featured'), 'badge text-bg-primary', lang('Featured'), $show_when('comment_is_featured'));
     }
     $card = $el('div', 'card border-0 bg-body-tertiary rounded-4 flex-grow-1', lang('Comment Card'), array(
         $el('div', 'card-body p-4', lang('Card Body'), array(
@@ -998,7 +998,7 @@ $staff_bar = function () use ($el, $link, $span) {
     };
     return $el('div', 'border-bottom small', lang('Staff Bar'), array(
         $el('div', 'container d-flex flex-wrap align-items-center gap-4 py-2', lang('Staff Bar Container'), array(
-            $span(lang('Staff'), 'badge rounded-pill text-bg-primary', lang('Staff Badge')),
+            $span(lang('Staff'), 'badge text-bg-primary', lang('Staff Badge')),
             $el('nav', 'nav nav-underline gap-4', lang('Staff Links'), array(
                 $item('staff', lang('Staff Area')),
                 $item('vehicle_new', lang('New Vehicle')),
@@ -1221,9 +1221,9 @@ $stock_finder = function ($opts = array()) use ($el, $heading, $para, $link, $ic
     $current = $own ? $opts['page'] : 'new_cars';
     $buttons = array();
     foreach (array('new_cars' => lang('New Cars'), 'used_cars' => lang('Used Cars'), 'vehicles' => lang('All Cars')) as $key => $text) {
-        if ($key === $current) $class = 'btn btn-primary rounded-pill px-4';
+        if ($key === $current) $class = 'btn btn-primary px-4';
         elseif ($key === 'vehicles' && !$own) $class = 'btn btn-link link-body-emphasis';
-        else $class = 'btn btn-outline-secondary rounded-pill px-4';
+        else $class = 'btn btn-outline-secondary px-4';
         $buttons[] = $link($text, '{{page:' . $key . '}}', $class);
     }
     return $el('section', $own ? 'pt-5 pb-4' : 'py-5 my-lg-4', lang('Stock Finder'), array(

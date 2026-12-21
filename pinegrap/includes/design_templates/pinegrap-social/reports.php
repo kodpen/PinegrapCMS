@@ -336,7 +336,7 @@ $report_row = function ($staff) use ($el, $span, $icon, $bind, $report_sample) {
     return $el('a', 'list-group-item list-group-item-action p-3', lang('Report Row'), array(
         $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-1', lang('Top Line'), array(
             $span($report_sample['reason'], 'fw-semibold', lang('Reason'), $bind('reason')),
-            $span($report_sample['status'], 'badge rounded-pill bg-primary-subtle text-primary-emphasis', lang('Status'), $bind('status')),
+            $span($report_sample['status'], 'badge bg-primary-subtle text-primary-emphasis', lang('Status'), $bind('status')),
         )),
         $el('div', 'd-flex flex-wrap column-gap-3 row-gap-1 small text-body-secondary', lang('Details'), $details),
     ), array('href' => '#', '_bindings' => array('href' => 'form_item_view')));
@@ -353,7 +353,7 @@ $staff_post_row = function ($status) use ($el, $span, $icon, $image, $bind, $pho
         $el('div', 'flex-grow-1 overflow-hidden', lang('Post Info'), array(
             $el('div', 'd-flex flex-wrap align-items-start justify-content-between gap-2 mb-1', lang('Top Line'), array(
                 $span($staff_post_sample['caption'], 'fw-semibold text-truncate', lang('Caption'), $bind('caption')),
-                $span($status, 'badge rounded-pill bg-primary-subtle text-primary-emphasis', lang('Status'), $bind('status')),
+                $span($status, 'badge bg-primary-subtle text-primary-emphasis', lang('Status'), $bind('status')),
             )),
             $el('div', 'd-flex flex-wrap column-gap-3 row-gap-1 small text-body-secondary', lang('Details'), array(
                 $el('span', 'd-inline-flex align-items-center gap-1', lang('Shared by'), array(
@@ -453,7 +453,7 @@ $report_record = function ($back_key, $back_text, $missing, $staff, $more) use (
                     $para(lang('Reported post'), 'psc-eyebrow text-uppercase fw-semibold text-primary mb-1'),
                     $heading('h1', $report_sample['reason'], 'h3 fw-semibold mb-0', $bind('reason')),
                 )),
-                $span($report_sample['status'], 'badge rounded-pill bg-primary-subtle text-primary-emphasis fs-6', lang('Status'), $bind('status')),
+                $span($report_sample['status'], 'badge bg-primary-subtle text-primary-emphasis fs-6', lang('Status'), $bind('status')),
             )),
             $el('div', 'card border-0 shadow-sm rounded-4 mb-4', lang('Report Card'), array(
                 $el('div', 'card-body p-4', lang('Card Body'), array(
