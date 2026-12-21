@@ -113,3 +113,31 @@ function test_recycle_restore_row_inside_binned_folder()
 	pg_assert_contains('pg_recycle_entry_in_bin($item_kind, $item_id, $folder_map)', $no_entry, 'asks where the row is');
 	pg_assert_contains("is inside a folder in the Recycle Bin. Restore that folder, or drag it out to a folder.", $no_entry, 'says what to do');
 }
+
+// Entries the purge cannot delete (a page holding submitted forms) no longer
+// hold the oldest-first queue: before, thirty of them at its head kept every
+// younger entry in the bin for good.
+function test_recycle_purge_batch_passes_refusals()
+{
+	$entries = array();
+
+	for ($i = 1; $i <= 40; $i++) {
+		$entries[] = array('id' => $i, 'item_type' => 'page', 'item_id' => $i);
+	}
+
+	$tried = array();
+	$purged = pg_recycle_purge_batch($entries, function ($entry) use (&$tried) {
+		$tried[] = $entry['id'];
+		return $entry['id'] > 30;
+	}, 5);
+
+	pg_assert_same(array(31, 32, 33, 34, 35), $purged, 'five younger entries purged past thirty refusals');
+	pg_assert_same(35, count($tried), 'stops at the cap');
+
+	pg_assert_same(array(), pg_recycle_purge_batch(array(), function () { return true; }, 5), 'nothing due');
+
+	$names = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/recycle_names.php');
+	$purge = substr($names, strpos($names, 'function pg_recycle_purge_if_due('));
+	pg_assert_contains('pg_recycle_purge_batch(', $purge, 'the purge uses it');
+	pg_assert_false(strpos($purge, 'LIMIT 30")') !== false, 'no fixed head of thirty');
+}

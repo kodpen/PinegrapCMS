@@ -470,6 +470,26 @@ function pg_recycle_purge_user($user)
     return $purge_user;
 }
 
+// The entries a purge run deleted, oldest first: $delete is tried on each
+// until $cap of them were deleted, so one it refuses is passed, not waited
+// on. Pure but for $delete.
+function pg_recycle_purge_batch($entries, $delete, $cap)
+{
+    $done = array();
+
+    foreach ((array) $entries as $entry) {
+        if (count($done) >= (int) $cap) {
+            break;
+        }
+
+        if ($delete($entry)) {
+            $done[] = (int) $entry['id'];
+        }
+    }
+
+    return $done;
+}
+
 // Purge bin entries older than the retention window. Claimed once a day by
 // whichever explorer visit comes first; capped per run so a big bin never
 // stalls the screen that triggered it.
@@ -491,18 +511,20 @@ function pg_recycle_purge_if_due($user)
 
     $cutoff = time() - (pg_recycle_retention_days() * 86400);
 
+    // Read past the head of the queue: an entry the delete refuses (a page
+    // holding submitted forms) stays, and thirty of them read as the whole
+    // run kept every younger entry in the bin for good.
     $entries = db_items(
         "SELECT id, item_type, item_id
         FROM recycle_bin
         WHERE deleted_at < '" . e($cutoff) . "'
-        ORDER BY deleted_at
-        LIMIT 30");
+        ORDER BY deleted_at, id
+        LIMIT 300");
 
     if (!$entries) {
         return;
     }
 
-    $purged = 0;
     $purge_user = pg_recycle_purge_user($user);
 
     // The purge is the software's own work, run on whoever's visit came first;
@@ -510,21 +532,24 @@ function pg_recycle_purge_if_due($user)
     $was_job = pg_audit_as_job(true);
 
     try {
-        foreach ($entries as $entry) {
+        $purged = count(pg_recycle_purge_batch($entries, function ($entry) use ($purge_user) {
 
             // Its row left the bin another way: the record goes, the row stays.
             if (!pg_recycle_entry_in_bin($entry['item_type'], $entry['item_id'])) {
                 db("DELETE FROM recycle_bin WHERE id = '" . e($entry['id']) . "'");
-                continue;
+                return false;
             }
 
-            $result =pg_recycle_hard_delete_item($entry['item_type'], $entry['item_id'], $purge_user);
+            $result = pg_recycle_hard_delete_item($entry['item_type'], $entry['item_id'], $purge_user);
 
-            if ($result['status'] == 'success') {
-                db("DELETE FROM recycle_bin WHERE id = '" . e($entry['id']) . "'");
-                $purged++;
+            if ($result['status'] != 'success') {
+                return false;
             }
-        }
+
+            db("DELETE FROM recycle_bin WHERE id = '" . e($entry['id']) . "'");
+
+            return true;
+        }, 30));
     } finally {
         pg_audit_as_job($was_job);
     }
