@@ -138,10 +138,6 @@ if (($_GET['view'] ?? '') === 'forecast') {
                             </tr>';
     }
 
-    if ($output_item_rows === '') {
-        $output_item_rows = '
-                            <tr><td colspan="6" class="text-center fg-secondary py-7">' . lang('Nothing is due in this period.') . '</td></tr>';
-    }
 
     $notes = array(lang('Amounts past their date are counted as if they settled today. Draft invoices and cancelled documents are not counted.'));
     if ($forecast['cheque_tills'] > 0) {
@@ -229,7 +225,11 @@ if (($_GET['view'] ?? '') === 'forecast') {
 
             <section class="pg-card pg-report-frame">
                 <div class="pg-report-frame-head"><h3 class="pg-report-frame-title">' . lang('Expected movements') . '</h3></div>
-                <div class="pg-report-frame-body">
+                <div class="pg-report-frame-body">' . (($output_item_rows === '')
+                    // In the table's place: a row spanning every column sat
+                    // in the middle of a table wider than a phone, cut off.
+                    ? '<p class="text-center fg-secondary py-7 px-7 mb-0">' . lang('Nothing is due in this period.') . '</p>'
+                    : '
                     <table class="pg-report-table">
                         <thead>
                             <tr>
@@ -243,7 +243,7 @@ if (($_GET['view'] ?? '') === 'forecast') {
                         </thead>
                         <tbody>' . $output_item_rows . '
                         </tbody>
-                    </table>
+                    </table>') . '
                 </div>
             </section>
         </div>
@@ -388,10 +388,11 @@ foreach ($by_till as $row) {
                             </tr>';
 }
 
-if ($output_till_rows === '') {
-    $output_till_rows = '
-                            <tr data-pg-sort-fixed><td colspan="8" class="text-center fg-secondary py-7">' . lang('There are no tills yet.') . '</td></tr>';
-}
+// An empty table says so in its place: a message row spanning every column
+// sat in the middle of a table wider than a phone and was cut off.
+$output_empty = function ($text) {
+    return '<p class="text-center fg-secondary py-7 px-7 mb-0">' . $text . '</p>';
+};
 
 // ------------------------------------------------------------ method rows
 $output_method_rows = '';
@@ -407,14 +408,13 @@ foreach ($by_method as $row) {
                             </tr>';
 }
 
-if ($output_method_rows === '') {
-    $output_method_rows = '
-                            <tr data-pg-sort-fixed><td colspan="5" class="text-center fg-secondary py-7">' . lang('No movements in this period.') . '</td></tr>';
-}
 
 // -------------------------------------------------------------- footnotes
 $notes = array();
 
+if ($options['trimmed']) {
+    $notes[] = lang(array('string' => 'The report covers at most {var:1} days at a time.', 'vars' => ERP_CASHFLOW_MAX_DAYS));
+}
 if ((int) $options['till'] === 0) {
     $notes[] = lang('Transfers between your own tills are left out of the figures above; they appear in the table by till, where they are real movements.');
 }
@@ -535,7 +535,7 @@ pg_page_shell(array(
                 <div class="col-12 2xl:col-8">
                     <section class="pg-card pg-report-frame">
                         <div class="pg-report-frame-head"><h3 class="pg-report-frame-title">' . lang('By till') . '</h3></div>
-                        <div class="pg-report-frame-body">
+                        <div class="pg-report-frame-body">' . (($output_till_rows === '') ? $output_empty(lang('There are no tills yet.')) : '
                             <table class="pg-report-table" data-pg-sort>
                                 <thead>
                                     <tr>
@@ -551,7 +551,7 @@ pg_page_shell(array(
                                 </thead>
                                 <tbody>' . $output_till_rows . '
                                 </tbody>
-                            </table>
+                            </table>') . '
                         </div>
                         ' . (((int) $options['till'] === 0) ? '<p class="pg-report-frame-note px-7 py-5 mb-0">' . lang('Transfers are counted here: what left one till arrived in another.') . '</p>' : '') . '
                     </section>
@@ -559,7 +559,7 @@ pg_page_shell(array(
                 <div class="col-12 2xl:col-4">
                     <section class="pg-card pg-report-frame">
                         <div class="pg-report-frame-head"><h3 class="pg-report-frame-title">' . lang('By payment method') . '</h3></div>
-                        <div class="pg-report-frame-body">
+                        <div class="pg-report-frame-body">' . (($output_method_rows === '') ? $output_empty(lang('No movements in this period.')) : '
                             <table class="pg-report-table" data-pg-sort>
                                 <thead>
                                     <tr>
@@ -572,7 +572,7 @@ pg_page_shell(array(
                                 </thead>
                                 <tbody>' . $output_method_rows . '
                                 </tbody>
-                            </table>
+                            </table>') . '
                         </div>
                     </section>
                 </div>
