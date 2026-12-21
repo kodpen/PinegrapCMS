@@ -13,7 +13,7 @@
 - released-vs-open-version.md: Released versions are closed, the unreleased one open: where the status is, how the upgrade loop compares, no new number while one is open, schema the open version gave up is taken out [decision: decisions-made-data.md, decisions-made-schema-28.md, decisions-made-schema-29.md]
 - rerun-dropped-tables.md: A step touching a table a later 2026 version drops or renames (custom_apps, erp_parasut_log) checks install_table_exists() first, so the steps rerun from 2026.
 - rerun-upgrade-steps.md: How to re-run an open version's upgrade steps on a dev DB (config.version rollback by SQL, the Repair Software card, from a browser tab or a script) and what the package repair card does. [decision: decisions-made-product-119.md]
-- schema-cache-file.md: How pg_schema_has() writes data/temp/schema_*.json (merge with the file, Windows rename fallback) and why waf_table_has_column() and pg_mfa_table_exists() go through it (issues #6070, #6079)
+- schema-cache-file.md: pg_schema_has() cache file data/temp/schema_*.json: when it is read (VERSION before the policy header), merge on write, Windows rename, its callers (#6070, #6079)
 - schema-probe-rules.md: Code that reads a table/column added by a migration probes first with pg_schema_has() (cache file, invalidation, pg_schema_forget() for a recheck); which hot probes use it, the router's config check
 - schema-probe-without-db.md: waf_table_has_column() with no db class loaded answers false, so pure functions that probe a column run in unit tests alone
 - schema-probe-workspace.md: The Workspace's readiness checks ask pg_schema_has() and pg_schema_column_type() (cached ENUM/type answer); a test keeps information_schema and SHOW COLUMNS out of includes/workspace/
