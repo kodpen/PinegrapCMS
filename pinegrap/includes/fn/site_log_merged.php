@@ -376,27 +376,55 @@ function pg_site_log_merged_keeps(array $entry, $type, array $terms, $selection 
 }
 
 /**
+ * The query for the rows of the log table one batch needs.
+ *
+ * @param array      $source pg_list_table_source()
+ * @param array|null $after  in time order, the entry the batch starts after
+ * @param int|null   $need   in time order, the rows needed; null reads
+ *                           every row, in no order
+ * @param bool       $limits whether the database may stop at $need rows
+ * @return array array('sql', 'params')
+ */
+function pg_site_log_merged_query(array $source, $after, $need, $limits)
+{
+    $sql = 'SELECT log_id, log_description, log_ip, log_user, log_timestamp FROM log WHERE (' . $source['where'] . ')';
+    $params = $source['params'];
+
+    if ($need !== null) {
+        $descending = ($source['levels'][0]['order'] === 'desc');
+
+        if ($after !== null) {
+            $sign = $descending ? '<' : '>';
+            $sql .= ' AND (log_timestamp ' . $sign . '= ?) AND ((log_timestamp ' . $sign . ' ?) OR (log_id ' . $sign . ' ?))';
+            $params = array_merge($params, array((string) $after['log_timestamp'], (string) $after['log_timestamp'], (string) $after['log_id']));
+        }
+
+        $sql .= $descending ? ' ORDER BY log_timestamp DESC, log_id DESC' : ' ORDER BY log_timestamp ASC, log_id ASC';
+        $sql .= $limits ? ' LIMIT ' . (int) $need : '';
+    }
+
+    return array('sql' => $sql, 'params' => $params);
+}
+
+/**
  * The rows of the log table for one batch.
  *
  * @param array      $source    pg_list_table_source()
  * @param array      $terms     pg_list_search_terms()
  * @param array|null $selection pg_list_table_selection_parse()
- * @param array|null $after     in time order, the entry the batch starts after
- * @param int|null   $need      in time order, the rows needed; null reads
- *                              every row, in no order
+ * @param array|null $after     pg_site_log_merged_query()
+ * @param int|null   $need      pg_site_log_merged_query()
  * @param bool       $counts    whether 'total' is asked for
  * @return array|false array('entries', 'total' => int or null), or false
  *                     when a query failed
  */
 function pg_site_log_merged_rows(array $source, array $terms, $selection, $after, $need, $counts)
 {
-    $where = '(' . $source['where'] . ')';
-    $params = $source['params'];
     $narrowed = ($terms || ($selection !== null));
     $total = null;
 
     if ($counts && ($need !== null) && !$narrowed) {
-        $result = db_q('SELECT COUNT(*) FROM log WHERE ' . $where, $params);
+        $result = db_q('SELECT COUNT(*) FROM log WHERE (' . $source['where'] . ')', $source['params']);
 
         if (!$result) {
             return false;
@@ -405,22 +433,8 @@ function pg_site_log_merged_rows(array $source, array $terms, $selection, $after
         $total = (int) mysqli_fetch_row($result)[0];
     }
 
-    $order = '';
-
-    if ($need !== null) {
-        $descending = ($source['levels'][0]['order'] === 'desc');
-        $order = $descending ? ' ORDER BY log_timestamp DESC, log_id DESC' : ' ORDER BY log_timestamp ASC, log_id ASC';
-
-        if ($after !== null) {
-            $sign = $descending ? '<' : '>';
-            $where .= ' AND (log_timestamp ' . $sign . '= ?) AND ((log_timestamp ' . $sign . ' ?) OR (log_id ' . $sign . ' ?))';
-            $params = array_merge($params, array((string) $after['log_timestamp'], (string) $after['log_timestamp'], (string) $after['log_id']));
-        }
-
-        $order .= $narrowed ? '' : ' LIMIT ' . (int) $need;
-    }
-
-    $result = db_q('SELECT log_id, log_description, log_ip, log_user, log_timestamp FROM log WHERE ' . $where . $order, $params);
+    $query = pg_site_log_merged_query($source, $after, $need, !$narrowed);
+    $result = db_q($query['sql'], $query['params']);
 
     if (!$result) {
         return false;
@@ -449,6 +463,56 @@ function pg_site_log_merged_rows(array $source, array $terms, $selection, $after
 }
 
 /**
+ * The entries of both sources a batch is taken from, in no order.
+ *
+ * @param array      $source    pg_list_table_source()
+ * @param array      $terms     pg_list_search_terms()
+ * @param array|null $selection pg_list_table_selection_parse()
+ * @param string     $type      site, error, warn, or '' for every type
+ * @param array|null $after     pg_site_log_merged_rows()
+ * @param int|null   $need      pg_site_log_merged_rows()
+ * @param bool       $counts    pg_site_log_merged_rows()
+ * @param array      $errors    pg_site_log_error_all()
+ * @return array|false array('entries', 'total' => int), or false when a
+ *                     query failed
+ */
+function pg_site_log_merged_entries(array $source, array $terms, $selection, $type, $after, $need, $counts, array $errors)
+{
+    $entries = array();
+    $total = 0;
+
+    if (($type === '') || ($type === 'site')) {
+        $rows = pg_site_log_merged_rows($source, $terms, $selection, $after, $need, $counts);
+
+        if ($rows === false) {
+            return false;
+        }
+
+        $entries = $rows['entries'];
+        $total = (int) $rows['total'];
+    }
+
+    if ($type !== 'site') {
+        // In time order and with nothing to look for, a text is only made
+        // readable for the rows that are drawn.
+        $reads_text = ($need === null) || $terms || ($type !== '');
+
+        foreach ($errors as $entry) {
+            if ($reads_text) {
+                $entry = pg_site_log_error_text($entry);
+            }
+
+            if (pg_site_log_merged_keeps($entry, $type, $terms, $selection)) {
+                $entries[] = $entry;
+                $total++;
+            }
+        }
+    }
+
+    return array('entries' => $entries, 'total' => $total);
+}
+
+/**
  * One batch of the merged list, in the shape of pg_list_table_page().
  *
  * @param array       $source pg_list_table_source(); 'selection' may hold a
@@ -464,6 +528,18 @@ function pg_site_log_merged_rows(array $source, array $terms, $selection, $after
  */
 function pg_site_log_merged_page(array $source, array $terms, $cursor, $batch, array $range, $type, $errors = null)
 {
+    // An export in another order than time asks batch after batch: the range
+    // is read and sorted once.
+    static $kept = array('key' => '', 'entries' => array());
+
+    // The files are read whole, and so is the range for another sort: the
+    // rows request gets the memory the screen has.
+    $memory = pg_ini_bytes(@ini_get('memory_limit'));
+
+    if (($memory > 0) && ($memory < 512 * 1024 * 1024)) {
+        @ini_set('memory_limit', '512M');
+    }
+
     $keys = pg_site_log_list_sort_keys();
     $selection = (isset($source['selection']) && is_array($source['selection'])) ? $source['selection'] : null;
     $data = ($cursor === null) ? null : pg_list_table_cursor_decode($source, $cursor);
@@ -480,44 +556,37 @@ function pg_site_log_merged_page(array $source, array $terms, $cursor, $batch, a
         }
     }
 
-    $entries = array();
     $total = 0;
+    $key = $by_time ? '' : md5(serialize(array($range, $type, $terms, $selection, $source['levels'], $source['where'], $source['params'])));
 
-    if (($type === '') || ($type === 'site')) {
-        $rows = pg_site_log_merged_rows($source, $terms, $selection, $after, $by_time ? $batch + 1 : null, $counts);
+    if (!$counts && ($key !== '') && ($kept['key'] === $key)) {
+        $entries = $kept['entries'];
+    } else {
+        $read = pg_site_log_merged_entries($source, $terms, $selection, $type, $after, $by_time ? $batch + 1 : null, $counts,
+            ($type === 'site') ? array() : (($errors === null) ? pg_site_log_error_all($range) : $errors));
 
-        if ($rows === false) {
+        if ($read === false) {
             return false;
         }
 
-        $entries = $rows['entries'];
-        $total = (int) $rows['total'];
-    }
+        $entries = $read['entries'];
+        $total = $read['total'];
 
-    if ($type !== 'site') {
-        // In time order and with nothing to look for, a text is only made
-        // readable for the rows that are drawn.
-        $reads_text = !$by_time || $terms || ($type !== '');
-
-        foreach (($errors === null) ? pg_site_log_error_all($range) : $errors as $entry) {
-            if ($reads_text) {
-                $entry = pg_site_log_error_text($entry);
-            }
-
-            if (pg_site_log_merged_keeps($entry, $type, $terms, $selection)) {
-                $entries[] = $entry;
-                $total++;
-            }
+        if (!$by_time) {
+            usort($entries, $compare);
+            $kept = array('key' => $key, 'entries' => $entries);
         }
     }
 
     if ($after !== null) {
-        $entries = array_filter($entries, function ($entry) use ($compare, $after) {
+        $entries = array_values(array_filter($entries, function ($entry) use ($compare, $after) {
             return $compare($entry, $after) > 0;
-        });
+        }));
     }
 
-    usort($entries, $compare);
+    if ($by_time) {
+        usort($entries, $compare);
+    }
 
     $more = (count($entries) > $batch);
     $entries = array_slice($entries, 0, $batch);
