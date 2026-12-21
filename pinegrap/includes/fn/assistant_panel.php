@@ -94,6 +94,31 @@ function pg_assistant_panel_watching()
 }
 
 /**
+ * What the panel action assistant_panel_state keeps for the session: the
+ * column open or shut, the picker's choice when one was sent, and "Watch
+ * my screen" only when the head's button sent `watch`, so a request that
+ * opens, shuts or chooses leaves the switch as the person left it. The
+ * caller has loaded the talk module (pg_panel_assistant_gate()) and kept
+ * the session open for writing.
+ *
+ * @param array $request the action's request
+ * @return array open, watch: as the session now holds them
+ */
+function pg_assistant_panel_state_keep($request)
+{
+    $request = is_array($request) ? $request : array();
+
+    pg_assistant_panel_keep(!empty($request['open']));
+    pg_assistant_panel_choose($request['assistant'] ?? '');
+
+    if (isset($request['watch'])) {
+        ws_talk_screen_view_keep_switch(!empty($request['watch']));
+    }
+
+    return array('open' => pg_assistant_panel_is_open(), 'watch' => pg_assistant_panel_watching());
+}
+
+/**
  * The file that says a person's column is open, for the process that
  * writes an assistant's answer and cannot read their session: one a
  * person, beside the site's other stamps in data/temp. No table or column.
