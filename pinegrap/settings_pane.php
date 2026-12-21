@@ -31,6 +31,7 @@ include_once(PG_FUNCTIONS_DIR . '/includes/settings/registry.php');
 include_once(PG_FUNCTIONS_DIR . '/includes/settings/drawer.php');
 include_once(PG_FUNCTIONS_DIR . '/includes/settings/fragment.php');
 include_once(PG_FUNCTIONS_DIR . '/includes/settings/search.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/session_release.php');
 
 // The door: a manager (role <= 2), or a holder of the Workspace settings
 // right, who opens the Workspace categories alone. Anybody else is refused
@@ -51,11 +52,20 @@ header('Cache-Control: no-store');
 /**
  * Answer and stop.
  *
+ * A read that let go of the session (pg_settings_pane_let_go()) first writes
+ * back what its build took out of it: a message a connection left, a secret
+ * shown once. The settings form is never written back: a read ends with it
+ * removed.
+ *
  * @param array $payload
  * @param int $status
  */
 function pg_settings_pane_respond($payload, $status = 200)
 {
+    global $pg_settings_pane_written;
+
+    pg_session_settle($pg_settings_pane_written, array('software/liveforms/settings'));
+
     set_response_code($status);
 
     print json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
@@ -103,6 +113,28 @@ function pg_settings_pane_words($message)
 }
 
 
+/**
+ * Let go of the session before a read builds its cards.
+ *
+ * The build takes from 40 ms to many seconds (a site with agents and MCP
+ * servers), and every other request of the browser -- the dashboard's
+ * api.php calls beside the dialog, the search index -- waits in
+ * session_start() for as long as this one holds the session. Everything the
+ * gate needs (sign-in, role, token) has been read by now.
+ *
+ * @param bool $drop_form the pane read hands the settings form over and
+ *                        removes it: the stored session drops it now, the
+ *                        build still reads it
+ */
+function pg_settings_pane_let_go($drop_form)
+{
+    global $pg_settings_pane_written;
+
+    $pg_settings_pane_written = pg_session_release($drop_form ? array(array('software', 'liveforms', 'settings')) : array());
+}
+
+$pg_settings_pane_written = null;
+
 // From here on an error is a JSON error.
 pg_error_throws(true);
 
@@ -112,6 +144,9 @@ $liveform = new liveform('settings');
 // with its keywords and the labels it draws. Asked for once, on the search
 // box's first use; it reads and writes nothing else.
 if (!$_POST && isset($_GET['search'])) {
+
+    // What a tool left in the form waits for the first pane, as before.
+    pg_settings_pane_let_go(false);
 
     try {
         $index = pg_settings_search_build($user, $liveform);
@@ -170,6 +205,8 @@ if (!$_POST) {
             'token'       => (isset($_SESSION['software']['token']) ? $_SESSION['software']['token'] : ''),
         ));
     }
+
+    pg_settings_pane_let_go(true);
 
     try {
         $fragment = pg_settings_fragment($pane, $user, $liveform);
