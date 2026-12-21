@@ -20,7 +20,7 @@ description: Front-end paths a visitor reaches must not read session, property o
 - In `get_page.php` the private-page `log_activity()` calls and the membership query run only after a signed-in check; in `get_email_preferences.php` the user query sits under `pg_session_signed_in()`.
 - The watcher's view and management refusals and the custom form's auto-login line run after a sign-in check.
 
-## What does a form list's feed do with no form item view page (problem-report plan PF3)?
+## What does a form list's feed do with no form item view page (PR #17232)?
 - `get_page.php` `?rss=true`: with no form item view page set, `pg_sw_feed_layout_item_page_name()` (`includes/fn/widgets.php`) reads the page from the layout's `{path}<page>?r=^^reference_code^^` link, `''` with none. No link or no page of that name is "no form item view page" (id `''`, comments 0); the feed items stay as before. It logged "Undefined array key 2" and "Trying to access array offset on null".
 
 ## How is the comment form drawn for a session without its user row?

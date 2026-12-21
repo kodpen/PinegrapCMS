@@ -19,7 +19,7 @@ module: update
 - The permission check (`update-package-extraction.md`) runs over the changed set only.
 
 ## How long was the window before, and what did it explain?
-- Before PF12 one `extractTo()` wrote every file of the package over the live tree, entry by entry in package order, truncating each and writing it in 8 KB pieces. It lasted 1.3 s on a sandbox (5,594 files); a sampler saw `functions.php` at 8,192 of 30,626 bytes.
+- Before PR #17277 one `extractTo()` wrote every file of the package over the live tree, entry by entry in package order, truncating each and writing it in 8 KB pieces. It lasted 1.3 s on a sandbox (5,594 files); a sampler saw `functions.php` at 8,192 of 30,626 bytes.
 - "Failed opening required `includes/workspace/flow_change_events.php`" in `bootstrap.php` (written 83 entries before the file it requires) and "Call to undefined function pg_development_mode()" (a truncated `development_mode.php` compiles to nothing): the in-place writing. Closed by rename and the order.
 - "Failed opening required `includes/fn/clean_up_tool.php`" in `maintenance_scan_fix.php`: a rollback that deleted the added files in package order before the old entry points were back. Closed by the reverse order.
 
@@ -29,6 +29,6 @@ module: update
 - Not run: a full update through the panel with PHP requests on a database.
 
 ## What was not taken?
-- Holding requests with a 503 during the replace: the owner's, asked only if a build with this still shows fatals inside a replace (architect, 2026-12-21). Dropping errors logged in the window from the problem report: not taken.
+- Holding requests with a 503 during the replace: the owner's, asked only if a build with this still shows fatals inside a replace (architect, 2026-12-21; the window was found and measured in PR #17237). Dropping errors logged in the window from the problem report: not taken.
 
 Related: docs/memory/platform/update-package-extraction.md, docs/memory/platform/update-backup-rollback.md, docs/memory/platform/maintenance-mode-health.md

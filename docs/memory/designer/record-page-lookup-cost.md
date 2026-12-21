@@ -18,6 +18,6 @@ module: activitypub_outbox
 - The pattern also matches a longer id (930 for 93) and the id written as a string; the decoded tree decides.
 
 ## What did the screen not grow with?
-- Submissions, form_data rows and files: opening and saving a submission of a 20,000-record form took 70 ms and 150 ms. Every panel screen also pays about 60 `information_schema` column probes for the menu (PF4's part, not this screen's).
+- Submissions, form_data rows and files: opening and saving a submission of a 20,000-record form took 70 ms and 150 ms. Every panel screen also pays about 60 `information_schema` column probes for the menu (cut by the schema cache file, PR #17239, not this screen's).
 
 Related: docs/memory/designer/record-view-staff-preview.md, docs/memory/platform/performance-monitor-cost.md
