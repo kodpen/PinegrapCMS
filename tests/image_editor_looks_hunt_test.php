@@ -106,3 +106,27 @@ function test_image_editor_looks_hunt_text_mask_cuts_by_letters()
 	pg_assert_same(array(null, null, null, null), $r['solid'], 'the solid mask has no hollow, picture, echo or splice');
 	pg_assert_same('color', $r['fill'], 'the solid mask\'s letters are filled');
 }
+
+// A drawn layer's shadow filter on the stage covers the layer and its
+// shadow in the layer's own space: a box of the filter's bounding box
+// cut a thin shape's shadow, and a level line (a bounding box of no
+// height) disappeared with its shadow.
+function test_image_editor_looks_hunt_drawn_shadow_region()
+{
+	$r = image_editor_looks_hunt_node(
+		'var e = fake([]), region = function (l) { var f = find(Editor.layerTypes[l.type].node.call(e, l), "filter"); return f ? { units: f.attrs.filterUnits || null, x: +f.attrs.x, y: +f.attrs.y, w: +f.attrs.width, h: +f.attrs.height } : null; };' . "\n"
+		. 'var line = { id: "l", type: "line", x: 50, y: 100, w: 300, h: 8, rot: 0, color: "#0000ff", stroke: 8, shadow: { color: "#ff0000", blur: 0, dx: 0, dy: 40 } };' . "\n"
+		. 'var rect = { id: "r", type: "rect", x: 50, y: 100, w: 300, h: 10, rot: 0, color: "#0000ff", fill: "solid", stroke: 0, shadow: { color: "#ff0000", blur: 6, dx: -20, dy: 40 } };' . "\n"
+		. 'console.log(JSON.stringify({ line: region(line), rect: region(rect) }));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_same('userSpaceOnUse', $r['line']['units'], 'the line\'s filter is in its own space, not its bounding box');
+	pg_assert_true(($r['line']['y'] <= 100 - 4) && ($r['line']['y'] + $r['line']['h'] >= 148 + 4), 'the line\'s filter holds its stroke and its shadow 40 px down');
+	pg_assert_true(($r['rect']['x'] <= 30 - 9) && ($r['rect']['x'] + $r['rect']['w'] >= 350 + 9), 'the rect\'s filter holds its shadow 20 px left and its blur');
+	pg_assert_true(($r['rect']['y'] <= 100 - 9) && ($r['rect']['y'] + $r['rect']['h'] >= 150 + 9), 'the rect\'s filter holds its shadow 40 px down and its blur');
+}
