@@ -42,6 +42,12 @@ function image_editor_photo_panel_run(array $parts, $script)
 		. 'window.PgImageEditorModel = M;' . "\n";
 
 	foreach ($parts as $part) {
+		// A part given as "js:<code>" is code run at that place instead.
+		if (strpos($part, 'js:') === 0) {
+			$head .= substr($part, 3) . "\n";
+			continue;
+		}
+
 		$head .= 'require(' . json_encode($js . 'pg_image_editor' . $part . '.js') . ');' . "\n";
 	}
 
@@ -100,4 +106,38 @@ function test_image_editor_photo_panel_crop_undo_button()
 	pg_assert_same(array(1, $r['whole']), $r['again'], 'at the crop\'s first state Undo does nothing more');
 	pg_assert_same(array(1, $r['dragged']), $r['redo'], 'Redo brings the drag back');
 	pg_assert_same(0, $r['after'], 'outside the crop Undo is the document\'s again');
+}
+
+// From Unsplash picked while a canvas crop is under way (Import's menu
+// stays open over the mode) keeps the crop, as any other tool does: before,
+// the switch to Select went past pickTool() and the box was thrown away.
+function test_image_editor_photo_panel_unsplash_keeps_crop()
+{
+	$parts = array_merge(image_editor_photo_panel_crop_parts(), array('js:window.PgImageEditor.parts.Editor.importItems = [];', '_unsplash'));
+	$r = image_editor_photo_panel_run($parts,
+		'X.config = function () { return { unsplash: { key: "k", scripts: [] } }; }; window.pgUI = { dialog: function () {} };' . "\n"
+		. 'window.pgUnsplash = { open: function () { return Promise.resolve({ src: "https://images.unsplash.com/p.jpg", width: 800, height: 600, name: "Ada",'
+		. ' profile: "https://unsplash.com/@ada", page: "https://unsplash.com/photos/p" }); } };' . "\n"
+		. 'var e = Object.create(Editor.prototype); e.opts = {}; e.tools = { list: ["select", "crop", "photos"] }; e.tool = "crop"; e.ready = true;' . "\n"
+		. 'Editor.inits.forEach(function (fn) { try { fn.call(e); } catch (err) {} });' . "\n"
+		. 'var pic = { id: "l1", type: "image", src: "/a.jpg", x: 0, y: 0, w: 400, h: 200 };' . "\n"
+		. 'e.doc = { layers: [pic] }; e.sel = ["l1"]; e.history = { key: null }; e.steps = 0;' . "\n"
+		. 'e.render = e.renderView = e.renderPanel = none; e.pictures = { "/a.jpg": { naturalWidth: 400, naturalHeight: 200, complete: true } };' . "\n"
+		. 'e.change = function (fn) { this.steps++; fn(this.doc); };' . "\n"
+		. 'e.layer = function (id) { return this.doc.layers.filter(function (l) { return l.id === id; })[0] || null; };' . "\n"
+		. 'e.picture = function () { return Promise.resolve({ naturalWidth: 800, naturalHeight: 600 }); };' . "\n"
+		. 'e.viewRect = function () { return { x: 0, y: 0, w: 1000, h: 1000 }; };' . "\n"
+		. 'e.addLayers = function (list) { var d = this.doc; list.forEach(function (l, i) { l.id = "n" + i; d.layers.push(l); }); };' . "\n"
+		. 'e.layerCropSync(); e.layerCropBox({ x: 100, y: 0, w: 300, h: 200 });' . "\n"
+		. 'e.openUnsplash();' . "\n"
+		. 'setTimeout(function () { var f = e.doc.layers[0]; e.layerCropSync();'
+		. ' console.log(JSON.stringify({ tool: e.tool, type: f.type, w: f.w, layers: e.doc.layers.length, crop: e.layerCrop })); }, 50);'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_same(array('tool' => 'select', 'type' => 'frame', 'w' => 300, 'layers' => 2, 'crop' => null), $r, 'the crop is applied before the Unsplash photo comes in');
 }
