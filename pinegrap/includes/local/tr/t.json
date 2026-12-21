@@ -1569,6 +1569,7 @@
     "That message could not be found in this channel.": "Bu mesaj bu kanalda bulunamadı.",
     "That message could not be found.": "Bu mesaj bulunamadı.",
     "That message has no checklist.": "Bu mesajda kontrol listesi yok.",
+    "That message is not the one pinned to the top of this channel.": "Bu mesaj kanalın en üstüne sabitlenmiş mesaj değil.",
     "That name is already in use. Please choose a different name.": "Bu ad zaten kullanılıyor. Lütfen farklı bir ad seçin.",
     "That note could not be found.": "Not bulunamadı.",
     "That note is not in the group.": "Bu not grupta değil.",
