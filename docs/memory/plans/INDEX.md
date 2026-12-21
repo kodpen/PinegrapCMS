@@ -84,7 +84,8 @@
 - problem-report-faults-checks.md: Plan problem-report-faults, part checks: PF10 integrity and scans failing on beta builds, PF11 requests served while an update replaces files; both read and reported, not changed
 - problem-report-faults-errors.md: Plan problem-report-faults, part errors: PF1 the form class loaded by a bare name, PF2 the move run's missing file, PF3 warnings in the page drawer and the form list feed
 - problem-report-faults-slow.md: Plan problem-report-faults, part slow screens: PF4 light requests that wait, PF5 the dashboard, PF6 the Site API, PF7 a submitted form, PF8 Translations, PF9 the second round
-- problem-report-faults.md: Plan (owner 2026-12-20): the faults the first problem reports show, steps PF1-PF11; start file with the sorting, what is no step, the order and the close-out
+- problem-report-faults-update.md: Plan problem-report-faults, part update: PF12 closes the window PF11 found, an update stages its files, puts only changed ones in place by rename, entry points last
+- problem-report-faults.md: Plan (owner 2026-12-20): the faults the first problem reports show, steps PF1-PF12; start file with the sorting, what is no step, the order and the close-out
 - release-signing-keys-second-signature.md: Plan release-signing-keys: why a release carries a second, post-quantum signature (SLH-DSA-SHA2-192s, checked in plain PHP) beside the curve; what PHP can verify, the size
 - release-signing-keys.md: Plan (owner 2026-12-16): a release is verified with two signatures, ECDSA P-384 and SLH-DSA-SHA2-192s; the software's side, steps RK1-RK5, what the owner's side gives
 - reverse-oauth-leftovers.md: Remaining outside-account connections (Meta, Business Profile, social posting, AI accounts), the connect.pinegrap.com broker and open decisions
