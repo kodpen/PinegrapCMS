@@ -37,7 +37,7 @@ function pg_dashboard_v2_team_counts_sql($ids, $today, $agent_sql)
     return "SELECT COUNT(DISTINCT t.id) AS open_tasks,
             COUNT(DISTINCT CASE WHEN t.due_date IS NOT NULL AND t.due_date > '0000-00-00' AND t.due_date < '" . e($today) . "' THEN t.id END) AS late
         FROM ws_tasks t INNER JOIN ws_task_assignees a ON a.task_id = t.id
-        WHERE a.user_id IN (" . implode(',', array_map('intval', (array) $ids)) . ") AND t.status IN ('todo', 'doing', 'waiting')"
+        WHERE a.user_id IN (" . implode(',', array_map('intval', (array) $ids)) . ") AND t.status IN ('todo', 'doing', 'waiting') AND " . ws_task_live_sql('t')
         . (($agent_sql !== '') ? ' AND ' . $agent_sql : '');
 }
 
@@ -177,7 +177,7 @@ function pg_dashboard_v2_card_team($user, $period, $compare, $parts = array())
 
     foreach ((array) db_items("SELECT a.user_id, t.id AS task_id FROM ws_tasks t
         INNER JOIN ws_task_assignees a ON a.task_id = t.id
-        WHERE a.user_id IN (" . $ids . ") AND t.status = 'doing'" . (($agent_sql !== '') ? ' AND ' . $agent_sql : '') . "
+        WHERE a.user_id IN (" . $ids . ") AND t.status = 'doing' AND " . ws_task_live_sql('t') . (($agent_sql !== '') ? ' AND ' . $agent_sql : '') . "
         ORDER BY t.updated_at DESC LIMIT 60") as $item) {
         if (!isset($work[(int) $item['user_id']])) {
             $work[(int) $item['user_id']] = array('task_id' => (int) $item['task_id'], 'since' => 0);

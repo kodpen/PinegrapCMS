@@ -2184,24 +2184,47 @@ function pg_system_status_cache_fresh($cached, $now)
     return true;
 }
 
+/**
+ * The cached get_system_status_checks() answer when it may still be served,
+ * without running a check: null when it is missing or stale. The new
+ * dashboard asks this before its first paint and leaves a stale card to a
+ * request of its own.
+ *
+ * @return array|null
+ */
+function pg_system_status_cache_read()
+{
+    $cache_file = PG_FUNCTIONS_DIR . '/data/temp/system_status_cache.json';
+
+    if (!file_exists($cache_file)) {
+        return null;
+    }
+
+    $cached = json_decode((string) @file_get_contents($cache_file), true);
+
+    if (pg_system_status_cache_fresh($cached, time())
+        // The web server rules row is the one the operator acts on from
+        // this screen, and the button that acts on it reads the file live.
+        // A row saying "2 missing" beside a button that has nothing to do
+        // reads as a repair that refuses to run, so a file that no longer
+        // matches what the cache was written from costs a full recompute
+        // instead of being served stale. One extra read of a file a few
+        // kilobytes long, and only when it has actually changed.
+        && (pg_server_rules_signature() === (isset($cached['server_rules']) ? $cached['server_rules'] : null))
+    ) {
+        return $cached;
+    }
+
+    return null;
+}
+
 function get_system_status_checks()
 {
     // Cache result for 10 minutes to avoid running all checks on every call
-    $cache_file = PG_FUNCTIONS_DIR . '/data/temp/system_status_cache.json';
-    if (file_exists($cache_file)) {
-        $cached = json_decode(file_get_contents($cache_file), true);
-        if (pg_system_status_cache_fresh($cached, time())
-            // The web server rules row is the one the operator acts on from
-            // this screen, and the button that acts on it reads the file live.
-            // A row saying "2 missing" beside a button that has nothing to do
-            // reads as a repair that refuses to run, so a file that no longer
-            // matches what the cache was written from costs a full recompute
-            // instead of being served stale. One extra read of a file a few
-            // kilobytes long, and only when it has actually changed.
-            && (pg_server_rules_signature() === (isset($cached['server_rules']) ? $cached['server_rules'] : null))
-        ) {
-            return $cached;
-        }
+    $cached = pg_system_status_cache_read();
+
+    if ($cached !== null) {
+        return $cached;
     }
 
     $output = '';
@@ -5158,7 +5181,7 @@ function get_system_status_checks()
     if (!is_dir($cache_dir)) {
         mkdir($cache_dir, 0755, true);
     }
-    file_put_contents($cache_file, json_encode($result));
+    file_put_contents($cache_dir . '/system_status_cache.json', json_encode($result));
 
     return $result;
 }

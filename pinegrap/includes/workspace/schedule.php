@@ -371,7 +371,7 @@ function ws_plan_grid($user_ids, $from, $to, $extra = null, $exclude_task_id = 0
         FROM ws_tasks t
         INNER JOIN ws_task_assignees a ON a.task_id = t.id
         WHERE a.user_id IN (" . implode(',', $user_ids) . ")
-        AND t.status IN ('todo', 'doing', 'waiting')
+        AND t.status IN ('todo', 'doing', 'waiting') AND " . ws_task_live_sql('t') . "
         AND t.id <> '" . (int) $exclude_task_id . "'
         AND (t.due_date IS NOT NULL OR t.start_date IS NOT NULL)
         AND COALESCE(t.start_date, t.due_date) <= '" . e($to) . "'
@@ -442,7 +442,7 @@ function ws_plan_grid($user_ids, $from, $to, $extra = null, $exclude_task_id = 0
     foreach ((array) db_items("SELECT a.user_id, COUNT(*) AS n
         FROM ws_tasks t INNER JOIN ws_task_assignees a ON a.task_id = t.id
         WHERE a.user_id IN (" . implode(',', $user_ids) . ")
-        AND t.status IN ('todo', 'doing', 'waiting')
+        AND t.status IN ('todo', 'doing', 'waiting') AND " . ws_task_live_sql('t') . "
         AND t.due_date IS NULL AND t.start_date IS NULL"
         . (($agent_sql !== '') ? ' AND ' . $agent_sql : '') . "
         GROUP BY a.user_id") as $row) {

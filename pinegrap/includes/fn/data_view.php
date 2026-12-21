@@ -60,6 +60,9 @@ function pg_data_view_load()
  * does and is drawn as JSON alone; json (0 or 1, default 0) adds a chart's
  * or a table's rows as JSON too; data json is 1 for Only JSON. Pure but
  * for loading the filter's reader.
+ * show 'rows' (designed rows) reads as a table does, every open column,
+ * and needs no label; its sort may name a column id (sorted by it, in dir)
+ * besides none, label and value.
  *
  * @param mixed $cfg the widget's stored description, decoded as arrays
  * @return array ok, data; or ok false, error (a data layer's code,
@@ -87,12 +90,22 @@ function pg_data_view_check($cfg)
     // Only JSON reads its rows as a table view does: its columns, its row
     // limit, its label taken from its first column.
     $json_only = (($cfg['show'] ?? '') === 'json');
+    $rows = (($cfg['show'] ?? '') === 'rows');
     $layer = $cfg;
     unset($layer['columns'], $layer['where'], $layer['json']);
     $layer['limit'] = 0;
+    $sort_column = '';
 
-    if ($json_only) {
+    if ($json_only || $rows) {
         $layer['show'] = 'table';
+    }
+
+    // Designed rows may sort by any column: the id is held aside while the
+    // layer checks the direction against its own sort.
+    if ($rows && isset($layer['sort']) && (is_string($layer['sort']) || is_int($layer['sort']))
+        && ctype_digit((string) $layer['sort']) && pg_image_draw_data_column_id($layer['sort'])) {
+        $sort_column = (string) $layer['sort'];
+        $layer['sort'] = 'label';
     }
 
     $ids = array();
@@ -118,8 +131,14 @@ function pg_data_view_check($cfg)
         return $fail('data_view_columns');
     }
 
+    // Designed rows read every open column: a label is only a sort, and
+    // none given sorts by none.
+    $no_label = $rows && !array_key_exists('label', $layer) && !$ids;
+
     if ((($layer['show'] ?? '') === 'table') && !array_key_exists('label', $layer) && $ids) {
         $layer['label'] = $ids[0];
+    } elseif ($no_label) {
+        $layer['label'] = '0';
     }
 
     $checked = pg_image_draw_data_check($layer);
@@ -133,6 +152,18 @@ function pg_data_view_check($cfg)
 
     if ($json_only) {
         $d['show'] = 'json';
+    }
+
+    if ($rows) {
+        $d['show'] = 'rows';
+
+        if ($no_label) {
+            $d['label'] = '';
+        }
+
+        if ($sort_column !== '') {
+            $d['sort'] = $sort_column;
+        }
     }
 
     $d['json'] = ($json_only || ($json === 1) || ($json === true) || ($json === '1')) ? 1 : 0;
@@ -164,14 +195,15 @@ function pg_data_view_check($cfg)
 
 /**
  * Whether a checked description reads rows as a table view does (a table,
- * or Only JSON): its columns, sorted and cut at its row limit. Pure.
+ * Only JSON or designed rows): its columns, sorted and cut at its row
+ * limit. Pure.
  *
  * @param array $d pg_data_view_check()'s data
  * @return bool
  */
 function pg_data_view_rowed($d)
 {
-    return in_array($d['show'] ?? '', array('table', 'json'), true);
+    return in_array($d['show'] ?? '', array('table', 'json', 'rows'), true);
 }
 
 /**
@@ -352,12 +384,18 @@ function pg_data_view_rows($table, $cfg, $user_id, $reader = null, $designing = 
     }
 
     // Only JSON with no columns ticked holds every open column, twelve at
-    // most, as a table view's panel offers them.
-    $shown = (($d['show'] === 'json') && !$d['columns']) ? array_slice($open, 0, PG_DATA_VIEW_COLUMNS_MAX)
-        : array_values(array_intersect(pg_data_view_shown($d), $open));
+    // most, as a table view's panel offers them. Designed rows hold every
+    // open column: a part reads the one it is bound to.
+    if ($d['show'] === 'rows') {
+        $shown = $open;
+    } elseif (($d['show'] === 'json') && !$d['columns']) {
+        $shown = array_slice($open, 0, PG_DATA_VIEW_COLUMNS_MAX);
+    } else {
+        $shown = array_values(array_intersect(pg_data_view_shown($d), $open));
+    }
 
     if (!$shown) {
-        return $state($lost(pg_data_view_shown($d)) ? 'description' : 'closed');
+        return $state((($d['show'] !== 'rows') && $lost(pg_data_view_shown($d))) ? 'description' : 'closed');
     }
 
     $columns = array();
@@ -372,6 +410,11 @@ function pg_data_view_rows($table, $cfg, $user_id, $reader = null, $designing = 
 
     if (pg_data_view_rowed($d)) {
         $by = ($d['sort'] === 'label') ? $d['label'] : (($d['sort'] === 'value') ? ($d['values'][0] ?? '') : '');
+
+        // Designed rows sorted by a column; a closed one sorts nothing.
+        if (($d['show'] === 'rows') && ctype_digit((string) $d['sort'])) {
+            $by = (string) $d['sort'];
+        }
 
         if (($by !== '') && isset($columns[$by])) {
             $rows = ws_wtable_rows_sorted($columns, $rows, (int) $by, $d['dir']);
@@ -628,6 +671,50 @@ function pg_data_view_table_html($read)
 }
 
 /**
+ * A designed row's tokens: __data_col_<column id> => the cell as the table
+ * writes it (pg_data_view_cell_text(), the description's format), raw, for
+ * the open columns pg_data_view_rows() handed out only. Pure.
+ *
+ * @param array $read pg_data_view_rows() of a view that is shown
+ * @param array $row  one of its rows
+ * @return array token => text
+ */
+function pg_data_view_row_tokens($read, $row)
+{
+    $tokens = array();
+
+    foreach ((array) $read['columns'] as $id => $column) {
+        $tokens['__data_col_' . $id] = pg_data_view_cell_text($column['type'], $row['cells'][$id] ?? null, $read['data']['format'], (int) ($column['decimals'] ?? 2));
+    }
+
+    return $tokens;
+}
+
+/**
+ * A designed view's tokens printed once, raw: __data_title (the title,
+ * else the table's name, as a table's caption), __data_more_rows ("%d more
+ * rows", '' when none was left out) and __data_head_<column id> (the
+ * column's name) for each open column. Pure but for lang().
+ *
+ * @param array $read pg_data_view_rows() of a view that is shown
+ * @return array token => text
+ */
+function pg_data_view_static_tokens($read)
+{
+    $d = $read['data'];
+    $tokens = array(
+        '__data_title'     => ($d['title'] !== '') ? $d['title'] : (string) $read['name'],
+        '__data_more_rows' => ($read['cut'] > 0) ? str_replace('%d', (string) $read['cut'], lang('%d more rows')) : '',
+    );
+
+    foreach ((array) $read['columns'] as $id => $column) {
+        $tokens['__data_head_' . $id] = (string) $column['name'];
+    }
+
+    return $tokens;
+}
+
+/**
  * A view's rows as JSON for tools reading the page: the columns shown
  * (id, name, type, a money column's decimals) and each row's cells by
  * column id as the site reads them (ws_canvas_data_cell()), a money cell
@@ -764,9 +851,51 @@ function pg_data_view_audience_line($level)
 }
 
 /**
+ * A Data view read for a page: the rows pg_data_view_rows() hands out, or,
+ * when it cannot be shown, what is printed in its place (nothing for a
+ * visitor, one muted line for staff).
+ *
+ * @param mixed      $cfg     the stored description
+ * @param int        $user_id the signed-in account, 0 when signed out
+ * @param bool       $staff   whether the viewer may edit the page
+ * @param array|null $reader  pg_data_view_reader() (tests give their own)
+ * @param array|null $table   the table (tests give their own; else read)
+ * @param array      $options as pg_data_view_html()
+ * @return array read (null when not shown), line, designing
+ */
+function pg_data_view_read($cfg, $user_id, $staff, $reader = null, $table = null, $options = array())
+{
+    if (($table === null) && !pg_data_enabled()) {
+        return array('read' => null, 'line' => $staff ? pg_data_view_staff_line('off') : '', 'designing' => false);
+    }
+
+    if ($table === null) {
+        $table = pg_data_view_table(is_array($cfg) && isset($cfg['table']) && is_numeric($cfg['table']) ? (int) $cfg['table'] : 0);
+    }
+
+    $options = is_array($options) ? $options : array();
+    $designing = $staff && !empty($options['designing']);
+    $read = pg_data_view_rows($table, $cfg, $user_id, $reader, $designing);
+
+    if ($read['state'] === '') {
+        return array('read' => $read, 'line' => '', 'designing' => $designing);
+    }
+
+    if (!$staff) {
+        return array('read' => null, 'line' => '', 'designing' => $designing);
+    }
+
+    $operator = (int) ($options['operator'] ?? 0);
+    $hint = ($read['state'] === 'refused') && ($operator > 0) && pg_data_site_may($table, 'view', $operator, $read['people']);
+
+    return array('read' => null, 'line' => pg_data_view_staff_line($read['state'], $read['level'], $hint), 'designing' => $designing);
+}
+
+/**
  * A Data view as a site page prints it: a chart as SVG in a figure, a
  * table as HTML. A view that cannot be shown prints nothing for a visitor
- * and one muted line for staff.
+ * and one muted line for staff. Designed rows are drawn by the widget's
+ * layout (pg_data_view_widget_rows_view()), never here: they print nothing.
  *
  * @param mixed      $cfg     the stored description
  * @param int        $user_id the signed-in account, 0 when signed out
@@ -786,30 +915,21 @@ function pg_data_view_html($cfg, $user_id, $staff, $reader = null, $table = null
 {
     static $count = 0;
 
-    if (($table === null) && !pg_data_enabled()) {
-        return $staff ? pg_data_view_staff_line('off') : '';
-    }
-
-    if ($table === null) {
-        $table = pg_data_view_table(is_array($cfg) && isset($cfg['table']) && is_numeric($cfg['table']) ? (int) $cfg['table'] : 0);
-    }
-
     $options = is_array($options) ? $options : array();
-    $designing = $staff && !empty($options['designing']);
-    $read = pg_data_view_rows($table, $cfg, $user_id, $reader, $designing);
+    $got = pg_data_view_read($cfg, $user_id, $staff, $reader, $table, $options);
 
-    if ($read['state'] !== '') {
-        if (!$staff) {
-            return '';
-        }
-
-        $operator = (int) ($options['operator'] ?? 0);
-        $hint = ($read['state'] === 'refused') && ($operator > 0) && pg_data_site_may($table, 'view', $operator, $read['people']);
-
-        return pg_data_view_staff_line($read['state'], $read['level'], $hint);
+    if ($got['read'] === null) {
+        return $got['line'];
     }
 
+    $read = $got['read'];
+    $designing = $got['designing'];
     $d = $read['data'];
+
+    if ($d['show'] === 'rows') {
+        return '';
+    }
+
     $under = $designing ? pg_data_view_audience_line($read['level']) : '';
     $widget_id = (int) ($options['json'] ?? 0);
     $json = (($widget_id > 0) && $d['json']) ? pg_data_view_json_html($read, $widget_id) : '';

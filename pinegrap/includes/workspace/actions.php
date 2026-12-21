@@ -2871,7 +2871,7 @@ function ws_handle_action($action, $request)
                     if ($since > 0) {
                         $changed = (array) db_items("SELECT t.* FROM ws_tasks t
                             INNER JOIN ws_messages m ON m.task_id = t.id AND m.channel_id = '" . $channel_id . "' AND m.kind = 'task'
-                            WHERE t.updated_at >= '" . $since . "'
+                            WHERE t.updated_at >= '" . $since . "' AND " . ws_task_live_sql('t') . "
                             LIMIT 50");
 
                         $ids = array();

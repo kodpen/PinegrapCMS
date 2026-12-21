@@ -608,7 +608,7 @@ function pg_dashboard_v2_chip_count($key, $user, $since)
             return (int) db_value(
                 "SELECT COUNT(*) FROM ws_tasks t
                  INNER JOIN ws_task_assignees a ON a.task_id = t.id AND a.user_id = '" . (int) $user['id'] . "'
-                 WHERE t.status = 'done' AND t.completed_at >= " . $since);
+                 WHERE t.status = 'done' AND t.completed_at >= " . $since . " AND " . ws_task_live_sql('t'));
     }
 
     return 0;

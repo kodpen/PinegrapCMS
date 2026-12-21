@@ -189,7 +189,7 @@ function ws_followup_task_find($ref, $channel_id, $user_ids)
     }
 
     return (int) db_value("SELECT t.id FROM ws_refs AS r INNER JOIN ws_tasks AS t ON t.id = r.source_id
-        WHERE " . $where . " ORDER BY t.id DESC LIMIT 1");
+        WHERE " . ws_task_live_sql('t') . " AND " . $where . " ORDER BY t.id DESC LIMIT 1");
 }
 
 /**

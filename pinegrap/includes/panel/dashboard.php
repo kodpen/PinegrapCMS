@@ -17,6 +17,9 @@
  *   update_dashboard_widgets     the caller's dashboard widget layout
  *   update_dashboard_appearance  the dashboard's backdrop and look
  *   dashboard_switch             the caller's new dashboard on or off
+ *   dashboard_status             the new dashboard's System Status card,
+ *                                when the page left it for later
+ *                                (includes/dashboard/v2/page_status.php)
  *   dashboard_cards              the new dashboard's card data
  *                                (includes/dashboard/v2/run.php)
  *   dashboard_layout_save        the caller's new dashboard layout and look
@@ -176,6 +179,34 @@ function pg_panel_get_widgets_data($request, $action)
     require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/widgets.php');
 
     respond(pg_dashboard_widgets_run_many($request, $user));
+}
+
+function pg_panel_dashboard_status($request, $action)
+{
+    // Kept global: the status checks reach helpers that read `global $user`.
+    global $user;
+
+    // validate_user() could redirect the request to the sign-in page.
+    if (!USER_LOGGED_IN) {
+        respond(panel_login_refusal());
+    }
+
+    $user = validate_user();
+
+    // The checks can take seconds (file integrity, the write permission
+    // walk, the CA store probe); the session is not held through them.
+    session_write_close();
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/layout.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/page_status.php');
+
+    // A role the card is not drawn for gets an empty card: the page gave it
+    // no frame to fill either.
+    respond(array(
+        'status' => 'success',
+        'message' => 'Action Success',
+        'html' => pg_dashboard_v2_status($user),
+    ));
 }
 
 function pg_panel_get_dashboard_brief($request, $action)

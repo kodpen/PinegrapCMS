@@ -372,7 +372,7 @@ function ws_channel_board_list_figure($briefs, $figure)
     if ($figure === 'done') {
         $ids = array_map(function ($brief) { return (int) $brief['id']; }, $briefs);
 
-        foreach ((array) db_items("SELECT id, completed_at FROM ws_tasks WHERE id IN (" . implode(',', $ids) . ")") as $row) {
+        foreach ((array) db_items("SELECT id, completed_at FROM ws_tasks WHERE id IN (" . implode(',', $ids) . ") AND " . ws_task_live_sql()) as $row) {
             $finished[(int) $row['id']] = (int) $row['completed_at'];
         }
     }
@@ -472,7 +472,7 @@ function ws_channel_board_stamp($channel)
 {
     $channel_id = (int) $channel['id'];
 
-    $tasks = db_item("SELECT COUNT(*) AS n, COALESCE(MAX(updated_at), 0) AS t FROM ws_tasks WHERE channel_id = '" . $channel_id . "'");
+    $tasks = db_item("SELECT COUNT(*) AS n, COALESCE(MAX(updated_at), 0) AS t FROM ws_tasks WHERE channel_id = '" . $channel_id . "' AND " . ws_task_live_sql());
     $parts = array((int) ($tasks['n'] ?? 0), (int) ($tasks['t'] ?? 0));
 
     // Whole rows: a label and a field keep no time of their last change.
@@ -701,7 +701,7 @@ function ws_channel_board_tasks($viewer, $channel, $options)
     $ids = array_map(function ($brief) { return (int) $brief['id']; }, $briefs);
     $rows = array();
 
-    foreach ((array) db_items("SELECT * FROM ws_tasks WHERE id IN (" . implode(',', $ids) . ")") as $row) {
+    foreach ((array) db_items("SELECT * FROM ws_tasks WHERE id IN (" . implode(',', $ids) . ") AND " . ws_task_live_sql()) as $row) {
         $rows[(int) $row['id']] = $row;
     }
 
@@ -1095,7 +1095,7 @@ function ws_channel_board_stage_totals($channel, $stages)
     $totals = array();
 
     foreach ((array) db_items("SELECT status, stage_id, COUNT(*) AS n FROM ws_tasks
-        WHERE channel_id = '" . (int) $channel['id'] . "' GROUP BY status, stage_id") as $row) {
+        WHERE channel_id = '" . (int) $channel['id'] . "' AND " . ws_task_live_sql() . " GROUP BY status, stage_id") as $row) {
         $stage = ws_channel_stage_of_task($stages, (string) $row['status'], (int) $row['stage_id']);
 
         if ($stage !== null) {

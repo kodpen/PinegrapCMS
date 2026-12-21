@@ -924,7 +924,7 @@ function ws_api_my_day_get($params)
                 SUM(t.due_date = '" . e($today) . "') AS today_count
             FROM ws_tasks t
             INNER JOIN ws_task_assignees a ON a.task_id = t.id AND a.user_id = '" . $me . "'
-            WHERE t.status IN ('todo', 'doing', 'waiting')");
+            WHERE t.status IN ('todo', 'doing', 'waiting') AND " . ws_task_live_sql('t'));
 
         $day['tasks_open'] = (int) ($counts['open_count'] ?? 0);
         $day['tasks_overdue'] = (int) ($counts['overdue_count'] ?? 0);

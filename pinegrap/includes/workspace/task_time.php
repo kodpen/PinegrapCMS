@@ -819,7 +819,7 @@ function ws_task_time_channel($viewer, $user, $channel)
     }
 
     $channel_id = (int) $channel['id'];
-    $from = "FROM ws_task_time tt INNER JOIN ws_tasks t ON t.id = tt.task_id AND t.channel_id = '" . $channel_id . "' WHERE tt.minutes > 0";
+    $from = "FROM ws_task_time tt INNER JOIN ws_tasks t ON t.id = tt.task_id AND t.channel_id = '" . $channel_id . "' AND " . ws_task_live_sql('t') . " WHERE tt.minutes > 0";
 
     $sums = db_item("SELECT COALESCE(SUM(tt.minutes), 0) AS total,
             COALESCE(SUM(IF(tt.worked_on >= '" . e(date('Y-m-01')) . "', tt.minutes, 0)), 0) AS month,
@@ -960,7 +960,7 @@ function ws_task_time_invoice($viewer, $user, $channel, $data)
     // Locked until the draft's id is on them: a second request for the same
     // rows waits here, then finds them taken.
     $rows = (array) db_items("SELECT tt.id, tt.task_id, tt.minutes FROM ws_task_time tt
-        INNER JOIN ws_tasks t ON t.id = tt.task_id AND t.channel_id = '" . (int) $channel['id'] . "'
+        INNER JOIN ws_tasks t ON t.id = tt.task_id AND t.channel_id = '" . (int) $channel['id'] . "' AND " . ws_task_live_sql('t') . "
         WHERE tt.minutes > 0 AND tt.billable = 1 AND tt.invoice_id = 0
         AND tt.worked_on >= '" . e($from) . "' AND tt.worked_on <= '" . e($to) . "'
         ORDER BY tt.task_id, tt.id
@@ -1391,14 +1391,14 @@ function ws_task_time_week_minutes($channel_id = 0, $tasks_sql = '')
 function ws_task_time_week_narrow($channel_id, $tasks_sql = '')
 {
     if ((int) $channel_id > 0) {
-        return array('join' => " INNER JOIN ws_tasks t ON t.id = tt.task_id AND t.channel_id = '" . (int) $channel_id . "'", 'where' => '');
+        return array('join' => " INNER JOIN ws_tasks t ON t.id = tt.task_id AND t.channel_id = '" . (int) $channel_id . "' AND " . ws_task_live_sql('t'), 'where' => '');
     }
 
     if ((string) $tasks_sql === '') {
         return array('join' => '', 'where' => '');
     }
 
-    return array('join' => ' LEFT JOIN ws_tasks t ON t.id = tt.task_id', 'where' => ' AND (t.id IS NULL OR ' . $tasks_sql . ')');
+    return array('join' => ' LEFT JOIN ws_tasks t ON t.id = tt.task_id', 'where' => ' AND (t.id IS NULL OR (' . ws_task_live_sql('t') . ' AND ' . $tasks_sql . '))');
 }
 
 /**

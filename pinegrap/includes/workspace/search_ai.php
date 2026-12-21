@@ -786,7 +786,7 @@ function ws_search_ai_assignee_id($value, $asker_id, $people)
  */
 function ws_search_ai_task_sql($query, $filter, $limit, $offset = 0)
 {
-    $where = array('1 = 1');
+    $where = array(ws_task_live_sql('t'));
     $query = trim((string) $query);
 
     if (preg_match('/^#?([0-9]{1,10})$/', $query, $digits)) {
@@ -1187,7 +1187,7 @@ function ws_search_ai_task_rows($ids)
     $out = array();
 
     if (!empty($ids)) {
-        foreach ((array) db_items("SELECT * FROM ws_tasks WHERE id IN (" . implode(',', $ids) . ")") as $row) {
+        foreach ((array) db_items("SELECT * FROM ws_tasks WHERE id IN (" . implode(',', $ids) . ") AND " . ws_task_live_sql()) as $row) {
             $out[(int) $row['id']] = $row;
         }
     }

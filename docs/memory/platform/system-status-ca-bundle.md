@@ -4,7 +4,9 @@ description: The "CA Store" and "CA Certificate Bundle" system status checks - w
 ---
 
 ## What does the CA Store row say?
-- In `get_system_status_checks()`, `security` group, right after the SSL check, title `CA Store` (short label "CA store", weight `ca_setting` = 12), a tile and not a job: there is no button since #5711. It calls `pg_ca_bundle_config_state()`, which runs the probe of the server's own store first unless the `CURL_CA_BUNDLE` override is in use (`update-tls-verification.md`), so the row costs one five-second request per status build, cached ten minutes with the rest.
+- In `get_system_status_checks()`, `security` group, right after the SSL check, title `CA Store` (short label "CA store", weight `ca_setting` = 12), a tile and not a job: there is no button since #5711.
+- It calls `pg_ca_bundle_config_state()`, which reads the probe record (`data/temp/ca_store.json`) and probes the server's own store first only when that record is due: a day old, an hour after a probe that reached nothing, or none yet (`pg_ca_bundle_config_probe_now()`, never with the `CURL_CA_BUNDLE` override; `update-tls-verification.md`).
+- Why only when due (#17254): the build runs inside the dashboard's request every ten minutes, and a probe in each one put a request to another server there, up to five seconds (265 ms on the sandbox).
 - Green, with the reason as the value: the override (`Override`, the file named); the bundled `data/cacert.pem` because PHP has no store of its own or because the server's store failed the probe on a date, with the cURL error (`Bundled file`); the server's own store that verified a connection on a date (`Server store`). Grey `Not probed` when the server's store is in use and the probe reached nothing or never ran.
 - Red, full weight: the override names a missing file (`File missing`; the choice went on without it and the row says what is used instead), or the server's store is missing or failing and `data/cacert.pem` is gone too (`No store`: update the CA certificate bundle).
 

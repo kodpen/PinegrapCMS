@@ -111,12 +111,88 @@ function test_assistant_cards_card_states()
 	pg_assert_false($refused['can_apply'], 'no Apply for a person who may not make it');
 	pg_assert_contains('may not change a record of this kind', $refused['no_right']);
 
-	$bulk = ws_talk_change_card(pg_test_talk_change(array('action' => 'bulk')), '');
-	pg_assert_false($bulk['can_apply'] || $bulk['can_dismiss'], 'a bulk change is decided in the Workspace');
-	pg_assert_same('Decide it in the Workspace.', $bulk['elsewhere']);
-
 	$hidden = ws_talk_change_card(pg_test_talk_change(array('hidden' => true)), '');
 	pg_assert_same(array(), $hidden['compare'], 'no values for a reader who may not see them');
+}
+
+function pg_test_talk_bulk_change($over = array(), $bulk = array())
+{
+	$fields = array();
+
+	for ($i = 0; $i < 8; $i++) {
+		$fields[] = array('label' => 'Mug ' . $i, 'from' => '10.00', 'to' => '15.00', 'html' => '');
+	}
+
+	return pg_test_talk_change(array_merge(array(
+		'action' => 'bulk', 'action_label' => 'Bulk change', 'record_html' => '', 'record_label' => 'Every product', 'fields' => $fields,
+		'bulk' => array_merge(array('total' => 42, 'delete' => false, 'create' => false, 'progress' => null, 'mine' => true), $bulk),
+	), $over));
+}
+
+function test_assistant_cards_bulk_change_card()
+{
+	// Decided on its own card: Apply asks first, naming the records.
+	$bulk = ws_talk_change_card(pg_test_talk_bulk_change(), '');
+	pg_assert_true($bulk['can_apply'] && $bulk['can_dismiss'], 'a bulk change has Apply and Dismiss in the talk');
+	pg_assert_same('', $bulk['elsewhere'], 'no line sends it to the Workspace');
+	pg_assert_same('This changes 42 records at once. Go on?', $bulk['confirm']);
+	pg_assert_same(WS_TALK_CARD_ROWS, count($bulk['rows']), 'its first rows');
+	pg_assert_same(42 - WS_TALK_CARD_ROWS, $bulk['more'], '"and N more" counts the records it reaches');
+	pg_assert_same('', $bulk['note'], 'its title names how many');
+	pg_assert_true($bulk['alone'], 'never taken by Apply all');
+	pg_assert_same(array(), $bulk['compare'], 'its rows are a sample: no Compare');
+	pg_assert_false($bulk['step'], 'nothing to carry on while it waits');
+
+	pg_assert_contains('This deletes 42 records at once.', ws_talk_change_card(pg_test_talk_bulk_change(array(), array('delete' => true)), '')['confirm']);
+	pg_assert_same('This makes 42 new records at once. Go on?', ws_talk_change_card(pg_test_talk_bulk_change(array(), array('create' => true)), '')['confirm']);
+
+	// Being applied: how far it has got, carried on by the one who applied it.
+	$progress = array('done' => 30, 'skipped' => 8, 'failed' => 2, 'total' => 42, 'errors' => array());
+	$running = ws_talk_change_card(pg_test_talk_bulk_change(array('status' => 'applying', 'can_apply' => false, 'can_dismiss' => false), array('progress' => $progress)), '');
+	pg_assert_same('Being applied… 40 of 42 done', $running['line']);
+	pg_assert_true($running['step'], 'the card asks for the next slice');
+	pg_assert_same('', $running['note'], 'the result is told once it ends');
+	pg_assert_same('', $running['confirm'], 'nothing is asked once applied');
+	pg_assert_false(ws_talk_change_card(pg_test_talk_bulk_change(array('status' => 'applying'), array('progress' => $progress, 'mine' => false)), '')['step'], 'only the one who applied it carries it on');
+
+	$done = ws_talk_change_card(pg_test_talk_bulk_change(array('status' => 'applied', 'decided' => '15:24', 'can_apply' => false, 'can_dismiss' => false), array('progress' => $progress)), '');
+	pg_assert_same('Applied · 15:24', $done['line']);
+	pg_assert_same('30 changed · 8 left as they were · 2 could not be changed', $done['note']);
+	pg_assert_false($done['step']);
+
+	// The next slice goes through the Workspace's own action.
+	pg_assert_contains("'step' => 'ws_ai_bulk_step'", pg_test_function_source('ws_talk_decide_actions'));
+
+	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_cards.js');
+	pg_assert_contains('askQuestion(data.confirm, words)', $script, 'Apply asks with the look\'s confirm');
+	pg_assert_contains('decide(data.id, "step")', $script, 'the card carries the work on');
+}
+
+function test_assistant_cards_mcp_call_card()
+{
+	$call = array(
+		'type' => 'mcp_call', 'type_label' => 'Tool call', 'action' => 'run', 'action_label' => '@linear', 'record_html' => '', 'record_label' => 'create_issue',
+		'fields' => array(array('name' => 'title', 'label' => 'title', 'from' => '', 'to' => 'Fix the cart', 'html' => '')),
+		'warning' => 'This runs create_issue on @linear with your own account.',
+		'account' => array('server_id' => 3, 'alias' => 'linear'), 'blocked' => '',
+	);
+	$card = ws_talk_change_card(pg_test_talk_change($call), '');
+	pg_assert_true($card['can_apply'] && $card['can_dismiss'], 'an MCP call has Apply and Dismiss in the talk');
+	pg_assert_same('', $card['elsewhere']);
+	pg_assert_same('Tool call', $card['kind']);
+	pg_assert_same('bi-plug', $card['icon']);
+	pg_assert_same('@linear', $card['action'], 'the connected account\'s server');
+	pg_assert_same('create_issue', $card['name'], 'the tool');
+	pg_assert_same(array(array('label' => 'title', 'from' => '', 'to' => 'Fix the cart', 'html' => '')), $card['rows'], 'its arguments as rows');
+	pg_assert_same('Runs with your own account on @linear.', $card['note']);
+	pg_assert_same('This runs create_issue on @linear with your own account.', $card['warning']);
+	pg_assert_true($card['alone'], 'never taken by Apply all');
+	pg_assert_same('', $card['confirm']);
+
+	$blocked = ws_talk_change_card(pg_test_talk_change(array_merge($call, array('can_apply' => false, 'account' => null, 'blocked' => 'Connect your own account to @linear to run it: the call runs with it.'))), '');
+	pg_assert_false($blocked['can_apply'], 'no Apply before the account is connected');
+	pg_assert_same('Connect your own account to @linear to run it: the call runs with it.', $blocked['blocked']);
+	pg_assert_same('', $blocked['note']);
 }
 
 function test_assistant_cards_decided_through_the_workspace_card()
@@ -126,7 +202,7 @@ function test_assistant_cards_decided_through_the_workspace_card()
 	// Only a change of the person's own talk, and only through the
 	// Workspace card's actions: no second road writes a change.
 	pg_assert_contains("(int) \$row['channel_id'] !== (int) \$talk['id']", $decide, 'a change of another channel is refused');
-	pg_assert_same(array('apply' => 'ws_ai_change_apply', 'dismiss' => 'ws_ai_change_dismiss', 'undo' => 'ws_agent_change_undo', 'open' => 'ws_flow_from_draft'), ws_talk_decide_actions());
+	pg_assert_same(array('apply' => 'ws_ai_change_apply', 'dismiss' => 'ws_ai_change_dismiss', 'undo' => 'ws_agent_change_undo', 'open' => 'ws_flow_from_draft', 'step' => 'ws_ai_bulk_step'), ws_talk_decide_actions());
 	pg_assert_contains('$actions = ws_talk_decide_actions();', $decide);
 	pg_assert_contains('ws_handle_action($actions[$decision]', $decide);
 	// Opened as a flow: the editor's address of the flow the Workspace's
@@ -147,13 +223,13 @@ function test_assistant_cards_bulk_row()
 {
 	$waiting = ws_talk_change_card(pg_test_talk_change(), '');
 	$no_right = ws_talk_change_card(pg_test_talk_change(array('can_apply' => false, 'no_right' => true)), '');
-	$elsewhere = ws_talk_change_card(pg_test_talk_change(array('action' => 'bulk')), '');
+	$elsewhere = ws_talk_change_card(pg_test_talk_bulk_change(), '');
 	$applied = ws_talk_change_card(pg_test_talk_change(array('status' => 'applied', 'decided' => '11:33', 'can_apply' => false, 'can_dismiss' => false)), '');
 
 	pg_assert_same(null, ws_talk_bulk(array()), 'no card: no row');
 	pg_assert_same(null, ws_talk_bulk(array($waiting)), 'one card waits: no row');
 	pg_assert_same(array('apply' => 2, 'dismiss' => 2), ws_talk_bulk(array($waiting, $waiting)), 'two wait: the row, both counted');
-	pg_assert_same(null, ws_talk_bulk(array($waiting, $elsewhere, $elsewhere)), 'a card decided in the Workspace is not counted');
+	pg_assert_same(null, ws_talk_bulk(array($waiting, $elsewhere, $elsewhere)), 'a bulk change is decided on its own card');
 	pg_assert_same(null, ws_talk_bulk(array($waiting, $applied, $applied)), 'a decided card is not counted');
 	pg_assert_same(array('apply' => 2, 'dismiss' => 3), ws_talk_bulk(array($waiting, $waiting, $no_right, $elsewhere, $applied)), 'Apply all counts only what may be applied');
 
