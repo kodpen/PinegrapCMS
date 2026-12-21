@@ -13,13 +13,13 @@ module: widgets_starters
 ## How does the gallery offer one?
 - A fourth source "Starters" below Default in the widget panel's Layout Template section (W5, [[widget-layout-gallery]]), read once per widget through `shared_component` `starter_layouts` (read-only, in page_cache's clean list); hidden for a kind without starters.
 - Try builds `_sdLgStarterTree(kind, starter, fields)`: the kind's Default tree (`_buildStarterTree()`), the starter's nodes in its first loop area without a source (`_sdListIsSourced()` skips a list and what it holds: the catalog's breadcrumb comes first in its tree, #4494), `wrap` merged onto the loop's parent; a `body` goes to `_sdLgStarterBody()`: a new root, markers replaced by copies of the Default's parts, the Messages block added (`_ensureMessagesNode()`); a marker finding nothing fails the Try with a toast. Then `_sdLgPrepare()` like a template layout and `_sdLgShow()`: the same Try/Keep/Cancel and one undo step. A list's toolbar, filters, pages and messages stay.
-- A form list marks where the record goes with `props.starterFields`; the editor fills it with `_swFormFieldNodes(fields, 'list')` from the chosen form (none chosen: reference code and date) and drops the marker.
+- A form list marks where the record goes with `props.starterFields`; the editor fills it with `_swFormFieldNodes(fields, 'list')` from the chosen form (none chosen: reference code and date) and drops the marker; a Data row's `starterColumns` likewise, in a body too.
 - Running sites change nothing until an operator presses Keep; stored trees are never touched.
 
 ## Which kinds have starters?
 - W20b-1 (#3200): catalog card (`catalog_listing`: card grid, list with the picture beside, picture tiles), form list (`form_list_view`: three cards, one record, two wide cards to a row), recent comments (`comments_recent`: cards, quotes).
 - W20b-2 (#3234), whole layouts: product detail (`catalog_item_view`: pictures beside with the texts below, one centred column with disclosures), cart (`shopping_cart`: one column with the summary below, product cards with the summary beside), order preview (`order_preview`: the order beside billing and payment, numbered steps), form detail (`form_item_view`: a plain column with a line, a card with a heading band; both say when there is no record).
-- Further kinds: later slices of the same shape.
+- Data widget (`data_view`), whole layouts: "Data cards", "Data list"; the row's columns from the chosen table (`props.starterColumns`): [[data-view-widget-rows-editor]].
 - How a catalog card's name link covers the card: [[catalog-starter-stretched-link]].
 
 ## What does the test pin?
