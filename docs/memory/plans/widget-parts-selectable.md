@@ -26,8 +26,9 @@ description: Plan (owner 2026-12-20): the Data view and every system widget part
 - The canvas draws it with the designing person's rows, as today (`designer/data-view-widget-canvas.md`).
 - No schema change; a need for one goes to the architect.
 
-## Order?
-- WS1 now, one worker, beside other work (it changes no product file). WS2 and what follows wait for WB2 of `plans/widget-options-beside-part.md` where they touch `style_designer.src.js`.
+## Which steps are there?
+- WS1 (S) The census written above: memory only, no product file; given out now, one worker.
+- WS2 waits for WS1 and, where it touches `style_designer.src.js`, for WB2 of `plans/widget-options-beside-part.md`; the architect writes its step line after the census.
 
 ## Close-out
 - Each opening writes its own file in `designer/` and corrects `canvas-closed-blocks-widgets.md`; `data-view-widget.md` and `bound-section-part-canvas.md` are corrected by WS2; this file is deleted with the last step.
