@@ -144,7 +144,7 @@ $jobsheet_hero = function () use ($el, $heading, $para, $link, $image, $span, $i
     };
     $tick = function ($text) use ($el, $icon, $span) {
         return $el('li', 'd-flex align-items-start gap-2 mb-2', $text, array(
-            $icon('bi-check-circle-fill', 'text-success flex-shrink-0'),
+            $icon('bi-check-circle-fill', 'text-primary flex-shrink-0'),
             $span($text, '', lang('Text')),
         ));
     };
@@ -217,7 +217,7 @@ $windows_band = function () use ($el, $heading, $para, $link, $span, $icon, $tim
     foreach ($arrival_windows as $w) {
         $top = array($el('span', 'pg-window-icon rounded-circle bg-primary-subtle text-primary-emphasis fs-4', lang('Icon'), array($icon($w['icon'])),
             array('_attrs' => array($attr('aria-hidden', 'true')))));
-        if ($w['tag'] !== '') $top[] = $para($w['tag'], 'badge rounded-pill text-bg-primary mb-0');
+        if ($w['tag'] !== '') $top[] = $para($w['tag'], 'badge text-bg-primary mb-0');
         $cards[] = $el('li', 'col', $w['name'], array(
             $el('div', 'pg-window h-100 p-4 rounded-4 border bg-body', lang('Card'), array(
                 $el('div', 'd-flex align-items-start justify-content-between gap-2 mb-3', lang('Card Top'), $top),
@@ -268,7 +268,7 @@ $emergency_band = function () use ($el, $heading, $para, $link, $span, $icon, $c
         ));
     };
     $chip = function ($text) use ($el, $span) {
-        return $el('li', 'badge rounded-pill border bg-body-tertiary text-body fw-normal', $text, array($span($text, '', lang('Text'))));
+        return $el('li', 'badge border bg-body-tertiary text-body fw-normal', $text, array($span($text, '', lang('Text'))));
     };
     $safe = function ($title, $text) use ($el, $para) {
         return $el('li', '', $title, array(
@@ -353,7 +353,7 @@ $zones_band = function () use ($el, $heading, $para, $span, $icon, $time, $conta
                     )),
                 )),
                 $para($text, 'small text-body-secondary mb-2'),
-                $span($when, 'badge rounded-pill text-wrap ' . ($today ? 'text-bg-primary' : 'bg-body-secondary text-body-emphasis'), lang('Badge')),
+                $span($when, 'badge text-wrap ' . ($today ? 'text-bg-primary' : 'bg-body-secondary text-body-emphasis'), lang('Badge')),
             )),
         ));
     };

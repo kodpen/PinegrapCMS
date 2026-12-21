@@ -245,7 +245,7 @@ $shop_card = function ($icon_name, $title, $pets, $text, $price, $lg) use ($el, 
                 $para($text, 'small text-body-secondary mb-0'),
                 $el('div', 'd-flex align-items-center justify-content-between gap-3 mt-auto pt-3', lang('Buy Line'), array(
                     $span($price, 'pvt-price fw-semibold fs-5', lang('Price'), $bind('__price_formatted')),
-                    $shop_button(lang('Add to cart'), 'primary', 'rounded-pill position-relative z-2 text-nowrap',
+                    $shop_button(lang('Add to cart'), 'primary', 'position-relative z-2 text-nowrap',
                         array('size' => 'sm', '_bindings' => array('action' => 'catalog_add_to_cart'))),
                 )),
             )),

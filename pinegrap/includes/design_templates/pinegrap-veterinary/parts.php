@@ -427,7 +427,7 @@ $stars = function () use ($el, $icon, $span) {
 // A numbered step of a short how-to.
 $step = function ($n, $title, $text) use ($el, $heading, $para, $span) {
     return $el('li', 'd-flex gap-3 mb-4', lang('Step'), array(
-        $span((string)$n, 'badge rounded-pill text-bg-primary fs-6 align-self-start', lang('Step Number')),
+        $span((string)$n, 'badge text-bg-primary fs-6 align-self-start', lang('Step Number')),
         $el('div', '', lang('Text'), array(
             $heading('h3', $title, 'h6 fw-bold mb-1'),
             $para($text, 'text-body-secondary mb-0'),
@@ -668,7 +668,7 @@ $booking_band = function () use ($el, $heading, $para, $link, $container, $row, 
 // The pets a service is for, as small badges.
 $species_badges = function ($keys) use ($el, $span, $species) {
     $badges = array();
-    foreach ($keys as $k) $badges[] = $span($species[$k]['title'], 'badge rounded-pill bg-primary-subtle text-primary-emphasis', lang('Badge'));
+    foreach ($keys as $k) $badges[] = $span($species[$k]['title'], 'badge bg-primary-subtle text-primary-emphasis', lang('Badge'));
     return $el('p', 'd-flex flex-wrap gap-1 mb-3', lang('Pets'), $badges);
 };
 
@@ -751,7 +751,7 @@ $vet_card = function ($sample_key = 'elif') use ($el, $para, $span, $link, $imag
 $plan_card = function ($key) use ($el, $heading, $para, $link, $span, $col, $check_list, $icon_tile, $species_badges, $plans, $plan_price, $query) {
     $p = $plans[$key];
     $top = array($icon_tile($p['icon']));
-    if ($p['featured']) $top[] = $span(lang('Most chosen'), 'badge rounded-pill text-bg-primary', lang('Badge'));
+    if ($p['featured']) $top[] = $span(lang('Most chosen'), 'badge text-bg-primary', lang('Badge'));
     return $col(array(
         $el('article', 'card h-100 shadow-sm rounded-4 ' . ($p['featured'] ? 'border-primary border-2' : 'border-0'), lang('Plan Card'), array(
             $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array(
@@ -792,7 +792,7 @@ $vet_days = function ($key) use ($el, $span, $days, $vets) {
     $badges = array();
     foreach ($days as $k => $title) {
         $on = in_array($k, $vets[$key]['days'], true);
-        $badges[] = $span($title, 'badge rounded-pill ' . ($on ? 'text-bg-primary' : 'bg-body-tertiary text-body-secondary text-decoration-line-through'), lang('Day'));
+        $badges[] = $span($title, 'badge ' . ($on ? 'text-bg-primary' : 'bg-body-tertiary text-body-secondary text-decoration-line-through'), lang('Day'));
     }
     return $el('p', 'd-flex flex-wrap gap-1 mb-0', lang('Consulting Days'), $badges);
 };
@@ -934,7 +934,7 @@ $vt_passport = function ($id, $topics, $class = 'py-5') use ($el, $heading, $par
                     $heading('h3', lang('Biscuit'), 'pvt-display h4 mb-1'),
                     $para(lang('Golden retriever, female, neutered'), 'small text-body-secondary mb-0'),
                 )),
-                $el('span', 'badge rounded-pill bg-primary-subtle text-primary-emphasis d-inline-flex align-items-center gap-1', lang('State Badge'), array(
+                $el('span', 'badge bg-primary-subtle text-primary-emphasis d-inline-flex align-items-center gap-1', lang('State Badge'), array(
                     $icon('bi-check-circle-fill'),
                     $span(lang('Up to date'), '', lang('Text')),
                 )),
@@ -1009,7 +1009,7 @@ $vt_ages = function ($id, $topics, $class = 'py-5') use ($el, $heading, $para, $
         'senior' => array('bi-sunset', lang('Senior')),
     );
     $stage = function ($key) use ($el, $icon, $span, $stages) {
-        return $el('span', 'badge rounded-pill bg-body text-body-emphasis border d-inline-flex align-items-center gap-1', lang('Life Stage'), array(
+        return $el('span', 'badge bg-body text-body-emphasis border d-inline-flex align-items-center gap-1', lang('Life Stage'), array(
             $icon($stages[$key][0], 'text-primary'),
             $span($stages[$key][1], '', lang('Text')),
         ));
@@ -1213,10 +1213,10 @@ $comment_thread = function ($w) use ($el, $heading, $para, $link, $span, $attr, 
     $badges = array(
         $span(lang('Jane Cooper'), 'fw-semibold', lang('Name'), $bind('__comment_name')),
         $span('jane', 'small text-body-secondary', lang('User Name'), array('_bindings' => array('text' => '__comment_staff_name', 'eo_visible_if' => 'is_staff'))),
-        $span(lang('Badge'), 'badge rounded-pill text-bg-secondary', lang('Badge'), array('_bindings' => array('text' => '__comment_badge', 'eo_visible_if' => 'comment_has_badge'))),
+        $span(lang('Badge'), 'badge text-bg-secondary', lang('Badge'), array('_bindings' => array('text' => '__comment_badge', 'eo_visible_if' => 'comment_has_badge'))),
     );
     if ($w['reply']) {
-        $badges[] = $span(lang('Featured'), 'badge rounded-pill text-bg-primary', lang('Featured'), $show_when('comment_is_featured'));
+        $badges[] = $span(lang('Featured'), 'badge text-bg-primary', lang('Featured'), $show_when('comment_is_featured'));
     }
     $card = $el('div', 'card border-0 bg-body-tertiary rounded-4 flex-grow-1', lang('Comment Card'), array(
         $el('div', 'card-body p-4', lang('Card Body'), array(
@@ -1350,7 +1350,7 @@ $staff_bar = function () use ($el, $link, $span) {
     };
     return $el('div', 'border-bottom small', lang('Staff Bar'), array(
         $el('div', 'container d-flex flex-wrap align-items-center gap-4 py-2', lang('Staff Bar Container'), array(
-            $span(lang('Staff'), 'badge rounded-pill text-bg-primary', lang('Staff Badge')),
+            $span(lang('Staff'), 'badge text-bg-primary', lang('Staff Badge')),
             $el('nav', 'nav nav-underline gap-4', lang('Staff Links'), array(
                 $item('staff', lang('Staff Area')),
                 $item('staff_appointments', lang('Appointment Requests')),

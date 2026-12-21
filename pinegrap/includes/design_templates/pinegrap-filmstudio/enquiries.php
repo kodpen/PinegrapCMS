@@ -265,7 +265,7 @@ $fm_request_row = function ($r, $staff) use ($el, $span, $icon, $bind, $fm_sende
     return $el('a', 'list-group-item list-group-item-action p-3', $r['view_title'], array(
         $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-1', lang('Top Line'), array(
             $title,
-            $span($r['status_sample'], 'badge rounded-pill bg-primary-subtle text-primary-emphasis', lang('Status'), $bind('status')),
+            $span($r['status_sample'], 'badge bg-primary-subtle text-primary-emphasis', lang('Status'), $bind('status')),
         )),
         $el('div', 'd-flex flex-wrap column-gap-3 row-gap-1 small text-body-secondary', lang('Details'), $items),
     ), array('href' => '#', '_bindings' => array('href' => 'form_item_view')));
@@ -370,7 +370,7 @@ $fm_record_tree = function ($r) use ($el, $heading, $para, $link, $span, $icon, 
                                         $para($r['view_title'], 'pfm-eyebrow small text-uppercase fw-semibold text-primary mb-1'),
                                         $heading('h1', $r['title_sample'], 'h3 mb-0', $bind($r['title_field'])),
                                     )),
-                                    $span($r['status_sample'], 'badge rounded-pill bg-primary-subtle text-primary-emphasis fs-6', lang('Status'), $bind('status')),
+                                    $span($r['status_sample'], 'badge bg-primary-subtle text-primary-emphasis fs-6', lang('Status'), $bind('status')),
                                 )),
                                 $el('dl', 'row small mb-0', lang('Details'), $r['details']),
                             )),
