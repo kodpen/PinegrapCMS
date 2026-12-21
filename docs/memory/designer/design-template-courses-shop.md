@@ -7,7 +7,7 @@ description: Online Courses template 1.4.0: course cards, lines and buy boxes dr
 - From the products (`shop.php`). Each course is the one product of its group `courses_<key>`, so a `catalog_listing` with `max_results` 1 draws it: `course_card_<key>` (home, courses), `course_line_<key>` (pricing, instructors), `buy_<key>` (the course page's enrol card). Widgets placed on two pages have `page` empty.
 - Why one widget a course: a listing's card can link only to the product page; its own widget gives each card the fixed link to its course page (`{{page:course_<key>}}`), its picture, subject, level and length.
 - Before 1.4.0 the names and prices were typed on six pages and kept the old value when the operator changed the product; the template left the widget map test's list (11 entries, [[design-template-widget-map-test]]).
-- Every price has the reference price line under it ([[design-template-shop-reference-track]]).
+- Every price has the reference price line under it ([[design-template-shop-reference-track]]). The price's size is on the price itself, not on the box: `small` is in `em`, so inside a large box the line printed large.
 - My Courses lists the classrooms by their page's name ("<course>: Classroom") as plain cards: they are also followed on an enrolment, without the shop.
 
 ## What else did 1.4.0 add?
@@ -25,6 +25,10 @@ description: Online Courses template 1.4.0: course cards, lines and buy boxes dr
 
 ## How does a preview draw these widgets?
 - `_pg_tpl_preview_tree()` repeats a listing's card up to its `max_results`, three at most; before, a buy box was drawn three times.
+
+## What was opened (2026-12-21)?
+- Published on a sandbox with Events and Salon; a buyer's review with stars, a question, a favourite, a course and the monthly membership in one cart. Staff may post a review without buying, but the thread lists only buyers'.
+- Home, courses, a course, pricing and instructors in three palettes and two looks, light and dark, 1440 and 390 px: `pg_contrast.js` clean.
 
 ## Which tests cover it?
 - `test_courses_pages_sell_through_the_shop`, `test_courses_preview_draws_one_buy_box`, `test_courses_shop_sells_courses_and_membership` in `tests/design_template_courses_test.php`.

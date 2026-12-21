@@ -269,7 +269,7 @@ $course_lessons = function ($course_key) use ($courses) {
 // The shop sells it as a product (same SKU) that renews the membership by
 // 'days', beside one renewed every month by itself (shop.php).
 $membership = array(
-    'sku' => 'COURSES-MEMBERSHIP', 'title' => lang('All-Access Membership'), 'price' => lang('$199 a year'),
+    'sku' => 'COURSES-MEMBERSHIP', 'title' => lang('All-Access Membership'),
     'prices' => array('USD' => 199, 'TRY' => 7499), 'days' => 365,
     'text'  => lang('The members\' library and the monthly live sessions, for a year.'),
     'items' => array(lang('The members\' library of workshops and recordings'), lang('A live question-and-answer session every month'),

@@ -68,7 +68,7 @@ $course_groups['membership'] = array(
     'products'    => array(
         array(
             'sku'             => $membership['sku'],
-            'title'           => $membership['title'],
+            'title'           => lang('All-Access Membership, One Year'),
             'description'     => $membership['text'] . ' ' . implode(' · ', $membership['items']) . ' · ' . lang('Renew when the year ends: nothing is charged by itself'),
             'price'           => $membership['prices'],
             'shippable'       => false,
@@ -212,11 +212,13 @@ $button = function ($text, $variant, $class = '', $extra = array()) {
 
 // A product's price, and under it the reference price the shop's rule names
 // (the lowest price of the last days while an offer lowers the price, or
-// the regular price); the line is left out for a product without one.
-$price = function ($sample, $class) use ($el, $span, $bind) {
-    return $el('div', $class, lang('Price'), array(
-        $span($sample, '', lang('Price'), $bind('__price_formatted')),
-        $el('div', 'pg-hide-if-empty small fw-normal text-body-secondary', lang('Reference Price'), array(
+// the regular price); the line is left out for a product without one. $class
+// is the price's own size and weight: the small line under it keeps to the
+// page's text size. $box is the box around both.
+$price = function ($sample, $class, $box = '') use ($el, $span, $bind) {
+    return $el('div', $box, lang('Price'), array(
+        $span($sample, $class, lang('Price'), $bind('__price_formatted')),
+        $el('div', 'pg-hide-if-empty small text-body-secondary', lang('Reference Price'), array(
             $span(lang('Lowest price of the last 30 days'), 'me-1', lang('Label'), $bind('__reference_label')),
             $span($sample, '', lang('Price'), $bind('__reference_price')),
         )),
@@ -286,7 +288,7 @@ $course_card = function ($key) use ($courses, $instructors, $course_lessons, $el
             $el('div', 'd-flex flex-wrap align-items-center gap-3 small text-body-secondary mt-auto', lang('Course Details'), array(
                 $el('span', 'd-inline-flex align-items-center gap-1', lang('Lessons'), array($icon('bi-collection-play'), $span(sprintf(lang('%d lessons'), count($course_lessons($key))), '', lang('Text')))),
                 $el('span', 'd-inline-flex align-items-center gap-1', lang('Length'), array($icon('bi-clock'), $span($c['length'], '', lang('Text')))),
-                $price($c['price'], 'ms-auto text-end fs-5 fw-bold text-body'),
+                $price($c['price'], 'fs-5 fw-bold text-body', 'ms-auto text-end'),
             )),
         )),
     ));
@@ -295,14 +297,14 @@ $course_card = function ($key) use ($courses, $instructors, $course_lessons, $el
 $course_line = function ($key) use ($courses, $el, $link, $price) {
     return $el('div', 'd-flex justify-content-between align-items-center gap-3 py-2 border-top', lang('Course Line'), array(
         $link($courses[$key]['title'], '{{page:course_' . $key . '}}', 'link-body-emphasis', array(), array('_bindings' => array('text' => '__short_description'))),
-        $price($courses[$key]['price'], 'text-end fw-bold'),
+        $price($courses[$key]['price'], 'fw-bold', 'text-end'),
     ));
 };
 // The buy box: the price, Add to cart beside the heart, and the way to the
 // product's page with its reviews and questions.
 $buy_box = function ($sample, $label) use ($el, $link, $button, $price, $rating, $heart) {
     return $el('div', 'mb-3', lang('Buy Box'), array(
-        $price($sample, 'display-6 fw-bold mb-3'),
+        $price($sample, 'display-6 fw-bold', 'mb-3'),
         $el('div', 'd-flex gap-2 mb-2', lang('Buy Button'), array(
             $button($label, 'primary', 'btn-lg flex-grow-1', array('_bindings' => array('action' => 'catalog_add_to_cart'))),
             $heart('btn-lg'),
@@ -317,9 +319,9 @@ $buy_box = function ($sample, $label) use ($el, $link, $button, $price, $rating,
 // its name, its price and the way to join.
 $membership_box = $el('div', 'border rounded-4 p-3 mb-3', lang('Membership'), array(
     $el('h3', 'h6 fw-bold mb-1', lang('Product Name'), array(
-        $link($membership['title'], '#', 'link-body-emphasis text-decoration-none', array(), array('_bindings' => array('text' => '__short_description', 'href' => '__detail_url'))),
+        $link(lang('All-Access Membership, One Year'), '#', 'link-body-emphasis text-decoration-none', array(), array('_bindings' => array('text' => '__short_description', 'href' => '__detail_url'))),
     )),
-    $price($membership['price'], 'fs-3 fw-bold text-primary mb-2'),
+    $price(lang('$199'), 'fs-3 fw-bold text-primary', 'mb-2'),
     $el('div', 'd-grid', lang('Buy Button'), array(
         $button(lang('Become a member'), 'primary', '', array('_bindings' => array('action' => 'catalog_add_to_cart'))),
     )),
