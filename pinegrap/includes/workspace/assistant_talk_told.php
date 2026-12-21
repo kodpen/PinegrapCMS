@@ -197,8 +197,8 @@ function ws_talk_cut($text, $max, $flat = false)
  * A card (a ws_ai_changes row) as a turn tells it: a title, its state and
  * its rows ("field: value"). Pure.
  *
- * @param array $change record_type, action, record_id, fields, status
- * @return array title, state, rows
+ * @param array $change id, record_type, action, record_id, fields, status
+ * @return array title, state, rows, handle ('' without an id)
  */
 function ws_talk_card($change)
 {
@@ -215,9 +215,11 @@ function ws_talk_card($change)
     }
 
     return array(
-        'title' => trim((string) ($change['action'] ?? '') . ' ' . (string) ($change['record_type'] ?? '') . (($id > 0) ? ' #' . $id : '')),
-        'state' => (string) ($change['status'] ?? ''),
-        'rows'  => $rows,
+        'title'  => trim((string) ($change['action'] ?? '') . ' ' . (string) ($change['record_type'] ?? '') . (($id > 0) ? ' #' . $id : '')),
+        'state'  => (string) ($change['status'] ?? ''),
+        'rows'   => $rows,
+        // The name read_card reads it back by (ai_cards.php).
+        'handle' => function_exists('ws_ai_card_handle') ? ws_ai_card_handle('c', (int) ($change['id'] ?? 0)) : '',
     );
 }
 
@@ -333,7 +335,7 @@ function ws_talk_turn_whole($turn)
         . 'Assistant: ' . ws_talk_cut($turn['answer'], WS_TALK_TOLD_WHOLE);
 
     foreach ((array) $turn['cards'] as $card) {
-        $text .= "\n" . 'Card "' . ws_talk_cut($card['title'], 120, true) . '" (' . $card['state'] . ')';
+        $text .= "\n" . 'Card "' . ws_talk_cut($card['title'], 120, true) . '" (' . $card['state'] . ')' . ws_talk_card_handle_told($card);
 
         foreach (array_slice((array) $card['rows'], 0, WS_TALK_TOLD_ROWS) as $row) {
             $text .= "\n  - " . $row;
@@ -341,6 +343,20 @@ function ws_talk_turn_whole($turn)
     }
 
     return $text;
+}
+
+/**
+ * A card's handle as a turn tells it, after its state: " [card c12]"; ''
+ * for a card without one. Pure.
+ *
+ * @param array $card ws_talk_card()
+ * @return string
+ */
+function ws_talk_card_handle_told($card)
+{
+    $handle = (string) ($card['handle'] ?? '');
+
+    return ($handle !== '') ? ' [card ' . $handle . ']' : '';
 }
 
 /**
@@ -355,7 +371,7 @@ function ws_talk_turn_line($turn)
     $done = array();
 
     foreach ((array) $turn['cards'] as $card) {
-        $done[] = 'card "' . ws_talk_cut($card['title'], 60, true) . '" (' . $card['state'] . ')';
+        $done[] = 'card "' . ws_talk_cut($card['title'], 60, true) . '" (' . $card['state'] . ')' . ws_talk_card_handle_told($card);
     }
 
     if (!$done) {
@@ -655,16 +671,26 @@ function ws_talk_told_turns($asker, $channel, $before = 0)
 
     $requests = array();
 
-    foreach ($questions ? (array) db_items("SELECT message_id, status, reply_message_id, error FROM ws_ai_requests
+    foreach ($questions ? (array) db_items("SELECT id, message_id, status, reply_message_id, error FROM ws_ai_requests
         WHERE channel_id = '" . (int) $channel['id'] . "' AND message_id IN (" . implode(',', $questions) . ") ORDER BY id") : array() as $request) {
         $requests[(int) $request['message_id']] = $request;
     }
 
     $cards = array();
 
-    foreach ($answers ? (array) db_items("SELECT message_id, record_type, action, record_id, fields, status FROM ws_ai_changes
+    foreach ($answers ? (array) db_items("SELECT id, message_id, record_type, action, record_id, fields, status FROM ws_ai_changes
         WHERE channel_id = '" . (int) $channel['id'] . "' AND message_id IN (" . implode(',', $answers) . ") ORDER BY id") : array() as $change) {
         $cards[(int) $change['message_id']][] = ws_talk_card($change);
+    }
+
+    // What an answered request kept in its work file (a document, a
+    // picture, a video, a design), each with its handle (ai_cards.php).
+    foreach (function_exists('ws_ai_card_work_told') ? $requests : array() as $request) {
+        if ((int) $request['reply_message_id'] > 0) {
+            foreach (ws_ai_card_work_told((int) $request['id'], ws_talk_work_file((int) $request['id'])) as $card) {
+                $cards[(int) $request['reply_message_id']][] = $card;
+            }
+        }
     }
 
     $turns = ws_talk_turns($rows, $person, $requests, $cards);
@@ -720,6 +746,9 @@ function ws_talk_told_parts($asker, $channel, $row, $claude)
     $read = $claude
         ? 'GET /workspace/claude/requests/' . (int) $row['id'] . '/talk?words=<words>&place=<place>&before=<line id> reads the earlier lines of this talk (20 an answer); not /workspace/channels/{id}/context, which does not answer for a talk'
         : 'read_talk reads the earlier lines of this talk (words, place, before a line id; 20 an answer)';
+    $card = $claude
+        ? 'GET /workspace/claude/requests/' . (int) $row['id'] . '/talk/cards/{handle} reads it whole'
+        : 'read_card (handle) reads it whole';
     $parts = array('This is the person\'s own talk with you. Each line they write here asks you; your answer is the talk\'s next line.');
 
     if ($told['text'] !== '') {
@@ -728,6 +757,7 @@ function ws_talk_told_parts($asker, $channel, $row, $claude)
     }
 
     $parts[] = 'When the request needs what was said earlier and is not above, ' . $read . '. Look only when it helps.';
+    $parts[] = 'Each card you made in this talk carries its handle, like [card d34.1]: when the request needs a card\'s whole content (a document\'s text, a draft flow\'s boxes, a proposal\'s values, a picture\'s file), ' . $card . ' instead of writing it again.';
     $message = ws_message((int) $row['message_id']);
 
     // A reply: the line it answers, told whole however old it is.
