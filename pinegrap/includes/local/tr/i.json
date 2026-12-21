@@ -1083,6 +1083,7 @@
     "Inner Tube, 700 x 28-32": "İç Lastik, 700 x 28-32",
     "Inner ratio": "İç oran",
     "InnoDB": "InnoDB",
+    "InnoDB memory ({var:1}) is smaller than this database's InnoDB tables ({var:2}): the server reads them from disk.": "InnoDB belleği ({var:1}) bu veritabanının InnoDB tablolarından ({var:2}) küçük: sunucu onları diskten okuyor.",
     "InnoDB row format": "InnoDB satır biçimi",
     "InnoDB tables cannot be repaired with REPAIR TABLE; InnoDB recovers from its own log, and a damaged InnoDB table is restored from a backup.": "InnoDB tabloları REPAIR TABLE ile onarılamaz; InnoDB kendi günlüğünden kurtarır, bozuk bir InnoDB tablosu yedekten geri yüklenir.",
     "Input": "Girdi",

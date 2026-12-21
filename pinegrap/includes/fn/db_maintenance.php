@@ -237,6 +237,284 @@ function pg_db_server_facts()
 }
 
 /**
+ * The middle of a list of read times: the mean of the middle two for an
+ * even count. One slow read among twenty does not move it. No database
+ * access.
+ *
+ * @param array $values milliseconds
+ * @return float|null null for an empty list
+ */
+function pg_db_answer_median($values)
+{
+    $values = array_map('floatval', array_values((array) $values));
+
+    $count = count($values);
+
+    if ($count == 0) {
+        return null;
+    }
+
+    sort($values);
+
+    $middle = (int) floor($count / 2);
+
+    if ($count % 2) {
+        return $values[$middle];
+    }
+
+    return ($values[$middle - 1] + $values[$middle]) / 2;
+}
+
+/**
+ * The median read time from which the database server counts as slow: a
+ * server on the same machine answers a read by key in well under 1 ms.
+ *
+ * @return float milliseconds
+ */
+function pg_db_answer_slow_ms()
+{
+    return 5.0;
+}
+
+/**
+ * Whether a median read time is slow (pg_db_answer_slow_ms()).
+ *
+ * @param float|null $median_ms null when nothing could be measured
+ * @return bool
+ */
+function pg_db_answer_slow($median_ms)
+{
+    return ($median_ms !== null) && ((float) $median_ms >= pg_db_answer_slow_ms());
+}
+
+/**
+ * The figure of a measure from its read times.
+ *
+ * @param array $times milliseconds, one per read
+ * @return array|null array('median' => float, 'slowest' => float, 'reads'
+ *                    => int), or null when nothing was read
+ */
+function pg_db_answer_time_summary($times)
+{
+    $times = array_map('floatval', array_values((array) $times));
+
+    if (count($times) == 0) {
+        return null;
+    }
+
+    return array(
+        'median' => pg_db_answer_median($times),
+        'slowest' => max($times),
+        'reads' => count($times),
+    );
+}
+
+/**
+ * The table and key column the answer time is measured on: the largest
+ * InnoDB table whose primary key is one whole-number column. The largest
+ * table is the one least likely to sit in the server's memory whole, so it
+ * shows what a page's reads cost. No database access.
+ *
+ * @param array $catalog      pg_db_table_catalog(), largest first
+ * @param array $primary_keys table => list of array('column', 'type'), the
+ *                            primary key's columns in order
+ * @return array|null array('table', 'column'), or null when no table fits
+ */
+function pg_db_answer_time_pick($catalog, $primary_keys)
+{
+    $whole_number = array('tinyint', 'smallint', 'mediumint', 'int', 'integer', 'bigint');
+
+    foreach ((array) $catalog as $table => $row) {
+        if (!isset($row['engine']) || ($row['engine'] !== 'innodb')) {
+            continue;
+        }
+
+        $key = isset($primary_keys[$table]) ? (array) $primary_keys[$table] : array();
+
+        if (count($key) != 1) {
+            continue;
+        }
+
+        $column = reset($key);
+
+        if (in_array(strtolower((string) $column['type']), $whole_number, true)) {
+            return array('table' => (string) $table, 'column' => (string) $column['column']);
+        }
+    }
+
+    return null;
+}
+
+/**
+ * The key values of the reads, spread evenly over a table's id range with
+ * both ends included. A range shorter than the count is read round again,
+ * so a small table still gets every read; a value with no row is still a
+ * read by key. No database access.
+ *
+ * @param int $min   the smallest id
+ * @param int $max   the largest id
+ * @param int $count how many reads
+ * @return array of int, $count of them; empty when the range is (an empty
+ *               table)
+ */
+function pg_db_answer_time_ids($min, $max, $count)
+{
+    $min = (int) $min;
+    $max = (int) $max;
+    $count = max(1, (int) $count);
+
+    if ($max < $min) {
+        return array();
+    }
+
+    $span = $max - $min;
+
+    $ids = array();
+
+    if ($span + 1 <= $count) {
+        for ($i = 0; $i < $count; $i++) {
+            $ids[] = $min + ($i % ($span + 1));
+        }
+        return $ids;
+    }
+
+    for ($i = 0; $i < $count; $i++) {
+        $ids[] = (int) round($min + $span * $i / max(1, $count - 1));
+    }
+
+    return $ids;
+}
+
+/**
+ * How long this database server takes to answer a read by key: twenty
+ * single-row reads by primary key spread over the id range of the largest
+ * InnoDB table (pg_db_answer_time_pick()), each timed on its own. Nothing is
+ * written. SQL_NO_CACHE keeps an old server's query cache out of the
+ * figure; a server that refuses the word is read without it.
+ *
+ * @param array         $catalog pg_db_table_catalog()
+ * @param callable|null $read    function ($sql) returning false on failure;
+ *                               the screen check passes a slow one
+ * @return array|null pg_db_answer_time_summary(), or null when no table fits
+ *                    or the reads fail
+ */
+function pg_db_answer_time($catalog, $read = null)
+{
+    if (!class_exists('db') || empty(db::$con)) {
+        return null;
+    }
+
+    if (!is_callable($read)) {
+        $read = function ($sql) {
+            $result = @mysqli_query(db::$con, $sql);
+            if ($result instanceof mysqli_result) {
+                mysqli_free_result($result);
+            }
+            return $result;
+        };
+    }
+
+    $result = @mysqli_query(db::$con,
+        "SELECT k.TABLE_NAME, k.COLUMN_NAME, c.DATA_TYPE
+        FROM information_schema.KEY_COLUMN_USAGE AS k
+        JOIN information_schema.COLUMNS AS c
+            ON (c.TABLE_SCHEMA = k.TABLE_SCHEMA)
+            AND (c.TABLE_NAME = k.TABLE_NAME)
+            AND (c.COLUMN_NAME = k.COLUMN_NAME)
+        WHERE
+            (k.TABLE_SCHEMA = DATABASE())
+            AND (k.CONSTRAINT_NAME = 'PRIMARY')
+        ORDER BY k.TABLE_NAME, k.ORDINAL_POSITION");
+
+    if (!$result) {
+        return null;
+    }
+
+    $primary_keys = array();
+
+    while ($row = mysqli_fetch_row($result)) {
+        $primary_keys[(string) $row[0]][] = array('column' => (string) $row[1], 'type' => (string) $row[2]);
+    }
+
+    $pick = pg_db_answer_time_pick($catalog, $primary_keys);
+
+    if ($pick === null) {
+        return null;
+    }
+
+    $table = '`' . str_replace('`', '``', $pick['table']) . '`';
+    $column = '`' . str_replace('`', '``', $pick['column']) . '`';
+
+    $result = @mysqli_query(db::$con, "SELECT MIN($column), MAX($column) FROM $table");
+    $range = $result ? mysqli_fetch_row($result) : null;
+
+    if (!is_array($range) || ($range[0] === null)) {
+        return null;
+    }
+
+    $no_cache = 'SQL_NO_CACHE ';
+    $times = array();
+
+    foreach (pg_db_answer_time_ids($range[0], $range[1], 20) as $id) {
+        $sql = "SELECT " . $no_cache . "$column FROM $table WHERE $column = " . (int) $id;
+
+        $start = microtime(true);
+        $answer = $read($sql);
+        $took = (microtime(true) - $start) * 1000;
+
+        if (($answer === false) && ($no_cache !== '')) {
+            $no_cache = '';
+            $sql = "SELECT $column FROM $table WHERE $column = " . (int) $id;
+            $start = microtime(true);
+            $answer = $read($sql);
+            $took = (microtime(true) - $start) * 1000;
+        }
+
+        if ($answer === false) {
+            return null;
+        }
+
+        $times[] = $took;
+    }
+
+    return pg_db_answer_time_summary($times);
+}
+
+/**
+ * The answer time as the Database Engine screen prints it: "6.2 ms (slowest
+ * 41 ms)", with pg_db_answer_ms(). No database access.
+ *
+ * @param array|null $summary pg_db_answer_time()
+ * @return string '—' without a figure
+ */
+function pg_db_answer_time_label($summary)
+{
+    if (!is_array($summary) || !isset($summary['median'])) {
+        return '—';
+    }
+
+    return lang(array(
+        'string' => '{var:1} ms (slowest {var:2} ms)',
+        'vars' => array(pg_db_answer_ms($summary['median']), pg_db_answer_ms($summary['slowest'])),
+    ));
+}
+
+/**
+ * A read time as the screen and its findings print it: two decimals under
+ * 1 ms (a local server answers in a few hundredths), one under 10 ms, none
+ * from there on. No database access.
+ *
+ * @param float $ms
+ * @return string e.g. '0.04', '6.2', '41'
+ */
+function pg_db_answer_ms($ms)
+{
+    $ms = (float) $ms;
+
+    return pg_format_number($ms, ($ms < 1) ? 2 : (($ms < 10) ? 1 : 0));
+}
+
+/**
  * A statement on this table that another connection is running right now,
  * of the kinds given: typically the ALTER or OPTIMIZE a timed-out request
  * started, which the server carries on with after the web server has given
@@ -1091,6 +1369,49 @@ function pg_db_table_findings($catalog, $pending, $health, $facts)
             'level' => 'info',
             'text' => lang('innodb_strict_mode is off: a table whose row is too wide is created with a warning and fails later, on write'),
             'bytes' => 0.0,
+        );
+    }
+
+    // The server's memory for InnoDB against this database's InnoDB tables.
+    // Both findings say what to do: the setting is the host's, never the
+    // site's.
+    $innodb_bytes = 0.0;
+
+    foreach ($catalog as $row) {
+        if ($row['engine'] === 'innodb') {
+            $innodb_bytes += (float) $row['data'] + (float) $row['index'];
+        }
+    }
+
+    $host_sets_pool = lang('The host sets innodb_buffer_pool_size; nothing on the site changes it.');
+
+    $answer_time = (isset($facts['answer_time']) && is_array($facts['answer_time'])) ? $facts['answer_time'] : null;
+
+    if (($answer_time !== null) && pg_db_answer_slow($answer_time['median'])) {
+        $findings[] = array(
+            'kind' => 'answer_slow',
+            'table' => '',
+            'level' => 'warning',
+            'text' => lang(array(
+                'string' => 'The database server answers slowly: a read by key takes {var:1} ms; under 1 ms is usual. Every screen pays this for each of its queries.',
+                'vars' => array(pg_db_answer_ms($answer_time['median'])),
+            )) . ' ' . $host_sets_pool,
+            'bytes' => $innodb_bytes,
+        );
+    }
+
+    $buffer_pool = isset($facts['buffer_pool']) ? $facts['buffer_pool'] : null;
+
+    if (($buffer_pool !== null) && is_numeric($buffer_pool) && ((float) $buffer_pool > 0) && ((float) $buffer_pool < $innodb_bytes)) {
+        $findings[] = array(
+            'kind' => 'buffer_pool_small',
+            'table' => '',
+            'level' => 'warning',
+            'text' => lang(array(
+                'string' => 'InnoDB memory ({var:1}) is smaller than this database\'s InnoDB tables ({var:2}): the server reads them from disk.',
+                'vars' => array(pg_innodb_size_label($buffer_pool), pg_innodb_size_label($innodb_bytes)),
+            )) . ' ' . $host_sets_pool,
+            'bytes' => $innodb_bytes,
         );
     }
 
