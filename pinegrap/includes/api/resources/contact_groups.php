@@ -566,37 +566,13 @@ function api_contact_groups_delete($params) {
 
 	api_dry_run_stop('deleted', 'contact_group', array('id' => $id, 'name' => (string)$row['name']));
 
-	api_exec("DELETE FROM contact_groups WHERE id = '" . $id . "'");
+	// The group with its links, choices, campaign rows and references, as the
+	// Workspace's change does it (includes/fn/contacts.php).
+	if (!pg_contact_group_delete($id)) {
 
-	api_exec("DELETE FROM contacts_contact_groups_xref WHERE contact_group_id = '" . $id . "'");
-
-	api_exec("DELETE FROM users_contact_groups_xref WHERE contact_group_id = '" . $id . "'");
-
-	api_exec("DELETE FROM opt_in WHERE contact_group_id = '" . $id . "'");
-
-	api_exec("DELETE FROM contact_groups_email_campaigns_xref WHERE contact_group_id = '" . $id . "'");
-
-	// Its SMS campaign rows, once the upgrade has created the table.
-	if (pg_schema_has('contact_groups_sms_campaigns_xref')) {
-
-		api_exec("DELETE FROM contact_groups_sms_campaigns_xref WHERE contact_group_id = '" . $id . "'");
+		api_fail_server();
 
 	}
-
-	// A recompute left half way keeps its state in a file.
-	if (pg_audience_ready()) {
-
-		pg_audience_state_write($id, null);
-
-	}
-
-	// Its minimum order value goes with it: a group that is later given the
-	// same id must not inherit it.
-	require_once(PG_FUNCTIONS_DIR . '/includes/fn/minimum_order.php');
-	pg_minimum_order_save($id, 0);
-
-	// The settings, forms and products that named it are set to no group.
-	pg_contact_group_release_references($id);
 
 	log_activity(lang(array(
 		'string' => 'Contact group ({var:1}) was deleted through the API by the application {var:2} (key {var:3}).',

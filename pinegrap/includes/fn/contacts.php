@@ -2358,3 +2358,56 @@ function pg_contact_group_release_references($id)
 
     return true;
 }
+
+/**
+ * Deletes a contact group with what hangs on it, as the group's screen and
+ * the Site API do it: its members' links, the accounts it was given to, the
+ * members' choices kept for it, the campaigns' record of having gone to it
+ * (e-mail and SMS), a half-done recompute's state, its minimum order value,
+ * and the settings, forms and products that named it. Whether it may go
+ * (no contact a hand put in) is the caller's check.
+ *
+ * @param int $id
+ * @return bool false when a query failed
+ */
+function pg_contact_group_delete($id)
+{
+    $id = (int) $id;
+
+    if ($id < 1) {
+        return false;
+    }
+
+    $tables = array(
+        'contact_groups'                      => 'id',
+        'contacts_contact_groups_xref'        => 'contact_group_id',
+        'users_contact_groups_xref'           => 'contact_group_id',
+        'opt_in'                              => 'contact_group_id',
+        'contact_groups_email_campaigns_xref' => 'contact_group_id',
+    );
+
+    // Its SMS campaign rows, once the upgrade has created the table.
+    if (pg_schema_has('contact_groups_sms_campaigns_xref')) {
+        $tables['contact_groups_sms_campaigns_xref'] = 'contact_group_id';
+    }
+
+    foreach ($tables as $table => $column) {
+        if (db_q('DELETE FROM `' . $table . '` WHERE `' . $column . '` = ?', array($id)) === false) {
+            return false;
+        }
+    }
+
+    // A recompute left half way keeps its state in a file.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/audiences.php');
+
+    if (pg_audience_ready()) {
+        pg_audience_state_write($id, null);
+    }
+
+    // Its minimum order value goes with it: a group that is later given the
+    // same id must not inherit it.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/minimum_order.php');
+    pg_minimum_order_save($id, 0);
+
+    return pg_contact_group_release_references($id);
+}
