@@ -78,9 +78,22 @@ function test_ws_ai_posts_home_present()
 	pg_assert_true($home['fields'][1]['rich_text'], 'the body is rich text');
 	pg_assert_same(array('Published', 'Draft'), $home['fields'][5]['options']);
 
+	$letters = array();
+
+	foreach (range('A', 'Z') as $letter) {
+		$letters[] = array('value' => $letter, 'publishes' => null);
+	}
+
 	$classic = ws_ai_posts_home_present(array('page_id' => 30, 'name' => 'News'), 'form', 'classic', array(
-		array('name' => 'Subject', 'label' => 'Subject', 'type' => 'text box', 'role' => null, 'options' => array()),
+		array('name' => 'Subject', 'label' => str_repeat('L', 120), 'type' => 'text box', 'role' => null, 'options' => array()),
+		array('name' => 'info1', 'label' => '', 'type' => 'information', 'role' => null, 'options' => array()),
+		array('name' => 'letter', 'label' => 'Letter', 'type' => 'pick list', 'role' => null, 'options' => $letters),
 	));
+
+	pg_assert_same(2, count($classic['fields']), 'an information field takes no answer and is left out');
+	pg_assert_same(80, mb_strlen($classic['fields'][0]['label']), 'a long label is cut');
+	pg_assert_same(WS_AI_POSTS_OPTIONS_MAX, count($classic['fields'][1]['options']));
+	pg_assert_same(26 - WS_AI_POSTS_OPTIONS_MAX, $classic['fields'][1]['more_options']);
 
 	pg_assert_same('classic', $classic['page']);
 	pg_assert_false($classic['has_status'], 'no Status field on a form of the older kind');
@@ -215,7 +228,7 @@ function test_ws_ai_posts_card()
 	pg_assert_same('applied', $card['status'], 'drawn decided: no Apply, no Dismiss');
 	pg_assert_false($card['can_apply']);
 	pg_assert_false($card['can_undo']);
-	pg_assert_same('Open', $card['flow_link']);
+	pg_assert_same('Open the post', $card['flow_link']);
 	pg_assert_contains('view_submitted_form.php?id=5', $card['flow_url']);
 	pg_assert_same(1, count(ws_ai_posts_cards(array('posts' => array(array('title' => 'A')), 'lines' => array()))));
 	pg_assert_same(array(), ws_ai_posts_cards(array('lines' => array())));

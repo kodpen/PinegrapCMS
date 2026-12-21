@@ -35,6 +35,9 @@ define('WS_AI_POSTS_HOMES_MAX', 12);
 /** Posts read_posts reads at most. */
 define('WS_AI_POSTS_READ_MAX', 5);
 
+/** Options of a choice field find_post_homes names at most. */
+define('WS_AI_POSTS_OPTIONS_MAX', 25);
+
 /** Characters of a plain value read_posts gives at most. */
 define('WS_AI_POSTS_VALUE_MAX', 300);
 
@@ -76,8 +79,9 @@ function ws_ai_posts_home_kind($page_id, $blog_id, $is_collection, $record_page)
 /**
  * A home as the model reads it: its id, name, kind, the page that shows a
  * record (studio: a designed record view; classic: a form item view page;
- * none), how many live posts it holds, its fields and whether it holds a
- * Status field and a date. Pure.
+ * none), how many live posts it holds, its fields (an information field,
+ * which takes no answer, left out; a label and a long option list cut) and
+ * whether it holds a Status field and a date. Pure.
  *
  * @param array   $form   page_id, name, posts
  * @param string  $kind   ws_ai_posts_home_kind()
@@ -92,7 +96,12 @@ function ws_ai_posts_home_present($form, $kind, $page, $fields)
     $date = false;
 
     foreach ((array) $fields as $field) {
-        $one = array('name' => (string) $field['name'], 'label' => (string) $field['label'], 'type' => (string) $field['type']);
+        // Words the form shows between its fields: nothing is answered there.
+        if ((string) $field['type'] === 'information') {
+            continue;
+        }
+
+        $one = array('name' => (string) $field['name'], 'label' => mb_substr((string) $field['label'], 0, 80), 'type' => (string) $field['type']);
 
         if ((string) ($field['role'] ?? '') !== '') {
             $one['role'] = (string) $field['role'];
@@ -109,8 +118,12 @@ function ws_ai_posts_home_present($form, $kind, $page, $fields)
         if (!empty($field['options'])) {
             $one['options'] = array();
 
-            foreach ((array) $field['options'] as $option) {
+            foreach (array_slice((array) $field['options'], 0, WS_AI_POSTS_OPTIONS_MAX) as $option) {
                 $one['options'][] = (string) $option['value'];
+            }
+
+            if (count((array) $field['options']) > WS_AI_POSTS_OPTIONS_MAX) {
+                $one['more_options'] = count((array) $field['options']) - WS_AI_POSTS_OPTIONS_MAX;
             }
         }
 
@@ -413,7 +426,7 @@ function ws_ai_posts_card($post)
         'can_open'    => false,
         'open_flow'   => '',
         'flow_url'    => (string) ($post['url'] ?? ''),
-        'flow_link'   => ((string) ($post['url'] ?? '') !== '') ? lang('Open') : '',
+        'flow_link'   => ((string) ($post['url'] ?? '') !== '') ? lang('Open the post') : '',
         'no_right'    => '',
         'elsewhere'   => '',
         'compare'     => array(),
