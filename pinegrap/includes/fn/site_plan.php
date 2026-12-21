@@ -28,6 +28,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_brief.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/sketch_ai.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_legal.php');
 
 // Pages one plan may hold: as many as a brief may ask for.
 define('PG_SITE_PLAN_PAGES', 12);
@@ -525,6 +526,8 @@ function pg_site_plan_request($request, $user)
             // The pages the site needs to work: added by rule, never by
             // the model; not drawn, so they take no draft.
             'kit'   => pg_site_plan_kit($in['brief'], $pages, $site),
+            // The legal pages: found, missing or not needed, by rule.
+            'legal' => pg_site_legal(pg_site_plan_kit_parts($in['brief'], $pages, defined('ECOMMERCE') && ECOMMERCE)),
         ),
         'drafts' => array(
             'cap'  => $cap,
@@ -581,6 +584,24 @@ function pg_site_plan_texts()
             'shop'    => lang('The shop\'s products are listed on this page.'),
         ),
         'elsewhere' => lang('The site has such a page in another design; this design makes its own.'),
+        'legal'     => lang('Legal pages'),
+        'legalLead' => lang('What the law asks of this site. Pinegrap writes no legal text: a page made here holds headings and lines for you to fill in.'),
+        'status'    => array(
+            'found'   => lang('Already there'),
+            'missing' => lang('Missing'),
+            'none'    => lang('Not needed'),
+        ),
+        'foundAt'   => lang('On the page /{var:1}'),
+        'switchOn'  => lang('Switched on in Settings, Visitors and privacy, Legal Documents.'),
+        'answers'   => array(
+            'make'  => lang('Make it in this design'),
+            'page'  => lang('It is at…'),
+            'later' => lang('Later'),
+        ),
+        'makeOn'    => lang('Switch it on'),
+        'pickPage'  => lang('The page it is on'),
+        'answer'    => lang('Choose an answer.'),
+        'pickOne'   => lang('Choose the page.'),
         'theme'     => lang('Theme'),
         'themeLead' => lang('Pinegrap AI answered the five questions for you. Every answer can be changed later in Settings, Theme, Variables.'),
         'unset'     => lang('Not chosen'),

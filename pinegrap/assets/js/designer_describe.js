@@ -15,7 +15,10 @@
  * page to rename, reorder, remove, put in a menu, a page to add; the
  * theme as the five questions' answers; under "Pages the site needs to
  * work" the site kit's pages the plan adds by rule (pg_site_plan_kit()),
- * each with who may open it, renamed but never removed; the line on the day's drafts the
+ * each with who may open it, renamed but never removed; under "Legal
+ * pages" the legal check (pg_site_legal()): each item found, missing or
+ * not needed, a missing one answered "Make it in this design", "It is
+ * at…" a page of the site, or "Later"; the line on the day's drafts the
  * run takes, which stops "Make my site" when fewer are left. "Make my
  * site" hands the pages over as the new design's sketch (pg_proto_sketch_new,
  * which the design takes as its own when it opens; one empty frame a page with its address, as the Canva start does) and
@@ -281,6 +284,81 @@
         });
 
         return { rows: out, stands: stands, codes: Object.keys(bad).length ? { rows: bad } : {} };
+    }
+
+    // The legal check of the plan's answer as the screen keeps it
+    // (legal: pg_site_legal()), null for none. A missing row with a page
+    // recognised by its name starts answered "It is at" that page; any
+    // other missing row starts unanswered. Pure.
+    function legalOf(legal) {
+        if (!legal || !Array.isArray(legal.rows)) {
+            return null;
+        }
+        return {
+            pages: Array.isArray(legal.pages) ? legal.pages : [],
+            rows: legal.rows.map(function (r) {
+                var suggest = parseInt(r.suggest, 10) || 0;
+                var answers = Array.isArray(r.answers) ? r.answers : [];
+                var picked = r.status === 'missing' && suggest > 0 && answers.indexOf('page') >= 0;
+
+                return {
+                    key: r.key, name: r.name, status: r.status, page: r.page || null, answers: answers,
+                    answer: picked ? 'page' : '', pageId: picked ? suggest : 0
+                };
+            })
+        };
+    }
+
+    // The legal rows "Make my site" refuses: by key, 'answer' for a missing
+    // row not answered, 'page' for "It is at" with no page chosen. Pure.
+    function checkLegal(legal) {
+        var bad = {};
+
+        ((legal && Array.isArray(legal.rows)) ? legal.rows : []).forEach(function (r) {
+            if (r.status !== 'missing') {
+                return;
+            }
+            if (r.answers.indexOf(r.answer) < 0) {
+                bad[r.key] = 'answer';
+            } else if (r.answer === 'page' && !(r.pageId > 0)) {
+                bad[r.key] = 'page';
+            }
+        });
+        return bad;
+    }
+
+    // The legal check the approved plan carries for the run: a row a
+    // needed item with its status and answer; a found row its page, an
+    // "It is at" row the page chosen, a page made here its name and an
+    // address unique after the plan's and the kit's (`taken`); null for
+    // none. Pure.
+    function legalPlan(legal, taken, limits) {
+        if (!legal) {
+            return null;
+        }
+
+        var used = {};
+
+        Object.keys(taken || {}).forEach(function (k) {
+            used[k] = true;
+        });
+
+        return legal.rows.filter(function (r) {
+            return r.status !== 'none';
+        }).map(function (r) {
+            var out = { key: r.key, status: r.status, answer: r.status === 'missing' ? r.answer : '' };
+
+            if (r.status === 'found' && r.page) {
+                out.page = parseInt(r.page.id, 10) || 0;
+            } else if (out.answer === 'page') {
+                out.page = r.pageId;
+            } else if (out.answer === 'make' && r.answers.indexOf('page') >= 0) {
+                out.name = r.name;
+                out.address = unique(address(r.name, limits.address), used, limits.address || 60);
+                used[out.address] = true;
+            }
+            return out;
+        });
     }
 
     // The new design's sketch: one empty frame a page, side by side right
@@ -715,6 +793,7 @@
                 }),
                 theme: answer.plan.theme || {},
                 kit: kitOf(answer.plan.kit),
+                legal: legalOf(answer.plan.legal),
                 drafts: answer.drafts || { cap: 0, left: 0, run: 0 }
             };
             standsOn(s.plan.pages, answer.plan.kit);
@@ -766,10 +845,31 @@
         return found;
     }
 
+    function legalRow(s, key) {
+        var found = null;
+
+        (s.plan.legal ? s.plan.legal.rows : []).some(function (r) {
+            found = r.key === key ? r : null;
+            return !!found;
+        });
+        return found;
+    }
+
     function setupPlan(s) {
         var sp = s.sp;
 
         sp.addEventListener('click', function (event) {
+            var said = event.target.closest('[data-sp-legal]');
+
+            if (said) {
+                var lr = legalRow(s, said.getAttribute('data-sp-legal'));
+                if (lr) {
+                    lr.answer = said.getAttribute('data-answer');
+                    drawPlan(s, '[data-sp-legal="' + lr.key + '"][data-answer="' + lr.answer + '"]');
+                }
+                return;
+            }
+
             var act = event.target.closest('[data-sp-act]');
 
             if (!act || act.disabled) {
@@ -834,6 +934,12 @@
 
             if (t.hasAttribute('data-sp-menu')) {
                 s.plan.pages[parseInt(t.getAttribute('data-sp-menu'), 10)].menu = t.value;
+            } else if (t.hasAttribute('data-sp-legal-page')) {
+                var lr = legalRow(s, t.getAttribute('data-sp-legal-page'));
+                if (lr) {
+                    lr.pageId = parseInt(t.value, 10) || 0;
+                    markLegal(s, lr.key, '');
+                }
             } else if (t.id === 'sd-sp-accent') {
                 var pick = sp.querySelector('#sd-sp-accent-pick');
                 pick.hidden = t.value !== 'own';
@@ -947,6 +1053,60 @@
         return '<div class="sd-sp-head mt-4"><h3 class="sd-sp-title">' + esc(P.kit) + '</h3><p class="pg-text-meta mb-0">' + esc(P.kitLead) + '</p></div>' + html;
     }
 
+    // A legal row: its name, whether it was found (with its page), is
+    // missing or not needed; a missing row's answers, and for "It is at"
+    // the site's pages to choose from.
+    function drawLegalRow(s, r, pages) {
+        var P = s.P;
+        var id = 'sd-sp-legal-' + r.key;
+        var tone = { found: 'teal', missing: 'amber' }[r.status] || 'gray';
+        var line = '';
+        var asks = '';
+
+        if (r.status === 'found') {
+            line = r.page ? fill(P.foundAt, [r.page.name]) : P.switchOn;
+        } else if (r.status === 'missing') {
+            asks = '<span class="pg-seg sd-sp-answers" role="group" aria-label="' + esc(r.name) + '">'
+                + r.answers.map(function (a) {
+                    var label = (a === 'make' && r.answers.indexOf('page') < 0) ? P.makeOn : (P.answers || {})[a];
+                    return '<button type="button" class="pg-seg-item" data-sp-legal="' + esc(r.key) + '" data-answer="' + a + '" aria-pressed="' + (r.answer === a ? 'true' : 'false') + '">' + esc(label) + '</button>';
+                }).join('') + '</span>';
+            if (r.answer === 'page') {
+                asks += '<select class="pg-input sd-sp-pick" data-sp-legal-page="' + esc(r.key) + '" aria-label="' + esc(P.pickPage + ': ' + r.name) + '">'
+                    + '<option value="0">' + esc(P.pickPage) + '</option>'
+                    + pages.map(function (p) {
+                        return '<option value="' + p.id + '"' + (p.id === r.pageId ? ' selected' : '') + '>/' + esc(p.name) + '</option>';
+                    }).join('') + '</select>';
+            }
+        }
+
+        return '<li class="pg-card-inner-row sd-sp-row sd-sp-legal">'
+            + '<div class="pg-look-grow sd-sp-main"><span class="pg-value-row-name">' + esc(r.name) + '</span>'
+            + (line ? '<div class="pg-text-meta sd-sp-line"><span>' + esc(line) + '</span></div>' : '')
+            + (asks ? '<div class="sd-sp-asks">' + asks + '</div>' : '')
+            + '<div class="pg-field-help pg-field-error" id="' + id + '-error" hidden></div>'
+            + '</div>'
+            + '<span class="pg-pill pg-tone-' + tone + ' sd-sp-who">' + esc((P.status || {})[r.status] || r.status) + '</span>'
+            + '</li>';
+    }
+
+    // "Legal pages": a row an item, needed ones first; '' when the plan
+    // has no legal check.
+    function drawLegal(s) {
+        var P = s.P;
+        var legal = s.plan.legal;
+
+        if (!legal || !legal.rows.length) {
+            return '';
+        }
+
+        var rows = legal.rows.filter(function (r) { return r.status !== 'none'; })
+            .concat(legal.rows.filter(function (r) { return r.status === 'none'; }));
+
+        return '<div class="sd-sp-head mt-4"><h3 class="sd-sp-title">' + esc(P.legal) + '</h3><p class="pg-text-meta mb-0">' + esc(P.legalLead) + '</p></div>'
+            + '<ul class="pg-card sd-sp-pages">' + rows.map(function (r) { return drawLegalRow(s, r, legal.pages); }).join('') + '</ul>';
+    }
+
     // The plan screen drawn again from s.plan; `focus` is the selector of
     // the control to focus after a move, a removal or an addition.
     function drawPlan(s, focus) {
@@ -961,6 +1121,7 @@
             + '<button type="button" class="pg-button pg-button-quiet sd-sp-add" data-sp-act="add"' + (pages.length >= s.PL.pages ? ' disabled' : '') + '>'
             + '<i class="bi bi-plus-lg" aria-hidden="true"></i>' + esc(P.add) + '</button>'
             + drawKit(s)
+            + drawLegal(s)
             + '<div class="sd-sp-head mt-4"><h3 class="sd-sp-title">' + esc(P.theme) + '</h3><p class="pg-text-meta mb-0">' + esc(P.themeLead) + '</p></div>'
             + '<div class="pg-card sd-sp-theme">' + drawTheme(s) + '</div>';
 
@@ -1036,6 +1197,15 @@
         }
     }
 
+    function markLegal(s, key, code) {
+        var box = s.sp.querySelector('#sd-sp-legal-' + key + '-error');
+
+        if (box) {
+            box.textContent = code ? (code === 'page' ? s.P.pickOne : s.P.answer) : '';
+            box.hidden = !code;
+        }
+    }
+
     function showPlan(s) {
         s.view = 'plan';
         s.form.hidden = true;
@@ -1063,12 +1233,16 @@
         var rows = result.codes.rows || {};
         var kit = s.plan.kit ? checkKit(s.plan.pages, s.plan.kit, s.PL) : null;
         var kitBad = (kit && kit.codes.rows) || {};
+        var legalBad = checkLegal(s.plan.legal);
 
         s.plan.pages.forEach(function (p, i) {
             markRow(s, i, rows[i] || '');
         });
         (s.plan.kit ? s.plan.kit.rows : []).forEach(function (r) {
             markKit(s, r.key, kitBad[r.key] || '');
+        });
+        (s.plan.legal ? s.plan.legal.rows : []).forEach(function (r) {
+            markLegal(s, r.key, legalBad[r.key] || '');
         });
         if (box) {
             box.textContent = result.codes.pages === 'none' ? s.P.noPages : '';
@@ -1083,14 +1257,27 @@
             }
             return;
         }
+        if (Object.keys(legalBad).length) {
+            var key = Object.keys(legalBad)[0];
+            var to = s.sp.querySelector(legalBad[key] === 'page' ? '[data-sp-legal-page="' + key + '"]' : '[data-sp-legal="' + key + '"]');
+            if (to) {
+                to.focus();
+            }
+            return;
+        }
         if (!drafts(s)) {
             return;
         }
 
         var theme = answersOf(s.plan.theme);
+        var taken = {};
+
+        result.pages.concat(kit ? kit.rows : []).forEach(function (p) {
+            taken[p.address] = true;
+        });
 
         try {
-            window.localStorage.setItem(PLAN_KEY, JSON.stringify({ brief: s.plan.brief, pages: result.pages, theme: theme, kit: kitPlan(s.plan.kit, kit) }));
+            window.localStorage.setItem(PLAN_KEY, JSON.stringify({ brief: s.plan.brief, pages: result.pages, theme: theme, kit: kitPlan(s.plan.kit, kit), legal: legalPlan(s.plan.legal, taken, s.PL) }));
             window.localStorage.setItem(SKETCH_KEY, JSON.stringify(sketchOf(result.pages)));
         } catch (e) { }
 
@@ -1185,6 +1372,9 @@
         checkPlan: checkPlan,
         checkKit: checkKit,
         kitPlan: kitPlan,
+        legalOf: legalOf,
+        checkLegal: checkLegal,
+        legalPlan: legalPlan,
         standsOn: standsOn,
         sketchOf: sketchOf,
         answersOf: answersOf

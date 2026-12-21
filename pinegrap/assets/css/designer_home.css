@@ -1821,6 +1821,20 @@ button.sdh-page:hover {
     flex: none;
   }
 
+  /* A missing legal row's answers and, for "It is at…", the page. */
+  .sd-sp-asks {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem;
+    margin-top: .375rem;
+  }
+
+  .sd-sp-pick {
+    width: auto;
+    max-width: 16rem;
+  }
+
   .sd-sp-var-v {
     margin-inline-start: auto;
   }
