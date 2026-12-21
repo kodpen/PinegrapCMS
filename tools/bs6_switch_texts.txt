@@ -37,7 +37,7 @@ The panel's own rules on the dropped modal boxes (.modal-dialog and
 .pg-settings-modal.dialog {
   --bs-dialog-width: min(1240px, calc(100vw - 6rem));
   --bs-dialog-backdrop-bg: var(--pg-scrim);
-  --bs-dialog-backdrop-blur: 2px;
+  --bs-dialog-backdrop-blur: 0px;
 }
 >>>
 
@@ -69,24 +69,6 @@ one takes a row of the page grid.
 ===
 .pg-settings-modal.pg-sm {
   flex-direction: row;
->>>
-
-@@ assets/css/backend.src.css
-<<<
-#pg_settings_modal_extras .modal-content
-===
-#pg_settings_modal_extras .dialog
->>>
-
-@@ assets/css/backend.src.css
-<<<
-.advanced-visuals.pg-settings-open .modal-backdrop {
-  --bs-backdrop-opacity: 0.25;
-}
-===
-.advanced-visuals.pg-settings-open .dialog {
-  --bs-dialog-backdrop-bg: rgba(0, 0, 0, 0.25);
-}
 >>>
 
 @@ assets/css/backend.src.css

@@ -9,7 +9,7 @@ description: Settings screens in look A (DL5d, #8952): dialog size, rail, head a
 - Tokens it added: `--pg-surface-menu` (a rail's surface), `--pg-scrim` (a dialog's scrim), `--pg-shadow-sheet` (a dialog's or drawer's large shadow).
 
 ## What does the dialog look like?
-- 1040 × 680 (or the window minus Bootstrap's margins), corners 20, the card's gradient, the sheet shadow; the scrim `--pg-scrim` with a 2 px blur. Below 1024 px it is full screen as before (`settings-modal-layout.md`).
+- 1040 × 680 (or the window minus Bootstrap's margins), corners 20, the card's gradient, the sheet shadow; the scrim `--pg-scrim`, no blur (`backdrop-filter: none`, issue #17207; `panel-drawer-backdrop.md`). Below 1024 px it is full screen as before (`settings-modal-layout.md`).
 - Rail 232 px on `--pg-surface-menu`, padding 18 12: the title "Site Settings" (17 / 650, no icon), the 32 px search field, group names 12 / 550 in the third text colour (no capitals), items 34 px, 13 / 500, 15 px icon; the chosen item on the quiet fill with an inset line and its icon in the accent (no left bar).
 - Head padding 20 16 0 24: the category title 17 / 650 and one line of 13 px; help and Close are 32 px icon buttons (`.pg-icon-button`; Close is `bi-x-lg`, no `btn-close`). The phone's list button is an icon button too.
 - Foot: a line, padding 14 24; "Close" ghost and "Save" filled (`.pg-button`), no icon on Save; the meta text at the left in 12 px.

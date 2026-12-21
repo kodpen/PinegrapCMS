@@ -13794,12 +13794,6 @@ var pgSettingsModal = (function () {
 
             document.body.classList.add('pg-side-panel-open');
 
-            // Says WHICH dialog is open, which the class above cannot: the
-            // designer's side panel shares it. The stylesheet lightens the
-            // scrim behind a frosted settings dialog and must not lighten it
-            // behind anything else.
-            document.body.classList.add('pg-settings-open');
-
             window.clearInterval(patrolling);
             patrolling = window.setInterval(patrol, 600);
         });
@@ -13807,7 +13801,6 @@ var pgSettingsModal = (function () {
         pgUI.dialog.on(el, 'hidden', function () {
 
             document.body.classList.remove('pg-side-panel-open');
-            document.body.classList.remove('pg-settings-open');
 
             window.clearInterval(patrolling);
             patrolling = 0;

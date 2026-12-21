@@ -13011,83 +13011,6 @@ html.pg-is-leaving * { cursor: progress !important; }
   }
 }
 
-/* ── the settings dialog on glass ─────────────────────────────────────────
-   The panel already has one frosted surface and the operator is the one who
-   asked for it: Appearance -> Transparent Acrylic Effect puts .advanced-visuals
-   on the body, and every dropdown and popover marked .backdrop is then drawn
-   through it. The settings dialog is the same kind of object -- laid over the
-   screen you are working on, closed to get back to it -- so it is drawn the
-   same way and with the same filter values rather than a second recipe of its
-   own. One look, one place to change it.
-
-   Only the section list is frosted, not the whole dialog. A backdrop filter is
-   run again on every frame in which anything inside or under the frosted box
-   changes, and the pane is a scroller: with the filter on the dialog, every
-   frame of scrolling a category re-blurred all 1180x860 pixels of it, and so
-   did every frame of any animation on the screen behind -- the dashboard has
-   several that never stop. Measured in headless Chromium over the dashboard
-   in dark, that held the dialog to about ten frames a second, scrolling or
-   idle; with the filter on the list alone it stays near sixty. The radius was
-   not the cost (24px and 100px measured the same), the area was, so the
-   values are unchanged.
-
-   The pane is drawn on the panel's own background, solid. Without a blur any
-   translucency there is a second layer of text under the settings -- at 90%
-   the dashboard's figures and headings could still be read through the form.
-
-   The scrim behind it is lightened to match, and that is not decoration: a
-   frosted sheet over an opaque black one is not frosted. What a dropdown has
-   behind it is the screen, and having the screen back there is the whole point.
-
-   The cards give up their fill. In this theme a card is already within one
-   step of the pane it sits on -- measured rgb(16,17,19) on rgb(16,17,20) --
-   so what draws a card is its border, not its colour, and leaving the fill in
-   would have laid an opaque sheet over the glass for no gain. */
-.advanced-visuals:not(.toolbar) .pg-settings-modal.pg-sm {
-  background: transparent;
-}
-.advanced-visuals:not(.toolbar) .pg-settings-modal .pg-sm-main {
-  background-color: var(--pg-bg-body);
-}
-
-/* The dialogs a category opens over the settings are small and hold still,
-   so they keep the whole sheet frosted. */
-.advanced-visuals:not(.toolbar) .pg-settings-modal .pg-sm-side,
-.advanced-visuals:not(.toolbar) #pg_settings_modal_extras .dialog {
-  -webkit-backdrop-filter: brightness(1) saturate(1.5) blur(20px); backdrop-filter: brightness(1) saturate(1.5) blur(20px);
-}
-.advanced-visuals:not(.toolbar) #pg_settings_modal_extras .dialog {
-  background-color: color-mix(in srgb, var(--pg-bg-body) 62%, transparent);
-}
-
-[data-bs-theme="dark"] .advanced-visuals:not(.toolbar) .pg-settings-modal .pg-sm-side,
-[data-bs-theme="dark"] .advanced-visuals:not(.toolbar) #pg_settings_modal_extras .dialog {
-  -webkit-backdrop-filter: brightness(0.7) saturate(1.7) blur(100px); backdrop-filter: brightness(0.7) saturate(1.7) blur(100px);
-}
-
-/* The surfaces inside keep their relationship to one another -- the list
-   darker than the pane, the save bar darker again -- but they hold it in
-   translucency now, or each would be an opaque patch on the glass. */
-.advanced-visuals:not(.toolbar) .pg-settings-modal .pg-sm-side {
-  background-color: color-mix(in srgb, var(--pg-bg-2) 55%, transparent);
-}
-.advanced-visuals:not(.toolbar) .pg-settings-modal .pg-sm-foot {
-  background-color: color-mix(in srgb, var(--pg-bg-1) 55%, transparent);
-}
-.advanced-visuals:not(.toolbar) .pg-settings-modal .pg-sm-link.is-active {
-  background-color: color-mix(in srgb, var(--pg-bg-body) 55%, transparent);
-}
-.advanced-visuals:not(.toolbar) .pg-settings-modal .pg-set-card > .card {
-  background-color: transparent;
-}
-
-/* Only while the settings are open, and only then: the class is put on the
-   body by the dialog itself. Every other modal in the panel still gets the
-   scrim it was designed against. */
-.advanced-visuals.pg-settings-open .dialog {
-  --bs-dialog-backdrop-bg: rgba(0, 0, 0, 0.25);
-}
-
 /* A field held shut against autofill is not a disabled field and must not
    look like one: Bootstrap greys [readonly], and every field in the settings
    would come up grey until it was clicked. The mark is this software's own, so
@@ -13205,7 +13128,7 @@ html.pg-is-leaving * { cursor: progress !important; }
 .pg-settings-modal.dialog {
   --bs-dialog-width: min(1240px, calc(100vw - 6rem));
   --bs-dialog-backdrop-bg: var(--pg-scrim);
-  --bs-dialog-backdrop-blur: 2px;
+  --bs-dialog-backdrop-blur: 0px;
 }
 .pg-settings-modal.pg-sm {
   flex-direction: row;
@@ -41250,6 +41173,18 @@ select.pg-list-table-field option.private {
   .xl\:drawer::backdrop,
   .\32 xl\:drawer::backdrop {
     transition: background-color var(--bs-drawer-transition-duration) var(--bs-drawer-transition-timing), display var(--bs-drawer-transition-duration) allow-discrete, overlay var(--bs-drawer-transition-duration) allow-discrete;
+  }
+}
+/* The Settings window's scrim only dims the page as well: the same filter
+   layer over the whole page lagged its open. Unlayered for the same reason,
+   and the colour fades in from v6's transparent start as before. */
+.pg-settings-modal.dialog::backdrop {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pg-settings-modal.dialog:not(.dialog-instant)::backdrop {
+    transition: background-color var(--bs-dialog-transition-duration) var(--bs-dialog-transition-timing), display var(--bs-dialog-transition-duration) allow-discrete, overlay var(--bs-dialog-transition-duration) allow-discrete;
   }
 }
 
