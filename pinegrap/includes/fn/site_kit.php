@@ -292,3 +292,98 @@ function pg_site_kit($parts)
     if (!is_array($tpl) || empty($tpl['builtin'])) return null;
     return pg_site_kit_template($tpl, $parts);
 }
+
+/**
+ * The kit as an approved "Describe it" plan names it. Pure.
+ *
+ * Each kit page the plan lists takes the row's address as its page name
+ * and the row's name as its title. A kit page a plan page stands for
+ * (stands: kit key => index in the plan's pages) is not made: the plan's
+ * page is it, so its widgets go too and the links to it take the plan
+ * page's address ('page_links', read by pg_design_template_prepare_from()).
+ * A page the plan does not list keeps the template's name.
+ *
+ * @param array $kit        pg_site_kit_template()
+ * @param array $plan_kit   the plan's kit: pages (key, name, address), stands
+ * @param array $plan_pages the plan's pages (name, address)
+ * @return array the kit, ready for pg_design_template_prepare_from()
+ */
+function pg_site_kit_for_plan($kit, $plan_kit, $plan_pages)
+{
+    $max = function_exists('pg_site_plan_limits') ? pg_site_plan_limits()['address'] : 60;
+    $address = function ($v) use ($max) {
+        $v = function_exists('pg_site_plan_fold') ? pg_site_plan_fold($v) : '';
+        return mb_substr($v, 0, $max);
+    };
+    $rows = array();
+    foreach ((is_array($plan_kit) && isset($plan_kit['pages']) && is_array($plan_kit['pages'])) ? $plan_kit['pages'] : array() as $r) {
+        if (!is_array($r) || !isset($r['key']) || !is_scalar($r['key'])) continue;
+        $rows[(string)$r['key']] = array(
+            'name'    => isset($r['name']) && is_scalar($r['name']) ? trim(mb_substr((string)$r['name'], 0, 255)) : '',
+            'address' => isset($r['address']) ? $address($r['address']) : '',
+        );
+    }
+    $plan_pages = is_array($plan_pages) ? array_values($plan_pages) : array();
+    $stands = array();
+    foreach ((is_array($plan_kit) && isset($plan_kit['stands']) && is_array($plan_kit['stands'])) ? $plan_kit['stands'] : array() as $key => $i) {
+        $i = is_numeric($i) ? (int)$i : -1;
+        $to = ($i >= 0 && isset($plan_pages[$i]['address'])) ? $address($plan_pages[$i]['address']) : '';
+        if ($to !== '') $stands[(string)$key] = $to;
+    }
+
+    $pages = array();
+    $links = array();
+    foreach ((isset($kit['pages']) && is_array($kit['pages'])) ? $kit['pages'] : array() as $p) {
+        $key = isset($p['key']) ? (string)$p['key'] : '';
+        if (isset($stands[$key])) {
+            $links[$key] = $stands[$key];
+            continue;
+        }
+        if (isset($rows[$key])) {
+            if ($rows[$key]['address'] !== '') $p['name'] = $rows[$key]['address'];
+            if ($rows[$key]['name'] !== '') $p['title'] = $rows[$key]['name'];
+        }
+        $pages[] = $p;
+    }
+    $widgets = array();
+    foreach ((isset($kit['widgets']) && is_array($kit['widgets'])) ? $kit['widgets'] : array() as $wkey => $w) {
+        if (isset($w['page']) && isset($stands[(string)$w['page']])) continue;
+        $widgets[$wkey] = $w;
+    }
+    $kit['pages'] = $pages;
+    $kit['widgets'] = $widgets;
+    $kit['page_links'] = $links;
+    return $kit;
+}
+
+/**
+ * The kit of an approved "Describe it" plan, opened the way a design
+ * template opens (pg_design_template_prepare_from()): folders made or
+ * found again, a row a widget, the pages as the editor's tabs with their
+ * form and comment settings. The kit is never the home page.
+ *
+ * @param array $plan_kit   the plan's kit (parts, pages, stands)
+ * @param array $plan_pages the plan's pages
+ * @param array $user       the user opening it
+ * @return array pg_design_template_prepare_from()'s answer, with 'header_widgets'
+ */
+function pg_site_kit_prepare($plan_kit, $plan_pages, $user)
+{
+    $parts = (is_array($plan_kit) && isset($plan_kit['parts']) && is_array($plan_kit['parts'])) ? $plan_kit['parts'] : array();
+    $parts = pg_site_kit_resolve_parts(array_filter($parts, 'is_string'));
+    if (!$parts) return array('ok' => false, 'error' => lang('The plan names no pages the site needs.'));
+    if (in_array('shop', $parts, true) && !(defined('ECOMMERCE') && ECOMMERCE)) {
+        $parts = array_values(array_diff($parts, array('shop')));
+    }
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_plan.php');
+    $kit = pg_site_kit($parts);
+    if (!is_array($kit)) return array('ok' => false, 'error' => lang('The template could not be found.'));
+    $kit['id'] = pg_site_kit_source_id();
+    $kit = pg_site_kit_for_plan($kit, $plan_kit, $plan_pages);
+    $tp = pg_design_template_prepare_from($kit, $user);
+    if (empty($tp['ok'])) return $tp;
+    $tp['home_key'] = '';
+    $tp['header_widgets'] = $kit['header_widgets'];
+    $tp['email_pages'] = pg_site_kit_email_pages();
+    return $tp;
+}

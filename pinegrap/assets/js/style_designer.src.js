@@ -88504,6 +88504,7 @@ const StyleDesigner = (function () {
             aiOn: function () { return !!(_design && _design.sketchAi); },
             part: function (name) { return _sdPartLoad(name).then(function () { return _sdPartApis[name]; }); },
             ref: _sdSketchRef,
+            kit: _sdSiteRunKit,
             zoom: function (frameId) { if (_sdProto.open) _sdProtoZoomTo(frameId); },
             el: read.el,
             announce: read.announce
@@ -99034,7 +99035,12 @@ const StyleDesigner = (function () {
         return (kind && _swIsType(kind)) ? _buildStarterTree(kind) : null;
     }
 
-    function _pgTemplateApply(res) {
+    // `opts.kit`: the site kit of a "Describe it" run (_sdSiteRunKit()):
+    // its tabs go after the design's, the blank tab, the design's name
+    // and the active tab stay, and `opts.frame(tree, sp)` places each
+    // page's content in the site's header and footer.
+    function _pgTemplateApply(res, opts) {
+        var kit = !!(opts && opts.kit);
         // The widget rows, straight into the cache the way a prefetch would
         // have put them, so the canvas draws the pages at once.
         (res.widgets || []).forEach(function (w) {
@@ -99091,10 +99097,10 @@ const StyleDesigner = (function () {
         }
         // The design's name, unless the operator has typed one.
         var nameEl = document.getElementById('sd-style-name');
-        if (nameEl && !nameEl.value && res.style_name) nameEl.value = res.style_name;
+        if (!kit && nameEl && !nameEl.value && res.style_name) nameEl.value = res.style_name;
         // The blank tab a new design opens with makes room for the pages.
         _pgTabsPersistActive();
-        _pages = _pages.filter(function (p) {
+        if (!kit) _pages = _pages.filter(function (p) {
             var pt = _pgTreeOf(p);
             return !(p.page_id === 0 && !p.page_name && (!pt || !pt.children || !pt.children.length));
         });
@@ -99103,6 +99109,7 @@ const StyleDesigner = (function () {
         res.pages.forEach(function (sp) {
             _pgNewTabSeq++;
             var pt = sp.tree || createDefaultTree();
+            if (kit && opts.frame) pt = opts.frame(pt, sp) || pt;
             _backfillIds(pt);
             _normalizeToggleableShowState(pt);
             // The key the server chose: widget settings name the page by it
@@ -99147,8 +99154,44 @@ const StyleDesigner = (function () {
                 return (ref.indexOf('key:') === 0 && tplKeyMap[ref.slice(4)]) ? ('tab:' + tplKeyMap[ref.slice(4)]) : ref;
             });
         }
-        if (firstKey) _pgTabsSwitch(firstKey); else _pgTabsRender();
+        if (firstKey && !kit) _pgTabsSwitch(firstKey); else _pgTabsRender();
         if (typeof _refreshSystemTab === 'function') _refreshSystemTab();
+    }
+
+    // The pages the site of a "Describe it" run needs to work (its plan's
+    // site kit, designer/site_kit): draft tabs after the run's pages, each
+    // framed in the run's header and footer (`shared`: kind => { id, name });
+    // an e-mail page keeps its mail frame. Their layouts are the starters'
+    // and their words the template's, so nothing is drawn or written by
+    // Pinegrap AI. The kit holds every feature page, so the first save
+    // writes none of them again (#sd-feature-starters goes). Answers
+    // { ok, count } or { ok: false, message }.
+    function _sdSiteRunKit(plan, shared) {
+        if (!plan || !plan.kit || !Array.isArray(plan.kit.parts) || !plan.kit.parts.length) return Promise.resolve({ ok: true, count: 0 });
+        var pages = (Array.isArray(plan.pages) ? plan.pages : []).map(function (p) { return { name: String((p && p.name) || ''), address: String((p && p.address) || '') }; });
+        return _pgApiPost('site_kit', { kit: plan.kit, pages: pages }).then(function (res) {
+            if (!res || res.status !== 'success' || !Array.isArray(res.pages)) {
+                return { ok: false, message: (res && res.message) || _sdT('The pages the site needs could not be added.') };
+            }
+            var mail = Array.isArray(res.email_pages) ? res.email_pages : [];
+            var ref = function (kind) {
+                var s = shared && shared[kind];
+                return s ? _sdSketchRef(s.id, s.name) : null;
+            };
+            _pgTemplateApply(res, { kit: true, frame: function (tree, sp) {
+                if (mail.indexOf(sp.key) !== -1 || !tree || !Array.isArray(tree.children)) return tree;
+                var head = ref('header');
+                var foot = ref('footer');
+                if (head) tree.children.unshift(head);
+                if (foot) tree.children.push(foot);
+                return tree;
+            } });
+            var field = document.getElementById('sd-feature-starters');
+            if (field && res.pages.length && field.parentNode) field.parentNode.removeChild(field);
+            return { ok: true, count: res.pages.length };
+        }, function () {
+            return { ok: false, message: _sdT('Network error.') };
+        });
     }
 
     // add_system_style.php?start=figma&import=<id>: the pages a Figma import
