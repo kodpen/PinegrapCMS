@@ -388,8 +388,9 @@ function ws_task_brief($task, $assignees)
         'labels'           => array_values($labels),
         // Its values of its channel's own fields, by field id (task_fields.php).
         'fields'           => (object) ws_task_field_values($task),
-        // The task an item of whose checklist it was made of (subtasks.php).
-        'parent'           => ((int) ($task['parent_task_id'] ?? 0) > 0) ? array('id' => (int) $task['parent_task_id'], 'number' => ws_task_number($task['parent_task_id'])) : null,
+        // The task an item of whose checklist it was made of (subtasks.php),
+        // null while that task is in the bin.
+        'parent'           => ws_subtask_parent_brief($task, array_key_exists('_ws_parents', $task) ? (array) $task['_ws_parents'] : ws_subtask_live_parents(array($task))),
     ) + ws_task_stage_brief_fields($task);
 }
 
@@ -1252,6 +1253,11 @@ function ws_task_set_status($viewer, $task, $status, $stage_id = 0)
             updated_at = '" . $now . "'
         WHERE id = '" . (int) $task['id'] . "'");
 
+    // Each person's own place of it on My Tasks belonged to the column left.
+    if (ws_board_mine_ready()) {
+        db_q("UPDATE ws_task_assignees SET position = 0 WHERE task_id = ? AND position > 0", array((int) $task['id']));
+    }
+
     // Opened again: a reminder the finished task skipped is armed anew
     // (reminders.php).
     if (!ws_task_is_open((string) $task['status']) && ws_task_is_open($status) && function_exists('ws_task_reminder_sync')) {
@@ -1922,6 +1928,7 @@ function ws_tasks_list($viewer, $filters, &$more = null)
     $labels = ws_task_labels_map($ids);
     ws_task_app_names(array_column($rows, 'app_id'));
     $files = ws_task_files_count_map($ids);
+    $parents = ws_subtask_live_parents($rows);
     $out = array();
     $read = 0;
 
@@ -1938,6 +1945,7 @@ function ws_tasks_list($viewer, $filters, &$more = null)
         $row['_ws_waiting'] = $waiting[$task_id] ?? 0;
         $row['_ws_labels'] = $labels[$task_id] ?? array();
         $row['_ws_files'] = $files[$task_id] ?? 0;
+        $row['_ws_parents'] = $parents;
         $row['_ws_today'] = (string) ($filters['today'] ?? '');
 
         $brief = ws_task_brief($row, $assignees[$task_id] ?? array());

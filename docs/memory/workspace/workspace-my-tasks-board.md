@@ -9,7 +9,7 @@ description: My Tasks' Board layout (TM4): List/Board icons kept in ws-tasks-lay
 
 ## What does the board show?
 - The same tasks as the list: the bar's view, Filter and search are sent to `ws_tasks` with `layout=board`, whose answer adds `board` from `ws_tasks_status_board($tasks, $status, $today)` (`includes/workspace/channel_board.php`, pure, `tests/workspace_my_tasks_board_test.php`).
-- A column a status in `ws_task_statuses()` order, each with its dot (`dot: true`); Cancelled only when the status filter is not "Open tasks". With open tasks the Done column is empty: it is there to drop a task in. Cards in the channel board's order (`ws_channel_board_compare()`: priority, due date, newer).
+- A column a status in `ws_task_statuses()` order, each with its dot (`dot: true`); Cancelled only when the status filter is not "Open tasks". With open tasks the Done column is empty: it is there to drop a task in. Cards in `ws_channel_board_compare()` order (priority, due date, newer); under "Mine" the placed ones after them.
 - A card is built by `ws_channel_board_task_card()`, shared with a channel's board; the due chip reads the reader's day. My Tasks' cards carry no reminder or series mark (not read here). No New task in a column, no figures, no Automations.
 - The columns stay the five statuses, since the board mixes channels: a card names its channel's column as a quiet chip before its label chips, and shows no field line (`workspace-board-places.md`). "Filter" › "Label" narrows it as the list.
 - A card wears its cover where the reader may open it (`workspace-tasks-view-counts.md`). The add line and date groups are the List's.
@@ -19,7 +19,7 @@ description: My Tasks' Board layout (TM4): List/Board icons kept in ws-tasks-lay
 - Symptom fixed (#12493): a filter or search changed twice quickly, or Board switched to List, let an earlier, slower `ws_tasks` answer write the old filter's count beside the new cards. Pinned by `tests/workspace_my_tasks_board_serial_test.php`.
 
 ## How is a card moved?
-- Dragged to another column, by the keyboard (Space, arrows, Enter), or by its menu's "Move to…" (a dialog with the other columns; only on a task the reader may change). All write `ws_task_status`, as the drawer's status control does; a refusal toasts the store's sentence and the board is read again, so the card goes back. Its other menu entries are `taskMenu()`'s.
+- Dragged, by the keyboard (Space, arrows, Enter), or by its menu's "Move to…" (a dialog; only on a task the reader may change). These write `ws_task_status`; under "Mine" a drop or the keyboard writes the person's own place too (`workspace-board-card-place.md`). A refusal toasts and the board is read again. Its other menu entries are `taskMenu()`'s.
 - Click or Enter opens the task drawer; its save reloads the board.
 
 ## What did the board component get?

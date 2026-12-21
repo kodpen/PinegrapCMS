@@ -118,7 +118,7 @@ function test_workspace_board_place_wiring()
 
 	pg_assert_contains("k.api('ws_task_place', { task_id: item.id, stage: to.drop, after: after, before: before })", $place, 'one save writes the column and the place');
 	pg_assert_contains("k.fail(error);\n            reload();", $place, 'a refusal reads the board again, the card back where it was');
-	pg_assert_contains("return !self.source && !!(self.data && self.data.can_place);", $js, 'My Tasks\' Board keeps today\'s order');
+	pg_assert_contains("return !!(self.data && self.data.can_place) && (!self.source || !!self.source.place);", $js, 'a source places cards only where it can write the place');
 	pg_assert_contains("t('cb_move_up')", $js, 'a phone moves a card with its menu');
 
 	$actions = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/actions.php');

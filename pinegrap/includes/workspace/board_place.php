@@ -16,6 +16,11 @@
  * starts at 0 (ws_task_set_status(), ws_task_set_stage()). The screen side
  * is assets/js/workspace_board_channel.js.
  *
+ * My Tasks' Board keeps under "Mine" a place of its own for each person, by
+ * the same rules: ws_task_assignees.position, the reader's row alone
+ * (ws_board_mine()). A person taken off the task loses the row and the
+ * place with it; a task that changes its status goes back to 0 for all.
+ *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
  * @copyright   2017–2026 Kodpen
@@ -48,6 +53,22 @@ function ws_board_place_ready()
 
     if ($ready === null) {
         $ready = pg_schema_has('ws_tasks', 'board_position');
+    }
+
+    return $ready;
+}
+
+/**
+ * Whether a person's own place of a task is kept (the same upgrade step).
+ *
+ * @return bool
+ */
+function ws_board_mine_ready()
+{
+    static $ready = null;
+
+    if ($ready === null) {
+        $ready = pg_schema_has('ws_task_assignees', 'position');
     }
 
     return $ready;
@@ -184,6 +205,23 @@ function ws_board_place_column($channel, $stage, $status)
             }
         }
 
+        $cards[] = $row;
+    }
+
+    return ws_board_place_rows($cards);
+}
+
+/**
+ * Task rows as a column's cards, in the order the board draws them. Pure.
+ *
+ * @param array[] $rows id, priority, due_date, board_position
+ * @return array[] the same four, in hand order
+ */
+function ws_board_place_rows($rows)
+{
+    $cards = array();
+
+    foreach ((array) $rows as $row) {
         $due = (string) ($row['due_date'] ?? '');
         $cards[] = array(
             'id'             => (int) $row['id'],
@@ -282,6 +320,97 @@ function ws_board_place($viewer, $task, $ref, $after, $before)
         // (ws_channel_board_stamp()) tells the other readers.
         db_q("UPDATE ws_tasks SET board_position = ?" . (((int) $id === (int) $task['id']) ? ', updated_at = ' . time() : '') . " WHERE id = ? AND channel_id = ?",
             array((int) $place, (int) $id, (int) $check['channel']['id']));
+    }
+
+    return array('ok' => true, 'error' => '');
+}
+
+/**
+ * A person's own places of the tasks they are on, for My Tasks' "Mine".
+ *
+ * @param int   $user_id
+ * @param int[] $task_ids
+ * @return array task id => place, 0 never placed; a task the person is not
+ *               on is left out
+ */
+function ws_board_mine_places($user_id, $task_ids)
+{
+    $ids = array_values(array_unique(array_filter(array_map('intval', (array) $task_ids))));
+    $out = array();
+
+    if (empty($ids) || !ws_board_mine_ready()) {
+        return $out;
+    }
+
+    foreach ((array) db_items("SELECT task_id, position FROM ws_task_assignees
+        WHERE user_id = '" . (int) $user_id . "' AND task_id IN (" . implode(',', $ids) . ")") as $row) {
+        $out[(int) $row['task_id']] = (int) $row['position'];
+    }
+
+    return $out;
+}
+
+/**
+ * The places a drop on "Mine" writes. A card dropped in a column that shows
+ * no other card, while the bar's filter hides some of it (the finished
+ * tasks), keeps no place: it stands first there, as one moved by its menu.
+ * Pure.
+ *
+ * @param array[] $column  ws_board_place_rows() of the person's tasks there
+ * @param int     $task_id
+ * @param int     $after
+ * @param int     $before
+ * @return array task id => place
+ */
+function ws_board_mine_writes($column, $task_id, $after, $before)
+{
+    if (((int) $after <= 0) && ((int) $before <= 0)) {
+        foreach ((array) $column as $card) {
+            if ((int) $card['id'] !== (int) $task_id) {
+                return array();
+            }
+        }
+    }
+
+    return ws_board_place_writes($column, $task_id, $after, $before);
+}
+
+/**
+ * Drops a task at a place of a status column of My Tasks' "Mine": the
+ * status first, through the door a move to it takes, then the place on the
+ * reader's own rows alone. A refusal writes nothing.
+ *
+ * @param array  $viewer
+ * @param array  $task
+ * @param string $status the column
+ * @param int    $after  the card it lands under, 0 for none
+ * @param int    $before the card it lands above, 0 for none
+ * @return array ok, error
+ */
+function ws_board_mine($viewer, $task, $status, $after, $before)
+{
+    $me = (int) $viewer['id'];
+
+    if (!ws_board_mine_ready()) {
+        return array('ok' => false, 'error' => lang('Invalid request.'));
+    }
+
+    if (!in_array($me, ws_task_assignee_ids($task['id']), true)) {
+        return array('ok' => false, 'error' => lang('You are no longer on this task.'));
+    }
+
+    $moved = ws_task_set_status($viewer, $task, (string) $status);
+
+    if (!$moved['ok']) {
+        return $moved;
+    }
+
+    $column = ws_board_place_rows(db_items("SELECT t.id, t.priority, t.due_date, a.position AS board_position
+        FROM ws_tasks t INNER JOIN ws_task_assignees a ON a.task_id = t.id AND a.user_id = '" . $me . "'
+        WHERE t.status = '" . e((string) $status) . "' AND " . ws_task_live_sql('t')));
+
+    foreach (ws_board_mine_writes($column, (int) $task['id'], (int) $after, (int) $before) as $id => $place) {
+        db_q("UPDATE ws_task_assignees SET position = ? WHERE task_id = ? AND user_id = ?", array((int) $place, (int) $id, $me));
     }
 
     return array('ok' => true, 'error' => '');
