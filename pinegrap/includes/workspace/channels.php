@@ -23,13 +23,31 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
+ * The highest unread count a channel gets in the main menu's Workspace list
+ * (ws_side_payload()): the list shows any count over 99 as "99+".
+ */
+define('WS_SIDE_UNREAD_CAP', 100);
+
+/**
+ * How many channels one capped unread read (ws_unread_capped_sql()) counts.
+ */
+define('WS_UNREAD_CAPPED_CHUNK', 50);
+
+/**
  * The channels this person can see, with their unread counts.
  *
+ * With $unread_cap each channel's count stops at that number: a reader of a
+ * busy team who never opened some channels has hundreds of thousands of
+ * unread messages, and counting them all made the main menu's Workspace
+ * list (drawn with every workspace screen) take half a second or more. The
+ * list shows any count over 99 as "99+", so it asks for WS_SIDE_UNREAD_CAP.
+ *
  * @param array $viewer
- * @param bool  $archived the archived ones instead
+ * @param bool  $archived   the archived ones instead
+ * @param int   $unread_cap 0 for the whole count
  * @return array[]
  */
-function ws_channels_for($viewer, $archived = false)
+function ws_channels_for($viewer, $archived = false, $unread_cap = 0)
 {
     if (!$viewer['member']) {
         return array();
@@ -49,19 +67,37 @@ function ws_channels_for($viewer, $archived = false)
         ORDER BY " . ($ordered ? "(m.pinned = 1) DESC, (COALESCE(m.sort, 0) = 0), m.sort, " : '') . "c.name");
 
     // Unread messages and unread mentions for every joined channel, two
-    // grouped reads however many channels there are.
+    // grouped reads however many channels there are; with a cap, one read
+    // per WS_UNREAD_CAPPED_CHUNK channels.
     $unread = array();
-
-    foreach ((array) db_items("SELECT msg.channel_id, COUNT(*) AS unread
-        FROM ws_messages msg
-        INNER JOIN ws_channel_members m ON m.channel_id = msg.channel_id AND m.user_id = '" . $me . "'
-        WHERE msg.id > m.last_read_id AND NOT (msg.sender_kind = 'user' AND msg.sender_id = '" . $me . "') AND msg.deleted_at = 0 AND msg.sender_kind <> 'system'"
+    $unread_where = "NOT (msg.sender_kind = 'user' AND msg.sender_id = '" . $me . "') AND msg.deleted_at = 0 AND msg.sender_kind <> 'system'"
         // A group of files counts once, by its head.
         . ws_file_group_counted_sql('msg')
         // A message deleted for oneself is no longer there to read.
-        . ws_unread_hidden_sql($me, 'msg') . "
-        GROUP BY msg.channel_id") as $row) {
-        $unread[(int) $row['channel_id']] = (int) $row['unread'];
+        . ws_unread_hidden_sql($me, 'msg');
+
+    if ((int) $unread_cap > 0) {
+        $last_read = array();
+
+        foreach ($rows as $row) {
+            if (!empty($row['my_member'])) {
+                $last_read[(int) $row['id']] = (int) $row['my_last_read'];
+            }
+        }
+
+        foreach (ws_unread_capped_sql($last_read, $unread_where, (int) $unread_cap) as $sql) {
+            foreach ((array) db_items($sql) as $row) {
+                $unread[(int) $row['channel_id']] = (int) $row['unread'];
+            }
+        }
+    } else {
+        foreach ((array) db_items("SELECT msg.channel_id, COUNT(*) AS unread
+            FROM ws_messages msg
+            INNER JOIN ws_channel_members m ON m.channel_id = msg.channel_id AND m.user_id = '" . $me . "'
+            WHERE msg.id > m.last_read_id AND " . $unread_where . "
+            GROUP BY msg.channel_id") as $row) {
+            $unread[(int) $row['channel_id']] = (int) $row['unread'];
+        }
     }
 
     $mentions = array();
@@ -77,6 +113,47 @@ function ws_channels_for($viewer, $archived = false)
 
     foreach ($rows as $row) {
         $out[] = ws_channel_brief($row, $unread[(int) $row['id']] ?? 0, $mentions[(int) $row['id']] ?? 0);
+    }
+
+    return $out;
+}
+
+/**
+ * The reads that count each channel's unread messages up to $cap: per
+ * channel a derived table that stops at $cap rows, walked on idx_channel
+ * from the reader's last read message, so a channel costs at most $cap
+ * matching rows however far behind the reader is. The channels go
+ * WS_UNREAD_CAPPED_CHUNK to a statement, joined with UNION ALL. A channel
+ * with nothing unread gives a row with 0. Pure.
+ *
+ * @param array<int,int> $last_read channel id => the reader's last_read_id
+ * @param string         $where     the conditions on ws_messages msg past
+ *                                  its channel and id, without a leading AND
+ * @param int            $cap       the highest count, at least 1
+ * @return string[] the statements, each giving channel_id and unread
+ */
+function ws_unread_capped_sql($last_read, $where, $cap)
+{
+    $cap = max(1, (int) $cap);
+    $parts = array();
+
+    foreach ((array) $last_read as $channel_id => $read_id) {
+        $channel_id = (int) $channel_id;
+
+        if ($channel_id <= 0) {
+            continue;
+        }
+
+        $parts[] = "SELECT " . $channel_id . " AS channel_id, COUNT(*) AS unread FROM (SELECT 1 FROM ws_messages msg"
+            . " WHERE msg.channel_id = " . $channel_id . " AND msg.id > " . max(0, (int) $read_id)
+            . ((trim((string) $where) !== '') ? " AND " . $where : '')
+            . " LIMIT " . $cap . ") AS capped";
+    }
+
+    $out = array();
+
+    foreach (array_chunk($parts, WS_UNREAD_CAPPED_CHUNK) as $chunk) {
+        $out[] = implode("\nUNION ALL\n", $chunk);
     }
 
     return $out;

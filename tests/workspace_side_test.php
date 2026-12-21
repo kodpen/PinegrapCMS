@@ -451,7 +451,7 @@ function test_workspace_side_payload_carries_the_notices()
 {
 	$payload = pg_test_function_source('ws_side_payload');
 
-	pg_assert_contains('$places = ws_notice_apply($viewer, ws_channels_for($viewer), ws_threads_for($viewer), $nav[\'tools\']);', $payload, 'the rows and the tools dock\'s cells come through ws_notice_apply()');
+	pg_assert_contains('$places = ws_notice_apply($viewer, ws_channels_for($viewer, false, WS_SIDE_UNREAD_CAP), ws_threads_for($viewer), $nav[\'tools\']);', $payload, 'the rows and the tools dock\'s cells come through ws_notice_apply()');
 	pg_assert_contains("\$nav['tools'] = \$places['tools'];", $payload, 'each cell carries its notices');
 	pg_assert_contains("'nav'      => \$nav,", $payload);
 	pg_assert_contains("'notices'  => \$places['sum'],", $payload, 'the sum');
