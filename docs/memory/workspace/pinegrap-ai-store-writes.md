@@ -20,6 +20,6 @@ description: Change kinds return (moved, refunded) and gift_card (issued, delete
 
 ## What is left?
 - A commission's status, a cart quote made or cancelled, and gift cards, commissions and cart quotes read by search_records (so a gift card is deleted by Pinegrap AI too): `pinegrap-ai-store-writes-more.md` (PP4d).
-- Product attributes, an offer made new, store settings: the next part of PP4d (named in its PR). The content's calendars, bookings, comments and submissions: `pinegrap-ai-agenda-writes.md` (PP4c). The content's menu items, short links and folders: `pinegrap-ai-content-writes.md` (PP4b).
+- Product attributes and an offer made new: `workspace-ai-store-attribute-offer.md` (PP4g). Store settings: the next part of PP4g, named there. The content's calendars, bookings, comments and submissions: `pinegrap-ai-agenda-writes.md` (PP4c). The content's menu items, short links and folders: `pinegrap-ai-content-writes.md` (PP4b).
 
 Related: pinegrap-ai-store-writes-more.md, docs/memory/plans/pinegrap-ai-claude-parity.md, assistant-job-leave.md, agent-risk-tiers.md, workspace-record-changes.md
