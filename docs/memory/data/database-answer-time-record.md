@@ -11,7 +11,7 @@ module: db_maintenance
 - Between runs a tick costs one small file read.
 
 ## When does System Status show it?
-- Row "Database Answer Time" (warning, link `database_engine.php`) only while the median of the medians of the last six hours is 5 ms or more (`pg_db_answer_slow_row()`, the threshold `pg_db_answer_slow_ms()`). One slow hour among six does not raise it; a healthy site or an empty record gains no row.
+- Row "Database Answer Time" (chip label "Answer time", warning, link `database_engine.php`) only while the median of the medians of the last six hours is 5 ms or more (`pg_db_answer_slow_row()`, the threshold `pg_db_answer_slow_ms()`). One slow hour among six does not raise it; a healthy site or an empty record gains no row.
 - Text: "over the last six hours a read by key took N ms; under 1 ms is usual", ending with the host's `innodb_buffer_pool_size`. Value: "N ms".
 - Not scored: the title has no weight in `$check_weights`, as the host's server is no fault the site can fix. In `pg_maintenance_scan_fix_map()` with kind `none`.
 - The card reads the record and never measures in a page build (`ui/dashboard-first-paint-cost.md`).

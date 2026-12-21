@@ -2419,6 +2419,7 @@ function get_system_status_checks()
         'Scheduled Tasks'          => 'Tasks',
         'Webhooks'                 => 'Webhook',
         'Storage Engine'           => 'Engine',
+        'Database Answer Time'     => 'Answer time',
         'Visitor Records'          => 'Visitors',
         'Visitor Summary'          => 'Summary',
         'Operations Alerts'        => 'Alerts',
