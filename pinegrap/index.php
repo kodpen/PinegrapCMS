@@ -164,8 +164,8 @@ if (!$pg_login_posted || !isset($_POST['email'])) {
             header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path(($_POST['send_to'] ?? '')));
             exit();
         } else {
-            // send user back to standard login page
-            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/');
+            // Back to the standard login page, with the page asked for.
+            header('Location: ' . URL_SCHEME . HOSTNAME . pg_login_refused_url(PATH . SOFTWARE_DIRECTORY . '/', ($_POST['send_to'] ?? '')));
             exit();
         }
     }

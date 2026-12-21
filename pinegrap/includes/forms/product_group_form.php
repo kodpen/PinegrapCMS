@@ -139,8 +139,10 @@ function pg_product_group_form_row($item, $in_group, $image_cell)
         '</span></td>' .
         '<td class="text-start pg-embedded-table-tight"><a class="pg-icon-button pg-icon-button-sm" href="' . h($edit_url) . '" title="' . h(lang('Edit')) . '" aria-label="' . h(lang('Edit') . ': ' . $item['name']) . '"><i class="bi bi-pencil" aria-hidden="true"></i></a></td>' .
         $image_cell .
-        '<td class="chart_label pg-embedded-table-text ' . $status_class . '">' . h($item['name']) . (($item['enabled'] == 1) ? '' : pg_list_status_word(lang('Disabled'))) . '</td>' .
-        '<td class="pg-embedded-table-text ' . $status_class . '">' . h($item['short_description']) . '</td>' .
+        // A long word (an ID / SKU code) breaks, so it does not widen the
+        // table past its card and push the other columns out of view.
+        '<td class="chart_label pg-embedded-table-text text-break ' . $status_class . '">' . h($item['name']) . (($item['enabled'] == 1) ? '' : pg_list_status_word(lang('Disabled'))) . '</td>' .
+        '<td class="pg-embedded-table-text text-break ' . $status_class . '">' . h($item['short_description']) . '</td>' .
         $price .
         '<td class="pg-embedded-table-tight"><span class="pg-order-cell">' .
             '<span class="pg-order-place pg-tabular" data-pg-order-place></span>' .
@@ -155,7 +157,7 @@ function pg_product_group_form_row($item, $in_group, $image_cell)
  * catalog display, image and SEO. The Enabled switch and the parent group
  * sit in the status column (pg_product_group_form_status_card()).
  *
- * @param liveform|null $liveform  Read only on create
+ * @param liveform $liveform  Draws the name and marks it when refused
  * @param array $values  The stored row (raw), array() on create; 'images'
  *                       the picker's file names, cover first
  * @param array $form    'is_new', 'attributes' (edit: the attributes block),
@@ -172,12 +174,10 @@ function pg_product_group_form_cards($liveform, $values, $form)
         'meta_description' => '', 'meta_keywords' => '', 'images' => array()), $values);
     $form = array_merge(array('is_new' => false, 'attributes' => '', 'seo_badge' => '', 'seo_checklist' => '', 'is_root' => false), $form);
 
-    // A new group's name is a liveform field, so a refused save keeps it.
-    if ($form['is_new']) {
-        $output_name = $liveform->output_field(array('type'=>'text','id'=>'name','name'=>'name', 'class'=>'form-control ', 'maxlength'=>'100', 'required'=>'required'));
-    } else {
-        $output_name = '<input type="text" name="name" id="name" class="form-control" maxlength="100" required value="' . h($v['name']) . '"/>';
-    }
+    // The name is a liveform field on both screens, so a refused save keeps
+    // what was typed and marks the field with its message under it; Edit
+    // removes the form once drawn, so an open shows the stored name.
+    $output_name = $liveform->output_field(array('type'=>'text','id'=>'name','name'=>'name', 'class'=>'form-control ', 'maxlength'=>'100', 'required'=>'required', 'value'=>(string) $v['name']));
 
     $display_type_browse_checked = ($v['display_type'] == 'browse') ? ' checked="checked"' : '';
     $display_type_select_checked = ($v['display_type'] == 'browse') ? '' : ' checked="checked"';

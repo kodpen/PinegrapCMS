@@ -302,6 +302,7 @@ function ws_openapi_objects()
         'WorkspaceClaudeBrief'    => 'ws_api_claude_brief_schema',
         'WorkspaceClaudeTalk'     => 'ws_api_claude_talk_schema',
         'WorkspaceClaudeTalkCard' => 'ws_api_claude_talk_card_schema',
+        'WorkspaceClaudeChannelAct' => 'ws_api_claude_channel_act_schema',
         'WorkspaceAgentPreamble'  => 'ws_api_message_preamble_schema',
         'WorkspaceClaudeInstructions' => 'ws_api_claude_instructions_schema',
         'WorkspaceAgentInstructions'  => 'ws_api_agent_instructions_schema',

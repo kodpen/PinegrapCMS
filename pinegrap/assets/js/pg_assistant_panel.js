@@ -20,6 +20,11 @@
  * The writing box's picker opens another assistant's talk: it is read
  * again, and the choice is kept for the session with the open state.
  *
+ * The head's eye button is "Watch my screen": off until the person presses
+ * it, kept for the session as the chosen assistant is. While it is on, the
+ * Context row shows "Watching this screen" with Stop, and each line sent
+ * carries the screen's text (pgAssistantWatch, pg_assistant_watch.js).
+ *
  * window.pgAssistantPanel.open(from, fresh, key) opens it from elsewhere on the
  * screen (the dashboard's Assistant card), with the talk read again when
  * fresh is set: a line was just written into it, and on key's talk.
@@ -90,6 +95,77 @@
         var chosen = "";
         // The assistant whose talk is drawn.
         var drawn = "";
+        // "Watch my screen": as the server printed it for the session.
+        var watchButton = column.querySelector("[data-pg-assistant-watch]");
+        var watching = !!watchButton && (watchButton.getAttribute("aria-pressed") === "true");
+        var watchWords = {};
+
+        try {
+            watchWords = JSON.parse(column.getAttribute("data-pg-assistant-watch-words") || "{}") || {};
+        } catch (e) {
+            watchWords = {};
+        }
+
+        // The screen's text as it stands now; '' while the switch is off.
+        function screenText() {
+            return (watching && window.pgAssistantWatch) ? pgAssistantWatch.read(column, watchWords) : "";
+        }
+
+        // The pill in the Context row while the switch is on: the row is
+        // drawn again with each talk, so the pill is put back after it.
+        function drawWatch() {
+            var row = column.querySelector(".pg-assistant-context");
+            var pill = column.querySelector(".pg-assistant-watching");
+
+            if (watchButton) {
+                watchButton.setAttribute("aria-pressed", watching ? "true" : "false");
+                var eye = watchButton.querySelector(".bi");
+                if (eye) {
+                    eye.className = "bi " + (watching ? "bi-eye-fill" : "bi-eye");
+                }
+            }
+            if (!watching || !row) {
+                if (pill) {
+                    pill.remove();
+                }
+                return;
+            }
+            if (pill) {
+                return;
+            }
+
+            pill = document.createElement("div");
+            pill.className = "pg-assistant-watching";
+            var tag = document.createElement("span");
+            tag.className = "pg-pill pg-tone-teal";
+            tag.textContent = watchWords.on || "";
+            var stop = document.createElement("button");
+            stop.type = "button";
+            stop.className = "pg-button pg-button-quiet pg-button-sm no-popover";
+            stop.textContent = watchWords.stop || "";
+            stop.addEventListener("click", function () {
+                watch(false);
+                if (watchButton) {
+                    watchButton.focus();
+                }
+            });
+            pill.appendChild(tag);
+            pill.appendChild(stop);
+            row.insertBefore(pill, row.firstChild);
+            row.hidden = false;
+        }
+
+        function watch(on) {
+            watching = !!on;
+            drawWatch();
+            pgAssistantTalk.send({action: "assistant_panel_state", open: isOpen() ? 1 : 0, watch: watching ? 1 : 0});
+        }
+
+        if (watchButton) {
+            watchButton.addEventListener("click", function () {
+                watch(!watching);
+            });
+        }
 
         function isOpen() {
             return !column.hidden;
@@ -132,6 +208,10 @@
 
             if (chosen) {
                 request.assistant = chosen;
+            }
+            var text = screenText();
+            if (text) {
+                request.watch_chars = text.length;
             }
             var kind = toggle ? (toggle.getAttribute("data-pg-assistant-kind") || "") : "";
             var id = toggle ? parseInt(toggle.getAttribute("data-pg-assistant-id") || "", 10) : 0;
@@ -214,6 +294,16 @@
                     // The list's or report's source, for the Context's
                     // This screen.
                     source: (request.view || ""),
+                    // While "Watch my screen" is on, the screen's text goes
+                    // with each line, read as the line goes.
+                    extra: function () {
+                        var text = screenText();
+
+                        return text ? {screen_view: text} : {};
+                    },
+                    watched: function () {
+                        return screenText().length;
+                    },
                     // Lines asked in the Studio, the canvas, the Workspace or
                     // the dashboard fold.
                     here: "panel",
@@ -229,6 +319,8 @@
                         load();
                     }
                 });
+
+                drawWatch();
 
                 if (talk && !isOpen()) {
                     talk.pause();

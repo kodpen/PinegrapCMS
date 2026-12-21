@@ -280,6 +280,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_told.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_cards.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_screen.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_screens.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_screen_view.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_canvas.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_picture.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_pieces.php');

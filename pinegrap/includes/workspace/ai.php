@@ -2505,7 +2505,7 @@ function ws_ai_claims_done($text)
  */
 function ws_ai_tool_names()
 {
-    return array('answer', 'fail', 'load_tools', 'read_channel', 'read_task', 'search_records', 'read_record', 'propose_task', 'propose_change', 'propose_bulk_change', 'propose_scheduled_action', 'propose_flow', 'read_flow', 'add_task_note', 'send_voice_message', 'read_page', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_rewrite', 'draw_canvas', 'read_canvas', 'edit_canvas', 'make_live_page', 'read_live_page', 'edit_live_page', 'list_mail', 'read_mail_conversation', 'read_report', 'search_messages', 'read_flow_runs', 'list_waiting', 'read_talk', 'read_card', 'ask_page_design', 'change_canvas', 'find_photos', 'find_screen');
+    return array_merge(array('answer', 'fail', 'load_tools', 'read_channel', 'read_task', 'search_records', 'read_record', 'propose_task', 'propose_change', 'propose_bulk_change', 'propose_scheduled_action', 'propose_flow', 'read_flow', 'add_task_note', 'send_voice_message', 'read_page', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_rewrite', 'draw_canvas', 'read_canvas', 'edit_canvas', 'make_live_page', 'read_live_page', 'edit_live_page', 'list_mail', 'read_mail_conversation', 'read_report', 'read_site', 'search_messages', 'read_flow_runs', 'list_waiting', 'read_talk', 'read_card', 'ask_page_design', 'change_canvas', 'find_photos', 'find_screen', 'find_post_homes', 'read_posts', 'draft_post'), ws_ai_channel_tool_names());
 }
 
 /**
@@ -3397,6 +3397,13 @@ function ws_ai_propose_change($row, &$state, $args)
         return array('error' => 'A ' . $type . ' takes these actions: ' . implode(', ', $types[$type]['actions']) . '.');
     }
 
+    // A store kind its application lacks the permission for (ai_store_kinds.php).
+    $lacks = function_exists('ws_ai_store_scope_refusal') ? ws_ai_store_scope_refusal($type, (array) (ws_ai_app()['scopes'] ?? array())) : '';
+
+    if ($lacks !== '') {
+        return array('error' => $lacks);
+    }
+
     // A Workspace kind its application lacks the permission for (ai_ws_kinds.php).
     $lacks_ws = function_exists('ws_ai_wk_scope_refusal') ? ws_ai_wk_scope_refusal($type, $field, $value, (array) (ws_ai_app()['scopes'] ?? array())) : '';
 
@@ -4120,6 +4127,11 @@ function ws_ai_changes_guide($asker, $channel_id)
         if ($key === 'variant_set') {
             $line .= '. A new one is a product group shown as one item with a variant picker and a product per row; give variants (at least two) in one call, the whole list. '
                 . ws_ai_variant_attributes_guide();
+        }
+
+        // What a kind of a module of its own says of itself.
+        if (!empty($type['guide'])) {
+            $line .= '. ' . $type['guide'];
         }
 
         // The site's settings: one card's fields a change.
@@ -5131,6 +5143,13 @@ function ws_ai_tools($row)
     // Report figures, read through the API's report routes (report_ai.php).
     $tools = array_merge($tools, ws_report_ai_tools($tool, ws_report_ai_offered($row, $asker)));
 
+    // Where the site keeps its posts, read and drafted through the API's
+    // form routes (ai_posts.php).
+    $tools = array_merge($tools, ws_ai_posts_tools($tool, $row, $asker));
+
+    // Store and content records, read through the API's GET routes (ai_reads.php).
+    $tools = array_merge($tools, ws_ai_reads_tools($tool, ws_ai_reads_offered($row, $asker)));
+
     // The screens the person who asked may open, to name as links
     // (assistant_talk_screens.php): a request of a channel or a talk.
     if (!$note && !$task && $asker) {
@@ -5249,6 +5268,10 @@ function ws_ai_tools($row)
         }
     }
 
+    // Pins, emoji, the assistant's own messages, the summary and the topic
+    // of the request's channel, each as its words ask (ai_channel_tools.php).
+    $tools = array_merge($tools, ws_ai_channel_tools($row, $tool));
+
     // The daily digest reads and writes its lines, nothing more
     // (digest_ai.php).
     return ws_digest_ai_is_request($row) ? ws_digest_ai_tools($tools, ws_digest_config()['topics']) : $tools;
@@ -5348,6 +5371,7 @@ function ws_ai_tool_groups()
             'about' => 'read the figures of the site\'s reports (sales, visitors, sources...)',
             'words' => array('rapor', 'report', 'ziyaret', 'visit', 'trafik', 'traffic', 'satış', 'satis', 'sales', 'sold', 'sattı', 'ciro', 'revenue', 'gelir', 'kazan', 'kaç', 'how many', 'how much', 'toplam', 'total', 'ortalama', 'average', 'dönüşüm', 'donusum', 'conversion', 'kaynak', 'source', 'istatistik', 'statistic', 'analiz', 'analy', 'performans', 'performance', 'en çok', 'most', 'alacak', 'borç', 'aging', 'tıkla', 'click', 'arama', 'search term', 'hız', 'speed', 'vitals', 'sepet', 'cart'),
         ),
+        'site' => ws_ai_reads_group(),
         'screen' => array(
             'tools' => array('find_screen'),
             'about' => 'find a screen of the panel or the Workspace and its address, to name it as a link',
@@ -5382,6 +5406,11 @@ function ws_ai_tool_groups()
             'tools' => array('draw_picture', 'make_video'),
             'about' => 'draw a picture, make a video of a canvas',
             'words' => $picture,
+        ),
+        'post' => array(
+            'tools' => array('find_post_homes', 'read_posts', 'draft_post'),
+            'about' => 'find where the site keeps its posts, read them and draft a new post there',
+            'words' => array('blog', 'makale', 'gönderi', 'gonderi', 'yazı', 'yazi', 'haber', 'duyuru', 'içerik', 'icerik', 'post', 'article', 'news', 'announcement', 'koleksiyon', 'collection'),
         ),
         'document' => array(
             'tools' => array('write_document'),
@@ -5615,8 +5644,16 @@ function ws_ai_tool_run($row, &$state, $name, $args)
         return ws_ai_load_tools_run($row, $state, (array) $args);
     }
 
+    if (in_array($name, ws_ai_channel_tool_names(), true)) {
+        return ws_ai_channel_tool_run($row, $asker, $name, (array) $args);
+    }
+
     if (in_array($name, ws_page_ai_tool_names(), true)) {
         return ws_page_ai_tool_run($row, $state, $name, $args, $asker);
+    }
+
+    if (in_array($name, ws_ai_posts_tool_names(), true)) {
+        return ws_ai_posts_tool_run($row, $state, $name, (array) $args, $asker);
     }
 
     // The open canvas's operations, kept for the answer's line
@@ -5840,6 +5877,9 @@ function ws_ai_tool_run($row, &$state, $name, $args)
 
         case 'read_report':
             return ws_report_ai_read($row, $asker, $state, (array) $args);
+
+        case 'read_site':
+            return ws_ai_reads_read($row, $asker, (array) $args);
 
         case 'find_screen':
             return (((int) ($row['note_id'] ?? 0) === 0) && ((int) ($row['task_id'] ?? 0) === 0)) ? ws_talk_find_screen_run($asker, (array) $args) : array('error' => 'Screens are not found here.');
@@ -6948,6 +6988,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/page_ai.php');
 // ws_ai_step()).
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_ai.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/report_ai.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_reads.php');
 
 // Messages searched across the channels, tasks and dated records by filter
 // (tools of ws_ai_step()).
@@ -6960,9 +7001,19 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_ws_kinds.php');
 // A flow's last runs and what waits for a person (tools of ws_ai_step()).
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/runs_ai.php');
 
+// What an assistant does in the request's channel (tools of ws_ai_step()).
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_channel_tools.php');
+
 // The daily digest Pinegrap AI writes (ws_ai_tick() queues it).
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/digest_ai.php');
 
 // Notes and Data table rows the assistants read as record kinds (tools of
 // ws_ai_step()).
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/record_ai.php');
+
+// Posts drafted where the site keeps them (tools of ws_ai_step()).
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_posts.php');
+
+// The store's writes proposed as changes: a return moved, a gift card
+// issued (kinds of ws_change_types()).
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_store_kinds.php');

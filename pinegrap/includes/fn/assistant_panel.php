@@ -82,6 +82,18 @@ function pg_assistant_panel_keep($open)
 }
 
 /**
+ * Is "Watch my screen" on for this session? Read off the session itself:
+ * the header prints the column on screens that load no Workspace module.
+ * The same key as ws_talk_screen_view_on() (assistant_talk_screen_view.php).
+ *
+ * @return bool
+ */
+function pg_assistant_panel_watching()
+{
+    return !empty($_SESSION['pg_assistant_panel_watch']);
+}
+
+/**
  * The file that says a person's column is open, for the process that
  * writes an assistant's answer and cannot read their session: one a
  * person, beside the site's other stamps in data/temp. No table or column.
@@ -237,8 +249,9 @@ function pg_assistant_panel_place($asked)
 
 /**
  * The column's frame, printed by output_header() after the top bar: the
- * head (a back arrow on a phone, the title, "Open in Workspace", the place
- * of "More", Close), the Context row, the about line, the talk with its reading line until
+ * head (a back arrow on a phone, the title, "Watch my screen" pressed as
+ * the session keeps it, "Open in Workspace", the place of "More", Close),
+ * the Context row, the about line, the talk with its reading line until
  * assistant_talk_open answers, and the foot the writing box is drawn in.
  *
  * @param bool   $open   open for this session
@@ -250,12 +263,15 @@ function pg_assistant_panel_column($open, $screen)
     $close = h(lang('Close'));
     $back = h(lang('Back'));
     $workspace = h(lang('Open in Workspace'));
+    $watch = h(lang('Watch my screen'));
+    $watching = pg_assistant_panel_watching();
 
     return '
-        <aside class="pg-assistant pg-print-none" id="assistant_panel" aria-labelledby="pg_assistant_title" data-pg-assistant-screen="' . h($screen) . '" data-pg-assistant-list-words="' . h(encode_json(array('sort' => lang('Sort'), 'rows' => lang('Rows shown')))) . '" data-pg-assistant-failed="' . h(lang('An error occurred.')) . '"' . ($open ? '' : ' hidden') . '>
+        <aside class="pg-assistant pg-print-none" id="assistant_panel" aria-labelledby="pg_assistant_title" data-pg-assistant-screen="' . h($screen) . '" data-pg-assistant-list-words="' . h(encode_json(array('sort' => lang('Sort'), 'rows' => lang('Rows shown')))) . '" data-pg-assistant-watch-words="' . h(encode_json(array('on' => lang('Watching this screen'), 'stop' => lang('Stop'), 'secret' => lang('This screen is marked secret: nothing on it is read.')))) . '" data-pg-assistant-failed="' . h(lang('An error occurred.')) . '"' . ($open ? '' : ' hidden') . '>
             <div class="pg-assistant-head">
                 <button type="button" class="pg-icon-button pg-icon-button-sm pg-assistant-back no-popover" aria-label="' . $back . '" title="' . $back . '"><i class="bi bi-arrow-left" aria-hidden="true"></i></button>
                 <h2 class="pg-title-status pg-assistant-title" id="pg_assistant_title">' . h(lang('Assistant')) . '</h2>
+                <button type="button" class="pg-icon-button pg-icon-button-sm pg-assistant-watch no-popover" data-pg-assistant-watch aria-pressed="' . ($watching ? 'true' : 'false') . '" aria-label="' . $watch . '" title="' . $watch . '"><i class="bi ' . ($watching ? 'bi-eye-fill' : 'bi-eye') . '" aria-hidden="true"></i></button>
                 <a class="pg-icon-button pg-icon-button-sm no-popover" href="workspace.php?assistant=" data-pg-assistant-workspace aria-label="' . $workspace . '" title="' . $workspace . '"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a>
                 <span class="pg-assistant-more"></span>
                 <button type="button" class="pg-icon-button pg-icon-button-sm pg-assistant-close no-popover" aria-label="' . $close . '" title="' . $close . '"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
@@ -588,7 +604,7 @@ function pg_assistant_talk_open($user, $request)
 
         $data['commands'] = pg_assistant_panel_commands();
         $data['previous'] = $talk ? pg_assistant_panel_previous($viewer, $talk) : null;
-        $data['context'] = pg_assistant_panel_context($talk, $viewer, $key, pg_assistant_panel_screen_tokens($about, (string) ($request['view'] ?? '')));
+        $data['context'] = pg_assistant_panel_context($talk, $viewer, $key, pg_assistant_panel_screen_tokens($about, (string) ($request['view'] ?? '')) + ws_talk_screen_view_tokens($request));
     }
 
     return array('status' => 'success', 'data' => $data);
@@ -675,6 +691,8 @@ function pg_assistant_talk_send($user, $request)
     }
 
     ws_talk_canvas_keep((int) ($made['message_id'] ?? 0), (int) $viewer['id'], $canvas['outline']);
+    // What the screen shows, while "Watch my screen" is on.
+    ws_talk_screen_view_keep((int) ($made['message_id'] ?? 0), (int) $viewer['id'], ws_talk_screen_view_of_request($request, pg_assistant_panel_place($request['place'] ?? '')));
 
     return array('status' => 'success', 'data' => array(
         'message_id' => (int) ($made['message_id'] ?? 0),
@@ -808,6 +826,7 @@ function pg_assistant_talk_attach($user, $request)
 
     $made = $sent['data'] ?? array();
     ws_talk_canvas_keep((int) ($made['message_id'] ?? 0), (int) $viewer['id'], $canvas['outline']);
+    ws_talk_screen_view_keep((int) ($made['message_id'] ?? 0), (int) $viewer['id'], ws_talk_screen_view_of_request($request, $place));
 
     // Both actions start Claude's run themselves.
     return array('status' => 'success', 'data' => array(
@@ -863,7 +882,7 @@ function pg_assistant_talk_sync($user, $request)
 
     if (!$data['running']) {
         $about = pg_assistant_panel_about($user, $viewer, (string) ($request['kind'] ?? ''), (int) ($request['id'] ?? 0), (string) ($request['view'] ?? ''));
-        $data['context'] = pg_assistant_panel_context($talk, $viewer, $key, pg_assistant_panel_screen_tokens($about, (string) ($request['view'] ?? '')));
+        $data['context'] = pg_assistant_panel_context($talk, $viewer, $key, pg_assistant_panel_screen_tokens($about, (string) ($request['view'] ?? '')) + ws_talk_screen_view_tokens($request));
     }
 
     return array('status' => 'success', 'data' => $data);
