@@ -148,7 +148,7 @@ function test_ws_api_plan_get_takes_the_agent_channels_mode()
 	pg_assert_same(array('include', 'only'), $param['values']);
 	pg_assert_same('integer', $route['returns']['agent_channels'], 'the count is declared beside list');
 
-	$source = ws_api_plan_test_source('ws_api_plan_get');
+	$source = ws_api_plan_test_source('ws_api_plan_get_for');
 
 	pg_assert_contains("ws_agent_channel_mode(\$params['agent_channels'] ?? '')", $source);
 	pg_assert_contains("'agent_channels' =>", $source);
