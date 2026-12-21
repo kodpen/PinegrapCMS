@@ -745,17 +745,36 @@ function pg_db_answer_hourly_run($read = null)
         @mkdir(dirname($path), 0755, true);
     }
 
-    $stamped = pg_db_answer_record_add($record, $now, null);
+    // The general job is not locked against itself: two ticks side by side
+    // both found the run due and each added a median for the same hour. The
+    // one that does not get the lock leaves the run to the other, and the
+    // holder reads the record again under it.
+    $lock = @fopen($path . '.lock', 'c');
 
-    if (@file_put_contents($path, json_encode($stamped), LOCK_EX) === false) {
+    if (($lock === false) || !@flock($lock, LOCK_EX | LOCK_NB)) {
+        if ($lock !== false) {
+            fclose($lock);
+        }
         return null;
     }
 
-    $summary = pg_db_answer_time(pg_db_table_catalog(), $read);
+    $record = pg_db_answer_record_read();
+    $summary = null;
 
-    if (is_array($summary) && isset($summary['median'])) {
-        @file_put_contents($path, json_encode(pg_db_answer_record_add($record, $now, $summary['median'])), LOCK_EX);
+    if (pg_db_answer_record_due($record, $now)) {
+        $stamped = pg_db_answer_record_add($record, $now, null);
+
+        if (@file_put_contents($path, json_encode($stamped), LOCK_EX) !== false) {
+            $summary = pg_db_answer_time(pg_db_table_catalog(), $read);
+
+            if (is_array($summary) && isset($summary['median'])) {
+                @file_put_contents($path, json_encode(pg_db_answer_record_add($record, $now, $summary['median'])), LOCK_EX);
+            }
+        }
     }
+
+    flock($lock, LOCK_UN);
+    fclose($lock);
 
     return $summary;
 }
