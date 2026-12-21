@@ -41,7 +41,7 @@ function pg_test_panel_exempt_names()
 {
 	return array(
 		'add_to_cart', 'ai_write', 'assistant_panel_state', 'assistant_talk_attach', 'assistant_talk_command', 'assistant_talk_decide', 'assistant_talk_download', 'assistant_talk_leave', 'assistant_talk_open', 'assistant_talk_piece', 'assistant_talk_send', 'assistant_talk_stop', 'assistant_talk_sync', 'backend_search', 'bulk_assign_barcodes',
-		'check_unread_notifications', 'cloud_pick', 'contact_quick_save', 'dashboard_cards', 'dashboard_goal_history', 'dashboard_layout_save', 'dashboard_personal_save', 'dashboard_switch',
+		'check_unread_notifications', 'cloud_pick', 'contact_quick_save', 'dashboard_cards', 'dashboard_goal_history', 'dashboard_layout_save', 'dashboard_personal_save', 'dashboard_status', 'dashboard_switch',
 		'database_deep_check', 'delete_product_barcode', 'designer',
 		'designer_file', 'edit_notifications', 'eo_default_tree',
 		'eo_get_installments', 'eo_required_sections', 'eo_tax_totals',

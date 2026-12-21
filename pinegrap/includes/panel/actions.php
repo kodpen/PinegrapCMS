@@ -108,6 +108,10 @@ function pg_panel_actions()
         // backend role, the session checked by the handler, each card's
         // own gate by its function.
         'dashboard_cards' => array('file' => 'dashboard.php', 'handler' => 'pg_panel_dashboard_cards', 'exempt' => true, 'token' => false, 'write' => false),
+        // The new dashboard's System Status card after the page, read like
+        // dashboard_cards; the handler checks the session and draws nothing
+        // for a role the card is not for.
+        'dashboard_status' => array('file' => 'dashboard.php', 'handler' => 'pg_panel_dashboard_status', 'exempt' => true, 'token' => false, 'write' => false),
         'dashboard_switch' => array('file' => 'dashboard.php', 'handler' => 'pg_panel_dashboard_switch', 'exempt' => true, 'token' => true, 'write' => true),
         // The top bar's "Ask the assistant" drawer, on its first opening:
         // the dashboard card's chat for every role with a seat in the
