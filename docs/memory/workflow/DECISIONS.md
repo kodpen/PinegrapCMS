@@ -1549,7 +1549,6 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - designer/custom-style.md: Per-element custom style: a User Styles rule keyed by a pgs- class, pg_custom_style.js, the Styles "This element" card and Attributes css row, Split, where it is off
 - designer/data-view-widget-canvas.md: The Data widget on the canvas: drawn for the person designing when they read the table, the line saying who sees it on the site, the sample, when the answer is asked again
 - designer/data-view-widget-json.md: The Data widget's JSON output: "Show as" › "Only JSON" and the "Also add as JSON" switch, the script element tools read, its shape, who gets it, money in minor units
-- designer/data-view-widget-panel.md: The Data widget's panel (#16003): the tables it offers (those the person reads, closed ones shown closed), its controls, how each write is held to the table's open columns
 - designer/data-view-widget.md: The Data system widget (kind data_view, #15984): where it is registered, its layout's bound part, who it reads for and its staff line, the page cache
 - designer/design-colour-mode.md: A design's colour mode (style.style_color_mode, 11.0.186): light, dark or the system on <html>, the early script's order (a visitor's stored choice wins), canvas and Preview
 - designer/design-delete-template-parts.md: What a deleted design takes to the Recycle Bin besides its pages (TF7): its template's components and folders left empty, how they are told apart, how a restore brings them back
