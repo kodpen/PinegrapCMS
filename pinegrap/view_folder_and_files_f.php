@@ -1742,6 +1742,11 @@ function pg_explorer_handle($request, $user, $folders_that_user_has_access_to)
             pg_explorer_handle_recycle_restore($type, $request, $user);
             break;
 
+        // ── A restored page made the home page again ────────────────────
+        case 'explorer_make_home':
+            pg_explorer_handle_make_home($type, $request, $user);
+            break;
+
         // ── Permanent delete (bin entries, empty-the-bin, or the fallback
         //    when the bin schema is not installed yet) ────────────────────
         case 'explorer_hard_delete':

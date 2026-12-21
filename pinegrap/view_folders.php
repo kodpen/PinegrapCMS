@@ -491,6 +491,8 @@ $explorer_lang = array(
     'bin_banner' => lang('Items here are deleted permanently after {var:1} days.'),
     'bin_confirm_empty' => lang('WARNING: {var:1} item(s) in the recycle bin will be permanently deleted.'),
     'open_forms' => lang('Open Forms'),
+    'make_home_again' => lang('Make it the home page again'),
+    'open_name_holder' => lang('Open the folder holding the name'),
     'days_left' => lang('{var:1} day(s) left'),
     'sort_by' => lang('Sort by'),
     'view_label' => lang('View'),
@@ -12413,7 +12415,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         var payload = selected.map(function (item) { return { kind: binKindOf(item), id: item.id }; });
 
         api({ type: 'explorer_recycle_restore', items: payload }, function (response) {
-            toast(response.message || L.request_failed, response.status !== 'error');
+            restoreToast(response);
 
             if (response.status !== 'error') {
                 pushUndo({ undo: { type: 'bin', items: payload }, redo: { type: 'restore', items: payload } });
@@ -12421,6 +12423,36 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
             reload();
         });
+    }
+
+    // The answer of a restore. A page that was the home page comes back as
+    // an ordinary page: the notice offers the flag back and nothing moves
+    // until it is pressed. Otherwise a folder renamed because its name was
+    // taken offers the folder holding the name, when this screen shows it.
+    function restoreToast(response) {
+        var ok = response.status !== 'error';
+        var offer = response.home_offer;
+        var holder = (response.name_holders || []).filter(function (h) { return h.visible; })[0];
+        var action = null;
+
+        if (offer && offer.id) {
+            action = {
+                label: L.make_home_again,
+                run: function () {
+                    api({ type: 'explorer_make_home', page_id: offer.id }, function (answer) {
+                        toast(answer.message || L.request_failed, answer.status !== 'error');
+                        reload();
+                    });
+                }
+            };
+        } else if (holder) {
+            action = {
+                label: L.open_name_holder,
+                run: function () { window.location.href = 'view_folders.php?folder=' + encodeURIComponent(String(holder.id)); }
+            };
+        }
+
+        toast(response.message || L.request_failed, ok, action, (offer && offer.id) ? { sticky: true } : {});
     }
 
     // The answer of a permanent delete. A page refused for its submitted

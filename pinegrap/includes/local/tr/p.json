@@ -3832,6 +3832,7 @@
     "page ({var:1}) was created": "sayfa ({var:1}) oluşturuldu",
     "page ({var:1}) was deleted": "sayfa ({var:1}) silindi",
     "page ({var:1}) was detached into its own style ({var:2})": "sayfa ({var:1}) kendi stiline ({var:2}) ayrıldı",
+    "page ({var:1}) was made the home page": "sayfa ({var:1}) ana sayfa yapıldı",
     "page ({var:1}) was modified": "sayfa ({var:1}) düzenlendi",
     "page ({var:1}) was moved to the Recycle Bin": "sayfa ({var:1}) Geri Dönüşüm Kutusuna taşındı",
     "page ({var:1}) was published": "sayfa ({var:1}) yayınlandı",
