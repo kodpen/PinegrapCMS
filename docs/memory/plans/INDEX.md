@@ -46,6 +46,7 @@
 - data-view-designed-rows-screens.md: Plan data-view-designed-rows in words: the Show as choices, the Design the rows button, the designed table starter, the column binding list, the canvas band, sample rows and empty state
 - data-view-designed-rows-steps.md: Steps DR1-DR5 of plans/data-view-designed-rows.md: the site's designed rows, starter and opt-in, the column binding list, the canvas rows, starters and close-out
 - data-view-designed-rows.md: Plan (owner 2026-12-19): the Data widget's rows designed on the canvas like a collection's card, one row repeated per Data table row on the site; steps DR1-DR5 in the steps file, screens in words
+- database-answer-time.md: Plan (2026-12-21): the site says when its database server answers slowly; steps DA1 the Database Engine figure and findings, DA2 the hourly record, DA3 the Performance Log
 - design-template-own-looks-order.md: Order of the polishing round after Launch: every shipped template's family and pages steps, in which order, and where each template stands
 - design-template-own-looks.md: Plan (owner 2026-11-07): block families in their own source files (B0), Launch as an Apple-like product page (L1-L3), then a polishing round for every template
 - erp-edocument-leftovers.md: Open ERP work (e-document phase 3): Paraşüt send path, queue worker, İşbaşı live key, code lists, e-waybill, accountant sign-off; owner works on it locally
@@ -72,6 +73,7 @@
 - mobile-api-shelved-m8.md: Plan mobile-api-shelved, steps M8a to M8d (owner 2026-11-22, beside the other plans): sort=newest on the remaining lists, several reads in one request, a list of deleted records, a CORS allow-list
 - mobile-api-shelved.md: Team-device API work for the closed-source Pinegrap Mobile app (restarted 2026-10-24 outside this repo): what exists (M1–M7), M8 given out beside the other plans, decisions, how its needs arrive
 - open-version-schema-census.md: Plan (owner 2026-12-15): before the launch, every table, column, index and row that only 2026.11.0's migration adds and nothing uses any more leaves the step that adds it
+- panel-fluent-drawing.md: Plan (2026-12-21): the panel stays fluent in a browser without graphics acceleration; steps FL1 a covered page stands still, FL2 the light drawing, FL3 the census and its test
 - pinegrap-ai-claude-parity-census.md: Plan pinegrap-ai-claude-parity: each family of what Claude and an app agent reach (API route groups, inputs, channel tools) against Pinegrap AI today, and its step or reason
 - pinegrap-ai-claude-parity-steps-2.md: Steps PP4-PP8 of plans/pinegrap-ai-claude-parity.md: writing in the store and content, writing in the Workspace, channel tools, model and gateway, the parity trial
 - pinegrap-ai-claude-parity-steps-3.md: Steps PP9-PP12 of plans/pinegrap-ai-claude-parity.md: the census of what an answer leaves unfinished, "Watch my screen" as text, looking again while working, the screen as a picture

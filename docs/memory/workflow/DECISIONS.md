@@ -69,6 +69,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-panel-24.md: Does a drawer blur the page behind it? (owner, 2026-12-18, agent channel poll 307, channel message 3576)
 - decisions-made-panel-24.md: Which dim, and how is the blur taken off? (architect's settlement, 2026-12-18, the owner's to change)
 - decisions-made-panel-25.md: Do the bell's drawer and the Settings window blur the page behind them? (owner, 2026-12-21, agent channel message 4753)
+- decisions-made-panel-26.md: Must the panel be fluent on a device without a graphics card? (owner, 2026-12-21, to the architect)
+- decisions-made-panel-26.md: What is the architect's, not his? (architect's settlement, 2026-12-21, the owner's to change)
 - decisions-made-panel-3.md: Why is jquery-multiselect-checkbox no Bootstrap 6 component? (owner, 2026-10-25)
 - decisions-made-panel-3.md: Which screens must never look worse? (owner, 2026-10-25)
 - decisions-made-panel-3.md: Which Bootstrap 6 components did the owner name? (2026-10-25)
@@ -1811,6 +1813,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - platform/content-review-rules.md: Content review (content_review, 11.0.226, #9934): the table, which items count, date states in the site's time, the next date, the person, the daily sweep
 - platform/content-review-screen.md: The Content review screen (view_content_review.php, #9967): the list read as branches, filters, sorts, columns, the row menu, what a user (role 3) sees; actions in content-review-actions.md
 - platform/content-review.md: Content review start file: a person and a "review by" date for a page or collection record, the Content review screen, what binds it, which file holds what, what is left out
+- platform/database-answers-slowly.md: Every screen of a site takes many seconds while PHP, CPU and disk are free: the database server answers each query slowly; how it was told apart on one shared host (2026-12-21) and what follows
 - platform/development-mode.md: Development mode from config.php or the Site Settings switch: the reader pg_development_mode(), what it changes (sources, no integrity check, no security alert), the save and audit
 - platform/feedback-answer-test.md: Test mode of the survey answer page (feedback.php?p=): the test e-mail's signed links, 7 days, survey and user named, the page drawn as the real one with a strip, nothing written
 - platform/feedback-loop.md: Satisfaction surveys as a whole (built 2026.11.0, #10808 to #11235): what binds them, which file holds each part, what was left out; start here before a feedback_* change

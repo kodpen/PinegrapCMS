@@ -69,6 +69,7 @@
 - decisions-made-panel-23.md: Decisions list, panel part 23 (2026-12-18): the Artifact Canvas's side panel is redrawn as the drawing shows; the drop sign of the same drawing
 - decisions-made-panel-24.md: Decisions list, panel part 24 (2026-12-18): a drawer's backdrop only dims the page, it no longer blurs it; the dim is the look's scrim by the architect's settlement (poll 307)
 - decisions-made-panel-25.md: Decisions list, panel part 25 (2026-12-21): the bell's drawer and the Settings window build no blur over the page behind them; the page is only dimmed by the look's scrim
+- decisions-made-panel-26.md: Decisions list, panel part 26 (2026-12-21): the panel stays fluent on a device that draws without a graphics card; a stutter is a fault with a figure
 - decisions-made-panel-3.md: Decisions list, panel part 3: Bootstrap 6 choices of 2026-10-25 (multiselect kept, liked screens, Stepper, Avatar, password meter, old browser notice); the Site Settings dialog's drawer (2026-11-11)
 - decisions-made-panel-4.md: Decisions list, panel part 4: the bell (owner 2026-11-11): a right drawer, rows as the dashboard's Next up rows, module chips, unread only, asked of me, search, in-place actions, read when opened
 - decisions-made-panel-5.md: Decisions list, panel part 5 (2026-11-11 on): the dashboard's notes card as a My Notes shortcut, last online times, the world map without city names (#8672); the report screens' renewal (#8673)
