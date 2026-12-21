@@ -25,3 +25,4 @@ module: seo
 
 ## What still makes them wait?
 - A page of the same browser that is itself slow holds the session for its whole run, unless it closes it (panel polls: `ui/panel-background-polls.md`). Those pages are the slow screens' steps (problem-report-faults PF9), each measured on its own.
+- `page_view.php` (PF9a): the page speed beacon alone opens no session now; the other beacons still wait (`visitors/page-view-beacon-session-wait.md`).

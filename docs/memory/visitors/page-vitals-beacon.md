@@ -16,7 +16,7 @@ module: page_vitals
 - Also needs `pg_vitals_ready()` (the table), `ENCRYPTION_KEY` and a `</body>`. Independent of visitor tracking: nothing personal is kept.
 
 ## What does page_view.php do with it?
-- `vp` is handled before the page-view payload and exits. First `pg_vitals_rate_exceeded()`: at most `PG_VITALS_RATE_LIMIT` (30) beacons a minute per address (`waf_rate_exceeded(waf_ip_subject(ip), 'vitals', …)`).
+- `vp` alone opens no session (`page-view-beacon-session-wait.md`); handled before the page view, then exits. First `pg_vitals_rate_exceeded()`: at most `PG_VITALS_RATE_LIMIT` (30) beacons a minute per address (`waf_rate_exceeded(waf_ip_subject(ip), 'vitals', …)`).
 - `pg_vitals_verify()`: HMAC-SHA256 of `'page-vitals:' . page_id . '|' . day` over `ENCRYPTION_KEY`, the day the page was drawn; today and yesterday are accepted (a page drawn before midnight or kept by the page cache, an hour at most), an older one is refused. Why (#5397 review): a signature only over the page id never expired, so anyone could copy it from a page and post false figures in a loop.
 - `pg_vitals_parse()` drops the whole beacon for a bad shape, an unknown device, a non-integer, more than six digits, LCP > 60000, INP > 10000, CLS > 10000, or nothing measured.
 - `pg_vitals_record()`: not for `pg_request_is_automated()`; site time zone `date('Y-m-d')` and `date('G')`; one `INSERT … ON DUPLICATE KEY UPDATE` from `pg_vitals_upsert_sql()`.
