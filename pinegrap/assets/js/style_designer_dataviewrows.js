@@ -24,6 +24,7 @@ StyleDesigner.definePart('dataviewrows', function (K) {
     var _sdListIsSourced = K._sdListIsSourced;
     var _sdDataViewRowsTree = K._sdDataViewRowsTree;
     var _sdDataViewSampleText = K._sdDataViewSampleText;
+    var _sdDataViewStarterColumns = K._sdDataViewStarterColumns;
     var createNode = K.createNode;
 
     // The two rows of a designed table the starter writes: the first head
@@ -68,20 +69,6 @@ StyleDesigner.definePart('dataviewrows', function (K) {
         parts.head.children = next.head.children;
         parts.loop.children = next.loop.children;
         return true;
-    }
-
-    // The columns a designed table starter takes for a description on
-    // `table` (_sdDataViewTableOf()): its chosen columns in their order,
-    // else the table's open columns, twelve at most; null without the
-    // table's columns at hand. Pure.
-    function _sdDataViewStarterColumns(cfg, table) {
-        if (!table || !Array.isArray(table.columns) || !table.columns.length) return null;
-        var byId = {};
-        table.columns.forEach(function (c) { byId[String(c.id)] = c; });
-        var picked = (Array.isArray(cfg && cfg.columns) ? cfg.columns : []).map(String).filter(function (id, i, all) {
-            return byId[id] && all.indexOf(id) === i;
-        }).map(function (id) { return byId[id]; });
-        return (picked.length ? picked : table.columns).slice(0, 12);
     }
 
     // Whether a layout holds the part a chart or a ready table is drawn in.

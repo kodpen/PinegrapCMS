@@ -39,7 +39,10 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  * stands for the first node of the default layout matching it: 'loop' (the
  * widget's repeated part), 'content:<type>', 'region:<type>' or
  * '<binding>:<value>' (e.g. 'section:quick_add'); a body has one repeated
- * part, its own loop area or the kept one.
+ * part, its own loop area or the kept one. A Data widget's row marks the
+ * element its columns go into with props.starterColumns (the tag and
+ * classes of the first column's part and of the others'): the editor
+ * fills it from the widget's chosen columns, bound to __data_col_<id>.
  *
  * @param string $kind
  * @return array
@@ -61,6 +64,8 @@ function pg_sw_starters($kind)
             return _pg_st_order_preview();
         case 'form_item_view':
             return _pg_st_form_item_view();
+        case 'data_view':
+            return _pg_st_data_view();
     }
     return array();
 }
@@ -72,7 +77,7 @@ function pg_sw_starters($kind)
  */
 function pg_sw_starter_kinds()
 {
-    return array('catalog_listing', 'form_list_view', 'comments_recent', 'catalog_item_view', 'shopping_cart', 'order_preview', 'form_item_view');
+    return array('catalog_listing', 'form_list_view', 'comments_recent', 'catalog_item_view', 'shopping_cart', 'order_preview', 'form_item_view', 'data_view');
 }
 
 // ── Node builders ───────────────────────────────────────────────────────
@@ -876,5 +881,64 @@ function _pg_st_form_item_view()
     return array(
         array('key' => 'plain', 'label' => lang('A plain column with a line beside it'), 'body' => array($plain)),
         array('key' => 'band', 'label' => lang('A card with a heading band'), 'body' => array($band)),
+    );
+}
+
+// ── Data widget (designed rows) ─────────────────────────────────────────
+
+// The element a row's columns go into: the editor writes one part per
+// chosen column (the first as `lead`, the others as `rest`, each a tag and
+// its classes), bound to the column's cell; three sample columns bound to
+// nothing while no table is chosen, as the designed table starter.
+function _pg_st_data_columns($tag, $class, $name, $lead, $rest)
+{
+    return _pg_st_el($tag, $class, $name, array(), array('starterColumns' => array('lead' => $lead, 'rest' => $rest)));
+}
+
+// The view's title, printed once above the rows.
+function _pg_st_data_title()
+{
+    return _pg_st_value('h2', 'h5 mb-3', lang('Title'), lang('Data'), '__data_title');
+}
+
+// Under the rows: the empty-state line and how many rows were left out,
+// as the designed table starter writes them.
+function _pg_st_data_after()
+{
+    return array(
+        _pg_st_el('p', 'text-body-secondary small mt-3 mb-0', lang('No rows'), array(), array(
+            'text' => lang('No rows to show.'), '_bindings' => array('eo_visible_if' => 'no_data_rows'))),
+        _pg_st_el('p', 'text-body-secondary small mt-3 mb-0 pg-hide-if-empty', lang('More rows'), array(), array(
+            'text' => str_replace('%d', '12', lang('%d more rows')), '_bindings' => array('text' => '__data_more_rows'))),
+    );
+}
+
+function _pg_st_data_view()
+{
+    $card = _pg_st_el('div', 'col-12 col-md-6 col-lg-4', lang('Data row'), array(
+        _pg_st_el('article', 'card h-100', lang('Card'), array(
+            _pg_st_data_columns('div', 'card-body', lang('Card Body'),
+                array('tag' => 'h3', 'cssClass' => 'h6 card-title'), array('tag' => 'p', 'cssClass' => 'card-text small mb-1')),
+        )),
+    ));
+    $cards = array_merge(array(
+        _pg_st_data_title(),
+        _pg_st_el('div', 'row g-3', lang('Cards'), array(
+            array('type' => 'loop_area', 'props' => array(), 'children' => array($card)),
+        )),
+    ), _pg_st_data_after());
+
+    $item = _pg_st_data_columns('li', 'list-group-item d-flex flex-column gap-1', lang('Data row'),
+        array('tag' => 'div', 'cssClass' => 'fw-semibold'), array('tag' => 'div', 'cssClass' => 'small text-body-secondary'));
+    $list = array_merge(array(
+        _pg_st_data_title(),
+        _pg_st_el('ul', 'list-group', lang('List'), array(
+            array('type' => 'loop_area', 'props' => array(), 'children' => array($item)),
+        )),
+    ), _pg_st_data_after());
+
+    return array(
+        array('key' => 'cards', 'label' => lang('Data cards'), 'body' => $cards),
+        array('key' => 'list', 'label' => lang('Data list'), 'body' => $list),
     );
 }

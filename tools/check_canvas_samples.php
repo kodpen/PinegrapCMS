@@ -17,7 +17,13 @@
  *   • addresses (`*_url`, `*_link`): a link's href, drawn as `#`;
  *   • pictures (`*_image`, `*_image_<n>`, `*_photo`): the sample photo;
  *   • condition-only entries (`'cond'`): a yes/no a condition reads;
- *   • `__link_label`: the caption the designer writes on the node.
+ *   • `__link_label`: the caption the designer writes on the node;
+ *   • a Data column (`__data_col_<id>`, `__data_head_<id>`): one per column
+ *     of the chosen table, drawn by its type or name
+ *     (`_sdDataViewCardValue()`).
+ *
+ * The Data widget's designed rows are offered by `_sdDataViewBindGroups()`
+ * rather than a palette: its `['__token', …]` pairs are checked as well.
  *
  * Usage: php tools/check_canvas_samples.php
  *
@@ -48,8 +54,8 @@ $tables = array(
 	'function _sdOrderSampleLineTwo(', 'function _sdOrderSample(', 'function _sdProductSample(',
 	'function _sdAccountSample(', 'function _sdEventSample(',
 	'function _sdCommentSamples(', 'function _sdCommentsRecentSamples(',
-	// Its tokens are compared by name (fieldName === '__x').
-	'function _sdCommentsPageToken(',
+	// Their tokens are compared by name (fieldName === '__x').
+	'function _sdCommentsPageToken(', 'function _sdDataViewCardValue(',
 );
 
 // The text of a bracketed block of $js that opens at $open ('{' or '[').
@@ -78,6 +84,7 @@ function pg_ccs_exempt($token, $entry, $sampled)
 	if (preg_match('/_(url|link)$/', $token)) return true;
 	if (preg_match('/_(image|image_\d+|photo)$/', $token)) return true;
 	if (preg_match("/,\s*'cond'\s*\]$/", $entry)) return true;
+	if (preg_match('/^__data_(col|head)_$/', $token)) return true;
 	return $token === '__link_label';
 }
 
@@ -91,7 +98,7 @@ foreach ($tables as $marker) {
 		continue;
 	}
 	$body = pg_ccs_block($js, strpos($js, '{', $at + strlen($marker)));
-	$pattern = (strpos($marker, 'PageToken') !== false) ? "/'(__[a-z0-9_]+)'/" : "/['\"]?\b(__[a-z0-9_]+)['\"]?\s*:/";
+	$pattern = (strpos($marker, 'PageToken') !== false || strpos($marker, 'CardValue') !== false) ? "/'(__[a-z0-9_]+)'/" : "/['\"]?\b(__[a-z0-9_]+)['\"]?\s*:/";
 	if (preg_match_all($pattern, $body, $found)) {
 		foreach ($found[1] as $token) $sampled[$token] = true;
 	}
@@ -110,6 +117,20 @@ foreach ($palettes[0] as $index => $palette) {
 	foreach ($entries as $entry) {
 		$count++;
 		if (!pg_ccs_exempt($entry[1], $entry[0], $sampled)) $missing[$entry[1]][$name] = true;
+	}
+}
+
+// The Data widget's designed rows: Bind Data's groups for them.
+$at = strpos($js, "\n    function _sdDataViewBindGroups(");
+if ($at === false) {
+	$errors[] = '_sdDataViewBindGroups() not found (renamed? update this check)';
+} else {
+	$body = pg_ccs_block($js, strpos($js, '{', $at));
+	if (preg_match_all("/\['(__[a-z0-9_]+)'\s*(,|\+)[^\]\[]*\]/", $body, $entries, PREG_SET_ORDER)) {
+		foreach ($entries as $entry) {
+			$count++;
+			if (!pg_ccs_exempt($entry[1], $entry[0], $sampled)) $missing[$entry[1]]['_sdDataViewBindGroups'] = true;
+		}
 	}
 }
 

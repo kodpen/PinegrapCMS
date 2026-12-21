@@ -1,0 +1,132 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for the e-mail campaigns, contact groups and event locations an
+ * assistant proposes (includes/workspace/ai_campaign_kinds.php): the
+ * permission Pinegrap AI's application needs, what each kind refuses, the
+ * columns a campaign change writes, the tiers a leave and a channel agent
+ * meet, and the hooks that join them to the change catalogue and to
+ * search_records.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+if (!defined('PG_API_PANEL')) {
+	define('PG_API_PANEL', true);
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/api/scopes.php');
+require_once(__DIR__ . '/helpers/source_reader.php');
+
+// Pinegrap AI proposes one only with the kind's read and write permission.
+function test_ws_ai_campaign_scope_refusal_names_the_permission()
+{
+	pg_assert_same('', ws_ai_store_scope_refusal('campaign', array('campaigns:read', 'campaigns:write')), 'a campaign with both');
+	pg_assert_contains('campaigns:write', ws_ai_store_scope_refusal('campaign', array('campaigns:read')), 'a campaign without the write');
+	pg_assert_contains('contact_groups:read and contact_groups:write', ws_ai_store_scope_refusal('contact_group', array()), 'a contact group');
+	pg_assert_same('', ws_ai_store_scope_refusal('event_location', array('calendars:read', 'calendars:write')), 'an event location');
+
+	$types = ws_ai_campaign_kinds();
+	pg_assert_same(array('contact_groups:read'), ws_proposal_scopes(array(array('type' => 'contact_group')), $types), 'proposed under the read scope');
+}
+
+// A sent campaign stays as it went out; a body only of a plain-text one.
+function test_ws_ai_campaign_refusal()
+{
+	$plain = array('status' => 'paused', 'format' => 'plain_text');
+
+	pg_assert_same('', ws_ai_campaign_refusal('update', $plain, array('status' => 'ready', 'body' => 'Hi')), 'released and corrected');
+	pg_assert_true(ws_ai_campaign_refusal('update', array('status' => 'complete') + $plain, array('subject' => 'A')) !== '', 'a sent one');
+	pg_assert_true(ws_ai_campaign_refusal('update', array('format' => 'html') + $plain, array('body' => 'Hi')) !== '', 'the body of an HTML one');
+	pg_assert_same('', ws_ai_campaign_refusal('update', array('format' => 'html') + $plain, array('subject' => 'New')), 'the subject of an HTML one');
+	pg_assert_true(ws_ai_campaign_refusal('update', $plain, array('subject' => '  ')) !== '', 'an empty subject');
+	pg_assert_true(ws_ai_campaign_refusal('update', $plain, array('from_email' => 'nobody')) !== '', 'no address');
+	pg_assert_same('', ws_ai_campaign_refusal('update', $plain, array('reply_to' => '')), 'no reply-to');
+	pg_assert_same('', ws_ai_campaign_refusal('delete', array('status' => 'complete') + $plain, array()), 'a sent one is deleted');
+}
+
+// A new group from the manager role up; a free name; a delete only empty.
+function test_ws_ai_campaign_group_refusal()
+{
+	pg_assert_same('', ws_ai_campaign_group_refusal('create', array('name' => 'News'), 2), 'a manager makes one');
+	pg_assert_true(ws_ai_campaign_group_refusal('create', array('name' => 'News'), 3) !== '', 'a user does not');
+	pg_assert_same('', ws_ai_campaign_group_refusal('update', array('description' => 'x'), 3), 'a user changes one given to it');
+	pg_assert_true(ws_ai_campaign_group_refusal('update', array('name' => ''), 1) !== '', 'no name');
+	pg_assert_true(ws_ai_campaign_group_refusal('update', array('name' => 'News'), 1, true) !== '', 'a name taken');
+	pg_assert_true(ws_ai_campaign_group_refusal('update', array('name' => 'News'), 1, null) !== '', 'unread');
+	pg_assert_contains('4', ws_ai_campaign_group_refusal('delete', array(), 1, false, 4), 'members hold it');
+	pg_assert_same('', ws_ai_campaign_group_refusal('delete', array(), 1, false, 0), 'an empty one goes');
+	pg_assert_true(ws_ai_campaign_group_refusal('delete', array(), 1, false, null) !== '', 'members unread');
+}
+
+function test_ws_ai_campaign_location_refusal()
+{
+	pg_assert_same('', ws_ai_campaign_location_refusal('create', array('name' => 'Hall')), 'a new one');
+	pg_assert_true(ws_ai_campaign_location_refusal('create', array('name' => ' ')) !== '', 'no name');
+	pg_assert_true(ws_ai_campaign_location_refusal('update', array('name' => 'Hall'), true) !== '', 'a name taken');
+	pg_assert_same('', ws_ai_campaign_location_refusal('delete', array(), true), 'a delete');
+}
+
+// The columns a campaign change writes; a cleared time is the column's
+// default the e-mail job reads as "now".
+function test_ws_ai_campaign_columns()
+{
+	pg_assert_same(array('status' => 'ready', 'from_email_address' => 'a@b.co', 'start_time' => '1000-01-01 00:00:00'),
+		ws_ai_campaign_columns(array('status' => 'ready', 'from_email' => ' a@b.co ', 'send_at' => '')), 'mapped');
+	pg_assert_same(array(), ws_ai_campaign_columns(array('bcc' => 'x@y.co')), 'an unknown field writes nothing');
+}
+
+// A campaign asks every time; a delete is tier 3; renames go under a leave.
+function test_ws_ai_campaign_tiers()
+{
+	$types = ws_ai_campaign_kinds();
+	$leave = ws_talk_leave_kinds();
+
+	pg_assert_same('asks', $leave['campaign'], 'a campaign is classed asks');
+	pg_assert_same('may', $leave['contact_group'], 'a contact group is classed may');
+	pg_assert_same('may', $leave['event_location'], 'an event location is classed may');
+	pg_assert_true(!empty($types['campaign']['ask_always']), 'never at once for a channel agent');
+	pg_assert_same(WS_TIER_IRREVERSIBLE, ws_change_tier('campaign', 'update', array('status'), $types), 'a send');
+	pg_assert_same(WS_TIER_IRREVERSIBLE, ws_change_tier('campaign', 'update', array('subject'), $types), 'what is sent');
+	pg_assert_same(WS_TIER_IRREVERSIBLE, ws_change_tier('contact_group', 'delete', array(), $types), 'a group deleted');
+	pg_assert_true(ws_change_tier('contact_group', 'update', array('name', 'description'), $types) < WS_TIER_IRREVERSIBLE, 'a group renamed');
+	pg_assert_true(ws_change_tier('event_location', 'update', array('name'), $types) < WS_TIER_IRREVERSIBLE, 'a location renamed');
+	pg_assert_same(WS_TIER_IRREVERSIBLE, ws_change_tier('event_location', 'delete', array(), $types), 'a location deleted');
+}
+
+// The text limits fit the columns they are written to.
+function test_ws_ai_campaign_limits_fit_their_columns()
+{
+	$types = ws_ai_campaign_kinds();
+
+	pg_assert_same(255, $types['campaign']['fields']['subject'][1], 'email_campaigns.subject');
+	pg_assert_same(100, $types['contact_group']['fields']['name'][1], 'contact_groups.name');
+	pg_assert_same(255, $types['contact_group']['fields']['description'][1], 'contact_groups.description');
+	pg_assert_same(100, $types['event_location']['fields']['name'][1], 'calendar_event_locations.name');
+	pg_assert_same(array('update', 'delete'), $types['campaign']['actions'], 'a campaign is made on its screen');
+}
+
+// The catalogue, its rights, its writers and search_records reach them.
+function test_ws_ai_campaign_kinds_are_wired()
+{
+	pg_assert_contains('ws_ai_campaign_kinds()', pg_test_function_source('ws_ai_content_kinds'), 'the catalogue adds them');
+	pg_assert_contains('ws_ai_campaign_scopes()', pg_test_function_source('ws_ai_content_scopes'), 'their permissions are asked');
+	pg_assert_contains('ws_ai_campaign_allowed(', pg_test_function_source('ws_ai_content_allowed'), 'their rights are asked');
+	pg_assert_contains('ws_ai_campaign_rows(', pg_test_function_source('ws_ai_content_rows'), 'search_records reads them');
+
+	foreach (array('campaign', 'contact_group', 'event_location') as $kind) {
+		pg_assert_contains('ws_ai_campaign_check(', pg_test_function_source('ws_change_write_' . $kind), $kind . ' is checked again at the write');
+	}
+
+	pg_assert_contains('pg_contact_group_delete(', pg_test_function_source('ws_change_write_contact_group'), 'the group goes as on the API');
+	pg_assert_contains("status <> 'complete'", pg_test_function_source('ws_change_write_campaign'), 'never a campaign sent meanwhile');
+}

@@ -312,6 +312,135 @@ function pg_perf_label_display($label)
 }
 
 /**
+ * The Performance Log's summary and both page tables from one grouped read.
+ *
+ * $groups is one row per page and area for the period (a mysqli_result or an
+ * array), carrying the sums and extremes of its hourly perf_stats buckets:
+ * label, area, hits, slow_hits, total_ms, min_ms, max_ms, total_kb, max_kb,
+ * total_cpu_ms and, when the columns exist, total_queries and max_queries.
+ * Grouping perf_stats three times, twice sorted by an aggregate, took most of
+ * the screen's time on a large table; the sort of a few thousand groups here
+ * is cheap.
+ *
+ * Each table keeps its SQL order: the chosen column in the chosen direction,
+ * then its own default key descending, then page and area ascending. Only the
+ * best $limit of each are kept while the rows stream in, so the memory used
+ * does not grow with the number of pages.
+ *
+ * Returns array('summary' => …, 'slowest' => rows, 'memory' => rows); the
+ * averages are sums over hits, never an average of averages.
+ */
+function pg_perf_report($groups, $slow_sort, $slow_dir, $mem_sort, $mem_dir, $limit = 25)
+{
+    $limit = max(1, (int) $limit);
+    $summary = array(
+        'total' => 0, 'slow_total' => 0, 'sum_ms' => 0, 'max_duration' => 0,
+        'sum_kb' => 0, 'max_memory' => 0, 'sum_cpu' => 0,
+    );
+    $slowest = array();
+    $memory = array();
+    $slow_compare = pg_perf_report_comparer($slow_sort, $slow_dir, 'avg_ms');
+    $mem_compare = pg_perf_report_comparer($mem_sort, $mem_dir, 'max_kb');
+
+    foreach ($groups as $group) {
+        $hits = (int) $group['hits'];
+        $divisor = max($hits, 1);
+        $row = array(
+            'label'     => (string) $group['label'],
+            'area'      => (string) $group['area'],
+            'hits'      => $hits,
+            'slow_hits' => (int) $group['slow_hits'],
+            'avg_ms'    => (float) $group['total_ms'] / $divisor,
+            'max_ms'    => (int) $group['max_ms'],
+            'min_ms'    => (int) $group['min_ms'],
+            'avg_kb'    => (float) $group['total_kb'] / $divisor,
+            'max_kb'    => (int) $group['max_kb'],
+            'avg_cpu'   => (float) $group['total_cpu_ms'] / $divisor,
+        );
+        if (isset($group['total_queries'])) {
+            $row['avg_queries'] = (float) $group['total_queries'] / $divisor;
+            $row['max_queries'] = (int) $group['max_queries'];
+        }
+
+        $summary['total'] += $hits;
+        $summary['slow_total'] += $row['slow_hits'];
+        $summary['sum_ms'] += (float) $group['total_ms'];
+        $summary['sum_kb'] += (float) $group['total_kb'];
+        $summary['sum_cpu'] += (float) $group['total_cpu_ms'];
+        $summary['max_duration'] = max($summary['max_duration'], $row['max_ms']);
+        $summary['max_memory'] = max($summary['max_memory'], $row['max_kb']);
+
+        $slowest[] = $row;
+        $memory[] = $row;
+
+        // Trim now and then rather than on every row: one sort per few
+        // hundred rows keeps the work near linear.
+        if (count($slowest) >= $limit * 8) {
+            usort($slowest, $slow_compare);
+            $slowest = array_slice($slowest, 0, $limit);
+            usort($memory, $mem_compare);
+            $memory = array_slice($memory, 0, $limit);
+        }
+    }
+
+    usort($slowest, $slow_compare);
+    usort($memory, $mem_compare);
+
+    $total = $summary['total'];
+    $summary['avg_duration'] = $total > 0 ? $summary['sum_ms'] / $total : 0;
+    $summary['avg_memory'] = $total > 0 ? $summary['sum_kb'] / $total : 0;
+    $summary['avg_cpu'] = $total > 0 ? $summary['sum_cpu'] / $total : 0;
+
+    return array(
+        'summary' => $summary,
+        'slowest' => array_slice($slowest, 0, $limit),
+        'memory'  => array_slice($memory, 0, $limit),
+    );
+}
+
+// The order of one Performance Log page table: $column in $dir, then $key
+// descending, then label and area ascending. Text compares without case, as
+// the table's collation did when MySQL sorted it.
+function pg_perf_report_comparer($column, $dir, $key)
+{
+    $sign = (strtolower((string) $dir) === 'asc') ? 1 : -1;
+    $column = (string) $column;
+
+    return function ($a, $b) use ($column, $sign, $key) {
+        $order = 0;
+        if (isset($a[$column], $b[$column])) {
+            $order = $sign * pg_perf_report_compare_value($a[$column], $b[$column]);
+        }
+        if ($order === 0) {
+            $order = -pg_perf_report_compare_value($a[$key], $b[$key]);
+        }
+        if ($order === 0) {
+            $order = pg_perf_report_compare_value($a['label'], $b['label']);
+        }
+        if ($order === 0) {
+            $order = pg_perf_report_compare_value($a['area'], $b['area']);
+        }
+        if ($order === 0) {
+            // Pages that differ only in case: a fixed order all the same.
+            $order = strcmp($a['label'], $b['label']);
+        }
+
+        return $order;
+    };
+}
+
+function pg_perf_report_compare_value($a, $b)
+{
+    if (is_string($a) || is_string($b)) {
+        $order = strcasecmp((string) $a, (string) $b);
+
+        return ($order > 0) - ($order < 0);
+    }
+
+    return ($a > $b) - ($a < $b);
+}
+
+/**
  * Make MySQL agree with PHP about what time it is.
  *
  * A timestamp column is absolute, but the moment a query asks

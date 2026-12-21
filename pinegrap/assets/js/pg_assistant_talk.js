@@ -180,6 +180,36 @@
     // assistant, by the holder's id, until that talk's box takes them.
     var drafts = {};
 
+    // "Think deeply" of the writing box, by assistant: off until pressed,
+    // kept for that talk until pressed again, in the panel's column and the
+    // Workspace's talk alike (the browser's storage, where it may be used).
+    var THINK_KEY = "pg_assistant_think_";
+    var thinking = {};
+
+    function thinkOn(key) {
+        if (!Object.prototype.hasOwnProperty.call(thinking, key)) {
+            try {
+                thinking[key] = window.localStorage.getItem(THINK_KEY + key) === "1";
+            } catch (ignore) {
+                thinking[key] = false;
+            }
+        }
+        return thinking[key];
+    }
+
+    function thinkSet(key, on) {
+        thinking[key] = !!on;
+        try {
+            if (on) {
+                window.localStorage.setItem(THINK_KEY + key, "1");
+            } else {
+                window.localStorage.removeItem(THINK_KEY + key);
+            }
+        } catch (ignore) {
+            // Kept for this page only.
+        }
+    }
+
     // The lines in order, each id once.
     function merge(lines, more) {
         var seen = {};
@@ -419,6 +449,14 @@
                 file.appendChild(icon("bi-paperclip"));
                 file.appendChild(el("span", "", item.file.name));
                 node.appendChild(file);
+            }
+
+            // An answer to a line sent with "Think deeply" on.
+            if (item.thought && !item.mine && !item.quiet) {
+                var thought = el("p", "pg-text-meta pg-assistant-thought");
+                thought.appendChild(icon("bi-lightbulb"));
+                thought.appendChild(el("span", "", words.thought));
+                node.appendChild(thought);
             }
 
             // Under an answer: its work list, its proposals' cards, its
@@ -1476,6 +1514,34 @@
             (opts.onPick || function () {})(key);
         }
         var who = cards ? cards.picker(data.assistants || [assistant], assistant, words, picture, picked) : el("span", "pg-assistant-who", assistant.name);
+        // "Think deeply" beside the picker, the look's icon toggle: in the
+        // panel's column and the Workspace's talk; disabled, with its tip,
+        // for an assistant that cannot be asked to.
+        var think = null;
+        if ((here === "panel") || (opts.place === "workspace")) {
+            think = el("button", "pg-icon-button pg-icon-button-sm pg-assistant-think no-popover");
+            think.type = "button";
+            think.setAttribute("aria-label", words.think);
+            think.appendChild(icon("bi-lightbulb"));
+            if (assistant.think) {
+                think.title = words.think_tip;
+                think.setAttribute("aria-pressed", thinkOn(assistant.key) ? "true" : "false");
+                think.addEventListener("click", function () {
+                    var on = !thinkOn(assistant.key);
+                    thinkSet(assistant.key, on);
+                    think.setAttribute("aria-pressed", on ? "true" : "false");
+                });
+            } else {
+                think.title = words.think_none;
+                think.setAttribute("aria-pressed", "false");
+                think.disabled = true;
+            }
+            // A disabled button shows no tip: its holder carries it.
+            var thinkWrap = el("span", "pg-assistant-think-wrap");
+            thinkWrap.title = think.title;
+            thinkWrap.appendChild(think);
+            row.appendChild(thinkWrap);
+        }
         var ring = el("span", "pg-assistant-ring-slot");
         var go = el("button", "pg-assistant-send no-popover");
         go.type = "submit";
@@ -1816,6 +1882,11 @@
 
             if (continues) {
                 request.continues = continues;
+            }
+
+            // "Think deeply" is on: the line carries the mark.
+            if (think && assistant.think && thinkOn(assistant.key)) {
+                request.think = 1;
             }
 
             // A reply goes with the line it answers; "Go on" never does.

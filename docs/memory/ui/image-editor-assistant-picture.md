@@ -5,8 +5,7 @@ module: image_editor
 ---
 
 ## Why does a canvas line carry a picture?
-- Owner (2026-12-21): asked for an ad on a bicycle photo, the assistant laid the headline over the bicycle; the outline names a photo's box, never what it shows.
-- Architect (2026-12-21): every line from the Assistant tab carries it, with no switch; both assistants get it. SP1 shows it to Pinegrap AI; Claude reads it in SP2 (plan `canvas-assistant-sees-picture.md`).
+- The outline names a photo's box, never what it shows. Every line from the Assistant tab carries the picture, with no switch, for both assistants: the rules and Claude's route are in `workspace/assistant-canvas-picture.md`.
 
 ## How is it drawn?
 - `assistPictureDraw()` (`pg_image_editor_assistant.js`): the open scene at rest (`M.sceneView(doc, M.sceneIndex(doc))`) through `renderFrame()`, flattened on white, a JPEG.
@@ -20,7 +19,7 @@ module: image_editor
 - `ws_talk_canvas_picture_check()`: a `data:image/jpeg;base64,` URL, strict base64, starts `FF D8 FF`, `getimagesizefromstring()` says JPEG, long side at most 1024, at most 400 KB, a numeric scale over 0 and up to 1000. A picture that fails is dropped and the line still goes.
 - `ws_talk_canvas_state()` strips it: never in `ai_state`, never in the database, never in Files.
 - `ws_talk_canvas_keep()` writes `data/assistant_talk/canvas-<message id>.jpg` (`ws_talk_canvas_picture_path()`) and notes `w, h, scale, x, y` in the work file's `canvas_asked.picture`. Pictures older than two days are deleted on the next write (`WS_TALK_CANVAS_PICTURE_KEEP`).
-- `ws_talk_canvas_picture_url($asker, $message_id)` reads it back only for the line's sender (`ws_talk_canvas_picture_sender()`: `sender_kind` user and `sender_id`; `ws_messages` has no `user_id`) while they may read the talk.
+- `ws_talk_canvas_picture_file($asker, $message_id)` (and `_url()`, its data: URL) reads it back only for the line's sender (`ws_talk_canvas_picture_sender()`: `sender_kind` user and `sender_id`; `ws_messages` has no `user_id`) while they may read the talk.
 
 ## How does Pinegrap AI see it?
 - `ws_ai_images_start()` (`ai_images.php`) puts it first on the first turn (`ws_ai_images_canvas()`), as a file `{message_id, file_id: 0, canvas: 1}`; it counts against `WS_AI_IMAGE_MAX`. `ws_ai_images_messages()` reads it again each turn and `ws_ai_image_content()` adds the `image_url` part after the turn's text.
@@ -29,4 +28,4 @@ module: image_editor
 ## Tests?
 - `tests/assistant_canvas_test.php`: `test_assistant_canvas_picture_*`.
 
-Related: image-editor-assistant.md, workspace/assistant-talk-canvas.md, workspace/workspace-ai-channel-images.md
+Related: workspace/assistant-canvas-picture.md, image-editor-assistant.md, workspace/assistant-talk-canvas.md, workspace/workspace-ai-channel-images.md

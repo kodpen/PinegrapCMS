@@ -76,6 +76,32 @@ function test_claude_canvas_routes()
 	pg_assert_same(20, claude_canvas_test_route('workspace.claude.requests.canvas_steps')['params'][1]['max_items']);
 }
 
+// The canvas's picture: a file read, kept off MCP, the asker's own, sent as a JPEG.
+function test_claude_canvas_picture_route()
+{
+	$route = claude_canvas_test_route('workspace.claude.requests.canvas_picture');
+
+	pg_assert_true(is_array($route), 'canvas_picture is a route');
+	pg_assert_same('/workspace/claude/requests/{id}/canvas-picture', $route['path']);
+	pg_assert_same('GET', $route['method']);
+	pg_assert_same('workspace:read', $route['scope']);
+	pg_assert_true(!empty($route['binary']), 'its own bytes');
+	pg_assert_false($route['mcp']);
+	pg_assert_contains('409', $route['description']);
+	pg_assert_true(in_array('workspace.claude.requests.canvas_picture', ws_api_claude_session_routes(), true), 'answers the asker\'s session');
+	pg_assert_true(function_exists($route['handler']), $route['handler']);
+
+	$handler = claude_canvas_test_source('ws_api_claude_canvas_picture');
+	pg_assert_contains('ws_api_claude_talk_request(', $handler);
+	pg_assert_contains("api_fail(409, 'not_canvas'", $handler);
+	pg_assert_contains("ws_talk_canvas_picture_file(\$talk['asker']", $handler);
+	pg_assert_contains("api_fail(404, 'not_found'", $handler);
+	pg_assert_contains("api_send_file(\$path, 'image/jpeg'", $handler);
+
+	// Named in the routine beside the steps route.
+	pg_assert_contains('GET /workspace/claude/requests/{id}/canvas-picture', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/claude.php'));
+}
+
 // The design route runs Pinegrap AI's runner as Claude, inside the talk's answer reach.
 function test_claude_canvas_runner()
 {

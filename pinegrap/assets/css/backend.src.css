@@ -6581,6 +6581,18 @@ body.toolbar {
 .pg-assistant-file-note {
   margin: 0;
 }
+/* "Think deeply" beside the picker; its holder carries the tip while the
+   toggle is disabled. */
+.pg-assistant-think-wrap {
+  display: inline-flex;
+}
+/* An answer's foot "Thought deeply". */
+.pg-assistant-thought {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0 0;
+}
 .pg-assistant-who {
   display: inline-flex;
   align-items: center;
@@ -50238,5 +50250,22 @@ main#content.pg-install {
   .toast.pg-toast:not(.toast-instant).show {
     translate: 0 6px;
   }
+}
+/* A page covered by a window stands still. While the Settings window, a
+   drawer or a dialog is open, pg_ui.js puts pg-page-covered on <html>: the
+   page behind pauses every endless animation (the System Status dial's
+   twinkle among them) and its cards draw no backdrop-filter. Without a
+   graphics card a blurred card under a running animation is drawn again
+   every frame, also while nobody can see it. The open window and its
+   content are left alone. !important: an element's own animation shorthand
+   resets the play state, and the card styles' blur rules are more specific. */
+html.pg-page-covered :not(dialog, .drawer, dialog *, .drawer *) {
+  animation-play-state: paused !important;
+}
+html.pg-page-covered .pg-dash-card:not(dialog *, .drawer *),
+html.pg-page-covered .pg-dash-face-card:not(dialog *, .drawer *),
+html.pg-page-covered #content[data-panel-backdrop] {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
 }
 }

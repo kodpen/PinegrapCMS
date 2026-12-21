@@ -291,12 +291,15 @@ function test_sms_campaign_statuses_read_apart()
 // screen and through the API, as its e-mail campaign rows.
 function test_sms_campaign_group_rows_go_with_the_group()
 {
-	foreach (array('/edit_contact_group.php', '/includes/api/resources/contact_groups.php') as $file) {
-		$source = file_get_contents(PG_FUNCTIONS_DIR . $file);
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/edit_contact_group.php');
+	pg_assert_contains("pg_schema_has('contact_groups_sms_campaigns_xref')", $source, 'edit_contact_group.php');
+	pg_assert_contains('DELETE FROM contact_groups_sms_campaigns_xref WHERE contact_group_id', $source, 'edit_contact_group.php');
 
-		pg_assert_contains("pg_schema_has('contact_groups_sms_campaigns_xref')", $source, $file);
-		pg_assert_contains('DELETE FROM contact_groups_sms_campaigns_xref WHERE contact_group_id', $source, $file);
-	}
+	// The API and the Workspace delete through pg_contact_group_delete().
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/contacts.php');
+	preg_match('/^function pg_contact_group_delete\\(.*?^\\}/ms', $source, $match);
+	pg_assert_contains("pg_schema_has('contact_groups_sms_campaigns_xref')", $match[0] ?? '', 'the shared helper');
+	pg_assert_contains("\$tables['contact_groups_sms_campaigns_xref'] = 'contact_group_id'", $match[0] ?? '', 'the shared helper');
 }
 
 // Statement-level db_q() writes in $source whose result is dropped: the call
