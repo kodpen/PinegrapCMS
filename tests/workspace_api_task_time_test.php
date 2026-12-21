@@ -162,7 +162,7 @@ function test_ws_api_time_list_route()
 	pg_assert_same('GET', $route['method']);
 	pg_assert_same('/workspace/time', $route['path']);
 	pg_assert_same('tasks:read', $route['scope']);
-	pg_assert_contains('total_minutes', ws_api_task_time_test_source('ws_api_time_list'), 'the total of the range');
+	pg_assert_contains('total_minutes', ws_api_task_time_test_source('ws_api_time_list_for'), 'the total of the range');
 }
 
 // ─── Changing an entry ──────────────────────────────────────────────────

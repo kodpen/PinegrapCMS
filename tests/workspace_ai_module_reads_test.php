@@ -66,7 +66,7 @@ function workspace_ai_module_reads_routes()
 {
 	$routes = array();
 
-	foreach (array_merge(api_all_routes(), erp_api_routes(), translate_api_routes()) as $route) {
+	foreach (array_merge(api_all_routes(), erp_api_routes(), translate_api_routes(), ws_api_routes()) as $route) {
 		$routes[$route['id']] = $route;
 	}
 
@@ -112,7 +112,7 @@ function test_workspace_ai_module_reads_catalogue_matches_routes()
 {
 	$routes = workspace_ai_module_reads_routes();
 	$families = ws_ai_parity();
-	$area_family = array('erp' => 'erp', 'erp_cash' => 'erp', 'translations' => 'translations', 'calendars' => 'calendars', 'bookings' => 'calendars', 'volunteers' => 'calendars', 'forms' => 'forms', 'campaigns' => 'campaigns');
+	$area_family = array('erp' => 'erp', 'erp_cash' => 'erp', 'translations' => 'translations', 'calendars' => 'calendars', 'bookings' => 'calendars', 'volunteers' => 'calendars', 'forms' => 'forms', 'campaigns' => 'campaigns', 'plans' => 'plans');
 
 	foreach (ws_ai_module_reads_catalogue() as $key => $kind) {
 		if ($kind['area'] === 'workspace') {
@@ -133,7 +133,10 @@ function test_workspace_ai_module_reads_catalogue_matches_routes()
 
 			pg_assert_same('GET', $route['method'], $kind[$which] . ' reads');
 			pg_assert_same($kind['scope'], $route['scope'], $kind[$which] . ' is under ' . $kind['scope']);
-			pg_assert_same($area_family[$kind['area']], ws_ai_parity_family_of($kind[$which], $families), $kind[$which] . ' is in its family');
+			// An application's / commands may sit with the agents' plumbing
+			// in the register; the list the person types from is read here.
+			$family = ws_ai_parity_family_of($kind[$which], $families);
+			pg_assert_true(($family === $area_family[$kind['area']]) || (($key === 'commands') && ($family === 'agents')), $kind[$which] . ' is in its family');
 			if ($which === 'get') {
 				pg_assert_contains('{id}', $route['path'], $kind['get'] . ' takes the id in its path');
 				continue;
@@ -187,7 +190,13 @@ function test_workspace_ai_module_reads_no_application_needed()
 
 			pg_assert_true($source !== '', $handler . ' is found');
 
-			foreach (array('api_current_app()', 'erp_api_owner()', 'erp_api_expense_cash_gate()', 'ws_api_viewer()', 'translate_api_is_docs_trial()', 'erp_api_log(') as $call) {
+			if ($kind['area'] === 'plans') {
+				pg_assert_true($row !== '', $handler . ' has a row function taking the viewer');
+				pg_assert_true(preg_match('/' . preg_quote($handler . '_for(', '/') . '(ws_api_viewer\(\)|\$viewer)/', workspace_ai_module_reads_function($handler)) === 1, $handler . ' passes its application\'s viewer');
+				pg_assert_true(ws_report_ai_runner_takes_viewer($handler . '_for'), $handler . '_for is given the viewer');
+			}
+
+			foreach (array('api_current_app()', 'erp_api_owner()', 'erp_api_expense_cash_gate()', 'ws_api_viewer()', 'translate_api_is_docs_trial()', 'erp_api_log(', 'ws_api_is_claude()', 'ws_api_app_id()', 'api_current_device()', 'ws_api_person_only(') as $call) {
 				pg_assert_false(strpos($source, $call) !== false, $kind[$which] . ' does not call ' . $call);
 			}
 		}
@@ -295,4 +304,45 @@ function test_workspace_ai_module_reads_writes_nothing()
 	foreach (array('db("INSERT', 'db("UPDATE', 'db("DELETE', 'ws_change_write', 'erp_event(', 'api_request_method(\'POST') as $write) {
 		pg_assert_false(strpos($source, $write) !== false, 'no ' . $write);
 	}
+}
+
+// The day, time, the board, departments, commands and the meeting link are
+// Workspace routes read through their row functions with the asker as the
+// viewer: offered to every member, the person's own plans never.
+function test_workspace_ai_module_reads_plans_kinds()
+{
+	$member = array('id' => 5, 'member' => true, 'erp' => false, 'erp_cash' => false, 'calendars' => false);
+	$keys = ws_ai_module_reads_offered_for(array(), $member, false);
+	$kinds = ws_ai_module_reads_catalogue();
+
+	foreach (array('my_day', 'time_entries', 'plan_board', 'departments', 'commands', 'meeting_link') as $key) {
+		pg_assert_true(in_array($key, $keys, true), $key . ' is offered to a member');
+		pg_assert_same('plans', $kinds[$key]['area'], $key . ' is read through its route');
+	}
+
+	foreach ($kinds as $key => $kind) {
+		pg_assert_false(strpos($kind['list'] . $kind['get'], 'workspace.personal_plans.') === 0, $key . ': a person\'s own plans are not read here');
+	}
+
+	pg_assert_same(array('from' => '2026-12-01', 'to' => '2026-12-07', 'limit' => '20'), ws_ai_module_reads_query($kinds['time_entries'], array('from' => '2026-12-01', 'to' => '2026-12-07', 'of_id' => 3), array('from', 'to', 'cursor', 'limit')), 'time: the days and a page');
+	pg_assert_same(array('from' => '2026-12-21', 'department_id' => '4'), ws_ai_module_reads_query($kinds['plan_board'], array('from' => '2026-12-21', 'of_id' => 4, 'limit' => 5), array('from', 'days', 'department_id', 'agent_channels')), 'the board: the first day and a department, no limit');
+	pg_assert_same(array(), ws_ai_module_reads_query($kinds['my_day'], array('search' => 'x'), array()), 'the day takes nothing');
+}
+
+// A Workspace row function is given the viewer and the assistant's channel
+// gate; any other row function the owner.
+function test_workspace_ai_module_reads_viewer_runner()
+{
+	pg_assert_true(ws_report_ai_runner_takes_viewer('ws_api_time_list_for'), 'a Workspace route');
+	pg_assert_false(ws_report_ai_runner_takes_viewer('api_forms_list_for'), 'a form route takes the owner');
+	pg_assert_false(ws_report_ai_runner_takes_viewer('erp_api_dashboard_for'), 'an ERP route takes the owner');
+
+	$bind = workspace_ai_module_reads_function('ws_report_ai_route_for');
+
+	pg_assert_contains('ws_viewer((array) $owner)', $bind, 'the viewer is built from the asker');
+	pg_assert_contains("call_user_func(\$runner, \$viewer, \$params, 'ws_report_ai_channel_passes')", $bind, 'with the assistant\'s channel gate');
+
+	$day = workspace_ai_module_reads_function('ws_api_my_day_get');
+
+	pg_assert_contains("ws_api_is_claude() ? 'ws_claude_channel_allowed' : null", $day, 'the route keeps Claude\'s channel gate');
 }

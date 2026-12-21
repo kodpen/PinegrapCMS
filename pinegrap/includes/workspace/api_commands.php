@@ -101,7 +101,17 @@ function ws_api_commands_present($entries)
 
 function ws_api_commands_list($params)
 {
-    $viewer = ws_api_viewer();
+    ws_api_commands_list_for(ws_api_viewer(), $params);
+}
+
+/**
+ * GET /workspace/commands for a viewer: the / commands the viewer may type.
+ *
+ * @param array $viewer ws_viewer() of a member
+ * @param array $params
+ */
+function ws_api_commands_list_for($viewer, $params)
+{
     $out = ws_api_commands_present(ws_commands($viewer, true));
 
     api_ok_list($out, count($out));

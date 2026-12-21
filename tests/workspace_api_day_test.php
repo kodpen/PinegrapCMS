@@ -70,7 +70,7 @@ function test_ws_api_my_day_due_filters_leave_undated_tasks_out()
 	pg_assert_true(strcmp($filters['from'], '0000-00-00') > 0, 'after the empty date');
 	pg_assert_true(strcmp($filters['from'], '1900-01-01') < 0, 'before any real due date');
 
-	$fn = new ReflectionFunction('ws_api_my_day_get');
+	$fn = new ReflectionFunction('ws_api_my_day_get_for');
 	$source = implode('', array_slice(file($fn->getFileName()), $fn->getStartLine() - 1, $fn->getEndLine() - $fn->getStartLine() + 1));
 
 	pg_assert_true(strpos($source, 'ws_tasks_list($viewer, ws_api_my_day_due_filters($today))') !== false, 'the day reads its due tasks so');

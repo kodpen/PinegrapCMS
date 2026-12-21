@@ -231,7 +231,7 @@ function test_workspace_visit_contact_api_names_it_only_with_customers_read()
 
 function test_workspace_visit_contact_api_lists_look_up_in_one_batch()
 {
-	foreach (array('ws_api_plan_items_list', 'ws_api_my_day_get') as $function) {
+	foreach (array('ws_api_plan_items_list', 'ws_api_my_day_get_for') as $function) {
 		$source = workspace_visit_contact_test_source($function);
 
 		pg_assert_true(strpos($source, 'ws_api_plan_item_contacts($viewer, ') !== false, $function . ' looks the contacts up once');
