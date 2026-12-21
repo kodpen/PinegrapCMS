@@ -6372,6 +6372,17 @@ function pg_sw_form_feed_pick_sql($form_page_id, $filter_clause, $extra)
          LIMIT " . $limit;
 }
 
+// The form item view page a form list view's layout links to, read from a
+// "{path}<page>?r=^^reference_code^^" link; '' when the layout has none.
+// Used by the list's feed when no form item view page is set. Pure.
+function pg_sw_feed_layout_item_page_name($layout)
+{
+    if (preg_match('/{path}(pages\/)*(.*?)\?r=\^\^reference_code\^\^/is', (string)$layout, $matches) && isset($matches[2])) {
+        return (string)$matches[2];
+    }
+    return '';
+}
+
 // Whether a feed item that opens a page of this folder access is a teaser:
 // any access but public ('' is no detail page, the item opens the public
 // feed page). Pure.

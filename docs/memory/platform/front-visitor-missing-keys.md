@@ -1,6 +1,6 @@
 ---
 name: front-visitor-missing-keys
-description: Front-end paths a visitor without a session or page properties reaches must not read session or property keys unguarded: the warning prints before the DOCTYPE where display_errors is on
+description: Front-end paths a visitor reaches must not read session, property or row keys unguarded (form list feed and comment form included): the warning prints before the DOCTYPE
 ---
 
 ## Why does an unguarded key matter on a front-end path?
@@ -19,3 +19,10 @@ description: Front-end paths a visitor without a session or page properties reac
 ## Which `sessionusername` reads are safe?
 - In `get_page.php` the private-page `log_activity()` calls and the membership query run only after a signed-in check; in `get_email_preferences.php` the user query sits under `pg_session_signed_in()`.
 - The watcher's view and management refusals and the custom form's auto-login line run after a sign-in check.
+
+## What does a form list's feed do with no form item view page (problem-report plan PF3)?
+- `get_page.php` `?rss=true`: with no form item view page set, `pg_sw_feed_layout_item_page_name()` (`includes/fn/widgets.php`) reads the page from the layout's `{path}<page>?r=^^reference_code^^` link, `''` with none. No link or no page of that name is "no form item view page" (id `''`, comments 0); the feed items stay as before. It logged "Undefined array key 2" and "Trying to access array offset on null".
+
+## How is the comment form drawn for a session without its user row?
+- `get_page_content.php` asks `pg_comment_form_signed_in()` (`includes/fn/comments.php`): a session user name and a `$user` row with an id. Without the row the form is a visitor's (name field, sign-in notice when sign-in is required); it logged "Trying to access array offset on null" on `$user['role']`, `['id']`, `['username']`.
+- `tests/visitor_page_warnings_test.php` covers both.
