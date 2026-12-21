@@ -22,7 +22,10 @@
  *   actions; a decided card shows one quiet line, "Applied · 15:24" with
  *   "Undo" where the change can be undone, or "Dismissed", and its buttons
  *   are gone from the tab order. "Compare" shows the before and after in a
- *   dialog.
+ *   dialog. A bulk change's Apply asks first, naming how many records it
+ *   reaches; once applied its card asks for the next slice while it is
+ *   drawn ("Being applied… 40 of 120 done"). An MCP call's card names the
+ *   account it runs with, or what is missing before it can run.
  * - leave(): above the first proposal of a job of several steps, the card
  *   that asks "May the assistant apply this job's steps without asking?"
  *   with "For this job" (filled), "This time" (quiet) and "No" (ghost);
@@ -335,7 +338,16 @@
             });
             if (apply) {
                 apply.addEventListener("click", function () {
-                    act("apply", deciding);
+                    // A bulk change asks first, naming how many records.
+                    if (!data.confirm) {
+                        act("apply", deciding);
+                        return;
+                    }
+                    askQuestion(data.confirm, words).then(function (yes) {
+                        if (yes) {
+                            act("apply", deciding);
+                        }
+                    });
                 });
             }
             if (look) {
@@ -349,7 +361,7 @@
                 });
             }
 
-            var why = data.no_right || data.elsewhere;
+            var why = data.no_right || data.blocked || data.elsewhere;
             if (why) {
                 node.appendChild(el("p", "pg-text-meta", why));
             }
@@ -359,7 +371,7 @@
         } else if (data.line) {
             var troubleLine = (data.status === "failed") || (data.status === "stale");
             var done = el("p", "pg-text-meta pg-assistant-card-done" + (troubleLine ? " is-trouble" : ""));
-            done.appendChild(icon((data.status === "applied") ? "bi-check2" : (troubleLine ? "bi-exclamation-triangle" : "bi-dash-circle")));
+            done.appendChild(icon((data.status === "applied") ? "bi-check2" : (troubleLine ? "bi-exclamation-triangle" : ((data.status === "applying") ? "bi-hourglass-split" : "bi-dash-circle"))));
             done.appendChild(el("span", "", data.line));
             if (data.can_undo) {
                 var undo = el("button", "pg-assistant-card-undo", data.undo || words.undo);
@@ -375,8 +387,32 @@
 
         node.appendChild(trouble);
 
+        // A bulk change the reader applied: its next slice, one at a time,
+        // while the card stands on the screen; the card is drawn anew each
+        // time with how far it has got.
+        if (data.step && !stepping[data.id]) {
+            stepping[data.id] = true;
+            window.setTimeout(function () {
+                if (!node.isConnected) {
+                    stepping[data.id] = false;
+                    return;
+                }
+                decide(data.id, "step").then(function (after) {
+                    stepping[data.id] = false;
+                    if (node.parentNode) {
+                        node.parentNode.replaceChild(card(after || data, words, decide), node);
+                    }
+                }, function () {
+                    stepping[data.id] = false;
+                });
+            }, 800);
+        }
+
         return node;
     }
+
+    // The bulk changes whose next slice is asked for now, by id.
+    var stepping = {};
 
     // The leave card of a job: ask, given or taken back (the server's
     // state). choose(choice) answers once the talk is drawn again, or
@@ -454,8 +490,32 @@
         node.appendChild(foot);
         node.appendChild(trouble);
 
+        // A bulk change the reader applied: its next slice, one at a time,
+        // while the card stands on the screen; the card is drawn anew each
+        // time with how far it has got.
+        if (data.step && !stepping[data.id]) {
+            stepping[data.id] = true;
+            window.setTimeout(function () {
+                if (!node.isConnected) {
+                    stepping[data.id] = false;
+                    return;
+                }
+                decide(data.id, "step").then(function (after) {
+                    stepping[data.id] = false;
+                    if (node.parentNode) {
+                        node.parentNode.replaceChild(card(after || data, words, decide), node);
+                    }
+                }, function () {
+                    stepping[data.id] = false;
+                });
+            }, 800);
+        }
+
         return node;
     }
+
+    // The bulk changes whose next slice is asked for now, by id.
+    var stepping = {};
 
     // "Go on" under an answer that says more steps follow.
     function goOn(item, words, go) {
@@ -918,8 +978,10 @@
     // The question before "Apply all": the look's confirm where the
     // panel has it.
     function askApply(words, n) {
-        var question = String(words.apply_ask || "").replace("{n}", n);
+        return askQuestion(String(words.apply_ask || "").replace("{n}", n), words);
+    }
 
+    function askQuestion(question, words) {
         if (window.pgConfirm) {
             return window.pgConfirm({
                 title: question,
