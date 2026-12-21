@@ -101,5 +101,6 @@
     "zone": "Zone",
     "zone_ids names a zone that does not exist (GET /store/zones).": "zone_ids nennt eine Zone, die nicht existiert (GET /store/zones).",
     "zoo ticket, day ticket, entry, aquarium, family": "Zooticket, Tageskarte, Eintritt, Aquarium, Familie",
+    "zoo-calendar": "zookalender",
     "zoom, telephoto, periscope, concert": "Zoom, Teleobjektiv, Periskop, Konzert"
 }

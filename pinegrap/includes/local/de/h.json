@@ -1646,6 +1646,7 @@
     "hepatitis, typhoid, yellow fever, rabies, abroad": "Hepatitis, Typhus, Gelbfieber, Tollwut, Ausland",
     "hidden": "verborgen",
     "hidden, removed, missing topic, moderation": "ausgeblendet, entfernt, fehlendes Thema, Moderation",
+    "hide": "ausblenden",
     "high": "hoch",
     "highlights, must see, tour, route, galleries, masterpieces": "highlights, must see, tour, route, galleries, masterpieces, Highlights, Sehenswertes, Führung, Rundgang, Galerien, Meisterwerke",
     "hiking, cycling, climbing, surfing, camping, nature": "Wandern, Radfahren, Klettern, Surfen, Camping, Natur",
@@ -1694,8 +1695,10 @@
     "history, who we are, founded, building": "Geschichte, wer wir sind, gegründet, Gebäude",
     "hold, reserve, deposit": "reservieren, vormerken, Anzahlung",
     "home": "startseite",
+    "home-bikes": "startseite-fahrraeder",
     "home-care-tips": "pflegetipps-zuhause",
     "home-delivery": "lieferung-nach-hause",
+    "home-parts": "startseite-teile",
     "homes-for-sale": "immobilien-kaufen",
     "homes-to-rent": "immobilien-mieten",
     "honesty, trust, title deed, photos": "Ehrlichkeit, Vertrauen, Grundbuch, Fotos",
@@ -1751,6 +1754,7 @@
     "hp": "PS",
     "https, ssl, secure mode, certificate, header, csp, content security policy, hsts, frame, clickjacking, fail2ban, iptables, nosniff, referrer": "https, ssl, secure mode, certificate, header, csp, content security policy, hsts, frame, clickjacking, fail2ban, iptables, nosniff, referrer, sicherer Modus, Zertifikat, Kopfzeile",
     "https, ssl, secure mode, certificate, header, csp, content security policy, hsts, frame, clickjacking, nosniff, referrer": "https, ssl, secure mode, certificate, header, csp, content security policy, hsts, frame, clickjacking, nosniff, referrer, sicherer Modus, Zertifikat, Kopfzeile",
+    "https, ssl, secure mode, certificate, header, csp, content security policy, hsts, frame, clickjacking, nosniff, referrer, system info, phpinfo": "https, ssl, sicherer Modus, Zertifikat, Header, csp, Content Security Policy, hsts, Frame, Clickjacking, nosniff, Referrer, Systeminfo, phpinfo",
     "https://… , {{1}} at the end for a value": "https://… , {{1}} am Ende für einen Wert",
     "hunger, nutrition, school meals, farming, seeds, harvest": "Hunger, Ernährung, Schulessen, Landwirtschaft, Saatgut, Ernte"
 }
