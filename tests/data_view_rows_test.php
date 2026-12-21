@@ -499,3 +499,112 @@ function test_data_view_rows_loop_is_protected()
 	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	pg_assert_contains('Only ONE loop_area per system widget', $src, 'the one-loop drop rule holds for every system widget');
 }
+
+// The column binding list: the tokens' columns, the columns parts read, a
+// part reading a column closed to the site, Bind Data's groups, the type
+// words, and "Add to the row".
+function data_view_rows_test_bind($script)
+{
+	return data_view_rows_test_node(array('_sdDataViewColumnOf', '_sdDataViewReadIds', '_sdDataViewClosedRead', '_sdDataViewBindGroups', '_sdDataViewTypeWord',
+		'_sdDataViewSampleText', '_sdDataViewRowsTree', '_sdDataViewRowsParts', '_sdDataViewAddPart', '_sdListIsSourced', '_sdDataViewFit'),
+		'var table = { state: "open", columns: [{ id: "11", name: "Region", type: "text", number: false, ops: [] }, { id: "12", name: "Revenue", type: "money", number: true, ops: [] }] };' . $script);
+}
+
+function test_data_view_rows_column_tokens_and_reads()
+{
+	$out = data_view_rows_test_bind(
+		'var t = _sdDataViewRowsTree([{ id: "11", name: "Region", type: "text" }, { id: "14", name: "Secret", type: "text" }]);' .
+		'var p = { tag: "p", _bindings: { text: "__data_col_14" } };' .
+		'out = { col: _sdDataViewColumnOf("__data_col_12"), head: _sdDataViewColumnOf("__data_head_7"), title: _sdDataViewColumnOf("__data_title"),' .
+		' odd: _sdDataViewColumnOf("__data_col_x"), reads: _sdDataViewReadIds(t),' .
+		' closed: _sdDataViewClosedRead(p._bindings, table), open: _sdDataViewClosedRead({ text: "__data_col_11" }, table),' .
+		' head14: _sdDataViewClosedRead({ text: "__data_head_14" }, table), none: _sdDataViewClosedRead({ text: "__data_title" }, table),' .
+		' unknown: _sdDataViewClosedRead(p._bindings, null), shut: _sdDataViewClosedRead(p._bindings, { state: "closed", columns: [] }) };');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('kind' => 'col', 'id' => '12'), $out['col'], 'a row token names its column');
+	pg_assert_same(array('kind' => 'head', 'id' => '7'), $out['head'], 'a heading token names its column');
+	pg_assert_same(null, $out['title'], 'the title reads no column');
+	pg_assert_same(null, $out['odd'], 'only digits are a column id');
+	pg_assert_same(array('11' => true, '14' => true), $out['reads']['col'], 'the cells the row reads');
+	pg_assert_same(array('11' => true, '14' => true), $out['reads']['head'], 'the headings the layout reads');
+	pg_assert_true($out['closed'], 'a part reading a column the table does not open reads a closed column');
+	pg_assert_true($out['head14'], 'so does a heading of one');
+	pg_assert_false($out['open'] || $out['none'], 'an open column or the title is fine');
+	pg_assert_false($out['unknown'] || $out['shut'], 'without the table\'s columns, or on a closed table, nothing is judged');
+}
+
+function test_data_view_rows_bind_groups()
+{
+	$out = data_view_rows_test_bind('out = { loop: _sdDataViewBindGroups(table, true), outside: _sdDataViewBindGroups(table, false), none: _sdDataViewBindGroups(null, true),' .
+		' words: ["text", "number", "formula", "money", "date", "checkbox", "status", "person"].map(_sdDataViewTypeWord) };');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same('Columns of the Data table', $out['loop'][0]['label'], 'inside the loop the row\'s columns come first');
+	pg_assert_same(array(array('__data_col_11', 'Region'), array('__data_col_12', 'Revenue')), $out['loop'][0]['tokens'], 'each open column by its name');
+	pg_assert_same(array('Column headings', 'This view'), array_column($out['outside'], 'label'), 'outside it the headings and the view');
+	pg_assert_same(array('__data_head_11', '__data_head_12'), array_column($out['outside'][0]['tokens'], 0), 'a heading per open column');
+	pg_assert_same(array('__data_title', '__data_more_rows'), array_column($out['outside'][1]['tokens'], 0), 'the title and the rows left out');
+	pg_assert_same(array('This view'), array_column($out['none'], 'label'), 'no table at hand: the view alone');
+	pg_assert_same(array('Text', 'Number', 'Number', 'Money', 'Date', 'Tick', 'Status', 'Text'), $out['words'], 'the type badge\'s words');
+}
+
+function test_data_view_rows_add_to_the_row()
+{
+	$out = data_view_rows_test_bind(
+		'var t = _sdDataViewRowsTree([{ id: "11", name: "Region", type: "text" }]); var a = _sdDataViewAddPart(t, table.columns[1]);' .
+		'var tr = t.children[0].children[0].children[2].children[0].children[0]; var head = t.children[0].children[0].children[1].children[0];' .
+		'var card = { type: "root", props: {}, children: [{ type: "loop_area", props: {}, children: [{ type: "semantic", props: { tag: "div", cssClass: "card" }, children: [] }] }] };' .
+		'var b = _sdDataViewAddPart(card, table.columns[0]);' .
+		'var bare = { type: "root", props: {}, children: [{ type: "loop_area", props: {}, children: [] }] }; var c = _sdDataViewAddPart(bare, table.columns[0]);' .
+		'var noLoop = _sdDataViewAddPart({ type: "root", props: {}, children: [] }, table.columns[0]);' .
+		'out = { a: a, td: tr.children[1].props, th: head.children[1].props, b: b, p: card.children[0].children[0].children[0].props, c: c, bare: bare.children[0].children[0].props, noLoop: noLoop };');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_true($out['a'] && $out['b'] && $out['c'], 'a part is added');
+	pg_assert_same('td', $out['td']['tag'], 'a table row gets a cell');
+	pg_assert_same(array('text' => '__data_col_12'), $out['td']['_bindings'], 'bound to the column');
+	pg_assert_same('text-end', $out['td']['cssClass'], 'a money cell to the end, as the starter writes it');
+	pg_assert_same(array('text' => '__data_head_12'), $out['th']['_bindings'], 'its heading beside the others');
+	pg_assert_same('p', $out['p']['tag'], 'any other row gets a paragraph, inside the row');
+	pg_assert_same(array('text' => '__data_col_11'), $out['p']['_bindings'], 'bound to the column');
+	pg_assert_same('p', $out['bare']['tag'], 'an empty loop gets it straight in');
+	pg_assert_false($out['noLoop'], 'nothing without the main loop');
+}
+
+function test_data_view_rows_fit_keeps_bindings()
+{
+	$out = data_view_rows_test_bind(
+		'var t = _sdDataViewRowsTree([{ id: "11", name: "Region", type: "text" }, { id: "14", name: "Secret", type: "text" }]); var before = JSON.stringify(t);' .
+		'var cfg = _sdDataViewFit({ table: 3, show: "rows", sort: "14", columns: ["14"] }, table);' .
+		'out = { same: JSON.stringify(t) === before, cfg: cfg };');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_true($out['same'], 'the fit never touches the layout: bindings kept, no part deleted');
+	pg_assert_same('none', $out['cfg']['sort'], 'a sort by a closed column goes back to the table\'s order');
+	pg_assert_same(array(), $out['cfg']['columns'], 'a closed column leaves the description');
+}
+
+function test_data_view_rows_binding_list_wired()
+{
+	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$part = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_dataviewrows.js');
+
+	pg_assert_contains('data-sw-dv-bind-add', $src, 'the panel draws "Add to the row"');
+	pg_assert_contains("_sdPartCall('dataviewrows', 'addColumn'", $src, 'which the part carries out');
+	pg_assert_contains('addColumn: addColumn', $part, 'the part answers it');
+	pg_assert_contains("_sdT('A part reads a column closed to the site')", $src, 'the amber band\'s words');
+	pg_assert_contains("regionType === 'data_view'", $src, 'Bind Data has a branch for the Data widget');
+}
