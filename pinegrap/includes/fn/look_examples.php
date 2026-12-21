@@ -847,6 +847,11 @@ function pg_look_examples_talk_samples($now)
     $answer['designs'] = array(ws_talk_design_card(array('file_id' => 2, 'message_id' => 2), 'pinegrap-mascot.svg', array('artboard' => array('width' => 1920, 'height' => 1080), 'scenes' => array(array(), array(), array(), array())), 1, $base, $images));
     $answer['videos'] = array(ws_talk_video_card(array('file_id' => 3, 'width' => 640, 'height' => 640, 'ms' => 12000, 'size' => 1572864, 'format' => 'mp4', 'source' => 2), 'pinegrap-mascot-loop.mp4', true, $base, $images));
     $answer['documents'] = array(ws_talk_document_card(ws_talk_document_clean(array('title' => lang('Winter campaign plan'), 'text' => '# ' . lang('Winter campaign plan') . "\n\n" . lang('Two weeks from the first of December: the mug at a winter price, the banner on the home page and the video in the newsletter.'))), $render, $base));
+    // Two homes for posts: "Save as a draft post" opens a menu of them.
+    if (function_exists('ws_ai_posts_document_offer')) {
+        $answer['documents'][0]['post'] = ws_ai_posts_document_offer(array(array('id' => 1, 'name' => lang('Blog')), array('id' => 2, 'name' => lang('News'))));
+    }
+
     $answer['cards'] = $cards;
     $answer['bulk'] = ws_talk_bulk($cards);
     $answer['go_on'] = 0;
