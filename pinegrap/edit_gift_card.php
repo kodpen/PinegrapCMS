@@ -94,6 +94,11 @@ if (!$_POST) {
         }
 
         $liveform->assign_field_value('notes', $gift_card['notes']);
+
+        // The notes the screen opened with: cancelling the card's order
+        // meanwhile adds a line to them and expires the card, which a save
+        // of this screen must not put back.
+        $liveform->assign_field_value('notes_was', $gift_card['notes']);
     }
 
     // If this gift card has a balance and has not expired,
@@ -338,6 +343,7 @@ if (!$_POST) {
         ' . get_token_field() . '
         ' . $liveform->output_field(array('type' => 'hidden', 'name' => 'id', 'value' => $_GET['id'])) . '
         ' . $liveform->output_field(array('type' => 'hidden', 'name' => 'balance_was')) . '
+        ' . $liveform->output_field(array('type' => 'hidden', 'name' => 'notes_was')) . '
         <div class="row">
             <div class="col-12 lg:col-8 2xl:col-9 order-1">
                 ' . pg_gift_card_form_card($liveform, 'edit', array(
@@ -424,14 +430,41 @@ if (!$_POST) {
         $balance_was = $liveform->get_field_value('balance_was');
         $balance_before = is_numeric($balance_was) ? (int) $balance_was : (int) $gift_card['balance'];
 
-        $written = pg_gift_card_form_write($gift_card['id'], array(
+        // The notes and the expiration date are written only over the notes
+        // the screen opened with: a cancelled order adds its line to them
+        // while it expires the card, and a save of a screen opened before
+        // made the card spendable again and lost the line a restore of the
+        // order reads. A form without the field (opened before this check
+        // existed) writes them as before.
+        $notes_was = pg_gift_card_form_notes_was(isset($_POST['notes_was']) ? $_POST['notes_was'] : null, $gift_card['notes']);
+
+        $save = array(
             'balance' => $balance,
             'balance_was' => is_numeric($balance_was) ? (int) $balance_was : null,
             'expiration_date' => pg_gift_card_form_expiration($expiration_date),
-            'notes' => $notes), USER_ID);
+            'notes' => $notes);
+
+        if ($notes_was !== null) {
+            $save['notes_was'] = $notes_was;
+        }
+
+        $written = ($notes_was === null)
+            ? array('ok' => false, 'field' => 'notes', 'balance' => (int) $gift_card['balance'])
+            : pg_gift_card_form_write($gift_card['id'], $save, USER_ID);
 
         if (!$written['ok']) {
-            if ($written['field'] === 'balance') {
+            if ($written['field'] === 'notes') {
+                // Show what the card holds now: its notes and expiration date.
+                $stored = db_item("SELECT notes, expiration_date FROM gift_cards WHERE id = '" . (int) $gift_card['id'] . "'");
+
+                if ($stored) {
+                    $liveform->assign_field_value('notes', $stored['notes']);
+                    $liveform->assign_field_value('notes_was', $stored['notes']);
+                    $liveform->assign_field_value('expiration_date', ($stored['expiration_date'] != '0000-00-00') ? prepare_form_data_for_output($stored['expiration_date'], 'date') : '');
+                }
+
+                $liveform->mark_error('notes', lang('The notes of this gift card changed while the screen was open, for example because its order was cancelled. Check the notes and the expiration date and save again.'));
+            } else if ($written['field'] === 'balance') {
                 $liveform->assign_field_value('balance_was', (string) $written['balance']);
                 $liveform->mark_error('balance', lang(array(
                     'string' => 'The balance of this gift card changed while the screen was open: it is now {var:1}. Check it and save again.',
