@@ -578,6 +578,94 @@ function ws_plan_grid($user_ids, $from, $to, $extra = null, $exclude_task_id = 0
 }
 
 /**
+ * The tasks of a plan day as a reader may be told them: one they may not see
+ * keeps its place and its share of the day, so the load stays explained, and
+ * tells nothing else. Pure.
+ *
+ * @param array[] $tasks a cell's tasks
+ * @param array   $seen  task id => true, the tasks the reader may see
+ * @return array[]
+ */
+function ws_plan_tasks_told($tasks, $seen)
+{
+    foreach ($tasks as $index => $task) {
+        if (!empty($seen[(int) $task['id']])) {
+            continue;
+        }
+
+        $tasks[$index] = array(
+            'title'         => lang('A task you cannot see'),
+            'status'        => 'todo',
+            'priority'      => 'normal',
+            'estimated'     => true,
+            'progress'      => null,
+            'repeat'        => '',
+            'moved_from'    => '',
+            'waits_for'     => '',
+            'series_latest' => false,
+            'made_by'       => '',
+            'unseen'        => true,
+        ) + $task;
+    }
+
+    return $tasks;
+}
+
+/**
+ * ws_plan_grid() as a reader may be told it: a board holder or a lead sees
+ * how full their people's days are, not the name of a task in a private
+ * channel they are not in (ws_can_see_task()).
+ *
+ * @param array $viewer
+ * @param array $grid ws_plan_grid()
+ * @return array the grid
+ */
+function ws_plan_grid_told($viewer, $grid)
+{
+    $ids = array();
+
+    foreach ($grid as $row) {
+        foreach ($row['days'] as $cell) {
+            foreach ($cell['tasks'] as $task) {
+                $ids[(int) $task['id']] = (int) $task['id'];
+            }
+        }
+    }
+
+    if (empty($ids)) {
+        return $grid;
+    }
+
+    $people = ws_task_assignees_map(array_values($ids));
+    $seen = array();
+    // A task neither made by nor given to the reader is decided by its
+    // channel and its department alone, so each pair is asked once.
+    $places = array();
+
+    foreach ((array) db_items("SELECT id, creator_id, channel_id, department_id FROM ws_tasks WHERE id IN (" . implode(',', $ids) . ")") as $task) {
+        $on_it = $people[(int) $task['id']] ?? array();
+        $place = (((int) $task['creator_id'] === (int) $viewer['id']) || in_array((int) $viewer['id'], $on_it, true))
+            ? 'own' : (int) $task['channel_id'] . '-' . (int) $task['department_id'];
+
+        if (!isset($places[$place])) {
+            $places[$place] = ws_can_see_task($viewer, $task, $on_it);
+        }
+
+        if ($places[$place]) {
+            $seen[(int) $task['id']] = true;
+        }
+    }
+
+    foreach ($grid as $user_id => $row) {
+        foreach ($row['days'] as $date => $cell) {
+            $grid[$user_id]['days'][$date]['tasks'] = ws_plan_tasks_told($cell['tasks'], $seen);
+        }
+    }
+
+    return $grid;
+}
+
+/**
  * How a day of the plan grid reads: away, holiday, off (work falls on a day
  * with no working hours, whose load is the internal 999 marker, never shown
  * as a percentage), over (above 100%), full (80% or more) or ok.
@@ -858,7 +946,7 @@ function ws_conflicts($viewer, $from, $to)
 {
     $scope = ws_board_scope($viewer);
     $user_ids = ($scope === true) ? ws_team_ids() : $scope;
-    $grid = ws_plan_grid($user_ids, $from, $to);
+    $grid = ws_plan_grid_told($viewer, ws_plan_grid($user_ids, $from, $to));
     $people = ws_people($user_ids);
     $out = array();
 
@@ -1297,7 +1385,7 @@ function ws_board($viewer, $from, $days = 7, $department_id = 0, $only_me = fals
     }
 
     $agent_rule = ($agent_channels === null) ? null : ws_tasks_agent_rule(ws_tasks_agent_channels(), $agent_channels);
-    $grid = ws_plan_grid($user_ids, $from, $to, null, 0, true, $agent_rule);
+    $grid = ws_plan_grid_told($viewer, ws_plan_grid($user_ids, $from, $to, null, 0, true, $agent_rule));
     $people = ws_people($user_ids);
     $day_list = array();
 
@@ -1364,7 +1452,7 @@ function ws_board($viewer, $from, $days = 7, $department_id = 0, $only_me = fals
     foreach ($rows as $r => $row) {
         foreach ($row['cells'] as $c => $cell) {
             foreach ($cell['tasks'] as $t => $item) {
-                $rows[$r]['cells'][$c]['tasks'][$t]['labels'] = $dots[(int) $item['id']] ?? array();
+                $rows[$r]['cells'][$c]['tasks'][$t]['labels'] = empty($item['unseen']) ? ($dots[(int) $item['id']] ?? array()) : array();
             }
         }
     }

@@ -33480,6 +33480,17 @@
                             return;
                         }
 
+                        // A task the reader may not see weighs on the day
+                        // and is said, not named: nothing opens or moves it.
+                        if (task.unseen) {
+                            var unseen = el('div', 'ws-board-item', task.title);
+                            unseen.title = task.title + ' · ' + t('minutes_short', task.minutes);
+                            unseen.style.cursor = 'default';
+                            box.appendChild(unseen);
+
+                            return;
+                        }
+
                         // A copy of a repeating task that is not handed out
                         // yet: shown where it will run, not moved from here.
                         if (task.upcoming) {
