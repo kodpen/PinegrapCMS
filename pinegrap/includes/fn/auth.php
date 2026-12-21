@@ -2750,7 +2750,7 @@ function validate_user()
     // The session id is the credential now, so there is no password in the
     // session to re-check. No signed-in user -> send to the login screen.
     if ((!isset($_SESSION['sessionuserid'])) || ($_SESSION['sessionuserid'] === '')) {
-        include_once('liveform.class.php');
+        include_once(PG_FUNCTIONS_DIR . '/liveform.class.php');
         $liveform = new liveform('login');
         $liveform->mark_error('', lang('You have not logged in, or your session has expired. Please login.'));
 
