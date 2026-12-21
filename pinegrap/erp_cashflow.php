@@ -415,6 +415,9 @@ if ($output_method_rows === '') {
 // -------------------------------------------------------------- footnotes
 $notes = array();
 
+if ($options['trimmed']) {
+    $notes[] = lang(array('string' => 'The report covers at most {var:1} days at a time.', 'vars' => ERP_CASHFLOW_MAX_DAYS));
+}
 if ((int) $options['till'] === 0) {
     $notes[] = lang('Transfers between your own tills are left out of the figures above; they appear in the table by till, where they are real movements.');
 }

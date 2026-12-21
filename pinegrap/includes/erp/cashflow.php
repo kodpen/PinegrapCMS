@@ -56,7 +56,8 @@ function erp_cashflow_groups()
  * 0 for all of them.
  *
  * @param array $input  from, to, group, till (all optional)
- * @return array  ['from', 'to', 'group', 'till', 'group_chosen' => bool]
+ * @return array  ['from', 'to', 'group', 'till', 'group_chosen' => bool, 'days' => int,
+ *                'trimmed' => bool (the start was moved to fit ERP_CASHFLOW_MAX_DAYS)]
  */
 function erp_cashflow_options($input)
 {
@@ -90,7 +91,11 @@ function erp_cashflow_options($input)
     // crossed a daylight saving change in the site's time zone.
     $days = (int) date_diff(date_create($from), date_create($to))->days + 1;
 
-    if ($days > ERP_CASHFLOW_MAX_DAYS) {
+    // The screen says when the start was moved, so Start reading another
+    // date than the one typed is not a mystery.
+    $trimmed = ($days > ERP_CASHFLOW_MAX_DAYS);
+
+    if ($trimmed) {
         $from = date('Y-m-d', strtotime($to . ' -' . (ERP_CASHFLOW_MAX_DAYS - 1) . ' days'));
         $days = ERP_CASHFLOW_MAX_DAYS;
     }
@@ -109,7 +114,7 @@ function erp_cashflow_options($input)
         $till = 0;
     }
 
-    return array('from' => $from, 'to' => $to, 'group' => $group, 'till' => $till, 'group_chosen' => $group_chosen, 'days' => $days);
+    return array('from' => $from, 'to' => $to, 'group' => $group, 'till' => $till, 'group_chosen' => $group_chosen, 'days' => $days, 'trimmed' => $trimmed);
 }
 
 /**
