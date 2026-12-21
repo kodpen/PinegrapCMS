@@ -21,6 +21,7 @@ module: site_kit
 
 ## What comes after the tabs?
 - The header's sign-in region and cart link, the contact form on the plan page standing for the contact page, the switches at Publish: `site-kit-publish.md`.
+- Then the check before "Site is ready" on the plan's and the kit's tabs (`site-run-check.md`).
 
 ## Tests?
 - `tests/site_kit_run_test.php`: the plan's names and stands, `page_links`, the action's wiring, a Node run against a stand-in host (order, refusal, Try again, the count).
