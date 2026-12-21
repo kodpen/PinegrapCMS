@@ -33222,10 +33222,24 @@
         addTask.addEventListener('click', newTask);
         bar.appendChild(addTask);
 
-        function shift(days) {
-            var date = new Date(state.from + 'T12:00:00');
+        // A day some days from another, as Y-m-d on the reader's own clock.
+        function dayText(day, days) {
+            var date = new Date(day + 'T12:00:00');
+
             date.setDate(date.getDate() + days);
-            state.from = date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' + String(date.getDate()).padStart(2, '0');
+
+            return date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' + String(date.getDate()).padStart(2, '0');
+        }
+
+        // The due date of a task carried from one day to another. It moves
+        // by the days carried, so a task over several days goes as far as
+        // the piece taken hold of; one with no due date gets the day itself.
+        function dueCarried(due, from, to) {
+            return due ? dayText(due, Math.round((new Date(to + 'T12:00:00') - new Date(from + 'T12:00:00')) / 86400000)) : to;
+        }
+
+        function shift(days) {
+            state.from = dayText(state.from, days);
             load();
         }
 
@@ -33545,10 +33559,11 @@
                         }
                         item.draggable = true;
                         item.addEventListener('dragstart', function (event) {
-                            dragged = { task_id: task.id, from_user_id: row.person.id, latest: !!task.series_latest, due_date: task.due_date || '' };
+                            dragged = { task_id: task.id, from_user_id: row.person.id, from_date: day.date, latest: !!task.series_latest, due_date: task.due_date || '' };
                             event.dataTransfer.effectAllowed = 'move';
                             event.dataTransfer.setData('text/plain', String(task.id));
                         });
+                        item.addEventListener('dragend', function () { dragged = null; });
                         item.addEventListener('click', function () { taskDrawer.open(task.id, null, load); });
                         onContext(item, function () {
                             var others = data.rows.filter(function (other) { return other.person.id !== row.person.id; }).slice(0, 8).map(function (other) {
@@ -33616,9 +33631,17 @@
                             return;
                         }
 
-                        var move = { task_id: dragged.task_id, date: day.date, from_user_id: dragged.from_user_id, to_user_id: row.person.id };
-                        var repeating = dragged.latest && (dragged.due_date !== day.date);
+                        var from = dragged;
+
                         dragged = null;
+
+                        // Dropped where it was taken from.
+                        if ((from.from_date === day.date) && (from.from_user_id === row.person.id)) {
+                            return;
+                        }
+
+                        var move = { task_id: from.task_id, date: dueCarried(from.due_date, from.from_date, day.date), from_user_id: from.from_user_id, to_user_id: row.person.id };
+                        var repeating = from.latest && (from.due_date !== move.date);
 
                         if (!repeating) {
                             moveTask(move, false);

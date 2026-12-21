@@ -1,0 +1,87 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for what the Planning Board and the Work Calendar send from their
+ * own screens (startBoard() and startCalendar() in
+ * assets/js/workspace.js): the due date a dragged task gets, a cell's "+"
+ * menu, the week and the person a link opens the board on, and the range
+ * and the tasks Clashes counts.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+// A function of the script by its name and its indent, whole.
+function workspace_planning_board_moves_body($name, $indent = 4)
+{
+	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js'));
+	$pad = str_repeat(' ', $indent);
+	$start = strpos($source, "\n" . $pad . 'function ' . $name . '(');
+
+	if ($start === false) {
+		return '';
+	}
+
+	return substr($source, $start, strpos($source, "\n" . $pad . "}\n", $start) - $start + $indent + 3);
+}
+
+// What Node prints for a script, read as JSON, in a browser's time zone;
+// null without Node.
+function workspace_planning_board_moves_node($script, $zone = 'UTC')
+{
+	if (!function_exists('exec')) {
+		return null;
+	}
+
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+	$file = ($code === 0) ? @tempnam(sys_get_temp_dir(), 'pgboardjs') : false;
+
+	if ($file === false) {
+		return null;
+	}
+
+	file_put_contents($file, 'process.env.TZ = ' . json_encode($zone) . ";\n" . $script);
+	$out = array();
+	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	@unlink($file);
+
+	return ($code === 0) ? json_decode(implode("\n", $out), true) : array('error' => implode("\n", $out));
+}
+
+// A task over several days is carried by the piece taken hold of: its due
+// date moves by as many days, across the clock change too.
+function test_workspace_planning_board_a_drag_moves_the_task_by_the_days_carried()
+{
+	$result = workspace_planning_board_moves_node(workspace_planning_board_moves_body('dayText', 8) . workspace_planning_board_moves_body('dueCarried', 8)
+		. 'console.log(JSON.stringify([
+			dueCarried("2030-05-10", "2030-05-06", "2030-05-07"),
+			dueCarried("2030-05-10", "2030-05-08", "2030-05-08"),
+			dueCarried("2030-05-10", "2030-05-10", "2030-05-06"),
+			dueCarried("2030-03-12", "2030-03-08", "2030-03-11"),
+			dueCarried("", "2030-05-06", "2030-05-09")
+		]));', 'America/New_York');
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(array('2030-05-11', '2030-05-10', '2030-05-06', '2030-03-15', '2030-05-09'), $result, 'Monday\'s piece a day on, another row on the same day, back by four, over the clock change, a task with a start alone');
+}
+
+function test_workspace_planning_board_a_drop_where_it_came_from_changes_nothing()
+{
+	$board = workspace_planning_board_moves_body('startBoard');
+
+	pg_assert_contains("from_date: day.date", $board, 'the day it was taken from is kept');
+	pg_assert_contains("(from.from_date === day.date) && (from.from_user_id === row.person.id)", $board, 'the same cell saves nothing');
+	pg_assert_contains("item.addEventListener('dragend', function () { dragged = null; });", $board, 'a drag given up leaves nothing to drop');
+}
