@@ -275,7 +275,7 @@ $notice_widgets['notice_detail'] = array(
                     $col(array(
                         $el('div', 'd-flex flex-wrap align-items-center gap-2 mb-2', lang('Badges'), array(
                             $span($notice_kind($notice_sample_key), 'badge bg-primary-subtle text-primary-emphasis', lang('Kind'), $bind('kind')),
-                            $span($notice_route($notice_sample_key), 'badge bg-primary-subtle text-primary-emphasis', lang('Route'), $bind('route')),
+                            $span($notice_route($notice_sample_key), 'badge bg-body-secondary text-body-emphasis', lang('Route'), $bind('route')),
                         )),
                         $heading('h1', $notice_sample['title'], 'pfy-display display-6 mb-2', $bind('title')),
                         $el('p', 'd-flex align-items-center gap-2 fw-semibold mb-3', lang('When'), array(
