@@ -102,7 +102,7 @@ if ($search !== '') {
 }
 
 // Sort whitelists — never interpolate raw GET values into ORDER BY.
-// Each entry maps a stable URL key to a SQL expression.
+// Each entry maps a stable URL key to the row key pg_perf_report() sorts by.
 $slow_sort_columns = array(
     'area'    => 'area',
     'label'   => 'label',
@@ -205,25 +205,43 @@ if ($search !== '') {
     $stats_where .= " AND label LIKE '" . escape($like) . "'";
 }
 
-$summary = mysqli_fetch_assoc(mysqli_query(db::$con,
+// One grouped read for the period: a row per page and area with the sums of
+// its hourly buckets; pg_perf_report() makes the summary and both page tables
+// from it. Grouping three times, twice sorted by an aggregate, cost most of
+// the screen's time on a large perf_stats. ORDER BY NULL spares MariaDB's
+// implicit sort of the groups; the rows stream unbuffered.
+$groups_query =
     "SELECT
-        COALESCE(SUM(hits), 0)         AS total,
-        COALESCE(SUM(slow_hits), 0)    AS slow_total,
-        COALESCE(SUM(total_ms), 0)     AS sum_ms,
-        COALESCE(MAX(max_ms), 0)       AS max_duration,
-        COALESCE(SUM(total_kb), 0)     AS sum_kb,
-        COALESCE(MAX(max_kb), 0)       AS max_memory,
-        COALESCE(SUM(total_cpu_ms), 0) AS sum_cpu
-    FROM perf_stats $stats_where"));
+        label,
+        area,
+        SUM(hits)         AS hits,
+        SUM(slow_hits)    AS slow_hits,
+        SUM(total_ms)     AS total_ms,
+        MIN(min_ms)       AS min_ms,
+        MAX(max_ms)       AS max_ms,
+        SUM(total_kb)     AS total_kb,
+        MAX(max_kb)       AS max_kb,
+        SUM(total_cpu_ms) AS total_cpu_ms"
+        . ($has_query_stats ? ",
+        SUM(total_queries) AS total_queries,
+        MAX(max_queries)   AS max_queries" : "") . "
+    FROM perf_stats
+    $stats_where
+    GROUP BY label, area
+    ORDER BY NULL";
 
+$groups_result = mysqli_query(db::$con, $groups_query, MYSQLI_USE_RESULT);
+
+// Each table is ordered by its sort, then by its own default key, then by
+// page and area, so the 25 rows kept never change between two loads.
+$report = pg_perf_report($groups_result ? $groups_result : array(), $slow_sort, $slow_dir, $mem_sort, $mem_dir, 25);
+
+if ($groups_result) {
+    mysqli_free_result($groups_result);
+}
+
+$summary = $report['summary'];
 $total = (int) $summary['total'];
-
-// Averages come out of the sums; a summary table cannot hold an average
-// directly, because averaging averages is wrong once the buckets have
-// different hit counts.
-$summary['avg_duration'] = $total > 0 ? ($summary['sum_ms'] / $total) : 0;
-$summary['avg_memory']   = $total > 0 ? ($summary['sum_kb'] / $total) : 0;
-$summary['avg_cpu']      = $total > 0 ? ($summary['sum_cpu'] / $total) : 0;
 
 // The percentile is gone on purpose. Computing it needs every individual
 // duration, which is exactly the million rows this change stops keeping — and
@@ -234,58 +252,6 @@ $summary['avg_cpu']      = $total > 0 ? ($summary['sum_cpu'] / $total) : 0;
 // you a number moved, this tells you how many requests crossed the line and
 // lets you click through to each one.
 $slow_total = (int) $summary['slow_total'];
-
-// ---- Top slowest pages (grouped) ------------------------------------------
-
-// Group key: for frontend, request_url is the meaningful identifier (which page);
-// for backend, script_name is (every backend script has a single URL anyway).
-// Using a single grouping expression keeps this in one query — COALESCE/IF picks
-// the right label per row.
-// Ties (Area has two values, many pages share a hit count) are ordered by
-// the table's default key, then page and area, so LIMIT always keeps the
-// same rows.
-$slowest_order = $slow_sort_columns[$slow_sort] . ' ' . strtoupper($slow_dir) . ', avg_ms DESC, label ASC, area ASC';
-$slowest_query =
-    "SELECT
-        label,
-        area,
-        SUM(hits)                                  AS hits,
-        SUM(slow_hits)                             AS slow_hits,
-        SUM(total_ms) / GREATEST(SUM(hits), 1)     AS avg_ms,
-        MAX(max_ms)                                AS max_ms,
-        MIN(min_ms)                                AS min_ms,
-        SUM(total_kb) / GREATEST(SUM(hits), 1)     AS avg_kb,
-        MAX(max_kb)                                AS max_kb,
-        SUM(total_cpu_ms) / GREATEST(SUM(hits), 1) AS avg_cpu"
-        . ($has_query_stats ? ",
-        SUM(total_queries) / GREATEST(SUM(hits), 1) AS avg_queries,
-        MAX(max_queries)                           AS max_queries" : "") . "
-    FROM perf_stats
-    $stats_where
-    GROUP BY label, area
-    ORDER BY $slowest_order
-    LIMIT 25";
-
-$slowest_result = mysqli_query(db::$con, $slowest_query);
-
-// ---- Top memory-hungry pages -----------------------------------------------
-
-$memory_order = $mem_sort_columns[$mem_sort] . ' ' . strtoupper($mem_dir) . ', max_kb DESC, label ASC, area ASC';
-$memory_query =
-    "SELECT
-        label,
-        area,
-        SUM(hits)                              AS hits,
-        SUM(total_kb) / GREATEST(SUM(hits), 1) AS avg_kb,
-        MAX(max_kb)                            AS max_kb,
-        SUM(total_ms) / GREATEST(SUM(hits), 1) AS avg_ms
-    FROM perf_stats
-    $stats_where
-    GROUP BY label, area
-    ORDER BY $memory_order
-    LIMIT 25";
-
-$memory_result = mysqli_query(db::$con, $memory_query);
 
 // ---- Recent slowest individual requests -----------------------------------
 
@@ -377,8 +343,8 @@ foreach ($area_options as $value => $label) {
 // ---- Build slowest pages table --------------------------------------------
 
 $slowest_rows = '';
-if ($slowest_result && mysqli_num_rows($slowest_result) > 0) {
-    while ($r = mysqli_fetch_assoc($slowest_result)) {
+if ($report['slowest']) {
+    foreach ($report['slowest'] as $r) {
         $slowest_rows .= '
             <tr>
                 <td>' . pmon_area_badge($r['area']) . '</td>
@@ -402,8 +368,8 @@ if ($slowest_result && mysqli_num_rows($slowest_result) > 0) {
 // ---- Build memory-hungry pages table --------------------------------------
 
 $memory_rows = '';
-if ($memory_result && mysqli_num_rows($memory_result) > 0) {
-    while ($r = mysqli_fetch_assoc($memory_result)) {
+if ($report['memory']) {
+    foreach ($report['memory'] as $r) {
         $memory_rows .= '
             <tr>
                 <td>' . pmon_area_badge($r['area']) . '</td>
