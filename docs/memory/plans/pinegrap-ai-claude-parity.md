@@ -20,6 +20,7 @@ priority: 6
 
 - PP3 (L) Reading: the read families it lacks.
 - PP3c (M) Reading: the kinds PP3b left out.
+- PP3d (M) Reading: the Workspace reads PP3c left.
 
 - PP4 (L) Writing, store and content.
 
