@@ -69,6 +69,7 @@ function ws_talk_leave_kinds()
         'calendar_event' => 'may',
         'task'           => 'may',
         'task_note'      => 'may',
+        'task_file'      => 'may',
         'note'           => 'may',
         // A flow run and a mail sent are tier 3 fields, asked one by one
         // (ai_ws_kinds.php); a row, a switch, a plan item, a memory entry and

@@ -4,9 +4,9 @@
  *
  * Workspace - a task's files, cover and Duplicate in the external API and
  * MCP: the files GET /workspace/tasks/{id} answers as objects with the
- * message a token fetches each through, the cover chosen or cleared as the
- * drawer's "Use as cover" does, and a copy made as the task menu's
- * "Duplicate" fills New task. Every write has a dry run and goes through the
+ * message a token fetches each through, a file added as the drawer's "Add a
+ * file" adds it, the cover chosen or cleared as the drawer's "Use as cover"
+ * does, and a copy made as the task menu's "Duplicate" fills New task. Every write has a dry run and goes through the
  * panel's own check.
  *
  * @author      Erdal Güral (Kodpen)
@@ -24,7 +24,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
- * The cover and Duplicate routes, merged into ws_api_routes().
+ * The file, cover and Duplicate routes, merged into ws_api_routes().
  *
  * @return array[]
  */
@@ -47,6 +47,28 @@ function ws_task_files_api_routes()
             'params'      => array(
                 $id,
                 array('name' => 'file_id', 'in' => 'body', 'type' => 'int', 'min' => -1, 'required' => true, 'description' => 'A picture of the task\'s files, 0 for the first picture, -1 for none.'),
+            ),
+        ),
+
+        array(
+            'id'          => 'workspace.tasks.files.create',
+            'method'      => 'POST',
+            'path'        => '/workspace/tasks/{id}/files',
+            'scope'       => 'tasks:write',
+            'handler'     => 'ws_api_task_files_create',
+            'dry_run'     => true,
+            'returns'     => 'WorkspaceTask',
+            'status'      => 201,
+            'form_file'   => 'file',
+            'summary'     => 'Add a file to a task',
+            'description' => 'Adds a file to a task as "Add a file" in the task drawer does: the file is posted in the task\'s channel with the task\'s tag for words, then tagged at the end of its description (the checklist keeps its ticks); cover true chooses it as the cover in the same call. Send the file as a form part named file, as content_base64 with name (at most 1 MB as an MCP tool), or file_id, a file of the site the owner may open, of which a copy is posted. Answers with the task. Whoever may change the task and post in its channel may (403 otherwise). A dry run makes the same checks and keeps nothing.',
+            'details'     => 'A task in no channel is 422 on id. The file meets the checks POST /workspace/channels/{id}/files makes (size limit, refused types, a picture that is a picture), 422 on file, content_base64 or file_id; a file not found, in the Recycle Bin or that the owner may not open is 422 on file_id. cover with a file that is no picture (jpg, png, gif, webp, avif) is 422 on cover. A description with no room for the tag (8000 characters) is 422. The message is written as POST /workspace/channels/{id}/files writes it; the task is announced as workspace.task.updated, the cover with changed cover. Send an Idempotency-Key so a retry does not add the file twice. A dry run\'s detail gives the channel and the file\'s name, kind and size.',
+            'params'      => array(
+                $id,
+                array('name' => 'name', 'in' => 'body', 'type' => 'string', 'max_length' => 200, 'description' => 'The file\'s name with its extension. Required with content_base64; a form part\'s own file name is used when it is left out.'),
+                array('name' => 'content_base64', 'in' => 'body', 'type' => 'string', 'description' => 'The file, base64 encoded, in a JSON body. Leave it out when the file is a form part named file or file_id.'),
+                array('name' => 'file_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'A file of the site the owner may open (a channel\'s file, the file manager\'s), posted again as a copy.'),
+                array('name' => 'cover', 'in' => 'body', 'type' => 'bool', 'description' => 'true chooses the file, a picture, as the task\'s cover.'),
             ),
         ),
 
@@ -246,4 +268,70 @@ function ws_api_task_duplicate($params)
 
     // Made, refused and rehearsed as POST /workspace/tasks.
     ws_api_tasks_create(ws_api_task_duplicate_body($defaults, ws_task_stage($task), $params));
+}
+
+/**
+ * Adds a file to a task as the drawer's "Add a file" does
+ * (ws_task_file_add()): an upload, or a copy of a file the owner may open.
+ */
+function ws_api_task_files_create($params)
+{
+    $viewer = ws_api_viewer();
+    $task = ws_api_task_or_404($viewer, $params['id']);
+    $writer = ws_api_message_writer();
+    $options = array('app_id' => $writer['app_id'], 'via_client_id' => $writer['via_client_id']);
+
+    // The person's limit is met before the file is read, as a post's is.
+    if (($writer['app_id'] === 0) && ws_rate_limited($viewer['id'])) {
+        api_fail_validation(lang('You are sending messages too quickly. Please wait a moment.'));
+    }
+
+    $file_id = (int) ($params['file_id'] ?? 0);
+
+    if ($file_id > 0) {
+        if (((string) ($params['content_base64'] ?? '') !== '') || ((api_send_hook() === null) && isset($_FILES['file']))) {
+            api_fail_validation(lang('Send the file once: as a form part, as content_base64 or as file_id.'), 'file_id');
+        }
+
+        $file = array('file_id' => $file_id);
+    } else {
+        $upload = ws_api_upload_input($params);
+        $file = array(
+            'name'  => $upload['name'],
+            'bytes' => isset($upload['bytes']) ? $upload['bytes'] : ws_upload_decode($upload['base64']),
+            'field' => $upload['field'],
+        );
+    }
+
+    $cover = !empty($params['cover']);
+    $check = ws_task_file_add_check($viewer, $task, $file, $cover, $options);
+
+    if (!$check['ok'] && $check['forbidden']) {
+        api_fail(403, 'forbidden', $check['error']);
+    }
+
+    if (!$check['ok']) {
+        api_fail_validation($check['error'], ($check['field'] !== '') ? $check['field'] : null);
+    }
+
+    api_dry_run_stop('created', 'workspace_task_file', array(
+        'task_id'    => (int) $task['id'],
+        'channel_id' => (int) $check['channel']['id'],
+        'file'       => array('name' => mb_substr((string) $check['name'], 0, 200), 'kind' => ws_file_kind($check['name']), 'size' => strlen((string) $check['binary'])),
+        'cover'      => $cover,
+    ));
+
+    unset($check);
+
+    $result = ws_task_file_add($viewer, $task, $file, $cover, $options);
+
+    if (!$result['ok']) {
+        if ($result['error'] === lang('The file could not be saved.')) {
+            api_fail_server($result['error']);
+        }
+
+        api_fail_validation($result['error'], ($result['field'] !== '') ? $result['field'] : null);
+    }
+
+    api_ok(ws_api_task_present($viewer, ws_task($task['id'])), 201);
 }

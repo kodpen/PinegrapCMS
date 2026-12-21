@@ -563,7 +563,10 @@ function ws_change_types()
         // screen (ai_ws_writes.php). A new one may stand in a channel; moving
         // one to another channel stays on its screen. A delete puts it in the
         // bin (ws_task_bin.php); as a deletion it is asked every time, under a
-        // leave too (ws_change_tier()).
+        // leave too (ws_change_tier()). Its parts - due time, estimate,
+        // labels, column, a checklist item added, ticked or cleared, the
+        // cover - change a task that is there, each through its own route's
+        // check (ws_ai_ws_task_parts_check()).
         'task' => array(
             'label'    => lang('Task'),
             'right'    => '',
@@ -582,6 +585,18 @@ function ws_change_types()
                 // The whole list, as the task's screen sets it; read by
                 // ws_change_record().
                 'assignees'   => array('ids', 'person', lang('Assigned to'), '__assignees'),
+                'due_time'         => array('text', 5, lang('Due time'), '__due_time'),
+                'estimate_minutes' => array('int', array(0, 100000), lang('Estimate in minutes'), 'estimate_minutes'),
+                // The whole set, as the task's label menu sets it.
+                'labels'           => array('ids', 'label', lang('Labels'), '__labels'),
+                'column'           => array('int', array(1, 2147483647), lang('Column'), 'stage_id'),
+                // Counted from 0 in the order of the description; no value
+                // of the task stands beside them.
+                'checklist_add'    => array('text', 500, lang('Checklist item added'), ''),
+                'item_checked'     => array('int', array(0, 999), lang('Checklist item ticked'), ''),
+                'item_cleared'     => array('int', array(0, 999), lang('Checklist item cleared'), ''),
+                // A picture the task tags, 0 its first picture, -1 none.
+                'cover'            => array('int', array(-1, 2147483647), lang('Cover'), 'cover_file_id'),
             ),
             'create'   => array(
                 'channel_id' => array('ids', 'channel', lang('Channel'), ''),
@@ -600,6 +615,27 @@ function ws_change_types()
             'names'    => array('body'),
             'fields'   => array(
                 'text' => array('long', defined('WS_TASK_NOTE_MAX') ? WS_TASK_NOTE_MAX : 4000, lang('Note'), 'body'),
+            ),
+            'create'   => array(
+                'task_id' => array('ids', 'task', lang('Task'), ''),
+            ),
+        ),
+        // A file put on a task as the drawer's "Add a file" puts it
+        // (ws_task_file_add()): a copy of a file the person may open - a
+        // picture the conversation holds - posted in the task's channel and
+        // tagged in its description, its cover when asked. The change then
+        // points at the task.
+        'task_file' => array(
+            'label'    => lang('Task file'),
+            'right'    => '',
+            'tag'      => 'task',
+            'table'    => 'ws_tasks',
+            'actions'  => array('create'),
+            'required' => array('file_id'),
+            'names'    => array('title'),
+            'fields'   => array(
+                'file_id' => array('int', array(1, 2147483647), lang('File'), ''),
+                'cover'   => array('bool', 0, lang('Use as cover'), ''),
             ),
             'create'   => array(
                 'task_id' => array('ids', 'task', lang('Task'), ''),
@@ -2039,11 +2075,16 @@ function ws_change_record($type, $id)
         $row = ws_pr_record($row);
     }
 
-    // The people on a task, in the order of their ids.
+    // The people on a task, in the order of their ids; its labels the same
+    // way, its due time as HH:MM.
     if ($type === 'task') {
         $people = array_map('intval', (array) ws_task_assignee_ids($row['id']));
         sort($people);
         $row['__assignees'] = $people;
+        $labels = function_exists('ws_task_label_ids') && ws_labels_ready() ? array_map('intval', (array) ws_task_label_ids($row['id'])) : array();
+        sort($labels);
+        $row['__labels'] = $labels;
+        $row['__due_time'] = substr((string) ($row['due_time'] ?? ''), 0, 5);
     }
 
     // A page's folder, a draft's being where Publish puts it.
@@ -2125,7 +2166,7 @@ function ws_change_record($type, $id)
  */
 function ws_change_id_tables()
 {
-    return array('calendar' => 'calendars', 'person' => 'user');
+    return array('calendar' => 'calendars', 'person' => 'user', 'label' => 'ws_labels');
 }
 
 /**
@@ -2414,7 +2455,7 @@ function ws_change_allowed($viewer, $type, $record_id = 0)
         return !empty($viewer['member']) && (bool) ws_note_for($viewer, $record_id, 'edit');
     }
 
-    if (in_array($type, array('task', 'task_note', 'note'), true)) {
+    if (in_array($type, array('task', 'task_note', 'task_file', 'note'), true)) {
         return !empty($viewer['member']);
     }
 
@@ -2825,6 +2866,9 @@ function ws_change_check($viewer, $type, $action, $record, $values)
 
             return '';
 
+        case 'task_file':
+            return ws_ai_ws_task_file_check($viewer, (array) $values);
+
         // A new form: its fields, a free name, a design; taken back unsent.
         case 'form_new':
             return function_exists('ws_assist_fn_check') ? ws_assist_fn_check($action, $record, (array) $values) : '';
@@ -3227,8 +3271,9 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
             $fields['product_ids'] = $change['product_ids'];
         }
 
-        // A note proposed on a task goes on that task unless it names another.
-        if (($type === 'task_note') && ((int) $task_id > 0) && empty($fields['task_id'])) {
+        // A note or a file proposed on a task goes on that task unless it
+        // names another.
+        if (in_array($type, array('task_note', 'task_file'), true) && ((int) $task_id > 0) && empty($fields['task_id'])) {
             $fields['task_id'] = array((int) $task_id);
         }
 
@@ -3496,7 +3541,7 @@ function ws_change_create_check($type, $list)
         }
     }
 
-    if (($type === 'task_note') && (count((array) ($values['task_id'] ?? array())) !== 1)) {
+    if (in_array($type, array('task_note', 'task_file'), true) && (count((array) ($values['task_id'] ?? array())) !== 1)) {
         return lang('task_id is one task.');
     }
 
@@ -3647,6 +3692,10 @@ function ws_change_show($type, $name, $value, $limit = 300)
                 return ws_change_people_names($value);
             }
 
+            if ($field[1] === 'label') {
+                return ws_change_label_names($value);
+            }
+
             return implode(', ', array_map(function ($id) {
                 return '#' . (int) $id;
             }, (array) $value));
@@ -3747,6 +3796,11 @@ function ws_change_ids_tokens($field, $ids)
     // People by their names: a mention would tell them.
     if ($field[1] === 'person') {
         return ws_change_people_names($ids);
+    }
+
+    // Labels have no tag: by their names.
+    if ($field[1] === 'label') {
+        return ws_change_label_names($ids);
     }
 
     $types = ws_change_types();
@@ -3973,8 +4027,8 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
                 continue;
             }
 
-            // The task a note goes on heads its card.
-            if (($type === 'task_note') && ($name === 'task_id')) {
+            // The task a note or a file goes on heads its card.
+            if (in_array($type, array('task_note', 'task_file'), true) && ($name === 'task_id')) {
                 $note_task = (int) (((array) ($item['to'] ?? array()))[0] ?? 0);
                 continue;
             }
@@ -4613,8 +4667,8 @@ function ws_change_decision_text(array $types, $type, $action, array $fields, ar
     foreach ($private ? array() : $fields as $item) {
         $field = ws_change_field($types[$type], (string) $item['name']);
 
-        // A note on a task names its task in the sentence.
-        if (($type === 'task_note') && ($item['name'] === 'task_id')) {
+        // A note or a file on a task names its task in the sentence.
+        if (in_array($type, array('task_note', 'task_file'), true) && ($item['name'] === 'task_id')) {
             continue;
         }
 
@@ -4637,7 +4691,9 @@ function ws_change_decision_text(array $types, $type, $action, array $fields, ar
         case 'create':
             $sentence = ($type === 'task_note')
                 ? 'A note was added to {var:1} on Claude\'s proposal. {var:2}'
-                : '{var:1} was added on Claude\'s proposal. {var:2}';
+                : (($type === 'task_file')
+                    ? 'A file was added to {var:1} on Claude\'s proposal. {var:2}'
+                    : '{var:1} was added on Claude\'s proposal. {var:2}');
             break;
 
         case 'delete':
@@ -6799,13 +6855,47 @@ function ws_change_write_task($viewer, $action, $record, $values)
         return array('ok' => (bool) $done['ok'], 'error' => (string) $done['error'], 'id' => (int) $task['id'], 'binned' => (bool) $done['ok']);
     }
 
-    $done = ws_task_update($viewer, $task, ws_ai_ws_task_data($values));
+    $data = ws_ai_ws_task_data($values);
+    $done = empty($data) ? array('ok' => true, 'error' => '') : ws_task_update($viewer, $task, $data);
 
     if (!$done['ok']) {
         return array('ok' => false, 'error' => $done['error'], 'id' => (int) $task['id']);
     }
 
+    // Its column, checklist and cover, each as its own route writes it.
+    $parts = ws_ai_ws_task_parts_write($viewer, (int) $task['id'], $values);
+
+    if ($parts !== '') {
+        return array('ok' => false, 'error' => $parts, 'id' => (int) $task['id']);
+    }
+
     ws_change_log(lang(array('string' => 'Task {var:1} was changed in the Workspace, on Claude\'s proposal.', 'vars' => ws_task_number($task['id']))));
+
+    return array('ok' => true, 'error' => '', 'id' => (int) $task['id']);
+}
+
+/**
+ * A file put on a task as the drawer's "Add a file" puts it, by the person
+ * who applies it: posted in the task's channel, tagged in its description,
+ * its cover when asked. The change then points at the task.
+ *
+ * @return array ok, error, id
+ */
+function ws_change_write_task_file($viewer, $action, $record, $values)
+{
+    $task = ws_task((int) (((array) ($values['task_id'] ?? array()))[0] ?? 0));
+
+    if (!$task || !ws_can_see_task($viewer, $task)) {
+        return array('ok' => false, 'error' => lang('That task could not be found.'), 'id' => 0);
+    }
+
+    $done = ws_task_file_add($viewer, $task, array('file_id' => (int) ($values['file_id'] ?? 0)), !empty($values['cover']));
+
+    if (!$done['ok']) {
+        return array('ok' => false, 'error' => $done['error'], 'id' => (int) $task['id']);
+    }
+
+    ws_change_log(lang(array('string' => 'A file was added to task {var:1} in the Workspace, on an assistant\'s proposal.', 'vars' => ws_task_number($task['id']))));
 
     return array('ok' => true, 'error' => '', 'id' => (int) $task['id']);
 }
