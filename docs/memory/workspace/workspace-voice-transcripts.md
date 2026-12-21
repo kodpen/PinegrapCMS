@@ -22,7 +22,7 @@ description: Voice message transcripts (V3a #2674): ws_voice, the settings card 
 
 ## Where may a recording be sent?
 - `ws_voice_channel_allowed()` (rule `ws_voice_channel_rule()`, tests/workspace_voice_transcripts_test.php): public channels, private ones only with `voice_access = 1` (owner 3b), never a guest room or a channel shared with a guest; a discussion follows its channel.
-- At most `WS_VOICE_MAX_SECONDS` (300, owner 5b), the recorder's own cap.
+- At most `WS_VOICE_MAX_SECONDS` (300, owner 5b), the recorder's own cap; at the call by bytes and the header's length (workspace-voice-length-cap.md).
 
 ## What is not built yet?
 - Search and push hearing it: workspace-voice-assistants.md; a recording asking an assistant: workspace-voice-asks.md; answers read aloud: workspace-voice-read-aloud.md; a recording in a note (never transcribed): workspace-notes-voice.md. The panel side: workspace-voice-recording.md, the job: workspace-voice-transcript-job.md.
