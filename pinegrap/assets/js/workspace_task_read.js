@@ -11,7 +11,9 @@
  *     the number and the status control in the head; the cover, the channel
  *     link, the label chips, the title changed in place and one value chip
  *     a value the task holds, with "Add" opening "Add to the task" for the
- *     rest; the description as it reads with its checklist ticked in place,
+ *     rest; the channel's own fields in the part "Fields" with their
+ *     controls in place (workspace_task_fields.js); the description as it
+ *     reads with its checklist ticked in place,
  *     then the parts folded under their names. A chip opens its picker
  *     under the chips, writes the hidden form's field and saves the whole
  *     task with ws_task_save, as the form did, so the checks, the clashes
@@ -913,11 +915,12 @@
     }
 
     // The month with its days; Due adds the due time; "Clear" empties it.
-    // The arrows move a day and a week, Enter chooses.
-    function pickDate(ctx, box, key) {
+    // The arrows move a day and a week, Enter chooses. own: a channel
+    // field's day ({ value, choose(iso) }) in the place of a form field.
+    function pickDate(ctx, box, key, own) {
         var h = ctx.h;
-        var input = ctx.drawer.fields[key];
-        var remind = ctx.drawer.fields.remind;
+        var input = own || ctx.drawer.fields[key];
+        var remind = own ? null : ctx.drawer.fields.remind;
         var today = localToday();
         var focus = input.value || today;
         var view = focus.split('-').map(Number);
@@ -929,6 +932,11 @@
             // it: nothing to save, as a menu row of the value shown does.
             if ((iso === input.value) && !(iso && time && (time.value !== remind.time.value))) {
                 closePicker();
+                return;
+            }
+
+            if (own) {
+                own.choose(iso);
                 return;
             }
 
@@ -1370,18 +1378,11 @@
         var wrap = h.el('div', 'ws-tr-top-facts');
         var box = h.el('div', 'ws-tr-facts');
         var repeat = repeatText(ctx);
-        var fieldChips = {};
 
         ctx.factsBox = box;
 
-        if (window.PGWsTaskFields && task.field_drawer) {
-            window.PGWsTaskFields.chips(ctx, fieldParts()).forEach(function (node) {
-                fieldChips[node.getAttribute('data-ws-tr-row')] = node;
-            });
-        }
-
         chipKeys(task, { repeat: !!repeat, remind: !!(f.remind && task.remind_label), editable: ctx.editable }).forEach(function (key) {
-            var node = fieldChips[key] || chipFor(ctx, key, repeat);
+            var node = chipFor(ctx, key, repeat);
 
             if (node) {
                 box.appendChild(node);
@@ -1390,7 +1391,7 @@
 
         wrap.appendChild(box);
 
-        if (ctx.state.why && (OWN_WHY.indexOf(ctx.state.why.key) === -1)) {
+        if (ctx.state.why && (OWN_WHY.indexOf(ctx.state.why.key) === -1) && !fieldWhy(ctx)) {
             var opener = box.querySelector('[data-ws-tr-key="' + ctx.state.why.key + '"]') || box.querySelector('[data-ws-tr-key="add"]');
 
             why(ctx, wrap, ctx.state.why.key, opener);
@@ -1410,9 +1411,39 @@
         return wrap;
     }
 
-    // What workspace_task_fields.js and workspace_task_labels.js are handed.
+    // Whether the refusal is a channel field's, said in its cell of the
+    // part "Fields".
+    function fieldWhy(ctx) {
+        var key = ctx.state.why ? String(ctx.state.why.key) : '';
+
+        return !!window.PGWsTaskFields && fieldCells(ctx.task, { editable: ctx.editable }).cells.some(function (cell) { return cell.key === key; });
+    }
+
+    // What workspace_task_fields.js is handed.
     function fieldParts() {
-        return { chip: valueChip, redraw: redraw, stillShown: stillShown, option: option, closePicker: closePicker };
+        return {
+            redraw: redraw, stillShown: stillShown, option: option, closePicker: closePicker, why: why, refresh: refresh,
+            month: function (ctx, box, own) { pickDate(ctx, box, '', own); },
+            toggle: function (ctx, anchor, opener, fill) {
+                if (picker && (picker.opener === opener)) {
+                    closePicker();
+                    return;
+                }
+
+                openPicker(ctx, anchor, opener, fill);
+            }
+        };
+    }
+
+    // The part "Fields" under the chips, when the channel has a field.
+    function fieldsPart(ctx) {
+        var out = fieldCells(ctx.task, { editable: ctx.editable, max: Number(ctx.h.t('tf_max')) || 10 });
+
+        if (!window.PGWsTaskFields || !out.cells.length) {
+            return null;
+        }
+
+        return window.PGWsTaskFields.part(ctx, fieldParts(), out);
     }
 
     // The label chips under the channel link and a dashed round "+" opening
@@ -1601,7 +1632,7 @@
         var t = h.t;
         var add = picker.opener;
         var tiles = addTiles(ctx.task, { offer: offers(ctx), repeat: !!repeatText(ctx), refs: recordCount(ctx.drawer) });
-        var own = (window.PGWsTaskFields && ctx.task.field_drawer) ? fieldTiles(ctx.task, window.PGWsTaskFields.icons) : [];
+        var fresh = !!window.PGWsTaskFields && fieldCells(ctx.task, { editable: ctx.editable, max: 1 }).fresh;
         var grid = function () { return box.appendChild(h.el('div', 'ws-tr-tiles')); };
 
         box.appendChild(h.el('div', 'ws-tr-add-title', t('tr_add_to_task')));
@@ -1614,21 +1645,22 @@
             });
         }
 
-        if (own.length) {
-            var fields = null;
-
+        // A channel with no field: who manages it makes the first one here,
+        // the window's add form in the box's place.
+        if (fresh) {
             box.appendChild(h.el('div', 'ws-tr-add-sub', t('tr_channel_fields')));
-            fields = grid();
-            own.forEach(function (tile) {
-                fields.appendChild(tileButton(ctx, tile.icon, 'gray', tile.name, function () {
-                    closePicker(true);
-                    add.setAttribute('data-ws-tr-name', tile.name);
-                    openPicker(ctx, ctx.factsBox, add, function (inner) { window.PGWsTaskFields.edit(ctx, fieldParts(), tile.id, inner); });
-                }));
-            });
+            grid().appendChild(tileButton(ctx, 'bi-plus-lg', 'gray', t('tf_new'), function () {
+                closePicker(true);
+                add.setAttribute('data-ws-tr-name', t('tf_new'));
+                openPicker(ctx, ctx.factsBox, add, function (inner) {
+                    inner.appendChild(h.el('div', 'ws-tr-pick-label', t('tf_new')));
+                    inner.appendChild(window.PGWsTaskFields.addForm(ctx, fieldParts(), function () { closePicker(); }));
+                }, 'add');
+            }));
+            box.appendChild(h.el('div', 'ws-tr-quiet pg-text-meta ws-tf-new-line', t('tf_new_line')));
         }
 
-        if (!tiles.length && !own.length) {
+        if (!tiles.length && !fresh) {
             box.appendChild(h.el('div', 'ws-tr-quiet ws-tr-add-none', t('tr_add_nothing')));
         }
     }
@@ -2442,6 +2474,12 @@
         node.classList.add('ws-tr');
         head(ctx);
         body.appendChild(top(ctx));
+
+        var fields = fieldsPart(ctx);
+
+        if (fields) {
+            body.appendChild(fields);
+        }
 
         var told = description(ctx);
 

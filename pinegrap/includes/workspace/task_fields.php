@@ -1258,7 +1258,7 @@ function ws_task_field_panel_action($action, $request)
 }
 
 /**
- * The words of the drawer's rows, the window and the card's line
+ * The words of the task page's part "Fields", the window and the card's line
  * (assets/js/workspace_task_fields.js).
  *
  * @return array key => text
@@ -1297,7 +1297,13 @@ function ws_task_field_js_strings()
         'tf_time'          => lang('With the time'),
         'tf_choices_help'  => lang('One choice a line.'),
         'tf_save'          => lang('Save'),
-        'tf_empty'         => lang('No fields yet. Add one below: each task of the channel then has a value row for it.'),
+        'tf_empty'         => lang('No fields yet. A field is a value of your own on every task of this channel, such as a budget, a stage or a customer.'),
+        'tf_part'          => lang('Fields'),
+        'tf_edit'          => lang('Edit fields'),
+        'tf_new'           => lang('New field'),
+        'tf_new_line'      => lang('A value of your own on every task of this channel, such as a budget, a stage or a customer.'),
+        'tf_nobody'        => lang('Nobody'),
+        'tf_no_date'       => lang('No date'),
         'tf_full'          => ws_js_template('A channel has at most {var:1} task fields.', 1),
         'tf_max'           => WS_TASK_FIELDS_MAX,
         'tf_card_max'      => WS_TASK_FIELDS_ON_CARD_MAX,

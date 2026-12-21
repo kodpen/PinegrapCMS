@@ -361,7 +361,7 @@ function test_workspace_task_fields_rename_escape_gives_up()
 }
 
 // A long value (a status choice holds 60 characters) stays on its line: the
-// drawer's pill and the card's value end in an ellipsis with the whole text
+// task page's choice pill and the card's value end in an ellipsis with the whole text
 // as their title, instead of running past the drawer at phone width or
 // wrapping into a narrow box on the card.
 function test_workspace_task_fields_long_value_stays_on_its_line()
@@ -372,17 +372,17 @@ function test_workspace_task_fields_long_value_stays_on_its_line()
 		return preg_match('/(?:^|\n)' . preg_quote($selector, '/') . ' \{([^}]*)\}/', $css, $m) ? $m[1] : '';
 	};
 
-	pg_assert_true(strpos($js, "h.el('span', 'pg-pill ws-tf-pill')") !== false, 'the drawer\'s status pill has its own class');
+	pg_assert_true(strpos($js, "'ws-tr-status ws-tf-status'") !== false, 'the task page\'s status is the head\'s choice pill with its own class');
 	pg_assert_true(strpos($js, "h.el('span', 'ws-tf-ellipsis', row.text)") !== false, 'the pill\'s words are cut with an ellipsis');
 	pg_assert_true(strpos($js, "k.el('span', 'ws-tf-ellipsis', part.text)") !== false, 'the card\'s value is cut with an ellipsis');
 	pg_assert_true(strpos($js, "k.el('span', 'ws-tf-part-name ws-tf-ellipsis', part.name)") !== false, 'a long field name is cut on the card too');
 	pg_assert_true(strpos($rule('.ws-tf-ellipsis'), 'text-overflow: ellipsis') !== false, 'the ellipsis rule');
-	pg_assert_true(strpos($rule('.ws-tf-pill'), 'max-width: 100%') !== false, 'the pill never runs past its row');
+	pg_assert_true(strpos($rule('.ws-tf-status.ws-tr-status'), 'max-width: 100%') !== false, 'the pill never runs past its cell');
 	pg_assert_true(strpos($rule('.ws-tf-part'), 'max-width: 100%') !== false, 'a card part never runs past the card');
 	pg_assert_true(strpos($rule('.ws-tf-part-value'), 'min-width: 0') !== false, 'the card\'s value may shrink');
 }
 
-// A date field's picker in the drawer: the calendar drawn open under the
+// A date field with the time, its picker on the task page: the calendar drawn open under the
 // typed box closes when the box loses focus, so a press on "Save" moved the
 // button away before the click and saved nothing; Enter was heard on the
 // hidden native field, which never has focus. The foot keeps the focus in
@@ -391,8 +391,8 @@ function test_workspace_task_fields_long_value_stays_on_its_line()
 function test_workspace_task_fields_date_picker_saves()
 {
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_task_fields.js');
-	$pick = substr($source, strpos($source, 'function pickDate('));
-	// pickDate() alone: up to the function after it.
+	$pick = substr($source, strpos($source, 'function pickDateTime('));
+	// pickDateTime() alone: up to the function after it.
 	$pick = substr($pick, 0, strpos($pick, "\n    function ", 10) ?: strlen($pick));
 
 	pg_assert_true(strpos($pick, "foot.addEventListener('mousedown', function (event) {") !== false, 'a press on the foot keeps the focus in the date box');
