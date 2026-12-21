@@ -34,7 +34,7 @@ $service_card = function ($key, $lg = '4', $points = true) use ($el, $heading, $
     $children[] = $link(lang('Start a brief'), '{{page:brief}}?' . $query(array('type' => $categories[$s['category']]['title'])),
         'btn btn-outline-primary align-self-start mt-auto');
     return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm rounded-4', $s['title'], array(
+        $el('article', 'card h-100 shadow-sm rounded-4', $s['title'], array(
             $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), $children),
         ), $searchable('service-' . $key)),
     ), '6', $lg);
@@ -175,7 +175,7 @@ $case_study = function ($key) use ($el, $heading, $para, $link, $span, $containe
         ));
     };
     $result = function ($value, $name) use ($el) {
-        return $el('div', '', $name, array(
+        return $el('div', 'justify-content-end', $name, array(
             $el('dt', '', lang('Term'), array(), array('text' => $name)),
             $el('dd', '', lang('Value'), array(), array('text' => $value)),
         ));

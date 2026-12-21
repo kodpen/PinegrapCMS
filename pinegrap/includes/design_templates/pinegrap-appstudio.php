@@ -146,7 +146,7 @@ foreach ($pages as $i => $p) {
 // a monospace for the version numbers and the tools.
 $appstudio_fonts = array(
     array('family' => 'Space Grotesk', 'weights' => array('500', '700'), 'enabled' => true),
-    array('family' => 'Inter', 'weights' => array('400', '500', '600'), 'enabled' => true),
+    array('family' => 'Inter', 'weights' => array('400', '500', '600', '700', '800'), 'enabled' => true),
     array('family' => 'JetBrains Mono', 'weights' => array('400', '500'), 'enabled' => true),
 );
 
@@ -196,6 +196,10 @@ $appstudio_css = implode("\n", array(
     ':is(.bg-body-tertiary,.bg-primary-subtle) .nav{--bs-nav-link-color:var(--tpl-tinted-fg);--bs-nav-link-hover-color:var(--bs-emphasis-color)}',
     ':is(.bg-body-tertiary,.bg-primary-subtle) :is(.text-secondary,.link-secondary){color:var(--bs-secondary-color)!important}',
     ':is(.bg-body-tertiary,.bg-primary-subtle) .btn-outline-secondary{--bs-btn-color:var(--bs-secondary-color)}',
+    // A solid button on a dark ground: several palettes' colours are as dark
+    // as the ground itself (Graphite, Warm Mono, the second colour of Royal
+    // and Plum), so the button keeps an edge mixed from its own text colour.
+    '[data-bs-theme=dark] :is(.btn-primary,.btn-secondary){--bs-btn-border-color:color-mix(in srgb,var(--bs-btn-color) 35%,var(--bs-btn-bg))}',
 ));
 
 return array(

@@ -129,7 +129,7 @@ $support_pages[] = array(
             $container(array(
                 $row(array(
                     $col(array(
-                        $el('div', 'card border-0 shadow-sm rounded-4', lang('Form Card'), array(
+                        $el('div', 'card shadow-sm rounded-4', lang('Form Card'), array(
                             $el('div', 'card-body p-4 p-lg-5', lang('Card Body'), array($widget('support_form'))),
                         )),
                     ), '', '8'),
@@ -577,7 +577,7 @@ $support_widgets = array(
                                 ), array('href' => '{{page:my_tickets}}')),
                                 $edit_button(lang('Change Status')),
                             )),
-                            $el('div', 'card border-0 shadow-sm rounded-4 mb-4', lang('Request Card'), array(
+                            $el('div', 'card shadow-sm rounded-4 mb-4', lang('Request Card'), array(
                                 $el('div', 'card-body p-4', lang('Card Body'), array(
                                     $el('div', 'd-flex flex-wrap align-items-start justify-content-between gap-2 mb-3', lang('Title'), array(
                                         $el('div', '', lang('Words'), array(

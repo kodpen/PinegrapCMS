@@ -522,7 +522,7 @@ $listing_facts = function ($sample, $bound = true) use ($el, $icon, $span) {
 $listing_card = function ($sample_key = 'seaview') use ($el, $para, $span, $link, $image, $col, $icon, $bind, $listing_facts, $listings, $areas, $deals, $listing_statuses, $photo) {
     $s = $listings[$sample_key];
     return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm overflow-hidden pre-lift', lang('Listing Card'), array(
+        $el('article', 'card h-100 shadow-sm overflow-hidden pre-lift', lang('Listing Card'), array(
             $el('div', 'position-relative', lang('Picture'), array(
                 $el('span', 'pg-field-value d-block ratio ratio-4x3 bg-body-tertiary', lang('Picture Frame'), array(
                     $image($photo($sample_key, 800, 600), $s['title'], 'card-img-top object-fit-cover',
@@ -557,7 +557,7 @@ $agent_card = function ($key) use ($el, $heading, $para, $link, $image, $span, $
     $area_names = array();
     foreach ($a['areas'] as $k) $area_names[] = $areas[$k]['title'];
     return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm pre-lift', lang('Agent Card'), array(
+        $el('article', 'card h-100 shadow-sm pre-lift', lang('Agent Card'), array(
             $image($portrait($a['name']), $a['name'], 'card-img-top object-fit-cover', array('_attrs' => array($attr('loading', 'lazy')))),
             $el('div', 'card-body d-flex flex-column', lang('Card Body'), array(
                 $heading('h3', $a['name'], 'h5 fw-semibold mb-1'),
@@ -1015,7 +1015,7 @@ $optional_image = function ($token, $alt_token, $class, $frame, $sample, $alt) u
 // A blog post card of the lists (the blog page and the home page).
 $post_card = function () use ($el, $para, $span, $link, $col, $optional_image, $bind, $photo) {
     return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm overflow-hidden', lang('Post Card'), array(
+        $el('article', 'card h-100 shadow-sm overflow-hidden', lang('Post Card'), array(
             $optional_image('cover_image', 'title', 'card-img-top object-fit-cover', 'ratio ratio-16x9 bg-body-tertiary',
                 $photo('post', 800, 450), lang('Cover Image')),
             $el('div', 'card-body d-flex flex-column', lang('Card Body'), array(

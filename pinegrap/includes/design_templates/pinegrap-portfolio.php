@@ -128,7 +128,7 @@ foreach ($pages as $i => $p) {
 // quiet sans for the rest.
 $portfolio_fonts = array(
     array('family' => 'Space Grotesk', 'weights' => array('500', '700'), 'enabled' => true),
-    array('family' => 'Inter', 'weights' => array('400', '500', '600'), 'enabled' => true),
+    array('family' => 'Inter', 'weights' => array('400', '500', '600', '700', '800'), 'enabled' => true),
 );
 
 // The template's own CSS in User Styles. Every class is named pdp- (the
@@ -189,6 +189,10 @@ $portfolio_css = implode("\n", array(
     '.bg-primary-subtle :is(.btn-outline-primary,.btn-link){--bs-btn-color:var(--bs-primary-text-emphasis)}',
     '.bg-primary-subtle .link-secondary{color:var(--bs-secondary-text-emphasis)!important}',
     '.bg-primary-subtle .btn-outline-secondary{--bs-btn-color:var(--bs-secondary-text-emphasis)}',
+    // A solid button on a dark ground: several palettes' colours are as dark
+    // as the ground itself (Graphite, Warm Mono, the second colour of Royal
+    // and Plum), so the button keeps an edge mixed from its own text colour.
+    '[data-bs-theme=dark] :is(.btn-primary,.btn-secondary){--bs-btn-border-color:color-mix(in srgb,var(--bs-btn-color) 35%,var(--bs-btn-bg))}',
 ));
 
 return array(

@@ -160,7 +160,7 @@ $photo = function ($seed, $width, $height) {
 $portrait = function ($name, $size = 480) {
     $initials = '';
     foreach (array_slice(preg_split('/\s+/u', trim($name)), 0, 2) as $w) $initials .= mb_strtoupper(mb_substr($w, 0, 1, 'UTF-8'), 'UTF-8');
-    return 'https://placehold.co/' . (int)$size . 'x' . (int)$size . '/e2e8f0/1e293b?text=' . rawurlencode($initials !== '' ? $initials : 'P');
+    return 'https://placehold.co/' . (int)$size . 'x' . (int)$size . '/f1f5f9/334155?text=' . rawurlencode($initials !== '' ? $initials : 'P');
 };
 
 // ── The designer: their work, services and the way they work ────────────
@@ -621,13 +621,13 @@ $brief_band = function () use ($el, $heading, $para, $link, $container, $row, $c
                 $col(array(
                     $heading('h2', lang('Have a project in mind?'), 'pdp-display h2 fw-bold mb-2'),
                     $para(lang('Tell me about it in a few lines; you get an answer and a first idea of the price within two working days.'), 'mb-0'),
-                ), '', '8'),
+                ), '', '7'),
                 $col(array(
-                    $el('div', 'd-flex flex-wrap gap-2 justify-content-lg-end', lang('Buttons'), array(
+                    $el('div', 'd-flex flex-wrap align-items-center gap-2 justify-content-lg-end', lang('Buttons'), array(
                         $link(lang('Start a Project'), '{{page:brief}}', 'btn btn-secondary btn-lg px-4'),
                         $link(lang('E-mail me'), 'mailto:' . $designer['email'], 'btn btn-link btn-lg text-reset'),
                     )),
-                ), '', '4'),
+                ), '', '5'),
             ), '4', '', 'align-items-center'),
         )),
     ));
@@ -640,8 +640,8 @@ $brief_band = function () use ($el, $heading, $para, $link, $container, $row, $c
 $project_card = function ($sample_key = 'harbour') use ($el, $para, $span, $link, $image, $col, $bind, $projects, $categories, $photo) {
     $s = $projects[$sample_key];
     return $col(array(
-        $el('article', 'card h-100 border-0 bg-transparent pdp-lift', lang('Project Card'), array(
-            $el('span', 'pg-field-value d-block ratio ratio-4x3 rounded-4 overflow-hidden bg-body-tertiary mb-3', lang('Picture Frame'), array(
+        $el('article', 'card h-100 border-0 bg-transparent shadow-none pdp-lift', lang('Project Card'), array(
+            $el('span', 'pg-field-value d-block ratio ratio-4x3 rounded-4 overflow-hidden bg-body-tertiary shadow-sm mb-3', lang('Picture Frame'), array(
                 $image($photo($sample_key, 900, 675), $s['title'], 'object-fit-cover',
                     array('_bindings' => array('src' => 'cover', 'alt' => 'title'))),
             )),
@@ -672,7 +672,7 @@ $package_card = function ($key) use ($el, $heading, $para, $link, $span, $col, $
     $children[] = $link(lang('Start with this package'), '{{page:brief}}?' . $query(array('package' => $p['title'])),
         'btn ' . ($p['featured'] ? 'btn-primary' : 'btn-outline-primary') . ' mt-auto');
     return $col(array(
-        $el('article', 'card h-100 rounded-4 ' . ($p['featured'] ? 'border-primary border-2 shadow' : 'border-0 shadow-sm'), lang('Package Card'), array(
+        $el('article', 'card h-100 rounded-4 ' . ($p['featured'] ? 'border-primary border-2 shadow' : 'shadow-sm'), lang('Package Card'), array(
             $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), $children),
         )),
     ), '6', '4');
@@ -682,7 +682,7 @@ $package_card = function ($key) use ($el, $heading, $para, $link, $span, $col, $
 $testimonial_card = function ($n) use ($el, $para, $span, $col, $image, $attr, $stars, $portrait, $testimonials) {
     $t = $testimonials[$n];
     return $col(array(
-        $el('figure', 'card h-100 border-0 shadow-sm rounded-4 p-4 mb-0', lang('Client Quote'), array(
+        $el('figure', 'card h-100 shadow-sm rounded-4 p-4 mb-0', lang('Client Quote'), array(
             $stars(),
             $el('blockquote', 'mb-4', lang('Quote'), array($para($t['quote'], 'mb-0'))),
             $el('figcaption', 'd-flex align-items-center gap-3 mt-auto', lang('Client'), array(
@@ -1029,7 +1029,7 @@ $optional_image = function ($token, $alt_token, $class, $frame, $sample, $alt) u
 // A blog post card of the lists (the blog page and the home page).
 $post_card = function () use ($el, $para, $span, $link, $col, $optional_image, $bind, $photo) {
     return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm overflow-hidden', lang('Post Card'), array(
+        $el('article', 'card h-100 shadow-sm overflow-hidden', lang('Post Card'), array(
             $optional_image('cover_image', 'title', 'card-img-top object-fit-cover', 'ratio ratio-16x9 bg-body-tertiary',
                 $photo('post', 800, 450), lang('Cover Image')),
             $el('div', 'card-body d-flex flex-column', lang('Card Body'), array(

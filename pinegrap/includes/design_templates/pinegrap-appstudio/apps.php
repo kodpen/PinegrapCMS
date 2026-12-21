@@ -197,7 +197,7 @@ $app_aside = function ($s) use ($el, $heading, $para, $link, $span, $icon, $bind
             $span($value, 'fw-semibold text-end', lang('Value'), $bind($token)),
         ));
     };
-    return $el('aside', 'card border-0 shadow-sm rounded-4', lang('App Facts'), array(
+    return $el('aside', 'card shadow-sm rounded-4', lang('App Facts'), array(
         $el('div', 'card-body p-4', lang('Card Body'), array(
             $heading('h2', lang('About the app'), 'h6 text-uppercase fw-semibold text-body-secondary mb-2'),
             $fact(lang('Version'), $s['version'], 'version'),

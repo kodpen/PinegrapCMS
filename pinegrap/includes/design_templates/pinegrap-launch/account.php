@@ -31,7 +31,7 @@ $shop      = defined('ECOMMERCE') && ECOMMERCE;
 $member_portrait = function ($name, $size = 128) {
     $initials = '';
     foreach (array_slice(preg_split('/\s+/u', trim($name)), 0, 2) as $w) $initials .= mb_strtoupper(mb_substr($w, 0, 1, 'UTF-8'), 'UTF-8');
-    return 'https://placehold.co/' . (int)$size . 'x' . (int)$size . '/ede9fe/5b21b6?text=' . rawurlencode($initials !== '' ? $initials : 'O');
+    return 'https://placehold.co/' . (int)$size . 'x' . (int)$size . '/f1f5f9/334155?text=' . rawurlencode($initials !== '' ? $initials : 'O');
 };
 
 $account_pages = array();

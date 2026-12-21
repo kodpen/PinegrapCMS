@@ -135,7 +135,7 @@ foreach ($pages as $i => $p) {
 // plain sans for the rest.
 $launch_fonts = array(
     array('family' => 'Manrope', 'weights' => array('500', '600', '700'), 'enabled' => true),
-    array('family' => 'Inter', 'weights' => array('400', '500', '600'), 'enabled' => true),
+    array('family' => 'Inter', 'weights' => array('400', '500', '600', '700', '800'), 'enabled' => true),
 );
 
 // The template's own CSS in User Styles. Every class is named plx- (field
@@ -161,6 +161,9 @@ $launch_css = implode("\n", array(
     // The launch band: a glow of the palette's two colours from its corners.
     '.plx-glow{background-color:var(--bs-body-bg)}',
     '@supports (background-color:color-mix(in srgb,red 8%,blue)){.plx-glow{background-image:radial-gradient(circle at 0% 100%,color-mix(in srgb,var(--bs-primary) 24%,var(--bs-body-bg)) 0%,transparent 45%),radial-gradient(circle at 100% 0%,color-mix(in srgb,var(--bs-secondary) 18%,var(--bs-body-bg)) 0%,transparent 45%)}}',
+    // The camera band's words lie on any photo, a bright one too: the shade
+    // under them stays dark up to where the words start.
+    '.plx-shade{background-image:linear-gradient(to top,rgba(0,0,0,.88),rgba(0,0,0,.66) 72%,rgba(0,0,0,0))}',
     // The colour chips: the phone's finishes, the same in both themes.
     '.plx-swatch{display:inline-block;width:2.25rem;height:2.25rem}',
     '.plx-swatch-graphite{background-color:#3f4247}',
@@ -199,6 +202,10 @@ $launch_css = implode("\n", array(
     '.bg-primary-subtle :is(.text-secondary,.link-secondary:not(:hover,:focus)){color:var(--bs-secondary-text-emphasis)!important}',
     '.bg-primary-subtle .btn-outline-primary{--bs-btn-color:var(--bs-primary-text-emphasis)}',
     '.bg-primary-subtle .btn-outline-secondary{--bs-btn-color:var(--bs-secondary-text-emphasis)}',
+    // A solid button on a dark ground: several palettes' colours are as dark
+    // as the ground itself (Graphite, Warm Mono, the second colour of Royal
+    // and Plum), so the button keeps an edge mixed from its own text colour.
+    '[data-bs-theme=dark] :is(.btn-primary,.btn-secondary){--bs-btn-border-color:color-mix(in srgb,var(--bs-btn-color) 35%,var(--bs-btn-bg))}',
 ));
 
 return array(

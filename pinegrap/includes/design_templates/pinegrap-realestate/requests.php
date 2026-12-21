@@ -75,7 +75,7 @@ $request_page = function ($title, $lead, $form_widget, $steps, $before = array()
             $container(array(
                 $row(array(
                     $col(array(
-                        $el('div', 'card border-0 shadow-sm rounded-3', lang('Form Card'), array(
+                        $el('div', 'card shadow-sm rounded-3', lang('Form Card'), array(
                             $el('div', 'card-body p-4 p-lg-5', lang('Card Body'), array($widget($form_widget))),
                         )),
                     ), '', '8'),
@@ -176,7 +176,7 @@ $request_pages[] = array(
             $container(array(
                 $row(array(
                     $col(array(
-                        $el('div', 'card border-0 shadow-sm rounded-3', lang('Booking Card'), array(
+                        $el('div', 'card shadow-sm rounded-3', lang('Booking Card'), array(
                             $el('div', 'card-body p-4 p-lg-5', lang('Card Body'), array($widget('booking_slots'))),
                         )),
                     ), '', '8'),
@@ -725,7 +725,7 @@ $request_widgets = array(
             'my_viewings', lang('My Viewings'),
             lang('Thank you, your request has reached us. An agent confirms the time within a working day; this page shows the status, and you can write to us below.'),
             array(
-                $el('div', 'card border-0 shadow-sm rounded-3 mb-4', lang('Viewing Card'), array(
+                $el('div', 'card shadow-sm rounded-3 mb-4', lang('Viewing Card'), array(
                     $el('div', 'card-body p-4', lang('Card Body'), array(
                         $record_title(lang('Viewing'), $sample_listing, 'listing'),
                         $el('dl', 'row small mb-0', lang('Details'), array_merge(
@@ -805,7 +805,7 @@ $request_widgets = array(
             'my_valuations', lang('My Valuations'),
             lang('Thank you, your request has reached us. An agent calls you within a working day to arrange the visit; this page shows the status, and you can write to us below.'),
             array(
-                $el('div', 'card border-0 shadow-sm rounded-3 mb-4', lang('Valuation Card'), array(
+                $el('div', 'card shadow-sm rounded-3 mb-4', lang('Valuation Card'), array(
                     $el('div', 'card-body p-4', lang('Card Body'), array(
                         $record_title(lang('Valuation'), $area_titles[0], 'area'),
                         $el('dl', 'row small mb-0', lang('Details'), array_merge(

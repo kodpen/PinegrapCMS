@@ -156,7 +156,7 @@ foreach ($buy_promises as $p) {
 $accessory_cards = array();
 foreach ($accessories as $key => $a) {
     $accessory_cards[] = $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm rounded-4 plx-lift', $a['title'], array(
+        $el('article', 'card h-100 shadow-sm rounded-4 plx-lift', $a['title'], array(
             $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array(
                 $icon($a['icon'], 'fs-2 text-primary d-block mb-3'),
                 $heading('h3', $a['title'], 'h6 fw-semibold mb-2'),
@@ -274,7 +274,7 @@ $shop_button = function ($text, $variant, $class = '', $extra = array()) {
 // page), its price and Add to cart.
 $shop_product_card = function ($icon_name, $sample_name, $sample_price) use ($el, $link, $span, $col, $bind, $icon_tile, $shop_button) {
     return $col(array(
-        $el('div', 'card h-100 border-0 shadow-sm rounded-4', lang('Product Card'), array(
+        $el('div', 'card h-100 shadow-sm rounded-4', lang('Product Card'), array(
             $el('div', 'card-body d-flex align-items-center gap-3 p-4', lang('Card Body'), array(
                 $icon_tile($icon_name),
                 $el('div', 'flex-grow-1', lang('Words'), array(

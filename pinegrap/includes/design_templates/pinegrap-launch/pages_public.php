@@ -103,16 +103,16 @@ $launch_camera = function ($first = false) use ($el, $heading, $para, $link, $sp
         ), '', '', '4');
     };
     return $fx($el('section', 'd-flex pg-launch-band', lang('Camera'), array(
-        $el('div', 'd-flex flex-column justify-content-end w-100 py-5 text-body pg-shade-bottom', lang('Overlay'), array(
+        $el('div', 'd-flex flex-column justify-content-end w-100 py-5 text-body pg-shade-bottom plx-shade', lang('Overlay'), array(
             $container(array(
-                $para(lang('Camera'), 'plx-eyebrow text-uppercase fw-semibold text-primary mb-2'),
+                $para(lang('Camera'), 'plx-eyebrow text-uppercase fw-semibold text-body-emphasis mb-2'),
                 $heading($first ? 'h1' : 'h2', lang('Three cameras, one look'), ($first ? 'display-4' : 'display-5') . ' fw-semibold mb-3'),
                 $para(lang('Wide, ultra wide and zoom share one colour science, so the photos of a day look like one set. At night the main camera takes in four times more light.'), 'lead mb-4'),
                 $row(array(
                     $figure(lang('50 MP'), lang('Main and ultra wide')),
                     $figure(lang('5x'), lang('Optical zoom on One Plus')),
                     $figure(lang('4K 120'), lang('Slow-motion video')),
-                ), '4', '', 'mb-4 text-center text-sm-start'),
+                ), '4', '', 'mb-4'),
                 $first
                     ? $link(lang('Camera specifications'), '{{page:specs}}#spec-camera', 'btn btn-primary px-4')
                     : $link(lang('See the camera'), '{{page:camera}}', 'btn btn-primary px-4'),

@@ -359,7 +359,7 @@ $work_widgets['project_detail'] = array(
                             $work_phase(lang('The approach'), 'approach', $work_sample['approach']),
                             $work_phase(lang('The results'), 'results', $work_sample['results']),
                         ))),
-                        $el('aside', 'card border-0 shadow-sm rounded-4', lang('Facts'), array(
+                        $el('aside', 'card shadow-sm rounded-4', lang('Facts'), array(
                             $el('div', 'card-body p-4', lang('Card Body'), array(
                                 $el('dl', 'mb-4', lang('Facts List'), array(
                                     $work_fact(lang('Client'), 'client', $work_sample['client']),

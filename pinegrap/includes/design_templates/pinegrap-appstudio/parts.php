@@ -123,7 +123,7 @@ $photo = function ($seed, $width, $height) {
 $portrait = function ($name, $size = 480) {
     $initials = '';
     foreach (array_slice(preg_split('/\s+/u', trim($name)), 0, 2) as $w) $initials .= mb_strtoupper(mb_substr($w, 0, 1, 'UTF-8'), 'UTF-8');
-    return 'https://placehold.co/' . (int)$size . 'x' . (int)$size . '/ede9fe/3b0764?text=' . rawurlencode($initials !== '' ? $initials : 'A');
+    return 'https://placehold.co/' . (int)$size . 'x' . (int)$size . '/f1f5f9/334155?text=' . rawurlencode($initials !== '' ? $initials : 'A');
 };
 // A date some days before the file is read (Y-m-d), so the sample release
 // notes always read as recent.
@@ -688,7 +688,7 @@ $store_buttons = function ($sample_key = 'tally', $size = '') use ($el, $icon, $
 $app_card = function ($sample_key = 'tally') use ($el, $para, $span, $link, $image, $icon, $col, $bind, $apps, $categories, $price_models, $platform_title, $portrait, $attr) {
     $s = $apps[$sample_key];
     return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm rounded-4 pma-lift', lang('App Card'), array(
+        $el('article', 'card h-100 shadow-sm rounded-4 pma-lift', lang('App Card'), array(
             $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array(
                 $el('div', 'd-flex align-items-center gap-3 mb-3', lang('App Heading'), array(
                     $el('span', 'pg-field-value d-block flex-shrink-0 rounded-4 overflow-hidden pma-icon', lang('Icon Frame'), array(
@@ -751,7 +751,7 @@ $package_card = function ($key) use ($el, $heading, $para, $link, $span, $col, $
     $children[] = $link(lang('Start with this package'), '{{page:hire}}?' . $query(array('package' => $p['title'])),
         'btn ' . ($p['featured'] ? 'btn-primary' : 'btn-outline-primary') . ' mt-auto');
     return $col(array(
-        $el('article', 'card h-100 rounded-4 ' . ($p['featured'] ? 'border-primary border-2 shadow' : 'border-0 shadow-sm'), lang('Package Card'), array(
+        $el('article', 'card h-100 rounded-4 ' . ($p['featured'] ? 'border-primary border-2 shadow' : 'shadow-sm'), lang('Package Card'), array(
             $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), $children),
         )),
     ), '6', '4');
@@ -761,7 +761,7 @@ $package_card = function ($key) use ($el, $heading, $para, $link, $span, $col, $
 $testimonial_card = function ($n) use ($el, $para, $span, $col, $image, $attr, $stars, $portrait, $testimonials) {
     $t = $testimonials[$n];
     return $col(array(
-        $el('figure', 'card h-100 border-0 shadow-sm rounded-4 p-4 mb-0', lang('User Quote'), array(
+        $el('figure', 'card h-100 shadow-sm rounded-4 p-4 mb-0', lang('User Quote'), array(
             $stars(),
             $el('blockquote', 'mb-4', lang('Quote'), array($para($t['quote'], 'mb-0'))),
             $el('figcaption', 'd-flex align-items-center gap-3 mt-auto', lang('User'), array(
@@ -1111,7 +1111,7 @@ $optional_image = function ($token, $alt_token, $class, $frame, $sample, $alt) u
 // A blog post card of the lists (the blog page and the home page).
 $post_card = function () use ($el, $para, $span, $link, $col, $optional_image, $bind, $photo) {
     return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm overflow-hidden', lang('Post Card'), array(
+        $el('article', 'card h-100 shadow-sm overflow-hidden', lang('Post Card'), array(
             $optional_image('cover_image', 'title', 'card-img-top object-fit-cover', 'ratio ratio-16x9 bg-body-tertiary',
                 $photo('post', 800, 450), lang('Cover Image')),
             $el('div', 'card-body d-flex flex-column', lang('Card Body'), array(

@@ -89,7 +89,7 @@ $request_page = function ($title, $lead, $form_widget, $aside) use ($page, $page
             $container(array(
                 $row(array(
                     $col(array(
-                        $el('div', 'card border-0 shadow-sm rounded-4', lang('Form Card'), array(
+                        $el('div', 'card shadow-sm rounded-4', lang('Form Card'), array(
                             $el('div', 'card-body p-4 p-lg-5', lang('Card Body'), array($widget($form_widget))),
                         )),
                     ), '', '8'),
@@ -755,7 +755,7 @@ $request_widgets = array(
             'my_tradeins', lang('My Trade-ins'),
             lang('Thank you, your request has reached us. We send the quote here within a working day; this page shows the status, and you can write to us below.'),
             array(
-                $el('div', 'card border-0 shadow-sm rounded-4 mb-4', lang('Trade-in Card'), array(
+                $el('div', 'card shadow-sm rounded-4 mb-4', lang('Trade-in Card'), array(
                     $el('div', 'card-body p-4', lang('Card Body'), array(
                         $record_title(lang('Trade-in'), $sample_old_model, 'old_model', $tradein_statuses[0]),
                         $el('dl', 'row small mb-0', lang('Details'), array_merge(
@@ -819,7 +819,7 @@ $request_widgets = array(
             'my_support', lang('My Support Requests'),
             lang('Thank you, your request has reached us. A specialist answers here within a working day; this page shows the status, and you can write to us below.'),
             array(
-                $el('div', 'card border-0 shadow-sm rounded-4 mb-4', lang('Support Request Card'), array(
+                $el('div', 'card shadow-sm rounded-4 mb-4', lang('Support Request Card'), array(
                     $el('div', 'card-body p-4', lang('Card Body'), array(
                         $record_title(lang('Support Request'), $support_topics[1], 'issue', $support_statuses[0]),
                         $el('dl', 'row small mb-0', lang('Details'), array_merge(

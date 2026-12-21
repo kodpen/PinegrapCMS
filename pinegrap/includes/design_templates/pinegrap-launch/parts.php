@@ -125,7 +125,7 @@ $photo = function ($seed, $width, $height) {
 // A sample render of a model: its name on a tile of the palette's colour,
 // until the maker's product shots take its place.
 $render = function ($name, $width = 800, $height = 1000) {
-    return 'https://placehold.co/' . (int)$width . 'x' . (int)$height . '/ede9fe/5b21b6?text=' . rawurlencode($name);
+    return 'https://placehold.co/' . (int)$width . 'x' . (int)$height . '/f1f5f9/334155?text=' . rawurlencode($name);
 };
 
 // ── The phone: models, colours, storage, specifications ─────────────────
@@ -503,7 +503,7 @@ $model_card = function ($key) use ($el, $heading, $para, $link, $image, $span, $
         $link(lang('See the specs'), '{{page:specs}}', 'btn btn-outline-secondary px-4'),
     ));
     return $col(array(
-        $el('article', 'card h-100 rounded-4 overflow-hidden ' . ($m['featured'] ? 'border-primary border-2 shadow' : 'border-0 shadow-sm'), $m['name'], array(
+        $el('article', 'card h-100 rounded-4 overflow-hidden ' . ($m['featured'] ? 'border-primary border-2 shadow' : 'shadow-sm'), $m['name'], array(
             $el('div', 'ratio ratio-4x3 bg-body-tertiary', lang('Picture Frame'), array(
                 $image($render($m['name'], 800, 600), $m['name'], 'object-fit-contain p-3'),
             )),
@@ -652,7 +652,7 @@ $section_header = function ($eyebrow, $title, $more_text = '', $more_href = '') 
 
 // An icon in a soft round tile, the way the support topics are marked.
 $icon_tile = function ($name, $class = '') use ($el, $icon) {
-    return $el('span', trim('d-inline-flex align-items-center justify-content-center rounded-circle bg-primary-subtle text-primary-emphasis p-3 lh-1 ' . $class), lang('Icon Box'), array(
+    return $el('span', trim('d-inline-flex flex-shrink-0 align-items-center justify-content-center rounded-circle bg-primary-subtle text-primary-emphasis p-3 lh-1 ' . $class), lang('Icon Box'), array(
         $icon($name, 'fs-4'),
     ));
 };
@@ -1038,7 +1038,7 @@ $optional_image = function ($token, $alt_token, $class, $frame, $sample, $alt) u
 // A newsroom post card of the lists (the newsroom and the home page).
 $post_card = function () use ($el, $para, $span, $link, $col, $optional_image, $bind, $photo) {
     return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm overflow-hidden', lang('Post Card'), array(
+        $el('article', 'card h-100 shadow-sm overflow-hidden', lang('Post Card'), array(
             $optional_image('cover_image', 'title', 'card-img-top object-fit-cover', 'ratio ratio-16x9 bg-body-tertiary',
                 $photo('post', 800, 450), lang('Cover Image')),
             $el('div', 'card-body d-flex flex-column', lang('Card Body'), array(
