@@ -15,7 +15,7 @@ module: design_themes
 - A palette made in the editor gets them the next time it is saved (`theme_palette_css`); a saved one keeps its old file until then.
 
 ## What does the bridge read?
-- `bridge.css` reads `var(--pg-<role>-line, var(--bs-<role>))` for the outline button border and its disabled border, the focus halo of filled, outline and link buttons, and the range thumb.
+- `bridge.css` reads `var(--pg-<role>-line, var(--bs-<role>))` for the border of the outline and the filled button in every state (#17414), the focus halo of filled, outline and link buttons, and the range thumb.
 - The checked checkbox, radio, indeterminate checkbox and switch read the marks with Bootstrap's white drawing as the fallback.
 - A new component style that draws a palette colour as a line uses `var(--pg-primary-line, var(--bs-primary))`, never the colour alone.
 
@@ -24,7 +24,7 @@ module: design_themes
 - Precision alerts had one dark edge: the look set `--pg-alert-accent-color: currentColor` with `--pg-alert-accent: 0px`, and `base.css` paints the start edge in that colour at `max(border, accent)`. Precision no longer sets the colour; a look with no accent leaves it unset. Luxe has the same pair and was left as designed.
 
 ## What was left as it is?
-- Onyx on a dark page: the filled button is 1.27:1 against the body, like Graphite's 1.15; a dark-body rule for fills would repaint running sites. Outline borders and text were lifted for the dark surfaces in #9057 (`design-theme-dark-lines.md`).
+- Onyx on a dark page: the filled button is 1.27:1 against the body, like Graphite's 1.15; the fill stays, its border is drawn in the lifted line (`design-theme-dark-lines.md`).
 - A label inside a progress bar is clipped in thin-bar looks (Display 6px, Precision 2px); `.progress-bar.bg-secondary` text follows on-primary (Amber and Silver 1.01, Electric 2.44).
 - Fixed light classes (`text-white`, `btn-outline-light`) on a light colour (Silver's white text 1.59–1.68:1) are a separate change (#8976).
 
