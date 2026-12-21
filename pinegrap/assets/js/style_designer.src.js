@@ -88515,6 +88515,9 @@ const StyleDesigner = (function () {
                     kind: _sdSketchKind(b.kind) ? b.kind : '',
                     text: String(b.text || '').replace(/\s+/g, ' ').trim().slice(0, SD_SKETCH.text)
                 });
+                // Drawn by "Describe the page": its words name a system
+                // widget only on their own (PGSketchReader).
+                if (b.from === 'words') page.boxes[page.boxes.length - 1].from = 'words';
                 out.n = Math.max(out.n, bid + 1);
             });
             out.n = Math.max(out.n, id + 1);
@@ -89280,6 +89283,8 @@ const StyleDesigner = (function () {
             var text = String(input.value || '').replace(/\s+/g, ' ').trim().slice(0, SD_SKETCH.text);
             if (keep && text !== b.text) {
                 b.text = text;
+                // A heading typed by hand is read as one drawn by hand.
+                delete b.from;
                 _sdSketchChanged(false);
             } else {
                 _sdSketchMount(true);
@@ -89522,7 +89527,7 @@ const StyleDesigner = (function () {
             keep: function (page, boxes) {
                 var data = _sdSketchData();
                 page.boxes = boxes.map(function (b) {
-                    return { id: data.n++, x: b.x, y: b.y, w: b.w, h: b.h, kind: '', text: b.text };
+                    return { id: data.n++, x: b.x, y: b.y, w: b.w, h: b.h, kind: _sdSketchKind(b.kind) ? b.kind : '', text: b.text, from: 'words' };
                 });
                 _sdProto.sk.sel = null;
                 _sdSketchChanged(false, page.boxes.length === 1 ? _sdT('1 box') : _sdT('{var:1} boxes', page.boxes.length));

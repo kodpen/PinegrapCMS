@@ -188,6 +188,46 @@ function test_sketch_reader_typed_words()
 	), $kinds, 'kinds and widgets from typed words');
 }
 
+// A box drawn from a description ("Describe the page") places a system
+// widget from its heading only when the heading is the widget's noun on its
+// own; a sentence holding such a word is a plain section. A box drawn by
+// hand keeps reading every word, and a kind given with the box wins.
+function test_sketch_reader_described_words()
+{
+	$b = 'sketch_reader_test_box';
+	$w = array('from' => 'words');
+	$result = sketch_reader_test_read(array('w' => 1200, 'h' => 4000), array(
+		$b('a', 0, 200, 1200, 400, $w + array('text' => 'Ürünlerimizi inceleyin')),
+		$b('b', 0, 700, 1200, 400, $w + array('text' => 'Ürünler')),
+		$b('c', 0, 1200, 1200, 400, $w + array('text' => 'Ürününüz ne zaman gelir?')),
+		$b('d', 0, 1700, 1200, 400, array('text' => 'Ürünlerimizi inceleyin')),
+		$b('e', 0, 2200, 1200, 400, $w + array('text' => 'Blog')),
+		$b('f', 0, 2700, 1200, 400, $w + array('text' => 'Haftanın yazıları', 'kind' => 'blog')),
+		$b('g', 0, 3200, 1200, 400, $w + array('text' => 'İletişim formu')),
+	), true);
+
+	if ($result === null) {
+		return;
+	}
+
+	$widgets = array();
+
+	foreach ($result['sections'] as $section) {
+		$widgets[] = $section['widget'];
+	}
+
+	pg_assert_same(array(null, 'catalog', null, 'catalog', 'blog', 'blog', null), $widgets, 'widgets from a description only from the noun alone');
+	pg_assert_same('form', $result['sections'][6]['kind'], 'other kinds still read from words');
+
+	$words = sketch_reader_test_node('out = [S.widgetWord("ÜRÜNLER"), S.widgetWord("Ürünlerimiz"), S.widgetWord("Our products"), S.widgetWord("Randevu al"), S.widgetWord("")];');
+
+	if ($words === null) {
+		return;
+	}
+
+	pg_assert_same(array('catalog', 'catalog', '', '', ''), $words, 'a widget noun on its own');
+}
+
 // A kind chosen from the chip's menu wins over every rule and is sure.
 function test_sketch_reader_chosen_kind_wins()
 {
