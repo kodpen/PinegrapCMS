@@ -17,9 +17,8 @@ description: Decisions made, workspace part 88 (2026-12-21): a Workspace task ca
 - Architect (2026-12-21): the 30 days are the site's bin time (`recycle_retention_days`, 30 unset), as for workflow tables (`workspace/workflow-tables-bin.md`); who deleted is read from the task's history, not a second column.
 - A task whose time is on an invoice is not deleted for good by the sweep or by a person; it stays in the bin with its reason. A sub-task of a deleted task stays a task; its parent's line returns with a restore.
 - Over the API and by an assistant a delete asks every time (`plans/pinegrap-ai-claude-parity.md`'s writing rule); deleting for good is a person's own.
-- The steps: `plans/task-delete.md`.
 
 ## Is it built?
-- Not yet (2026-12-21).
+- Yes, in 2026.11.0: #17253 the column, the gate and every reader (`workspace/task-bin.md`); #17274 the screens (`workspace/task-bin-screens.md`); #17275 the API, webhooks and assistants (`workspace/workspace-api-task-bin.md`).
 
-Related: docs/memory/plans/task-delete.md, docs/memory/workspace/workflow-tables-bin.md, docs/memory/workspace/workspace-task-read-page.md
+Related: docs/memory/workspace/task-bin.md, docs/memory/workspace/workflow-tables-bin.md, docs/memory/workspace/workspace-task-read-page.md
