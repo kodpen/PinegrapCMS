@@ -28,6 +28,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+// Looking again while a request runs.
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_screen.php');
+
 // The most characters the told text holds, the characters of one line, and
 // the most bytes of the text as the browser sends it (the rest is dropped
 // before it is read).
@@ -55,14 +58,20 @@ function ws_talk_screen_view_on()
 }
 
 /**
- * Keeps the switch for the session, as the chosen assistant is kept.
+ * Keeps the switch for the session, as the chosen assistant is kept, and
+ * stamps it for the process that runs a request (ai_screen.php).
  *
  * @param bool $on
+ * @param int  $user_id
  * @return void
  */
-function ws_talk_screen_view_keep_switch($on)
+function ws_talk_screen_view_keep_switch($on, $user_id = 0)
 {
     $_SESSION['pg_assistant_panel_watch'] = $on ? 1 : 0;
+
+    if ((int) $user_id > 0) {
+        ws_ai_screen_watch_mark((int) $user_id, (bool) $on);
+    }
 }
 
 /**

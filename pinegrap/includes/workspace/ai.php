@@ -2505,7 +2505,7 @@ function ws_ai_claims_done($text)
  */
 function ws_ai_tool_names()
 {
-    return array_merge(array('answer', 'fail', 'load_tools', 'read_channel', 'read_task', 'search_records', 'read_record', 'propose_task', 'propose_change', 'propose_bulk_change', 'propose_scheduled_action', 'propose_flow', 'read_flow', 'add_task_note', 'send_voice_message', 'read_page', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_rewrite', 'draw_canvas', 'read_canvas', 'edit_canvas', 'make_live_page', 'read_live_page', 'edit_live_page', 'list_mail', 'read_mail_conversation', 'read_report', 'read_site', 'search_messages', 'read_flow_runs', 'list_waiting', 'read_talk', 'read_card', 'ask_page_design', 'change_canvas', 'find_photos', 'find_screen', 'find_post_homes', 'read_posts', 'draft_post'), ws_ai_channel_tool_names());
+    return array_merge(array('answer', 'fail', 'load_tools', 'read_channel', 'read_task', 'search_records', 'read_record', 'propose_task', 'propose_change', 'propose_bulk_change', 'propose_scheduled_action', 'propose_flow', 'read_flow', 'add_task_note', 'send_voice_message', 'read_page', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_rewrite', 'draw_canvas', 'read_canvas', 'edit_canvas', 'make_live_page', 'read_live_page', 'edit_live_page', 'list_mail', 'read_mail_conversation', 'read_report', 'read_site', 'search_messages', 'read_flow_runs', 'list_waiting', 'read_talk', 'read_card', 'ask_page_design', 'change_canvas', 'find_photos', 'find_screen', 'find_post_homes', 'read_posts', 'draft_post'), ws_ai_channel_tool_names(), ws_ai_screen_tool_names());
 }
 
 /**
@@ -5141,6 +5141,8 @@ function ws_ai_tools($row)
 
     // Store and content records, read through the API's GET routes (ai_reads.php).
     $tools = array_merge($tools, ws_ai_reads_tools($tool, ws_ai_reads_offered($row, $asker)));
+    // A look at the person's screen again, while "Watch my screen" is on (ai_screen.php).
+    $tools = array_merge($tools, ws_ai_screen_tools($tool, $row, $asker));
 
     // The screens the person who asked may open, to name as links
     // (assistant_talk_screens.php): a request of a channel or a talk.
@@ -5642,6 +5644,10 @@ function ws_ai_tool_run($row, &$state, $name, $args)
 
     if (in_array($name, ws_page_ai_tool_names(), true)) {
         return ws_page_ai_tool_run($row, $state, $name, $args, $asker);
+    }
+
+    if ($name === 'look_at_screen') {
+        return ws_ai_screen_tool_run($row, $asker);
     }
 
     if (in_array($name, ws_ai_posts_tool_names(), true)) {
@@ -7005,3 +7011,6 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_posts.php');
 // The store's writes proposed as changes: a return moved, a gift card
 // issued (kinds of ws_change_types()).
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_store_kinds.php');
+
+// A look at the person's screen again (tools of ws_ai_step()).
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_screen.php');

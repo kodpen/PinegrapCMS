@@ -91,7 +91,7 @@ function pg_panel_assistant_panel_state($request, $action)
     pg_assistant_panel_choose($request['assistant'] ?? '');
     // So is "Watch my screen", when the head's button sent it.
     if (isset($request['watch'])) {
-        ws_talk_screen_view_keep_switch(!empty($request['watch']));
+        ws_talk_screen_view_keep_switch(!empty($request['watch']), (int) $user['id']);
     }
     // Kept for the process that writes an answer too: it cannot read the session.
     pg_assistant_panel_mark((int) $user['id'], !empty($request['open']));

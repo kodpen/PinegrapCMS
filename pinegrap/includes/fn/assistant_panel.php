@@ -587,6 +587,8 @@ function pg_assistant_talk_open($user, $request)
 
     // The column is open: an answer now is read here, not rung in the bell.
     pg_assistant_panel_mark((int) $viewer['id'], true);
+    // So is "Watch my screen", for a look while a request runs (ai_screen.php).
+    ws_ai_screen_keep((int) $viewer['id']);
 
     if ((int) ($request['before_id'] ?? 0) <= 0) {
         // Read in the column: the talk, and the bell's line about it.
@@ -644,6 +646,7 @@ function pg_assistant_talk_send($user, $request)
     // (assistant_panel_state) where the screen has one.
     if (pg_assistant_panel_place($request['place'] ?? '') === 'panel') {
         pg_assistant_panel_mark((int) $viewer['id'], true);
+        ws_ai_screen_keep((int) $viewer['id']);
     }
 
     $key = pg_assistant_panel_pick(pg_assistant_panel_assistants(ws_assistants()), $request['assistant'] ?? '');
@@ -797,6 +800,7 @@ function pg_assistant_talk_attach($user, $request)
 
     if ($place === 'panel') {
         pg_assistant_panel_mark((int) $viewer['id'], true);
+        ws_ai_screen_keep((int) $viewer['id']);
     }
 
     $key = pg_assistant_panel_pick(pg_assistant_panel_assistants(ws_assistants()), $request['assistant'] ?? '');
@@ -843,9 +847,11 @@ function pg_assistant_talk_attach($user, $request)
  *
  * @param array $user    validate_user()
  * @param array $request assistant, after_id, kind, id, view; drawing (the
- *                       piece this tab draws: piece, done, failed)
+ *                       piece this tab draws: piece, done, failed); look
+ *                       (the screen's text, answering a look)
  * @return array a respond() answer: lines, running, work, held, pieces
- *               (those this tab may take), context (once ended)
+ *               (those this tab may take), context (once ended), look (a
+ *               look waits for the screen's text)
  */
 function pg_assistant_talk_sync($user, $request)
 {
@@ -879,6 +885,12 @@ function pg_assistant_talk_sync($user, $request)
         'held'    => ws_talk_held_name($open),
         'pieces'  => $pieces['offered'],
     );
+
+    // An assistant's look at the screen waits for its text: the column
+    // sends it with its next sync, which answers the look (ai_screen.php).
+    if (ws_ai_screen_sync((int) $viewer['id'], $request)) {
+        $data['look'] = true;
+    }
 
     if (!$data['running']) {
         $about = pg_assistant_panel_about($user, $viewer, (string) ($request['kind'] ?? ''), (int) ($request['id'] ?? 0), (string) ($request['view'] ?? ''));

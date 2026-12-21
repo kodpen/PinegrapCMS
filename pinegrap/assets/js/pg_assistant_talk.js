@@ -57,7 +57,9 @@
  * file), extra (a function answering more fields for the line: the
  * canvas's outline; the panel's screen text), watched (a function
  * answering that text's length for the Context figure, 0 while it is not
- * sent), here (the place whose lines do not fold), under (a
+ * sent), look (a function answering the screen's text as it is now, sent
+ * with the sync after one whose answer says an assistant looks at the
+ * screen again: the panel's column), here (the place whose lines do not fold), under (a
  * function answering a node for under an answer, or null: the steps the
  * answer ran on the open canvas), sent (a function told the id of each
  * line this holder sent: the canvas runs only answers to its own lines,
@@ -256,6 +258,8 @@
         var here = opts.here || "";
         var live = true;
         var timer = 0;
+        // An assistant waits for the screen's text (opts.look).
+        var lookWanted = false;
         var screen = opts.screen || "";
         // A list's or report's line: a text, or a function that reads it as
         // the screen stands now (the panel's column: the list's sort and
@@ -1745,6 +1749,13 @@
                 syncing.drawing = drawing;
             }
 
+            // An assistant looks at the screen again: its fresh text
+            // answers the look (ai_screen.php).
+            if (lookWanted && (typeof opts.look === "function")) {
+                syncing.look = opts.look() || "";
+            }
+            lookWanted = false;
+
             send(screenRequest(syncing)).done(function (answer) {
                 var got = (answer && answer.status === "success" && answer.data) ? answer.data : null;
 
@@ -1763,6 +1774,7 @@
                     pieces.take(got.pieces);
                 }
                 held = got.held || "";
+                lookWanted = !!got.look && (typeof opts.look === "function");
                 if (context && got.context) {
                     context.set(got.context);
                 }
@@ -1772,7 +1784,8 @@
                 }
                 draw(false);
             }).always(function () {
-                later();
+                // The look waits: its text goes at once.
+                later(lookWanted);
             });
         }
 
