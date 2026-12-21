@@ -636,6 +636,11 @@ function ws_ai_quota_keep($response, $now)
 
     if ($licence_answer) {
         pg_ai_quota_save(pg_ai_quota_from($json, $now));
+
+        // Whether the model reads pictures (ai_images.php).
+        if (function_exists('ws_ai_vision_keep')) {
+            ws_ai_vision_keep($json);
+        }
     }
 }
 
@@ -1651,9 +1656,12 @@ function ws_ai_step($row)
         return ws_ai_final($row, $state, $model);
     }
 
+    // Pictures go as image_url parts, read now (ai_images.php).
+    $messages = function_exists('ws_ai_images_messages') ? ws_ai_images_messages($row, $state) : $state['messages'];
+
     $response = ws_ai_http('POST', '/chat/completions', array(
         'model'       => $model,
-        'messages'    => $state['messages'],
+        'messages'    => $messages,
         // Only the tools the request's words call for, and load_tools for
         // the rest: every tool's schema is read again at every step.
         'tools'       => ws_ai_tools_offered($row, $state),
@@ -2273,7 +2281,7 @@ function ws_ai_quota_close($row, $reason)
 function ws_ai_final($row, $state, $model)
 {
     $proposed = !empty($state['proposals']['tasks']) || !empty($state['proposals']['changes']) || !empty($state['proposals']['pages']) || !empty($state['proposals']['scheduled']) || !empty($state['proposals']['flows']);
-    $messages = $state['messages'];
+    $messages = function_exists('ws_ai_images_messages') ? ws_ai_images_messages($row, $state) : $state['messages'];
 
     $messages[] = array('role' => 'user', 'content' => 'Write your final answer to the request now, as plain text in the language of the request, without calling any tool.'
         . ($proposed ? ' The tasks and changes you proposed are shown under your answer as proposals: say that you propose them, never that they are done.' : ''));
@@ -2521,7 +2529,7 @@ function ws_ai_claims_done($text)
  */
 function ws_ai_tool_names()
 {
-    return array_merge(array('answer', 'fail', 'load_tools', 'read_channel', 'read_task', 'search_records', 'read_record', 'propose_task', 'propose_change', 'propose_bulk_change', 'propose_scheduled_action', 'propose_flow', 'read_flow', 'add_task_note', 'send_voice_message', 'read_page', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_rewrite', 'draw_canvas', 'read_canvas', 'edit_canvas', 'make_live_page', 'read_live_page', 'edit_live_page', 'list_mail', 'read_mail_conversation', 'read_report', 'read_site', 'read_module', 'search_messages', 'read_flow_runs', 'list_waiting', 'read_talk', 'read_card', 'read_file', 'ask_page_design', 'change_canvas', 'find_photos', 'find_screen', 'find_post_homes', 'read_posts', 'draft_post'), ws_ai_channel_tool_names());
+    return array_merge(array('answer', 'fail', 'load_tools', 'read_channel', 'read_task', 'search_records', 'read_record', 'propose_task', 'propose_change', 'propose_bulk_change', 'propose_scheduled_action', 'propose_flow', 'read_flow', 'add_task_note', 'send_voice_message', 'read_page', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_rewrite', 'draw_canvas', 'read_canvas', 'edit_canvas', 'make_live_page', 'read_live_page', 'edit_live_page', 'list_mail', 'read_mail_conversation', 'read_report', 'read_site', 'read_module', 'search_messages', 'read_flow_runs', 'list_waiting', 'read_talk', 'read_card', 'read_file', 'ask_page_design', 'change_canvas', 'find_photos', 'find_screen', 'find_post_homes', 'read_posts', 'draft_post', 'view_image'), ws_ai_channel_tool_names());
 }
 
 /**
@@ -3974,6 +3982,12 @@ function ws_ai_channel_context($viewer, $channel, $limit = 40, $per = 800, $budg
             $line .= ' (task card <#task:' . (int) $row['task_id'] . '>)';
         }
 
+        // A picture is named, so the model knows which message it was
+        // shown and which one view_image opens (ai_images.php).
+        if (((int) $row['file_id'] > 0) && function_exists('ws_ai_image_name_ok') && ws_ai_image_name_ok($row['file_name'] ?? '')) {
+            $line .= ' (image: ' . str_replace(array("\r", "\n", ')'), ' ', (string) $row['file_name']) . ')';
+        }
+
         $text = ws_ai_text($viewer, (string) $row['body'], $refs, $per);
         $lines[] = $line . ' ' . (isset($heard[(int) $row['file_id']]) ? ws_voice_with_transcript($text, $heard[(int) $row['file_id']], $per) : $text);
     }
@@ -4781,8 +4795,17 @@ function ws_ai_briefing($row, $asker, $agent = 'ai')
 
         // The files it carries, every file sent with it (ws_file_groups.php):
         // Claude fetches them over the API, Pinegrap AI reads them with
-        // read_file (ai_files.php).
-        $asked = array_merge($asked, ws_file_group_brief_lines(ws_file_group_files($message, ws_file_group_rows($message)), $claude));
+        // read_file (ai_files.php). Pinegrap AI is shown the pictures instead,
+        // or told why not (ai_images.php).
+        $files = ws_file_group_files($message, ws_file_group_rows($message));
+
+        if (!$claude && function_exists('ws_ai_image_name_ok')) {
+            $files = array_values(array_filter($files, function ($file) {
+                return !ws_ai_image_name_ok($file['name'] ?? '');
+            }));
+        }
+
+        $asked = array_merge($asked, ws_file_group_brief_lines($files, $claude));
 
         // Tagged outside a message (a shared note, a table cell, a task).
         $item = function_exists('ws_item_of') ? ws_item_of($row) : null;
@@ -4942,6 +4965,12 @@ function ws_ai_start($row)
         'seen'      => array(),
         'request'   => $request_text,
     );
+
+    // The pictures of the asking message, the one it answers and those it
+    // names go with the first turn (ai_images.php).
+    if (function_exists('ws_ai_images_start') && is_array($message)) {
+        ws_ai_images_start($asker, $state, $message, $request_text);
+    }
 
     // The records the conversation names are the ones changes may be
     // proposed for without looking them up first.
@@ -5123,6 +5152,12 @@ function ws_ai_tools($row)
         $tools[] = $tool('read_channel', $task ? 'Read more of the task\'s channel: its summary, decisions, latest messages and open tasks.' : 'Read more of the channel the request came from: its summary, decisions, latest messages and open tasks.', array(
             'limit' => array('type' => 'integer', 'description' => 'How many of the latest messages, 1 to 100.'),
         ), array());
+    }
+
+    // An older picture of a channel, for a model that reads pictures
+    // (ai_images.php).
+    if (!$note && ((int) ($row['channel_id'] ?? 0) > 0) && function_exists('ws_ai_vision') && ws_ai_vision()) {
+        $tools[] = ws_ai_view_image_tool($tool);
     }
 
     // A channel request whose asker chose "Remember" there may read the
@@ -5751,6 +5786,9 @@ function ws_ai_tool_run($row, &$state, $name, $args)
     switch ($name) {
         case 'read_talk':
             return ws_talk_read_tool_run($row, $asker, (array) $args);
+
+        case 'view_image':
+            return function_exists('ws_ai_view_image_run') ? ws_ai_view_image_run($asker, $state, (array) $args) : array('error' => 'Pictures cannot be shown here.');
 
         case 'read_card':
             return ws_ai_card_tool_run($row, $asker, (array) $args);
