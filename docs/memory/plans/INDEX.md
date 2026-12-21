@@ -105,7 +105,6 @@
 - storefront-api-routes-checkout.md: Storefront API design note: checkout routes (create from cart, totals, payment intent through the payment driver layer, confirm), the totals functions they call, guest checkout
 - storefront-api-routes-customer.md: Storefront API design note: customer routes (sign-in, sign-up, refresh, sign-out, password reset, profile, orders, addresses, returns) with scopes, limits and the website code each one calls
 - task-delete.md: Plan (owner 2026-12-21): a Workspace task is deleted to a bin and brought back for 30 days; steps TD1-TD3: the column and every reader, the screens, the API and the assistants
-- task-window-third-look.md: Plan (owner 2026-12-20): the task window drawn again for a phone and the desktop; a checklist row's words take the row, "Make a task" in a row menu on a phone, the writing box's buttons; step TW1
 - template-second-round-steps.md: Steps of plans/template-second-round.md: TS1 the look's key and the test, TS2 to TS15 the theme pass by groups of templates, TF1 sample events, TF2 to TF16 the features by the same groups
 - template-second-round-templates-1.md: Review behind plan template-second-round, templates hello to architecture: buttons with a fixed corner, share of home colours that follow the palette, feature candidates of each
 - template-second-round-templates-2.md: Review behind plan template-second-round, templates campsite to planetarium: buttons with a fixed corner, share of home colours that follow the palette, feature candidates of each

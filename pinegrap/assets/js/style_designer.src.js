@@ -12697,18 +12697,39 @@ const StyleDesigner = (function () {
             }
             _sharedDirty[_editingSharedSid] = true;
             if (_editingSharedSid !== _prevSid && !_sharedWarned[_editingSharedSid]) {
-                _sharedWarned[_editingSharedSid] = true;
-                // Shown after the selection's paint: showing a toast reads
-                // its computed style, a style pass over the whole designer.
-                setTimeout(function () {
-                    sdToast(
-                        '<span class="bi bi-puzzle-fill me-1" style="color:#22c55e"></span>' +
-                        _sdT('You are editing a shared component — saving affects <strong>every</strong> style that uses it.'),
-                        'warning', 7000
-                    );
-                }, 0);
+                var _wsid = _editingSharedSid;
+                var _wc = _sharedCache[_wsid];
+                var _isWidget = !!(_wc && _wc.system_region_config);
+                var _kind = _sdSharedWarnKind(_isWidget, _isWidget ? _swOtherPlacements(_wsid).length : 0);
+                // A widget placed only here is not marked as warned: once
+                // another page places it, its first selection warns.
+                if (_kind) {
+                    _sharedWarned[_wsid] = true;
+                    // Shown after the selection's paint: showing a toast reads
+                    // its computed style, a style pass over the whole designer.
+                    setTimeout(function () {
+                        sdToast(_kind === 'widget'
+                            ? '<span class="bi bi-cpu me-1" style="color:#6366f1"></span>' +
+                              esc(_sdT('You are editing this widget\'s design — saving changes it wherever the widget is used.'))
+                            : '<span class="bi bi-puzzle-fill me-1" style="color:#22c55e"></span>' +
+                              _sdT('You are editing a shared component — saving affects <strong>every</strong> style that uses it.'),
+                            'warning', 7000
+                        );
+                    }, 0);
+                }
             }
         }
+    }
+
+    // Which warning the first selection inside a shared component shows:
+    // 'component' for a shared component proper, 'widget' for a system
+    // widget other pages or designs also place (its layout is one row, so
+    // Save changes it there too), '' for a widget placed only on this page,
+    // where Save changes nothing anyone else sees. `others` is the count of
+    // _swOtherPlacements().
+    function _sdSharedWarnKind(isWidget, others) {
+        if (!isWidget) return 'component';
+        return others > 0 ? 'widget' : '';
     }
 
     // A selection change leaves the tree as it was, so the canvas keeps its

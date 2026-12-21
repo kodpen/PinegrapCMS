@@ -2505,7 +2505,7 @@ function ws_ai_claims_done($text)
  */
 function ws_ai_tool_names()
 {
-    return array('answer', 'fail', 'load_tools', 'read_channel', 'read_task', 'search_records', 'read_record', 'propose_task', 'propose_change', 'propose_bulk_change', 'propose_scheduled_action', 'propose_flow', 'read_flow', 'add_task_note', 'send_voice_message', 'read_page', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_rewrite', 'draw_canvas', 'read_canvas', 'edit_canvas', 'make_live_page', 'read_live_page', 'edit_live_page', 'list_mail', 'read_mail_conversation', 'read_report', 'search_messages', 'read_flow_runs', 'list_waiting', 'read_talk', 'ask_page_design', 'change_canvas', 'find_photos', 'find_screen', 'find_post_homes', 'read_posts', 'draft_post');
+    return array('answer', 'fail', 'load_tools', 'read_channel', 'read_task', 'search_records', 'read_record', 'propose_task', 'propose_change', 'propose_bulk_change', 'propose_scheduled_action', 'propose_flow', 'read_flow', 'add_task_note', 'send_voice_message', 'read_page', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_rewrite', 'draw_canvas', 'read_canvas', 'edit_canvas', 'make_live_page', 'read_live_page', 'edit_live_page', 'list_mail', 'read_mail_conversation', 'read_report', 'search_messages', 'read_flow_runs', 'list_waiting', 'read_talk', 'read_card', 'ask_page_design', 'change_canvas', 'find_photos', 'find_screen', 'find_post_homes', 'read_posts', 'draft_post');
 }
 
 /**
@@ -5017,6 +5017,7 @@ function ws_ai_tools($row)
         // read_talk, as the brief says (assistant_talk_told.php).
         if (((int) ($row['channel_id'] ?? 0) > 0) && ws_channel_is_assistant_talk(ws_channel((int) $row['channel_id']))) {
             $tools[] = ws_talk_read_tool($tool);
+            $tools[] = ws_ai_card_tool($tool);
         }
 
         // The page's own figures, under the asker's visitor right
@@ -5042,6 +5043,7 @@ function ws_ai_tools($row)
 
     if ($talk) {
         $tools[] = ws_talk_read_tool($tool);
+        $tools[] = ws_ai_card_tool($tool);
         $tools[0]['function']['parameters']['properties']->more = array('type' => 'boolean', 'description' => 'True when the work asked for is not finished with this answer and more steps follow: the answer then ends with a "Go on" button, and the person\'s press of it asks you to carry on. Say in the text what the next steps are.');
 
         // A page's content or design: the Studio's own request is started
@@ -5088,6 +5090,7 @@ function ws_ai_tools($row)
     // asker's own talk too (assistant_talk_channel.php).
     if (!$talk && !$note && !$task && function_exists('ws_talk_channel_read') && (ws_talk_channel_read($row)[1] === '')) {
         $tools[] = ws_talk_read_tool($tool);
+        $tools[] = ws_ai_card_tool($tool);
     }
 
     $tools[] = $tool('read_task', 'Read a task: its details, the people on it and its notes.', array(
@@ -5691,6 +5694,9 @@ function ws_ai_tool_run($row, &$state, $name, $args)
     switch ($name) {
         case 'read_talk':
             return ws_talk_read_tool_run($row, $asker, (array) $args);
+
+        case 'read_card':
+            return ws_ai_card_tool_run($row, $asker, (array) $args);
 
         case 'read_channel':
             $channel = ws_ai_request_channel($row, $asker);

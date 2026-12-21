@@ -133,6 +133,32 @@ function test_workspace_subtasks_tag_and_followed_item()
 	pg_assert_same(0, substr_count($html, 'ws-check-who'), 'no "who ticked" on the followed item');
 }
 
+function test_workspace_subtasks_row_end_part()
+{
+	$tag = ws_subtask_tag_html(array('id' => 151, 'title' => 'Book the hall', 'status' => 'todo', 'due_date' => null), null, true);
+	$body = "- [ ] Book the hall\n- [ ] Order chairs";
+	$html = ws_render_body($body, array(), array(), true, null, array('tasks' => array(), 'html' => array(0 => $tag), 'make' => true, 'pill' => true));
+
+	pg_assert_same(1, substr_count($html, 'ws-check-make-pill'), 'the pill on the item without a task');
+	pg_assert_same(1, substr_count($html, 'data-ws-item-more="1"'), '"⋯" beside the pill, for a screen that cannot point');
+	pg_assert_contains('bi-three-dots', $html);
+	pg_assert_contains('aria-label="Item actions"', $html);
+	pg_assert_same(0, substr_count($html, 'data-ws-item-more="0"'), 'an item made into a task shows its tag, no "⋯"');
+	pg_assert_contains('class="ws-check-task"', $html);
+
+	// A reader who may not change the task: no end part.
+	$html = ws_render_body($body, array(), array(), false, null, array('tasks' => array(), 'html' => array(), 'make' => false, 'pill' => true));
+
+	pg_assert_same(0, substr_count($html, 'data-ws-item-task'), 'no pill');
+	pg_assert_same(0, substr_count($html, 'data-ws-item-more'), 'no "⋯"');
+
+	// A channel message's checklist keeps its icon button and gets no "⋯".
+	$html = ws_render_body($body, array(), array(), true, null, array('tasks' => array(), 'make' => true));
+
+	pg_assert_same(2, substr_count($html, 'data-ws-item-task'));
+	pg_assert_same(0, substr_count($html, 'data-ws-item-more'));
+}
+
 function test_workspace_subtasks_parent_counts_again_when_the_words_change()
 {
 	$sub = array('id' => 152, 'parent_task_id' => 151, 'description' => 'Write the text');

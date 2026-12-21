@@ -1854,6 +1854,43 @@
             });
         });
 
+        // "⋯" (a screen that cannot point, a phone) opens the page's picker
+        // on the row: the item's words on one line, then the pill's "Make a
+        // task", which presses the pill.
+        Array.prototype.forEach.call(container.querySelectorAll('[data-ws-item-more]'), function (more) {
+            var row = more.closest('li');
+            var make = row ? row.querySelector('[data-ws-item-task]') : null;
+
+            if (!make) {
+                return;
+            }
+
+            more.setAttribute('data-ws-tr-key', 'item-more-' + more.getAttribute('data-ws-item-more'));
+            more.setAttribute('data-ws-tr-name', more.getAttribute('aria-label') || '');
+            more.addEventListener('click', function (event) {
+                event.preventDefault();
+                event.stopPropagation();
+
+                if (picker && (picker.opener === more)) {
+                    closePicker();
+                    return;
+                }
+
+                openPicker(ctx, row, more, function (box) {
+                    var words = row.querySelector('.ws-check-text');
+                    var text = ctx.h.el('span', 'ws-tr-opt-text');
+
+                    box.appendChild(ctx.h.el('div', 'ws-tr-pick-label is-line', words ? words.textContent : ''));
+                    text.appendChild(ctx.h.icon('bi-check2-square'));
+                    text.appendChild(document.createTextNode(make.textContent));
+                    box.appendChild(option(ctx, text, false, function () {
+                        closePicker(true);
+                        make.click();
+                    }));
+                });
+            });
+        });
+
         Array.prototype.forEach.call(container.querySelectorAll('[data-ws-subtask]'), function (tag) {
             tag.addEventListener('click', function (event) {
                 event.preventDefault();
