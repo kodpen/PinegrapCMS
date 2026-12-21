@@ -6,8 +6,8 @@
  * its row with ws_tasks.deleted_at set; every reader of ws_tasks adds
  * ws_task_live_sql(), so the task leaves every list, count, search, board,
  * calendar, reminder, recurrence and flow until it is brought back. Its
- * running timers are stopped and kept, its reminder is disarmed and armed
- * again by a restore. After the Recycle Bin's days
+ * running timers are stopped and kept, no reminder goes for it while it is
+ * there. After the Recycle Bin's days
  * (config.recycle_retention_days, 30 unset) ws_task_bin_purge(), run by the
  * workspace's recurring job, deletes it for good with its rows; a task whose
  * time is on an invoice stays in the bin.
@@ -363,9 +363,8 @@ function ws_task_delete_check($viewer, $task)
 }
 
 /**
- * Put a task in the bin. Its running timers stop and keep what they counted,
- * its reminder is disarmed; a line in its channel and on the Site Log says
- * who deleted it.
+ * Put a task in the bin. Its running timers stop and keep what they counted;
+ * a line in its channel and on the Site Log says who deleted it.
  *
  * @param array $viewer
  * @param array $task
@@ -394,10 +393,9 @@ function ws_task_delete($viewer, $task)
         return ws_task_bin_refusal('not_found', lang('This task no longer exists.'), 404);
     }
 
-    // A reminder never comes for a binned task; a restore arms it again.
-    if (function_exists('ws_task_reminders_ready') && ws_task_reminders_ready()) {
-        db("UPDATE ws_tasks SET remind_at = 0, reminded_at = 0 WHERE id = '" . (int) $task['id'] . "'");
-    }
+    // The reminder's columns stay as they are: the reminder run reads no
+    // binned task, and a reminder that already went must not go again after a
+    // restore, which works its moment out again (ws_task_reminder_sync()).
 
     ws_task_bin_history($viewer, $task, 'deleted');
 
@@ -437,7 +435,8 @@ function ws_task_restore_check($viewer, $task)
 }
 
 /**
- * Bring a binned task back as it was; its reminder is armed again.
+ * Bring a binned task back as it was; a reminder still to come goes at its
+ * moment, one that already went does not go again.
  *
  * @param array $viewer
  * @param array $task
