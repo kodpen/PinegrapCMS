@@ -114,6 +114,35 @@ StyleDesigner.definePart('siterun', function (K) {
         return Math.max(0, Math.min(100, Math.round((index + at / STEPS.length) * 100 / total)));
     }
 
+    // The plan page each system widget belongs to, by index (-1 for none):
+    // the first page whose name or address is the widget's noun on its own
+    // ("Ürünler", urunler), else the first whose name or address holds it.
+    // `R` is window.PGSketchReader.
+    function owners(pages, R) {
+        var list = Array.isArray(pages) ? pages : [];
+        var said = function (p) { return [String((p && p.name) || ''), String((p && p.address) || '').replace(/[-_/]+/g, ' ')]; };
+        var out = {};
+        Object.keys(R.WIDGETS).forEach(function (kind) {
+            var at = -1;
+            list.forEach(function (p, i) { if (at === -1 && said(p).some(function (t) { return R.widgetWord(t) === kind; })) at = i; });
+            list.forEach(function (p, i) { if (at === -1 && R.wordKinds(said(p).join(' ')).indexOf(kind) !== -1) at = i; });
+            out[kind] = at;
+        });
+        return out;
+    }
+
+    // A drawn page's boxes with the system widgets of other pages made
+    // cards: a widget given as the box's kind, or read from a heading that
+    // is its noun alone. How many boxes changed.
+    function keepWidgets(boxes, index, own, R) {
+        var changed = 0;
+        (Array.isArray(boxes) ? boxes : []).forEach(function (b) {
+            var kind = R.WIDGETS[b.kind] ? b.kind : (!b.kind && b.from === 'words' ? R.widgetWord(b.text) : '');
+            if (kind && own[kind] !== index) { b.kind = 'cards'; changed++; }
+        });
+        return changed;
+    }
+
     // ── The run ──
 
     // The approved plan, taken once: a reload does not make the site
@@ -219,7 +248,13 @@ StyleDesigner.definePart('siterun', function (K) {
         var build = function () {
             run.step = 'build';
             draw();
-            var job = host.part('sketchbuild').then(function (api) { return api.auto(buildHost(), c.frame); });
+            var job = host.part('sketchbuild').then(function (api) {
+                // The catalog, the blog and booking only on the plan page
+                // that is for them, however the other pages' headings read.
+                var R = window.PGSketchReader;
+                if (R && R.widgetWord) keepWidgets(c.page.boxes, run.plan.pages.indexOf(c.it.plan), owners(run.plan.pages, R), R);
+                return api.auto(buildHost(), c.frame);
+            });
             // A build cannot be called back: one that lands after Stop is
             // still a page made, and the line says so.
             var landed = function (r) {
@@ -342,6 +377,6 @@ StyleDesigner.definePart('siterun', function (K) {
         stop: stop,
         place: place,
         running: function () { return !!(run && !run.end); },
-        pure: { words: words, texts: texts, menus: menus, pair: pair, stepOf: stepOf, percent: percent }
+        pure: { words: words, texts: texts, menus: menus, pair: pair, stepOf: stepOf, percent: percent, owners: owners, keepWidgets: keepWidgets }
     };
 });

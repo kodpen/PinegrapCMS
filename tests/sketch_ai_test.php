@@ -38,21 +38,24 @@ function test_sketch_ai_json()
 function test_sketch_ai_boxes()
 {
 	$boxes = pg_sketch_ai_boxes(array('boxes' => array(
-		array('x' => 0, 'y' => 0, 'w' => 100, 'h' => 8.4, 'text' => "  Top \n bar "),
-		array('x' => 90, 'y' => 10, 'w' => 30, 'h' => 20),
+		array('x' => 0, 'y' => 0, 'w' => 100, 'h' => 8.4, 'kind' => ' Header ', 'text' => "  Top \n bar "),
+		array('x' => 90, 'y' => 10, 'w' => 30, 'h' => 20, 'kind' => 'slider'),
 		array('x' => 'a', 'y' => 0, 'w' => 10, 'h' => 10),
 		array('x' => 0, 'y' => 0, 'w' => 0, 'h' => 10),
 		array('x' => 120, 'y' => 0, 'w' => 10, 'h' => 10),
 		array('x' => 0, 'y' => 0, 'w' => 100, 'h' => 8.4),
-		array('x' => -5, 'y' => -3, 'w' => 20, 'h' => 10, 'text' => str_repeat('x', 100)),
+		array('x' => -5, 'y' => -3, 'w' => 20, 'h' => 10, 'kind' => array('catalog'), 'text' => str_repeat('x', 100)),
 		'not a box',
 	)));
 
 	pg_assert_same(array(
-		array('x' => 0.0, 'y' => 0.0, 'w' => 100.0, 'h' => 8.4, 'text' => 'Top bar'),
-		array('x' => 90.0, 'y' => 10.0, 'w' => 10.0, 'h' => 20.0, 'text' => ''),
-		array('x' => 0.0, 'y' => 0.0, 'w' => 15.0, 'h' => 7.0, 'text' => str_repeat('x', 80)),
-	), $boxes, 'boxes tidied');
+		array('x' => 0.0, 'y' => 0.0, 'w' => 100.0, 'h' => 8.4, 'kind' => 'header', 'text' => 'Top bar'),
+		array('x' => 90.0, 'y' => 10.0, 'w' => 10.0, 'h' => 20.0, 'kind' => '', 'text' => ''),
+		array('x' => 0.0, 'y' => 0.0, 'w' => 15.0, 'h' => 7.0, 'kind' => '', 'text' => str_repeat('x', 80)),
+	), $boxes, 'boxes tidied, a known kind kept, another or none empty');
+
+	$catalog = pg_sketch_ai_boxes(array('boxes' => array(array('x' => 0, 'y' => 50, 'w' => 100, 'h' => 40, 'kind' => 'catalog', 'text' => 'Ürünlerimizi inceleyin'))));
+	pg_assert_same('catalog', $catalog[0]['kind'], 'a kind given in the answer is kept');
 
 	$many = array();
 	for ($i = 0; $i < 60; $i++) {
@@ -105,6 +108,12 @@ function test_sketch_ai_messages()
 	pg_assert_same('system', $m[0]['role'], 'system first');
 	pg_assert_true(strpos($m[0]['content'], 'Turkish') !== false, 'language named');
 	pg_assert_true(strpos($m[1]['content'], 'A yoga studio') !== false, 'words as the user message');
+	pg_assert_contains('one of: ' . implode(', ', pg_sketch_ai_kinds()), $m[0]['content'], 'each box may name a kind');
+	pg_assert_contains('only on the page that is for them', $m[0]['content'], 'a system widget only on its own page');
+
+	// The kinds are the sketch reader's, in its order.
+	preg_match('/var KINDS = \[([^\]]*)\]/', (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_sketch_reader.js'), $js);
+	pg_assert_same(pg_sketch_ai_kinds(), isset($js[1]) ? array_map(function ($k) { return trim($k, " '"); }, explode(',', $js[1])) : array(), 'the kinds match the reader');
 	$m = pg_sketch_ai_messages(array('mode' => 'texts', 'kind' => 'cards', 'heading' => '', 'items' => array(array('type' => 'heading', 'text' => 'H')), 'page' => array('name' => 'P', 'title' => '', 'description' => '')), 'English');
 	pg_assert_true(strpos($m[0]['content'], 'exactly 1 ') !== false, 'count asked');
 }
@@ -240,7 +249,7 @@ function test_sketch_ai_part_pure()
 	$script = "var part; var StyleDesigner = { definePart: function (n, f) { part = f({ _sdT: function (s) { return s; }, esc: function (s) { return s; }, sdToast: function () {} }); } };\n"
 		. file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_sketchai.js') . "\n" . <<<'JS'
 var P = part.pure;
-console.log(JSON.stringify(P.boxes([{ x: 0, y: 0, w: 100, h: 8, text: 'Top' }, { x: 90, y: 10, w: 30, h: 20 }, { x: 0, y: 20, w: 1, h: 1 }], { w: 800, grid: 8, min: 24, text: 2, boxes: 40 })));
+console.log(JSON.stringify(P.boxes([{ x: 0, y: 0, w: 100, h: 8, kind: 'catalog', text: 'Top' }, { x: 90, y: 10, w: 30, h: 20 }, { x: 0, y: 20, w: 1, h: 1 }], { w: 800, grid: 8, min: 24, text: 2, boxes: 40 })));
 var sec = { type: 'semantic', props: {}, children: [
     { type: 'content', props: { contentType: 'heading', text: 'Your &amp; <b>heading</b>' }, children: [] },
     { type: 'content', props: { contentType: 'image', text: 'x' }, children: [] },
@@ -260,9 +269,9 @@ JS;
 	unlink($tmp);
 	pg_assert_same(0, $code, 'the Node script runs: ' . implode("\n", array_slice($out, 0, 6)));
 	pg_assert_same(array(
-		array('x' => 0, 'y' => 0, 'w' => 800, 'h' => 64, 'text' => 'To'),
-		array('x' => 720, 'y' => 80, 'w' => 80, 'h' => 160, 'text' => ''),
-	), json_decode($out[0], true), 'boxes in frame units, inside the width, tiny ones dropped');
+		array('x' => 0, 'y' => 0, 'w' => 800, 'h' => 64, 'kind' => 'catalog', 'text' => 'To'),
+		array('x' => 720, 'y' => 80, 'w' => 80, 'h' => 160, 'kind' => '', 'text' => ''),
+	), json_decode($out[0], true), 'boxes in frame units, inside the width, tiny ones dropped, the kind carried');
 	pg_assert_same(array(array('heading', 'Your & heading')), json_decode($out[1], true), 'only text items with words, none inside a shared component');
 	pg_assert_same(array('sample' => array('2'), 'edited' => 1), json_decode($out[2], true), 'shared parts left out, an edited section counted');
 }
