@@ -5,9 +5,10 @@
  * Tests for the store's writes an assistant proposes
  * (includes/workspace/ai_store_kinds.php): the permission Pinegrap AI's
  * application needs for each kind and the words that ask for it, the moves a
- * return takes and the fields each reads, a gift card issued or deleted, and
- * both kinds asked one by one: never under a leave, never at once for a
- * channel agent, never undone from the card.
+ * return takes and the fields each reads, a gift card issued or deleted, a
+ * commission's status, a cart quote made or cancelled, the store kinds
+ * search_records reads, and every kind asked one by one: never under a
+ * leave, never at once for a channel agent, never undone from the card.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -144,4 +145,97 @@ function test_ws_ai_store_kinds_are_wired()
 	pg_assert_contains('ws_ai_store_check(', pg_test_function_source('ws_change_check'), 'ws_change_check() checks them');
 	pg_assert_contains('ws_ai_store_scope_refusal(', pg_test_function_source('ws_ai_propose_change'), 'propose_change asks the application\'s permission');
 	pg_assert_true(function_exists('ws_change_write_return') && function_exists('ws_change_write_gift_card'), 'each kind has its writer');
+}
+
+// A commission and a cart quote are asked under the scopes their Site API
+// routes ask: commissions:read and :write, orders:read and :write.
+function test_ws_ai_store_scope_refusal_commission_and_cart_quote()
+{
+	pg_assert_same('', ws_ai_store_scope_refusal('commission', array('commissions:read', 'commissions:write')), 'a commission with both');
+	pg_assert_contains('commissions:write', ws_ai_store_scope_refusal('commission', array('commissions:read')), 'a commission without the write');
+	pg_assert_same('', ws_ai_store_scope_refusal('cart_quote', array('orders:read', 'orders:write')), 'a cart quote with both');
+	pg_assert_contains('orders:write', ws_ai_store_scope_refusal('cart_quote', array('orders:read')), 'a cart quote without the write');
+	pg_assert_same(array('commissions:read'), ws_proposal_scopes(array(array('type' => 'commission')), array('commission' => array('scope' => ws_ai_store_scopes()['commission']['read']))), 'an application\'s proposal asks commissions:read');
+}
+
+// A commission is set to a status its screen offers, never a referral's.
+function test_ws_ai_store_commission_refusal()
+{
+	$row = array('id' => 3, 'affiliate_code' => 'PARTNER1', 'status' => 'pending');
+
+	pg_assert_same('', ws_ai_store_commission_refusal($row, array('status' => 'paid')), 'an affiliate\'s commission paid');
+	pg_assert_same(lang('Please select a status.'), ws_ai_store_commission_refusal($row, array('status' => 'refunded')), 'a status the screen does not offer');
+	pg_assert_same(lang('This is a referral\'s reward: its order sets the status, so it cannot be changed here.'),
+		ws_ai_store_commission_refusal(array('affiliate_code' => 'RAB12-0123456789') + $row, array('status' => 'paid')), 'a referral\'s reward');
+	pg_assert_same(lang('That record could not be found.'), ws_ai_store_commission_refusal(null, array('status' => 'paid')), 'no row');
+}
+
+// The model's lines ("12 x 3", "12:3", "12") reach the quote's own cleaner.
+function test_ws_ai_store_cart_quote_lines()
+{
+	pg_assert_same(array(
+		array('product_id' => '12', 'quantity' => '3'),
+		array('product_id' => '14', 'quantity' => '2'),
+		array('product_id' => '15', 'quantity' => '1'),
+	), ws_ai_store_cart_quote_lines(array('12 x 3', '#14:2', '15')), 'three ways to write a line');
+
+	$clean = pg_cart_quote_lines_clean(ws_ai_store_cart_quote_lines(array('shirt x 2')));
+	pg_assert_same('quantity', $clean['problem'], 'a line that is no product is refused, not dropped');
+}
+
+// A new quote needs products and a last day not past and takes no status;
+// the only update cancels a quote still open.
+function test_ws_ai_store_cart_quote_refusal()
+{
+	$now = strtotime('2026-12-21 12:00:00');
+	$open = array('id' => 5, 'status' => 'open', 'valid_until' => 0);
+
+	pg_assert_same('', ws_ai_store_cart_quote_refusal('create', null, array('lines' => array('12 x 3'), 'valid_until' => '2026-12-31'), $now), 'a new quote');
+	pg_assert_same(lang('Add at least one product.'), ws_ai_store_cart_quote_refusal('create', null, array('lines' => array()), $now), 'no products');
+	pg_assert_contains('100000', ws_ai_store_cart_quote_refusal('create', null, array('lines' => array('12 x 0')), $now), 'a quantity of 0');
+	pg_assert_same(lang('The last day of the link cannot be in the past.'), ws_ai_store_cart_quote_refusal('create', null, array('lines' => array('12'), 'valid_until' => '2026-12-20'), $now), 'a last day past');
+	pg_assert_contains('status', ws_ai_store_cart_quote_refusal('create', null, array('lines' => array('12'), 'status' => 'cancelled'), $now), 'a new quote takes no status');
+
+	pg_assert_same('', ws_ai_store_cart_quote_refusal('update', $open, array('status' => 'cancelled'), $now), 'an open quote cancelled');
+	pg_assert_same(lang('Only an open cart quote can be cancelled.'), ws_ai_store_cart_quote_refusal('update', array('status' => 'ordered') + $open, array('status' => 'cancelled'), $now), 'an ordered quote');
+	pg_assert_same(lang('Only an open cart quote can be cancelled.'), ws_ai_store_cart_quote_refusal('update', array('valid_until' => $now - 60) + $open, array('status' => 'cancelled'), $now), 'an expired quote');
+	pg_assert_contains('lines', ws_ai_store_cart_quote_refusal('update', $open, array('status' => 'cancelled', 'lines' => array('12')), $now), 'an update changes no line');
+	pg_assert_same(lang('The cart quote could not be found.'), ws_ai_store_cart_quote_refusal('update', null, array('status' => 'cancelled'), $now), 'no quote');
+}
+
+// search_records reads the three kinds under their write's scopes, a gift
+// card under gift_cards:write, and never gives a card's code whole.
+function test_ws_ai_store_read_kinds()
+{
+	$kinds = ws_ai_store_read_kinds();
+
+	pg_assert_same(array('gift_card', 'commission', 'cart_quote'), array_keys($kinds), 'the kinds read');
+	pg_assert_same('gift_cards:write', $kinds['gift_card']['scope'], 'a gift card is read under its write');
+	pg_assert_true(ws_ai_store_read_right(array('ecommerce' => true), 'commission'), 'the store\'s right reads them');
+	pg_assert_false(ws_ai_store_read_right(array('ecommerce' => false), 'gift_card'), 'without it none');
+
+	$line = ws_ai_store_read_line('gift_card', array('id' => 9, 'code' => 'ABCD-EFGH-1234', 'amount' => 5000, 'balance' => 5000, 'expiration_date' => '0000-00-00', 'user_id' => 0, 'notes' => ''));
+	pg_assert_same('…1234', $line['code'], 'only the last four characters');
+	pg_assert_same('', $line['expiration_date'], 'no end is empty');
+	pg_assert_false($line['store_credit'], 'a gift card is no store credit');
+
+	$quote = ws_ai_store_read_line('cart_quote', array('id' => 5, 'contact_id' => 2, 'status' => 'open', 'valid_until' => 0, 'order_id' => 0, 'token_hash' => 'x'));
+	pg_assert_false(isset($quote['token_hash']), 'a quote\'s link hash is not read');
+	pg_assert_same('open', $quote['state'], 'its state');
+}
+
+// The new kinds are asked under a leave, joined to search_records and
+// checked by ws_change_check().
+function test_ws_ai_store_commission_and_cart_quote_wired()
+{
+	$leave = ws_talk_leave_kinds();
+
+	pg_assert_same('asks', $leave['commission'] ?? '', 'a commission is asked');
+	pg_assert_same('asks', $leave['cart_quote'] ?? '', 'a cart quote is asked');
+	pg_assert_contains("case 'commission':", pg_test_function_source('ws_change_check'), 'ws_change_check() checks a commission');
+	pg_assert_contains("case 'cart_quote':", pg_test_function_source('ws_change_check'), 'and a cart quote');
+	pg_assert_contains('ws_ai_store_read_kinds()', pg_test_function_source('ws_record_site_kind_info'), 'search_records offers the kinds');
+	pg_assert_contains('ws_ai_store_search(', pg_test_function_source('ws_record_site_search'), 'and searches them');
+	pg_assert_contains('ws_ai_store_read(', pg_test_function_source('ws_record_site_read'), 'and reads one');
+	pg_assert_true(function_exists('ws_change_write_commission') && function_exists('ws_change_write_cart_quote'), 'each kind has its writer');
 }

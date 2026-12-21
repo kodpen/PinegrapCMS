@@ -56,7 +56,8 @@ function ws_record_site_kind_info()
         'campaign'     => array('label' => 'E-mail campaigns', 'scope' => 'campaigns:read'),
         'return'       => array('label' => 'Return requests', 'scope' => 'orders:read'),
         'subscription' => array('label' => 'Subscriptions', 'scope' => 'customers:read'),
-    ) + (function_exists('ws_ai_content_read_kinds') ? ws_ai_content_read_kinds() : array());
+    ) + (function_exists('ws_ai_content_read_kinds') ? ws_ai_content_read_kinds() : array())
+        + (function_exists('ws_ai_store_read_kinds') ? ws_ai_store_read_kinds() : array());
 }
 
 /**
@@ -83,6 +84,11 @@ function ws_record_site_right($viewer, $kind)
 
         case 'subscription':
             return !empty($viewer['contacts']);
+    }
+
+    // Gift cards, commissions, cart quotes (ai_store_kinds.php).
+    if (function_exists('ws_ai_store_read_kinds') && isset(ws_ai_store_read_kinds()[$kind])) {
+        return ws_ai_store_read_right($viewer, $kind);
     }
 
     // Menu items, short links, folders (ai_content_kinds.php).
@@ -134,6 +140,10 @@ function ws_record_site_ready()
             'return'       => function_exists('pg_returns_ready') && pg_returns_ready(),
             'subscription' => function_exists('pg_subscriptions_ready') && pg_subscriptions_ready(),
         ) + array_fill_keys(array_keys(function_exists('ws_ai_content_read_kinds') ? ws_ai_content_read_kinds() : array()), true);
+
+        foreach (array_keys(function_exists('ws_ai_store_read_kinds') ? ws_ai_store_read_kinds() : array()) as $kind) {
+            $ready[$kind] = ws_ai_store_read_ready($kind);
+        }
     }
 
     return $ready;
@@ -660,6 +670,11 @@ function ws_record_site_search($row, $asker, &$state, $kind, $tries)
         return ws_ai_content_search($asker, $state, $kind, $tries);
     }
 
+    // Gift cards, commissions, cart quotes (ai_store_kinds.php).
+    if (function_exists('ws_ai_store_read_kinds') && isset(ws_ai_store_read_kinds()[$kind])) {
+        return ws_ai_store_search($state, $kind, $tries);
+    }
+
     $tries = empty($tries) ? array('') : array_values(array_map('strval', (array) $tries));
     $found = array();
     $matched = $tries[0];
@@ -720,6 +735,10 @@ function ws_record_site_read($row, $asker, &$state, $kind, $id)
 
     if (function_exists('ws_ai_content_read_kinds') && isset(ws_ai_content_read_kinds()[$kind])) {
         return ws_ai_content_read($asker, $state, $kind, (int) $id);
+    }
+
+    if (function_exists('ws_ai_store_read_kinds') && isset(ws_ai_store_read_kinds()[$kind])) {
+        return ws_ai_store_read($state, $kind, (int) $id);
     }
 
     switch ($kind) {

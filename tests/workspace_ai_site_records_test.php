@@ -40,9 +40,11 @@ function test_workspace_ai_site_records_scopes()
 
 	// Menu items, short links and folders come from ai_content_kinds.php,
 	// calendars and bookings from ai_agenda_kinds.php, contact groups and
-	// event locations from ai_campaign_kinds.php.
-	pg_assert_same(array('comment', 'campaign', 'return', 'subscription', 'menu_item', 'short_link', 'folder', 'calendar', 'booking', 'contact_group', 'event_location'), array_keys($info));
+	// event locations from ai_campaign_kinds.php, gift cards, commissions
+	// and cart quotes from ai_store_kinds.php.
+	pg_assert_same(array('comment', 'campaign', 'return', 'subscription', 'menu_item', 'short_link', 'folder', 'calendar', 'booking', 'contact_group', 'event_location', 'gift_card', 'commission', 'cart_quote'), array_keys($info));
 	pg_assert_same('contact_groups:read', $info['contact_group']['scope']);
+	pg_assert_same('gift_cards:write', $info['gift_card']['scope']);
 	pg_assert_same('bookings:read', $info['booking']['scope']);
 	pg_assert_same('pages:read', $info['short_link']['scope']);
 	pg_assert_same('comments:read', $info['comment']['scope']);
