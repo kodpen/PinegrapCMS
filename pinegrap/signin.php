@@ -229,8 +229,8 @@ if (!$user_id && ($signup_mode === 'membership')) {
         'time'       => time(),
     );
 
-    header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/membership_entrance.php'
-        . (($send_to !== '') ? ('?send_to=' . urlencode($send_to)) : ''));
+    header('Location: ' . URL_SCHEME . HOSTNAME
+        . pg_signin_membership_landing(pg_signin_membership_page_url(), PATH . SOFTWARE_DIRECTORY . '/membership_entrance.php', $send_to));
     exit();
 }
 

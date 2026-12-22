@@ -1365,6 +1365,38 @@ function pg_signin_identities_forget($user_id)
 }
 
 /**
+ * The designed page that carries the membership widget, '' when the site has
+ * a page of the classic type (membership_entrance.php draws it), when it has
+ * neither, or when the visitor is kept off the site's pages.
+ *
+ * @return string
+ */
+function pg_signin_membership_page_url()
+{
+    if (pg_page_type_screen_kept_to_panel() || (pg_page_type_live_row('membership entrance') !== null)) {
+        return '';
+    }
+
+    return pg_sw_page_type_widget_url('membership entrance');
+}
+
+/**
+ * Where a provider sign-in nobody matched is handed over to prove its
+ * membership: the designed membership page, whose widget reads the pending
+ * record as the classic screen does, else the classic screen.
+ *
+ * @param string $page_url pg_signin_membership_page_url()
+ * @param string $script   the path of membership_entrance.php
+ * @param string $send_to
+ * @return string
+ */
+function pg_signin_membership_landing($page_url, $script, $send_to)
+{
+    return (((string) $page_url !== '') ? (string) $page_url : (string) $script)
+        . (((string) $send_to !== '') ? ('?send_to=' . urlencode((string) $send_to)) : '');
+}
+
+/**
  * Where membership_confirmation.php sends a signed-out visitor: the
  * membership entrance, with the confirmation's own destination when it is
  * an address on this site. The confirmation says the visitor is now signed

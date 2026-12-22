@@ -82,3 +82,15 @@ function test_the_second_step_goes_back_to_the_screen_the_button_was_on()
 	pg_assert_same(true, strpos($source, 'pg_mfa_gate($user_id, $username, $send_to, $remember, $step_origin, $step_return)') !== false,
 		'signin.php hands both to the second step');
 }
+
+function test_the_membership_hand_over_reaches_the_designed_page()
+{
+	pg_assert_same('/join?send_to=%2Fmembers', pg_signin_membership_landing('/join', '/pinegrap/membership_entrance.php', '/members'),
+		'the designed membership page, which reads the hand-over itself');
+	pg_assert_same('/join', pg_signin_membership_landing('/join', '/pinegrap/membership_entrance.php', ''));
+	pg_assert_same('/pinegrap/membership_entrance.php?send_to=%2Fmembers', pg_signin_membership_landing('', '/pinegrap/membership_entrance.php', '/members'),
+		'no designed page: the classic screen');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/signin.php');
+	pg_assert_same(true, strpos($source, 'pg_signin_membership_landing(pg_signin_membership_page_url()') !== false, 'signin.php asks for it');
+}
