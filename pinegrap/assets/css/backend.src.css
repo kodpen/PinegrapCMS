@@ -23869,6 +23869,49 @@ button.ws-mt-done:focus-visible,
 .pg-round .ws-mt-add-field {
   border-radius: var(--pg-radius-round);
 }
+/* From 576 px one line where it fits: the search and the views' select take
+   what the line leaves, the search between 6rem and its 230 px, and only a
+   bar too narrow for that too (a large text) goes on to a second row. The
+   views are the select earlier than on the other screens (six of them), and
+   earlier still beside the Agent channels switch; both widths follow the
+   text size. A 1440 px window with the menu open gives the bar 1160 px. */
+@media (min-width: 576px) {
+  .pg-toolbar.ws-bar.ws-bar-tasks {
+    flex-wrap: wrap;
+  }
+  .ws-bar-tasks > .ws-bar-search {
+    flex: 99 1 6rem;
+    width: auto;
+    min-width: 0;
+    max-width: 230px;
+  }
+  .ws-bar-tasks > .ws-bar-search > input {
+    width: 100%;
+  }
+  .ws-bar-tasks > .ws-bar-filter {
+    flex: none;
+  }
+  @container ws-bar (max-width: 72rem) {
+    .ws-bar-tasks > .ws-bar-views {
+      flex: 99 1 9rem;
+      max-width: max-content;
+    }
+    .ws-bar-tasks .ws-bar-views-seg {
+      display: none;
+    }
+    .ws-bar-tasks .ws-bar-views-select {
+      display: flex;
+    }
+  }
+  @container ws-bar (max-width: 84rem) {
+    .ws-bar-tasks:has(> .ws-bar-agents:not(.d-none)) .ws-bar-views-seg {
+      display: none;
+    }
+    .ws-bar-tasks:has(> .ws-bar-agents:not(.d-none)) .ws-bar-views-select {
+      display: flex;
+    }
+  }
+}
 @media (max-width: 575.98px) {
   .ws-bar-tasks > .ws-bar-views,
   .ws-bar-tasks > .ws-bar-filter {
@@ -23877,6 +23920,10 @@ button.ws-mt-done:focus-visible,
   .ws-bar-tasks > .ws-mt-layout {
     order: 2;
     flex: none;
+  }
+  /* Four parts on the line: at a doubled text they still end inside it. */
+  .ws-bar-list.ws-bar-tasks > .ws-bar-search {
+    min-width: 4rem;
   }
 }
 /* A task opened to read in the task drawer (workspace_task_read.js): the

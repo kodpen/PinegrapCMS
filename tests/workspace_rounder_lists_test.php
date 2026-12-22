@@ -115,3 +115,20 @@ function test_workspace_rounder_lists_styles()
 		pg_assert_false((bool) preg_match('~border-radius:\s*\d~', $rule), $selector . ' reads a token');
 	}
 }
+
+// From 576 px My Tasks' bar gives the search and the views' select what the
+// line leaves before it goes on to a second row; the views become the select
+// by the text's size, earlier beside the Agent channels switch.
+function test_workspace_rounder_lists_my_tasks_one_line()
+{
+	$css = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$rule = preg_match('/\n@media \(min-width: 576px\) \{\n  \.pg-toolbar\.ws-bar\.ws-bar-tasks \{.*?\n\}\n/s', $css, $match) ? $match[0] : '';
+
+	pg_assert_true($rule !== '', 'the bar of My Tasks has its own rule from 576 px');
+	pg_assert_contains(".pg-toolbar.ws-bar.ws-bar-tasks {\n    flex-wrap: wrap;", $rule, 'a large text takes a second row, no part is squeezed to nothing');
+	pg_assert_contains(".ws-bar-tasks > .ws-bar-search {\n    flex: 99 1 6rem;", $rule, 'the search gives way before the line wraps');
+	pg_assert_contains('max-width: 230px;', $rule, 'and is never wider than on the other screens');
+	pg_assert_contains('@container ws-bar (max-width: 72rem)', $rule, 'the views are a select by the text size');
+	pg_assert_contains("@container ws-bar (max-width: 84rem) {\n    .ws-bar-tasks:has(> .ws-bar-agents:not(.d-none)) .ws-bar-views-seg {\n      display: none;", $rule, 'earlier beside the Agent channels switch');
+	pg_assert_contains(".ws-bar-list.ws-bar-tasks > .ws-bar-search {\n    min-width: 4rem;", $css, 'on a phone the search leaves the line its other parts at a doubled text');
+}
