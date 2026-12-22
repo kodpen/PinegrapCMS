@@ -585,22 +585,37 @@
         return state.stash ? state.stash.graph : state.graph;
     }
 
-    // A moment of a run (ISO 8601 in UTC) on the site's clock, like the
-    // other times of the Workspace; a zone the browser does not know falls
-    // back to its own.
+    // A moment of a run (ISO 8601 in UTC, or milliseconds) in the site's
+    // zone, as pg_short_time_text() writes it: "22.12.2026 12:45", or
+    // "12/22/2026 12:45 PM" on a site with the month first and the 12-hour
+    // clock. The order and the clock are those the page's date picker was
+    // given (get_date_picker_format()); the day first and 24 hours when it
+    // has none. A zone the browser does not know falls back to its own.
     function when(iso) {
         var date = iso ? new Date(iso) : null;
-        var shape = { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' };
+        var picker = ((typeof datetimepicker_options === 'object') && datetimepicker_options) || {};
+        var shape = { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' };
+        var at = {};
+        var format;
+        var hour;
 
         if (!date || isNaN(date.getTime())) {
             return '';
         }
 
         try {
-            return date.toLocaleString(CFG.locale || undefined, Object.assign({ timeZone: CFG.timezone || undefined }, shape));
+            format = new Intl.DateTimeFormat('en-GB', Object.assign({ timeZone: CFG.timezone || undefined }, shape));
         } catch (error) {
-            return date.toLocaleString(CFG.locale || undefined, shape);
+            format = new Intl.DateTimeFormat('en-GB', shape);
         }
+
+        format.formatToParts(date).forEach(function (part) {
+            at[part.type] = part.value;
+        });
+        hour = parseInt(at.hour, 10);
+
+        return ((String(picker.dateFormat || '').charAt(0) === 'm') ? at.month + '/' + at.day + '/' : at.day + '.' + at.month + '.') + at.year + ' '
+            + ((String(picker.timeFormat || '').charAt(0) === 'h') ? ((hour % 12) || 12) + ':' + at.minute + ((hour < 12) ? ' AM' : ' PM') : at.hour + ':' + at.minute);
     }
 
     function personName(id) {
