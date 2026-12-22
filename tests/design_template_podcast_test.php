@@ -39,8 +39,6 @@ function _test_ppd_load()
 	foreach (array_keys($episodes) as $key) $episode_rows[$key] = $episode_row($key);
 	$host_cards = array();
 	foreach (array_keys($hosts) as $key) $host_cards[] = $host_card($key);
-	$tier_cards = array();
-	foreach (array_keys($tiers) as $key) $tier_cards[] = $tier_card($key, $link(lang('Support Us'), '{{page:support}}', 'btn btn-primary rounded-pill mt-auto'));
 	$quote_cards = array();
 	foreach (array_keys($sponsor_quotes) as $n) $quote_cards[] = $sponsor_quote_card($n);
 	$figure_tiles = array();
@@ -77,7 +75,6 @@ function _test_ppd_load()
 		'podcast_cards'    => $podcast_cards,
 		'episode_rows'     => $episode_rows,
 		'host_cards'       => $host_cards,
-		'tier_cards'       => $tier_cards,
 		'quote_cards'      => $quote_cards,
 		'figure_tiles'     => $figure_tiles,
 		'player'           => $player(lang('Outtakes from the Kitchen Table')),
@@ -105,7 +102,7 @@ function _test_ppd_trees()
 	$d = _test_ppd_load();
 	return array_merge(array($d['header'], $d['footer'], $d['player'], $d['listen_buttons']), $d['shared'],
 		array_values($d['podcast_cards']), array_values($d['episode_rows']), $d['host_cards'],
-		$d['tier_cards'], $d['quote_cards'], $d['figure_tiles']);
+		$d['quote_cards'], $d['figure_tiles']);
 }
 
 // The page keys the finished template carries (the plan's pages); a link

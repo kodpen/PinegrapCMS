@@ -185,3 +185,16 @@ function test_podcast_standard_turkish_words()
 		if (preg_match('/\b[Gg]uests?\b/', $key)) pg_assert_true((bool)preg_match('/konu[kğ]/iu', $tr), "'$key' says konuk");
 	}
 }
+
+// The newsletter page carries the Notify Me block under its form: hidden
+// until the browser and the site can send, with the block's own states.
+function test_podcast_standard_notify_me()
+{
+	$d = _test_ppdt_load();
+	$json = json_encode($d['pages']['newsletter']['tree']);
+	foreach (array('data-pg-push', 'data-pg-push-ask', 'data-pg-push-on', 'data-pg-push-done', 'data-pg-push-stop', 'data-pg-push-blocked', 'data-pg-push-failed') as $mark) {
+		pg_assert_contains('"' . $mark . '"', $json, "the block has $mark");
+	}
+	pg_assert_contains('"id":"notify"', $json, 'the footer\'s #notify');
+	pg_assert_contains('{{page:newsletter}}#notify', str_replace('\\/', '/', $json), 'the footer links it');
+}
