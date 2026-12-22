@@ -30,5 +30,5 @@ module: core, files, list_excel
 - The database dump of a backup (`pg_backup_dump_database()`) throws and leaves no file.
 
 ## What is left?
-- The CSV imports, `pg_file_store_upload()` and a page copy's layout (`duplicate_page_f.php`), and sign-in with a full session folder (it says the session has expired): open `bug` issues.
+- `bug` issues: the CSV imports (#18053), `pg_file_store_upload()` (#18054), a file paste in the File Manager (#18055), a page copy's layout (#18056), sign-in with a full session folder, which says the session has expired (#18057).
 - Not tried: an update's download, a restore, a backup's file copies, and PDF and Word exports on a full disk.
