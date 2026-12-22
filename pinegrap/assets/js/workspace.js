@@ -4943,6 +4943,24 @@
         return { following: false, height: height, scroll: false };
     }
 
+    // What is said of the messages of others that arrived together: each
+    // sender and text up to three, else how many came and the last one. A
+    // long text is cut; the message itself is on the screen.
+    // items: [{ name, text }]; many(n) words the count.
+    function arrivedWords(items, many) {
+        var words = function (item) {
+            var text = String(item.text || '').replace(/\s+/g, ' ').trim();
+
+            return item.name + (text ? ': ' + (text.length > 300 ? text.slice(0, 300) + '…' : text) : '');
+        };
+
+        if (items.length > 3) {
+            return many(items.length) + '. ' + words(items[items.length - 1]);
+        }
+
+        return items.map(words).join('. ');
+    }
+
     // Whether nothing on the page has the focus any more: what had it was
     // taken off the page, and the browser fell back to <body>.
     function focusIsLost() {
@@ -30799,6 +30817,7 @@
                     }
 
                     var heads = {};
+                    var heard = [];
 
                     data.messages.forEach(function (message) {
                         var known = self.findMessage(message.id);
@@ -30834,9 +30853,19 @@
                         grew = true;
 
                         if (!message.mine && message.kind !== 'system') {
+                            var shown = self.pane.lastElementChild;
+                            var words = shown ? shown.querySelector('.ws-msg-body') : null;
+
                             arrived++;
+                            heard.push({ name: message.sender ? message.sender.name : '', text: words ? words.textContent : '' });
                         }
                     });
+
+                    // A chat between two is a log, which a screen reader
+                    // reads by itself; a channel's pane is a tab's panel.
+                    if (window.pgAnnounce && heard.length && (self.pane.getAttribute('role') !== 'log')) {
+                        window.pgAnnounce(arrivedWords(heard, function (count) { return t('new_line', count); }));
+                    }
 
                     Object.keys(heads).forEach(function (id) {
                         self.redrawMessage(parseInt(id, 10));
