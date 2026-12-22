@@ -829,6 +829,7 @@ function test_workspace_task_read_refused_cover_draws_nothing_elsewhere()
 
 	$result = workspace_task_read_test_node(workspace_task_read_test_dom() . $parts . '
 var drawn = [];
+var window = { PGWsTaskCover: { choice: function () { return {}; } } };
 function redraw(ctx, task) { drawn.push(task.id); }
 h.api = function () { return Promise.reject(new Error("refused")); };
 var drawer = { task: { id: 5 }, changed: function () {} };

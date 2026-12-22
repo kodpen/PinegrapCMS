@@ -215,6 +215,14 @@
         return ((value > 0) && (parseInt(before.cover.file_id, 10) !== value)) ? 0 : value;
     }
 
+    // What ws_task_cover is sent: the value itself (a picture, 0 the first
+    // one, -1 none). A bare press is turned round by the store when it meets
+    // the cover shown (ws_task_cover_pressed()), so a cover somebody chose
+    // since the screen was drawn would make it do the opposite.
+    function choice(taskId, value) {
+        return { task_id: taskId, file_id: value, restore: 1 };
+    }
+
     // ── The floating box ─────────────────────────────────────────────────
 
     function phone() {
@@ -378,19 +386,15 @@
         });
     }
 
-    // Chooses a new picture as the cover, unless the card shows it already
-    // (a press on the cover shown would take it off).
+    // Chooses a new picture as the cover.
     function makeCover(h, taskId, fileId) {
-        return h.api('ws_task_get', { task_id: taskId }).then(function (got) {
-            return (tiles(got.task.files).cover === fileId) ? true : h.api('ws_task_cover', { task_id: taskId, file_id: fileId });
-        });
+        return h.api('ws_task_cover', choice(taskId, fileId));
     }
 
     // Adds one file to the task and makes it the cover: send(current, card)
     // posts it into the task's channel and resolves to the new file's id;
     // then it is tagged at the end of the description (a clash asks as the
-    // drawer asks) and chosen, unless the card shows it already (a press on
-    // the cover shown would take it off). card is the upload card, or null.
+    // drawer asks) and chosen. card is the upload card, or null.
     function addAndCover(h, task, full, card, send, changed) {
         var had = false;
         var detail = full ? Promise.resolve(full) : h.api('ws_task_get', { task_id: task.id }).then(function (got) { return got.task; });
@@ -601,7 +605,7 @@
                     label: h.t('cv_undo'),
                     delay: 6000,
                     onClick: function () {
-                        h.api('ws_task_cover', { task_id: task.id, file_id: restore, restore: 1 }).then(function () {
+                        h.api('ws_task_cover', choice(task.id, restore)).then(function () {
                             changed();
                         }).catch(h.fail);
                     }
@@ -614,10 +618,9 @@
         });
     }
 
-    // Writes the pressed picture as the cover; for "No cover", the cover
-    // shown is pressed again (ws_task_cover_pressed() stores none).
+    // Writes the pressed picture as the cover, -1 for "No cover".
     function write(h, task, fileId, kind, changed) {
-        h.api('ws_task_cover', { task_id: task.id, file_id: fileId }).then(function () {
+        h.api('ws_task_cover', choice(task.id, fileId)).then(function () {
             say(h, kind, task);
             changed();
         }).catch(h.fail);
@@ -690,7 +693,7 @@
             shell.close();
 
             if (!list.none) {
-                write(h, task, list.cover, 'removed', changed);
+                write(h, task, -1, 'removed', changed);
             }
         });
         box.appendChild(none);
@@ -778,6 +781,7 @@
         dragPicture: dragPicture,
         dropPlan: dropPlan,
         undoValue: undoValue,
+        choice: choice,
         drop: drop,
         tag: function (h, taskId, ids) { return tagFiles(h, taskId, ids, false); },
         open: openCover,

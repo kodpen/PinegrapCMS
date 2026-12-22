@@ -2212,7 +2212,7 @@
         var h = ctx.h;
         var task = ctx.task;
 
-        h.api('ws_task_cover', { task_id: task.id, file_id: file.id }).then(function (data) {
+        h.api('ws_task_cover', window.PGWsTaskCover.choice(task.id, file.cover ? -1 : file.id)).then(function (data) {
             if (stillShown(ctx.drawer, task.id)) {
                 redraw(ctx, data.task, { saved: true, focus: 'fold-files' });
             }

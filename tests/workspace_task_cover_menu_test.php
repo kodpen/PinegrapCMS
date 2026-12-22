@@ -385,3 +385,27 @@ function test_workspace_task_cover_adds_files_by_id()
 	pg_assert_true(strpos($upload, 'PGWsTaskCover.tag(') !== false, 'the task page tags as the card does');
 	pg_assert_true(strpos($actions, "ws_task_files_tagged(\$current['description'], \$request['add_files'])") !== false, 'ws_task_save tags the description as it is stored');
 }
+
+// A choice is stored as it was made: when somebody changed the cover since
+// the box or the menu was drawn, "No cover" still leaves none and a pressed
+// picture is still the cover, never the other way round.
+function test_workspace_task_cover_choice_is_stored_as_made()
+{
+	$out = workspace_task_cover_node(
+		"out = [C.choice(3, 12), C.choice(3, -1)];"
+	);
+
+	if ($out !== null) {
+		pg_assert_same(array(
+			array('task_id' => 3, 'file_id' => 12, 'restore' => 1),
+			array('task_id' => 3, 'file_id' => -1, 'restore' => 1),
+		), $out, 'the value itself, not a press the store turns round');
+	}
+
+	$cover = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_task_cover.js');
+	$read = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_task_read.js');
+
+	pg_assert_same(0, substr_count($cover, "h.api('ws_task_cover', {"), 'the box, a new picture and Undo all send the value');
+	pg_assert_true(strpos($cover, "write(h, task, -1, 'removed', changed)") !== false, '"No cover" stores none');
+	pg_assert_true(strpos($read, "PGWsTaskCover.choice(task.id, file.cover ? -1 : file.id)") !== false, 'so does "Use as cover" on the task page');
+}
