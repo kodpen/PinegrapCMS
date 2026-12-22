@@ -5192,3 +5192,42 @@ JS
 
 	pg_assert_same(array('C', 'A', 'C', 'A', 'D'), $result);
 }
+
+// A return arrow's count and an arm's share show, once left, the number the
+// flow keeps: 99 returns stood in the field while 50 were kept.
+function test_workspace_flows_canvas_numbers_shown_as_kept()
+{
+	$result = ws_flows_canvas_test_node(array('backCount', 'splitFields', 'splitLetter', 'splitNewName', 'splitTotal', 'splitEdgesWithout', 'textInput', 'clamp'), <<<'JS'
+var BACK_MAX = 50;
+state = { edit: true, graph: { edges: [] } };
+function changed() {}
+function drawEdges() {}
+function refreshNode() {}
+function drawSettings() {}
+K.lookButton = K.lookButton || function () { return new FakeNode('button'); };
+function type(input, value) {
+    input.value = value;
+    input.listeners.input.forEach(function (fn) { fn(); });
+    (input.listeners.change || []).forEach(function (fn) { fn(); });
+    return input.value;
+}
+function find(node, wanted) {
+    return node.children.reduce(function (found, child) { return found.concat((child.type === wanted) ? [child] : [], find(child, wanted)); }, []);
+}
+var edge = { from: 'b', to: 'a', on: 'no', back: 3 };
+var out = { back: ['99', '7', '-2'].map(function (value) { return [type(backCount(edge, 'x'), value), edge.back]; }) };
+var node = { id: 's', kind: 'split', config: { arms: [{ name: 'A', share: 50 }, { name: 'B', share: 50 }] } };
+var box = new FakeNode('div');
+splitFields(box, node);
+out.share = ['33.5', '150', ''].map(function (value) { return [type(find(box, 'number')[0], value), node.config.arms[0].share]; });
+console.log(JSON.stringify(out));
+JS
+	);
+
+	if (!is_array($result)) {
+		return;
+	}
+
+	pg_assert_same(array(array('50', 50), array('7', 7), array('', 0)), $result['back']);
+	pg_assert_same(array(array('33', 33), array('100', 100), array('0', 0)), $result['share']);
+}

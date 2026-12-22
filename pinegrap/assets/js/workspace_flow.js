@@ -804,6 +804,10 @@
             changed(false);
             drawEdges();
         });
+        // Left, the field shows the count kept (99 is kept as BACK_MAX).
+        input.addEventListener('change', function () {
+            input.value = (edge.back > 0) ? String(edge.back) : '';
+        });
 
         return input;
     }
@@ -13252,6 +13256,10 @@
                 arm.share = clamp(parseInt(share.value, 10) || 0, 0, 100);
                 showTotal();
                 refreshNode(node);
+            });
+            // Left, the field shows the share kept (33.5 is kept as 33).
+            share.addEventListener('change', function () {
+                share.value = String(arm.share);
             });
             remove.disabled = !state.edit || (config.arms.length <= 2);
             remove.addEventListener('click', function () {
