@@ -280,7 +280,7 @@ function test_order_report_screen_opens_a_ready_report()
 	// The period goes into the date changer's range, which a step of its
 	// arrows (start_month in the address) then moves; its links keep the key.
 	pg_assert_contains("if ((\$ready_report !== null) && !isset(\$_GET['start_month'])) {", $source, 'the range set on opening');
-	pg_assert_contains('$ready_range = pg_ready_report_range($ready_report, $ready_days);', $source);
+	pg_assert_contains('$ready_range = pg_ready_report_range($ready_report, $ready_days, $report_now);', $source);
 	pg_assert_contains("\$output_date_changer_query_string_id = '&ready=' . rawurlencode(\$ready_report['key']);", $source, 'the arrows keep the ready report');
 }
 
