@@ -201,6 +201,15 @@ if (!defined('PG_SETTINGS_ENTRY')) {
                     'folder'        => ($backup_cloud_folder === null) ? '' : $backup_cloud_folder,
                 ));
 
+                // "Continue with the new folder" answers for the destination
+                // in use, the only one the warning is drawn for.
+                $backup_cloud[$backup_cloud_type] = pg_backup_cloud_folder_saved(
+                    $backup_cloud[$backup_cloud_type],
+                    $backup_stored[$backup_cloud_type],
+                    ($backup_type_value === $backup_cloud_type) ? $backup_post('backup_folder_continue') : '',
+                    HOSTNAME_SETTING
+                );
+
                 if ($backup_type_value !== $backup_cloud_type) {
                     continue;
                 }
@@ -229,7 +238,7 @@ if (!defined('PG_SETTINGS_ENTRY')) {
         // A destination that changed starts without the previous one's error.
         // Compared decoded: the blob gets a fresh IV on every save.
         $backup_changed = ($backup_type_value !== pg_backup_remote_type($row['backup_remote_type']))
-            || (($backup_type_value !== '') && ($backup_values !== $backup_stored));
+            || (($backup_type_value !== '') && (pg_backup_remote_destinations($backup_values) !== pg_backup_remote_destinations($backup_stored)));
 
         $sql_backup_settings = pg_backup_settings_sql($backup_keep_value, $backup_type_value, $backup_blob_value, $backup_changed);
     }

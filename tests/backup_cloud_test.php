@@ -57,9 +57,9 @@ function test_backup_cloud_default_folder_is_the_host_name()
 
 function test_backup_cloud_remote_normalize_keeps_account_and_folder()
 {
-	pg_assert_same(array('connection_id' => 0, 'folder' => ''), pg_backup_remote_normalize('gdrive', 'nope'), 'defaults');
-	pg_assert_same(array('connection_id' => 7, 'folder' => 'site'), pg_backup_remote_normalize('dropbox', array('connection_id' => '7', 'folder' => '/site/', 'password' => 'x')), 'typed, nothing else carried');
-	pg_assert_same(array('connection_id' => 0, 'folder' => ''), pg_backup_remote_normalize('onedrive', array('connection_id' => -3, 'folder' => '..')), 'a bad id and folder');
+	pg_assert_same(array('connection_id' => 0, 'folder' => '', 'known_folder' => '', 'sent_folder' => ''), pg_backup_remote_normalize('gdrive', 'nope'), 'defaults');
+	pg_assert_same(array('connection_id' => 7, 'folder' => 'site', 'known_folder' => '', 'sent_folder' => ''), pg_backup_remote_normalize('dropbox', array('connection_id' => '7', 'folder' => '/site/', 'password' => 'x')), 'typed, nothing else carried');
+	pg_assert_same(array('connection_id' => 0, 'folder' => '', 'known_folder' => '', 'sent_folder' => ''), pg_backup_remote_normalize('onedrive', array('connection_id' => -3, 'folder' => '..')), 'a bad id and folder');
 }
 
 function test_backup_cloud_remote_decode_has_every_type()
