@@ -14577,6 +14577,7 @@
     "the new amount of each charge (price change)": "her çekimin yeni tutarı (fiyat değişikliği)",
     "the next most used": "en çok kullanılan ikinci",
     "the number of the renewal order (renewed)": "yenileme siparişinin numarası (yenilendi)",
+    "the old version of picture ({var:1}) was taken out of the stored content of {var:2} region(s)": "({var:1}) resminin eski sürümü {var:2} bölgenin saklanan içeriğinden çıkarıldı",
     "the oldest can be signed out": "en eskisinin oturumu kapatılabilir",
     "the one open invoice of this amount": "bu tutardaki tek açık fatura",
     "the order has no ERP invoice.": "siparişin ERP faturası yok.",

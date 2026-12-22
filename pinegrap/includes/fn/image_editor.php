@@ -1332,6 +1332,7 @@ function pg_image_editor_record($mode, $name, $folder, $type, $replaced, $user)
 
         pg_audit_record('update', 'files', $id, $before);
         log_activity(lang(array('string' => 'file ({var:1}) was updated in the Artifact Canvas', 'vars' => $name)), isset($_SESSION['sessionusername']) ? $_SESSION['sessionusername'] : '');
+        pg_image_editor_versions_drop($name);
 
     } else {
         $saved = $dimensions
@@ -1359,6 +1360,120 @@ function pg_image_editor_record($mode, $name, $folder, $type, $replaced, $user)
         'width'  => $width,
         'height' => $height,
         'size'   => $bytes), 200);
+}
+
+/**
+ * Region content without the version it holds in the addresses of one file:
+ * ?v= and the file's change time, as pg_version_assets() writes it, stored
+ * by an inline save of the region. The output leaves an address that has a
+ * version alone, so a stored one would keep naming the replaced picture's
+ * old copy in every browser and cache.
+ *
+ * Only src, href and srcset values that name the file on this site change,
+ * and only a version of nine digits or more: one written by hand stays.
+ *
+ * @param string $content
+ * @param string $name    the file's name
+ * @param string $path    the site's install path (PATH)
+ * @return string
+ */
+function pg_image_editor_without_version($content, $name, $path)
+{
+    if (((string) $content === '') || ((string) $name === '')) {
+        return $content;
+    }
+
+    $quote = function ($text) {
+        return preg_quote($text, '~');
+    };
+    $names = array_unique(array($name, h($name), encode_url_path($name)));
+    $address = '(?:' . implode('|', array_map($quote, array_unique(array('{path}', (string) $path, '/')))) . ')?'
+        . '(?:' . implode('|', array_map($quote, $names)) . ')';
+
+    $attribute = function ($match) use ($address) {
+        $value = $match[3];
+
+        switch (strtolower($match[1])) {
+            case 'src':
+            case 'href':
+                $value = preg_replace('~^(["\']\s*' . $address . ')\?v=\d{9,}(?=["\'#\s])~', '$1', $value);
+                break;
+
+            // Each candidate, alone or behind the parameters of a derivative.
+            case 'srcset':
+                $value = preg_replace('~((?:^["\']|,)\s*' . $address . ')\?v=\d{9,}(?=["\'\s,])~', '$1', $value);
+                $value = ($value === null) ? null : preg_replace('~((?:^["\']|,)\s*' . $address . '\?[^\s"\',]+?)&(?:amp;)?v=\d{9,}(?=["\'\s,])~', '$1', $value);
+                break;
+        }
+
+        return ($value === null) ? $match[0] : $match[1] . $match[2] . $value;
+    };
+
+    // Tag by tag, and in a tag attribute by attribute: text that only looks
+    // like an address is never read as one.
+    $result = preg_replace_callback('~<[a-z](?:[^>"\']++|"[^"]*+"|\'[^\']*+\')*+>~i', function ($tag) use ($attribute) {
+        if (strpos($tag[0], 'v=') === false) {
+            return $tag[0];
+        }
+
+        $changed = preg_replace_callback('~(?<=\s)([^\s"\'>/=]++)(\s*+=\s*+)("[^"]*+"|\'[^\']*+\')~', $attribute, $tag[0]);
+
+        return ($changed === null) ? $tag[0] : $changed;
+    }, $content);
+
+    return ($result === null) ? $content : $result;
+}
+
+/**
+ * Takes the version of a replaced file out of the content the inline editor
+ * stores: page regions, common regions and the pages' system headers and
+ * footers. The address stays the file's own, so the region is not marked as
+ * edited by this person; a page's change goes to the audit trail and the
+ * whole to the activity log. A region saved by someone else in between keeps
+ * that save.
+ *
+ * @param string $name the file's name
+ * @return int how many contents changed
+ */
+function pg_image_editor_versions_drop($name)
+{
+    $changed = 0;
+    $places = pg_image_editor_content_places();
+
+    foreach (array('pregion', 'cregion', 'system_region_header', 'system_region_footer') as $type) {
+        list($table, $key, $field) = $places[$type];
+        $where = array();
+        $values = array();
+
+        foreach (array_unique(array($name, h($name), encode_url_path($name))) as $form) {
+            $where[] = "`$field` LIKE ?";
+            $values[] = '%' . escape_like($form) . '?%v=%';
+        }
+
+        $result = db_q("SELECT `$key` AS id, `$field` AS content FROM `$table` WHERE " . implode(' OR ', $where), $values);
+
+        while ($result && ($row = mysqli_fetch_assoc($result))) {
+            $content = pg_image_editor_without_version((string) $row['content'], $name, PATH);
+
+            if ($content === (string) $row['content']) {
+                continue;
+            }
+
+            $before = pg_audit_fetch($table, (int) $row['id']);
+
+            if (db_q("UPDATE `$table` SET `$field` = ? WHERE `$key` = ? AND `$field` = ?", array($content, (int) $row['id'], (string) $row['content']))
+                && (mysqli_affected_rows(db::$con) > 0)) {
+                pg_audit_record('update', $table, (int) $row['id'], $before);
+                $changed++;
+            }
+        }
+    }
+
+    if ($changed) {
+        log_activity(lang(array('string' => 'the old version of picture ({var:1}) was taken out of the stored content of {var:2} region(s)', 'vars' => array($name, $changed))), isset($_SESSION['sessionusername']) ? $_SESSION['sessionusername'] : '');
+    }
+
+    return $changed;
 }
 
 /**
