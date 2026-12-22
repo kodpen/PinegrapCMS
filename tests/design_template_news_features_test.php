@@ -121,16 +121,21 @@ function test_news_front_page_ad_zone()
 	pg_assert_contains(lang('Advertisement'), json_encode($box, JSON_UNESCAPED_UNICODE), 'marked as an advertisement');
 	pg_assert_true(_test_news_feat_at($w['tree'], 'text', '__ad_content_html') >= 0, 'the ad\'s content');
 
-	// More than one ad: the arrows show with them only, each with a name.
-	$arrows = 0;
+	// More than one ad: the arrows show with them only, each with a name, and
+	// outside the slides, where no ad's colours or width can hide them.
+	$group = null;
 	foreach (_tpl_threads_nodes($w['tree']) as $n) {
-		if (_tpl_threads_binding($n, 'eo_visible_if') !== 'has_several_ads') {
-			continue;
+		if (_tpl_threads_binding($n, 'eo_visible_if') === 'has_several_ads') {
+			$group = $n;
 		}
-		$arrows++;
-		pg_assert_contains('visually-hidden', json_encode($n), 'an arrow has a name');
+		if (isset($n['props']['id']) && $n['props']['id'] === 'pn-ads') {
+			pg_assert_same(false, strpos(json_encode($n), 'data-bs-slide"'), 'no arrow over an ad');
+		}
 	}
-	pg_assert_same(2, $arrows, 'previous and next');
+	pg_assert_true($group !== null && count($group['children']) === 2, 'previous and next');
+	foreach ($group['children'] as $arrow) {
+		pg_assert_contains('visually-hidden', json_encode($arrow), 'an arrow has a name');
+	}
 }
 
 function test_news_features_name_the_ads()

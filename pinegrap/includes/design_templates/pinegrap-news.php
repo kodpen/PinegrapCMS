@@ -488,6 +488,8 @@ $news_css = implode("\n", array(
     '.pn-rank{counter-reset:pn-rank}',
     '.pn-rank-item{counter-increment:pn-rank;border-top:var(--bs-border-width) solid var(--bs-border-color)}',
     '.pn-rank-item:first-of-type{border-top:0}',
+    '.pn-talk-item{border-top:var(--bs-border-width) solid var(--bs-border-color)}',
+    '.pn-talk-item:first-of-type{border-top:0}',
     '.pn-rank-num::before{content:counter(pn-rank)}',
     '.pn-rank-num{flex:0 0 2.25rem;font:800 2.25rem/1 var(--pg-font-heading);text-align:center;color:transparent;-webkit-text-stroke:1.5px var(--pn-accent)}',
     '@supports not (-webkit-text-stroke:1px){.pn-rank-num{color:var(--pn-accent)}}',
@@ -3779,10 +3781,10 @@ $widgets['recent_comments'] = array(
             $el('h2', 'h5 pn-sec-title mb-2', lang('Title'), array(), array('id' => 'pn-recent-comments', 'text' => lang('Recent comments'))),
             $el('ul', 'list-unstyled mb-0 pg-hide-if-empty', lang('Comment List'), array(
                 $loop(array(
-                    $el('li', 'pn-story py-3 border-top position-relative', lang('Comment'), array(
+                    $el('li', 'pn-talk-item pn-story py-3 position-relative', lang('Comment'), array(
                         $el('p', 'small text-body-secondary mb-1', lang('Name Line'), array(
                             $span(lang('Jane Cooper'), 'fw-bold text-body me-2', lang('Name'), $bind('__comment_name')),
-                            $span(lang('2 hours ago'), '', lang('Date'), $bind('__comment_date')),
+                            $span(lang('2 hours ago'), 'text-nowrap', lang('Date'), $bind('__comment_date')),
                         )),
                         $el('p', 'mb-1', lang('Excerpt'), array(), array('text' => lang('Comment text'), '_bindings' => array('text' => '__comment_excerpt'))),
                         $el('h3', 'h6 mb-0', lang('Title'), array(
@@ -3799,15 +3801,14 @@ $widgets['recent_comments'] = array(
 
 // The front page's ad zone: the ads of the region picked in the widget's
 // settings, one after another when there are several. The band is part of
-// the widget, so without an ad the page keeps no empty space for it.
-$ad_arrow = function ($dir, $label) use ($el, $span, $attr) {
-    return $el('button', 'carousel-control-' . $dir, $label, array(
-        $span('', 'carousel-control-' . $dir . '-icon', lang('Icon'), array('_attrs' => array($attr('aria-hidden', 'true')))),
+// the widget, so without an ad the page keeps no empty space for it. The
+// arrows stand above the ads: an ad of any colour or width keeps them
+// readable, and none covers it.
+$ad_arrow = function ($dir, $icon_name, $label) use ($el, $icon, $span, $attr) {
+    return $el('button', 'btn btn-sm btn-secondary', $label, array(
+        $icon($icon_name),
         $span($label, 'visually-hidden', lang('Label')),
-    ), array(
-        '_attrs'    => array($attr('type', 'button'), $attr('data-bs-target', '#pn-ads'), $attr('data-bs-slide', $dir)),
-        '_bindings' => array('eo_visible_if' => 'has_several_ads'),
-    ));
+    ), array('_attrs' => array($attr('type', 'button'), $attr('data-bs-target', '#pn-ads'), $attr('data-bs-slide', $dir))));
 };
 $widgets['ad_zone'] = array(
     'page'   => 'home',
@@ -3816,7 +3817,13 @@ $widgets['ad_zone'] = array(
     'tree'   => $widget_root(array(
         $el('aside', 'pt-4 pt-lg-5', lang('Ad Region'), array(
             $container(array(
-                $para(lang('Advertisement'), 'small text-body-secondary mb-2'),
+                $el('div', 'd-flex align-items-center justify-content-between gap-3 mb-2', lang('Row'), array(
+                    $para(lang('Advertisement'), 'small text-body-secondary mb-0'),
+                    $el('div', 'd-flex gap-2', lang('Arrows'), array(
+                        $ad_arrow('prev', 'bi-chevron-left', lang('Previous')),
+                        $ad_arrow('next', 'bi-chevron-right', lang('Next')),
+                    ), $show_when('has_several_ads')),
+                )),
                 $el('div', 'carousel slide', lang('Ads'), array(
                     $el('div', 'carousel-inner', lang('Slides'), array(
                         $loop(array(
@@ -3827,8 +3834,6 @@ $widgets['ad_zone'] = array(
                             )),
                         )),
                     )),
-                    $ad_arrow('prev', lang('Previous')),
-                    $ad_arrow('next', lang('Next')),
                 ), array('id' => 'pn-ads', '_attrs' => array(
                     $attr('data-bs-ride', '{{__ad_ride}}'), $attr('data-bs-interval', '{{__ad_interval}}'), $attr('data-bs-wrap', '{{__ad_wrap}}'),
                 ))),
