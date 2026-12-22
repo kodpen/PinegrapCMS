@@ -29,7 +29,7 @@ function test_erp_quote_panel_sign_form_carries_the_shown_quote()
 	$form = strpos($source, '<input type="hidden" name="erp_action" value="sign" />');
 
 	pg_assert_true($form !== false, 'the sign form is drawn');
-	pg_assert_contains('name="d" value="\' . h(erp_signature_document_hash_quote($quote))', substr($source, (int) $form, 400), 'with the hash of the quote it shows');
+	pg_assert_contains('name="d" value="\' . h(erp_quote_shown_hash($quote))', substr($source, (int) $form, 400), 'with the hash of the quote it shows');
 }
 
 function test_erp_quote_panel_sign_refuses_a_quote_changed_since_it_was_shown()

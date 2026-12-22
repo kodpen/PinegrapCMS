@@ -197,15 +197,23 @@ function erp_mail_invoice_kind($invoice)
 }
 
 /**
- * The built-in covering text, or the store's own.
+ * The store's own covering text, or the built-in one: a return invoice's
+ * does not thank the customer for a purchase they sent back.
  *
+ * @param array $invoice
  * @return string
  */
-function erp_mail_default_message()
+function erp_mail_default_message($invoice)
 {
     $stored = trim((string) erp_mail_setting('message'));
 
-    return ($stored !== '') ? $stored : lang('Thank you for your purchase. Your invoice is attached to this e-mail.');
+    if ($stored !== '') {
+        return $stored;
+    }
+
+    return ((string) ($invoice['doc_type'] ?? '') === 'return')
+        ? lang('Your return invoice is attached to this e-mail.')
+        : lang('Thank you for your purchase. Your invoice is attached to this e-mail.');
 }
 
 /**
@@ -219,7 +227,7 @@ function erp_mail_invoice_defaults($invoice)
     return array(
         'to' => erp_mail_invoice_recipient($invoice),
         'subject' => ORGANIZATION_NAME . ' - ' . erp_mail_invoice_kind($invoice) . ' ' . (string) $invoice['full_number'],
-        'message' => erp_mail_default_message(),
+        'message' => erp_mail_default_message($invoice),
     );
 }
 

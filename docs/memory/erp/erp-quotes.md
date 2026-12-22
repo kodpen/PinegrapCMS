@@ -19,7 +19,7 @@ description: ERP sales quotes (4.92) and their signature (8.58): own table, numb
 - The invoice names its quote in `erp_invoices.quote_id` (8.58), written only when the key is given (`array_key_exists`). `erp_quotes.invoice_id`, the other way, is cleared when the quote is opened again.
 
 ## How does the signature work? (`includes/erp/signatures.php`, 2026.4.8 step 8.58)
-- Drawn on the screen or a tablet; it marks the quote accepted (`erp.quote.signed`). The screen's form refuses a quote saved since it was shown (`d`). One per document in `erp_signatures` (`UNIQUE (doc_type, doc_id)`); the drawing is a `files` row with `erp_doc_type = 'quote_signature'`, served to the ERP right only, embedded in the PDF.
+- Drawn on the screen or a tablet; it marks the quote accepted (`erp.quote.signed`). The form refuses a quote changed since it was shown (`d`). One per document in `erp_signatures` (`UNIQUE (doc_type, doc_id)`); the drawing is a `files` row with `erp_doc_type = 'quote_signature'`, served to the ERP right only, embedded in the PDF.
 - Never deleted, never drawn again. `document_hash` (lines and totals), `image_hash` and an HMAC `seal` (kept by a key reset) show tampering: a quote changed after signing no longer matches, the screen says so and the PDF prints no signature.
 - An ordinary electronic signature, not a qualified one. Guest link: erp-quote-guest-link.md.
 
