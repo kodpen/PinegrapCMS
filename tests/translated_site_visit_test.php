@@ -123,3 +123,10 @@ function test_translated_site_switcher_turns_send_to()
 		pg_assert_same($case[2], pg_sw_language_send_to($case[0], $case[1], '/', $prefixes, $pages), $case[0] . ' in "' . $case[1] . '"');
 	}
 }
+
+// The tickets page is drawn by a script, so nothing translated the product's
+// name on it: the shop said "Billet adulte", the ticket "Adult Ticket".
+function test_translated_site_ticket_names_product_in_language()
+{
+	pg_assert_contains('pg_tr_data_text((string) ($row[\'product_title\'] ?? \'\'))', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/event_tickets_page.php'));
+}
