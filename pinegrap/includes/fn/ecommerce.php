@@ -15085,14 +15085,20 @@ function pg_erp_open_account()
  * order keeps until submit_order.php has written it, so a second checkout of
  * the same account at the same moment weighs its order with this one in.
  *
- * @param int $total  The order's total (kurus)
+ * The limit is kept in the base currency, so an order charged in another one
+ * is weighed at its own rate; one whose rate is not known is refused.
+ *
+ * @param int $total     The order's total (minor units of its currency)
+ * @param int $order_id  The order, for its currency's rate; 0 for one in the
+ *                       base currency
  * @return string
  */
-function pg_erp_open_account_refusal($total)
+function pg_erp_open_account_refusal($total, $order_id = 0)
 {
     $open = pg_erp_open_account();
+    $total = pg_order_card_to_base((int) $total, pg_order_card_rate_for((int) $order_id));
 
-    if ($open === null) {
+    if (($open === null) || ($total === null)) {
         return lang('The selected payment method is not available.');
     }
 
