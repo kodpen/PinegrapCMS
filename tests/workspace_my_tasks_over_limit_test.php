@@ -126,6 +126,7 @@ function db_value($sql) { $rows = db_values($sql); return $rows ? $rows[0] : '';
 require PG_FUNCTIONS_DIR . '/includes/fn/ws_task_bin.php';
 require PG_FUNCTIONS_DIR . '/includes/fn/ws_task_files.php';
 require PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php';
+require PG_FUNCTIONS_DIR . '/includes/workspace/my_tasks_over_limit.php';
 
 $viewer = array('id' => 5, 'role' => 3, 'member' => true, 'board' => false, 'assign' => false);
 

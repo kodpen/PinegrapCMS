@@ -9,7 +9,7 @@ description: My Tasks of a person with more than 500 tasks - the List in batches
 - Symptom before #18073: both layouts ended at 500 without a word; the "Waiting" column said 0 while 60 tasks waited.
 
 ## How is it read?
-- It is the channel's way (`workspace-channel-board-over-limit.md`), in `includes/workspace/my_tasks_over_limit.php`, with that board's parts (`ws_channel_board_tally()`, `ws_channel_board_column_ids()`, `ws_channel_board_merge_briefs()`). A person with fewer tasks asks no extra query.
+- It is the channel's way (`workspace-channel-board-over-limit.md`), in `includes/workspace/my_tasks_over_limit.php` (loaded by the `ws_tasks` action, not by `bootstrap.php`), with that board's parts (`ws_channel_board_tally()`, `ws_channel_board_column_ids()`, `ws_channel_board_merge_briefs()`). A person with fewer tasks asks no extra query.
 - `ws_tasks` answers `total` (the view's own count), `after` (the List's next batch, '' at the end; sent back as `after`) and `due_counts` (date group => count, only while more follows). With `layout=board` it takes `rows` (status => cards) and each column carries `total`.
 - `ws_my_tasks_page()` steps over a batch of which the reader may see nothing, so an empty batch is always the end.
 - "Mine" orders a column by the reader's own places (`ws_my_tasks_mine_ids()`); the other views as a channel's board without places.

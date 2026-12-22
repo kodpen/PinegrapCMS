@@ -6546,6 +6546,9 @@ function ws_handle_action($action, $request)
             return ws_action_ok();
 
         case 'ws_tasks':
+            // Only My Tasks reads past the limit, so the file loads here.
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/my_tasks_over_limit.php');
+
             $filters = array(
                 'scope'         => (string) ($request['scope'] ?? 'mine'),
                 'status'        => (string) ($request['status'] ?? 'open'),
