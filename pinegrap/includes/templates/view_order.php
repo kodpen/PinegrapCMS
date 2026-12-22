@@ -120,7 +120,7 @@ if (!defined('PG_INIT_LOADED')) {
 						<?php if ($field['type'] == 'information'): ?>
 						<?=$field['information']?>
 						<?php else: ?>
-						<dt><?=$field['label']?></dt>
+						<dt><?=h($field['label'])?></dt>
 						<dd><?=$field['data_info']?></dd>
 						<?php endif ?>
 						<?php endforeach ?>
@@ -352,7 +352,7 @@ if (!defined('PG_INIT_LOADED')) {
 						<?php if ($field['type'] == 'information'): ?>
 						<?=$field['information']?>
 						<?php else: ?>
-						<dt><?=$field['label']?></dt>
+						<dt><?=h($field['label'])?></dt>
 						<dd><?=$field['data_info']?></dd>
 						<?php endif ?>
 						<?php endforeach ?>
@@ -599,7 +599,7 @@ if (!defined('PG_INIT_LOADED')) {
 						<?php if ($field['type'] == 'information'): ?>
 						<?=$field['information']?>
 						<?php else: ?>
-						<dt><?=$field['label']?></dt>
+						<dt><?=h($field['label'])?></dt>
 						<dd><?=$field['data_info']?></dd>
 						<?php endif ?>
 						<?php endforeach ?>
@@ -781,7 +781,7 @@ if (!defined('PG_INIT_LOADED')) {
 						<?php if ($field['type'] == 'information'): ?>
 						<?=$field['information']?>
 						<?php else: ?>
-						<dt><?=$field['label']?></dt>
+						<dt><?=h($field['label'])?></dt>
 						<dd><?=$field['data_info']?></dd>
 						<?php endif ?>
 						<?php endforeach ?>
@@ -916,7 +916,7 @@ if (!defined('PG_INIT_LOADED')) {
 		<?php if ($field['type'] == 'information'): ?>
 		<?=$field['information']?>
 		<?php else: ?>
-		<dt><?=$field['label']?></dt>
+		<dt><?=h($field['label'])?></dt>
 		<dd><?=$field['data_info']?></dd>
 		<?php endif ?>
 		<?php endforeach ?>

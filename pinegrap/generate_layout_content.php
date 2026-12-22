@@ -273,7 +273,7 @@ function generate_form_layout_content($properties) {
 
                 $content .=
                     $indent . '<div class="form-group">' . "\n" .
-                    $indent . '    <label for="' . $name . '"><?=' . $array_name . '[\'' . $field['id'] . '\'][\'label\']?></label>' . "\n" .
+                    $indent . '    <label for="' . $name . '"><?=h(' . $array_name . '[\'' . $field['id'] . '\'][\'label\'])?></label>' . "\n" .
                     $indent . '    <input type="' . $type . '" name="' . $name . '" id="' . $name . '" class="form-control">' . $help . "\n" .
                     $indent . '</div>' . "\n";
 
@@ -282,7 +282,7 @@ function generate_form_layout_content($properties) {
             case 'text area':
                 $content .=
                     $indent . '<div class="form-group">' . "\n" .
-                    $indent . '    <label for="' . $name . '"><?=' . $array_name . '[\'' . $field['id'] . '\'][\'label\']?></label>' . "\n" .
+                    $indent . '    <label for="' . $name . '"><?=h(' . $array_name . '[\'' . $field['id'] . '\'][\'label\'])?></label>' . "\n" .
                     $indent . '    <textarea name="' . $name . '" id="' . $name . '" class="form-control"></textarea>' . "\n" .
                     $indent . '</div>' . "\n";
 
@@ -299,7 +299,7 @@ function generate_form_layout_content($properties) {
 
                 $content .=
                     $indent . '<div class="form-group">' . "\n" .
-                    $indent . '    <label for="' . $name . '"><?=' . $array_name . '[\'' . $field['id'] . '\'][\'label\']?></label>' . "\n" .
+                    $indent . '    <label for="' . $name . '"><?=h(' . $array_name . '[\'' . $field['id'] . '\'][\'label\'])?></label>' . "\n" .
                     $indent . '    <select name="' . $html_field_name . '" id="' . $name . '" class="form-control"></select>' . "\n" .
                     $indent . '</div>' . "\n";
 
@@ -307,7 +307,7 @@ function generate_form_layout_content($properties) {
 
             case 'radio button':
                 $content .=
-                    $indent . '<div><?=' . $array_name . '[\'' . $field['id'] . '\'][\'label\']?></div>' . "\n" .
+                    $indent . '<div><?=h(' . $array_name . '[\'' . $field['id'] . '\'][\'label\'])?></div>' . "\n" .
                     $indent . "\n";
 
                 foreach ($options as $index => $option) {
@@ -337,7 +337,7 @@ function generate_form_layout_content($properties) {
                 }
 
                 $content .=
-                    $indent . '<div><?=' . $array_name . '[\'' . $field['id'] . '\'][\'label\']?></div>' . "\n" .
+                    $indent . '<div><?=h(' . $array_name . '[\'' . $field['id'] . '\'][\'label\'])?></div>' . "\n" .
                     $indent . "\n";
 
                 foreach ($options as $index => $option) {
@@ -360,7 +360,7 @@ function generate_form_layout_content($properties) {
             case 'file upload':
                 $content .=
                     $indent . '<div class="form-group">' . "\n" .
-                    $indent . '    <label for="' . $name . '"><?=' . $array_name . '[\'' . $field['id'] . '\'][\'label\']?></label>' . "\n" .
+                    $indent . '    <label for="' . $name . '"><?=h(' . $array_name . '[\'' . $field['id'] . '\'][\'label\'])?></label>' . "\n" .
                     $indent . '    <input type="file" name="' . $name . '" id="' . $name . '" class="form-control">' . "\n" .
                     $indent . '</div>' . "\n";
 

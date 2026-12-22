@@ -377,7 +377,7 @@ function test_booking_messages_sms_events()
 		}
 	}
 
-	pg_assert_true(pg_sms_message_event_shown($events['order_received'], false), 'an order event as before');
+	pg_assert_true(pg_sms_message_event_shown($events['order_received'], false, false, true), 'an order event as before');
 }
 
 // The profile form takes the booking actions without commerce access: tied

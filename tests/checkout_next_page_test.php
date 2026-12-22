@@ -27,7 +27,11 @@ function test_checkout_next_page_step_map()
 	pg_assert_same('billing information', $map['shipping_method']['page_type'], 'its classic type');
 	pg_assert_same('order_preview', $map['billing_information']['widget'], 'billing information goes on to order preview');
 	pg_assert_same('order preview', $map['billing_information']['page_type'], 'its classic type');
-	pg_assert_same(3, count($map), 'only the three steps that post a next page');
+	pg_assert_same('shipping address and arrival', $map['shopping_cart_shipping']['page_type'], 'a cart with something to ship goes on to shipping address');
+	pg_assert_same('billing information', $map['shopping_cart']['page_type'], 'any other cart goes on to billing information');
+	pg_assert_same('order_view', $map['order']['widget'], 'a placed order goes on to its receipt');
+	pg_assert_same('order receipt', $map['order']['page_type'], 'its classic type');
+	pg_assert_same(6, count($map), 'the cart, the three steps that post a next page and the placed order');
 }
 
 function test_checkout_next_page_missing_rule()

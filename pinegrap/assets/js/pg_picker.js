@@ -542,6 +542,13 @@
         return parts.join(' · ');
     }
 
+    // The icon of an item without a picture: a page, a record of its kind, or
+    // a file by its type.
+    function itemIcon(item, pages) {
+        var records = { product: 'bi-box-seam', erp_account: 'bi-person-vcard' };
+        return pages ? 'bi-file-earmark-text' : (records[item.type] || fileIcon(item.type));
+    }
+
     var pure = {
         foldText: foldText, highlightParts: highlightParts, defaultDir: defaultDir, sortItems: sortItems,
         stepIndex: stepIndex, underFolder: underFolder, typeAheadIndex: typeAheadIndex, typesLabel: typesLabel,
@@ -550,7 +557,8 @@
         rangePick: rangePick, formatSize: formatSize, pickable: pickable, groupChips: groupChips, inGroup: inGroup,
         extraItems: extraItems, extraMatches: extraMatches, fieldMeta: fieldMeta, resultsKey: resultsKey,
         openingMode: openingMode, allParams: allParams, allSort: allSort, viewFor: viewFor, appendRows: appendRows,
-        nearEnd: nearEnd, uploadTargets: uploadTargets, metaLine: metaLine, allSortKeys: allSortKeys
+        nearEnd: nearEnd, uploadTargets: uploadTargets, metaLine: metaLine, allSortKeys: allSortKeys,
+        itemIcon: itemIcon
     };
 
     var doc = root.document;
@@ -2735,7 +2743,7 @@
         if (!item) {
             return;
         }
-        var iconName = pages ? 'bi-file-earmark-text' : (item.type === 'product' ? 'bi-box-seam' : fileIcon(item.type));
+        var iconName = itemIcon(item, pages);
         if (item.thumb) {
             var img = el('img');
             img.alt = '';
@@ -3164,16 +3172,32 @@
         }
     });
 
+    function fieldAround(target) {
+        var node = (target && target.closest) ? (target.closest('[data-pg-picker-field]') || target.querySelector('[data-pg-picker-field]')) : null;
+        return node ? fieldOf(node) : null;
+    }
+
     // Empties a picker field from a screen's script (a typed address that
     // replaces a chosen page, the other of two exclusive pages): the field
     // under or around the given node, which fires change when it held a value.
     function clear(target) {
-        var node = (target && target.closest) ? (target.closest('[data-pg-picker-field]') || target.querySelector('[data-pg-picker-field]')) : null;
-        var field = node ? fieldOf(node) : null;
+        var field = fieldAround(target);
         if (field && field.value.value !== '') {
             field.set(null);
         }
     }
 
-    root.pgPicker = { open: open, clear: clear, pure: pure };
+    // Writes a pick a screen's script brings (a record just created beside
+    // the field): item is { value, text, type, detail }. True when there is
+    // a field to write to; it fires change.
+    function set(target, item) {
+        var field = fieldAround(target);
+        if (!field) {
+            return false;
+        }
+        field.set(item);
+        return true;
+    }
+
+    root.pgPicker = { open: open, clear: clear, set: set, pure: pure };
 })(typeof window !== 'undefined' ? window : this);

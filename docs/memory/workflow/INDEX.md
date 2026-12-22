@@ -285,6 +285,9 @@
 - decisions-made-product-283.md: Decisions made, product part 283 (2026-12-22): an order that sells private folder access opens the account whatever the checkout's switch says; a quiz form gives its grants only to those who pass
 - decisions-made-product-284.md: Decisions made, product part 284 (2026-12-22, architect): four record kinds join the Translations screen; the booking widget's e-mail sentence and manage link; an erasure and ERP log lines
 - decisions-made-product-285.md: Decisions made, product part 285 (2026-12-22): free photo searches go through the Kodpen API's photos route; a site's own Unsplash key stays; what leaves the site with a search
+- decisions-made-product-286.md: Decisions made, product part 286 (2026-12-22): a bulk campaign more than 24 hours late waits for a person; unpaid transfer cancels wait 24 hours after a long stop; event-bound messages
+- decisions-made-product-287.md: Decisions made, product part 287 (2026-12-22, architect): backup folder warning, "order received" line, Import Users consent, quiz answer length, an offer's deleted product, erased address in ERP logs
+- decisions-made-product-288.md: Decisions made, product part 288 (2026-12-22, architect and designer): several rows chosen by touch on a list (long press), the File Manager's selection circle on touch, a board read past 500 tasks
 - decisions-made-product-29.md: Decisions list, product part 29 (2026-11-04 evening on): the external API does not delete a store credit card; a gift card line takes at most 100 units
 - decisions-made-product-3.md: Decisions list, product part 3 (2026-10-29 on): SVG and ZPL labels, the first international label driver, get_catalog.php's dead top-item block, the PHP 5 remnants, converted common regions' rows
 - decisions-made-product-30.md: Decisions list, product part 30 (2026-11-05 on): a loop in one flow (Read a row, Repeat N times, date words in a value box); the image editor's eraser on shapes and touch corners
@@ -442,6 +445,7 @@
 - decisions-made-schema-79.md: Decisions made, schema part 79 (2026-12-22): perf_stats primary key (hour_start, bucket_key), idx_hour goes; three indexes on ws_mail_items and aclfolder; none on perf_log.duration_ms
 - decisions-made-schema-8.md: Decisions list, schema part 8 (2026-11-02 on): tables and columns of the 2026-11 feature plans (#5032-#5042) and the Assistant card summary columns (#5014, #5227)
 - decisions-made-schema-80.md: Decisions made, schema part 80 (2026-12-22): Address 1 and Address 2 of orders, ship_tos, address_book and contacts become varchar(255); names and company stay 50
+- decisions-made-schema-81.md: Decisions made, schema part 81 (2026-12-22): an index on erp_invoices.parent_invoice_id, for the reads that look for an invoice's returns and corrections
 - decisions-made-schema-9.md: Decisions list, schema part 9 (2026-11-03 on): columns of the external API coverage steps, the designer form fee, the booking slot key, the disabled user stamp
 - decisions-made-schema.md: Decisions list, schema part: steps approved in advance (ENUM appends in the 4.48 shape), the tables and columns approved on 2026-10-27 and 2026-10-28, who decides schema
 - decisions-made-seo.md: Decisions list, SEO part (2026-10-27/28): large image preview, site icon, main-host redirect, per-form structured-data type, author source and share-image field; defaults keep running sites

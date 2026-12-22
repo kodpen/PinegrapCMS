@@ -181,55 +181,6 @@ function pg_order_ship_mark_offered($status, $addresses, $has_parcel, $items)
 }
 
 /**
- * The tracking numbers typed in the card's field (comma separated, as the
- * chips field posts them), trimmed, blanks left out. Pure.
- *
- * @param  string $value
- * @return string[]
- */
-function pg_order_ship_mark_numbers($value)
-{
-    $numbers = array();
-
-    foreach (explode(',', (string) $value) as $number) {
-        $number = trim($number);
-
-        // Once each: the table's unique key reads case as the same parcel,
-        // and a number listed twice was named twice in the shipped event
-        // and the text message.
-        if (($number !== '') && !isset($numbers[mb_strtolower($number)])) {
-            $numbers[mb_strtolower($number)] = $number;
-        }
-    }
-
-    return array_values($numbers);
-}
-
-/**
- * The numbers as update_order() takes them: a number already on the card
- * goes with the carrier chosen in its select (array number, carrier), as
- * Save sends it; a new one alone, so it takes the automatic carrier. Pure.
- *
- * @param  string[] $numbers pg_order_ship_mark_numbers()
- * @param  array    $chosen  lower-cased number => the select's value
- * @return array
- */
-function pg_order_ship_mark_entries($numbers, $chosen)
-{
-    $entries = array();
-
-    foreach ((array) $numbers as $number) {
-        $key = mb_strtolower((string) $number);
-
-        $entries[] = array_key_exists($key, (array) $chosen)
-            ? array('number' => (string) $number, 'carrier' => (string) $chosen[$key])
-            : (string) $number;
-    }
-
-    return $entries;
-}
-
-/**
  * Whether any of the parcels told the customer: a number that a carrier
  * label did not put there. A label is bought without a word to the
  * customer, so its address is still marked (and mailed) when it leaves. A
@@ -280,7 +231,7 @@ function pg_order_ship_mark_has_told($order_id, $ship_to_id = 0)
  * @param  array    $recipient ship_tos row: id, delivery_date
  * @param  array    $items     its order_items rows: id, quantity
  * @param  string   $today     Y-m-d
- * @param  string[] $numbers   pg_order_ship_mark_numbers()
+ * @param  array    $numbers   tracking_numbers of pg_order_opened_tracking_request()
  * @return array
  */
 function pg_order_ship_mark_request($recipient, $items, $today, $numbers)

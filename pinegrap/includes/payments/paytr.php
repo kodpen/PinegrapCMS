@@ -163,8 +163,9 @@ function pg_payment_paytr_max_installment($value)
 
 /**
  * Where PayTR sends the visitor after the frame: the checkout page's next
- * page after a payment, the checkout page itself after a refusal, so the
- * visitor can choose again, in the language the page was drawn in. Neither
+ * page after a payment (the site's receipt page when that one is not set,
+ * deleted or in the Recycle Bin, the checkout page when there is none), the
+ * checkout page itself after a refusal, so the visitor can choose again, in the language the page was drawn in. Neither
  * address confirms anything.
  *
  * @param array $payment the checkout's values (basket_id: the checkout page)
@@ -183,7 +184,8 @@ function pg_payment_paytr_return_urls($payment)
     // LANGUAGE_PATH): their names are the same under its directory.
     $base = URL_SCHEME . HOSTNAME . (defined('LANGUAGE_PATH') ? LANGUAGE_PATH : PATH);
     $row = function_exists('pg_order_checkout_page_row') ? pg_order_checkout_page_row($page_id) : null;
-    $next_name = (is_array($row) && !empty($row['next_page_id'])) ? (string) get_page_name((int) $row['next_page_id']) : '';
+    $next_id = pg_checkout_next_page_id('order', $page_id, is_array($row) ? $row['next_page_id'] : 0);
+    $next_name = ($next_id > 0) ? (string) get_page_name($next_id) : '';
 
     return array(
         'ok_url'   => $base . (($next_name !== '') ? $next_name : $page_name),

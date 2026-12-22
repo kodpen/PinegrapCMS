@@ -778,7 +778,7 @@ $enquiry_widgets = array(
                 $detail(lang('Contact by'), '', lang('Contact by'), $bound($contact_choices[0][1], 'contact_method')),
                 $detail(lang('Drawings and Photos'), 'text-break', lang('Drawings and Photos'), array(
                     $link('site-survey.pdf', '#', 'link-body-emphasis', array(), array('target' => '_blank', 'rel' => 'noopener',
-                        '_bindings' => array('href' => 'drawings', 'text' => 'drawings'))),
+                        '_bindings' => array('href' => 'drawings', 'text' => 'drawings__file_name'))),
                 ), true),
                 $detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $bound('ABC123', 'reference_code'))
             ),

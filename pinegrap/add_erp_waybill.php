@@ -186,7 +186,7 @@ if (!$_POST) {
             </div>
         </div>
     </form>
-    ' . erp_account_quick_modal() . '
+    ' . pg_picker_script() . erp_account_quick_modal() . '
 </main>' .
     output_footer();
 

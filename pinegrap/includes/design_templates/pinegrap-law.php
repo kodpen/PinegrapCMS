@@ -183,9 +183,19 @@ $law_css = implode("\n", array(
     '.bg-primary-subtle .btn-outline-secondary{--bs-btn-color:var(--bs-secondary-text-emphasis)}',
 ));
 
+// Half an hour of a lawyer reading a document.
+$base_currency = defined('BASE_CURRENCY_CODE') ? strtoupper((string)BASE_CURRENCY_CODE) : 'USD';
+$review_price = array('USD' => 80, 'EUR' => 75, 'GBP' => 65, 'TRY' => 2800);
+
+// The price of a service booked online, in minor units of the site's base
+// currency; the dollar's figure for a currency without its own.
+$booking_price = function (array $prices) use ($base_currency) {
+    return 100 * (isset($prices[$base_currency]) ? $prices[$base_currency] : $prices['USD']);
+};
+
 return array(
     'name'        => lang('Law Firm'),
-    'version'     => '1.3.4',
+    'version'     => '1.3.5',
     // Switched on at the first Publish where they are off: the forms the
     // consultation, careers and contact pages are, and the map of the
     // contact page.
@@ -196,7 +206,7 @@ return array(
     'booking'     => array(
         'services' => array(
             array('name' => lang('First consultation'), 'minutes' => 30, 'price' => 0),
-            array('name' => lang('Document review'), 'minutes' => 30, 'price' => 8000),
+            array('name' => lang('Document review'), 'minutes' => 30, 'price' => $booking_price($review_price)),
         ),
         'staff'    => array('hours' => array(
             1 => array(array('09:00', '12:00'), array('13:00', '17:00')),

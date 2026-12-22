@@ -252,6 +252,12 @@ if (!$_POST) {
             $liveform->mark_error('kind', lang('Add at least one condition, or turn off Fill this group by rules.'));
         }
 
+        // While the shop is off a rule cannot be given a condition that needs
+        // it; the ones the group already has stay.
+        if ($posted_rules && pg_audience_shop_refused($posted_rules['rules'], $group_rules['rules'])) {
+            $liveform->mark_error('kind', lang('E-commerce is not enabled on this site.'));
+        }
+
         // A rule on the group itself, directly or through another group
         // filled by rules, would add and remove its contacts on every pass.
         if ($posted_rules && ($posted_rules['kind'] === 'dynamic') && pg_audience_group_loops($id, $posted_rules['rules'], (array) pg_audience_dynamic_rules())) {
@@ -282,6 +288,12 @@ if (!$_POST) {
                 last_modified_timestamp = UNIX_TIMESTAMP()
             WHERE id = ?";
         $result = db_q($query, array_merge(pg_contact_group_form_values($liveform), array((string) $user['id'], (string) $id))) or output_error('Query failed.');
+
+        // Translate on save: a mailing list's name and description go to the
+        // engine.
+        if (function_exists('pg_tr_owner_auto_saved')) {
+            pg_tr_owner_auto_saved('contact_group', (int) $id, (int) $user['id']);
+        }
 
         // A group that becomes filled by rules, or whose rules change, is due
         // at the next general job tick (computed_at 0); its hand rows stay.

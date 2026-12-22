@@ -21,7 +21,7 @@ description: Census part 2 (2026-12-22): what Submitted Forms and Data tables bu
 ## What differs for none?
 - 29/10/2026 is read by the site's date order in one import, always day first in the other. The table import keeps the CSV guard's apostrophe (#17663).
 - A submission is deleted for good, a row has a bin. A stale save is refused on a row only.
-- Look: Edit Submitted Form still has `btn` and `badge`; the row drawer has look A.
+- Look: none left: Edit Submitted Form has look A since #17894, as the row drawer (`ui/submitted-form-edit-look.md`).
 
 ## Who else shows such rows?
 - Use one of the two: Data widget, Canvas data layer, Today's My tables, dashboard Form submissions, form list and item views (their own SQL).

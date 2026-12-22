@@ -179,6 +179,9 @@ function test_workspace_wtable_screen_date_text_in_the_site_format()
 	pg_assert_same('20.11.2026 14:30', ws_wtable_screen_date_text('2026-11-20 14:30', 'day_month', 'twenty_four_hours'));
 	pg_assert_same('11/20/2026 2:30 PM', ws_wtable_screen_date_text('2026-11-20 14:30', 'month_day', 'twelve_hours'));
 	pg_assert_same('soon', ws_wtable_screen_date_text('soon', 'day_month', 'twenty_four_hours'), 'anything else as it was');
+	pg_assert_same('2026-02-30', ws_wtable_screen_date_text('2026-02-30', 'day_month', 'twenty_four_hours'), 'a day the month does not have is not moved to the next month');
+	pg_assert_same('2026-11-20 25:10', ws_wtable_screen_date_text('2026-11-20 25:10', 'day_month', 'twenty_four_hours'), 'an hour the day does not have');
+	pg_assert_same('29.02.2028', ws_wtable_screen_date_text('2028-02-29', 'day_month', 'twenty_four_hours'), 'a leap day is a day');
 }
 
 function test_workspace_wtable_screen_cells_from_form()

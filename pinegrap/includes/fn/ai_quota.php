@@ -279,7 +279,7 @@ function pg_ai_quota_reset_text($view)
         return '';
     }
 
-    return lang(array('string' => 'Starts again at {var:1}', 'vars' => date('H:i', (int) $view['resets_at'])));
+    return lang(array('string' => 'Starts again at {var:1}', 'vars' => pg_short_time_text((int) $view['resets_at'], 'time')));
 }
 
 /**

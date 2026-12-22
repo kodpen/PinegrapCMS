@@ -240,7 +240,7 @@ function ws_share_link_board_mark($link, $can_revoke)
     return array(
         'id'          => (int) $link['id'],
         'until_at'    => (int) $link['expires_at'],
-        'until'       => date('d.m.Y H:i', (int) $link['expires_at']),
+        'until'       => pg_short_time_text((int) $link['expires_at']),
         'opened'      => ws_share_link_opened_words($link['opens'] ?? 0),
         'show_people' => ((int) ($link['show_people'] ?? 0) === 1),
         'can_revoke'  => (bool) $can_revoke,
@@ -261,7 +261,7 @@ function ws_share_link_board_mark($link, $can_revoke)
  */
 function ws_share_link_board_html($site, $name, $columns, $until_at)
 {
-    $ends = lang(array('string' => 'Ends on {var:1}', 'vars' => date('d.m.Y', (int) $until_at)));
+    $ends = lang(array('string' => 'Ends on {var:1}', 'vars' => pg_short_time_text((int) $until_at, 'date')));
     $html = '<header class="pg-sb-head">'
         . '<span class="pg-sb-tile" aria-hidden="true"><i class="bi bi-hash"></i></span>'
         . '<div class="pg-sb-head-text"><div class="pg-guest-site">' . h($site) . '</div><h1 class="pg-sb-name">' . h($name) . '</h1>'
@@ -480,7 +480,7 @@ function ws_share_link_board_make_check($viewer, $channel, $days, $maker, $now =
     $open = ws_share_link_board_open((int) $channel['id'], $now);
 
     if ($open) {
-        return $fail(lang(array('string' => 'This board is already shared by link until {var:1}.', 'vars' => date('d.m.Y H:i', (int) $open['expires_at']))), 'id');
+        return $fail(lang(array('string' => 'This board is already shared by link until {var:1}.', 'vars' => pg_short_time_text((int) $open['expires_at']))), 'id');
     }
 
     if (ws_share_links_open_count((int) $channel['id'], $now) >= WS_SHARE_LINK_MAX_OPEN) {
@@ -527,7 +527,7 @@ function ws_share_link_board_make($checked, $show_people, $maker, $now = null)
         return array('ok' => false, 'error' => lang('The link could not be made.'), 'link' => null, 'url' => '');
     }
 
-    log_activity(lang(array('string' => 'a workspace item was shared by link until {var:1}: {var:2}', 'vars' => array(date('d.m.Y H:i', (int) $checked['expires_at']), (string) $checked['name']))));
+    log_activity(lang(array('string' => 'a workspace item was shared by link until {var:1}: {var:2}', 'vars' => array(pg_short_time_text((int) $checked['expires_at']), (string) $checked['name']))));
 
     ws_message_system($channel_id, ws_share_link_line(true, ws_share_link_who($maker, $channel_id), (string) $checked['name'], (int) $checked['expires_at']));
 

@@ -22,9 +22,9 @@ description: Single record of submitted-form system fields (get_standard_fields_
 | `pg_sw_standard_fields()` | record + JOIN dependencies + the four extra names |
 | `pg_sw_template_tokens()` | names the template writes (format suffix is not part of the key) |
 | `pg_sw_standard_sql()` | column and JOIN only for written fields |
-| `pg_sw_index_form_data()` | form's own fields, with **raw** values |
-| `pg_sw_apply_tokens()` | replacement; a standard field beats a same-named form field (except `pg_sw_form_field_wins()`) |
-| `pg_sw_sweep_tokens()` | deletes unanswered names (with format suffix) |
+| `pg_sw_index_form_data()` | form's own fields, **raw** values; file name: `<field>__file_name` |
+| `pg_sw_apply_tokens()` | replacement; a standard field beats a same-named form field (except in `pg_sw_form_field_wins()`) |
+| `pg_sw_sweep_tokens()` | deletes unanswered names |
 
 ## How does the date format suffix work?
 - `^^submitted_date_and_time^^%%d.m.Y%%` and `%%relative%%` work as in classic screens.

@@ -54,7 +54,7 @@ $bm_token = (string) $bm_input['t'];
 $bm_page = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/booking_manage.php';
 $bm_link = $bm_page . '?b=' . $bm_id . '&t=' . $bm_token;
 $bm_context = pg_booking_message_context($bm_row) + array(
-    'host'  => (string) HOSTNAME_SETTING,
+    'host'  => pg_booking_uid_host($bm_id),
     'store' => defined('ORGANIZATION_NAME') ? (string) ORGANIZATION_NAME : '',
 );
 

@@ -493,7 +493,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 return (isset($_POST[$name]) && is_array($_POST[$name])) ? $_POST[$name] : array();
             };
 
-            if (!$kept || ($kept['table'] !== ($table ? (int) $table['id'] : 0))) {
+            // One file is kept at a time: a form drawn before another tab
+            // read its own file would fill its table with that one's rows.
+            if (!$kept || ($kept['table'] !== ($table ? (int) $table['id'] : 0)) || !ws_wtable_import_form_is_for($_SESSION['software']['ws_wtable_import'] ?? null, $_POST['wt_kept'] ?? '')) {
                 $liveform->add_error(h(lang('The file is no longer at hand: choose it again.')));
                 $back = $table ? $table_url : $self_url;
                 break;
@@ -562,7 +564,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             break;
 
         case 'import_cancel':
-            ws_wtable_import_drop();
+            // The file of another tab stays for that tab.
+            if (ws_wtable_import_form_is_for($_SESSION['software']['ws_wtable_import'] ?? null, $_POST['wt_kept'] ?? '')) {
+                ws_wtable_import_drop();
+            }
+
             $back = $table ? $table_url : $self_url;
             break;
 
@@ -847,6 +853,7 @@ if (($_GET['wt_later'] ?? '') === 'notes') {
 $import_card = '';
 
 if ($kept) {
+    $kept_key = ws_wtable_import_form_key($_SESSION['software']['ws_wtable_import'] ?? null);
     $columns_now = $table ? ws_wtable_columns((int) $table['id']) : array();
     $match = ws_wtable_import_match($kept['names'], $columns_now);
     $offered = $table ? array() : ws_wtable_import_suggest($kept['names'], $kept['rows']);
@@ -915,13 +922,14 @@ if ($kept) {
             <form method="post" action="' . h($self_url) . '" class="disable_shortcut">
                 ' . get_token_field() . '
                 <input type="hidden" name="wt_action" value="import_write">
+                <input type="hidden" name="wt_kept" value="' . h($kept_key) . '">
                 <input type="hidden" name="wt_table" value="' . ($table ? (int) $table['id'] : 0) . '">
                 ' . ($table ? '' : '<div class="mb-3" style="max-width: 32rem;"><label class="pg-field-label" for="ws_wt_import_name">' . h(lang('Table name')) . '</label>
                     <input type="text" class="pg-input pg-input-sm" name="name" id="ws_wt_import_name" value="' . h(mb_substr($kept['note'] ? $kept['file'] : pg_file_name_stem($kept['file']), 0, ws_wtable_limits()['name'])) . '" maxlength="' . (int) ws_wtable_limits()['name'] . '" required></div>') . '
                 <div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr>' . $head . '</tr></thead><tbody>' . $lines . '</tbody></table></div>
                 <div class="d-flex gap-3 mt-5">
                     <button type="submit" class="pg-button pg-button-fill pg-button-sm">' . h(lang('Import')) . '</button>
-                    <button type="button" class="pg-button pg-button-ghost pg-button-sm ws-wt-action" data-action="import_cancel">' . h(lang('Cancel')) . '</button>
+                    <button type="button" class="pg-button pg-button-ghost pg-button-sm ws-wt-action" data-action="import_cancel" data-kept="' . h($kept_key) . '">' . h(lang('Cancel')) . '</button>
                 </div>
             </form>
         </div>
@@ -2548,6 +2556,7 @@ $shell . '
     ' . $toolbar . '
     ' . $body . '
 
+        <input type="hidden" name="wt_kept" value="">
     <form method="post" action="' . h($self_url) . '" id="ws_wt_action_form" class="disable_shortcut d-none">
         ' . get_token_field() . '
         <input type="hidden" name="wt_action" value="">
@@ -2946,6 +2955,7 @@ $shell . '
         form.elements.wt_share.value = button.dataset.share || "";
         form.elements.wt_bin.value = button.dataset.bin || "";
         if (button.dataset.table) { form.elements.wt_table.value = button.dataset.table; }
+        form.elements.wt_kept.value = button.dataset.kept || "";
         form.elements.revision.value = button.dataset.revision || "";
         form.elements.position.value = button.dataset.position || "";
         if (button.dataset.target) { form.elements.target.value = button.dataset.target; }

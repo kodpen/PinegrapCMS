@@ -18,7 +18,7 @@ module: privacy
 ## How are the free text lines (event `log`) found?
 - They hold no record id. In a request that also announced an event of the account or its documents, every "(title)" is replaced, and the signer's name in a signature line.
 - In any other request ("erp account (…) was changed") only the sentences of `erp_audit_account_sentence_keys()` count, in any shipped language, with the title in the account's place. A test compares that list with the code: a new log line naming an account goes into it.
-- Titles searched: the account's title now and the one it was opened with.
+- Titles searched: the account's title now and every one its own rows carry (`erp-audit-erased-address-titles.md`).
 - Another account with the same title: a line that could be its own stays.
 
 ## Where does it run?
@@ -26,7 +26,7 @@ module: privacy
 - No retention rule reaches it (`pg_privacy_rules_never_entries()`), as none reaches the accounts.
 
 ## What is left?
-- Text a person typed: a receipt's `description`, an invoice's `notes`; a title held between opening and now; the typed name in "opened under the name GİB registers … instead of …"; the address in the reconciliation letter's line.
+- Text a person typed: a receipt's `description`, an invoice's `notes`; a title only the account screen gave between opening and now; the typed name in "opened under the name GİB registers … instead of …".
 - Incoming e-invoices and expenses name a supplier and no current account.
 
-Related: docs/memory/erp/erp-audit-trail.md, docs/memory/core/personal-data-erasure.md
+Related: docs/memory/erp/erp-audit-trail.md, docs/memory/erp/erp-audit-erased-address-titles.md, docs/memory/core/personal-data-erasure.md

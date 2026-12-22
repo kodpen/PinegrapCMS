@@ -378,6 +378,29 @@ function _pg_offer_product_label($product_id, $products = null)
 
 // ── Load ─────────────────────────────────────────────────────────────────
 
+// The conditions one offer_rules row holds, with the products it requires.
+// Deleting a product takes it out of the rule's list, so a quantity with an
+// empty list is a condition whose products are all gone: it comes back empty,
+// for the operator to pick a product, and not as "no condition", which would
+// give the offer to every cart on the next save. A rule without a products
+// condition holds quantity 0. Pure.
+function _pg_offer_rule_row_conditions($rule, $product_ids)
+{
+    $conditions = array();
+    if ($rule['required_subtotal'] > 0) {
+        $conditions[] = array(
+            'type'   => 'subtotal',
+            'amount' => (int) $rule['required_subtotal']);
+    }
+    if ($product_ids || pg_offer_rule_products_gone($rule['required_quantity'], $product_ids)) {
+        $conditions[] = array(
+            'type'        => 'products',
+            'product_ids' => array_map('intval', (array) $product_ids),
+            'quantity'    => (int) $rule['required_quantity']);
+    }
+    return $conditions;
+}
+
 // Returns the editor state for one offer, or false when it does not exist.
 // The state is what offer_editor.js works on and what offer_save receives
 // back; amounts are in cents, dates in Y-m-d.
@@ -392,20 +415,9 @@ function _pg_offer_load($offer_id)
     if ($offer['offer_rule_id'] > 0) {
         $rule = db_item("SELECT * FROM offer_rules WHERE id = '" . e($offer['offer_rule_id']) . "'");
         if ($rule) {
-            if ($rule['required_subtotal'] > 0) {
-                $conditions[] = array(
-                    'type'   => 'subtotal',
-                    'amount' => (int) $rule['required_subtotal']);
-            }
-            $product_ids = db_values(
+            $conditions = _pg_offer_rule_row_conditions($rule, db_values(
                 "SELECT product_id FROM offer_rules_products_xref
-                WHERE offer_rule_id = '" . e($rule['id']) . "'");
-            if ($product_ids) {
-                $conditions[] = array(
-                    'type'        => 'products',
-                    'product_ids' => array_map('intval', $product_ids),
-                    'quantity'    => (int) $rule['required_quantity']);
-            }
+                WHERE offer_rule_id = '" . e($rule['id']) . "'"));
         }
     }
 
@@ -1797,11 +1809,11 @@ function _pg_offer_action_text($action, $products, $shipping_methods)
                 return lang(array('string' => '{var:1} off the cheapest item in the cart', 'vars' => _pg_offer_value_text($action)));
             }
             if (_pg_offer_action_targets_group($action)) {
-                return lang(array('string' => '{var:1} off everything in {var:2}', 'vars' => array(_pg_offer_value_text($action), _pg_offer_group_label($action['group_id']))));
+                return lang(array('string' => '{var:1} off everything in {var:2}', 'vars' => array(_pg_offer_value_text($action), _pg_offer_action_target_name($action, $products))));
             }
-            return lang(array('string' => '{var:1} off {var:2}', 'vars' => array(_pg_offer_value_text($action), _pg_offer_product_label($action['product_id'], $products))));
+            return lang(array('string' => '{var:1} off {var:2}', 'vars' => array(_pg_offer_value_text($action), _pg_offer_action_target_name($action, $products))));
         case 'add product':
-            $label = _pg_offer_product_label($action['product_id'], $products);
+            $label = _pg_offer_action_target_name($action, $products);
             if (($action['unit'] == 'percent') && ($action['value'] >= 100)) {
                 return lang(array('string' => '{var:1} × {var:2} added as a gift', 'vars' => array(max(1, (int) $action['quantity']), $label)));
             }
@@ -1851,7 +1863,7 @@ function _pg_offer_condition_chip($condition, $products)
                 $names[] = $label;
             }
         }
-        return implode(' / ', $names) . ' × ' . (int) $condition['quantity'];
+        return ($names ? implode(' / ', $names) : '?') . ' × ' . (int) $condition['quantity'];
     }
     if ($condition['type'] == 'new customer') {
         $mode = isset($condition['mode']) ? $condition['mode'] : 'no_orders';
@@ -1871,7 +1883,16 @@ function _pg_offer_condition_chip($condition, $products)
             $names[] = $label;
         }
     }
-    return implode(' / ', $names) . ' × ' . (int) $condition['quantity'];
+    return ($names ? implode(' / ', $names) : '?') . ' × ' . (int) $condition['quantity'];
+}
+
+// The product or product group a result names, "?" for one deleted since.
+function _pg_offer_action_target_name($action, $products)
+{
+    $name = _pg_offer_action_targets_group($action)
+        ? _pg_offer_group_label($action['group_id'])
+        : _pg_offer_product_label($action['product_id'], $products);
+    return ($name != '') ? $name : '?';
 }
 
 function _pg_offer_action_chip($action, $products)
@@ -1887,12 +1908,12 @@ function _pg_offer_action_chip($action, $products)
                 return lang('Cheapest item') . ' ' . (($action['unit'] == 'amount') ? '−' : '') . _pg_offer_value_text($action);
             }
             if (_pg_offer_action_targets_group($action)) {
-                return _pg_offer_group_label($action['group_id']) . ' ' . (($action['unit'] == 'amount') ? '−' : '') . _pg_offer_value_text($action);
+                return _pg_offer_action_target_name($action, $products) . ' ' . (($action['unit'] == 'amount') ? '−' : '') . _pg_offer_value_text($action);
             }
-            return _pg_offer_product_label($action['product_id'], $products) . ' ' . (($action['unit'] == 'amount') ? '−' : '') . _pg_offer_value_text($action);
+            return _pg_offer_action_target_name($action, $products) . ' ' . (($action['unit'] == 'amount') ? '−' : '') . _pg_offer_value_text($action);
         case 'add product':
             // "gift" only when the product is free, as in _pg_offer_action_text().
-            $chip = max(1, (int) $action['quantity']) . ' × ' . _pg_offer_product_label($action['product_id'], $products) . ' ';
+            $chip = max(1, (int) $action['quantity']) . ' × ' . _pg_offer_action_target_name($action, $products) . ' ';
             if (($action['unit'] == 'percent') && ($action['value'] >= 100)) {
                 return $chip . lang('gift');
             }
@@ -1998,17 +2019,8 @@ function _pg_offer_sentences($offer_ids)
         $conditions = array();
         $rule_id = (int) $row['offer_rule_id'];
         if ($rule_id > 0 && isset($rules[$rule_id])) {
-            if ($rules[$rule_id]['required_subtotal'] > 0) {
-                $conditions[] = array(
-                    'type'   => 'subtotal',
-                    'amount' => (int) $rules[$rule_id]['required_subtotal']);
-            }
-            if (!empty($rule_products[$rule_id])) {
-                $conditions[] = array(
-                    'type'        => 'products',
-                    'product_ids' => $rule_products[$rule_id],
-                    'quantity'    => (int) $rules[$rule_id]['required_quantity']);
-            }
+            $conditions = _pg_offer_rule_row_conditions($rules[$rule_id],
+                isset($rule_products[$rule_id]) ? $rule_products[$rule_id] : array());
         }
         if (isset($extra[$offer_id])) {
             foreach ($extra[$offer_id] as $condition_row) {
@@ -2088,6 +2100,7 @@ function _pg_offer_status_label($status)
 
 // An offer that is saved but cannot do anything at checkout: the list marks
 // these so the operator does not go looking for the reason in the storefront.
+// A product or product group deleted since counts as none chosen.
 function _pg_offer_is_incomplete($state)
 {
     if (!$state['actions']) {
@@ -2100,7 +2113,8 @@ function _pg_offer_is_incomplete($state)
         if (($condition['type'] == 'products') && ((!$condition['product_ids']) || ($condition['quantity'] < 1))) {
             return true;
         }
-        if (($condition['type'] == 'product group') && ((!$condition['group_ids']) || ($condition['quantity'] < 1))) {
+        if (($condition['type'] == 'product group')
+            && (!array_filter(array_map('_pg_offer_group_label', $condition['group_ids']), 'strlen') || ($condition['quantity'] < 1))) {
             return true;
         }
         if (($condition['type'] == 'cart quantity') && ($condition['quantity'] < 1)) {
@@ -2118,7 +2132,12 @@ function _pg_offer_is_incomplete($state)
         // still applies to both.
         $group_target = (($action['type'] == 'discount product')
             && (_pg_offer_action_targets_group($action) || (isset($action['target']) && ($action['target'] == 'cheapest'))));
-        if ((!$group_target) && ((($action['type'] == 'discount product') || ($action['type'] == 'add product')) && ($action['product_id'] <= 0))) {
+        if ((!$group_target) && (($action['type'] == 'discount product') || ($action['type'] == 'add product'))
+            && (($action['product_id'] <= 0) || !db_value("SELECT COUNT(*) FROM products WHERE id = '" . e($action['product_id']) . "'"))) {
+            return true;
+        }
+        if (($action['type'] == 'discount product') && _pg_offer_action_targets_group($action)
+            && (_pg_offer_group_label($action['group_id']) === '')) {
             return true;
         }
         if (($action['type'] == 'discount shipping') && !$action['shipping_method_ids']) {

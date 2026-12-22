@@ -317,7 +317,7 @@ if (!$_POST) {
         'folder' => $stored_form_folder,
         'search' => $page_search,
         'sitemap' => $sitemap,
-    );
+    ) + pg_page_form_page_fields($row, pg_page_seo_extras_ready());
 
     if ($user['role'] < 3) {
         $opened_values += array('home' => ($page_home == 'yes') ? 'yes' : '0', 'style' => $page_style, 'mobile_style_id' => $mobile_style_id);
@@ -461,7 +461,10 @@ if (!$_POST) {
             $page_type_properties[$page_type] = get_page_type_properties($page_id, $page_type);
         }
 
-        $stored_properties = $page_type_properties[$page_type] ?? array();
+        $stored_properties = ($page_type_properties[$page_type] ?? null) ?: array();
+
+        $opened_values += array('type' => $page_type, 'layout_type' => ($layout_type == 'custom') ? 'custom' : 'system')
+            + pg_page_form_type_stored_fields($page_type, $page_id, $stored_properties);
 
         $output_edit_custom_form = '';
         $output_layout_buttons = '';
@@ -610,7 +613,7 @@ if (!$_POST) {
             '<div class="col-12 d-none" id="name_redirect_row" data-current-name="' . h($page_name) . '">
                 <div class="form-field">
                     <input type="hidden" name="name_redirect" value="0" />
-                    <div class="switch"><input value="1" checked="checked" id="name_redirect" name="name_redirect" type="checkbox" role="switch" /></div>
+                    <div class="switch"><input value="1"' . (pg_page_form_redraw_box($posted, 'name_redirect', true, 'name_redirect') ? ' checked="checked"' : '') . ' id="name_redirect" name="name_redirect" type="checkbox" role="switch" /></div>
                     <label class="" for="name_redirect">' . lang('Send visitors of the old address here (301 redirect)') . ' <span class="fg-secondary">' . OUTPUT_PATH . h($page_name) . '</span></label>
                 </div>
             </div>';
@@ -1212,7 +1215,27 @@ if (!$_POST) {
             mobile_style_id,
             page_home,
             " . (pg_page_noindex_ready() ? "noindex, nofollow," : "'0' AS noindex, '0' AS nofollow,") . "
+            " . (pg_page_seo_extras_ready() ? "canonical_url, noarchive, max_snippet," : "'' AS canonical_url, '0' AS noarchive, NULL AS max_snippet,") . "
             " . (pg_ai_fields_ready('page') ? "ai_fields," : "NULL AS ai_fields,") . "
+            comments,
+            comments_label,
+            comments_message,
+            comments_rating,
+            comments_allow_new_comments,
+            comments_disallow_new_comment_message,
+            comments_automatic_publish,
+            comments_allow_user_to_select_name,
+            comments_require_login_to_comment,
+            comments_allow_file_attachments,
+            comments_show_submitted_date_and_time,
+            comments_administrator_email_to_email_address,
+            comments_administrator_email_subject,
+            comments_administrator_email_conditional_administrators,
+            comments_submitter_email_page_id,
+            comments_submitter_email_subject,
+            comments_watcher_email_page_id,
+            comments_watcher_email_subject,
+            comments_watchers_managed_by_submitter,
             sitemap
         FROM page
         WHERE page_id = ?";
@@ -1245,6 +1268,7 @@ if (!$_POST) {
     $current_noindex = $row['noindex'];
     $current_nofollow = $row['nofollow'];
     $current_ai_fields = $row['ai_fields'];
+    $current_page_fields = pg_page_form_page_fields($row, pg_page_seo_extras_ready());
     
     // if page was selected for delete, check if user has access and then delete page
     if (($_POST['submit_delete'] ?? '') == 'Delete') {
@@ -1482,6 +1506,19 @@ if (!$_POST) {
         // opened. Everything below reads the folder and the switches from
         // $_POST, so they are set there.
         $folder_unmoved = pg_page_form_unmoved($_POST, 'folder');
+
+        // The settings go together with the type they belong to: a page that
+        // took another type since the screen opened keeps that type with the
+        // settings it has now, and nothing posted for the old one is written.
+        $type_moved = pg_page_form_type_moved($_POST, $current_page_type);
+        $current_type_fields = array();
+
+        if (!$type_moved && pg_page_form_unmoved($_POST, 'type') && check_for_page_type_properties($current_page_type)) {
+            $current_type_fields = pg_page_form_type_stored_fields($current_page_type, $page_id, get_page_type_properties($page_id, $current_page_type) ?: array());
+        }
+
+        $posted_texts = array('page_title' => $_POST['title'] ?? '', 'page_meta_description' => $_POST['meta_description'] ?? '');
+
         $_POST = pg_page_form_keep_unmoved($_POST, array(
             'name' => $current_shown_name,
             'folder' => $current_form_folder,
@@ -1492,7 +1529,11 @@ if (!$_POST) {
             'mobile_style_id' => $current_mobile_style_id,
             'noindex' => $current_noindex,
             'nofollow' => $current_nofollow,
-        ));
+            'type' => $current_page_type,
+            'layout_type' => $current_layout_type,
+        ) + $current_page_fields + $current_type_fields);
+
+        $kept_texts = array_keys(array_diff_assoc($posted_texts, array('page_title' => $_POST['title'] ?? '', 'page_meta_description' => $_POST['meta_description'] ?? '')));
 
         $name = trim($_POST['name']);
         
@@ -1599,14 +1640,15 @@ if (!$_POST) {
         // user may set the current page type, and the type the page is being
         // changed to as well. The second test is what keeps a basic user from
         // turning a standard page into a type they were never given.
-        $may_save_page_type = $user_can_set_page_type($current_page_type)
+        $may_save_page_type = !$type_moved
+            && $user_can_set_page_type($current_page_type)
             && (($_POST['type'] == $current_page_type) || $user_can_set_page_type($_POST['type']));
 
         // A form name another page holds, or settings the form cannot run
         // with. The settings are checked only when this save writes them: a
         // user who may not set the type is not shown these fields, posts none
         // of them, and keeps the stored ones.
-        if ($_POST['type'] == 'custom form') {
+        if (($_POST['type'] == 'custom form') && !$type_moved) {
             pg_page_form_refuse($liveform, pg_page_type_custom_form_errors((int) $_POST['id'], $may_save_page_type), $form_url);
         }
 
@@ -1791,7 +1833,8 @@ if (!$_POST) {
         $sql_ai_fields = "";
 
         if (pg_ai_fields_ready('page')) {
-            $ai_fields = pg_ai_fields_after_save('page', $_POST['ai_fields'] ?? null, $current_ai_fields, array(
+            $current_ai_marks = pg_ai_fields_marked('page', $current_ai_fields, array('page_title' => $current_page_title, 'page_meta_description' => $current_page_meta_description));
+            $ai_fields = pg_ai_fields_after_save('page', pg_page_form_kept_ai_fields($_POST['ai_fields'] ?? null, $current_ai_marks, $kept_texts), $current_ai_fields, array(
                 'page_title' => $_POST['title'] ?? '',
                 'page_meta_description' => $_POST['meta_description'] ?? '',
             ));

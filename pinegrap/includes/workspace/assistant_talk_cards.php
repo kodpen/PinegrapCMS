@@ -250,6 +250,10 @@ function ws_talk_work_label($tool)
         return lang('Read your plans');
     }
 
+    if ($tool === 'read_ai_allowance') {
+        return lang('Read today\'s AI allowance');
+    }
+
     if (in_array($tool, array('search_records', 'search_messages', 'list_mail', 'list_waiting', 'find_screen'), true)) {
         return lang('Searched');
     }

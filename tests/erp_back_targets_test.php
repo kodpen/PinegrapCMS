@@ -39,7 +39,6 @@ function erp_back_targets_screens()
 function test_erp_lists_open_rows_with_send_to()
 {
 	$lists = array(
-		'erp_accounts.php' => 'edit_erp_account.php',
 		'erp_invoices.php' => 'edit_erp_invoice',
 		'erp_expenses.php' => 'edit_erp_expense.php',
 		'erp_quotes.php' => 'edit_erp_quote.php',

@@ -139,10 +139,9 @@ function pg_cleanup_remove_pick($lists, $ticked)
  */
 function pg_cleanup_bin_file($file_id, $user)
 {
-    require_once(PG_FUNCTIONS_DIR . '/includes/explorer/recycle_names.php');
-    require_once(PG_FUNCTIONS_DIR . '/includes/explorer/recycle_bin.php');
+    require_once(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
     $file_id = (int) $file_id;
-    $file = db_item("SELECT id, name, folder, design FROM files WHERE id = '$file_id' LIMIT 1");
+    $file = db_item("SELECT id, name, folder, design, activated_desktop_theme, activated_mobile_theme FROM files WHERE id = '$file_id' LIMIT 1");
     if (!$file) {
         return '';
     }
@@ -152,6 +151,12 @@ function pg_cleanup_bin_file($file_id, $user)
     }
     if (!check_edit_access($file['folder']) || ((int) $file['design'] === 1 && (int) $user['role'] > 1) || pg_recycle_is_inside($file['folder'])) {
         return lang(array('string' => 'Access denied for {var:1}.', 'vars' => $file['name']));
+    }
+    // The list leaves classic themes out, yet Edit Theme opens any design
+    // stylesheet by its id and can make it the live one.
+    $live_theme_refusal = pg_recycle_live_theme_refusal($file);
+    if ($live_theme_refusal !== '') {
+        return $live_theme_refusal;
     }
     $audit_before = pg_audit_fetch('files', $file_id);
     db("UPDATE files SET folder = '$bin_id', timestamp = UNIX_TIMESTAMP(), user = '" . (int) $user['id'] . "' WHERE id = '$file_id'");

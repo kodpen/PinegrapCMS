@@ -487,7 +487,13 @@ function pg_explorer_handle_file_save($type, $request, $user)
     // none, and a file too large for the editor was never shown.
     if (isset($request['content']) && is_string($request['content']) && in_array($extension, pg_explorer_editable_formats(), true)) {
 
-        if (@file_put_contents($new_path, $request['content']) === false) {
+        // Written whole or not at all: a full disk emptied the stored file.
+        // The record still has the old name, so a new one is taken back.
+        if (!pg_file_write_whole($new_path, $request['content'])) {
+            if (($name != $file['name']) && !file_exists($old_path)) {
+                @rename($new_path, $old_path);
+            }
+
             respond(array('status' => 'error', 'message' => lang('The file could not be written to the file system.')));
         }
 

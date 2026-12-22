@@ -445,7 +445,7 @@ if (!$_POST) {
         $file_extension = $array_file_extension[$size_of_array - 1];
 
         // A failed copy writes no row.
-        if (!@copy($_FILES['file']['tmp_name'][$index], FILE_DIRECTORY_PATH . '/' . $file_name)) {
+        if (!pg_file_copy_new($_FILES['file']['tmp_name'][$index], FILE_DIRECTORY_PATH . '/' . $file_name)) {
             $failed_message = lang(array(
                 'string' => 'The server could not accept {var:1}. Please try again.',
                 'vars'   => array($original_name)));

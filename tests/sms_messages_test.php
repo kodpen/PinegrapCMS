@@ -209,7 +209,7 @@ function test_sms_messages_erp_overdue_event()
 // stored switch and text, so a save keeps them.
 function test_sms_messages_erp_event_hidden_keeps_values()
 {
-	pg_assert_true(pg_sms_message_event_shown(pg_sms_message_events()['order_received'], false));
+	pg_assert_true(pg_sms_message_event_shown(pg_sms_message_events()['order_received'], false, false, true));
 	pg_assert_false(pg_sms_message_event_shown(pg_sms_message_events()['erp_overdue'], false));
 	pg_assert_true(pg_sms_message_event_shown(pg_sms_message_events()['erp_overdue'], true));
 

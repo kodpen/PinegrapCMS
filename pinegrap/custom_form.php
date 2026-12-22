@@ -472,7 +472,7 @@ foreach ($fields as $field_key => $field) {
         // the form as intended, not controls, as anything can POST to this
         // script (pg_cf_max_length_error(), pg_cf_pattern_error()).
         if ($liveform->check_field_error($field['id']) == false) {
-            $value_error = pg_cf_max_length_error($field, $liveform->get_field_value($field['id']));
+            $value_error = pg_cf_max_length_error(pg_cf_account_email_field($field, $auto_registration), $liveform->get_field_value($field['id']));
 
             if ($value_error === null) {
                 $value_error = pg_cf_pattern_error($field, $liveform->get_field_value($field['id']));

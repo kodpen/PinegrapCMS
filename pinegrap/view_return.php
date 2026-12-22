@@ -43,7 +43,7 @@ if (!defined('ECOMMERCE') || (ECOMMERCE !== true)) {
 }
 
 // Each of these is one value: one sent as an array counts as not given.
-pg_request_single_values(array('id', 'action', 'status_was', 'note', 'carrier', 'carrier_code', 'tracking_number', 'refund_amount', 'refund_method', 'refund_reference'));
+pg_request_single_values(array('id', 'action', 'status_was', 'note', 'carrier', 'carrier_code', 'tracking_number', 'refund_amount', 'refund_method', 'refund_reference', 'refunded_was'));
 
 $liveform = new liveform('view_return');
 $return_id = isset($_REQUEST['id']) ? (int) $_REQUEST['id'] : 0;
@@ -118,6 +118,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'amount'    => $cents,
             'method'    => isset($_POST['refund_method']) ? (string) $_POST['refund_method'] : 'manual',
             'reference' => isset($_POST['refund_reference']) ? (string) $_POST['refund_reference'] : '',
+            // The refunded total the card showed: a refund made since then,
+            // from the order screen say, may have covered this return.
+            'refunded_was' => $_POST['refunded_was'] ?? null,
         ), (int) $user['id']);
 
         if (!$refunded['ok']) {
@@ -550,6 +553,7 @@ if ($refund_plan !== null) {
                     <p class="small fg-secondary">' . h(lang(array('string' => 'Gift cards or store credit paid {var:1} of this order. That part comes back only as store credit or a refund recorded here, never through the payment service.', 'vars' => array($money($refund_plan['gift_card_owed']))))) . '</p>' : '') . '
                     <form method="post" action="view_return.php">
                         ' . $form_keys . '
+                        <input type="hidden" name="refunded_was" value="' . (int) $refund_plan['refunded'] . '" autocomplete="off">
                         ' . $output_methods . '
                         <div class="row g-5">
                             <div class="col-12 md:col-3">

@@ -21,7 +21,7 @@ description: Bug hunt of the boxes a flow starts and reaches people with (2026-1
 - Webhooks: each move told after its own counted write; names, sentences and values only for a public channel.
 
 ## What was left?
-- #17814 a contact merged while a run about it waits; #17815 "Tomorrow" kept by Wait, retry and table boxes; #17816 a join's start repeated after a broken request; #17817 the e-mail box writes to a marketplace's buyer (a decision).
+- #17814 a contact merged while a run about it waits; #17815 "Tomorrow" kept by a table box that waits (`ws_step_row_wait()`; the Wait, retry and task boxes: `workspace-flows-wait-date.md`); #17816 a join's start repeated after a broken request; #17817 the e-mail box writes to a marketplace's buyer (a decision).
 - A failed box names an empty table cell by its column to whoever reads the run, webhooks included, while a table box's sentence keeps its columns back; the naming is the owner's (`workflow/decisions-made-workspace-10.md`).
 - An event kept before a flow is published but worked off after it starts that flow.
 - No database run: the queue's repeat and the merge are read in the code and tested on the pure parts.

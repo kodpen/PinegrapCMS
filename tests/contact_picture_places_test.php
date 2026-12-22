@@ -132,7 +132,7 @@ function test_erp_linked_contact_card_without_a_picture_draws_no_box()
 function test_contact_image_is_drawn_through_the_helper_everywhere()
 {
 	$places = array(
-		'edit_user.php' => 'pg_contact_image_address($contact_image)',
+		'includes/fn/person_records.php' => "pg_contact_image_address(\$contact['image'] ?? '')",
 		'view_order.php' => 'h(pg_contact_image_address($contact_image))',
 		'chat.php' => 'return pg_contact_image_address($image);',
 		'includes/fn/output.php' => "pg_contact_image_address(\$person['contact_image'])",

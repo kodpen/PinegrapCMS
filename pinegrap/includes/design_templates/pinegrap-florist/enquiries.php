@@ -597,7 +597,7 @@ $enquiry_widgets = array(
                     $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => lang('Mood board or floor plan'))),
                     $el('dd', 'col-sm-8 text-break', lang('Documents'), array(
                         $link('mood-board.pdf', '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
-                            '_bindings' => array('href' => 'documents', 'text' => 'documents'))),
+                            '_bindings' => array('href' => 'documents', 'text' => 'documents__file_name'))),
                     )),
                 ),
                 $detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $bound('ABC123', 'reference_code'))

@@ -919,7 +919,7 @@ $stay_widgets = array(
                     // file itself is the value the row is judged by.
                     $span('programme.pdf', 'pg-field-value d-none', lang('Value'), $bind('documents')),
                     $link('programme.pdf', '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
-                        '_bindings' => array('href' => 'documents', 'text' => 'documents'))),
+                        '_bindings' => array('href' => 'documents', 'text' => 'documents__file_name'))),
                 ), true),
                 $st_detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $st_bound('ABC123', 'reference_code'))
             ),

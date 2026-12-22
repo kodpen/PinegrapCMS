@@ -243,6 +243,7 @@ if (!$_POST) {
     pg_field_form_validate_name($liveform, $name, pg_field_form_names_in_use($form_type_filter, 0, $name));
     pg_field_form_validate_type($liveform, $_POST['type'] ?? '', $form_type);
     $numbers = pg_field_form_validate_numbers($liveform, $_POST);
+    pg_field_form_validate_quiz($liveform, $_POST);
     $upload_rules = pg_field_form_validate_upload($liveform, $_POST, $form_type);
     
     $url_form_type = pg_field_form_express_query($page_type, $form_type);
@@ -353,7 +354,7 @@ if (!$_POST) {
                 $sql_upload_folder_id_value
                 $sql_translate_values_value
                 '" . escape($_POST['quiz_question'] ?? '') . "',
-                '" . escape(prepare_form_data_for_input($_POST['quiz_answer'] ?? '', $_POST['type'])) . "',
+                '" . escape(pg_cf_quiz_answer_for_input($_POST['quiz_answer'] ?? '', $_POST['type'])) . "',
                 '" . $user['id'] . "',
                 UNIX_TIMESTAMP())";
     $result = mysqli_query(db::$con, $query) or output_error('Query failed.');

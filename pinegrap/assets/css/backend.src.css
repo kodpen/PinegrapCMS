@@ -22422,12 +22422,25 @@ a.ws-chip-message:hover,
 /* The E-mails screen (workspace_mail.php): the list, and the reading pane
    beside it once a row is open; on a phone the pane takes the list's
    place. */
-.ws-mail-toolbar-break {
-  /* The toolbar's views start a line of their own: a filter or the search
-     that wraps stays on the line above them. A break in the markup, not
-     `order`, so the keyboard meets them where they are drawn. */
+/* The toolbar's views take a line of their own: a filter or the search that
+   wraps stays on the line above them, and a phone shows them under the tools
+   row, which scrolls sideways. */
+.ws-mail-views {
   flex: 0 0 100%;
-  height: 0;
+  min-width: 0;
+}
+.ws-mail-views > .pg-seg {
+  gap: .35rem;
+}
+/* From 768 px up the buttons a phone keeps at the end of the tools row stand
+   beside Check e-mail, and the views under the filters. */
+@media (min-width: 768px) {
+  .ws-mail-screen > .pg-toolbar-rows .pg-toolbar-at-6 > * {
+    order: 2;
+  }
+  .ws-mail-screen > .pg-toolbar-rows > .ws-mail-views {
+    order: 6;
+  }
 }
 .ws-mail-columns {
   display: grid;
@@ -23755,13 +23768,17 @@ button.ws-mt-done:focus-visible,
 .ws-mt-due.is-late {
   color: var(--pg-tone-rose-text);
 }
-.ws-mt-files {
+/* A count of a task row or a Board card (its files, its notes): the icon
+   and the number; the place's own class sets the size and the colour. */
+.ws-mt-count {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
+  gap: 4px;
+  white-space: nowrap;
+}
+.ws-mt-files {
   color: var(--pg-fg-3);
   font-size: var(--pg-text-meta);
-  white-space: nowrap;
 }
 .ws-mt-people.ws-avatars .avatar {
   --bs-avatar-size: 22px;
@@ -25931,6 +25948,24 @@ button.ws-tf-pick[aria-expanded="true"] {
 }
 .ws-task-grid > .ws-list-row.ws-row-done {
   opacity: .75;
+}
+/* A task's row (taskRows()) on a phone, card or line: the title takes the
+   first line, the progress, the counts, the people and Mark done stand under
+   it; on one line they left the title no room. */
+@media (max-width: 575.98px) {
+  .ws-list-row.ws-row-task {
+    flex-wrap: wrap;
+    gap: 6px .6rem;
+  }
+  .ws-list-row.ws-row-task > .ws-grow {
+    flex-basis: calc(100% - 2rem);
+  }
+  .ws-list-row.ws-row-task > .ws-grow + * {
+    margin-inline-start: 1.25rem;
+  }
+  .ws-list-row.ws-row-task > .pg-icon-button {
+    margin-inline-start: auto;
+  }
 }
 .ws-status-dot {
   width: .65rem;
@@ -29435,6 +29470,16 @@ html[data-bs-theme="dark"] .ws-cal-today .ws-cal-num {
 .ws-cal-event-dot.ws-kind-personal {
   background: var(--pg-tone-violet);
 }
+/* An event of the site's calendars (includes/workspace/site_calendars.php):
+   look A's teal tone; a link where its own screen opens for the reader. */
+.ws-cal-event.ws-kind-site {
+  background: color-mix(in srgb, var(--pg-tone-teal) 16%, transparent);
+  color: var(--pg-fg-body);
+  text-decoration: none;
+}
+.ws-cal-event-dot.ws-kind-site {
+  background: var(--pg-tone-teal);
+}
 .ws-cal-channel {
   color: var(--ws-accent);
   background: transparent;
@@ -29730,8 +29775,8 @@ button.ws-cal-more {
   }
 }
 /* The calendars' and the Planning Board's bars in the rounder look (boards
-   T6 and T7): each stays one row at 375 px, the month's name or the range
-   cut with three dots before a control is. */
+   T6 and T7): the buttons stay one row at 375 px. In a wide bar the month's
+   name is in that row, cut with three dots before a control is. */
 .ws-bar-frame.pg-round .ws-bar .ws-cal-title {
   flex: 0 1 auto;
   min-width: 0;
@@ -29757,6 +29802,22 @@ button.ws-cal-more {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+/* The Work Calendar's "What the calendar shows" in the box "Filter" opens on
+   a phone: two to a row, as four do not fit one line of the box. */
+.ws-bar-box .ws-bar-shows {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  height: auto;
+}
+.ws-bar-box .ws-bar-shows > .pg-seg-item {
+  min-height: 36px;
+}
+/* My calendar's "Site calendars" switch on its own line under a narrow
+   window's bar, a finger's height. */
+.ws-mycal-screen > .ws-mycal-site {
+  min-height: 40px;
+  margin: 0 4px 4px;
+}
 /* The board's "⋯" carries the clash count as a badge on its corner. */
 .ws-bar-board-more {
   position: relative;
@@ -29779,24 +29840,32 @@ button.ws-cal-more {
   .ws-bar-board > .ws-bar-board-more {
     margin-inline-start: auto;
   }
-  /* My calendar's views keep their width: the month's name gives way. */
+  /* My calendar's views keep their width. */
   .ws-mycal-screen .ws-bar > .ws-bar-views {
     flex: none;
   }
-  .ws-mycal-screen .ws-bar .ws-cal-title {
+}
+/* The month's name or the range has a line of its own under the buttons
+   while the bar is too narrow for both: beside them no language has room
+   for a long month and the year. The buttons go on in a second row before
+   they widen the page, and a long range in a second line. */
+@container ws-bar (max-width: 800px) {
+  .ws-bar-frame.pg-round .ws-bar:has(> .ws-cal-title) {
+    flex-wrap: wrap;
+  }
+  .ws-bar-frame.pg-round .ws-bar .ws-cal-title {
+    order: 1;
+    flex: 1 0 100%;
     margin-inline: 0;
+    overflow: visible;
+    white-space: normal;
   }
 }
-/* Under a 400 px bar (a 375 px phone) the four controls leave the name no
-   room for a word and its dots: it leaves the row rather than show a
-   sliver. */
+/* A 375 px phone and narrower. */
 @container ws-bar (max-width: 400px) {
-  .ws-mycal-screen .ws-bar .ws-cal-title {
-    display: none;
-  }
   /* A longer word for Today or the pressed view ("Aujourd’hui") takes its
      room from the gaps, not from the page's width. */
-  .ws-mycal-screen .ws-bar {
+  .ws-mycal-screen .pg-toolbar.ws-bar {
     column-gap: 2px;
   }
   .ws-mycal-screen .ws-bar .pg-seg-item {
@@ -29862,6 +29931,9 @@ button.ws-cal-more {
   }
   .ws-mycal-one-day .ws-cal-event.ws-kind-personal {
     background: color-mix(in srgb, var(--pg-tone-violet) 16%, transparent);
+  }
+  .ws-mycal-one-day .ws-cal-event.ws-kind-site {
+    background: color-mix(in srgb, var(--pg-tone-teal) 16%, transparent);
   }
 }
 .ws-mycal-list {
@@ -30720,6 +30792,9 @@ button.ws-cal-more {
   .ws-cal-event.ws-kind-personal {
     background: color-mix(in srgb, var(--pg-tone-violet) 80%, transparent);
   }
+  .ws-cal-event.ws-kind-site {
+    background: color-mix(in srgb, var(--pg-tone-teal) 80%, transparent);
+  }
   .ws-cal-channel {
     background: rgba(var(--ws-accent-rgb), .25);
   }
@@ -31467,6 +31542,15 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
   gap: .35rem .6rem;
   margin-bottom: .35rem;
   font-size: .82rem;
+}
+/* An option chip of Create and Edit Product: a pill that a long label wraps
+   inside, so the chip keeps to its card. */
+.pg-pb-option + .btn {
+  max-width: 100%;
+  border-radius: 1rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: start;
 }
 /* A contact group's name wraps beside its switch. */
 [data-pg-contact-group] label {

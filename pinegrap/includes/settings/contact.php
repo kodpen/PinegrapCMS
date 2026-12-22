@@ -203,10 +203,13 @@ $contact_parts['whatsapp'] = array('html' => '
 
 // ── WhatsApp messages ──
 $contact_wa_counts = array(0, 0);
+$contact_wa_definitions = pg_whatsapp_message_events();
 
-foreach (pg_whatsapp_message_settings() as $contact_event_row) {
-    $contact_wa_counts[0] += !empty($contact_event_row['on']) ? 1 : 0;
-    $contact_wa_counts[1]++;
+foreach (pg_whatsapp_message_settings() as $contact_event => $contact_event_row) {
+    if (isset($contact_wa_definitions[$contact_event]) && pg_whatsapp_message_event_shown($contact_wa_definitions[$contact_event])) {
+        $contact_wa_counts[0] += !empty($contact_event_row['on']) ? 1 : 0;
+        $contact_wa_counts[1]++;
+    }
 }
 
 // The order's own WhatsApp messages: a switch, an approved template and what

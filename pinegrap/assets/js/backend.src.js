@@ -1090,8 +1090,14 @@ $(function () {
 (() => {
     "use strict";
 
+    // The button pressed on this page: it holds here even where the browser
+    // refuses storage or has no room to keep it.
+    let chosenTheme = null;
+
+    const getChosenTheme = () => chosenTheme || pgStoredTheme("pinegrap backend color scheme");
+
     const getPreferredTheme = () => {
-        const storedTheme = localStorage.getItem("pinegrap backend color scheme");
+        const storedTheme = getChosenTheme();
         if (storedTheme) {
             return storedTheme;
         }
@@ -1103,8 +1109,15 @@ $(function () {
         const resolvedTheme = theme === "auto" ? (prefersDarkScheme ? "dark" : "light") : theme;
 
         document.documentElement.setAttribute("data-bs-theme", resolvedTheme);
-        localStorage.setItem("pinegrap backend color scheme", theme);
-        document.cookie = `prefers-color-scheme=${resolvedTheme}`;
+
+        // Storage throws where the browser blocks it, the cookie in a
+        // sandboxed frame; the scheme then holds for the open page only.
+        try {
+            localStorage.setItem("pinegrap backend color scheme", theme);
+        } catch (e) {}
+        try {
+            document.cookie = `prefers-color-scheme=${resolvedTheme}`;
+        } catch (e) {}
 
         // Push the resolved theme to every code editor on the page.
         updateCodeEditorTheme(resolvedTheme);
@@ -1137,8 +1150,14 @@ $(function () {
     };
 
     const onSchemeChange = () => {
-        if (localStorage.getItem("pinegrap backend color scheme") === "auto") {
+        const theme = getChosenTheme();
+        if (theme === "auto") {
             setTheme("auto");
+        } else if (!theme) {
+            // Nothing chosen and nothing could be kept: follow the system.
+            const systemTheme = getPreferredTheme();
+            setTheme(systemTheme);
+            showActiveTheme(systemTheme);
         }
     };
 
@@ -1152,6 +1171,7 @@ $(function () {
         document.querySelectorAll("[data-bs-theme-value]").forEach(button => {
             button.addEventListener("click", () => {
                 const selectedTheme = button.getAttribute("data-bs-theme-value");
+                chosenTheme = selectedTheme;
                 setTheme(selectedTheme);
                 showActiveTheme(selectedTheme);
             });
@@ -1187,8 +1207,18 @@ function lang($string) {
     return window.pgLang($string);
 }
 
+// A scheme kept in localStorage; null when there is none or the browser
+// refuses storage, where reading window.localStorage itself throws.
+function pgStoredTheme(key) {
+    try {
+        return localStorage.getItem(key);
+    } catch (e) {
+        return null;
+    }
+}
+
 function getPreferredTheme() {
-    var LocalStorageSoftwarePinegrapTheme = localStorage.getItem('Software_Pinegrap_Theme');
+    var LocalStorageSoftwarePinegrapTheme = pgStoredTheme('Software_Pinegrap_Theme');
     if (LocalStorageSoftwarePinegrapTheme && LocalStorageSoftwarePinegrapTheme != 'auto') {
         if (LocalStorageSoftwarePinegrapTheme == 'dark') {
             return 'dark';
@@ -1206,7 +1236,10 @@ function getPreferredTheme() {
 }
 
 function getPreferredThemeColor() {
-    var LocalStorageSoftwarePinegrapTheme = localStorage.getItem('pinegrap backend color scheme');
+    // The scheme on <html> first: a button pressed on this page is there even
+    // where it could not be kept.
+    var LocalStorageSoftwarePinegrapTheme = document.documentElement.getAttribute('data-bs-theme')
+        || pgStoredTheme('pinegrap backend color scheme');
     if (LocalStorageSoftwarePinegrapTheme && LocalStorageSoftwarePinegrapTheme != 'auto') {
         if (LocalStorageSoftwarePinegrapTheme == 'dark') {
             return '#fff';
@@ -3493,26 +3526,37 @@ $(document).ready(function () {
             return '<span class="bi ' + icon + ' ' + color + ' flex-shrink-0" style="font-size:1.15rem;width:32px;text-align:center;"></span>';
         }
 
-        var TYPE_META = {
-            page: { thumb: function (r) { return makeThumb(PAGE_ICONS[r.page_type] || 'bi-file-earmark','fg-emphasis-primary', null); }, url: function (r) { return path + software_directory + '/edit_page.php?id=' + r.id; } },
-            form: { thumb: function (_r) { return makeThumb('bi-ui-checks', 'fg-emphasis-primary', null); }, url: function (r) { return path + software_directory + '/edit_page.php?id=' + r.id; } },
-            product: { thumb: function (r) { return makeThumb('bi-box-seam', 'fg-emphasis-success', r.image || null); }, url: function (r) { return path + software_directory + '/edit_product.php?id=' + r.id; } },
-            product_group: { thumb: function (_r) { return makeThumb('bi-boxes', 'fg-emphasis-info', null); }, url: function (r) { return path + software_directory + '/edit_product_group.php?id=' + r.id; } },
-            offer: { thumb: function (_r) { return makeThumb('bi-percent', 'fg-emphasis-warning', null); }, url: function (r) { return path + software_directory + '/edit_offer.php?id=' + r.id; } },
-            menu: { thumb: function (_r) { return makeThumb('bi-menu-button', 'fg-secondary', null); }, url: function (r) { return path + software_directory + '/edit_menu.php?id=' + r.id; } },
-            calendar: { thumb: function (_r) { return makeThumb('bi-calendar3', 'fg-secondary', null); }, url: function (r) { return path + software_directory + '/edit_calendar.php?id=' + r.id; } },
-            email_campaign: { thumb: function (_r) { return makeThumb('bi-megaphone', 'fg-emphasis-danger', null); }, url: function (r) { return path + software_directory + '/edit_email_campaign_profile.php?id=' + r.id; } },
-            style: { thumb: function (_r) { return makeThumb('bi-window', 'fg-emphasis-info', null); }, url: function (r) { return path + software_directory + (r.style_type ? '/edit_' + r.style_type + '_style.php?id=' + r.id : '/view_styles.php'); } },
-            user: { thumb: function (_r) { return makeThumb('bi-person-circle', 'fg-secondary', null); }, url: function (r) { return path + software_directory + '/edit_user.php?id=' + r.id; } },
-            file: { thumb: function (r) { var e = (r.name || '').split('.').pop().toLowerCase(); return makeThumb(FILE_ICONS[e] || (r.design ? 'bi-filetype-css' : 'bi-file-earmark'), 'fg-emphasis-secondary', null); }, url: function (r) { return path + software_directory + '/view_folders.php?file=' + r.id + '&window=1'; } },
-            contact: { thumb: function (r) { return makeThumb('bi-person-vcard', 'fg-secondary', r.image || null); }, url: function (r) { return path + software_directory + '/edit_contact.php?id=' + r.id; } },
-            common_region: { thumb: function (_r) { return makeThumb('bi-columns-gap', 'fg-emphasis-primary', null); }, url: function (r) { return path + software_directory + '/edit_common_region.php?id=' + r.id; } },
-            design_region: { thumb: function (_r) { return makeThumb('bi-code-square', 'fg-emphasis-warning', null); }, url: function (r) { return path + software_directory + '/edit_designer_region.php?id=' + r.id; } },
-            login_region: { thumb: function (_r) { return makeThumb('bi-shield-lock', 'fg-emphasis-info', null); }, url: function (r) { return path + software_directory + '/edit_login_region.php?id=' + r.id; } },
-            short_link: { thumb: function (_r) { return makeThumb('bi-link-45deg', 'fg-emphasis-success', null); }, url: function (r) { return path + software_directory + '/edit_short_link.php?id=' + r.id; } },
-            order: { thumb: function (_r) { return makeThumb('bi-receipt', 'fg-emphasis-success', null); }, url: function (r) { return path + software_directory + '/view_order.php?id=' + r.id; } },
-            booking: { thumb: function (_r) { return makeThumb('bi-calendar-check', 'fg-emphasis-info', null); }, url: function (r) { return path + software_directory + '/edit_booking.php?id=' + r.id; } }
+        // The picture of each kind of result; the server sends its address.
+        var RESULT_ICONS = {
+            form: ['bi-ui-checks', 'fg-emphasis-primary'],
+            product: ['bi-box-seam', 'fg-emphasis-success'],
+            product_group: ['bi-boxes', 'fg-emphasis-info'],
+            offer: ['bi-percent', 'fg-emphasis-warning'],
+            menu: ['bi-menu-button', 'fg-secondary'],
+            calendar: ['bi-calendar3', 'fg-secondary'],
+            email_campaign: ['bi-megaphone', 'fg-emphasis-danger'],
+            style: ['bi-window', 'fg-emphasis-info'],
+            user: ['bi-person-circle', 'fg-secondary'],
+            contact: ['bi-person-vcard', 'fg-secondary'],
+            common_region: ['bi-columns-gap', 'fg-emphasis-primary'],
+            design_region: ['bi-code-square', 'fg-emphasis-warning'],
+            login_region: ['bi-shield-lock', 'fg-emphasis-info'],
+            short_link: ['bi-link-45deg', 'fg-emphasis-success'],
+            order: ['bi-receipt', 'fg-emphasis-success'],
+            booking: ['bi-calendar-check', 'fg-emphasis-info']
         };
+
+        function resultThumb(r) {
+            if (r.type === 'page') {
+                return makeThumb(PAGE_ICONS[r.page_type] || 'bi-file-earmark', 'fg-emphasis-primary', null);
+            }
+            if (r.type === 'file') {
+                var ending = (r.name || '').split('.').pop().toLowerCase();
+                return makeThumb(FILE_ICONS[ending] || (r.design ? 'bi-filetype-css' : 'bi-file-earmark'), 'fg-emphasis-secondary', null);
+            }
+            var icon = RESULT_ICONS[r.type] || ['bi-file-earmark', 'fg-secondary'];
+            return makeThumb(icon[0], icon[1], r.image || null);
+        }
 
         $(document).on('keydown', function (e) {
             // Lower case: with Caps Lock or Shift the key reads 'K', and the
@@ -3586,15 +3630,14 @@ $(document).ready(function () {
         function appendResults(results) {
             var $first = $();
             $.each(results, function (_i, r) {
-                var meta = TYPE_META[r.type];
-                if (!meta) return;
+                if (!r.url) return;
                 var $btn = $('<button type="button" class="btn btn-link d-flex align-items-center w-100 pg-link-body-emphasis text-decoration-none py-1 ps-1 gap-3 text-start border-bottom"></button>');
-                $btn.append(meta.thumb(r));
+                $btn.append(resultThumb(r));
                 var $wrap = $('<span class="d-flex flex-column overflow-hidden"></span>');
                 $wrap.append($('<span class="text-truncate lh-sm fw-medium"></span>').text(r.name));
                 if (r.sub) { $wrap.append($('<span class="text-truncate small fg-secondary lh-sm"></span>').text(r.sub)); }
                 $btn.append($wrap);
-                $btn.on('click', function () { pgUI.dialog.hide($modal); leave(meta.url(r)); });
+                $btn.on('click', function () { pgUI.dialog.hide($modal); leave(r.url); });
                 $results.append($btn);
                 if (!$first.length) { $first = $btn; }
             });
@@ -7606,6 +7649,7 @@ function change_email_campaign_profile_action() {
     $('#standard_schedule_period_and_base').removeClass('show');
     $('#subscription_fields_row').removeClass('show');
     $('#booking_fields_row').removeClass('show');
+    $('#credit_fields_row').removeClass('show');
 
     var action = document.getElementById('action').options[document.getElementById('action').selectedIndex].value;
 

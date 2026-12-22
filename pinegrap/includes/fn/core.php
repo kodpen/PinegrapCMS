@@ -5897,7 +5897,8 @@ function update_config_define($content, $key, $value, $type = 'string') {
 // a truncated or empty file. Empty content is refused: every caller builds the
 // new text from a read of the current file, and a failed read must not become
 // an empty config. When the data directory itself is not writable but the file
-// is (the documented 777-on-the-file setup), the write falls back to in place.
+// is (the documented 777-on-the-file setup), the write falls back to in place
+// (pg_file_write_in_place(), which keeps the old text on a full disk).
 // Returns true when config.php holds the new content.
 //
 // A successful write asks OPcache to forget the file (pg_opcache_forget()):
@@ -5928,13 +5929,89 @@ function pg_write_config_file($content, $path = null) {
     }
     @unlink($temp);
 
-    if (@file_put_contents($path, $content, LOCK_EX) !== $length) {
+    if (!pg_file_write_in_place($path, $content)) {
         return false;
     }
 
     pg_opcache_forget($path);
 
     return true;
+}
+
+// Writes the whole text to an open file. False when only a part of it fitted:
+// fwrite() answers the number of bytes it wrote then, not false, so comparing
+// with false alone takes a cut-off file for a whole one.
+function pg_stream_write_all($handle, $text) {
+    $text = (string) $text;
+
+    return ($text === '') || (@fwrite($handle, $text) === strlen($text));
+}
+
+// Puts $content into the file at $path without replacing the file itself, for
+// one PHP may write in a folder it may not (config.php, the server rules):
+// owner, permissions and links stay. Returns false with the stored text as it
+// was when the new one does not fit: the room a longer text needs is taken at
+// the end of the file first, and only then is the old text written over, where
+// file_put_contents() empties the file before it knows. A new file that does
+// not fit is removed.
+function pg_file_write_in_place($path, $content) {
+    $path = (string) $path;
+    $content = (string) $content;
+    $existed = file_exists($path);
+    $old = $existed ? @file_get_contents($path) : '';
+
+    if ($old === false) {
+        return false;
+    }
+
+    $handle = @fopen($path, 'c+b');
+
+    if ($handle === false) {
+        return false;
+    }
+
+    @flock($handle, LOCK_EX);
+    $length = strlen($content);
+    $old_length = strlen($old);
+
+    fseek($handle, $old_length);
+    $written = pg_stream_write_all($handle, str_repeat(' ', max(0, $length - $old_length)));
+
+    if ($written) {
+        rewind($handle);
+        $written = pg_stream_write_all($handle, $content);
+
+        if (!$written) {
+            rewind($handle);
+            pg_stream_write_all($handle, $old);
+        }
+    }
+
+    $written = ftruncate($handle, $written ? $length : $old_length) && $written;
+    $written = @fclose($handle) && $written;
+    clearstatcache(true, $path);
+
+    if (!$written && !$existed) {
+        @unlink($path);
+    }
+
+    return $written;
+}
+
+// Copies a file to a name nothing has yet. A copy that did not fit is removed:
+// left behind it would hold the name, with no record that owns it.
+function pg_file_copy_new($source, $destination) {
+    $existed = file_exists($destination);
+
+    if (@copy($source, $destination)) {
+        return true;
+    }
+
+    if (!$existed) {
+        @unlink($destination);
+    }
+
+    return false;
 }
 
 // Tell OPcache a PHP file the software rewrote has changed, so the next

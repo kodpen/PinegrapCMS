@@ -850,11 +850,11 @@ function pg_tr_translatable_pages()
 
 /**
  * Extracts every translatable page, then what the pages draw from the
- * database: the catalog and the forms.
+ * database: the groups of pg_tr_owner_groups() but the cookie window.
  *
  * With a deadline the work is done in turns. It stops after the step that
  * passes the deadline and says where the next turn starts: 'next' out of
- * 'total' steps (the pages, then the three groups). A site of many pages took
+ * 'total' steps (the pages, then the groups). A site of many pages took
  * longer than the server's time limit in one request.
  *
  * @param float $deadline microtime(true) to stop after; 0 = no limit
@@ -866,7 +866,7 @@ function pg_tr_extract_all($deadline = 0, $from = 0)
     $pages = pg_tr_translatable_pages();
     // The pictures a page in another language has shown join the whole
     // site with the bound of their own group (pg_tr_picture_owner_bound()).
-    $groups = array('catalog', 'forms', 'pictures');
+    $groups = array('catalog', 'services', 'shipping', 'lists', 'forms', 'pictures');
     $total = count($pages) + count($groups);
     $summary = array('pages' => 0, 'segments' => 0, 'next' => $total, 'total' => $total);
 
@@ -955,7 +955,7 @@ function pg_tr_uses_prune($page_ids)
  * The cookie window's group is brought in line with the window's texts
  * (pg_tr_ui_sync()).
  *
- * @param string $group catalog | forms | ui
+ * @param string $group a key of pg_tr_owner_groups()
  * @return array('owners' => int, 'segments' => int)
  */
 function pg_tr_extract_group($group)
@@ -963,6 +963,12 @@ function pg_tr_extract_group($group)
     switch ($group) {
         case 'catalog':
             return pg_tr_extract_catalog();
+        case 'services':
+            return pg_tr_extract_named_rows('booking_service');
+        case 'shipping':
+            return pg_tr_extract_named_rows('shipping_method');
+        case 'lists':
+            return pg_tr_extract_named_rows('contact_group');
         case 'forms':
             return pg_tr_extract_forms();
         case 'ui':

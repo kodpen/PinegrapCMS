@@ -1405,10 +1405,11 @@ function pg_submitted_form_list_vote_cells($rows)
  * (includes/fn/list_table.php), for the screen, the rows action and Delete
  * Selected (delete_submitted_forms.php) alike. It is the screen's gate too
  * (validate_forms_access(): a manager or above, or a user who manages
- * forms). The filters are the ones the screen kept in the session.
+ * forms). The filters are the ones the page was drawn with ('list_tab',
+ * includes/fn/list_tab.php), else the ones kept in the session.
  *
  * @param array $user   the signed-in user
- * @param array $params the list's parameters (none)
+ * @param array $params the list's parameters: 'list_tab'
  * @return array|null pg_list_table_source(), or null when the user may not
  *                    open the list
  */
@@ -1419,6 +1420,34 @@ function pg_submitted_form_list_source($user, $params)
         return null;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_tab.php');
+
+    $tab = pg_list_tab_state('view_submitted_forms', $params['list_tab'] ?? '');
+
+    if ($tab === null) {
+        return pg_submitted_form_list_kept_source($user);
+    }
+
+    // The filter picked last, maybe in another tab, stays the kept one.
+    $kept = $_SESSION['software']['forms']['view_submitted_forms'] ?? array();
+    $_SESSION['software']['forms']['view_submitted_forms'] = $tab;
+
+    try {
+        return pg_submitted_form_list_kept_source($user);
+    } finally {
+        $_SESSION['software']['forms']['view_submitted_forms'] = $kept;
+    }
+}
+
+/**
+ * The list's source by the filters in the session, for a user who may open
+ * the list (pg_submitted_form_list_source()).
+ *
+ * @param array $user the signed-in user
+ * @return array pg_list_table_source()
+ */
+function pg_submitted_form_list_kept_source($user)
+{
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list_edit.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_reply.php');
@@ -1497,6 +1526,7 @@ function pg_submitted_form_list_source($user, $params)
             COALESCE(seo_record.seo_checked_at, 0) AS seo_checked_at' : ''),
         'search' => pg_submitted_form_list_search(),
         'levels' => $filter['sort_levels'],
+        'params_out' => array('list_tab' => pg_list_tab_keep('view_submitted_forms', $state)),
         // A whole-list selection leaves out the forms submitted after it.
         'created' => 'forms.submitted_timestamp',
         'rows' => function ($records) use ($user, $quick_edit, $kb_votes) {
@@ -2068,24 +2098,41 @@ function pg_submitted_form_import_fixed_columns($columns)
 }
 
 /**
- * The complete flag of an imported record from the export's status cell:
- * '0' for the incomplete status the export writes (in the panel language or
- * in English), '1' otherwise.
+ * The status words the export writes, in every panel language => the complete
+ * flag: a file exported from a panel in one language is read in another.
+ * Written out, as reading every language's wording for two words takes some
+ * 80 MB. Folded as pg_submitted_form_import_complete() folds the cell.
+ *
+ * @return array
+ */
+function pg_submitted_form_import_status_words()
+{
+    return array(
+        'complete' => '1', 'incomplete' => '0',
+        'tamamlanmis' => '1', 'tamamlanmamis' => '0',
+        'abgeschlossen' => '1', 'unvollstandig' => '0',
+        'completo' => '1', 'incompleto' => '0',
+        'termine' => '1', 'incomplet' => '0',
+    );
+}
+
+/**
+ * The complete flag of an imported record from the export's status cell, case
+ * and accents aside: '1' or '0' for a status word of any panel language, '1'
+ * for an empty cell, null for any other word.
  *
  * @param mixed $cell
- * @return string
+ * @return string|null
  */
 function pg_submitted_form_import_complete($cell)
 {
-    $status = mb_strtolower(trim((string) $cell), 'UTF-8');
+    $status = mb_strtolower(pg_transliterate_to_ascii(trim((string) $cell)), 'UTF-8');
 
-    foreach (array('Incomplete', lang('Incomplete')) as $incomplete) {
-        if ($status === mb_strtolower($incomplete, 'UTF-8')) {
-            return '0';
-        }
+    if ($status === '') {
+        return '1';
     }
 
-    return '1';
+    return pg_submitted_form_import_status_words()[$status] ?? null;
 }
 
 /**
@@ -2271,10 +2318,11 @@ function pg_submitted_form_list_summary_pages($narrowed, $groups, $page_pick, ar
  * The two tabs above a list narrowed to one form: "Submissions" (the list)
  * and "Summary", each a link, the open one marked. Pure but for lang().
  *
- * @param bool $summary whether the Summary tab is open
+ * @param bool   $summary  whether the Summary tab is open
+ * @param string $list_tab the key of the page's filters (pg_list_tab_keep())
  * @return string markup
  */
-function pg_submitted_form_list_view_tabs($summary)
+function pg_submitted_form_list_view_tabs($summary, $list_tab = '')
 {
     $tab = function ($open, $href, $icon, $label) {
         return '<a class="pg-seg-item' . ($open ? ' is-active" aria-current="page' : '') . '" href="' . h($href) . '">'
@@ -2282,7 +2330,7 @@ function pg_submitted_form_list_view_tabs($summary)
     };
 
     return '<nav class="pg-seg pg-list-seg mb-4" aria-label="' . h(lang('View')) . '">'
-        . $tab(!$summary, 'view_submitted_forms.php', 'bi-list-ul', lang('Submissions'))
-        . $tab($summary, 'view_submitted_forms.php?view=summary', 'bi-bar-chart', lang('Summary'))
+        . $tab(!$summary, 'view_submitted_forms.php' . (($list_tab !== '') ? '?list_tab=' . urlencode($list_tab) : ''), 'bi-list-ul', lang('Submissions'))
+        . $tab($summary, 'view_submitted_forms.php?view=summary' . (($list_tab !== '') ? '&list_tab=' . urlencode($list_tab) : ''), 'bi-bar-chart', lang('Summary'))
         . '</nav>';
 }

@@ -18,12 +18,6 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once(__DIR__ . '/helpers/template_threads.php');
 
-// The templates still without the size; the list only shrinks.
-function design_template_staff_photo_test_left()
-{
-	return array('pinegrap-marina');
-}
-
 function test_design_template_staff_photo_has_a_size()
 {
 	$with = 0;
@@ -54,5 +48,5 @@ function test_design_template_staff_photo_has_a_size()
 	}
 	pg_assert_true($with >= 50, "the staff photos are found: $with");
 	pg_assert_true($directories >= 45, "the directories among them: $directories");
-	pg_assert_same(design_template_staff_photo_test_left(), array_keys($without), 'every staff photo is a square, 64 by 64 in the directory');
+	pg_assert_same(array(), array_keys($without), 'every staff photo is a square, 64 by 64 in the directory');
 }

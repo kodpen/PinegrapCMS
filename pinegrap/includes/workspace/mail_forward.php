@@ -105,7 +105,7 @@ function ws_mail_forward_quote_mail($item)
     $lines = array(
         '---------- ' . lang('Forwarded message') . ' ----------',
         lang('From') . ': ' . (($name !== '') ? $name . ' <' . $email . '>' : $email),
-        lang('Date') . ': ' . date('d.m.Y H:i', $when),
+        lang('Date') . ': ' . pg_short_time_text($when),
         lang('Subject') . ': ' . (string) $item['subject'],
     );
 
@@ -160,7 +160,7 @@ function ws_mail_forward_quote_messages($heading, $messages)
     $parts = array('---------- ' . $heading . ' ----------');
 
     foreach ((array) $messages as $message) {
-        $block = (string) $message['name'] . ' · ' . date('d.m.Y H:i', (int) $message['time']);
+        $block = (string) $message['name'] . ' · ' . pg_short_time_text((int) $message['time']);
         $text = trim(str_replace(array("\r\n", "\r"), "\n", (string) $message['text']));
 
         if ($text !== '') {

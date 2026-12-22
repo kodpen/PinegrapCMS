@@ -213,9 +213,18 @@ $florist_css = implode("\n", array(
     '.bg-primary-subtle .btn-outline-secondary{--bs-btn-color:var(--bs-secondary-text-emphasis)}',
 ));
 
+// A place at the floristry workshop.
+$workshop_price = array('USD' => 55, 'EUR' => 50, 'GBP' => 45, 'TRY' => 1900);
+
+// The price of a service booked online, in minor units of the site's base
+// currency; the dollar's figure for a currency without its own.
+$booking_price = function (array $prices) use ($base_currency) {
+    return 100 * (isset($prices[$base_currency]) ? $prices[$base_currency] : $prices['USD']);
+};
+
 return array(
     'name'        => lang('Florist'),
-    'version'     => '2.2.0',
+    'version'     => '2.2.1',
     // What Publish switches on when it is off (Settings › Features and the
     // shop): the request forms and the shop with its gift card, reviews and
     // Favourites.
@@ -226,7 +235,7 @@ return array(
     'booking'     => array(
         'services' => array(
             array('name' => lang('Wedding flowers consultation'), 'minutes' => 45, 'price' => 0),
-            array('name' => lang('Floristry workshop'), 'minutes' => 120, 'price' => 5500),
+            array('name' => lang('Floristry workshop'), 'minutes' => 120, 'price' => $booking_price($workshop_price)),
         ),
         'staff'    => array('hours' => array(
             1 => array(array('08:00', '19:00')),

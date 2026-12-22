@@ -5,7 +5,7 @@
 
     <!-- salutation -->
     <div class="form-group">
-        <label for="119"><?=$field['119']['label']?></label>
+        <label for="119"><?=h($field['119']['label'])?></label>
         <div class="select-option">
     		<i class="ti-angle-down"></i>
         	<select name="119" id="119"></select>
@@ -14,19 +14,19 @@
     
     <!-- first_name -->
     <div class="form-group">
-        <label for="120"><?=$field['120']['label']?></label>
+        <label for="120"><?=h($field['120']['label'])?></label>
         <input type="text" name="120" id="120" class="form-control">
     </div>
     
     <!-- last_name -->
     <div class="form-group">
-        <label for="121"><?=$field['121']['label']?></label>
+        <label for="121"><?=h($field['121']['label'])?></label>
         <input type="text" name="121" id="121" class="form-control">
     </div>
     
     <!-- email -->
     <div class="form-group">
-        <label for="122"><?=$field['122']['label']?></label>
+        <label for="122"><?=h($field['122']['label'])?></label>
         <input type="email" name="122" id="122" class="form-control">
     </div>
     
@@ -35,13 +35,13 @@
     
     <!-- test_game_date -->
     <div class="form-group">
-        <label for="123"><?=$field['123']['label']?></label>
+        <label for="123"><?=h($field['123']['label'])?></label>
         <input type="text" name="123" id="123" class="form-control">
     </div>
     
     <!-- test_location -->
     <div class="form-group">
-        <label for="127"><?=$field['127']['label']?></label>
+        <label for="127"><?=h($field['127']['label'])?></label>
         <div class="select-option">
     		<i class="ti-angle-down"></i>
         	<select name="127" id="127"></select>
@@ -49,7 +49,7 @@
     </div>
     
     <!-- burnt_orange -->
-    <div><?=$field['137']['label']?></div>
+    <div><?=h($field['137']['label'])?></div>
    
     <div style="margin: 1em 0">
     	<div>
@@ -71,7 +71,7 @@
     </div>
     
     <!-- carolina -->
-    <div><?=$field['138']['label']?></div>
+    <div><?=h($field['138']['label'])?></div>
     
     <div style="margin: 1em 0">
     	<div>
@@ -93,7 +93,7 @@
     </div>
     
     <!-- pasadena -->
-    <div><?=$field['139']['label']?></div>
+    <div><?=h($field['139']['label'])?></div>
     
     <div style="margin: 1em 0">
     	<div>
@@ -115,7 +115,7 @@
     </div>
     
     <!-- nfl -->
-    <div><?=$field['140']['label']?></div>
+    <div><?=h($field['140']['label'])?></div>
     
     <div style="margin: 1em 0">
     	<div>
@@ -137,7 +137,7 @@
     </div>
     
     <!-- test_winner -->
-    <div><?=$field['124']['label']?></div>
+    <div><?=h($field['124']['label'])?></div>
     
     <div style="margin: 1em 0">
     	<div>
@@ -161,7 +161,7 @@
     
     <!-- test_mvp -->
     <div class="form-group">
-        <label for="129"><?=$field['129']['label']?></label>
+        <label for="129"><?=h($field['129']['label'])?></label>
         <input type="text" name="129" id="129" class="form-control">
     </div>
     

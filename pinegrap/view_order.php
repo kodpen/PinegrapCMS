@@ -34,6 +34,10 @@ if (($id < 1) || ((int) db_value("SELECT COUNT(*) FROM orders WHERE id = '" . $i
 include_once('liveform.class.php');
 $liveform = new liveform('view_order');
 
+// The fields post the values they were opened with, and a save writes only
+// what was changed.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_opened_earlier.php');
+
 // Handle Parasut API actions submitted from the order detail page.
 if (isset($_POST['parasut_action'])) {
     validate_token_field();
@@ -992,26 +996,24 @@ if (!$_POST) {
                             : '';
                     }
                   } else {
-                    // If the form has not been submitted yet, and the ship date is not blank,
-                    // then prefill ship date field.
-                    if (($liveform->field_in_session('id') == false) && ($ship_tos[$key]['ship_date'] != '0000-00-00')) {
-                        $liveform->assign_field_value('ship_to_id_' . $ship_tos[$key]['ship_to_id'] . '_ship_date', prepare_form_data_for_output($ship_tos[$key]['ship_date'], 'date'));
+                    // Each date with the day it was opened with beside it. After a
+                    // refused save a date that was left alone shows what is
+                    // stored now, a changed one what was typed.
+                    foreach (array('ship_date' => 'output_ship_date_field', 'delivery_date' => 'output_delivery_date_field') as $date_column => $date_output) {
+                        $date_field = 'ship_to_id_' . $ship_tos[$key]['ship_to_id'] . '_' . $date_column;
+                        $date_stored = pg_order_opened_day($ship_tos[$key][$date_column]);
+                        $date_typed = $liveform->get($date_field);
+                        $date_parsed = pg_order_ship_date_parse($date_typed, DATE_FORMAT == 'month_day');
+
+                        if (($date_typed === null)
+                            || ($date_parsed['ok'] && (pg_order_opened_value($date_parsed['date'], $liveform->get($date_field . '_was'), $date_stored) === $date_stored))
+                        ) {
+                            $liveform->assign_field_value($date_field, ($date_stored !== '') ? prepare_form_data_for_output($date_stored, 'date') : '');
+                        }
+
+                        $$date_output =
+                            $liveform->output_field(array('class'=>'form-control', 'type' => 'text', 'id' => $date_field, 'name' => $date_field, 'size' => '10', 'maxlength' => '10', 'data-pg-date' => '')) . pg_order_opened_field($date_field, $date_stored) . pg_fields_script();
                     }
-
-                    $output_ship_date_field =
-                        $liveform->output_field(array('class'=>'form-control', 'type' => 'text', 'id' => 'ship_to_id_' . $ship_tos[$key]['ship_to_id'] . '_ship_date', 'name' => 'ship_to_id_' . $ship_tos[$key]['ship_to_id'] . '_ship_date', 'size' => '10', 'maxlength' => '10', 'data-pg-date' => '')) . pg_fields_script();
-
-                    // If the form has not been submitted yet, and the delivery date is not blank,
-                    // then prefill delivery date field.
-                    if (
-                        !$liveform->field_in_session('id')
-                        and $ship_tos[$key]['delivery_date'] != '0000-00-00'
-                    ) {
-                        $liveform->set('ship_to_id_' . $ship_tos[$key]['ship_to_id'] . '_delivery_date', prepare_form_data_for_output($ship_tos[$key]['delivery_date'], 'date'));
-                    }
-
-                    $output_delivery_date_field =
-                        $liveform->output_field(array('class'=>'form-control', 'type' => 'text', 'id' => 'ship_to_id_' . $ship_tos[$key]['ship_to_id'] . '_delivery_date', 'name' => 'ship_to_id_' . $ship_tos[$key]['ship_to_id'] . '_delivery_date', 'size' => '10', 'maxlength' => '10', 'data-pg-date' => '')) . pg_fields_script();
                   }
  
                     // The parcels of this address, each with its carrier, its
@@ -1054,9 +1056,8 @@ if (!$_POST) {
                         // name as typed is its option's value.
                         $shipment_typed = ($shipment['named'] && ($shipment['carrier'] === '')) ? $shipment['carrier_name'] : '';
 
-                        if (!$liveform->field_in_session('id')) {
-                            $liveform->assign_field_value($shipment_select, $shipment['named'] ? (($shipment_typed !== '') ? $shipment_typed : $shipment['carrier']) : '');
-                        }
+                        $shipment_carrier = $shipment['named'] ? (($shipment_typed !== '') ? $shipment_typed : (string) $shipment['carrier']) : '';
+                        $liveform->assign_field_value($shipment_select, pg_order_opened_value($liveform->get($shipment_select), $liveform->get($shipment_select . '_was'), $shipment_carrier));
 
                         $shipment_status_title = '';
 
@@ -1081,7 +1082,7 @@ if (!$_POST) {
                                         'id'      => $shipment_select,
                                         'class'   => 'form-control form-control-sm',
                                         'options' => pg_shipment_carrier_options($shipment_automatic['carrier_name'], $shipment_typed),
-                                    )) . '
+                                    )) . pg_order_opened_field($shipment_select, $shipment_carrier) . '
                                     <label class="visually-hidden" for="' . h($shipment_select) . '">' . h(lang(array('string' => 'Shipping carrier of {var:1}', 'vars' => array($shipment['number'])))) . '</label>') . '
                                 </span>
                                 ' . ($shipment['warning']
@@ -1199,24 +1200,25 @@ if (!$_POST) {
 
                   // A cancelled order lists its numbers above but takes no new one.
                   if ($status != 'cancelled') {
-                  // if the form has not been submitted yet, then prefill tracking number field with tracking numbers
-                  if ($liveform->field_in_session('id') == FALSE) {
-                    $shipping_tracking_numbers_for_field = array();
+                  // The numbers of the address, with what a refused save had
+                  // added or taken out laid over them.
+                  $shipment_numbers = array();
 
-                    foreach ($shipment_rows as $shipment_row) {
-                        if (trim((string) $shipment_row['number']) !== '') {
-                            $shipping_tracking_numbers_for_field[] = $shipment_row['number'];
-                        }
-                    }
+                  foreach ($shipment_rows as $shipment_row) {
+                      if (trim((string) $shipment_row['number']) !== '') {
+                          $shipment_numbers[] = $shipment_row['number'];
+                      }
+                  }
 
-                    $liveform->assign_field_value('ship_to_id_' . $ship_to_id . '_tracking_numbers', implode(',', $shipping_tracking_numbers_for_field));
-                }
+                  $shipment_numbers_name = 'ship_to_id_' . $ship_to_id . '_tracking_numbers';
+                  $shipment_numbers_merged = pg_order_opened_merge_numbers($liveform->get($shipment_numbers_name), $liveform->get($shipment_numbers_name . '_was'), $shipment_numbers);
+                  $liveform->assign_field_value($shipment_numbers_name, implode(',', $shipment_numbers_merged['numbers']));
 
                 // One field per address: the id carries the address, so a second
                 // recipient's field is not a duplicate id that tagin never reaches.
                 $shipment_numbers_field = 'ship_to_id_tracking_numbers_' . $ship_to_id;
 
-                $output_shipping_tracking_numbers_field = $liveform->output_field(array('type'=>'text', 'id'=>$shipment_numbers_field, 'name'=>'ship_to_id_' . $ship_to_id . '_tracking_numbers','class'=>'form-control tagin min-height-tagin', 'data-pg-chips' => '' )) . pg_fields_script();
+                $output_shipping_tracking_numbers_field = $liveform->output_field(array('type'=>'text', 'id'=>$shipment_numbers_field, 'name'=>$shipment_numbers_name,'class'=>'form-control tagin min-height-tagin', 'data-pg-chips' => '' )) . pg_order_opened_field($shipment_numbers_name, implode(',', $shipment_numbers)) . pg_fields_script();
 
                 // A label, not an aria-label: the chips box takes its name
                 // from the hidden input's <label>.
@@ -1503,13 +1505,10 @@ if (!$_POST) {
 
                 // if the order is complete, then show shipped quantity field
                 } elseif ($status != 'incomplete') {
-                    // if the form has not been submitted yet and show shipped quantity is enabled, then prefill shipped quantity field
-                    if (
-                        ($liveform->field_in_session('id') == FALSE)
-                        && ($show_shipped_quantity == 1)
-                    ) {
-                        $liveform->assign_field_value('order_item_id_' . $order_item_id . '_shipped_quantity', $shipped_quantity);
-                    }
+                    $shipped_quantity_name = 'order_item_id_' . $order_item_id . '_shipped_quantity';
+                    $shipped_quantity_stored = pg_order_opened_quantity(array('show_shipped_quantity' => $show_shipped_quantity, 'shipped_quantity' => $shipped_quantity));
+                    $liveform->assign_field_value($shipped_quantity_name, pg_order_opened_value($liveform->get($shipped_quantity_name), $liveform->get($shipped_quantity_name . '_was'), $shipped_quantity_stored));
+
                     // A whole number from 0 to the ordered quantity (update_order()
                     // refuses anything else); max stops the + button there.
                     // Inputmask's right alignment would override text-center.
@@ -1519,7 +1518,7 @@ if (!$_POST) {
                     $output_shipped_quantity_field = '
                         <div class="input-group number-controls">
                             <button class="btn material-icons minus border border-end-0 pg-print-none" type="button" aria-label="' . h(lang('Decrease')) . '">remove</button>
-                            ' . $output_shipped_quantity_field . '
+                            ' . $output_shipped_quantity_field . pg_order_opened_field($shipped_quantity_name, $shipped_quantity_stored) . '
                             <button class="btn material-icons plus border border-start-0 pg-print-none" type="button" aria-label="' . h(lang('Increase')) . '">add</button>
                         </div>';
 
@@ -2141,6 +2140,7 @@ if (!$_POST) {
                         ' . get_token_field() . '
                         <input type="hidden" name="id" value="' . h($id) . '">
                         <input type="hidden" name="send_to" value="' . h($_GET['send_to'] ?? '') . '">
+                        <input type="hidden" name="refunded_was" value="' . (int) $refunded_amount_cents . '" autocomplete="off">
                             <div class="dialog-header">
                                 <h5 class="dialog-title" id="payment-refund-modal-label">' . lang(array('string' => 'Refund via {var:1}', 'vars' => h($refund_service))) . '</h5>
                                 <button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="' . lang('Close') . '"></button>
@@ -2904,6 +2904,9 @@ if (!$_POST) {
                 ), array('class' => 'pg-print-none')),
     ));
 
+    // Folder access the order sold and could give to no account.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_account.php');
+
     // The record this screen shows, named to the top bar's "Ask the assistant".
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
     pg_assistant_panel_subject('order', $id);
@@ -2932,6 +2935,7 @@ if (!$_POST) {
                 ' . $output_payment_pending_banner . '
                 ' . $output_marketplace_banner . '
                 ' . $output_refund_banner . '
+                ' . pg_order_access_waiting_html(pg_order_access_waiting($id)) . '
                 ' . $output_head . '
                 <form method="post">
                     ' . get_token_field() . '
@@ -3108,6 +3112,16 @@ if (!$_POST) {
 
         if ($order_row['status'] == 'cancelled') {
             $liveform->mark_error('_error',lang('Order is already cancelled.'));
+            go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $order_id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
+        }
+
+        // The amount asked for was worked out from the refunded total the
+        // screen showed: another refund made since may have given the same
+        // money back already, and what is left can still cover this one.
+        $refund_moved = pg_order_refund_moved_error($_POST['refunded_was'] ?? null, $order_row);
+
+        if ($refund_moved !== '') {
+            $liveform->mark_error('_error', h($refund_moved));
             go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $order_id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
         }
 
@@ -3435,24 +3449,20 @@ if (!$_POST) {
             go($back);
         }
 
-        // The carrier chosen in the select of each number already on the
-        // card goes with it, as Save sends it.
-        $ship_mark_carriers = array();
-
-        foreach (pg_shipment_rows($ship_to_id) as $shipment_row) {
-
-            $select = 'ship_to_id_' . $ship_to_id . '_carrier_' . (int) $shipment_row['id'];
-
-            if (array_key_exists($select, $_POST)) {
-                $ship_mark_carriers[mb_strtolower(trim((string) $shipment_row['number']))] = (string) $liveform->get($select);
-            }
-        }
+        // The numbers typed on the card with the carriers chosen in their
+        // selects, as Save sends them: a parcel recorded since the screen was
+        // opened stays.
+        $ship_mark_tracking = pg_order_opened_tracking_request($_POST, $ship_to_id, pg_shipment_rows($ship_to_id));
 
         $ship_mark_request = pg_order_ship_mark_request(
             $ship_mark['recipient'],
             $ship_mark['items'],
             date('Y-m-d'),
-            pg_order_ship_mark_entries(pg_order_ship_mark_numbers($liveform->get('ship_to_id_' . $ship_to_id . '_tracking_numbers')), $ship_mark_carriers));
+            $ship_mark_tracking['tracking_numbers'] ?? array());
+
+        if (isset($ship_mark_request['tracking_numbers'], $ship_mark_tracking['tracking_numbers_shown'])) {
+            $ship_mark_request['tracking_numbers_shown'] = $ship_mark_tracking['tracking_numbers_shown'];
+        }
 
         $response = update_order(array('order' => array('id' => $order_id, 'recipients' => array($ship_mark_request))));
 
@@ -3502,112 +3512,31 @@ if (!$_POST) {
         $order['id'] = $id;
 
         $order['recipients'] = db_items(
-            "SELECT id
+            "SELECT id, ship_date, delivery_date
             FROM ship_tos
             WHERE order_id = '" . $id . "'");
 
-        // If there are recipients in this order, then loop through them in order to prepare data.
-        if (is_array($order['recipients'])) {
+        // Only what was changed on the screen goes to update_order(): a
+        // parcel, date or shipped quantity recorded since it was opened stays.
+        foreach ($order['recipients'] as $key => $recipient) {
 
-            foreach ($order['recipients'] as $key => $recipient) {
-
-                // Only an address whose shipping fields were on the screen is
-                // written. One that was not (an address with no order lines is
-                // not drawn) would otherwise be saved as "no tracking numbers"
-                // and lose the ones it has.
-                if (array_key_exists('ship_to_id_' . $recipient['id'] . '_tracking_numbers', $_POST)) {
-
-                    // A date that is not a real day (a two-digit year, 32/13,
-                    // free text) or a delivery before the shipment is refused
-                    // and the saved dates stay; the dotted d.m.Y is read too.
-                    $ship_dates = array();
-
-                    foreach (array('ship_date', 'delivery_date') as $date_key) {
-                        $date_field = 'ship_to_id_' . $recipient['id'] . '_' . $date_key;
-                        $parsed_date = pg_order_ship_date_parse($liveform->get($date_field), DATE_FORMAT == 'month_day');
-
-                        if (!$parsed_date['ok']) {
-                            $liveform->mark_error($date_field, lang('Enter the date as day, month and a four-digit year, a date that exists.'));
-                            go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . (int) $order['id'] . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
-                        }
-
-                        $ship_dates[$date_key] = $parsed_date['date'];
-                    }
-
-                    if (!pg_order_ship_dates_in_order($ship_dates['ship_date'], $ship_dates['delivery_date'])) {
-                        $liveform->mark_error('ship_to_id_' . $recipient['id'] . '_delivery_date', lang('The delivery date cannot be before the ship date.'));
-                        go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . (int) $order['id'] . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
-                    }
-
-                    $recipient['ship_date'] = $ship_dates['ship_date'];
-                    $recipient['delivery_date'] = $ship_dates['delivery_date'];
-
-                    // The carrier chosen for each number already on the
-                    // address, by the number as the table compares it (case and
-                    // trailing spaces aside). A number typed in this save has no
-                    // select yet and takes the automatic carrier.
-                    $chosen_carriers = array();
-
-                    foreach (pg_shipment_rows($recipient['id']) as $shipment_row) {
-
-                        $select = 'ship_to_id_' . $recipient['id'] . '_carrier_' . (int) $shipment_row['id'];
-
-                        if (array_key_exists($select, $_POST)) {
-                            $chosen_carriers[mb_strtolower(trim((string) $shipment_row['number']))] = (string) $liveform->get($select);
-                        }
-
-                    }
-
-                    $recipient['tracking_numbers'] = array();
-
-                    if ($liveform->get('ship_to_id_' . $recipient['id'] . '_tracking_numbers')) {
-
-                        $tracking_numbers = $liveform->get('ship_to_id_' . $recipient['id'] . '_tracking_numbers');
-                        $tracking_numbers = explode(',',$tracking_numbers);
-
-                        foreach ($tracking_numbers as $tracking_number) {
-
-                            $tracking_number = trim($tracking_number);
-
-                            if ($tracking_number === '') {
-                                continue;
-                            }
-
-                            $chosen_key = mb_strtolower($tracking_number);
-
-                            $recipient['tracking_numbers'][] = isset($chosen_carriers[$chosen_key])
-                                ? array('number' => $tracking_number, 'carrier' => $chosen_carriers[$chosen_key])
-                                : $tracking_number;
-                        }
-                    }
-                }
-
-                $recipient['items'] = db_items(
-                    "SELECT id, quantity
+            $save = pg_order_opened_save_request(
+                $_POST,
+                $recipient,
+                pg_shipment_rows($recipient['id']),
+                db_items(
+                    "SELECT id, quantity, shipped_quantity, show_shipped_quantity
                     FROM order_items
-                    WHERE ship_to_id = '" . e($recipient['id']) . "'");
+                    WHERE ship_to_id = '" . e($recipient['id']) . "'"),
+                DATE_FORMAT == 'month_day');
 
-                // Loop through order items in order to prepare shipped quantity.
-                foreach ($recipient['items'] as $item_key => $item) {
-
-                    $item_field = 'order_item_id_' . $item['id'] . '_shipped_quantity';
-
-                    // Refused here, on its own box, before anything is saved.
-                    if (!pg_order_shipped_quantity($liveform->get($item_field), $item['quantity'])['ok']) {
-                        $liveform->mark_error($item_field, lang(array('string' => 'The shipped quantity must be a whole number from 0 to {var:1}.', 'vars' => array((int) $item['quantity']))));
-                        go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . (int) $order['id'] . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
-                    }
-
-                    $item = array(
-                        'id' => $item['id'],
-                        'shipped_quantity' => $liveform->get($item_field),
-                    );
-
-                    $recipient['items'][$item_key] = $item;
-                }
-
-                $order['recipients'][$key] = $recipient;
+            // Refused here, on its own box, before anything is saved.
+            if ($save['error'] !== '') {
+                $liveform->mark_error($save['field'], $save['error']);
+                go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . (int) $order['id'] . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
             }
+
+            $order['recipients'][$key] = $save['request'];
         }
 
         require_once(dirname(__FILE__) . '/update_order.php');

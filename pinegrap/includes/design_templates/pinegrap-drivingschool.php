@@ -226,9 +226,21 @@ $ds_css = implode("\n", array(
     '.accordion{border-radius:var(--bs-accordion-border-radius)}',
 ));
 
+// A lesson costs the same as one of the refresher course's five.
+$lesson_prices = array(
+    'hour' => array('USD' => 60, 'EUR' => 56, 'GBP' => 48, 'TRY' => 2100),
+    'test' => array('USD' => 90, 'EUR' => 84, 'GBP' => 72, 'TRY' => 3150),
+);
+
+// The price of a service booked online, in minor units of the site's base
+// currency; the dollar's figure for a currency without its own.
+$booking_price = function (array $prices) use ($base_currency) {
+    return 100 * (isset($prices[$base_currency]) ? $prices[$base_currency] : $prices['USD']);
+};
+
 return array(
     'name'        => lang('Driving School'),
-    'version'     => '1.2.0',
+    'version'     => '1.2.1',
     // Switched on at the first Publish where they are off: the forms the
     // enrolment, lesson and contact pages are, the courses the theory lessons
     // are followed as and the contact page's map.
@@ -238,8 +250,8 @@ return array(
     // minor units, the weekly hours of the staff member.
     'booking'     => array(
         'services' => array(
-            array('name' => lang('Driving lesson'), 'minutes' => 60, 'price' => 5000),
-            array('name' => lang('Test preparation lesson'), 'minutes' => 90, 'price' => 7500),
+            array('name' => lang('Driving lesson'), 'minutes' => 60, 'price' => $booking_price($lesson_prices['hour'])),
+            array('name' => lang('Test preparation lesson'), 'minutes' => 90, 'price' => $booking_price($lesson_prices['test'])),
         ),
         'staff'    => array('hours' => array(
             1 => array(array('08:00', '20:00')),

@@ -7034,6 +7034,11 @@ function validate_offer($offer_id, $ship_to_id = 0, $subtotal = '')
         SELECT product_id AS id FROM offer_rules_products_xref
 
         WHERE offer_rule_id = '" . e($offer_rule_id) . "'");
+    // Nobody can put a deleted product in the cart, so the offer does not
+    // apply, as with a condition whose product groups were all deleted.
+    if (pg_offer_rule_products_gone($required_quantity, $required_products)) {
+        return false;
+    }
     // If there is no required subtotal and no required products, then the offer is valid.
     if (!$required_subtotal and !$required_products) {
         return true;
@@ -8431,6 +8436,9 @@ function check_upsell($offer, $ship_to_id = 0, $subtotal = '')
         SELECT product_id AS id FROM offer_rules_products_xref
 
         WHERE offer_rule_id = '" . e($offer['offer_rule_id']) . "'");
+    if (pg_offer_rule_products_gone($offer['offer_rule_required_quantity'], $required_products)) {
+        return false;
+    }
     require_once(PG_FUNCTIONS_DIR . '/check_for_products_in_cart.php');
     // if required subtotal is valid and required product and quantity is valid with triggers taken into account,
     // then offer should be displayed as an upsell offer
@@ -8447,6 +8455,16 @@ function check_upsell($offer, $ship_to_id = 0, $subtotal = '')
     }
     return false;
 }
+
+// Whether a rule asked for a quantity of products that are all deleted since:
+// a deleted product leaves the rule's list, and an empty list otherwise reads
+// as "no product required", which gave the offer to every cart. The editor
+// writes quantity 0 for a rule without a products condition. Pure.
+function pg_offer_rule_products_gone($required_quantity, $required_products)
+{
+    return ((int) $required_quantity > 0) && !$required_products;
+}
+
 // get the best offer for offers that share the same offer code
 // we determine the best offer by finding the offer which gives the largest discount
 function get_best_offer_id($offer_code, $scope = '')

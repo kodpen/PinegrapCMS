@@ -133,7 +133,7 @@ function _pg_lfc_present($nodes, &$present)
 function _pg_lfc_missing_html($f)
 {
     $id = (int)$f['id'];
-    $label = (string)$f['label'];
+    $label = h((string)$f['label']);
     switch ((string)$f['type']) {
         case 'information':
             return '<div class="mb-3">' . (string)$f['information'] . '</div>';
@@ -289,14 +289,16 @@ function _pg_lfc_walk($code, $st, $depth)
 function _pg_lfc_echo($src, $st, $depth)
 {
     if (in_array($src, array('$messages', '$system', '$attributes'), true)) return '';
-    if (preg_match('/^\$field\[([\'"])(\d+)\1\]\[([\'"])(label|information)\3\]$/', $src, $m)) {
+    // A label is plain text, printed through h() or, by an older layout, raw.
+    if (preg_match('/^(h\()?\$field\[([\'"])(\d+)\2\]\[([\'"])label\4\](?(1)\))$/', $src, $m)) {
+        $fid = (int)$m[3];
+        return isset($st->by_id[$fid]) ? h((string)$st->by_id[$fid]['label']) : '';
+    }
+    if (preg_match('/^\$field\[([\'"])(\d+)\1\]\[([\'"])information\3\]$/', $src, $m)) {
         $fid = (int)$m[2];
         if (!isset($st->by_id[$fid])) return '';
-        if ($m[4] === 'information') {
-            $st->info[$fid] = true;
-            return (string)$st->by_id[$fid]['information'];
-        }
-        return (string)$st->by_id[$fid]['label'];
+        $st->info[$fid] = true;
+        return (string)$st->by_id[$fid]['information'];
     }
     if ($src === 'h($submit_button_label)' || $src === '$submit_button_label') return h($st->submit);
     // The question is the CAPTCHA element's own.

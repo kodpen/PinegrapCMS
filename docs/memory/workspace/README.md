@@ -46,20 +46,20 @@ Workspace module: channels, tasks, plan board, rights, Claude in channels.
 - `person-status-*`: 6 files; start at `person-status.md`.
 - `pinegrap-ai-*`: 12 files; start at `pinegrap-ai-overview.md`.
 - `share-links-*`: 7 files; start at `share-links.md`.
-- `workflow-tables-*`: 51 files; start at `workflow-tables.md`.
-- `workspace-ai-*`: 26 files; start at `workspace-ai-overview.md`.
+- `workflow-tables-*`: 52 files; start at `workflow-tables.md`.
+- `workspace-ai-*`: 27 files; start at `workspace-ai-overview.md`.
 - `workspace-api-*`: 24 files; start at `workspace-api-overview.md`.
 - `workspace-app-*`: 7 files.
 - `workspace-board-*`: 20 files; start at `workspace-board-overview.md`.
 - `workspace-calendar-*`: 9 files.
-- `workspace-channel-*`: 46 files; start at `workspace-channel-overview.md`.
+- `workspace-channel-*`: 47 files; start at `workspace-channel-overview.md`.
 - `workspace-claude-*`: 6 files.
 - `workspace-command-*`: 18 files; start at `workspace-command-overview.md`.
 - `workspace-composer-*`: 6 files.
 - `workspace-daily-*`: 7 files.
 - `workspace-editor-*`: 9 files.
 - `workspace-file-*`: 17 files; start at `workspace-file-overview.md`.
-- `workspace-flows-*`: 223 files; start at `workspace-flows-overview.md`.
+- `workspace-flows-*`: 225 files; start at `workspace-flows-overview.md`.
 - `workspace-guest-*`: 6 files.
 - `workspace-mcp-*`: 6 files.
 - `workspace-menu-*`: 8 files.
@@ -67,8 +67,9 @@ Workspace module: channels, tasks, plan board, rights, Claude in channels.
 - `workspace-my-*`: 9 files.
 - `workspace-notes-*`: 35 files; start at `workspace-notes.md`.
 - `workspace-personal-*`: 14 files; start at `workspace-personal-overview.md`.
+- `workspace-record-*`: 6 files.
 - `workspace-rounder-*`: 9 files; start at `workspace-rounder-overview.md`.
-- `workspace-task-*`: 34 files; start at `workspace-task-overview.md`.
+- `workspace-task-*`: 35 files; start at `workspace-task-overview.md`.
 - `workspace-text-*`: 6 files.
 - `workspace-voice-*`: 20 files; start at `workspace-voice-overview.md`.
 

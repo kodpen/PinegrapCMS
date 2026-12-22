@@ -243,3 +243,20 @@ function test_workspace_mail_no_answer_due_after_send_now()
 	pg_assert_same($due, ws_mail_no_answer_due_now($due, $now - 5, $now), 'a time already passed changes nothing');
 	pg_assert_contains('ws_mail_no_answer_sent_now(', pg_test_function_source('ws_mail_later_send_now'), 'Send now moves it');
 }
+
+// The row of a conversation set aside leaves the list, but not a search,
+// which still finds it; a list left without rows is asked again, so it says
+// it is empty or brings the next rows.
+function test_workspace_mail_remind_row_and_empty_list()
+{
+	$script = str_replace("\r\n", "\n", workspace_mail_remind_test_source('assets/js/workspace_mail.js'));
+	$remind = (string) strstr((string) strstr($script, '        function remind(offer) {'), "\n        }\n", true);
+
+	pg_assert_contains("if (row && row.parentNode && !searching()) {", $remind, 'a search keeps the row');
+	pg_assert_contains("if (gone && !root.querySelector('[data-ws-mail-row]')) {\n                        refresh();", $remind, 'the last row gone: the list is asked again');
+	pg_assert_true(strpos($remind, 'close();') < strpos($remind, "if (gone &&"), 'once the pane is closed, so no conversation is marked open');
+
+	$searching = (string) strstr((string) strstr($script, '        function searching() {'), "\n        }\n", true);
+
+	pg_assert_contains("new URLSearchParams(window.location.search).get('q')", $searching, 'the search of the address, as refresh() reads it');
+}

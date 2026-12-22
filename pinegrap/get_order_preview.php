@@ -215,7 +215,7 @@ function get_order_preview_content($properties) {
                 $arrival_date = $row['arrival_date'];
                 $arrival_date_id = $row['arrival_date_id'];
                 $shipping_method_id = $row['shipping_method_id'];
-                $shipping_method_name = $row['shipping_method_name'];
+                $shipping_method_name = pg_tr_data_text((string) $row['shipping_method_name']);
                 $shipping_method_description = pg_stock_pickup_describe($row['shipping_method_id'], $row['shipping_method_description'], true);
                 $shipping_cost = $row['shipping_cost'] / 100;
                 $original_shipping_cost = $row['original_shipping_cost'] / 100;
@@ -2098,6 +2098,7 @@ function get_order_preview_content($properties) {
         // country was deleted meanwhile.
         foreach ($ship_tos as $pickup_key => $pickup_ship_to) {
             $ship_tos[$pickup_key]['shipping_method_description'] = pg_stock_pickup_describe($pickup_ship_to['shipping_method_id'], $pickup_ship_to['shipping_method_description']);
+            $ship_tos[$pickup_key]['shipping_method_name'] = pg_tr_data_text((string) $pickup_ship_to['shipping_method_name']);
             $ship_tos[$pickup_key]['country'] = pg_geo_country_label_site($pickup_ship_to['country']);
         }
 
