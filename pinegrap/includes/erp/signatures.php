@@ -16,8 +16,9 @@
  *   - the drawing, kept as an ERP document file (files.erp_doc_type
  *     '<doc>_signature', includes/erp/archive.php), served to the ERP right
  *     only;
- *   - document_hash, the SHA-256 of what was signed (the lines, the totals
- *     and the notes), so a quote changed afterwards no longer matches;
+ *   - document_hash, the SHA-256 of what was signed (the lines, the totals,
+ *     the dates, the rate and the notes), so a quote changed afterwards no
+ *     longer matches;
  *   - image_hash, the SHA-256 of the drawing, so a replaced file no longer
  *     matches;
  *   - seal, an HMAC over the record with the site's key, so an edited row no
@@ -78,9 +79,38 @@ function erp_signature($doc_type, $doc_id)
 
 /**
  * What a quote's signature binds: its lines and its figures, the account,
- * the date it runs to, its number and its notes, as one hash. The notes are
- * printed on the quote and carry its terms. A quote changed after it was
- * signed - a line, a price, the date, a term - hashes differently.
+ * its date and the date it runs to, its exchange rate, its number and its
+ * notes, as one hash. A quote changed after it was signed - a line, a price,
+ * a date, the rate, a term - hashes differently.
+ *
+ * The rate is the one stored on the quote, taken whatever the currency is: a
+ * quote in the home currency stores 1, and asking which currency that is
+ * would let a changed store setting read as a changed quote. The total in the
+ * home currency follows from the rate and the lines. The customer's and the
+ * seller's details are printed as they read today and are not bound: a
+ * corrected title is no change of the quote.
+ *
+ * A new column here is read by erp_api_quote_select() too.
+ *
+ * @param array $quote  An erp_quotes row
+ * @return string  64 hex characters
+ */
+function erp_signature_document_hash_quote($quote)
+{
+    // Eight decimals, what the rate column stores, written out here: stored
+    // signatures depend on the text, so it does not follow a constant.
+    $rate = number_format((float) ($quote['exchange_rate'] ?? 0), 8, '.', '');
+
+    return hash('sha256', erp_signature_document_hash_quote_without_date_rate($quote)
+        . "\n" . (string) ($quote['issue_date'] ?? '')
+        . "\n" . $rate);
+}
+
+/**
+ * The hash signatures were kept with before the quote's date and rate were
+ * bound: the notes, which are printed on the quote and carry its terms, over
+ * the oldest hash. Stored signatures are compared with it, so what it covers
+ * never changes; no new signature is kept with it.
  *
  * Line ends are read as one: a browser posts CRLF for notes that came in
  * through the API with LF, and saving them untouched changes no term.
@@ -88,7 +118,7 @@ function erp_signature($doc_type, $doc_id)
  * @param array $quote  An erp_quotes row
  * @return string  64 hex characters
  */
-function erp_signature_document_hash_quote($quote)
+function erp_signature_document_hash_quote_without_date_rate($quote)
 {
     $notes = str_replace(array("\r\n", "\r"), "\n", (string) ($quote['notes'] ?? ''));
 
@@ -176,9 +206,9 @@ function erp_signature_verify($record)
 /**
  * Whether the quote is still the one that was signed. The stored hash is
  * sealed and never rewritten, so it is compared with today's hash and with
- * the older one without the notes; equal to either is unchanged. On a
- * signature kept with the older hash, a change of the notes alone cannot be
- * told.
+ * the two older ones, without the date and the rate and without the notes as
+ * well; equal to any is unchanged. On a signature kept with an older hash, a
+ * change of only what that hash leaves out cannot be told.
  *
  * @param array|null $record  An erp_signatures row
  * @param array      $quote   The erp_quotes row as it stands now
@@ -193,6 +223,7 @@ function erp_signature_document_matches($record, $quote)
     $stored_hash = (string) $record['document_hash'];
 
     return hash_equals($stored_hash, erp_signature_document_hash_quote($quote))
+        || hash_equals($stored_hash, erp_signature_document_hash_quote_without_date_rate($quote))
         || hash_equals($stored_hash, erp_signature_document_hash_quote_without_notes($quote));
 }
 
