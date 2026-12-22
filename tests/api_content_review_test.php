@@ -175,3 +175,19 @@ function test_api_content_review_dry_run()
 	pg_assert_true($stop < strpos($handler, 'pg_content_review_save('), 'the stop before the first write');
 	pg_assert_true($stop < strpos($handler, 'pg_content_review_mark_reviewed('), 'and before marking');
 }
+
+// The dry run tells the date the item ends with: "reviewed" moves the stored
+// or sent one to today plus the interval, or clears it.
+function test_api_content_review_dry_run_date()
+{
+	$stored = array('user_id' => 5, 'review_on' => '2026-11-10', 'interval_months' => 3, 'reviewed_at' => 0);
+	$told = function (array $sent, $row) {
+		return api_content_review_planned('page', 12, api_content_review_update_plan($sent, $row, 1, 0), '2026-11-16');
+	};
+
+	pg_assert_same(array('kind' => 'page', 'id' => 12, 'user_id' => 5, 'review_on' => '2027-02-16', 'interval_months' => 3, 'reviewed' => true), $told(array('reviewed' => true), $stored));
+	pg_assert_same('2027-05-16', $told(array('reviewed' => true, 'interval_months' => '6'), $stored)['review_on'], 'by the interval sent with it');
+	pg_assert_same(null, $told(array('reviewed' => true, 'review_on' => '2027-01-01', 'interval_months' => '0'), $stored)['review_on'], 'cleared without an interval');
+	pg_assert_same('2027-01-01', $told(array('review_on' => '2027-01-01'), $stored)['review_on'], 'as sent when it is not marked');
+	pg_assert_same(null, $told(array('user_id' => ''), $stored)['user_id'], 'nobody');
+}
