@@ -30,4 +30,4 @@ description: The widget switch in the designer's Options panel: from a part insi
 ## Where is it tested?
 - `tests/designer_widget_switch_test.php`.
 
-Related: docs/memory/designer/comments-widget-panel.md, docs/memory/designer/custom-form-settings-shortcut.md, docs/memory/designer/bound-section-part-canvas.md, docs/memory/designer/designer-options-section-cards.md
+Related: docs/memory/designer/widget-switch-hunt.md, docs/memory/designer/comments-widget-panel.md, docs/memory/designer/custom-form-settings-shortcut.md, docs/memory/designer/bound-section-part-canvas.md, docs/memory/designer/designer-options-section-cards.md
