@@ -5789,6 +5789,10 @@ function pg_update_rollback($name)
         db("UPDATE config SET version = '" . e($result['version']) . "'");
     }
 
+    // The update turned the update notice off. The version left behind is on
+    // offer again, so the next check asks at once.
+    db("UPDATE config SET last_software_update_check_timestamp = 0");
+
     // The build the files belong to, or none for a stable install.
     pg_update_build_restore($manifest);
     pg_update_replacing_clear();
