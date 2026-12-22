@@ -271,6 +271,26 @@ function erp_overdue_calendar_slot($now, $hour, $weekly)
 }
 
 /**
+ * Whether the digest of the period a slot opens has gone out (pure).
+ *
+ * Counted from the midnight of the slot's day, not from its hour: the
+ * scheduled job sends from midnight on, so its digest came before the hour
+ * the dashboard's attempt waits for, read as the period before, and a weekly
+ * store got a second digest on the first visit that found a newly late
+ * invoice.
+ *
+ * @param int $sent_at  config.erp_overdue_notify_sent_at, 0 for never
+ * @param int $slot     erp_overdue_notify_slot()
+ * @return bool
+ */
+function erp_overdue_period_sent($sent_at, $slot)
+{
+    $slot = (int) $slot;
+
+    return (int) $sent_at >= mktime(0, 0, 0, (int) date('n', $slot), (int) date('j', $slot), (int) date('Y', $slot));
+}
+
+/**
  * The reminder threshold in days for one account: its own when it has one,
  * the store's otherwise - a customer who always pays at sixty days is not
  * late at thirty.
@@ -1172,7 +1192,7 @@ function erp_overdue_check($force = false, $from_job = false)
         $checked = $config ? (int) $config['erp_overdue_notify_checked'] : 0;
         $sent_at = $config ? (int) $config['erp_overdue_notify_sent_at'] : 0;
 
-        if ($sent_at >= erp_overdue_notify_slot($now, !$from_job)) {
+        if (erp_overdue_period_sent($sent_at, erp_overdue_notify_slot($now, !$from_job))) {
             $result['reason'] = 'sent';
             return $result;
         }
