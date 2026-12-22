@@ -306,3 +306,12 @@ function test_portfolio_pages_on_the_portfolio_blocks()
 	}
 	pg_assert_same(3, substr_count($detail, '"tag":"li","cssClass":"pg-hide-if-empty"'), 'each part leaves when empty');
 }
+
+// The Journal is "Günce" on every page of the Turkish site, and its
+// notification e-mail called it "Günlük".
+function test_portfolio_assembly_journal_has_one_turkish_name()
+{
+	$tr = json_decode(file_get_contents(PG_FUNCTIONS_DIR . '/includes/local/tr/s.json'), true);
+	$mail = $tr['Something new was written on a page you follow: your project brief, a conversation or a Journal post. You can read it below and answer it on the page.'];
+	pg_assert_true(strpos($mail, 'Günce') !== false, 'the e-mail names the Journal as the site does');
+}
