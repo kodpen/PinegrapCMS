@@ -17,7 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 // The names get_codemirror_javascript() takes, and CodeMirror 5's MIME
-// names, land on the four grammars the facade carries.
+// names, land on the languages the facade carries.
 function test_code_editor_language_maps_the_code_types()
 {
 	pg_assert_same('css', pg_code_editor_language('css'), 'css');
@@ -29,8 +29,9 @@ function test_code_editor_language_maps_the_code_types()
 	pg_assert_same('json', pg_code_editor_language('json'), 'json');
 	pg_assert_same('html', pg_code_editor_language('mixed'), 'mixed');
 	pg_assert_same('html', pg_code_editor_language('php'), 'php');
-	pg_assert_same('html', pg_code_editor_language('xml'), 'xml');
-	pg_assert_same('html', pg_code_editor_language('svg'), 'svg');
+	pg_assert_same('xml', pg_code_editor_language('xml'), 'xml');
+	pg_assert_same('xml', pg_code_editor_language('svg'), 'svg');
+	pg_assert_same('xml', pg_code_editor_language('application/xml'), 'application/xml');
 	pg_assert_same('html', pg_code_editor_language('text/plain'), 'text/plain');
 }
 

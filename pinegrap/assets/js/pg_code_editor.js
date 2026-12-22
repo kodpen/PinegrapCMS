@@ -65,12 +65,12 @@
 
     try { _own = (document.currentScript && document.currentScript.src) ? document.currentScript.src : null; } catch (e) {}
 
-    var LANGUAGES = { html: 1, css: 1, javascript: 1, json: 1 };
+    var LANGUAGES = { html: 1, xml: 1, css: 1, javascript: 1, json: 1 };
 
     function _normLanguage(lang) {
         lang = String(lang || '').toLowerCase();
         if (lang === 'js' || lang === 'module') return 'javascript';
-        if (lang === 'htmlmixed' || lang === 'xml' || lang === 'svg') return 'html';
+        if (lang === 'svg') return 'xml';
         return LANGUAGES[lang] ? lang : 'html';
     }
 
@@ -119,12 +119,13 @@
     // A completion source is the engine's shape: function (context) →
     // { from, options: [{ label, type, detail, apply }] } | null. Registered
     // for 'html', 'css', 'javascript' or 'json', it joins every editor of that
-    // language, those already open included at their next reconfigure. It
+    // language, those already open included at their next reconfigure (an
+    // XML editor takes HTML's, _baseLanguage). It
     // also receives the syntax around the cursor as a second argument
     // ({ tree, node }: the state's tree and the innermost node ending at or
     // holding the position), so a screen never asks the engine for it.
     function addCompletionSource(language, source) {
-        var lang = _normLanguage(language);
+        var lang = _baseLanguage(_normLanguage(language));
         if (typeof source !== 'function') return;
         if (!_completions[lang]) _completions[lang] = [];
         _completions[lang].push(source);
@@ -139,7 +140,7 @@
     // 'javascript' one what is offered in <script> and on…="". It applies
     // to editors already open from their next completion.
     function addCompletionRanker(language, ranker) {
-        var lang = _normLanguage(language);
+        var lang = _baseLanguage(_normLanguage(language));
         if (typeof ranker !== 'function') return;
         if (!_rankers[lang]) _rankers[lang] = [];
         _rankers[lang].push(ranker);
@@ -239,6 +240,7 @@
             case 'css':        return cm.langCss.css();
             case 'javascript': return cm.langJavascript.javascript();
             case 'json':       return cm.langJson.json();
+            case 'xml':        return cm.langHtml.html({ matchClosingTags: true, autoCloseTags: true, selfClosingTags: true });
             default:           return cm.langHtml.html({ matchClosingTags: true, autoCloseTags: true });
         }
     }
@@ -252,13 +254,19 @@
         }
     }
 
+    // XML is the HTML grammar with self-closing tags: everything but the
+    // parse (completions, rankers, Emmet) is HTML's.
+    function _baseLanguage(lang) {
+        return (lang === 'xml') ? 'html' : lang;
+    }
+
     // ── Completion ───────────────────────────────────────────────────────
     // The registered completion sources, as language data so they only fire
     // where their language is spoken: an HTML editor also carries the CSS
     // ones (for <style> and style="") and the JavaScript ones (for <script>
     // and on…=""), and its HTML ones stay out of those regions.
     function _completionExtensions(cm, lang) {
-        var langs = (lang === 'html') ? ['html', 'css', 'javascript'] : [lang];
+        var langs = (_baseLanguage(lang) === 'html') ? ['html', 'css', 'javascript'] : [lang];
         var out = [];
         langs.forEach(function (name) {
             var langObj = _languageObject(cm, name);
@@ -1193,7 +1201,7 @@
         // lock's island too: an island of a half-locked element takes text,
         // not new elements; CSS in a style="" island is only text.
         inst.expandAbbreviation = function () {
-            if (!_emmetOn(opts) || (lang !== 'html' && lang !== 'css')) return false;
+            if (!_emmetOn(opts) || (_baseLanguage(lang) !== 'html' && lang !== 'css')) return false;
             if (view.state.readOnly || view.state.selection.ranges.length !== 1) return false;
             var sel = view.state.selection.main;
             if (!sel.empty) return false;
