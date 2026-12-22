@@ -138,7 +138,7 @@ description: Generated from the module field of the memory files: each includes/
 - `consent`: [[fn-module-errors-mail-backup-consent]]
 - `contact_list`: [[contact-delete-notice-groups]], [[contact-list-duplicates-view]], [[contact-list-filters]], [[contact-list-names]], [[contact-merge-role]], [[contact-user-list-view-kept]], [[contact-user-role-groups]], [[contacts-list-hunt]], [[lead-hot-contacts]], [[lead-hot-contacts-followed-by]], [[lead-journey-hunt]], [[panel-image-alt]]
 - `contact_list_edit`: [[contacts-quick-edit-hunt]], [[list-table-quick-edit-contacts]]
-- `contacts`: [[affiliate-welcome-mail-link]], [[api-affiliate-approve]], [[contact-delete-refusals]], [[contact-group-form-hunt]], [[contact-groups-opt-in-hunt]], [[contact-holders]], [[contact-import-group-joins]], [[contact-lead-source]], [[contact-merge-columns]], [[deleted-picture-fallback]], [[panel-avatar]], [[panel-avatar-sites]], [[panel-picture-change-stamp]]
+- `contacts`: [[affiliate-welcome-mail-link]], [[api-affiliate-approve]], [[contact-delete-refusals]], [[contact-group-form-hunt]], [[contact-groups-opt-in-hunt]], [[contact-holders]], [[contact-import-group-joins]], [[contact-lead-source]], [[contact-merge-columns]], [[deleted-picture-fallback]], [[panel-avatar]], [[panel-avatar-sites]], [[panel-picture-change-stamp]], [[person-records-merge-census]], [[person-records-merge-census-links]], [[person-records-merge-proposal]]
 - `container_list_edit`: [[list-table-quick-edit-containers]]
 - `container_packing`: [[container-packing]]
 - `content`: [[catalog-page-hunt]], [[sign-in-page-recycle-bin]], [[submitted-form-content-helpers]], [[system-region-fill-once]]
