@@ -19,7 +19,7 @@ description: Bug hunt at 200 % zoom (640 × 360 px) and 24 px browser text: what
 - Floating UI's `flip` and `shift` keep a `strategy: 'fixed'` menu beside its button, not inside a 360 px high window. `pg_ui.js` (`menuInsideWindow`) moves it in and gives it a scroll when it is higher than the window; a menu whose button scrolled away leaves with it.
 
 ## What read clean?
-- 640 × 360 and 24 px, English and Turkish: 25 panel screens without a sideways scroll; the list's selection bar; Refund, Cancel Order, Search and Changes dialogs; Site Settings; the notifications drawer; the file manager; a Workspace channel.
+- 640 × 360 and 24 px, English and Turkish: 24 panel screens without a sideways scroll; the list's selection bar; Refund, Cancel Order, Search and Changes dialogs; Site Settings; the notifications drawer; the file manager; a Workspace channel.
 - 640 × 360: shop, filters, product, cart, checkout, booking request, account pages, forms, chat window, the store and salon headers.
 - The month table of Calendars is wider than a 640 px window on purpose: it scrolls in its own box.
 
