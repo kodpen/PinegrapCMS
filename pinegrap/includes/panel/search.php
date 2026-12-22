@@ -146,8 +146,14 @@ function pg_panel_backend_search($request, $action)
     $s_prefix = escape(substr($like, 1));
 
     // ORDER BY of a type's query: exact name, then starts with, then the
-    // rest, the order pg_panel_search_score() ranks them in.
-    $rank = function ($column, $tie) use ($s_exact, $s_prefix) {
+    // rest, the order pg_panel_search_score() ranks them in. $query: the
+    // text to rank by when it is not the query as typed.
+    $rank = function ($column, $tie, $query = null) use ($s_exact, $s_prefix) {
+        if ($query !== null) {
+            $s_exact = escape($query);
+            $s_prefix = escape(substr(pg_list_like_pattern($query), 1));
+        }
+
         return "ORDER BY CASE WHEN $column = '$s_exact' THEN 0 WHEN $column LIKE '$s_prefix' THEN 1 ELSE 2 END, $tie";
     };
 
@@ -343,7 +349,7 @@ function pg_panel_backend_search($request, $action)
         }
 
         // Orders — search by order_number, customer name, email
-        $order_query = ltrim($search, '#');
+        $order_query = ltrim(pg_panel_search_one_spaced($search), '#');
         $s_order_num = escape(pg_list_like_pattern($order_query));
         $s_order_exact = escape($order_query);
         $s_order_prefix = escape(substr(pg_list_like_pattern($order_query), 1));
@@ -351,12 +357,12 @@ function pg_panel_backend_search($request, $action)
             "SELECT
                 orders.id,
                 orders.order_number,
-                TRIM(CONCAT(COALESCE(contacts.first_name,''), ' ', COALESCE(contacts.last_name,''))) AS customer
+                TRIM(" . pg_panel_search_name_sql('contacts.first_name', 'contacts.last_name') . ") AS customer
              FROM orders
              LEFT JOIN contacts ON orders.contact_id = contacts.id
              WHERE orders.status != 'incomplete'
                AND (orders.order_number LIKE '$s_order_num'
-                OR " . pg_panel_search_match_sql(array('contacts.first_name', 'contacts.last_name', 'contacts.email_address'), $search, $turkish) . ")
+                OR " . pg_panel_search_person_sql('contacts.first_name', 'contacts.last_name', array('contacts.email_address'), $search, $turkish) . ")
              ORDER BY CASE WHEN orders.order_number = '$s_order_exact' THEN 0 WHEN orders.order_number LIKE '$s_order_prefix' THEN 1 ELSE 2 END, orders.order_date DESC, orders.id
              LIMIT $per_limit"
         );
@@ -391,16 +397,18 @@ function pg_panel_backend_search($request, $action)
     // ── Contacts / Rehber (manager+ or manage_contacts) ──────────────────
     if ($can_contacts) {
         $contact_group_ids = ($role == 3) ? get_items_user_can_edit('contact_groups', $user['id']) : array();
+        $contact_name = 'TRIM(' . pg_panel_search_name_sql('c.first_name', 'c.last_name') . ')';
+        $contact_query = pg_panel_search_one_spaced($search);
         $rows = db_items(
             "SELECT c.id,
-                    TRIM(CONCAT(c.first_name, ' ', c.last_name)) AS name,
+                    $contact_name AS name,
                     COALESCE(NULLIF(c.email_address,''), NULLIF(c.company,'')) AS sub,
                     f.name AS file_name,
                     c.image
              FROM contacts c
              LEFT JOIN files f ON f.id = c.file_id AND c.file_id > 0
-             WHERE " . pg_panel_search_match_sql(array('c.first_name', 'c.last_name', 'c.email_address', 'c.company'), $search, $turkish) . pg_panel_search_scope_sql('contact_group', $role, 'c.id', $contact_group_ids) . "
-             " . $rank("TRIM(CONCAT(c.first_name, ' ', c.last_name))", 'c.id') . "
+             WHERE " . pg_panel_search_person_sql('c.first_name', 'c.last_name', array('c.email_address', 'c.company'), $search, $turkish) . pg_panel_search_scope_sql('contact_group', $role, 'c.id', $contact_group_ids) . "
+             " . $rank($contact_name, 'c.id', $contact_query) . "
              LIMIT $per_limit"
         );
         foreach ($rows as $r) {
@@ -410,7 +418,7 @@ function pg_panel_backend_search($request, $action)
                 $r['id'],
                 $name,
                 $r['sub'],
-                $score_fn($r['name'], $r['sub']),
+                pg_panel_search_score($r['name'], $contact_query, $r['sub']),
                 array('image' => pg_panel_search_picture($r['file_name'], $r['image']))
             );
         }
@@ -512,6 +520,44 @@ function pg_panel_search_match_sql($columns, $search, $turkish = null)
     return preg_replace_callback('/\?/', function () use ($params, &$i) {
         return "'" . escape((string) $params[$i++]) . "'";
     }, $where['sql']);
+}
+
+// The WHERE condition of a record that holds a person's name in two columns:
+// a query of one word is asked of each column, one with a space of the two
+// joined as the result shows them ("Ada Moss"), which finds what either
+// column alone would. $others: the record's further columns.
+function pg_panel_search_person_sql($first, $last, $others, $search, $turkish = null)
+{
+    $query = pg_panel_search_one_spaced($search);
+
+    if (strpos($query, ' ') === false) {
+        return pg_panel_search_match_sql(array_merge(array($first, $last), $others), $search, $turkish);
+    }
+
+    $sql = pg_panel_search_match_sql(array(pg_panel_search_name_sql($first, $last)), $query, $turkish);
+
+    if ($others) {
+        $sql = '(' . $sql . ' OR ' . pg_panel_search_match_sql($others, $search, $turkish) . ')';
+    }
+
+    return $sql;
+}
+
+// A first and a last name column as one SQL text, one space between them
+// whatever spaces were saved around either; an empty half (NULL) leaves the
+// other one.
+function pg_panel_search_name_sql($first, $last)
+{
+    return "REPLACE(CONCAT(TRIM(COALESCE($first, '')), ' ', TRIM(COALESCE($last, ''))), '  ', ' ')";
+}
+
+// The query with every run of white space as one space; text that is not
+// valid UTF-8 stays as it is.
+function pg_panel_search_one_spaced($search)
+{
+    $spaced = preg_replace('/\s+/u', ' ', (string) $search);
+
+    return is_string($spaced) ? $spaced : (string) $search;
 }
 
 // The whole address of a result's picture, or null when it has none: a file
