@@ -65,12 +65,12 @@
 
     try { _own = (document.currentScript && document.currentScript.src) ? document.currentScript.src : null; } catch (e) {}
 
-    var LANGUAGES = { html: 1, css: 1, javascript: 1, json: 1 };
+    var LANGUAGES = { html: 1, xml: 1, css: 1, javascript: 1, json: 1 };
 
     function _normLanguage(lang) {
         lang = String(lang || '').toLowerCase();
         if (lang === 'js' || lang === 'module') return 'javascript';
-        if (lang === 'htmlmixed' || lang === 'xml' || lang === 'svg') return 'html';
+        if (lang === 'svg') return 'xml';
         return LANGUAGES[lang] ? lang : 'html';
     }
 
@@ -119,12 +119,13 @@
     // A completion source is the engine's shape: function (context) →
     // { from, options: [{ label, type, detail, apply }] } | null. Registered
     // for 'html', 'css', 'javascript' or 'json', it joins every editor of that
-    // language, those already open included at their next reconfigure. It
+    // language, those already open included at their next reconfigure (an
+    // XML editor takes HTML's, _baseLanguage). It
     // also receives the syntax around the cursor as a second argument
     // ({ tree, node }: the state's tree and the innermost node ending at or
     // holding the position), so a screen never asks the engine for it.
     function addCompletionSource(language, source) {
-        var lang = _normLanguage(language);
+        var lang = _baseLanguage(_normLanguage(language));
         if (typeof source !== 'function') return;
         if (!_completions[lang]) _completions[lang] = [];
         _completions[lang].push(source);
@@ -139,7 +140,7 @@
     // 'javascript' one what is offered in <script> and on…="". It applies
     // to editors already open from their next completion.
     function addCompletionRanker(language, ranker) {
-        var lang = _normLanguage(language);
+        var lang = _baseLanguage(_normLanguage(language));
         if (typeof ranker !== 'function') return;
         if (!_rankers[lang]) _rankers[lang] = [];
         _rankers[lang].push(ranker);
@@ -239,6 +240,7 @@
             case 'css':        return cm.langCss.css();
             case 'javascript': return cm.langJavascript.javascript();
             case 'json':       return cm.langJson.json();
+            case 'xml':        return cm.langHtml.html({ matchClosingTags: true, autoCloseTags: true, selfClosingTags: true });
             default:           return cm.langHtml.html({ matchClosingTags: true, autoCloseTags: true });
         }
     }
@@ -252,13 +254,19 @@
         }
     }
 
+    // XML is the HTML grammar with self-closing tags: everything but the
+    // parse (completions, rankers, Emmet) is HTML's.
+    function _baseLanguage(lang) {
+        return (lang === 'xml') ? 'html' : lang;
+    }
+
     // ── Completion ───────────────────────────────────────────────────────
     // The registered completion sources, as language data so they only fire
     // where their language is spoken: an HTML editor also carries the CSS
     // ones (for <style> and style="") and the JavaScript ones (for <script>
     // and on…=""), and its HTML ones stay out of those regions.
     function _completionExtensions(cm, lang) {
-        var langs = (lang === 'html') ? ['html', 'css', 'javascript'] : [lang];
+        var langs = (_baseLanguage(lang) === 'html') ? ['html', 'css', 'javascript'] : [lang];
         var out = [];
         langs.forEach(function (name) {
             var langObj = _languageObject(cm, name);
@@ -394,6 +402,57 @@
         return state.sliceDoc(pos, pos + 2) === '<?' && state.sliceDoc(pos + 2).indexOf('?>') === -1;
     }
 
+    // The text the HTML grammar is asked about: `text` with every closed
+    // "<?…?>" block inside a tag blanked out, character for character, so an
+    // error found in it stands at the same place in `text`. The grammar takes
+    // such a block for markup: it ends the tag there with an error and reads
+    // the tag's other attributes as text, so an attribute left open after the
+    // block would go unseen. A block that is an unquoted value becomes a
+    // word; anywhere else it becomes space. Blocks outside a tag, those in a
+    // quoted value and one that is the tag's name are read well as they are.
+    // Tags in comments and in <script>, <style> and <textarea> are no tags.
+    function _blankPhpInTags(text) {
+        if (text.indexOf('<?') === -1) return text;
+        var len = text.length, out = [], kept = 0, pos = 0;
+        var after = function (what, from) {
+            var at = text.indexOf(what, from);
+            return at === -1 ? len : at + what.length;
+        };
+        while ((pos = text.indexOf('<', pos)) !== -1) {
+            if (text.startsWith('<?', pos)) { pos = after('?>', pos + 2); continue; }
+            if (text.startsWith('<!--', pos)) { pos = after('-->', pos + 4); continue; }
+            var name = /^<\/?([a-z][^\s<>\/]*)/i.exec(text.slice(pos, pos + 100));
+            if (!name) { pos++; continue; }
+            pos += name[0].length;
+            var value = false;       // right after an attribute's "="
+            while (pos < len && text.charAt(pos) !== '>') {
+                var ch = text.charAt(pos);
+                if (text.startsWith('<?', pos)) {
+                    var end = text.indexOf('?>', pos + 2);
+                    if (end === -1) { pos = len; break; }
+                    end += 2;
+                    out.push(text.slice(kept, pos), text.slice(pos, end).replace(/[^\n]/g, value ? 'x' : ' '));
+                    kept = pos = end;
+                    value = false;
+                } else if (value && (ch === '"' || ch === "'")) {
+                    pos++;
+                    while (pos < len && text.charAt(pos) !== ch) pos = text.startsWith('<?', pos) ? after('?>', pos + 2) : pos + 1;
+                    pos++;
+                    value = false;
+                } else {
+                    if (!/\s/.test(ch)) value = (ch === '=');
+                    pos++;
+                }
+            }
+            var raw = /^<(script|style|textarea)$/i.exec(name[0]);
+            if (raw) {
+                var close = text.slice(pos).search(new RegExp('</' + raw[1], 'i'));
+                pos = (close === -1) ? len : pos + close;
+            }
+        }
+        return out.length ? out.join('') + text.slice(kept) : text;
+    }
+
     // Syntax errors as diagnostics: the parser leaves an error node where a
     // tag or a block does not close. JSON has a real parser to ask. An empty
     // document has nothing to check: the HTML parser leaves a zero-length
@@ -409,7 +468,8 @@
     // between them, so a 2 MB file does not freeze the page; the parse goes
     // on from where the last slice stopped, and an edit reuses the tree
     // outside the changed part. A result for a text that has changed since
-    // is dropped (by the lint extension as well).
+    // is dropped (by the lint extension as well). HTML that has PHP inside a
+    // tag (_blankPhpInTags) is parsed beside the editor, in a state of its own.
     //
     // `alive()` says whether this linter is still the editor's current one.
     // When it was replaced (setLanguage, setLint) or the editor was closed,
@@ -428,11 +488,18 @@
         return cm.lint.linter(function (view) {
             var state = view.state, len = state.doc.length;
             if (len === 0) return [];
+            var checked = state;
+            if (lang === 'html') {
+                var text = state.doc.toString(), blanked = _blankPhpInTags(text);
+                if (blanked !== text) {
+                    checked = cm.state.EditorState.create({ doc: blanked, extensions: [state.facet(cm.language.language).extension] });
+                }
+            }
             return new Promise(function (resolve) {
                 (function slice() {
                     if (alive && !alive()) return;
                     if (view.state.doc !== state.doc) { resolve([]); return; }
-                    var tree = cm.language.ensureSyntaxTree(state, len, 50);
+                    var tree = cm.language.ensureSyntaxTree(checked, len, 50);
                     if (!tree) { setTimeout(slice, 0); return; }
                     var out = [];
                     tree.iterate({
@@ -1134,7 +1201,7 @@
         // lock's island too: an island of a half-locked element takes text,
         // not new elements; CSS in a style="" island is only text.
         inst.expandAbbreviation = function () {
-            if (!_emmetOn(opts) || (lang !== 'html' && lang !== 'css')) return false;
+            if (!_emmetOn(opts) || (_baseLanguage(lang) !== 'html' && lang !== 'css')) return false;
             if (view.state.readOnly || view.state.selection.ranges.length !== 1) return false;
             var sel = view.state.selection.main;
             if (!sel.empty) return false;

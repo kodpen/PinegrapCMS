@@ -783,9 +783,10 @@ function pg_code_editor_attach($properties)
 
 /**
  * The facade's language for a code type of pg_code_editor_attach():
- * 'css', 'javascript', 'json' or 'html'. PHP, XML, SVG and plain text are
- * shown with the HTML grammar, which the facade carries; MIME names
- * ('text/css', 'application/json', …) are read as well.
+ * 'css', 'javascript', 'json', 'xml' or 'html'. XML and SVG are the HTML
+ * grammar with self-closing tags; PHP and plain text are shown with the HTML
+ * grammar as it is. MIME names ('text/css', 'application/json', …) are read
+ * as well.
  */
 function pg_code_editor_language($code_type)
 {
@@ -801,6 +802,10 @@ function pg_code_editor_language($code_type)
 
     if (($type === 'json') || ($type === 'application/json')) {
         return 'json';
+    }
+
+    if (in_array($type, array('xml', 'svg', 'text/xml', 'application/xml', 'image/svg+xml'), true)) {
+        return 'xml';
     }
 
     return 'html';

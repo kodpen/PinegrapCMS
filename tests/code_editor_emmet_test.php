@@ -196,7 +196,7 @@ function test_code_editor_emmet_facade_wiring()
 	pg_assert_contains("if (typeof opts.emmet === 'boolean') _cfg.emmet = opts.emmet;", $facade, 'configure() takes the page default');
 	pg_assert_contains("if (_emmetOn(opts)) own.push({ key: 'Mod-e', run: function () { return inst.expandAbbreviation(); } });", $facade, 'Mod+E runs it in both keymaps');
 	pg_assert_false(strpos($facade, "key: 'Tab', run: function () { return inst.expandAbbreviation") !== false, 'Tab does not expand');
-	pg_assert_contains("if (!_emmetOn(opts) || (lang !== 'html' && lang !== 'css')) return false;", $facade, 'only HTML and CSS editors');
+	pg_assert_contains("if (!_emmetOn(opts) || (_baseLanguage(lang) !== 'html' && lang !== 'css')) return false;", $facade, 'only HTML, XML and CSS editors');
 	pg_assert_contains('if (view.state.readOnly || view.state.selection.ranges.length !== 1) return false;', $facade, 'never in a read-only editor');
 	pg_assert_contains('if (!snip || !inst.canEdit(snip.from, snip.to)) return false;', $facade, 'never over a lock');
 	pg_assert_contains("if (snip.type === 'markup' && _insideLock(snip.from, snip.to)) return false;", $facade, 'no new element inside a half-locked element');
