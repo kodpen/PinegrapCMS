@@ -1357,7 +1357,7 @@
     "No Image": "Sin imagen",
     "No Installment": "Sin cuotas",
     "No Label": "Sin etiqueta",
-    "No Longer Available Message": "Mensaje de ya no disponible",
+    "No Longer Available Message": "Mensaje cuando no quedan plazas",
     "No MCP server answered at that address: {var:1}": "Ningún servidor MCP respondió en esa dirección: {var:1}",
     "No MCP server yet": "Aún no hay servidor MCP",
     "No MCP server yet.": "Aún no hay ningún servidor MCP.",
