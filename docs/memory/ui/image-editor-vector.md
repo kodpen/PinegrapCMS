@@ -13,12 +13,12 @@ module: image_editor
 
 ## How is a path drawn?
 - With the Vector tool a click places a corner point; a drag from a new point pulls its handles (a smooth point). A click on the first point (with three or more) closes the path; a double click (a double tap), Enter or the panel's Finish ends it open; Escape or Cancel drops it. Switching tools keeps the path drawn so far.
-- The path being drawn is an SVG over the stage (`.pgie-vover`), not a layer: one undo step adds the finished path. A double click's second point on top of the first is dropped (`draftKnots()`). Fewer than two points draw nothing.
+- The path being drawn is an SVG over the stage (`.pgie-vover`), not a layer: one undo step adds the finished path. The second press of a double click (4 px) or tap (30 px) adds no point (`draftKnots()`). Fewer than two points draw nothing.
 - New paths take the Draw tool's style (`newShape('path')`, the same defaults).
 
 ## How are points edited?
 - Edit points (the panel button, or a double click on a path) shows its points as square handles (`k<i>`) instead of the box's handles (the type's `box` is false while `nodeEdit` is set); the chosen point also shows its handles (`i<i>`, `o<i>`) and their lines.
-- Dragging a point carries its handles (`moveKnot()`); dragging a handle of a smooth point turns the other in line, keeping its length (`moveHandle()`); Alt breaks it into a corner. A double click on the path adds a point without changing the curve (`nearestOnPath()`, `splitAt()`); Delete removes the chosen point (a path keeps two; under three it opens). Enter, Escape or a press away from the path ends the editing.
+- Dragging a point carries its handles (`moveKnot()`); dragging a handle of a smooth point turns the other in line, keeping its length (`moveHandle()`); Alt breaks it into a corner. A double click on the path adds a point without changing the curve (`nearestOnPath()`, `splitAt()`); Delete removes the chosen point (a path keeps two; under three it opens). Enter, Escape, a press away from the path or an undo that takes it ends the editing.
 - Smooth and Sharp act on the chosen point, or on every point when none is chosen (`smoothKnot()`: handles along the neighbours, a sixth of their distance; `cornerKnot()`). Closed toggles `closed` (three points or more).
 
 ## What does convert to path do?

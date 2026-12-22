@@ -15,3 +15,4 @@ module: image_editor
 ## What pieces come out?
 - `cutKnots()`: an open path splits at each cut (a cut on an end does nothing); a closed one opens at its first cut, the cut point being its first and last knot, and further cuts split it more. Cut ends are corners without the handle past the cut. Every piece is open.
 - The layer becomes its first piece, the other pieces are copies just above it with the same style; one undo step; the pieces are selected.
+- A path's other contours (`subs`, outlined letters) are not cut: they stay with the first piece, where they were; the other pieces get none.
