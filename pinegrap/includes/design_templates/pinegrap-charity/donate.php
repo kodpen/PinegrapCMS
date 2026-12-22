@@ -96,7 +96,7 @@ $pledge_kinds = array(
     lang('A gift in my will'),
     lang('A monthly standing order'),
 );
-$pledge_statuses = array(lang('Received'), lang('We contacted you'), lang('Gift arrived'), lang('Closed'));
+$pledge_statuses = array(lang('We received it'), lang('We contacted you'), lang('Gift arrived'), lang('Closed'));
 $pledge_targets = array(lang('Where It Is Needed Most'));
 foreach ($campaigns as $c) $pledge_targets[] = $c['title'];
 $sample_pledge = lang('We would like to match what our staff give this year, and visit one of the wells with them.');
@@ -108,7 +108,7 @@ $bank_box = $el('div', 'p-4 rounded-4 border h-100', lang('Bank Transfer'), arra
         $span(lang('Give by bank transfer'), '', lang('Text')),
     )),
     $el('dl', 'row small mb-3', lang('Bank Details'), array(
-        $el('dt', 'col-5 fw-normal text-body-secondary', lang('Label'), array(), array('text' => lang('Account name'))),
+        $el('dt', 'col-5 fw-normal text-body-secondary', lang('Label'), array(), array('text' => lang('Account holder'))),
         $el('dd', 'col-7', lang('Value'), array(), array('text' => '{{site_name}}')),
         $el('dt', 'col-5 fw-normal text-body-secondary', lang('Label'), array(), array('text' => 'IBAN')),
         $el('dd', 'col-7 font-monospace text-break', lang('Value'), array(), array('text' => 'TR00 0000 0000 0000 0000 0000 00')),
@@ -277,7 +277,7 @@ $gift_total_row = function ($name, $label, $token, $flag = '', $class = '', $sty
 $mail_pledge = function () use ($mail_box, $mail_line, $span, $bind, $pledge_kinds, $pledge_targets) {
     return $mail_box(array(
         $mail_line(lang('Kind of gift'), array($span($pledge_kinds[1], '', lang('Kind of gift'), $bind('pledge_kind')))),
-        $mail_line(lang('For'), array($span($pledge_targets[0], '', lang('For'), $bind('campaign')))),
+        $mail_line(lang('Where the gift goes'), array($span($pledge_targets[0], '', lang('Where the gift goes'), $bind('campaign')))),
         $mail_line(lang('Amount'), array($span('5,000', '', lang('Amount'), $bind('amount')))),
     ), lang('Pledge'));
 };
@@ -466,7 +466,7 @@ $donate_widgets = array(
             $form_step(1, lang('Your gift')),
             $row(array(
                 $col(array($field('ch-pl-kind', lang('Kind of gift'), $select('ch-pl-kind', 'pledge_kind', lang('Choose how you give…'), $pledge_kinds))), '6'),
-                $col(array($field('ch-pl-campaign', lang('For'), $select('ch-pl-campaign', 'campaign', '', $pledge_targets, true, $pledge_targets[0], array('url_param' => 'campaign')))), '6'),
+                $col(array($field('ch-pl-campaign', lang('Where the gift goes'), $select('ch-pl-campaign', 'campaign', '', $pledge_targets, true, $pledge_targets[0], array('url_param' => 'campaign')))), '6'),
             ), '3'),
             $field('ch-pl-amount', lang('Amount'), $input('ch-pl-amount', 'text', 'amount', 'off', false), 'mb-3',
                 lang('If you know it: the amount, or the amount each month.')),
@@ -490,7 +490,7 @@ $donate_widgets = array(
                     $el('div', 'card-body p-4', lang('Card Body'), array(
                         $request_record_title(lang('Pledge'), $pledge_kinds[1], 'pledge_kind'),
                         $el('dl', 'row small mb-0', lang('Details'), array_merge(
-                            $request_detail(lang('For'), '', lang('For'), $request_bound($pledge_targets[0], 'campaign')),
+                            $request_detail(lang('Where the gift goes'), '', lang('Where the gift goes'), $request_bound($pledge_targets[0], 'campaign')),
                             $request_detail(lang('Amount'), '', lang('Amount'), $request_bound('5,000', 'amount')),
                             $request_detail(lang('Donor'), '', lang('Donor'), $request_person(), true),
                             $request_detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $request_bound('ABC123', 'reference_code'))
