@@ -4,9 +4,9 @@
  *
  * E-mail campaign create: picking the recipients from contact groups and
  * writing the campaign with its recipients and groups, one path that the
- * create screen (add_email_campaign.php) and the external API
- * (POST /campaigns) share, so a campaign made from either place reaches the
- * same people and leaves the same rows.
+ * create screen (add_email_campaign.php), the external API (POST /campaigns)
+ * and a change proposed in the Workspace share, so a campaign made from any
+ * of them reaches the same people and leaves the same rows.
  *
  * Nothing here checks who is asking beyond the contact groups: the screen
  * gates on validate_email_access(), the API on campaigns:write. A group the
@@ -216,6 +216,124 @@ function pg_email_campaign_insert($values, $picked, $user_id)
     }
 
     return $email_campaign_id;
+}
+
+/**
+ * The contact groups named in one list, each there and within the person's
+ * reach (validate_contact_group_access(), as on the create screen).
+ *
+ * @param array $user id, role
+ * @param mixed $ids
+ * @return array ids (distinct), refused (the first one that may not be used, 0 for none)
+ */
+function pg_email_campaign_group_ids($user, $ids)
+{
+    $ids = array_values(array_unique(array_map('intval', (array) $ids)));
+    $known = empty($ids) ? array() : array_map('intval', (array) db_values("SELECT id FROM contact_groups WHERE id IN (" . implode(',', $ids) . ")"));
+
+    foreach ($ids as $id) {
+        if (!in_array($id, $known, true) || !validate_contact_group_access($user, $id)) {
+            return array('ids' => $ids, 'refused' => $id);
+        }
+    }
+
+    return array('ids' => $ids, 'refused' => 0);
+}
+
+/**
+ * Whether a plain-text campaign can be made of these values, for the Site
+ * API (POST /campaigns) and a change proposed in the Workspace, with the
+ * create screen's checks. It is kept paused, so making one never sends. An
+ * HTML campaign is a page rendered for the panel user who picks it. Nothing
+ * is written.
+ *
+ * @param array $user  id, role
+ * @param array $input subject, body, from_name, from_email, reply_to, purpose,
+ *                     contact_group_ids, excluded_contact_group_ids,
+ *                     email_address, start_time (the column value)
+ * @return array error ('' when it can), field, values
+ *               (pg_email_campaign_insert()), included, excluded, entered
+ */
+function pg_email_campaign_text_check($user, $input)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/forms/email_campaign_form.php');
+
+    $text = function ($name) use ($input) {
+        return (string) ($input[$name] ?? '');
+    };
+    $values = array(
+        'from_name'           => $text('from_name'),
+        'from_email_address'  => trim($text('from_email')),
+        'reply_email_address' => trim($text('reply_to')),
+        'subject'             => trim($text('subject')),
+        'format'              => 'plain_text',
+        'body'                => $text('body'),
+        'page_id'             => '',
+        'start_time'          => $text('start_time'),
+        'purpose'             => $text('purpose'),
+        'status'              => 'paused',
+    );
+    $entered = trim($text('email_address'));
+    $out = array('error' => '', 'field' => '', 'values' => $values, 'included' => array(), 'excluded' => array(), 'entered' => $entered);
+    $refuse = function ($error, $field) use ($out) {
+        return array('error' => $error, 'field' => $field) + $out;
+    };
+    $fields = array('subject' => 'subject', 'from_email_address' => 'from_email', 'reply_email_address' => 'reply_to');
+
+    foreach (pg_email_campaign_field_errors(array_intersect_key($values, $fields)) as $key => $message) {
+        return $refuse($message, $fields[$key]);
+    }
+
+    if (trim($values['body']) === '') {
+        return $refuse(lang('Type the e-mail body.'), 'body');
+    }
+
+    if (!in_array($values['purpose'], array('commercial', 'transactional'), true)) {
+        return $refuse(lang('Select a purpose.'), 'purpose');
+    }
+
+    foreach (array('included' => 'contact_group_ids', 'excluded' => 'excluded_contact_group_ids') as $key => $field) {
+        $groups = pg_email_campaign_group_ids($user, $input[$field] ?? array());
+
+        if ($groups['refused'] > 0) {
+            return $refuse(lang(array('string' => 'There is no contact group {var:1} that you may use.', 'vars' => (string) $groups['refused'])), $field);
+        }
+
+        $out[$key] = $groups['ids'];
+    }
+
+    if (($entered !== '') && !validate_email_address($entered)) {
+        return $refuse(lang('That is not an e-mail address.'), 'email_address');
+    }
+
+    if (empty($out['included']) && ($entered === '')) {
+        return $refuse(lang('Please select at least one recipient.'), 'contact_group_ids');
+    }
+
+    return $out;
+}
+
+/**
+ * Makes the campaign pg_email_campaign_text_check() found right: picks its
+ * recipients, then writes it paused.
+ *
+ * @param array $user    id, role
+ * @param array $checked
+ * @return array id (0 when it was not made), error, failed (a query failed,
+ *               rather than the groups holding no address)
+ */
+function pg_email_campaign_text_create($user, $checked)
+{
+    $groups = array_fill_keys($checked['included'], 'included') + array_fill_keys($checked['excluded'], 'excluded');
+    $picked = pg_email_campaign_pick_recipients($user, $checked['values']['purpose'], $groups, $checked['entered']);
+
+    if (is_array($picked) && empty($picked['recipients'])) {
+        return array('id' => 0, 'error' => lang('The contact groups chosen hold no address this campaign may go to.'), 'failed' => false);
+    }
+
+    $id = is_array($picked) ? pg_email_campaign_insert($checked['values'], $picked, (int) $user['id']) : 0;
+
+    return array('id' => $id, 'error' => ($id > 0) ? '' : lang('The campaign could not be saved.'), 'failed' => ($id <= 0));
 }
 
 /**

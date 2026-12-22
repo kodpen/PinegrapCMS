@@ -3762,6 +3762,12 @@ function ws_change_enum_label($type, $value)
         return pg_return_status_label((string) $value);
     }
 
+    // A campaign's purpose and status as its screens name them.
+    if ($type === 'campaign') {
+        $labels = array('commercial' => lang('Commercial'), 'transactional' => lang('Transactional'),
+            'ready' => lang('Ready to Send'), 'paused' => lang('Paused')) + $labels;
+    }
+
     // A booking's status as the agenda names it.
     if (($type === 'booking') && function_exists('ws_ai_agenda_load')) {
         ws_ai_agenda_load();
@@ -3836,6 +3842,10 @@ function ws_change_show($type, $name, $value, $limit = 300)
 
             if ($field[1] === 'label') {
                 return ws_change_label_names($value);
+            }
+
+            if ($field[1] === 'contact_group') {
+                return ws_ai_cn_group_names($value);
             }
 
             return implode(', ', array_map(function ($id) {
@@ -3946,9 +3956,13 @@ function ws_change_ids_tokens($field, $ids)
         return ws_change_people_names($ids);
     }
 
-    // Labels have no tag: by their names.
+    // Labels and contact groups have no tag: by their names.
     if ($field[1] === 'label') {
         return ws_change_label_names($ids);
+    }
+
+    if ($field[1] === 'contact_group') {
+        return ws_ai_cn_group_names($ids);
     }
 
     $types = ws_change_types();
@@ -4011,7 +4025,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
         foreach ((array) json_decode((string) $row['fields'], true) as $item) {
             $field = ws_change_field($types[$row['record_type']], (string) ($item['name'] ?? ''));
 
-            if ($field && ($field[0] === 'ids') && isset($types[$field[1]])) {
+            if ($field && ($field[0] === 'ids') && !empty($types[$field[1]]['tag'])) {
                 foreach ((array) $item['to'] as $id) {
                     $tokens[] = array('type' => $types[$field[1]]['tag'], 'id' => (int) $id);
                 }
@@ -4235,7 +4249,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
                 'html'  => '',
             );
 
-            if (($field[0] === 'ids') && ($action !== 'delete') && isset($types[$field[1]])) {
+            if (($field[0] === 'ids') && ($action !== 'delete') && !empty($types[$field[1]]['tag'])) {
                 $entry['html'] = ws_render_inline(ws_change_ids_tokens($field, $item['to'] ?? array()), $refs);
             }
 
@@ -4839,7 +4853,7 @@ function ws_change_decision_text(array $types, $type, $action, array $fields, ar
     $open = ws_change_decision_open($type);
 
     foreach ($fields as $item) {
-        if ($private && !in_array((string) $item['name'], $open, true)) {
+        if (($private && !in_array((string) $item['name'], $open, true)) || in_array((string) $item['name'], ws_change_decision_left_out($type), true)) {
             continue;
         }
 

@@ -2581,6 +2581,7 @@
     "Excluded Dates for Shipping & Handling (e.g. Holidays). Split dates with enter key or ',' key": "Nakliye ve hazırlamanın yapılmadığı tarihler (ör. tatiller). Tarihleri Enter ya da ',' tuşuyla ayırın",
     "Excluded Paths": "Muaf Tutulan Yollar",
     "Excluded because Page {var:1}": "Sayfa {var:1} için hariç tutuldu",
+    "Excluded contact groups": "Hariç tutulan iletişim grupları",
     "Excluded paths": "Muaf tutulan yollar",
     "Excluding VAT": "KDV hariç",
     "Excluding {var:1}": "{var:1} hariç",

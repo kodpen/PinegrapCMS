@@ -323,6 +323,7 @@
     "Campaign": "Kampanya",
     "Campaign %": "Kampanya %",
     "Campaign (subject: {var:1}) was changed through the API by the application {var:2} (key {var:3}).": "Kampanya (konu: {var:1}), {var:2} uygulaması tarafından (anahtar {var:3}) API üzerinden değiştirildi.",
+    "Campaign (subject: {var:1}) was created in the Workspace.": "Kampanya (konu: {var:1}) Çalışma Alanında oluşturuldu.",
     "Campaign (subject: {var:1}) was created through the API by the application {var:2} (key {var:3}).": "Kampanya (konu: {var:1}), {var:2} uygulaması tarafından API üzerinden oluşturuldu (anahtar {var:3}).",
     "Campaign (subject: {var:1}) was deleted in the Workspace.": "Kampanya (konu: {var:1}) Çalışma Alanında silindi.",
     "Campaign (subject: {var:1}) was deleted through the API by the application {var:2} (key {var:3}).": "Kampanya (konu: {var:1}), {var:2} uygulaması tarafından (anahtar {var:3}) API üzerinden silindi.",

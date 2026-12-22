@@ -200,18 +200,22 @@ function test_api_campaigns_scope_is_not_given_to_existing_keys()
 // which may create a contact. The screen calls the same two functions.
 function test_api_campaigns_create_shares_the_screen_path()
 {
-	$source = function ($name) {
-		$text = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/campaigns.php');
+	$source = function ($name, $file = '/includes/api/resources/campaigns.php') {
+		$text = (string) file_get_contents(PG_FUNCTIONS_DIR . $file);
 		$start = strpos($text, 'function ' . $name . '(');
 		return substr($text, $start, strpos($text, "\n}\n", $start) - $start);
 	};
 
 	$create = $source('api_campaigns_create');
 
-	pg_assert_contains('pg_email_campaign_field_errors(', $create, 'the screen\'s field checks');
-	pg_assert_contains("'status'              => 'paused'", $create, 'kept as a draft');
-	pg_assert_true(strpos($create, 'api_dry_run_stop(') < strpos($create, 'pg_email_campaign_pick_recipients('), 'rehearsal stops before the pick');
-	pg_assert_true(strpos($create, 'pg_email_campaign_pick_recipients(') < strpos($create, 'pg_email_campaign_insert('), 'picks, then writes');
+	$check = $source('pg_email_campaign_text_check', '/includes/fn/email_campaign_create.php');
+	$make = $source('pg_email_campaign_text_create', '/includes/fn/email_campaign_create.php');
+
+	pg_assert_contains('pg_email_campaign_field_errors(', $check, 'the screen\'s field checks');
+	pg_assert_contains("'status'              => 'paused'", $check, 'kept as a draft');
+	pg_assert_true(strpos($create, 'pg_email_campaign_text_check(') < strpos($create, 'api_dry_run_stop('), 'a rehearsal makes every check');
+	pg_assert_true(strpos($create, 'api_dry_run_stop(') < strpos($create, 'pg_email_campaign_text_create('), 'rehearsal stops before the pick');
+	pg_assert_true(strpos($make, 'pg_email_campaign_pick_recipients(') < strpos($make, 'pg_email_campaign_insert('), 'picks, then writes');
 
 	$schedule = $source('api_campaigns_schedule');
 

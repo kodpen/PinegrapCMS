@@ -46,6 +46,18 @@ function ws_change_decision_open($type)
 }
 
 /**
+ * The fields a decision leaves out of a kind it lists: a new campaign's one
+ * more address is a person's. Pure.
+ *
+ * @param string $type
+ * @return string[]
+ */
+function ws_change_decision_left_out($type)
+{
+    return ((string) $type === 'campaign') ? array('email_address') : array();
+}
+
+/**
  * Whether a reader sees a proposed change's values: they hold the kind's
  * right, and for a booking, which has none, reach that booking on the
  * agenda. One not made yet is seen by the person who asked and by whoever
