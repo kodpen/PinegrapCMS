@@ -4177,6 +4177,7 @@
     "The deletes of {var:1} are not all recorded, so they are not listed here. Read that list whole again.": "{var:1} silinmelerinin hepsi kaydedilmiyor, bu yüzden burada listelenmiyor. O listeyi baştan tümüyle okuyun.",
     "The delimiter and the character set are detected; Excel files saved as CSV in Turkish work as they are.": "Ayırıcı ve karakter kümesi kendiliğinden algılanır; Türkçe Excel'den CSV olarak kaydedilen dosyalar olduğu gibi çalışır.",
     "The delivery": "Teslimat",
+    "The delivery address of marketplace order {var:1} is longer than the order can hold. The whole address: {var:2}": "{var:1} numaralı pazaryeri siparişinin teslimat adresi, siparişin tutabileceğinden uzun. Adresin tamamı: {var:2}",
     "The delivery arrived: {{node.ask.answer_number}} received.": "Teslimat geldi: {{node.ask.answer_number}} adet teslim alındı.",
     "The delivery date cannot be before the ship date.": "Teslimat tarihi nakliye tarihinden önce olamaz.",
     "The delivery has not arrived.": "Teslimat gelmedi.",
