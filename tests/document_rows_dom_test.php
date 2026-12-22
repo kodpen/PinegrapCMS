@@ -224,3 +224,30 @@ JS
 		pg_assert_same(array(true, false, 0, 'Words of c.txt'), $out, 'only the file asked for last is shown');
 	}
 }
+
+// Over the rows only a row's handle moves a row; a file dropped there does
+// not open in the browser in the place of the page.
+function test_document_rows_drop_of_something_else()
+{
+	$out = document_rows_dom_run(<<<'JS'
+start();
+readText('# One\n\nFirst\n\n# Two\n\nSecond\n\n# Three\n\nThird');
+var names = function () { return said('strong').filter(function (x) { return /^(One|Two|Three)$/.test(x); }).join(); };
+var data = function (text, files) { return {types: files ? ['Files'] : ['text/plain'], files: files || [], getData: function () { return text; }, setData: function (k, v) { text = v; }}; };
+var row = function (n) { return box.querySelectorAll('li')[n]; }, out = [];
+row(2).fire('drop', {dataTransfer: data('', [file('a.docx')])});
+out.push(names());
+row(2).fire('drop', {dataTransfer: data('1 room')});
+out.push(names());
+out.push(foot.fire('dragover', {dataTransfer: data('', [file('a.docx')])}).prevented, foot.fire('drop', {dataTransfer: data('', [file('a.docx')])}).prevented, names());
+var d = data('');
+row(0).querySelector('.pg-doc-grip').fire('dragstart', {dataTransfer: d});
+row(2).fire('drop', {dataTransfer: d});
+return out.concat(names());
+JS
+	);
+
+	if ($out !== null) {
+		pg_assert_same(array('One,Two,Three', 'One,Two,Three', true, true, 'One,Two,Three', 'Two,Three,One'), $out, 'the rows stay, the file is held, the handle moves');
+	}
+}

@@ -732,6 +732,9 @@
 
         // A row moved by its handle: dragged (a line shows where it lands)
         // or with the up and down arrows, the new place read out.
+        // Anything else dragged over a row is none of its business.
+        var dragged = null;
+
         function wireMove(li, at) {
             var grip = li.querySelector('.pg-doc-grip');
             grip.addEventListener('keydown', function (e) {
@@ -750,17 +753,28 @@
             grip.addEventListener('dragstart', function (e) {
                 e.dataTransfer.effectAllowed = 'move';
                 e.dataTransfer.setData('text/plain', String(at));
+                dragged = at;
                 li.classList.add('is-dragging');
             });
-            grip.addEventListener('dragend', function () { li.classList.remove('is-dragging'); });
+            grip.addEventListener('dragend', function () {
+                dragged = null;
+                li.classList.remove('is-dragging');
+            });
             li.addEventListener('dragover', function (e) {
+                if (dragged === null) {
+                    return;
+                }
                 e.preventDefault();
                 li.classList.add('is-drop');
             });
             li.addEventListener('dragleave', function () { li.classList.remove('is-drop'); });
             li.addEventListener('drop', function (e) {
+                if (dragged === null) {
+                    return;
+                }
                 e.preventDefault();
-                var from = parseInt(e.dataTransfer.getData('text/plain'), 10);
+                var from = dragged;
+                dragged = null;
                 if (move(st.rows, from, at)) {
                     st.dirty = true;
                     drawRows();
@@ -788,18 +802,26 @@
             });
         }
 
-        // A file dropped anywhere on the window is taken.
+        // A file dropped anywhere on the window is taken by the form; over
+        // the rows it is refused, or the browser would open it in the page's
+        // place.
         var area = o.dropArea || box;
         var over = function (e) {
-            if (st.mode === 'form' && e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], 'Files') !== -1) {
+            if (e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], 'Files') !== -1) {
                 e.preventDefault();
+                if (st.mode !== 'form') {
+                    e.dataTransfer.dropEffect = 'none';
+                }
             }
         };
         var dropped = function (e) {
-            if (st.mode !== 'form' || !e.dataTransfer || !e.dataTransfer.files || !e.dataTransfer.files[0]) {
+            if (!e.dataTransfer || !e.dataTransfer.files || !e.dataTransfer.files[0]) {
                 return;
             }
             e.preventDefault();
+            if (st.mode !== 'form') {
+                return;
+            }
             var f = e.dataTransfer.files[0];
             pick({file: f, name: f.name, size: f.size});
         };
