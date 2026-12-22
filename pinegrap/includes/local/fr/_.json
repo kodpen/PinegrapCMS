@@ -2147,7 +2147,7 @@
     "{var:1} of {var:2} shown": "{var:1} sur {var:2} affichés",
     "{var:1} of {var:2} similar": "{var:1} sur {var:2} similaires",
     "{var:1} of {var:2} steps": "{var:1} étapes sur {var:2}",
-    "{var:1} of {var:2} steps done": "{var:1} étapes sur {var:2} terminées",
+    "{var:1} of {var:2} steps done": "Étapes terminées : {var:1} sur {var:2}",
     "{var:1} of {var:2} styles done": "{var:1} styles sur {var:2} terminés",
     "{var:1} of {var:2} texts set": "{var:1} textes sur {var:2} définis",
     "{var:1} of {var:2} tokens": "{var:1} tokens sur {var:2}",

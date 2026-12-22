@@ -195,7 +195,7 @@
     "Sales invoices that pass this many days overdue are announced in the panel bell, by e-mail and on a subscribed device, and once more if still open a month later. An account can carry a threshold of its own. 0 turns the reminders off.": "Les factures de vente en retard de ce nombre de jours sont signalées dans la cloche du panneau, par e-mail et sur un appareil abonné, puis une nouvelle fois si elles sont encore ouvertes un mois plus tard. Un compte peut avoir son propre seuil. 0 désactive les rappels.",
     "Sales invoices that pass this many days overdue are announced once: in the panel bell, by e-mail and on a subscribed device. An account can carry a threshold of its own. 0 turns the reminders off.": "Les factures de vente en retard de ce nombre de jours sont signalées une fois : dans la cloche du panneau, par e-mail et sur un appareil abonné. Un compte peut avoir son propre seuil. 0 désactive les rappels.",
     "Sales less sales returns": "Ventes moins retours de vente",
-    "Sales line": "Ligne de vente",
+    "Sales line": "Parcours de vente",
     "Sales lines are booked to this income account.": "Les lignes de vente sont imputées à ce compte de produits.",
     "Sales lines are booked to this revenue account.": "Les lignes de vente sont imputées à ce compte de produits.",
     "Sales manager": "Responsable des ventes",
