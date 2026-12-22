@@ -122,6 +122,41 @@ function ws_talk_document_lines($text, $max = 220)
 }
 
 /**
+ * A document added to those a request keeps: the newest WS_TALK_DOCUMENTS
+ * stay. Pure.
+ *
+ * @param array[] $kept     the work file's documents
+ * @param array   $document ws_talk_document_clean()
+ * @return array documents, left (the titles of those that made room)
+ */
+function ws_talk_documents_add($kept, $document)
+{
+    $all = array_merge(array_values((array) $kept), array($document));
+
+    return array(
+        'documents' => array_slice($all, -WS_TALK_DOCUMENTS),
+        'left'      => array_map('strval', array_column(array_slice($all, 0, -WS_TALK_DOCUMENTS), 'title')),
+    );
+}
+
+/**
+ * What the assistant is told of a document it wrote, and of one that is no
+ * longer shown because of it. Pure.
+ *
+ * @param string   $title
+ * @param string[] $left ws_talk_documents_add() left
+ * @return string
+ */
+function ws_talk_document_note($title, $left)
+{
+    $note = 'Shown under your answer as "' . $title . '". Do not repeat its text.';
+
+    return $left
+        ? $note . ' An answer carries at most ' . WS_TALK_DOCUMENTS . ' documents, so "' . implode('", "', $left) . '" is no longer shown: say so in your answer, or write several as one document.'
+        : $note;
+}
+
+/**
  * write_document for a request of a talk: the document kept in the
  * request's work file for the answer's card. Nothing else is written.
  *
@@ -143,8 +178,11 @@ function ws_talk_document_write($row, $args)
         return array('error' => 'The document is empty or longer than ' . WS_TALK_DOCUMENT_MAX . ' characters. Nothing was kept; shorten it or split it in two.');
     }
 
-    $written = ws_talk_work_file_change((int) $row['id'], function ($data) use ($document) {
-        $data['documents'] = array_slice(array_merge(array_values((array) ($data['documents'] ?? array())), array($document)), -WS_TALK_DOCUMENTS);
+    $left = array();
+    $written = ws_talk_work_file_change((int) $row['id'], function ($data) use ($document, &$left) {
+        $added = ws_talk_documents_add($data['documents'] ?? array(), $document);
+        $data['documents'] = $added['documents'];
+        $left = $added['left'];
 
         return $data;
     });
@@ -153,7 +191,7 @@ function ws_talk_document_write($row, $args)
         return array('error' => 'The document could not be kept.');
     }
 
-    return array('ok' => true, 'note' => 'Shown under your answer as "' . $document['title'] . '". Do not repeat its text.');
+    return array('ok' => true, 'note' => ws_talk_document_note($document['title'], $left));
 }
 
 /**
