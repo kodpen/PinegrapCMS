@@ -22,7 +22,7 @@ description: Census (2026-12-22) of a site form's submissions (Submitted Forms) 
 ## What does the list do?
 | | Submissions | Data table |
 |---|---|---|
-| Columns | 9 of the record; never an answer | the table's own, all |
+| Columns | 9 of the record; one form's answers, hidden at first | the table's own, all |
 | Filter | 10 record boxes, one "contains" box a field, period, Unread, Not answered, Unpaid | up to 10 conditions, 11 comparisons by type, all or any |
 | Search box | form, code, contact, users | none |
 | Views | Submissions, Summary | Table, Board, Calendar, Gallery; totals |
