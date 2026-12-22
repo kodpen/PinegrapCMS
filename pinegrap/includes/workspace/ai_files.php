@@ -143,7 +143,10 @@ function ws_ai_file_text_answer($answer, $kind, $text)
     $cut = $answer + array('kind' => $kind, 'text' => '', 'cut' => true, 'note' => 'Only the first part of the file is given: it is too long to read whole here. Say so in your answer.');
     $whole = !empty($answer['truncated_by_reader']) ? array('text' => $text) + $cut : $answer + array('kind' => $kind, 'text' => $text, 'cut' => false);
 
-    if ((trim($text) === '') && !$whole['cut']) {
+    // A document's paragraphs are numbered, the empty ones too.
+    $words = ($kind === 'office') ? (string) preg_replace('/^\[p \d+\]/m', '', $text) : $text;
+
+    if ((trim($words) === '') && !$whole['cut']) {
         $whole['note'] = ($kind === 'office')
             ? 'The file holds no text that can be read here. It may hold pictures alone, such as a scan: say that you found no text in it, not that it is empty.'
             : 'The file is empty.';
@@ -241,6 +244,23 @@ function ws_ai_file_office_text($read)
     }
 
     return implode("\n", $lines);
+}
+
+/**
+ * An Office file read for read_file: a Word document with the places of its
+ * paragraphs, which ws_ai_wf_read_extra() numbers them by.
+ *
+ * @param string $path the file on disk, '' when it is gone
+ * @param string $name its name
+ * @return array pg_office_read()
+ */
+function ws_ai_file_office_read($path, $name)
+{
+    if ((string) $path === '') {
+        return array('ok' => false, 'error' => 'The file could not be read.');
+    }
+
+    return pg_office_read($path, $name, pg_office_preview_kind($name) === 'docx');
 }
 
 /**
@@ -614,7 +634,7 @@ function ws_ai_file_tool_run($row, &$state, $asker, $args)
         }
     } else {
         $path = ws_ai_file_path((int) $message['file_id']);
-        $read = ($path !== '') ? pg_office_read($path, $name) : array('ok' => false, 'error' => 'The file could not be read.');
+        $read = ws_ai_file_office_read($path, $name);
 
         if (empty($read['ok'])) {
             return $answer + array('error' => (string) ($read['error'] ?? 'The file could not be read.'));

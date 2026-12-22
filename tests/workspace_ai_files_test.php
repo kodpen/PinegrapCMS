@@ -231,7 +231,32 @@ function test_workspace_ai_file_without_text_says_so()
 	pg_assert_contains('pictures', $scan['note'], 'an Office file may hold pictures');
 	pg_assert_same(false, $scan['cut']);
 
+	pg_assert_contains('no text', ws_ai_file_text_answer(array('name' => 'scan.docx'), 'office', "[p 0] \n\n[p 1] ")['note'], 'empty paragraphs are numbered, and still no text');
+
 	$empty = ws_ai_file_text_answer(array('name' => 'notes.txt'), 'text', '');
 	pg_assert_contains('empty', $empty['note']);
 	pg_assert_false(isset(ws_ai_file_text_answer(array('name' => 'notes.txt'), 'text', 'Hi')['note']));
+}
+
+// A Word file's paragraphs are changed by the [p N] numbers read_file gives
+// (the guide of message_file): read without their places, none had a number,
+// so a paragraph could only be guessed at.
+function test_workspace_ai_file_docx_paragraphs_are_numbered()
+{
+	$path = tempnam(sys_get_temp_dir(), 'pg_ai_docx_');
+	unlink($path);
+	$zip = new ZipArchive();
+	$zip->open($path, ZipArchive::CREATE);
+	$zip->addFromString('[Content_Types].xml', '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>');
+	$zip->addFromString('word/document.xml', '<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Hello</w:t></w:r></w:p><w:p><w:r><w:t>Goodbye</w:t></w:r></w:p></w:body></w:document>');
+	$zip->close();
+
+	$read = ws_ai_file_office_read($path, 'letter.docx');
+	$extra = ws_ai_wf_read_extra($path, 'letter.docx', $read);
+	pg_assert_same("[p 0] Hello\n[p 1] Goodbye", $extra['text']);
+	@unlink($path);
+
+	$missing = ws_ai_file_office_read('', 'letter.docx');
+	pg_assert_same(false, $missing['ok'], 'a file that is gone');
+	pg_assert_contains('ws_ai_file_office_read($path, $name)', pg_test_function_source('ws_ai_file_tool_run'));
 }
