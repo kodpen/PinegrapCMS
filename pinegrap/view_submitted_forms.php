@@ -590,7 +590,7 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
     if (($_SESSION['software']['forms']['view_submitted_forms']['advanced_filters'] ?? '') == false) {
         
         $output_custom_form_selection = '
-            <label class="input-group-text material-icons" title="' . lang('Custom Form') . '" for="custom_form">format_list_bulleted</label>
+            <label class="input-group-text material-icons" aria-hidden="true" title="' . lang('Custom Form') . '" for="custom_form">format_list_bulleted</label>
             <select id="custom_form" aria-label="' . h(lang('Custom Form')) . '" name="custom_form" class="form-control" title="' . lang('Custom Form') . '" onchange="if (this.form.form_page) { this.form.form_page.value = \'\'; } submit_form(\'advanced_filters_form\')">' . $output_custom_form_options . '</select>';
         $output_advanced_filters_value = 'true';
         $output_advanced_filters_label = lang('Add Advanced Filters');
@@ -603,7 +603,7 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
     } else {
        
         $output_custom_form_selection = '
-        <label class="input-group-text material-icons" title="' . lang('Custom Form') . '" for="custom_form_fake">format_list_bulleted</label>
+        <label class="input-group-text material-icons" aria-hidden="true" title="' . lang('Custom Form') . '" for="custom_form_fake">format_list_bulleted</label>
         <select id="custom_form_fake" aria-label="' . h(lang('Custom Form')) . '" name="custom_form_fake" disabled class="form-control disabled" title="' . lang('Custom Form') . '"><option value="">' . lang('Disabled') . '</option></select>';
         $output_advanced_filters_value = 'false';
         $output_advanced_filters_label = lang('Remove Advanced Filters');
