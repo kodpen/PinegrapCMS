@@ -428,8 +428,8 @@ function ws_assist_rn_fields($form)
 /**
  * A new record's answers as it will hold them: each fillable field in the
  * form's order, the answer given (a number as the item screen stores it)
- * or the field's starting value; an unknown name is refused. Pure over the
- * fields.
+ * or the field's starting value; an unknown name or an answer that is no
+ * text is refused. Pure over the fields.
  *
  * @param array $fields  ws_assist_rn_fields()
  * @param mixed $answers name => answer
@@ -439,9 +439,13 @@ function ws_assist_rn_answers($fields, $answers)
 {
     $answers = is_array($answers) ? $answers : array();
 
-    foreach (array_keys($answers) as $name) {
+    foreach ($answers as $name => $answer) {
         if (!isset($fields[(string) $name])) {
             return 'answers: "' . $name . '" is not a field that can be filled. Use: ' . implode(', ', array_keys($fields)) . '.';
+        }
+
+        if (($answer !== null) && !is_scalar($answer)) {
+            return 'answers: "' . $name . '" takes one text, not a list.';
         }
     }
 
@@ -527,7 +531,9 @@ function ws_assist_rn_user($viewer)
  * Why a new record or product cannot be made or taken back, '' when it
  * can. A record: a collection the person may add to, answers of its
  * fields that "New post" and Add Submitted Form take; taken back only
- * while nobody has published it. A product: a name no product holds.
+ * while nobody has published it. A product: only the fields the kind has,
+ * its pictures, options, prices by market and catalog name as the product
+ * kind answers for them (ws_pr_check()), a name no product holds.
  *
  * @param array      $viewer
  * @param string     $type   record_new or product_new
@@ -539,8 +545,28 @@ function ws_assist_rn_user($viewer)
 function ws_assist_rn_check($viewer, $type, $action, $record, $values)
 {
     if ($type === 'product_new') {
+        if ($action !== 'create') {
+            return '';
+        }
+
+        $refusal = ws_pr_check($viewer, $action, $record, $values);
+
+        if ($refusal !== '') {
+            return $refusal;
+        }
+
+        // The writer is the product kind's, which would write a field left
+        // out of this kind, or drop it: neither happens without a word.
+        $fields = ws_change_types()['product_new']['fields'];
+
+        foreach (array_keys($values) as $name) {
+            if (!isset($fields[$name])) {
+                return lang(array('string' => '{var:1} cannot be changed. The fields are: {var:2}.', 'vars' => array((string) $name, implode(', ', array_keys($fields)))));
+            }
+        }
+
         $name = trim((string) ($values['name'] ?? ''));
-        $taken = (($action === 'create') && ($name !== '')) ? (int) db_value("SELECT id FROM products WHERE name = '" . e($name) . "' LIMIT 1") : 0;
+        $taken = ($name !== '') ? (int) db_value("SELECT id FROM products WHERE name = '" . e($name) . "' LIMIT 1") : 0;
 
         return ($taken > 0) ? lang(array('string' => 'A product with the name {var:1} already exists (id {var:2}).', 'vars' => array($name, $taken))) : '';
     }
@@ -652,8 +678,9 @@ function ws_change_write_record_new($viewer, $action, $record, $values)
 }
 
 /**
- * Makes a new product as the product kind does, never on sale; takes one
- * back to the Recycle Bin as a deleted product goes.
+ * Makes a new product as the product kind does, never on sale, after the
+ * checks of its proposal asked again for the person it is written for;
+ * takes one back to the Recycle Bin as a deleted product goes.
  *
  * @param array      $viewer
  * @param string     $action create or delete
@@ -663,7 +690,11 @@ function ws_change_write_record_new($viewer, $action, $record, $values)
  */
 function ws_change_write_product_new($viewer, $action, $record, $values)
 {
-    unset($values['enabled']);
+    $refusal = ($action === 'create') ? ws_assist_rn_check($viewer, 'product_new', $action, null, (array) $values) : '';
+
+    if ($refusal !== '') {
+        return array('ok' => false, 'error' => $refusal, 'id' => 0);
+    }
 
     return ws_change_write_product($viewer, $action, $record, $values);
 }
@@ -713,12 +744,12 @@ function ws_assist_rn_tool($changes, $which = 'record')
 
     return array('type' => 'function', 'function' => array(
         'name'        => 'propose_record',
-        'description' => 'Propose one new ' . implode(' or ', $kinds) . '. A new record is saved for later and a new product is not on sale: a person publishes them. A product\'s price needs the box\'s "Changes that cannot be undone". read_record of a collection gives its field names. One new record of each kind in a turn.',
+        'description' => 'Propose one new ' . implode(' or ', $kinds) . '. A new record is saved for later and a new product is not on sale: a person publishes them. A product\'s price needs the box\'s "Changes that cannot be undone". read_record of a collection gives its field names. One new record of each kind in a turn. After an error nothing of it is proposed: correct what the error names and call it again with every value.',
         'parameters'  => array('type' => 'object', 'properties' => (object) array(
             'type'    => array('type' => 'string', 'enum' => array_keys($kinds)),
             'form'    => array('type' => 'integer', 'description' => 'For record_new: the collection\'s form page id.'),
             'answers' => array('type' => 'object', 'additionalProperties' => array('type' => 'string'), 'description' => 'For record_new: field name => answer.'),
-            'fields'  => array('type' => 'object', 'additionalProperties' => array('type' => 'string'), 'description' => 'For product_new: field => value; name (its Product ID / SKU, a code) is required, short_description is its Product Name, which customers see.'),
+            'fields'  => array('type' => 'object', 'additionalProperties' => array('type' => 'string'), 'description' => 'For product_new: field => value; name (its Product ID / SKU, a code) is required, short_description is its Product Name, which customers see; images is a JSON list of file names already on the site, the main picture first. Leave out ' . implode(', ', array_diff(ws_pr_field_names(), array('images'))) . ': they are set once the product is made.'),
             'reason'  => array('type' => 'string', 'description' => 'One line on why.'),
             'rule'    => array('type' => 'string', 'description' => 'The title of the memory entry whose rule this follows, when one does.'),
         ), 'required' => array('type')),
@@ -727,8 +758,8 @@ function ws_assist_rn_tool($changes, $which = 'record')
 
 /**
  * The arguments of propose_record as propose_change calls of the kind, a
- * field each, in order; an error for the assistant when one is wrong.
- * Pure.
+ * field each, in order; an error for the assistant when one is wrong or
+ * would be left out. Pure.
  *
  * @param array $args type, form, answers, fields, reason, rule
  * @return array list of propose_change arguments, or error
@@ -737,6 +768,14 @@ function ws_assist_rn_tool_args($args)
 {
     $type = (string) ($args['type'] ?? '');
     $values = array();
+    $takes = array('record_new' => array('form', 'answers'), 'product_new' => array('fields'));
+
+    // A value given in a place the kind does not read.
+    foreach (isset($takes[$type]) ? $args : array() as $key => $given) {
+        if (!empty($given) && !in_array($key, array_merge(array('type', 'reason', 'rule'), $takes[$type]), true)) {
+            return array('error' => $key . ': ' . $type . ' does not take it, so nothing was proposed. Give the values in ' . implode(' and ', $takes[$type]) . '.');
+        }
+    }
 
     if ($type === 'record_new') {
         if ((int) ($args['form'] ?? 0) <= 0) {
@@ -749,7 +788,11 @@ function ws_assist_rn_tool_args($args)
 
         $values = array('form' => (int) $args['form'], 'answers' => $args['answers']);
     } elseif ($type === 'product_new') {
-        $values = is_array($args['fields'] ?? null) ? $args['fields'] : array();
+        // "product.name" is the name field, as propose_change reads it.
+        foreach (is_array($args['fields'] ?? null) ? $args['fields'] : array() as $field => $value) {
+            $field = strtolower(trim((string) $field));
+            $values[(strpos($field, '.') !== false) ? substr($field, strrpos($field, '.') + 1) : $field] = $value;
+        }
 
         if (trim((string) ($values['name'] ?? '')) === '') {
             return array('error' => 'fields: give the product its name (its code).');
@@ -776,9 +819,70 @@ function ws_assist_rn_tool_args($args)
 }
 
 /**
+ * Why the fields of a new record or product cannot be proposed together, ''
+ * when they can. They are laid over what the turn proposed of the kind
+ * before, on a copy of the conversation, by propose_change's own runner, and
+ * the whole is checked as the answer will be. propose_change alone keeps a
+ * new record it finds wrong, as one whose fields are still to come; here
+ * they have all been given.
+ *
+ * @param array $row   the request
+ * @param array $state the conversation
+ * @param array $calls ws_assist_rn_tool_args()
+ * @return string
+ */
+function ws_assist_rn_refusal($row, $state, $calls)
+{
+    $key = $calls[0]['type'] . ':create:new';
+    $out = array();
+
+    foreach ($calls as $call) {
+        $out = ws_ai_propose_change($row, $state, $call);
+
+        if (!empty($out['error'])) {
+            return (string) $out['error'];
+        }
+    }
+
+    $checked = ws_assist_changes_input(array(ws_ai_change_out($state['proposals']['changes'][$key])), $row);
+
+    return $checked['ok'] ? '' : preg_replace('/^changes\[0\]: /', '', (string) $checked['error']);
+}
+
+/**
+ * The first field of a new record or product the job's permission does not
+ * reach (a price while "Changes that cannot be undone" is off), '' for none.
+ *
+ * @param array $job   ws_assist_jobs
+ * @param array $calls ws_assist_rn_tool_args()
+ * @return string
+ */
+function ws_assist_rn_outside_field($job, $calls)
+{
+    $may = function ($fields) use ($job, $calls) {
+        return in_array(ws_assist_gate($job, $calls[0]['type'], 'create', 0, $fields), array('propose', 'apply'), true);
+    };
+    $fields = array_column($calls, 'field');
+
+    if ($may($fields)) {
+        return '';
+    }
+
+    foreach ($fields as $field) {
+        if (!$may(array($field))) {
+            return (string) $field;
+        }
+    }
+
+    return '';
+}
+
+/**
  * Runs propose_record and mark_checks for a job (assist_jobs.php).
  * propose_record: a record's collection and answers checked against the
- * area's forms and the collection's fields, then each field proposed as
+ * area's forms and the collection's fields, the whole of it against the
+ * job's permission and the kind's checks, so that a refused one leaves
+ * nothing half proposed, then each field proposed as
  * propose_change of the kind through the job's own runner, so the gate,
  * the limit and the log are the job's. mark_checks: the marks checked
  * against the instruction's checklist and logged for the record.
@@ -835,6 +939,34 @@ function ws_assist_rn_tool_run($row, &$state, $name, $args)
         $calls[1]['value'] = $answers;
     }
 
+    // A trial keeps its proposals in a list of its own (assist_trial.php).
+    $list = empty($job['trial']) ? (array) ($state['proposals']['changes'] ?? array()) : (array) ($state['trial_changes'] ?? array());
+    $outside = ws_assist_rn_outside_field($job, $calls);
+    $all = array_column($calls, 'field');
+
+    if ($outside !== '') {
+        // Run alone, the field is refused and logged as any other.
+        $calls = array_values(array_filter($calls, function ($call) use ($outside) {
+            return $call['field'] === $outside;
+        }));
+    } else {
+        $key = $calls[0]['type'] . ':create:new';
+
+        // One begun with propose_change that could not be written as it is
+        // makes room: laid over it, no corrected proposal would pass.
+        if (isset($list[$key]) && !ws_assist_changes_input(array(ws_ai_change_out($list[$key])), $row)['ok']) {
+            unset($list[$key], $state['proposals']['changes'][$key], $state['trial_changes'][$key]);
+        }
+
+        $probe = $state;
+        $probe['proposals']['changes'] = $list;
+        $refusal = ws_assist_rn_refusal($row, $probe, $calls);
+
+        if ($refusal !== '') {
+            return array('error' => $refusal . ' Nothing of it was proposed: correct this and call propose_record again with every value.');
+        }
+    }
+
     // A turn of a list works on its record in hand; the new record is the
     // turn's own while it is proposed.
     $record = $state['record'] ?? null;
@@ -852,7 +984,8 @@ function ws_assist_rn_tool_run($row, &$state, $name, $args)
         }
 
         if (!empty($out['error'])) {
-            return $out;
+            return ($outside === '') ? $out : array('error' => $outside . ': ' . $out['error'] . ' Nothing of the new record was proposed'
+                . (($outside !== $all[0]) ? '; propose it again without ' . $outside . ', and say so in the answer.' : '.'));
         }
     }
 
@@ -881,7 +1014,7 @@ function ws_assist_rn_diff_html($data, $change, $labels, $where)
     $title = '';
 
     foreach ($rows as $value) {
-        $title = ($title === '') ? trim(strip_tags((string) $value)) : $title;
+        $title = (($title === '') && is_scalar($value)) ? trim(strip_tags((string) $value)) : $title;
     }
 
     // Undone, the record is deleted: nothing to open.

@@ -212,3 +212,90 @@ function test_workspace_flow_assist_record_new_taken_back_without_files()
 	pg_assert_contains("if (pg_submitted_form_delete((int) \$record['id']) === false) {", $writer, 'only false is a failure');
 	pg_assert_same(1, substr_count($writer, 'pg_submitted_form_delete('), 'and it is asked once');
 }
+
+// A new product of a job answers for its pictures, options and prices as the
+// product kind does, at the check and again at the write (which refuses
+// before it reads or writes anything).
+function test_workspace_flow_assist_record_new_product_answers_as_the_product()
+{
+	$viewer = array('id' => 1, 'role' => 0);
+	$later = array(
+		'options'          => array(array('attribute_id' => 1, 'option_id' => 1)),
+		'compare_at_price' => 5000,
+		'market_prices'    => array(1 => 4000),
+		'address'          => 'red-mug',
+	);
+
+	foreach ($later as $name => $value) {
+		$values = array('name' => 'TS-1', $name => $value);
+		$said = ws_pr_check($viewer, 'create', null, $values);
+
+		pg_assert_true($said !== '', $name . ' waits until a product is made');
+		pg_assert_same($said, ws_change_check($viewer, 'product_new', 'create', null, $values), $name . ': the same words');
+		pg_assert_same(array('ok' => false, 'error' => $said, 'id' => 0), ws_change_write($viewer, 'product_new', 'create', null, $values), $name . ': not written');
+	}
+
+	// The pictures go through the same function, before the name is asked for.
+	$check = pg_test_function_source('ws_assist_rn_check');
+	pg_assert_true(strpos($check, 'ws_pr_check($viewer, $action, $record, $values)') < strpos($check, 'FROM products WHERE name'), 'one check for every one of them');
+}
+
+// A field a job's new product does not have is said, not dropped or written.
+function test_workspace_flow_assist_record_new_unknown_field_is_said()
+{
+	foreach (array('enabled', 'track_stock', 'backorder', 'notes', 'quantity') as $name) {
+		$values = array('name' => 'TS-1', $name => 1);
+
+		pg_assert_contains($name, ws_change_check(array('id' => 1, 'role' => 0), 'product_new', 'create', null, $values), $name);
+		pg_assert_same(false, ws_change_write(array('id' => 1, 'role' => 0), 'product_new', 'create', null, $values)['ok'], $name . ' is not written');
+	}
+}
+
+// What propose_record is given and cannot keep comes back as an error.
+function test_workspace_flow_assist_record_new_tool_says_what_it_cannot_keep()
+{
+	$tool = ws_assist_rn_tool(array('product_new' => array('create')))['function']['parameters']['properties']->fields['description'];
+
+	pg_assert_contains('images', $tool);
+
+	foreach (array('options', 'compare_at_price', 'market_prices', 'address') as $name) {
+		pg_assert_contains($name, $tool, 'the tool names ' . $name . ' as set later');
+	}
+
+	// Values beside the ones of the kind.
+	pg_assert_contains('answers', ws_assist_rn_tool_args(array('type' => 'product_new', 'fields' => array('name' => 'TS-1'), 'answers' => array('Title' => 'x')))['error']);
+	pg_assert_contains('fields', ws_assist_rn_tool_args(array('type' => 'record_new', 'form' => 12, 'answers' => array('Title' => 'x'), 'fields' => array('name' => 'x')))['error']);
+	pg_assert_contains('images', ws_assist_rn_tool_args(array('type' => 'product_new', 'fields' => array('name' => 'TS-1'), 'images' => array('a.jpg')))['error']);
+	pg_assert_true(!isset(ws_assist_rn_tool_args(array('type' => 'product_new', 'form' => 0, 'answers' => array(), 'fields' => array('name' => 'TS-1')))['error']), 'an empty one is nothing');
+
+	// A field's name as propose_change reads it.
+	pg_assert_contains('never put on sale', ws_assist_rn_tool_args(array('type' => 'product_new', 'fields' => array('name' => 'TS-1', 'product.Enabled' => '1')))['error']);
+
+	// An answer that is no text was blanked.
+	$fields = array('Title' => array('id' => 1, 'control' => 'text', 'start' => ''));
+	pg_assert_same('answers: "Title" takes one text, not a list.', ws_assist_rn_answers($fields, array('Title' => array('a', 'b'))));
+}
+
+// A proposal refused leaves nothing half made in the answer.
+function test_workspace_flow_assist_record_new_refused_proposal_is_not_kept()
+{
+	$run = pg_test_function_source('ws_assist_rn_tool_run');
+
+	pg_assert_true(strpos($run, 'ws_assist_rn_refusal(') < strpos($run, "ws_assist_tool_run(\$row, \$state, 'propose_change'"), 'the whole of it is checked before a field is proposed');
+}
+
+function test_workspace_flow_assist_record_new_product_drawer_pictures()
+{
+	$data = array(
+		'hidden' => false, 'reason' => '', 'notes' => array(), 'looked' => array(), 'rule' => '', 'warning' => '', 'approvals' => '',
+		'may_apply' => true, 'may_dismiss' => true, 'may_correct' => false, 'title' => '', 'url' => '', 'open' => 'Open',
+	);
+	$change = array('record_type' => 'product_new', 'record_id' => 0, 'status' => 'pending', 'fields' => json_encode(array(
+		array('name' => 'images', 'from' => null, 'to' => array('mug.jpg', 'mug-2.jpg')),
+		array('name' => 'name', 'from' => null, 'to' => 'MUG-1'),
+	)));
+	$html = ws_assist_rn_diff_html($data, $change, array('name' => 'Name', 'images' => 'Pictures'), '');
+
+	pg_assert_contains('mug.jpg, mug-2.jpg', $html['body']);
+	pg_assert_contains('title="MUG-1"', $html['head'], 'a list is no title');
+}
