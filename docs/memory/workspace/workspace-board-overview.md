@@ -1,6 +1,6 @@
 ---
 name: workspace-board-overview
-description: The channel Board's deeper parts (BD1 to BD14, BE1 to BE3): columns, labels, files, cover from the card, sub-tasks, Duplicate, own fields, Timeline, share link, Trello import; which file holds what
+description: The channel Board's deeper parts (BD1 to BD14, BE1 to BE3, BO1, BO2): columns, labels, files, cover, sub-tasks, a card's place, own fields, Timeline, share link, Trello import; which file holds what
 ---
 
 ## What is it?
@@ -22,6 +22,7 @@ description: The channel Board's deeper parts (BD1 to BD14, BE1 to BE3): columns
 - The read-only share link (BD12 #14052): `workspace-board-share-link.md`.
 - The Trello import (BD6): `workspace-board-import-trello.md` (the reader, the preview, what maps to what), `-import-write.md` (the New channel window's dialog, the write in batches).
 - A card's cover and labels from the card (BE1 to BE3, #15126, #15180, #15203; owner 2026-12-11, `workflow/decisions-made-workspace-68.md`): the "⋯", "Add a cover…", "Labels…" and the cover box `workspace-board-card-menu.md`; a file dropped on a card `workspace-board-file-drop.md`; the first six labels and "Make labels" `workspace-task-labels-starter.md`. No board background.
+- A card's place kept by hand (BO1 #17386, BO2 #17451): `workspace-board-card-place.md`.
 - The look: `workspace-board-rounder-look.md` (the Board tab's rounder parts, the toolbar's two rows under 768 px).
 - The drawings, each a sheet in `workspace-board-depth-drawing/` (removed once built; in git at `592ad1f18a`) with a numbered list under every board: `workspace-board-depth-drawing.md` (columns, card, labels, task drawer, import, phone), `-timeline-drawing.md`, `-fields-share-drawing.md`; the card's cover and labels `workspace-board-ease-drawing.md` (`workspace-board-ease-drawing/`, in git at `8d232ea79e`). Where a drawing and a topic file differ, the code as built is checked first.
 
