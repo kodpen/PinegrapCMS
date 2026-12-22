@@ -1,7 +1,7 @@
 ---
 name: pressed-twice-hunt
 description: Bug hunt of an action done a second time (2026-12-22): pressed twice, sent again after Back, the answer reloaded, two requests at once; what was fixed, what read clean, what was left
-module: duplicate_once, form_saved_once
+module: duplicate_once, form_saved_once, order_sent_again
 ---
 
 ## How is a create form saved once when it is sent again after Back?
@@ -17,7 +17,7 @@ module: duplicate_once, form_saved_once
 
 ## What happens when a placed order's checkout is sent once more?
 - Before: one order, but the second answer said "There are no items. The order cannot be submitted."
-- `pg_order_sent_again_receipt()` runs in `express_order.php` and `order_preview.php` before `submit_order()`: an empty cart, and a form whose total is the total of the order this session completed, lead to that order's receipt. Any other empty cart still gets the error.
+- `pg_order_sent_again_receipt()` (`includes/fn/order_sent_again.php`) runs in `express_order.php` and `order_preview.php` before `submit_order()`: an empty cart, and a form whose total is the total of the order this session completed, lead to that order's receipt. Any other empty cart still gets the error.
 
 ## Which writes were raced by two requests?
 - One order got three delivery notes and one note three draft invoices. `erp_waybill_create()` and `erp_waybill_invoice()` now take a named lock (`erp_start_lock()`) and check again inside it.

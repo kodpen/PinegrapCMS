@@ -15,7 +15,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
-require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_completion.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_sent_again.php');
 
 function test_order_sent_again_the_placed_order_is_known_by_its_total()
 {
