@@ -13,7 +13,7 @@ description: Art Gallery template 1.1.0 (TR15): exhibitions calendar and event p
 
 ## Where are they linked?
 - Calendar: the footer's Exhibitions column and a "See the Calendar" button in the Exhibitions page header. Not in the header menu: its six items already fill the bar at 1200 px in Turkish.
-- Favourites, only while the shop is on (`ECOMMERCE`): the footer's For Collectors column (`$shop_on` in `$footer`, `cards.php`) and the My Account menu (`__my_account_wishlist_url`, `$shop` in `account.php`).
+- Favourites, only with the shop ([[design-template-shop-answer]]): the footer's For Collectors column (`$shop_on` in `$footer`, `cards.php`) and the My Account menu (`__my_account_wishlist_url`, `$shop` in `account.php`).
 
 ## Where do the calendar's first events come from?
 - From the template's `events` key since 1.4.0 ([[design-template-gallery-viewings-map]]). An exhibition record is a form record, not a calendar event: the gallery adds its opening nights, talks and tours in Calendars.

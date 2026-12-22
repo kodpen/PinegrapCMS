@@ -247,7 +247,7 @@ function test_gym_shared_parts_stand_without_the_shop()
 	}
 	// Buy a Membership is in the footer only while the shop is on.
 	pg_assert_same(defined('ECOMMERCE') && ECOMMERCE, strpos($json, '{{page:memberships}}') !== false, 'the memberships only with the shop');
-	pg_assert_contains("if (defined('ECOMMERCE') && ECOMMERCE) \$member_links[] = \$link(lang('Buy a Membership'), '{{page:memberships}}'",
+	pg_assert_contains("if (pg_design_template_shop_on()) \$member_links[] = \$link(lang('Buy a Membership'), '{{page:memberships}}'",
 		file_get_contents(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-gym/parts.php'), 'the footer asks for the shop');
 	$d = _test_gy_load();
 	pg_assert_contains('{{page:class_booking}}', json_encode($d['header']), 'the header books a class');

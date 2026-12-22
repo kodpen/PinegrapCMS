@@ -9,7 +9,7 @@ description: Hotel template 2.1.0 (TR32): two gift card products, reviews with s
 - 2.1.4: the room page's title is "The room"; "Room" alone is a meeting room in the Turkish pack ("Salon").
 - The catalog's Details line, the vouchers page's third step and the order receipt's Next Step box say when each kind arrives.
 - Product page (`shop.php`): `comments` with `rating`, label Review, signed in, published at once, `notify_email` `{{site_email}}`, no `email_page`; widget `product_reviews` (newest, threaded, max_depth 1, 10 a page, shop only) in a section `#ht-reviews` right under `product_detail`, fading in (`_fx` fade on view). Same shape as the restaurant's ([[design-template-restaurant-gift-cards-map]]).
-- Footer, For Guests column: "Gift Cards" to `{{page:vouchers}}` only while `ECOMMERCE` is on (`$shop_on`), so a site without the shop has no dead link. The header still links no shop page.
+- Footer, For Guests column: "Gift Cards" to `{{page:vouchers}}` only with the shop ([[design-template-shop-answer]]) (`$shop_on`), so a site without the shop has no dead link. The header still links no shop page.
 - `features`: `forms`, `commerce`, `maps` ([[design-template-features]]). Version 2.0.3 → 2.1.0, a fifth highlight.
 
 ## How does the getting-here page show the map?
