@@ -75,6 +75,19 @@ function test_ws_channel_update_line_topic_mentions_nobody()
 	pg_assert_same('<@user:5> set the topic: Hi ＠everyone', ws_channel_update_line($before, array('topic' => "Hi\n<@user:3> @everyone") + $before, 5, array()));
 }
 
+// A long topic is written whole, as the channel keeps it: cut, a web address
+// in it opened another page and a record's tag read as raw text.
+function test_ws_channel_update_line_topic_whole()
+{
+	$before = ws_channel_state_lines_test_facts();
+	$link = str_repeat('Plan ', 12) . 'https://example.com/' . str_repeat('a', 90);
+	$tag = str_repeat('a', 112) . ' <#contact:12345>';
+
+	pg_assert_same('<@user:5> set the topic: ' . $link, ws_channel_update_line($before, array('topic' => $link) + $before, 5, array()));
+	pg_assert_same('<@user:5> set the topic: ' . $tag, ws_channel_update_line($before, array('topic' => $tag) + $before, 5, array()));
+	pg_assert_same(120, mb_strlen(ws_channel_tie_name(str_repeat('b', 200))), 'a name is still cut');
+}
+
 // The customer is named by its tag, so each reader sees what they may.
 function test_ws_channel_update_line_customer()
 {
@@ -167,14 +180,19 @@ function test_ws_channel_state_lines_written_where_the_change_is()
 	pg_assert_true(strpos(ws_channel_state_lines_test_code('ws_channel_update'), 'ws_channel_state_lines_write(') !== false, 'ws_channel_update');
 	pg_assert_true(strpos(ws_channel_state_lines_test_code('ws_thread_rename'), 'ws_channel_state_lines_write(') !== false, 'ws_thread_rename');
 	pg_assert_true(strpos(ws_channel_state_lines_test_code('ws_channel_set_summary'), 'ws_channel_summary_line(') !== false, 'ws_channel_set_summary');
-	pg_assert_true(strpos(ws_channel_state_lines_test_code('ws_channel_move_group'), 'ws_channel_group_line(') !== false, 'ws_channel_move_group');
+	pg_assert_true(strpos(ws_channel_state_lines_test_code('ws_channel_move_group'), 'ws_channel_group_line_write(') !== false, 'ws_channel_move_group');
+
+	$remove = ws_channel_state_lines_test_code('ws_group_remove');
+
+	pg_assert_true(strpos($remove, 'ws_channel_group_line_write(') !== false, 'a group taken away moves its channels, so each says so');
+	pg_assert_true(strpos($remove, 'ws_channel_group_line_write(') < strpos($remove, 'ws_group_sync_channel('), 'before the line of who left with its access');
 }
 
 // The lines ring nobody, are not counted as unread and wake no agent: they
 // go through ws_message_system() alone, which writes a system message.
 function test_ws_channel_state_lines_are_quiet_system_lines()
 {
-	foreach (array('ws_channel_state_lines_write', 'ws_channel_set_summary', 'ws_channel_move_group') as $function) {
+	foreach (array('ws_channel_state_lines_write', 'ws_channel_set_summary', 'ws_channel_group_line_write') as $function) {
 		$code = ws_channel_state_lines_test_code($function);
 
 		pg_assert_true(strpos($code, 'ws_message_system(') !== false, $function . ' writes a system line');

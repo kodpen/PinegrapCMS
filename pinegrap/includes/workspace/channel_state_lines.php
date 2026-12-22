@@ -23,6 +23,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+/** The longest topic a line carries: the most a channel's topic holds. */
+define('WS_CHANNEL_TOPIC_LINE_MAX', 255);
+
 /**
  * Whether a channel takes the lines of its own changes: a public or private
  * channel and a discussion that are not archived. A direct conversation, a
@@ -92,7 +95,9 @@ function ws_channel_update_line($before, $after, $actor_id, $department_names)
     }
 
     if (trim($before['topic']) !== trim($after['topic'])) {
-        $topic = ws_channel_tie_name($after['topic']);
+        // Whole, as the channel keeps it: a cut would break a web address
+        // or a record's tag in it.
+        $topic = ws_channel_tie_name($after['topic'], WS_CHANNEL_TOPIC_LINE_MAX);
 
         $out[] = ($topic === '')
             ? lang(array('string' => '{var:1} cleared the topic.', 'vars' => $actor))
@@ -212,4 +217,29 @@ function ws_channel_group_line($actor_id, $from_id, $from_name, $to_id, $to_name
     }
 
     return lang(array('string' => '{var:1} moved this channel out of the group “{var:2}”.', 'vars' => array($actor, ws_channel_tie_name($from_name))));
+}
+
+/**
+ * Writes the line of a channel that changed its group: moved by a person, or
+ * left where the group it was in was taken away.
+ *
+ * @param array  $channel   ws_channels row
+ * @param int    $actor_id
+ * @param int    $from_id   the group it was in, 0 for none
+ * @param string $from_name
+ * @param int    $to_id     the group it is in now, 0 for none
+ * @return bool a line was written
+ */
+function ws_channel_group_line_write($channel, $actor_id, $from_id, $from_name, $to_id)
+{
+    $to = ((int) $to_id > 0) ? ws_group((int) $to_id) : null;
+    $line = ws_channel_group_line($actor_id, $from_id, $from_name, $to_id, is_array($to) ? (string) $to['name'] : '');
+
+    if (($line === '') || !ws_channel_state_line_due($channel)) {
+        return false;
+    }
+
+    ws_message_system((int) $channel['id'], $line);
+
+    return true;
 }

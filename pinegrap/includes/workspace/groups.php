@@ -697,6 +697,12 @@ function ws_group_remove($viewer, $group_id)
         $channel = ws_channel($channel_id);
 
         if ($channel) {
+            // The channel's own group is gone: it says where it went, before
+            // who left with the access.
+            if (in_array((int) $channel_id, $channel_ids, true)) {
+                ws_channel_group_line_write($channel, (int) $viewer['id'], $id, (string) $group['name'], $parent_id);
+            }
+
             $result = ws_group_sync_channel($viewer, $channel);
 
             if (!empty($result['added']) || !empty($result['removed'])) {
@@ -882,23 +888,43 @@ function ws_group_wanted_from($chain, $rows, $team)
 }
 
 /**
+ * The people a chain of groups holds access rows for, in the team or not: a
+ * disabled account and one taken out of the team keep their access and their
+ * memberships for their return, so bringing a channel in step never takes
+ * them out. Pure.
+ *
+ * @param int[]   $chain groups (ws_group_chain())
+ * @param array[] $rows  group_id, user_id
+ * @return int[] user ids
+ */
+function ws_group_holders_from($chain, $rows)
+{
+    $rows = (array) $rows;
+
+    return array_keys(ws_group_wanted_from($chain, $rows, array_column($rows, 'user_id')));
+}
+
+/**
  * Who bringing a channel in step comes in and who goes: in, the people the
  * groups want who are not members; out, the members only a group had brought
- * whom no group wants now. Somebody in the channel by themselves is never
- * taken out, nor its owner.
+ * whom no group gives access to now. Somebody in the channel by themselves is
+ * never taken out, nor its owner.
  *
  * @param array[] $members user_id => row with role and via_group
  * @param int[]   $wanted  user_id => group_id (ws_group_wanted())
+ * @param int[]   $holders everybody the groups hold access for, out of the
+ *                         team as well (ws_group_holders_from())
  * @return array in, out (user ids)
  */
-function ws_group_sync_split($members, $wanted)
+function ws_group_sync_split($members, $wanted, $holders = array())
 {
     $members = (array) $members;
     $wanted = (array) $wanted;
+    $kept = array_flip(array_map('intval', (array) $holders));
     $out = array();
 
     foreach ($members as $user_id => $row) {
-        if (((int) $row['via_group'] > 0) && !isset($wanted[$user_id]) && ((string) $row['role'] !== 'owner')) {
+        if (((int) $row['via_group'] > 0) && !isset($wanted[$user_id]) && !isset($kept[(int) $user_id]) && ((string) $row['role'] !== 'owner')) {
             $out[] = (int) $user_id;
         }
     }
@@ -936,7 +962,7 @@ function ws_group_sync_channel($viewer, $channel, $group_id = null)
         $members[(int) $row['user_id']] = $row;
     }
 
-    $split = ws_group_sync_split($members, $wanted);
+    $split = ws_group_sync_split($members, $wanted, ws_group_holders_from(ws_group_chain($group_id), ws_group_access_rows()));
 
     // In: one line in the channel names them all, and each hears it as an
     // invitation.
@@ -979,6 +1005,12 @@ function ws_group_sync_channel($viewer, $channel, $group_id = null)
     $name = function ($ids) {
         return implode(', ', array_map(function ($id) { return '<@user:' . (int) $id . '>'; }, $ids));
     };
+
+    // An archived channel is read only and says nothing after its archiving:
+    // its people change without a line.
+    if (!ws_channel_state_line_due($channel)) {
+        return $out;
+    }
 
     // One line for each group that brought somebody: access on a group above
     // brings people as well as the channel's own group does.
@@ -1144,8 +1176,9 @@ function ws_group_sync_plan($channel_ids, $chain_of, $rows)
             continue;
         }
 
-        $wanted = ws_group_wanted_from(call_user_func($chain_of, ws_group_chain($groups[$channel_id])), $rows, $team);
-        $split = ws_group_sync_split($members[$channel_id] ?? array(), $wanted);
+        $chain = call_user_func($chain_of, ws_group_chain($groups[$channel_id]));
+        $wanted = ws_group_wanted_from($chain, $rows, $team);
+        $split = ws_group_sync_split($members[$channel_id] ?? array(), $wanted, ws_group_holders_from($chain, $rows));
 
         if (!empty($split['in']) || !empty($split['out'])) {
             $out[$channel_id] = array('added' => $split['in'], 'removed' => $split['out']);
@@ -1395,7 +1428,7 @@ function ws_channel_move_group($viewer, $channel, $group_id, $preview = false)
         $members[(int) $row['user_id']] = $row;
     }
 
-    $split = ws_group_sync_split($members, $wanted);
+    $split = ws_group_sync_split($members, $wanted, ws_group_holders_from(ws_group_chain($group_id), ws_group_access_rows()));
     $joining = $split['in'];
     $leaving = $split['out'];
 
@@ -1422,12 +1455,7 @@ function ws_channel_move_group($viewer, $channel, $group_id, $preview = false)
 
     $from_id = (int) ($channel['group_id'] ?? 0);
     $from = ($from_id > 0) ? ws_group($from_id) : null;
-    $line = ws_channel_group_line((int) $viewer['id'], $from_id, is_array($from) ? (string) $from['name'] : '', $group_id,
-        ($group_id > 0) ? (string) ws_group($group_id)['name'] : '');
-
-    if (($line !== '') && ws_channel_state_line_due($channel)) {
-        ws_message_system((int) $channel['id'], $line);
-    }
+    ws_channel_group_line_write($channel, (int) $viewer['id'], $from_id, is_array($from) ? (string) $from['name'] : '', $group_id);
 
     // What the sync really did: somebody the question named may have been
     // let in or taken out by another change in between.

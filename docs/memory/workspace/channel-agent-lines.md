@@ -4,7 +4,7 @@ description: The system lines an agent's change writes into a channel: added, ho
 ---
 
 ## Which lines does an agent's change write?
-- Added: "{actor} added the agent @handle to this channel: {how it wakes}."; removed: "{actor} removed the agent @handle from this channel."
+- Added: "{actor} added the agent @handle to this channel: {how it wakes}."; removed: "{actor} removed the agent @handle from this channel." A discussion says "to this discussion" / "from this discussion" (the line's `$kind`).
 - How it wakes changed (the wake rule, the prefix under the prefix rule, or the `allowed` switch): "{actor} changed how @handle wakes here: {how it wakes}."
 - The agent deleted in Site Settings: "The agent @handle was deleted and no longer answers here.", in each channel it answered in, written before its rows go. Claude's row is never deleted, so it writes none.
 - {how it wakes} is `ws_channel_agent_wake_words()`, the words of the agent's row ("wakes when mentioned").
@@ -12,7 +12,7 @@ description: The system lines an agent's change writes into a channel: added, ho
 
 ## Where is it written?
 - In `ws_channel_agent_save()`, `ws_channel_agent_remove($viewer, $channel_id, $agent_id)` and `ws_agent_delete()` (`includes/workspace/agents.php`), never in a caller: the panel, the API routes and the app agent setup page meet the same lines.
-- The words: `ws_channel_agent_line($event, $actor_id, $handle, $row)` (pure); the check of what changed: `ws_channel_agent_wake_changed($before, $after)` (pure).
+- The words: `ws_channel_agent_line($event, $actor_id, $handle, $row, $kind)` (pure); the check of what changed: `ws_channel_agent_wake_changed($before, $after)` (pure).
 - The agent is named as @handle, not as a tag: a deleted agent has no tag to draw.
 
 ## What writes nothing?

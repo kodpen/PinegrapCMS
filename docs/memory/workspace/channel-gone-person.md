@@ -14,6 +14,7 @@ description: The Workspace channels of a deleted, disabled or taken out account:
 - It stays a member, so its channels are in place when it comes back. Only the channels it owns pass on (`ws_channels_user_left_team()`), with one line: "{name} is no longer on the team. {person} is now the owner of this channel." (`ws_channel_gone_owner_line()`); the old owner's row becomes `member`.
 - The doors: `pg_user_update()` (Edit User, the users API) asks `pg_user_ws_in_team()` before and after its write, so disabling and a role without the Workspace both count; `ws_settings_people_write()` (the switch "Not in the team" on Team and working hours) asks `ws_user_in_team_now()` per person. A save that leaves the team status as it was writes nothing.
 - No member of the team left to take over: the channel keeps its owner, no line.
+- A channel a group's access brought them into keeps them too: `ws_group_sync_split()` takes the holders of the access rows, in the team or not (`ws_group_holders_from()`), and only access taken back ends the membership.
 
 ## Who becomes the owner, and who is told?
 - `ws_channel_gone_successor()`: the member in it longest (`joined_at`, then id) who is in the team now (`ws_team_condition()`: not disabled, not taken out). Today's leaving (`ws_channel_leave()`) takes any member; a gone person's channel never goes to another gone person.
