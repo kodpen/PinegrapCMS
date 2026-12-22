@@ -5,8 +5,9 @@
  * Workspace - the daily digest's sheet: what needs somebody, gathered by the
  * site with no assistant and only what the asker may read. A row is one of
  * four kinds (waiting, changed, ahead, broke) with its facts in words and
- * its record's tag. Pinegrap AI is given the sheet and words it; a sheet
- * with no rows asks nothing of it, and the day is marked quiet in the
+ * its record's tag. The digest's writer, Pinegrap AI or Claude
+ * (digest_claude.php), is given the sheet and words it; a sheet with no
+ * rows asks nothing of it, and the day is marked quiet in the
  * ws_daily_digest row so the sheet is gathered once.
  *
  * @author      Erdal Güral (Kodpen)
@@ -370,7 +371,8 @@ function ws_digest_sheet_text($rows)
  * stock for whoever reads products or offers, figures for a manager (as the
  * dashboard's brief).
  *
- * @param array    $row    ws_ai_requests row (or its shape before it is made)
+ * @param array    $row    ws_ai_requests row (or its shape before it is made);
+ *                         its agent, ai or claude, is who writes the digest
  * @param array    $asker  ws_ai_viewer()
  * @param string[] $topics ws_digest_config()['topics']
  * @return string[]
@@ -381,24 +383,38 @@ function ws_digest_sheet_topics($row, $asker, $topics)
         return array();
     }
 
+    $claude = (($row['agent'] ?? 'ai') === 'claude');
+    $agent = $claude ? 'claude' : 'ai';
     $readable = array(
-        'mail'      => function () use ($row, $asker) {
+        'mail'      => function () use ($row, $asker, $claude) {
+            if ($claude) {
+                return ws_digest_claude_mail_offered();
+            }
+
             return function_exists('ws_mail_ai_offered') && ws_mail_ai_offered($row, $asker);
         },
-        'orders'    => function () use ($asker) {
-            return !empty($asker['ecommerce']) && isset(ws_ai_readable_types($asker)['order']);
+        'orders'    => function () use ($asker, $agent) {
+            return !empty($asker['ecommerce']) && isset(ws_digest_sheet_readable($asker, $agent)['order']);
         },
-        'approvals' => function () use ($row, $asker) {
+        'approvals' => function () use ($row, $asker, $claude) {
+            if ($claude) {
+                return ws_digest_claude_scope_held('workspace:read');
+            }
+
             return function_exists('ws_runs_ai_waiting_offered') && ws_runs_ai_waiting_offered($row, $asker);
         },
-        'flows'     => function () use ($row, $asker) {
+        'flows'     => function () use ($row, $asker, $claude) {
+            if ($claude) {
+                return ws_digest_claude_flows_offered($asker);
+            }
+
             return function_exists('ws_runs_ai_flows_offered') && ws_runs_ai_flows_offered($row, $asker);
         },
-        'tasks'     => function () use ($row, $asker) {
-            return ws_digest_sheet_tasks_readable($asker, (int) ($row['channel_id'] ?? 0)) || ws_digest_sheet_forms_readable($asker);
+        'tasks'     => function () use ($row, $asker, $agent) {
+            return ws_digest_sheet_tasks_readable($asker, (int) ($row['channel_id'] ?? 0)) || ws_digest_sheet_forms_readable($asker, $agent);
         },
-        'stock'     => function () use ($asker) {
-            $types = ws_ai_readable_types($asker);
+        'stock'     => function () use ($asker, $agent) {
+            $types = ws_digest_sheet_readable($asker, $agent);
 
             return !empty($asker['ecommerce']) && (isset($types['product']) || isset($types['offer']));
         },
@@ -418,15 +434,44 @@ function ws_digest_sheet_topics($row, $asker, $topics)
 }
 
 /**
+ * The kinds of record the digest's writer may be told of for the asker:
+ * what the asker may see, narrowed to what the writer's application reads.
+ *
+ * @param array  $asker
+ * @param string $agent ai or claude
+ * @return array type => label
+ */
+function ws_digest_sheet_readable($asker, $agent)
+{
+    return ($agent === 'claude') ? ws_digest_claude_readable_types($asker) : ws_ai_readable_types($asker);
+}
+
+/**
+ * A channel by id when the digest's writer may be told of what waits in it
+ * for the asker; null when out of reach.
+ *
+ * @param array  $asker
+ * @param int    $channel_id
+ * @param string $agent ai or claude
+ * @return array|null
+ */
+function ws_digest_sheet_channel($asker, $channel_id, $agent)
+{
+    return ($agent === 'claude') ? ws_digest_claude_channel($asker, $channel_id) : ws_runs_ai_channel($asker, $channel_id);
+}
+
+/**
  * Gathers the sheet: the rows of the topics given, read with the asker's
  * rights and no assistant, waiting first, then changed, ahead and broke.
  *
  * @param array    $asker  ws_ai_viewer()
  * @param string[] $topics ws_digest_sheet_topics()
  * @param int      $now
+ * @param string   $agent  who writes the digest, ai or claude: the channels
+ *                         and the kinds of record open to it
  * @return array[] ws_digest_sheet_row()
  */
-function ws_digest_sheet($asker, $topics, $now)
+function ws_digest_sheet($asker, $topics, $now, $agent = 'ai')
 {
     $read = array(
         'mail'      => 'ws_digest_sheet_mail',
@@ -441,7 +486,7 @@ function ws_digest_sheet($asker, $topics, $now)
 
     foreach ((array) $topics as $topic) {
         if (isset($read[$topic])) {
-            $rows = array_merge($rows, (array) call_user_func($read[$topic], $asker, (int) $now));
+            $rows = array_merge($rows, (array) call_user_func($read[$topic], $asker, (int) $now, (string) $agent));
         }
     }
 
@@ -474,13 +519,14 @@ function ws_digest_sheet_sorted($rows)
  * E-mail: by mailbox, the conversations of the channels the asker reaches
  * whose newest mail came in over a day ago and has no answer.
  *
- * @param array $asker
- * @param int   $now
+ * @param array  $asker
+ * @param int    $now
+ * @param string $agent ai or claude
  * @return array[]
  */
-function ws_digest_sheet_mail($asker, $now)
+function ws_digest_sheet_mail($asker, $now, $agent = 'ai')
 {
-    $channel_ids = ws_mail_ai_channel_ids($asker);
+    $channel_ids = ($agent === 'claude') ? ws_digest_claude_mail_channel_ids($asker) : ws_mail_ai_channel_ids($asker);
 
     if (empty($channel_ids)) {
         return array();
@@ -566,11 +612,12 @@ function ws_digest_sheet_orders($asker, $now)
  * Approvals and agent questions waiting for the asker's answer, in the
  * channels the assistant may tell of for them.
  *
- * @param array $asker
- * @param int   $now
+ * @param array  $asker
+ * @param int    $now
+ * @param string $agent ai or claude
  * @return array[]
  */
-function ws_digest_sheet_waiting($asker, $now)
+function ws_digest_sheet_waiting($asker, $now, $agent = 'ai')
 {
     $approvals = array();
     $questions = array();
@@ -580,13 +627,13 @@ function ws_digest_sheet_waiting($asker, $now)
     $made = array_column($made, 'created_at', 'id');
 
     foreach ($waiting as $approval) {
-        if (ws_runs_ai_channel($asker, (int) $approval['channel']['id'])) {
+        if (ws_digest_sheet_channel($asker, (int) $approval['channel']['id'], $agent)) {
             $approvals[] = array('title' => (string) $approval['title'], 'message_id' => (int) $approval['message_id'], 'created_at' => (int) ($made[(int) $approval['id']] ?? $now));
         }
     }
 
     foreach ((function_exists('ws_agent_questions_for') ? (array) ws_agent_questions_for($asker, 50) : array()) as $question) {
-        if (ws_runs_ai_channel($asker, (int) $question['channel']['id'])) {
+        if (ws_digest_sheet_channel($asker, (int) $question['channel']['id'], $agent)) {
             $questions[] = array('message_id' => (int) $question['message_id'], 'created_at' => (int) ($question['created_at'] ?? $now));
         }
     }
@@ -598,11 +645,12 @@ function ws_digest_sheet_waiting($asker, $now)
  * Flows whose runs failed since yesterday's midnight, of the flows the
  * asker reaches, each with how many and the box the newest stopped at.
  *
- * @param array $asker
- * @param int   $now
+ * @param array  $asker
+ * @param int    $now
+ * @param string $agent ai or claude
  * @return array[]
  */
-function ws_digest_sheet_flows($asker, $now)
+function ws_digest_sheet_flows($asker, $now, $agent = 'ai')
 {
     $flows = array();
 
@@ -611,8 +659,8 @@ function ws_digest_sheet_flows($asker, $now)
     }
 
     $since = strtotime('-1 day', strtotime(date('Y-m-d', (int) $now)));
-    $page = ws_flow_runs_across($asker, $flows, array('status' => 'failed', 'limit' => 100), function ($run) use ($since) {
-        return ((int) $run['started_at'] >= $since) && ws_runs_ai_run_reached($run);
+    $page = ws_flow_runs_across($asker, $flows, array('status' => 'failed', 'limit' => 100), function ($run) use ($since, $agent) {
+        return ((int) $run['started_at'] >= $since) && (($agent === 'claude') ? ws_digest_claude_run_reached($run) : ws_runs_ai_run_reached($run));
     });
     $newest = array();
     $counts = array();

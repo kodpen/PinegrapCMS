@@ -99,15 +99,16 @@ function test_ai_prompt_cache_callers_assist_job()
 // moment, the request; the head then has no moment of its own.
 function test_ai_prompt_cache_callers_claude_summary()
 {
-	$text = implode("\n", ws_claude_summary_brief_parts('the channel lines', 'the people', array('the memory', ''), 'Now: 2026-12-16 (Wednesday), 09:00 UTC.'));
+	$text = implode("\n", ws_claude_summary_brief_parts('the channel lines', 'the people', array('the memory', ''), 'Now: 2026-12-16 (Wednesday), 09:00 UTC.', array(ws_digest_sheet_row('waiting', 'mail', 'the row'))));
 	$people = strpos($text, 'the people');
 	$memory = strpos($text, 'the memory');
 	$channel = strpos($text, 'the channel lines');
 	$now = strpos($text, 'Now: ');
 	$request = strpos($text, 'The request:');
+	$sheet = strpos($text, 'the row');
 
-	pg_assert_true(($people < $memory) && ($memory < $channel) && ($channel < $now) && ($now < $request), 'what stands, what grows, the moment, the request');
-	pg_assert_false(strpos(implode("\n", ws_claude_summary_brief_parts('c', 'p', array())), 'Now: ') !== false, 'no moment when none is given');
+	pg_assert_true(($people < $memory) && ($memory < $channel) && ($channel < $now) && ($now < $request) && ($request < $sheet), 'what stands, what grows, the moment, the request, the sheet');
+	pg_assert_false(strpos(implode("\n", ws_claude_summary_brief_parts('c', 'p', array(), '', array())), 'Now: ') !== false, 'no moment when none is given');
 
 	$briefing = ai_prompt_cache_callers_test_source('ws_ai_briefing');
 	$branch = substr($briefing, strpos($briefing, 'ws_claude_summary_brief_parts('), 400);

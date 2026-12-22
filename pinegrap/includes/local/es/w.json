@@ -1978,6 +1978,7 @@
     "When": "Cuándo",
     "When \"{var:1}\" is chosen as": "Cuando se elige \"{var:1}\" como",
     "When @claude is written in a channel, your routine on claude.ai answers.": "Cuando se escribe @claude en un canal, responde su rutina en claude.ai.",
+    "When Claude writes the daily digest, it writes at most five lines on what needs somebody, and the dashboard's Assistant card shows them. Each digest is one of the routine's daily runs; on a day with nothing to tell, Claude is not asked.": "Cuando Claude escribe el resumen diario, escribe como máximo cinco líneas sobre lo que necesita a alguien, y la tarjeta Asistente del panel las muestra. Cada resumen es una de las ejecuciones diarias de la rutina; un día sin nada que contar, no se le pregunta a Claude.",
     "When I print a note while the app is in the dark theme, the page comes out with light text that is hard to read. Could printing always use the light theme?": "Cuando imprimo una nota con la aplicación en el tema oscuro, la página sale con texto claro difícil de leer. ¿Podría la impresión usar siempre el tema claro?",
     "When Microsoft is chosen": "Cuando se elige Microsoft",
     "When Purge Cache runs in the panel or an upgrade finishes.": "Cuando se ejecuta Purgar caché en el panel o termina una actualización.",

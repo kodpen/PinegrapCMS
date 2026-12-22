@@ -1184,35 +1184,46 @@ function ws_claude_is_summary_request($row)
 }
 
 /**
- * What the routine is asked on a summary request, in the request's
- * message.text.
+ * What a summary request's message.text says: no more than where the sheet
+ * and the rules are, for they come with the brief.
+ *
+ * @param int $request_id
+ * @return string
+ */
+function ws_claude_summary_text($request_id)
+{
+    return 'Write today\'s daily digest of this site. The digest sheet and the rules are in GET /workspace/claude/requests/' . (int) $request_id . '/brief.';
+}
+
+/**
+ * The summary's request as its brief says it: what Pinegrap AI is asked for
+ * the digest (ws_digest_ai_instruction()), the sheet standing below it as a
+ * data block of its own.
  *
  * @return string
  */
 function ws_claude_summary_instruction()
 {
-    return 'Write the daily summary of this site for the team, in the site\'s language: '
-        . 'exactly three lines, the three things most worth knowing or doing today '
-        . '(orders and refunds waiting, overdue tasks, approvals, forms, comments, visitors), '
-        . 'each line short and naming its record with a tag such as <#order:ID> or <#task:ID>. '
-        . 'No greeting, no heading, no other lines.';
+    return implode("\n", array_merge(ws_digest_ai_ask_lines(), array(''), ws_digest_ai_rule_lines(ws_ai_language_name())));
 }
 
 /**
  * The place part of the summary's brief: no message asked, so the people
  * and the channel's memory, the channel's words, the moment, then the
- * summary's instruction as the request, in the order of
- * ws_ai_briefing_order(): what stands from one day's summary to the next
- * comes first, what changes after it. Pure.
+ * summary's instruction as the request and the digest's sheet, in the order
+ * of ws_ai_briefing_order(): what stands from one day's summary to the next
+ * comes first, what changes after it. Pure when the sheet is given.
  *
- * @param string   $context      ws_ai_channel_context() of the channel
- * @param string   $people       ws_ai_team_text()
- * @param string[] $memory_parts ws_ai_memory_parts() of the channel
- * @param string   $moment       ws_ai_moment_line(), '' when the head says it
+ * @param string       $context      ws_ai_channel_context() of the channel
+ * @param string       $people       ws_ai_team_text()
+ * @param string[]     $memory_parts ws_ai_memory_parts() of the channel
+ * @param string       $moment       ws_ai_moment_line(), '' when the head says it
+ * @param array[]|null $sheet        ws_digest_sheet(), null to gather it now
  * @return string[]
  */
-function ws_claude_summary_brief_parts($context, $people, $memory_parts, $moment = '')
+function ws_claude_summary_brief_parts($context, $people, $memory_parts, $moment = '', $sheet = null)
 {
+    $sheet = ($sheet === null) ? ws_digest_claude_rows() : (array) $sheet;
     $standing = array_merge(array('People in the workspace:', pg_ai_data_block('people', (string) $people), ''), (array) $memory_parts);
 
     return ws_ai_briefing_order(array(
@@ -1220,8 +1231,12 @@ function ws_claude_summary_brief_parts($context, $people, $memory_parts, $moment
         'told'     => array(pg_ai_data_block('channel', (string) $context), ''),
         'changing' => ((string) $moment !== '') ? array((string) $moment, '') : array(),
         'request'  => array(
-            'Nobody asked in a message: the site asks for its daily summary, posted in this channel. The request:',
+            'Nobody asked in a message: the site asks for its daily digest, posted in this channel. The request:',
             pg_ai_data_block('request', ws_claude_summary_instruction()),
+            '',
+            // Settled between the claim and the brief.
+            $sheet ? 'The sheet:' : 'The sheet has no rows left: write nothing, close the request with {"no_answer": true}.',
+            pg_ai_data_block('digest sheet', ws_digest_sheet_text($sheet)),
         ),
     ));
 }
@@ -1229,7 +1244,9 @@ function ws_claude_summary_brief_parts($context, $people, $memory_parts, $moment
 /**
  * Queues today's summary when it is due: one request in the chosen channel,
  * asked in the name of the owner of Claude's application, answered by the
- * next run like any other, so the daily allowance and the hold apply.
+ * next run like any other, so the daily allowance and the hold apply. The
+ * site gathers the digest's sheet first, on every try: nothing on it asks
+ * nothing of Claude and marks the day quiet (digest_sheet.php).
  *
  * @param int $now
  * @return bool a request was queued
@@ -1243,6 +1260,11 @@ function ws_claude_summary_queue($now)
     $summary = ws_claude_summary_config(true);
 
     if (($summary['hour'] === WS_CLAUDE_SUMMARY_OFF) || ($summary['channel_id'] <= 0)) {
+        return false;
+    }
+
+    // A quiet day: the sheet was gathered and had nothing.
+    if (ws_digest_sheet_quiet(ws_digest_config(), $now)) {
         return false;
     }
 
@@ -1265,12 +1287,24 @@ function ws_claude_summary_queue($now)
         return false;
     }
 
+    $gathered = ws_digest_claude_gather(ws_ai_viewer((int) $app['owner_user_id']), (int) $now);
+
+    if (!ws_digest_sheet_asks($gathered['topics'], $gathered['rows'])) {
+        ws_digest_sheet_mark_quiet((int) $now);
+
+        return false;
+    }
+
+    // With no topic to read there is nothing to ask Claude: the request is
+    // kept as failed, so the Assistant card says why, and starts no run.
+    $error = ws_digest_claude_nothing($gathered);
+
     list($pv_column, $pv_value) = pg_ai_prompt_version_insert();
 
-    db("INSERT INTO ws_ai_requests (channel_id, message_id, note_text, requested_by, status, created_at" . $pv_column . ")
-        VALUES ('" . (int) $channel['id'] . "', '0', '" . e(WS_CLAUDE_SUMMARY_MARK) . "', '" . (int) $app['owner_user_id'] . "', 'queued', '" . (int) $now . "'" . $pv_value . ")");
+    db("INSERT INTO ws_ai_requests (channel_id, message_id, note_text, requested_by, status, error, created_at" . $pv_column . ")
+        VALUES ('" . (int) $channel['id'] . "', '0', '" . e(WS_CLAUDE_SUMMARY_MARK) . "', '" . (int) $app['owner_user_id'] . "', '" . (($error === '') ? 'queued' : 'failed') . "', '" . e($error) . "', '" . (int) $now . "'" . $pv_value . ")");
 
-    return true;
+    return $error === '';
 }
 
 /**
@@ -2340,12 +2374,13 @@ Work through the queue:
       job's token and the only route its changes are written through. Follow
       the brief, not the rest of this step; end the job with answer (text
       only) or with fail as d says.
-      A request with "summary": true is the site's daily summary: nobody wrote
-      it, message.id is 0 and message.text says what to write. Read what it
-      names through the Site API with the key's own reads, then answer as in c
-      with text only - no tasks, no changes, nobody mentioned. The answer is
-      posted in channel.id, where the team reads it, and the dashboard's
-      Assistant card shows its first three lines.
+      A request with "summary": true is the site's daily digest: nobody wrote
+      it and message.id is 0. Its brief holds the digest sheet, what the site
+      found that needs somebody, and the rules of a line: write from the sheet.
+      You may open a row's record, where the key may read it, to find the
+      reason. Then answer as in c with text only - no tasks, no changes,
+      nobody mentioned. The answer is posted in channel.id, where the team
+      reads it, and the dashboard's Assistant card shows its lines.
    d. When you cannot do a request, POST /workspace/claude/requests/{id}/fail with
       {"reason": "..."} saying why, in the language of the request.
    e. When a request in a channel or a discussion needs no answer - it only thanks
@@ -3295,7 +3330,7 @@ function ws_claude_how_it_works($left_out)
         lang('Try the connection starts the routine once; it counts as one of today\'s runs.'),
         lang('A discussion Claude follows asks it at every message nobody else is asked in, so it costs runs too.'),
         lang('Public channels are open to Claude, private ones only when their manager allows it.'),
-        lang('Every day at the summary\'s hour Claude writes three lines on what is waiting, and the dashboard\'s Assistant card shows them. Each summary is one of the routine\'s daily runs.'),
+        lang('When Claude writes the daily digest, it writes at most five lines on what needs somebody, and the dashboard\'s Assistant card shows them. Each digest is one of the routine\'s daily runs; on a day with nothing to tell, Claude is not asked.'),
         lang('The routine\'s token is stored encrypted and never shown again. If it leaks, press Regenerate on claude.ai and enter the new one.'),
         lang(array('string' => 'The key reads every kind of record except {var:1} and writes only in the Workspace and the Tasks. It cannot propose page layouts or take translation jobs: add those permissions in Application Access if Claude should.', 'vars' => implode(', ', (array) $left_out))),
         lang('The routine runs on the internet and can only reach a site with a public HTTPS address; a site on localhost cannot be asked.'),

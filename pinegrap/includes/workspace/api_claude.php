@@ -89,7 +89,7 @@ function ws_claude_api_routes()
             'mcp'         => false,
             'returns'     => 'WorkspaceClaudeBrief',
             'summary'     => 'What a request is about, as the site briefs its own assistant',
-            'description' => 'text is the briefing Pinegrap AI is given for a request, written for Claude: who asked, now, the note, the task or the channel it came from (a discussion with the message it talks over, the message a reply answers), the people, the request and the language of the answer, then the rules. A request from the Visual Page Editor carries the page or the selected element, its CSS and the request. What people wrote stands inside <<<name>>> and <<<end name>>> lines, a mark inside the text made harmless. Read as the person who asked reads it. 409 when the request can no longer be worked on there (the channel closed to Claude, the message that asked deleted).',
+            'description' => 'text is the briefing Pinegrap AI is given for a request, written for Claude: who asked, now, the note, the task or the channel it came from (a discussion with the message it talks over, the message a reply answers), the people, the request and the language of the answer, then the rules. A request from the Visual Page Editor carries the page or the selected element, its CSS and the request; the daily digest\'s (summary true) carries the digest sheet, what the site found that needs somebody, and the rules of a line. What people wrote stands inside <<<name>>> and <<<end name>>> lines, a mark inside the text made harmless. Read as the person who asked reads it. 409 when the request can no longer be worked on there (the channel closed to Claude, the message that asked deleted).',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
             ),
@@ -210,7 +210,7 @@ function ws_claude_api_routes()
             'dry_run' => true,
             'returns'     => 'WorkspaceClaudeRequest',
             'summary'     => 'Take a request',
-            'description' => 'Marks the request as being worked on and leaves an eye on it in the channel; claimed through an OAuth connection, the request stays with that connection. 409 when another run has taken it or it is closed; 409 held when it is the other side\'s (waiting for the asker\'s session, or handed to the routine). 409 editing while the writer is editing the message that asked (try again in a minute). 409 instructions_outdated when instructions is not the version of the instructions the site serves now (GET /workspace/claude/instructions): the run has not read them, or read them before they changed, and reads them again; a run that sends none is told so in the channel once and under Site Settings › Assistants and agents.',
+            'description' => 'Marks the request as being worked on and leaves an eye on it in the channel; claimed through an OAuth connection, the request stays with that connection. 409 when another run has taken it or it is closed, a daily digest with nothing left to tell among them; 409 held when it is the other side\'s (waiting for the asker\'s session, or handed to the routine). 409 editing while the writer is editing the message that asked (try again in a minute). 409 instructions_outdated when instructions is not the version of the instructions the site serves now (GET /workspace/claude/instructions): the run has not read them, or read them before they changed, and reads them again; a run that sends none is told so in the channel once and under Site Settings › Assistants and agents.',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'instructions', 'in' => 'body', 'type' => 'string', 'max_length' => 40, 'description' => 'The version of the instructions the run follows, as their claim step writes it (instructions_version of GET /workspace/claude/instructions).'),
@@ -690,7 +690,7 @@ function ws_api_claude_request_present($viewer, $row)
     $summary = function_exists('ws_claude_is_summary_request') && ws_claude_is_summary_request($row);
 
     if ($summary) {
-        $body = ws_claude_summary_instruction();
+        $body = ws_claude_summary_text($row['id']);
     }
 
     $wake = function_exists('ws_agent_wake_of') ? ws_agent_wake_of($row) : null;
@@ -1443,6 +1443,21 @@ function ws_api_claude_claim($params)
 
     if ($job && !ws_assist_claude_job($row)) {
         api_fail(409, 'closed', lang('The job is no longer open.'));
+    }
+
+    // A daily digest whose sheet was settled while the request waited: no
+    // run works on it (digest_claude.php).
+    if (ws_claude_is_summary_request($row)) {
+        $gathered = ws_digest_claude_gather(ws_ai_viewer((int) $row['requested_by']), time());
+        $nothing = ws_digest_claude_nothing($gathered);
+
+        if ($nothing !== '') {
+            if (!api_dry_run_requested()) {
+                ws_digest_claude_close($row, $gathered, time());
+            }
+
+            api_fail(409, 'closed', $nothing);
+        }
     }
 
     api_dry_run_stop('claimed', 'workspace_claude_request', array('id' => (int) $row['id']));

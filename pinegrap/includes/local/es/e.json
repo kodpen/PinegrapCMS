@@ -1786,7 +1786,6 @@
     "Every day 07:30–22:00": "Todos los días 07:30–22:00",
     "Every day 08:00–23:00": "Todos los días 08:00–23:00",
     "Every day 10:00–20:00": "Todos los días 10:00–20:00",
-    "Every day at the summary's hour Claude writes three lines on what is waiting, and the dashboard's Assistant card shows them. Each summary is one of the routine's daily runs.": "Todos los días, a la hora del resumen, Claude escribe tres líneas sobre lo que está pendiente, y la tarjeta Asistente del panel principal las muestra. Cada resumen es una de las ejecuciones diarias de la rutina.",
     "Every day at this hour Claude writes three lines on what is waiting into the channel, and the dashboard's Assistant card shows them. Each summary is one of the routine's daily runs.": "Todos los días a esta hora Claude escribe en el canal tres líneas sobre lo que está pendiente, y la tarjeta Asistente del panel principal las muestra. Cada resumen es una de las ejecuciones diarias de la rutina.",
     "Every day at {var:1}": "Todos los días a las {var:1}",
     "Every day at {var:1}, from {var:2}": "Todos los días a las {var:1}, desde el {var:2}",
