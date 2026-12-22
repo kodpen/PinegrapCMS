@@ -1059,5 +1059,24 @@ function test_subscription_renewal_order_keeps_the_first_order_currency()
 	pg_assert_contains("pg_order_charged_ready() ? ', charged_currency, charged_rate' : ''", $first_read);
 	pg_assert_contains("pg_schema_has('orders', 'market_id') ? ', market_id' : ''", $first_read);
 	$write = substr($source, strpos($source, 'function pg_subscription_renewal_order_write('), 1200);
-	pg_assert_contains("+ pg_subscription_renewal_currency_columns(\$order, pg_order_charged_for((string) (\$order['charged_currency'] ?? ''), \$now));", $write);
+	pg_assert_contains("+ pg_subscription_renewal_currency_columns(\$order, pg_order_charged_for(pg_subscription_renewal_charged_code(\$row, \$order), \$now));", $write);
+}
+
+// A shop that sold in lira makes the euro its base currency. The first order
+// carries no currency of its own (it was in the base of its day), the
+// subscription still charges its card 1.000,00 TRY: the renewal order is
+// kept in TRY, not read as 1.000,00 EUR.
+function test_subscription_renewal_order_after_the_base_currency_moved()
+{
+	$first = array('id' => '501', 'currency_code' => 'TRY', 'market_id' => '0', 'charged_currency' => '', 'charged_rate' => '0.00000000');
+
+	pg_assert_same('TRY', pg_subscription_renewal_charged_code(array('currency' => 'TRY'), $first), 'the currency the card is charged in');
+	pg_assert_same('', pg_subscription_renewal_charged_code(array(), $first), 'a row without a currency stays in base');
+	pg_assert_same('EUR', pg_subscription_renewal_charged_code(array('currency' => 'TRY'), array('charged_currency' => 'EUR') + $first), 'a market order keeps its own');
+
+	pg_assert_same(
+		array('market_id' => 0, 'charged_currency' => 'TRY', 'charged_rate' => '0.02000000'),
+		pg_subscription_renewal_currency_columns($first, array('currency' => 'TRY', 'rate' => '0.02000000')),
+		'written in the currency charged, at the rate of the day'
+	);
 }
