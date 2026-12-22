@@ -57,6 +57,23 @@ function test_site_path_in_folder_push_message_link()
 	pg_assert_same('/yeni', $url('/yeni', '/'), 'a site at the root');
 }
 
+function test_site_path_in_folder_page_links_whole()
+{
+	$page = '<head><title>x</title></head><a href="shop">1</a><a class="b" href=\'./shop?a=$1\'>2</a><a href="/magaza/shop">3</a><a href="../other">4</a>'
+		. '<a href="tel:+90">5</a><a href="mailto:a@b.c">6</a><a href="//cdn.test/x">7</a><a href="https://a.test/">8</a><a href="#top">9</a><a href="">10</a>';
+
+	pg_assert_same('<head>' . "\n" . '<base href="http://a.test/magaza/" /><title>x</title></head>'
+		. '<a href="http://a.test/magaza/shop">1</a><a class="b" href=\'http://a.test/magaza/shop?a=$1\'>2</a><a href="http://a.test/magaza/shop">3</a><a href="http://a.test/other">4</a>'
+		. '<a href="tel:+90">5</a><a href="mailto:a@b.c">6</a><a href="//cdn.test/x">7</a><a href="https://a.test/">8</a><a href="#top">9</a><a href="">10</a>',
+		pg_page_links_whole($page, 'http://a.test', '/magaza/'), 'a site in a folder');
+
+	pg_assert_same('<head>' . "\n" . '<base href="http://a.test/" /></head><a href="http://a.test/shop">1</a><a href="http://a.test/x">2</a>',
+		pg_page_links_whole('<head></head><a href="shop">1</a><a href="/x">2</a>', 'http://a.test', '/'), 'a site at the root');
+
+	$own = '<head><base href="https://b.test/"></head><a href="tel:1">1</a>';
+	pg_assert_same($own, pg_page_links_whole($own, 'http://a.test', '/magaza/'), 'a base tag of the page\'s own stays the only one');
+}
+
 function test_site_path_in_folder_cookie_policy()
 {
 	$code = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/consent.php');
