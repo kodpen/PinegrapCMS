@@ -104,22 +104,28 @@ function pg_xlsx_cell_xml($value)
 /**
  * A date (Y-m-d) or a date and time (Y-m-d H:i, Y-m-d H:i:s) as the
  * spreadsheet's serial number: days since 1899-12-30, the time as the
- * fraction of a day.
+ * fraction of a day. Excel counts a 29 February 1900 that never was, so its
+ * days before 1 March 1900 are one less (1900-01-01 is day 1), and it has no
+ * number for a day before 1900: the cell then holds the date as text.
  *
  * @param string $value
- * @return float|int|null null when it is no such date
+ * @return float|int|null null when it is no such date, or one before 1900
  */
 function pg_xlsx_date_serial($value)
 {
     $value = (string) $value;
 
-    if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})(?: (\d{2}):(\d{2})(?::(\d{2}))?)?$/', $value, $parts) || !checkdate((int) $parts[2], (int) $parts[3], (int) $parts[1])) {
+    if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})(?: (\d{2}):(\d{2})(?::(\d{2}))?)?$/', $value, $parts) || !checkdate((int) $parts[2], (int) $parts[3], (int) $parts[1]) || ((int) $parts[1] < 1900)) {
         return null;
     }
 
     $epoch = new DateTime('1899-12-30', new DateTimeZone('UTC'));
     $day = new DateTime($parts[1] . '-' . $parts[2] . '-' . $parts[3], new DateTimeZone('UTC'));
     $days = (int) $epoch->diff($day)->days;
+
+    if ($days < 61) {
+        $days--;
+    }
 
     if (!isset($parts[4])) {
         return $days;
@@ -132,6 +138,38 @@ function pg_xlsx_date_serial($value)
     }
 
     return ($minutes > 0) ? round($days + ($minutes / 1440), 10) : $days;
+}
+
+/**
+ * A date (pg_xlsx_date_serial()) as a cell of pg_xlsx_write_book(): a date
+ * cell, with its time when the value has one, or the value as text when the
+ * spreadsheet has no number for it; null for no date ('', 0000-00-00). The
+ * day is counted as the sheet reader counts it (pg_sheet_excel_serial()).
+ *
+ * @param string $value
+ * @return array|null
+ */
+function pg_xlsx_date_cell($value)
+{
+    $value = (string) $value;
+
+    if (($value === '') || (strpos($value, '0000-00-00') === 0)) {
+        return null;
+    }
+
+    $serial = pg_xlsx_date_serial($value);
+
+    if ($serial === null) {
+        return array('t' => 's', 'v' => $value);
+    }
+
+    $cell = array('t' => 'd', 'v' => pg_sheet_excel_serial(pg_xlsx_number_text($serial)));
+
+    if (strlen($value) > 10) {
+        $cell['f'] = 'datetime';
+    }
+
+    return $cell;
 }
 
 /**
@@ -249,7 +287,8 @@ function pg_xlsx_sheet_title($title)
  * or a time alone (style 3 with seconds, 4 without). A number or date that is not one stays text;
  * no cell, or empty text, gives ''; t blank gives a cell without a value.
  * An optional f sets the format: 'money' shows a number with two decimals
- * (style 6), 'datetime' a date with its time even at midnight.
+ * (style 6), 'datetime' a date with its time even at midnight. A day before
+ * 1 March 1900 is written as Excel's own number, one less than the reader's.
  *
  * @param string     $reference A1
  * @param array|null $cell
@@ -289,6 +328,8 @@ function pg_xlsx_typed_cell($reference, $cell, $bold = false)
 
             if (abs($serial) < 1) {
                 $style = (((int) round(abs($serial) * 86400)) % 60) ? 3 : 4;
+            } elseif (($serial >= 2) && ($serial < 61)) {
+                $value = pg_xlsx_number_text($serial - 1);
             }
 
             return '<c' . $at . ' s="' . $style . '"><v>' . $value . '</v></c>';

@@ -137,6 +137,8 @@ function test_list_view_export_writer_cell()
 	pg_assert_same(array('t' => 'n', 'v' => '3.5'), pg_list_view_export_cell(pg_list_cell_export(pg_list_cell('x'), 'number', 3.5), $columns['name']), 'a number');
 	pg_assert_same(array('t' => 'd', 'v' => '46364'), pg_list_view_export_cell(pg_list_cell_export(pg_list_cell('x'), 'date', '2026-12-08'), $columns['created']), 'a date as its serial');
 	pg_assert_same(array('t' => 'd', 'v' => '46364', 'f' => 'datetime'), pg_list_view_export_cell(pg_list_cell_export(pg_list_cell('x'), 'datetime', '2026-12-08 00:00:00'), $columns['created']), 'midnight stays a date and time');
+	pg_assert_same(array('t' => 's', 'v' => '6/5/1890'), pg_list_view_export_cell(pg_list_cell_export(pg_list_cell('6/5/1890'), 'date', '1890-05-06'), $columns['created']), 'a date before 1900 is its shown text');
+	pg_assert_same('<c r="A1" s="1"><v>1</v></c>', pg_xlsx_typed_cell('A1', pg_list_view_export_cell(pg_list_cell_export(pg_list_cell('x'), 'date', '1900-01-01'), $columns['created'])), "Excel's own first day");
 	pg_assert_same(array('t' => 's', 'v' => '00123'), pg_list_view_export_cell(pg_list_cell('00123'), $columns['price']), 'a code keeps its leading zero');
 	pg_assert_same(array('t' => 's', 'v' => '1.250,00'), pg_list_view_export_cell(pg_list_cell('1.250,00'), $columns['price']), 'shown text is never read as a number');
 	pg_assert_same(array('t' => 's', 'v' => '=1+1'), pg_list_view_export_cell(pg_list_cell('=1+1'), $columns['name']), 'a formula stays text');

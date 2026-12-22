@@ -144,7 +144,7 @@ function test_wtable_export_menu()
 
 function test_xlsx_date_serials()
 {
-	pg_assert_same(1, pg_xlsx_date_serial('1899-12-31'));
+	pg_assert_same(1, pg_xlsx_date_serial('1900-01-01'));
 	pg_assert_same(46335, pg_xlsx_date_serial('2026-11-09'));
 	pg_assert_same(46335.5, pg_xlsx_date_serial('2026-11-09 12:00'));
 	pg_assert_same(null, pg_xlsx_date_serial('2026-02-30'));

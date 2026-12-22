@@ -1,13 +1,19 @@
 ---
 name: sheet-read-dates-numbers
-description: How the sheet reader counts dates (1904 workbooks, Excel's days before 1900-03-01), writes an .xls number, and how the import CSV survives the importers' backslash escape (#13545)
+description: Dates in and out of a workbook (1904 count, Excel's days before 1900-03-01, a date before 1900 as text), how the reader writes an .xls number, the import CSV's backslash escape (#13545)
 module: sheet_read
 ---
 
 ## How is a date cell counted?
 - A `d` cell is a day count from 1899-12-30; a value under one day is a time alone, a fraction of a day, in any workbook.
 - A 1904 workbook (old Mac files) adds 1,462 days only to a value of a day or more (.xlsx `pg_sheet_xlsx_cell()`, .xls `Pg_Sheet_Xls_Reader::pg_cell()`). Before #13545 a time alone came out as 1904-01-01 10:30:00.
-- Excel takes 1900 for a leap year: its days 1–59 (1900-01-01 to 1900-02-28) are moved one day on by `pg_sheet_excel_serial()`; day 60 (the 29 February that never was) and later stay. Before #13545, 1900-01-01 read as 1899-12-31. An .ods writes dates as dates and needs none of this.
+- Excel takes 1900 for a leap year: its days 1–59 (1900-01-01 to 1900-02-28) are moved one day on by `pg_sheet_excel_serial()`; day 60 (the 29 February that never was) and later stay. Before #13545, 1900-01-01 read as 1899-12-31. An .ods writes dates as dates and needs none of this. Products > Import's own .xlsx walk and the .xlsx preview do not move them yet (issue #17866).
+
+## How is an old date written to a workbook?
+- `pg_xlsx_date_serial()` gives Excel's own number: 1900-01-01 is 1, 1900-02-28 is 59, 1900-03-01 is 61. A day before 1900 has none: it gives null, and that cell alone holds the date as text; the column's other dates stay date cells (#17887). Before, 1890-05-06 came out as 1909-08-25.
+- A typed `d` cell (`pg_xlsx_write_book()`) holds the reader's count, not Excel's: make it with `pg_xlsx_date_cell($value)`, never from `pg_xlsx_date_serial()`. `pg_xlsx_typed_cell()` turns it into Excel's number, so an .xls saved as .xlsx keeps those days.
+- LibreOffice counts no 29 February 1900: it shows those 59 days a day early in any workbook Excel wrote, ours too.
+- Tests: `tests/xlsx_write_cells_test.php`.
 
 ## How is a number written?
 - .xls: to Excel's 15 significant digits, `sprintf('%.15G')`. PHP's `(string)` keeps 14: a 15-digit tracking or reference number read as `1.2345678901234E+14` (#13545).

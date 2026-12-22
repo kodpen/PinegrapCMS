@@ -204,8 +204,7 @@ function pg_volunteer_report_sheets(array $report, array $people, array $period,
             foreach (array_values($row) as $value) {
                 if (is_array($value)) {
                     // A day ('Y-m-d') as a date cell, so the sheet sorts it as one.
-                    $serial = pg_xlsx_date_serial($value['date'] ?? '');
-                    $cells[] = ($serial === null) ? null : array('t' => 'd', 'v' => (string) $serial);
+                    $cells[] = pg_xlsx_date_cell($value['date'] ?? '');
                 } else {
                     $cells[] = (is_int($value) || is_float($value)) ? array('t' => 'n', 'v' => (string) $value) : ((((string) $value) === '') ? null : array('t' => 's', 'v' => (string) $value));
                 }

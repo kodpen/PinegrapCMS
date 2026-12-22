@@ -169,10 +169,8 @@ function pg_list_view_export_cell(array $cell, array $column)
                 return array('t' => 'n', 'v' => number_format(round($value / 100, 2), 2, '.', ''), 'f' => 'money');
 
             case 'date':
-                return array('t' => 'd', 'v' => (string) pg_xlsx_date_serial($value));
-
             case 'datetime':
-                return array('t' => 'd', 'v' => pg_xlsx_number_text(pg_xlsx_date_serial($value)), 'f' => 'datetime');
+                return pg_xlsx_date_cell($value);
         }
 
         $text = (string) $value;
