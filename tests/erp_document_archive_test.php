@@ -81,3 +81,15 @@ function test_erp_archive_public_link_answers_without_a_kept_copy()
 	pg_assert_contains('erp_invoice_html((int) $invoice[\'id\'])', $source, 'drawn for the request');
 	pg_assert_true(strpos($source, 'erp_archive_invoice(') < strpos($source, 'erp_invoice_html('), 'only once no kept copy is had');
 }
+
+// A file's id is all DELETE /files/{id} takes, and an ERP document has no
+// folder, which staff may edit: the issued PDF went to the Recycle Bin.
+function test_erp_archive_files_api_does_not_delete_a_kept_document()
+{
+	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/files.php'));
+	$body = substr($source, (int) strpos($source, 'function api_files_delete('));
+	$asked = strpos($body, 'pg_files_include_erp_document(array($id))');
+
+	pg_assert_true($asked !== false, 'asked by name');
+	pg_assert_true(($asked !== false) && ($asked < strpos($body, 'api_dry_run_stop(')), 'before the rehearsal answers and anything is written');
+}
