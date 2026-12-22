@@ -429,3 +429,15 @@ function test_architecture_consultation_requests_one_name()
 	pg_assert_contains("lang('My Consultation Requests')", $text);
 	pg_assert_same('Ön Görüşme Taleplerim', isset($map['My Consultation Requests']) ? $map['My Consultation Requests'] : '');
 }
+
+// "On site" is the stage of a building under way ("Şantiyede"); a first talk
+// at the client's place has words of its own.
+function test_architecture_meeting_place_is_not_a_building_site()
+{
+	$map = pg_test_language_map('tr');
+	$text = _test_ai_source();
+	pg_assert_true((bool)preg_match('/^\$consultation_places = .*$/m', $text, $places), 'the places to meet');
+	pg_assert_true(strpos($places[0], "lang('On site')") === false, 'a place to meet is not a building site');
+	pg_assert_contains("lang('At your site')", $text);
+	pg_assert_same('Projenin yapılacağı yerde', isset($map['At your site']) ? $map['At your site'] : '');
+}

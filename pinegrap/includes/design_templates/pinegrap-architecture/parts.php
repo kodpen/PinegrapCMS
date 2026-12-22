@@ -434,7 +434,7 @@ $start_choices = array(lang('As soon as possible'), lang('Within six months'), l
 // The states of a project enquiry, set by the studio in the panel.
 $enquiry_statuses = array(lang('Enquiry received'), lang('Call booked'), lang('Proposal sent'), lang('Appointed'), lang('Declined'));
 // Where a consultation takes place, and its states.
-$consultation_places = array(lang('At the studio'), lang('Video call'), lang('On site'));
+$consultation_places = array(lang('At the studio'), lang('Video call'), lang('At your site'));
 $consultation_statuses = array(lang('Request received'), lang('Time proposed'), lang('Confirmed'), lang('Held'), lang('Cancelled'));
 $department_titles = array_values($departments);
 $job_type_titles = array_values($job_types);
