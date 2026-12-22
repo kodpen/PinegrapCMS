@@ -12,12 +12,14 @@ module: site_outside
 ## How does it know?
 
 - config_text `outside_site` holds the address these belong to (`includes/fn/site_outside.php`). The first question on a site records its own address.
-- A new Hostname (General, or the installer's restore) with one of them in use keeps the old address there: `pg_outside_waits()` is true and the writers stop. With none in use the record is emptied and nothing is asked.
+- A restored database brings the live site's record with it, so at another address `pg_outside_waits()` is true and the writers stop, without any work of the installer.
+- A new Hostname saved in General with one of them in use keeps the old address there; with none in use the record is emptied and nothing is asked.
 - Site Settings > General > Site address shows the warning and "The site moved here" (`pg_outside_take()`). A moved site presses it; a copy leaves it. Setting the old Hostname again also ends the wait.
 - Reading goes on: files in the store open, and "Bring back" to the disk works.
 
 ## What does it not see?
 
+- A backup of a site whose database holds no record yet (made by an earlier version): the copy puts its own address on record at its first run. The installer knows the old address and could record it (`pg_outside_moved()`).
 - A copy made by hand (files and database) that keeps the live Hostname: nothing tells the two apart.
 
 ## What must a new writer do?

@@ -5640,10 +5640,6 @@ else {
 
 			pg_address_move_campaigns($install_old_address['hostname'], $install_old_address['path'], db_value("SELECT url_scheme FROM config") . $_SERVER['HTTP_HOST'], (string) PATH);
 
-			// Its store and calendars may still be the live site's: they wait
-			// until an administrator says the site itself moved.
-			$install_outside_owner = pg_outside_moved($install_old_address['hostname'], $install_old_address['path'], (string) $_SERVER['HTTP_HOST'], (string) PATH);
-
 		}
 
 		
@@ -6543,12 +6539,6 @@ http://' . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/';
 		if ($install_address_moved == true) {
 
 			$install_result_moved = array_map('h', pg_address_move_lines($install_old_address['hostname'], pg_address_move_left($install_old_address['hostname'], (string) $_SERVER['HTTP_HOST'])));
-
-			if ($install_outside_owner !== '') {
-
-				array_unshift($install_result_moved, h(pg_outside_line($install_outside_owner)));
-
-			}
 
 		}
 

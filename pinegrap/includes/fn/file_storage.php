@@ -25,6 +25,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_outside.php');
+
 
 /**
  * Where a row's bytes are. A row read before the migration, or with a value
