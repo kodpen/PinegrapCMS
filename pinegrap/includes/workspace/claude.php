@@ -1257,6 +1257,24 @@ function ws_claude_summary_queue($now)
         return false;
     }
 
+    if (!ws_claude_summary_wanted($now)) {
+        return false;
+    }
+
+    return ws_digest_queue_once(function () use ($now) {
+        return ws_claude_summary_queue_write($now);
+    });
+}
+
+/**
+ * Is a summary still to be asked for today: its hour come, none waiting or
+ * answered, tries left, and the day not marked quiet?
+ *
+ * @param int $now
+ * @return bool
+ */
+function ws_claude_summary_wanted($now)
+{
     $summary = ws_claude_summary_config(true);
 
     if (($summary['hour'] === WS_CLAUDE_SUMMARY_OFF) || ($summary['channel_id'] <= 0)) {
@@ -1280,6 +1298,24 @@ function ws_claude_summary_queue($now)
         return false;
     }
 
+    return true;
+}
+
+/**
+ * Gathers the sheet and queues the request, under the lock of
+ * ws_digest_queue_once(): asked again first, as another screen may have
+ * done it since.
+ *
+ * @param int $now
+ * @return bool a request was queued
+ */
+function ws_claude_summary_queue_write($now)
+{
+    if (!ws_claude_summary_wanted($now)) {
+        return false;
+    }
+
+    $summary = ws_claude_summary_config();
     $channel = ws_channel($summary['channel_id']);
     $app = ws_claude_app();
 

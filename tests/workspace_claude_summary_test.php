@@ -47,7 +47,7 @@ function test_workspace_claude_summary_due_after_a_failure()
 	pg_assert_false(ws_claude_summary_due(9, 4, 10, false, WS_CLAUDE_SUMMARY_TRIES), 'every try failed: the next day');
 	pg_assert_false(ws_claude_summary_due(9, 4, 10, true, 1), 'a later one waits or was answered');
 
-	$queue = workspace_claude_summary_test_source('ws_claude_summary_queue');
+	$queue = workspace_claude_summary_test_source('ws_claude_summary_wanted');
 
 	pg_assert_contains("status IN ('failed', 'cancelled')", $queue, 'the failed ones are counted apart');
 }
@@ -114,8 +114,10 @@ function test_workspace_claude_summary_quiet_day()
 	pg_assert_same(lang('Nothing needs you today.'), ws_digest_claude_nothing(array('topics' => array('mail'), 'rows' => array())), 'an empty sheet');
 	pg_assert_same(lang('None of the digest\'s topics can be read for the owner of Claude\'s application.'), ws_digest_claude_nothing(array('topics' => array(), 'rows' => array())), 'no topic: the reason, not a quiet day');
 
-	$queue = workspace_claude_summary_test_source('ws_claude_summary_queue');
-	$quiet = strpos($queue, 'ws_digest_sheet_quiet(');
+	pg_assert_contains('ws_digest_sheet_quiet(', workspace_claude_summary_test_source('ws_claude_summary_wanted'), 'a marked day is not wanted');
+
+	$queue = workspace_claude_summary_test_source('ws_claude_summary_queue_write');
+	$quiet = strpos($queue, 'ws_claude_summary_wanted(');
 	$gather = strpos($queue, 'ws_digest_claude_gather(');
 	$mark = strpos($queue, 'ws_digest_sheet_mark_quiet(');
 	$insert = strpos($queue, 'INSERT INTO ws_ai_requests');
