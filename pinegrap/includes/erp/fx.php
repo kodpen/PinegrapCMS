@@ -437,7 +437,9 @@ function erp_fx_post_difference($invoice, $created_by = 0)
         'created_by' => (int) $created_by,
     ));
 
-    return ($posted !== false);
+    // Not every caller posts to the account itself: an allocation only pairs
+    // what is there, and its balance would stay without this row.
+    return ($posted !== false) && erp_account_refresh_balance($account_id);
 }
 
 /**
@@ -485,7 +487,7 @@ function erp_fx_reverse_difference($invoice_id, $created_by = 0)
             'created_by' => (int) $created_by,
         ));
 
-        if ($posted === false) {
+        if (($posted === false) || !erp_account_refresh_balance((int) $difference['account_id'])) {
             return false;
         }
     }
