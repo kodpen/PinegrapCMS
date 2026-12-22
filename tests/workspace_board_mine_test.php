@@ -104,7 +104,8 @@ function test_workspace_board_mine_writes_the_readers_rows_alone()
 {
 	$mine = board_mine_function('board_place.php', 'ws_board_mine');
 
-	pg_assert_contains('UPDATE ws_task_assignees SET position = ? WHERE task_id = ? AND user_id = ?', $mine);
+	pg_assert_contains("ws_board_place_save('ws_task_assignees', 'position', 'task_id',", $mine);
+	pg_assert_contains("\"user_id = '\" . \$me . \"'\"", $mine);
 	pg_assert_same(false, strpos($mine, 'UPDATE ws_tasks'), 'the channel\'s place is not touched');
 
 	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_my_tasks_board.js');

@@ -52,3 +52,39 @@ function test_workspace_board_card_order_leaves_with_a_deleted_column()
 	// were mixed in among the heir's.
 	pg_assert_contains("UPDATE ws_tasks SET stage_id = ?\" . (ws_board_place_ready() ? ', board_position = 0' : '')", board_card_order_php('channel_stages.php', 'ws_channel_stage_delete'), 'the cards of a deleted column stand first in the one that takes them');
 }
+
+function board_card_order_cards($pairs)
+{
+	$cards = array();
+
+	foreach ($pairs as $id => $place) {
+		$cards[] = array('id' => $id, 'board_position' => $place);
+	}
+
+	return $cards;
+}
+
+function test_workspace_board_card_order_two_drops_at_once()
+{
+	// Two first drops in one column read it before the other had written:
+	// each numbered it whole, half of one order over half of the other.
+	foreach (array('ws_board_place' => 'ws_board_place_column(', 'ws_board_mine' => 'ws_board_place_rows(') as $name => $read) {
+		$text = board_card_order_php('board_place.php', $name);
+		$lock = strpos($text, 'ws_board_place_lock(');
+
+		pg_assert_same(true, ($lock !== false) && ($lock < strpos($text, $read)), $name . '() reads the column under the lock');
+		pg_assert_same(true, strpos($text, 'ws_board_place_unlock(') > strpos($text, 'ws_board_place_save('), $name . '() lets it go once the places are written');
+	}
+
+	pg_assert_same(ws_board_place_lock_name('c5', 'a@b'), ws_board_place_lock_name('c5', 'a@b'));
+	pg_assert_same(false, ws_board_place_lock_name('c5', 'a@b') === ws_board_place_lock_name('u5', 'a@b'), 'a channel and a person are two locks');
+	pg_assert_same(true, strlen(ws_board_place_lock_name('c5', 'a@b')) <= 64);
+}
+
+function test_workspace_board_card_order_the_later_column_wins()
+{
+	// Somebody else moved the card on while this drop waited: the place of
+	// a column it no longer stands in is not written on it.
+	pg_assert_same(array(), ws_board_place_drop_writes(board_card_order_cards(array(1 => 1024, 2 => 2048)), 9, 1, 2));
+	pg_assert_same(array(9 => 1536), ws_board_place_drop_writes(board_card_order_cards(array(9 => 0, 1 => 1024, 2 => 2048)), 9, 1, 2), 'still there: between the two');
+}

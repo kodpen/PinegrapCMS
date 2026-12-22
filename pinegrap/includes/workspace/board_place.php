@@ -177,6 +177,93 @@ function ws_board_place_writes($column, $task_id, $after, $before)
 }
 
 /**
+ * The places a drop writes, the column read again once the card's status is
+ * written: none when the card stands there no more, moved on by somebody
+ * else meanwhile. Pure.
+ *
+ * @param array[] $column  as ws_board_place_writes()
+ * @param int     $task_id
+ * @param int     $after
+ * @param int     $before
+ * @return array task id => place
+ */
+function ws_board_place_drop_writes($column, $task_id, $after, $before)
+{
+    $ids = array_map(function ($card) { return (int) $card['id']; }, (array) $column);
+
+    if (!in_array((int) $task_id, $ids, true)) {
+        return array();
+    }
+
+    return ws_board_place_writes($column, $task_id, $after, $before);
+}
+
+/**
+ * The name of the lock a board's places are written under. GET_LOCK names
+ * belong to the whole database server, so the database is part of the name;
+ * hashed, so it stays within the 64 characters a name may have. Pure.
+ *
+ * @param string $board    c<channel id>, or u<user id> for "Mine"
+ * @param string $database the database's name and host
+ * @return string
+ */
+function ws_board_place_lock_name($board, $database)
+{
+    return 'pg_ws_place_' . md5((string) $database . ':' . (string) $board);
+}
+
+/**
+ * Waits for the turn to write a board's places. The panel's writes run with
+ * the session closed, so two drops at once (two people, or one person twice)
+ * could each read a column the other is numbering. A wait of five seconds
+ * in vain writes all the same.
+ *
+ * @param string $board c<channel id>, or u<user id> for "Mine"
+ * @return string the lock to give to ws_board_place_unlock(), '' for none
+ */
+function ws_board_place_lock($board)
+{
+    $database = defined('DB_DATABASE') ? DB_DATABASE . '@' . (defined('DB_HOST') ? DB_HOST : '') : (string) db_value("SELECT DATABASE()");
+    $lock = ws_board_place_lock_name($board, $database);
+
+    return ((int) db_value("SELECT GET_LOCK('" . e($lock) . "', 5)") === 1) ? $lock : '';
+}
+
+/**
+ * @param string $lock ws_board_place_lock()
+ */
+function ws_board_place_unlock($lock)
+{
+    if ($lock !== '') {
+        db("SELECT RELEASE_LOCK('" . e($lock) . "')");
+    }
+}
+
+/**
+ * Writes the places, five hundred cards a statement, so that a long column
+ * numbered whole is not one write a card.
+ *
+ * @param string $table  ws_tasks or ws_task_assignees
+ * @param string $column board_position or position
+ * @param string $key    the column that names the task: id or task_id
+ * @param array  $writes task id => place
+ * @param string $where  the rows it stays within, SQL
+ */
+function ws_board_place_save($table, $column, $key, $writes, $where)
+{
+    foreach (array_chunk((array) $writes, 500, true) as $chunk) {
+        $case = '';
+
+        foreach ($chunk as $id => $place) {
+            $case .= ' WHEN ' . (int) $id . ' THEN ' . (int) $place;
+        }
+
+        db("UPDATE " . $table . " SET " . $column . " = CASE " . $key . $case . " ELSE " . $column . " END
+            WHERE " . $key . " IN (" . implode(',', array_map('intval', array_keys($chunk))) . ") AND " . $where);
+    }
+}
+
+/**
  * The tasks of a column of a channel's Board, in the order "By status"
  * draws them: every live task of the channel in the column's status, and
  * where the channel made its own columns, the ones standing in it.
@@ -313,14 +400,19 @@ function ws_board_place($viewer, $task, $ref, $after, $before)
         return $moved;
     }
 
-    $writes = ws_board_place_writes(ws_board_place_column($check['channel'], $check['stage'], $check['status']), (int) $task['id'], (int) $after, (int) $before);
+    $channel_id = (int) $check['channel']['id'];
+    $lock = ws_board_place_lock('c' . $channel_id);
+    $writes = ws_board_place_drop_writes(ws_board_place_column($check['channel'], $check['stage'], $check['status']), (int) $task['id'], (int) $after, (int) $before);
 
-    foreach ($writes as $id => $place) {
-        // The dropped card's time moves, so the board's stamp
-        // (ws_channel_board_stamp()) tells the other readers.
-        db_q("UPDATE ws_tasks SET board_position = ?" . (((int) $id === (int) $task['id']) ? ', updated_at = ' . time() : '') . " WHERE id = ? AND channel_id = ?",
-            array((int) $place, (int) $id, (int) $check['channel']['id']));
+    ws_board_place_save('ws_tasks', 'board_position', 'id', $writes, "channel_id = '" . $channel_id . "'");
+
+    // The dropped card's time moves, so the board's stamp
+    // (ws_channel_board_stamp()) tells the other readers.
+    if (!empty($writes)) {
+        db_q("UPDATE ws_tasks SET updated_at = ? WHERE id = ?", array(time(), (int) $task['id']));
     }
+
+    ws_board_place_unlock($lock);
 
     return array('ok' => true, 'error' => '');
 }
@@ -372,7 +464,7 @@ function ws_board_mine_writes($column, $task_id, $after, $before)
         }
     }
 
-    return ws_board_place_writes($column, $task_id, $after, $before);
+    return ws_board_place_drop_writes($column, $task_id, $after, $before);
 }
 
 /**
@@ -405,13 +497,13 @@ function ws_board_mine($viewer, $task, $status, $after, $before)
         return $moved;
     }
 
+    $lock = ws_board_place_lock('u' . $me);
     $column = ws_board_place_rows(db_items("SELECT t.id, t.priority, t.due_date, a.position AS board_position
         FROM ws_tasks t INNER JOIN ws_task_assignees a ON a.task_id = t.id AND a.user_id = '" . $me . "'
         WHERE t.status = '" . e((string) $status) . "' AND " . ws_task_live_sql('t')));
 
-    foreach (ws_board_mine_writes($column, (int) $task['id'], (int) $after, (int) $before) as $id => $place) {
-        db_q("UPDATE ws_task_assignees SET position = ? WHERE task_id = ? AND user_id = ?", array((int) $place, (int) $id, $me));
-    }
+    ws_board_place_save('ws_task_assignees', 'position', 'task_id', ws_board_mine_writes($column, (int) $task['id'], (int) $after, (int) $before), "user_id = '" . $me . "'");
+    ws_board_place_unlock($lock);
 
     return array('ok' => true, 'error' => '');
 }
