@@ -6,7 +6,7 @@ module: theme_list_edit
 
 ## Which cells change?
 - Every value `edit_theme_file.php` changes (`pg_theme_quick_edit_columns()`): File Name, Description (`textarea`, may be empty, no length limit, as on the screen), Folder (the screen's `select_folder()` choices, coloured by access type), Activated for Desktop, Activated for Mobile (Yes/No). Text: Last Modified. `tests/theme_list_edit_test.php` fails for a new column that is neither.
-- A theme whose folder the picker does not offer (Recycle Bin) keeps its Folder cell as text.
+- A theme whose folder the picker does not offer (Recycle Bin) keeps its Folder cell as text; so do the activation cells it may not switch on (`binned-page-theme-screens-hunt.md`).
 
 ## Who may change them?
 - The theme screen's rights: role Administrator or Designer (`<= 1`). `view_themes.php` answers `pg_list_edit_request()` before its own access check, so a refusal is JSON; the folders are read only once a user is signed in (`select_folder()` reads the global user).
