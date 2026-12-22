@@ -1860,9 +1860,11 @@ function ws_refs_resolve($viewer, $tokens)
     }
 
     if (!empty($ids['channel'])) {
-        ws_channel_memberships_read($ids['channel'], (int) $viewer['id']);
+        $rows = (array) db_items("SELECT * FROM ws_channels WHERE id IN (" . $in('channel') . ")");
 
-        foreach ((array) db_items("SELECT * FROM ws_channels WHERE id IN (" . $in('channel') . ")") as $row) {
+        ws_channels_can_read_ahead($viewer, $rows);
+
+        foreach ($rows as $row) {
             if (ws_can_read_channel($viewer, $row)) {
                 // The icon the channel was given, with the mark of its kind in
                 // the corner, else the icon its kind gives (channel_icons.php).

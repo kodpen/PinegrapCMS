@@ -253,41 +253,106 @@ function ws_led_people($user_id)
  */
 function ws_channel($channel_id)
 {
+    $held = &ws_channel_rows_held();
+
+    if (isset($held[(int) $channel_id])) {
+        return $held[(int) $channel_id];
+    }
+
     $row = db_item("SELECT * FROM ws_channels WHERE id = '" . (int) $channel_id . "'");
 
     return is_array($row) ? $row : null;
 }
 
 /**
- * The channels among these the reader reads, each asked of
- * ws_can_read_channel(). The rows and the reader's memberships are read in
- * one query each, however many channels are asked.
+ * The channel rows ws_channel() answers from for the rest of the request;
+ * empty unless a screen filled it (ws_channels_hold()).
  *
- * @param array $viewer
- * @param int[] $channel_ids
- * @return array channel id => row, null for one the reader does not read or
- *               that is gone
+ * @return array id => row, by reference
  */
-function ws_channels_readable($viewer, $channel_ids)
+function &ws_channel_rows_held()
 {
-    $ids = array_values(array_unique(array_filter(array_map('intval', (array) $channel_ids))));
+    static $rows = array();
 
-    if (empty($ids)) {
-        return array();
+    return $rows;
+}
+
+/**
+ * Several channel rows in one query.
+ *
+ * @param int[] $channel_ids
+ * @return array id => row; an id with no channel is left out
+ */
+function ws_channels_by_ids($channel_ids)
+{
+    $held = &ws_channel_rows_held();
+    $out = array();
+    $wanted = array();
+
+    foreach ((array) $channel_ids as $channel_id) {
+        $channel_id = (int) $channel_id;
+
+        if (isset($held[$channel_id])) {
+            $out[$channel_id] = $held[$channel_id];
+        } elseif ($channel_id > 0) {
+            $wanted[$channel_id] = $channel_id;
+        }
     }
 
-    $out = array_fill_keys($ids, null);
-    $rows = (array) db_items("SELECT * FROM ws_channels WHERE id IN (" . implode(',', $ids) . ")");
-
-    ws_channel_memberships_read($ids, (int) $viewer['id']);
-
-    foreach ($rows as $row) {
-        if (ws_can_read_channel($viewer, $row)) {
+    if ($wanted) {
+        foreach ((array) db_items("SELECT * FROM ws_channels WHERE id IN (" . implode(',', $wanted) . ")") as $row) {
             $out[(int) $row['id']] = $row;
         }
     }
 
     return $out;
+}
+
+/**
+ * Reads the channels a screen is about to ask one by one, and the account's
+ * membership in each, in two queries: ws_channel() and
+ * ws_channel_membership() then answer from them. Only for a request that
+ * changes no channel, since a held row is not read again.
+ *
+ * @param int[] $channel_ids
+ * @param int   $user_id
+ * @return void
+ */
+function ws_channels_hold($channel_ids, $user_id)
+{
+    $rows = ws_channels_by_ids($channel_ids);
+
+    if (!$rows) {
+        return;
+    }
+
+    $held = &ws_channel_rows_held();
+    $held = $rows + $held;
+
+    $members = &ws_channel_membership_rows();
+    $prefix = (int) ($GLOBALS['ws_membership_generation'] ?? 0) . ':';
+
+    // A channel the account is not in has no row: held as none.
+    foreach (array_keys($rows) as $channel_id) {
+        $members[$prefix . $channel_id . ':' . (int) $user_id] = null;
+    }
+
+    foreach ((array) db_items("SELECT * FROM ws_channel_members
+        WHERE user_id = '" . (int) $user_id . "' AND channel_id IN (" . implode(',', array_keys($rows)) . ")") as $row) {
+        $members[$prefix . (int) $row['channel_id'] . ':' . (int) $user_id] = $row;
+    }
+}
+
+/**
+ * The membership rows read in this request.
+ *
+ * @return array "generation:channel:account" => row or null, by reference
+ */
+function &ws_channel_membership_rows()
+{
+    static $rows = array();
+
+    return $rows;
 }
 
 /**
@@ -299,8 +364,11 @@ function ws_channels_readable($viewer, $channel_ids)
  */
 function ws_channel_membership($channel_id, $user_id)
 {
-    $cache = &ws_channel_membership_cache();
-    $key = ws_channel_membership_key($channel_id, $user_id);
+    $cache = &ws_channel_membership_rows();
+
+    // The generation moves whenever the request changes a membership, so a
+    // row written a moment ago is never answered from before it existed.
+    $key = (int) ($GLOBALS['ws_membership_generation'] ?? 0) . ':' . (int) $channel_id . ':' . (int) $user_id;
 
     if (!array_key_exists($key, $cache)) {
         $row = db_item("SELECT * FROM ws_channel_members
@@ -310,68 +378,6 @@ function ws_channel_membership($channel_id, $user_id)
     }
 
     return $cache[$key];
-}
-
-/**
- * The membership rows this request has read, by reference.
- *
- * @return array ws_channel_membership_key() => row, null for no membership
- */
-function &ws_channel_membership_cache()
-{
-    static $cache = array();
-
-    return $cache;
-}
-
-/**
- * The place of a membership among the ones read. The generation moves
- * whenever the request changes a membership, so a row written a moment ago is
- * never answered from before it existed.
- *
- * @param int $channel_id
- * @param int $user_id
- * @return string
- */
-function ws_channel_membership_key($channel_id, $user_id)
-{
-    return (int) ($GLOBALS['ws_membership_generation'] ?? 0) . ':' . (int) $channel_id . ':' . (int) $user_id;
-}
-
-/**
- * Reads one account's membership rows in a set of channels in one query, for
- * a list that asks ws_channel_membership() of each of them.
- *
- * @param int[] $channel_ids
- * @param int   $user_id
- */
-function ws_channel_memberships_read($channel_ids, $user_id)
-{
-    $cache = &ws_channel_membership_cache();
-    $wanted = array();
-
-    foreach ((array) $channel_ids as $channel_id) {
-        $key = ws_channel_membership_key($channel_id, $user_id);
-
-        if (((int) $channel_id > 0) && !array_key_exists($key, $cache)) {
-            $wanted[(int) $channel_id] = $key;
-        }
-    }
-
-    if (empty($wanted)) {
-        return;
-    }
-
-    $rows = array();
-
-    foreach ((array) db_items("SELECT * FROM ws_channel_members
-        WHERE channel_id IN (" . implode(',', array_keys($wanted)) . ") AND user_id = '" . (int) $user_id . "'") as $row) {
-        $rows[(int) $row['channel_id']] = $row;
-    }
-
-    foreach ($wanted as $channel_id => $key) {
-        $cache[$key] = $rows[$channel_id] ?? null;
-    }
 }
 
 /**
@@ -499,6 +505,41 @@ function ws_can_read_channel($rights, $channel)
 }
 
 /**
+ * Reads the person's membership of the private channels among these rows in
+ * one query, before ws_can_read_channel() asks it for each of them.
+ *
+ * @param array   $rights
+ * @param array[] $channels ws_channels rows
+ */
+function ws_channels_can_read_ahead($rights, $channels)
+{
+    $rows = &ws_channel_membership_rows();
+    $prefix = (int) ($GLOBALS['ws_membership_generation'] ?? 0) . ':';
+    $suffix = ':' . (int) ($rights['id'] ?? 0);
+    $wanted = array();
+
+    foreach (empty($rights['member']) ? array() : (array) $channels as $channel) {
+        if (is_array($channel) && ((string) $channel['kind'] === 'private') && !array_key_exists($prefix . (int) $channel['id'] . $suffix, $rows)) {
+            $wanted[(int) $channel['id']] = (int) $channel['id'];
+        }
+    }
+
+    if (empty($wanted)) {
+        return;
+    }
+
+    // A channel the person is not in has no row: kept as none.
+    foreach ($wanted as $channel_id) {
+        $rows[$prefix . $channel_id . $suffix] = null;
+    }
+
+    foreach ((array) db_items("SELECT * FROM ws_channel_members
+        WHERE channel_id IN (" . implode(',', $wanted) . ") AND user_id = '" . (int) $rights['id'] . "'") as $row) {
+        $rows[$prefix . (int) $row['channel_id'] . $suffix] = $row;
+    }
+}
+
+/**
  * May this person write in the channel? Reading a private channel for
  * inspection does not make the reader a participant.
  *
@@ -539,6 +580,30 @@ function ws_can_post_channel($rights, $channel)
     }
 
     return (bool) ws_channel_membership($channel['id'], $rights['id']);
+}
+
+/**
+ * The channels among these the reader reads, each asked of
+ * ws_can_read_channel(). The rows and the reader's memberships of the private
+ * ones are read in one query each, however many channels are asked, and no
+ * row is held: safe in a request that changes a channel.
+ *
+ * @param array $viewer
+ * @param int[] $channel_ids
+ * @return array channel id => row, null for one the reader does not read; a
+ *               channel that is gone is left out
+ */
+function ws_channels_readable($viewer, $channel_ids)
+{
+    $rows = ws_channels_by_ids($channel_ids);
+
+    ws_channels_can_read_ahead($viewer, $rows);
+
+    foreach ($rows as $id => $row) {
+        $rows[$id] = ws_can_read_channel($viewer, $row) ? $row : null;
+    }
+
+    return $rows;
 }
 
 /**

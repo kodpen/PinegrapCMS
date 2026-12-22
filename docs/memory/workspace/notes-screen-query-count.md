@@ -25,7 +25,7 @@ description: What My Notes costs to open, measured on a seeded sandbox (step SQ3
 ## What was a query a note?
 - Tags: each excerpt and each untitled note's name resolved its own tags. `ws_notes_present()` now resolves the tags of every listed text in one `ws_refs_resolve()` and hands the answer to `ws_plain_text()` and `ws_note_title()`.
 - Folder rights: each page, file or form tagged was walked up the folder tree, two queries a level. A set reads the reader's rights once (`ws_viewer_folder_rights()`) and walks the request's tree (`ws_folder_rights_open()`). A folder missing from that tree is still asked of `ws_viewer_folder_open()`.
-- Channels: `ws_channels_readable($viewer, $ids)` (`access.php`) reads the rows and the memberships in one query each and still asks `ws_can_read_channel()` of every channel. `ws_channel_memberships_read()` fills what `ws_channel_membership()` answers from.
+- Channels: `ws_channels_readable($viewer, $ids)` (`access.php`) reads the rows (`ws_channels_by_ids()`) and the memberships of the private ones (`ws_channels_can_read_ahead()`) in one query each and still asks `ws_can_read_channel()` of every channel. It holds no row (`ws_channels_hold()` does), since notes are also drawn in requests that change a channel.
 - My notes and Shared with me are drawn in one `ws_notes_present()` call and split after it.
 - Days off (`ws_workdays_js_config()`, every Workspace screen): four years read as one span (`ws_holiday_years()`), 2 queries for 8.
 
