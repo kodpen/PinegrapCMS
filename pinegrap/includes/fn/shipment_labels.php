@@ -560,6 +560,10 @@ function pg_shipment_label_collect_for($order_id, $ship_to_id, $return)
 
     $order = db_item("SELECT " . implode(', ', $columns) . " FROM orders WHERE id = '" . (int) $order_id . "'");
 
+    if ($order) {
+        $order['received'] = pg_order_erp_received((int) $order_id);
+    }
+
     $others = (int) db_value(
         "SELECT COUNT(*) FROM shipment_labels
         WHERE (order_id = '" . (int) $order_id . "') AND (ship_to_id <> '" . (int) $ship_to_id . "')

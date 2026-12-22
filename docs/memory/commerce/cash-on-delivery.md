@@ -10,12 +10,13 @@ module: cash_on_delivery
 - The event is read from its stored switch (`pg_cod_event_on()`), never `pg_sms_ready()`: an SMS provider that goes down must not turn waiting COD orders into bank transfers. The texted code keeps its own readiness (`platform/sms-codes.md`).
 
 ## What is left to collect?
-- `pg_order_cod_remainder($order)`: `orders.total` until `paid_at` is set, plus `gift_card_short`; never below 0. `orders.total` is already net of gift cards and store credit; amounts are read with `round()`.
+- `pg_order_cod_remainder($order)`: `orders.total` until `paid_at` is set, plus `gift_card_short`, less what was received on the order's ERP invoice (`pg_order_erp_received()`, the gift card's own settlement left out, #17593); never below 0. `orders.total` is already net of gift cards and store credit; amounts are read with `round()`.
 
 ## Who reads the rule?
 - The SMS code at checkout: `pg_sms_cod_applies()` (`platform/sms-codes.md`).
 - The Operations Desk's To ship lane: an unpaid COD order waits to ship (`ui/dashboard-ops-ship-paid-only.md`).
 - Geliver: the order's first outbound label collects the remainder (`commerce/carrier-label-geliver-cod.md`); a driver that does not collect asks first (`shipment-label-cod-not-collected.md`).
+- Pick waves, Pack and the orders list's To ship: the same wait as the lane (`cash-on-delivery-pick-pack.md`).
 - The order screen and the printed order: "Payment on delivery" through `pg_order_offline_unpaid_label()`; the unpaid bank transfer sweep leaves COD orders out (`erp/erp-awaiting-transfer-orders.md`).
 
 ## What is the known limit?

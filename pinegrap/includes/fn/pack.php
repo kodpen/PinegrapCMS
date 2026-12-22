@@ -102,8 +102,9 @@ function pg_pack_find_code($code)
 }
 
 /**
- * The addresses the "or pick an address" list offers: paid, not shipped and
- * not packed, oldest ship-by day first, an address in a wave too.
+ * The addresses the "or pick an address" list offers: paid or cash on
+ * delivery, not shipped and not packed, oldest ship-by day first, an address
+ * in a wave too.
  *
  * @return array rows: ship_to_id, order_number, ship_by, units
  */
@@ -579,7 +580,7 @@ function pg_pack_close_short(array $address, $user_id)
 }
 
 /**
- * The units of a product that the addresses of paid orders waiting to be
+ * The units of a product that the addresses of orders waiting to be
  * sent hold, one row per address: what each line took from the stock at
  * completion (stock_taken; the line's quantity when not recorded, a line
  * from before the column), a bundle's components included. A line sold
@@ -598,7 +599,7 @@ function pg_pack_held_rows($product_id)
     $product_id = (int) $product_id;
     $line_taken = pg_schema_has('order_items', 'stock_taken') ? 'COALESCE(order_items.stock_taken, order_items.quantity)' : 'order_items.quantity';
     $waiting = "orders.status IN ('complete', 'exported')
-            AND orders.paid_at > 0" . pg_order_gift_card_short_none_sql('orders', pg_order_gift_card_short_ready()) . "
+            AND " . pg_pick_payment_ready_sql() . "
             AND orders.order_date >= '" . (time() - PG_PICK_WAITING_DAYS * 86400) . "'
             AND NOT EXISTS (SELECT 1 FROM shipping_tracking_numbers AS tracking WHERE tracking.ship_to_id = ship_tos.id)
             AND NOT EXISTS (SELECT 1 FROM order_items AS sent WHERE sent.ship_to_id = ship_tos.id AND sent.shipped_quantity > 0)" . pg_order_item_active_sql();
@@ -645,7 +646,7 @@ function pg_pack_held_rows($product_id)
 /**
  * What follows a pack closed short: the counts the packer set, one audit
  * line, staff told (pack_short, once a day) and order.pack_short. A count
- * is the units found on the shelf less those that paid orders waiting to
+ * is the units found on the shelf less those that orders waiting to
  * be sent hold at the location (pg_pack_count_after()), so their units do
  * not turn sellable again.
  *

@@ -130,6 +130,46 @@ function erp_tx_rollback()
     return @mysqli_rollback(db::$con);
 }
 
+/**
+ * Lock rows until the caller's transaction ends, in the order of their ids.
+ *
+ * Every ERP write takes its locks in one order, so that two of them wait for
+ * each other in a line and never in a circle: the record the step starts from
+ * (cheque, expense), the tills, the till movement, the invoices, the number
+ * series, the accounts. A till or an account is locked before a movement is
+ * written to it: working its balance out reads every movement it has, and
+ * would wait for the new row of a request that waits for the till or the
+ * account itself.
+ *
+ * Outside a transaction the lock ends with the statement and holds nobody up.
+ *
+ * @param string $table  A table keyed by id
+ * @param int[]  $ids    Ids of 0 are left out
+ * @return bool  false when the wait ran out or the query failed, with the
+ *               reason in erp_db_error() and the caller expected to roll back
+ */
+function erp_lock_rows($table, array $ids)
+{
+    $ids = array_unique(array_filter(array_map('intval', $ids)));
+
+    if (empty($ids)) {
+        return true;
+    }
+
+    sort($ids);
+
+    if (erp_query("SELECT id FROM " . $table . " WHERE id IN (" . implode(',', $ids) . ") ORDER BY id FOR UPDATE") !== false) {
+        return true;
+    }
+
+    // 1205: the wait ran out. 1213: chosen to end a circle of waits.
+    if (in_array(mysqli_errno(db::$con), array(1205, 1213), true)) {
+        erp_lock_refused(lang('Another entry for the same account or till is still being saved; try again in a moment.'));
+    }
+
+    return false;
+}
+
 /* ------------------------------------------------------------------ ledger */
 
 /**
@@ -172,6 +212,12 @@ function erp_account_post($movement)
         ? (int) $movement['amount_base']
         : (($currency === $base) ? $amount : erp_to_base($amount, $exchange_rate));
 
+    // Before the row is written (erp_lock_rows()): the next movement of this
+    // account waits here, holding nothing the balance below has to read.
+    if (!erp_lock_rows('erp_accounts', array($account_id))) {
+        return false;
+    }
+
     $ok = erp_query("INSERT INTO erp_account_transactions
             (account_id, doc_date, kind, direction, amount, currency, exchange_rate,
              exchange_rate_date, exchange_rate_source, amount_base, doc_type, doc_id,
@@ -212,6 +258,10 @@ function erp_account_post($movement)
  * thousand SUMs. It is never the source of the figure: this function derives it
  * from the ledger every time it is called, and every posting calls it.
  *
+ * The index is named because the rows read stay locked until the commit: in a
+ * ledger of few accounts the server would read the whole table instead, and
+ * wait for a movement of another account.
+ *
  * @param int $account_id
  * @return bool
  */
@@ -232,10 +282,10 @@ function erp_account_refresh_balance($account_id)
     return (erp_query("UPDATE erp_accounts SET
             balance = COALESCE((
                 SELECT SUM(CASE WHEN direction = 'debit' THEN amount_base ELSE -amount_base END)
-                FROM erp_account_transactions WHERE account_id = '" . $account_id . "'), 0),
+                FROM erp_account_transactions FORCE INDEX (idx_statement) WHERE account_id = '" . $account_id . "'), 0),
             balance_fc = COALESCE((
                 SELECT SUM(CASE WHEN direction = 'debit' THEN amount ELSE -amount END)
-                FROM erp_account_transactions
+                FROM erp_account_transactions FORCE INDEX (idx_statement)
                 WHERE account_id = '" . $account_id . "' AND currency = '" . escape($currency) . "'), 0),
             balance_updated_at = '" . time() . "'
         WHERE id = '" . $account_id . "'") !== false);

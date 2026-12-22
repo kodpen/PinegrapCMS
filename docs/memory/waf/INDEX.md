@@ -27,7 +27,7 @@
 - security-scan-file-scan.md: Security Scan file scan - the six file rules, what each reads, the release reference, the resumable walk, the server-config baseline, the job and its state row.
 - security-scan-findings.md: Security Scan findings - the security_finding table (11.0.277), the pure finding model, fingerprint, severities, states and which moves a scan or a person may make.
 - security-scan-hunt.md: Security Scan bug hunt (2026-12-17) - what was fixed in the file walk and the finding actions, what read clean, what is left
-- security-scan-known-php-files.md: Security Scan - PHP files outside the integrity reference that raise no file_php_unknown, and generated data files checked by content (#13025)
+- security-scan-known-php-files.md: Security Scan - PHP files outside the integrity reference that raise no file_php_unknown, generated data files checked by content (#13025); an unpacked update: security-scan-update-stage.md
 - security-scan-no-reference.md: Security Scan file pass without the release reference: which findings it still closes (file gone from disk), the run line's note, why Clean Up keeps hash_reference_github.json (#14216)
 - security-scan-overview.md: Security Scan as a whole: rule-based self-scan in Site Settings › Maintenance scan and the Firewall card; binding rules, parts, which file holds what, how to add a rule [decision: decisions-made-product-102.md, decisions-made-product-205.md, decisions-made-product-228.md, decisions-made-schema-51.md]
 - security-scan-php-settings.md: Security Scan PHP rules: allow_url_include, display_errors and PHP2Shell fixes; how ini values are read and why a command-line run judges the web server's kept PHP
@@ -35,6 +35,7 @@
 - security-scan-section.md: Security Scan findings in Site Settings › Maintenance scan: the run and its state row, the findings list, Quarantine and Restore (data/quarantine), Ignore with a note, Scan now
 - security-scan-stored-content.md: Security Scan stored content: script, hidden frame or redirect from an unknown host in pages, regions, styles, settings; known hosts; the resumable pass
 - security-scan-test-round.md: Security Scan test round (SC8, #11633): what tests/security_scan_round_test.php proves, the false alarms it turned into exceptions, and what stays unverified or open
+- security-scan-update-stage.md: Security Scan in the folder an update, repair or rollback unpacks into (data/temp/update_stage_<12 hex>): each PHP file judged by its place in the package and its content (#17601)
 - visitor-location-hunt.md: Bug hunt of the visitor location (IP to country) (2026-12-05, #13779): three faults fixed, the issue opened (#13781), what read clean
 - waf-ai-bots-ranges.md: AI bot policy: training crawlers vs user fetchers, waf_ai_bots() verification by published IP ranges (waf_bot_ranges), verdict ladder, refresh path (2026.4.4). [decision: decisions-made-product-97.md]
 - waf-ai-training-crawlers.md: SEO's "Allow AI training" in the firewall: on, the training crawlers leave the bad-bot match only (class training, no good-bot privilege); off, refused (#11023, poll 216) [decision: decisions-made-product-97.md]

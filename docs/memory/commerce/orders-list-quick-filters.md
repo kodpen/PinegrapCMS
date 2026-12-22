@@ -7,13 +7,13 @@ module: order_list
 ## What do the quick filters list?
 - A segmented control (`pg-seg pg-seg-wrap`) under the bar, above the figure strip, each with its count (`pg_order_list_quick_html()`). Below 768 px it is one line that scrolls sideways, no scrollbar (`.pg-seg.pg-seg-wrap.pg-orders-quick`, #13286); it had wrapped to two or three rows.
 - Awaiting payment: `pg_order_awaiting_payment()` (bank transfer or a pending method, `paid_at = 0`, complete or exported) with a total above zero, as the Payment pill. Off (`1 = 0`) before `orders.paid_at`.
-- To ship: complete or exported, not awaiting payment, with an address, no address shipped or delivered (a partly shipped address still counts as to ship).
+- To ship: complete or exported, not awaiting payment (an unpaid cash-on-delivery order is under both, `cash-on-delivery-pick-pack.md`), with an address, no address shipped or delivered (a partly shipped address still counts as to ship).
 - Shipped, Delivered: the order's Shipping pill reads Shipped (every address shipped, not all delivered), Delivered (every address delivered).
 
 ## How is the SQL written?
 - `pg_order_list_quick_sql($code, $today, $paid_known, $status_ready)` (`includes/fn/order_list.php`): correlated `EXISTS` over `order_items` (the addresses the lines point to), `ship_tos` and `shipping_tracking_numbers`, written for MySQL and SQLite both.
 - A parcel without a number is not one; an unknown parcel status reads as created; before the parcel `status` column no parcel is delivered, as `pg_order_list_addresses()`.
-- `tests/order_list_quick_test.php` runs each filter and the counts query on SQLite over nineteen sample orders and compares them with `pg_order_view_states()`; a change to the pill rule must change the SQL with it.
+- `tests/order_list_quick_test.php` runs each filter and the counts query on SQLite over sample orders and compares them with `pg_order_view_states()`; a change to the pill rule must change the SQL with it.
 
 ## How does it work with the other filters?
 - Kept as `quick` in the screen's session (`?quick=to_ship`; `?quick=` is All), as the status select is. Its condition is added to `$sql_type`, so the list, the strip, Summary and the exports follow it.

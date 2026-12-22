@@ -475,13 +475,15 @@ function erp_edoc_invoice_redate($invoice_id, $user_id = 0)
     $due = (string) $invoice['due_date'];
     $term = (($due !== '') && ($due !== '0000-00-00')) ? (int) round((strtotime($due) - strtotime($old)) / 86400) : 0;
     $new_due = date('Y-m-d', strtotime($today . ' +' . max(0, $term) . ' days'));
+    // The new due date is reminded of afresh (includes/erp/notify.php).
+    $restart = erp_overdue_restart_sql(erp_overdue_notify_schema_ready(), erp_overdue_notify_followups_ready());
 
     if (!erp_tx_begin()) {
         return array('success' => false, 'message' => '', 'error' => lang('Could not start a database transaction.'));
     }
 
     $ok = erp_query("UPDATE erp_invoices SET issue_date = '" . $today . "', due_date = '" . $new_due . "',
-            exchange_rate_date = '" . $today . "', updated_at = '" . time() . "'
+            exchange_rate_date = '" . $today . "', updated_at = '" . time() . "'" . $restart . "
         WHERE id = '" . $invoice_id . "' AND issue_date = '" . escape($old) . "'");
 
     $ok = $ok && erp_query("UPDATE erp_account_transactions SET doc_date = '" . $today . "'
@@ -495,14 +497,7 @@ function erp_edoc_invoice_redate($invoice_id, $user_id = 0)
     erp_tx_commit();
 
     // The PDF kept at issue shows the old date; the next one is the document.
-    if (function_exists('erp_archive_file') && function_exists('erp_archive_defer')) {
-        $kept = erp_archive_file('invoice', $invoice_id);
-        if ($kept !== null) {
-            db("DELETE FROM files WHERE id = '" . (int) $kept['id'] . "' AND erp_doc_type = 'invoice'");
-            @unlink($kept['path']);
-        }
-        erp_archive_defer('invoice', $invoice_id);
-    }
+    erp_archive_replace_invoice($invoice_id);
 
     if (function_exists('log_activity')) {
         log_activity(lang(array('string' => 'erp invoice ({var:1}) was moved from {var:2} to {var:3} before it went to the provider', 'vars' => array((string) $invoice['full_number'], $old, $today))), $_SESSION['sessionusername'] ?? '');
@@ -829,6 +824,13 @@ function erp_edoc_invoice_party_fix($invoice_id, $values, $user_id = 0)
         erp_tx_rollback();
 
         return array('success' => false, 'message' => '', 'error' => $error);
+    }
+
+    // The PDF kept at issue shows the buyer or the carrier as it was before,
+    // while the provider is sent the completed one. A cancelled invoice keeps
+    // the copy it was issued with.
+    if (!in_array((string) $invoice['status'], array('draft', 'cancelled'), true)) {
+        erp_archive_replace_invoice($invoice_id);
     }
 
     if (function_exists('log_activity')) {

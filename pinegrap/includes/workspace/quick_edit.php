@@ -165,6 +165,7 @@ function ws_quick_edit_js_strings()
         'qe_save'        => lang('Save'),
         'qe_saved'       => lang('Saved.'),
         'qe_nothing'     => lang('Nothing changed.'),
+        'qe_unread'      => ws_js_template('{var:1} cannot be read as it is typed.', 1),
         'qe_stale'       => lang('The record changed meanwhile, so nothing was written.'),
         'qe_reload'      => lang('Load it again'),
         'qe_decision'    => lang('Keep it in this channel as a decision'),
@@ -307,10 +308,23 @@ function ws_quick_edit_fields($viewer, $type, $id)
 }
 
 /**
- * The decision a drawer edit leaves in the channel. A contact is named by its
- * tag alone, as a new one is (ws_quick_create_save()): the tag shows the
- * contact only to who may see contacts, while the lines would show its old
- * and new e-mail address to every member. Pure.
+ * Is a kind named by its tag alone in the decision a drawer save leaves? The
+ * tag shows the record only to who may see its kind, while the lines would
+ * show its values to every member of the channel: a contact's e-mail and
+ * addresses, a current account's tax number, phone and credit limit. Pure.
+ *
+ * @param string $type
+ * @return bool
+ */
+function ws_quick_edit_private($type)
+{
+    return in_array((string) $type, array('contact', 'erp_account'), true);
+}
+
+/**
+ * The decision a drawer edit leaves in the channel. A contact and a current
+ * account are named by their tag alone (ws_quick_edit_private()), as new ones
+ * are (ws_quick_create_save()). Pure.
  *
  * @param string   $type
  * @param string   $tag   the record's tag
@@ -319,7 +333,7 @@ function ws_quick_edit_fields($viewer, $type, $id)
  */
 function ws_quick_edit_decision_body($type, $tag, $lines)
 {
-    if ($type === 'contact') {
+    if (ws_quick_edit_private($type)) {
         return lang(array('string' => '{var:1} was changed.', 'vars' => array($tag)));
     }
 
@@ -953,10 +967,9 @@ function ws_quick_create_save($viewer, $type, $fields, $channel_id = 0, $decisio
     $channel = ((int) $channel_id > 0) ? ws_channel((int) $channel_id) : null;
 
     if ($decision && $channel && ws_can_post_channel($viewer, $channel)) {
-        // A contact's decision names it by its tag alone: the tag shows the
-        // contact only to who may see contacts, the lines would show its
-        // e-mail address to every member.
-        $body = ($type === 'contact')
+        // A contact's and a current account's decision names it by its tag
+        // alone (ws_quick_edit_private()).
+        $body = ws_quick_edit_private($type)
             ? lang(array('string' => '{var:1} was added.', 'vars' => array($tag)))
             : lang(array('string' => '{var:1} was added. {var:2}', 'vars' => array($tag, implode(' · ', $lines))));
         $sent = ws_message_send($viewer, $channel, mb_substr($body, 0, WS_MESSAGE_MAX), array('kind' => 'decision'));

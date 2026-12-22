@@ -9,7 +9,8 @@
  *   GET erp_invoice.php?i=<invoice id>&t=<token>.pdf
  *
  * Serves the PDF the invoice was issued with (erp_archive_invoice(), which
- * keeps it on the first opening when it was never kept) and nothing else. A
+ * keeps it on the first opening when it was never kept) and nothing else; where
+ * no copy can be kept or fetched it is drawn for this request alone. A
  * missing or wrong token, an address taken back, a cancelled, draft or
  * deleted invoice all get the same bare 404. Counted on the firewall's
  * sensitive allowance (waf_sensitive_scripts()).
@@ -36,6 +37,25 @@ $invoice = function_exists('erp_invoice_public_for_request')
     : null;
 
 $file = is_array($invoice) ? erp_archive_invoice((int) $invoice['id']) : null;
+
+// The address is good and only the copy is not to be had (a file directory
+// that cannot be written, an object store that does not answer): the buyer
+// gets the invoice as get_account_document.php hands it out, not a 404 that
+// reads as an invoice that does not exist.
+$pdf = false;
+
+if (is_array($invoice) && !is_array($file)) {
+    $html = erp_invoice_html((int) $invoice['id']);
+    $pdf = ($html !== false) ? erp_invoice_pdf($html) : false;
+}
+
+if ($pdf !== false) {
+    header('Content-Type: application/pdf');
+    header('Content-Disposition: inline; filename="invoice-' . preg_replace('/[^A-Za-z0-9._-]+/', '_', (string) $invoice['full_number']) . '.pdf"');
+    header('Content-Length: ' . strlen($pdf));
+    echo $pdf;
+    exit();
+}
 
 if (!is_array($file)) {
     http_response_code(404);

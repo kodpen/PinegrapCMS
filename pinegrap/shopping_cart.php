@@ -1176,7 +1176,7 @@ if ($express_order_name) {
         $ship_tos = array();
         
         // get completed ship tos
-        $query = "SELECT id, address_1, state, zip_code, country, arrival_date, shipping_method_id FROM ship_tos WHERE (order_id = ?) AND (complete = 1)";
+        $query = "SELECT id, address_1, state, zip_code, country, arrival_date, shipping_method_id FROM ship_tos WHERE (order_id = ?) AND (complete = 1)" . pg_ship_to_active_sql();
         $result = db_q($query, array((string) ($_SESSION['ecommerce']['order_id'] ?? ''))) or output_error('Query failed.');
         
         while ($row = mysqli_fetch_assoc($result)) {
@@ -1253,7 +1253,7 @@ if ($express_order_name) {
         /* end: update completed ship tos */
         
         // get first ship to id that is not complete, so we can forward user to correct shipping address & arrival page
-        $query = "SELECT id FROM ship_tos WHERE (order_id = ?) AND (complete = 0) ORDER BY id LIMIT 1";
+        $query = "SELECT id FROM ship_tos WHERE (order_id = ?) AND (complete = 0)" . pg_ship_to_active_sql() . " ORDER BY id LIMIT 1";
         $result = db_q($query, array((string) ($_SESSION['ecommerce']['order_id'] ?? ''))) or output_error('Query failed.');
         
         // if an incomplete ship to was found, forward user to shipping address & arrival page for ship to

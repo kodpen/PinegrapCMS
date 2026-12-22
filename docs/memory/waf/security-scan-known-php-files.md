@@ -1,6 +1,6 @@
 ---
 name: security-scan-known-php-files
-description: Security Scan - PHP files outside the integrity reference that raise no file_php_unknown, and generated data files checked by content (#13025)
+description: Security Scan - PHP files outside the integrity reference that raise no file_php_unknown, generated data files checked by content (#13025); an unpacked update: security-scan-update-stage.md
 module: security_scan_files
 ---
 

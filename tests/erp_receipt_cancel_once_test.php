@@ -22,7 +22,7 @@ if (!defined('PG_TEST_RUNNER')) {
 
 // Cancels receipt 40 (ledger row 70) while another request has just
 // committed its own cancel: reads made before the transaction see no
-// reversal, a locking read inside it sees reversal 41. Returns the answer,
+// reversal, one made under the locks sees reversal 41. Returns the answer,
 // the writes attempted and whether the transaction was rolled back. Null
 // when PHP cannot be started again.
 function erp_receipt_cancel_once_test_run()
@@ -42,6 +42,7 @@ define('PG_FUNCTIONS_DIR', $pg_dir);
 define('PG_ERP_ENTRY', true);
 
 $GLOBALS['in_tx'] = false;
+$GLOBALS['locked'] = false;
 $GLOBALS['writes'] = array();
 $GLOBALS['rolled_back'] = false;
 
@@ -54,6 +55,7 @@ function erp_base_currency() { return 'TRY'; }
 function erp_txn_settlements($ledger_id) { return array(); }
 function erp_event_receipt($cash_id, $event) {}
 function erp_db_error() { return ''; }
+function erp_lock_rows($table, array $ids) { $GLOBALS['locked'] = $GLOBALS['in_tx']; return true; }
 
 function erp_tx_begin() { $GLOBALS['in_tx'] = true; return true; }
 function erp_tx_commit() { $GLOBALS['in_tx'] = false; return true; }
@@ -71,11 +73,11 @@ function erp_account_post($movement)
 	return false;
 }
 
-// The other request's reversal is only visible to a locking read made
-// inside the transaction (it committed after this request's first read).
+// The other request's reversal is only visible once the transaction holds
+// the till (it committed after this request's first read).
 function erp_receipt_cancel_once_reversal_seen($sql)
 {
-	return $GLOBALS['in_tx'] && (strpos($sql, 'FOR UPDATE') !== false);
+	return $GLOBALS['in_tx'] && $GLOBALS['locked'];
 }
 
 function db_item($sql)
