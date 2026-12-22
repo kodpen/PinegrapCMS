@@ -626,6 +626,8 @@ function pg_assistant_talk_open($user, $request)
     if ($talk && ((int) ($request['before_id'] ?? 0) <= 0)) {
         ws_talk_side_read($viewer, $talk);
     }
+    // The switch "Read my plans" of this talk (ai_own_plans.php).
+    $data['plans'] = ws_ai_own_plans_view($key);
     $data['max'] = defined('WS_MESSAGE_MAX') ? WS_MESSAGE_MAX : 4000;
     $data['upload_max'] = pg_assistant_panel_upload_max();
     // "+" offers the file manager too, where the screen printed the picker.
@@ -752,6 +754,8 @@ function pg_assistant_talk_send($user, $request)
     ws_talk_screen_picture_keep((int) ($made['message_id'] ?? 0), (int) $viewer['id'], ws_talk_screen_picture_of_request($request, pg_assistant_panel_place($request['place'] ?? ''), $screen_text));
     // "Think deeply" was on, for an assistant that takes it.
     ws_talk_think_keep((int) ($made['message_id'] ?? 0), (int) $viewer['id'], ws_talk_think_offered($key) && ws_talk_think_asked($request));
+    // "Read my plans" is on (ai_own_plans.php).
+    ws_ai_own_plans_keep((int) ($made['message_id'] ?? 0), (int) $viewer['id']);
 
     return array('status' => 'success', 'data' => array(
         'message_id' => (int) ($made['message_id'] ?? 0),
@@ -891,6 +895,8 @@ function pg_assistant_talk_attach($user, $request)
     ws_talk_screen_view_keep((int) ($made['message_id'] ?? 0), (int) $viewer['id'], $screen_text);
     ws_talk_screen_picture_keep((int) ($made['message_id'] ?? 0), (int) $viewer['id'], ws_talk_screen_picture_of_request($request, $place, $screen_text));
     ws_talk_think_keep((int) ($made['message_id'] ?? 0), (int) $viewer['id'], ws_talk_think_offered($key) && ws_talk_think_asked($request));
+    // "Read my plans" is on (ai_own_plans.php).
+    ws_ai_own_plans_keep((int) ($made['message_id'] ?? 0), (int) $viewer['id']);
 
     // Both actions start Claude's run themselves.
     return array('status' => 'success', 'data' => array(
@@ -1241,7 +1247,7 @@ function pg_assistant_panel_agents()
 /**
  * The top bar's button, a navbar-nav list printed just before the bell's:
  * a toggle of the Assistant column (#assistant_panel,
- * pg_assistant_panel_column()), pressed while it is open. Below 576 px
+ * pg_assistant_panel_column()), pressed while it is open. Below 360 px
  * it is hidden (backend.src.css) and the account menu's item
  * (pg_assistant_panel_menu_row()) opens the column. It carries the record the
  * screen named (pg_assistant_panel_subject()), or else the list or report it
@@ -1266,8 +1272,8 @@ function pg_assistant_panel_button($open = false)
 }
 
 /**
- * The account menu's item that opens the column, shown below 576 px only,
- * where the bar has no room for the button
+ * The account menu's item that opens the column, at every width: below
+ * 360 px the bar has no room for the button, above it the menu names it too
  * (assets/js/pg_assistant_panel.js answers the click).
  *
  * @return string HTML
@@ -1275,7 +1281,7 @@ function pg_assistant_panel_button($open = false)
 function pg_assistant_panel_menu_row()
 {
     return '
-                            <li class="sm:d-none pg-assistant-menu-row"><a class="menu-item" href="#" role="button" aria-controls="assistant_panel" data-pg-assistant-open><i class="bi bi-stars" aria-hidden="true"></i><span class="pg-um-text">' . h(lang('Ask the assistant')) . '</span></a></li>';
+                            <li class="pg-assistant-menu-row"><a class="menu-item" href="#" role="button" aria-controls="assistant_panel" data-pg-assistant-open><i class="bi bi-stars" aria-hidden="true"></i><span class="pg-um-text">' . h(lang('Ask the assistant')) . '</span></a></li>';
 }
 
 /**

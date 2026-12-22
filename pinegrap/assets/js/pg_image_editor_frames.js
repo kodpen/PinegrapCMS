@@ -345,13 +345,28 @@
         this.frameDrop = hit ? hit.id : null;
     };
 
-    // A picture put in the frame, covering it; one undo step, the frame
-    // selected. One from this computer (local) larger than 2000 px is kept
+    // The frame with its photo's credit and alt text, or without any: they
+    // are the photo's, so they never stay for another one.
+    function credited(l, extra) {
+        ['credit', 'alt'].forEach(function (k) {
+            delete l[k];
+
+            if (extra && extra[k]) {
+                l[k] = extra[k];
+            }
+        });
+
+        return l;
+    }
+
+    // A picture put in the frame, covering it, with its credit and alt text
+    // when extra has them; one undo step, the frame selected. A promise
+    // settled once it is in or refused. One from this computer (local) larger than 2000 px is kept
     // at that size, one in another type than PNG or JPEG as a PNG.
     Editor.prototype.frameFillFrom = function (id, src, extra) {
         var self = this;
 
-        this.picture(src).then(function (img) {
+        return this.picture(src).then(function (img) {
             var w = img.naturalWidth || 1, h = img.naturalHeight || 1, k = Math.min(1, 2000 / Math.max(w, h)), name = extra.fileName || '', canvas, png;
 
             if (extra.local && ((k < 1) || !/^data:image\/(png|jpeg);/.test(src))) {
@@ -366,7 +381,7 @@
 
             self.change(function (doc) {
                 doc.layers = doc.layers.map(function (l) {
-                    return (l.id === id) ? M.frameFill(l, { src: src, w: w, h: h, fileId: extra.fileId, fileName: name }) : l;
+                    return (l.id === id) ? credited(M.frameFill(l, { src: src, w: w, h: h, fileId: extra.fileId, fileName: name }), extra) : l;
                 });
             });
             self.select([id]);
@@ -490,7 +505,7 @@
         this.frameEditEnd();
         this.change(function (doc) {
             doc.layers = doc.layers.map(function (l) {
-                return (l.id === id) ? M.frameClear(l) : l;
+                return (l.id === id) ? credited(M.frameClear(l), null) : l;
             });
         });
     };

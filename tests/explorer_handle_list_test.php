@@ -93,6 +93,15 @@ function test_explorer_bin_entry()
 		pg_explorer_bin_entry(array('item_type' => 'page', 'deleted_at' => $now, 'original_parent_id' => 9), 30, $map, $now, 50, 1)['origin_name'],
 		'folder below a binned folder');
 
+	// A direct message's folder this person is not in is left out of the map.
+	$hidden = pg_explorer_bin_entry(array('item_type' => 'file', 'deleted_at' => $now, 'original_parent_id' => '30'), 30, $map, $now, 50, 1, array(30));
+	pg_assert_same('Stays in the Recycle Bin: it came from a folder you cannot open.', $hidden['origin_name'], 'from a hidden folder: Restore refuses it');
+	pg_assert_same(array('deleted_at', 'days_left', 'origin_name'), array_keys($hidden), 'nothing else tells of the hidden folder');
+
+	pg_assert_same('Photos',
+		pg_explorer_bin_entry(array('item_type' => 'page', 'deleted_at' => $now, 'original_parent_id' => 7), 30, $map, $now, 50, 1, array(30))['origin_name'],
+		'its own folder beside a hidden one');
+
 	pg_assert_same('',
 		pg_explorer_bin_entry(array('item_type' => 'short_link', 'deleted_at' => $now, 'original_parent_id' => 0), 30, $map, $now, 50, 1)['origin_name'],
 		'a short link goes back into no folder');

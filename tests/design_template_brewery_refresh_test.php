@@ -59,6 +59,9 @@ function test_brewery_calendar_pages()
 function test_brewery_features_and_version()
 {
 	$tpl = _tpl_threads_tpl('pinegrap-brewery');
-	pg_assert_same(array('forms', 'calendars'), pg_design_template_features($tpl), 'Publish switches on the forms and the calendars');
-	pg_assert_true(version_compare($tpl['version'], '2.1.0', '>='), 'the version is raised');
+	pg_assert_same(array('forms', 'calendars', 'commerce', 'maps', 'tickets'), pg_design_template_features($tpl), 'Publish switches on what the pages use');
+	pg_assert_true(version_compare($tpl['version'], '2.2.0', '>='), 'the version is raised');
+	$events = $tpl['events']['items'];
+	pg_assert_same(4, count($events), 'four sample events for the calendar');
+	foreach ($events as $n => $e) pg_assert_true($e['day'] > 0, "sample event $n is to come");
 }

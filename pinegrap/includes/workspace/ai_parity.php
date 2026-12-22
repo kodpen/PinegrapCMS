@@ -47,7 +47,9 @@ function ws_ai_parity_reasons()
  * when nothing is) and not_for (a key of ws_ai_parity_reasons(), '' when
  * given). A family with writes lists each of its write routes (every
  * method but GET) against the tool that does that write ("propose_change:
- * <kind>" names the change kind) or the step that owes it; its step is then
+ * <kind>" names the change kind), the step that owes it, or "left_out:<file>"
+ * for one not given on purpose, with the decision's file in
+ * docs/memory/workflow (ws_ai_parity_left_out()); its step is then
  * read from that list (ws_ai_parity_writes_step()). A family with
  * channel_tool reads its routes, tools and not_for from ws_channel_tools().
  * Pure.
@@ -221,6 +223,8 @@ function ws_ai_parity()
             'tools'  => array('read_module', 'propose_change'),
             'step'   => '',
         ),
+        // Read only in the person's own talk, while they let it (ai_own_plans.php).
+        'own_plans' => array('label' => 'A person\'s own plans, in their own talk', 'area' => 'workspace', 'routes' => array('workspace.personal_plans.list', 'workspace.personal_plans.get'), 'tools' => array('read_my_plans'), 'step' => ''),
         'plans' => array(
             'label'  => 'Plans and the day',
             'area'   => 'workspace',
@@ -228,18 +232,18 @@ function ws_ai_parity()
             'tools'  => array('read_module', 'propose_change'),
             'writes' => array(
                 'workspace.plan_items.create'              => 'propose_change:plan_item',
-                'workspace.plan_items.update'              => 'PP5g',
-                'workspace.plan_items.delete'              => 'PP5g',
-                'workspace.plan_items.delete_post'         => 'PP5g',
-                'workspace.personal_plans.create'          => 'PP5g',
-                'workspace.personal_plans.update'          => 'PP5g',
-                'workspace.personal_plans.delete'          => 'PP5g',
-                'workspace.personal_plans.delete_post'     => 'PP5g',
-                'workspace.status.set'                     => 'PP5g',
-                'workspace.quiet_hours.set'                => 'PP5g',
-                'workspace.meeting_link.meeting_url.set'   => 'PP5g',
-                'workspace.meeting_link.short.set'         => 'PP5g',
-                'workspace.meeting_link.short.delete_post' => 'PP5g',
+                'workspace.plan_items.update'              => 'propose_change:plan_item',
+                'workspace.plan_items.delete'              => 'propose_change:plan_item',
+                'workspace.plan_items.delete_post'         => 'propose_change:plan_item',
+                'workspace.personal_plans.create'          => 'left_out:decisions-made-product-276',
+                'workspace.personal_plans.update'          => 'left_out:decisions-made-product-276',
+                'workspace.personal_plans.delete'          => 'left_out:decisions-made-product-276',
+                'workspace.personal_plans.delete_post'     => 'left_out:decisions-made-product-276',
+                'workspace.status.set'                     => 'propose_change:own_status',
+                'workspace.quiet_hours.set'                => 'propose_change:own_quiet_hours',
+                'workspace.meeting_link.meeting_url.set'   => 'left_out:decisions-made-product-276',
+                'workspace.meeting_link.short.set'         => 'left_out:decisions-made-product-276',
+                'workspace.meeting_link.short.delete_post' => 'left_out:decisions-made-product-276',
             ),
         ),
 
@@ -397,6 +401,18 @@ function ws_ai_parity()
 function ws_ai_parity_is_step($value)
 {
     return (bool) preg_match('/^PP[0-9]+[a-z]?$/', (string) $value);
+}
+
+/**
+ * The decision's file of a write left out on purpose, '' for any other
+ * value of a writes list. Pure.
+ *
+ * @param string $value a tool, a step or left_out:<file>
+ * @return string the file's name in docs/memory/workflow, without .md
+ */
+function ws_ai_parity_left_out($value)
+{
+    return (strpos((string) $value, 'left_out:') === 0) ? substr((string) $value, 9) : '';
 }
 
 /**
