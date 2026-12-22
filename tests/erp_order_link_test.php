@@ -95,8 +95,8 @@ function test_erp_order_queries_read_whether_the_order_exists()
 
 function test_erp_accounts_links_only_contacts_that_exist()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/erp_accounts.php');
-	pg_assert_contains('SELECT id FROM contacts WHERE id IN (', $source, 'the page asks once which linked contacts still exist');
-	pg_assert_contains('isset($live_contacts[$contact_id])', $source, 'a missing contact is treated as no contact');
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/erp_account_list.php');
+	pg_assert_contains('LEFT JOIN contacts ON contacts.id = erp_accounts.contact_id', $source, 'the list reads the linked contact with the row');
+	pg_assert_contains("\$contact_id = (int) \$account['live_contact_id'];", $source, 'a missing contact is treated as no contact');
 	pg_assert_contains('pg_can_open_contact($user, $contact_id, $contacts_access)', $source, 'the rights check stays');
 }
