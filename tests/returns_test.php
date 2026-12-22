@@ -647,6 +647,38 @@ function test_returns_approval_codes()
 	pg_assert_same(array(), pg_return_approval_codes(null));
 }
 
+// A return's carrier is read by its key or a whole name of it, in any letter
+// case; words inside a longer text name no carrier.
+function test_returns_carrier_is_read_by_its_name()
+{
+	foreach (pg_shipping_carriers() as $key => $entry) {
+		pg_assert_same($key, pg_return_carrier($entry['name']), $entry['name']);
+		pg_assert_same($key, pg_return_carrier(strtoupper($key)), $key . ' in capitals');
+	}
+
+	pg_assert_same('yurtici', pg_return_carrier('YURTİÇİ KARGO'));
+	pg_assert_same('Aras Ekspres', pg_return_carrier('Aras Ekspres'), 'a carrier the site does not know stays as typed');
+	pg_assert_same('', pg_return_carrier(''));
+	pg_assert_same('', pg_return_carrier(null));
+}
+
+// A carrier with its latest return code, for a return approved outside its
+// screen. An earlier approval kept with the carrier's name counts as that
+// carrier's.
+function test_returns_carrier_with_code()
+{
+	$codes = array('yurtici' => 'YK-123', 'City Couriers' => 'C-7');
+
+	pg_assert_same(array('carrier' => 'yurtici', 'carrier_code' => 'YK-123'), pg_return_carrier_with_code('Yurtiçi Kargo', $codes));
+	pg_assert_same(array('carrier' => 'CITY couriers', 'carrier_code' => 'C-7'), pg_return_carrier_with_code('CITY couriers', $codes), 'the text as sent, the code in any letter case');
+	pg_assert_same(array('carrier' => 'ÖZEL İŞ KARGO', 'carrier_code' => 'OZ-1'), pg_return_carrier_with_code('ÖZEL İŞ KARGO', array('Özel iş Kargo' => 'OZ-1')), 'Turkish capitals');
+	pg_assert_same(array('carrier' => 'aras', 'carrier_code' => ''), pg_return_carrier_with_code('aras', $codes), 'never another carrier\'s code');
+	pg_assert_same(array('carrier' => '', 'carrier_code' => ''), pg_return_carrier_with_code('', array('' => 'X')), 'no carrier, no code');
+	pg_assert_same(array('carrier' => 'aras', 'carrier_code' => ''), pg_return_carrier_with_code('aras', null));
+
+	pg_assert_same(array('yurtici' => 'YK-9'), pg_return_approval_codes(array(array('carrier' => 'Yurtiçi Kargo', 'carrier_code' => 'YK-9'))), 'a name kept by an earlier approval');
+}
+
 // From its screen staff may make every move but the refund.
 function test_returns_staff_actions()
 {

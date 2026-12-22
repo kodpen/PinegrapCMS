@@ -286,6 +286,23 @@ function test_ws_ai_store_return_options()
 	pg_assert_contains('ws_ai_store_return_options(', pg_test_function_source('ws_change_write_return'), 'the writer moves it with these');
 }
 
+// The carrier of a proposed approval or parcel is read by its key or its name,
+// in any letter case: kept as the shop's key, with its latest return code. One
+// the shop does not know stays the text that was sent.
+function test_ws_ai_store_return_carrier_by_name()
+{
+	$codes = array('yurtici' => 'Y-100', 'City Couriers' => 'C-7');
+
+	foreach (array('Yurtiçi Kargo', 'YURTİÇİ KARGO', 'yurtici', 'Yurtici', ' yurtici kargo ') as $sent) {
+		pg_assert_same(array('carrier' => 'yurtici', 'carrier_code' => 'Y-100'), ws_ai_store_return_options('approved', array('carrier' => $sent), array(), $codes), $sent);
+		pg_assert_same(array('carrier' => 'yurtici'), ws_ai_store_return_options('shipped', array('carrier' => $sent), array(), array()), $sent . ' on a parcel sent back');
+	}
+
+	pg_assert_same(array('carrier' => 'CITY couriers', 'carrier_code' => 'C-7'), ws_ai_store_return_options('approved', array('carrier' => 'CITY couriers'), array(), $codes), 'a typed carrier keeps its text and finds its code');
+	pg_assert_same(array('carrier' => 'Aras Ekspres', 'carrier_code' => ''), ws_ai_store_return_options('approved', array('carrier' => 'Aras Ekspres'), array(), $codes), 'an unknown carrier stays as sent');
+	pg_assert_same(array('carrier' => '', 'carrier_code' => ''), ws_ai_store_return_options('approved', array('carrier' => ''), array(), $codes), 'no carrier, no code');
+}
+
 // A refund the payment service gave no clear answer to is not "applied": the
 // person reads what the return's screen says, to look on the service's own
 // screen before anything else.
