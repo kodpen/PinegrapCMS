@@ -14592,13 +14592,17 @@ function _order_has_shipped($order_id)
  * for it, and one not yet shipped waits on the shop, not on the customer.
  * An order the store restored counts its days from the restore (the audit
  * row every restore writes), or the next run would cancel it again at once.
+ * The deposit of a booking that still stands is paid on arrival, so its
+ * order is left out until the booking is cancelled or missed.
  * Pure.
  *
  * @param int  $cancel_before unix time; orders placed before it
  * @param bool $on_account    orders.erp_on_account exists
  * @param int  $limit         orders a run reads, at least 1
  * @param bool $cod_event_on  pg_cod_event_on()
- * @param array $facts        'restores' => the audit trail can be read
+ * @param array $facts        'restores' => the audit trail can be read;
+ *                            'bookings' => bookings point at their deposit
+ *                            order (pg_booking_deposit_ready())
  * @return string
  */
 function pg_offline_payment_cancel_sql($cancel_before, $on_account, $limit, $cod_event_on = false, $facts = array())
@@ -14615,6 +14619,7 @@ function pg_offline_payment_cancel_sql($cancel_before, $on_account, $limit, $cod
             " . ($cod_event_on ? 'AND NOT ' . pg_order_is_cod_sql(true, $on_account) : '') . "
             AND NOT EXISTS (SELECT 1 FROM shipping_tracking_numbers WHERE (shipping_tracking_numbers.order_id = orders.id) AND (TRIM(shipping_tracking_numbers.number) != ''))
             " . (!empty($facts['restores']) ? "AND NOT EXISTS (SELECT 1 FROM audit_log WHERE (audit_log.entity_type = 'order') AND (audit_log.entity_id = orders.id) AND (audit_log.action = 'restore') AND (audit_log.created_at >= '" . (int) $cancel_before . "'))" : '') . "
+            " . (!empty($facts['bookings']) ? "AND NOT EXISTS (SELECT 1 FROM bookings WHERE (bookings.order_id = orders.id) AND (bookings.status NOT IN ('cancelled', 'no_show')))" : '') . "
         ORDER BY orders.order_date ASC, orders.id ASC
         LIMIT " . max(1, (int) $limit);
 }

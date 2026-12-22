@@ -60,3 +60,27 @@ function test_offline_payment_sweep_counts_a_restored_order_from_its_restore()
 	pg_assert_same(array(1001, 1002), offline_payment_sweep_test_read(array("INSERT INTO audit_log VALUES ('order', 1, 'update', 6000), ('product', 1, 'restore', 6000)"), $facts), 'another change, another record');
 	pg_assert_false(strpos(pg_offline_payment_cancel_sql(5000, true, 50), 'audit_log') !== false, 'without the table the query does not name it');
 }
+
+// A booking's deposit offered as "Pay on arrival" is an Offline Payment order
+// too; no transfer is coming, the customer pays on the day of the booking.
+function test_offline_payment_sweep_leaves_a_booking_paid_on_arrival()
+{
+	$facts = array('bookings' => true);
+
+	foreach (array('held', 'requested', 'confirmed', 'done') as $status) {
+		$read = offline_payment_sweep_test_read(array("INSERT INTO bookings VALUES (1, '" . $status . "')"), $facts);
+
+		if ($read === null) {
+			pg_assert_true(true, 'no SQLite here');
+			return;
+		}
+
+		pg_assert_same(array(1002), $read, 'a ' . $status . ' booking keeps its order');
+	}
+
+	foreach (array('cancelled', 'no_show') as $status) {
+		pg_assert_same(array(1001, 1002), offline_payment_sweep_test_read(array("INSERT INTO bookings VALUES (1, '" . $status . "')"), $facts), 'a ' . $status . ' booking is paid by nobody');
+	}
+
+	pg_assert_false(strpos(pg_offline_payment_cancel_sql(5000, true, 50), 'bookings') !== false, 'without the columns the query does not name them');
+}
