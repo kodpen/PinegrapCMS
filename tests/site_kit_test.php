@@ -231,3 +231,17 @@ function test_site_kit_heading_follows_the_plan_name()
 	pg_assert_same(array('My Basket'), _site_kit_h1s($made['cart']['tree']));
 	pg_assert_same(array($made['checkout']['title']), _site_kit_h1s($made['checkout']['tree']), 'a page the plan does not name keeps its title');
 }
+
+// A heading prints its text as markup: the plan's name goes in escaped, and
+// a title so written is still the one a new name replaces.
+function test_site_kit_heading_shows_the_name_as_typed()
+{
+	$kit = pg_site_kit_template(_site_kit_hello(), array('shop'));
+	$plan = array('pages' => array(array('key' => 'cart', 'name' => 'Basket <24h> & "more"', 'address' => 'basket')), 'stands' => array());
+	$made = _site_kit_pages_by_key(pg_site_kit_for_plan($kit, $plan, array()));
+	pg_assert_same('Basket <24h> & "more"', $made['cart']['title'], 'the title is plain text');
+	pg_assert_same(array('Basket &lt;24h&gt; &amp; "more"'), _site_kit_h1s($made['cart']['tree']));
+
+	$h1 = array('type' => 'content', 'props' => array('tag' => 'h1', 'text' => 'Terms &amp; Returns'));
+	pg_assert_same('Terms', _pg_site_kit_retitle($h1, 'Terms & Returns', 'Terms')['props']['text']);
+}

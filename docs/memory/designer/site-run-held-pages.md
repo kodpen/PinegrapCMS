@@ -10,7 +10,8 @@ module: site_held
 ## How is a page the design has told?
 - `pg_site_held()` (`includes/fn/site_held.php`, pure): by the widgets its pages place. A widget's `template_origin` (`<template>/<widget>`) names the page of that template it stands on; those inside a shared component count too, so a plan page standing for the shop of an earlier run is the shop.
 - Another template's page counts for the account, the shop, search and the error page. The inbox, the staff area and the blog share their forms, so theirs count only from the kit's template (hello-pinegrap).
-- A widget placed by hand counts by its kind (`pg_site_held_kinds()`: Login is the sign-in page), only on the page itself.
+- A widget placed by hand, or one whose template tells no such page (made from a design of the site, whose page keys are its pages' names, or deleted since), counts by its kind (`pg_site_held_kinds()`: Login is the sign-in page), only on the page itself.
+- A saved page's layout is read as the editor reads it: its own, else its design's (`pg_page_tree_sql_expr()`).
 - A saved page of no widget (the staff area) by the settings that name it; an unsaved tab by its template key (`tplKey`).
 - Only the open design's pages: a page of another design is not its own.
 
