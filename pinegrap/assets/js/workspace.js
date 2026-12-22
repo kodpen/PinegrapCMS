@@ -1287,7 +1287,27 @@
             return apiSave(action, data);
         }
 
-        return apiSend(action, data, options);
+        // A page that is closing waits for no answer.
+        if (options && options.keepalive) {
+            return apiSend(action, data, options);
+        }
+
+        return apiKeyed(action, data);
+    }
+
+    // Writes without an answer, by what they were (workspace_send_key.js).
+    var sendKeys = window.PGWsSendKey ? window.PGWsSendKey.keeper() : null;
+
+    // A write that makes a record, named by a key: when its answer is lost
+    // it is sent again as the same write.
+    function apiKeyed(action, data) {
+        if (!sendKeys || !window.PGWsSendKey.takes(action)) {
+            return apiSend(action, data);
+        }
+
+        return sendKeys.send(action + ' ' + JSON.stringify(data || {}), function (key) {
+            return apiSend(action, Object.assign({}, data, { send_key: key }));
+        });
     }
 
     // The latest save of each action, while on its way and for a moment after
@@ -1316,7 +1336,7 @@
         }
 
         saves[action] = mine;
-        mine.answer = apiSend(action, data);
+        mine.answer = apiKeyed(action, data);
         mine.answer.then(function () {
             setTimeout(done, SAVE_AGAIN_MS);
         }, done);
@@ -1336,6 +1356,16 @@
         });
     }
 
+    // The line failed: the browser's own words for it are English ones for
+    // programmers. Whether the server did the work is not known.
+    function noAnswer() {
+        var error = new Error(t('error_no_answer'));
+
+        error.lost = true;
+
+        return error;
+    }
+
     // One request with the token the page holds now.
     function apiOnce(action, data, options) {
         var payload = { action: action, token: CFG.token };
@@ -1351,9 +1381,12 @@
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload)
         }).then(function (response) {
-            return response.json().catch(function () {
-                throw new Error(t('error_generic'));
+            return response.json().catch(function (error) {
+                // Cut off half way, or a gateway that gave up waiting.
+                throw (!(error instanceof SyntaxError) || (response.status === 502) || (response.status === 504)) ? noAnswer() : new Error(t('error_generic'));
             });
+        }, function () {
+            throw noAnswer();
         }).then(function (json) {
             if (!json || json.status !== 'success') {
                 var error = new Error((json && json.message) ? json.message : t('error_generic'));
@@ -1378,8 +1411,50 @@
     // without base64's third more and the JSON body's memory limit. fields
     // go beside it; onProgress(loaded, total) follows the bytes (total 0
     // when the browser cannot tell). The answer is read as api() reads it;
-    // xhr.abort() rejects with error.aborted.
+    // xhr.abort() rejects with error.aborted. A file whose answer was lost is
+    // sent again as the same file: what it goes with beside it (its place in
+    // a group of files) may differ by then.
     function apiUpload(action, fields, file, name, onProgress) {
+        if (!sendKeys || !window.PGWsSendKey.takes(action)) {
+            return apiUploadOnce(action, fields, file, name, onProgress);
+        }
+
+        var request = null;
+        var stopped = false;
+        var sign = action + ' ' + JSON.stringify([fields.channel_id, fields.task_id, fields.note_id, fields.parent_id, fields.body, name, file.size, file.lastModified, file.type]);
+
+        function aborted() {
+            var error = new Error('');
+
+            error.aborted = true;
+
+            return error;
+        }
+
+        return {
+            xhr: {
+                abort: function () {
+                    stopped = true;
+
+                    if (request) {
+                        request.xhr.abort();
+                    }
+                }
+            },
+            done: sendKeys.send(sign, function (key) {
+                if (stopped) {
+                    return Promise.reject(aborted());
+                }
+
+                request = apiUploadOnce(action, Object.assign({}, fields, { send_key: key }), file, name, onProgress);
+
+                return request.done;
+            })
+        };
+    }
+
+    // One request of apiUpload().
+    function apiUploadOnce(action, fields, file, name, onProgress) {
         var xhr = new XMLHttpRequest();
         var form = new FormData();
 
@@ -1422,7 +1497,7 @@
                 reject(error);
             });
             xhr.addEventListener('error', function () {
-                reject(new Error(t('upload_failed')));
+                reject(noAnswer());
             });
             xhr.addEventListener('abort', function () {
                 var error = new Error('');

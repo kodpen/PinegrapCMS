@@ -52,5 +52,10 @@ function pg_panel_ws($request, $action)
         respond(ws_task_field_panel_action($action, $request));
     }
 
-    respond(ws_handle_action($action, $request));
+    // A write sent again after its answer was lost is given that answer.
+    require_once(PG_FUNCTIONS_DIR . '/includes/panel/sent_once.php');
+
+    respond(pg_panel_sent_once($action, $request, (int) USER_ID, function () use ($action, $request) {
+        return ws_handle_action($action, $request);
+    }));
 }

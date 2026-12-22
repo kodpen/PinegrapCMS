@@ -2714,6 +2714,9 @@
                 return response.json().catch(function () {
                     throw new Error(h.t('error_generic'));
                 });
+            }, function () {
+                // The browser's own words for a failed line are not for people.
+                throw new Error(h.t('error_no_answer'));
             }).then(function (json) {
                 if (!json || json.status !== 'success') {
                     var error = new Error((json && json.message) ? json.message : h.t('error_generic'));
