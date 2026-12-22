@@ -23,57 +23,21 @@ validate_area_access($user, 'manager');
 
 include_once('liveform.class.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_log_list.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_log_merged.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/advanced_filters.php');
 $liveform = new liveform('view_log');
 
-// Path to error log file (can be extended later to include other locations)
-$error_log_path = 'error_log';
-$base_dir = dirname(__FILE__);
-$candidates = array(
-    'software_directory' => $base_dir . DIRECTORY_SEPARATOR . $error_log_path,
-    'main_directory'         => $base_dir . DIRECTORY_SEPARATOR . '..' . DIRECTORY_SEPARATOR . $error_log_path,
-    'installation_directory'       => $base_dir . DIRECTORY_SEPARATOR . 'install' . DIRECTORY_SEPARATOR . $error_log_path,
-    // Written by the handlers in includes/fn/errors.php, with its rotated copies.
-    'php_errors'   => pg_error_log_path(),
-    'php_errors_1' => pg_error_log_path() . '.1',
-    'php_errors_2' => pg_error_log_path() . '.2',
-);
-
-// The error log php.ini points at, when it is a file of its own. Read only:
-// it can sit outside the site and be shared with other sites on the host, so
-// the delete action below leaves it alone. Checked with @ because outside
-// open_basedir every file call on it warns.
-$php_ini_error_log = (string) ini_get('error_log');
-if (($php_ini_error_log !== '') && preg_match('#^(/|[A-Za-z]:[\\\\/]|\\\\\\\\)#', $php_ini_error_log)
-    && @is_file($php_ini_error_log) && @is_readable($php_ini_error_log)) {
-    $php_ini_real = @realpath($php_ini_error_log) ?: $php_ini_error_log;
-    $php_ini_known = false;
-    foreach ($candidates as $candidate_path) {
-        if ((@realpath($candidate_path) ?: $candidate_path) === $php_ini_real) {
-            $php_ini_known = true;
-            break;
-        }
-    }
-    if (!$php_ini_known) {
-        $candidates['php_ini'] = $php_ini_error_log;
-    }
-}
+$candidates = pg_site_log_error_files();
 
 if (!$_POST) {
 
-    // Get number of all timestamps.
-    $query = "SELECT COUNT(log_id) "
-        ."FROM log ";
-    $result = mysqli_query(db::$con, $query) or output_error("Query failed.");
-    $row = mysqli_fetch_row($result);
-    $all_logs = $row[0];
-
-    // get oldest timestamp
-    $query = "SELECT MIN(log_timestamp) "
-        ."FROM log ";
+    // The oldest entry, and whether there is any. Counting the table read
+    // its whole index on every visit.
+    $query = "SELECT MIN(log_timestamp), EXISTS(SELECT 1 FROM log) FROM log";
     $result = mysqli_query(db::$con, $query) or output_error("Query failed.");
     $row = mysqli_fetch_row($result);
     $oldest_timestamp = $row[0];
+    $has_logs = (bool) $row[1];
     // When the log table is empty MIN() returns NULL, which makes date() emit a
     // deprecation notice on PHP 8.1+ and pollutes the error log we are displaying here.
     if (!$oldest_timestamp) {
@@ -101,7 +65,7 @@ if (!$_POST) {
         $error_log_autofocus = (isset($_GET['focus']) && $_GET['focus'] === 'error_log_toggle') ? ' autofocus' : '';
     
         $delete_logs_button = '';
-        if (MASS_DELETION == true && $all_logs > 0) {
+        if (MASS_DELETION == true && $has_logs) {
             $delete_site_logs_confirm = array(
                 'title'       => lang('Delete All Site Logs'),
                 'message'     => lang('All site logs will be permanently deleted. View All shows which logs will be deleted before you delete them.'),
@@ -221,200 +185,29 @@ if (!$_POST) {
     $sort_columns = $list_sort['sort_columns'];
     $sort_default = $list_sort['sort_default'];
     $sort_levels = $list_sort['sort_levels'];
-    $sort_keys = $list_sort['sort_keys'];
-    $tie_direction = $list_sort['tie_direction'];
-    $order_by = $list_sort['order_by'];
 
     // Determine whether to include error_log entries (only for admins and if enabled in settings)
     $include_error_logs = (defined('USER_ROLE') && (USER_ROLE < 1) && !empty($_SESSION['software']['settings']['view_log']['error_log']));
 
-    $number_of_results = 0;
-
     // The list table driver (includes/fn/site_log_list.php) prints the first
-    // rows; the database view reads the next ones from its list_table_rows
-    // action (includes/panel/lists.php) for the range shown here.
-    $list_source = pg_site_log_list_source($user, array('start_time' => (string) $start_timestamp, 'stop_time' => (string) $stop_timestamp));
+    // rows and reads the next ones from its list_table_rows action
+    // (includes/panel/lists.php) for the range shown here, the entries of the
+    // error_log files among them when they are included.
+    $list_source = pg_site_log_list_source($user, array(
+        'start_time' => (string) $start_timestamp,
+        'stop_time' => (string) $stop_timestamp,
+        'error_logs' => $include_error_logs ? '1' : '',
+    ));
 
     if ($list_source === null) {
         output_error(lang('Access denied'));
     }
 
-    if (!$include_error_logs) {
-        $list_page = pg_list_table_page($list_source, array(), null);
+    $list_page = pg_list_table_page($list_source, array(), null);
 
-        if ($list_page === false) {
-            output_error('Query failed.');
-        }
-
-        $number_of_results = $list_page['total'];
-    } else {
-        // Full path: collect DB logs into array, gather error_log entries, merge and sort
-        $db_logs = array();
-        $query = "SELECT log_id, log_description, log_ip, log_user, log_timestamp "
-            ."FROM log "
-            ."WHERE (log_timestamp >= $start_timestamp) AND (log_timestamp <= $stop_timestamp) ";
-        // keep SQL ordering as a stable base; final ordering will be enforced after merging
-        $query .= "ORDER BY $order_by ";
-        $result = mysqli_query(db::$con, $query) or output_error('Query failed');
-        while ($row = mysqli_fetch_assoc($result)) {
-            $row['log_type'] = 'Site Log';
-            $row['log_location'] = h(lang('Database'));
-            
-            $db_logs[] = $row;
-        }
-
-        // Read error_log files from possible locations
-        $error_logs = array();
-
-
-        foreach ($candidates as $locationmark => $candidate_path) {
-            $candidate_path = str_replace(array('/', '\\'), DIRECTORY_SEPARATOR, $candidate_path);
-            $candidate_real = @realpath($candidate_path) ?: $candidate_path;
-
-            if (!file_exists($candidate_real) || !is_readable($candidate_real) || !is_file($candidate_real)) {
-            continue;
-            }
-
-            $lines = false;
-            // The php.ini log is not rotated by the software and on a shared
-            // host it can run to gigabytes; file() on that ends this screen at
-            // the memory limit. Only its last part is read.
-            $tail_bytes = 10 * 1024 * 1024;
-            if (($locationmark === 'php_ini') && (@filesize($candidate_real) > $tail_bytes)) {
-                $handle = @fopen($candidate_real, 'rb');
-                if ($handle) {
-                    @fseek($handle, -$tail_bytes, SEEK_END);
-                    $tail = (string) @fread($handle, $tail_bytes);
-                    fclose($handle);
-                    // The first line is cut in the middle.
-                    $lines = array_slice(explode("\n", str_replace("\r\n", "\n", $tail)), 1);
-                }
-            } else {
-                $lines = @file($candidate_real, FILE_IGNORE_NEW_LINES);
-            }
-            if ($lines === false) {
-            continue;
-            }
-
-            $grouped = array();
-            $current_index = -1;
-
-            foreach ($lines as $raw_line) {
-            $line = rtrim($raw_line);
-            if ($line === '') {
-                if ($current_index >= 0) {
-                $grouped[$current_index]['lines'][] = $line;
-                }
-                continue;
-            }
-
-            // The time is read with the zone PHP wrote beside it.
-            $entry_time = pg_site_log_list_entry_time($line);
-
-            if ($entry_time !== null) {
-                $grouped[] = array(
-                'timestamp' => $entry_time['timestamp'],
-                'lines' => array($line),
-                );
-                $current_index++;
-            } else {
-                if ($current_index >= 0) {
-                $grouped[$current_index]['lines'][] = $line;
-                } else {
-                $grouped[] = array(
-                    'timestamp' => null,
-                    'lines' => array($line),
-                );
-                $current_index++;
-                }
-            }
-            }
-
-            $file_mtime = @filemtime($candidate_real) ?: time();
-            $local_index = 0;
-            foreach ($grouped as $g) {
-            $timestamp = $g['timestamp'];
-            if ($timestamp === null) {
-                $timestamp = $file_mtime;
-            }
-            $locationlabel = $locationmark;
-            switch ($locationmark) {
-                case 'software_directory':
-                $locationlabel = lang('Software Directory');
-                break;
-                case 'main_directory':
-                $locationlabel = lang('Main Directory');
-                break;
-                case 'installation_directory':
-                $locationlabel = lang('Installation Directory');
-                break;
-                case 'php_errors':
-                $locationlabel = lang('Software error log');
-                break;
-                case 'php_errors_1':
-                case 'php_errors_2':
-                $locationlabel = lang('Rotated software error log');
-                break;
-                case 'php_ini':
-                $locationlabel = lang('PHP error log (php.ini)');
-                break;
-            }
-            if (($timestamp >= $start_timestamp) && ($timestamp <= $stop_timestamp)) {
-                $log_description = implode("\n", $g['lines']);
-                // A line from includes/fn/errors.php is one JSON object; shown
-                // as text, the way the other entries read.
-                $described = pg_error_describe_line(trim($log_description));
-                if ($described !== null) {
-                    $log_description = $described;
-                }
-                $error_logs[] = array(
-                'log_id' => 'error_' . $locationmark . '_' . $local_index,
-                'log_type' => 'Error Log',
-                'log_description' => $log_description,
-                'log_ip' => '',
-                'log_user' => '[' . lang('SYSTEM') . ']',
-                'log_location' => h($locationlabel),
-                'log_timestamp' => $timestamp
-                );
-                $local_index++;
-            }
-            }
-        }
-
-        // Merge and sort
-        $all_entries = array_merge($db_logs, $error_logs);
-
-        // The error_log entries have no rows in the database, so the merged
-        // list is sorted here, by the same levels. Text is compared in the
-        // panel language's order without regard to case, as the database does.
-        usort($all_entries, function ($a, $b) use ($sort_levels, $sort_keys, $tie_direction) {
-            foreach ($sort_levels as $level) {
-                $key = $sort_keys[$level['sort']];
-                $a_value = $a[$key] ?? '';
-                $b_value = $b[$key] ?? '';
-
-                if ($key === 'log_timestamp') {
-                    $result = ((int) $a_value) <=> ((int) $b_value);
-                } else {
-                    $result = pg_geo_label_compare((string) $a_value, (string) $b_value);
-                }
-
-                if ($result !== 0) {
-                    return ($level['order'] === 'desc') ? -$result : $result;
-                }
-            }
-
-            $result = strnatcmp((string) $a['log_id'], (string) $b['log_id']);
-
-            return ($tie_direction === 'desc') ? -$result : $result;
-        });
-
-        // Printed whole: the browser sorts, searches and filters it by type.
-        $list_source['all'] = true;
-        $list_page = array('rows' => array_map('pg_site_log_list_row', $all_entries), 'next' => null, 'total' => count($all_entries));
-        $number_of_results = count($all_entries);
+    if ($list_page === false) {
+        output_error('Query failed.');
     }
-
 
     // Quick date range shortcuts.  The advanced filter panel needs six dropdowns for the
     // most common ranges, so the ranges people actually use are exposed as one click links.
@@ -445,8 +238,8 @@ if (!$_POST) {
     $output_quick_ranges .= '<a class="pg-seg-item' . ($view_all_is_active ? ' is-active" aria-current="true' : '') . '" href="view_log.php?view=all">' . lang('View All') . '</a>';
 
     // Type filter buttons.  They only make sense when error_log entries are mixed in,
-    // otherwise every row is a site log.  The list is printed whole then, so the
-    // driver filters its rows by the type cell without a reload.
+    // otherwise every row is a site log.  The driver sends the type with its rows
+    // request (pg_site_log_list_source()), without a reload.
     $output_type_filters = '';
     if ($include_error_logs) {
         $output_type_filters = pg_list_seg_filters('view_log', 'type', array('' => lang('All'), 'site' => lang('Site Log'), 'error' => lang('Error Log'), 'warn' => lang('Warning')), lang('Type'));

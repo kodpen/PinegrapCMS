@@ -9,6 +9,7 @@ description: Start file of the designer-options-* files: what the Options panel 
 
 ## Which file holds what?
 - The identity row and the section cards (own section first and open, closed ones with a count and summary): `designer-options-section-cards.md`.
+- The widget switch under the identity row (a part inside a system widget and its widget): `widget-switch-in-options.md`.
 - The three tabs, which section goes where, the tab kept per kind, only the open tab built: `designer-options-tabs.md`.
 - Style and Advanced: section names, order and which open by themselves: `designer-options-style-advanced.md`. Advanced › Layout by context: `designer-options-layout.md`.
 - A row's controls: button groups, the changed dot and its reset, the size badge, fields that refuse a bad value: `designer-options-controls.md`. Style › Spacing's box: `designer-spacing-box.md`.

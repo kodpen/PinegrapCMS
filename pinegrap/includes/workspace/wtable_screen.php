@@ -1206,3 +1206,16 @@ function ws_wtable_screen_retype_fault_text($fault)
 
     return $row . ': «' . (string) $fault['value'] . '» · ' . ws_wtable_screen_error_text((string) $fault['error']);
 }
+
+/**
+ * What stands in the place of a part its window asks for when it first opens
+ * (the script of workspace_wtables.php reads the address and puts the answer
+ * there). Pure but for lang().
+ *
+ * @param string $url
+ * @return string HTML
+ */
+function ws_wtable_screen_later_html($url)
+{
+    return '<div data-ws-wt-later="' . h((string) $url) . '"><div class="pg-field-help">' . h(lang('Loading…')) . '</div></div>';
+}

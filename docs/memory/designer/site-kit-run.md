@@ -12,7 +12,7 @@ module: site_kit
 ## What does the server answer?
 - `designer/site_kit` (`includes/panel/designer.php`, page cache 'clean') with `kit` (parts, pages, stands) and the plan's `pages`: `pg_site_kit_prepare()` cuts the kit (`pg_site_kit()`, the shop only with ECOMMERCE on) and names it by the plan (`pg_site_kit_for_plan()`).
 - It opens it through `pg_design_template_prepare_from()`, the template opening path: folders made or found again, a widget row each, pages with their form and comment settings, `{{tab:…}}` settings for the save to resolve. `home_key` is always '': the kit never takes the home page.
-- `pg_site_kit_for_plan()` (pure): a row's address (folded as the plan folds it) is the page name, its name the title; an empty row keeps the template's. A kit page a plan page stands for (`stands`, kit key => plan page index) is not made and its widgets go; `page_links` (kit key => plan address) makes `{{page:<key>}}` links reach the plan page.
+- `pg_site_kit_for_plan()` (pure): a row's address (folded as the plan folds it) is the page name, its name the title; an empty row keeps the template's. A kit page a plan page stands for (`stands`, kit key => plan page index) is not made: the plan page shows its list or takes its form (`site-run-capabilities.md`, `site-kit-publish.md`); `page_links` (kit key => plan address) makes `{{page:<key>}}` links reach the plan page.
 
 ## How do the tabs open?
 - `_sdSiteRunKit()` (`style_designer.src.js`, the run host's `kit`) calls `_pgTemplateApply(res, { kit: true, frame })`: tabs after the run's, the blank tab, the design name and the active tab untouched; starters built as a template's; the rows tracked, so leaving unsaved discards them.

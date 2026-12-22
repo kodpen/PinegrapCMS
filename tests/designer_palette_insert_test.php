@@ -137,6 +137,8 @@ function _sdIsTextSink(node) { return ['p', 'h1'].indexOf(node.props.tag) !== -1
 function shape(n) { return n.type + (n.props.fluid === false ? '(boxed)' : '') + (n.children.length ? '>' + n.children.map(shape).join('+') : '') + (n.id.indexOf('-new') === -1 ? ':' + n.id : ''); }
 JS;
 
+	// _sdPlacementOnPage() asks the widget switch's module.
+	$script .= "\nvar window = globalThis;\n" . file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_widget_switch.js') . "\n";
 	$script .= substr($source, $from, $to - $from) . <<<'JS'
 function spotOf(selId, type) {
     selectedNode = selId ? find(selId) : null;
