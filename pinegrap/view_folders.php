@@ -9707,8 +9707,9 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         });
     }
 
-    function undoToast(message, entry) {
-        toast(message, true, (entry && entry.undo) ? { label: L.undo, run: function () { undoEntry(entry); } } : null);
+    // partial: some of the items stayed out, and the message says why.
+    function undoToast(message, entry, partial) {
+        toast(message, true, (entry && entry.undo) ? { label: L.undo, run: function () { undoEntry(entry); } } : null, partial ? { tone: 'warning' } : null);
     }
 
     // The Undo toast after a move to the bin counts what the server moved,
@@ -9971,7 +9972,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                     ? pushUndo({ undo: { type: 'bin', items: response.created }, redo: null })
                     : null;
 
-                undoToast(response.message || L.pasted, entry);
+                undoToast(response.message || L.pasted, entry, response.status === 'partial');
                 reload();
                 finish();
             });
@@ -10477,7 +10478,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                     ? pushUndo({ undo: { type: 'bin', items: response.created }, redo: null })
                     : null;
 
-                undoToast(response.message || L.pasted, entry);
+                undoToast(response.message || L.pasted, entry, response.status === 'partial');
                 reload();
             });
         }
@@ -10514,7 +10515,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         var target = (item.kind === 'folder') ? item.parent_id : (item.folder_id || state.folderId);
 
         api({ type: 'explorer_paste', target_folder_id: target, items: [{ kind: item.kind, id: item.id }], duplicate: true }, function (response) {
-            toast(response.message || L.request_failed, response.status !== 'error');
+            toast(response.message || L.request_failed, response.status !== 'error', null, (response.status === 'partial') ? { tone: 'warning' } : null);
 
             if ((response.status !== 'error') && response.created && response.created.length > 0 && state.recycle.available) {
                 pushUndo({ undo: { type: 'bin', items: response.created }, redo: null });

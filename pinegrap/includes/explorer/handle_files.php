@@ -239,9 +239,7 @@ function pg_explorer_handle_paste($type, $request, $user)
         'created' => $created,
         'errors' => $errors,
         'renamed' => $renamed,
-        'message' => (count($errors) > 0)
-            ? implode(' ', $errors)
-            : pg_explorer_paste_message($copied, $renamed, !empty($request['duplicate']))));
+        'message' => pg_explorer_paste_message($copied, $renamed, !empty($request['duplicate']), $errors)));
 }
 
 // Delete a set of files outright, with their theme css rules and preview
