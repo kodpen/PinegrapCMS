@@ -175,6 +175,9 @@ function test_music_collections_forms_and_samples()
 		pg_assert_same(call_user_func($d['length_text'], $keys[$n]), $r['length'], "release sample $n: its length");
 	}
 	pg_assert_same($d['releases']['nightbus']['title'], end($samples)['title'], 'the newest release is written last');
+	// The debut is the oldest record, and what came between the two albums
+	// stands before it: the notes and the order tell one story.
+	pg_assert_same(array('nightbus', 'rooftop', 'alive', 'harbour', 'firstlight'), array_keys($d['releases']), 'newest first');
 	// The sample shows: six from today on, three before today.
 	$today = (new DateTime('today'))->format('Y-m-d');
 	$to_come = 0;
