@@ -112,3 +112,16 @@ function test_disk_full_upload_is_not_stored_cut_off()
 	pg_assert_same(3, pg_explorer_write_base64('data:text/plain;base64,YWJj', $folder . '/whole.txt'), 'one that fits');
 	pg_assert_same(array('whole.txt' => 3), pg_test_full_disk_clean($folder), 'only the whole file is there');
 }
+
+// The File Manager window's Save writes the text whole or not at all, and a
+// new name is taken back when it does not, so the record still finds its file.
+function test_disk_full_file_window_save_keeps_the_file()
+{
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/handle_file_window.php');
+	$start = strpos($source, "// Text is written only for a format the editor may write");
+	$block = substr($source, $start, strpos($source, '$content_digest = pg_file_opened_digest($new_path);', $start) - $start);
+
+	pg_assert_contains("if (!pg_file_write_whole(\$new_path, \$request['content'])) {", $block, 'written whole');
+	pg_assert_contains('@rename($new_path, $old_path);', $block, 'the old name comes back');
+	pg_assert_true(strpos($block, '@rename($new_path, $old_path);') < strpos($block, "'status' => 'error'"), 'before the answer');
+}
