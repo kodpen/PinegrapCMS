@@ -944,9 +944,24 @@ function api_user_names_to_check($fields, $row) {
 
 }
 
+// Why a page is no start page, or '': missing, or binned when it sits in the
+// Recycle Bin, where it is not served. $row is its page row (page_folder),
+// $bin_ids what pg_recycle_bin_folder_ids() lists. Pure.
+function api_user_start_page_problem($row, $bin_ids) {
+
+	if ($row === null) {
+
+		return 'missing';
+
+	}
+
+	return in_array((int)$row['page_folder'], array_map('intval', $bin_ids), true) ? 'binned' : '';
+
+}
+
 // The checks every write makes on the fields it will save: a username, a
 // valid e-mail address, both free (409 username_taken, email_taken), each
-// when the write changes it, and a sent start page that is a page. $row is
+// when the write changes it, and a sent start page the site serves. $row is
 // the stored account, null for a new one.
 function api_user_fields_check_or_fail($fields, $id, $params, $row = null) {
 
@@ -966,9 +981,15 @@ function api_user_fields_check_or_fail($fields, $id, $params, $row = null) {
 
 	$page = api_user_start_page_to_check($fields, $params);
 
-	if (($page > 0) && (api_row("SELECT page_id FROM page WHERE page_id = '" . $page . "' LIMIT 1") === null)) {
+	if ($page > 0) {
 
-		api_fail_validation(lang('The start page does not exist.'), 'start_page_id');
+		$problem = api_user_start_page_problem(api_row("SELECT page_id, page_folder FROM page WHERE page_id = '" . $page . "' LIMIT 1"), pg_recycle_bin_folder_ids());
+
+		if ($problem !== '') {
+
+			api_fail_validation(($problem === 'binned') ? lang('The page is in the Recycle Bin.') : lang('The start page does not exist.'), 'start_page_id');
+
+		}
 
 	}
 

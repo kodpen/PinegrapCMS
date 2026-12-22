@@ -455,3 +455,14 @@ function test_api_users_update_checks_only_the_names_it_changes()
 	pg_assert_same(array('username', 'email'), api_user_names_to_check(array(), null), 'a new account checks both');
 	pg_assert_same('email_invalid', pg_user_write_problem('ayse', '', 0), 'and so do the user screens');
 }
+
+// A page in the Recycle Bin is not served, so it is no start page: the person
+// would sign in to "page not found", and the New Account mail would link to
+// the name the bin parked it under.
+function test_api_users_start_page_is_not_in_the_recycle_bin()
+{
+	pg_assert_same('missing', api_user_start_page_problem(null, array(8, 9)), 'no such page');
+	pg_assert_same('binned', api_user_start_page_problem(array('page_id' => '4', 'page_folder' => '9'), array('8', '9')), 'in a folder of the bin');
+	pg_assert_same('', api_user_start_page_problem(array('page_id' => '4', 'page_folder' => '2'), array(8, 9)));
+	pg_assert_same('', api_user_start_page_problem(array('page_id' => '4', 'page_folder' => '2'), array()), 'a site with no bin');
+}
