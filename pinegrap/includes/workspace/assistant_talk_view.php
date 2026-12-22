@@ -76,7 +76,7 @@ function ws_talk_day_label($timestamp, $now)
     $label = ws_day_label($day);
 
     // "Fri 26.09" alone would read as this year's day.
-    return (substr($day, 0, 4) !== date('Y', (int) $now)) ? $label . '.' . substr($day, 0, 4) : $label;
+    return (substr($day, 0, 4) !== date('Y', (int) $now)) ? ws_day_label($day, true) : $label;
 }
 
 /**

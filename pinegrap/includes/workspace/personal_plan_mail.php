@@ -496,7 +496,7 @@ function ws_mail_invitation_day($date, $year)
 {
     $label = ws_day_label($date);
 
-    return (substr((string) $date, 0, 4) !== (string) $year) ? $label . '.' . substr((string) $date, 0, 4) : $label;
+    return (substr((string) $date, 0, 4) !== (string) $year) ? ws_day_label($date, true) : $label;
 }
 
 /**

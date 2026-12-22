@@ -14,6 +14,7 @@ module: core
 
 ## Where is it used?
 - `ws_time_label()` (`includes/workspace/render.php`): every Workspace list, message, note and card that says "16:05", "Yesterday 16:05", "24.12 16:05" or "24.12.2025".
+- `ws_day_label($date, $with_year)` (`render.php`): "Fri 26.09" or "Fri 09/26". A caller asks for the year with the second argument, never adds ".2026" behind the label ("Thu 12/31.2026").
 - A poll's closing time (`interact.php`), an agent's limit reset (`agent_card.php`), the head of a message forwarded into a note (`forward.php`; kept in the note as written), the approval link's mail and page (`approval_guests.php`).
 - `view_cart_quotes.php` (Valid until, Created) and `edit_erp_invoice.php` (e-Document history rows, Sent At).
 - Symptom (#17669): a month-first, 12-hour site read "10.12 10:45" beside a message and "24.12.2026" on a quote.
@@ -22,7 +23,6 @@ module: core
 - Values a form or a script reads: a poll's `closes_date` (`Y-m-d`) and `closes_time` (`H:i`), sort keys, export values.
 
 ## What still prints a fixed d.m pattern?
-- `ws_day_label()` ("Fri 26.09"): three callers add the year by hand as ".2026" (`ws_talk_day_label()`, `ws_holidays_next_html()`, `ws_mail_invitation_day()`), so it changes together with them.
 - `hashMessageWhen()` in `assets/js/workspace.js`, the script's twin of `ws_time_label()` for a message in the # list.
 - Other files under `includes/workspace/` with their own `date('d.m…')`: `grep -rn "date('d\.m" pinegrap/includes/workspace`.
 

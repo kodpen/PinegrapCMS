@@ -130,6 +130,6 @@ function test_talk_view_hunt_day_label_says_another_year()
 	pg_assert_same('Today', ws_talk_day_label($now, $now));
 	pg_assert_same('Yesterday', ws_talk_day_label(mktime(23, 59, 0, 1, 2, 2027), $now));
 	pg_assert_same(ws_day_label('2027-01-01'), ws_talk_day_label(mktime(9, 0, 0, 1, 1, 2027), $now), 'this year: no year');
-	pg_assert_same(ws_day_label('2026-12-31') . '.2026', ws_talk_day_label(mktime(9, 0, 0, 12, 31, 2026), $now), 'last year says its year');
-	pg_assert_same(ws_day_label('2025-01-03') . '.2025', ws_talk_day_label(mktime(9, 0, 0, 1, 3, 2025), $now));
+	pg_assert_same(ws_day_label('2026-12-31', true), ws_talk_day_label(mktime(9, 0, 0, 12, 31, 2026), $now), 'last year says its year');
+	pg_assert_same(ws_day_label('2025-01-03', true), ws_talk_day_label(mktime(9, 0, 0, 1, 3, 2025), $now));
 }

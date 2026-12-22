@@ -55,6 +55,11 @@ echo json_encode(array(
 	'older'     => ws_time_label(mktime(16, 5, 0, 12, 24, 2019)),
 	'none'      => ws_time_label(0),
 	'resets'    => $reset[0]['resets'],
+	'day'       => ws_day_label('2026-12-24'),
+	'day_year'  => ws_day_label('2026-12-24', true),
+	'talk'      => ws_talk_day_label(mktime(9, 0, 0, 12, 24, 2026), mktime(9, 0, 0, 2, 1, 2027)),
+	'invited'   => ws_mail_invitation_day('2026-12-24', '2027'),
+	'invited_now' => ws_mail_invitation_day('2026-12-24', '2026'),
 ));
 PHP;
 
@@ -95,6 +100,11 @@ function test_workspace_quote_invoice_dates_labels_month_first_twelve_hours()
 	pg_assert_same('12/24/2019', $result['older']);
 	pg_assert_same('', $result['none']);
 	pg_assert_same('resets 12/24 4:00 PM', $result['resets']);
+	pg_assert_same('Thu 12/24', $result['day']);
+	pg_assert_same('Thu 12/24/2026', $result['day_year']);
+	pg_assert_same('Thu 12/24/2026', $result['talk'], 'a talk line of another year');
+	pg_assert_same('Thu 12/24/2026', $result['invited'], 'an invitation of another year');
+	pg_assert_same('Thu 12/24', $result['invited_now']);
 }
 
 function test_workspace_quote_invoice_dates_labels_day_first_twenty_four_hours()
@@ -117,6 +127,11 @@ function test_workspace_quote_invoice_dates_labels_day_first_twenty_four_hours()
 	pg_assert_same('24.' . $result['month'] . ' 16:05', $result['this_year']);
 	pg_assert_same('24.12.2019', $result['older']);
 	pg_assert_same('resets 24.12 16:00', $result['resets']);
+	pg_assert_same('Thu 24.12', $result['day']);
+	pg_assert_same('Thu 24.12.2026', $result['day_year']);
+	pg_assert_same('Thu 24.12.2026', $result['talk']);
+	pg_assert_same('Thu 24.12.2026', $result['invited']);
+	pg_assert_same('Thu 24.12', $result['invited_now']);
 }
 
 function test_workspace_quote_invoice_dates_short_time_text()
@@ -159,6 +174,9 @@ function test_workspace_quote_invoice_dates_no_fixed_pattern()
 		pg_assert_same(0, preg_match_all("/date\\('d\\.m/", $source), $file . ' prints a fixed d.m date');
 		pg_assert_same($calls, substr_count($source, 'pg_short_time_text('), $file);
 	}
+
+	// The year is the label's own part, never added behind it.
+	pg_assert_contains("h(ws_day_label(\$item[0], true))", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/workdays.php'));
 
 	// Values a form or a script reads stay as they are.
 	$interact = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/interact.php');
