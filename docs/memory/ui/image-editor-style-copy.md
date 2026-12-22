@@ -20,7 +20,7 @@ module: image_editor
 ## What passes between the families?
 - `M.styleOnto(l, style)` answers a copy. Same family: every field of it. Across: only `STYLE_SHARED` (colour, gradient, shadow, blend, texture, opacity).
 - A gradient fills a closed shape from a text; a plain colour takes a shape's gradient fill's place. A shadow passed onto a text drops its echo or splice (one effect at a time).
-- A field the target's kind cannot take stays: no fill on a line, a radius only on a rect or bubble (held to `maxRadius()`), glass only on a rect or ellipse. A line's box is refitted to a new stroke.
+- A field the target's kind cannot take stays: no fill on a line, a radius only on a rect or bubble (held to `maxRadius()`), glass only on a rect or ellipse. A line's box is refitted to a new stroke; a line, an arrow and an open path keep their own stroke when the style's is 0 (a filled box's), or nothing of them would be seen (#17550).
 - Where the canvas draws no blend or texture (`blendHere()`, `textureHere()`), or glass on an opened SVG file, `pasteStyle()` leaves those fields as they are.
 
 ## How is it checked?

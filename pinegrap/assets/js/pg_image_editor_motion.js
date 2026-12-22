@@ -1017,6 +1017,10 @@
 
         this.motionClip(g, l, st.clip);
 
+        if (g.pgGlass) {
+            this.glassMoved(g, l, st);
+        }
+
         if (unit) {
             this.motionUnitsGroup(g, l, unit, (g.pgCut || '') !== cut);
             g.pgCut = cut;
@@ -1032,6 +1036,11 @@
 
             g.textContent = '';
 
+            // A glass layer's backdrop (the glass part) stays under it.
+            if (g.pgGlass) {
+                g.appendChild(g.pgGlass);
+            }
+
             if (n) {
                 g.appendChild(n);
             }
@@ -1041,8 +1050,9 @@
 
         if (st.draw < 1) {
             Array.prototype.forEach.call(g.querySelectorAll('path, line, polyline, polygon, rect, ellipse, circle'), function (s) {
-                // The eraser's mask (pg_image_editor_draw.js) is not drawn on.
-                if (s.closest('mask')) {
+                // The eraser's mask (pg_image_editor_draw.js) is not drawn
+                // on, nor is what a glass layer shows beneath it.
+                if (s.closest('mask') || s.closest('.pgie-glass')) {
                     return;
                 }
 

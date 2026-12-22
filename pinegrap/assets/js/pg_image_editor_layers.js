@@ -1731,7 +1731,8 @@
         // inside it (clipPaint()). A textured layer is painted on a canvas
         // of its own whose pixels cut its texture (texturedPaint()); plain,
         // the texture is left out as a blend is.
-        var one = function (to, o) {
+        // below() is what glass on a canvas of its own blurs (blendPaint()).
+        var one = function (to, o, below) {
             var type = kind(o), l = M.groupLook(o), masks, paint, draw, tx, sh, clipped, gl;
 
             if (l.hidden || !type.paint || M.clipIsMask(o)) {
@@ -1760,7 +1761,7 @@
             gl = (glassy && glassMode) ? M.glassOf(o) : null;
 
             if (gl) {
-                self.glassPaint(to, gl, glassMode, timed ? null : l, function (c) { draw(c, M.glassCut(l)); });
+                self.glassPaint(to, gl, glassMode, timed ? null : l, function (c) { draw(c, M.glassCut(l)); }, below ? below() : null);
             }
             sh = self.layerShadow ? self.layerShadow(o) : null;
 
@@ -1781,22 +1782,22 @@
 
             to.restore();
         };
-        var walk = function (to, items) {
+        var walk = function (to, items, below) {
             items.forEach(function (it) {
                 var mode = plain ? '' : (it.layer ? M.blendOf(it.layer) : it.blend);
 
                 if (!mode) {
-                    one(to, it.layer);
+                    one(to, it.layer, below);
                     return;
                 }
 
-                blendPaint(to, mode, function (c) {
+                blendPaint(to, mode, function (c, under) {
                     if (it.layer) {
-                        one(c, it.layer);
+                        one(c, it.layer, under);
                     } else {
-                        walk(c, it.kids);
+                        walk(c, it.kids, under);
                     }
-                });
+                }, below);
             });
         };
 
@@ -1804,19 +1805,37 @@
     };
 
     // draw(c) painted on a clear canvas the size of g's, then put on g in
-    // mode: the layer or group mixes with what lies under it as one.
-    function blendPaint(g, mode, draw) {
+    // mode: the layer or group mixes with what lies under it as one. draw's
+    // second argument, under(), answers a new canvas of everything beneath
+    // at that moment, c so far mixed in, for a glass layer to blur; below()
+    // is the same of g, when g is such a canvas itself.
+    function blendPaint(g, mode, draw, below) {
         var c = document.createElement('canvas');
+        var put = function (to) {
+            to.save();
+            to.setTransform(1, 0, 0, 1, 0, 0);
+            to.globalAlpha = 1;
+            to.globalCompositeOperation = mode;
+            to.drawImage(c, 0, 0);
+            to.restore();
+        };
 
         c.width = g.canvas.width;
         c.height = g.canvas.height;
-        draw(c.getContext('2d'));
-        g.save();
-        g.setTransform(1, 0, 0, 1, 0, 0);
-        g.globalAlpha = 1;
-        g.globalCompositeOperation = mode;
-        g.drawImage(c, 0, 0);
-        g.restore();
+        draw(c.getContext('2d'), function () {
+            var all = below ? below() : document.createElement('canvas');
+
+            if (!below) {
+                all.width = c.width;
+                all.height = c.height;
+                all.getContext('2d').drawImage(g.canvas, 0, 0);
+            }
+
+            put(all.getContext('2d'));
+
+            return all;
+        });
+        put(g);
     }
 
     // What the visible layers need for painting (pictures, fonts), loaded.

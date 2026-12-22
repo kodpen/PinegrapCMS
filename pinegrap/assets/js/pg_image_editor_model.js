@@ -17266,6 +17266,7 @@
     var LAYOUT_GAP = [0, 100];
     var LAYOUT_RADIUS = [0, 200];
     var LAYOUT_MARGIN = [0, 200];
+    var LAYOUT_LEAST = 2;
     var LAYOUT_START = { gap: 16, radius: 24, margin: 40 };
 
     function layoutRound(v) {
@@ -17385,30 +17386,54 @@
         return l ? Object.assign({ id: String(l.layout.id || '') }, layoutValues(l.layout)) : null;
     }
 
-    // The laid group ids pick (M.groupPicked(), each member laid); ''
-    // otherwise.
+    // The laid group ids pick (M.groupPicked(), each member laid and none
+    // locked: laying it again moves them all); '' otherwise.
     function layoutPicked(layers, ids) {
         var gid = groupPicked(layers, ids);
 
-        return (gid && (layers || []).every(function (l) { return (groupPath(l).indexOf(gid) < 0) || layoutMember(l, gid); })) ? gid : '';
+        return (gid && (layers || []).every(function (l) { return (groupPath(l).indexOf(gid) < 0) || (layoutMember(l, gid) && !l.locked); })) ? gid : '';
     }
 
     // The inner box (the margin's inside) group gid's frames are laid in,
     // found from their boxes and their cells: a moved group, or one with a
-    // frame deleted, is laid again where it is.
-    function layoutInner(layers, gid, side) {
+    // frame deleted, is laid again where it is. A group turned as one is
+    // read as it was before the turn, about the same middle. box: the
+    // frames' outer box to read instead of their own (a group resized).
+    function layoutInner(layers, gid, side, box) {
         var list = (layers || []).filter(function (l) { return layoutMember(l, gid); }), now = layoutOf(layers, gid);
+        var rot = list.length ? (Number(list[0].rot) || 0) : 0, turn = null, mid, out;
         var g, x0, y0, x1, y1, u0, v0, u1, v1, sx, sy;
 
         if (!list.length) {
             return null;
         }
 
+        if (!box && (rot % 360) && list.every(function (l) { return Math.abs((Number(l.rot) || 0) - rot) < 0.01; })) {
+            turn = function (x, y, deg) {
+                var a = deg * Math.PI / 180;
+
+                return [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)];
+            };
+            list = list.map(function (l) {
+                var c = turn(l.x + l.w / 2, l.y + l.h / 2, -rot);
+
+                return { x: c[0] - l.w / 2, y: c[1] - l.h / 2, w: l.w, h: l.h, layout: l.layout };
+            });
+        }
+
+        if (box) {
+            x0 = box.x;
+            y0 = box.y;
+            x1 = box.x + box.w;
+            y1 = box.y + box.h;
+        } else {
+            x0 = Math.min.apply(null, list.map(function (l) { return l.x; }));
+            y0 = Math.min.apply(null, list.map(function (l) { return l.y; }));
+            x1 = Math.max.apply(null, list.map(function (l) { return l.x + l.w; }));
+            y1 = Math.max.apply(null, list.map(function (l) { return l.y + l.h; }));
+        }
+
         g = now.gap * side / 1000;
-        x0 = Math.min.apply(null, list.map(function (l) { return l.x; }));
-        y0 = Math.min.apply(null, list.map(function (l) { return l.y; }));
-        x1 = Math.max.apply(null, list.map(function (l) { return l.x + l.w; }));
-        y1 = Math.max.apply(null, list.map(function (l) { return l.y + l.h; }));
         u0 = Math.min.apply(null, list.map(function (l) { return l.layout.cell[0]; }));
         v0 = Math.min.apply(null, list.map(function (l) { return l.layout.cell[1]; }));
         u1 = Math.max.apply(null, list.map(function (l) { return l.layout.cell[0] + l.layout.cell[2]; }));
@@ -17416,7 +17441,36 @@
         sx = (x1 - x0 + g) / Math.max(0.05, u1 - u0);
         sy = (y1 - y0 + g) / Math.max(0.05, v1 - v0);
 
-        return { x: x0 - u0 * sx, y: y0 - v0 * sy, w: Math.max(1, sx - g), h: Math.max(1, sy - g) };
+        out = { x: x0 - u0 * sx, y: y0 - v0 * sy, w: Math.max(1, sx - g), h: Math.max(1, sy - g) };
+
+        if (turn) {
+            mid = turn(out.x + out.w / 2, out.y + out.h / 2, rot);
+            out.x = mid[0] - out.w / 2;
+            out.y = mid[1] - out.h / 2;
+        }
+
+        return out;
+    }
+
+    // Layout values v held to what box has room for on these cells, each
+    // cell at least LAYOUT_LEAST wide and high: a value past that would
+    // draw as the held one, and the box could not be found again from the
+    // frames (layoutInner()). The one being changed (key) gives way first.
+    function layoutHeld(box, cells, v, side, key) {
+        var u = side / 1000, out = Object.assign({}, v), least = function (at) {
+            return Math.max(0.05, Math.min.apply(null, cells.map(function (c) { return c[at]; })));
+        };
+        var sides = [[box.w, 1 / least(2)], [box.h, 1 / least(3)]];
+        var most = {
+            margin: function (s) { return (s[0] - LAYOUT_LEAST * s[1] - out.gap * u * (s[1] - 1)) / 2; },
+            gap: function (s) { return (s[1] > 1) ? (s[0] - LAYOUT_LEAST * s[1] - 2 * out.margin * u) / (s[1] - 1) : Infinity; }
+        };
+
+        ((key === 'gap') ? ['gap', 'margin'] : ['margin', 'gap']).forEach(function (k) {
+            out[k] = Math.max(0, Math.min(out[k], Math.floor(Math.min(most[k](sides[0]), most[k](sides[1])) / u + 0.1)));
+        });
+
+        return out;
     }
 
     // The layers with group gid laid again: patch changes its gap, radius
@@ -17432,7 +17486,8 @@
 
         m = now.margin * u;
         outer = { x: from.x - m, y: from.y - m, w: from.w + 2 * m, h: from.h + 2 * m };
-        v = layoutValues(Object.assign({}, now, patch || {}));
+        v = layoutHeld(outer, layers.filter(function (l) { return layoutMember(l, gid); }).map(function (l) { return l.layout.cell; }),
+            layoutValues(Object.assign({}, now, patch || {})), side, (patch && (patch.gap !== undefined)) ? 'gap' : 'margin');
 
         return layers.map(function (l) {
             if (!layoutMember(l, gid)) {
@@ -17457,6 +17512,7 @@
 
         m = now.margin * u;
         outer = { x: from.x - m, y: from.y - m, w: from.w + 2 * m, h: from.h + 2 * m };
+        now = Object.assign(layoutHeld(outer, grid.cells, now, side, ''), { id: now.id });
         cells = layoutCells(outer, { cells: grid.cells, gap: now.gap, radius: now.radius, margin: now.margin, side: side });
         order = layers.filter(function (l) { return layoutMember(l, gid); }).sort(function (a, b) {
             return ((b.src ? 1 : 0) - (a.src ? 1 : 0)) || (a.layout.cell[1] - b.layout.cell[1]) || (a.layout.cell[0] - b.layout.cell[0]);
@@ -20368,7 +20424,9 @@
             return out;
         }
 
-        if (typeof style.stroke === 'number') {
+        // A line or an open path is its stroke: a filled shape's zero would
+        // leave nothing of it to see.
+        if ((typeof style.stroke === 'number') && (closed || (style.stroke > 0))) {
             out.stroke = style.stroke;
 
             if (LINE_KINDS.indexOf(out.type) >= 0) {

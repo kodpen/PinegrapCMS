@@ -184,9 +184,32 @@
             var g = self.layerGroups[l.id], gl = (g && !l.hidden) ? M.glassOf(l) : null;
 
             if (gl) {
-                g.insertBefore(self.glassNode(l, gl, g), g.firstChild);
+                g.pgGlass = self.glassNode(l, gl, g);
+                g.insertBefore(g.pgGlass, g.firstChild);
             }
         });
+    };
+
+    // The backdrop in l's group g as the layer moves (motionGroup(), st its
+    // state at the playhead): what lies beneath stays where it is while the
+    // shape moves over it, so its <use> undoes g's transform; the blur
+    // grows with the layer, and it fades in with a drawn stroke's fill, as
+    // on a canvas (glassPaint()).
+    Editor.prototype.glassMoved = function (g, l, st) {
+        var use = g.pgGlass.lastChild.firstChild, blur = g.pgGlass.querySelector('feGaussianBlur'), scale = Number(st.scale) || 0;
+        var cx = (Number(l.x) || 0) + (Number(l.w) || 0) / 2, cy = (Number(l.y) || 0) + (Number(l.h) || 0) / 2;
+
+        if (scale && (st.x || st.y || st.rot || (scale !== 1))) {
+            use.setAttribute('transform', 'translate(' + cx + ' ' + cy + ') scale(' + (1 / scale) + ') rotate(' + (-st.rot) + ') translate(' + (-cx - st.x) + ' ' + (-cy - st.y) + ')');
+        } else {
+            use.removeAttribute('transform');
+        }
+
+        if (blur) {
+            blur.setAttribute('stdDeviation', String(M.glassBlurPx(M.glassOf(l), M.saveBox(this.doc)) * (scale || 1)));
+        }
+
+        g.pgGlass.lastChild.setAttribute('opacity', String((st.draw < 1) ? Math.max(0, st.draw) : 1));
     };
 
     if (at >= 0) {
@@ -222,9 +245,11 @@
     // 'full' blurs what g holds so far and keeps it inside the shape that
     // cut(c) paints (with g's transform); 'cut' puts the shape alone,
     // opaque, for a premixed overlay's alpha. l is the layer at rest (its
-    // area), null when it moves. g's opacity applies as it is put.
-    Editor.prototype.glassPaint = function (g, gl, mode, l, cut) {
-        var m = g.getTransform(), k = Math.hypot(m.a, m.b) || 1, sd = M.glassBlurPx(gl, M.saveBox(this.doc)) * k;
+    // area), null when it moves. g's opacity applies as it is put. under is
+    // the canvas to blur where g is a blend's own canvas, which holds none
+    // of what lies beneath (blendPaint()); it is emptied here.
+    Editor.prototype.glassPaint = function (g, gl, mode, l, cut, under) {
+        var src = under || g.canvas, m = g.getTransform(), k = Math.hypot(m.a, m.b) || 1, sd = M.glassBlurPx(gl, M.saveBox(this.doc)) * k;
         var r = areaOf(g, l, 3 * sd + 2 + 2 * k), c, cg, b, bg, img;
 
         if (!r) {
@@ -242,10 +267,10 @@
 
             if (sd > 0 && ('filter' in bg)) {
                 bg.filter = 'blur(' + sd + 'px)';
-                bg.drawImage(g.canvas, r.x, r.y, r.w, r.h, 0, 0, r.w, r.h);
+                bg.drawImage(src, r.x, r.y, r.w, r.h, 0, 0, r.w, r.h);
                 bg.filter = 'none';
             } else {
-                bg.drawImage(g.canvas, r.x, r.y, r.w, r.h, 0, 0, r.w, r.h);
+                bg.drawImage(src, r.x, r.y, r.w, r.h, 0, 0, r.w, r.h);
 
                 if (sd > 0) {
                     img = bg.getImageData(0, 0, r.w, r.h);
@@ -265,6 +290,10 @@
         g.drawImage(c, r.x, r.y);
         g.restore();
         c.width = c.height = 0;
+
+        if (under) {
+            under.width = under.height = 0;
+        }
     };
 
     // ---- the panel ----
