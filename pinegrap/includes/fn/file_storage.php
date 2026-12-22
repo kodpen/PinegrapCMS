@@ -623,6 +623,13 @@ function pg_file_move_run($limit = 20, $seconds = 20)
         return $outcome;
     }
 
+    // At another address than the store's owner, a file would go up under
+    // the key the other site's file of the same id has: it stays on the
+    // disk. Fetching only reads.
+    if (($direction === 'to') && function_exists('pg_outside_waits') && pg_outside_waits()) {
+        return $outcome;
+    }
+
     $outcome['direction'] = $direction;
     $state_key = pg_file_move_state_key($direction);
     $state = pg_file_move_state_normalize(json_decode(pg_config_text($state_key), true));
@@ -1238,7 +1245,8 @@ function pg_file_storage_sweep_cursor(array $items, $truncated, array $orphans, 
  * (config_text object_storage_orphan_sweep_after), so a store of more keys
  * is covered window by window instead of its first keys every day. Every delete door of the product removes only the row and the local
  * bytes, so this one pass covers them all. Runs while a store is set up,
- * whether or not the switch is on, so files moved earlier are still cleaned.
+ * whether or not the switch is on, so files moved earlier are still cleaned;
+ * not while the store belongs to another address (pg_outside_waits()).
  *
  * @return int objects deleted
  */
@@ -1253,6 +1261,12 @@ function pg_file_storage_orphan_sweep()
     $last = (int) pg_config_text('object_storage_orphan_sweep');
 
     if ((time() - $last) < 86400) {
+        return 0;
+    }
+
+    // A copy of a site has no row for what was uploaded to the site since,
+    // and would delete those files (includes/fn/site_outside.php).
+    if (function_exists('pg_outside_waits') && pg_outside_waits()) {
         return 0;
     }
 
