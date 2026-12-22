@@ -78,7 +78,7 @@
 - code-editor-emmet.md: The code editor's Emmet: the MIT emmet core in the lazy bundle, ed.expandAbbreviation() on Mod+E (why not Tab), the context from the syntax tree, tab-stops, locks, the `emmet` option (PR #2909)
 - code-editor-facade-and-bundle.md: The code editor facade window.PgCodeEditor (assets/js/pg_code_editor.js): lazy CodeMirror 6 bundle, opening an editor, locks and islands, tracked ranges, registries, format, Emmet, build
 - code-editor-format.md: The code editor's format command: ed.format(), Shift+Alt+F and the Format code buttons (dialog, panel fields, designer code view) via js-beautify, what refuses it (PRs #1909, #2072, #2993)
-- code-editor-lint-php-xml.md: Which valid PHP and XML the code editor's syntax lint does not mark: a PHP tag left open at the end, PHP blocks inside a tag (_blankPhpInTags); XML and SVG as a language of their own
+- code-editor-lint-php-xml.md: Which valid PHP and XML the code editor's syntax lint does not mark: an open PHP tag at the end, PHP in a tag or a script, PHP branches read one at a time, XML and CDATA; what stays marked
 - code-editor-minimap.md: The code editor's minimap: @replit/codemirror-minimap in the lazy bundle, the opt-in `minimap` option and page default, setMinimap()/hasMinimap(), the toggle buttons (PR #2125), on in the designer
 - code-editor-syntax-lint.md: The code editor's syntax lint (_syntaxLinter): what is marked, empty documents, the whole document parsed in slices first (files over 100 KB), what stops a running parse, the 200-mark cap
 - concurrent-agents.md: Several agents or threads on the repo at once: own branch and area, rebase before push, migration sub-step numbers that do not collide
@@ -120,7 +120,7 @@
 - currency-symbol-as-text.md: A stored currency symbol is HTML (&#8378;): raw into HTML, decoded (pg_money_text(), html_entity_decode()) before h(), .text(), a canvas or a script; fixed spots, the guard test
 - custom-form-private-access-expiry.md: A custom form's private access expiry is today plus N calendar days (pg_cf_private_expiry_date()), never N * 86400 seconds, so a clock change does not end it a day early (PR #7039)
 - dashboard-turkish-name.md: The Turkish for the Dashboard screen is "Pano"; "Panel" names only the whole admin panel; third-party "Dashboard" product names stay as they are.
-- date-language-pattern.md: A written date's order and punctuation per panel language: pg_date_pattern(), pg_date_day_dot(), German "1. Dezember 2026" with no comma before the year (#12772)
+- date-language-pattern.md: A written date's order and punctuation per panel language: pg_date_pattern(), pg_date_day_dot(), pg_date_of_word(); German "1. Dezember 2026" (#12772), Spanish "1 de diciembre de 2026" (#17547)
 - db-legacy-and-magic-quotes.md: PHP 5 remnants removed (PR #3149, #3195): the DB_LEGACY mysql_* connection in db_connect() and router.php, the magic quotes strip of init.php and the installer; a config that still sets DB_LEGACY [decision: decisions-made-product-3.md]
 - default-visitor-pages-hunt.md: Bug hunt of the visitor pages a site shows without a design of its own (email preferences, membership and registration entrance, redrawn in #17147), 2026-12-21: one fix, what read clean, what was left
 - deprecated-resource-free-calls.md: Handles are freed with unset(), not curl_close(); a test keeps own code free of what PHP 8.1-8.6 deprecates; db_connect() checks with SELECT 1; pg_office_object_key() replaces spl_object_hash()
@@ -189,6 +189,7 @@
 - lang-pack-german-terms.md: The German word for each of the panel's 150 most used terms, so every German pack piece uses the same one; how the list was counted
 - lang-pack-german.md: The German panel pack: offered since 2026.11.0 as "Deutsch", its key count, the top-up of later keys, plurals without {suffix:N}, what the screens showed [decision: decisions-made-product-118.md]
 - lang-pack-spanish-terms.md: The Spanish word for each of the panel's most used terms, so every Spanish pack piece uses the same one: address, button form, what stays English
+- lang-pack-spanish.md: The Spanish panel pack: offered since 2026.11.0 as "Español", its key count, the top-up of later keys, which word was chosen where two competed, what the screens showed [decision: decisions-made-product-277.md]
 - lang-pack-translating.md: How a session translates a piece of a panel language pack: lang_pack.php --count/--missing/--check, writing with tr_add.php --lang, the rules a wording keeps, what check_lang.php fails on [decision: decisions-made-product-277.md]
 - lang-placeholders.md: How lang() fills {var:N}, its case modifiers and {suffix}: one strtr() pass, values never re-scanned, plain {var} left for JavaScript
 - language-first-day.md: The day a language's week starts on (pg_software_language_first_day()): shipped first_day, else CLDR week data by region; picker options and the booking month follow it
@@ -333,7 +334,7 @@
 - send-to-url-safety.md: What pg_send_to_url() refuses (control characters, '//' and '/\' starts, non-paths) and why it matches pg_safe_redirect_path() (PR #3563)
 - session-token-binding.md: How a signed-in session is bound to its auth_tokens row (selector kept in the session), what ends a session server-side, and the rules every sign-in and minting path must follow.
 - sign-in-one-message.md: The sign-in screens give one message for an unknown name and a wrong password, and an unknown name costs the same password_verify() (pg_login_refused_message(), pg_password_dummy_verify()) [decision: decisions-made-product-13.md, decisions-made-product-39.md]
-- sign-in-page-recycle-bin.md: A legacy single-page type's page (sign-in, account, order, affiliate, error screens) in the Recycle Bin is not the site's page: pg_page_type_live_row() and the screens it fixed (#12591, #14923)
+- sign-in-page-recycle-bin.md: A single-page type's page (sign-in, account, order, affiliate, error) in the Recycle Bin is not the site's page: pg_page_type_live_row(), its screens, and social sign-up (#12591, #14923)
 - sign-in-sessions-hunt.md: Bug hunt of sign-in sessions (2026-12-17): token binding, device limit, remembered sign-in, log in as, guest flag, social sign-in; what was fixed, what read clean, what is left
 - site-fetch-language.md: Site-side fetch()/XMLHttpRequest calls send the page language (pg_lang from <html data-pg-lang>) themselves: which scripts do it, how the server reads it, the scan test
 - site-log-client-address.md: Which address a site log row, an order, a form submission, a payment call and the ERP audit log record: pg_auth_request_address(), the visitor behind a trusted proxy (#2044, PR #14549)
@@ -345,10 +346,11 @@
 - social-sign-in-buttons.md: Where the social sign-in buttons come from (pg_signin_buttons()), when a provider shows, the Settings and designer hints, starter layouts, and what an old browser does.
 - social-sign-in-connect.md: Connecting Google, Microsoft or Apple to an account that is already signed in ("Connect with ..." buttons), whatever its e-mail address, and the rules that refuse it
 - social-sign-in-failure-screen.md: The screen a refused, failed or cancelled provider sign-in ends on (pg_signin_fail()): its buttons, why not the site's error page, the missing-state and cancel messages
+- social-sign-in-hunt.md: Bug hunt of social sign-in - last way in with a provider off, new member notice and Cancel at the second step, membership hand-over to a designed page; what read clean
 - social-sign-in-providers.md: Adding a sign-in provider: the 'signin' block of its provider file (order, scopes, pkce, return, claims, Apple's JWT secret), its switch, what is stored (no token), the old user_google_id column.
 - social-sign-in.md: Sign in with Google, Microsoft and Apple: the flow, how an account is matched, where the buttons come from, and the failure screen (no more "404" on a refused sign-in)
 - software-language-setting.md: Site Settings > General Software Language select: drawn whenever config.software_language exists; the save writes only an offered code the column's ENUM lists, else asks for the upgrade.
-- software-languages.md: The panel's languages: pg_software_languages() (English, Turkish, German; shipped list cut to wording on disk), the 17 codes config.software_language's ENUM holds, its readers, the 'tr' tests kept. [decision: decisions-made-product-118.md]
+- software-languages.md: The panel's languages: pg_software_languages() (the shipped list cut to wording on disk), the 17 codes config.software_language's ENUM holds, its readers, the 'tr' tests kept. [decision: decisions-made-product-118.md]
 - software-text-in-site-languages.md: Which language the software's own texts take on a site page in a language with no language file: English, except the cookie window (owner decision 2026-10-09), and how that exception is fed. [decision: decisions-made-product-118.md]
 - sortablejs-library.md: The vendored SortableJS (assets/lib/sortablejs/, 1.15.7, unmodified): why it replaced jQuery UI .sortable(), which screens load it, how to update it [decision: decisions-made-panel-2.md]
 - stripe-classic-embedding.md: The classic Stripe library (1.17.2, includes/stripe) behind the 'Stripe' gateway, and the local patch that keeps it quiet on PHP 8.1 to 8.5
