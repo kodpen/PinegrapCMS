@@ -7400,6 +7400,9 @@ body.pg-code-field-open {
     margin: 12mm 12mm 14mm;
   }
   body.erp-paper-screen {
+    --erp-paper-ink: #000;
+    --erp-paper-line: #999;
+    --erp-paper-line-soft: #ccc;
     page: erp-paper;
     color-scheme: light;
   }
@@ -7413,6 +7416,9 @@ body.pg-code-field-open {
     overflow: visible !important;
     background: none !important;
   }
+  /* A tour, a dialog or a message lies beside the container, over the
+     window: a fixed box is drawn again on every sheet. */
+  body.erp-paper-screen > :not(.software-container),
   .erp-paper-screen .software-navbar,
   .erp-paper-screen .software-content > :not(#content),
   .erp-paper-screen #content > :not(.erp-paper) {
@@ -7432,7 +7438,7 @@ body.pg-code-field-open {
     box-shadow: none !important;
   }
   .erp-paper * {
-    color: #000 !important;
+    color: var(--erp-paper-ink) !important;
   }
   .erp-paper-head {
     display: block !important;
@@ -7442,22 +7448,22 @@ body.pg-code-field-open {
     justify-content: space-between;
     gap: 16px;
     padding-bottom: 4px;
-    border-bottom: 1px solid #999;
-    font-size: 8.5pt;
+    border-bottom: 1px solid var(--erp-paper-line);
+    font-size: 11px;
   }
   .erp-paper-document {
     margin-top: 10px;
-    font-size: 9.5pt;
+    font-size: 13px;
   }
   .erp-paper-title {
-    font-size: 14pt;
-    font-weight: 600;
+    font-size: 17px;
+    font-weight: 650;
     line-height: 1.25;
     overflow-wrap: anywhere;
   }
   .erp-paper-facts {
     margin: 6px 0 12px;
-    font-size: 9.5pt;
+    font-size: 13px;
   }
   .erp-paper-facts > div {
     display: flex;
@@ -7469,7 +7475,7 @@ body.pg-code-field-open {
   }
   .erp-paper-facts dd {
     margin: 0;
-    font-weight: 600;
+    font-weight: 650;
   }
   /* The head names the table already. */
   .erp-paper .card-header {
@@ -7477,7 +7483,7 @@ body.pg-code-field-open {
   }
   .erp-paper table {
     width: 100%;
-    font-size: 9pt;
+    font-size: 12px;
   }
   .erp-paper thead {
     display: table-header-group;
@@ -7498,15 +7504,15 @@ body.pg-code-field-open {
     position: static !important;
     height: auto;
     padding: 3px 6px !important;
-    border-bottom: 1px solid #ccc !important;
+    border-bottom: 1px solid var(--erp-paper-line-soft) !important;
     background: none !important;
     box-shadow: none !important;
     vertical-align: top !important;
     overflow-wrap: break-word;
   }
   .erp-paper thead th {
-    border-bottom-color: #000 !important;
-    font-weight: 600;
+    border-bottom-color: var(--erp-paper-ink) !important;
+    font-weight: 650;
   }
   .erp-paper :is(th, td).text-end {
     white-space: nowrap;
@@ -7514,7 +7520,7 @@ body.pg-code-field-open {
   /* What a movement was in its own currency stands under its amount. */
   .erp-paper td.text-end > span {
     display: block;
-    font-size: 8pt;
+    font-size: 11px;
   }
   /* A button's words are left out of a repeated heading row. */
   .erp-paper .pg-sort-btn {

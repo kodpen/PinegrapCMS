@@ -94,6 +94,7 @@ function test_erp_statement_print_rules()
 	pg_assert_contains('@media print {', $block);
 	pg_assert_contains('.erp-paper-screen #content > :not(.erp-paper) { display: none !important; }', $block, 'the form stays on the screen');
 	pg_assert_contains('.erp-paper-screen .software-navbar', $block, 'no menu');
+	pg_assert_contains('body.erp-paper-screen > :not(.software-container),', $block, 'no tour or dialog over the sheet');
 	pg_assert_contains('.erp-paper-head { display: block !important; }', $block);
 	pg_assert_contains('.erp-paper thead { display: table-header-group; }', $block, 'the heading on every sheet');
 	pg_assert_contains('.erp-paper tfoot { display: table-row-group; }', $block, 'the closing balance once, at the end');
@@ -101,5 +102,6 @@ function test_erp_statement_print_rules()
 	pg_assert_true((bool) preg_match('/\.erp-paper :is\(th, td\)\.text-end[^{}]*\{[^{}]*white-space: nowrap/', $block), 'an amount stays on one line');
 	pg_assert_true((bool) preg_match('/@page erp-paper \{ size: portrait;/', $block), 'an upright sheet');
 	pg_assert_contains('color-scheme: light', $block, 'light from a dark panel');
-	pg_assert_contains('color: #000 !important', $block);
+	pg_assert_contains('--erp-paper-ink: #000;', $block);
+	pg_assert_contains('.erp-paper * { color: var(--erp-paper-ink) !important; }', $block);
 }
