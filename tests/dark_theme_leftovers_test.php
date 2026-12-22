@@ -67,7 +67,7 @@ function test_dark_theme_please_wait_overlay_uses_tokens()
 {
 	$js = dark_theme_leftovers_source('assets/js/backend.src.js');
 	pg_assert_contains(
-		'background: color-mix(in srgb, var(--pg-bg-body) 70%, transparent);color: var(--pg-fg-body);',
+		'background: color-mix(in srgb, var(--pg-bg-body) 70%, var(--pg-wash-base, transparent));color: var(--pg-fg-body);',
 		$js);
 	pg_assert_false(strpos($js, '#e3e3e3ab') !== false, 'no fixed light overlay');
 }

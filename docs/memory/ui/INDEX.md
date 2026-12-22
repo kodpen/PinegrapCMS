@@ -619,6 +619,7 @@
 - image-editor-upload.md: Large files in the Artifact Canvas (V8, V8b): video, sound and saved animation sent in parts and resumed, type by bytes, pg_image_editor_upload_limits(), parts in data/temp
 - image-editor-vector-hunt.md: The bug hunt of the Artifact Canvas's pen and vector paths (2026-12-21): what a finger, a second finger, Enter, an undo and the scissors did wrong, what was fixed, what read clean
 - image-editor-vector.md: The Artifact Canvas's vector pen: path layers as boxes with knots inside, drawing point by point, editing points and handles, smooth and corner, open and closed, convert to path
+- image-editor-versions-delete.md: Artifact Canvas Versions drawer's Delete version: which versions cannot be deleted (the original, the newest, a base row a kept save is drawn on), the rule shared with the retention
 - image-editor-versions-restore.md: Artifact Canvas Versions drawer's Restore and Delete version: what a restore writes (an animation's version stays an animation row), the drawer's Restored kind
 - image-editor-versions.md: The Artifact Canvas's versions (file_versions): base and save rows, what opening loads, what a save writes, retention, the drawer, Disk Usage; restore in image-editor-versions-restore [decision: decisions-made-product-15.md, decisions-made-schema-7.md]
 - image-editor-video-decode.md: How the Artifact Canvas reads a video: own MP4 and WebM demuxers in the model, WebCodecs decoding, the frame cache, seeking, the messages when a browser cannot decode
@@ -912,10 +913,11 @@
 - panel-colour-tokens.md: B10 colours (#4836): panel surfaces on Bootstrap 6's gray scale (dark one step lighter), text and lines Bootstrap 6's own, the v5 accent names dropped, plain fills kept for the charts
 - panel-content-contrast.md: Panel and visual editor text and icon contrast (#2530, #4391): secondary states on a solid colour not opacity, pastel fills vs inks, tones pulled toward the text colour, --sd-* mixes
 - panel-count-text.md: Panel counts read right at one: ERP due badges, Create Order cart count, Users lock, API application counts, delete/connection notices and File Manager answers use suffix or two-key forms
-- panel-covered-page-still.md: While the Settings window, a drawer or a dialog is open, <html> carries pg-page-covered; the page behind pauses its endless animations and draws no backdrop-filter [decision: here]
+- panel-covered-page-still.md: While the Settings window, a drawer or a dialog is open, <html> carries pg-page-covered; the page behind pauses its endless animations and draws no backdrop-filter [decision: decisions-made-panel-26.md]
 - panel-css-tokens.md: The panel's --pg-* CSS token layer (Bootstrap 6 step B3): names rules read, the alias block on :root and [data-bs-theme], color-mix() instead of -rgb, what is converted
 - panel-date-field-opt-in.md: Panel date, date-and-time and time fields open our calendar, never the browser's: the hook a new field needs, the scripts its screen prints, the help tie, the guard test [decision: decisions-made-panel.md]
 - panel-dates-site-order.md: Application Access, Connected applications, Connections, the chat window and the barcode scan logs show dates in the site's date order and 12/24-hour clock; chat times in the panel's zone
+- panel-datetime-control-hunt.md: Bug hunt of the panel date, date-and-time and time control (pg_datetime.js): what it fixed, what read clean, what was left
 - panel-drawer-backdrop.md: A drawer's and the Settings window's backdrop only dim the page with --pg-scrim, never blur it (backdrop-filter none, no filter in the transition); where the rules sit [decision: decisions-made-panel-25.md, decisions-made-panel-26.md]
 - panel-drawer-default.md: Every panel drawer's default: 12 px gap (8 under 576 px), 20 px corner, the card's surface, paddings, the bottom sheet's safe area and height; where the rules sit [decision: decisions-made-panel-21.md, decisions-made-panel-24.md]
 - panel-drawer-settings-drawers.md: Settings, accounts and tools drawers (settings pages, API, privacy, user panels, ERP, surveys, translations, folders, reports) on the floating default: faults fixed, what stays
@@ -933,7 +935,8 @@
 - panel-icon-marks-and-filter-rows.md: Ligature status marks with a hidden text, filter-link rows as nav not tablist, list-cell text visible instead of a title, payment method shown through pg_payment_method_label() on return screens
 - panel-image-alt.md: Panel pictures a screen reader must not read by file name: link and image picker thumbnails, contacts list and order view photos, the Paraşüt emblem's alt, the liveform warning icon
 - panel-layout-pitfalls.md: Panel CSS and JS traps that fail silently, with their files: hiding under CSS layers, menus in scroll boxes, flex min-height 0, nested :has(), drawers in forms, top layer, multiselect.
-- panel-light-draw.md: A browser that draws in software, or asks for less transparency, gets pg-light-draw on <html>: no backdrop-filter, no blurred dial layers, opaque floating surfaces, Glass tint stronger [decision: here]
+- panel-light-draw-census.md: Every blur and endless animation of the panel, the Workspace and the designer has its pg-light-draw twin or a reason in tests/panel_light_draw_census_test.php; what counts as a twin, --pg-wash-base [decision: decisions-made-panel-26.md]
+- panel-light-draw.md: A browser that draws in software, or asks for less transparency, gets pg-light-draw on <html>: no backdrop-filter, no blurred dial layers, opaque floating surfaces, Glass tint stronger [decision: decisions-made-panel-26.md]
 - panel-link-roles.md: Links turned into buttons (report Edit, Add Filter, Unlock Sign-in), real Create an User link, Optimize/Shipment Tracking/Print names
 - panel-load-failures.md: Dashboard cards and the SEO detail panel when a load fails: the card retry line, the 401/403 fragment of get_seo_analysis.php, response.ok && !response.redirected in the fetch handlers
 - panel-money-base-currency.md: Panel amounts print in the base currency (prepare_amount()), never at the storefront currency the operator's browser picked; ERP documents in their own currency; Workspace and Marketplace helpers.
@@ -941,7 +944,7 @@
 - panel-old-browser-notice.md: The "update your browser" bar (pg_old_browser_notice()): its three CSS.supports tests, where it is printed (panel head, four standalone screens), the session close, why ES5 and fixed colours [decision: decisions-made-panel-3.md]
 - panel-phone-screen-name.md: Below 768px a screen names itself in a line under the breadcrumb strip (pg_header_phone_name()), its back arrow on that line; what the hidden bar heading asks of a screen; the tour's phone step [decision: decisions-made-product-145.md]
 - panel-picture-viewer-focus.md: Panel picture viewer (pg_lightbox.js): focus moves in, Tab wraps, focus returns to the opener, the closed overlay is inert and hidden, named dialog and thumbnails, closes only on a background tap
-- panel-picture-viewer-zoom.md: Panel picture viewer (pg_lightbox.js): zoom measured from the fitted size, a zoomed picture pans by drag and by the arrow keys, Left/Right change the picture only at the fit
+- panel-picture-viewer-zoom.md: Panel picture viewer (pg_lightbox.js): zoom measured from the fitted size, pans by drag and arrow keys, Left/Right change the picture only at the fit, a resize keeps the zoom, stale loads dropped
 - panel-pill-contrast.md: Panel pills, badges and tone text at 4.5:1 in both themes: badge weight floor, subtle-fill inks 80%, .pg-pill 70%, rose text token, dark --pg-fg-3, the sweep and its test
 - panel-radius-tokens.md: B10 radius (#4867): fields and buttons on Bootstrap 6's control radii, cards, dialogs and menus on --pg-radius-surface (radius-7), inner card corners from the card radius
 - panel-save-shortcut-dialogs.md: Dialogs and editors that save on Ctrl+S themselves (Site Settings, code dialog, visual designer) and how the panel shortcut leaves their key alone

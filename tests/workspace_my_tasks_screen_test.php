@@ -43,7 +43,30 @@ function test_workspace_my_tasks_screen_hands_the_count_to_the_side_list()
 	$body = workspace_my_tasks_screen_test_function('workspace.js', 'startTasks(root)');
 
 	pg_assert_true($body !== '', 'startTasks() is found');
-	pg_assert_same(2, substr_count($body, 'sideDue(data);'), 'both the list and the board reading pass the count on');
+
+	// Each reading of ws_tasks, from its own start to the next one's: the
+	// list, a task that left "Deleted tasks", the board.
+	$starts = array(
+		'the list' => "api('ws_tasks', state).then(function (data) {",
+		'Deleted tasks' => "api('ws_tasks', Object.assign({}, state, { scope: 'mine' })).then(function (data) {",
+		'the board' => "api('ws_tasks', Object.assign({}, state, { layout: 'board' })).then(function (data) {",
+	);
+
+	pg_assert_same(count($starts), substr_count($body, "api('ws_tasks',"), 'every reading is named here');
+
+	foreach ($starts as $reading => $start) {
+		$from = strpos($body, $start);
+		pg_assert_true($from !== false, $reading . ': the reading is found');
+
+		$part = substr($body, (int) $from, 1600);
+		$end = strpos($part, '}).catch(', 1);
+		$next = strpos($part, "api('ws_tasks',", 1);
+		$stops = array_filter(array($end, $next, strpos($part, 'return data.board;')));
+		$part = substr($part, 0, empty($stops) ? 1600 : min($stops));
+
+		pg_assert_contains('sideDue(data);', $part, $reading . ' passes the count on');
+	}
+
 	pg_assert_contains('window.PGWsSide.due(data.tasks_due)', $body);
 
 	$side = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_side.js');

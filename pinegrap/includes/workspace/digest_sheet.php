@@ -19,6 +19,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/digest_sheet_ahead.php');
+
 /** The records of one kind a row names, the oldest first; the rest are counted. */
 define('WS_DIGEST_SHEET_NAMED', 5);
 
@@ -364,7 +366,9 @@ function ws_digest_sheet_text($rows)
 /**
  * The chosen topics the asker may read, in the topics' order: e-mail and
  * what waits through the gates the assistant's tools use, orders for whoever
- * reads orders, figures for a manager (as the dashboard's brief).
+ * reads orders, tasks for a reader of the digest's channel (or of forms),
+ * stock for whoever reads products or offers, figures for a manager (as the
+ * dashboard's brief).
  *
  * @param array    $row    ws_ai_requests row (or its shape before it is made)
  * @param array    $asker  ws_ai_viewer()
@@ -389,6 +393,14 @@ function ws_digest_sheet_topics($row, $asker, $topics)
         },
         'flows'     => function () use ($row, $asker) {
             return function_exists('ws_runs_ai_flows_offered') && ws_runs_ai_flows_offered($row, $asker);
+        },
+        'tasks'     => function () use ($row, $asker) {
+            return ws_digest_sheet_tasks_readable($asker, (int) ($row['channel_id'] ?? 0)) || ws_digest_sheet_forms_readable($asker);
+        },
+        'stock'     => function () use ($asker) {
+            $types = ws_ai_readable_types($asker);
+
+            return !empty($asker['ecommerce']) && (isset($types['product']) || isset($types['offer']));
         },
         'figures'   => function () use ($asker) {
             return ((int) $asker['role'] < 3);
@@ -421,6 +433,8 @@ function ws_digest_sheet($asker, $topics, $now)
         'orders'    => 'ws_digest_sheet_orders',
         'approvals' => 'ws_digest_sheet_waiting',
         'flows'     => 'ws_digest_sheet_flows',
+        'tasks'     => 'ws_digest_sheet_tasks',
+        'stock'     => 'ws_digest_sheet_stock',
         'figures'   => 'ws_digest_sheet_figures',
     );
     $rows = array();

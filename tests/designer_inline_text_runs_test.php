@@ -127,7 +127,7 @@ function inline_text_runs_js($trees)
 		pg_assert_true($from !== false, $name . '() is in the editor');
 		if ($from === false) return null;
 		$to = strpos($source, "\n    function ", $from + 10);
-		$cut .= substr($source, $from, $to === false ? null : $to - $from) . "\n";
+		$cut .= substr($source, $from, $to === false ? strlen($source) : $to - $from) . "\n";
 	}
 
 	$script = "function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;'); }\n"

@@ -381,7 +381,10 @@
                     close(true);
                     return;
                 }
-                close(false);
+                // The menu sits at the end of <body>: with the focus left on
+                // a removed entry Tab would leave the page. Back on the dots
+                // first, Tab and Shift+Tab move on from the tile.
+                close(true);
                 return;
             case 'ArrowDown':
             case 'ArrowRight':
@@ -444,6 +447,13 @@
      * long-edge ceiling in px, 0 for none) and run(key, tile, facts).
      */
     function open(opts) {
+        // A second press on the open menu's dots (aria-expanded) closes it;
+        // a right click opens it again at the pointer.
+        if (current && current.opener === opts.opener && !current.sheet && !opts.point) {
+            close(true);
+            return;
+        }
+
         close(false);
 
         var tile = opts.tile;
@@ -511,10 +521,12 @@
 
             var key = item.getAttribute('data-pg-key');
 
-            // The link opens its tab itself; the menu just goes. After the
-            // Artifact Canvas the tile reads its picture again (opts.run).
+            // The link opens its tab itself; the menu just goes, the focus
+            // back on the dots (a removed entry would leave it on <body>).
+            // After the Artifact Canvas the tile reads its picture again
+            // (opts.run).
             if (key === 'files' || key === 'edit') {
-                close(false);
+                close(true);
                 if (key === 'edit') {
                     opts.run(key, tile, facts);
                 }
@@ -553,6 +565,12 @@
      * choose() and upload().
      */
     function sheet(opts) {
+        // A second press on the plus of the open sheet closes it.
+        if (current && current.opener === opts.opener && current.sheet) {
+            close(true);
+            return;
+        }
+
         close(false);
 
         var opener = opts.opener;

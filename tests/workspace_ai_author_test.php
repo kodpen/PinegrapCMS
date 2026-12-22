@@ -35,7 +35,7 @@ function workspace_ai_author_test_body($source, $function)
 
 	$end = strpos($source, "\n}\n", $start);
 
-	return substr($source, $start, ($end === false) ? null : $end - $start);
+	return substr($source, $start, ($end === false) ? strlen($source) : $end - $start);
 }
 
 function test_workspace_ai_author_person_app_guest()

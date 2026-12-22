@@ -14,7 +14,8 @@ description: Panel date, date-and-time and time fields open our calendar, never 
 - Help text: `pgBindFieldHelp()` skips date hooks; tie it by hand (`aria-describedby` on the field, the id on the help). The box takes the field's `aria-describedby`, `aria-label`, `placeholder` and `title`.
 
 ## Where does the calendar open?
-- Under the field; above it when it does not fit below and there is more room above (`opensAbove()`), in a dialog host and on the page: a dialog does not scroll, and the last field of a screen has no page under it.
+- Under the field; above it when it does not fit below and fits above (`opensAbove()`), in a dialog host and on the page: a dialog does not scroll, and the last field of a screen has no page under it.
+- Fitting neither side: a dialog takes the side with more room; on the page it stays below, where the page scrolls to it. Before (bug hunt of the panel control), a 386 px popup over a field near the top of a phone's page opened above and ran off the page's top, its month and arrows out of reach.
 
 ## Which fields were the last on the browser picker?
 - Owner's screenshot (2026-11-09): Site Settings > Privacy > Accessibility Statement > Statement Date. Also the product pre-order Ships From date, Edit User > Store Credit > Last day, and the Request Pickup dialog's Earliest and Latest time (order screen, orders list; its date, hooked before, was native on the list without advanced filters). PR #8383 hooked them, each with its store: Y-m-d (`pg_a11y_statement_clean()`, `pg_preorder_date_parse()`, `pg_credit_last_day_expires()`), H:i (`pg_shipment_label_pickup_window()`).

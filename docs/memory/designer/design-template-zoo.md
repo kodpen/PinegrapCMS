@@ -23,7 +23,8 @@ description: Zoo and Aquarium template (pinegrap-zoo): a home that opens on the 
 - Not built: timed entry slots, a live map or cams, adoption certificates, member pricing, feeding-time alerts. Calendar, gifts and reviews: [[design-template-zoo-refresh]].
 
 ## What is the pzo- look?
-- `pzo-brand`, `pzo-display`, `pzo-hero` (a primary-colour wash from the lower left), `pzo-mark` (the tilted leaf by a section title), `pzo-price`, `pzo-stat` (tabular figures), `pzo-zone` (habitat card lift, still under reduced motion); field and section ids `zoo-`. Bricolage Grotesque headings, Rubik body. Look `organic`, palette `forest`, order 143 (141 is Podcast's, 145 Planetarium's), icon `bi-tree`. No `opacity-*` on text ([[design-template-text-contrast]]).
+- `pzo-brand`, `pzo-display`, `pzo-hero` (a primary-colour wash from the lower left), `pzo-mark` (the tilted leaf by a section title), `pzo-price`, `pzo-stat` (tabular figures), `pzo-zone` (habitat card lift, still under reduced motion); field and section ids `zoo-`. Bricolage Grotesque headings, Rubik body. Look `organic`, palette `forest`, order 143 (141 is Podcast's, 145 Planetarium's), icon `bi-tree`. No `opacity-*` on text.
+- Colours, corners, zone tones: [[design-template-zoo-theme]].
 - Turkish: "hayvanat bahçesi", "akvaryum", "yaşam alanı", "besleme saati", "bakıcı sohbeti", "sahiplenme", "koruma", "Haberler" for News.
 
 ## Which tests cover it?

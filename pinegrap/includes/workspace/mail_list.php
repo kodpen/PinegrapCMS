@@ -137,6 +137,72 @@ function ws_mail_list_query($filters, $change = array())
 // ws_mail_list_where() (the list's filter, read by the unread count too) is in frame.php.
 
 /**
+ * Reads at once the channels the screen asks about one by one: those of the
+ * conversations, of the boxes and of their routes (ws_channels_hold()). The
+ * gate, the list, the toolbar and the menu's count then send no query a
+ * channel. Only for a screen that changes no channel.
+ *
+ * @param array $viewer
+ * @return void
+ */
+function ws_mail_list_hold_channels($viewer)
+{
+    if (!ws_mail_ready() || empty($viewer['member'])) {
+        return;
+    }
+
+    ws_channels_hold(ws_mail_list_channel_ids(
+        (array) db_items("SELECT id, channel_id, settings FROM ws_mail_boxes"),
+        (array) db_values("SELECT DISTINCT channel_id FROM ws_mail_conversations")
+    ), (int) $viewer['id']);
+}
+
+/**
+ * The channels the boxes, their routes and the conversations name, each
+ * once. Pure.
+ *
+ * @param array[] $boxes            ws_mail_boxes rows (channel_id, settings)
+ * @param array   $conversation_ids channel ids of the conversations
+ * @return int[]
+ */
+function ws_mail_list_channel_ids($boxes, $conversation_ids)
+{
+    $ids = array_map('intval', $conversation_ids);
+
+    foreach ($boxes as $box) {
+        $ids[] = (int) $box['channel_id'];
+
+        foreach (ws_mail_routes($box) as $route) {
+            $ids[] = (int) $route['channel_id'];
+        }
+    }
+
+    return array_values(array_unique(array_filter($ids)));
+}
+
+/**
+ * The boxes whose conversations the reader sees, read once a request for
+ * the Mailbox and Kind selects.
+ *
+ * @param array $viewer
+ * @return array[] rows with id, name, transport, by name
+ */
+function ws_mail_list_box_rows($viewer)
+{
+    static $cache = array();
+
+    $key = (int) ($viewer['id'] ?? 0);
+
+    if (!isset($cache[$key])) {
+        $channel_ids = ws_mail_list_channels($viewer);
+        $cache[$key] = $channel_ids ? (array) db_items("SELECT id, name, transport FROM ws_mail_boxes WHERE id IN (SELECT DISTINCT box_id FROM ws_mail_conversations
+            WHERE channel_id IN (" . implode(',', array_map('intval', $channel_ids)) . ")) ORDER BY name") : array();
+    }
+
+    return $cache[$key];
+}
+
+/**
  * The mailboxes whose conversations the reader sees, for the filter.
  *
  * @param array $viewer
@@ -144,15 +210,9 @@ function ws_mail_list_query($filters, $change = array())
  */
 function ws_mail_list_boxes($viewer)
 {
-    $channel_ids = ws_mail_list_channels($viewer);
     $out = array();
 
-    if (!$channel_ids) {
-        return $out;
-    }
-
-    foreach ((array) db_items("SELECT id, name FROM ws_mail_boxes WHERE id IN (SELECT DISTINCT box_id FROM ws_mail_conversations
-        WHERE channel_id IN (" . implode(',', array_map('intval', $channel_ids)) . ")) ORDER BY name") as $box) {
+    foreach (ws_mail_list_box_rows($viewer) as $box) {
         $out[(int) $box['id']] = (string) $box['name'];
     }
 
@@ -168,17 +228,10 @@ function ws_mail_list_boxes($viewer)
  */
 function ws_mail_list_transports($viewer)
 {
-    $channel_ids = ws_mail_list_channels($viewer);
-
-    if (!$channel_ids) {
-        return array();
-    }
-
     $out = array();
 
-    foreach ((array) db_values("SELECT DISTINCT transport FROM ws_mail_boxes WHERE id IN (SELECT DISTINCT box_id FROM ws_mail_conversations
-        WHERE channel_id IN (" . implode(',', array_map('intval', $channel_ids)) . "))") as $transport) {
-        $out[] = ws_mail_transport_kind($transport);
+    foreach (ws_mail_list_box_rows($viewer) as $box) {
+        $out[] = ws_mail_transport_kind($box['transport']);
     }
 
     return array_values(array_unique($out));
@@ -243,6 +296,10 @@ function ws_mail_list($viewer, $filters, $now, $page = WS_MAIL_LIST_PAGE)
             'support' => ws_mail_box_is_support($box), 'transport' => ws_mail_transport_kind($box['transport']));
     }
 
+    // The rows' channels and holders, one query each for the page.
+    $channels = ws_channels_by_ids(array_column($rows, 'channel_id'));
+    ws_people(array_column($rows, 'assignee_id'));
+
     $out = array();
     $seen = null;
     $more = false;
@@ -263,7 +320,7 @@ function ws_mail_list($viewer, $filters, $now, $page = WS_MAIL_LIST_PAGE)
             continue;
         }
 
-        $channel = ws_channel((int) $row['channel_id']);
+        $channel = $channels[(int) $row['channel_id']] ?? null;
 
         $out[] = $row + array(
             'box_name'          => $box['name'],

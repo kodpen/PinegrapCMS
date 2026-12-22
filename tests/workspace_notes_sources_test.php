@@ -104,7 +104,7 @@ function workspace_notes_sources_test_body($path, $name)
 
 	$end = strpos($source, "\nfunction ", $start + 10);
 
-	return (string) substr($source, $start, ($end === false) ? null : $end - $start);
+	return (string) substr($source, $start, ($end === false) ? strlen($source) : $end - $start);
 }
 
 function test_workspace_notes_sources_schema_step_and_table_list()

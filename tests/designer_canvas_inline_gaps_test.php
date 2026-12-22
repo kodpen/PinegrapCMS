@@ -89,7 +89,7 @@ function test_designer_canvas_inline_gaps()
 		pg_assert_true($from !== false, $name . '() is in the editor');
 		if ($from === false) return;
 		$to = strpos($source, "\n    function ", $from + 10);
-		$cut .= substr($source, $from, $to === false ? null : $to - $from) . "\n";
+		$cut .= substr($source, $from, $to === false ? strlen($source) : $to - $from) . "\n";
 	}
 	foreach (array('_sdPhrasingTags', '_SD_INLINE_WRAP_TAGS') as $name) {
 		pg_assert_true(preg_match('/\n    var ' . $name . ' = \[[^\]]*\];/', $source, $m) === 1, $name . ' is in the editor');
@@ -135,7 +135,7 @@ function canvas_inline_gaps_cut($source, $names)
 		pg_assert_true($from !== false, $name . '() is in the editor');
 		if ($from === false) return '';
 		$to = strpos($source, "\n    function ", $from + 10);
-		$cut .= substr($source, $from, $to === false ? null : $to - $from) . "\n";
+		$cut .= substr($source, $from, $to === false ? strlen($source) : $to - $from) . "\n";
 	}
 	return $cut;
 }

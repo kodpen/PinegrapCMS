@@ -21,7 +21,7 @@ description: Podcast Network template (pinegrap-podcast): podcasts and episodes 
 - Not built: an RSS feed, download counts, a player across pages, seeking chapters, per-episode paywalls, ad insertion.
 
 ## What is the ppd- look?
-- `ppd-brand`, `ppd-chapters` (one chapter per line), `ppd-date`, `ppd-display`, `ppd-eyebrow`, `ppd-hero`, `ppd-lift`, `ppd-price`, `ppd-quote`, `ppd-thumb`, `ppd-wave` (the player's box); field ids `pd-`. Space Grotesk headings, DM Sans body. Look `bold`, palette `sunset`, order 141 (139 is Bakery's), icon `bi-mic`. No `opacity-*` on text ([[design-template-text-contrast]]).
+- `ppd-brand`, `ppd-chapters` (one chapter per line), `ppd-date`, `ppd-display`, `ppd-eyebrow`, `ppd-hero`, `ppd-lift`, `ppd-price`, `ppd-quote`, `ppd-thumb`, `ppd-wave` (the player's box); field ids `pd-`. Fonts: [[design-template-podcast-theme]]. Look `bold`, palette `sunset`, order 141 (139 is Bakery's), icon `bi-mic`. No `opacity-*` on text ([[design-template-text-contrast]]).
 - Turkish: "podcast" as is, "bölüm" (episode), "sunucu" (host), "destekçi", "sponsorluk". Never the keys `Show`, `Shows`, `All Shows`, `Season` ("Mevsim"), `Show Notes`, `Host`: it writes `Podcasts`, `Episode Notes`, `Season %d`, `Hosted by`.
 
 ## Which tests cover it?

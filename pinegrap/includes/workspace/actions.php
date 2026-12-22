@@ -6703,7 +6703,7 @@ function ws_handle_action($action, $request)
             $from = ws_date_or_null($request['from'] ?? '') ?: date('Y-m-d');
             $to = ws_date_or_null($request['to'] ?? '') ?: date('Y-m-d', strtotime('+13 days'));
 
-            return ws_action_ok(array('conflicts' => ws_conflicts($viewer, $from, $to)));
+            return ws_action_ok(array('conflicts' => ws_conflicts($viewer, $from, $to, ws_agent_channel_mode($request['agent_channels'] ?? ''))));
 
         case 'ws_event_save':
             $result = ws_event_save($viewer, $request);
