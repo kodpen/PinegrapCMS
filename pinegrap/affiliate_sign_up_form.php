@@ -18,7 +18,6 @@
 
 
 include('init.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
 
 // With the program switched off nobody applies: the form would approve an
 // affiliate or ask the staff to, and mail a welcome to a program that pays
@@ -56,7 +55,6 @@ if (!isset($_POST['submit'])) {
             user.user_id,
             user.user_email,
             contacts.id as contact_id,
-            contacts.email_address AS contact_email_address,
             contacts.affiliate_approved,
             contacts.affiliate_code
         FROM user
@@ -65,9 +63,7 @@ if (!isset($_POST['submit'])) {
     $result = db_q($query, array((int) pg_session_user_id($_SESSION))) or output_error('Query failed.');
     $row = mysqli_fetch_assoc($result);
     $user_id = $row['user_id'];
-    $user_email_address = (string) $row['user_email'];
     $contact_id = $row['contact_id'];
-    $contact_email_address = (string) $row['contact_email_address'];
     $existing_affiliate_approved = $row['affiliate_approved'];
     $existing_affiliate_code = $row['affiliate_code'];
 
@@ -338,14 +334,6 @@ if (!isset($_POST['submit'])) {
             pg_announce_contact_created($contact_id);
         }
         
-        // An address whose contacts opted out of e-mail stays opted out when
-        // this contact is given it.
-        if (pg_email_given($contact_email_address, $liveform->get_field_value('email_address'))) {
-            pg_email_keep_opt_out((int) $contact_id, $liveform->get_field_value('email_address'), true);
-        }
-
-        pg_email_move_waiting_mail($contact_email_address, $liveform->get_field_value('email_address'));
-
         // add contact to the affiliate contact group (skipped when the group
         // is gone or filled by rules, or the contact is already in it) and
         // announce the join
@@ -367,8 +355,6 @@ if (!isset($_POST['submit'])) {
                     user_timestamp = UNIX_TIMESTAMP()
                  WHERE user_id = ?";
         $result = db_q($query, array((string) $liveform->get_field_value('email_address'), (string) $contact_id, (string) $user_id, (string) $user_id)) or output_error('Query failed.');
-
-        pg_email_move_bookings((int) $user_id, $user_email_address, $liveform->get_field_value('email_address'));
         
         // if there is a group offer and the affiliate has been approved, then determine if we need to add a key code for group offer for this affiliate
         if ((AFFILIATE_GROUP_OFFER_ID != 0) && ($affiliate_approved == 1)) {

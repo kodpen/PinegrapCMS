@@ -419,10 +419,6 @@ function pg_user_quick_update($user, $user_id, $field, $value, $filter = 'defaul
 
         pg_audit_record('update', 'user', $user_id, $audit_before);
 
-        if ($field === 'email') {
-            pg_email_move_bookings($user_id, (string) $stored['email'], $change['value']);
-        }
-
         // The session keeps its own copy of the username from sign-in.
         if (($field === 'username') && ($user_id === (int) $user['id'])) {
             $_SESSION['sessionusername'] = $change['value'];

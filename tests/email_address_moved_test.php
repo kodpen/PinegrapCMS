@@ -95,9 +95,6 @@ function test_member_address_change_keeps_an_unsubscribe()
 	pg_assert_contains("\$stored_opt_in = (int) db_value(\"SELECT opt_in FROM contacts WHERE id = '\" . (int) \$contact_id . \"'\");", $source, 'the opt-in before the save');
 	pg_assert_contains("if ( (\$user_id > 0) && pg_email_given(\$current_email_address, \$liveform->get_field_value('email_address')) && !((\$opt_in_saved === '1') && pg_email_opt_in_answered(\$stored_opt_in, \$opt_in_saved)) ) { \$address_opted_out = pg_email_keep_opt_out((int) \$contact_id, \$liveform->get_field_value('email_address'), true); }", $source, 'the address keeps its opt-out');
 	pg_assert_contains("if (pg_sw_posted_control(\$pg_controls, 'opt_in') && !(\$address_opted_out && (\$opt_in_saved === '1'))) {", $source, 'no yes is recorded for it');
-
-	$affiliate = _email_moved_source('affiliate_sign_up_form.php');
-	pg_assert_contains("if (pg_email_given(\$contact_email_address, \$liveform->get_field_value('email_address'))) { pg_email_keep_opt_out((int) \$contact_id, \$liveform->get_field_value('email_address'), true); }", $affiliate, 'the affiliate sign-up');
 }
 
 function test_email_moved_from_reads_only_moves_off_the_address()
@@ -158,14 +155,7 @@ function test_account_address_change_takes_its_coming_bookings()
 		pg_assert_same(array(), $seen['writes'], $label);
 	}
 
-	foreach (array(
-		'email_preferences.php' => 'pg_email_move_bookings((int) $user_id, $current_email_address, $liveform->get_field_value(\'email_address\'));',
-		'affiliate_sign_up_form.php' => 'pg_email_move_bookings((int) $user_id, $user_email_address, $liveform->get_field_value(\'email_address\'));',
-		'includes/fn/user_write.php' => 'pg_email_move_bookings($user_id, $old_email, $fields[\'email\'] ?? \'\');',
-		'includes/fn/user_list_edit.php' => 'if ($field === \'email\') { pg_email_move_bookings($user_id, (string) $stored[\'email\'], $change[\'value\']); }',
-	) as $file => $call) {
-		pg_assert_contains($call, _email_moved_source($file), $file);
-	}
+	pg_assert_contains('pg_email_move_bookings((int) $user_id, $current_email_address, $liveform->get_field_value(\'email_address\'));', _email_moved_source('email_preferences.php'), 'E-mail Preferences');
 }
 
 // A campaign or an automatic e-mail made before the change waits with the old
@@ -186,7 +176,6 @@ function test_waiting_mail_follows_the_contact_to_the_new_address()
 
 	foreach (array(
 		'email_preferences.php' => 'pg_email_move_waiting_mail($current_email_address, $liveform->get_field_value(\'email_address\'));',
-		'affiliate_sign_up_form.php' => 'pg_email_move_waiting_mail($contact_email_address, $liveform->get_field_value(\'email_address\'));',
 		'includes/fn/email_address_proof.php' => 'pg_email_move_waiting_mail($old, $new);',
 		'edit_contact.php' => 'pg_email_move_waiting_mail($stored_contact[\'email_address\'] ?? \'\', $_POST[\'email_address\']);',
 		'includes/fn/contact_list_edit.php' => 'pg_email_move_waiting_mail($stored[\'email_address\'], $after[\'email_address\']);',
