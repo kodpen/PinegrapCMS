@@ -183,6 +183,7 @@
 - lang-loader.md: Where lang() lives (includes/fn/lang.php), how get_file.php loads it without functions.php, the software language a request outside init.php speaks
 - lang-pack-german-terms.md: The German word for each of the panel's 150 most used terms, so every German pack piece uses the same one; how the list was counted
 - lang-pack-german.md: The German panel pack: offered since 2026.11.0 as "Deutsch", its key count, the top-up of later keys, plurals without {suffix:N}, what the screens showed [decision: decisions-made-product-118.md]
+- lang-pack-spanish-terms.md: The Spanish word for each of the panel's most used terms, so every Spanish pack piece uses the same one: address, button form, what stays English
 - lang-pack-translating.md: How a session translates a piece of a panel language pack: lang_pack.php --count/--missing/--check, writing with tr_add.php --lang, the rules a wording keeps, what check_lang.php fails on [decision: decisions-made-product-277.md]
 - lang-placeholders.md: How lang() fills {var:N}, its case modifiers and {suffix}: one strtr() pass, values never re-scanned, plain {var} left for JavaScript
 - language-first-day.md: The day a language's week starts on (pg_software_language_first_day()): shipped first_day, else CLDR week data by region; picker options and the booking month follow it
