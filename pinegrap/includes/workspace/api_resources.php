@@ -2308,7 +2308,7 @@ function ws_api_messages_forward($params)
     api_dry_run_stop('created', 'workspace_message', array(
         'channel_id'        => (int) $target['id'],
         'source_channel_id' => (int) $source['id'],
-        'forwards'          => count($checked['rows']),
+        'forwards'          => count($checked['copies']),
     ));
 
     $result = ws_forward_to_channel($viewer, (array) $params['message_ids'], $target, $text, array('app_id' => $app_id, 'via_client_id' => $writer['via_client_id']));
@@ -2369,7 +2369,7 @@ function ws_api_messages_forward_into_note($params)
     api_dry_run_stop(($note_id > 0) ? 'updated' : 'created', 'workspace_note', array(
         'note_id'           => $note_id,
         'source_channel_id' => (int) $source['id'],
-        'forwards'          => count($checked['rows']),
+        'forwards'          => count($checked['copies']),
     ));
 
     $result = ws_forward_to_note($viewer, (array) $params['message_ids'], $note_id, $text);

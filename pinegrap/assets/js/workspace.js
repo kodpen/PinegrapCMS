@@ -13789,6 +13789,15 @@
                 line.appendChild(el('b', 'me-1', (message.sender ? message.sender.name : '') + ':'));
                 line.appendChild(document.createTextNode(self.plain(message.html) || (message.file ? message.file.name : '')));
                 list.appendChild(line);
+
+                // A forward sent on brings the copies it carries.
+                (message.forwards || []).forEach(function (card) {
+                    var copy = el('div', 'ws-fwd-preview-line');
+                    copy.appendChild(icon('bi-forward', 'me-1'));
+                    copy.appendChild(el('b', 'me-1', (card.sender ? card.sender.name : '') + ':'));
+                    copy.appendChild(document.createTextNode(self.plain(card.html) || card.file_name || ''));
+                    list.appendChild(copy);
+                });
             });
 
             body.appendChild(list);
