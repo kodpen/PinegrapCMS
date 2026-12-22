@@ -23,6 +23,7 @@ if (!validate_erp_access($user, 'cash')
 
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
 include_once('liveform.class.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_saved_once.php');
 $liveform = new liveform('add_erp_transfer');
 
 $list_url = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/erp_cash.php';
@@ -76,7 +77,7 @@ if (!$_POST) {
     ' . $liveform->output_notices() . '
 
     <form name="form" action="add_erp_transfer.php" method="post">
-        ' . get_token_field() . '
+        ' . get_token_field() . pg_form_saved_once_field() . '
         <div class="row">
             <div class="col-12 lg:col-8 2xl:col-9 order-1">
                 <div class="card my-7">
@@ -175,6 +176,7 @@ if (!$_POST) {
 } else {
 
     validate_token_field();
+    pg_form_saved_once_open('add_erp_transfer');
 
     // Every field of the form is one value. One posted as an array counts as
     // not given: (int) read an array till as till 1 and moved the money out
@@ -212,5 +214,6 @@ if (!$_POST) {
     $liveform_list = new liveform('erp_cash');
     $liveform_list->add_notice(lang('Transfer recorded.'));
 
+    pg_form_saved_once_remember('add_erp_transfer', PATH . SOFTWARE_DIRECTORY . '/erp_cash.php', 'erp_cash');
     go(PATH . SOFTWARE_DIRECTORY . '/erp_cash.php');
 }
