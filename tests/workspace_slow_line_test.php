@@ -146,3 +146,13 @@ console.log(JSON.stringify([
 		pg_assert_same(array(true, false, false, false), $seen, 'one change since, with the value sent');
 	}
 }
+
+function test_workspace_slow_line_quick_note()
+{
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+	$from = (int) strpos($source, 'function pg_quick_note_init()');
+	$note = substr($source, $from, (int) strpos($source, "\n}\n", $from) - $from);
+
+	pg_assert_contains("body: body, send_key: key }", $note, 'pressed again after a lost answer it is the same note');
+	pg_assert_true(strpos($note, "text.value = '';") === false, 'words typed meanwhile are not wiped');
+}
