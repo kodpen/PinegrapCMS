@@ -56,20 +56,19 @@ function api_commissions_test_row($changes = array())
 		'last_modified_user_id' => '1', 'last_modified_timestamp' => '1760086400',
 		'order_number' => '100305', 'period' => null, 'product_name' => null, 'product_short_description' => null,
 		'created_username' => null, 'last_modified_username' => 'erdal',
+		'affiliate_contact_id' => null, 'affiliate_name' => null,
 	), $changes);
 }
 
 function test_api_commissions_commission_on_an_order()
 {
-	$affiliates = array('ayse' => array('id' => '41', 'affiliate_code' => 'ayse', 'affiliate_name' => 'Ayşe Kaya'));
-
-	$commission = api_commission_present(api_commissions_test_row(), $affiliates);
+	$commission = api_commission_present(api_commissions_test_row(array('affiliate_contact_id' => '41', 'affiliate_name' => 'Ayşe Kaya')));
 
 	pg_assert_same(12, $commission['id']);
 	pg_assert_same('K7Q2M9', $commission['reference_code']);
 	pg_assert_same('payable', $commission['status']);
 	pg_assert_same(1250, $commission['amount'], 'minor units');
-	pg_assert_same('Ayşe Kaya', $commission['affiliate_name'], 'the code is matched without regard to case, as the column compares');
+	pg_assert_same('Ayşe Kaya', $commission['affiliate_name'], 'the contact the select joined');
 	pg_assert_same(41, $commission['affiliate_contact_id']);
 	pg_assert_same(305, $commission['order_id']);
 	pg_assert_same('100305', $commission['order_number']);
@@ -99,7 +98,7 @@ function test_api_commissions_recurring_commission_carries_its_profile()
 
 function test_api_commissions_missing_affiliate_and_order_are_null()
 {
-	$commission = api_commission_present(api_commissions_test_row(array('order_id' => '0', 'order_number' => null)), array());
+	$commission = api_commission_present(api_commissions_test_row(array('order_id' => '0', 'order_number' => null)));
 
 	pg_assert_same(null, $commission['affiliate_name'], 'no contact carries the code any more');
 	pg_assert_same(null, $commission['affiliate_contact_id']);
@@ -107,18 +106,29 @@ function test_api_commissions_missing_affiliate_and_order_are_null()
 	pg_assert_same(null, $commission['order_id']);
 	pg_assert_same(null, $commission['order_number']);
 
-	$affiliates = array('ayse' => array('id' => '41', 'affiliate_code' => 'Ayse', 'affiliate_name' => ''));
-
-	$commission = api_commission_present(api_commissions_test_row(), $affiliates);
+	$commission = api_commission_present(api_commissions_test_row(array('affiliate_contact_id' => '41', 'affiliate_name' => '')));
 
 	pg_assert_same(null, $commission['affiliate_name'], 'an affiliate without a name');
 	pg_assert_same(41, $commission['affiliate_contact_id']);
 }
 
-function test_api_commissions_affiliate_code_key_ignores_case()
+// The order takes a code the column calls equal ("ipek" for "İpek", "ayse" for
+// "Ayşe") and the commission keeps the spelling it came with, so the database
+// has to find the contact, by the screen's own join.
+function test_api_commissions_affiliate_is_found_by_the_screens_join()
 {
-	pg_assert_same(api_commission_code_key('AYŞE'), api_commission_code_key('ayşe'));
-	pg_assert_false(api_commission_code_key('ayse') === api_commission_code_key('ayşe'), 'different letters stay different');
+	pg_assert_contains(pg_commission_affiliate_join('commissions.affiliate_code'), api_commission_select());
+	pg_assert_contains(pg_commission_affiliate_join('recurring_commission_profiles.affiliate_code'), api_commission_recurring_profile_select());
+
+	foreach (array(api_commission_select(), api_commission_recurring_profile_select()) as $sql) {
+		pg_assert_contains('contacts.id AS affiliate_contact_id', $sql);
+		pg_assert_contains('contacts.affiliate_name', $sql);
+	}
+
+	$commission = api_commission_present(api_commissions_test_row(array('affiliate_code' => 'ipek', 'affiliate_contact_id' => '52', 'affiliate_name' => 'İpek Can')));
+
+	pg_assert_same('İpek Can', $commission['affiliate_name'], 'another spelling of the same code');
+	pg_assert_same(52, $commission['affiliate_contact_id']);
 }
 
 function test_api_commissions_list_filters()
@@ -266,14 +276,13 @@ function api_commissions_test_profile_row($changes = array())
 		'created_user_id' => '0', 'created_timestamp' => '1760000000',
 		'last_modified_user_id' => '1', 'last_modified_timestamp' => '1760086400',
 		'order_number' => '100305', 'created_username' => null, 'last_modified_username' => 'erdal',
+		'affiliate_contact_id' => null, 'affiliate_name' => null,
 	), $changes);
 }
 
 function test_api_commissions_recurring_profile_present()
 {
-	$affiliates = array('ayse' => array('id' => '41', 'affiliate_code' => 'ayse', 'affiliate_name' => 'Ayşe Kaya'));
-
-	$profile = api_commission_recurring_profile_present(api_commissions_test_profile_row(), $affiliates);
+	$profile = api_commission_recurring_profile_present(api_commissions_test_profile_row(array('affiliate_contact_id' => '41', 'affiliate_name' => 'Ayşe Kaya')));
 
 	pg_assert_same(7, $profile['id']);
 	pg_assert_same('Ayse', $profile['affiliate_code']);
@@ -297,7 +306,7 @@ function test_api_commissions_recurring_profile_present()
 
 	$profile = api_commission_recurring_profile_present(api_commissions_test_profile_row(array(
 		'enabled' => '0', 'number_of_commissions' => '12', 'disabled_by_cancel' => '1', 'product_short_description' => '', 'order_number' => null,
-	)), array());
+	)));
 
 	pg_assert_same(false, $profile['enabled']);
 	pg_assert_same(12, $profile['commission_limit']);
