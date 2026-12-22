@@ -139,3 +139,16 @@ function test_workspace_scheduled_start_once_its_own_time_is_wired()
 	pg_assert_true(($begun !== false) && ($begun < $sent), 'the run is written before the message is posted');
 	pg_assert_true(($ended > $sent) && ($ended < strpos($message, 'ws_message_ask_assistants(')), 'and reads as ended as soon as it is');
 }
+
+// A converted action's run whose flow run left as it started is skipped in the
+// action's own history too; the result is written after the flow run ended.
+function test_workspace_scheduled_start_once_a_run_that_left_at_once_is_skipped()
+{
+	$execute = pg_test_function_source('ws_scheduled_execute');
+	$started = strpos($execute, 'ws_flow_anchor_start(');
+	$left = strpos($execute, 'ws_scheduled_flow_run_left($flow_run)');
+
+	pg_assert_true(($left !== false) && ($left > $started), 'asked once the flow was started');
+	pg_assert_true($left < strpos($execute, 'ws_scheduled_run_end('), 'before the result is written');
+	pg_assert_contains("status = 'left'", pg_test_function_source('ws_scheduled_flow_run_left'));
+}

@@ -4262,6 +4262,9 @@ function ws_scheduled_execute($id, $by_hand = false, $context = array())
 
             if (!$done['ok']) {
                 $status = 'failed';
+            } elseif (ws_scheduled_flow_run_left($flow_run)) {
+                $status = 'skipped';
+                $outcome = 'skipped';
             }
         }
 
@@ -4309,6 +4312,21 @@ function ws_scheduled_execute($id, $by_hand = false, $context = array())
     }
 
     return ($status === 'done') ? 'ran' : $status;
+}
+
+/**
+ * Did the flow run an anchor just started leave its flow already? What it
+ * leaves on happened while the start waited in the queue
+ * (ws_flow_leave_before_start()): none of its boxes worked, so the action's
+ * run reads as skipped, as it does when a run leaves later
+ * (ws_flow_anchor_run_status()).
+ *
+ * @param int $flow_run ws_flow_runs id, 0 for none
+ * @return bool
+ */
+function ws_scheduled_flow_run_left($flow_run)
+{
+    return ((int) $flow_run > 0) && ((int) db_value("SELECT id FROM ws_flow_runs WHERE id = '" . (int) $flow_run . "' AND status = 'left'") > 0);
 }
 
 /**
