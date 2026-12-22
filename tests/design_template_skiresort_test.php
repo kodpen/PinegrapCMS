@@ -356,3 +356,15 @@ function test_skiresort_turkish_words()
 		if (preg_match('/\bski school\b/i', $key)) pg_assert_true(mb_stripos($tr, 'kayak okul', 0, 'UTF-8') !== false, "'$key' says kayak okulu");
 	}
 }
+
+// The drop beside the summit's height is written the same way in Turkish,
+// and the rental shop swaps the size, not the price.
+function test_skiresort_turkish_figure_and_size()
+{
+	$map = pg_test_language_map('tr');
+	$parts = file_get_contents(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-skiresort/parts.php');
+	pg_assert_true(strpos($parts, "lang('1,150 m')") !== false, 'the vertical drop is translated');
+	pg_assert_same('1.150 m', $map['1,150 m'] ?? '', 'the vertical drop in Turkish');
+	$size = $map['Our technicians measure you at the rental shop and swap sizes at no charge during your stay.'] ?? '';
+	pg_assert_true(strpos($size, 'bedeni') !== false && strpos($size, 'bedeli') === false, 'the size is swapped');
+}
