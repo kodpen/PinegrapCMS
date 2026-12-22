@@ -67,7 +67,7 @@ function pg_dynamic_region_form_cards($name = '', $code = '', $form = array())
                                     <div class="my-3">
                                         <label for="code" class="form-label">' . lang('PHP Code Snippet') . '</label>
                                         <textarea name="code" id="code" rows="30" cols="60" wrap="off">' . h($code) . '</textarea>
-                                        ' . pg_code_editor_attach(array('id' => 'code', 'code_type' => 'php')) . '
+                                        ' . pg_code_editor_attach(array('id' => 'code', 'code_type' => 'php', 'lint' => false)) . '
                                     </div>
                                 </div>
                             </div>
