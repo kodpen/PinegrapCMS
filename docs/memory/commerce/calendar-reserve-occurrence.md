@@ -1,7 +1,7 @@
 ---
 name: calendar-reserve-occurrence
-description: Which occurrence of a calendar event a visitor may reserve through reserve_calendar_event.php, and why a posted number is checked
-module: calendar_writes
+description: Which occurrence of a calendar event a visitor may reserve through reserve_calendar_event.php, why a posted number is checked, and when a series with shared places leaves the cart
+module: calendar_writes, calendar, ecommerce
 ---
 
 ## Which occurrence may a visitor reserve?
@@ -17,6 +17,12 @@ module: calendar_writes
 
 ## Does the cart check the date again?
 - Yes, for a repeating event with separate places: `check_reservations()` drops a line whose date was removed or lies past a shortened series (`pg_calendar_reserved_date_gone()`), with the "no longer available" notice. Shared places and single events have no date to lose there.
+
+## When does a series with shared places end in the cart?
+- When its last date that was not removed ends: `check_reservations()` asks `check_for_recurring_instance_in_the_future()` (`includes/fn/ecommerce.php`) once the first date has passed; that reads the event and hands it to the pure `pg_calendar_event_repeat_left()` (`includes/fn/calendar.php`).
+- A date comes from `pg_calendar_occurrence_date()`, its end from `pg_calendar_occurrence_window()`, as on the event page and in the room check. The walk stops at the first date left, so a huge stored repeat count stays cheap.
+- Until #17656 (PR #17748) the cart had its own copy of the repeat rule and took the end as the start plus the first date's seconds: an event first held on the night the clocks go forward left the cart an hour early on its later dates, one first held as they go back stayed an hour late.
+- An event that no longer repeats but keeps an old repeat count has no repeat left. Tests: `tests/cart_repeating_event_end_test.php`.
 
 ## What did it fix?
 - The number came from the hidden field of the event page (the link's `recurrence_number`) unchecked. A number past the last occurrence, or a removed one, had no `remaining_reservation_spots` row, so `get_calendar_event()` gave the initial spots: a full event could be booked again, and the visitor paid for a date that does not take place.
