@@ -31,6 +31,7 @@ Visual designer, system widgets, data binding, designer forms, member widgets, c
 
 ## Clusters
 
+- `canvas-closed-*`: 7 files.
 - `canvas-sample-*`: 6 files; start at `canvas-sample-overview.md`.
 - `classic-style-*`: 6 files.
 - `collection-rows-*`: 7 files; start at `collection-rows.md`.
