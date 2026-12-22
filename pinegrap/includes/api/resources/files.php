@@ -72,9 +72,9 @@ function api_files_dimensions_ready() {
 
 }
 
-// The folder an application's uploads are filed in. Zero means the operator has
-// not chosen one, and the shared helper falls back to the top folder - the same
-// fallback the chat and product upload settings use.
+// The folder an application's uploads are filed in. With none chosen, or one
+// that was deleted or lies in the Recycle Bin, the shared helper falls back as
+// it does for the chat and product upload settings.
 function api_files_upload_folder() {
 
 	return (int)pg_default_upload_folder('api_upload_folder_id');
@@ -447,6 +447,13 @@ function api_files_create($params) {
 		if ($upload_field === null) {
 
 			api_fail_validation(lang(array('string' => 'This form has no file upload field called {var:1}.', 'vars' => mb_substr($field_name, 0, 60))), 'field');
+
+		}
+
+		// What is filed in the Recycle Bin is deleted for good with it.
+		if (pg_folder_binned((int)$upload_field['upload_folder_id'])) {
+
+			api_fail_validation(lang('A folder in the recycle bin cannot be used here.'), 'field');
 
 		}
 
