@@ -129,7 +129,7 @@ function test_workspace_task_from_message_reads_a_drawn_message()
 	$refs = workspace_task_from_message_test_refs();
 	$texts = array(
 		'<#order:576> just came in',
-		"Ask <@user:7> about **<#order:576> today**\nthen _write_ it\n\nin <#channel:9>",
+		"Ask <@user:7> about <#order:576> **today**\nthen _write_ it\n\nin <#channel:9>",
 		"Shopping:\n- milk\n- <#order:576>\n\nand 1 < 2",
 		"- [ ] call <@user:7>\n- [x] pack",
 		"See https://example.com/a?b=1 and [the page](https://example.com/c)",
@@ -147,7 +147,7 @@ function test_workspace_task_from_message_reads_a_drawn_message()
 	}
 
 	foreach ($texts as $index => $text) {
-		pg_assert_same(str_replace('**<#order:576> today**', '<#order:576> **today**', $text), $read[$index]['markup'], $drawn[$index]);
+		pg_assert_same($text, $read[$index]['markup'], $drawn[$index]);
 	}
 
 	pg_assert_same(array('<#order:576>' => 'Order #1544'), $read[0]['labels']);

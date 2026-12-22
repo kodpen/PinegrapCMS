@@ -4562,6 +4562,104 @@
         }
     }
 
+    // What the screen adds to a drawn message and its writer did not write:
+    // who ticked an item and the task made of it, a code block's head, the
+    // status and details of a record's card, the card of a submitted form.
+    var DRAWN_ONLY = /(?:^|\s)(?:ws-check-who|ws-check-task|ws-check-make|ws-code-head|ws-tag-card-status|ws-tag-card-meta|ws-form-card)(?:\s|$)/;
+
+    // The tag a chip or a tag card's head stands for (data-ws-ref, "kind:id"),
+    // '' for any other node. People, departments and applications are
+    // mentioned with @, every record with # (ws_tokens_normalise()).
+    function drawnTag(node) {
+        var ref = (node.nodeType === 1) ? String(node.getAttribute('data-ws-ref') || '') : '';
+
+        if (!/^[a-z_]+:[0-9]{1,10}$/.test(ref)) {
+            return '';
+        }
+
+        return '<' + (/^(?:user|dept|app):/.test(ref) ? '@' : '#') + ref + '>';
+    }
+
+    // A node of a drawn message as the paste walk reads it: a chip becomes
+    // its tag, whose name goes into labels, and what only the screen adds is
+    // left out (null). Words that spell a tag lose their brackets: only a
+    // chip is a tag, so a mail's or a guest's text cannot mention anybody.
+    function drawnNode(node, labels) {
+        var text = function (value) {
+            return { nodeType: 3, nodeName: '#text', nodeValue: value, childNodes: [] };
+        };
+
+        if (node.nodeType === 3) {
+            return text(String(node.nodeValue || '').replace(/<([@#][a-z_]+:[0-9]{1,10})>/g, '$1'));
+        }
+
+        if (node.nodeType !== 1) {
+            return null;
+        }
+
+        var name = String(node.nodeName).toUpperCase();
+        var kind = String(node.getAttribute('class') || '');
+        var token = drawnTag(node);
+
+        if (token) {
+            labels[token] = pasteWords(node).replace(/\s+/g, ' ').trim();
+
+            return text(token);
+        }
+
+        if (DRAWN_ONLY.test(kind)) {
+            return null;
+        }
+
+        var children = [];
+
+        Array.prototype.forEach.call(node.childNodes || [], function (child) {
+            var read = drawnNode(child, labels);
+
+            if (read) {
+                children.push(read);
+            }
+        });
+
+        // A block's title is written on a line of its own above it.
+        if (/(?:^|\s)ws-block-title(?:\s|$)/.test(kind)) {
+            children.unshift(text('::: '));
+        }
+
+        // An address linked as itself was written as the address alone.
+        if (name === 'A' && children.length === 1 && children[0].nodeValue === node.getAttribute('href')) {
+            return children[0];
+        }
+
+        return {
+            nodeType: 1,
+            nodeName: name,
+            nodeValue: null,
+            childNodes: children,
+            getAttribute: function (key) { return node.getAttribute(key); }
+        };
+    }
+
+    // A message as it is drawn for this reader (ws_render_body()), back as
+    // stored markup with the names of its tags: nothing the reader does not
+    // see already.
+    function drawnMarkup(root) {
+        var labels = {};
+        var tree = drawnNode(root, labels);
+
+        return { markup: tree ? pasteMarkup(tree, false) : '', labels: labels };
+    }
+
+    function fromDrawn(html) {
+        try {
+            var doc = new DOMParser().parseFromString(String(html || ''), 'text/html');
+
+            return (doc && doc.body) ? drawnMarkup(doc.body) : { markup: '', labels: {} };
+        } catch (error) {
+            return { markup: '', labels: {} };
+        }
+    }
+
     // Plain text at the caret, line by line.
     function pastePlain(text, singleLine) {
         if (singleLine) {
@@ -9625,6 +9723,7 @@
         openCode: openCode,
         openCalc: openCalc,
         serialize: serialize,
+        fromDrawn: fromDrawn,
         mediaLine: mediaLine,
         hideFloating: function () { hideBar(); hideTip(); }
     };
