@@ -45,8 +45,8 @@ function test_open_carts_lose_their_tax_when_tax_is_off()
 	pg_assert_same(count($params), substr_count($sql, '?'));
 
 	$sql = pg_open_cart_tax_statements(false, true, array(), 1800000000)[0][0];
-	pg_assert_not_contains('tax_rate', $sql, 'columns of a later step are left out before the upgrade');
-	pg_assert_not_contains('tax_country', $sql);
+	pg_assert_false(strpos($sql, 'tax_rate') !== false, 'columns of a later step are left out before the upgrade');
+	pg_assert_false(strpos($sql, 'tax_country') !== false);
 }
 
 function test_open_carts_keep_their_tax_while_tax_is_on()
