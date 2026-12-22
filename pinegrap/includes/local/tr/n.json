@@ -3997,6 +3997,7 @@
     "Nothing was changed.": "Hiçbir şey değişmedi.",
     "Nothing was changed. This is what the rule would do if it ran now.": "Hiçbir şey değiştirilmedi. Kural şimdi çalışsaydı yapacağı budur.",
     "Nothing was changed: choose an application or a volunteer first.": "Hiçbir şey değişmedi: önce bir başvuru veya gönüllü seçin.",
+    "Nothing was changed: the campaign is no longer paused.": "Hiçbir şey değişmedi: kampanya artık duraklatılmış değil.",
     "Nothing was changed: the element is no longer as it was checked.": "Hiçbir şey değişmedi: öğe denetlendiği gibi değil artık.",
     "Nothing was changed: {var:1} is no longer in use here, so this link has nothing left to move to {var:2}.": "Hiçbir şey değiştirilmedi: {var:1} artık burada kullanılmıyor, bu yüzden bu bağlantının {var:2} adresine taşıyacağı bir şey kalmadı.",
     "Nothing was filled in.": "Hiçbir alan doldurulmadı.",

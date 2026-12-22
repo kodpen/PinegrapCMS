@@ -6962,6 +6962,7 @@
     "Already on the order": "Siparişte zaten var",
     "Already queued.": "Zaten kuyrukta.",
     "Already registered": "Zaten kayıtlı",
+    "Already sent: {var:1}. Recipients waiting: {var:2}.": "Gönderilen: {var:1}. Bekleyen alıcı: {var:2}.",
     "Already settled": "Zaten çözüldü",
     "Already there": "Mevcut",
     "Also 1 page the site needs to work.": "Ayrıca sitenin çalışması için gereken 1 sayfa.",

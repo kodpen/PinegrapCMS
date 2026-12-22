@@ -2638,10 +2638,10 @@ function api_schema() {
 			'handler' => 'api_campaigns_sms_list',
 			'returns' => array('list' => 'SmsCampaign'),
 			'summary' => 'SMS campaigns',
-			'description' => 'The texts sent to the mobile numbers of chosen contact groups, as My SMS Campaigns lists them, newest first, cursor paged. status: draft (kept, never sent), ready (waiting for send_at), queued (handed to the SMS queue) or cancelled. queued counts the messages the queue took, refused the numbers the SMS checks turned away; outbox is what the queue still holds of a queued campaign (sent, waiting, failed; null before). A user-role account sees only the campaigns it created.',
+			'description' => 'The texts sent to the mobile numbers of chosen contact groups, as My SMS Campaigns lists them, newest first, cursor paged. status: draft (kept, never sent), ready (waiting for send_at), paused (more than 24 hours late, waiting for a person), queued (handed to the SMS queue) or cancelled. queued counts the messages the queue took, refused the numbers the SMS checks turned away; outbox is what the queue still holds of a queued campaign (sent, waiting, failed; null before). A user-role account sees only the campaigns it created.',
 			'details' => 'queued_at is when the campaign was handed to the SMS queue. The SMS checks turn a number away for no consent, a refusal by IYS, no sender identity or SMS not set up. Sent rows leave the queue after 7 days, failed ones after 30. contact_group_ids are the groups it goes to, excluded_contact_group_ids the groups whose members are left out. campaign.sent is announced when a campaign is queued. The user-role limit applies to an account with the e-mail right. 503 service_unavailable until the database update has created the table.',
 			'params'  => array(
-				array('name' => 'status', 'in' => 'query', 'type' => 'enum', 'values' => array('draft', 'ready', 'queued', 'cancelled')),
+				array('name' => 'status', 'in' => 'query', 'type' => 'enum', 'values' => array('draft', 'ready', 'paused', 'queued', 'cancelled')),
 				array('name' => 'limit',  'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 250, 'default' => 50),
 				array('name' => 'cursor', 'in' => 'query', 'type' => 'string', 'max_length' => 200)
 			)

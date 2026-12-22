@@ -9,7 +9,7 @@ description: MA0 census (2026-11-13): what the e-mail queue, SMS queue, WhatsApp
 - WhatsApp queue `whatsapp_outbox` (WA2, planned): sms_outbox's shape plus delivery (sent, delivered, read) from the webhook, template and contact, built in WA2 (`whatsapp-outbox-queue.md`).
 - E-mail campaigns `email_campaigns` (subject, body, page_id, start_time DATETIME, status ready, paused, cancelled or complete, type manual or automatic, email_campaign_profile_id, purpose, created_user_id) with `email_recipients` (email_address, contact_id, complete, failed, attempts, last_error, next_attempt_at, reference_code). A recipient row has no sent time.
 - An automatic campaign is one `email_campaigns` row per profile send with one recipient; a profile that follows another is told through `email_campaign_sent`.
-- SMS campaigns `sms_campaigns` (name, body, start_at, status draft, ready, queued or cancelled, queued_count, refused_count, created_by) with `contact_groups_sms_campaigns_xref`; each text is a `sms_outbox` row found by its reference prefix.
+- SMS campaigns `sms_campaigns` (name, body, start_at, status draft, ready, paused, queued or cancelled, queued_count, refused_count, created_by) with `contact_groups_sms_campaigns_xref`; each text is a `sms_outbox` row found by its reference prefix.
 
 ## How long is each kept?
 - Both queues: sent rows 7 days, failed, blocked and outcome-unknown rows 30 days, then swept (`pg_mail_queue_run()`, `pg_sms_queue_run()`); WhatsApp follows SMS.

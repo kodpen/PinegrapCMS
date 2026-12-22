@@ -19,6 +19,7 @@
 include('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/iys/client.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_send.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_hold.php');
 
 // The window is drawn once and its script sends the next batches through the
 // JSON mode (?format=json), which answers {sent, total, done, error}. A JSON
@@ -77,6 +78,7 @@ $query =
         action_item_id,
         order_id,
         calendar_event_recurrence_number,
+        start_time,
         from_name,
         from_email_address,
         reply_email_address,
@@ -123,6 +125,11 @@ $order_reference_code = ((int) $row['order_id'] > 0)
 if (($user['role'] == 3) && ($created_user_id != $user['id'])) {
     log_activity(lang('access denied to send e-mail campaign because user is not the creator of the e-mail campaign'), $_SESSION['sessionusername']);
     output_error_in_popup(lang('Access denied.'));
+}
+
+// A message set to go before an event that has begun is closed, as in the job.
+if (($status == 'ready') && pg_email_campaign_close_begun(array('id' => $id) + $email_campaign, time(), $_SESSION['sessionusername'])) {
+    output_error_in_popup(h(lang('The message was not sent: it was to go before an event that has begun.')));
 }
 
 // Only a ready campaign is sent: a paused or cancelled one stops here even
