@@ -740,7 +740,7 @@ function pg_dashboard_activity_orders($limit)
             orders.total,
             orders.order_date,
             orders.billing_first_name,
-            orders.billing_last_name
+            orders.billing_last_name" . (pg_order_charged_ready() ? ', orders.charged_currency' : '') . "
         FROM orders
         WHERE orders.status != 'incomplete'
         ORDER BY orders.order_date DESC
@@ -756,7 +756,7 @@ function pg_dashboard_activity_orders($limit)
             'badge' => '<i class="bi ' . ($cancelled ? 'bi-x-circle' : 'bi-bag-check') . '"></i>',
             'tile'  => $cancelled ? '#dc3545' : null,
             'name'  => h(($who !== '') ? $who : '[' . lang('Visitor') . ']'),
-            'meta'  => '#' . h($row['order_number']) . ' &middot; ' . prepare_amount($row['total'] / 100)
+            'meta'  => '#' . h($row['order_number']) . ' &middot; ' . pg_order_total_html(array('total' => $row['total'] / 100) + $row)
                 . ($cancelled ? ' &middot; <span class="fg-danger">' . lang('Canceled') . '</span>' : ''),
         );
     }

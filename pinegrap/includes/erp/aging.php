@@ -141,7 +141,8 @@ function erp_aging_bucket($days)
 }
 
 /**
- * The WHERE clause of the invoices erp_aging_invoices() measures.
+ * The WHERE clause of the invoices erp_aging_invoices() measures, over the
+ * invoices (alias i) and their returns (pg_erp_returns_join_sql(), alias ret).
  *
  * Issued invoices up to the as-of date, of one direction and account when
  * given. Asked for a date that is not in the past, the scan is narrowed to
@@ -176,8 +177,7 @@ function erp_aging_where_sql($direction, $as_of, $account_id = 0, $today = null)
     if ($as_of >= $today) {
         $where .= " AND (i.status IN ('issued', 'partially_paid') OR EXISTS (SELECT 1 FROM erp_settlements s"
             . " WHERE s.invoice_id = i.id AND s.doc_date > '" . escape($as_of) . "')"
-            . " OR EXISTS (SELECT 1 FROM erp_invoices r WHERE r.parent_invoice_id = i.id AND r.doc_type = 'return'"
-            . " AND r.status <> 'cancelled' AND r.issue_date > '" . escape($as_of) . "'))";
+            . " OR ret.last_return > '" . escape($as_of) . "')";
     }
 
     return $where;
@@ -220,14 +220,11 @@ function erp_aging_invoices($direction, $as_of, $filters = array())
                 WHERE s.invoice_id = i.id AND s.doc_date <= '" . escape($as_of) . "') AS paid_as_of,
             (SELECT COALESCE(SUM(s.amount_base), 0) FROM erp_settlements s
                 WHERE s.invoice_id = i.id AND s.doc_date <= '" . escape($as_of) . "') AS paid_base_as_of,
-            (SELECT COALESCE(SUM(r.grand_total), 0) FROM erp_invoices r
-                WHERE r.parent_invoice_id = i.id AND r.doc_type = 'return' AND r.status <> 'cancelled'
-                  AND r.issue_date <= '" . escape($as_of) . "') AS returned_as_of,
-            (SELECT COALESCE(SUM(r.grand_total_base), 0) FROM erp_invoices r
-                WHERE r.parent_invoice_id = i.id AND r.doc_type = 'return' AND r.status <> 'cancelled'
-                  AND r.issue_date <= '" . escape($as_of) . "') AS returned_base_as_of
+            COALESCE(ret.returned, 0) AS returned_as_of,
+            COALESCE(ret.returned_base, 0) AS returned_base_as_of
         FROM erp_invoices i
         LEFT JOIN erp_accounts a ON a.id = i.account_id
+        " . pg_erp_returns_join_sql($as_of) . "
         WHERE " . $where . "
         ORDER BY effective_due ASC, i.id ASC");
 

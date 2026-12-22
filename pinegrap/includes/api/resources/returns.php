@@ -279,59 +279,6 @@ function api_returns_get($params) {
 
 }
 
-// The carrier a call names, as a return keeps it: the key of a carrier the
-// site knows when the text is its key or, as a whole, one of its names
-// ("Yurtiçi Kargo"), else the text itself. The panel's list sends keys only;
-// a name kept as text would find neither the carrier's return code nor its
-// label service. Words inside a longer text are not read: a return keeps what
-// was typed for a carrier the site does not know.
-function api_return_carrier($value) {
-
-	$carrier = pg_return_carrier($value);
-
-	$name = pg_shipping_carrier_text($carrier);
-
-	if ($name === '') {
-
-		return $carrier;
-
-	}
-
-	foreach (pg_shipping_carriers() as $key => $entry) {
-
-		if (in_array($name, pg_shipping_carrier_names($key, $entry), true)
-			|| ($name === pg_shipping_carrier_text($entry['name']))) {
-
-			return (string)$key;
-
-		}
-
-	}
-
-	return $carrier;
-
-}
-
-// A carrier's latest return code (pg_return_approval_codes()), '' for none. A
-// name typed for a carrier the site does not know is the same carrier in any
-// letter case, as the screen's suggestion reads it
-// (pg_return_approval_defaults()).
-function api_return_carrier_code($carrier, $codes) {
-
-	foreach ((array)$codes as $name => $code) {
-
-		if (($carrier !== '') && (strcasecmp((string)$name, (string)$carrier) === 0)) {
-
-			return (string)$code;
-
-		}
-
-	}
-
-	return '';
-
-}
-
 // Whether an action may be made on a return as it stands, and with what:
 // every check of the screen and of the write function, before anything is
 // written, so a rehearsal answers what the call would. Pure: the caller reads
@@ -426,13 +373,12 @@ function api_return_action_check($row, $params, $context = array()) {
 
 			if (array_key_exists('carrier', $params)) {
 
-				$carrier = api_return_carrier($params['carrier']);
+				// The key, a name or an alias of a carrier, in any letter case.
+				$read = pg_return_carrier_with_code($params['carrier'], $codes);
 
-				$options['carrier'] = $carrier;
+				$options['carrier'] = $read['carrier'];
 
-				$options['carrier_code'] = array_key_exists('carrier_code', $params)
-					? (string)$params['carrier_code']
-					: api_return_carrier_code($carrier, $codes);
+				$options['carrier_code'] = array_key_exists('carrier_code', $params) ? (string)$params['carrier_code'] : $read['carrier_code'];
 
 			} else {
 
@@ -451,7 +397,7 @@ function api_return_action_check($row, $params, $context = array()) {
 			// An empty carrier keeps the one given with the approval.
 			if (isset($params['carrier']) && (trim((string)$params['carrier']) !== '')) {
 
-				$options['carrier'] = api_return_carrier($params['carrier']);
+				$options['carrier'] = pg_return_carrier($params['carrier']);
 
 			}
 

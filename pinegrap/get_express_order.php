@@ -132,6 +132,11 @@ function get_express_order_content($properties) {
         pg_minimum_order_warn($form);
     }
 
+    // A visitor who is not signed in and buys access to a private folder is
+    // told, before paying, that an account will be opened.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_account.php');
+    $access_account_line = pg_order_access_checkout_line((int) ($_SESSION['ecommerce']['order_id'] ?? 0), USER_LOGGED_IN);
+
     // A signed-in customer's store credit is applied (or taken off when the
     // box was unticked) before the totals are read, so the total shown is the
     // one charged.
@@ -3846,6 +3851,7 @@ function get_express_order_content($properties) {
             $form->output_errors() . '
             ' . $form->get_warnings() . '
             ' . $form->output_notices() . '
+            ' . $access_account_line . '
             ' . $output_special_offers . '
             ' . $output_quick_add . '
             ' . $output_express_order . '
@@ -6217,7 +6223,7 @@ function get_express_order_content($properties) {
 
         $content = render_layout(array(
             'page_id' => $page_id,
-            'messages' => $form->get_messages(),
+            'messages' => $form->get_messages() . $access_account_line,
             'edit' => $edit,
             'form' => $form,
             'attributes' => $attributes,

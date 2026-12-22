@@ -391,10 +391,15 @@ function pgChatMount(options) {
             return time;
         }
 
-        // Month/day or day.month.
+        // Month/day or day.month, the year too when it is not this year's.
+        var separator = clock.date_order === 'month_day' ? '/' : '.';
         var day = clock.date_order === 'month_day'
-            ? pad(date.month) + '/' + pad(date.day)
-            : pad(date.day) + '.' + pad(date.month);
+            ? pad(date.month) + separator + pad(date.day)
+            : pad(date.day) + separator + pad(date.month);
+
+        if (date.year !== now.year) {
+            day += separator + date.year;
+        }
 
         return day + ' ' + time;
     }

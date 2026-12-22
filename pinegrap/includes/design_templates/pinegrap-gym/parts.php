@@ -597,7 +597,7 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $focuses, 
         $link(lang('Join the Gym'), '{{page:join}}', $plain),
         $link(lang('Membership Plans'), '{{page:plans}}', $plain),
     );
-    if (defined('ECOMMERCE') && ECOMMERCE) $member_links[] = $link(lang('Buy a Membership'), '{{page:memberships}}', $plain);
+    if (pg_design_template_shop_on()) $member_links[] = $link(lang('Buy a Membership'), '{{page:memberships}}', $plain);
     $member_links[] = $link(lang('FAQ'), '{{page:faq}}', $plain);
     $member_links[] = $link(lang('Privacy Policy'), '{{page:privacy}}', $plain);
     $member_links[] = $link(lang('My Account'), '{{page:my_account}}', $plain);

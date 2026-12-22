@@ -600,7 +600,7 @@ $account_widgets = array(
                 $col(array(
                     $el('div', 'd-flex align-items-start gap-3 h-100 p-4 rounded-4 bg-body-tertiary', lang('Person Card'), array(
                         $optional_image('photo', 'full_name', 'rounded-circle object-fit-cover psc-avatar', 'flex-shrink-0',
-                            $photo('staff', 128, 128), lang('Photo')),
+                            $photo('staff', 128, 128), lang('Photo'), array('width' => '64', 'height' => '64')),
                         $el('div', 'min-w-0', lang('Details'), array(
                             $heading('h2', lang('Deniz Kaya'), 'h6 fw-semibold mb-0', $bind('full_name')),
                             $para(lang('Community Moderator'), 'small text-primary fw-semibold mb-2', $bind('job_title')),

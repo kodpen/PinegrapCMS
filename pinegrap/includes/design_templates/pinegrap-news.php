@@ -66,7 +66,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 $panel_url = (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . (defined('OUTPUT_SOFTWARE_DIRECTORY') ? OUTPUT_SOFTWARE_DIRECTORY : '') . '/welcome.php';
-$shop      = defined('ECOMMERCE') && ECOMMERCE;
+$shop      = pg_design_template_shop_on();
 
 // ── Node builders ───────────────────────────────────────────────────────
 // Same shapes the editor's createNode() produces; the editor gives every

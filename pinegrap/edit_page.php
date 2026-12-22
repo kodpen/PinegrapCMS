@@ -309,6 +309,24 @@ if (!$_POST) {
     // A draft's Folder is the one it goes to when it is published.
     $stored_form_folder = pg_page_is_draft($page_folder) ? (int) pg_page_draft_publish_folder($page_id) : (int) $page_folder;
 
+    // What these fields are stored as now, posted along with the form: the
+    // save writes only the ones changed on the screen
+    // (pg_page_form_keep_unmoved()). Only the fields this user is shown.
+    $opened_values = array(
+        'name' => $page_shown_name,
+        'folder' => $stored_form_folder,
+        'search' => $page_search,
+        'sitemap' => $sitemap,
+    );
+
+    if ($user['role'] < 3) {
+        $opened_values += array('home' => ($page_home == 'yes') ? 'yes' : '0', 'style' => $page_style, 'mobile_style_id' => $mobile_style_id);
+    }
+
+    if (pg_page_noindex_ready()) {
+        $opened_values += array('noindex' => $noindex, 'nofollow' => $nofollow);
+    }
+
     $form_values = pg_page_form_redraw_fields(
         array(
             'name' => $page_name,
@@ -349,6 +367,11 @@ if (!$_POST) {
         ),
         $posted,
         $form_check_boxes);
+
+    // A refused save comes back on the folder it was opened with, which may
+    // have gone to the bin since: the picker keeps it, or the browser would
+    // post its first folder as if it had been chosen.
+    $kept_form_folder = (!$page_binned && pg_page_form_unmoved($posted, 'folder')) ? (int) $form_values['folder'] : $stored_form_folder;
 
     // A name typed before the page went to the bin is not drawn again.
     if ($page_binned) {
@@ -879,6 +902,7 @@ if (!$_POST) {
                     ' . get_token_field() . '
                     <input type="hidden" name="send_to" value="' . h(($_GET['send_to'] ?? '')) . '" />
                     <input type="hidden" name="id" value="' . h($_GET['id']) . '" />
+                    ' . pg_page_form_was_fields($opened_values, $posted) . '
                     ' . ($ai_marks_ready ? pg_ai_fields_input('page', $ai_marks) : '') . '
                     <div class="row">
                         <!-- Form column first: below lg the columns stack in source order. -->
@@ -910,7 +934,7 @@ if (!$_POST) {
                                             <div class="row">
                                                 <div class="col-12 md:col-6 my-3">
                                                     <label for="folder" class="form-label">' . lang('Folder') . '</label>
-                                                    <select class="form-control" id="folder" name="folder">' . pg_page_select_folder($form_values['folder'], $stored_form_folder) . '</select>
+                                                    <select class="form-control" id="folder" name="folder">' . pg_page_select_folder($form_values['folder'], $kept_form_folder) . '</select>
                                                     <div class="form-text">' . lang('Page Access Control, Design &amp; Common Content') . '</div>
                                                     ' . (pg_page_is_draft($page_folder) ? '<div class="form-text">' . lang('This page is a draft. It goes to this folder when it is published.') . '</div>' : '') . '
                                                     ' . ($page_binned ? '<div class="form-text">' . h(pg_page_form_binned_text()) . '</div>' : '') . '
@@ -1186,6 +1210,8 @@ if (!$_POST) {
             page_folder,
             page_style,
             mobile_style_id,
+            page_home,
+            " . (pg_page_noindex_ready() ? "noindex, nofollow," : "'0' AS noindex, '0' AS nofollow,") . "
             " . (pg_ai_fields_ready('page') ? "ai_fields," : "NULL AS ai_fields,") . "
             sitemap
         FROM page
@@ -1215,6 +1241,9 @@ if (!$_POST) {
     $current_page_style = $row['page_style'];
     $current_mobile_style_id = $row['mobile_style_id'];
     $current_sitemap = $row['sitemap'];
+    $current_page_home = $row['page_home'];
+    $current_noindex = $row['noindex'];
+    $current_nofollow = $row['nofollow'];
     $current_ai_fields = $row['ai_fields'];
     
     // if page was selected for delete, check if user has access and then delete page
@@ -1447,6 +1476,24 @@ if (!$_POST) {
         
     // else page was edited, not deleted
     } else {
+        // A field nobody changed on this screen keeps what is stored now: a
+        // colleague may have moved the page to a private folder, taken it out
+        // of the searches or made another page the home page since the screen
+        // opened. Everything below reads the folder and the switches from
+        // $_POST, so they are set there.
+        $folder_unmoved = pg_page_form_unmoved($_POST, 'folder');
+        $_POST = pg_page_form_keep_unmoved($_POST, array(
+            'name' => $current_shown_name,
+            'folder' => $current_form_folder,
+            'search' => $current_page_search,
+            'sitemap' => $current_sitemap,
+            'home' => ($current_page_home == 'yes') ? 'yes' : '0',
+            'style' => $current_page_style,
+            'mobile_style_id' => $current_mobile_style_id,
+            'noindex' => $current_noindex,
+            'nofollow' => $current_nofollow,
+        ));
+
         $name = trim($_POST['name']);
         
         // If the page name field is blank.
@@ -1812,11 +1859,13 @@ if (!$_POST) {
         $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
 
         // A draft's Folder is where Publish puts it; a draft moved into the
-        // Drafts folder by hand has no row yet.
+        // Drafts folder by hand has no row yet. An untouched Folder leaves the
+        // row as it is, also while the folder it names is in the Recycle Bin
+        // and the screen shows the root folder in its place.
         if ($folder_write['draft_folder'] !== null) {
             db("INSERT INTO page_drafts (page_id, folder_id, drafted_at, drafted_by)
                 VALUES ('" . (int) $page_id . "', '" . (int) $folder_write['draft_folder'] . "', UNIX_TIMESTAMP(), '" . (int) $user['id'] . "')
-                ON DUPLICATE KEY UPDATE folder_id = VALUES(folder_id)");
+                ON DUPLICATE KEY UPDATE folder_id = " . ($folder_unmoved ? 'folder_id' : 'VALUES(folder_id)'));
         }
 
         // A new name is a new address: a redirect of the page's own that held

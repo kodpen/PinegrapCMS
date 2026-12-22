@@ -36,7 +36,7 @@ Orders, cart, checkout, shipping, products and variants, express order.
 - `marketplace-order-*`: 6 files.
 - `order-cancel-*`: 9 files.
 - `order-completion-*`: 11 files; start at `order-completion.md`.
-- `order-report-*`: 6 files.
+- `order-report-*`: 7 files.
 - `order-returns-*`: 16 files; start at `order-returns.md`.
 - `order-screen-*`: 8 files.
 - `orders-list-*`: 9 files.
@@ -45,7 +45,7 @@ Orders, cart, checkout, shipping, products and variants, express order.
 - `product-bundles-*`: 6 files; start at `product-bundles.md`.
 - `product-feed-*`: 6 files; start at `product-feeds.md`.
 - `product-form-*`: 6 files.
-- `product-price-*`: 6 files.
+- `product-price-*`: 7 files.
 - `product-review-*`: 8 files.
 - `sales-watch-*`: 6 files; start at `sales-watch.md`.
 - `shipment-label-*`: 10 files; start at `shipment-labels.md`.

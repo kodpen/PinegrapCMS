@@ -98,6 +98,11 @@ function get_sitemap_info(&$records = null) {
     $form_list_view_pages = array();
     $calendar_view_pages = array();
 
+    // While the shop or Calendars is switched off a product, product group or
+    // event page draws nothing (pg_sw_feature_off()), so none is listed.
+    $shop_open = (pg_sw_feature_off('catalog_listing') === '');
+    $calendars_open = (pg_sw_feature_off('calendar_event_view') === '');
+
     // Pages built in the visual editor whose system widget makes them a page
     // type the query above leaves out (an error page, a login, logout or
     // account page, a checkout step, a record or product detail page): not
@@ -152,7 +157,10 @@ function get_sitemap_info(&$records = null) {
             // we don't want to prepare URL's for all of the items yet, because we want to make sure we get all normal pages before we hit the 50,000 URL limit
             switch ($page['type']) {
                 case 'catalog':
-                    $catalog_pages[] = $page;
+                    if ($shop_open) {
+                        $catalog_pages[] = $page;
+                    }
+
                     break;
                 
                 case 'form list view':
@@ -160,7 +168,10 @@ function get_sitemap_info(&$records = null) {
                     break;
                     
                 case 'calendar view':
-                    $calendar_view_pages[] = $page;
+                    if ($calendars_open) {
+                        $calendar_view_pages[] = $page;
+                    }
+
                     break;
             }
         }
@@ -715,7 +726,7 @@ function get_sitemap_info(&$records = null) {
         // groups it opens on its detail page are listed there.
         $listing_hosts = array();
 
-        foreach (pg_sw_widget_pages('catalog_listing') as $host) {
+        foreach ($shop_open ? pg_sw_widget_pages('catalog_listing') : array() as $host) {
             $host_id = (int) $host['page_id'];
 
             if (isset($listed_standard_pages[$host_id])) {

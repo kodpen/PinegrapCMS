@@ -4191,6 +4191,81 @@ function pg_page_form_redraw_fields($current, $posted, $check_boxes = array())
 }
 
 /**
+ * A page form value as the "_was" fields carry it: a switch that is off, a
+ * NULL or an empty value is '0'.
+ *
+ * @param mixed $value
+ * @return string
+ */
+function pg_page_form_was_value($value)
+{
+    $value = is_scalar($value) ? (string) $value : '';
+
+    return ($value === '') ? '0' : $value;
+}
+
+/**
+ * The hidden "<field>_was" fields of Edit Page: the value each field had when
+ * the screen opened, for pg_page_form_keep_unmoved(). A form drawn again after
+ * a refused save carries the values it first opened with.
+ *
+ * @param array $opened  Field name => the stored value
+ * @param array $posted  pg_page_form_posted()
+ * @return string
+ */
+function pg_page_form_was_fields($opened, $posted)
+{
+    $output = '';
+
+    foreach ($opened as $field => $value) {
+        $output .= '<input type="hidden" name="' . h($field) . '_was" value="' . h(pg_page_form_was_value($posted[$field . '_was'] ?? $value)) . '" />';
+    }
+
+    return $output;
+}
+
+/**
+ * Whether a posted field still has the value the screen opened with. False
+ * for a form without the "_was" field, which one opened before it existed is.
+ *
+ * @param array  $post   The posted form
+ * @param string $field
+ * @return bool
+ */
+function pg_page_form_unmoved($post, $field)
+{
+    $was = $post[$field . '_was'] ?? null;
+    $value = $post[$field] ?? '';
+
+    if (!is_scalar($was) || !is_scalar($value)) {
+        return false;
+    }
+
+    return pg_page_form_was_value($value) === pg_page_form_was_value($was);
+}
+
+/**
+ * The posted page form with every field nobody changed on the screen set to
+ * what is stored now. The form posts all it was opened with, so a save of a
+ * new title moved a page back out of the private folder a colleague had moved
+ * it to meanwhile. A field changed on the screen is written as posted. Pure.
+ *
+ * @param array $post    The posted form
+ * @param array $stored  Field name => the value stored now
+ * @return array
+ */
+function pg_page_form_keep_unmoved($post, $stored)
+{
+    foreach ($stored as $field => $value) {
+        if (pg_page_form_unmoved($post, $field)) {
+            $post[$field] = pg_page_form_was_value($value);
+        }
+    }
+
+    return $post;
+}
+
+/**
  * The type a refused save comes back on: the one chosen, when the software
  * knows it and the user may set it, else $current.
  *

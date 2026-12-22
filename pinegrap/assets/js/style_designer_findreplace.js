@@ -239,6 +239,7 @@ StyleDesigner.definePart('findreplace', function (K) {
     function close() {
         if (!win) return;
         clearTimeout(win.timer);
+        win.back();
         win.el.remove();
         win = null;
     }
@@ -249,7 +250,7 @@ StyleDesigner.definePart('findreplace', function (K) {
         el.id = 'sd-fr-overlay';
         el.className = 'sd-fr-overlay';
         el.innerHTML =
-            '<div class="sd-fr-modal" role="dialog" aria-label="' + esc(_sdT('Find and Replace')) + '">' +
+            '<div class="sd-fr-modal" role="dialog" aria-modal="true" aria-label="' + esc(_sdT('Find and Replace')) + '">' +
                 '<div class="sd-fr-header">' +
                     '<span class="bi bi-search me-3"></span>' + esc(_sdT('Find and Replace')) +
                     '<button type="button" class="sd-fr-close" id="sd-fr-close" aria-label="' + esc(_sdT('Close')) + '"><span class="bi bi-x-lg"></span></button>' +
@@ -277,8 +278,9 @@ StyleDesigner.definePart('findreplace', function (K) {
                     '<button type="button" class="sd-fr-btn sd-fr-btn-primary" id="sd-fr-replace-all" disabled>' + esc(_sdT('Replace All')) + '</button>' +
                 '</div>' +
             '</div>';
+        var back = K._sdWinKeep(el);
         document.body.appendChild(el);
-        win = { el: el, scope: 'page', timer: 0, found: [] };
+        win = { el: el, back: back, scope: 'page', timer: 0, found: [] };
 
         var find = el.querySelector('#sd-fr-find');
         find.addEventListener('input', soon);
@@ -305,7 +307,7 @@ StyleDesigner.definePart('findreplace', function (K) {
         el.querySelector('#sd-fr-close').addEventListener('click', close);
         el.addEventListener('click', function (e) { if (e.target === el) close(); });
         el.addEventListener('keydown', function (e) {
-            if (e.key === 'Escape') close();
+            if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); }
             else if (e.key === 'Enter' && !e.shiftKey && document.activeElement === find) draw();
         });
         setTimeout(function () { find.focus(); }, 30);

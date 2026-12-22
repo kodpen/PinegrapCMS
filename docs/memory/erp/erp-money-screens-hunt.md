@@ -8,7 +8,7 @@ description: The bug hunt of the ERP Expenses, Bank statements, Purchase orders 
 
 ## What did the hunt fix?
 - Bank statements: the list stops at the latest 200 (`erp_bank_statements_list()`) and the Summary card summed the drawn rows, so the lines still to do of older statements were missing from To do. The Summary now counts every statement and its lines with its own queries; a full list says "The latest 200 statements are shown."
-- Expenses: the list drew the newest 1000 expenses of the period with no word, while the figure cards and By category count every expense. The screen asks for 1001 and, when cut, says so under the list. The Excel file still stops at 5000 rows.
+- Expenses: the list drew the newest 1000 expenses of the period with no word, while the figure cards and By category count every expense. The screen asks for 1001 and, when cut, says so under the list. The Excel file holds the whole period (`erp-long-lists-hunt.md`).
 - Purchase orders and Quotes: the note above one account's list ("Showing: …") printed the drawn row count, which stops at 300, as that account's total. It now reads "300+" when the list is full.
 
 ## What was read clean?
@@ -19,6 +19,5 @@ description: The bug hunt of the ERP Expenses, Bank statements, Purchase orders 
 
 ## What was left?
 - A year outside 1970–2100 in the address (`period=year-1900`) shows this month's expenses while the picker reads that year, with no warning; nobody reaches it from a screen.
-- The expenses Excel file stops at 5000 rows with no word in the file.
 
 Related: docs/memory/workflow/bug-hunt.md

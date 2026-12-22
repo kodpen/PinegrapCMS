@@ -1690,11 +1690,18 @@ function get_view_order_screen_content($properties)
             ' . $output_applied_gift_cards . '
             ' . $output_payment_information;
 
-        if($status != 'incomplete'){
-            $output_primary_button = '<a href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/order_history_reorder.php?id=' . h($order_id) . get_token_query_string_field() . '" class="software_button_primary">' . lang('Reorder') . '</a>&nbsp;&nbsp;&nbsp;';
-        }else {
+        // Reorder and Retrieve fill a cart, so they are left out while the shop
+        // is switched off.
+        $output_primary_button = '';
+        $output_delete_button = '';
+
+        if ($status != 'incomplete') {
+            if (!pg_shop_off()) {
+                $output_primary_button = '<a href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/order_history_reorder.php?id=' . h($order_id) . get_token_query_string_field() . '" class="software_button_primary">' . lang('Reorder') . '</a>&nbsp;&nbsp;&nbsp;';
+            }
+        } else {
             // if this incomplete order is not the active order, then prepare to output retrieve button
-            if ($order_id != ($_SESSION['ecommerce']['order_id'] ?? '')) {
+            if (($order_id != ($_SESSION['ecommerce']['order_id'] ?? '')) && !pg_shop_off()) {
                 $output_primary_button = '<a href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/order_history_retrieve_order.php?id=' . h($order_id) . get_token_query_string_field() . '" class="software_button_primary">' . lang('Retrieve') . '</a>&nbsp;&nbsp;&nbsp;';
             }
             // Example code desc.: Replaced custom confirm dialog with native browser confirm for link redirection

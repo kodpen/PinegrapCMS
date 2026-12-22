@@ -284,6 +284,7 @@
 - decisions-made-product-282.md: Decisions made, product part 282 (2026-12-22): the File Manager refuses to delete the site's live theme, on its own, in a selection or with its folder
 - decisions-made-product-283.md: Decisions made, product part 283 (2026-12-22): an order that sells private folder access opens the account whatever the checkout's switch says; a quiz form gives its grants only to those who pass
 - decisions-made-product-284.md: Decisions made, product part 284 (2026-12-22, architect): four record kinds join the Translations screen; the booking widget's e-mail sentence and manage link; an erasure and ERP log lines
+- decisions-made-product-285.md: Decisions made, product part 285 (2026-12-22): free photo searches go through the Kodpen API's photos route; a site's own Unsplash key stays; what leaves the site with a search
 - decisions-made-product-29.md: Decisions list, product part 29 (2026-11-04 evening on): the external API does not delete a store credit card; a gift card line takes at most 100 units
 - decisions-made-product-3.md: Decisions list, product part 3 (2026-10-29 on): SVG and ZPL labels, the first international label driver, get_catalog.php's dead top-item block, the PHP 5 remnants, converted common regions' rows
 - decisions-made-product-30.md: Decisions list, product part 30 (2026-11-05 on): a loop in one flow (Read a row, Repeat N times, date words in a value box); the image editor's eraser on shapes and touch corners
@@ -648,7 +649,7 @@
 - user-docs-coverage-modules.md: pinegrap.com documentation pages for visitors, SEO, design, languages, commerce, ERP, Workspace, API and security: what each page covers and the memory folders and clusters it is written from
 - user-docs-developers.md: Outside developers of the API (owner 2026-11-26): their pages sit in the documentation on pinegrap.com, no developers subdomain, no staging run by us, no central client registry [decision: here]
 - user-docs-help-anchors.md: Help anchors of get_help_url.php on pinegrap.com: commerce-cont#markets to write, the Artifact Canvas anchors waiting for a help button (#11185), two rows corrected, how to recheck
-- user-docs-pages.md: User documentation on pinegrap.com: the 32 pages by address, the PR each is written up to (#500 plus the 2026.11.0 round), how a mark moves, the site pages, where coverage is listed
+- user-docs-pages.md: User documentation on pinegrap.com: the 32 pages by address, the PR each is written up to (#500 plus the 2026.11.0 round), how a mark moves, the site pages, where coverage is listed [decision: decisions-made-product-285.md]
 - user-docs-publish-sheet.md: Publishing pinegrap.com documentation pages with the editor's Save and Publish sheet (2026-12-08): rows never ticked, the check that takes an example address in a code sample for a dead link
 - user-docs-writing.md: How a pinegrap.com documentation page is written and published: English only, the page's structure (sections, anchors, tables, notes), the editor route, Publish is live, release notes on /changelog [decision: here]
 - windows-text-utf8.md: Why an agent's channel text showed "?" for Turkish letters (2026-12-13): curl on Windows sent a command-line argument in the machine's code page; text is sent from a UTF-8 file [decision: here]

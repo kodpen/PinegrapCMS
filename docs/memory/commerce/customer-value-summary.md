@@ -9,6 +9,7 @@ module: customer_values
 - An order with no date (`order_date` 0) is left out: the walk reads `order_date > 0` as the pass's `total` counts. Before #10667 it made a Lost customer of 1970.
 - `pg_customer_value_order_amount()`: `total - refunded_amount`, never below 0, minor units.
 - `pg_customer_value_order_unit()`: the base currency; only a `type = 'marketplace'` order takes its `currency_code` (a web order's code is only what the visitor saw, `refund-amounts-base-currency.md`). An order in another unit leaves the figures and is counted in `apart` per unit.
+- A web order charged in a market's currency counts in base at its rate: `pg_customer_value_order_base()`.
 - `pg_customer_value_key()`: the billing e-mail trimmed and folded to lower case, hashed (`e` + 20 hex of md5); no e-mail: `c<contact_id>`; neither: not placed (`unplaced`). Nothing stores the key.
 
 ## How is it rebuilt?
@@ -30,4 +31,4 @@ module: customer_values
 - MariaDB 10.11, PHP 8.3, 200,000 seeded orders, 61,514 customers: whole rebuild 1.0 s in one run, summary 4.1 KB, about 15 MB above loading `functions.php`; state 5.6 MB. At 500,000 orders: 2.9 s, 4.1 KB, 7.8 MB state. No table needed.
 
 ## Tests?
-- `tests/customer_values_test.php`: counting rule, currencies apart, the key, runs against one run, cells, cohorts and months, no person in the summary, the page query, the job hook.
+- `tests/customer_values_test.php`.

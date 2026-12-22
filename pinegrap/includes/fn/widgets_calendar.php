@@ -66,10 +66,15 @@ function pg_sw_calendar_picker_html($action, $hidden, $calendars, $calendar_id, 
  * @param int    $event_id
  * @param int    $recurrence
  * @param string $label       the button's words
- * @return string
+ * @param bool|null $shop_on  null reads the site's switch
+ * @return string             '' while the shop is switched off
  */
-function pg_sw_calendar_reserve_form_html($action, $token, $send_to, $page_id, $event_id, $recurrence, $label)
+function pg_sw_calendar_reserve_form_html($action, $token, $send_to, $page_id, $event_id, $recurrence, $label, $shop_on = null)
 {
+    if (pg_shop_off($shop_on)) {
+        return '';
+    }
+
     return '<form action="' . h($action) . '" method="post" class="d-inline">'
         . $token
         . '<input type="hidden" name="send_to" value="' . h($send_to) . '">'

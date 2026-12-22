@@ -575,7 +575,8 @@ function ws_search_ai_product_sql($query, $filter, $limit, $offset = 0, $live = 
  * @param array  $filter ws_search_ai_shop_filter()'s filter
  * @param int    $limit
  * @param int    $offset the rows of the pages read before
- * @param string $total  SQL of the order's total in base minor units
+ * @param string $total  SQL of what the order brought in base minor units:
+ *                       its total less its refunds
  * @return string
  */
 function ws_search_ai_customer_sql($query, $filter, $limit, $offset = 0, $total = 'o.total')
@@ -1097,6 +1098,7 @@ function ws_search_ai_shop_records($asker, &$state, $type, $query, $args)
 
     $filter = $made['filter'];
     $total = function_exists('pg_order_base_sql') ? pg_order_base_sql('o.total', 'o') : 'o.total';
+    $spent = function_exists('pg_order_base_sql') ? pg_order_base_sql(pg_customer_value_order_amount_sql('o', pg_schema_has('orders', 'refunded_amount')), 'o') : 'o.total';
     $live = function_exists('pg_catalog_bin_live_sql') ? pg_catalog_bin_live_sql('products') : '';
     $page = WS_SEARCH_AI_RECORDS_MAX * 3;
     $found = array();
@@ -1109,7 +1111,7 @@ function ws_search_ai_shop_records($asker, &$state, $type, $query, $args)
         } elseif ($type === 'product') {
             $sql = ws_search_ai_product_sql($query, $filter, $page, $offset, $live);
         } else {
-            $sql = ws_search_ai_customer_sql($query, $filter, $page, $offset, $total);
+            $sql = ws_search_ai_customer_sql($query, $filter, $page, $offset, $spent);
         }
 
         $rows = (array) db_items($sql);
