@@ -76,9 +76,9 @@ $room_grid = function () use ($widget_root, $row, $loop, $room_card) {
 $room_filter_bar = function () use ($el, $link, $span, $query, $room_type_titles, $view_titles) {
     $chips = function ($label, $param, $values) use ($el, $link, $span, $query) {
         $children = array($span($label, 'small fw-semibold text-body-secondary me-1', lang('Label')));
-        $children[] = $link(lang('All'), '{{page:rooms}}', 'btn btn-sm btn-outline-secondary rounded-pill');
+        $children[] = $link(lang('All'), '{{page:rooms}}', 'btn btn-sm btn-outline-secondary');
         foreach ($values as $v) {
-            $children[] = $link($v, '{{page:rooms}}?' . $query(array($param => $v)), 'btn btn-sm btn-outline-secondary rounded-pill');
+            $children[] = $link($v, '{{page:rooms}}?' . $query(array($param => $v)), 'btn btn-sm btn-outline-secondary');
         }
         return $el('div', 'd-flex flex-wrap align-items-center gap-2 mb-2', $label, $children);
     };
@@ -103,8 +103,8 @@ $room_pages[] = array(
         // Showcase); its second button goes to the rates, the list is
         // under it.
         $room_showcase('terrace', 'ht-rooms-showcase', 'h2', 'py-5', array(
-            $link(lang('Ask for This Room'), '{{page:book}}?' . $query(array('room' => $rooms['terrace']['name'])), 'btn btn-primary rounded-pill px-4'),
-            $link(lang('See the rates'), '{{page:rates}}', 'btn btn-outline-secondary rounded-pill px-4'),
+            $link(lang('Ask for This Room'), '{{page:book}}?' . $query(array('room' => $rooms['terrace']['name'])), 'btn btn-primary px-4'),
+            $link(lang('See the rates'), '{{page:rates}}', 'btn btn-outline-secondary px-4'),
         )),
         $el('section', 'py-5 border-top', lang('Rooms'), array(
             $container(array($room_filter_bar(), $widget('rooms_list'))),
@@ -202,9 +202,9 @@ $room_aside = function ($sample_key) use ($el, $heading, $para, $link, $span, $i
             $para(lang('The lowest rate, room only'), 'small text-uppercase fw-semibold text-body-secondary mb-1'),
             $heading('h2', $rate_text($sample_key), 'pht-price h4 fw-semibold mb-3', $bind('rate')),
             // Opens the booking request with this room chosen (?room=).
-            $link(lang('Ask for this room'), '#', 'btn btn-primary rounded-pill w-100 mb-2', array(),
+            $link(lang('Ask for this room'), '#', 'btn btn-primary w-100 mb-2', array(),
                 $room_page_link('book', array('room' => 'name'))),
-            $link(lang('Call Us'), 'tel:' . preg_replace('/[^0-9+]/', '', $hotel['phone']), 'btn btn-outline-primary rounded-pill w-100 mb-3'),
+            $link(lang('Call Us'), 'tel:' . preg_replace('/[^0-9+]/', '', $hotel['phone']), 'btn btn-outline-primary w-100 mb-3'),
             $el('ul', 'list-unstyled small mb-3', lang('Stay Times'), array(
                 $el('li', 'd-flex gap-2 mb-1', lang('Check-in'), array(
                     $icon('bi-box-arrow-in-right', 'text-primary'),
@@ -317,7 +317,7 @@ $room_widgets['room_detail'] = array(
                 $icon('bi-door-closed', 'display-5 text-body-tertiary'),
                 $heading('h2', lang('Room not found'), 'h3 fw-semibold mt-3'),
                 $para(lang('This room could not be found. It may have been renamed or closed for the season.'), 'text-body-secondary mb-4', $bind('not_found')),
-                $link(lang('See the rooms'), '{{page:rooms}}', 'btn btn-primary rounded-pill px-4'),
+                $link(lang('See the rooms'), '{{page:rooms}}', 'btn btn-primary px-4'),
             ), $show_when('record_not_found')),
             $el('article', '', lang('Room'), array(
                 $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-3', lang('Toolbar'), array(
@@ -328,8 +328,8 @@ $room_widgets['room_detail'] = array(
                     $edit_button(),
                 )),
                 $el('div', 'd-flex flex-wrap gap-2 mb-2', lang('Badges'), array(
-                    $span($room_types[$room_sample['type']]['title'], 'badge rounded-pill bg-primary-subtle text-primary-emphasis', lang('Room Type'), $bind('type')),
-                    $span($views[$room_sample['view']]['title'], 'badge rounded-pill bg-body text-body-emphasis border', lang('Room View'), $bind('view')),
+                    $span($room_types[$room_sample['type']]['title'], 'badge bg-primary-subtle text-primary-emphasis', lang('Room Type'), $bind('type')),
+                    $span($views[$room_sample['view']]['title'], 'badge bg-body text-body-emphasis border', lang('Room View'), $bind('view')),
                 )),
                 $heading('h1', $room_sample['name'], 'pht-display display-6 mb-2', $bind('name')),
                 $para($room_sample['summary'], 'lead text-body-secondary mb-3', $bind('summary')),

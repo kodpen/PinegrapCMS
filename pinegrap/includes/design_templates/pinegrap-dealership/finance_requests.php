@@ -182,7 +182,7 @@ $fin_list = function ($page_key, $staff) use ($widget_root, $el, $loop, $span, $
     $row_node = $el('a', 'list-group-item list-group-item-action p-3', lang('Finance Request'), array(
         $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-1', lang('Top Line'), array(
             $title,
-            $span(lang('Request received'), 'badge rounded-pill bg-primary-subtle text-primary-emphasis', lang('Status'), $bind('status')),
+            $span(lang('Request received'), 'badge bg-primary-subtle text-primary-emphasis', lang('Status'), $bind('status')),
         )),
         $el('div', 'd-flex flex-wrap column-gap-3 row-gap-1 small text-body-secondary', lang('Details'), $items),
     ), array('href' => '#', '_bindings' => array('href' => 'form_item_view')));
@@ -343,7 +343,7 @@ $fin_pages[] = array(
                                 $span(lang('Another car?'), '', lang('Text')),
                             )),
                             $para(lang('Open its page and ask about finance from there; your details are filled in for you.'), 'small text-body-secondary mb-3'),
-                            $link(lang('See the stock'), '{{page:vehicles}}', 'btn btn-sm btn-primary rounded-pill px-3'),
+                            $link(lang('See the stock'), '{{page:vehicles}}', 'btn btn-sm btn-primary px-3'),
                         )),
                     ), '', '4'),
                 ), '4', '', 'g-lg-5'),
@@ -428,7 +428,7 @@ $fin_widgets = array(
             $agree('dl-fi-consent', 'consent', lang('I agree that the dealer keeps these details to work out my finance and answer me, as its privacy notice explains.'), true),
             $captcha(),
             $el('div', 'd-flex flex-wrap align-items-center gap-3', lang('Send Area'), array(
-                $submit(lang('Ask for the Figures'), 'btn btn-primary btn-lg rounded-pill px-4'),
+                $submit(lang('Ask for the Figures'), 'btn btn-primary btn-lg px-4'),
                 $para(lang('No credit check is made when you send this form.'), 'small text-body-secondary mb-0'),
             )),
             $loop(array()),
@@ -448,7 +448,7 @@ $fin_widgets = array(
                             $icon('bi-wallet2', 'display-5 text-body-tertiary'),
                             $heading('h2', lang('Finance request not found'), 'h3 fw-semibold mt-3'),
                             $para($fin_missing, 'text-body-secondary mb-4', $bind('not_found')),
-                            $link(lang('My Finance Requests'), '{{page:my_finance}}', 'btn btn-primary rounded-pill px-4'),
+                            $link(lang('My Finance Requests'), '{{page:my_finance}}', 'btn btn-primary px-4'),
                         ), $show_when('record_not_found')),
                         $el('div', '', lang('Record'), array(
                             $el('div', 'alert alert-success d-flex gap-2', lang('Sent Notice'), array(
@@ -481,7 +481,7 @@ $fin_widgets = array(
                                             $para(lang('Finance Request'), 'small text-uppercase fw-semibold text-primary mb-1'),
                                             $heading('h1', $fin_sample_vehicle, 'h3 fw-semibold mb-0', $bind('vehicle')),
                                         )),
-                                        $span(lang('Request received'), 'badge rounded-pill bg-primary-subtle text-primary-emphasis fs-6', lang('Status'), $bind('status')),
+                                        $span(lang('Request received'), 'badge bg-primary-subtle text-primary-emphasis fs-6', lang('Status'), $bind('status')),
                                     )),
                                     $el('dl', 'row small mb-0', lang('Details'), array_merge(
                                         $fin_detail(lang('Way to pay'), '', lang('Way to pay'), $fin_bound($fin_sample_plan, 'plan')),
