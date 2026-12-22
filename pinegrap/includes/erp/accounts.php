@@ -112,8 +112,9 @@ function erp_account_days_refused($value)
 }
 
 /**
- * A country's name from the store's country list, or the code when the list
- * does not know it.
+ * A country's name as the store's country list stores it (English), or the
+ * code when the list does not know it. For what another system is sent; a
+ * screen or a document names a country with pg_geo_country_label_site().
  *
  * @param string $code
  * @return string
@@ -226,7 +227,9 @@ function erp_address_from_ship_to($city, $state, $country_code, $district)
  * The place line of an address, written the way its country writes it:
  * "34710 Kadıköy İstanbul" in Turkey, "Austin, TX 78701" in North America
  * and Australia, "London SW1A 1AA" in Britain, "10115 Berlin" in most of
- * Europe. The country's name follows when it is not the store's own.
+ * Europe. The country's name follows when it is not the store's own, in the
+ * language lang() speaks at that moment: the one the labels beside it on the
+ * screen or the document are written in.
  *
  * @param array  $parts  postcode, district, city, state
  * @param string $country_code
@@ -265,7 +268,7 @@ function erp_address_locality($parts, $country_code, $with_country = true)
     }
 
     if ($with_country && ($country !== '') && ($country !== erp_default_country_code())) {
-        $line = $join(array($line, erp_country_name($country)), ', ');
+        $line = $join(array($line, pg_geo_country_label_site($country)), ', ');
     }
 
     return $line;
