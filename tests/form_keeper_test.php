@@ -13,6 +13,10 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
 function form_keeper_source($file)
 {
 	return file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
@@ -98,7 +102,7 @@ function test_form_keeper_is_wired_into_every_panel_screen()
 	pg_assert_contains('renew: renew', form_keeper_source('assets/js/pg_token_retry.js'), 'the token renewal is offered to a form');
 	pg_assert_contains("'user' => \$user", $state, 'who is signed in');
 
-	foreach (array('title', 'ended', 'other', 'offline', 'sign_in', 'stay') as $text) {
+	foreach (array('title', 'ended', 'other', 'offline', 'sign_in', 'again', 'stay') as $text) {
 		pg_assert_contains("'" . $text . "' => lang(", $state, 'the sentence ' . $text);
 	}
 }

@@ -47,6 +47,7 @@ echo json_encode(array(
         'other' => lang('Another sign-in is open in this browser now, so nothing was saved. What you wrote stays on this page. Sign in with your own account in a new tab, come back here and save again.'),
         'offline' => lang('The site could not be reached, so nothing was saved. What you wrote stays on this page. Check your connection and save again.'),
         'sign_in' => lang('Sign in in a new tab'),
+        'again' => lang('Try again'),
         'stay' => lang('Back to the form'),
     ),
 ));

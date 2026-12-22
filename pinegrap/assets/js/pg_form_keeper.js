@@ -14,9 +14,9 @@
  *   and goes out;
  * - a save under way is not sent a second time.
  *
- * A form takes part when it is posted, has a submit button and is not marked
- * disable_shortcut (the forms that only act). A screen that saves on its own
- * and stays or moves on by script calls window.pgFormKeeper.saved(form).
+ * A form takes part when it is posted and has a submit button. A screen that
+ * saves on its own and stays or moves on by script calls
+ * window.pgFormKeeper.saved(form).
  *
  * window.PGFormKeeper holds the rules without a page, also loaded by Node in
  * tests/form_keeper_test.php; window.pgFormKeeper is the page's keeper.
@@ -136,6 +136,7 @@
     var stateUrl = '';
     var ready = false;
     var early = false;
+    var delivered = 0;
     var REFUSED = 'pg_form_sent';
 
     function record(form) {
@@ -156,7 +157,8 @@
             return false;
         }
 
-        if (form.classList.contains('disable_shortcut') || form.closest('#pg_settings_modal')) {
+        // The settings dialog tracks its own panes (pgSettingsModal.unsaved()).
+        if (form.closest('#pg_settings_modal')) {
             return false;
         }
 
@@ -270,7 +272,14 @@
     doc.addEventListener('change', again, true);
 
     root.addEventListener('beforeunload', function (e) {
-        if (!ready || !(forms().some(changed) || (root.pgSettingsModal && root.pgSettingsModal.unsaved && root.pgSettingsModal.unsaved()))) {
+        if (!ready || !(forms().some(changed) || Array.from(windows.keys()).some(windowTyped) || (root.pgSettingsModal && root.pgSettingsModal.unsaved && root.pgSettingsModal.unsaved()))) {
+            // A screen's own guard (the product, a code field) saw its submit
+            // stopped while session_state.php was asked and takes the save
+            // for a refused one. This listener was added before theirs.
+            if (Date.now() - delivered < 5000) {
+                e.stopImmediatePropagation();
+            }
+
             return;
         }
 
@@ -322,7 +331,7 @@
         });
     }
 
-    function tell(what) {
+    function tell(what, form, submitter) {
         var text = (page.texts && page.texts[what]) || '';
         var signIn = (what === 'ended') || (what === 'other');
 
@@ -334,13 +343,16 @@
         root.pgConfirm({
             title: page.texts.title,
             message: text,
-            confirmText: signIn ? page.texts.sign_in : root.pgLang('OK'),
+            confirmText: signIn ? page.texts.sign_in : page.texts.again,
             cancelText: page.texts.stay,
             variant: 'primary',
-            look: 'a'
+            look: 'a',
+            afterClose: true
         }).then(function (yes) {
             if (yes && signIn) {
                 root.open(stateUrl.replace(/session_state\.php.*$/, 'index.php'), '_blank');
+            } else if (yes) {
+                root.pgSubmitConfirmed(form, submitter);
             }
         });
     }
@@ -368,6 +380,7 @@
         }
 
         leaves(form);
+        delivered = Date.now();
         send.call(form);
 
         if (own !== undefined) {
@@ -452,17 +465,42 @@
                 root.pgSubmitGuardForget(form);
             }
 
-            tell(what);
+            tell(what, form, e.submitter);
         });
     });
 
     root.addEventListener('pageshow', function (e) {
-        if (e.persisted) {
-            forms().forEach(function (form) {
-                record(form).until = 0;
-            });
+        if (!e.persisted) {
+            return;
         }
+
+        var refused = false;
+
+        try {
+            refused = root.sessionStorage.getItem(REFUSED) === root.location.pathname;
+            root.sessionStorage.removeItem(REFUSED);
+        } catch (error) {}
+
+        forms().forEach(function (form) {
+            var it = record(form);
+
+            it.until = 0;
+
+            // Straight back from the page the save was refused on.
+            if (refused && it.sent) {
+                it.sent = false;
+                it.refused = true;
+            }
+        });
     });
+
+    function cameBack() {
+        try {
+            return root.performance.getEntriesByType('navigation')[0].type === 'back_forward';
+        } catch (e) {
+            return false;
+        }
+    }
 
     function start() {
         var host = doc.getElementById('pg-preloader');
@@ -475,16 +513,22 @@
             stateUrl = host.getAttribute('data-pg-session') || '';
         }
 
-        // Back on the screen its own form was sent from, with an error on
-        // it: what the fields hold was refused, so it is still unsaved.
+        // Back on the screen its own form was sent from, with an error on it,
+        // or by the browser's Back from the error page the save answered
+        // with: what the fields hold was refused, so it is still unsaved.
         try {
-            if (root.sessionStorage.getItem(REFUSED) === root.location.pathname && doc.querySelector('.alert .error')) {
+            var here = root.sessionStorage.getItem(REFUSED) === root.location.pathname;
+
+            if (here && list.length && (cameBack() || doc.querySelector('.software_error, .alert.theme-danger, .invalid-feedback.d-block'))) {
                 list.forEach(function (form) {
                     record(form).refused = true;
                 });
             }
 
-            root.sessionStorage.removeItem(REFUSED);
+            // The error page has no form; the mark waits for the way back.
+            if (!here || list.length) {
+                root.sessionStorage.removeItem(REFUSED);
+            }
         } catch (e) {}
 
         if (early) {
@@ -519,7 +563,93 @@
         });
     }
 
+    // Windows that ask before a close drops what was typed in them: node =>
+    // {start: the texts as they were when the person came to them, leaving}.
+    var windows = new Map();
+
+    function isText(control) {
+        return control.isContentEditable || (control.nodeName === 'TEXTAREA')
+            || ((control.nodeName === 'INPUT') && ['text', 'email', 'url', 'tel', 'number'].indexOf(control.type) !== -1);
+    }
+
+    function textOf(control) {
+        return control.isContentEditable ? control.innerText.trim() : control.value;
+    }
+
+    // Only boxes still in the window count: one drawn again, or taken out
+    // after its text was saved, is not lost by the close.
+    function windowTyped(node) {
+        var typed = false;
+        var it = windows.get(node);
+
+        if (it && !it.leaving && node.isConnected && node.open && (!it.when || it.when(node))) {
+            it.start.forEach(function (before, control) {
+                typed = typed || (node.contains(control) && (textOf(control) !== before));
+            });
+        }
+
+        return typed;
+    }
+
     root.pgFormKeeper = {
+        // node: a dialog or drawer whose own buttons save it. options:
+        //   ui    pgUI.dialog or pgUI.drawer
+        //   ask   () => Promise of true when the text may be dropped
+        //   when  (node) => false while the window holds nothing to lose (a
+        //         record that saves itself)
+        guardWindow: function (node, options) {
+            if (windows.has(node)) {
+                return;
+            }
+
+            var it = { start: new Map(), leaving: false, asking: false, when: options.when || null };
+
+            windows.set(node, it);
+
+            node.addEventListener('beforeinput', function (e) {
+                var control = e.target.closest ? (e.target.closest('[contenteditable="true"]') || e.target) : null;
+
+                if (e.isTrusted && control && isText(control) && !it.start.has(control)) {
+                    it.start.set(control, textOf(control));
+                }
+            }, true);
+
+            options.ui.on(node, 'hide', function (e) {
+                if (e.target !== node || e.defaultPrevented || !windowTyped(node)) {
+                    return;
+                }
+
+                e.preventDefault();
+
+                if (it.asking) {
+                    return;
+                }
+
+                it.asking = true;
+                options.ask().then(function (yes) {
+                    it.asking = false;
+
+                    if (yes) {
+                        it.leaving = true;
+                        options.ui.hide(node);
+                    }
+                });
+            });
+
+            options.ui.on(node, 'hidden', function (e) {
+                if (e.target === node) {
+                    it.start.clear();
+                    it.leaving = false;
+                }
+            });
+        },
+        // The window is about to be closed by the screen itself: its work is
+        // saved, or handed on.
+        windowDone: function (node) {
+            if (windows.has(node)) {
+                windows.get(node).leaving = true;
+            }
+        },
         // What the form holds now is saved.
         saved: function (form) {
             var it = record(form);

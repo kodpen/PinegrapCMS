@@ -7958,6 +7958,10 @@
         });
     }
 
+    var OFFCANVAS_FORMS = ['ws-task-drawer', 'ws-channel-form', 'ws-guest-form', 'ws-share-form', 'ws-forward', 'ws-forward-note',
+        'ws-group-form', 'ws-poll-form', 'ws-thread-edit', 'ws-event-form', 'ws-meeting-transfer', 'ws-approval-form',
+        'ws-mail-reply', 'ws-wa-reply', 'ws-mail-compose', 'ws-mail-my-settings', 'ws-plan-drawer', 'ws-status-form'];
+
     function offcanvas(id, title) {
         var existing = document.getElementById(id);
 
@@ -7987,6 +7991,19 @@
             document.body.classList.remove('ws-drawer-open');
         });
 
+        // A drawer that makes or changes something with its own button asks
+        // before its cross, Escape or a press beside it drops a typed text.
+        // The task page saves its fields one by one; only New task is a form.
+        if (window.pgFormKeeper && (OFFCANVAS_FORMS.indexOf(id) !== -1)) {
+            window.pgFormKeeper.guardWindow(node, {
+                ui: pgUI.drawer,
+                ask: function () {
+                    return ask(t('window_close_unsaved'), t('window_close_discard'), true);
+                },
+                when: (id === 'ws-task-drawer') ? function () { return node.classList.contains('ws-tr-new'); } : null
+            });
+        }
+
         return node;
     }
 
@@ -8007,6 +8024,10 @@
             }
 
             return;
+        }
+
+        if (window.pgFormKeeper) {
+            window.pgFormKeeper.windowDone(node);
         }
 
         if (then) {
