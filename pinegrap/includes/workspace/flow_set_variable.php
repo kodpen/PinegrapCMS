@@ -414,30 +414,44 @@ function ws_flow_variable_kind_in($graph, $name)
 
 /**
  * What a Set a variable box would do, without doing it, as Try and a trial
- * show it: the value read with the values known, the value after. Pure but
- * for lang().
+ * show it: the value read with the values known, the value after. A try
+ * without a run knows no value of the run: a box that reads one says so and
+ * is not refused for it. Pure but for lang().
  *
  * @param array $node   the box
  * @param array $graph  ws_flow_graph_normalize()
  * @param array $values the values known, the variables under WS_FLOW_VARIABLES_KEY
- * @return array outcome ('' when it would fail), refusal, said, data (value)
+ * @param bool  $known  the values are a run's, or a trial's
+ * @return array outcome ('' when it would fail), refusal, said, data (value), empty (values the run would give)
  */
-function ws_flow_set_variable_try($node, $graph, $values)
+function ws_flow_set_variable_try($node, $graph, $values, $known = true)
 {
     $config = ws_flow_set_variable_normalize((array) ($node['config'] ?? array()));
     $problems = ws_flow_set_variable_problems($config, ws_flow_box_kind_name($node), (array) ($graph['variables'] ?? array()));
 
     if (!empty($problems)) {
-        return array('outcome' => '', 'refusal' => (string) $problems[0], 'said' => '', 'data' => array());
+        return array('outcome' => '', 'refusal' => (string) $problems[0], 'said' => '', 'data' => array(), 'empty' => array());
     }
 
     $kind = ws_flow_variable_kind_in($graph, $config['name']);
     $now = (string) ($values[WS_FLOW_VARIABLES_KEY][$config['name']] ?? (($kind === 'number') ? '0' : ''));
     $filled = ws_flow_set_variable_filled($config['value'], $values);
     $outcome = ws_flow_set_variable_outcome($config, $kind, $now, $filled);
+    $missing = $known ? array() : ws_step_fill_missing($config['value'], $values);
+
+    // A value box is known but empty while what it reads is not.
+    if (!$known && (!empty($missing) || (!$outcome['ok'] && (preg_match(WS_STEP_VALUE_PATTERN, $config['value']) === 1)))) {
+        return array(
+            'outcome' => 'done',
+            'refusal' => '',
+            'said'    => lang(array('string' => 'Changes {var:1} by a value of the run: choose a run to see it.', 'vars' => $config['name'])),
+            'data'    => array(),
+            'empty'   => $missing,
+        );
+    }
 
     if (!$outcome['ok']) {
-        return array('outcome' => '', 'refusal' => $outcome['error'], 'said' => '', 'data' => array());
+        return array('outcome' => '', 'refusal' => $outcome['error'], 'said' => '', 'data' => array(), 'empty' => array());
     }
 
     return array(
@@ -445,6 +459,7 @@ function ws_flow_set_variable_try($node, $graph, $values)
         'refusal' => '',
         'said'    => lang(array('string' => 'Would change nothing in a try: {var:1}', 'vars' => $outcome['text'])),
         'data'    => array('value' => $outcome['value']),
+        'empty'   => array(),
     );
 }
 

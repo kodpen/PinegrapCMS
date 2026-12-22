@@ -2800,9 +2800,9 @@ function ws_flow_box_try($viewer, $flow, $data)
 
     // A Set a variable box says what it would set, and sets nothing.
     if ($kind === 'set_variable') {
-        $tried = ws_flow_set_variable_try($node, $graph, $values);
+        $tried = ws_flow_set_variable_try($node, $graph, $values, $known);
 
-        return array('outcome' => $tried['outcome'], 'refusal' => $tried['refusal'], 'said' => $tried['said'], 'data' => $tried['data']) + $answer;
+        return array('outcome' => $tried['outcome'], 'refusal' => $tried['refusal'], 'said' => $tried['said'], 'data' => $tried['data'], 'empty' => $tried['empty']) + $answer;
     }
 
     // A split takes one arm by its shares; a try takes the first.

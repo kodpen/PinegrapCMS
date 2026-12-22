@@ -1362,6 +1362,7 @@
     "Changes to the record": "Kayıttaki değişiklikler",
     "Changes to these terms": "Bu koşullardaki değişiklikler",
     "Changes you ask for are priced before we make them": "İstediğiniz değişiklikler yapılmadan önce fiyatlandırılır",
+    "Changes {var:1} by a value of the run: choose a run to see it.": "{var:1} değişkenini çalışmanın bir değeriyle değiştirir: görmek için bir çalışma seçin.",
     "Changes {var:1} in a row of the table “{var:2}”.": "“{var:2}” tablosundaki bir satırda şunları değiştirir: {var:1}.",
     "Changes {var:1} in the last row of the table “{var:2}”.": "“{var:2}” tablosunun son satırında şunları değiştirir: {var:1}.",
     "Changes {var:1} in the row #{var:2} of the table “{var:3}”.": "“{var:3}” tablosunun #{var:2} satırında {var:1} değiştirir.",

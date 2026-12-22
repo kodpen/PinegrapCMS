@@ -153,3 +153,29 @@ function test_workspace_flow_variables_hunt_webhook_address()
 	pg_assert_same(array(), $codes('page'));
 	pg_assert_same(array('bad_reference'), $codes('city'), 'a text variable is named before the flow is published');
 }
+
+// Try without a run knows no value of the run: a box that adds one says a
+// run is to be chosen, not that it would fail for an empty number, nor that
+// it would set 0; with a run, or a typed value, it answers as the run does.
+function test_workspace_flow_variables_hunt_try_without_a_run()
+{
+	$try = function ($op, $value, $values, $known) {
+		$graph = ws_flow_graph_normalize(array(
+			'nodes'     => array(array('id' => 'count', 'kind' => 'set_variable', 'config' => array('name' => 'total', 'op' => $op, 'value' => $value))),
+			'variables' => array(array('name' => 'total', 'kind' => 'number', 'start' => '5')),
+		));
+
+		return ws_flow_set_variable_try($graph['nodes'][0], $graph, $values + array(WS_FLOW_VARIABLES_KEY => array('total' => '5')), $known);
+	};
+
+	foreach (array('add', 'set') as $op) {
+		$tried = $try($op, '{{trigger.amount}}', array(), false);
+
+		pg_assert_same(array('done', '', array('{{trigger.amount}}'), array()), array($tried['outcome'], $tried['refusal'], $tried['empty'], $tried['data']), $op);
+	}
+
+	pg_assert_same('done', $try('add', '{{node.worked.value}}', array('worked' => array('value' => '')), false)['outcome'], 'a value box that reads the run');
+	pg_assert_same('7', $try('add', '2', array(), false)['data']['value'], 'a typed value needs no run');
+	pg_assert_same('10', $try('add', '{{var.total}}', array(), false)['data']['value'], 'nor does a variable');
+	pg_assert_true($try('add', '{{trigger.amount}}', array(WS_STEP_TRIGGER => array('amount' => '')), true)['refusal'] !== '', 'a run that gave none fails');
+}
