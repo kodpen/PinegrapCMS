@@ -150,7 +150,7 @@ $gym = array(
 // The first records of the Gym Places collection, on the Getting Here
 // page's map: the door and what a member looks for around it.
 $places = array(
-    array('name' => lang('The gym, Foundry Street door'), 'address' => $gym['address'], 'hours' => lang('Weekdays from 06:30'),
+    array('name' => lang('The gym, Foundry Street door'), 'address' => $gym['address'], 'hours' => lang('Weekdays from 06:00'),
         'phone' => $gym['phone'], 'latitude' => '51.5074', 'longitude' => '-0.1010',
         'getting_here' => lang('The door is under the old print works sign; the front desk is straight ahead.')),
     array('name' => lang('Members\' bike racks'), 'address' => lang('Foundry Street 10, Riverside'), 'hours' => lang('Open all day'),
