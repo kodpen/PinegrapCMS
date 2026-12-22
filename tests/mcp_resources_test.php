@@ -724,3 +724,33 @@ function test_mcp_prompts_weekly_report_names_the_questions()
 	pg_assert_contains('the questions agents asked them', $text);
 	pg_assert_contains('the questions agents asked them', pg_mcp_resource_kinds()['my_day']['description']);
 }
+
+// The compact address lists guide_read and four tools that stand for the
+// rest, so the tools a prompt names are not in the client's list there: the
+// prompt says through which of the four they run. The full address lists
+// them, and its prompts say nothing of it.
+function test_mcp_prompts_say_how_tools_run_on_the_compact_address()
+{
+	$routes = mcp_resources_test_routes(array('workspace:read', 'workspace:write', 'tasks:read'));
+	$asked = array(
+		'channel_summary' => array('channel_id' => '12'),
+		'weekly_report'   => array(),
+		'blog_post'       => array('form_id' => '12'),
+		'canvas_chart'    => array('channel_id' => '12'),
+		'design_change'   => array('page_id' => '12', 'wish' => 'A darker header'),
+	);
+
+	pg_assert_same(array_keys(pg_mcp_prompt_kinds()), array_keys($asked), 'every prompt');
+
+	foreach ($asked as $name => $values) {
+		$compact = pg_mcp_prompt_result($name, $values, 'Acme Store', $routes, null, true)['messages'][0]['content']['text'];
+		$full = pg_mcp_prompt_result($name, $values, 'Acme Store', $routes, null)['messages'][0]['content']['text'];
+
+		pg_assert_contains('tools_describe', $compact, $name . ': where its arguments are read');
+		pg_assert_contains('tools_read', $compact, $name . ': how a reading tool runs');
+		pg_assert_contains('tools_write', $compact, $name . ': and a writing one');
+		pg_assert_false(strpos($full, 'tools_read') !== false, $name . ': not on the full address');
+		pg_assert_same(pg_mcp_prompt_rules_text(), substr($compact, -strlen(pg_mcp_prompt_rules_text())), $name . ': the rules stay last');
+		pg_assert_same(pg_mcp_prompt_rules_text(), substr($full, -strlen(pg_mcp_prompt_rules_text())), $name . ': on the full address too');
+	}
+}
