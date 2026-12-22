@@ -823,17 +823,31 @@
 
         var days = Math.floor(stamp.getTime() / 86400000) + (date1904 ? 24107 : 25569);
 
-        if (days < 0 || (!date1904 && days > 0 && days < 61)) {
+        if (days < 0 || (!date1904 && days === 1)) {
             return null;
+        }
+
+        // Excel's days before 1 March 1900 are one less than this count.
+        if (!date1904 && days > 1 && days < 61) {
+            days--;
         }
 
         return dayFraction(days, hour * 3600 + minute * 60 + second);
     }
 
     // A day count as the preview shows a date: the twin of
-    // pg_office_xlsx_date() (with the time when it has a fraction).
+    // pg_office_xlsx_date() (with the time when it has a fraction). Excel
+    // takes 1900 for a leap year, so its days 1 to 59 are a day later than
+    // the count from 30 December 1899: they are moved as
+    // pg_sheet_excel_serial() moves them. A time alone, day 60 and later
+    // and a workbook counting from 1904 are not.
     function dateText(serial, date1904) {
         var value = parseFloat(serial);
+
+        if (!date1904 && value >= 1 && value < 60) {
+            value++;
+        }
+
         var seconds = (value - (date1904 ? 24107 : 25569)) * 86400;
         var stamp = new Date((seconds < 0 ? -Math.round(-seconds) : Math.round(seconds)) * 1000);
 
