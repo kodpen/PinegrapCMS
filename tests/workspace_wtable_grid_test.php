@@ -331,3 +331,88 @@ function test_ws_wtable_grid_totals_foot()
 	pg_assert_same('', ws_wtable_grid_totals_foot(array(5), array('5' => array('sum' => '', 'avg' => '')), $names));
 	pg_assert_contains('<span>A &amp; B</span>', ws_wtable_grid_totals_foot(array(5), array('5' => array('sum' => '1')), array('sum' => 'A & B')));
 }
+
+// A table of a money column, a number and their formula, with rows as read.
+function ws_wtable_grid_test_totals_table()
+{
+	$columns = array(
+		'1' => array('id' => 1, 'name' => 'Sold', 'type' => 'money', 'options' => array('decimals' => 2, 'currency' => '')),
+		'2' => array('id' => 2, 'name' => 'Pieces', 'type' => 'number', 'options' => array('decimals' => 0)),
+		'3' => array('id' => 3, 'name' => 'Note', 'type' => 'text', 'options' => array()),
+	);
+	$rows = array(
+		array('id' => 11, 'cells' => array('1' => 1000, '2' => 1, '3' => 'open')),
+		array('id' => 12, 'cells' => array('1' => 2000, '2' => 2, '3' => 'closed')),
+		array('id' => 13, 'cells' => array('1' => 4000, '2' => 4, '3' => 'open')),
+		array('id' => 14, 'cells' => array('1' => 8000, '2' => 8, '3' => 'closed')),
+	);
+
+	return array($columns, $rows);
+}
+
+// The totals lines of rows, as the page and the answer of a saved cell draw them.
+function test_ws_wtable_grid_totals_html()
+{
+	list($columns, $rows) = ws_wtable_grid_test_totals_table();
+	$html = ws_wtable_grid_totals_html($columns, $rows, true);
+
+	pg_assert_contains(h(ws_wtable_query_total_text($columns['1'], 15000)), $html);
+	pg_assert_contains('<td class="text-end text-nowrap">15</td><td></td><td></td><td></td></tr>', $html, 'a writer\'s two columns more');
+	pg_assert_contains('<td class="text-end text-nowrap">15</td><td></td></tr>', ws_wtable_grid_totals_html($columns, $rows, false));
+	pg_assert_same('', ws_wtable_grid_totals_html(array('3' => $columns['3']), $rows, true), 'no column is totalled');
+	pg_assert_same('', ws_wtable_grid_totals_html($columns, array(), true), 'no row');
+}
+
+// The rows a cell's save says the grid shows: whole numbers above 0, each once, a page at most.
+function test_ws_wtable_grid_shown_ids()
+{
+	pg_assert_same(array(11, 12), ws_wtable_grid_shown_ids('11,12,11'));
+	pg_assert_same(array(7), ws_wtable_grid_shown_ids("0,-3,x,7,8' OR 1"));
+	pg_assert_same(array(), ws_wtable_grid_shown_ids(''));
+	pg_assert_same(array(), ws_wtable_grid_shown_ids(array('11')));
+	pg_assert_same(100, count(ws_wtable_grid_shown_ids(implode(',', range(1, 300)))));
+}
+
+// "All matching rows" after a save: the rows the filter keeps, and a row
+// the save took out of the filter for as long as the grid still shows it.
+function test_ws_wtable_grid_total_rows()
+{
+	list($columns, $rows) = ws_wtable_grid_test_totals_table();
+	$open = ws_wtable_query(array(array('column' => 3, 'op' => 'eq', 'value' => 'open')));
+
+	pg_assert_same(array(11, 13), array_column(ws_wtable_grid_total_rows($columns, $rows, $open, array(11, 13)), 'id'));
+	pg_assert_same(array(11, 12, 13), array_column(ws_wtable_grid_total_rows($columns, $rows, $open, array(11, 12)), 'id'), 'row 12 left the filter and is still shown');
+	pg_assert_same(array(11, 12, 13, 14), array_column(ws_wtable_grid_total_rows($columns, $rows, null, array(11)), 'id'), 'no filter: every row');
+	pg_assert_same(array(11, 12, 13, 14), array_column(ws_wtable_grid_total_rows($columns, $rows, ws_wtable_query(array(), 'all', 1, 'desc'), array(11)), 'id'), 'a sort alone keeps every row');
+}
+
+// The filter is read from the page's query as the page reads it.
+function test_ws_wtable_grid_back_query()
+{
+	list($columns) = ws_wtable_grid_test_totals_table();
+	$back = ws_wtable_grid_back_qs(http_build_query(array('q' => array(array('c' => '3', 'o' => 'eq', 'v' => 'open')), 'totals' => 'all')));
+	parse_str(ltrim($back, '&'), $get);
+	$query = ws_wtable_grid_back_query($columns, $get, array(), '');
+
+	pg_assert_same(array(array('column' => 3, 'op' => 'eq', 'value' => 'open')), $query['where']);
+	pg_assert_same(null, ws_wtable_grid_back_query($columns, array('sort' => '1'), array(), ''), 'a sort alone filters nothing');
+	pg_assert_same(null, ws_wtable_grid_back_query($columns, array('q' => array(array('c' => '9', 'o' => 'eq', 'v' => 'x'))), array(), ''), 'a filter that does not fit the table');
+}
+
+// The page and the answer of a saved cell work the totals out in one place;
+// the grid says which rows it shows only when it has a totals line.
+function test_ws_wtable_grid_saved_cell_answers_totals()
+{
+	$screen = file_get_contents(PG_FUNCTIONS_DIR . '/workspace_wtables.php');
+	$script = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_wtable_grid.js');
+	$start = strpos($screen, "case 'row_cell':");
+	$case = substr($screen, $start, strpos($screen, 'exit;', $start) - $start);
+
+	pg_assert_contains("\$answer['totals'] = ws_wtable_grid_saved_totals(", $case);
+	pg_assert_contains('$totals_foot = ws_wtable_grid_totals_html(', $screen);
+	pg_assert_contains("body.append('shown', ", $script);
+	pg_assert_contains("body.append('wt_back', config.back", $script);
+
+	$config = ws_wtable_grid_script_config('/x.php', 3, 't', array(), array(), array(), 'sort=1&totals=all');
+	pg_assert_same('sort=1&totals=all', $config['back']);
+}

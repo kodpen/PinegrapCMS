@@ -11,7 +11,9 @@
  * now; a refusal stands under the field in the store's words, and a row
  * somebody changed meanwhile is drawn as it is now with that said under the
  * cell. Any other cell opens the row drawer, as a single click on a row
- * does; the arrow keys move between the cells.
+ * does; the arrow keys move between the cells. A grid with totals lines
+ * names the rows it shows with each save, and the answer brings the lines
+ * worked out again.
  *
  * A person cell and a record link cell open a search dropdown under the
  * cell instead (td[data-ws-wt-edit="person"|"link"]): the team searched in
@@ -704,6 +706,21 @@
                 old.replaceWith(cell);
             }
         });
+
+        redrawTotals(answer.totals);
+    }
+
+    // The totals lines as they are after the save. One cell is saved at a
+    // time (startEdit() waits for pending), so no older answer comes after
+    // a newer one.
+    function redrawTotals(html) {
+        var foot = grid.querySelector('tfoot');
+        var holder = document.createElement('table');
+
+        if (foot && html) {
+            holder.innerHTML = html;
+            foot.replaceWith(holder.querySelector('tfoot'));
+        }
     }
 
     function goTo(row, columnId, direction) {
@@ -727,6 +744,14 @@
         body.append('wt_row', row.dataset.wsWtRow);
         body.append('revision', row.dataset.wsWtRevision || '0');
         body.append('value', value);
+
+        // With totals lines under the grid: over which rows they stand.
+        if (grid.querySelector('tfoot')) {
+            body.append('wt_back', config.back || '');
+            body.append('shown', Array.prototype.map.call(grid.querySelectorAll('tbody tr[data-ws-wt-row]'), function (item) {
+                return item.dataset.wsWtRow;
+            }).join(','));
+        }
 
         return fetch(config.url, { method: 'POST', body: body, credentials: 'same-origin' })
             .then(function (response) { return response.json(); })
