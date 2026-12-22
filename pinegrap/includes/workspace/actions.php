@@ -6522,6 +6522,8 @@ function ws_handle_action($action, $request)
                 'soon'          => min(90, max(0, (int) ($request['soon'] ?? 0))),
                 'agent_channels' => ws_agent_channel_mode($request['agent_channels'] ?? ''),
                 'made_by'        => ws_task_made_by_mode($request['made_by'] ?? ''),
+                // The "Label" of Filter: one of the team's labels, or -1 for none.
+                'label'          => (int) ($request['label'] ?? 0),
             );
 
             // "Everything" is the board holder's view.
@@ -6538,9 +6540,6 @@ function ws_handle_action($action, $request)
             $filters['today'] = ws_task_reader_today();
             $first_day = pg_list_period_week_first_day();
             $tasks = ws_tasks_list($viewer, $filters);
-
-            // The "Label" of Filter: one of the team's labels, or none.
-            $tasks = ws_tasks_for_label($tasks, (int) ($request['label'] ?? 0));
 
             foreach ($tasks as $index => $task) {
                 $tasks[$index]['due_group'] = ws_task_due_group($task['due_date'], $filters['today'], $first_day);
@@ -6573,7 +6572,7 @@ function ws_handle_action($action, $request)
 
             // Every view's count with what the bar sets, and how many agent
             // channels' tasks the pressed one holds, toggle on or off.
-            $counts = ws_tasks_view_counts($viewer, $filters + array('label' => (int) ($request['label'] ?? 0)), array('mine', 'created', 'department', 'all'));
+            $counts = ws_tasks_view_counts($viewer, $filters, array('mine', 'created', 'department', 'all'));
 
             if (ws_task_bin_days() > 0) {
                 $counts['views']['deleted'] = ws_task_bin_count($viewer);
