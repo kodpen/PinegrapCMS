@@ -382,13 +382,16 @@
                     steps = shiftFollowing(steps, index, before, day.value);
                     drawSteps();
 
-                    // The drawn date box, or the input itself before it is drawn.
-                    var again = list.querySelectorAll('.ws-roadmap-step')[index];
-                    var box = again && (again.querySelector('.pg-date-box') || again.querySelector('.ws-roadmap-day'));
+                    // The date box people use is drawn a moment after its
+                    // hidden field (pg_fields.js); that one takes no focus.
+                    window.setTimeout(function () {
+                        var again = list.querySelectorAll('.ws-roadmap-step')[index];
+                        var box = again && (again.querySelector('.pg-date-box') || again.querySelector('.ws-roadmap-day'));
 
-                    if (box) {
-                        box.focus();
-                    }
+                        if (box) {
+                            box.focus();
+                        }
+                    }, 0);
 
                     return;
                 }

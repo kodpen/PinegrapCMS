@@ -71,8 +71,8 @@ function find(node, cls) {
 	}, []);
 }
 var document = { activeElement: null, createTextNode: function (t) { return { text: t }; } };
-var window = {};
-var calls = [], out = {}, toasts = [], fails = [], drawers = [];
+var window = { setTimeout: setTimeout };
+var calls = [], out = {}, toasts = [], fails = [], drawers = [], moved = null;
 var h = {
 	el: function (t, c, x) { return new El(t, c, x); },
 	icon: function (n) { return new El('i', n); },
@@ -83,7 +83,7 @@ var h = {
 	form: {
 		input: function (type, value) { var n = new El('input'); n.type = type; n.value = value || ''; return n; },
 		select: function (options, value) { var n = new El('select'); n.options = options; n.value = value; return n; },
-		switchRow: function () { return { row: new El('div'), input: new El('input') }; }
+		switchRow: function () { moved = new El('input'); return { row: new El('div'), input: moved }; }
 	},
 	api: function (action, data) {
 		return new Promise(function (yes, no) {
@@ -283,4 +283,32 @@ JS
 	}
 
 	pg_assert_same(array('before' => true, 'add' => true), $result);
+}
+
+// A day changed with "Move the following steps too" draws the list again;
+// the focus goes to the date box people use, which the panel draws a moment
+// after its hidden field, never to the hidden field.
+function test_workspace_roadmap_moved_day_focuses_the_box_people_see()
+{
+	$result = workspace_roadmap_drawer_run(<<<'JS'
+	var part = open({ id: 7, mine: true });
+	calls[0].answer({ roadmap: { plan_id: 7, can_edit: true, steps: [step(4, 'A', { day: '2026-12-02' }), step(5, 'B', { day: '2026-12-05' })] } });
+	await settle();
+	moved.checked = true;
+	var day = find(part.node, 'ws-roadmap-day')[0];
+	day.value = '2026-12-03';
+	day.fire('change');
+	Promise.resolve().then(function () { find(part.node, 'ws-roadmap-step')[0].appendChild(new El('input', 'pg-date-box')); });
+	await settle();
+	out.box = !!document.activeElement && document.activeElement.names.indexOf('pg-date-box') >= 0;
+	out.days = find(part.node, 'ws-roadmap-day').map(function (d) { return d.value; });
+JS
+	);
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(array('2026-12-03', '2026-12-06'), $result['days']);
+	pg_assert_true($result['box'], 'the drawn box, not the hidden field');
 }
