@@ -7242,3 +7242,253 @@ function pg_cf_article_suggest_script()
          . '});};'
          . 'if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",bind);else bind();})();</script>';
 }
+
+// ── A form that is a quiz ───────────────────────────────────────────────
+//
+// custom_form_pages.quiz makes the fields with form_fields.quiz_question
+// questions; the share answered with their quiz_answer is forms.quiz_score.
+
+/**
+ * The score of a quiz form's answers, in percent: the questions answered
+ * right of those the visitor was asked, 100 with no question. Pure.
+ *
+ * @param array $fields form_fields rows (id, type, quiz_question, quiz_answer)
+ * @param array $values the answers by field id, a list for several choices
+ * @param array $hidden the fields the visitor was not shown, id => true
+ *                      (pg_cf_shown_when_hidden())
+ * @param array $options the choices by field id (pg_cf_quiz_options())
+ * @return int
+ */
+function pg_cf_quiz_score($fields, $values, $hidden = array(), $options = array())
+{
+    $questions = 0;
+    $right = 0;
+
+    foreach ((array) $fields as $field) {
+        if (!pg_cf_quiz_asks($field) || isset($hidden[$field['id']])) {
+            continue;
+        }
+
+        $questions++;
+
+        if (pg_cf_quiz_right(
+            $field,
+            isset($values[$field['id']]) ? $values[$field['id']] : '',
+            isset($options[$field['id']]) ? $options[$field['id']] : array())) {
+            $right++;
+        }
+    }
+
+    return ($questions > 0) ? (int) round($right / $questions * 100) : 100;
+}
+
+/**
+ * Whether a field is a question that can be answered right: it is marked as
+ * one, is no upload or signature and has a correct answer. Check boxes need
+ * none: the right answer may be to leave them empty. Pure.
+ *
+ * @param array $field a form_fields row
+ * @return bool
+ */
+function pg_cf_quiz_asks($field)
+{
+    if (((int) $field['quiz_question'] !== 1) || in_array($field['type'], array('file upload', 'signature', 'information'), true)) {
+        return false;
+    }
+
+    return ($field['type'] === 'check box') || (trim((string) $field['quiz_answer']) !== '');
+}
+
+/**
+ * Whether a question's answer is its correct one; of several choices, one
+ * of them is enough. Pure.
+ *
+ * @param array $field a form_fields row
+ * @param mixed $given the answer, or a list of them
+ * @param array $options the field's choices: label and value
+ * @return bool
+ */
+function pg_cf_quiz_right($field, $given, $options = array())
+{
+    // The designer stores a date as it was typed.
+    $answer = prepare_form_data_for_input(trim((string) $field['quiz_answer']), $field['type']);
+
+    // A choice sends its value; a correct answer that is no choice's value
+    // is read as the text of one.
+    $named = array();
+
+    foreach ((array) $options as $option) {
+        if (pg_cf_quiz_same($option['value'], $answer)) {
+            $named = array();
+            break;
+        }
+
+        if (((string) $option['value'] !== '') && pg_cf_quiz_same($option['label'], $answer)) {
+            $named[] = $option['value'];
+        }
+    }
+
+    $answers = array_merge(array($answer), $named);
+
+    foreach (is_array($given) ? $given : array($given) as $value) {
+        $said = array(prepare_form_data_for_input($value, $field['type']));
+
+        // "Other" is stored with the text typed beside it: the option and
+        // the text alone are the visitor's answer as well.
+        $other_text = pg_cf_other_text($field, $value);
+
+        if ($other_text !== null) {
+            $said[] = pg_cf_field_other($field)['label'];
+
+            if ($other_text !== '') {
+                $said[] = $other_text;
+            }
+        }
+
+        foreach ($said as $one) {
+            foreach ($answers as $answer) {
+                if (pg_cf_quiz_same($one, $answer)) {
+                    return true;
+                }
+            }
+        }
+    }
+
+    return false;
+}
+
+/**
+ * The choices of a quiz's questions, for pg_cf_quiz_score().
+ *
+ * @param array $fields form_fields rows
+ * @return array field id => rows of label and value
+ */
+function pg_cf_quiz_options($fields)
+{
+    $ids = array();
+
+    foreach ((array) $fields as $field) {
+        if (((int) $field['quiz_question'] === 1) && pg_cf_type_has_options($field['type'])) {
+            $ids[] = (int) $field['id'];
+        }
+    }
+
+    $options = array();
+
+    if ($ids) {
+        foreach ((array) db_items("SELECT form_field_id, label, value FROM form_field_options WHERE form_field_id IN (" . implode(', ', $ids) . ") ORDER BY sort_order, id") as $row) {
+            $options[$row['form_field_id']][] = $row;
+        }
+    }
+
+    return $options;
+}
+
+/**
+ * Whether two answers are the same words: letter case and spaces aside,
+ * numbers by value. The case is read by the default rules and by the
+ * Turkish ones (I is a capital ı, İ a capital i), as the answer's language
+ * is not known. Pure.
+ *
+ * @param string $a
+ * @param string $b
+ * @return bool
+ */
+function pg_cf_quiz_same($a, $b)
+{
+    $default = array();
+    $turkish = array();
+
+    foreach (array($a, $b) as $text) {
+        $text = trim((string) preg_replace('/\s+/u', ' ', (string) $text));
+        $default[] = str_replace("\u{0307}", '', mb_strtolower($text, 'UTF-8'));
+        $turkish[] = mb_strtolower(strtr($text, array('I' => "\u{0131}", "\u{0130}" => 'i')), 'UTF-8');
+    }
+
+    return ($default[0] == $default[1]) || ($turkish[0] === $turkish[1]);
+}
+
+/**
+ * A submission's stored answers as the site's post gives them, by field id:
+ * one row a value, several a list, a file its id. With $mark_other a
+ * chosen "Other" is its mark, as the rules of other fields name it. Pure.
+ *
+ * @param array $fields     form_fields rows
+ * @param array $rows       form_data rows (form_field_id, data, file_id)
+ * @param bool  $mark_other
+ * @return array
+ */
+function pg_cf_quiz_stored_values($fields, $rows, $mark_other = false)
+{
+    $by_id = array();
+
+    foreach ((array) $fields as $field) {
+        $by_id[(string) $field['id']] = $field;
+    }
+
+    $values = array();
+
+    foreach ((array) $rows as $row) {
+        $id = (string) $row['form_field_id'];
+
+        if (!isset($by_id[$id])) {
+            continue;
+        }
+
+        $value = ((int) $row['file_id'] > 0) ? (string) $row['file_id'] : (string) $row['data'];
+
+        if ($mark_other && (pg_cf_other_text($by_id[$id], $value) !== null)) {
+            $value = pg_cf_other_value();
+        }
+
+        $values[$id][] = $value;
+    }
+
+    foreach ($values as $id => $list) {
+        if (count($list) === 1) {
+            $values[$id] = $list[0];
+        }
+    }
+
+    return $values;
+}
+
+/**
+ * Scores a submission from its stored answers and writes forms.quiz_score:
+ * for a record completed outside the site's form (one saved for later and
+ * finished on its page or in the panel, one the API completes). Does
+ * nothing for a form that is no quiz.
+ *
+ * @param int $form_id forms.id
+ * @return int|null the score written, null when there is none
+ */
+function pg_cf_quiz_rescore($form_id)
+{
+    $form_id = (int) $form_id;
+    $page_id = (int) db_value(
+        "SELECT forms.page_id FROM forms
+        INNER JOIN custom_form_pages ON custom_form_pages.page_id = forms.page_id
+        WHERE (forms.id = '" . $form_id . "') AND (custom_form_pages.quiz = '1')");
+
+    if ($page_id === 0) {
+        return null;
+    }
+
+    $fields = (array) db_items(
+        "SELECT id, name, type, quiz_question, quiz_answer, "
+            . (pg_schema_has('form_fields', 'rules') ? "rules" : "NULL AS rules") . "
+        FROM form_fields
+        WHERE (page_id = '" . $page_id . "') AND (type != 'information')
+        ORDER BY sort_order");
+    $rows = (array) db_items("SELECT form_field_id, data, file_id FROM form_data WHERE form_id = '" . $form_id . "' ORDER BY id");
+
+    $score = pg_cf_quiz_score(
+        $fields,
+        pg_cf_quiz_stored_values($fields, $rows),
+        pg_cf_shown_when_hidden($fields, pg_cf_quiz_stored_values($fields, $rows, true)),
+        pg_cf_quiz_options($fields));
+
+    db_q("UPDATE forms SET quiz_score = ? WHERE id = ?", array((string) $score, (string) $form_id));
+
+    return $score;
+}
