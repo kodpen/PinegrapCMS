@@ -93,6 +93,7 @@ function load() {
     function El(tag) {
         var self = this, list = [];
         this.tagName = tag;
+        this.nodeType = 1;
         this.isConnected = true;
         this.open = false;
         this.modal = false;
