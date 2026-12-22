@@ -63,3 +63,23 @@ function test_commerce_save_clears_the_open_carts_after_the_switches_are_written
 	pg_assert_true($clear !== false, 'the save clears them');
 	pg_assert_true($clear > $write, 'once no page takes the tax any more');
 }
+
+// A cart whose shopper ticked the tax-exempt box stayed without tax to the
+// end after the store had stopped offering the box: the tax pass reads
+// orders.tax_exempt, whatever the switch says.
+function test_open_carts_lose_a_ticked_exemption_when_it_is_no_longer_offered()
+{
+	$statements = pg_open_cart_tax_statements(true, false, open_cart_tax_test_columns(), 1800000000);
+
+	pg_assert_same(1, count($statements));
+	list($sql, $params) = $statements[0];
+
+	pg_assert_contains('UPDATE orders', $sql);
+	pg_assert_contains('SET orders.tax_exempt = 0', $sql);
+	pg_assert_contains("orders.status = 'incomplete'", $sql);
+	pg_assert_contains("orders.vat_id = ''", $sql, 'the reverse charge of a confirmed VAT id is not the box');
+	pg_assert_same(array(1800000000 - 86400), $params);
+
+	pg_assert_false(strpos(pg_open_cart_tax_statements(true, false, array(), 1800000000)[0][0], 'vat_id') !== false);
+	pg_assert_same(2, count(pg_open_cart_tax_statements(false, false, open_cart_tax_test_columns(), 1800000000)), 'both switches off');
+}
