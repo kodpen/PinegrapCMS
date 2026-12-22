@@ -24,7 +24,7 @@ description: The Split box of flows (kind split, FE12, #11410): two to five arms
 
 ## Canvas? (workspace_flow.js)
 - `KINDS.split` (two arms, a new box's), `kindOf()` gives one outcome per arm, `outcomeText()` names `arm_N` by the arm's name (else its letter), `edgeNamed()` always names an arm. Palette after Condition; a new box is A 50 / B 50 (`addItem()`).
-- `splitFields()`: each arm a name, a share and %, Remove (not below two; `splitEdgesWithout()` drops that arm's arrow and moves later ones up), Add an arm (up to five), the total "Together N% of 100%" red while not 100. `splitMeta()` lists "A 50% · B 50%". Icon `FLOW_ICONS.split` in workspace.js.
+- `splitFields()`: each arm a name, a share and %, Remove (not below two; `splitEdgesWithout()` drops that arm's arrow and moves later ones up), Add an arm (up to five, named by the first letter no arm goes by, `splitNewName()`), the total "Together N% of 100%" red while not 100. `splitMeta()` lists "A 50% · B 50%". Icon `FLOW_ICONS.split` in workspace.js.
 - Tests: `test_workspace_flows_canvas_split_arms` (Node) and the kinds/groups parity in `tests/workspace_flows_canvas_test.php`. Not run in a browser.
 
 ## Pinegrap AI?
