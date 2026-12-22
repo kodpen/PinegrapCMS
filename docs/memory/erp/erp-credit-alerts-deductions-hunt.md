@@ -1,6 +1,6 @@
 ---
 name: erp-credit-alerts-deductions-hunt
-description: Bug hunt of the ERP credit limit, its bell notices (low stock, quotes, money received, Sold at a loss) and an order's profit deductions (2026-12-22, #17658): what was fixed, what read clean, what was left
+description: Bug hunt of the ERP credit limit, bell notices and an order's profit deductions (2026-12-22, #17658): what was fixed, what read clean, what was left
 ---
 
 ## Which area was hunted?

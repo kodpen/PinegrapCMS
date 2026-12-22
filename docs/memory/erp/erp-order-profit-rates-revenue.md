@@ -1,6 +1,6 @@
 ---
 name: erp-order-profit-rates-revenue
-description: How the profit pass works out an order's typed rates (payment, shipping by recipients' part, marketplace), its revenue less a refund without tax (#10792), and an order charged in another currency (#17658)
+description: How the profit pass works out typed rates (payment, shipping, marketplace), revenue less a refund without tax, and an order charged in another currency
 ---
 
 ## How is each typed rate applied?
