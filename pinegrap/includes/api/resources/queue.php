@@ -387,7 +387,7 @@ function api_queue_tickets_create($params) {
 
 	if ($read['error'] !== '') {
 
-		api_fail_validation($read['error']);
+		api_fail_validation($read['error'], api_queue_join_field($params, $read['values'], array_column($place['services'], 'key')));
 
 	}
 
@@ -438,6 +438,26 @@ function api_queue_tickets_create($params) {
 		'link'   => pg_waiting_ticket_link(pg_waiting_page_url(), $taken['id'], $taken['token']),
 		'ahead'  => $ahead,
 	), 201);
+
+}
+
+// Which field pg_waiting_join_input() refused, in the order it reads them:
+// the service, a phone that gave no number, else the e-mail. Pure.
+function api_queue_join_field($params, $values, $service_keys) {
+
+	if (!in_array((string)$values['service'], array_map('strval', (array)$service_keys), true)) {
+
+		return 'service';
+
+	}
+
+	if ((trim((string)($params['phone'] ?? '')) !== '') && ((string)$values['phone'] === '')) {
+
+		return 'phone';
+
+	}
+
+	return 'email';
 
 }
 
