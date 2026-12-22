@@ -187,3 +187,17 @@ function test_workspace_ai_image_of_a_closed_channel_is_not_sent()
 	pg_assert_contains('ws_ai_file_channel_reached($asker, ws_channel((int) $message[\'channel_id\']))', $body, 'the gate of read_file');
 	pg_assert_false(strpos($body, 'ws_can_read_channel(') !== false, 'not the asker\'s right alone');
 }
+
+// A picture too large to decode in the memory a request may take is not
+// decoded: 20 MB of JPEG may be 200 megapixels, and running out of memory
+// ended the whole request.
+function test_workspace_ai_image_too_large_to_decode_is_not_shown()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/ai_images.php');
+	$guard = strpos($source, 'pg_image_ensure_memory((int) $info[0], (int) $info[1])');
+
+	pg_assert_true($guard !== false, 'the picture engine\'s memory check is asked');
+	pg_assert_true($guard < strpos($source, 'imagecreatefromstring('), 'before the pixels are decoded');
+	pg_assert_false(pg_image_ensure_memory(20000, 20000), 'a 20,000 pixel square is refused');
+	pg_assert_contains('too large', implode(' ', ws_ai_images_lines(array('shown' => array(), 'not_shown' => array(workspace_ai_test_file(5) + array('reason' => 'unreadable'))))), 'and the model is told why');
+}

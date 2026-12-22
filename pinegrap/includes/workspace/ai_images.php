@@ -168,7 +168,7 @@ function ws_ai_images_lines($picked)
     $why = array(
         'vision'     => 'not shown: the model answering here reads no pictures. Say that you cannot see it; never describe it',
         'limit'      => 'not shown: at most ' . WS_AI_IMAGE_MAX . ' pictures go with one request',
-        'unreadable' => 'not shown: the file could not be read as a picture',
+        'unreadable' => 'not shown: the file could not be read as a picture, or it is too large',
     );
 
     foreach ((array) $picked['not_shown'] as $image) {
@@ -303,8 +303,12 @@ function ws_ai_image_data_url($path)
         return $small ? 'data:' . $types[$type] . ';base64,' . base64_encode($bytes) : '';
     }
 
-    // Read before decoding: a picture's pixels take far more memory than
-    // its file.
+    // A picture's pixels take far more memory than its file: one that does
+    // not fit is refused here, as running out of memory ends the request.
+    if (function_exists('pg_image_ensure_memory') && !pg_image_ensure_memory((int) $info[0], (int) $info[1])) {
+        return '';
+    }
+
     $source = @imagecreatefromstring($bytes);
     unset($bytes);
 
