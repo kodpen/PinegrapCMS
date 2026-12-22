@@ -13,7 +13,7 @@ description: The fee a payment service kept (#10655): pg_payment_answer()'s fee 
 ## How is it written?
 - `submit_order.php`, after `pg_order_complete()` placed the order, when a driver took the payment and `fee` is not null: `pg_payment_fee_record()` (`includes/fn/payments.php`). Accounting off (`ERP_ENABLED`): nothing is loaded, read or written.
 - `erp_order_profit_record_fee()` (`includes/erp/order_profit.php`): one `erp_order_costs` row, kind `payment`, source `gateway`, `source_ref` `gateway` (`ERP_ORDER_PROFIT_GATEWAY_REF`, one per order; a repeated checkout replaces the amount), then `erp_order_profit_mark()`. The pass keeps it and drops the method's rate row (`erp-order-profit-record.md`).
-- Conversion only in `erp_order_profit_fee_amount()`: the order's currency (`erp_base_currency()`) as is; else `erp_to_base()` (round) at the answer's `fee_rate`, else at the day's rate (`erp_fx_rate_for()`); no rate: no row, a Site Log line, the typed rate stays.
+- Conversion only in `erp_order_profit_fee_amount()`: the order's currency (its charged one, else the base; `erp_order_profit_unit()`) as is; else `erp_to_base()` (round) at the answer's `fee_rate`, else at the day's rate (`erp_order_profit_day_rate()`); no rate: no row, a Site Log line, the typed rate stays.
 - No receipt, till, bank or account move (architect, channel message 10189).
 
 ## What is not covered?

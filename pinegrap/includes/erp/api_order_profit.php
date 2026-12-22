@@ -308,7 +308,7 @@ function erp_api_orders_profit($params)
 
     $order_id = (int) $params['id'];
 
-    $order = db_item("SELECT id, status FROM orders WHERE id = '" . $order_id . "' LIMIT 1");
+    $order = db_item("SELECT id, status" . pg_order_card_rate_select_sql() . " FROM orders WHERE id = '" . $order_id . "' LIMIT 1");
 
     if (!is_array($order)) {
         api_fail_not_found(lang('Order'));
@@ -322,6 +322,15 @@ function erp_api_orders_profit($params)
         ? (array) db_items("SELECT kind, source, source_ref, amount FROM erp_order_costs
             WHERE order_id = '" . $order_id . "' ORDER BY FIELD(kind, 'product', 'payment', 'marketplace', 'shipping', 'other'), id ASC")
         : array();
+
+    // The figures are answered in the base currency, as `currency` says.
+    if (is_array($profit)) {
+        $profit = erp_order_profit_in_base($profit + $order);
+
+        foreach ($costs as $index => $cost) {
+            $costs[$index]['amount'] = pg_order_base_amount((int) $cost['amount'], $order);
+        }
+    }
 
     api_ok(erp_api_order_profit_present($order_id, $profit, $costs));
 }
