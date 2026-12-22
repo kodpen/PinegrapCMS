@@ -353,6 +353,27 @@ function test_workspace_ai_module_reads_query()
 	pg_assert_same(array('language' => 'de', 'status' => 'new', 'limit' => '20'), ws_ai_module_reads_query($kinds['translation_updates'], array('language' => 'de', 'status' => 'new'), array('language', 'status', 'limit', 'cursor')), 'the language');
 }
 
+// The last day asked counts whole in every kind: a route whose bound is
+// "before" is sent the day after it, one whose bound is "to" the day itself
+// (api_time_parse_end_bound()).
+function test_workspace_ai_module_reads_last_day_counts()
+{
+	$kinds = ws_ai_module_reads_catalogue();
+
+	pg_assert_same(
+		array('starts_after' => '2026-12-01', 'starts_before' => '2027-01-01'),
+		ws_ai_module_reads_query($kinds['calendar_events'], array('from' => '2026-12-01', 'to' => '2026-12-31'), array()),
+		'an event on 31 December is in December'
+	);
+	pg_assert_same(array('from' => '2026-12-01', 'to' => '2026-12-31'), ws_ai_module_reads_query($kinds['bookings'], array('from' => '2026-12-01', 'to' => '2026-12-31'), array()), 'the day itself');
+
+	foreach ($kinds as $key => $kind) {
+		$field = $kind['query']['to'] ?? '';
+
+		pg_assert_true(($field === '') || api_param_is_end_bound($field) || (substr($field, -7) === '_before'), $key . ': its last day is one of the two');
+	}
+}
+
 // The id goes into the path: a list's {id} is of_id, a record's is id.
 function test_workspace_ai_module_reads_path()
 {

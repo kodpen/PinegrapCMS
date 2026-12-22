@@ -275,6 +275,11 @@ function ws_ai_module_reads_query($kind, $args, $params)
             $value = ($of > 0) ? (string) $of : '';
         } elseif (($arg === 'from') || ($arg === 'to')) {
             $value = ws_ai_module_reads_day($args[$arg] ?? '');
+
+            // "to" is the last day, counted whole; this bound is not in it.
+            if (($value !== '') && (substr($field, -7) === '_before')) {
+                $value = date('Y-m-d', strtotime($value . ' +1 day'));
+            }
         } elseif (is_scalar($args[$arg] ?? null)) {
             $value = trim(mb_substr((string) $args[$arg], 0, 100));
         }
