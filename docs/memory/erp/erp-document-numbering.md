@@ -26,4 +26,4 @@ description: ERP document numbers: erp_next_number() inside the transaction, the
 - A draft takes no number: fake series `_D` (`ERP_DRAFT_SERIES`), `issue_year = 0`, `number = id`, `full_number = ''`; no real series may be `_D` (erp-manual-invoice-draft-issue).
 - A new draft is inserted under a random number from the column's upper half (2^31 on) and takes its id next; under one shared 0, drafts saved at once deadlocked on `uniq_number`.
 
-Related: docs/memory/erp/erp-manual-invoice-draft-issue.md, docs/memory/erp/erp-return-documents.md
+Related: docs/memory/erp/erp-manual-invoice-draft-issue.md, docs/memory/erp/erp-return-documents.md, docs/memory/erp/erp-series-clash.md

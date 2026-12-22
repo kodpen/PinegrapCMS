@@ -21,7 +21,7 @@ description: The bug hunt of ERP document numbers, kept copies, VAT withholding 
 ## What was left?
 - Several documents posted to one account at once can still deadlock in `erp_account_refresh_balance()` (issue #17603).
 - The kept copy does not follow a carrier or shipment date a delivery note writes onto an issued invoice.
-- An invoice series set to the name of another series in use (PGF to PGFI, the returns' series) meets its numbers on `uniq_number` and refuses each issue; the settings do not warn.
+- An invoice series set to the name of the returns' series (PGF to PGFI) is refused in Settings since #17626 (`erp-series-clash.md`).
 - The threshold counts returned sales in full: whether a return lowers gross sales was not judged.
 
 Related: docs/memory/workflow/bug-hunt.md, docs/memory/erp/erp-document-numbering.md, docs/memory/erp/erp-document-archive.md
