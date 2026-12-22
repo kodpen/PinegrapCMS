@@ -111,3 +111,19 @@ PHP
 	pg_assert_same('today 08:30', $answer['morning'] ?? null);
 	pg_assert_same($answer['older_is'] ?? '', $answer['older'] ?? null);
 }
+
+// A record of 1 October 00:20 read in winter said 30 September 23:20 on the
+// form views and widgets, and a filter by day left it out.
+function test_site_other_time_zone_record_dates_follow_a_clock_change()
+{
+	$zone = date_default_timezone_get();
+	date_default_timezone_set('Europe/Berlin');
+
+	foreach (get_standard_fields_for_view() as $field) {
+		if ($field['type'] === 'date and time') {
+			pg_assert_contains('FROM_UNIXTIME(CASE WHEN ', $field['sql_name'], $field['value']);
+		}
+	}
+
+	date_default_timezone_set($zone);
+}

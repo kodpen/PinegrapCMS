@@ -4222,7 +4222,7 @@ function get_standard_fields_for_view()
         array(
             'name' => lang('Submitted Date & Time'),
             'value' => 'submitted_date_and_time',
-            'sql_name' => 'FROM_UNIXTIME(forms.submitted_timestamp)',
+            'sql_name' => pg_site_datetime_sql('forms.submitted_timestamp'),
             'type' => 'date and time'
         ),
         array(
@@ -4234,7 +4234,7 @@ function get_standard_fields_for_view()
         array(
             'name' => lang('Last Modified Date & Time'),
             'value' => 'last_modified_date_and_time',
-            'sql_name' => 'FROM_UNIXTIME(forms.last_modified_timestamp)',
+            'sql_name' => pg_site_datetime_sql('forms.last_modified_timestamp'),
             'type' => 'date and time'
         ),
         array(
@@ -4264,7 +4264,7 @@ function get_standard_fields_for_view()
         array(
             'name' => lang('Newest Comment Date & Time'),
             'value' => 'newest_comment_date_and_time',
-            'sql_name' => 'FROM_UNIXTIME(newest_comment.created_timestamp)',
+            'sql_name' => pg_site_datetime_sql('newest_comment.created_timestamp'),
             'type' => 'date and time'
         ),
         array(
@@ -4276,7 +4276,7 @@ function get_standard_fields_for_view()
         array(
             'name' => lang('Newest Activity Date & Time'),
             'value' => 'newest_activity_date_and_time',
-            'sql_name' => 'FROM_UNIXTIME(GREATEST(forms.submitted_timestamp, IFNULL(newest_comment.created_timestamp, 0)))',
+            'sql_name' => pg_site_datetime_sql('GREATEST(forms.submitted_timestamp, IFNULL(newest_comment.created_timestamp, 0))'),
             'type' => 'date and time'
         ),
         array(
