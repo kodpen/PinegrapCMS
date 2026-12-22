@@ -239,7 +239,7 @@ if ($ready && erp_expense_recurring_ready()) {
     $periods = erp_expense_recurring_periods();
 
     foreach (erp_expense_recurrences(true) as $recurrence) {
-        $label = ((string) $recurrence['supplier'] !== '') ? (string) $recurrence['supplier'] : (string) $recurrence['description'];
+        $label = erp_expense_recurring_label($recurrence);
 
         $output_recurring .= '
             <li class="list-group-item px-5 py-3">
