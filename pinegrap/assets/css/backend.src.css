@@ -50320,7 +50320,7 @@ html.pg-page-covered :is(
   .pg-job-btn:disabled i, .pg-brief-again.is-busy .bi, .pg-dash-brief-again.is-busy .bi,
   .pg-set-later-bar, .pg-live-picture.pg-loading .pg-live-picture-wait, .item-thumb.pg-lazy,
   .ws-file-tile-wait, .ws-skeleton-dot, .ws-skeleton-bar, .ws-tr-spin, .ws-voice-rec-dot,
-  .office-slides-skeleton, #pg-chat-root .pg-chat-rec-dot, .pgl-spinner, .pgie-ants, .pgie-followspin,
+  .office-slides-skeleton, .pg-chat-rec-dot, .pgl-spinner, .pgie-ants, .pgie-followspin,
   .sd-fg-pic.is-wait, .sd-fg-tile.is-wait, .sd-cmp-state.is-loading, .sd-tpl-prep-icon,
   .sd-tpl-prep-steps li.is-active .sd-tpl-prep-mark, .sd-ai-btn-dot, .sd-ai-lr-run > .bi,
   .sd-ai-check-run > .bi, .sd-ai-att-spin, .sd-proto-skel-frame, .sd-sketch-spin, .sd-skd-spin, .pg-pva-spin

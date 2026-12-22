@@ -207,6 +207,8 @@ function test_pg_ui_page_covered_names_every_endless_animation()
 			foreach (panel_light_draw_census_split($effect[1]) as $selector) {
 				$at = preg_match('/::(?:before|after)$/', $selector, $m) ? $m[0] : '';
 				$name = substr($selector, 0, strlen($selector) - strlen($at));
+				// The panel stylesheet names no chat root (tests/chat_page_test.php).
+				$name = (string) preg_replace('/^#pg-chat-root /', '', $name);
 
 				if (!isset($going[$selector]) && strpos($parts[$at], ', ' . $name . ',') === false) {
 					$missing[] = $path . ': ' . $selector;
