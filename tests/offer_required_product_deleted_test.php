@@ -267,3 +267,110 @@ function test_offer_naming_a_deleted_record_is_incomplete()
 		}
 	}
 }
+
+// validate_offer() and check_upsell() run from their source on fakes: the
+// offer's rule, the products it still requires, and a cart that is empty or
+// holds product 11 three times (subtotal 9000). Answers array(valid, up-sell).
+function offer_required_product_deleted_cart($subtotal, $quantity, $product_ids, $cart_full)
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php');
+	$code = '';
+
+	foreach (array('validate_offer', 'check_upsell', 'pg_offer_rule_products_gone') as $name) {
+		if (preg_match('/^function ' . $name . '\(.*?^\}/ms', $source, $match)) {
+			$code .= $match[0] . "\n";
+		}
+	}
+
+	$code = str_replace(array("require_once(PG_FUNCTIONS_DIR . '/check_for_products_in_cart.php');", 'mysqli_num_rows($result)', 'mysqli_fetch_assoc($result)'),
+		array('', 'count($result)', '$result[0]'), $code);
+	$file = @tempnam(sys_get_temp_dir(), 'pgoffcart');
+
+	if (!function_exists('exec') || !defined('PHP_BINARY') || (PHP_BINARY === '') || ($file === false)) {
+		return null;
+	}
+
+	$rule = array('scope' => 'order', 'offer_rule_id' => 5, 'required_subtotal' => $subtotal, 'required_quantity' => $quantity);
+	$offer = array('id' => 1, 'upsell' => 1, 'upsell_trigger_subtotal' => 0, 'upsell_trigger_quantity' => 0,
+		'offer_rule_id' => 5, 'offer_rule_required_subtotal' => $subtotal, 'offer_rule_required_quantity' => $quantity);
+
+	file_put_contents($file, '<?php' . "\n"
+		. 'define("ECOMMERCE_SHIPPING", false); define("ECOMMERCE_RECIPIENT_MODE", "single recipient");' . "\n"
+		. 'function e($v) { return (string) $v; }' . "\n"
+		. 'function lang($t) { return $t; }' . "\n"
+		. 'function db_q($sql, $args = array()) { return array(' . var_export($rule, true) . '); }' . "\n"
+		. 'function db_items($sql) { return ' . var_export(array_map(function ($id) { return array('id' => $id); }, $product_ids), true) . '; }' . "\n"
+		. 'function pg_market_cart_offer_row($row) { return $row; }' . "\n"
+		. 'function pg_offer_customer_conditions_met($id) { return true; }' . "\n"
+		. 'function pg_offer_cart_conditions_met($id, $ship_to_id) { return true; }' . "\n"
+		. 'function pg_offer_group_upsell_met($id, $trigger, $ship_to_id) { return true; }' . "\n"
+		. 'function pg_offer_cart_added_lines_amount() { return 0; }' . "\n"
+		. 'function get_order_subtotal() { return ' . ($cart_full ? 9000 : 0) . '; }' . "\n"
+		. 'function check_for_products_in_cart($r) { return ' . ($cart_full ? 'in_array(array("id" => 11), $r["products"]) && ($r["quantity"] <= 3)' : 'false') . '; }' . "\n"
+		. $code
+		. 'echo json_encode(array(validate_offer(1), check_upsell(' . var_export($offer, true) . ')));');
+
+	$out = array();
+	$status = 1;
+	@exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($file) . ' 2>&1', $out, $status);
+	@unlink($file);
+
+	return ($status === 0) ? json_decode(implode("\n", $out), true) : array('error' => implode("\n", $out));
+}
+
+function test_offer_with_deleted_required_product_fits_no_cart()
+{
+	$cases = array(
+		'deleted product, empty cart' => array(0, 2, array(), false, array(false, false)),
+		'deleted product, full cart' => array(0, 2, array(), true, array(false, false)),
+		'deleted product and a subtotal, full cart' => array(5000, 1, array(), true, array(false, false)),
+		'live product, empty cart' => array(0, 2, array(11), false, array(false, true)),
+		'live product, full cart' => array(0, 2, array(11), true, array(true, true)),
+		'no products condition, empty cart' => array(0, 0, array(), false, array(true, true)),
+		'subtotal only, empty cart' => array(5000, 0, array(), false, array(false, true)),
+		'subtotal only, full cart' => array(5000, 0, array(), true, array(true, true)));
+
+	foreach ($cases as $label => $case) {
+		$answer = offer_required_product_deleted_cart($case[0], $case[1], $case[2], $case[3]);
+
+		if ($answer === null) {
+			return;
+		}
+
+		pg_assert_same($case[4], $answer, $label . ': applies, up-sell');
+	}
+}
+
+// The question before products leave the Recycle Bin for good names the
+// offers that need a new product: only those whose every required product is
+// among them, five by name and the rest counted.
+function test_catalog_purge_names_the_offers()
+{
+	if (!function_exists('exec')) {
+		return;
+	}
+
+	@exec('node --version 2>&1', $version, $status);
+
+	if ($status !== 0) {
+		return;
+	}
+
+	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folders.php'));
+	pg_assert_true(preg_match('/^    function catalogPurgeOfferNote\(.*?^    \}/ms', $source, $match) === 1, 'the note is found');
+
+	$file = @tempnam(sys_get_temp_dir(), 'pgpurge');
+	file_put_contents($file, 'var L = { catalog_purge_offers: "one", catalog_purge_offers_more: "more" };'
+		. 'function fmt(t, v) { return [t].concat(v).join("|"); }' . ($match[0] ?? '')
+		. 'var o = [{code: "A", products: [1]}, {code: "B", products: [1, 2]}, {code: "A", products: [2]}];'
+		. 'var p = function (id) { return {kind: "product", id: id}; };'
+		. 'var many = ["C", "D", "E", "F", "G", "H", "I"].map(function (c) { return {code: c, products: [1]}; });'
+		. 'console.log(JSON.stringify([catalogPurgeOfferNote(o, [p(1)]), catalogPurgeOfferNote(o, [p("1"), p(2)]), catalogPurgeOfferNote(o, [p(3)]),'
+		. ' catalogPurgeOfferNote(o, [{kind: "group", id: 1}]), catalogPurgeOfferNote(o, [], true), catalogPurgeOfferNote(many, [p(1)]), catalogPurgeOfferNote(undefined, [p(1)])]));');
+
+	$out = array();
+	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out);
+	@unlink($file);
+
+	pg_assert_same(array('one|A', 'one|A, B', '', '', 'one|A, B', 'more|C, D, E, F, G|2', ''), json_decode(implode("\n", $out), true), 'the offers named');
+}

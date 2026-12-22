@@ -392,7 +392,7 @@ function _pg_offer_rule_row_conditions($rule, $product_ids)
             'type'   => 'subtotal',
             'amount' => (int) $rule['required_subtotal']);
     }
-    if ($product_ids || ((int) $rule['required_quantity'] > 0)) {
+    if ($product_ids || pg_offer_rule_products_gone($rule['required_quantity'], $product_ids)) {
         $conditions[] = array(
             'type'        => 'products',
             'product_ids' => array_map('intval', (array) $product_ids),

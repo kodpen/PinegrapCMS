@@ -72,6 +72,53 @@ function pg_explorer_catalog_address_follows_name($group_row, $placeholder)
     return preg_match('/^' . preg_quote($slug, '/') . '(\[\d+\])*$/', (string) $group_row['address_name']) === 1;
 }
 
+// The offers that need a new product once products in the bin are deleted for
+// good, for the question asked before that: an offer whose required products
+// are all in the bin, and an offer that discounts or gives away one in it.
+// 'products' are the ones that have to go before the offer is affected.
+function pg_explorer_catalog_bin_offers()
+{
+    $offers = array();
+
+    $rows = (array) db_items(
+        "SELECT offers.id, offers.code, offer_rules_products_xref.product_id, products.recycled
+        FROM offers
+        INNER JOIN offer_rules_products_xref ON offer_rules_products_xref.offer_rule_id = offers.offer_rule_id
+        INNER JOIN products ON products.id = offer_rules_products_xref.product_id
+        WHERE offers.offer_rule_id > 0
+        ORDER BY offers.code, offers.id");
+
+    $live = array();
+
+    foreach ($rows as $row) {
+
+        if ($row['recycled'] != 1) {
+            $live[(int) $row['id']] = true;
+        }
+
+        $offers[(int) $row['id']]['code'] = (string) $row['code'];
+        $offers[(int) $row['id']]['products'][] = (int) $row['product_id'];
+    }
+
+    $offers = array_values(array_diff_key($offers, $live));
+
+    $rows = (array) db_items(
+        "SELECT offers.code, products.id AS product_id
+        FROM offers
+        INNER JOIN offers_offer_actions_xref ON offers_offer_actions_xref.offer_id = offers.id
+        INNER JOIN offer_actions ON offer_actions.id = offers_offer_actions_xref.offer_action_id
+        INNER JOIN products ON products.id = IF(offer_actions.type = 'add product', offer_actions.add_product_product_id, offer_actions.discount_product_product_id)
+        WHERE (offer_actions.type IN ('add product', 'discount product'))
+            AND (products.recycled = '1')
+        ORDER BY offers.code, offers.id");
+
+    foreach ($rows as $row) {
+        $offers[] = array('code' => (string) $row['code'], 'products' => array((int) $row['product_id']));
+    }
+
+    return $offers;
+}
+
 // ── Catalog listing: one group's subgroups and its own products ──
 //
 // Three shapes come out of here.  A group id lists what is inside that
@@ -222,12 +269,14 @@ function pg_explorer_handle_catalog_list($type, $request, $user)
 
     // How long each binned row has left.
     $bin_entries = array();
+    $bin_offers = array();
 
     if (($view_mode == 'recycled') && (pg_catalog_recycle_ready())) {
 
         $rows = db_items("SELECT item_type, item_id, deleted_at FROM recycle_bin WHERE item_type IN ('product_group', 'product')");
 
         $bin_entries = pg_explorer_catalog_bin_entries($rows, pg_recycle_retention_days(), time());
+        $bin_offers = pg_explorer_catalog_bin_offers();
     }
 
     respond(array(
@@ -257,6 +306,7 @@ function pg_explorer_handle_catalog_list($type, $request, $user)
                     + (int) db_value("SELECT COUNT(*) FROM products WHERE recycled = '1'"))
                 : 0),
         'bin_entries' => $bin_entries,
+        'bin_offers' => $bin_offers,
         'catalog_totals' => array(
             'groups' => count(pg_catalog_group_map()),
             'variant_sets' => count(array_filter(pg_catalog_group_map(), function ($row) { return ($row['display_type'] == 'select'); })),

@@ -10,7 +10,13 @@ description: What an offer does once the product or product group it names is de
 - Symptom before: the editor opened with no condition, the list did not mark the offer, and an unchanged Save wrote `offer_rule_id` 0, which gives the offer to every cart.
 
 ## What does the cart do with such an offer?
-- `validate_offer()` (`includes/fn/ecommerce.php`) still reads the empty list as "no product required" and gives the offer to every cart whose subtotal is enough, until the offer gets a product or is disabled (issue #17969).
+- It applies to nobody, with an empty cart or a full one, and it is not shown as an up-sell: `validate_offer()` and `check_upsell()` ask `pg_offer_rule_products_gone($required_quantity, $required_products)` (`includes/fn/ecommerce.php`, pure), the same rule the editor reads. The offer is never disabled or deleted by itself.
+- Symptom before: every cart got it, an empty one too, as an empty list read as "no product required".
+
+## Is the operator told before the product goes?
+- Yes, where a product is deleted for good: "Delete Permanently" and "Empty Recycle Bin" in the Catalog Manager's Recycle Bin add "Offers that need a new product after this delete: ..." with the first five codes and the count of the rest.
+- `pg_explorer_catalog_bin_offers()` (`includes/explorer/handle_catalog.php`) sends them with the bin's list as `bin_offers`: an offer whose required products are all in the bin, and one that discounts or gives away a product in it. `catalogPurgeOfferNote()` (`view_folders.php`) names an offer only when every product it waits for is being deleted.
+- Not told: Edit Product's Delete (`product_builder.php`) and Products' Delete Selected, which move to the bin and can be undone; the bin's daily purge and `DELETE /products/{id}`, which ask nobody.
 
 ## How is it told from a rule that never asked for a product?
 - By the quantity: the editor writes 0 for a rule without a products condition. Such a rule stays as it is.
