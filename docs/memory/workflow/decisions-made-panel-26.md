@@ -16,9 +16,8 @@ description: Decisions list, panel part 26 (2026-12-21): the panel stays fluent 
 - A page covered by the Settings window, a drawer or a dialog stands still: its endless animations pause and its blur is not drawn.
 - A browser that draws in software gets the light drawing by itself: no `backdrop-filter`, no blurred layer, on every screen. Card styles keep their colours and edges; Glass shows its tint without the blur. No new setting; Lights off stays the person's own switch.
 - A new blur or endless animation in the panel's styles comes with its light twin, held by a test.
-- Plan: `plans/panel-fluent-drawing.md`.
 
 ## Is it built?
-- Not yet (2026-12-21).
+- Yes (2026-12-22): `ui/panel-covered-page-still.md`, `ui/panel-light-draw.md`, `ui/panel-light-draw-census.md`.
 
 Related: docs/memory/workflow/decisions-made-panel-25.md, docs/memory/ui/panel-frame-cost.md, docs/memory/ui/panel-drawer-backdrop.md, docs/memory/ui/dashboard-v2-looks.md

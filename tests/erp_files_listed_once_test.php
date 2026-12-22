@@ -25,7 +25,7 @@ function erp_files_listed_once_test_body()
 	pg_assert_true($start !== false, 'erp_files_list() exists');
 	$end = strpos($source, "\nfunction ", $start + 10);
 
-	return substr($source, $start, ($end === false) ? null : $end - $start);
+	return substr($source, $start, ($end === false) ? strlen($source) : $end - $start);
 }
 
 function test_erp_files_list_joins_only_the_newest_kept_copy()

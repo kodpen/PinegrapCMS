@@ -33,7 +33,7 @@ function api_auth_refresh_order_test_body()
 
 	$end = strpos($source, "\nfunction ", $start + 1);
 
-	return substr($source, $start, ($end === false) ? null : ($end - $start));
+	return substr($source, $start, ($end === false) ? strlen($source) : ($end - $start));
 }
 
 // The row is found without touching it, the application is checked, and only

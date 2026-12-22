@@ -164,9 +164,9 @@ function test_designer_blocks_wedding_blocks_draw_sound_trees()
 function test_designer_blocks_wedding_rules_reach_the_stylesheet()
 {
 	$part = _pg_designer_block_css_parse(designer_blocks_wedding_test_file());
-	pg_assert_same(array('pg-wedding-invite', 'pg-wedding-rule', 'pg-wedding-mosaic'), array_keys($part['rules']), 'the family\'s rules');
+	pg_assert_same(array('pg-wedding-invite', 'pg-wedding-rule', 'pg-wedding-quote', 'pg-wedding-mosaic'), array_keys($part['rules']), 'the family\'s rules');
 	pg_assert_same(array('pg-wedding-invite', 'pg-wedding-rule'), $part['needs']['wedding-hero'], 'the hero needs the card and the ornament');
-	pg_assert_same(array('pg-wedding-mosaic'), $part['needs']['wedding-story'], 'the story needs the mosaic');
+	pg_assert_same(array('pg-wedding-mosaic', 'pg-wedding-quote'), $part['needs']['wedding-story'], 'the story needs the mosaic and the quote\'s rule');
 	$source = _pg_designer_block_css_source();
 	pg_assert_true(isset($source['rules']['pg-wedding-mosaic']), 'the block stylesheet holds the family\'s rules');
 	foreach ($part['rules'] as $css) {

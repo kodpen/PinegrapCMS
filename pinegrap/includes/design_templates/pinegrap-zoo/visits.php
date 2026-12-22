@@ -49,14 +49,14 @@ $request_aside = function ($steps, $link_text, $link_href) use ($el, $heading, $
         $items[] = $el('li', $n < count($steps) - 1 ? 'mb-2' : '', lang('Step'), array(), array('text' => $text));
     }
     return array(
-        $el('div', 'p-4 rounded-4 bg-success-subtle mb-4', lang('How It Works'), array(
+        $el('div', 'p-4 rounded-4 bg-primary-subtle mb-4', lang('How It Works'), array(
             $heading('h2', lang('What happens next'), 'pzo-display h5 mb-3'),
             $el('ol', 'small ps-3 mb-0', lang('List'), $items),
         )),
         $el('div', 'p-4 rounded-4 border', lang('Opening Hours'), array(
             $heading('h2', lang('Opening hours'), 'pzo-display h5 mb-3'),
             $hours_list('mb-3'),
-            $link($link_text, $link_href, 'fw-semibold link-success text-decoration-none small'),
+            $link($link_text, $link_href, 'fw-semibold link-primary text-decoration-none small'),
         )),
     );
 };
@@ -122,7 +122,7 @@ $visit_row = function ($staff = false) use ($el, $span, $icon, $bind, $visitor_n
     return $el('a', 'list-group-item list-group-item-action p-3', lang('Request'), array(
         $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-1', lang('Top Line'), array(
             $title,
-            $span($visit_statuses[0], 'badge rounded-pill bg-success-subtle text-success-emphasis', lang('Status'), $bind('status')),
+            $span($visit_statuses[0], 'badge bg-primary-subtle text-primary-emphasis', lang('Status'), $bind('status')),
         )),
         $el('div', 'd-flex flex-wrap column-gap-3 row-gap-1 small text-body-secondary', lang('Details'), $items),
     ), array('href' => '#', '_bindings' => array('href' => 'form_item_view')));
@@ -253,7 +253,7 @@ $group_links = array(
 $group_link_nodes = array();
 foreach ($group_links as $g) {
     $group_link_nodes[] = $el('li', '', lang('Item'), array(
-        $link($g[0], '{{page:visit_request}}?' . $query($g[1]), 'link-success fw-semibold text-decoration-none'),
+        $link($g[0], '{{page:visit_request}}?' . $query($g[1]), 'link-primary fw-semibold text-decoration-none'),
     ));
 }
 $visit_pages[] = array(
@@ -287,7 +287,7 @@ $visit_pages[] = array(
             $container(array(
                 $row(array(
                     $col(array(
-                        $el('div', 'card border-0 shadow-sm rounded-4', lang('Form Card'), array(
+                        $el('div', 'card shadow-sm rounded-4', lang('Form Card'), array(
                             $el('div', 'card-body p-4 p-lg-5', lang('Card Body'), array(
                                 $heading('h2', lang('Ask for a visit'), 'pzo-display h3 mb-4'),
                                 $widget('visit_form'),
@@ -331,13 +331,13 @@ $visit_pages[] = array(
                 $row(array(
                     $col(array($widget('my_visits_list')), '', '8'),
                     $col(array(
-                        $el('div', 'p-4 rounded-4 bg-success-subtle', lang('New Request'), array(
+                        $el('div', 'p-4 rounded-4 bg-primary-subtle', lang('New Request'), array(
                             $el('p', 'd-flex align-items-center gap-2 fw-semibold mb-2', lang('Title'), array(
-                                $icon('bi-backpack', 'text-success'),
+                                $icon('bi-backpack', 'text-primary'),
                                 $span(lang('Another visit?'), '', lang('Text')),
                             )),
                             $para(lang('Choose a visit; your details are filled in for you.'), 'small mb-3'),
-                            $link(lang('School and Group Visits'), '{{page:visit_request}}', 'btn btn-sm btn-success rounded-pill px-3'),
+                            $link(lang('School and Group Visits'), '{{page:visit_request}}', 'btn btn-sm btn-primary px-3'),
                         )),
                     ), '', '4'),
                 ), '4', '', 'g-lg-5'),
@@ -454,7 +454,7 @@ $visit_widgets = array(
             $agree('zoo-vr-consent', 'consent', lang('I agree that the zoo keeps these details to plan our visit.'), true),
             $captcha(),
             $el('div', 'd-flex flex-wrap align-items-center gap-3', lang('Send Area'), array(
-                $submit(lang('Send the Request'), 'btn btn-success btn-lg rounded-pill px-4'),
+                $submit(lang('Send the Request'), 'btn btn-primary btn-lg px-4'),
                 $para(lang('The education team writes to you within two working days.'), 'small text-body-secondary mb-0'),
             )),
             $loop(array()),
@@ -471,14 +471,14 @@ $visit_widgets = array(
                             $icon('bi-calendar-x', 'display-5 text-body-secondary'),
                             $heading('h2', lang('Visit request not found'), 'h3 fw-semibold mt-3'),
                             $para($visit_missing, 'text-body-secondary mb-4', $bind('not_found')),
-                            $link(lang('My Visits'), '{{page:my_visits}}', 'btn btn-success rounded-pill px-4'),
+                            $link(lang('My Visits'), '{{page:my_visits}}', 'btn btn-primary px-4'),
                         ), $show_when('record_not_found')),
                         $el('div', '', lang('Record'), array(
                             $el('div', 'alert alert-success d-flex gap-2', lang('Sent Notice'), array(
                                 $icon('bi-check-circle', 'mt-1'),
                                 $span(lang('Thank you, your request has reached the education team. They write to you here within two working days; this page shows the status, and you can write to us below.'), '', lang('Text')),
                             ), array_merge(array('_attrs' => array($attr('role', 'status'))), $show_when('submitted_this_session'))),
-                            $el('div', 'alert alert-info', lang('New Account'), array(
+                            $el('div', 'alert alert-primary', lang('New Account'), array(
                                 $el('p', 'fw-semibold mb-2', lang('Title'), array(), array('text' => lang('We opened an account for you'))),
                                 $el('p', 'mb-1', lang('Sign-in Email'), array(
                                     $span(lang('Email') . ': ', '', lang('Label')),
@@ -486,25 +486,25 @@ $visit_widgets = array(
                                 )),
                                 // The single-use set password link, for the person who sent the form
                                 // while it is live; the sentence below covers a used or expired link.
-                                $link(lang('Set your password'), '#', 'btn btn-sm btn-success rounded-pill', array(),
+                                $link(lang('Set your password'), '#', 'btn btn-sm btn-primary', array(),
                                     array('_bindings' => array('href' => '__new_account_set_password_url', 'eo_visible_if' => 'has_set_password_link'))),
                                 $para(lang('You can set a password with "Forgot password" on the sign-in page.'), 'small mt-2 mb-0'),
                             ), $show_when('has_new_account')),
                             $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-3', lang('Toolbar'), array(
-                                $el('a', 'd-inline-flex align-items-center gap-1 small fw-semibold link-success text-decoration-none', lang('Link'), array(
+                                $el('a', 'd-inline-flex align-items-center gap-1 small fw-semibold link-primary text-decoration-none', lang('Link'), array(
                                     $icon('bi-arrow-left'),
                                     $span(lang('My Visits'), '', lang('Link Text')),
                                 ), array('href' => '{{page:my_visits}}')),
                                 $edit_button(lang('Change Status')),
                             )),
-                            $el('div', 'card border-0 shadow-sm rounded-4 mb-4', lang('Request Card'), array(
+                            $el('div', 'card shadow-sm rounded-4 mb-4', lang('Request Card'), array(
                                 $el('div', 'card-body p-4', lang('Card Body'), array(
                                     $el('div', 'd-flex flex-wrap align-items-start justify-content-between gap-2 mb-3', lang('Title'), array(
                                         $el('div', '', lang('Words'), array(
-                                            $para(lang('Visit Request'), 'small text-uppercase fw-semibold text-success-emphasis mb-1'),
+                                            $para(lang('Visit Request'), 'small text-uppercase fw-semibold text-primary-emphasis mb-1'),
                                             $heading('h1', $sample_visit, 'pzo-display h3 mb-0', $bind('visit')),
                                         )),
-                                        $span($visit_statuses[0], 'badge rounded-pill bg-success-subtle text-success-emphasis fs-6', lang('Status'), $bind('status')),
+                                        $span($visit_statuses[0], 'badge bg-primary-subtle text-primary-emphasis fs-6', lang('Status'), $bind('status')),
                                     )),
                                     $el('dl', 'row small mb-0', lang('Details'), array_merge(
                                         $detail(lang('Who is coming'), '', lang('Group'), $bound($sample_group, 'group_kind')),
@@ -527,7 +527,7 @@ $visit_widgets = array(
                                 $el('div', 'pg-field-value lh-lg', lang('Value'), array(), $bound($sample_visit_notes, 'notes')),
                             )),
                             $el('div', 'd-flex gap-2 small text-body-secondary', lang('Note'), array(
-                                $icon('bi-chat-left-text', 'text-success mt-1'),
+                                $icon('bi-chat-left-text', 'text-primary mt-1'),
                                 $span(lang('Another date, more visitors or a question? Write to us below; we answer here and by e-mail.'), '', lang('Text')),
                             )),
                         ), $show_when('record_found')),

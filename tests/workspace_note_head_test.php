@@ -37,7 +37,7 @@ function workspace_note_head_test_function($source, $signature)
 	preg_match('#^( *)#', substr($source, strrpos(substr($source, 0, $at), "\n") + 1), $indent);
 	$next = strpos($source, "\n" . $indent[1] . 'function ', $at + strlen($signature));
 
-	return substr($source, $at, ($next === false) ? null : $next - $at);
+	return substr($source, $at, ($next === false) ? strlen($source) : $next - $at);
 }
 
 // Runs $body against the note page script in Node; null when Node cannot run.

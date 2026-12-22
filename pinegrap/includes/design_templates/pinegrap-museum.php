@@ -162,13 +162,13 @@ $museum_fonts = array(
 // descendants and pseudo-classes only, so they hold on the editor's canvas
 // too. Colours are tokens only, so they follow any palette in both themes.
 $museum_css = implode("\n", array(
-    ':root,[data-bs-theme]{--pg-font-heading:"Fraunces",Georgia,"Times New Roman",serif;'
+    '[data-pg-look="editorial"],[data-pg-look="editorial"] [data-bs-theme],[data-pg-look=""],[data-pg-look=""] [data-bs-theme]{--pg-font-heading:"Fraunces",Georgia,"Times New Roman",serif;'
         . '--pg-font-body:"Work Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;'
         . '--pg-heading-weight:600;--pg-display-weight:600;--pg-heading-tracking:-.01em;--pg-heading-line-height:1.15}',
     'h1,h2,h3,h4,h5,h6,.h1,.h2,.h3,.h4,.h5,.h6,.display-1,.display-2,.display-3,.display-4,.display-5,.display-6{font-family:var(--pg-font-heading)}',
     'body{font-family:var(--pg-font-body)}',
-    // Titles: the serif face, a little tighter.
-    '.pmz-display{font-family:var(--pg-font-heading);font-weight:600;letter-spacing:-.01em}',
+    // Titles: the heading face, in the look's weight and spacing.
+    '.pmz-display{font-family:var(--pg-font-heading);font-weight:var(--pg-heading-weight,600);letter-spacing:var(--pg-heading-tracking,-.01em)}',
     // The small line over a title: spaced capitals, as on a gallery label.
     '.pmz-eyebrow{letter-spacing:.16em;font-size:.75rem}',
     // The museum's name in the header and the footer, in the serif face.
@@ -218,7 +218,7 @@ $museum_css = implode("\n", array(
 
 return array(
     'name'        => lang('Museum'),
-    'version'     => '2.1.0',
+    'version'     => '2.1.1',
     // Publish switches these on in Site Settings, Features: the request
     // forms and the volunteer form, the event calendar, the shop (tickets,
     // membership, gifts) and the dated tickets an admission gives.
@@ -248,8 +248,9 @@ return array(
     // The theme the template is made for; the operator can pick another
     // before opening it, and change it later in the editor. The e-mails'
     // inline colours are this palette's burgundy, readable as white button
-    // text. The template's own look travels in its User Styles ('assets'),
-    // so it holds under any look and palette.
+    // text. The template's own classes travel in its User Styles ('assets');
+    // its fonts are worn under this look and with no look, another look
+    // brings its own.
     'look'        => 'editorial',
     'palette'     => 'burgundy',
     'palettes'    => array('plum', 'ink-sand', 'burgundy'),

@@ -77,9 +77,9 @@ $event_grid = function () use ($widget_root, $row, $loop, $event_card) {
 // opening the list with the filter set.
 $sh_filter_bar = function ($label, $param, $values) use ($el, $link, $span, $query) {
     $children = array($span($label, 'small fw-semibold text-body-secondary me-1', lang('Label')));
-    $children[] = $link(lang('All'), '{{page:events}}', 'btn btn-sm btn-outline-secondary rounded-pill');
+    $children[] = $link(lang('All'), '{{page:events}}', 'btn btn-sm btn-outline-secondary');
     foreach ($values as $v) {
-        $children[] = $link($v, '{{page:events}}?' . $query(array($param => $v)), 'btn btn-sm btn-outline-secondary rounded-pill');
+        $children[] = $link($v, '{{page:events}}?' . $query(array($param => $v)), 'btn btn-sm btn-outline-secondary');
     }
     return $el('nav', 'd-flex flex-wrap align-items-center gap-2 mb-4', lang('Filters'), $children);
 };
@@ -154,8 +154,8 @@ $event_pages[] = array(
                                 lang('The holidays and the days the school is closed'),
                                 lang('Parents\' evenings and the days reports come home'),
                             ))), array('_fx' => array('effect' => 'slide-up', 'trigger' => 'view', 'stagger' => 100))),
-                            $link(lang('See the school events'), '{{page:events}}', 'btn btn-primary rounded-pill w-100 mb-2'),
-                            $link(lang('Book a School Visit'), '{{page:visit}}', 'btn btn-outline-primary rounded-pill w-100'),
+                            $link(lang('See the school events'), '{{page:events}}', 'btn btn-primary w-100 mb-2'),
+                            $link(lang('Book a School Visit'), '{{page:visit}}', 'btn btn-outline-primary w-100'),
                         )),
                     ), '', '4'),
                 ), '4', '', 'g-lg-5'),
@@ -182,8 +182,8 @@ $event_pages[] = array(
                         $para(lang('Every term date, holiday and closed day is in the school calendar.'), 'text-body-secondary mb-0'),
                     )),
                     $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                        $link(lang('School Calendar'), '{{page:calendar}}', 'btn btn-primary rounded-pill px-4'),
-                        $link(lang('School Events'), '{{page:events}}', 'btn btn-outline-secondary rounded-pill px-4'),
+                        $link(lang('School Calendar'), '{{page:calendar}}', 'btn btn-primary px-4'),
+                        $link(lang('School Events'), '{{page:events}}', 'btn btn-outline-secondary px-4'),
                     )),
                 )),
             )),
@@ -349,7 +349,7 @@ $event_widgets['event_detail'] = array(
                 $icon('bi-calendar-x', 'display-5 text-body-tertiary'),
                 $heading('h2', lang('Event not found'), 'h3 fw-semibold mt-3'),
                 $para($event_not_found, 'text-body-secondary mb-4', $bind('not_found')),
-                $link(lang('All Events'), '{{page:events}}', 'btn btn-primary rounded-pill px-4'),
+                $link(lang('All Events'), '{{page:events}}', 'btn btn-primary px-4'),
             ), $show_when('record_not_found')),
             $el('article', '', lang('Event'), array(
                 $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-3', lang('Toolbar'), array(
@@ -359,7 +359,7 @@ $event_widgets['event_detail'] = array(
                     ), array('href' => '{{page:events}}')),
                     $edit_button(),
                 )),
-                $span($event_programme($event_sample_key), 'badge rounded-pill bg-primary-subtle text-primary-emphasis mb-2', lang('Programme'), $bind('programme')),
+                $span($event_programme($event_sample_key), 'badge bg-primary-subtle text-primary-emphasis mb-2', lang('Programme'), $bind('programme')),
                 $heading('h1', $event_sample['title'], 'psh-display display-6 mb-2', $bind('title')),
                 $para($event_sample['summary'], 'lead text-body-secondary mb-3', $bind('summary')),
                 $event_facts($event_sample_key, 'list-unstyled d-flex flex-wrap gap-3 text-body-secondary mb-4'),
@@ -373,14 +373,14 @@ $event_widgets['event_detail'] = array(
                         )),
                     ), '', '8'),
                     $col(array(
-                        $el('aside', 'card border-0 shadow-sm rounded-4', lang('Event Card'), array(
+                        $el('aside', 'card shadow-sm rounded-4', lang('Event Card'), array(
                             $el('div', 'card-body p-4', lang('Card Body'), array(
                                 $heading('h2', lang('New to the school?'), 'psh-display h5 mb-2'),
                                 $para(lang('Come and see us on an ordinary school day, or send an application and we will call you within a week.'), 'small text-body-secondary mb-3'),
-                                $link(lang('Book a School Visit'), '{{page:visit}}', 'btn btn-primary rounded-pill w-100 mb-2'),
+                                $link(lang('Book a School Visit'), '{{page:visit}}', 'btn btn-primary w-100 mb-2'),
                                 // Opens the list on this event's programme
                                 // (?programme=).
-                                $link(lang('More events of this programme'), '#', 'btn btn-outline-secondary rounded-pill w-100', array(),
+                                $link(lang('More events of this programme'), '#', 'btn btn-outline-secondary w-100', array(),
                                     $sh_page_link('events', array('programme' => 'programme'))),
                             )),
                         )),

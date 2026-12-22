@@ -31,7 +31,7 @@ function software_redirect_token_function($source, $opening)
 	$start = strpos($source, $opening);
 	pg_assert_true($start !== false, 'function found: ' . $opening);
 	$end = strpos($source, "\nfunction ", $start + strlen($opening));
-	return substr($source, $start, ($end === false) ? null : $end - $start);
+	return substr($source, $start, ($end === false) ? strlen($source) : $end - $start);
 }
 
 function test_software_completion_branches_are_gone()

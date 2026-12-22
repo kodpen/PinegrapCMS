@@ -31,7 +31,7 @@ function calendar_month_canvas_test_function($source, $name)
 	pg_assert_true($from !== false, $name . '() is in the editor');
 	$to = strpos($source, "\n    function ", $from + 10);
 
-	return substr($source, $from, $to === false ? null : $to - $from);
+	return substr($source, $from, $to === false ? strlen($source) : $to - $from);
 }
 
 // Runs a JavaScript expression over the cut function; null without Node.

@@ -18,13 +18,12 @@ description: Planetarium to Zoo: User Styles keep palette text readable on dark 
 - There `text-primary`, `link-primary`, `btn-outline-primary` and `btn-link` take `--bs-primary-text-emphasis`, `link-secondary` and `btn-outline-secondary` `--bs-secondary-text-emphasis`, Bootstrap's pair for a soft tint: 7.35:1 or more in light and 4.56:1 or more in dark for every palette.
 - The account card is a widget the previews do not draw; computed from the palette files.
 
-## What about Bootstrap's fixed red and green?
-- Veterinary's emergency line (`link-danger` in the account bar) and band (`btn-outline-danger` on `bg-danger-subtle`): 4.3 and 3.39:1 in light, 2.94:1 on the dark grey. Zoo draws its green with `success` (`link-success`, `text-success`, `btn-outline-success`, `bg-success-subtle`): 4.3 and 3.49:1 in light, 3.4:1 on the dark page and 2.94:1 on the dark grey.
-- In light, on the grey and the soft tint, the colour is mixed 80% with `black` (Bootstrap's hover shade: 6.1:1 on grey, 4.9:1 on the tint), the emphasis tint without `color-mix`; in dark, `--bs-danger-text-emphasis` / `--bs-success-text-emphasis` (5.3 and 5.7:1 on the grey). The assembly tests refuse hex colours in User Styles: use `black`/`white`.
+## What about Bootstrap's fixed red?
+- Veterinary's emergency line (`link-danger` in the account bar) and band (`btn-outline-danger` on `bg-danger-subtle`): 4.3 and 3.39:1 in light, 2.94:1 on the dark grey. Zoo's green is the palette's primary since 1.1.2 ([[design-template-zoo-theme]]).
+- In light, on the grey and the soft tint, the colour is mixed 80% with `black` (Bootstrap's hover shade: 6.1:1 on grey, 4.9:1 on the tint), the emphasis tint without `color-mix`; in dark, `--bs-danger-text-emphasis` (5.3:1 on the grey). The assembly tests refuse hex colours in User Styles: use `black`/`white`.
 
 ## What is still open?
 - Light grey: the palette generator makes `--pg-*-fg` readable on white, and on #f8f9fa it falls just short with Amber primary (4.49), Coral primary (4.46) and Electric second (4.44). That belongs to the generator (shared), not to each template.
-- Zoo's green does not follow the palette: choosing another palette changes only its hero wash (`pzo-hero`, the primary). Moving it to the primary changes the template's look; not decided.
 
 ## What tests it?
-- `tests/design_template_fit_planetarium_zoo_test.php` (dark grey rules with the `.nav` one, Planetarium's bar and the store, the red and green, the soft-tint rules), with [[design-template-fit-planetarium-zoo]].
+- `tests/design_template_fit_planetarium_zoo_test.php` (dark grey rules with the `.nav` one, Planetarium's bar and the store, the red, the soft-tint rules), with [[design-template-fit-planetarium-zoo]].

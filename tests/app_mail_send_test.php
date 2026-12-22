@@ -28,7 +28,7 @@ function app_mail_send_test_source($function)
 		if ($start !== false) {
 			$end = strpos($source, "\n}\n", $start);
 
-			return substr($source, $start, ($end === false) ? null : ($end - $start));
+			return substr($source, $start, ($end === false) ? strlen($source) : ($end - $start));
 		}
 	}
 

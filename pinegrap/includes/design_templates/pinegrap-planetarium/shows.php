@@ -89,12 +89,12 @@ $show_list = function ($empty, $more) use ($ppm_record_list, $ppm_filter) {
 $audience_links = function () use ($el, $link, $attr, $audience_titles, $query) {
     $items = array(
         $el('li', '', lang('Audience Item'), array(
-            $link(lang('All Shows'), '{{page:shows}}', 'btn btn-sm rounded-pill btn-primary'),
+            $link(lang('All Dome Shows'), '{{page:shows}}', 'btn btn-sm btn-primary'),
         )),
     );
     foreach ($audience_titles as $title) {
         $items[] = $el('li', '', lang('Audience Item'), array(
-            $link($title, '{{page:shows}}?' . $query(array('audience' => $title)), 'btn btn-sm rounded-pill btn-outline-secondary'),
+            $link($title, '{{page:shows}}?' . $query(array('audience' => $title)), 'btn btn-sm btn-outline-secondary'),
         ));
     }
     return $el('nav', 'mt-4', lang('Audiences'), array(

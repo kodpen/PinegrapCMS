@@ -607,6 +607,10 @@ function pg_code_editor_urls()
  *   'readonly'  true shows the text and refuses changes (the cursor, the
  *               keyboard and the search panel still work)
  *   'height'    a CSS height; without it the editor grows with the text
+ *   'lint'      false leaves the text unchecked for syntax errors: bare PHP
+ *               code (no opening tag) is not markup, and the HTML grammar
+ *               that colours it reads "$a<b" as a tag. Plain text is never
+ *               checked.
  *
  * F11 fills the window with the editor, Esc leaves. The instance is kept in
  * window.pgCodeEditors[id] for a screen that needs it, such as one that
@@ -629,9 +633,11 @@ function pg_code_editor_attach($properties)
         $options['height'] = (string) $properties['height'];
     }
 
+    $lint = !isset($properties['lint']) || $properties['lint'];
+
     // Plain text (a list of options, a .txt file) is shown with the HTML
     // grammar for its colours only; a stray < in it is not a syntax error.
-    if (pg_code_editor_is_plain(isset($properties['code_type']) ? $properties['code_type'] : '')) {
+    if (!$lint || pg_code_editor_is_plain(isset($properties['code_type']) ? $properties['code_type'] : '')) {
         $options['lint'] = false;
     }
 

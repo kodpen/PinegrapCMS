@@ -190,7 +190,7 @@ function test_tax_eu_rates_one_place()
 	$start = strpos($ecommerce, 'function update_order_item_taxes(');
 	pg_assert_true($start !== false, 'update_order_item_taxes() is there');
 	$end = strpos($ecommerce, "\nfunction ", $start + 10);
-	$body = substr($ecommerce, (int) $start, ($end === false) ? null : ($end - $start));
+	$body = substr($ecommerce, (int) $start, ($end === false) ? strlen($ecommerce) : ($end - $start));
 
 	$exempt = strpos($body, 'SET tax_total = 0, tax = 0');
 	$billing = strpos($body, '$billing_address_tax_rate = pg_tax_rate_for_buyer_address($billing_country, $billing_state, $today, $billing_list_country);');

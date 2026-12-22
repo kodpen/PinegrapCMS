@@ -51,7 +51,7 @@ function announce_door_test_statements($source)
 
 	while (($at = strpos($source, 'pg_announce(', $offset)) !== false) {
 		$end = strpos($source, ';', $at);
-		$found[] = substr($source, $at, ($end === false) ? null : $end - $at);
+		$found[] = substr($source, $at, ($end === false) ? strlen($source) : $end - $at);
 		$offset = $at + 1;
 	}
 

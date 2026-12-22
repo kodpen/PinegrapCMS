@@ -219,7 +219,7 @@ function product_stock_events_test_case($code, $label)
 
 	$end = strpos($code, "\n        case '", $start + 1);
 
-	return (string) substr($code, $start, ($end === false) ? null : ($end - $start));
+	return (string) substr($code, $start, ($end === false) ? strlen($code) : ($end - $start));
 }
 
 // The file manager's catalogue writes stock from two handlers: the quick

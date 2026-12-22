@@ -196,9 +196,9 @@ function ws_api_tasks_binned_list($viewer, $params)
         $where[] = "t.channel_id = '" . $channel_id . "'";
     }
 
-    // Only its maker restores a task of no channel; a channel's task also
-    // whoever manages the channel, which ws_task_restore_check() asks.
-    $where[] = "(t.creator_id = '" . (int) $viewer['id'] . "' OR t.channel_id > 0)";
+    // Its maker restores a task; a channel's task also whoever manages the
+    // channel. ws_task_restore_check() asks the rest.
+    $where[] = ws_task_bin_mine_sql($viewer, 't');
 
     // The bin itself is read here, so the live gate is not added.
     $rows = (array) db_items("SELECT t.* FROM ws_tasks t WHERE " . implode(' AND ', $where) . "

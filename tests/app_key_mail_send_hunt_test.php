@@ -27,7 +27,7 @@ function app_key_mail_send_hunt_function($file, $function)
 
 	$end = strpos($source, "\n}\n", $start);
 
-	return substr($source, $start, ($end === false) ? null : ($end - $start));
+	return substr($source, $start, ($end === false) ? strlen($source) : ($end - $start));
 }
 
 // Mail is read and answered with the Workspace off (ws_mail_on()), and a key

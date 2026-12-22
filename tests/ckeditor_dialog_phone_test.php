@@ -31,7 +31,7 @@ function ckeditor_dialog_phone_test_block($file)
 
 	$end = strpos($css, "\n}", $start);
 
-	return (string) substr($css, $start, ($end === false) ? null : $end - $start);
+	return (string) substr($css, $start, ($end === false) ? strlen($css) : $end - $start);
 }
 
 // Both sheets hold the same rules: a site page in Edit mode opens the same

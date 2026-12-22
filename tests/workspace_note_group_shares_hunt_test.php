@@ -38,7 +38,7 @@ function workspace_note_group_shares_hunt_source($file, $name)
 
 	$end = strpos($source, "\n}\n", $start);
 
-	return substr($source, $start, ($end === false) ? null : $end - $start);
+	return substr($source, $start, ($end === false) ? strlen($source) : $end - $start);
 }
 
 function test_workspace_note_group_owner_count_sql()

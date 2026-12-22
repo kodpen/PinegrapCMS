@@ -30,7 +30,7 @@ function notification_bell_rights_function($file, $name)
 	pg_assert_true($start !== false, 'found: ' . $name);
 	$end = strpos($source, "\nfunction ", (int) $start + 10);
 
-	return (string) substr($source, (int) $start, ($end === false) ? null : ($end - $start));
+	return (string) substr($source, (int) $start, ($end === false) ? strlen($source) : ($end - $start));
 }
 
 // A Workspace row is shown only while its inbox line is the person's to see,
