@@ -179,19 +179,20 @@ $salon_css = implode("\n", array(
 
 return array(
     'name'        => lang('Beauty Salon'),
-    'version'     => '1.5.0',
+    'version'     => '1.5.1',
     // Switched on at the first Publish where they are off: the forms the
     // booking and contact pages are, the shop the gift cards are sold in,
     // and the map of the contact page.
     'features'    => array('forms', 'commerce', 'maps'),
     // Sample bookings Publish makes while Settings › Bookings has no
-    // service (includes/fn/design_template_booking.php): prices in
-    // minor units, the weekly hours of the staff member.
+    // service (includes/fn/design_template_booking.php): treatments of
+    // the price list in parts.php, with its lengths and prices (in
+    // minor units), and the weekly hours of the staff member.
     'booking'     => array(
         'services' => array(
-            array('name' => lang('Haircut'), 'minutes' => 45, 'price' => 3500),
-            array('name' => lang('Hair colour'), 'minutes' => 120, 'price' => 9000),
-            array('name' => lang('Manicure'), 'minutes' => 45, 'price' => 2500),
+            array('name' => lang('Cut & Blow-dry'), 'minutes' => 60, 'price' => 4500),
+            array('name' => lang('Colour & Gloss'), 'minutes' => 120, 'price' => 9000),
+            array('name' => lang('Gel Manicure'), 'minutes' => 60, 'price' => 3500),
         ),
         'staff'    => array('hours' => array(
             2 => array(array('09:00', '19:00')),

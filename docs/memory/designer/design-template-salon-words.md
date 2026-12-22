@@ -8,3 +8,6 @@ description: Beauty Salon template wording (1.1.1, #4807): hizmet and randevu, o
 
 ## Do the sample days and times agree with the opening hours? (#4944)
 - Yes. Hours: Monday closed, Tuesday–Friday 10:00–20:00, Saturday 09:00–19:00, Sunday 11:00–17:00 (`$hours` in `parts.php`). No stylist works on a Monday (Deniz Tuesday to Saturday, Leyla Thursday to Sunday); the booking times start at 10:00 and the evening one says `Tuesday–Friday`. Test: `test_salon_sample_days_and_times_fit_the_hours`. Before #4944 two stylists worked Mondays and the form offered 09:00 and evenings on every day (#4805).
+
+## What does the online booking sell?
+- The sample services of `pinegrap-salon.php` (`booking`) are treatments of the price list in `parts.php`: Cut & Blow-dry 60 minutes, Colour & Gloss 120, Gel Manicure 60, each at its "from" price (1.5.1). Before, it sold "Haircut" 45 minutes for $35 and "Manicure" 45 minutes for $25 beside a list saying 60 minutes from $45 and 60 minutes for $35. Change both together. Test: `test_salon_online_booking_sells_the_price_list`.

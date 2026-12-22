@@ -819,3 +819,22 @@ function test_salon_pages_on_the_salon_blocks()
 	foreach ($d['services'] as $s) $titles[] = $s['title'];
 	foreach ($row_heads as $h) pg_assert_true(in_array($h, $titles, true), "$h is a service");
 }
+
+// The sample services of the online booking are treatments of the price
+// list, as long and as dear as it says.
+function test_salon_online_booking_sells_the_price_list()
+{
+	$d = _test_salon_load();
+	$tpl = _pg_tpl_include(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-salon.php');
+	$list = array();
+	foreach ($d['services'] as $s) $list[$s['title']] = $s;
+	$samples = pg_design_template_booking($tpl)['services'];
+	pg_assert_true(count($samples) >= 3, 'a few sample services');
+	foreach ($samples as $s) {
+		pg_assert_true(isset($list[$s['name']]), $s['name'] . ': a treatment of the price list');
+		if (!isset($list[$s['name']])) continue;
+		$row = $list[$s['name']];
+		pg_assert_same((int) $row['duration'], $s['minutes'], $s['name'] . ': as long as the price list says');
+		pg_assert_same((int) preg_replace('/\D/', '', $row['price']) * 100, $s['price'], $s['name'] . ': the price of the price list');
+	}
+}
