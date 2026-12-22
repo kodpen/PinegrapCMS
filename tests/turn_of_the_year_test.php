@@ -72,3 +72,19 @@ function test_turn_of_the_year_time_entry_day_says_another_year()
 	pg_assert_same(ws_mail_invitation_day('2019-12-30', date('Y')), $entry['day_label']);
 	pg_assert_contains('2019', $entry['day_label']);
 }
+
+function test_turn_of_the_year_channel_day_line()
+{
+	pg_assert_same(1, preg_match('/\n        dayLineText: (function \(timestamp\) \{\n.*?\n        \}),\n/s', turn_of_the_year_js('workspace.js'), $match), 'the day line has its words from one place');
+
+	$read = turn_of_the_year_node(turn_of_the_year_clock() . "var CFG = { locale: 'en-GB' };\nvar f = " . ($match[1] ?? 'null') . ";\n"
+		. "console.log(JSON.stringify([f(RealDate.UTC(2026, 11, 31, 12) / 1000), f(RealDate.UTC(2027, 0, 1, 12) / 1000)]));");
+
+	if ($read !== null) {
+		pg_assert_contains('31 December 2026', $read[0] ?? '', 'last year\'s day carries its year');
+		pg_assert_contains('1 January', $read[1] ?? '');
+		pg_assert_false(strpos($read[1] ?? '', '2027'), 'this year\'s day does not');
+	}
+
+	pg_assert_true(strpos(turn_of_the_year_js('workspace.js'), "el('div', 'ws-day', self.dayLineText(message.timestamp))") !== false, 'the conversation draws it');
+}
