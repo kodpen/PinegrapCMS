@@ -174,3 +174,30 @@ function test_workspace_ai_image_named_messages_and_transparency()
 	pg_assert_false(ws_ai_image_has_alpha('RIFF....WEBPVP8 ', IMAGETYPE_WEBP), 'a lossy WebP');
 	pg_assert_false(ws_ai_image_has_alpha('', IMAGETYPE_JPEG), 'a JPEG never');
 }
+
+// A picture is opened as read_file opens a file: the asker reads the
+// message's channel and it is open to Pinegrap AI, so a private channel
+// nobody opened, or one closed on purpose, gives no picture either.
+function test_workspace_ai_image_of_a_closed_channel_is_not_sent()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/ai_images.php');
+	$start = strpos($source, "\nfunction ws_ai_image_can_open(");
+	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
+
+	pg_assert_contains('ws_ai_file_channel_reached($asker, ws_channel((int) $message[\'channel_id\']))', $body, 'the gate of read_file');
+	pg_assert_false(strpos($body, 'ws_can_read_channel(') !== false, 'not the asker\'s right alone');
+}
+
+// A picture too large to decode in the memory a request may take is not
+// decoded: 20 MB of JPEG may be 200 megapixels, and running out of memory
+// ended the whole request.
+function test_workspace_ai_image_too_large_to_decode_is_not_shown()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/ai_images.php');
+	$guard = strpos($source, 'pg_image_ensure_memory((int) $info[0], (int) $info[1])');
+
+	pg_assert_true($guard !== false, 'the picture engine\'s memory check is asked');
+	pg_assert_true($guard < strpos($source, 'imagecreatefromstring('), 'before the pixels are decoded');
+	pg_assert_false(pg_image_ensure_memory(20000, 20000), 'a 20,000 pixel square is refused');
+	pg_assert_contains('too large', implode(' ', ws_ai_images_lines(array('shown' => array(), 'not_shown' => array(workspace_ai_test_file(5) + array('reason' => 'unreadable'))))), 'and the model is told why');
+}

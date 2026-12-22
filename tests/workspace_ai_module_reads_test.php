@@ -203,6 +203,104 @@ function test_workspace_ai_module_reads_no_application_needed()
 	}
 }
 
+// The functions a kind's reads run that take the caller from the calling
+// application without being given the asker, three calls deep: a helper that
+// reads api_current_app() has none in a panel request, so it would read every
+// row, or refuse everybody. The answer's senders are left out. By the
+// module's areas.
+function workspace_ai_module_reads_callerless($areas)
+{
+	static $functions = null;
+
+	if ($functions === null) {
+		$functions = array();
+
+		foreach (array('api', 'api/resources', 'erp', 'translate', 'workspace') as $folder) {
+			foreach (glob(PG_FUNCTIONS_DIR . '/includes/' . $folder . '/*.php') as $file) {
+				if (preg_match_all('/\nfunction (\w+)\(.*?\n\}\n/s', (string) file_get_contents($file), $matches)) {
+					foreach ($matches[1] as $index => $name) {
+						$functions[$name] = preg_replace('#^\s*//.*$#m', '', $matches[0][$index]);
+					}
+				}
+			}
+		}
+	}
+
+	$routes = workspace_ai_module_reads_routes();
+	$senders = array('api_ok', 'api_ok_list', 'api_send', 'api_fail', 'api_fail_validation', 'api_fail_not_found', 'api_fail_server', 'api_log_request', 'ws_can_read_channel');
+	$found = array();
+
+	foreach (ws_ai_module_reads_catalogue() as $key => $kind) {
+		if (!in_array($kind['area'], $areas, true)) {
+			continue;
+		}
+
+		foreach (array('list', 'get') as $which) {
+			if ($kind[$which] === '') {
+				continue;
+			}
+
+			$handler = (string) $routes[$kind[$which]]['handler'];
+			$next = array(isset($functions[$handler . '_for']) ? $handler . '_for' : $handler);
+			$seen = array();
+
+			for ($depth = 0; $depth < 4; $depth++) {
+				$calls = array();
+
+				foreach ($next as $name) {
+					$seen[$name] = true;
+
+					if (preg_match('/\b(api_current_app|ws_api_viewer|erp_api_owner)\(\)/', $functions[$name]) && (strpos($functions[$name], '$owner = null') === false)) {
+						$found[] = $key . ' ' . $which . ': ' . $name;
+					}
+
+					// A call given the owner reads no application.
+					preg_match_all('/\b(\w+)\((?!\$owner\b)(?=([^()]*))/', substr($functions[$name], strpos($functions[$name], '{')), $called, PREG_SET_ORDER);
+
+					foreach ($called as $call) {
+						if (isset($functions[$call[1]]) && !isset($seen[$call[1]]) && !in_array($call[1], $senders, true)) {
+							$calls[$call[1]] = $call[1];
+
+							if ((strpos($functions[$call[1]], '$owner = null') !== false) && (strpos($call[2], '$owner') === false)) {
+								$found[] = $key . ' ' . $which . ': ' . $call[1] . ' without the owner';
+							}
+						}
+					}
+				}
+
+				$next = array_values($calls);
+			}
+		}
+	}
+
+	return array_values(array_unique($found));
+}
+
+// A person with the user role reads only the calendars assigned to them, and
+// no event locations, as over the API and on the screens.
+function test_workspace_ai_module_reads_calendars_of_the_asker()
+{
+	pg_assert_same(array(), workspace_ai_module_reads_callerless(array('calendars')), 'every calendar read is given the asker');
+	pg_assert_same(null, api_calendar_ids_visible(array('id' => 1, 'role' => 0)), 'every calendar for a manager');
+}
+
+// A booking staff member with the user role reads only their own bookings.
+function test_workspace_ai_module_reads_bookings_of_the_asker()
+{
+	pg_assert_same(array(), workspace_ai_module_reads_callerless(array('bookings')), 'every booking read is given the asker');
+}
+
+// No kind is one only another application may read: the translation jobs are
+// Claude's queue, refused to everyone else, so read_module told every person
+// that they may not open them in the panel.
+function test_workspace_ai_module_reads_no_kind_of_another_application()
+{
+	$areas = array_values(array_unique(array_column(ws_ai_module_reads_catalogue(), 'area')));
+
+	pg_assert_same(array(), workspace_ai_module_reads_callerless(array_values(array_diff($areas, array('workspace', 'plans')))), 'no read asks which application calls');
+	pg_assert_contains('translation_updates', implode(' ', array_keys(ws_ai_module_reads_catalogue())), 'the updates of every engine stay');
+}
+
 // The application's scope is checked first; then the person's.
 function test_workspace_ai_module_reads_scope_order()
 {
@@ -266,6 +364,27 @@ function test_workspace_ai_module_reads_query()
 	pg_assert_same(array('language' => 'de', 'status' => 'new', 'limit' => '20'), ws_ai_module_reads_query($kinds['translation_updates'], array('language' => 'de', 'status' => 'new'), array('language', 'status', 'limit', 'cursor')), 'the language');
 }
 
+// The last day asked counts whole in every kind: a route whose bound is
+// "before" is sent the day after it, one whose bound is "to" the day itself
+// (api_time_parse_end_bound()).
+function test_workspace_ai_module_reads_last_day_counts()
+{
+	$kinds = ws_ai_module_reads_catalogue();
+
+	pg_assert_same(
+		array('starts_after' => '2026-12-01', 'starts_before' => '2027-01-01'),
+		ws_ai_module_reads_query($kinds['calendar_events'], array('from' => '2026-12-01', 'to' => '2026-12-31'), array()),
+		'an event on 31 December is in December'
+	);
+	pg_assert_same(array('from' => '2026-12-01', 'to' => '2026-12-31'), ws_ai_module_reads_query($kinds['bookings'], array('from' => '2026-12-01', 'to' => '2026-12-31'), array()), 'the day itself');
+
+	foreach ($kinds as $key => $kind) {
+		$field = $kind['query']['to'] ?? '';
+
+		pg_assert_true(($field === '') || api_param_is_end_bound($field) || (substr($field, -7) === '_before'), $key . ': its last day is one of the two');
+	}
+}
+
 // The id goes into the path: a list's {id} is of_id, a record's is id.
 function test_workspace_ai_module_reads_path()
 {
@@ -292,7 +411,7 @@ function test_workspace_ai_module_reads_plan_days()
 // The cursor of a page is given as has_more and next_cursor.
 function test_workspace_ai_module_reads_answer()
 {
-	pg_assert_same(array('data' => array(), 'has_more' => true, 'next_cursor' => 'c2'), ws_ai_module_reads_answer(array('data' => array(), 'page' => array('has_more' => true, 'next_cursor' => 'c2'))), 'the page');
+	pg_assert_same(array('has_more' => true, 'next_cursor' => 'c2', 'data' => array()), ws_ai_module_reads_answer(array('data' => array(), 'page' => array('has_more' => true, 'next_cursor' => 'c2'))), 'the page');
 	pg_assert_same(array('id' => 1), ws_ai_module_reads_answer(array('id' => 1)), 'a record as it is');
 }
 

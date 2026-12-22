@@ -351,8 +351,94 @@ function ws_ai_reads_refused_by($scope, $app, $effective)
 }
 
 /**
+ * How many rows of a list, from its first, one tool answer holds beside
+ * the rest of the read. At least one. Pure.
+ *
+ * @param array $body the list: data and what stands beside it
+ * @return int
+ */
+function ws_ai_reads_rows_held($body)
+{
+    // Room for the kind, the cursor and the line on what was left out.
+    $length = ws_ai_answer_length(array('data' => array()) + $body) + 700;
+    $held = 0;
+
+    foreach ($body['data'] as $row) {
+        $length += ws_ai_answer_length($row) + 1;
+
+        if (($length > WS_AI_ANSWER_MAX) && ($held > 0)) {
+            break;
+        }
+
+        $held++;
+    }
+
+    return $held;
+}
+
+/**
+ * A list that comes in no pages, cut to the rows one tool answer holds and
+ * saying how many it leaves out. Pure.
+ *
+ * @param array $body the list: data and what stands beside it
+ * @return array
+ */
+function ws_ai_reads_rows_fit($body)
+{
+    $count = count($body['data']);
+    $held = ws_ai_reads_rows_held($body);
+
+    if ($held >= $count) {
+        return $body;
+    }
+
+    $left = $count - $held;
+
+    return array('not_shown' => $left . ' more row' . (($left === 1) ? ' is' : 's are') . ' not shown, as one answer does not hold them: say so, and narrow the read where the kind can be narrowed.', 'data' => array_slice($body['data'], 0, $held)) + $body;
+}
+
+/**
+ * Runs a list route so that its answer reaches the model whole: a page too
+ * long for one tool answer (ws_ai_tool_message() cuts it, and the cursor
+ * behind the rows with it) is read again with the rows that fit, so the
+ * cursor goes on after the last row told; a list without pages says what it
+ * leaves out. One record is left as it is. Pure but for $run.
+ *
+ * @param callable $run   function (array $query): array status, body
+ * @param array    $query
+ * @return array status, body
+ */
+function ws_ai_reads_run_fit($run, $query)
+{
+    $done = call_user_func($run, $query);
+    $list = function ($done) {
+        return ((int) $done['status'] === 200) && is_array($done['body']) && isset($done['body']['data']) && is_array($done['body']['data'])
+            && (array_values($done['body']['data']) === $done['body']['data']);
+    };
+
+    if (!$list($done)) {
+        return $done;
+    }
+
+    if (isset($query['limit'])) {
+        $held = ws_ai_reads_rows_held($done['body']);
+
+        if ($held < count($done['body']['data'])) {
+            $done = call_user_func($run, array('limit' => (string) $held) + $query);
+        }
+
+        return $done;
+    }
+
+    $done['body'] = ws_ai_reads_rows_fit($done['body']);
+
+    return $done;
+}
+
+/**
  * A route's answer as the model reads it: a gift card's code cut to its
- * last four digits, the page cursor as has_more and next_cursor. Pure.
+ * last four digits, the page cursor as has_more and next_cursor, before the
+ * rows, where a long answer's cut does not reach them. Pure.
  *
  * The line on what the read left out (ws_ai_reads_left_out_note()) comes
  * as left_out.
@@ -383,21 +469,23 @@ function ws_ai_reads_answer($key, $body, $left_out = '')
         }
     }
 
+    $first = array();
+
     if (isset($body['page']) && is_array($body['page'])) {
-        $body['has_more'] = !empty($body['page']['has_more']);
+        $first['has_more'] = !empty($body['page']['has_more']);
 
         if (!empty($body['page']['next_cursor'])) {
-            $body['next_cursor'] = (string) $body['page']['next_cursor'];
+            $first['next_cursor'] = (string) $body['page']['next_cursor'];
         }
 
         unset($body['page']);
     }
 
     if ($left_out !== '') {
-        $body['left_out'] = $left_out;
+        $first['left_out'] = $left_out;
     }
 
-    return $body;
+    return $first + $body;
 }
 
 /**
@@ -459,7 +547,9 @@ function ws_ai_reads_read($row, $asker, $args)
         $route['path'] = str_replace('{id}', (string) $id, (string) $route['path']);
         $done = ws_report_ai_route_run($route, array(), api_effective_scopes($granted, $owner));
     } else {
-        $done = ws_report_ai_route_run($route, ws_ai_reads_query($kind, (array) $args), api_effective_scopes($granted, $owner));
+        $done = ws_ai_reads_run_fit(function ($query) use ($route, $granted, $owner) {
+            return ws_report_ai_route_run($route, $query, api_effective_scopes($granted, $owner));
+        }, ws_ai_reads_query($kind, (array) $args));
     }
 
     if ($done['status'] === 404) {

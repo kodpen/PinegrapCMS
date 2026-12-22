@@ -5,7 +5,8 @@
  * Workspace: Pinegrap AI sees the pictures attached in a channel. The
  * request carries, as image_url parts with data: URLs, the pictures of the
  * asking message, of the message it answers and of messages the request
- * names by number: at most WS_AI_IMAGE_MAX, only files the asker may open,
+ * names by number: at most WS_AI_IMAGE_MAX, only files the asker may open
+ * in a channel open to Pinegrap AI,
  * only PNG, JPEG, GIF and WebP, scaled down to WS_AI_IMAGE_EDGE pixels on
  * the long side. An older picture is asked for with view_image, and the
  * next turn carries it. A model that reads no pictures (the licence answer
@@ -167,7 +168,7 @@ function ws_ai_images_lines($picked)
     $why = array(
         'vision'     => 'not shown: the model answering here reads no pictures. Say that you cannot see it; never describe it',
         'limit'      => 'not shown: at most ' . WS_AI_IMAGE_MAX . ' pictures go with one request',
-        'unreadable' => 'not shown: the file could not be read as a picture',
+        'unreadable' => 'not shown: the file could not be read as a picture, or it is too large',
     );
 
     foreach ((array) $picked['not_shown'] as $image) {
@@ -302,8 +303,12 @@ function ws_ai_image_data_url($path)
         return $small ? 'data:' . $types[$type] . ';base64,' . base64_encode($bytes) : '';
     }
 
-    // Read before decoding: a picture's pixels take far more memory than
-    // its file.
+    // A picture's pixels take far more memory than its file: one that does
+    // not fit is refused here, as running out of memory ends the request.
+    if (function_exists('pg_image_ensure_memory') && !pg_image_ensure_memory((int) $info[0], (int) $info[1])) {
+        return '';
+    }
+
     $source = @imagecreatefromstring($bytes);
     unset($bytes);
 
@@ -395,8 +400,9 @@ function ws_ai_image_candidates_of($message)
 }
 
 /**
- * Whether the asker may open a candidate's file: its message is there and
- * the asker may read its channel.
+ * Whether the asker may open a candidate's file: its message is there, the
+ * asker may read its channel and Pinegrap AI may be there, as read_file asks
+ * (ws_ai_file_channel_reached()).
  *
  * @param array $asker
  * @param array $candidate
@@ -410,9 +416,7 @@ function ws_ai_image_can_open($asker, $candidate)
         return false;
     }
 
-    $channel = ws_channel((int) $message['channel_id']);
-
-    return $channel && ws_can_read_channel($asker, $channel);
+    return ws_ai_file_channel_reached($asker, ws_channel((int) $message['channel_id']));
 }
 
 /**

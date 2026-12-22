@@ -97,9 +97,7 @@ function ws_ai_module_reads_catalogue()
         'translation_progress'  => $kind('translations', '', 'translations.pages.get', 'translations:read', array(), 'one page\'s translation progress in each language (id: the page)'),
         'translation_strings'   => $kind('translations', 'translations.strings.list', '', 'translations:read', array('language' => 'language', 'search' => 'search', 'status' => 'status', 'of' => 'page_id'), 'translated strings of a language (language needed; of_id: a page)'),
         'glossary'              => $kind('translations', 'translations.glossary.list', '', 'translations:read', array('language' => 'language'), 'the translation glossary'),
-        'translation_updates'   => $kind('translations', 'translations.updates.list', 'translations.updates.get', 'translations:read', array('language' => 'language', 'status' => 'status'), 'source changes waiting to be translated again (language needed for a list)'),
-        'translation_jobs'      => $kind('translations', 'translations.jobs.list', '', 'translations:read', array('status' => 'status'), 'translation jobs'),
-        'translation_job_items' => $kind('translations', 'translations.jobs.items', '', 'translations:read', array('of' => '{id}'), 'a translation job\'s items (of_id: the job)'),
+        'translation_updates'   => $kind('translations', 'translations.updates.list', 'translations.updates.get', 'translations:read', array('language' => 'language', 'status' => 'status'), 'a language\'s translation jobs, waiting, running, done or failed, with their counts (language needed for a list)'),
 
         // ── Calendars and bookings ──
         'calendars'             => $kind('calendars', 'calendars.list', '', 'calendars:read', array(), 'the site\'s calendars'),
@@ -275,6 +273,11 @@ function ws_ai_module_reads_query($kind, $args, $params)
             $value = ($of > 0) ? (string) $of : '';
         } elseif (($arg === 'from') || ($arg === 'to')) {
             $value = ws_ai_module_reads_day($args[$arg] ?? '');
+
+            // "to" is the last day, counted whole; this bound is not in it.
+            if (($value !== '') && (substr($field, -7) === '_before')) {
+                $value = date('Y-m-d', strtotime($value . ' +1 day'));
+            }
         } elseif (is_scalar($args[$arg] ?? null)) {
             $value = trim(mb_substr((string) $args[$arg], 0, 100));
         }
@@ -372,7 +375,8 @@ function ws_ai_module_reads_refused_by($scope, $app, $effective)
 
 /**
  * A route's answer as the model reads it: the page cursor as has_more and
- * next_cursor. Pure.
+ * next_cursor, before the rows, where a long answer's cut does not reach
+ * them. Pure.
  *
  * @param array $body the route's answer
  * @return array
@@ -381,17 +385,19 @@ function ws_ai_module_reads_answer($body)
 {
     $body = (array) $body;
 
+    $first = array();
+
     if (isset($body['page']) && is_array($body['page'])) {
-        $body['has_more'] = !empty($body['page']['has_more']);
+        $first['has_more'] = !empty($body['page']['has_more']);
 
         if (!empty($body['page']['next_cursor'])) {
-            $body['next_cursor'] = (string) $body['page']['next_cursor'];
+            $first['next_cursor'] = (string) $body['page']['next_cursor'];
         }
 
         unset($body['page']);
     }
 
-    return $body;
+    return $first + $body;
 }
 
 /**
@@ -467,7 +473,7 @@ function ws_ai_module_reads_plan($asker, $args, $scopes)
         $out[] = ws_api_plan_item_present($asker, $event, $contacts);
     }
 
-    return ($id > 0) ? $out[0] : array('data' => $out, 'from' => $days['from'], 'to' => $days['to']);
+    return ($id > 0) ? $out[0] : ws_ai_reads_rows_fit(array('data' => $out, 'from' => $days['from'], 'to' => $days['to']));
 }
 
 /**
@@ -521,14 +527,14 @@ function ws_ai_module_reads_memory($row, $asker, $args)
             $out[] = ws_api_memory_present($found, false) + array('snippet' => ws_memory_search_snippet((string) $found['text'], $terms));
         }
 
-        return array('channel_id' => (int) $channel['id'], 'data' => $out, 'has_more' => !empty($page['more']));
+        return ws_ai_reads_rows_fit(array('channel_id' => (int) $channel['id'], 'has_more' => !empty($page['more']), 'data' => $out));
     }
 
     foreach (ws_memory_index_rows((int) $channel['id']) as $found) {
         $out[] = ws_api_memory_present($found, false);
     }
 
-    return array('channel_id' => (int) $channel['id'], 'data' => $out);
+    return ws_ai_reads_rows_fit(array('channel_id' => (int) $channel['id'], 'data' => $out));
 }
 
 /**
@@ -621,7 +627,9 @@ function ws_ai_module_reads_read($row, $asker, $args)
 
     $route['path'] = $path['path'];
     $route['path_values'] = $path['values'];
-    $done = ws_report_ai_route_run($route, $one ? array() : ws_ai_module_reads_query($kind, (array) $args, $params), $effective);
+    $done = ws_ai_reads_run_fit(function ($query) use ($route, $effective) {
+        return ws_report_ai_route_run($route, $query, $effective);
+    }, $one ? array() : ws_ai_module_reads_query($kind, (array) $args, $params));
 
     // A read of no record (the asker's meeting link) says the route's own
     // reason, such as not being booking staff.

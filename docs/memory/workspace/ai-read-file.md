@@ -7,7 +7,7 @@ module: ws_file_groups
 ## What does read_file read?
 - Tool `read_file` (message id), `includes/workspace/ai_files.php`, always offered (in no tool group), in `ws_ai_tool_names()`.
 - `ws_ai_file_read_as()`: a text file (`ws_file_is_text()`, not csv/tsv) through `ws_file_text_read()`; an Office file (`pg_office_preview_kind()`: xlsx, docx, pptx, ods, xls, csv) through `pg_office_read()`, flattened by `ws_ai_file_office_text()`; a PDF as a file part. A picture is #17190's, not read here; a voice message's words are in the brief.
-- Text given: at most 20,000 characters (`WS_AI_FILE_TEXT_MAX`), `cut` true past it.
+- Text given: as much of the start as one tool answer holds, 11,500 characters of its JSON (`WS_AI_ANSWER_MAX`, `ws_ai_file_text_answer()`; `ws_ai_tool_message()` cuts at 12,000). Past it `cut` is true with a note, and the file is not marked seen, so no `message_file` change may rewrite it.
 
 ## How does a PDF reach the model?
 - A tool result carries words only, so a PDF is a `file` part of a user message added after the turn's tool results (`ws_ai_file_parts_flush()`, before `ws_ai_save()`).

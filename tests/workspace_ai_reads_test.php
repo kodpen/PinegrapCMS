@@ -305,6 +305,68 @@ function test_workspace_ai_reads_answer()
 	pg_assert_same(array('id' => 2, 'name' => 'Main'), ws_ai_reads_answer('menus', array('id' => 2, 'name' => 'Main')), 'other kinds as the route answers');
 }
 
+// A page longer than one tool answer holds is read again with the rows that
+// fit, so its cursor goes on after the last row told; a list without pages
+// says how many rows it leaves out. Before, the answer was cut in the middle
+// of a row and the cursor behind it was lost.
+function test_workspace_ai_reads_long_list_goes_on()
+{
+	$rows = array();
+
+	for ($id = 1; $id <= 50; $id++) {
+		$rows[] = array('id' => $id, 'name' => str_repeat('n', 600));
+	}
+
+	$asked = array();
+	$run = function ($query) use ($rows, &$asked) {
+		$asked[] = $query;
+		$limit = (int) ($query['limit'] ?? 50);
+
+		return array('status' => 200, 'body' => array('data' => array_slice($rows, 0, $limit), 'page' => array('has_more' => ($limit < 50), 'next_cursor' => ($limit < 50) ? 'after-' . $limit : null)));
+	};
+
+	$done = ws_ai_reads_run_fit($run, array('limit' => '50', 'cursor' => 'c0'));
+	$answer = array('kind' => 'products', 'read' => ws_ai_reads_answer('products', $done['body']));
+	$told = ws_ai_tool_message('c1', $answer)['content'];
+	$count = count($answer['read']['data']);
+
+	pg_assert_true(($count > 10) && ($count < 25), 'the rows that fit');
+	pg_assert_same(2, count($asked), 'read once more');
+	pg_assert_same(array('limit' => (string) $count, 'cursor' => 'c0'), $asked[1], 'from the same place');
+	pg_assert_same('after-' . $count, $answer['read']['next_cursor'], 'the cursor of the last row told');
+	pg_assert_true($answer['read']['has_more']);
+	pg_assert_false(strpos($told, '…[cut]') !== false, 'told whole');
+
+	$asked = array();
+	$done = ws_ai_reads_run_fit($run, array());
+
+	pg_assert_same(1, count($asked), 'a list without pages is read once');
+	pg_assert_same(50 - count($done['body']['data']) . ' more rows are not shown, as one answer does not hold them: say so, and narrow the read where the kind can be narrowed.', $done['body']['not_shown'], 'and says what it leaves out');
+
+	$asked = array();
+	$done = ws_ai_reads_run_fit($run, array('limit' => '5'));
+
+	pg_assert_same(1, count($asked), 'a short page is read once');
+	pg_assert_same(5, count($done['body']['data']));
+	pg_assert_false(isset($done['body']['not_shown']));
+
+	$failed = array('status' => 403, 'body' => array('error' => array('message' => 'no')));
+	pg_assert_same($failed, ws_ai_reads_run_fit(function () use ($failed) {
+		return $failed;
+	}, array('limit' => '20')), 'a refusal as it is');
+
+	pg_assert_same('has_more', array_keys(ws_ai_reads_answer('products', $run(array('limit' => 1))['body']))[0], 'the cursor stands before the rows');
+	pg_assert_same('has_more', array_keys(ws_ai_module_reads_answer($run(array('limit' => 1))['body']))[0], 'in read_module too');
+
+	foreach (array('ai_reads.php' => 'ws_ai_reads_read', 'ai_module_reads.php' => 'ws_ai_module_reads_read') as $file => $function) {
+		pg_assert_contains('ws_ai_reads_run_fit(', workspace_ai_reads_source('includes/workspace/' . $file, $function), $function . ' reads what fits');
+	}
+
+	foreach (array('ws_ai_module_reads_plan', 'ws_ai_module_reads_memory') as $function) {
+		pg_assert_contains('ws_ai_reads_rows_fit(', workspace_ai_reads_source('includes/workspace/ai_module_reads.php', $function), $function . ' says what it leaves out');
+	}
+}
+
 // Nothing is written: no SQL and no write function in the file.
 function test_workspace_ai_reads_writes_nothing()
 {

@@ -5,11 +5,11 @@ description: Pinegrap AI sees the pictures attached in a channel (#17190): which
 
 ## Which pictures go with a request?
 - Those of the asking message (every file sent with it), of the message it answers, and of messages its words name (`<#message:N>`, "message N", "mesaj N").
-- At most 4 (`WS_AI_IMAGE_MAX`) per request, view_image's included; only PNG, JPEG, GIF and WebP; only files whose channel the asker may read (`ws_can_read_channel()`). A file the asker may not open is not named at all.
+- At most 4 (`WS_AI_IMAGE_MAX`) per request, view_image's included; only PNG, JPEG, GIF and WebP; only files whose channel the asker may read and that is open to Pinegrap AI, as read_file asks (`ws_ai_file_channel_reached()`). A file the asker may not open is not named at all.
 
 ## How are they sent?
 - As `image_url` parts with `data:` URLs (`ws_ai_image_content()`): a site address would need a signed-in session. The gateway's router turns them into Claude image blocks.
-- Scaled with GD to 1568 px on the long side (`WS_AI_IMAGE_EDGE`), sent as JPEG, or PNG when the file says it has transparency (`ws_ai_image_has_alpha()`). Without GD only a picture already small enough (3 MB at most) goes as it is.
+- Scaled with GD to 1568 px on the long side (`WS_AI_IMAGE_EDGE`), sent as JPEG, or PNG when the file says it has transparency (`ws_ai_image_has_alpha()`). Without GD only a picture already small enough (3 MB at most) goes as it is. One whose pixels do not fit in memory (`pg_image_ensure_memory()`) is "not shown".
 - A 1568 px picture costs about 1,600 prompt tokens; the daily allowance counts it like any other prompt.
 
 ## What does the conversation keep?

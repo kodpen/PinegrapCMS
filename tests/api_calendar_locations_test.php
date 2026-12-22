@@ -151,13 +151,15 @@ function test_api_calendar_locations_refuse_the_user_role()
 	$file = 'includes/api/resources/calendars.php';
 	$require = api_calendar_locations_test_body($file, 'api_calendar_locations_require');
 
-	pg_assert_contains("(int)\$app['owner']['role'] >= 3", $require, 'the user role is refused');
+	pg_assert_contains("(int)\$owner['role'] >= 3", $require, 'the user role is refused');
 	pg_assert_contains("api_fail(403, 'forbidden'", $require, 'with 403 forbidden');
 
 	foreach (array('api_calendar_locations_list', 'api_calendar_locations_get', 'api_calendar_locations_create', 'api_calendar_locations_update', 'api_calendar_locations_delete') as $handler) {
-		$body = api_calendar_locations_test_body($file, $handler);
+		// A read's body is its row function's, which is given the owner.
+		$read = api_calendar_locations_test_body($file, $handler . '_for');
+		$body = ($read !== '') ? $read : api_calendar_locations_test_body($file, $handler);
 
-		pg_assert_contains('api_calendar_locations_require();', $body, $handler . ' refuses the user role');
+		pg_assert_contains(($read !== '') ? 'api_calendar_locations_require($owner);' : 'api_calendar_locations_require();', $body, $handler . ' refuses the user role');
 
 		$stop = strpos($body, 'api_dry_run_stop(');
 
@@ -215,14 +217,16 @@ function test_api_calendar_locations_screens_share_the_write_path()
 function test_api_calendar_event_reservations_rules()
 {
 	$file = 'includes/api/resources/calendars.php';
-	$body = api_calendar_locations_test_body($file, 'api_calendar_event_reservations');
+	$body = api_calendar_locations_test_body($file, 'api_calendar_event_reservations_for');
 
-	pg_assert_contains("api_calendar_event_visible_or_fail(\$params['id'])", $body, 'the event row rule applies');
+	pg_assert_contains("api_calendar_event_reservations_for(api_current_app()['owner'], \$params)", api_calendar_locations_test_body($file, 'api_calendar_event_reservations'), 'the route passes its application\'s owner');
+
+	pg_assert_contains("api_calendar_event_visible_or_fail(\$params['id'], \$owner)", $body, 'the event row rule applies');
 	pg_assert_contains("orders.status != 'incomplete'", $body, 'a cart is not a reservation');
 	pg_assert_contains('pg_order_item_active_sql()', $body, 'a line saved for later is not a reservation');
-	pg_assert_contains('api_calendar_owner_reads_orders()', $body, 'the customer follows the order right');
+	pg_assert_contains('api_calendar_owner_reads_orders($owner)', $body, 'the customer follows the order right');
 
-	pg_assert_contains('api_calendar_ids_visible()', api_calendar_locations_test_body($file, 'api_calendar_event_visible_or_fail'), 'an event outside the assigned calendars is not found');
+	pg_assert_contains('api_calendar_ids_visible($owner)', api_calendar_locations_test_body($file, 'api_calendar_event_visible_or_fail'), 'an event outside the assigned calendars is not found');
 }
 
 function test_api_calendar_event_reserved_is_listed()
@@ -278,5 +282,5 @@ function test_api_calendar_reservation_customer_needs_orders_scope()
 	pg_assert_false(api_calendar_reservation_customer_shown(array('role' => 3, 'manage_ecommerce' => ''), array('calendars:read', 'orders:read')), 'an owner without the order right gets no customer');
 	pg_assert_true(api_calendar_reservation_customer_shown(array('role' => 3, 'manage_ecommerce' => 'yes'), array('calendars:read', 'orders:read')), 'the e-commerce right with orders:read gets the customer');
 
-	pg_assert_contains('api_calendar_reservation_customer_shown($app[\'owner\'], api_current_scopes())', api_calendar_locations_test_body('includes/api/resources/calendars.php', 'api_calendar_owner_reads_orders'), 'the handler reads the caller\'s owner and scopes');
+	pg_assert_contains('api_calendar_reservation_customer_shown($owner, api_current_scopes())', api_calendar_locations_test_body('includes/api/resources/calendars.php', 'api_calendar_owner_reads_orders'), 'the handler reads the caller\'s owner and scopes');
 }
