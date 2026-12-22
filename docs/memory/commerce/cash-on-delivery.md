@@ -16,6 +16,7 @@ module: cash_on_delivery
 - The SMS code at checkout: `pg_sms_cod_applies()` (`platform/sms-codes.md`).
 - The Operations Desk's To ship lane: an unpaid COD order waits to ship (`ui/dashboard-ops-ship-paid-only.md`).
 - Geliver: the order's first outbound label collects the remainder (`commerce/carrier-label-geliver-cod.md`); a driver that does not collect asks first (`shipment-label-cod-not-collected.md`).
+- Pick waves, Pack and the orders list's To ship: the same wait as the lane (`cash-on-delivery-pick-pack.md`).
 - The order screen and the printed order: "Payment on delivery" through `pg_order_offline_unpaid_label()`; the unpaid bank transfer sweep leaves COD orders out (`erp/erp-awaiting-transfer-orders.md`).
 
 ## What is the known limit?
