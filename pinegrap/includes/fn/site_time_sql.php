@@ -189,8 +189,9 @@ function pg_site_datetime_sql($column, $zone = null, $now = null)
 }
 
 /**
- * UNIX_TIMESTAMP($column) of a DATETIME kept on the site's clock: the session's offset alone puts a time on the other
- * side of a clock change an hour off.
+ * UNIX_TIMESTAMP($column) of a DATETIME kept on the site's clock: the
+ * session's offset alone puts a time on the other side of a clock change an
+ * hour off.
  *
  * @param string      $column SQL expression of a DATETIME
  * @param int         $from   First timestamp of the window the rows lie in
