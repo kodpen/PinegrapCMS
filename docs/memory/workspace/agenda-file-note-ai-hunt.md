@@ -14,10 +14,10 @@ description: Bug hunt of Pinegrap AI's calendar, booking, comment, submission, f
 - A text file's edit wrote UTF-8 over another encoding, could empty the file and replaced a newer version unseen (`ws_ai_wf_text_bytes()`, `ws_ai_wf_text_version_refusal()`).
 - PR #17539.
 
+## What was fixed after it?
+- Changes that could not be proposed, and cards and decisions that showed too much or too little of a record (#17542, #17543, #17544): PR #17566, `workspace-change-moves.md`. A taken back new record's answer and a user's own folder or menu item among newer ones (#17545, #17546): PR #17568.
+
 ## What was left?
-- #17542: `message_file`, `note_keep`, a group's position alone and a flow run cannot be proposed (fields without a column).
-- #17543: a booking's card and decision show the customer's data to the channel. #17544: channels, notes and files by number only on cards.
-- #17545: a new record taken back answers "The operation failed.". #17546: a user's own folder or menu item among 25 newer ones.
 - A booking made or moved here writes the audit trail but no Site Log line, which `edit_booking.php` writes.
 - A new submission without `complete` is a completed one, as its guide says; the card does not say so.
 
