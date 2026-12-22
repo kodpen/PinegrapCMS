@@ -648,8 +648,8 @@ if ($translations_form_action === 'glossary_delete') {
     $row = db_item("SELECT term FROM translation_glossary WHERE id = '$id' LIMIT 1");
 
     if (is_array($row)) {
-        db("DELETE FROM translation_glossary WHERE id = '$id'");
-        log_activity(lang(array('string' => 'the glossary term "{var:1}" was removed', 'vars' => array($row['term']))), $_SESSION['sessionusername']);
+        pg_tr_glossary_delete($id);
+        log_activity(pg_tr_glossary_log_text($row, true), $_SESSION['sessionusername']);
         $liveform->add_notice(lang('The term was removed from the glossary.'));
     }
 
@@ -678,34 +678,16 @@ if ($translations_form_action === 'glossary_save') {
         $liveform->assign_field_value('note', $note);
     };
 
-    if ($term === '') {
-        $liveform->mark_error('term', lang('Please enter the term.'));
+    $checked = pg_tr_glossary_row(array('language' => $language, 'term' => $term, 'translation' => $translation, 'keep' => $keep,
+        'all_languages' => $for_all, 'case_sensitive' => $case_sensitive, 'note' => $note));
+
+    if ($checked['error'] !== '') {
+        $liveform->mark_error($checked['field'], $checked['error']);
         $glossary_refused();
         go($back . '#pg_tr_glossary');
     }
 
-    if (!$keep && ($translation === '')) {
-        $liveform->mark_error('translation', lang('Enter the translation to use, or mark the term as one to keep as written.'));
-        $glossary_refused();
-        go($back . '#pg_tr_glossary');
-    }
-
-    // A kept term has no translation; a translated term is for one language.
-    if ($keep) {
-        $translation = '';
-    } else {
-        $for_all = false;
-    }
-
-    $values = "language = '" . ($for_all ? '' : e($language)) . "', term = '" . e(mb_substr($term, 0, 255)) . "', translation = '" . e(mb_substr($translation, 0, 255)) . "',
-        keep = '$keep', case_sensitive = '$case_sensitive', note = '" . e(mb_substr($note, 0, 255)) . "'";
-
-    // One row per term and language: a second row for the same term would send
-    // the engines two instructions for it. A term for every language is
-    // compared with every row, a term for one language with that language's
-    // rows and the ones for every language.
-    $scope_where = $for_all ? '' : " WHERE language IN ('', '" . e($language) . "')";
-    $same = pg_tr_glossary_duplicate(db_items("SELECT id, term, case_sensitive FROM translation_glossary$scope_where"), $id, mb_substr($term, 0, 255), (bool) $case_sensitive);
+    $same = pg_tr_glossary_repeat($checked['row'], $id);
 
     if ($same !== null) {
         $liveform->mark_error('term', h(lang(array('string' => 'The term "{var:1}" is already in the glossary. Edit that term instead.', 'vars' => array($same['term'])))));
@@ -713,13 +695,9 @@ if ($translations_form_action === 'glossary_save') {
         go($back . '#pg_tr_glossary');
     }
 
-    if (($id > 0) && db_value("SELECT id FROM translation_glossary WHERE id = '$id' LIMIT 1")) {
-        db("UPDATE translation_glossary SET $values WHERE id = '$id'");
-    } else {
-        db("INSERT INTO translation_glossary SET $values");
-    }
-
-    log_activity(lang(array('string' => 'the glossary term "{var:1}" was saved ({var:2})', 'vars' => array($term, $for_all ? lang('all languages') : $language))), $_SESSION['sessionusername']);
+    $exists = ($id > 0) && db_value("SELECT id FROM translation_glossary WHERE id = '$id' LIMIT 1");
+    pg_tr_glossary_save($checked['row'], $exists ? $id : 0);
+    log_activity(pg_tr_glossary_log_text($checked['row']), $_SESSION['sessionusername']);
     $liveform->add_notice(lang('The term was saved. It applies to the texts sent to an engine from now on.'));
 
     go($back . '#pg_tr_glossary');

@@ -188,3 +188,17 @@ function test_workspace_change_names_the_card_of_an_update()
 	pg_assert_same('', ws_change_reader_name(array('id' => 5), 'no_such_kind', 4), 'a kind it does not know is not named');
 	pg_assert_contains('ws_change_reader_name($viewer, $type, (int) $row[\'record_id\'])', pg_test_function_source('ws_changes_map'));
 }
+
+// A current account's decision is its tag alone: its tax number, phone and
+// credit limit are not the whole channel's to read.
+function test_workspace_change_names_account_keeps_its_values()
+{
+	$types = array('erp_account' => array('label' => 'ERP account', 'tag' => 'erp_account', 'names' => array('title'),
+		'fields' => array('title' => array('text', 255, 'Title', 'title'), 'phone' => array('text', 50, 'Phone', 'phone'))));
+	$text = ws_change_decision_text($types, 'erp_account', 'update', array(array('name' => 'phone', 'from' => '111', 'to' => '222')),
+		array('phone' => '222'), array('title' => 'Acme'), 7, array('ok' => true, 'id' => 7));
+
+	pg_assert_same(array(), $text['lines']);
+	pg_assert_contains('<#erp_account:7>', $text['body']);
+	pg_assert_true(ws_change_decision_private('booking'), 'a booking stays private');
+}

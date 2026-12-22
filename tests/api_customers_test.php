@@ -129,7 +129,7 @@ function test_api_customers_every_route_applies_the_group_rule()
 // or a member write would bring any contact into its groups and so into reach.
 function test_api_customers_member_write_cannot_pull_a_contact_into_reach()
 {
-	pg_assert_contains('api_customer_owner_filter(', api_customers_test_function_source('api_contact_group_contacts_or_fail'), 'the member write');
+	pg_assert_contains('pg_contact_owner_sql(', api_customers_test_function_source('pg_contact_group_members_check'), 'the member write');
 }
 
 // The suppressed badge as a Customer field: the screens' condition on the
