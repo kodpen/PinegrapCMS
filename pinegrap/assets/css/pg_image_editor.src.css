@@ -1431,6 +1431,12 @@
   margin-top: auto;
 }
 
+/* A tick row standing on its own keeps the parts' side room. */
+.pgie-pb.pgie-parts > .pgie-check {
+  margin: 0;
+  padding: 12px 16px 14px;
+}
+
 /* The tab line: words on a hairline, the open one underlined. */
 .pgie-tabline {
   display: flex;
