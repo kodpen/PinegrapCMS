@@ -20,7 +20,7 @@ description: Run now on the canvas of a live flow that starts at a time (PR #844
 - Not started (the owner left the staff, open-run or hourly limits): the refusal is the anchor run's sentence (`ws_scheduled_run_summary()`).
 
 ## Why does a second click find the run?
-- The canvas's token (`startToken()`, kept until answered) goes as `start_token`; `ws_flow_start_key($token)` is handed through `ws_scheduled_execute()`'s context to `ws_flow_anchor_start()`, which uses it in place of `sched:<run id>`. `ws_flow_run_now()` asks `ws_flow_run_for_token()` before the refusal (a run started before a share was lowered is still answered) and again after the start (another request holding the anchor's lock started it).
+- The canvas's token (`startToken()`, kept until answered) goes as `start_token`; `ws_flow_start_key($token)` is handed through `ws_scheduled_execute()`'s context to `ws_flow_anchor_start()`, which uses it in place of the key of the time (`at:…`). `ws_flow_run_now()` asks `ws_flow_run_for_token()` before the refusal (a run started before a share was lowered is still answered) and again after the start (another request holding the anchor's lock started it).
 
 ## Tests?
 - tests/workspace_flow_run_now_test.php (rights, paused/draft refused, time only, anchor states, the route, order of checks, the second click, the canvas button and its request); tests/workspace_flow_anchors_test.php (the start key); the parity line `ws_scheduled_execute($anchor['id']) in ... ws_flow_run_now`.

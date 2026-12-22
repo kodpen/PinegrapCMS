@@ -1006,8 +1006,9 @@ function ws_flow_anchor_set_status($flow_id, $status)
 /**
  * The context a run started by its anchor keeps: what started it (the kind
  * of box), the anchor's run, and what the start carried: the event and its
- * record, or the newcomer and the channel they joined. An event's payload
- * over 8 KB is left out. Pure.
+ * record, or the newcomer and the channel they joined. An event's payload is
+ * kept whole, however long a text it holds (the queue's TEXT column bounds
+ * it): without it the run knows neither its record nor its values. Pure.
  *
  * @param array $flow
  * @param array $trigger the box that starts the flow
@@ -1037,11 +1038,10 @@ function ws_flow_anchor_context($flow, $trigger, $fill)
 
     if ((string) ($fill['event'] ?? '') !== '') {
         $context['event'] = (string) $fill['event'];
-        $payload = json_encode((array) ($fill['event_payload'] ?? array()), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-
-        if (is_string($payload) && (strlen($payload) <= 8192)) {
-            $context['event_payload'] = (array) ($fill['event_payload'] ?? array());
-        }
+        $kept = (array) ($fill['event_payload'] ?? array());
+        // The event's number names the start alone (ws_flow_anchor_start_key()).
+        unset($kept['_event']);
+        $context['event_payload'] = $kept;
     }
 
     if ((int) ($fill['newcomer'] ?? 0) > 0) {
@@ -1053,13 +1053,67 @@ function ws_flow_anchor_context($flow, $trigger, $fill)
 }
 
 /**
+ * Why a join box may not start its flow, '' when it may: its channel is
+ * asked again as each newcomer starts the flow, as at publish
+ * (ws_scheduled_rule_input()): one people join, that the owner reads
+ * still. A box on any public channel names none. Pure.
+ *
+ * @param int        $channel_id the box's channel, 0 for any public one
+ * @param array|null $channel    ws_channel()
+ * @param bool       $reads      ws_can_read_channel() of the owner
+ * @return string
+ */
+function ws_flow_join_refusal($channel_id, $channel, $reads)
+{
+    return (((int) $channel_id <= 0) || ($reads && ws_scheduled_greets($channel))) ? '' : lang('Choose a channel people join.');
+}
+
+/**
+ * The start key of a run an anchor starts, unique per flow
+ * (ws_flow_runs.start_key): the event that started it (event:<number>-<second
+ * it was queued>, ws_events_start()), the time it was due
+ * (at:<anchor>:<time>), else the anchor's run (sched:<run id>). A request that dies after its flow started
+ * leaves the start to be carried out again, by a new run of the anchor:
+ * under a key of that run the flow would start a second time and send
+ * everything twice. Pure.
+ *
+ * @param array  $row  the anchor, as its run read it: id, next_run_at
+ * @param string $kind the start box's kind
+ * @param array  $fill what ws_scheduled_execute() hands its step, and by_hand, start_key
+ * @param int    $now
+ * @return string
+ */
+function ws_flow_anchor_start_key($row, $kind, $fill, $now)
+{
+    if ((string) ($fill['start_key'] ?? '') !== '') {
+        return (string) $fill['start_key'];
+    }
+
+    $event = ((array) ($fill['event_payload'] ?? array()))['_event'] ?? '';
+
+    if (is_string($event) && preg_match('/^[1-9][0-9]*-[0-9]+$/', $event)) {
+        return 'event:' . $event;
+    }
+
+    $due = (int) ($row['next_run_at'] ?? 0);
+    $on_time = ((string) $kind === 'schedule') && empty($fill['by_hand']) && ((string) ($fill['source'] ?? '') === '')
+        && ((string) ($fill['event'] ?? '') === '') && ((int) ($fill['newcomer'] ?? 0) <= 0);
+
+    if ($on_time && ($due > 0) && ($due <= (int) $now)) {
+        return 'at:' . (int) ($row['id'] ?? 0) . ':' . $due;
+    }
+
+    return 'sched:' . (int) ($fill['run_id'] ?? 0);
+}
+
+/**
  * Starts a run of a flow from its anchor's step, as its owner: the flow
  * live, started by the box its anchor was written from, the owner on the
  * staff, the open runs and the starts of the hour within their limits. The
- * anchor's run is the start key (sched:<run id>), so a step carried out
- * twice starts one run; a Run now on the canvas hands the key of its
- * client's token instead (ws_flow_run_now()), so the same token sent again
- * finds the run. A converted action also starts a flow whose start box is
+ * start key names what started it (ws_flow_anchor_start_key()), so a start
+ * carried out twice starts one run; a Run now on the canvas hands the key of
+ * its client's token instead (ws_flow_run_now()), so the same token sent
+ * again finds the run. A converted action also starts a flow whose start box is
  * by hand: its card's Run now, or another action's chain.
  *
  * @param array $viewer the anchor's creator, the flow's owner
@@ -1115,6 +1169,17 @@ function ws_flow_anchor_start($viewer, $row, $fill)
         }
     }
 
+    // A join box's channel too: its newcomers are its readers' to know.
+    if ((string) $trigger['kind'] === 'join') {
+        $channel_id = (int) ws_flow_anchor_normalize('join', $trigger['config'] ?? array())['channel_id'];
+        $channel = ($channel_id > 0) ? ws_channel($channel_id) : null;
+        $refused = ws_flow_join_refusal($channel_id, $channel, is_array($channel) && ws_can_read_channel($viewer, $channel));
+
+        if ($refused !== '') {
+            return $fail($refused);
+        }
+    }
+
     // A role-3 member's own flow: an event box asked again with the rights
     // they hold now (one they no longer see starts nothing), and the cap of
     // starts of all their flows (flow_member.php).
@@ -1141,7 +1206,7 @@ function ws_flow_anchor_start($viewer, $row, $fill)
     }
 
     $flow_id = (int) $flow['id'];
-    $start_key = ((string) ($fill['start_key'] ?? '') !== '') ? (string) $fill['start_key'] : 'sched:' . (int) ($fill['run_id'] ?? 0);
+    $start_key = ws_flow_anchor_start_key($row, (string) $trigger['kind'], $fill, time());
 
     if ((int) db_value("SELECT id FROM ws_flow_runs WHERE flow_id = '" . $flow_id . "' AND start_key = '" . e($start_key) . "'") > 0) {
         return array('ok' => true, 'text' => lang('the flow was started already'), 'message_id' => 0, 'run_id' => 0);
