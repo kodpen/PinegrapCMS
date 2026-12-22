@@ -6803,7 +6803,6 @@
     "Subscriptions charged from a stored card": "Abonnements débités d’une carte enregistrée",
     "Subscriptions of the member": "Abonnements du membre",
     "Subscriptions renew by charging the card stored at the first payment, without 3D Secure. iyzico allows this only after it has approved it for your merchant account: ask iyzico first, then switch this on. While it is off, iyzico takes no subscriptions.": "Les abonnements se renouvellent en débitant la carte enregistrée au premier paiement, sans 3D Secure. iyzico ne l’autorise qu’après l’avoir approuvé pour votre compte marchand : demandez d’abord à iyzico, puis activez cette option. Tant qu’elle est désactivée, iyzico n’accepte aucun abonnement.",
-    "Subscriptions run for three months; we write before the end and you choose whether to go on.": "Les abonnements durent trois mois ; nous écrivons avant la fin et vous choisissez de continuer ou non.",
     "Subscriptions to the magazine, by the month or by the year.": "Abonnements au magazine, au mois ou à l’année.",
     "Subscriptions: a price change is e-mailed to the customer at least 14 days before it is charged, through campaign profiles of the new subscription price changed action.": "Abonnements : un changement de prix est annoncé au client par e-mail au moins 14 jours avant son débit, par les profils de campagne de la nouvelle action de changement de prix d’abonnement.",
     "Subtitle": "Sous-titre",

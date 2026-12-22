@@ -90,11 +90,11 @@ function test_ferry_account_pages_load()
 	}
 	pg_assert_same(array('login', 'register', 'forgot_password', 'set_password', 'logout',
 		'my_account', 'profile', 'change_password', 'email_preferences', 'address_book', 'staff_directory',
-		'staff', 'blog_new', 'staff_entry', 'email_account_welcome', 'email_password_reset'), $keys);
+		'staff', 'blog_new', 'staff_entry', 'place_entry', 'email_account_welcome', 'email_password_reset'), $keys);
 	foreach (array('my_account', 'profile', 'change_password', 'email_preferences', 'address_book', 'staff_directory') as $key) {
 		pg_assert_same('registration', _test_fya_page($key)['folder'], "$key: signed in");
 	}
-	foreach (array('staff', 'blog_new', 'staff_entry', 'email_account_welcome', 'email_password_reset') as $key) {
+	foreach (array('staff', 'blog_new', 'staff_entry', 'place_entry', 'email_account_welcome', 'email_password_reset') as $key) {
 		$p = _test_fya_page($key);
 		pg_assert_same('private', $p['folder'], "$key: private");
 		pg_assert_same(true, $p['noindex'], "$key: noindex");
@@ -161,6 +161,7 @@ function test_ferry_account_emails_and_widgets()
 	pg_assert_contains('{{page:staff_groups}}', $staff, 'staff area: group enquiries');
 	pg_assert_contains('{{page:notice_new}}', $staff, 'staff area: new travel notice');
 	pg_assert_contains('{{page:blog_new}}', $staff, 'staff area: new article');
+	pg_assert_contains('{{page:place_entry}}', $staff, 'staff area: a place on the map');
 
 	// The shop's pages are never linked from this part: the address book
 	// is reached by its token, and the page itself needs the shop.

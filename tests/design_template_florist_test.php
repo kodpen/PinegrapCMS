@@ -11,7 +11,7 @@
  * every page link of the shared parts names a page of the finished
  * template and none names a shop page, the footer opens Our Work filtered
  * and the order request with an occasion chosen, a work card reads its
- * form's fields, the bouquet, occasion, plan and event cards open their
+ * form's fields, the occasion, plan and event cards open their
  * request with their choice made, the classes are the template's own, the
  * sample carries no fixed date and every literal has its Turkish.
  *
@@ -32,8 +32,7 @@ function _test_fl_load()
 	static $out = null;
 	if ($out !== null) return $out;
 	include PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-florist/parts.php';
-	$cards = array('bouquet' => array(), 'occasion' => array(), 'plan' => array(), 'event' => array(), 'work' => array());
-	foreach (array_keys($bouquets) as $key) $cards['bouquet'][$key] = $bouquet_card($key);
+	$cards = array('occasion' => array(), 'plan' => array(), 'event' => array(), 'work' => array());
 	foreach (array_keys($occasions) as $key) $cards['occasion'][$key] = $occasion_card($key);
 	foreach (array_keys($plans) as $key) $cards['plan'][$key] = $plan_card($key);
 	foreach (array_keys($event_services) as $key) $cards['event'][$key] = $event_card($key);
@@ -66,8 +65,6 @@ function _test_fl_load()
 		'extras'             => $extras,
 		'money'              => $money,
 		'texts'              => array(
-			'bouquet' => $bouquet_price_text,
-			'total'   => $plan_total_text,
 			'event'   => $event_price_text,
 			'flowers' => $work_flowers_text,
 		),
@@ -229,8 +226,7 @@ function test_florist_price_is_written_as_the_shop_writes_it()
 		return pg_money_text(isset($prices[$base]) ? $prices[$base] : $prices['USD'], $symbol);
 	};
 	pg_assert_same($pick($d['bouquet_prices']['blush']), call_user_func($d['money'], $d['bouquet_prices']['blush']));
-	pg_assert_same(sprintf(lang('From %s'), $pick($d['bouquet_prices']['blush'])), call_user_func($d['texts']['bouquet'], 'blush'), 'the bouquet line');
-	pg_assert_true(strpos(json_encode($d['cards']['plan']['weekly']), json_encode($pick($d['plan_prices']['weekly']))) !== false, 'the plan card shows the price of one delivery');
+	pg_assert_false(strpos(json_encode($d['cards']['plan']['weekly']), json_encode($pick($d['plan_prices']['weekly']))) !== false, 'the plan card leaves the price to the shop\'s listing');
 	$fee = 0;
 	foreach ($d['more_cards'] as $card) {
 		$json = json_encode($card);
@@ -241,7 +237,6 @@ function test_florist_price_is_written_as_the_shop_writes_it()
 	foreach ($d['plans'] as $key => $p) {
 		$total = call_user_func($d['plan_total'], $key);
 		foreach ($d['plan_prices'][$key] as $cur => $amount) pg_assert_same($amount * $p['deliveries'], $total[$cur], "plan $key: three months in $cur");
-		pg_assert_same(sprintf(lang('%1$s for %2$d deliveries over three months'), $pick($total), $p['deliveries']), call_user_func($d['texts']['total'], $key), "plan $key: the total line");
 	}
 	pg_assert_same(sprintf(lang('Order by %s for delivery today'), $d['florist']['cutoff']), call_user_func($d['cutoff_text']), 'the cut-off line');
 	foreach ($d['works'] as $key => $w) {
@@ -344,14 +339,13 @@ function test_florist_work_card_reads_its_record()
 	}
 }
 
-// The bouquet, occasion, plan and event cards open their request with
+// The occasion, plan and event cards open their request with
 // their choice made, in the words the form's lists use (the form starts
 // from the query).
 function test_florist_cards_choose_in_the_request()
 {
 	$d = _test_fl_load();
 	$sets = array(
-		'bouquet'  => array('{{page:order_request}}?', 'bouquet', 'bouquet_choices'),
 		'occasion' => array('{{page:order_request}}?', 'occasion', 'occasion_choices'),
 		'plan'     => array('{{page:subscribe}}?', 'plan', 'plan_titles'),
 		'event'    => array('{{page:event_enquiry}}?', 'event', 'event_choices'),

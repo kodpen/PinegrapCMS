@@ -111,11 +111,11 @@ function test_coworking_public_links_name_template_pages()
 }
 
 // The home places the spaces, the events, the Google reviews and the
-// posts, the widgets the spaces, the events and the standard parts
-// define; this part defines none.
+// posts, the plans page the shop's plans, the location page the map's
+// places; only the last is a widget of this part.
 function test_coworking_public_home_widgets()
 {
-	pg_assert_same(array(), _test_cwp_load()['part']['widgets'], 'no widget of its own');
+	pg_assert_same(array('coworking_places'), array_keys(_test_cwp_load()['part']['widgets']), 'the map\'s places');
 	$widgets = array();
 	foreach (_test_cwp_pages() as $key => $p) {
 		$nodes = array();
@@ -124,10 +124,14 @@ function test_coworking_public_home_widgets()
 			if (isset($n['props']['templateWidget'])) $widgets[$key][] = $n['props']['templateWidget'];
 		}
 	}
-	pg_assert_same(array('home' => array('home_spaces', 'home_events', 'google_reviews', 'home_posts')), $widgets, 'only the home places widgets');
+	pg_assert_same(array(
+		'home'     => array('home_spaces', 'home_events', 'google_reviews', 'home_posts'),
+		'plans'    => array('plans_catalog', 'plans_day_pass'),
+		'location' => array('coworking_places'),
+	), $widgets, 'the pages that place widgets');
 }
 
-// The plans page offers every plan for a tour in the Plan list's words,
+// The plans page lists the shop's plans and offers a tour,
 // lists every office and meeting room with its price, and links the
 // office enquiry and the room booking; the kind links of the home and
 // about pages open the space list filtered.
@@ -136,7 +140,11 @@ function test_coworking_public_plans_and_kinds()
 	$d = _test_cwp_load();
 	$pages = _test_cwp_pages();
 	$tours = _test_cwp_queries($pages['plans']['tree'], 'tour');
-	pg_assert_same(count($d['plans']), count($tours), 'a tour link per plan');
+	pg_assert_same(array(), $tours, 'no hand-drawn plan');
+	foreach (array('plans_catalog', 'plans_day_pass') as $w) {
+		pg_assert_contains('"templateWidget":"' . $w . '"', json_encode($pages['plans']['tree']), "the plans page lists $w");
+	}
+	pg_assert_contains('{{page:tour}}', json_encode($pages['plans']['tree']), 'a plan starts with a tour too');
 	foreach (array('home', 'plans') as $key) {
 		foreach (_test_cwp_queries($pages[$key]['tree'], 'tour') as $q) {
 			pg_assert_true(in_array($q['plan'], $d['tour_choices'], true), "$key: a tour link names a Plan answer");

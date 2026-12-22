@@ -39,7 +39,6 @@ function _test_flo_load()
 	$pages = array();
 	foreach ($part['pages'] as $p) $pages[$p['key']] = $p;
 	$senders = array($footer());
-	foreach (array_keys($bouquets) as $key) $senders[] = $bouquet_card($key);
 	foreach (array_keys($occasions) as $key) $senders[] = $occasion_card($key);
 	foreach ($public['pages'] as $p) $senders[] = $p['tree'];
 	$out = array('pages' => $pages, 'widgets' => $part['widgets'], 'senders' => $senders,

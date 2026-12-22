@@ -13,8 +13,8 @@
  * each; a bouquet order request with its delivery date and card message,
  * event enquiries and subscription requests the customer follows from
  * their account, with the status and the florist's answers; a first
- * consultation booked at a free time; bouquets, subscription bundles,
- * vases, extras and a gift card sent by e-mail with its code in the shop
+ * consultation booked at a free time; bouquets, renewing and prepaid
+ * subscriptions, vases, extras and a gift card sent by e-mail with its code in the shop
  * when the shop is on, reviews with stars under every product and a
  * Favourites page for the flowers saved with the hearts; a contact
  * page whose messages become conversations, the Flower Journal (the blog)
@@ -37,9 +37,10 @@
  * ('contact_groups'), made once and found again by its name the next time
  * (_pg_tpl_contact_groups()); the florist sends the newsletter to it by
  * hand. With the shop on it also gets the bouquets by occasion, the
- * prepaid subscription bundles, the vases and extras and the gift card
- * ('catalog', _pg_tpl_catalog()); only the shop pages need the shop, and
- * the shared parts link only Favourites, and only while the shop is on.
+ * renewing subscriptions and the prepaid bundles, the vases and extras and the gift card
+ * ('catalog', _pg_tpl_catalog()); only the shop pages and the listings of
+ * the public pages need the shop, and the shared parts link only Favourites
+ * and the parcel's page, and only while the shop is on.
  * Publish switches on what the template needs ('features'): the forms and
  * the shop. A shop order's delivery date is the
  * checkout's requested arrival date, which the store sets up in its
@@ -209,7 +210,7 @@ $florist_css = implode("\n", array(
 
 return array(
     'name'        => lang('Florist'),
-    'version'     => '2.1.1',
+    'version'     => '2.2.0',
     // What Publish switches on when it is off (Settings › Features and the
     // shop): the request forms and the shop with its gift card, reviews and
     // Favourites.
@@ -235,7 +236,7 @@ return array(
     'framework'   => 'bootstrap5',
     'order'       => 121,
     'icon'        => 'bi-flower1',
-    'description' => lang('A flower shop with its own studio: bouquets with their sizes and prices, flowers for every special occasion, flower subscriptions, wedding and event flowers, delivery areas, flower care, Our Work, order requests with a delivery date and card message the customer follows from their account, event enquiries, consultations booked at a free time, the shop with bouquets, subscription bundles and gift cards when it is on, the Flower Journal, a newsletter, an inbox, a staff area and a help that searches the whole site.'),
+    'description' => lang('A flower shop with its own studio: bouquets with their sizes and prices, flowers for every special occasion, flower subscriptions, wedding and event flowers, delivery areas, flower care, Our Work, order requests with a delivery date and card message the customer follows from their account, event enquiries, consultations booked at a free time, the shop with bouquets, renewing and prepaid subscriptions and gift cards when it is on, the Flower Journal, a newsletter, an inbox, a staff area and a help that searches the whole site.'),
 
     // The theme the template is made for; the operator can pick another
     // before opening it, and change it later in the editor. The e-mails'
@@ -253,7 +254,7 @@ return array(
         lang('Bouquets with their sizes and prices, flowers for every special occasion, flower subscriptions and the delivery areas.'),
         lang('Order requests with a delivery date and card message, their own page, status and the florist\'s answers.'),
         lang('Wedding and event flowers with enquiries, consultations booked at a free time, and Our Work with sample work the staff replace from a form.'),
-        lang('Bouquets, subscription bundles, vases and gift cards with the shop on, the Flower Journal, a newsletter, an inbox, a staff area and a help.'),
+        lang('Bouquets, flower subscriptions that renew until they are stopped, vases and gift cards with the shop on, the Flower Journal, a newsletter, an inbox, a staff area and a help.'),
         lang('With the shop on, a gift card sent by e-mail with its code, reviews with stars under every product and a Favourites page for the flowers saved with the hearts.'),
     ),
 

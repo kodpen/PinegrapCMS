@@ -108,8 +108,8 @@ function test_florist_public_links_name_template_pages()
 }
 
 // The home places the featured work, the Google reviews and the journal,
-// the widgets Our Work and the standard parts define; this part defines
-// none.
+// and the public pages list the shop's bouquets and subscriptions, the
+// widgets the other parts define; this part defines none.
 function test_florist_public_home_widgets()
 {
 	pg_assert_same(array(), _test_flp_load()['part']['widgets'], 'no widget of its own');
@@ -121,20 +121,19 @@ function test_florist_public_home_widgets()
 			if (isset($n['props']['templateWidget'])) $widgets[$key][] = $n['props']['templateWidget'];
 		}
 	}
-	pg_assert_same(array('home' => array('home_work', 'google_reviews', 'home_posts')), $widgets, 'only the home places widgets');
+	pg_assert_same(array('home' => array('home_bouquets', 'home_work', 'google_reviews', 'home_posts'), 'bouquets' => array('bouquet_catalog'),
+		'subscriptions' => array('renewing_subscriptions')), $widgets, 'the pages that place widgets');
 }
 
-// Each page shows every item of its data once; the home shows the
-// featured bouquets only.
+// Each page shows every item of its data once; the bouquets are the shop's
+// listing, no cards of the page.
 function test_florist_public_pages_show_their_data()
 {
 	$d = _test_flp_load();
 	$count = function ($key, $label) {
 		return count(_test_flp_labelled($key, $label));
 	};
-	$featured = count(array_filter(array_column($d['bouquets'], 'featured')));
-	pg_assert_same(count($d['bouquets']), $count('bouquets', 'Bouquet Card'), 'every bouquet on the bouquets page');
-	pg_assert_same($featured, $count('home', 'Bouquet Card'), 'the featured bouquets on the home');
+	pg_assert_same(0, $count('bouquets', 'Bouquet Card') + $count('home', 'Bouquet Card'), 'no hand-drawn bouquet beside the listing');
 	pg_assert_same(count($d['occasions']), $count('occasions', 'Special Occasion Card'), 'every occasion on the occasions page');
 	$ways = array();
 	$nodes = array();

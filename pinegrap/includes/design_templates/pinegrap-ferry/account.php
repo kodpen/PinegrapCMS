@@ -5,7 +5,8 @@
  * Design template "Ferry", the account and staff part: signing in, up and
  * out, My Account and its pages, the staff directory, the staff area (the
  * way to the booking requests, the group enquiries and the travel notices,
- * the News article form with its first articles, the directory's form),
+ * the News article form with its first articles, the directory's form, the
+ * form for a place on the ports page's map),
  * the account e-mails, and the widgets that draw them (the account bar's
  * login region and My Account included). Included after parts.php and
  * mail.php in the same scope; returns array('pages' => ..., 'widgets' => ...).
@@ -135,6 +136,7 @@ $account_pages[] = array(
                     $staff_shortcut('bi-journal-text', lang('New Article'), lang('Write for the News; the article appears there as soon as you send it.'), '{{page:blog_new}}'),
                     $staff_shortcut('bi-chat-dots', lang('All Conversations'), lang('Every message from the contact page. Answer below each one.'), '{{page:inbox}}'),
                     $staff_shortcut('bi-person-plus', lang('Add to the Staff Directory'), lang('Add a colleague to the directory travellers see.'), '{{page:staff_entry}}'),
+                    $staff_shortcut('bi-geo-alt', lang('Add a Place'), lang('Add a place to the map on the ports page: a port, a ticket kiosk, a car park.'), '{{page:place_entry}}'),
                 ), '4'),
                 $el('div', 'alert alert-secondary d-flex gap-2 mt-4 mb-0', lang('Access Note'), array(
                     $icon('bi-info-circle', 'mt-1'),
@@ -195,7 +197,8 @@ $sample_posts = array(
     ),
 );
 
-// The staff's forms: the News and the staff directory.
+// The staff's forms: the News, the staff directory and the ports page's
+// map.
 $staff_form_page = function ($key, $name, $title, $lead, $widget_key, $form) use ($staff_page, $page_header, $el, $container, $row, $col, $widget) {
     return array(
         'key'     => $key,
@@ -242,6 +245,17 @@ $account_pages[] = $staff_form_page('staff_entry', lang('add-to-staff-directory'
         'schema_type'          => 'ItemPage',
         'confirmation_message' => lang('The person is in the staff directory.'),
         'confirmation_page_id' => '{{tab:staff_directory}}',
+    ));
+// The places of the ports page's map, with the four ports.
+$account_pages[] = $staff_form_page('place_entry', lang('add-a-place'), lang('Add a Place'),
+    lang('Each place is a card on the ports page, and a marker once the map is on.'), 'place_form',
+    array(
+        'form_name'            => lang('Ferry Ports'),
+        'collection'           => 1,
+        'schema_type'          => 'ItemPage',
+        'confirmation_message' => lang('The place is on the map.'),
+        'confirmation_page_id' => '{{tab:ports}}',
+        'sample_records'       => $port_places,
     ));
 
 // ── Account e-mails ─────────────────────────────────────────────────────
@@ -575,6 +589,29 @@ $account_widgets = array(
                 $col(array($field('fy-staff-phone', lang('Phone'), $input('fy-staff-phone', 'tel', 'phone', 'off', false))), '6'),
             ), '3'),
             $field('fy-staff-bio', lang('A few words'), $textarea('fy-staff-bio', 'bio', 3, false)),
+            $submit(lang('Add')),
+            $loop(array()),
+        )),
+    ),
+
+    // The staff's form for a place on the map: its latitude and longitude put
+    // the marker there.
+    'place_form' => array(
+        'page'   => 'place_entry',
+        'slug'   => 'form',
+        'config' => array('regionType' => 'custom_form', 'form_source' => 'page'),
+        'tree'   => $widget_root(array(
+            $row(array(
+                $col(array($field('fy-place-name', lang('Name'), $input('fy-place-name', 'text', 'name', 'off'))), '6'),
+                $col(array($field('fy-place-phone', lang('Phone'), $input('fy-place-phone', 'tel', 'phone', 'off', false))), '6'),
+                $col(array($field('fy-place-address', lang('Address'), $input('fy-place-address', 'text', 'address', 'off'))), '12'),
+                $col(array($field('fy-place-hours', lang('Hours'), $input('fy-place-hours', 'text', 'hours', 'off', false))), '12'),
+                $col(array($field('fy-place-lat', lang('Latitude'), $input('fy-place-lat', 'number', 'latitude', 'off', false, array('kind' => 'number'),
+                    array($attr('step', 'any'), $attr('min', '-90'), $attr('max', '90'))))), '6'),
+                $col(array($field('fy-place-lng', lang('Longitude'), $input('fy-place-lng', 'number', 'longitude', 'off', false, array('kind' => 'number'),
+                    array($attr('step', 'any'), $attr('min', '-180'), $attr('max', '180'))))), '6'),
+            ), '3'),
+            $field('fy-place-way', lang('How to get here'), $textarea('fy-place-way', 'getting_here', 2, false)),
             $submit(lang('Add')),
             $loop(array()),
         )),

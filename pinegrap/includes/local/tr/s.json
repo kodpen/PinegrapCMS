@@ -6845,7 +6845,6 @@
     "Subscriptions charged from a stored card": "Kayıtlı karttan tahsil edilen abonelikler",
     "Subscriptions of the member": "Üyenin abonelikleri",
     "Subscriptions renew by charging the card stored at the first payment, without 3D Secure. iyzico allows this only after it has approved it for your merchant account: ask iyzico first, then switch this on. While it is off, iyzico takes no subscriptions.": "Abonelikler, ilk ödemede kaydedilen karttan 3D Secure olmadan çekim yapılarak yenilenir. iyzico buna yalnızca üye iş yeri hesabınız için onay verdikten sonra izin verir: önce iyzico'ya başvurun, sonra bunu açın. Kapalıyken iyzico abonelik almaz.",
-    "Subscriptions run for three months; we write before the end and you choose whether to go on.": "Abonelikler üç ay sürer; bitmeden yazarız, devam edip etmeyeceğinizi siz seçersiniz.",
     "Subscriptions to the magazine, by the month or by the year.": "Dergiye aylık ya da yıllık abonelikler.",
     "Subscriptions: a price change is e-mailed to the customer at least 14 days before it is charged, through campaign profiles of the new subscription price changed action.": "Abonelikler: fiyat değişikliği, yeni abonelik fiyatı değişti eylemine ait kampanya profilleriyle, çekimden en az 14 gün önce müşteriye e-postayla bildirilir.",
     "Subtitle": "Alt başlık",
