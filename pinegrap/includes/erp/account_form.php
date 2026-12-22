@@ -772,12 +772,17 @@ function erp_account_form_contact_card($liveform, $contact)
                 results.forEach(function (contact) {
                     var item = document.createElement("button");
                     item.type = "button";
-                    item.className = "menu-item text-truncate no-submit";
+                    // A menu item is a flex row, which drops the spaces between
+                    // its parts: drawn as a block, the name (and the mark) on
+                    // the first line and the rest under it, wrapped.
+                    item.className = "menu-item d-block text-wrap text-break no-submit";
                     var taken = contact.account_id > 0 && String(contact.account_id) !== card.getAttribute("data-erp-own-account");
+                    var details = [];
+                    if (contact.company && contact.company !== contact.name) { details.push(escapeHtml(contact.company)); }
+                    if (contact.email) { details.push(escapeHtml(contact.email)); }
                     item.innerHTML = escapeHtml(contact.name)
-                        + (contact.company && contact.company !== contact.name ? " <span class=\"fg-secondary small\">" + escapeHtml(contact.company) + "</span>" : "")
-                        + (contact.email ? " <span class=\"fg-secondary small\">" + escapeHtml(contact.email) + "</span>" : "")
-                        + (taken ? " <span class=\"badge theme-warning ms-1\">" + escapeHtml(texts.taken) + "</span>" : "");
+                        + (taken ? " <span class=\"badge theme-warning ms-1\">" + escapeHtml(texts.taken) + "</span>" : "")
+                        + (details.length ? "<div class=\"fg-secondary small\">" + details.join(" · ") + "</div>" : "");
                     if (taken) { item.disabled = true; }
                     item.addEventListener("click", function () { pick(contact); });
                     menu.appendChild(item);
