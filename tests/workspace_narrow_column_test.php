@@ -157,3 +157,8 @@ function test_workspace_narrow_link_button_says_its_whole_name()
 	pg_assert_contains('link.title = item.text;', $links, 'the whole name on hover');
 	pg_assert_contains('link.appendChild(el("span", "", item.text));', $links, 'the name in a part of its own, which the ellipsis needs');
 }
+
+function test_workspace_struck_tag_is_struck()
+{
+	pg_assert_contains('text-decoration: line-through', workspace_narrow_rule(workspace_narrow_css(), 'del .ws-chip > span'), 'the line reaches the name inside the tag');
+}

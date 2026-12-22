@@ -21006,6 +21006,10 @@ html[data-bs-theme="dark"] .ws-hl {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* A line through the words around a tag does not reach into its box. */
+del .ws-chip > span {
+  text-decoration: line-through;
+}
 a.ws-chip:hover {
   background: color-mix(in srgb, var(--pg-primary) 22%, transparent);
 }
