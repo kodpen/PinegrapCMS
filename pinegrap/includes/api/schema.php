@@ -4364,7 +4364,7 @@ function api_schema() {
 			'returns' => array('list' => 'LeadSource', 'report' => 'LeadSourcesReport'),
 			'summary' => 'Lead sources: which channel, campaign or landing page brought leads and customers',
 			'description' => 'The Lead sources report: the contacts that became a lead (a form or a booking) or a customer (a first order or a paid invoice) in the window, grouped by the channel, campaign or landing page of their first or last touch, most leads first. converted counts the leads that became customers, share is that in per cent. revenue is the first orders\' total in minor units, only on a shop and to a key that also holds orders:read. Defaults to the last thirty days; a window is at most 400 days. One page.',
-			'details' => 'Only visits of browsers that accepted marketing cookies are tied to a contact, so only those count. An empty key is a lead with no visit tied or a visit without that value. report.ready is false before the journey\'s tables are there.',
+			'details' => 'Only visits of browsers that accepted marketing cookies are tied to a contact, so only those count. An empty key is a visit without that value, or, with gone true, a touch whose visit the keep period removed: two groups, so key alone does not name one. report.ready is false before the journey\'s tables are there.',
 			'params'  => array(
 				array('name' => 'from',  'in' => 'query', 'type' => 'datetime', 'description' => 'First day of the window. Defaults to twenty-nine days before to.'),
 				array('name' => 'to',    'in' => 'query', 'type' => 'datetime', 'description' => 'Last day of the window, counted whole. Defaults to today.'),
