@@ -385,9 +385,8 @@ StyleDesigner.definePart('siterun', function (K) {
 
     // The built page's bands marked with the words of a free photo
     // (props._sketchPhoto, PGSketchBuilder), each with its sample
-    // pictures: an image, or a background in a style attribute. At most
-    // PHOTO_BANDS bands and PHOTO_BAND pictures a band; a marked band
-    // without a sample picture is listed with none.
+    // pictures, all of them: an image, or a background in a style
+    // attribute. A marked band without a sample picture is listed with none.
     function photoSpots(tree) {
         var out = [];
         ((tree && tree.children) || []).forEach(function (root) {
@@ -400,20 +399,21 @@ StyleDesigner.definePart('siterun', function (K) {
                 else if (SAMPLE_URL.test(String((styleOf(node) || {}).value || ''))) slots.push({ node: node, bg: true });
                 (node.children || []).forEach(walk);
             })(root);
-            out.push({ root: root, q: q, slots: out.length < PHOTO_BANDS ? slots.slice(0, PHOTO_BAND) : [] });
+            out.push({ root: root, q: q, slots: slots });
         });
         return out;
     }
 
-    // The request for the spots' photos: { asks: [{q, n}], skip }.
+    // The request for the spots' photos: { asks: [{q, n}], skip }. A band
+    // asks at most PHOTO_BAND, one past the first PHOTO_BANDS none.
     function photoAsk(spots, skip) {
-        return { asks: spots.map(function (s) { return { q: s.q, n: s.slots.length }; }), skip: (skip || []).slice(-60) };
+        return { asks: spots.map(function (s, i) { return { q: s.q, n: i < PHOTO_BANDS ? Math.min(s.slots.length, PHOTO_BAND) : 0 }; }), skip: (skip || []).slice(-60) };
     }
 
     // The photos found (one list a spot, {id, url, alt}) in the spots'
     // pictures, a band with fewer photos than pictures taking them in turn;
     // every mark taken away. The ids used and how many bands kept their
-    // samples although they asked for photos.
+    // samples, one that asked for none included.
     function photoFill(spots, photos) {
         var used = [];
         var missed = 0;

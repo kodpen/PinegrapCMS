@@ -20,9 +20,9 @@ module: site_photos
 - A band with a picture and photo words gets `props._sketchPhoto` (the words) on its root for the run.
 
 ## Where do the free photos come from?
-- After a page is built and before its texts, the run (`style_designer_siterun.js`, step `photos`, line "Finding free photos for …") lists the marked bands and their sample pictures (`photoSpots()`: images and `url()` backgrounds, at most 4 bands and 3 pictures a band) and posts `designer/site_photos` (designers only; see the wiring below).
+- After a page is built and before its texts, the run (`style_designer_siterun.js`, step `photos`, line "Finding free photos for …") lists the marked bands with all their sample pictures (`photoSpots()`: images, `url()` backgrounds) and posts `designer/site_photos` (designers only). How many it asks: `site-photos-limits.md`.
 - `pg_site_photos_request()` (`includes/fn/site_photos.php`) searches Openverse (`ws_canvas_photo_search()`, CC0 and public domain only, no credit needed), skips ids the run used on earlier pages, and keeps each photo as a site file (`ws_canvas_photo_keep()`) in the public folder "Photos" under the top folder (`pg_design_ai_attach_top_folder()`). At most 6 a page; 12 requests a minute a person.
-- `photoFill()` puts the file addresses in (a band with fewer photos takes them in turn), the title as alt, and takes every mark away. No photo, or an error: the samples stay, the run goes on, and the last line says "… keeps sample pictures: no free photo was found for them."
+- `photoFill()` puts the file addresses in (a band with fewer takes them in turn), the title as alt, and takes every mark away. No photo, or an error: the samples stay, the run goes on, and the last line says "… keeps sample pictures: no free photo was found for them."
 - Stop during the photos stops as a build does; "Go on" takes the photos still on their way (`askOnce()`), fills the page and then writes its texts. Before, the page kept its samples unsaid.
 
 ## How is it wired?

@@ -666,6 +666,94 @@ JS
 }
 
 /**
+ * A gallery of six pictures and a page of five marked bands (#17735): every
+ * picture of a band takes the photos found in turn, the request asks no
+ * more than three a band and none past the fourth, and a band past it is
+ * missed, so its page is named on the last line.
+ */
+function test_site_run_photos_past_the_limits()
+{
+	$out = site_run_test_node(<<<'JS'
+var P = part.pure;
+function img(src) { return { type: 'content', props: { contentType: 'image', src: src, alt: 'Gallery image' }, children: [] }; }
+function band(q, n) {
+	var kids = [];
+	for (var i = 0; i < n; i++) kids.push(img('https://picsum.photos/seed/' + q + '-' + i + '/800/600'));
+	return { type: 'semantic', props: { _sketchPhoto: q }, children: kids };
+}
+function srcs(b) { return b.children.map(function (c) { return c.props.src; }); }
+function answer(a) { return a.asks.map(function (x) { var l = []; for (var j = 0; j < x.n; j++) l.push({ id: x.q + j, url: '/' + x.q + j + '.jpg', alt: x.q + ' ' + j }); return l; }); }
+function ns(a) { return a.asks.map(function (x) { return x.n; }); }
+
+var gallery = { children: [band('g', 6)] };
+var gs = P.photoSpots(gallery);
+var ga = P.photoAsk(gs, []);
+var gg = P.photoFill(gs, answer(ga));
+
+var drawn = { children: [band('g', 6)] };
+var ds = P.photoSpots(drawn);
+var da = P.bannerTrim(P.photoAsk(ds, []));
+P.photoFill(ds, P.bannerMerge(answer(da), { url: '/banner.png' }, ds.length));
+
+var asked = [];
+var pages = [{ id: 1, name: 'Home', boxes: [{ id: 1 }], details: { address: 'home' } }, { id: 2, name: 'Rooms', boxes: [{ id: 1 }], details: { address: 'rooms' } }];
+var trees = { u1: { children: [band('g', 6)] }, u2: { children: ['a', 'b', 'c', 'd', 'e'].map(function (q) { return band(q, 1); }) } };
+var built = {};
+var ai = { draw: function () { return Promise.resolve({ ok: true }); }, write: function () { return Promise.resolve({ ok: true }); }, stop: function () {} };
+var build = { auto: function (b, f) { var p = pages.filter(function (x) { return 'k:' + x.id === f; })[0]; p.built = { uid: 'u' + p.id }; built['u' + p.id] = true; return Promise.resolve({ ok: true }); } };
+var host = {
+	pages: function () { return pages; },
+	page: function (f) { return pages.filter(function (p) { return 'k:' + p.id === f; })[0] || null; },
+	name: function (p) { return p.name; },
+	ai: function () { return { page: host.page, pageOf: function (uid) { return built[uid] ? { uid: uid } : null; }, treeOf: function (p) { return trees[p.uid]; }, drawPage: function () {} }; },
+	build: function () { return { site: function () { return { name: 'S', path: '/', pages: [] }; }, shared: function () { return Promise.resolve(null); } }; },
+	aiOn: function () { return true; },
+	part: function (n) { return Promise.resolve(n === 'sketchai' ? ai : build); },
+	ref: function () { return null; },
+	zoom: function () {},
+	photos: function (a) { asked.push(ns(a)); return Promise.resolve({ status: 'success', photos: answer(a).slice(0, 4) }); },
+	el: function (tag, cls, text) { var e = new El(tag, cls); if (text) e.textContent = text; return e; },
+	announce: function () {}
+};
+part.start(host, { pages: [{ name: 'Home', address: 'home', menu: 'main' }, { name: 'Rooms', address: 'rooms', menu: 'main' }] });
+setTimeout(function () {
+	var card = document.body.children[0];
+	var line = card ? card.innerHTML : '';
+	console.log(JSON.stringify({
+		ask: ns(ga),
+		gallery: srcs(gallery.children[0]),
+		got: gg,
+		trimmed: ns(da),
+		banner: srcs(drawn.children[0]),
+		asked: asked,
+		home: srcs(trees.u1.children[0]),
+		rooms: trees.u2.children.map(function (b) { return srcs(b)[0]; }),
+		marks: trees.u2.children.every(function (b) { return b.props._sketchPhoto === undefined; }),
+		line: line.indexOf('Rooms keeps sample pictures: no free photo was found for them.') !== -1 && line.indexOf('Home') === -1
+	}));
+}, 30);
+JS
+	. "\n");
+
+	if ($out === null) {
+		return;
+	}
+
+	$turn = array('/g0.jpg', '/g1.jpg', '/g2.jpg', '/g0.jpg', '/g1.jpg', '/g2.jpg');
+
+	pg_assert_same(array(3), $out['ask'], 'a gallery of six asks three photos');
+	pg_assert_same($turn, $out['gallery'], 'all six pictures take the photos found in turn');
+	pg_assert_same(array('used' => array('g0', 'g1', 'g2'), 'missed' => 0), $out['got'], 'each id once, the band not missed');
+	pg_assert_same(array(2), $out['trimmed'], 'with a banner the band asks two');
+	pg_assert_same(array('/banner.png', '/g0.jpg', '/g1.jpg', '/banner.png', '/g0.jpg', '/g1.jpg'), $out['banner'], 'the banner takes its turn with the photos');
+	pg_assert_same(array(array(3), array(1, 1, 1, 1, 0)), $out['asked'], 'the run asks none past the fourth band');
+	pg_assert_same($turn, $out['home'], 'the run leaves no sample in the gallery');
+	pg_assert_same(array('/a0.jpg', '/b0.jpg', '/c0.jpg', '/d0.jpg', 'https://picsum.photos/seed/e-0/800/600'), $out['rooms'], 'the fifth band keeps its sample');
+	pg_assert_true($out['marks'], 'its mark is taken away all the same');
+	pg_assert_true($out['line'], 'the last line names the page of the fifth band only');
+}
+
+/**
  * The check before "Site is ready" (SC7 of plan site-complete), its pure
  * parts: a renamed page's old address, the links moved to the new one, the
  * page a sample button leads to, the buttons given it, what the findings
