@@ -54,6 +54,7 @@ function pg_tr_load()
     require_once(PG_FUNCTIONS_DIR . '/includes/translate/seo.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/translate/search.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/translate/content.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/translate/calendar_events.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/translate/screen.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/translate/activity.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/translate/glossary.php');
@@ -744,21 +745,21 @@ function pg_tr_auto_update_page($page_id, $user_id = 0)
  */
 function pg_tr_saved_owner_types()
 {
-    return array('product', 'product_group', 'offer', 'form', 'booking_service', 'shipping_method', 'contact_group');
+    return array('product', 'product_group', 'offer', 'form', 'booking_service', 'shipping_method', 'contact_group', 'calendar_event');
 }
 
 /**
  * After a product, product group, offer, form, bookable service, shipping
- * method or mailing list was saved in the panel or through the API: each language set to translate on save whose engine is
- * ready gets a job for that item's pending texts, opened the way a page
+ * method, mailing list or calendar event was saved in the panel or through
+ * the API: each language set to translate on save whose engine is ready gets a job for that item's pending texts, opened the way a page
  * save opens one (pg_tr_auto_update(): only that item is read again, no
  * engine is called here, an open job of the same scope is not opened
- * twice). A disabled product or offer, a closed service or a contact group
- * that is no mailing list has nothing to translate.
+ * twice). A disabled product or offer, a closed service, a contact group
+ * that is no mailing list or an event that is over has nothing to translate.
  *
  * Callers come here only from a save by a signed-in user who may edit the
  * record, or by the external API's key: never from what a visitor does (a
- * booking, a checkout, a change of their subscriptions).
+ * booking, a reservation, a checkout, a change of their subscriptions).
  *
  * @param string $owner_type one of pg_tr_saved_owner_types()
  * @param int    $owner_id   the item's id; a form's page id

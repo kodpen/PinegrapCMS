@@ -994,9 +994,11 @@ function get_calendar($calendar_id, $calendars, $view, $status, $user, $date, $l
         // loop through all calendar events
         foreach ($calendar_events as $calendar_event) {
             $id = $calendar_event['id'];
-            $name = $calendar_event['name'];
+            // The site's calendar in the page's language: a widget prints the
+            // time and the name as one text. The panel's keeps the stored one.
+            $name = $user ? $calendar_event['name'] : pg_tr_data_text((string) $calendar_event['name']);
             $published = $calendar_event['published'];
-            $short_description = $calendar_event['short_description'];
+            $short_description = $user ? $calendar_event['short_description'] : pg_tr_data_text((string) $calendar_event['short_description']);
             $all_day = $calendar_event['all_day'];
             $event_start_date_and_time = $calendar_event['start_time'];
             // A stored repeat type the calendar cannot expand (an empty enum

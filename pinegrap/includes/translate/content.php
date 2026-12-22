@@ -53,6 +53,12 @@ function pg_tr_owner_groups()
             'icon'  => 'bi-calendar-check',
             'types' => array('booking_service'),
         ),
+        // The events a visitor can still find (calendar_events.php).
+        'events' => array(
+            'label' => lang('Calendar Events'),
+            'icon'  => 'bi-calendar-event',
+            'types' => array('calendar_event'),
+        ),
         'shipping' => array(
             'label' => lang('Shipping methods'),
             'icon'  => 'bi-truck',
@@ -1526,7 +1532,7 @@ function pg_tr_extract_named_rows($owner_type, $owner_id = 0)
 
 /**
  * Reads one product, product group, offer, form, bookable service, shipping
- * method or mailing list again, as its save left it, and replaces only its
+ * method, mailing list or calendar event again, as its save left it, and replaces only its
  * own uses: the rest of its group is not read. A disabled or deleted one
  * keeps no uses.
  *
@@ -1544,6 +1550,10 @@ function pg_tr_extract_owner($owner_type, $owner_id)
 
     if ($owner_type === 'form') {
         return pg_tr_store_owner_type('form', pg_tr_form_owner_segments($owner_id), 'content', array(), array($owner_id));
+    }
+
+    if ($owner_type === 'calendar_event') {
+        return pg_tr_extract_calendar_events($owner_id)['segments'];
     }
 
     if (isset(pg_tr_named_row_specs()[$owner_type])) {
