@@ -57,7 +57,7 @@ function pg_agent_guide_forms_sections() {
 				'3. {tool:forms.record_view}: the record page\'s parts in drawn order with their heading_level, the cover\'s width and ratio, the body\'s width, live_when (what a record needs to be shown).',
 				'4. Pictures: {tool:files.create} with form_id, its url in an <img> of the body; the cover with form_id and field, then {name, file_id}.',
 				'5. Send with dry_run true first: the required fields, formats and option values are checked and nothing is written.',
-				'6. Create as a draft unless the person asked to publish; send_notifications e-mails the people the form tells, so leave it off unless asked.',
+				'6. Create as a draft (a status option whose publishes is false) unless the person asked to publish. If no option has publishes false, the form has no draft and the record can show on the site at once: unless the person asked to publish, tell them so and ask before you send it without dry_run. send_notifications e-mails the people the form tells, so leave it off unless asked.',
 				'7. Tell the person visible, preview_url (preview_kind page: the public page; panel: signed in) and what removed lists.',
 				'A reply to whoever filled in a form: {tool:forms.submission_reply} e-mails them at once in the person\'s name and cannot be undone; dry_run first, only when asked.'
 			)
