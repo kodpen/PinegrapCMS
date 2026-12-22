@@ -153,7 +153,7 @@ $hotel_fonts = array(
 // descendants and pseudo-classes only, so they hold on the editor's canvas
 // too. Colours are tokens only, so they follow any palette in both themes.
 $hotel_css = implode("\n", array(
-    ':root,[data-bs-theme]{--pg-font-heading:"Playfair Display",Georgia,"Times New Roman",serif;'
+    '[data-pg-look="elegant"],[data-pg-look="elegant"] [data-bs-theme],[data-pg-look=""],[data-pg-look=""] [data-bs-theme]{--pg-font-heading:"Playfair Display",Georgia,"Times New Roman",serif;'
         . '--pg-font-body:"DM Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;'
         . '--pg-heading-weight:500;--pg-display-weight:500;--pg-heading-tracking:0;--pg-heading-line-height:1.2}',
     'h1,h2,h3,h4,h5,h6,.h1,.h2,.h3,.h4,.h5,.h6,.display-1,.display-2,.display-3,.display-4,.display-5,.display-6{font-family:var(--pg-font-heading)}',
@@ -204,7 +204,7 @@ $hotel_css = implode("\n", array(
 
 return array(
     'name'        => lang('Hotel'),
-    'version'     => '2.1.1',
+    'version'     => '2.1.2',
     // Switched on at the first Publish where they are off: the forms the
     // booking request, event enquiry and contact pages are, the shop the
     // gift cards are sold in, and the map of the getting-here page.

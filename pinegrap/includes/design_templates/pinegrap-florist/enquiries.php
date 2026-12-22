@@ -73,7 +73,7 @@ $side_box = function ($name, $title, $text, $button, $href, $class = 'p-4 rounde
     return $el('div', $class, $name, array(
         $heading('h2', $title, 'h5 fw-semibold mb-2'),
         $para($text, 'small text-body-secondary mb-3'),
-        $link($button, $href, 'btn btn-sm btn-outline-primary rounded-pill px-3'),
+        $link($button, $href, 'btn btn-sm btn-outline-primary px-3'),
     ));
 };
 // A form page: the header, the form in its card, the side column.
@@ -309,7 +309,7 @@ $record_row = function ($name, $title_name, $title_sample, $title_field, $status
     return $el('a', 'list-group-item list-group-item-action p-3', $name, array(
         $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-1', lang('Top Line'), array(
             $title,
-            $span($status, 'badge rounded-pill bg-primary-subtle text-primary-emphasis', lang('Status'), $bind('status')),
+            $span($status, 'badge bg-primary-subtle text-primary-emphasis', lang('Status'), $bind('status')),
         )),
         $el('div', 'd-flex flex-wrap column-gap-3 row-gap-1 small text-body-secondary', lang('Details'), $out),
     ), array('href' => '#', '_bindings' => array('href' => 'form_item_view')));
@@ -428,7 +428,7 @@ $record_tree = function ($o) use ($container, $row, $col, $el, $icon, $heading, 
                         $icon('bi-envelope-x', 'display-5 text-body-tertiary'),
                         $heading('h2', $o['not_found'], 'h3 fw-semibold mt-3'),
                         $para($o['missing'], 'text-body-secondary mb-4', $bind('not_found')),
-                        $link(lang('My Requests'), '{{page:my_requests}}', 'btn btn-primary rounded-pill px-4'),
+                        $link(lang('My Requests'), '{{page:my_requests}}', 'btn btn-primary px-4'),
                     ), $show_when('record_not_found')),
                     $el('div', '', lang('Record'), array_merge(array(
                         $el('div', 'alert alert-success d-flex gap-2', lang('Sent Notice'), array(
@@ -461,7 +461,7 @@ $record_tree = function ($o) use ($container, $row, $col, $el, $icon, $heading, 
                                         $para($o['eyebrow'], 'pfl-eyebrow small text-uppercase fw-semibold text-primary mb-1'),
                                         $el('h1', 'pfl-display h3 mb-0', $o['title_name'], array(), $o['title']),
                                     )),
-                                    $span($o['status'], 'badge rounded-pill bg-primary-subtle text-primary-emphasis fs-6', lang('Status'), $bind('status')),
+                                    $span($o['status'], 'badge bg-primary-subtle text-primary-emphasis fs-6', lang('Status'), $bind('status')),
                                 )),
                                 $el('dl', 'row small mb-0', lang('Details'), $o['details']),
                             )),
@@ -567,7 +567,7 @@ $enquiry_widgets = array(
             $agree('fl-evt-consent', 'consent', lang('I agree that the florist keeps these details to answer my enquiry and prepare the flowers for my event, as its privacy notice explains.'), true),
             $captcha(),
             $el('div', 'd-flex flex-wrap align-items-center gap-3', lang('Send Area'), array(
-                $submit(lang('Send the Enquiry'), 'btn btn-primary btn-lg rounded-pill px-4'),
+                $submit(lang('Send the Enquiry'), 'btn btn-primary btn-lg px-4'),
                 $para(lang('We answer within a day. Nothing is paid now.'), 'small text-body-secondary mb-0'),
             )),
             $loop(array()),
@@ -663,7 +663,7 @@ $enquiry_widgets = array(
             $agree('fl-sub-consent', 'consent', lang('I agree that the florist keeps these details to deliver my subscription, as its privacy notice explains.'), true),
             $captcha(),
             $el('div', 'd-flex flex-wrap align-items-center gap-3', lang('Send Area'), array(
-                $submit(lang('Send the Request'), 'btn btn-primary btn-lg rounded-pill px-4'),
+                $submit(lang('Send the Request'), 'btn btn-primary btn-lg px-4'),
                 $para(lang('We confirm the price before anything is paid.'), 'small text-body-secondary mb-0'),
             )),
             $loop(array()),

@@ -162,3 +162,37 @@ function test_workspace_calls_marks_browser_wiring()
 		pg_assert_true(strpos($css, '.ws-call[data-kind="voice"] .ws-call-tile.is-camera-on .ws-call-video {') !== false, $sheet . ' shows a voice call\'s camera picture');
 	}
 }
+
+function test_workspace_calls_marks_a_track_plays_in_its_own_element()
+{
+	$out = workspace_calls_marks_test_node(implode("\n", array(
+		"console.log(JSON.stringify([",
+		"  C.trackPlace('audio', '', true), C.trackPlace('audio', '', false),",
+		"  C.trackPlace('video', '', true), C.trackPlace('video', 'camera', true), C.trackPlace('video', 'camera', false),",
+		"  C.trackPlace('video', 'screen', false), C.trackPlace('video', 'screen', true), C.trackPlace('video', '', false)",
+		"]));",
+	)));
+
+	if ($out === '') {
+		pg_assert_true(true, 'node is not installed: the browser parts are checked in CI');
+		return;
+	}
+
+	pg_assert_same(
+		'["sound","sound","picture","picture","picture","screen","screen","screen"]',
+		$out,
+		'a member\'s sound never shares an element with a picture: the camera\'s line alone feeds the picture, any other video line without a stream is the screen'
+	);
+}
+
+function test_workspace_calls_marks_the_sound_waits_for_no_picture()
+{
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_calls.js');
+
+	pg_assert_true(strpos($js, "var sound = id ? el('audio', 'ws-call-sound') : null;") !== false, 'each other member\'s tile has an element for the sound alone');
+	pg_assert_true(strpos($js, 'video.muted = true;' . "\n" . '        node.appendChild(video);') !== false, 'the picture\'s element is silent, so the browser never holds it back and no sound plays twice');
+	pg_assert_true(strpos($js, 'soundPlay(mine, held.tile.sound);') !== false, 'the sound\'s own element is started');
+	pg_assert_true(strpos($js, 'soundPlay(mine, held.tile.video)') === false, 'the picture\'s element never carries the sound');
+	pg_assert_true(strpos($js, 'sinkSet(sound, mine.speaker);') !== false && strpos($js, 'sinkSet(mine.peers[id].tile.sound, deviceId);') !== false, 'the chosen speaker plays the sound\'s element');
+	pg_assert_true(strpos($js, "mine.node.querySelectorAll('audio, video')") !== false, 'the sound plays on where the window moves');
+}

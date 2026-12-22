@@ -106,7 +106,7 @@ $booking_pages[] = array(
             $container(array(
                 $row(array(
                     $col(array(
-                        $el('div', 'card border-0 shadow-sm rounded-4', lang('Form Card'), array(
+                        $el('div', 'card shadow-sm rounded-4', lang('Form Card'), array(
                             $el('div', 'card-body p-4 p-lg-5', lang('Card Body'), array($widget('book_form'))),
                         )),
                     ), '', '8'),
@@ -157,7 +157,7 @@ $booking_pages[] = array(
                                 $span(lang('Another shoot?'), '', lang('Text')),
                             )),
                             $para(lang('Ask for another date or another package; your details are filled in for you.'), 'small text-body-secondary mb-3'),
-                            $link(lang('Book a Shoot'), '{{page:book}}', 'btn btn-sm btn-primary rounded-pill px-3'),
+                            $link(lang('Book a Shoot'), '{{page:book}}', 'btn btn-sm btn-primary px-3'),
                         )),
                     ), '', '4'),
                 ), '4', '', 'g-lg-5'),
@@ -284,7 +284,7 @@ $booking_row = function ($staff = false) use ($el, $span, $icon, $bind, $client_
     return $el('a', 'list-group-item list-group-item-action p-3', lang('Booking Request'), array(
         $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-1', lang('Top Line'), array(
             $title,
-            $span($booking_statuses[0], 'badge rounded-pill bg-primary-subtle text-primary-emphasis', lang('Status'), $bind('status')),
+            $span($booking_statuses[0], 'badge bg-primary-subtle text-primary-emphasis', lang('Status'), $bind('status')),
         )),
         $el('div', 'd-flex flex-wrap column-gap-3 row-gap-1 small text-body-secondary', lang('Details'), $items),
     ), array('href' => '#', '_bindings' => array('href' => 'form_item_view')));
@@ -436,7 +436,7 @@ $booking_widgets = array(
             $agree('ph-bk-consent', 'consent', lang('I agree that the studio keeps these details to answer my request and plan my shoot, as its privacy notice explains.'), true),
             $captcha(),
             $el('div', 'd-flex flex-wrap align-items-center gap-3', lang('Send Area'), array(
-                $submit(lang('Send the Request'), 'btn btn-primary btn-lg rounded-pill px-4'),
+                $submit(lang('Send the Request'), 'btn btn-primary btn-lg px-4'),
                 $para(lang('The studio answers within a day. Nothing is paid now.'), 'small text-body-secondary mb-0'),
             )),
             $loop(array()),
@@ -455,7 +455,7 @@ $booking_widgets = array(
                             $icon('bi-calendar-x', 'display-5 text-body-tertiary'),
                             $heading('h2', lang('Booking request not found'), 'pph-display h3 mt-3'),
                             $para($booking_missing, 'text-body-secondary mb-4', $bind('not_found')),
-                            $link(lang('My Bookings'), '{{page:my_bookings}}', 'btn btn-primary rounded-pill px-4'),
+                            $link(lang('My Bookings'), '{{page:my_bookings}}', 'btn btn-primary px-4'),
                         ), $show_when('record_not_found')),
                         $el('div', '', lang('Record'), array(
                             $el('div', 'alert alert-success d-flex gap-2', lang('Sent Notice'), array(
@@ -481,14 +481,14 @@ $booking_widgets = array(
                                 ), array('href' => '{{page:my_bookings}}')),
                                 $edit_button(lang('Change Status')),
                             )),
-                            $el('div', 'card border-0 shadow-sm rounded-4 mb-4', lang('Booking Card'), array(
+                            $el('div', 'card shadow-sm rounded-4 mb-4', lang('Booking Card'), array(
                                 $el('div', 'card-body p-4', lang('Card Body'), array(
                                     $el('div', 'd-flex flex-wrap align-items-start justify-content-between gap-2 mb-3', lang('Title'), array(
                                         $el('div', '', lang('Words'), array(
                                             $para(lang('Booking Request'), 'pph-eyebrow small text-uppercase fw-semibold text-primary mb-1'),
                                             $heading('h1', $sample_package, 'pph-display h3 mb-0', $bind('package')),
                                         )),
-                                        $span($booking_statuses[0], 'badge rounded-pill bg-primary-subtle text-primary-emphasis fs-6', lang('Status'), $bind('status')),
+                                        $span($booking_statuses[0], 'badge bg-primary-subtle text-primary-emphasis fs-6', lang('Status'), $bind('status')),
                                     )),
                                     $el('dl', 'row small mb-0', lang('Details'), array_merge(
                                         $detail(lang('Kind of shoot'), '', lang('Kind of shoot'), $bound($sample_category, 'category')),

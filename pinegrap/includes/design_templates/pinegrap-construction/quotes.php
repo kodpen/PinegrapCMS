@@ -133,7 +133,7 @@ $quote_pages[] = array(
             $container(array(
                 $row(array(
                     $col(array(
-                        $el('div', 'card border-0 shadow-sm rounded-3', lang('Form Card'), array(
+                        $el('div', 'card shadow-sm rounded-3', lang('Form Card'), array(
                             $el('div', 'card-body p-4 p-lg-5', lang('Card Body'), array($widget('quote_form'))),
                         )),
                     ), '', '8'),
@@ -160,7 +160,7 @@ $quote_pages[] = array(
             $container(array(
                 $row(array(
                     $col(array(
-                        $el('div', 'card border-0 shadow-sm rounded-3', lang('Booking Card'), array(
+                        $el('div', 'card shadow-sm rounded-3', lang('Booking Card'), array(
                             $el('div', 'card-body p-4 p-lg-5', lang('Card Body'), array($widget('booking_slots'))),
                         )),
                     ), '', '8'),
@@ -346,7 +346,7 @@ $quote_row = function ($staff = false) use ($el, $span, $icon, $bind, $client_na
     return $el('a', 'list-group-item list-group-item-action p-3', lang('Quote Request'), array(
         $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-1', lang('Top Line'), array(
             $title,
-            $span($quote_statuses[0], 'badge rounded-pill bg-primary-subtle text-primary-emphasis', lang('Status'), $bind('status')),
+            $span($quote_statuses[0], 'badge bg-primary-subtle text-primary-emphasis', lang('Status'), $bind('status')),
         )),
         $el('div', 'd-flex flex-wrap column-gap-3 row-gap-1 small text-body-secondary', lang('Details'), $items),
     ), array('href' => '#', '_bindings' => array('href' => 'form_item_view')));
@@ -558,14 +558,14 @@ $quote_widgets = array(
                                 ), array('href' => '{{page:my_quotes}}')),
                                 $edit_button(lang('Change Status')),
                             )),
-                            $el('div', 'card border-0 shadow-sm rounded-3 mb-4', lang('Request Card'), array(
+                            $el('div', 'card shadow-sm rounded-3 mb-4', lang('Request Card'), array(
                                 $el('div', 'card-body p-4', lang('Card Body'), array(
                                     $el('div', 'd-flex flex-wrap align-items-start justify-content-between gap-2 mb-3', lang('Title'), array(
                                         $el('div', '', lang('Words'), array(
                                             $para(lang('Quote Request'), 'pcn-eyebrow small text-uppercase fw-semibold text-primary mb-1'),
                                             $heading('h1', $sample_service, 'pcn-display h3 mb-0', $bind('service')),
                                         )),
-                                        $span($quote_statuses[0], 'badge rounded-pill bg-primary-subtle text-primary-emphasis fs-6', lang('Status'), $bind('status')),
+                                        $span($quote_statuses[0], 'badge bg-primary-subtle text-primary-emphasis fs-6', lang('Status'), $bind('status')),
                                     )),
                                     $el('dl', 'row small mb-0', lang('Details'), array_merge(
                                         $detail(lang('Project Type'), '', lang('Project Type'), $bound($sample_kind, 'project_type')),

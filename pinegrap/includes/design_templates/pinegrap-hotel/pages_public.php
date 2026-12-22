@@ -113,8 +113,8 @@ $public_pages[] = array(
                         $heading('h1', lang('Wake up to the sea'), 'pht-display display-3 mb-3'),
                         $para($hotel['tagline'] . '.', 'lead text-body-secondary mb-4'),
                         $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                            $link(lang('Ask for a Room'), '{{page:book}}', 'btn btn-primary btn-lg rounded-pill px-4'),
-                            $link(lang('See the rooms and suites'), '{{page:rooms}}', 'btn btn-outline-primary btn-lg rounded-pill px-4'),
+                            $link(lang('Ask for a Room'), '{{page:book}}', 'btn btn-primary btn-lg px-4'),
+                            $link(lang('See the rooms and suites'), '{{page:rooms}}', 'btn btn-outline-primary btn-lg px-4'),
                         )),
                         $para(sprintf(lang('Check-in from %1$s, check-out until %2$s'), $hotel['check_in'], $hotel['check_out']), 'small text-body-secondary mt-4 mb-0'),
                     ), '', '5'), array('effect' => 'slide-up', 'trigger' => 'load', 'duration' => 700)),
@@ -158,13 +158,13 @@ $public_pages[] = array(
         $story_band('ht-home-dining', lang('Dining'), lang('From the harbour and the garden'),
             array($dining['restaurant']['text'], $dining['terrace']['text']),
             $photo('home-dining', 1200, 900), lang('Dinner on the terrace by candlelight with the bay behind'), false,
-            array($link(lang('See the restaurant'), '{{page:dining}}', 'btn btn-outline-primary rounded-pill px-4')),
+            array($link(lang('See the restaurant'), '{{page:dining}}', 'btn btn-outline-primary px-4')),
             '', 'py-5 bg-body-tertiary'),
 
         $story_band('ht-home-spa', lang('Spa'), lang('A hammam under the olive trees'),
             array($facilities['spa']['text'], lang('Book a treatment at the reception or ask for one with your room.')),
             $photo('home-spa', 1200, 900), lang('Warm marble in the stone hammam'), true,
-            array($link(lang('See the spa'), '{{page:spa}}', 'btn btn-outline-primary rounded-pill px-4'))),
+            array($link(lang('See the spa'), '{{page:spa}}', 'btn btn-outline-primary px-4'))),
 
         // What guests say: sample words for the hotel to replace, and beside
         // them its own Google reviews, which show once Google Reviews is set
@@ -230,7 +230,7 @@ $public_pages[] = array(
                         $heading('h2', lang('A question before you come?'), 'pht-display h4 mb-1'),
                         $para(lang('Write to us and someone from the family answers, usually the same day.'), 'text-body-secondary mb-0'),
                     )),
-                    $link(lang('Contact Us'), '{{page:contact}}', 'btn btn-primary rounded-pill px-4 text-nowrap'),
+                    $link(lang('Contact Us'), '{{page:contact}}', 'btn btn-primary px-4 text-nowrap'),
                 )),
             )),
         )),
@@ -297,7 +297,7 @@ $public_pages[] = array(
         $story_band('ht-private-dining', lang('Private dining'), lang('A table of your own'),
             array(lang('A dinner for two on the sea terrace, a family table in the olive garden or a long table in the library: tell us the occasion and we plan the evening with you.')),
             $photo('dining-private', 1200, 900), lang('A long table set under the olive trees with lanterns'), true,
-            array($link(lang('Plan an event'), '{{page:meetings}}', 'btn btn-outline-primary rounded-pill px-4')),
+            array($link(lang('Plan an event'), '{{page:meetings}}', 'btn btn-outline-primary px-4')),
             lang('private dinner, anniversary, celebration'), 'py-5 bg-body-tertiary'),
     )),
 );
@@ -310,7 +310,7 @@ foreach ($treatments as $t) {
         $el('article', 'h-100 p-4 rounded-4 bg-body border shadow-sm', $t['title'], array(
             $el('div', 'd-flex align-items-start justify-content-between gap-2 mb-2', lang('Treatment Heading'), array(
                 $heading('h3', $t['title'], 'pht-display h5 mb-0'),
-                $span(sprintf(lang('%d minutes'), $t['minutes']), 'badge rounded-pill bg-body text-body-emphasis border text-nowrap', lang('Duration')),
+                $span(sprintf(lang('%d minutes'), $t['minutes']), 'badge bg-body text-body-emphasis border text-nowrap', lang('Duration')),
             )),
             $para($t['text'], 'small text-body-secondary mb-0'),
         )),
@@ -352,7 +352,7 @@ $public_pages[] = array(
                         $el('div', 'p-4 p-lg-5 rounded-4 bg-primary-subtle', lang('Text'), array(
                             $heading('h2', lang('A treatment with your stay'), 'pht-display h4 mb-2'),
                             $para(lang('Name the treatment in your booking request and we keep the hour for you.'), 'mb-3'),
-                            $link(lang('Ask for a Room'), '{{page:book}}', 'btn btn-primary rounded-pill px-4'),
+                            $link(lang('Ask for a Room'), '{{page:book}}', 'btn btn-primary px-4'),
                         )),
                     ), '', '6'),
                 ), '4', '', 'g-lg-5 align-items-center'),
@@ -458,7 +458,7 @@ $public_pages[] = array(
                                 $span($hotel['reception'], '', lang('Text')),
                             )),
                         )),
-                        $link(lang('Open in maps'), 'https://www.openstreetmap.org/search?query=' . rawurlencode($hotel['address']), 'btn btn-outline-primary rounded-pill px-4', array($attr('rel', 'noopener')), array('target' => '_blank')),
+                        $link(lang('Open in maps'), 'https://www.openstreetmap.org/search?query=' . rawurlencode($hotel['address']), 'btn btn-outline-primary px-4', array($attr('rel', 'noopener')), array('target' => '_blank')),
                     ), '', '5'),
                     $col(array($framed($photo('location-bay', 1400, 1050), lang('The bay and the Old Harbour seen from the hotel\'s garden'))), '', '7'),
                 ), '4', '', 'g-lg-5 align-items-center'),
@@ -542,7 +542,7 @@ foreach ($rooms as $key => $r) {
         $el('td', 'text-nowrap', lang('Size'), array(), array('text' => $r['size'] . ' m²')),
         $el('td', 'pht-price fw-semibold text-nowrap', lang('Price'), array(), array('text' => $rate_text($key))),
         $el('td', 'text-end', lang('Action'), array(
-            $link(lang('Ask for it'), '{{page:book}}?' . $query(array('room' => $r['name'])), 'btn btn-sm btn-outline-primary rounded-pill px-3'),
+            $link(lang('Ask for it'), '{{page:book}}?' . $query(array('room' => $r['name'])), 'btn btn-sm btn-outline-primary px-3'),
         )),
     ));
 }
@@ -600,7 +600,7 @@ $public_pages[] = array(
                         $el('div', 'p-4 p-lg-5 rounded-4 bg-primary-subtle', lang('Text'), array(
                             $heading('h2', lang('Looking for a better price?'), 'pht-display h4 mb-2'),
                             $para(lang('Book early or stay four nights in spring or autumn: the offers take a part of the rate off.'), 'mb-3'),
-                            $link(lang('See the offers'), '{{page:offers}}', 'btn btn-primary rounded-pill px-4'),
+                            $link(lang('See the offers'), '{{page:offers}}', 'btn btn-primary px-4'),
                         )),
                     ), '', '6'),
                 ), '4', '', 'g-lg-5 align-items-center'),

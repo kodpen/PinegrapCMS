@@ -112,7 +112,7 @@ $shop_pages[] = array(
                         $el('div', 'p-4 rounded-4 bg-body border', lang('Box'), array(
                             $heading('h3', lang('Pay a deposit only once the proposal is agreed'), 'pwd-display h5 mb-2'),
                             $para(lang('A deposit holds a date we have offered you in a proposal. Not that far yet? Send an enquiry first; a gift card can be named in it.'), 'text-body-secondary mb-3'),
-                            $link(lang('Send an Enquiry'), '{{page:enquiry}}', 'btn btn-primary rounded-pill px-4'),
+                            $link(lang('Send an Enquiry'), '{{page:enquiry}}', 'btn btn-primary px-4'),
                         )),
                     ), '', '6'),
                 ), '4', '', 'g-lg-5'),
@@ -185,7 +185,7 @@ $shop_button = function ($text, $variant, $class = '', $extra = array()) {
 // Add to cart.
 $shop_card = function ($v) use ($el, $link, $span, $col, $bind, $icon_tile, $shop_button, $money) {
     return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm rounded-4 pwd-lift', lang('Product Card'), array(
+        $el('article', 'card h-100 shadow-sm rounded-4 pwd-lift', lang('Product Card'), array(
             $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array(
                 $icon_tile('bi-balloon-heart', 'align-self-start mb-3'),
                 $el('h3', 'pwd-display h5 mb-2 position-static', lang('Product Name'), array(
@@ -194,7 +194,7 @@ $shop_card = function ($v) use ($el, $link, $span, $col, $bind, $icon_tile, $sho
                 )),
                 $el('div', 'd-flex align-items-center justify-content-between gap-3 mt-auto pt-3', lang('Buy Line'), array(
                     $span($money($v['price']), 'pwd-price fw-semibold fs-5', lang('Price'), $bind('__price_formatted')),
-                    $shop_button(lang('Add to cart'), 'primary', 'position-relative z-2 text-nowrap rounded-pill',
+                    $shop_button(lang('Add to cart'), 'primary', 'position-relative z-2 text-nowrap',
                         array('size' => 'sm', '_bindings' => array('action' => 'catalog_add_to_cart'))),
                 )),
             )),

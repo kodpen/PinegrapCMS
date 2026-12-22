@@ -44,7 +44,8 @@ function pg_page_bulk_sitemap_types()
  *                     nofollow (0 while the
  *                     columns are missing), is_visual (1 when the visual
  *                     editor opens the page), is_draft (1 for a page in the
- *                     Drafts folder), stored_styles ('desktop'/'mobile' =>
+ *                     Drafts folder), is_binned (1 for a page sent to the
+ *                     Recycle Bin itself), stored_styles ('desktop'/'mobile' =>
  *                     style id where the styles are written, when read)
  * @param array $set   The values asked for; a missing key or null leaves
  *                     the field alone: folder, search, sitemap, comments,
@@ -55,7 +56,8 @@ function pg_page_bulk_sitemap_types()
  * @return array  'columns' (column => value to write), 'styles'
  *                ('desktop'/'mobile' => style id), 'style_skipped' (a
  *                style was asked for a visual-editor page),
- *                'folder_skipped' (a draft was asked to move), 'stale'
+ *                'folder_skipped' (a draft or a binned page was asked to
+ *                move), 'stale'
  *                (a column the SEO score reads changes; a style written
  *                to the page marks it too), 'tag_cloud'
  *                ('add', 'remove' or '')
@@ -79,8 +81,9 @@ function pg_page_bulk_decide($page, $set, $role)
     if (($folder !== null) && ($folder != (int) $page['page_folder'])) {
         // A draft leaves the Drafts folder only through Publish in the Page
         // Design Studio, which applies its approval, experiment and bundle
-        // holds; a move is not a publish.
-        if (!empty($page['is_draft'])) {
+        // holds; a move is not a publish. A page in the Recycle Bin leaves it
+        // by a restore, which gives it its own name back.
+        if (!empty($page['is_draft']) || !empty($page['is_binned'])) {
             $folder_skipped = true;
         } else {
             $columns['page_folder'] = $folder;
@@ -179,7 +182,7 @@ function pg_page_bulk_tally_start()
     return array_fill_keys(array(
         'pages', 'folder', 'search_on', 'search_off', 'sitemap_on', 'sitemap_off',
         'style_desktop', 'style_mobile', 'style_skipped', 'sitemap_noindex', 'sitemap_type',
-        'folder_draft',
+        'folder_draft', 'folder_binned',
     ), 0);
 }
 
@@ -196,7 +199,8 @@ function pg_page_bulk_tally_start()
  * @param array $decision  pg_page_bulk_decide()
  * @return array  pages, folder, search_on, search_off, sitemap_on,
  *                sitemap_off, style_desktop, style_mobile, style_skipped,
- *                sitemap_noindex, sitemap_type, folder_draft
+ *                sitemap_noindex, sitemap_type, folder_draft,
+ *                folder_binned
  */
 function pg_page_bulk_tally($tally, $page, $set, $decision)
 {
@@ -231,7 +235,7 @@ function pg_page_bulk_tally($tally, $page, $set, $decision)
     }
 
     if (!empty($decision['folder_skipped'])) {
-        $tally['folder_draft']++;
+        $tally[!empty($page['is_binned']) ? 'folder_binned' : 'folder_draft']++;
     }
 
     // Asked on, not on before and not written: say why.
@@ -247,7 +251,8 @@ function pg_page_bulk_tally($tally, $page, $set, $decision)
 
 /**
  * The sentences a bulk edit adds for what it left alone, one per reason
- * that met at least one page: a draft kept in the Drafts folder, a style
+ * that met at least one page: a draft kept in the Drafts folder, a page kept
+ * in the Recycle Bin, a style
  * kept on a page the Page Design Studio opens, and the sitemap switch asked
  * on for a noindex page or a type the site map does not list (the reasons
  * the Pages list's quick edit gives, pg_page_quick_decide()).
@@ -264,6 +269,12 @@ function pg_page_bulk_left_alone($tally)
         $notes[] = lang(array(
             'string' => 'The folder was left alone on {var:1} of them, because a draft leaves the Drafts folder only when it is published in the Page Design Studio.',
             'vars' => $tally['folder_draft']));
+    }
+
+    if ($tally['folder_binned'] > 0) {
+        $notes[] = lang(array(
+            'string' => 'The folder was left alone on {var:1} of them, because a page in the Recycle Bin is restored in the File Manager first.',
+            'vars' => $tally['folder_binned']));
     }
 
     if ($tally['style_skipped'] > 0) {
@@ -467,6 +478,7 @@ function pg_page_bulk_fetch($page_id, $style_target = null)
     }
 
     $row['is_draft'] = pg_page_is_draft($row['page_folder']) ? 1 : 0;
+    $row['is_binned'] = pg_folder_holds_binned_row($row['page_folder'], pg_recycle_bin_folder_id()) ? 1 : 0;
 
     if ((int) $style_target > 0) {
         $row['stored_styles'] = pg_page_bulk_preview_styles((int) $row['page_id'], (int) $style_target);

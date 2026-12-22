@@ -62,9 +62,9 @@ $fy_filter_bar = function ($page_key, $groups) use ($el, $link, $span, $query) {
     $navs = array();
     foreach ($groups as $g) {
         $children = array($span($g['label'], 'small fw-semibold text-body-secondary me-1', lang('Label')));
-        $children[] = $link(lang('All'), '{{page:' . $page_key . '}}', 'btn btn-sm btn-outline-secondary rounded-pill');
+        $children[] = $link(lang('All'), '{{page:' . $page_key . '}}', 'btn btn-sm btn-outline-secondary');
         foreach ($g['values'] as $v) {
-            $children[] = $link($v, '{{page:' . $page_key . '}}?' . $query(array($g['param'] => $v)), 'btn btn-sm btn-outline-secondary rounded-pill');
+            $children[] = $link($v, '{{page:' . $page_key . '}}?' . $query(array($g['param'] => $v)), 'btn btn-sm btn-outline-secondary');
         }
         $navs[] = $el('div', 'd-flex flex-wrap align-items-center gap-2 mb-2', $g['label'], $children);
     }
@@ -274,8 +274,8 @@ $notice_widgets['notice_detail'] = array(
                 $row(array(
                     $col(array(
                         $el('div', 'd-flex flex-wrap align-items-center gap-2 mb-2', lang('Badges'), array(
-                            $span($notice_kind($notice_sample_key), 'badge rounded-pill text-bg-warning', lang('Kind'), $bind('kind')),
-                            $span($notice_route($notice_sample_key), 'badge rounded-pill bg-primary-subtle text-primary-emphasis', lang('Route'), $bind('route')),
+                            $span($notice_kind($notice_sample_key), 'badge bg-primary-subtle text-primary-emphasis', lang('Kind'), $bind('kind')),
+                            $span($notice_route($notice_sample_key), 'badge bg-body-secondary text-body-emphasis', lang('Route'), $bind('route')),
                         )),
                         $heading('h1', $notice_sample['title'], 'pfy-display display-6 mb-2', $bind('title')),
                         $el('p', 'd-flex align-items-center gap-2 fw-semibold mb-3', lang('When'), array(
@@ -295,12 +295,12 @@ $notice_widgets['notice_detail'] = array(
                                 $heading('h2', lang('Travelling on this route?'), 'pfy-display h5 mb-2'),
                                 $para($line['checkin'] . '.', 'small text-body-secondary mb-3'),
                                 // Opens the list on this notice's route (?route=).
-                                $link(lang('Other Notices for This Route'), '#', 'btn btn-outline-secondary rounded-pill w-100 mb-2', array(),
+                                $link(lang('Other Notices for This Route'), '#', 'btn btn-outline-secondary w-100 mb-2', array(),
                                     $fy_page_link('notices', array('route' => 'route'))),
                                 // Opens the booking request with this route
                                 // chosen (?route=); a notice for every route
                                 // leaves the choice to the traveller.
-                                $link(lang('Request a Booking'), '#', 'btn btn-primary rounded-pill w-100 mb-2', array(),
+                                $link(lang('Request a Booking'), '#', 'btn btn-primary w-100 mb-2', array(),
                                     $fy_page_link('booking_request', array('route' => 'route'))),
                                 $link(lang('See the Timetables'), '{{page:timetables}}', 'btn btn-link w-100'),
                             )),

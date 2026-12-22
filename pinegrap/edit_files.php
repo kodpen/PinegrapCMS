@@ -81,12 +81,18 @@ if (!$_POST) {
                         require(dirname(__FILE__) . '/optimize_image.php');
                     }
                     
+                    // A file sent to the Recycle Bin since the list was drawn
+                    // waits there under a parked name: it leaves by a restore,
+                    // so its folder is not written.
+                    require_once(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
+
                     // loop through each file and process actions
                     foreach ($_POST['files'] as $file_id) {
 
                         $file = db_item(
                             "SELECT
                                 id,
+                                name,
                                 design,
                                 folder AS folder_id,
                                 type,
@@ -110,6 +116,11 @@ if (!$_POST) {
                         ) {
                             log_activity(lang('access denied to modify files because user does not have access to file'), $_SESSION['sessionusername']);
                             output_error(lang('You do not have access to modify a file that you selected') . '. <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
+                        }
+
+                        if ($_POST['move_to_folder'] && pg_folder_holds_binned_row($folder_id, pg_recycle_bin_folder_id())) {
+                            $liveform->mark_error('file_' . (int) $file['id'], h(pg_recycle_binned_message($file['name'], $file['id'])));
+                            continue;
                         }
 
                         $sql_folder = "";

@@ -60,7 +60,7 @@ $story_band = function ($id, $eyebrow, $title, $texts, $picture, $alt, $flip = f
 // ways to reach it.
 $feature_tile = function ($icon_name, $title, $text, $lg = '4') use ($el, $heading, $para, $col, $icon_tile) {
     return $col(array(
-        $el('div', 'h-100 p-4 border', $title, array(
+        $el('div', 'h-100 p-4 rounded border', $title, array(
             $icon_tile($icon_name, 'mb-3'),
             $heading('h3', $title, 'pgl-display h5 mb-2'),
             $para($text, 'small text-body-secondary mb-0'),
@@ -110,7 +110,7 @@ foreach (array_keys($testimonials) as $n) $testimonial_cols[] = $testimonial_car
 // The mediums as links that open the artists of each.
 $medium_links = array();
 foreach ($mediums as $title) {
-    $medium_links[] = $link($title, '{{page:artists}}?' . $query(array('medium' => $title)), 'btn btn-outline-secondary rounded-0');
+    $medium_links[] = $link($title, '{{page:artists}}?' . $query(array('medium' => $title)), 'btn btn-outline-secondary');
 }
 
 // ── Home ────────────────────────────────────────────────────────────────
@@ -133,8 +133,8 @@ $public_pages[] = array(
                         $para($artists['lena']['name'], 'h5 fw-normal mb-3'),
                         $para($exhibitions['after_hours']['summary'], 'lead text-body-secondary mb-4'),
                         $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                            $link(lang('See the Exhibitions'), '{{page:exhibitions}}', 'btn btn-primary btn-lg rounded-0 px-4'),
-                            $link(lang('Plan Your Visit'), '{{page:visit}}', 'btn btn-outline-primary btn-lg rounded-0 px-4'),
+                            $link(lang('See the Exhibitions'), '{{page:exhibitions}}', 'btn btn-primary btn-lg px-4'),
+                            $link(lang('Plan Your Visit'), '{{page:visit}}', 'btn btn-outline-primary btn-lg px-4'),
                         )),
                     )), array('effect' => 'slide-up', 'trigger' => 'load', 'duration' => 800))), '', '5'),
                     $col(array(
@@ -248,7 +248,7 @@ $public_pages[] = array(
                         $heading('h2', lang('Meet the artists'), 'pgl-display h4 mb-1'),
                         $para(lang('Painters, sculptors, a photographer, a draughtswoman and a potter, each with a studio of their own.'), 'text-body-secondary mb-0'),
                     )),
-                    $link(lang('Artists'), '{{page:artists}}', 'btn btn-primary rounded-0 px-4 text-nowrap'),
+                    $link(lang('Artists'), '{{page:artists}}', 'btn btn-primary px-4 text-nowrap'),
                 )),
             )),
         )),
@@ -289,11 +289,11 @@ $public_pages[] = array(
                                 $link($gallery['email'], 'mailto:' . $gallery['email'], 'link-body-emphasis text-decoration-none text-break'),
                             )),
                         )),
-                        $heading('h3', lang('Opening hours'), 'h6 fw-bold mb-2'),
+                        $heading('h3', lang('Opening hours'), 'h6 mb-2'),
                         $hours_list('list-unstyled mb-4'),
                         $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                            $link(lang('Book a Private Viewing'), '{{page:viewing}}', 'btn btn-primary rounded-0 px-4'),
-                            $link(lang('Open in maps'), 'https://www.openstreetmap.org/search?query=' . rawurlencode($gallery['address']), 'btn btn-outline-primary rounded-0 px-4', array($attr('rel', 'noopener')), array('target' => '_blank')),
+                            $link(lang('Book a Private Viewing'), '{{page:viewing}}', 'btn btn-primary px-4'),
+                            $link(lang('Open in maps'), 'https://www.openstreetmap.org/search?query=' . rawurlencode($gallery['address']), 'btn btn-outline-primary px-4', array($attr('rel', 'noopener')), array('target' => '_blank')),
                         )),
                     ), '', '5'),
                     $col(array($framed($photo('visit', 1400, 1050), lang('The gallery\'s brick front with its tall windows and the foundry chimney behind'))), '', '7'),
@@ -309,7 +309,7 @@ $public_pages[] = array(
         $story_band('gl-openings', lang('Opening nights'), lang('Every exhibition opens with a night for everyone'),
             array(lang('The artist is there, the doors are open to anyone and there is no list to be on. Opening nights are announced on each exhibition\'s page and in the newsletter.')),
             $photo('opening', 1200, 900), lang('Visitors talking in front of large photographs on an opening night'), true,
-            array($link(lang('Subscribe to the Newsletter'), '{{page:newsletter}}', 'btn btn-outline-primary rounded-0 px-4')),
+            array($link(lang('Subscribe to the Newsletter'), '{{page:newsletter}}', 'btn btn-outline-primary px-4')),
             lang('opening, private view, vernissage, event, invitation')),
     )),
 );
@@ -336,7 +336,7 @@ $public_pages[] = array(
                         $para(lang('Collecting'), 'pgl-eyebrow text-uppercase fw-semibold text-body-secondary mb-2'),
                         $heading('h2', lang('How buying a work goes'), 'pgl-display h2 mb-3'),
                         $para(lang('No pressure and no hidden costs: a work is yours only when you are sure, and it arrives framed, insured and with its certificate.'), 'text-body-secondary mb-4'),
-                        $link(lang('Ask About a Work'), '{{page:enquire}}', 'btn btn-primary rounded-0 px-4'),
+                        $link(lang('Ask About a Work'), '{{page:enquire}}', 'btn btn-primary px-4'),
                     ), '', '5'),
                     $col(array($buying_step_list()), '', '7'),
                 ), '4', '', 'g-lg-5'),
@@ -422,7 +422,7 @@ $public_widgets = array(
                     )),
                 )),
                 $row(array($loop(array($col(array(
-                    $el('article', 'h-100 p-4 border bg-body d-flex flex-column', lang('Review'), array(
+                    $el('article', 'h-100 p-4 rounded border bg-body d-flex flex-column', lang('Review'), array(
                         $el('div', 'd-flex align-items-center gap-3 mb-3', lang('Author'), array(
                             $image('', '', 'rounded-circle flex-shrink-0 object-fit-cover', array('width' => '44', 'height' => '44',
                                 '_attrs' => array($attr('referrerpolicy', 'no-referrer'), $attr('loading', 'lazy')),

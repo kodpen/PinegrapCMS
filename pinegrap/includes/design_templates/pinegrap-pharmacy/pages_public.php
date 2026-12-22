@@ -214,7 +214,7 @@ $readings_section = function ($class, $searchable_id, $topics, $title = '') use 
     $band = function ($name, $state, $figures, $todo) use ($el, $span, $icon, $rx_cell, $looks) {
         return $el('tr', '', $name, array(
             $rx_cell('th', array(
-                $el('span', 'badge rounded-pill text-wrap ' . $looks[$state][0], lang('Status Badge'), array(
+                $el('span', 'badge text-wrap ' . $looks[$state][0], lang('Status Badge'), array(
                     $icon($looks[$state][1], 'me-1'),
                     $span($name, '', lang('Text')),
                 )),
@@ -253,7 +253,7 @@ $readings_section = function ($class, $searchable_id, $topics, $title = '') use 
             $row($cols, '4', '', 'g-lg-5'),
             $el('div', 'd-flex flex-wrap align-items-center gap-3 mt-4', lang('Readings Foot'), array(
                 $para(lang('A single reading is not a diagnosis. We measure in private, free of rush.'), 'small text-body-secondary mb-0 me-auto'),
-                $link(lang('Book a health check'), '{{page:book_online}}', 'btn btn-primary rounded-pill px-4', array(), array('_label' => lang('Booking Link'))),
+                $link(lang('Book a health check'), '{{page:book_online}}', 'btn btn-primary px-4', array(), array('_label' => lang('Booking Link'))),
             )),
         )),
     ), $searchable($searchable_id, $topics));
@@ -278,7 +278,7 @@ $vaccines_section = function ($class, $searchable_id, $topics) use ($el, $headin
                     $heading('h2', $title, 'prx-display fw-bold mb-1'),
                     $para(lang('Start in good time: some vaccines take several doses or weeks to protect you.'), 'text-body-secondary mb-0'),
                 )),
-                $link(lang('Book a travel consultation'), '{{page:book_online}}', 'btn btn-primary rounded-pill px-4', array(), array('_label' => lang('Booking Link'))),
+                $link(lang('Book a travel consultation'), '{{page:book_online}}', 'btn btn-primary px-4', array(), array('_label' => lang('Booking Link'))),
             )),
             $rx_table($title, lang('Travel vaccines, who needs them, doses and when to start'),
                 array($rx_head(lang('Vaccine')), $rx_head(lang('For whom')), $rx_head(lang('Doses')), $rx_head(lang('Start before the trip'))),
@@ -321,7 +321,7 @@ $schedule_section = function ($class, $searchable_id, $topics_words, $book_href)
                 $col(array(
                     $heading('h2', $title, 'prx-display fw-bold mb-3'),
                     $para(lang('After a medicine review we write your day out like this, so every medicine has its time and nothing is taken twice.'), 'text-body-secondary mb-4'),
-                    $link(lang('Book a medicine review'), $book_href, 'btn btn-primary rounded-pill px-4', array(), array('_label' => lang('Booking Link'))),
+                    $link(lang('Book a medicine review'), $book_href, 'btn btn-primary px-4', array(), array('_label' => lang('Booking Link'))),
                 ), '', '4'),
                 $col(array(
                     $rx_table($title, lang('Sample medicine schedule by time of day'), array(
@@ -371,8 +371,8 @@ $public_pages[] = array(
                         $heading('h1', lang('Good advice, close to home'), 'prx-display display-4 mb-3'),
                         $para($pharmacy['tagline'] . '.', 'lead text-body-secondary mb-4'),
                         $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                            $link(lang('Send a Prescription'), '{{page:prescription}}', 'btn btn-primary btn-lg rounded-pill px-4'),
-                            $link(lang('Book Online'), '{{page:book_online}}', 'btn btn-outline-primary btn-lg rounded-pill px-4'),
+                            $link(lang('Send a Prescription'), '{{page:prescription}}', 'btn btn-primary btn-lg px-4'),
+                            $link(lang('Book Online'), '{{page:book_online}}', 'btn btn-outline-primary btn-lg px-4'),
                         )),
                     ), '', '5'),
                     $col(array(
@@ -457,7 +457,7 @@ $public_pages[] = array(
                         $el('div', 'p-4 p-lg-5 rounded-4 bg-primary-subtle', lang('Text'), array(
                             $heading('h2', lang('Not sure what you need?'), 'prx-display h4 mb-2'),
                             $para(lang('Ask a pharmacist: we answer in writing, usually the same day, and tell you whether to see a doctor.'), 'mb-3'),
-                            $link(lang('Ask a Pharmacist'), '{{page:ask}}', 'btn btn-primary rounded-pill px-4'),
+                            $link(lang('Ask a Pharmacist'), '{{page:ask}}', 'btn btn-primary px-4'),
                         )),
                     ), '', '6'),
                 ), '4', '', 'g-lg-5 align-items-center'),
@@ -485,8 +485,8 @@ foreach ($services as $key => $s) {
         }
     }
     $buttons = array($service_action($key));
-    $buttons[0]['props']['cssClass'] = 'btn btn-primary rounded-pill px-4';
-    $buttons[] = $link(lang('Ask a Pharmacist'), '{{page:ask}}', 'btn btn-outline-primary rounded-pill px-4');
+    $buttons[0]['props']['cssClass'] = 'btn btn-primary px-4';
+    $buttons[] = $link(lang('Ask a Pharmacist'), '{{page:ask}}', 'btn btn-outline-primary px-4');
     // The pharmacy block a service's page shows under its intro: the
     // readings for the health checks, the travel vaccines for travel
     // health, the day's schedule for a medicine review.
@@ -541,7 +541,7 @@ $public_pages[] = array(
     'tree'             => $page(array(
         $page_header(lang('Health Checks'), lang('A few minutes in our consultation room, your figures explained in plain words and written down to take home.'), array(
             $el('div', 'mt-3', lang('Buttons'), array(
-                $link(lang('Book a check'), '{{page:book_online}}', 'btn btn-primary rounded-pill px-4'),
+                $link(lang('Book a check'), '{{page:book_online}}', 'btn btn-primary px-4'),
             )),
         )),
         $el('section', 'py-5', lang('Checks'), array(
@@ -595,7 +595,7 @@ $public_pages[] = array(
                     $col(array(
                         $heading('h2', lang('Getting here'), 'prx-display h3 mb-3'),
                         $para($pharmacy['address'], 'mb-3'),
-                        $link(lang('Getting here'), '{{page:location}}', 'btn btn-outline-primary rounded-pill px-4'),
+                        $link(lang('Getting here'), '{{page:location}}', 'btn btn-outline-primary px-4'),
                     ), '', '6'),
                 ), '4', '', 'g-lg-5'),
             )),
@@ -647,7 +647,7 @@ $public_pages[] = array(
                         $heading('h2', lang('Meet the team'), 'prx-display h4 mb-1'),
                         $para(lang('Four pharmacists and two assistants who know the neighbourhood and its medicines.'), 'text-body-secondary mb-0'),
                     )),
-                    $link(lang('Our Pharmacists'), '{{page:team}}', 'btn btn-primary rounded-pill px-4 text-nowrap'),
+                    $link(lang('Our Pharmacists'), '{{page:team}}', 'btn btn-primary px-4 text-nowrap'),
                 )),
             )),
         )),
@@ -789,8 +789,8 @@ $public_pages[] = array(
                         $heading('h3', lang('Opening hours'), 'h6 fw-bold mb-2'),
                         $hours_list('list-unstyled mb-4'),
                         $el('div', 'd-flex flex-wrap gap-2', lang('Links'), array(
-                            $link(lang('See the map'), '#rx-map', 'btn btn-primary rounded-pill px-4'),
-                            $link(lang('Open in maps'), 'https://www.openstreetmap.org/search?query=' . rawurlencode($pharmacy['address']), 'btn btn-outline-primary rounded-pill px-4', array($attr('rel', 'noopener')), array('target' => '_blank')),
+                            $link(lang('See the map'), '#rx-map', 'btn btn-primary px-4'),
+                            $link(lang('Open in maps'), 'https://www.openstreetmap.org/search?query=' . rawurlencode($pharmacy['address']), 'btn btn-outline-primary px-4', array($attr('rel', 'noopener')), array('target' => '_blank')),
                         )),
                     ), '', '5'),
                     $col(array($framed($photo('location', 1400, 1050), lang('The pharmacy\'s shop front with its green cross on Linden Street'))), '', '7'),

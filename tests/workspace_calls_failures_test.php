@@ -225,8 +225,8 @@ function test_workspace_calls_failures_browser_wiring()
 	pg_assert_true(strpos($js, "navigator.wakeLock.request('screen')") !== false && strpos($js, "document.addEventListener('visibilitychange', ask);") !== false, 'the screen is kept awake, asked again when the page comes back to sight');
 	pg_assert_true(strpos($js, 'mine.wake.release()') !== false, 'and let go when the call ends');
 	pg_assert_true(strpos($js, "if (!navigator.wakeLock || !navigator.wakeLock.request) {\n            return;\n        }") !== false, 'where the browser has none, nothing is said');
-	pg_assert_true(strpos($js, "soundPlay(mine, held.tile.video);") !== false && strpos($js, "makeButton('pg-button pg-button-fill ws-call-hear', t('call_tap_to_hear'), 'bi-volume-up')") !== false, 'a held-back sound shows a filled "Tap to hear"');
-	pg_assert_true(strpos($js, "soundHeld(mine, false);\n        Object.keys(mine.peers)") !== false, 'the tap hides "Tap to hear" at once: play() may stay pending on a tile waiting for a picture');
+	pg_assert_true(strpos($js, "soundPlay(mine, held.tile.sound);") !== false && strpos($js, "makeButton('pg-button pg-button-fill ws-call-hear', t('call_tap_to_hear'), 'bi-volume-up')") !== false, 'a held-back sound shows a filled "Tap to hear"');
+	pg_assert_true(strpos($js, "soundHeld(mine, false);\n        Object.keys(mine.peers)") !== false, 'the tap hides "Tap to hear" at once: play() may stay pending');
 	pg_assert_true(strpos($js, "askDraw({ title: t('call_unmade_title'), text: t('call_unmade_why'), relay: true });") !== false, 'a call that could not connect says why, with the relay\'s line for who may open the card');
 
 	foreach (array('backend.min.css', 'workspace_guest.css') as $sheet) {

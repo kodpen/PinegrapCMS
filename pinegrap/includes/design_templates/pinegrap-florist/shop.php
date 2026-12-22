@@ -170,7 +170,7 @@ $shop_pages[] = array(
                         $el('div', 'p-4 rounded-4 bg-body border', lang('Box'), array(
                             $heading('h3', lang('A card message, another size or a special wish?'), 'pfl-display h5 mb-2'),
                             $para(lang('Send an order request instead: write the card, choose the size and the time, and we confirm the price before anything is paid.'), 'text-body-secondary mb-3'),
-                            $link(lang('Order Flowers'), '{{page:order_request}}', 'btn btn-primary rounded-pill px-4'),
+                            $link(lang('Order Flowers'), '{{page:order_request}}', 'btn btn-primary px-4'),
                         )),
                     ), '', '6'),
                 ), '4', '', 'g-lg-5'),

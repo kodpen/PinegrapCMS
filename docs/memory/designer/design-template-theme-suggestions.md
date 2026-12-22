@@ -35,7 +35,7 @@ description: The palettes and looks each shipped design template suggests (TF5, 
 - filmstudio: warm-mono, berry, midnight; bold, layered
 - florist: rosewood, olive, coral; organic, pill
 - forum: pine, nordic, aurora; minimal, pill
-- gallery: terracotta, warm-mono, graphite; minimal, paper
+- gallery: terracotta, warm-mono, graphite; precision, paper
 - gym: berry, warm-mono, crimson; bold, layered
 - homeservices: deep-teal, clay-sky, steel; modern-sharp, pill
 - hotel: clay-sky, plum, cocoa; elegant, layered

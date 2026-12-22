@@ -695,6 +695,21 @@
         return sorted.length ? sorted[0] : -1;
     }
 
+    // Where another member's track plays: 'sound' (the tile's own sound
+    // element), 'picture' (the tile's picture) or 'screen' (the stage). line
+    // is the video line it came on ('camera', 'screen', '' for neither);
+    // hasStream says it came with a stream of the member's. The sound shares
+    // no element with a picture: a voice call's camera line is there from the
+    // first offer with no frame on it, and an element holding such a track
+    // plays nothing, its sound included.
+    function trackPlace(kind, line, hasStream) {
+        if (kind === 'audio') {
+            return 'sound';
+        }
+
+        return ((line === 'camera') || ((line !== 'screen') && hasStream)) ? 'picture' : 'screen';
+    }
+
     // The share button against the call's sharers: shown where the browser
     // can share a screen, pressed while this member shares; others' shares
     // never hold it (several at once, one each).
@@ -821,16 +836,16 @@
         }
     }
 
-    // Whether the browser can play a picture's sound on a chosen speaker.
+    // Whether the browser can play a member's sound on a chosen speaker.
     function sinkSupported() {
         return (typeof HTMLMediaElement !== 'undefined') && ('setSinkId' in HTMLMediaElement.prototype);
     }
 
     // Plays the element's sound on the speaker ('' the browser's default);
     // a speaker no longer there leaves it on the one it had.
-    function sinkSet(video, speaker) {
-        if (video && video.setSinkId) {
-            video.setSinkId(speaker || '').catch(function () {});
+    function sinkSet(media, speaker) {
+        if (media && media.setSinkId) {
+            media.setSinkId(speaker || '').catch(function () {});
         }
     }
 
@@ -1405,40 +1420,31 @@
         };
 
         pc.ontrack = function (event) {
-            var stream = event.streams && event.streams[0];
+            var hasStream = !!(event.streams && event.streams[0]);
+            var line = '';
 
             // A voice call's camera line the answerer sends on carries no
-            // stream: its picture joins the member's sound on the tile.
-            if ((held.cam && (event.transceiver === held.cam)) || ((mine.kind !== 'video') && !stream && cameraLine(pc, event.transceiver))) {
-                if (held.tile) {
-                    pictureAdd(held.tile, event.track);
-                }
-
-                return;
+            // stream.
+            if ((held.cam && (event.transceiver === held.cam)) || ((mine.kind !== 'video') && !hasStream && cameraLine(pc, event.transceiver))) {
+                line = 'camera';
+            } else if (held.slot && (event.transceiver === held.slot)) {
+                line = 'screen';
             }
 
-            // The screen's line carries no stream of the member's own.
-            if ((held.slot && (event.transceiver === held.slot)) || !stream) {
+            var place = trackPlace(event.track.kind, line, hasStream);
+
+            if (place === 'screen') {
                 held.screen = new MediaStream([event.track]);
                 stageDraw(mine);
-                return;
-            }
-
-            if (held.tile && stream && (held.tile.video.srcObject !== stream)) {
-                // A camera picture that came first stays with the sound.
-                var shown = held.tile.video.srcObject;
-
-                if (shown && shown.getVideoTracks) {
-                    shown.getVideoTracks().forEach(function (track) {
-                        if (stream.getVideoTracks().indexOf(track) < 0) {
-                            stream.addTrack(track);
-                        }
-                    });
+            } else if (held.tile && trackPut((place === 'sound') ? held.tile.sound : held.tile.video, event.track)) {
+                if (place === 'sound') {
+                    listen(mine, held.tile, held.tile.sound.srcObject);
+                    soundPlay(mine, held.tile.sound);
+                } else {
+                    // Waits for the camera's first frame.
+                    held.tile.video.play().catch(function () {});
+                    stageDraw(mine);
                 }
-
-                held.tile.video.srcObject = stream;
-                listen(mine, held.tile, stream);
-                soundPlay(mine, held.tile.video);
             }
         };
 
@@ -1616,19 +1622,18 @@
         }
     }
 
-    // Another member's camera picture onto its tile, beside its sound.
-    function pictureAdd(held, track) {
-        var shown = held.video.srcObject;
+    // Puts another member's track, alone, into its element on the tile;
+    // false where it is there already.
+    function trackPut(node, track) {
+        var shown = node.srcObject;
 
-        if (shown && shown.getVideoTracks) {
-            if (shown.getVideoTracks().indexOf(track) < 0) {
-                shown.addTrack(track);
-            }
-
-            return;
+        if (shown && (shown.getTracks().indexOf(track) >= 0)) {
+            return false;
         }
 
-        held.video.srcObject = new MediaStream([track]);
+        node.srcObject = new MediaStream([track]);
+
+        return true;
     }
 
     // Puts the screen's track (or none) on one connection's screen line.
@@ -2014,11 +2019,11 @@
         doc.body.className = 'ws-call-pip';
     }
 
-    // A moved picture may stop; each plays on where it lands.
+    // A moved picture or sound may stop; each plays on where it lands.
     function mediaReplay(mine) {
-        Array.prototype.forEach.call(mine.node.querySelectorAll('video'), function (video) {
-            if (video.srcObject && video.paused) {
-                video.play().catch(function () {});
+        Array.prototype.forEach.call(mine.node.querySelectorAll('audio, video'), function (media) {
+            if (media.srcObject && media.paused) {
+                media.play().catch(function () {});
             }
         });
     }
@@ -2143,7 +2148,6 @@
         body.appendChild(mine.hearButton);
         win.appendChild(body);
         mine.selfTile = tile(mine, 0);
-        mine.selfTile.video.muted = true;
         mine.selfTile.video.srcObject = mine.stream;
         selfListen(mine);
         Object.keys(mine.peers).forEach(function (id) {
@@ -2262,10 +2266,10 @@
         status();
     }
 
-    // A member's tile: the picture (with the sound), the name, the mark of
-    // the one speaking, and the marks of a muted microphone, a camera
-    // turned off, a raised hand and a weak connection. Member 0 is the
-    // viewer.
+    // A member's tile: the picture, the sound (another member's, in its own
+    // element: trackPlace()), the name, the mark of the one speaking, and
+    // the marks of a muted microphone, a camera turned off, a raised hand
+    // and a weak connection. Member 0 is the viewer.
     function tile(mine, id) {
         if (!mine.grid) {
             return null;
@@ -2274,12 +2278,19 @@
         var el = h().el;
         var node = el('div', 'ws-call-tile' + (id ? '' : ' is-self'));
         var video = el('video', 'ws-call-video');
+        var sound = id ? el('audio', 'ws-call-sound') : null;
         var name = el('div', 'ws-call-tile-name');
 
         node.setAttribute('role', 'listitem');
         video.autoplay = true;
         video.playsInline = true;
+        // A silent picture is never held back by the browser.
+        video.muted = true;
         node.appendChild(video);
+        if (sound) {
+            sound.autoplay = true;
+            node.appendChild(sound);
+        }
         node.appendChild(h().icon('bi-person-circle'));
         node.appendChild(name);
 
@@ -2313,11 +2324,11 @@
         });
         node.appendChild(pin);
 
-        var held = { id: id, node: node, video: video, name: name, pin: pin, loudAt: 0, speaking: false, mutedMark: mutedMark, cameraMark: cameraMark, handMark: handMark, weakMark: weakMark };
+        var held = { id: id, node: node, video: video, sound: sound, name: name, pin: pin, loudAt: 0, speaking: false, mutedMark: mutedMark, cameraMark: cameraMark, handMark: handMark, weakMark: weakMark };
 
         // Another member's sound plays on the chosen speaker.
-        if (id && mine.speaker && sinkSupported()) {
-            sinkSet(video, mine.speaker);
+        if (sound && mine.speaker && sinkSupported()) {
+            sinkSet(sound, mine.speaker);
         }
 
         // Before the other shares' tiles, which close the rail.
@@ -3187,11 +3198,11 @@
         ask();
     }
 
-    // A member's sound started on its tile; where the browser holds it
+    // A member's sound started in its element; where the browser holds it
     // back until the person touches the page (a phone, a tab not yet
     // clicked), "Tap to hear" shows over the tiles.
-    function soundPlay(mine, video) {
-        var played = video.play();
+    function soundPlay(mine, sound) {
+        var played = sound.play();
 
         if (!played || !played.then) {
             return;
@@ -3207,8 +3218,7 @@
     }
 
     // "Tap to hear": the tap lets every member's sound play. It goes at
-    // once: play() may stay pending while a tile waits for a picture (a
-    // voice call's empty camera line), and a new refusal shows it again.
+    // once, as play() may stay pending; a new refusal shows it again.
     function soundStart(mine) {
         if (mine.audio && (mine.audio.state === 'suspended')) {
             mine.audio.resume().catch(function () {});
@@ -3218,8 +3228,8 @@
         Object.keys(mine.peers).forEach(function (id) {
             var held = mine.peers[id];
 
-            if (held.tile && held.tile.video.srcObject) {
-                soundPlay(mine, held.tile.video);
+            if (held.tile && held.tile.sound.srcObject) {
+                soundPlay(mine, held.tile.sound);
             }
         });
     }
@@ -3346,7 +3356,7 @@
         mine.speaker = deviceId;
         Object.keys(mine.peers).forEach(function (id) {
             if (mine.peers[id].tile) {
-                sinkSet(mine.peers[id].tile.video, deviceId);
+                sinkSet(mine.peers[id].tile.sound, deviceId);
             }
         });
         choicesSave({ speaker: deviceId });
@@ -3558,6 +3568,7 @@
         speakerOf: speakerOf,
         screenSlot: screenSlot,
         cameraSlot: cameraSlot,
+        trackPlace: trackPlace,
         cameraRenew: cameraRenew,
         tileState: tileState,
         shareState: shareState,

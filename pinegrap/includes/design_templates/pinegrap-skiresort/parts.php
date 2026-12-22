@@ -124,7 +124,7 @@ $photo = function ($seed, $width, $height) {
 $portrait = function ($name, $size = 480) {
     $initials = '';
     foreach (array_slice(preg_split('/\s+/u', trim($name)), 0, 2) as $w) $initials .= mb_strtoupper(mb_substr($w, 0, 1, 'UTF-8'), 'UTF-8');
-    return 'https://placehold.co/' . (int)$size . 'x' . (int)$size . '/e0f2fe/075985?text=' . rawurlencode($initials !== '' ? $initials : 'S');
+    return 'https://placehold.co/' . (int)$size . 'x' . (int)$size . '/f1f5f9/334155?text=' . rawurlencode($initials !== '' ? $initials : 'S');
 };
 
 // ── The resort: its hours, its mountain and its slopes and lifts ────────
@@ -157,7 +157,7 @@ $lift_hours = array(
 $difficulties = array(
     'green' => array('icon' => 'bi-circle-fill', 'colour' => 'text-success', 'title' => lang('Green: Beginner'),
         'summary' => lang('Wide and gentle, for a first day on skis and for children.')),
-    'blue'  => array('icon' => 'bi-square-fill', 'colour' => 'text-primary', 'title' => lang('Blue: Easy'),
+    'blue'  => array('icon' => 'bi-square-fill', 'colour' => 'psk-blue', 'title' => lang('Blue: Easy'),
         'summary' => lang('Groomed and not too steep, for skiers who can turn and stop.')),
     'red'   => array('icon' => 'bi-diamond-fill', 'colour' => 'text-danger', 'title' => lang('Red: Intermediate'),
         'summary' => lang('Steeper and narrower, for confident skiers on any snow.')),
@@ -563,7 +563,7 @@ $page_header = function ($title, $lead, $more = array()) use ($el, $heading, $pa
         $container(array_merge(array(
             $el('nav', '', lang('Breadcrumb'), array(
                 $el('ol', 'breadcrumb small mb-2', lang('Breadcrumb List'), array(
-                    $el('li', 'breadcrumb-item', lang('Breadcrumb Item'), array($link(lang('Homepage'), '{{page:home}}', 'link-secondary text-decoration-none'))),
+                    $el('li', 'breadcrumb-item', lang('Breadcrumb Item'), array($link(lang('Homepage'), '{{page:home}}', 'link-body-emphasis text-decoration-none'))),
                     $el('li', 'breadcrumb-item active', lang('Breadcrumb Item'), array(), array('text' => $title, '_attrs' => array($attr('aria-current', 'page')))),
                 )),
             ), array('_attrs' => array($attr('aria-label', lang('Breadcrumb'))))),
@@ -600,9 +600,9 @@ $icon_tile = function ($name, $class = '') use ($el, $icon) {
 // A numbered step of a short how-to.
 $step = function ($n, $title, $text) use ($el, $heading, $para, $span) {
     return $el('li', 'd-flex gap-3 mb-4', lang('Step'), array(
-        $span((string)$n, 'badge rounded-pill text-bg-primary fs-6 align-self-start', lang('Step Number')),
+        $span((string)$n, 'badge text-bg-primary fs-6 align-self-start', lang('Step Number')),
         $el('div', '', lang('Text'), array(
-            $heading('h3', $title, 'h6 fw-bold mb-1'),
+            $heading('h3', $title, 'h6 mb-1'),
             $para($text, 'text-body-secondary mb-0'),
         )),
     ));

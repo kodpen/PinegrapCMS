@@ -15,6 +15,11 @@
  * refusal shows the store's sentence and the board is read again, so the
  * card goes back. On a phone the columns scroll sideways, one a screen.
  *
+ * Under "Mine" the board's answer says can_place: a card dropped between two
+ * keeps the place, the reader's own (ws_task_place with mine,
+ * includes/workspace/board_place.php). In the other views a card goes where
+ * the board's order puts it.
+ *
  * assets/js/workspace.js asks this file for both and lends it its helpers:
  *   PGWsMyTasksBoard.control(helpers, onPick) -> { node, value(), shown(on) }
  *   PGWsMyTasksBoard.mount(pane, helpers, {
@@ -141,10 +146,13 @@
                     return h.t('task_saved');
                 });
             },
+            place: function (item, drop, after, before) {
+                return h.api('ws_task_place', { task_id: item.id, stage: drop, after: after, before: before, mine: 1 });
+            },
             open: function (item) {
                 options.openTask(item.id);
             },
-            menu: function (item, moveTo) {
+            menu: function (item, moveTo, places) {
                 var extra = [];
 
                 if (item.can_edit) {
@@ -152,7 +160,7 @@
                     extra.push({ icon: 'bi-arrows-move', label: h.t('mt_move_to'), action: function () { askColumn(h, item, columns, moveTo); } });
                 }
 
-                return options.menu(item, extra);
+                return options.menu(item, extra.concat(places || []));
             }
         });
     }

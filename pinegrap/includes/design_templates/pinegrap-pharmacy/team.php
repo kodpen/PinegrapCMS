@@ -70,9 +70,9 @@ $team_grid = function () use ($widget_root, $row, $loop, $pharmacist_card) {
 // the team list with the filter set.
 $team_filter_bar = function () use ($el, $link, $span, $query, $service_titles) {
     $children = array($span(lang('Service'), 'small fw-semibold text-body-secondary me-1', lang('Label')));
-    $children[] = $link(lang('All'), '{{page:team}}', 'btn btn-sm btn-outline-secondary rounded-pill');
+    $children[] = $link(lang('All'), '{{page:team}}', 'btn btn-sm btn-outline-secondary');
     foreach ($service_titles as $v) {
-        $children[] = $link($v, '{{page:team}}?' . $query(array('service' => $v)), 'btn btn-sm btn-outline-secondary rounded-pill');
+        $children[] = $link($v, '{{page:team}}?' . $query(array('service' => $v)), 'btn btn-sm btn-outline-secondary');
     }
     return $el('nav', 'd-flex flex-wrap align-items-center gap-2 mb-4', lang('Filters'), $children);
 };
@@ -154,14 +154,14 @@ $team_pages[] = array(
                         $el('div', 'p-4 rounded-4 bg-body-tertiary mb-4', lang('Prescription Request'), array(
                             $heading('h2', lang('Here for your medicines?'), 'h5 fw-semibold mb-2'),
                             $para(lang('Prescriptions need no booking: send us the request and collect the bag when we tell you it is ready.'), 'small text-body-secondary mb-3'),
-                            $link(lang('Send a Prescription'), '{{page:prescription}}', 'btn btn-sm btn-outline-primary rounded-pill px-3'),
+                            $link(lang('Send a Prescription'), '{{page:prescription}}', 'btn btn-sm btn-outline-primary px-3'),
                         )),
                         $el('div', 'p-4 rounded-4 bg-danger-subtle text-danger-emphasis mb-4', lang('On Duty'), array(
                             $heading('h2', lang('Closed or urgent?'), 'h5 fw-semibold mb-2'),
                             $para(lang('At night find the pharmacy on duty; in an emergency call 112 at once.'), 'small mb-3'),
                             $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                                $link(lang('On Duty'), '{{page:on_duty}}', 'btn btn-sm btn-outline-danger rounded-pill px-3'),
-                                $link($pharmacy['emergency'], $tel($pharmacy['emergency']), 'btn btn-sm btn-danger rounded-pill px-3'),
+                                $link(lang('On Duty'), '{{page:on_duty}}', 'btn btn-sm btn-outline-danger px-3'),
+                                $link($pharmacy['emergency'], $tel($pharmacy['emergency']), 'btn btn-sm btn-danger px-3'),
                             )),
                         )),
                         $el('div', 'p-4 rounded-4 border', lang('Opening hours'), array(
@@ -323,7 +323,7 @@ $team_widgets['pharmacist_detail'] = array(
                 $icon('bi-person-x', 'display-5 text-body-tertiary'),
                 $heading('h2', lang('Pharmacist not found'), 'h3 fw-semibold mt-3'),
                 $para(lang('This pharmacist could not be found. They may have moved on, or the page was renamed.'), 'text-body-secondary mb-4', $bind('not_found')),
-                $link(lang('Meet the team'), '{{page:team}}', 'btn btn-primary rounded-pill px-4'),
+                $link(lang('Meet the team'), '{{page:team}}', 'btn btn-primary px-4'),
             ), $show_when('record_not_found')),
             $el('article', '', lang('Pharmacist'), array(
                 $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-4', lang('Toolbar'), array(
@@ -339,7 +339,7 @@ $team_widgets['pharmacist_detail'] = array(
                             $portrait($ph_sample['name'], 900), lang('Photo')),
                     ), '5', '4'),
                     $col(array(
-                        $span($services[$ph_sample['service']]['title'], 'badge rounded-pill bg-primary-subtle text-primary-emphasis mb-2', lang('Service'), $bind('service')),
+                        $span($services[$ph_sample['service']]['title'], 'badge bg-primary-subtle text-primary-emphasis mb-2', lang('Service'), $bind('service')),
                         $heading('h1', $ph_sample['name'], 'prx-display display-6 mb-1', $bind('name')),
                         $para($ph_sample['role'], 'fw-semibold mb-3', $bind('role')),
                         $el('p', 'd-flex align-items-center gap-1 text-body-secondary mb-3', lang('Years of Practice'), array(
@@ -367,8 +367,8 @@ $team_widgets['pharmacist_detail'] = array(
                             ), '6'),
                         ), '3', '', 'mb-4'),
                         $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                            $record_link(lang('Send a prescription to this pharmacist'), 'prescription', 'pharmacist', 'name', 'btn btn-primary rounded-pill px-4'),
-                            $link(lang('Book Online'), '{{page:book_online}}', 'btn btn-outline-primary rounded-pill px-4'),
+                            $record_link(lang('Send a prescription to this pharmacist'), 'prescription', 'pharmacist', 'name', 'btn btn-primary px-4'),
+                            $link(lang('Book Online'), '{{page:book_online}}', 'btn btn-outline-primary px-4'),
                             $link(lang('Ask a Pharmacist'), '{{page:ask}}', 'btn btn-link'),
                         )),
                     ), '7', '8'),

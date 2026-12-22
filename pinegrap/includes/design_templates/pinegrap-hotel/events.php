@@ -77,7 +77,7 @@ $ev_space_card = function ($key) use ($el, $heading, $para, $span, $link, $image
                     )),
                 )),
                 $para($s['text'], 'small text-body-secondary mb-4'),
-                $link(lang('Ask about this space'), '{{page:event_enquiry}}?' . $query(array('space' => $s['title'])), 'btn btn-outline-primary rounded-pill mt-auto'),
+                $link(lang('Ask about this space'), '{{page:event_enquiry}}?' . $query(array('space' => $s['title'])), 'btn btn-outline-primary mt-auto'),
             )),
         )),
     ), '6', '3');
@@ -94,7 +94,7 @@ $ev_occasion_card = function ($key) use ($el, $heading, $para, $link, $col, $che
                 $heading('h3', $o['title'], 'pht-display h4 mb-2'),
                 $para($o['text'], 'small text-body-secondary mb-3'),
                 $check_list($o['points'], 'list-unstyled small mb-4'),
-                $link(lang('Start an enquiry'), '{{page:event_enquiry}}?' . $query(array('kind' => $o['kind'])), 'btn btn-primary rounded-pill mt-auto'),
+                $link(lang('Start an enquiry'), '{{page:event_enquiry}}?' . $query(array('kind' => $o['kind'])), 'btn btn-primary mt-auto'),
             )),
         )),
     ), '', '4');
@@ -147,8 +147,8 @@ $event_pages[] = array(
         $page_header(lang('Weddings and Meetings'),
             lang('A wedding under the olive trees, a meeting in the old stone hall or a long dinner by the sea: tell us the day and the guests, and the events team plans it with you.'),
             array($el('div', 'd-flex flex-wrap gap-2 mt-4', lang('Buttons'), array(
-                $link(lang('Start an Enquiry'), '{{page:event_enquiry}}', 'btn btn-primary rounded-pill px-4'),
-                $link(lang('My Enquiries'), '{{page:my_enquiries}}', 'btn btn-outline-primary rounded-pill px-4'),
+                $link(lang('Start an Enquiry'), '{{page:event_enquiry}}', 'btn btn-primary px-4'),
+                $link(lang('My Enquiries'), '{{page:my_enquiries}}', 'btn btn-outline-primary px-4'),
             )))),
         $el('section', 'py-5', lang('Occasions'), array(
             $container(array(
@@ -266,7 +266,7 @@ $event_pages[] = array(
                                 $span(lang('Another occasion?'), '', lang('Text')),
                             )),
                             $para(lang('Start a new enquiry; your details are filled in for you.'), 'small text-body-secondary mb-3'),
-                            $link(lang('Start an Enquiry'), '{{page:event_enquiry}}', 'btn btn-sm btn-primary rounded-pill px-3'),
+                            $link(lang('Start an Enquiry'), '{{page:event_enquiry}}', 'btn btn-sm btn-primary px-3'),
                         )),
                     ), '', '4'),
                 ), '4', '', 'g-lg-5'),
@@ -348,7 +348,7 @@ $ev_row = function ($staff = false) use ($el, $span, $icon, $bind, $ev_person, $
     return $el('a', 'list-group-item list-group-item-action p-3', lang('Enquiry'), array(
         $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-1', lang('Top Line'), array(
             $title,
-            $span($event_statuses[0], 'badge rounded-pill bg-primary-subtle text-primary-emphasis', lang('Status'), $bind('status')),
+            $span($event_statuses[0], 'badge bg-primary-subtle text-primary-emphasis', lang('Status'), $bind('status')),
         )),
         $el('div', 'd-flex flex-wrap column-gap-3 row-gap-1 small text-body-secondary', lang('Details'), $items),
     ), array('href' => '#', '_bindings' => array('href' => 'form_item_view')));
@@ -501,7 +501,7 @@ $event_widgets = array(
             $agree('ht-ev-consent', 'consent', lang('I agree that the hotel keeps these details to plan the event and answer me, as its privacy notice explains.'), true),
             $captcha(),
             $el('div', 'd-flex flex-wrap align-items-center gap-3', lang('Send Area'), array(
-                $submit(lang('Send the Enquiry'), 'btn btn-primary btn-lg rounded-pill px-4'),
+                $submit(lang('Send the Enquiry'), 'btn btn-primary btn-lg px-4'),
                 $para(lang('The events team answers within two working days.'), 'small text-body-secondary mb-0'),
             )),
             $loop(array()),
@@ -519,7 +519,7 @@ $event_widgets = array(
                             $icon('bi-calendar-x', 'display-5 text-body-tertiary'),
                             $heading('h2', lang('Enquiry not found'), 'h3 fw-semibold mt-3'),
                             $para($ev_missing, 'text-body-secondary mb-4', $bind('not_found')),
-                            $link(lang('My Enquiries'), '{{page:my_enquiries}}', 'btn btn-primary rounded-pill px-4'),
+                            $link(lang('My Enquiries'), '{{page:my_enquiries}}', 'btn btn-primary px-4'),
                         ), $show_when('record_not_found')),
                         $el('div', '', lang('Record'), array(
                             $el('div', 'alert alert-success d-flex gap-2', lang('Sent Notice'), array(
@@ -553,7 +553,7 @@ $event_widgets = array(
                                             $para(lang('Event Enquiry'), 'pht-eyebrow small text-uppercase fw-semibold text-primary mb-1'),
                                             $heading('h1', $event_kinds[0], 'pht-display h3 mb-0', $bind('event_kind')),
                                         )),
-                                        $span($event_statuses[0], 'badge rounded-pill bg-primary-subtle text-primary-emphasis fs-6', lang('Status'), $bind('status')),
+                                        $span($event_statuses[0], 'badge bg-primary-subtle text-primary-emphasis fs-6', lang('Status'), $bind('status')),
                                     )),
                                     $el('dl', 'row small mb-0', lang('Details'), array_merge(
                                         $ev_detail(lang('Event Date'), '', lang('Event Date'), $ev_bound(lang('Date'), 'event_date')),

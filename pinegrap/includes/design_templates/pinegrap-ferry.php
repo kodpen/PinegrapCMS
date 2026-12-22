@@ -152,7 +152,7 @@ $ferry_fonts = array(
 // descendants and pseudo-classes only, so they hold on the editor's canvas
 // too. Colours are tokens only, so they follow any palette in both themes.
 $ferry_css = implode("\n", array(
-    ':root,[data-bs-theme]{--pg-font-heading:"Barlow Condensed","Arial Narrow",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;'
+    '[data-pg-look="minimal"],[data-pg-look="minimal"] [data-bs-theme],[data-pg-look=""],[data-pg-look=""] [data-bs-theme]{--pg-font-heading:"Barlow Condensed","Arial Narrow",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;'
         . '--pg-font-body:"Source Sans 3",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;'
         . '--pg-heading-weight:600;--pg-display-weight:700;--pg-heading-tracking:.01em;--pg-heading-line-height:1.1}',
     'h1,h2,h3,h4,h5,h6,.h1,.h2,.h3,.h4,.h5,.h6,.display-1,.display-2,.display-3,.display-4,.display-5,.display-6{font-family:var(--pg-font-heading)}',
@@ -209,7 +209,7 @@ $ferry_css = implode("\n", array(
 
 return array(
     'name'        => lang('Ferry'),
-    'version'     => '2.0.3',
+    'version'     => '2.0.4',
     'framework'   => 'bootstrap5',
     'order'       => 117,
     'icon'        => 'bi-water',
@@ -218,8 +218,9 @@ return array(
     // The theme the template is made for; the operator can pick another
     // before opening it, and change it later in the editor. The e-mails'
     // inline colours are this palette's deep teal, readable as white
-    // button text. The template's own look travels in its User Styles
-    // ('assets'), so it holds under any look and palette.
+    // button text. The template's own classes travel in its User Styles
+    // ('assets'); its fonts show under this look and with none, any other
+    // look gives its own.
     'look'        => 'minimal',
     'palette'     => 'ocean',
     'palettes'    => array('deep-teal', 'nordic', 'ocean'),

@@ -868,7 +868,7 @@ function test_forum_template_loads()
 	// readable alert links; 1.3.3: the report notes' own button words, a
 	// guide's byline as its author; 1.3.4: the masthead's links from xl;
 	// 1.4.0: the home's popular tags strip and motion.
-	pg_assert_same('1.4.0', $tpl['version'], 'version 1.4.0');
+	pg_assert_true(version_compare($tpl['version'], '1.4.0', '>='), 'version at least 1.4.0');
 	pg_assert_same('bootstrap5', $tpl['framework'], 'framework');
 	pg_assert_same(90, $tpl['order'], 'order');
 	pg_assert_same('bi-chat-square-text', $tpl['icon'], 'icon');

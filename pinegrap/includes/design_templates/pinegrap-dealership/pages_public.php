@@ -270,7 +270,7 @@ $finance_step = function ($n, $icon_name, $title, $text) use ($el, $heading, $pa
     return $col(array(
         $el('div', 'h-100 p-4 rounded-4 border bg-body', lang('Step Card'), array(
             $el('div', 'd-flex align-items-center gap-3 mb-3', lang('Step Head'), array(
-                $span((string)$n, 'badge rounded-pill text-bg-primary fs-6 px-3 py-2', lang('Step Number')),
+                $span((string)$n, 'badge text-bg-primary fs-6 px-3 py-2', lang('Step Number')),
                 $icon($icon_name, 'fs-4 text-primary'),
             )),
             $heading('h3', $title, 'h6 fw-bold mb-2'),

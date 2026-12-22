@@ -340,6 +340,43 @@ hr {
     border-radius: var(--pg-radius-btn-lg);
 }
 
+/* A field taller than one line, and what stretches beside it in an input
+   group, keeps a corner no bigger than a surface's: a fully round corner (the
+   Pill look's field, a pill-shaped button) would draw it as an oval. :where()
+   keeps the weight of the one-line rules above, so whatever overrides those
+   overrides these. A look may write 0 without a unit; min() with a length is
+   then invalid and the corner falls back to 0, the smaller of the two. */
+.form-control:where(textarea, select[multiple], select[size]:not([size="1"])),
+.form-select:where(textarea, select[multiple], select[size]:not([size="1"])) {
+    border-radius: min(var(--pg-radius-input), var(--pg-radius-lg));
+}
+
+:where(.input-group:has(> textarea, > select[multiple], > select[size]:not([size="1"]), > .form-floating > textarea)) > .input-group-text {
+    border-radius: min(var(--pg-radius-input), var(--pg-radius-lg));
+}
+
+:where(.input-group:has(> textarea, > select[multiple], > select[size]:not([size="1"]), > .form-floating > textarea)) > .btn {
+    border-radius: min(var(--pg-radius-btn), var(--pg-radius-lg));
+}
+
+.form-control-sm:where(textarea, select[multiple], select[size]:not([size="1"])),
+.form-select-sm:where(textarea, select[multiple], select[size]:not([size="1"])),
+.input-group-sm > .form-control:where(textarea, select[multiple], select[size]:not([size="1"])),
+.input-group-sm > .form-select:where(textarea, select[multiple], select[size]:not([size="1"])),
+.input-group-sm:where(:has(> textarea, > select[multiple], > select[size]:not([size="1"]), > .form-floating > textarea)) > .input-group-text,
+.input-group-sm:where(:has(> textarea, > select[multiple], > select[size]:not([size="1"]), > .form-floating > textarea)) > .btn {
+    border-radius: min(var(--pg-radius-btn-sm), var(--pg-radius-lg));
+}
+
+.form-control-lg:where(textarea, select[multiple], select[size]:not([size="1"])),
+.form-select-lg:where(textarea, select[multiple], select[size]:not([size="1"])),
+.input-group-lg > .form-control:where(textarea, select[multiple], select[size]:not([size="1"])),
+.input-group-lg > .form-select:where(textarea, select[multiple], select[size]:not([size="1"])),
+.input-group-lg:where(:has(> textarea, > select[multiple], > select[size]:not([size="1"]), > .form-floating > textarea)) > .input-group-text,
+.input-group-lg:where(:has(> textarea, > select[multiple], > select[size]:not([size="1"]), > .form-floating > textarea)) > .btn {
+    border-radius: min(var(--pg-radius-btn-lg), var(--pg-radius-lg));
+}
+
 .form-check-input {
     border-width: var(--pg-control-border-width);
     border-color: var(--pg-control-border-color);

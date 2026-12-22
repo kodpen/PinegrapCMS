@@ -206,14 +206,14 @@ $request_pages[] = array(
             $el('div', 'p-4 rounded-4 bg-primary-subtle mb-4', lang('Book Online'), array(
                 $heading('h2', lang('Book a vaccination or check'), 'prx-display h5 mb-2'),
                 $para(lang('A flu jab, a blood pressure or blood sugar check: choose a free time and it is yours at once.'), 'small mb-3'),
-                $link(lang('Book a Time'), '{{page:book_online}}', 'btn btn-sm btn-primary rounded-pill px-3'),
+                $link(lang('Book a Time'), '{{page:book_online}}', 'btn btn-sm btn-primary px-3'),
             )),
             $el('div', 'p-4 rounded-4 bg-danger-subtle text-danger-emphasis mb-4', lang('Need it tonight?'), array(
                 $heading('h2', lang('Need a medicine tonight?'), 'prx-display h5 mb-2'),
                 $para(lang('Do not send a request: go to the pharmacy on duty, or call the emergency number in an emergency.'), 'small mb-3'),
                 $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                    $link(lang('Find the pharmacy on duty'), '{{page:on_duty}}', 'btn btn-sm btn-outline-danger rounded-pill px-3'),
-                    $link($pharmacy['emergency'], $tel($pharmacy['emergency']), 'btn btn-sm btn-danger rounded-pill px-3'),
+                    $link(lang('Find the pharmacy on duty'), '{{page:on_duty}}', 'btn btn-sm btn-outline-danger px-3'),
+                    $link($pharmacy['emergency'], $tel($pharmacy['emergency']), 'btn btn-sm btn-danger px-3'),
                 )),
             )),
         ), $request_aside(array(
@@ -234,8 +234,8 @@ $request_pages[] = $my_list_page('my_prescriptions', lang('my-prescriptions'), l
     'my_prescriptions_list', 'bi-prescription2', lang('Another prescription?'),
     lang('Send a new request or book a vaccination or check; your details are filled in for you.'),
     array(
-        $link(lang('Send a Prescription Request'), '{{page:prescription}}', 'btn btn-sm btn-primary rounded-pill px-3'),
-        $link(lang('Book a Time'), '{{page:book_online}}', 'btn btn-sm btn-outline-primary rounded-pill px-3'),
+        $link(lang('Send a Prescription Request'), '{{page:prescription}}', 'btn btn-sm btn-primary px-3'),
+        $link(lang('Book a Time'), '{{page:book_online}}', 'btn btn-sm btn-outline-primary px-3'),
     ));
 
 $request_pages[] = $staff_list_page('staff_prescriptions', lang('all-prescription-requests'), lang('Prescription Requests'),
@@ -269,7 +269,7 @@ $request_pages[] = array(
             $el('div', 'p-4 rounded-4 bg-danger-subtle text-danger-emphasis mb-4', lang('Emergencies'), array(
                 $heading('h2', lang('Not for an emergency'), 'prx-display h5 mb-2'),
                 $para(lang('Chest pain, breathing difficulty or a poisoning cannot wait for an answer: call the emergency number at once.'), 'small mb-3'),
-                $link($pharmacy['emergency'], $tel($pharmacy['emergency']), 'btn btn-sm btn-danger rounded-pill px-3'),
+                $link($pharmacy['emergency'], $tel($pharmacy['emergency']), 'btn btn-sm btn-danger px-3'),
             )),
         ), $request_aside(array(
             lang('Your question opens its own page, which only you and our pharmacists can read.'),
@@ -288,7 +288,7 @@ $request_pages[] = $my_list_page('my_questions', lang('my-questions'), lang('My 
     'my_questions_list', 'bi-chat-left-dots', lang('Another question?'),
     lang('Ask a pharmacist about a medicine or a health worry; the answer comes privately.'),
     array(
-        $link(lang('Ask a Pharmacist'), '{{page:ask}}', 'btn btn-sm btn-primary rounded-pill px-3'),
+        $link(lang('Ask a Pharmacist'), '{{page:ask}}', 'btn btn-sm btn-primary px-3'),
     ));
 
 $request_pages[] = $staff_list_page('staff_questions', lang('all-questions-to-the-pharmacist'), lang('Questions to the Pharmacist'),
@@ -391,7 +391,7 @@ $request_row = function ($staff, $title_sample, $title_field, $title_name, $stat
     return $el('a', 'list-group-item list-group-item-action p-3', lang('Request'), array(
         $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-1', lang('Top Line'), array(
             $title,
-            $span($status, 'badge rounded-pill bg-primary-subtle text-primary-emphasis', lang('Status'), $bind('status')),
+            $span($status, 'badge bg-primary-subtle text-primary-emphasis', lang('Status'), $bind('status')),
         )),
         $el('div', 'd-flex flex-wrap column-gap-3 row-gap-1 small text-body-secondary', lang('Details'), $items),
     ), array('href' => '#', '_bindings' => array('href' => 'form_item_view')));
@@ -541,7 +541,7 @@ $request_detail = function ($back_text, $back_key, $missing, $not_found_title, $
                         $icon('bi-file-earmark-x', 'display-5 text-body-tertiary'),
                         $heading('h2', $not_found_title, 'h3 fw-semibold mt-3'),
                         $para($missing, 'text-body-secondary mb-4', $bind('not_found')),
-                        $link($back_text, '{{page:' . $back_key . '}}', 'btn btn-primary rounded-pill px-4'),
+                        $link($back_text, '{{page:' . $back_key . '}}', 'btn btn-primary px-4'),
                     ), $show_when('record_not_found')),
                     $el('div', '', lang('Record'), array(
                         $el('div', 'alert alert-success d-flex gap-2', lang('Sent Notice'), array(
@@ -574,7 +574,7 @@ $request_detail = function ($back_text, $back_key, $missing, $not_found_title, $
                                         $para($eyebrow, 'prx-eyebrow small text-uppercase fw-semibold text-primary mb-1'),
                                         $heading('h1', $title_sample, 'prx-display h3 mb-0', $bind($title_field)),
                                     )),
-                                    $span($status, 'badge rounded-pill bg-primary-subtle text-primary-emphasis fs-6', lang('Status'), $bind('status')),
+                                    $span($status, 'badge bg-primary-subtle text-primary-emphasis fs-6', lang('Status'), $bind('status')),
                                 )),
                                 $el('dl', 'row small mb-0', lang('Details'), $details),
                             )),
@@ -676,7 +676,7 @@ $request_widgets = array(
             $agree('rx-pr-consent', 'consent', lang('I agree that the pharmacy keeps these details, my medicines among them, to prepare my prescription, as its privacy notice explains.'), true),
             $captcha(),
             $el('div', 'd-flex flex-wrap align-items-center gap-3', lang('Send Area'), array(
-                $submit(lang('Send the Request'), 'btn btn-primary btn-lg rounded-pill px-4'),
+                $submit(lang('Send the Request'), 'btn btn-primary btn-lg px-4'),
                 $para(lang('The medicines are handed over against the original prescription.'), 'small text-body-secondary mb-0'),
             )),
             $loop(array()),
@@ -731,7 +731,7 @@ $request_widgets = array(
             $agree('rx-aq-consent', 'consent', lang('I agree that the pharmacy keeps my question and what I tell it about my health to answer me, as its privacy notice explains.'), true),
             $captcha(),
             $el('div', 'd-flex flex-wrap align-items-center gap-3', lang('Send Area'), array(
-                $submit(lang('Send the Question'), 'btn btn-primary btn-lg rounded-pill px-4'),
+                $submit(lang('Send the Question'), 'btn btn-primary btn-lg px-4'),
                 $para(lang('Only you and our pharmacists can read it.'), 'small text-body-secondary mb-0'),
             )),
             $loop(array()),

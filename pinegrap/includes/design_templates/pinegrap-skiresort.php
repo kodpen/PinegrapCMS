@@ -160,23 +160,34 @@ $skiresort_fonts = array(
 // descendants and pseudo-classes only, so they hold on the editor's canvas
 // too. Colours are tokens only, so they follow any palette in both themes.
 $skiresort_css = implode("\n", array(
-    ':root,[data-bs-theme]{--pg-font-heading:"Outfit",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;'
+    // The template's fonts and the weights drawn for them belong to its own
+    // look and to a design with no look; any other look gives its own type.
+    '[data-pg-look="minimal"],[data-pg-look="minimal"] [data-bs-theme],[data-pg-look=""],[data-pg-look=""] [data-bs-theme]{--pg-font-heading:"Outfit",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;'
         . '--pg-font-body:"Nunito Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;'
         . '--pg-heading-weight:600;--pg-display-weight:700;--pg-heading-tracking:-.01em;--pg-heading-line-height:1.15}',
-    'h1,h2,h3,h4,h5,h6,.h1,.h2,.h3,.h4,.h5,.h6,.display-1,.display-2,.display-3,.display-4,.display-5,.display-6{font-family:var(--pg-font-heading);font-weight:600}',
+    'h1,h2,h3,h4,h5,h6,.h1,.h2,.h3,.h4,.h5,.h6,.display-1,.display-2,.display-3,.display-4,.display-5,.display-6{font-family:var(--pg-font-heading)}',
+    ':is([data-pg-look="minimal"],[data-pg-look=""]) :is(h1,h2,h3,h4,h5,h6,.h1,.h2,.h3,.h4,.h5,.h6,.display-1,.display-2,.display-3,.display-4,.display-5,.display-6){font-weight:600}',
     'body{font-family:var(--pg-font-body)}',
     // Titles, slope, lift and event names: the geometric sans, a little
-    // tighter.
-    '.psk-display{font-family:var(--pg-font-heading);font-weight:700;letter-spacing:-.015em}',
+    // tighter; one that is not a heading (a day's number) takes the
+    // heading weight of the look.
+    '.psk-display{font-family:var(--pg-font-heading)}',
+    ':where(.psk-display){font-weight:var(--pg-heading-weight,700)}',
+    ':is([data-pg-look="minimal"],[data-pg-look=""]) .psk-display{font-weight:700;letter-spacing:-.015em}',
     // The small line over a title: spaced capitals.
     '.psk-eyebrow{letter-spacing:.14em;font-size:.75rem}',
     // The resort's name in the header and the footer.
-    '.psk-brand{font-family:var(--pg-font-heading);font-weight:700;letter-spacing:.01em}',
+    '.psk-brand{font-family:var(--pg-font-heading);font-weight:var(--pg-brand-weight,700);letter-spacing:var(--pg-heading-tracking,normal)}',
+    ':is([data-pg-look="minimal"],[data-pg-look=""]) .psk-brand{font-weight:700;letter-spacing:.01em}',
     // The home page's opening band: a cold sky fading into the page, a
     // line of snow under it.
     '.psk-hero{background:linear-gradient(180deg,var(--bs-primary-bg-subtle) 0%,var(--bs-body-bg) 100%);border-bottom:1px solid var(--bs-border-color)}',
     // A figure of the mountain or of today's snow: large tabular digits.
     '.psk-stat{font-family:var(--pg-font-heading);font-weight:700;font-size:2rem;line-height:1.1;font-variant-numeric:tabular-nums}',
+    // The mark of the blue runs: a colour every piste sign shares, not the
+    // palette's; lighter on a dark page.
+    '.psk-blue{color:var(--bs-blue)}',
+    '@supports (color:color-mix(in srgb,red 50%,blue)){[data-bs-theme=dark] .psk-blue{color:color-mix(in srgb,var(--bs-blue) 60%,var(--bs-white))}}',
     // A guest's words.
     '.psk-quote{font-size:1.125rem;line-height:1.5;font-style:italic}',
     // A price on a card or in the shop: figures of one width, so the prices
@@ -220,7 +231,7 @@ $skiresort_css = implode("\n", array(
 
 return array(
     'name'        => lang('Ski Resort'),
-    'version'     => '1.1.0',
+    'version'     => '1.1.1',
     'framework'   => 'bootstrap5',
     'order'       => 135,
     'icon'        => 'bi-snow',

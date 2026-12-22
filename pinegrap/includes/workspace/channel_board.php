@@ -644,27 +644,40 @@ function ws_tasks_with_covers($cards, $covers)
  * cards in a column a status, each column a place a card is put to change
  * its status. Cancelled stands only when the list holds closed tasks. A
  * card wears the cover the reader's ws_task_covers_map() gives it, as on a
- * channel's Board. Pure but for the words.
+ * channel's Board. Under "Mine" the reader's own places order a column
+ * (board_place.php) and a card may be dropped between two; the other views
+ * keep the board's order, where rank says the place a card takes in any
+ * column. Pure but for the words.
  *
  * @param array[] $briefs ws_tasks_list() rows, in any order
  * @param string  $status the list's status filter: open, closed or all
  * @param string  $today  Y-m-d, the reader's day
  * @param array   $covers ws_task_covers_map() read with the reader's rights
- * @return array group_by, columns (key, title, icon, dot, drop, add, items, more), can_post
+ * @param array|null $places under "Mine" ws_board_mine_places(), else null
+ * @return array group_by, columns (key, title, icon, dot, drop, add, items,
+ *               more), can_post, can_place, ranked
  */
-function ws_tasks_status_board($briefs, $status, $today, $covers = array())
+function ws_tasks_status_board($briefs, $status, $today, $covers = array(), $places = null)
 {
     $priorities = ws_task_priorities();
     $icons = array('todo' => 'bi-circle', 'doing' => 'bi-play-circle', 'waiting' => 'bi-pause-circle', 'done' => 'bi-check2-circle', 'cancelled' => 'bi-x-circle');
     $cards = array();
 
     foreach ((array) $briefs as $brief) {
-        $cards[] = ws_channel_board_task_card($brief, $today, $priorities);
+        $cards[] = ws_channel_board_task_card($brief, $today, $priorities, array('board_position' => (int) ($places[(int) $brief['id']] ?? 0)));
     }
 
     $cards = ws_tasks_with_covers($cards, $covers);
 
     usort($cards, 'ws_channel_board_compare');
+
+    if ($places !== null) {
+        $cards = ws_board_place_order($cards);
+    }
+
+    foreach ($cards as $rank => $card) {
+        $cards[$rank]['rank'] = $rank;
+    }
 
     $columns = array();
 
@@ -687,7 +700,7 @@ function ws_tasks_status_board($briefs, $status, $today, $covers = array())
         );
     }
 
-    return array('group_by' => 'status', 'columns' => $columns, 'can_post' => false);
+    return array('group_by' => 'status', 'columns' => $columns, 'can_post' => false, 'can_place' => ($places !== null), 'ranked' => ($places === null));
 }
 
 /**

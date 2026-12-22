@@ -123,7 +123,7 @@ $photo = function ($seed, $width, $height) {
 $portrait = function ($name, $size = 480) {
     $initials = '';
     foreach (array_slice(preg_split('/\s+/u', trim($name)), 0, 2) as $w) $initials .= mb_strtoupper(mb_substr($w, 0, 1, 'UTF-8'), 'UTF-8');
-    return 'https://placehold.co/' . (int)$size . 'x' . (int)$size . '/fef3c7/92400e?text=' . rawurlencode($initials !== '' ? $initials : 'C');
+    return 'https://placehold.co/' . (int)$size . 'x' . (int)$size . '/f1f5f9/334155?text=' . rawurlencode($initials !== '' ? $initials : 'C');
 };
 
 // ── The firm: its services, its projects and its people ─────────────────
@@ -415,7 +415,7 @@ $page_header = function ($title, $lead, $more = array()) use ($el, $heading, $pa
         $container(array_merge(array(
             $el('nav', '', lang('Breadcrumb'), array(
                 $el('ol', 'breadcrumb small mb-2', lang('Breadcrumb List'), array(
-                    $el('li', 'breadcrumb-item', lang('Breadcrumb Item'), array($link(lang('Homepage'), '{{page:home}}', 'link-secondary text-decoration-none'))),
+                    $el('li', 'breadcrumb-item', lang('Breadcrumb Item'), array($link(lang('Homepage'), '{{page:home}}', 'link-body-emphasis text-decoration-none'))),
                     $el('li', 'breadcrumb-item active', lang('Breadcrumb Item'), array(), array('text' => $title, '_attrs' => array($attr('aria-current', 'page')))),
                 )),
             ), array('_attrs' => array($attr('aria-label', lang('Breadcrumb'))))),
@@ -459,7 +459,7 @@ $stars = function () use ($el, $icon, $span) {
 // A numbered step of a short how-to.
 $step = function ($n, $title, $text) use ($el, $heading, $para, $span) {
     return $el('li', 'd-flex gap-3 mb-4', lang('Step'), array(
-        $span((string)$n, 'badge rounded-pill text-bg-primary fs-6 align-self-start', lang('Step Number')),
+        $span((string)$n, 'badge text-bg-primary fs-6 align-self-start', lang('Step Number')),
         $el('div', '', lang('Text'), array(
             $heading('h3', $title, 'h6 fw-bold mb-1'),
             $para($text, 'text-body-secondary mb-0'),
@@ -534,7 +534,7 @@ $rise = function ($node, $stagger = 80) {
 
 // The barrier stripe of the boards and the notice: decoration only.
 $cn_stripe = function () use ($el, $attr) {
-    return $el('div', 'pg-cn-stripe', lang('Stripe'), array(), array('_attrs' => array($attr('aria-hidden', 'true'))));
+    return $el('div', 'pg-cn-stripe pcn-mark', lang('Stripe'), array(), array('_attrs' => array($attr('aria-hidden', 'true'))));
 };
 
 // The Construction: Site Board Hero block (pg-cn-board, pg-cn-stripe): a
@@ -607,9 +607,9 @@ $site_progress = function ($key, $id, $class = 'py-5') use ($el, $heading, $para
     $p = $projects[$key];
     $s = $site_stages[$key];
     $marks = array(
-        'done' => array('icon' => 'bi-check-lg', 'word' => lang('Done'), 'badge' => 'text-bg-primary'),
-        'now'  => array('icon' => 'bi-cone-striped', 'word' => lang('On site now'), 'badge' => 'text-bg-warning'),
-        'next' => array('icon' => 'bi-circle', 'word' => lang('Coming next'), 'badge' => 'text-bg-secondary'),
+        'done' => array('icon' => 'bi-check-lg', 'word' => lang('Done'), 'badge' => 'bg-primary-subtle text-primary-emphasis'),
+        'now'  => array('icon' => 'bi-cone-striped', 'word' => lang('On site now'), 'badge' => 'text-bg-primary'),
+        'next' => array('icon' => 'bi-circle', 'word' => lang('Coming next'), 'badge' => 'bg-body-secondary text-body-emphasis'),
     );
     $items = array();
     foreach ($s['stages'] as $st) {
@@ -620,7 +620,7 @@ $site_progress = function ($key, $id, $class = 'py-5') use ($el, $heading, $para
             $el('div', 'pg-cn-dot', lang('Stage Mark'), array($icon($m['icon'])), array('_attrs' => array($attr('aria-hidden', 'true')))),
             $el('div', 'd-flex flex-wrap align-items-center gap-2 mb-1', lang('Stage Head'), array(
                 $heading('h3', $st[1], 'h6 fw-semibold mb-0'),
-                $span($m['word'], 'badge rounded-0 ' . $m['badge'], lang('State')),
+                $span($m['word'], 'badge ' . $m['badge'], lang('State')),
             )),
             $para($st[2], 'small text-body-secondary mb-0'),
         ));
@@ -634,7 +634,7 @@ $site_progress = function ($key, $id, $class = 'py-5') use ($el, $heading, $para
             $span(lang('Work done'), '', lang('Text')),
             $span($share . '%', '', lang('Share')),
         )),
-        $el('div', 'progress rounded-0 mb-4', lang('Progress Bar'), array(
+        $el('div', 'progress pcn-mark mb-4', lang('Progress Bar'), array(
             $el('div', 'progress-bar w-' . $share, lang('Progress')),
         ), array('_attrs' => array(
             $attr('role', 'progressbar'), $attr('aria-label', lang('Work done')),
@@ -646,7 +646,7 @@ $site_progress = function ($key, $id, $class = 'py-5') use ($el, $heading, $para
         $link(lang('More projects in this sector'), '{{page:projects}}?' . $query(array('sector' => $sectors[$p['sector']]['title'])), 'd-inline-block small fw-semibold link-primary mt-3'),
     ), '', '5');
     $stages = $col(array(
-        $rise($el('ol', 'pg-cn-stages list-unstyled mb-0', lang('Stages'), $items), 100),
+        $rise($el('ol', 'pg-cn-stages pcn-mark list-unstyled mb-0', lang('Stages'), $items), 100),
     ), '', '7');
     return $el('section', $class, lang('Project Progress'), array(
         $container(array(
@@ -686,7 +686,7 @@ $street_notice = function ($id, $class = 'py-5 bg-body-tertiary') use ($el, $hea
             )),
             $el('div', 'd-flex flex-wrap align-items-center gap-3 border-top pt-4', lang('Notice Contact'), array(
                 $para(lang('A question or a problem? Call the site manager.'), 'fw-semibold mb-0 me-auto'),
-                $link(lang('Call the Site'), 'tel:' . preg_replace('/[^0-9+]/', '', $firm['phone']), 'btn btn-primary rounded-0 px-4'),
+                $link(lang('Call the Site'), 'tel:' . preg_replace('/[^0-9+]/', '', $firm['phone']), 'btn btn-primary px-4'),
             )),
         )),
     ));
@@ -907,7 +907,7 @@ $project_facts = function ($sample_key = 'harbour_view', $class = 'd-flex flex-w
 $project_card = function ($sample_key = 'harbour_view') use ($el, $para, $span, $link, $image, $col, $bind, $icon, $projects, $sectors, $project_statuses, $photo, $attr) {
     $p = $projects[$sample_key];
     return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm rounded-3 overflow-hidden pcn-lift', lang('Project Card'), array(
+        $el('article', 'card h-100 shadow-sm rounded-3 overflow-hidden pcn-lift', lang('Project Card'), array(
             $el('span', 'pg-field-value d-block ratio ratio-4x3 bg-body-tertiary', lang('Picture Frame'), array(
                 $image($photo('project-' . $sample_key, 800, 600), $p['name'], 'w-100 h-100 object-fit-cover',
                     array('_bindings' => array('src' => 'photo_1', 'alt' => 'name'), '_attrs' => array($attr('loading', 'lazy')))),
@@ -934,7 +934,7 @@ $project_card = function ($sample_key = 'harbour_view') use ($el, $para, $span, 
 $service_card = function ($key) use ($el, $heading, $para, $link, $col, $icon_tile, $services) {
     $s = $services[$key];
     return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm rounded-3 pcn-lift', lang('Service Card'), array(
+        $el('article', 'card h-100 shadow-sm rounded-3 pcn-lift', lang('Service Card'), array(
             $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array(
                 $icon_tile($s['icon'], 'align-self-start mb-3'),
                 $el('h3', 'pcn-display h5 position-static mb-2', lang('Service Name'), array(
@@ -951,7 +951,7 @@ $service_card = function ($key) use ($el, $heading, $para, $link, $col, $icon_ti
 $team_card = function ($n) use ($el, $heading, $para, $image, $col, $attr, $portrait, $team) {
     $t = $team[$n];
     return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm rounded-3 text-center p-4', lang('Team Member'), array(
+        $el('article', 'card h-100 shadow-sm rounded-3 text-center p-4', lang('Team Member'), array(
             $image($portrait($t['name'], 240), $t['name'], 'rounded-circle mx-auto mb-3', array('width' => '120', 'height' => '120', '_attrs' => array($attr('loading', 'lazy')))),
             $heading('h3', $t['name'], 'pcn-display h5 mb-1'),
             $para($t['role'], 'small fw-semibold text-primary mb-2'),
@@ -964,7 +964,7 @@ $team_card = function ($n) use ($el, $heading, $para, $image, $col, $attr, $port
 $testimonial_card = function ($n) use ($el, $para, $span, $col, $image, $attr, $stars, $portrait, $testimonials) {
     $t = $testimonials[$n];
     return $col(array(
-        $el('figure', 'card h-100 border-0 shadow-sm rounded-3 p-4 mb-0', lang('Client Quote'), array(
+        $el('figure', 'card h-100 shadow-sm rounded-3 p-4 mb-0', lang('Client Quote'), array(
             $stars(),
             $el('blockquote', 'mb-4', lang('Quote'), array($para($t['quote'], 'pcn-quote mb-0'))),
             $el('figcaption', 'd-flex align-items-center gap-3 mt-auto', lang('Client'), array(
@@ -983,7 +983,7 @@ $testimonial_card = function ($n) use ($el, $para, $span, $col, $image, $attr, $
 // bound to the Jobs form's field of the same name.
 $job_card = function ($sample_key = 'site_engineer') use ($el, $para, $span, $link, $icon, $bind, $jobs, $departments, $job_types) {
     $j = $jobs[$sample_key];
-    return $el('article', 'card border-0 shadow-sm rounded-3 mb-3 pcn-lift', lang('Job Card'), array(
+    return $el('article', 'card shadow-sm rounded-3 mb-3 pcn-lift', lang('Job Card'), array(
         $el('div', 'card-body d-flex flex-column flex-md-row align-items-md-center gap-3 p-4', lang('Card Body'), array(
             $el('div', 'flex-grow-1', lang('Job'), array(
                 $span($departments[$j['department']], 'pcn-eyebrow small text-uppercase fw-semibold text-primary', lang('Department'), $bind('department')),
@@ -1093,7 +1093,7 @@ $form_step = function ($n, $title) use ($el, $span, $heading) {
 // The record's Edit button, shown to whoever may edit the submissions of
 // its form; it opens the record in the control panel and comes back.
 $edit_button = function ($text = '') use ($link) {
-    return $link($text !== '' ? $text : lang('Edit'), '#', 'btn btn-sm btn-outline-secondary rounded-pill', array(),
+    return $link($text !== '' ? $text : lang('Edit'), '#', 'btn btn-sm btn-outline-secondary', array(),
         array('_bindings' => array('href' => '__edit_url', 'eo_visible_if' => 'can_edit')));
 };
 
@@ -1138,10 +1138,10 @@ $comment_thread = function ($w) use ($el, $heading, $para, $link, $span, $attr, 
     $badges = array(
         $span(lang('Jane Cooper'), 'fw-semibold', lang('Name'), $bind('__comment_name')),
         $span('jane', 'small text-body-secondary', lang('User Name'), array('_bindings' => array('text' => '__comment_staff_name', 'eo_visible_if' => 'is_staff'))),
-        $span(lang('Badge'), 'badge rounded-pill text-bg-secondary', lang('Badge'), array('_bindings' => array('text' => '__comment_badge', 'eo_visible_if' => 'comment_has_badge'))),
+        $span(lang('Badge'), 'badge text-bg-secondary', lang('Badge'), array('_bindings' => array('text' => '__comment_badge', 'eo_visible_if' => 'comment_has_badge'))),
     );
     if ($w['reply']) {
-        $badges[] = $span(lang('Featured'), 'badge rounded-pill text-bg-primary', lang('Featured'), $show_when('comment_is_featured'));
+        $badges[] = $span(lang('Featured'), 'badge text-bg-primary', lang('Featured'), $show_when('comment_is_featured'));
     }
     $card = $el('div', 'card border-0 bg-body-tertiary rounded-4 flex-grow-1', lang('Comment Card'), array(
         $el('div', 'card-body p-4', lang('Card Body'), array(
@@ -1216,11 +1216,11 @@ $comment_thread = function ($w) use ($el, $heading, $para, $link, $span, $attr, 
     }
     $fields[] = $el('div', 'mb-3', lang('CAPTCHA'), array(), array('_bindings' => array('section' => 'comment_captcha')));
     $fields[] = $el('div', '', lang('Send Button'), array(
-        $el('button', 'btn btn-primary rounded-pill px-4', lang('Send Button'), array(), array('text' => $w['submit'], '_attrs' => array($attr('type', 'submit')), '_bindings' => array('action' => 'comment_submit'))),
+        $el('button', 'btn btn-primary px-4', lang('Send Button'), array(), array('text' => $w['submit'], '_attrs' => array($attr('type', 'submit')), '_bindings' => array('action' => 'comment_submit'))),
     ));
 
     $small_button = function ($text, $action) use ($el, $attr) {
-        return $el('button', 'btn btn-sm btn-outline-secondary rounded-pill', lang('Send Button'), array(), array('text' => $text, '_attrs' => array($attr('type', 'submit')), '_bindings' => array('action' => $action)));
+        return $el('button', 'btn btn-sm btn-outline-secondary', lang('Send Button'), array(), array('text' => $text, '_attrs' => array($attr('type', 'submit')), '_bindings' => array('action' => $action)));
     };
 
     $children = array(
@@ -1275,7 +1275,7 @@ $staff_bar = function () use ($el, $link, $span) {
     };
     return $el('div', 'border-bottom small', lang('Staff Bar'), array(
         $el('div', 'container d-flex flex-wrap align-items-center gap-4 py-2', lang('Staff Bar Container'), array(
-            $span(lang('Staff'), 'badge rounded-pill text-bg-primary', lang('Staff Badge')),
+            $span(lang('Staff'), 'badge text-bg-primary', lang('Staff Badge')),
             $el('nav', 'nav nav-underline gap-4', lang('Staff Links'), array(
                 $item('staff', lang('Staff Area')),
                 $item('project_new', lang('New Project')),
@@ -1341,7 +1341,7 @@ $optional_image = function ($token, $alt_token, $class, $frame, $sample, $alt) u
 // A blog post card of the lists (the blog page and the home page).
 $post_card = function () use ($el, $para, $span, $link, $col, $optional_image, $bind, $photo) {
     return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm overflow-hidden', lang('Post Card'), array(
+        $el('article', 'card h-100 shadow-sm overflow-hidden', lang('Post Card'), array(
             $optional_image('cover_image', 'title', 'card-img-top object-fit-cover', 'ratio ratio-16x9 bg-body-tertiary',
                 $photo('post', 800, 450), lang('Cover Image')),
             $el('div', 'card-body d-flex flex-column', lang('Card Body'), array(
@@ -1365,7 +1365,7 @@ $post_card = function () use ($el, $para, $span, $link, $col, $optional_image, $
 // anybody may open.
 $ai_summary = function () use ($el, $link, $icon, $span, $attr, $bind, $show_when) {
     $assistant = function ($text, $token) use ($link, $attr) {
-        return $link($text, '#', 'btn btn-sm btn-outline-primary rounded-pill', array($attr('rel', 'noopener nofollow')),
+        return $link($text, '#', 'btn btn-sm btn-outline-primary', array($attr('rel', 'noopener nofollow')),
             array('target' => '_blank', '_bindings' => array('href' => $token)));
     };
     return $el('aside', 'p-3 rounded-4 bg-body-tertiary mb-4', lang('AI Summary'), array(
@@ -1376,7 +1376,7 @@ $ai_summary = function () use ($el, $link, $icon, $span, $attr, $bind, $show_whe
             $assistant('Claude', '__ai_claude_url'),
             $assistant('Perplexity', '__ai_perplexity_url'),
             $assistant('Google AI', '__ai_google_url'),
-            $el('button', 'btn btn-sm btn-primary rounded-pill', lang('Summarize Here Button'), array(), array(
+            $el('button', 'btn btn-sm btn-primary', lang('Summarize Here Button'), array(), array(
                 'text' => lang('Summarize here'), '_bindings' => array('action' => 'ai_summarize'))),
         )),
         $el('div', 'small mt-3', lang('Summary Box'), array(), array_merge(

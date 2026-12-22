@@ -76,7 +76,7 @@ $request_page = function ($title, $lead, $widget_key, $aside) use ($page, $page_
             $container(array(
                 $row(array(
                     $col(array(
-                        $el('div', 'card border-0 shadow-sm rounded-4', lang('Form Card'), array(
+                        $el('div', 'card rounded-4', lang('Form Card'), array(
                             $el('div', 'card-body p-4 p-lg-5', lang('Card Body'), array($widget($widget_key))),
                         )),
                     ), '', '8'),
@@ -155,7 +155,7 @@ $request_row = function ($staff, $title_sample, $title_field, $title_name, $stat
     return $el('a', 'list-group-item list-group-item-action p-3', lang('Request'), array(
         $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-1', lang('Top Line'), array(
             $title,
-            $span($status, 'badge rounded-pill bg-primary-subtle text-primary-emphasis', lang('Status'), $bind('status')),
+            $span($status, 'badge bg-primary-subtle text-primary-emphasis', lang('Status'), $bind('status')),
         )),
         $el('div', 'd-flex flex-wrap column-gap-3 row-gap-1 small text-body-secondary', lang('Details'), $items),
     ), array('href' => '#', '_bindings' => array('href' => 'form_item_view')));
@@ -266,7 +266,7 @@ $request_detail = function ($back_text, $back_key, $missing, $not_found_title, $
                 $col(array(
                     $el('div', 'text-center py-5', lang('Not Found'), array(
                         $icon('bi-calendar-x', 'display-5 text-body-tertiary'),
-                        $heading('h2', $not_found_title, 'h3 fw-semibold mt-3'),
+                        $heading('h2', $not_found_title, 'h3 mt-3'),
                         $para($missing, 'text-body-secondary mb-4', $bind('not_found')),
                         $link($back_text, '{{page:' . $back_key . '}}', 'btn btn-primary px-4'),
                     ), $show_when('record_not_found')),
@@ -294,14 +294,14 @@ $request_detail = function ($back_text, $back_key, $missing, $not_found_title, $
                             ), array('href' => '{{page:' . $back_key . '}}')),
                             $edit_button(lang('Change Status')),
                         )),
-                        $el('div', 'card border-0 shadow-sm rounded-4 mb-4', lang('Request Card'), array(
+                        $el('div', 'card rounded-4 mb-4', lang('Request Card'), array(
                             $el('div', 'card-body p-4', lang('Card Body'), array(
                                 $el('div', 'd-flex flex-wrap align-items-start justify-content-between gap-2 mb-3', lang('Title'), array(
                                     $el('div', '', lang('Words'), array(
                                         $para($eyebrow, 'psk-eyebrow small text-uppercase fw-semibold text-primary mb-1'),
                                         $heading('h1', $title_sample, 'psk-display h3 mb-0', $bind($title_field)),
                                     )),
-                                    $span($status, 'badge rounded-pill bg-primary-subtle text-primary-emphasis fs-6', lang('Status'), $bind('status')),
+                                    $span($status, 'badge bg-primary-subtle text-primary-emphasis fs-6', lang('Status'), $bind('status')),
                                 )),
                                 $el('dl', 'row small mb-0', lang('Details'), $details),
                             )),
@@ -456,7 +456,7 @@ $lesson_pages[] = array(
         $page_header(lang('Privacy Policy'), lang('What the resort keeps about you when you request a lesson, ask about a stay, buy a pass or open an account, why, and what you can ask of us.')),
         $el('section', 'py-5', lang('Your Data'), array(
             $container(array($row(array($col(array(
-                $el('div', 'alert alert-secondary d-flex gap-2 small', lang('Sample Text Note'), array(
+                $el('div', 'alert bg-body-tertiary border d-flex gap-2 small', lang('Sample Text Note'), array(
                     $icon('bi-info-circle', 'mt-1'),
                     $span(lang('Sample text: adapt it to your company and to the data protection law that applies to you before you publish.'), '', lang('Text')),
                 ), array('_attrs' => array($attr('role', 'note')))),

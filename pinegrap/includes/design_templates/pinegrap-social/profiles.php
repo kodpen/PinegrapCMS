@@ -80,7 +80,7 @@ $profile_facts = function ($m, $class) use ($el, $span, $icon, $bind, $topics) {
             $span($m['city'], 'pg-field-value', lang('Value'), $bind('city')),
         )),
         $el('span', 'pg-hide-if-empty', lang('Topic'), array(
-            $span($topics[$m['topic']]['title'], 'pg-field-value badge rounded-pill bg-primary-subtle text-primary-emphasis', lang('Value'), $bind('interests')),
+            $span($topics[$m['topic']]['title'], 'pg-field-value badge bg-primary-subtle text-primary-emphasis', lang('Value'), $bind('interests')),
         )),
     ));
 };

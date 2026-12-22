@@ -4531,8 +4531,10 @@ function pg_page_form_photo_gallery_columns_shown($stored)
  * is 'missing': nothing would show the page, and the region lookup found no
  * style. The Workspace's folder and what is below it is 'workspace', since
  * the page pickers leave it out. The page's own stored folder is never
- * refused for the bin or the Workspace, as its picker keeps showing it.
- * Pure over the rows.
+ * refused for the bin or the Workspace, as its picker keeps showing it. A
+ * page sent to the bin itself takes no other folder ('binned'): only a
+ * restore gives it its own name back and removes its bin record. Pure over
+ * the rows.
  *
  * @param mixed    $posted    The submitted folder
  * @param array    $rows      folder_id => array('folder_parent' => ...)
@@ -4553,6 +4555,10 @@ function pg_page_form_folder_verdict($posted, $rows, $workspace, $bin, $current 
 
     if (($current !== null) && ($folder_id === (int) $current)) {
         return '';
+    }
+
+    if (($current !== null) && pg_folder_holds_binned_row($current, $bin)) {
+        return 'binned';
     }
 
     if (pg_folder_in_bin_chain($rows, $folder_id, (int) $bin)) {
@@ -4589,6 +4595,17 @@ function pg_page_form_folder_write($posted, $current, $draft_folder)
 }
 
 /**
+ * Why a page in the Recycle Bin takes no other folder: the refusal of a save
+ * and the hint under Edit Page's Folder field.
+ *
+ * @return string
+ */
+function pg_page_form_binned_text()
+{
+    return lang('This page is in the Recycle Bin. To move it to another folder, restore it in the File Manager first.');
+}
+
+/**
  * The folder error of a page save, as array('folder' => message), or an
  * empty array.
  *
@@ -4603,6 +4620,10 @@ function pg_page_form_folder_errors($posted, $current = null)
 
     if ($verdict === 'missing') {
         return array('folder' => lang('The folder you selected no longer exists. Please select another folder.'));
+    }
+
+    if ($verdict === 'binned') {
+        return array('folder' => pg_page_form_binned_text());
     }
 
     if ($verdict === 'workspace') {

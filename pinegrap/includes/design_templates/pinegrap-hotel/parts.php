@@ -117,12 +117,12 @@ $lang_switcher = function ($class = '', $variant = 'secondary') {
 $photo = function ($seed, $width, $height) {
     return 'https://picsum.photos/seed/pinegrap-hotel-' . $seed . '/' . (int)$width . '/' . (int)$height . '.jpg';
 };
-// A sample portrait: initials on the palette's colour. The initials follow
-// the name in the site's language.
+// A sample portrait: initials on a neutral grey that suits any
+// palette in either theme. The initials follow the name in the site's language.
 $portrait = function ($name, $size = 480) {
     $initials = '';
     foreach (array_slice(preg_split('/\s+/u', trim($name)), 0, 2) as $w) $initials .= mb_strtoupper(mb_substr($w, 0, 1, 'UTF-8'), 'UTF-8');
-    return 'https://placehold.co/' . (int)$size . 'x' . (int)$size . '/f5ebe0/5c3d2e?text=' . rawurlencode($initials !== '' ? $initials : 'H');
+    return 'https://placehold.co/' . (int)$size . 'x' . (int)$size . '/f1f5f9/334155?text=' . rawurlencode($initials !== '' ? $initials : 'H');
 };
 
 // ── The hotel: its rooms, its rates and what it offers ─────────────────
@@ -465,7 +465,7 @@ $stars = function () use ($el, $icon, $span) {
 // A numbered step of a short how-to.
 $step = function ($n, $title, $text) use ($el, $heading, $para, $span) {
     return $el('li', 'd-flex gap-3 mb-4', lang('Step'), array(
-        $span((string)$n, 'badge rounded-pill text-bg-primary fs-6 align-self-start', lang('Step Number')),
+        $span((string)$n, 'badge text-bg-primary fs-6 align-self-start', lang('Step Number')),
         $el('div', '', lang('Text'), array(
             $heading('h3', $title, 'h6 fw-bold mb-1'),
             $para($text, 'text-body-secondary mb-0'),
@@ -576,7 +576,7 @@ $header = function () use ($el, $link, $icon, $span, $attr) {
                 $el('div', 'collapse navbar-collapse', lang('Nav Links'), array(
                     $el('ul', 'navbar-nav ms-xl-auto me-xl-3 column-gap-xl-2 py-3 py-xl-0', lang('Nav Menu'), $items, array('smartActive' => true)),
                     $el('div', 'd-flex flex-column flex-xl-row align-items-xl-center gap-2 pb-2 pb-xl-0', lang('Header Actions'), array(
-                        $el('a', 'btn btn-primary rounded-pill d-inline-flex align-items-center justify-content-center gap-2 px-4 text-nowrap', lang('Call to Action'), array(
+                        $el('a', 'btn btn-primary d-inline-flex align-items-center justify-content-center gap-2 px-4 text-nowrap', lang('Call to Action'), array(
                             $icon('bi-calendar-check'),
                             $span(lang('Ask for a Room'), '', lang('Link Text')),
                         ), array('href' => '{{page:book}}')),
@@ -684,7 +684,7 @@ $booking_band = function () use ($el, $heading, $para, $link, $container, $row, 
                 ), '', '8'),
                 $col(array(
                     $el('div', 'd-flex flex-wrap gap-2 justify-content-lg-end', lang('Buttons'), array(
-                        $link(lang('Ask for a Room'), '{{page:book}}', 'btn btn-secondary btn-lg rounded-pill px-4'),
+                        $link(lang('Ask for a Room'), '{{page:book}}', 'btn btn-secondary btn-lg px-4'),
                         $link(lang('Call Us'), 'tel:' . preg_replace('/[^0-9+]/', '', $hotel['phone']), 'btn btn-link btn-lg text-reset'),
                     )),
                 ), '', '4'),
@@ -753,7 +753,7 @@ $plan_card = function ($key) use ($el, $heading, $para, $link, $col, $check_list
                 $para($plan_price($key), 'pht-price fw-semibold mb-2'),
                 $para($p['text'], 'small text-body-secondary mb-3'),
                 $check_list($p['points'], 'list-unstyled small mb-4'),
-                $link(lang('Ask with this plan'), '{{page:book}}?' . $query(array('plan' => $p['title'])), 'btn btn-outline-primary rounded-pill mt-auto'),
+                $link(lang('Ask with this plan'), '{{page:book}}?' . $query(array('plan' => $p['title'])), 'btn btn-outline-primary mt-auto'),
             )),
         )),
     ), '6', '4');
@@ -769,12 +769,12 @@ $offer_card = function ($key) use ($el, $heading, $para, $link, $span, $col, $ic
             $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array(
                 $el('div', 'd-flex align-items-center justify-content-between gap-2 mb-3', lang('Offer Heading'), array(
                     $icon($o['icon'], 'fs-3 text-primary'),
-                    $span($o['badge'], 'badge rounded-pill text-bg-primary', lang('Badge')),
+                    $span($o['badge'], 'badge text-bg-primary', lang('Badge')),
                 )),
                 $heading('h3', $o['title'], 'pht-display h4 mb-2'),
                 $para($o['text'], 'mb-2'),
                 $para($o['terms'], 'small text-body-secondary mb-4'),
-                $link(lang('Ask with this offer'), '{{page:book}}?' . $query(array('offer' => $o['title'])), 'btn btn-primary rounded-pill mt-auto'),
+                $link(lang('Ask with this offer'), '{{page:book}}?' . $query(array('offer' => $o['title'])), 'btn btn-primary mt-auto'),
             )),
         )),
     ), '', '4');
@@ -840,7 +840,7 @@ $select = function ($id, $name, $prompt, $options, $required = true, $selected =
     if ($cf) $props['_cf'] = $cf;
     return $el('select', 'form-select', lang('Field'), $children, $props);
 };
-$submit = function ($text, $class = 'btn btn-primary rounded-pill px-4') use ($el, $attr) {
+$submit = function ($text, $class = 'btn btn-primary px-4') use ($el, $attr) {
     return $el('button', $class, lang('Send Button'), array(), array('text' => $text, '_attrs' => array($attr('type', 'submit'))));
 };
 $captcha = function () use ($el) {
@@ -884,7 +884,7 @@ $form_step = function ($n, $title) use ($el, $span, $heading) {
 // The record's Edit button, shown to whoever may edit the submissions of
 // its form; it opens the record in the control panel and comes back.
 $edit_button = function ($text = '') use ($link) {
-    return $link($text !== '' ? $text : lang('Edit'), '#', 'btn btn-sm btn-outline-secondary rounded-pill', array(),
+    return $link($text !== '' ? $text : lang('Edit'), '#', 'btn btn-sm btn-outline-secondary', array(),
         array('_bindings' => array('href' => '__edit_url', 'eo_visible_if' => 'can_edit')));
 };
 
@@ -929,10 +929,10 @@ $comment_thread = function ($w) use ($el, $heading, $para, $link, $span, $attr, 
     $badges = array(
         $span(lang('Jane Cooper'), 'fw-semibold', lang('Name'), $bind('__comment_name')),
         $span('jane', 'small text-body-secondary', lang('User Name'), array('_bindings' => array('text' => '__comment_staff_name', 'eo_visible_if' => 'is_staff'))),
-        $span(lang('Badge'), 'badge rounded-pill text-bg-secondary', lang('Badge'), array('_bindings' => array('text' => '__comment_badge', 'eo_visible_if' => 'comment_has_badge'))),
+        $span(lang('Badge'), 'badge text-bg-secondary', lang('Badge'), array('_bindings' => array('text' => '__comment_badge', 'eo_visible_if' => 'comment_has_badge'))),
     );
     if ($w['reply']) {
-        $badges[] = $span(lang('Featured'), 'badge rounded-pill text-bg-primary', lang('Featured'), $show_when('comment_is_featured'));
+        $badges[] = $span(lang('Featured'), 'badge text-bg-primary', lang('Featured'), $show_when('comment_is_featured'));
     }
     $card = $el('div', 'card border-0 bg-body-tertiary rounded-4 flex-grow-1', lang('Comment Card'), array(
         $el('div', 'card-body p-4', lang('Card Body'), array(
@@ -1007,11 +1007,11 @@ $comment_thread = function ($w) use ($el, $heading, $para, $link, $span, $attr, 
     }
     $fields[] = $el('div', 'mb-3', lang('CAPTCHA'), array(), array('_bindings' => array('section' => 'comment_captcha')));
     $fields[] = $el('div', '', lang('Send Button'), array(
-        $el('button', 'btn btn-primary rounded-pill px-4', lang('Send Button'), array(), array('text' => $w['submit'], '_attrs' => array($attr('type', 'submit')), '_bindings' => array('action' => 'comment_submit'))),
+        $el('button', 'btn btn-primary px-4', lang('Send Button'), array(), array('text' => $w['submit'], '_attrs' => array($attr('type', 'submit')), '_bindings' => array('action' => 'comment_submit'))),
     ));
 
     $small_button = function ($text, $action) use ($el, $attr) {
-        return $el('button', 'btn btn-sm btn-outline-secondary rounded-pill', lang('Send Button'), array(), array('text' => $text, '_attrs' => array($attr('type', 'submit')), '_bindings' => array('action' => $action)));
+        return $el('button', 'btn btn-sm btn-outline-secondary', lang('Send Button'), array(), array('text' => $text, '_attrs' => array($attr('type', 'submit')), '_bindings' => array('action' => $action)));
     };
 
     $children = array(
@@ -1066,7 +1066,7 @@ $staff_bar = function () use ($el, $link, $span) {
     };
     return $el('div', 'border-bottom small', lang('Staff Bar'), array(
         $el('div', 'container d-flex flex-wrap align-items-center gap-4 py-2', lang('Staff Bar Container'), array(
-            $span(lang('Staff'), 'badge rounded-pill text-bg-primary', lang('Staff Badge')),
+            $span(lang('Staff'), 'badge text-bg-primary', lang('Staff Badge')),
             $el('nav', 'nav nav-underline gap-4', lang('Staff Links'), array(
                 $item('staff', lang('Staff Area')),
                 $item('room_new', lang('New Room')),
@@ -1156,7 +1156,7 @@ $post_card = function () use ($el, $para, $span, $link, $col, $optional_image, $
 // anybody may open.
 $ai_summary = function () use ($el, $link, $icon, $span, $attr, $bind, $show_when) {
     $assistant = function ($text, $token) use ($link, $attr) {
-        return $link($text, '#', 'btn btn-sm btn-outline-primary rounded-pill', array($attr('rel', 'noopener nofollow')),
+        return $link($text, '#', 'btn btn-sm btn-outline-primary', array($attr('rel', 'noopener nofollow')),
             array('target' => '_blank', '_bindings' => array('href' => $token)));
     };
     return $el('aside', 'p-3 rounded-4 bg-body-tertiary mb-4', lang('AI Summary'), array(
@@ -1167,7 +1167,7 @@ $ai_summary = function () use ($el, $link, $icon, $span, $attr, $bind, $show_whe
             $assistant('Claude', '__ai_claude_url'),
             $assistant('Perplexity', '__ai_perplexity_url'),
             $assistant('Google AI', '__ai_google_url'),
-            $el('button', 'btn btn-sm btn-primary rounded-pill', lang('Summarize Here Button'), array(), array(
+            $el('button', 'btn btn-sm btn-primary', lang('Summarize Here Button'), array(), array(
                 'text' => lang('Summarize here'), '_bindings' => array('action' => 'ai_summarize'))),
         )),
         $el('div', 'small mt-3', lang('Summary Box'), array(), array_merge(
@@ -1231,15 +1231,15 @@ $room_showcase = function ($key, $id, $tag = 'h2', $class = 'py-5', $buttons = n
     }
     if ($buttons === null) {
         $buttons = array(
-            $link(lang('Ask for This Room'), '{{page:book}}?' . $query(array('room' => $r['name'])), 'btn btn-primary rounded-pill px-4'),
-            $link(lang('All Rooms'), '{{page:rooms}}', 'btn btn-outline-secondary rounded-pill px-4'),
+            $link(lang('Ask for This Room'), '{{page:book}}?' . $query(array('room' => $r['name'])), 'btn btn-primary px-4'),
+            $link(lang('All Rooms'), '{{page:rooms}}', 'btn btn-outline-secondary px-4'),
         );
     }
     $gallery = $el('figure', 'pg-hotel-gallery position-relative', lang('Pictures'), array(
         $shot('pg-hotel-main', 'room-' . $key, $r['summary']),
         $shot('', 'room-' . $key . '-2', $r['amenities'][0]),
         $shot('', 'room-' . $key . '-3', $r['beds']),
-        $el('div', 'badge rounded-pill text-bg-primary d-inline-flex align-items-center gap-1 position-absolute top-0 start-0 m-3', lang('Room view'), array(
+        $el('div', 'badge text-bg-primary d-inline-flex align-items-center gap-1 position-absolute top-0 start-0 m-3', lang('Room view'), array(
             $icon($view['icon']),
             $span($view['title'], '', lang('Text')),
         )),

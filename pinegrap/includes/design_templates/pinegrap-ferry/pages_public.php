@@ -70,7 +70,7 @@ $ask_band = function ($title, $text) use ($el, $heading, $para, $link, $containe
                     $heading('h2', $title, 'pfy-display h4 mb-1'),
                     $para($text, 'text-body-secondary mb-0'),
                 )),
-                $link(lang('Contact Us'), '{{page:contact}}', 'btn btn-primary rounded-pill px-4 text-nowrap'),
+                $link(lang('Contact Us'), '{{page:contact}}', 'btn btn-primary px-4 text-nowrap'),
             )),
         )),
     ));
@@ -96,8 +96,8 @@ $feature_section = function ($id, $name, $header, $items, $lg, $topics, $class =
 $route_buttons = function ($key) use ($el, $link, $routes, $query) {
     $title = $routes[$key]['title'];
     return $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-        $link(lang('Request a Booking'), '{{page:booking_request}}?' . $query(array('route' => $title)), 'btn btn-primary rounded-pill px-4'),
-        $link(lang('Travel Notices for This Route'), '{{page:notices}}?' . $query(array('route' => $title)), 'btn btn-outline-secondary rounded-pill px-4'),
+        $link(lang('Request a Booking'), '{{page:booking_request}}?' . $query(array('route' => $title)), 'btn btn-primary px-4'),
+        $link(lang('Travel Notices for This Route'), '{{page:notices}}?' . $query(array('route' => $title)), 'btn btn-outline-secondary px-4'),
     ));
 };
 
@@ -116,7 +116,7 @@ $sailing_status = function ($state) use ($el, $icon, $span) {
         'delayed'  => array('bg-warning-subtle text-warning-emphasis', 'bi-hourglass-split', lang('Delayed')),
     );
     $l = $look[$state];
-    return $el('span', 'badge rounded-pill text-wrap ' . $l[0], lang('Status Badge'), array(
+    return $el('span', 'badge text-wrap ' . $l[0], lang('Status Badge'), array(
         $icon($l[1], 'me-1'),
         $span($l[2], '', lang('Text')),
     ));
@@ -177,8 +177,8 @@ $departure_board = function () use ($el, $heading, $para, $link, $span, $icon, $
                 array('_attrs' => array($attr('role', 'region'), $attr('aria-label', lang('Next sailings')), $attr('tabindex', '0')))),
             $el('div', 'd-flex flex-wrap align-items-center gap-3', lang('Board Foot'), array(
                 $para(lang('A delay or a cancellation is also posted on the travel notices page.'), 'small text-body-secondary mb-0 me-auto'),
-                $link(lang('Travel notices'), '{{page:notices}}', 'btn btn-secondary rounded-pill px-4'),
-                $link(lang('Full timetables'), '{{page:timetables}}', 'btn btn-primary rounded-pill px-4'),
+                $link(lang('Travel notices'), '{{page:notices}}', 'btn btn-secondary px-4'),
+                $link(lang('Full timetables'), '{{page:timetables}}', 'btn btn-primary px-4'),
             )),
         )),
     ), array('id' => 'fy-home-board', 'searchSection' => true, 'searchKeywords' => lang('departures, next sailing, today, delay, status, on time'),
@@ -242,8 +242,8 @@ $fares_section = function ($title, $id, $topics, $only = '', $class = 'py-5') us
         ));
     }
     $booking = '{{page:booking_request}}' . ($only !== '' ? '?' . $query(array('route' => $routes[$only]['title'])) : '');
-    $buttons = array($link(lang('Request a booking'), $booking, 'btn btn-primary rounded-pill px-4'));
-    if ($only === '') $buttons[] = $link(lang('Group Enquiry'), '{{page:group_enquiry}}', 'btn btn-outline-secondary rounded-pill px-4');
+    $buttons = array($link(lang('Request a booking'), $booking, 'btn btn-primary px-4'));
+    if ($only === '') $buttons[] = $link(lang('Group Enquiry'), '{{page:group_enquiry}}', 'btn btn-outline-secondary px-4');
     return $el('section', $class, lang('Fares'), array(
         $container(array(
             $row(array(
@@ -287,8 +287,8 @@ $public_pages[] = array(
                             $heading('h1', lang('Across the bay, every day of the year'), 'pfy-display display-3 mb-3'),
                             $para($line['tagline'] . '.', 'lead text-body-secondary mb-4'),
                             $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                                $link(lang('Request a Booking'), '{{page:booking_request}}', 'btn btn-primary btn-lg rounded-pill px-4'),
-                                $link(lang('See the Timetables'), '{{page:timetables}}', 'btn btn-outline-secondary btn-lg rounded-pill px-4'),
+                                $link(lang('Request a Booking'), '{{page:booking_request}}', 'btn btn-primary btn-lg px-4'),
+                                $link(lang('See the Timetables'), '{{page:timetables}}', 'btn btn-outline-secondary btn-lg px-4'),
                             )),
                         )), array('effect' => 'slide-up', 'trigger' => 'load', 'duration' => 800, 'stagger' => 120)),
                     ), '', '5'),
@@ -470,7 +470,7 @@ $public_pages[] = array(
         $story_band('fy-onboard-star', lang('The long crossing'), lang('Two hours on Island Star'),
             array($onboard[1]['text'], $onboard[3]['text']),
             $photo('onboard-star', 1200, 900), lang('Passengers at tables by the windows of a ferry restaurant with the sea outside'), true, array(
-                $link(lang('Pine Bay – Cedar Island'), '{{page:route_bay_cedar}}', 'btn btn-outline-secondary rounded-pill px-4'),
+                $link(lang('Pine Bay – Cedar Island'), '{{page:route_bay_cedar}}', 'btn btn-outline-secondary px-4'),
             ), lang('restaurant, meal, cabin, rest, long crossing'), 'py-5 bg-body-tertiary'),
     )),
 );

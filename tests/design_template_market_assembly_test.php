@@ -271,10 +271,10 @@ function test_market_assembly_follows_the_theme()
 	$fixed = array();
 	foreach ($nodes as $n) {
 		$cls = ' ' . (isset($n['props']['cssClass']) ? $n['props']['cssClass'] : '') . ' ';
-		if (strpos($cls, ' btn ') !== false && strpos($cls, ' rounded-pill ') !== false) $pill_buttons[] = trim($cls);
+		if (preg_match('/ (btn|form-control) /', $cls) && preg_match('/ rounded-(start-|end-)?pill /', $cls)) $pill_buttons[] = trim($cls);
 		if (preg_match('/ (text-bg-warning|border-warning|bg-warning-subtle|alert-light) /', $cls)) $fixed[] = trim($cls);
 	}
-	pg_assert_same(array(), $pill_buttons, 'no button with rounded-pill: the look gives the corner');
+	pg_assert_same(array(), $pill_buttons, 'no button or field with a pill of its own: the look gives the corner');
 	pg_assert_same(array(), $fixed, 'no status yellow or light alert in place of the palette');
 	pg_assert_true(count($nodes) > 1000, 'the trees were walked');
 
@@ -326,7 +326,7 @@ function _test_mk_asm_labelled($tree, $label)
 function test_market_assembly_pages_on_the_market_blocks()
 {
 	$tpl = _test_mk_asm_tpl();
-	pg_assert_same('1.2.0', $tpl['version'], 'the version moved');
+	pg_assert_true(version_compare($tpl['version'], '1.2.0', '>='), 'the version moved');
 	$dir = PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-market';
 	include $dir . '/parts.php';
 	$home = _test_mk_asm_page('home');

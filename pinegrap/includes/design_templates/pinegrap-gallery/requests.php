@@ -62,11 +62,11 @@ $request_aside = function ($steps, $link_text, $link_href) use ($el, $heading, $
     $hours = array();
     foreach ($opening_hours as $h) $hours[] = $h['days'] . ': ' . $h['hours'];
     return array(
-        $el('div', 'p-4 bg-body-tertiary mb-4', lang('How It Works'), array(
+        $el('div', 'p-4 rounded bg-body-tertiary mb-4', lang('How It Works'), array(
             $heading('h2', lang('What happens next'), 'pgl-display h5 mb-3'),
             $el('ol', 'small text-body-secondary ps-3 mb-0', lang('List'), $items),
         )),
-        $el('div', 'p-4 border', lang('Opening Hours'), array(
+        $el('div', 'p-4 rounded border', lang('Opening Hours'), array(
             $heading('h2', lang('Opening hours'), 'pgl-display h5 mb-3'),
             $check_list($hours, 'list-unstyled small mb-3'),
             $link($link_text, $link_href, 'fw-semibold link-primary text-decoration-none small'),
@@ -82,7 +82,7 @@ $request_page = function ($title, $lead, $widget_key, $aside) use ($page, $page_
             $container(array(
                 $row(array(
                     $col(array(
-                        $el('div', 'border p-4 p-lg-5', lang('Form Card'), array($widget($widget_key))),
+                        $el('div', 'border p-4 rounded p-lg-5', lang('Form Card'), array($widget($widget_key))),
                     ), '', '8'),
                     $col($aside, '', '4'),
                 ), '4', '', 'g-lg-5'),
@@ -128,7 +128,7 @@ $my_list_page = function ($key, $name, $title, $lead, $widget_key, $box_icon, $b
                     $row(array(
                         $col(array($widget($widget_key)), '', '8'),
                         $col(array(
-                            $el('div', 'p-4 bg-body-tertiary', lang('New Request'), array(
+                            $el('div', 'p-4 rounded bg-body-tertiary', lang('New Request'), array(
                                 $el('p', 'd-flex align-items-center gap-2 fw-semibold mb-2', lang('Title'), array(
                                     $icon($box_icon, 'text-primary'),
                                     $span($box_title, '', lang('Text')),
@@ -212,8 +212,8 @@ $request_pages[] = $my_list_page('my_enquiries', lang('my-enquiries'), lang('My 
     'my_enquiries_list', 'bi-easel2', lang('Another work in mind?'),
     lang('Ask about another work or book a private viewing; your details are filled in for you.'),
     array(
-        $link(lang('Ask About a Work'), '{{page:enquire}}', 'btn btn-sm btn-primary rounded-0 px-3'),
-        $link(lang('Book a Private Viewing'), '{{page:viewing}}', 'btn btn-sm btn-outline-primary rounded-0 px-3'),
+        $link(lang('Ask About a Work'), '{{page:enquire}}', 'btn btn-sm btn-primary px-3'),
+        $link(lang('Book a Private Viewing'), '{{page:viewing}}', 'btn btn-sm btn-outline-primary px-3'),
     ));
 
 $request_pages[] = $staff_list_page('staff_enquiries', lang('all-enquiries'), lang('Enquiries'),
@@ -259,8 +259,8 @@ $request_pages[] = $my_list_page('my_viewings', lang('my-private-viewings'), lan
     'my_viewings_list', 'bi-calendar-heart', lang('Another visit?'),
     lang('Book another private viewing or ask about a work you saw.'),
     array(
-        $link(lang('Book a Private Viewing'), '{{page:viewing}}', 'btn btn-sm btn-primary rounded-0 px-3'),
-        $link(lang('Ask About a Work'), '{{page:enquire}}', 'btn btn-sm btn-outline-primary rounded-0 px-3'),
+        $link(lang('Book a Private Viewing'), '{{page:viewing}}', 'btn btn-sm btn-primary px-3'),
+        $link(lang('Ask About a Work'), '{{page:enquire}}', 'btn btn-sm btn-outline-primary px-3'),
     ));
 
 $request_pages[] = $staff_list_page('staff_viewings', lang('all-private-viewings'), lang('Private Viewings'),
@@ -279,7 +279,7 @@ $request_pages[] = array(
         $page_header(lang('Privacy Policy'), lang('What the gallery keeps about you when you ask about a work, book a private viewing or join the newsletter, why, and what you can ask of us.')),
         $el('section', 'py-5', lang('Your Data'), array(
             $container(array($row(array($col(array(
-                $el('div', 'alert alert-secondary rounded-0 d-flex gap-2 small', lang('Sample Text Note'), array(
+                $el('div', 'alert bg-body-tertiary border d-flex gap-2 small', lang('Sample Text Note'), array(
                     $icon('bi-info-circle', 'mt-1'),
                     $span(lang('Sample text: adapt it to your company and to the data protection law that applies to you before you publish.'), '', lang('Text')),
                 ), array('_attrs' => array($attr('role', 'note')))),
@@ -363,7 +363,7 @@ $request_row = function ($staff, $title_sample, $title_field, $title_name, $stat
     return $el('a', 'list-group-item list-group-item-action p-3', lang('Request'), array(
         $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-1', lang('Top Line'), array(
             $title,
-            $span($status, 'badge rounded-0 border text-body', lang('Status'), $bind('status')),
+            $span($status, 'badge border text-body', lang('Status'), $bind('status')),
         )),
         $el('div', 'd-flex flex-wrap column-gap-3 row-gap-1 small text-body-secondary', lang('Details'), $items),
     ), array('href' => '#', '_bindings' => array('href' => 'form_item_view')));
@@ -507,14 +507,14 @@ $request_detail = function ($back_text, $back_key, $missing, $not_found_title, $
                         $icon('bi-file-earmark-x', 'display-5 text-body-tertiary'),
                         $heading('h2', $not_found_title, 'pgl-display h3 mt-3'),
                         $para($missing, 'text-body-secondary mb-4', $bind('not_found')),
-                        $link($back_text, '{{page:' . $back_key . '}}', 'btn btn-primary rounded-0 px-4'),
+                        $link($back_text, '{{page:' . $back_key . '}}', 'btn btn-primary px-4'),
                     ), $show_when('record_not_found')),
                     $el('div', '', lang('Record'), array(
-                        $el('div', 'alert alert-success rounded-0 d-flex gap-2', lang('Sent Notice'), array(
+                        $el('div', 'alert alert-success d-flex gap-2', lang('Sent Notice'), array(
                             $icon('bi-check-circle', 'mt-1'),
                             $span($sent, '', lang('Text')),
                         ), array_merge(array('_attrs' => array($attr('role', 'status'))), $show_when('submitted_this_session'))),
-                        $el('div', 'alert alert-info rounded-0', lang('New Account'), array(
+                        $el('div', 'alert alert-info', lang('New Account'), array(
                             $el('p', 'fw-semibold mb-2', lang('Title'), array(), array('text' => lang('We opened an account for you'))),
                             $el('p', 'mb-1', lang('Sign-in Email'), array(
                                 $span(lang('Email') . ': ', '', lang('Label')),
@@ -522,7 +522,7 @@ $request_detail = function ($back_text, $back_key, $missing, $not_found_title, $
                             )),
                             // The single-use set password link, for the person who sent the form
                             // while it is live; the sentence below covers a used or expired link.
-                            $link(lang('Set your password'), '#', 'btn btn-sm btn-primary rounded-0', array(),
+                            $link(lang('Set your password'), '#', 'btn btn-sm btn-primary', array(),
                                 array('_bindings' => array('href' => '__new_account_set_password_url', 'eo_visible_if' => 'has_set_password_link'))),
                             $para(lang('You can set a password with "Forgot password" on the sign-in page.'), 'small mt-2 mb-0'),
                         ), $show_when('has_new_account')),
@@ -533,17 +533,17 @@ $request_detail = function ($back_text, $back_key, $missing, $not_found_title, $
                             ), array('href' => '{{page:' . $back_key . '}}')),
                             $edit_button(lang('Change Status')),
                         )),
-                        $el('div', 'border p-4 mb-4', lang('Request Card'), array(
+                        $el('div', 'border p-4 rounded mb-4', lang('Request Card'), array(
                             $el('div', 'd-flex flex-wrap align-items-start justify-content-between gap-2 mb-3', lang('Title'), array(
                                 $el('div', '', lang('Words'), array(
                                     $para($eyebrow, 'pgl-eyebrow small text-uppercase fw-semibold text-primary mb-1'),
                                     $heading('h1', $title_sample, 'pgl-display h3 mb-0', $bind($title_field)),
                                 )),
-                                $span($status, 'badge rounded-0 text-bg-primary fs-6', lang('Status'), $bind('status')),
+                                $span($status, 'badge text-bg-primary fs-6', lang('Status'), $bind('status')),
                             )),
                             $el('dl', 'row small mb-0', lang('Details'), $details),
                         )),
-                        $el('div', 'pg-hide-if-empty p-4 bg-body-tertiary mb-4', $text_label, array(
+                        $el('div', 'pg-hide-if-empty p-4 rounded bg-body-tertiary mb-4', $text_label, array(
                             $para($text_label, 'small fw-semibold text-body-secondary mb-2'),
                             $el('div', 'pg-field-value lh-lg', lang('Value'), array(), $bound($text_sample, $text_field)),
                         )),
@@ -632,7 +632,7 @@ $request_widgets = array(
             $agree('gl-enq-consent', 'consent', lang('I agree that the gallery keeps these details to answer my enquiry, as its privacy notice explains.'), true),
             $captcha(),
             $el('div', 'd-flex flex-wrap align-items-center gap-3', lang('Send Area'), array(
-                $submit(lang('Send the Enquiry'), 'btn btn-primary btn-lg rounded-0 px-4'),
+                $submit(lang('Send the Enquiry'), 'btn btn-primary btn-lg px-4'),
                 $para(lang('An enquiry commits you to nothing.'), 'small text-body-secondary mb-0'),
             )),
             $loop(array()),
@@ -686,7 +686,7 @@ $request_widgets = array(
             $agree('gl-vw-consent', 'consent', lang('I agree that the gallery keeps these details to arrange my private viewing, as its privacy notice explains.'), true),
             $captcha(),
             $el('div', 'd-flex flex-wrap align-items-center gap-3', lang('Send Area'), array(
-                $submit(lang('Send the Request'), 'btn btn-primary btn-lg rounded-0 px-4'),
+                $submit(lang('Send the Request'), 'btn btn-primary btn-lg px-4'),
                 $para(lang('A private viewing is free.'), 'small text-body-secondary mb-0'),
             )),
             $loop(array()),

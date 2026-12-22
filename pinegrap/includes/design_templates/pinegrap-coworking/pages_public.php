@@ -209,7 +209,7 @@ $space_cards = function ($kind_keys, $action, $href, $id, $topics, $title, $lead
         if (!in_array($s['kind'], $kind_keys, true)) continue;
         $pills = array();
         foreach ($s['features'] as $f) {
-            $pills[] = $el('li', '', $f, array($span($f, 'badge rounded-pill text-wrap bg-body-secondary text-body-emphasis fw-normal', lang('Pill'))));
+            $pills[] = $el('li', '', $f, array($span($f, 'badge text-wrap bg-body-secondary text-body-emphasis fw-normal', lang('Pill'))));
         }
         $cards[] = $col(array(
             $el('div', 'card h-100 border-0 shadow-sm overflow-hidden', $s['name'], array(
@@ -260,7 +260,7 @@ $floor_directory = function () use ($el, $heading, $para, $span, $icon, $contain
         $pills = array();
         foreach ($spaces as $s) {
             if ($s['floor'] !== $key) continue;
-            $pills[] = $el('li', '', $s['name'], array($span($s['name'], 'badge rounded-pill text-wrap bg-body-secondary text-body-emphasis fw-normal', lang('Pill'))));
+            $pills[] = $el('li', '', $s['name'], array($span($s['name'], 'badge text-wrap bg-body-secondary text-body-emphasis fw-normal', lang('Pill'))));
         }
         $items[] = $el('li', 'd-flex gap-4 py-4 border-bottom', $floors[$key], array(
             $span($f['level'], 'pg-floor-level rounded-3 bg-primary-subtle text-primary-emphasis fs-4 fw-bold', lang('Level')),

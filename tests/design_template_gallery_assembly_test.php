@@ -62,7 +62,7 @@ function test_gallery_assembly_template_offered()
 	pg_assert_same(array('calendars', 'commerce', 'forms'), pg_design_template_features($tpl), 'Publish switches on the calendars, the shop and the forms');
 	pg_assert_same(array(), pg_design_template_features_unknown($tpl), 'every name known');
 	pg_assert_same(array('root', 'public', 'registration', 'private'), array_keys($tpl['folders']));
-	pg_assert_same('minimal', $tpl['look']);
+	pg_assert_same('precision', $tpl['look']);
 	pg_assert_same('graphite', $tpl['palette']);
 	pg_assert_same(array('newsletter'), array_keys($tpl['contact_groups']), 'the newsletter is the only contact group');
 	pg_assert_true(!empty($tpl['contact_groups']['newsletter']['subscription']), 'the newsletter takes subscriptions');

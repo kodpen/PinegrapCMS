@@ -79,9 +79,9 @@ $gl_record_list = function ($form_page, $detail_page, $empty, $more, $order = 's
 // list page with the filter set.
 $gl_filter_bar = function ($page_key, $label, $param, $values) use ($el, $link, $span, $query) {
     $children = array($span($label, 'small fw-semibold text-body-secondary me-1', lang('Label')));
-    $children[] = $link(lang('All'), '{{page:' . $page_key . '}}', 'btn btn-sm btn-outline-secondary rounded-0');
+    $children[] = $link(lang('All'), '{{page:' . $page_key . '}}', 'btn btn-sm btn-outline-secondary');
     foreach ($values as $v) {
-        $children[] = $link($v, '{{page:' . $page_key . '}}?' . $query(array($param => $v)), 'btn btn-sm btn-outline-secondary rounded-0');
+        $children[] = $link($v, '{{page:' . $page_key . '}}?' . $query(array($param => $v)), 'btn btn-sm btn-outline-secondary');
     }
     return $el('nav', 'd-flex flex-wrap align-items-center gap-2 mb-4', lang('Filters'), $children);
 };
@@ -235,7 +235,7 @@ $artist_pages[] = array(
             $container(array(
                 $row(array(
                     $col(array(
-                        $el('div', 'p-4 border', lang('Form Card'), array($widget('artist_form'))),
+                        $el('div', 'p-4 rounded border', lang('Form Card'), array($widget('artist_form'))),
                     ), '', '8'),
                 ), '', 'center'),
             )),
@@ -287,7 +287,7 @@ $artist_pages[] = array(
             $container(array(
                 $row(array(
                     $col(array(
-                        $el('div', 'p-4 border', lang('Form Card'), array($widget('work_form'))),
+                        $el('div', 'p-4 rounded border', lang('Form Card'), array($widget('work_form'))),
                     ), '', '8'),
                 ), '', 'center'),
             )),
@@ -454,7 +454,7 @@ $artist_widgets['artist_detail'] = array(
                 $icon('bi-person-x', 'display-5 text-body-tertiary'),
                 $heading('h2', lang('Artist not found'), 'pgl-display h3 mt-3'),
                 $para($artist_not_found, 'text-body-secondary mb-4', $bind('not_found')),
-                $link(lang('See the Artists'), '{{page:artists}}', 'btn btn-primary rounded-0 px-4'),
+                $link(lang('See the Artists'), '{{page:artists}}', 'btn btn-primary px-4'),
             ), $show_when('record_not_found')),
             $el('article', '', lang('Artist'), array(
                 $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-4', lang('Toolbar'), array(
@@ -487,9 +487,9 @@ $artist_widgets['artist_detail'] = array(
                         $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
                             // Opens the works on this artist (?artist=, the
                             // record's code, printed as the name).
-                            $link(lang('All works by the artist'), '#', 'btn btn-primary rounded-0 px-4', array(),
+                            $link(lang('All works by the artist'), '#', 'btn btn-primary px-4', array(),
                                 $gl_page_link('works', array('artist' => 'reference_code'))),
-                            $link(lang('Ask About a Work'), '{{page:enquire}}', 'btn btn-outline-primary rounded-0 px-4'),
+                            $link(lang('Ask About a Work'), '{{page:enquire}}', 'btn btn-outline-primary px-4'),
                         )),
                     ), '', '7'),
                 ), '4', '', 'g-lg-5 mb-5'),
@@ -528,7 +528,7 @@ $artist_widgets['work_detail'] = array(
                 $icon('bi-easel2', 'display-5 text-body-tertiary'),
                 $heading('h2', lang('Work not found'), 'pgl-display h3 mt-3'),
                 $para($work_not_found, 'text-body-secondary mb-4', $bind('not_found')),
-                $link(lang('See the Works'), '{{page:works}}', 'btn btn-primary rounded-0 px-4'),
+                $link(lang('See the Works'), '{{page:works}}', 'btn btn-primary px-4'),
             )),
         ), $show_when('record_not_found')),
         $el('article', '', lang('Artwork'), array(
@@ -564,15 +564,15 @@ $artist_widgets['work_detail'] = array(
                         $col(array(
                             $el('p', 'd-flex flex-wrap align-items-center gap-3 mb-3', lang('Price and Availability'), array(
                                 $span($work_price($work_sample_key), 'pgl-price fs-3', lang('Price'), $bind('price')),
-                                $span($availability[$work_sample['state']], 'badge rounded-0 border text-body', lang('Availability'), $bind('availability')),
+                                $span($availability[$work_sample['state']], 'badge border text-body', lang('Availability'), $bind('availability')),
                             )),
                             $para(lang('Ask us about this work for its condition, framing and delivery; we hold it for you for a few days while you decide.'), 'text-body-secondary mb-4'),
                             $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
                                 // The enquiry starts with this work chosen
                                 // (?artwork=, its title).
-                                $link(lang('Ask About This Work'), '#', 'btn btn-primary rounded-0 px-4', array(),
+                                $link(lang('Ask About This Work'), '#', 'btn btn-primary px-4', array(),
                                     $gl_page_link('enquire', array('artwork' => 'title'))),
-                                $link(lang('Book a Private Viewing'), '{{page:viewing}}', 'btn btn-outline-primary rounded-0 px-4'),
+                                $link(lang('Book a Private Viewing'), '{{page:viewing}}', 'btn btn-outline-primary px-4'),
                                 // The other works of this artist (?artist=,
                                 // the code the field holds).
                                 $link(lang('More by the artist'), '#', 'btn btn-link link-body-emphasis', array(),

@@ -140,10 +140,12 @@ foreach ($pages as $i => $p) {
 
 // ── The template's own look ─────────────────────────────────────────────
 // Two fonts: a strong grotesque for the headings, the firm's name and the
-// figures, a plain sans for the rest.
+// figures, a plain sans for the rest. The sans is in the headings of the
+// looks that name it (Layered, Pill) too, hence its two heavy weights.
+// They show under the Bold look and with no look; any other look gives its own.
 $construction_fonts = array(
     array('family' => 'Archivo', 'weights' => array('600', '700', '800'), 'enabled' => true),
-    array('family' => 'Inter', 'weights' => array('400', '500', '600'), 'enabled' => true),
+    array('family' => 'Inter', 'weights' => array('400', '500', '600', '700', '800'), 'enabled' => true),
 );
 
 // The template's own CSS in User Styles. Every class is named pcn- (the
@@ -151,27 +153,47 @@ $construction_fonts = array(
 // descendants and pseudo-classes only, so they hold on the editor's canvas
 // too. Colours are tokens only, so they follow any palette in both themes.
 $construction_css = implode("\n", array(
-    ':root,[data-bs-theme]{--pg-font-heading:"Archivo",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;'
+    '[data-pg-look="bold"],[data-pg-look="bold"] [data-bs-theme],[data-pg-look=""],[data-pg-look=""] [data-bs-theme]{'
+        . '--pg-font-heading:"Archivo",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;'
         . '--pg-font-body:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;'
-        . '--pg-heading-weight:700;--pg-display-weight:800;--pg-heading-tracking:-.015em;--pg-heading-line-height:1.15}',
+        . '--pg-heading-weight:700;--pg-display-weight:800;--pg-heading-tracking:-.015em;--pg-heading-line-height:1.15;--pg-brand-weight:800}',
     'h1,h2,h3,h4,h5,h6,.h1,.h2,.h3,.h4,.h5,.h6,.display-1,.display-2,.display-3,.display-4,.display-5,.display-6{font-family:var(--pg-font-heading)}',
     'body{font-family:var(--pg-font-body)}',
     // Titles: the heading font, heavy and a little tighter.
-    '.pcn-display{font-family:var(--pg-font-heading);font-weight:800;letter-spacing:-.015em}',
+    '.pcn-display{font-family:var(--pg-font-heading);font-weight:var(--pg-display-weight);letter-spacing:var(--pg-heading-tracking)}',
     // The small line over a title: spaced capitals.
     '.pcn-eyebrow{letter-spacing:.14em;font-size:.75rem}',
     // The firm's name in the header and the footer, in the heading font.
-    '.pcn-brand{font-family:var(--pg-font-heading);font-weight:800;letter-spacing:-.01em}',
+    '.pcn-brand{font-family:var(--pg-font-heading);font-weight:var(--pg-brand-weight);letter-spacing:-.01em}',
+    // A tall text box keeps a card's corner where a look rounds its fields to
+    // a pill (Pill): the full round would draw it as an oval.
+    'textarea.form-control{border-radius:min(var(--pg-radius-input,.375rem),var(--pg-radius-lg,.5rem))}',
     // A key figure: the heading font, figures of one width.
     '.pcn-stat{font-family:var(--pg-font-heading);font-variant-numeric:tabular-nums;letter-spacing:-.02em}',
     // What a client says: a little larger, in italics.
     '.pcn-quote{font-style:italic;font-size:1.125rem;line-height:1.6}',
     // The home page's way in: a bar of the primary colour along its top.
-    '.pcn-hero{border-top:.375rem solid var(--bs-primary)}',
+    '.pcn-hero{border-top:.375rem solid var(--pg-primary-line,var(--bs-primary))}',
+    // The barrier stripe, the progress bar and the stage marks are drawn in
+    // the primary: in the dark theme they take its line colour, or an ink
+    // primary leaves them unseen.
+    '[data-bs-theme=dark] .pcn-mark{--bs-primary:var(--pg-primary-line,var(--bs-primary-text-emphasis));--bs-progress-bar-bg:var(--bs-primary)}',
     // Project, service and job cards rise a little under the pointer.
     '.pcn-lift{transition:transform .2s ease,box-shadow .2s ease}',
     '.pcn-lift:hover,.pcn-lift:focus-visible,.pcn-lift:focus-within{transform:translateY(-3px);box-shadow:var(--bs-box-shadow)}',
     '@media (prefers-reduced-motion:reduce){.pcn-lift{transition:none}.pcn-lift:hover,.pcn-lift:focus-visible,.pcn-lift:focus-within{transform:none}}',
+    // Dark theme: an ink primary or second colour (Warm Mono, Ink and Sand,
+    // Pine) is as dark as the page. A filled button and a filled badge carry
+    // the palette's line colour as their edge, so their shape stays in sight.
+    '[data-bs-theme=dark] .btn-primary{--bs-btn-border-color:var(--pg-primary-line,var(--bs-primary));--bs-btn-hover-border-color:var(--pg-primary-line,var(--bs-primary))}',
+    '[data-bs-theme=dark] .btn-secondary{--bs-btn-border-color:var(--pg-secondary-line,var(--bs-secondary));--bs-btn-hover-border-color:var(--pg-secondary-line,var(--bs-secondary))}',
+    '[data-bs-theme=dark] .badge.text-bg-primary{box-shadow:inset 0 0 0 1px var(--pg-primary-line,var(--bs-primary))}',
+    '[data-bs-theme=dark] .badge.text-bg-secondary{box-shadow:inset 0 0 0 1px var(--pg-secondary-line,var(--bs-secondary))}',
+    // Dark theme: a look without card outlines (Pill, Layered) draws a card by
+    // its shadow alone, which a dark page swallows. On the page background a
+    // card takes a shade lighter; on a grey band it keeps the page's own.
+    '@supports (color:color-mix(in srgb,red 50%,blue)){[data-bs-theme=dark] .card{--bs-card-bg:color-mix(in srgb,var(--bs-body-bg) 95%,white)}}',
+    '[data-bs-theme=dark] .bg-body-tertiary .card{--bs-card-bg:var(--bs-body-bg)}',
     // Grey sections (the account bar, page headers, grey bands) and cards
     // tinted with the primary (the account card): the palette's primary and
     // second colours are made readable on the page background only, and
@@ -195,7 +217,7 @@ $construction_css = implode("\n", array(
 
 return array(
     'name'        => lang('Construction Firm'),
-    'version'     => '2.1.0',
+    'version'     => '2.1.1',
     'framework'   => 'bootstrap5',
     'order'       => 89,
     'icon'        => 'bi-bricks',
