@@ -4143,7 +4143,7 @@ function ws_flow_cancel_result($effect, $name)
  * @param array  $viewer
  * @param array  $run
  * @param string $node_id the box
- * @return array ok, error, status, field, step (the box's row), behind (the boxes skipped behind it)
+ * @return array ok, error, status, field, step (the box's row), behind (the boxes skipped behind it: lists of array(node id, pass))
  */
 function ws_flow_step_mend_check($viewer, $run, $node_id)
 {
@@ -4244,10 +4244,16 @@ function ws_flow_step_mend($viewer, $run, $node_id, $how)
 
     // Only rows the walk wrote (never run): ws_flow_run_refresh() writes
     // them again as the box now stands.
-    if (!empty($check['behind'])) {
+    $behind = array();
+
+    foreach ($check['behind'] as $box) {
+        $behind[(int) $box[1]][] = e($box[0]);
+    }
+
+    foreach ($behind as $pass => $boxes) {
         db("DELETE FROM ws_flow_run_steps WHERE run_id = '" . (int) $run['id'] . "'
-            AND node_id IN ('" . implode("', '", array_map('e', $check['behind'])) . "')
-            AND pass = '" . (int) $step['pass'] . "' AND status = 'skipped' AND attempt = 0");
+            AND node_id IN ('" . implode("', '", $boxes) . "')
+            AND pass = '" . $pass . "' AND status = 'skipped' AND attempt = 0");
     }
 
     db("UPDATE ws_flow_runs SET status = 'running', finished_at = 0, updated_at = '" . $now . "'

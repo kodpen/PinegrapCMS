@@ -1145,18 +1145,23 @@ function ws_flow_loop_outer($graph, $loops, $body)
  * pass 0 on the graph outside the loops, where a For each box leads to its
  * End box (ws_flow_loop_outer()), so a For each box tried again, or a box
  * before it, takes back its End box and what follows it; inside a body on
- * that item's rows alone. Pure.
+ * that item's rows alone. A box an arrow leads back over, at a pass after
+ * the first, takes back the rest of its pass and, when the box the arrow
+ * leaves is the box itself or skipped behind it, the boxes skipped after
+ * that one too, which are kept at pass 0. Pure.
  *
  * @param array   $graph   ws_flow_graph_normalize()
  * @param array[] $rows    the run's steps: node_id, pass, status, outcome; oldest first
  * @param string  $node_id the box tried again or skipped
  * @param int     $pass    its pass
- * @return string[]
+ * @return array[] lists of array(node id, pass), as ws_flow_loop_walk() gives them
  */
 function ws_flow_loop_skipped_behind($graph, $rows, $node_id, $pass)
 {
     $pass = (int) $pass;
     $loops = ws_flow_loops($graph);
+
+    $walked = $graph;
 
     if (($pass === 0) && !empty($loops)) {
         $body = array();
@@ -1165,14 +1170,40 @@ function ws_flow_loop_skipped_behind($graph, $rows, $node_id, $pass)
             $body += array_fill_keys($loop['body'], true);
         }
 
-        $graph = ws_flow_loop_outer($graph, $loops, $body);
+        $walked = ws_flow_loop_outer($graph, $loops, $body);
     }
 
     $same = array_filter((array) $rows, function ($row) use ($pass) {
         return (int) ($row['pass'] ?? 0) === $pass;
     });
 
-    return ws_flow_skipped_behind($graph, ws_flow_step_states($same), (string) $node_id);
+    $boxes = ws_flow_skipped_behind($walked, ws_flow_step_states($same), (string) $node_id);
+    $out = array();
+
+    foreach ($boxes as $box) {
+        $out[] = array($box, $pass);
+    }
+
+    if (($pass === 0) || !function_exists('ws_flow_returns_walked')) {
+        return $out;
+    }
+
+    foreach (ws_flow_returns_walked($graph) as $return) {
+        if (!in_array((string) $node_id, $return['boxes'], true)
+            || (($return['from'] !== (string) $node_id) && !in_array($return['from'], $boxes, true))) {
+            continue;
+        }
+
+        // A returned box may come after the one the arrow leaves; its row at
+        // pass 0 is of the first pass, which has settled and stays.
+        foreach (ws_flow_loop_skipped_behind($graph, $rows, $return['from'], 0) as $box) {
+            if (!in_array($box[0], $return['boxes'], true)) {
+                $out[] = $box;
+            }
+        }
+    }
+
+    return $out;
 }
 
 /**

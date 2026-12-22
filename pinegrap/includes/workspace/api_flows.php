@@ -2507,7 +2507,7 @@ function ws_api_flow_runs_mend($params, $how)
     api_dry_run_stop(($how === 'retry') ? 'retried' : 'skipped', 'workspace_flow_run', array(
         'id'           => (int) $run['id'],
         'node_id'      => $node_id,
-        'boxes_walked' => $checked['behind'],
+        'boxes_walked' => array_column($checked['behind'], 0),
     ));
 
     $result = ws_api_as_owner(function () use ($viewer, $run, $node_id, $how) {
