@@ -68,3 +68,16 @@ function test_lang_pack_german_leaves_a_joined_name_in_its_own_form()
 	pg_assert_same('Mehr zu „{var:1}“', $wording['More for {var:1}'] ?? null);
 	pg_assert_same('{var:1}-Anwendung einrichten', $wording['Set up the {var:1} application'] ?? null);
 }
+
+function test_lang_pack_german_relative_time_starts_with_vor_or_in()
+{
+	$wording = lang_pack_german_words_all();
+	$say = function ($key, $count, $when) use ($wording) {
+		return strtr($wording[$key] ?? '', array('{var:1}' => $count, '{var:2}' => $wording[$when] ?? ''));
+	};
+
+	pg_assert_same('vor 13 Min.', $say('{var:1} minute{suffix:1} {var:2}', '13', 'ago'));
+	pg_assert_same('in 3 Std.', $say('{var:1} hour{suffix:1} {var:2}', '3', 'from now'));
+	pg_assert_same('vor 6 Tag(en)', $say('{var:1} day{suffix:1} {var:2}', '6', 'ago'));
+	pg_assert_same('{var:1} einem Moment', $wording['a moment {var:1}'] ?? null);
+}
