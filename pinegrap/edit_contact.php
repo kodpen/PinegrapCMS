@@ -34,6 +34,7 @@ if (($id < 1) || ((int) db_value("SELECT COUNT(*) FROM contacts WHERE id = '" . 
 
 include_once('liveform.class.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/contact_form.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/feedback_report.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/person_records.php');
 
@@ -328,11 +329,14 @@ if (!$_POST) {
             pg_contact_form_refuse('edit_contact', $problem, 'edit_contact.php?id=' . $id . (($send_to_query !== '') ? '&' . $send_to_query : ''));
         }
 
+        $result = db_q("SELECT email_address, opt_in FROM contacts WHERE id = ?", array($contact_id)) or output_error('Query failed.');
+        $stored_contact = mysqli_fetch_assoc($result);
+
         // A switch nobody moved here keeps what is stored now: the person may
         // have unsubscribed while the screen was open.
         $_POST = pg_contact_form_keep_unmoved(
             $_POST,
-            db_value("SELECT opt_in FROM contacts WHERE id = '" . $id . "'"),
+            $stored_contact['opt_in'] ?? 0,
             pg_contact_form_group_states($id, pg_contact_form_all_groups()));
 
         if ($allow_again) {
@@ -368,8 +372,15 @@ if (!$_POST) {
             array_merge(array_values($columns), array($contact_id))) or output_error('Query failed');
 
         // The other contacts with this address take its opt-in status; this
-        // contact's own line is written below.
-        pg_contact_form_sync_opt_in((int) $contact_id, $_POST['email_address'], $columns['opt_in']);
+        // contact's own line is written below. A contact moved to another
+        // address with the switch left alone answers nothing for that
+        // address: an opt-out there stays.
+        if (pg_email_given($stored_contact['email_address'] ?? '', $_POST['email_address'])
+            && !pg_email_opt_in_answered($stored_contact['opt_in'] ?? 0, $columns['opt_in'])) {
+            pg_email_keep_opt_out((int) $contact_id, $_POST['email_address']);
+        } else {
+            pg_contact_form_sync_opt_in((int) $contact_id, $_POST['email_address'], $columns['opt_in']);
+        }
 
         pg_audit_record('update', 'contacts', (int) $contact_id, $audit_before);
 
