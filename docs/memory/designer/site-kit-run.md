@@ -5,7 +5,7 @@ module: site_kit
 ---
 
 ## When does the run add the kit?
-- After its last plan page is drawn, built and written, `style_designer_siterun.js` asks `host.kit(plan, run.shared)` once: the line says "Adding the pages the site needs to work". A plan with no `kit` (made before SC2, or the Assistant tab's) skips it (`kitDue()`).
+- After its last plan page is drawn, built and written, `style_designer_siterun.js` asks `host.kit(plan, run.shared)` once: the line says "Adding the pages the site needs to work". A plan with no `kit` (made before SC2) skips it; the Assistant tab's also names the design's own tabs (`site-run-held-pages.md`) (`kitDue()`).
 - Done: "Your site is made: 6 pages, as drafts." with "Also 28 pages the site needs to work: sign-in, account and the like." first on the line under it (#17170, `counted()`). A failed request ends with its reason and "Try again", which asks for the kit alone; Stop during it ends as Stop does, "Go on" asks again.
 - Plan site-complete SC3 (`plans/site-complete-kits.md`), cut in two: SC3a (#17282) the tabs, SC3b the header, the contact form and the switches.
 

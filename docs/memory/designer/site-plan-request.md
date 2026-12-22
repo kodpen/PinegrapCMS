@@ -9,7 +9,7 @@ module: site_plan
 
 ## What does it take and send?
 - `brief` as an array or JSON, checked by `pg_site_plan_input()` with `pg_site_brief_check()`: a brief with a mistake is refused with its first field's words.
-- Or `text` and `name` (the Assistant tab, `site-run-from-assistant.md`): `pg_site_brief_from_text()` makes the brief (the site's name, else the design's; the stored purpose's pages), checked the same; the answer's `plan.brief` is the brief asked with.
+- Or `text` and `name` (the Assistant tab, `site-run-from-assistant.md`): `pg_site_brief_from_text()` makes the brief (the site's name, else the design's; the stored purpose's pages), checked the same; the answer's `plan.brief` is the brief asked with, `plan.run` the kit and capabilities ready for the run (`pg_site_plan_run()`).
 - System rules: one page per page of the brief, in its order, none added; name, address, purpose, 3 to 8 sections in words, menu; the theme as the five questions' keys (looks, type feels, rooms listed); the shared writer rules; the JSON shape last. User: the brief as JSON. Temperature 0.5.
 
 ## How much room does the answer get?
@@ -18,7 +18,7 @@ module: site_plan
 
 ## What comes back?
 - `plan.pages`: `pg_site_plan_pages()`: name (40), address (a full URL gives its path; `pg_site_plan_address()`: a-z, 0-9, hyphens, Turkish letters folded, 60, `page` when empty), purpose (200), sections (160 each, at most 10), menu `main` / `footer` / `none` (unknown is `main`). A page without a name or a section is dropped; at most the brief's count of pages (never past 12).
-- Which pages stay: the brief's names are kept first, matched once each by `pg_site_plan_name_key()` (address folding: case, Turkish letters, spaces), in the answer's order; a page the model added only fills room an asked page left (#16578). The plan screen does not repeat this cut.
+- Which pages stay: the brief's names are kept first, matched once each by `pg_site_plan_name_key()` (address folding: case, Turkish letters, spaces), in the answer's order; a page the model added only fills room an asked page left (#16578).
 - An answer's address that folds to nothing (the home page's `/`) is made from the name; a repeat gets `-2`, `-3` by `pg_site_plan_unique()`, its base cut to stay within 60.
 - No page left: refused by `pg_site_plan_unread()`: "The plan of pages could not be made. Please try again.", or, when `pg_ai_chat()` says the answer was cut, "The answer was cut short: the plan came out too long for this many pages." with `hint` "Try again with fewer pages." drawn under it (`ai-answer-cut.md`).
 - `plan.theme`: `pg_site_plan_theme()` through `pg_design_variables_answers()`; a brand or second colour written without its `#` is read (`pg_site_brief_colour()`); the brief's brand colour wins over the model's; unknown answers are `''` (skipped).

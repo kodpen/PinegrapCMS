@@ -214,9 +214,8 @@ StyleDesigner.definePart('siterun', function (K) {
     // ── A run in a design that has pages (the Assistant tab's) ──
 
     // The template widgets a tree places, those inside its shared
-    // components too: { kind, origin }, the origin '<template>/<widget>',
-    // the kind only of a widget on the page itself (a sign-in window in a
-    // shared header is on every page). `shared` is the editor's cache by id.
+    // components too: { kind, origin, inside }, the origin
+    // '<template>/<widget>'. `shared` is the editor's cache by id.
     function widgetsOf(tree, shared) {
         var out = [];
         var seen = {};
@@ -228,7 +227,7 @@ StyleDesigner.definePart('siterun', function (K) {
                 seen[id] = true;
                 var cfg = null;
                 try { cfg = JSON.parse(c.system_region_config || 'null'); } catch (e) { cfg = null; }
-                if (cfg) out.push({ kind: inside ? '' : String(cfg.regionType || ''), origin: String(cfg.template_origin || '') });
+                if (cfg) out.push({ kind: String(cfg.regionType || ''), origin: String(cfg.template_origin || ''), inside: !!inside });
                 if (c.tree) walk(c.tree, true);
             });
         })(tree);
@@ -237,13 +236,15 @@ StyleDesigner.definePart('siterun', function (K) {
 
     // The design's tabs as the kit's request names them
     // (pg_site_held_tabs()): a saved page by its id, read by the server; an
-    // unsaved one with the template page it opened from and its widgets.
+    // unsaved one with the template page it opened from and its widgets,
+    // each with its kind only when it is on the page itself (a sign-in
+    // window in a shared header is on every page).
     function tabRows(pages, treeOf, shared) {
         return (Array.isArray(pages) ? pages : []).map(function (p) {
             var row = { tab: String(p.key), id: p.page_id > 0 ? p.page_id : 0, name: String(p.page_name || ''), title: String(p.page_title || '') };
             if (!row.id) {
                 row.key = String(p.tplKey || '');
-                row.from = widgetsOf(treeOf(p), shared);
+                row.from = widgetsOf(treeOf(p), shared).map(function (w) { return { kind: w.inside ? '' : w.kind, origin: w.origin }; });
             }
             return row;
         });
@@ -945,9 +946,16 @@ StyleDesigner.definePart('siterun', function (K) {
     // The kit's header widgets (the sign-in region, the cart link) in the
     // run's header: `wrap(refs)` placed at the end of the navbar's
     // collapse, after the menu, else of its container, else of the
-    // header. False when the header already places one of them.
+    // header. False when the header already places one of them. A header the
+    // design had keeps its own: a widget of a kind it holds is not added.
     function headerPlace(head, refs, wrap) {
-        if (!head || !Array.isArray(refs) || !refs.length) return false;
+        if (!head || !Array.isArray(refs)) return false;
+        var has = {};
+        widgetsOf(head, K.sharedCache).forEach(function (w) { has[w.kind] = true; });
+        refs = refs.filter(function (r) {
+            return !widgetsOf(r, K.sharedCache).some(function (w) { return !w.inside && w.kind && has[w.kind]; });
+        });
+        if (!refs.length) return false;
         var ids = refs.map(refId);
         if (findIn(head, function (n) { return ids.indexOf(refId(n)) !== -1 && refId(n) > 0; })) return false;
         var at = findIn(head, function (n) { return hasClass(n, 'navbar-collapse'); })

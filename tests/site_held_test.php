@@ -169,10 +169,13 @@ var plan = {
 	capabilities: { keys: ['forum', 'booking', 'jobs'], names: {}, templates: { forum: 'pinegrap-forum', booking: 'pinegrap-salon', jobs: 'pinegrap-recruitment' }, stands: { book_online: 1 }, cannot: ['Chat'],
 		pages: [{ key: 'forum', cap: 'forum', name: 'F', address: 'forum' }, { key: 'appointment', cap: 'booking', name: 'A', address: 'appointment' }, { key: 'jobs', cap: 'jobs', name: 'Jobs', address: 'jobs' }] }
 };
+K.sharedCache = { 1: { system_region_config: cfg('login_region', 'a/b') }, 2: { system_region_config: null, tree: { children: [ref(1)] } }, 8: { system_region_config: cfg('login_region', 'c/d') }, 9: { system_region_config: cfg('cart_link', 'c/e') } };
+var head = { children: [ref(2)] };
+var bar = [P.headerPlace(head, [ref(8), ref(9)], function (r) { return { type: 'semantic', children: r }; }), P.headerPlace({ children: [ref(1)] }, [ref(8)], function (r) { return { children: r }; })];
 var b = P.beside(plan, rows);
 var a = P.apart(b, ['Home', 'jobs', 'jobs-2', 'login']);
 out = {
-	rows: rows, there: b.there, caps: [b.capabilities.keys, b.capabilities.stands, b.capabilities.pages.length, b.capabilities.cannot],
+	bar: [bar, head.children[1].children.map(function (r) { return r.props.sharedId; })], rows: rows, there: b.there, caps: [b.capabilities.keys, b.capabilities.stands, b.capabilities.pages.length, b.capabilities.cannot],
 	entry: [P.entryAddress(b, 1, []), P.entryAddress(b, 0, [])], list: P.listAt(b, 1),
 	same: P.beside({ pages: [], kit: null }, rows).pages.length === 0 && !P.beside({ pages: [] }, rows).there,
 	apart: [a.plan.pages.map(function (p) { return p.address; }), a.moved, a.plan.kit.pages[0].address, a.plan.capabilities.pages[0].address, plan.pages[0].address]
@@ -194,6 +197,7 @@ JS
 	pg_assert_same(array(array('jobs'), array(), 1, array('Chat')), $out['caps'], 'only the capability the design lacks is made');
 	pg_assert_same(array('book', ''), $out['entry'], 'the plan page\'s buttons lead to the page there');
 	pg_assert_same('', $out['list'], 'and no second list is kept a place for');
+	pg_assert_same(array(array(true, false), array(9)), $out['bar'], 'the design\'s header keeps its own sign-in region; only the cart link it lacks is added');
 	pg_assert_true($out['same']);
 	pg_assert_same(array(array('home-2', 'randevu'), array('home' => 'home-2'), 'login-2', 'jobs-3', 'home'), $out['apart'], 'an address an unsaved tab has is not given again');
 }
