@@ -398,6 +398,27 @@ function pg_perf_report($groups, $slow_sort, $slow_dir, $mem_sort, $mem_dir, $li
     );
 }
 
+/**
+ * pg_perf_report() of a query's result, or null when the database did not
+ * hand over every row: the query failed, or an unbuffered read ended with an
+ * error among its rows, which the loop over it does not tell from its end.
+ *
+ * @param mysqli_result|array|false $groups the grouped read
+ * @param callable                  $errno  the connection's error number,
+ *                                          asked after the last row
+ * @return array|null
+ */
+function pg_perf_report_read($groups, callable $errno, $slow_sort, $slow_dir, $mem_sort, $mem_dir, $limit = 25)
+{
+    if (!$groups && !is_array($groups)) {
+        return null;
+    }
+
+    $report = pg_perf_report($groups, $slow_sort, $slow_dir, $mem_sort, $mem_dir, $limit);
+
+    return ((int) call_user_func($errno) === 0) ? $report : null;
+}
+
 // The order of one Performance Log page table: $column in $dir, then $key
 // descending, then label and area ascending. Text compares without case, as
 // the table's collation did when MySQL sorted it.

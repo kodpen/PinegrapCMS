@@ -141,6 +141,73 @@ function pg_site_log_error_lines($path, $tail_bytes = 0)
 }
 
 /**
+ * How much of a file the list reads from its end, 0 for the whole file.
+ *
+ * @param string $place a key of pg_site_log_error_files()
+ * @return int bytes
+ */
+function pg_site_log_error_tail($place)
+{
+    return ($place === 'php_ini') ? 10 * 1024 * 1024 : 0;
+}
+
+/**
+ * The time of the oldest entry of the files, read from the start of each: a
+ * log is written in the order of time.
+ *
+ * @param array    $files      pg_site_log_error_files()
+ * @param int|null $tail_bytes the part read of the php.ini log; null for
+ *                             pg_site_log_error_tail()
+ * @return int|null Unix time, or null when no file has an entry
+ */
+function pg_site_log_error_oldest(array $files, $tail_bytes = null)
+{
+    $oldest = null;
+
+    foreach ($files as $place => $path) {
+        $path = @realpath($path) ?: $path;
+        $handle = (@is_file($path) && @is_readable($path)) ? @fopen($path, 'rb') : false;
+
+        if (!$handle) {
+            continue;
+        }
+
+        $tail = (($place === 'php_ini') && ($tail_bytes !== null)) ? (int) $tail_bytes : pg_site_log_error_tail($place);
+
+        if (($tail > 0) && (@filesize($path) > $tail)) {
+            fseek($handle, -$tail, SEEK_END);
+            // The first line is cut in the middle.
+            fgets($handle);
+        }
+
+        $time = null;
+
+        // The lines before the first date are the end of an older entry.
+        for ($number = 0; ($number < 1000) && (($line = fgets($handle)) !== false); $number++) {
+            if (trim($line) === '') {
+                continue;
+            }
+
+            $time = pg_site_log_list_entry_time($line)['timestamp'] ?? null;
+
+            if ($time !== null) {
+                break;
+            }
+
+            $time = @filemtime($path) ?: null;
+        }
+
+        fclose($handle);
+
+        if (($time !== null) && (($oldest === null) || ($time < $oldest))) {
+            $oldest = $time;
+        }
+    }
+
+    return $oldest;
+}
+
+/**
  * The entries of an error log's lines within a range. A line that starts
  * with a date starts an entry, the lines after it continue it.
  *
@@ -149,8 +216,8 @@ function pg_site_log_error_lines($path, $tail_bytes = 0)
  * @param string $place      a key of pg_site_log_error_files()
  * @param int    $file_time  the time of an entry whose date cannot be read
  * @return array list of entries as pg_site_log_list_row() takes them;
- *               log_description is the text as the file holds it
- *               (pg_site_log_error_text())
+ *               log_description is the text as the file holds it, in valid
+ *               UTF-8 (pg_site_log_error_text())
  */
 function pg_site_log_error_entries(array $lines, array $range, $place, $file_time)
 {
@@ -168,7 +235,10 @@ function pg_site_log_error_entries(array $lines, array $range, $place, $file_tim
             $entries[] = array(
                 'log_id' => (string) ($first_id + count($entries)),
                 'log_type' => 'Error Log',
-                'log_description' => implode("\n", $open),
+                // A log holds whatever was logged. One byte that is not
+                // UTF-8 would empty the message on screen, take it out of
+                // every search and leave the batch without a cursor.
+                'log_description' => pg_json_utf8_substitute(implode("\n", $open)),
                 'log_ip' => '',
                 'log_user' => $user,
                 'log_location' => $location,
@@ -235,7 +305,7 @@ function pg_site_log_error_all(array $range)
         $read[$key] = array();
 
         foreach (pg_site_log_error_files() as $place => $path) {
-            $lines = pg_site_log_error_lines($path, ($place === 'php_ini') ? 10 * 1024 * 1024 : 0);
+            $lines = pg_site_log_error_lines($path, pg_site_log_error_tail($place));
 
             if ($lines) {
                 $read[$key] = array_merge($read[$key], pg_site_log_error_entries($lines, $range, $place, @filemtime($path) ?: time()));
@@ -366,6 +436,11 @@ function pg_site_log_merged_keeps(array $entry, $type, array $terms, $selection 
         if (in_array((int) $entry['log_id'], $selection[$picked ? 'ids' : 'except'], true) !== $picked) {
             return false;
         }
+
+        // "Select all" stands for the rows there were when it was pressed.
+        if (!$picked && ((int) $entry['log_timestamp'] > (int) $selection['as_of'])) {
+            return false;
+        }
     }
 
     if (($type !== '') && (pg_site_log_list_type($entry) !== $type)) {
@@ -481,7 +556,11 @@ function pg_site_log_merged_entries(array $source, array $terms, $selection, $ty
     $entries = array();
     $total = 0;
 
-    if (($type === '') || ($type === 'site')) {
+    // Rows picked from the files alone ask the table for nothing.
+    $picks_files = ($selection !== null) && ($selection['mode'] === 'ids') && $selection['ids']
+        && (min($selection['ids']) >= pg_site_log_error_first_id('installation_directory'));
+
+    if ((($type === '') || ($type === 'site')) && !$picks_files) {
         $rows = pg_site_log_merged_rows($source, $terms, $selection, $after, $need, $counts);
 
         if ($rows === false) {
@@ -542,6 +621,13 @@ function pg_site_log_merged_page(array $source, array $terms, $cursor, $batch, a
 
     $keys = pg_site_log_list_sort_keys();
     $selection = (isset($source['selection']) && is_array($source['selection'])) ? $source['selection'] : null;
+
+    // Rows picked one by one stay selected when a type button is pressed:
+    // they are the rows asked for, whatever type the list shows.
+    if (($selection !== null) && ($selection['mode'] === 'ids')) {
+        $type = '';
+    }
+
     $data = ($cursor === null) ? null : pg_list_table_cursor_decode($source, $cursor);
     $compare = pg_site_log_merged_compare($source['levels']);
     $by_time = (count($source['levels']) === 1) && ($source['levels'][0]['sort'] === 'time');

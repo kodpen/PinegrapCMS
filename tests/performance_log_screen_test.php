@@ -79,7 +79,7 @@ function test_performance_log_reads_perf_stats_once()
 	$source = performance_log_screen_test_source();
 
 	pg_assert_same(1, substr_count($source, 'FROM perf_stats'), 'perf_stats is read once');
-	pg_assert_contains('pg_perf_report($groups_result', $source, 'the tables come from pg_perf_report()');
+	pg_assert_contains('pg_perf_report_read($groups_result', $source, 'the tables come from pg_perf_report()');
 	pg_assert_contains("ORDER BY duration_ms DESC, id DESC", $source, 'the slow requests break ties');
 }
 
@@ -171,4 +171,86 @@ function test_performance_log_averages_are_rounded()
 	pg_assert_same(2, substr_count($source, "pg_format_number(round((float) \$r['avg_ms']), 0)"), 'both page tables round the average time');
 	pg_assert_contains("pg_format_number(round((float) \$summary['avg_duration']), 0)", $source, 'the summary rounds the average time');
 	pg_assert_same(2.0, round((float) '1.9'), 'round() takes 1.9 to 2');
+}
+
+// A slow server can end the read before its last row (a statement time
+// limit, a lost connection). What was read until then is not the period's
+// report, and nothing read is not an empty period.
+function test_performance_log_unfinished_read_is_no_report()
+{
+	$groups = array(performance_log_screen_test_group('/a', 'frontend', 4, 400, 200, 1000, 300));
+	$read = function ($result, $errno) {
+		return pg_perf_report_read($result, function () use ($errno) {
+			return $errno;
+		}, 'avg_ms', 'desc', 'max_kb', 'desc', 25);
+	};
+
+	pg_assert_same(null, $read(false, 1969), 'a refused query');
+	pg_assert_same(null, $read($groups, 1317), 'a read ended among its rows');
+	pg_assert_same(pg_perf_report($groups, 'avg_ms', 'desc', 'max_kb', 'desc', 25), $read($groups, 0), 'a whole read is the report');
+	pg_assert_same(0, $read(array(), 0)['summary']['total'], 'an empty period is a report too');
+
+	$source = performance_log_screen_test_source();
+	pg_assert_contains('$report = pg_perf_report_read($groups_result,', $source, 'the screen reads through it');
+	pg_assert_contains("\$liveform->output_notices() . \$unread_notice", $source, 'the notice stands above the cards');
+	pg_assert_same(6, substr_count($source, '$unread ? \'&mdash;\' :'), 'no card shows a zero and no page table an empty period for a read that failed');
+	pg_assert_contains('!$recent_slow_result ? \'&mdash;\' :', $source, 'nor does the table of single requests');
+}
+
+// Runs the screen's own part between its first read and its drawing helpers,
+// with the two queries answered by the test; returns the notice.
+function performance_log_screen_test_notice($groups, $recent, $errno)
+{
+	$source = performance_log_screen_test_source();
+	$start = strpos($source, '$groups_result = mysqli_query(');
+	$end = strpos($source, '// ---- Render helpers');
+	pg_assert_true($start !== false && $end !== false && $end > $start, 'the reading part of the screen is found');
+
+	$part = strtr(substr($source, $start, $end - $start), array(
+		'mysqli_query('       => '$answer(',
+		'mysqli_errno('       => '$errno_answer(',
+		'mysqli_free_result(' => '$ignore(',
+		'function () {'       => 'function () use ($errno_answer) {',
+		'db::$con'            => 'null',
+	));
+
+	$answers = array($groups, $recent);
+	$answer = function () use (&$answers) {
+		return array_shift($answers);
+	};
+	$errno_answer = function () use ($errno) {
+		return $errno;
+	};
+	$ignore = function () {
+	};
+	$groups_query = $where = '';
+	$has_query_log = false;
+	$slow_sort = 'avg_ms';
+	$mem_sort = 'max_kb';
+	$slow_dir = $mem_dir = 'desc';
+
+	// A variable read before it is set fails the test instead of passing as null.
+	set_error_handler(function ($level, $message) {
+		throw new Exception($message);
+	});
+	try {
+		eval($part);
+	} finally {
+		restore_error_handler();
+	}
+
+	return $unread_notice;
+}
+
+// The notice was worked out before the query of the single requests, so it
+// stood above every report that had been read whole.
+function test_performance_log_notice_only_for_a_failed_read()
+{
+	$groups = array(performance_log_screen_test_group('/a', 'frontend', 4, 400, 200, 1000, 300));
+	$recent = array(array('id' => 1));
+
+	pg_assert_same('', performance_log_screen_test_notice($groups, $recent, 0), 'both reads whole: no notice');
+	pg_assert_contains('theme-warning', performance_log_screen_test_notice($groups, false, 0), 'the read of the single requests failed');
+	pg_assert_contains('theme-warning', performance_log_screen_test_notice(false, $recent, 1969), 'the grouped read was refused');
+	pg_assert_contains('theme-warning', performance_log_screen_test_notice($groups, $recent, 1317), 'the grouped read ended among its rows');
 }
