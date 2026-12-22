@@ -48,3 +48,18 @@ function test_designer_ai_site_add_hunt_a_second_page_and_form_are_added()
 	$login = _designer_ai_site_add_hunt_tpl(array('op' => 'add_page', 'type' => 'login'), $open);
 	pg_assert_same(array(), $login['pages'], 'the sign-in page open already is not added twice');
 }
+
+function test_designer_ai_site_add_hunt_nothing_added_is_said()
+{
+	foreach (array(array('op' => 'add_site_part', 'parts' => array('search')), array('op' => 'add_page', 'type' => 'search')) as $op) {
+		$tpl = _designer_ai_site_add_hunt_tpl($op, array(array('key' => 'search', 'tab' => 'tpla1_search', 'name' => 'search')));
+		pg_assert_same(array(), $tpl['pages']);
+		$answer = pg_design_ai_site_nothing($tpl, 'part');
+		pg_assert_same(array(true, array()), array($answer['ok'], $answer['pages']));
+		pg_assert_same('The site has these pages already; nothing was added.', $answer['note'], 'the person is told why no tab opens');
+	}
+
+	$tpl = array('pages' => array(array('key' => 'staff')), 'widgets' => array());
+	pg_assert_same(null, pg_design_ai_site_nothing($tpl, 'part'), 'a page without a widget is still a page of a part');
+	pg_assert_true(is_array(pg_design_ai_site_nothing($tpl, 'capability')), 'and nothing alone for a capability');
+}

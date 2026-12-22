@@ -812,6 +812,26 @@ function pg_design_ai_site_held($add, $open)
 }
 
 /**
+ * The answer when what the design and the site have leaves nothing of an
+ * addition to add, with the note the person reads; null when pages are
+ * left. Pages of no widget are told apart by nothing on the site: beside a
+ * capability's own pages they are not added alone. Pure but for lang().
+ *
+ * @param array  $tpl  the template, after pg_design_ai_site_link_held()
+ * @param string $kind the addition's kind
+ * @return array|null
+ */
+function pg_design_ai_site_nothing($tpl, $kind)
+{
+    if ($tpl['pages'] && (($kind !== 'capability') || $tpl['widgets'])) {
+        return null;
+    }
+
+    return array('ok' => true, 'pages' => array(), 'widgets' => array(), 'shared' => array(), 'folders' => array(), 'home_key' => '', 'email_pages' => array(),
+        'note' => lang('The site has these pages already; nothing was added.'));
+}
+
+/**
  * An addition opened for the Studio at Apply: checked again (what the
  * browser sends is not trusted), cut as a template and opened the way a
  * design template opens. The kit's folders a site already has (site ›
@@ -882,15 +902,10 @@ function pg_design_ai_site_prepare($add, $user)
     if ($kind !== 'folder') {
         $tpl = pg_design_ai_site_link_held($tpl, $held);
 
-        // Pages of no widget are told apart by nothing on the site: beside
-        // the capability's own pages they are not added alone.
-        if (($kind === 'capability') && !$tpl['widgets']) {
-            $tpl['pages'] = array();
-        }
+        $nothing = pg_design_ai_site_nothing($tpl, $kind);
 
-        if (!$tpl['pages']) {
-            return array('ok' => true, 'pages' => array(), 'widgets' => array(), 'shared' => array(), 'folders' => array(), 'home_key' => '', 'email_pages' => array(),
-                'note' => ($kind === 'capability') ? lang('The site has these pages already; nothing was added.') : '');
+        if ($nothing !== null) {
+            return $nothing;
         }
     }
 
