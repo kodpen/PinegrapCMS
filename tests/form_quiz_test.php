@@ -121,3 +121,17 @@ function test_form_quiz_spaces_and_a_date_typed_the_site_way_do_not_fail_an_answ
 	pg_assert_same(true, pg_cf_quiz_right(_test_quiz_field(1, '5'), '5.0'), 'a number is its value, as before');
 	pg_assert_same(false, pg_cf_quiz_right(_test_quiz_field(1, 'Vince Young'), 'VinceYoung'));
 }
+
+// The right word typed beside "Other" is stored as "Other: Paris", and a
+// chosen "Other" is never "Other" alone: both were always wrong.
+function test_form_quiz_an_other_answer_can_be_the_correct_one()
+{
+	$rules = array('rules' => '{"other":{"label":"Other"}}');
+
+	pg_assert_same(true, pg_cf_quiz_right(_test_quiz_field(1, 'Paris', 'radio button', $rules), 'Other: paris'), 'the text typed');
+	pg_assert_same(true, pg_cf_quiz_right(_test_quiz_field(1, 'Other', 'radio button', $rules), 'Other: none of them'), 'the option itself');
+	pg_assert_same(true, pg_cf_quiz_right(_test_quiz_field(1, 'Other: Paris', 'radio button', $rules), 'Other: Paris'));
+	pg_assert_same(true, pg_cf_quiz_right(_test_quiz_field(1, 'Paris', 'check box', $rules), array('Rome', 'Other: Paris')));
+	pg_assert_same(false, pg_cf_quiz_right(_test_quiz_field(1, 'Paris', 'radio button', $rules), 'Other: Rome'));
+	pg_assert_same(false, pg_cf_quiz_right(_test_quiz_field(1, 'Paris'), 'Other: Paris'), 'a field without the option');
+}

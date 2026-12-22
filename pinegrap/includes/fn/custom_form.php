@@ -7292,8 +7292,24 @@ function pg_cf_quiz_right($field, $given)
     $answer = prepare_form_data_for_input(trim((string) $field['quiz_answer']), $field['type']);
 
     foreach (is_array($given) ? $given : array($given) as $value) {
-        if (pg_cf_quiz_same(prepare_form_data_for_input($value, $field['type']), $answer)) {
-            return true;
+        $said = array(prepare_form_data_for_input($value, $field['type']));
+
+        // "Other" is stored with the text typed beside it: the option and
+        // the text alone are the visitor's answer as well.
+        $other_text = pg_cf_other_text($field, $value);
+
+        if ($other_text !== null) {
+            $said[] = pg_cf_field_other($field)['label'];
+
+            if ($other_text !== '') {
+                $said[] = $other_text;
+            }
+        }
+
+        foreach ($said as $one) {
+            if (pg_cf_quiz_same($one, $answer)) {
+                return true;
+            }
         }
     }
 
