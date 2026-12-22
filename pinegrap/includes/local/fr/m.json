@@ -584,7 +584,7 @@
     "Marketing Director, Vertex": "Directrice marketing, Vertex",
     "Marketing Messages": "Messages marketing",
     "Marketing consent records": "Enregistrements de consentement marketing",
-    "Marketing goes only to a number whose person agreed to marketing SMS, with the sender identity added; otherwise the box sends nothing and the run says why.": "Le marketing ne va qu’à un numéro dont la personne a accepté les SMS marketing, avec l’identité de l’expéditeur ajoutée ; sinon la case n’envoie rien et l’exécution dit pourquoi.",
+    "Marketing goes only to a number whose person agreed to marketing SMS, with the sender identity added; otherwise the box sends nothing and the run says why.": "Le marketing ne va qu’à un numéro dont la personne a accepté les SMS marketing, avec l’identité de l’expéditeur ajoutée ; sinon le bloc n’envoie rien et l’exécution dit pourquoi.",
     "Marketing messages are not sent by SMS: they need the recipient's consent recorded in İYS.": "Les messages marketing ne sont pas envoyés par SMS : il leur faut le consentement du destinataire enregistré dans İYS.",
     "Marketing to the record's person": "Marketing à la personne de l’enregistrement",
     "Marketplace": "Marketplace",
