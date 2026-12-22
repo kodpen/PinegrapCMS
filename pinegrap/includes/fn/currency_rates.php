@@ -102,6 +102,19 @@ function pg_exchange_rates_log_line($updated, $requested)
 }
 
 /**
+ * In how many seconds the scheduled refresh is due again: an hour when no
+ * feed answered, so a feed closed for a moment does not leave the store with
+ * yesterday's rates for the whole day; 0 for its usual interval. Pure.
+ *
+ * @param array $refresh pg_store_currency_rates_refresh(): wanted, reached
+ * @return int
+ */
+function pg_exchange_rates_retry_seconds($refresh)
+{
+    return (!empty($refresh['wanted']) && empty($refresh['reached'])) ? 3600 : 0;
+}
+
+/**
  * The currencies the Frankfurter feed (ECB reference rates) can answer for.
  * BGN is left out: the ECB stopped publishing it when Bulgaria adopted the
  * euro, so HexaRate answers for it.
