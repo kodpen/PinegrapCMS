@@ -303,6 +303,9 @@ function test_workspace_flow_row_write_runs_through_the_store()
 
 	$wait = workspace_flow_row_write_test_source('ws_step_row_wait');
 
+	pg_assert_contains('ws_flow_hours_moment($next)', $wait, 'the kept sentence names a date, read on later days too');
+	pg_assert_false(strpos($wait, 'ws_scheduled_moment(') !== false, 'never Today or Tomorrow');
+
 	pg_assert_contains("status = 'waiting', effect = '', wait_event = ''", $wait, 'it forgets that it began: nothing was written');
 	pg_assert_contains("AND status = 'running'", $wait, 'from running only');
 	pg_assert_contains('time() + WS_FLOW_RECHECK', $wait, 'it looks again in an hour');

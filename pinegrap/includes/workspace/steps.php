@@ -4466,7 +4466,8 @@ function ws_step_row_wait_table($key)
  * table's gate says (ws_wtable_flow_gate(), paused): in one conditional
  * write it forgets that it began (nothing was written), waits on no event
  * and has its next look in WS_FLOW_RECHECK seconds (ws_step_row_recheck()),
- * keyed by the table. Its result says why it waits.
+ * keyed by the table. Its result says why it waits and names the next look
+ * by its date: the sentence is kept and read on later days too.
  *
  * @param array  $step     ws_flow_run_steps row, running
  * @param int    $table_id
@@ -4475,7 +4476,7 @@ function ws_step_row_wait_table($key)
 function ws_step_row_wait($step, $table_id, $text)
 {
     $next = time() + WS_FLOW_RECHECK;
-    $said = lang(array('string' => '{var:1} The box waits and looks again at {var:2}.', 'vars' => array(rtrim((string) $text), ws_scheduled_moment($next))));
+    $said = lang(array('string' => '{var:1} The box waits and looks again at {var:2}.', 'vars' => array(rtrim((string) $text), ws_flow_hours_moment($next))));
 
     db("UPDATE ws_flow_run_steps SET status = 'waiting', effect = '', wait_event = '',
             wait_key = '" . e(ws_step_row_wait_key($table_id)) . "', wake_at = '" . $next . "',
