@@ -134,6 +134,19 @@ function test_tour_engine_bubble_scrolls_and_keeps_its_foot()
 	pg_assert_contains('flex: none', $foot, 'the foot with Skip and Next keeps its height');
 }
 
+// The dots beside the buttons left no room for words longer than the English
+// ones: in Spanish the forward button stood 17 px past the card's text.
+function test_tour_engine_foot_has_room_for_long_button_words()
+{
+	$foot = tour_engine_test_rule('.pg-tour-foot');
+	$dots = tour_engine_test_rule('.pg-tour-dots');
+
+	pg_assert_contains('flex-wrap: wrap', $foot, 'buttons too long for one row wrap inside the card');
+	pg_assert_contains('flex: 0 0 100%', $dots, 'the dots take a row of their own');
+	pg_assert_contains('order: -1', $dots, 'the dots stand above the buttons, which share the next row');
+	pg_assert_contains('margin-inline-start: auto', tour_engine_test_rule('.pg-tour-foot [data-part="back"]'), 'Back and the forward button end where the text ends');
+}
+
 function test_tour_engine_centred_bubble_is_clamped_to_the_edge()
 {
 	$place = tour_engine_test_function('placeBubble');

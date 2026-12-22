@@ -155,22 +155,33 @@
 
 .pg-tour-text .bi { color: var(--pg-primary); }
 
+/* Two rows: the dots, then the buttons with the whole width to themselves.
+   Beside the buttons the dots left no room for words longer than the English
+   ones, and the forward button stood past the text's edge.  Words that are
+   still too long for one row wrap inside the card. */
 .pg-tour-foot {
     flex: none;
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: .35rem;
+    gap: .6rem .35rem;
     margin-top: .85rem;
     padding-top: .6rem;
     border-top: 1px solid var(--pg-border-color-translucent);
 }
 
 .pg-tour-dots {
+    order: -1;
+    flex: 0 0 100%;
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
+    justify-content: center;
     gap: .28rem;
-    margin: 0 auto;
 }
+
+/* Skip at the start of the row, Back and the forward button at its end. */
+.pg-tour-foot [data-part="back"] { margin-inline-start: auto; }
 
 .pg-tour-dot {
     width: 6px;
