@@ -60,6 +60,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/repeat_date.php');
+
 /**
  * The most copies one run of the job makes, so a large backlog is worked off
  * over several runs rather than in one long request.
@@ -308,30 +310,7 @@ function ws_recurrence_mask_days($mask)
  */
 function ws_recurrence_nth($rule, $k)
 {
-    $anchor = (string) $rule['anchor_date'];
-    $step = max(1, (int) $rule['interval_count']) * max(0, (int) $k);
-    list($year, $month, $day) = array_map('intval', explode('-', $anchor));
-
-    switch ((string) $rule['frequency']) {
-        case 'daily':
-            return date('Y-m-d', strtotime($anchor . ' 12:00:00 +' . $step . ' days'));
-
-        case 'weekly':
-            return date('Y-m-d', strtotime($anchor . ' 12:00:00 +' . ($step * 7) . ' days'));
-
-        case 'yearly':
-            $year += $step;
-            break;
-
-        default:
-            $months = ($month - 1) + $step;
-            $year += intdiv($months, 12);
-            $month = ($months % 12) + 1;
-    }
-
-    $last = (int) date('t', mktime(12, 0, 0, $month, 1, $year));
-
-    return sprintf('%04d-%02d-%02d', $year, $month, min($day, $last));
+    return pg_repeat_date((string) $rule['anchor_date'], (string) $rule['frequency'], (int) $rule['interval_count'], (int) $k);
 }
 
 /**
