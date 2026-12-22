@@ -12,7 +12,7 @@ module: image_editor
 - What lies under the layer shows again inside its shape, blurred; over it the tint (the path's fill, `M.glassTint()`), then the stroke, then the edge light: the outline at twice `M.glassEdgeWidth()` (1.2 % of the shorter side, at least 1) in `GLASS_EDGE`, clipped to the shape. Tint and edge are the draw part's (`drawnNode()`, `drawnPaint()`).
 - Stage (`pg_image_editor_glass.js`, wrapping `renderLayers()` and its `Editor.views` entry): first in the layer's `<g>`, a `<use>` of a group in `defs` holding the backdrop (a blank canvas's ground by `X.groundSvg()`, or the photo as an `<image>` at `M.placedMatrix()` with its colour filter) and a `<use>` of every node drawn before it; through `feGaussianBlur` (stdDeviation `M.glassBlurPx()`), under an alpha mask of the layer's `M.glassCut()` node, at its opacity.
 - Canvas (`paintLayers()` calls `glassPaint()` before the layer): the canvas drawn so far, cut to the layer's box plus three blurs, through `filter: blur()`; where a canvas has no `filter`, `M.glassBlurPixels()` (premultiplied, `M.boxBlur()` three times at `M.boxBlurRadius()`). Kept where the cut shape (eraser and turn included) has pixels. A moving layer blurs the whole canvas.
-- In a blended group the canvas sees only that group's canvas; the stage sees all below.
+- Blended or moving glass: `image-editor-glass-blend-motion.md`.
 
 ## Where is it offered?
 - `glassHere()` = `textureHere()`: a blank canvas, and a photo whose save premixes; never on an opened SVG file. Elsewhere a glass layer draws only its tint and edge.
