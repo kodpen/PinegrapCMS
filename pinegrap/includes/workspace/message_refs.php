@@ -229,18 +229,13 @@ function ws_message_refs_resolve($viewer, $ids)
 
     // Whether the reader reads each channel, and the name it is known by: a
     // discussion is named after the channel it is about.
-    $channels = array();
+    $channels = ws_channels_readable($viewer, array_column($rows, 'channel_id'));
     $shown = array();
 
     foreach ($rows as $id => $row) {
         $channel_id = (int) $row['channel_id'];
 
-        if (!array_key_exists($channel_id, $channels)) {
-            $channel = ws_channel($channel_id);
-            $channels[$channel_id] = ($channel && ws_can_read_channel($viewer, $channel)) ? $channel : null;
-        }
-
-        if ($channels[$channel_id] && ((int) $row['deleted_at'] === 0)) {
+        if (!empty($channels[$channel_id]) && ((int) $row['deleted_at'] === 0)) {
             $shown[$id] = $row;
         }
     }
@@ -289,7 +284,7 @@ function ws_message_refs_resolve($viewer, $ids)
         if (!$row || ((int) $row['deleted_at'] > 0) || isset($hidden[$id])) {
             // A message of a channel the reader cannot open stays unknown,
             // deleted or not: they learn nothing of it.
-            $state = ($row && !$channels[(int) $row['channel_id']]) ? 'hidden' : 'gone';
+            $state = ($row && empty($channels[(int) $row['channel_id']])) ? 'hidden' : 'gone';
             $out['message:' . $id] = ws_message_ref($id, $state);
             continue;
         }

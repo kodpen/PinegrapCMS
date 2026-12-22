@@ -3447,6 +3447,7 @@
     "Not looked at for {var:1} days": "{var:1} gündür bakılmayanlar",
     "Not made": "Yapılamadı",
     "Not made yet": "Henüz yapılamıyor",
+    "Not made: {var:1}. You can add it later in the editor.": "Yapılmayan: {var:1}. Daha sonra düzenleyicide ekleyebilirsiniz.",
     "Not marked": "İşaretlenmez",
     "Not matched": "Eşleşmemiş",
     "Not matched on {var:1}.": "{var:1} üzerinde eşleşmemiş.",

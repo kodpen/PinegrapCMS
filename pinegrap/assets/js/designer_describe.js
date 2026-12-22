@@ -361,8 +361,11 @@
         if (!caps || !checked) {
             return null;
         }
+        var names = {};
+        caps.caps.forEach(function (c) { names[c.key] = c.name; });
         return {
             keys: caps.caps.map(function (c) { return c.key; }),
+            names: names,
             pages: checked.rows.map(function (r) {
                 return { key: r.key, cap: r.cap, name: r.name, address: r.address };
             }),

@@ -17,7 +17,7 @@ description: The Options panel's identity row and section cards (D3, D6–D9, D1
 
 ## Is a closed card's body built?
 - No. Its markup waits in `_sdPanelLazy[sid]`; a click on the head stores it open and draws the panel again, keeping the scroll and the head's focus.
-- The search and a jump to a control (`focusClassControl()`, `_sdOpenWidgetSection()` through `_sdSectOpenFor()`) draw the bodies they need first.
+- The search and a jump to a control (`focusClassControl()`, `_sdWidgetSwitchOpen()` through `_sdSectOpenFor()`) draw the bodies they need first.
 - Measured on a 80-element page: selecting 97 → 44 ms median, 2,649 → 122 nodes in the panel; one option change 68 → 42 ms.
 
 ## What counts as changed?

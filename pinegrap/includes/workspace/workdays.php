@@ -95,19 +95,49 @@ function ws_workweek()
  */
 function ws_holiday_year($year)
 {
+    return ws_holiday_years($year, $year)[(int) $year];
+}
+
+/**
+ * The days off of several years, read together: the years not read yet in
+ * this request are asked as one span.
+ *
+ * @param int $first
+ * @param int $last
+ * @return array year => ws_holiday_year()
+ */
+function ws_holiday_years($first, $last)
+{
     static $cache = array();
 
-    $year = (int) $year;
+    $years = range((int) $first, (int) $last);
+    $missing = array_values(array_diff($years, array_keys($cache)));
 
-    if (isset($cache[$year])) {
-        return $cache[$year];
+    if (!empty($missing)) {
+        $events = ws_events_between(sprintf('%04d-01-01', min($missing)), sprintf('%04d-12-31', max($missing)));
+
+        foreach ($missing as $year) {
+            $cache[$year] = ws_holiday_year_days($year, $events);
+        }
     }
 
+    return array_intersect_key($cache, array_flip($years));
+}
+
+/**
+ * The days off of one year among a set of events. Pure.
+ *
+ * @param int     $year
+ * @param array[] $events ws_events_between() rows; they may reach past the year
+ * @return array date => [name, department_id] rows
+ */
+function ws_holiday_year_days($year, $events)
+{
     $from = sprintf('%04d-01-01', $year);
     $to = sprintf('%04d-12-31', $year);
     $days = array();
 
-    foreach (ws_events_between($from, $to) as $event) {
+    foreach ($events as $event) {
         if (((string) $event['kind'] !== 'holiday') || ((int) $event['all_day'] !== 1) || ((string) $event['scope'] === 'people')) {
             continue;
         }
@@ -121,7 +151,7 @@ function ws_holiday_year($year)
         }
     }
 
-    return $cache[$year] = $days;
+    return $days;
 }
 
 /**
@@ -193,8 +223,8 @@ function ws_workdays_js_config()
     $holidays = array();
     $year = (int) date('Y');
 
-    for ($y = $year - 1; $y <= $year + 2; $y++) {
-        foreach (ws_holiday_year($y) as $date => $entries) {
+    foreach (ws_holiday_years($year - 1, $year + 2) as $days) {
+        foreach ($days as $date => $entries) {
             foreach ($entries as $entry) {
                 $holidays[] = array($date, $entry['name'], $entry['department_id']);
             }

@@ -311,3 +311,82 @@ function test_site_capability_setup_joins_the_kit()
 	pg_assert_same(array('forms', 'maps', 'calendars'), $setup['features'], 'each switch once');
 	pg_assert_true(!empty($setup['booking']['services']), 'the booking page has services to book');
 }
+
+// A plan's capability named by its rows; the plan's Forum page stands for
+// the forum list, which becomes one shared component for that page.
+function test_site_capability_for_plan()
+{
+	$has = pg_site_kit_page_keys(array('account', 'staff'));
+	$tpl = pg_site_capability_template('forum', _tpl_threads_tpl('pinegrap-forum'), false, $has);
+	$caps = array('keys' => array('forum'), 'stands' => array('forum' => 1),
+		'pages' => array(array('key' => 'new_topic', 'cap' => 'forum', 'name' => 'Konu aç', 'address' => 'konu-ac')));
+	$pages = array(array('name' => 'Home', 'address' => 'home', 'tab' => 'new1'), array('name' => 'Forum', 'address' => 'forum', 'tab' => 'new2'));
+	$out = pg_site_kit_for_plan($tpl, $caps, $pages);
+
+	$by = array();
+	foreach ($out['pages'] as $p) $by[$p['key']] = $p;
+	pg_assert_false(isset($by['forum']), 'the plan page is the forum list');
+	pg_assert_same(array('konu-ac', 'Konu aç'), array($by['new_topic']['name'], $by['new_topic']['title']), 'named as the plan screen holds it');
+	pg_assert_same('registration', $by['new_topic']['folder'], 'members only');
+	pg_assert_same(array('forum' => 'forum'), $out['page_links']);
+	pg_assert_same(array('forum' => 'new2'), $out['tab_links'], 'settings naming the list name the plan page\'s tab');
+
+	$list = $out['shared']['stood_forum'];
+	pg_assert_same('forum', $list['stood']);
+	$refs = array();
+	_pg_site_kit_widget_refs($list['tree'], $refs);
+	pg_assert_same(array('forum_count', 'forum_pinned', 'forum_topics'), $refs, 'its lists');
+	foreach ($refs as $ref) {
+		pg_assert_true(isset($out['widgets'][$ref]), $ref . ' is made');
+	}
+	$json = (string) json_encode($list['tree']);
+	pg_assert_true(strpos($json, '{{page:new_topic}}') !== false, 'with the button that starts a topic');
+	pg_assert_true(strpos($json, '"h1"') === false, 'the plan page has its own title');
+	foreach ($list['tree']['children'] as $band) {
+		pg_assert_same('section', $band['props']['tag'], 'no second page header');
+	}
+}
+
+// Each capability's list stands on a plan page; the courses list is the
+// plan page's own cards. The run's own table of first pages agrees.
+function test_site_capability_lists_and_the_runs_table()
+{
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_siterun.js');
+	foreach (pg_site_capability_items() as $cap => $item) {
+		$tpl = pg_site_capability_template($cap, _tpl_threads_tpl($item['template']), true, array('home'));
+		$first = null;
+		foreach ($tpl['pages'] as $p) {
+			if ($p['key'] === $item['pages'][0]) $first = $p;
+		}
+		pg_assert_same('public', $tpl['folders'][$first['folder']]['access'], $cap . '\'s first page is public, as a plan page is');
+		pg_assert_same($cap === 'courses', pg_site_kit_list($first) === array(), $cap . ' has a list');
+		pg_assert_same(1, preg_match("/ " . $cap . ": \\{ first: '([a-z_]+)', entry: '([a-z_]*)'(, own: true)? \\}/", $js, $m), $cap . ' is in the run');
+		pg_assert_same($item['pages'][0], $m[1], $cap . '\'s first page');
+		pg_assert_same($cap === 'courses', isset($m[3]), $cap . ' own');
+		pg_assert_true($m[2] === '' || in_array($m[2], $item['pages'], true), $cap . '\'s form is one of its pages');
+	}
+}
+
+// Tickets are no row while the shop is off: the run would not make them.
+function test_site_capability_rows_shop_off()
+{
+	$templates = _site_cap_templates(array('events'));
+	$on = pg_site_capability_rows(array('events'), $templates, array());
+	$off = pg_site_capability_rows(array('events'), $templates, array(), array(), null, false);
+	pg_assert_true(_site_cap_row($on, 'tickets') !== null);
+	pg_assert_same(null, _site_cap_row($off, 'tickets'));
+	pg_assert_same(count($on['rows']) - 1, count($off['rows']));
+}
+
+// One builder and one set-up path: the kit's action joins the
+// capabilities, and Publish reads their marker parts.
+function test_site_capability_run_wiring()
+{
+	$kit = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/site_kit.php');
+	pg_assert_true(strpos($kit, "pg_site_capability_join(\$tp, \$plan_kit['capabilities'], \$plan_pages") !== false, 'the kit\'s answer carries them');
+	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/site_capability.php');
+	$join = substr($src, (int) strpos($src, 'function pg_site_capability_join('));
+	pg_assert_true(strpos($join, 'pg_site_capability_template($cap') !== false && strpos($join, 'pg_design_template_prepare_from(') !== false, 'with the builder the Assistant uses');
+	$designer = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/designer.php');
+	pg_assert_true(strpos($designer, "if (!empty(\$sdef['stood'])) \$collect_shared(") !== false, 'the stood list is made though no page of the template places it');
+}

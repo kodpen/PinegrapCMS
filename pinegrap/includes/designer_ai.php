@@ -4020,12 +4020,13 @@ function pg_design_ai_ask($user, $args, $line = null)
 
     // What the "+" attached is asked again as the picker answers now.
     $attach_input = $args['attachments'] ?? array();
+    $attach_place = pg_design_ai_attach_place($continues, $attach_input);
 
-    if (($continues > 0) && !pg_design_ai_attach_wanted($attach_input)) {
+    if ($attach_place === 'request') {
         $attach_input = (array) pg_design_ai_work_read($continues)['attachments'];
     }
 
-    $attached = pg_design_ai_attach_resolve($user, $attach_input);
+    $attached = pg_design_ai_attach_resolve($user, $attach_input, $attach_place);
 
     if (!$attached['ok']) {
         return $fail($attached['error']);
@@ -5842,10 +5843,10 @@ function pg_design_ai_panel($sub, $request, $user)
         // A file or folder the picker gave, as a chip: refused when the
         // request could not carry it.
         case 'ai_attach_check':
-            $attached = pg_design_ai_attach_resolve($user, array(array('kind' => (string) ($request['kind'] ?? ''), 'id' => (int) ($request['id'] ?? 0))));
+            $attached = pg_design_ai_attach_resolve($user, array(array('kind' => (string) ($request['kind'] ?? ''), 'id' => (int) ($request['id'] ?? 0))), 'pick');
 
             if (!$attached['ok'] || !$attached['attachments']) {
-                return $error($attached['ok'] ? lang('This cannot be attached.') : $attached['error']);
+                return $error(pg_design_ai_attach_gone_text('pick'));
             }
 
             return array('status' => 'success', 'attachment' => pg_design_ai_attach_present($attached['attachments'])[0]);
