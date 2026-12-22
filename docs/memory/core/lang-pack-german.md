@@ -9,7 +9,8 @@ module: software_languages
 - Its wording is `includes/local/de/<shard>.json`, one file per shard as for Turkish; written by sessions in eight steps (DE1 to DE8, #12149 to #12179), terms from [[lang-pack-german-terms]].
 
 ## How complete is it?
-- On 2026-12-21, after the second top-up: 88,135 of 88,135 Turkish keys, 100 %, `lang_pack.php de --check` 0 problems (79,841 on 2026-11-27).
+- 2026-12-21 (DE10, #17468): 88,135 of 88,135 Turkish keys. 2026-12-22: 88,294 of 89,064, `lang_pack.php de --check` 0 problems; the 770 left are sample texts of design templates.
+- What the panel showed, word by word: [[panel-in-german-hunt]].
 - A key a later PR adds is shown in English in a German panel until a top-up; nothing breaks.
 
 ## How are later keys topped up?

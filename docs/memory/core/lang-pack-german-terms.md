@@ -13,7 +13,7 @@ description: The German word for each of the panel's 150 most used terms, so eve
 - Connect=Verbinden; Enable=Aktivieren; Disable=Deaktivieren; Reply=Antworten
 
 ## Which words for the site and content?
-- Page=Seite; Site=Website; Folder=Ordner; File=Datei; Picture=Bild; Photo=Foto; Style=Stil; Template=Vorlage; Menu=Menü; Form=Formular; Field=Feld; Button=Schaltfläche; Label=Bezeichnung; Title=Titel; Note=Notiz; Comment=Kommentar; Post=Beitrag; News=Neuigkeiten; Recycle Bin=Papierkorb; Language=Sprache; Translation=Übersetzung
+- Page=Seite; Site=Website; Folder=Ordner; File=Datei; Picture=Bild; Photo=Foto; Style=Stil; Template=Vorlage; Theme=Theme; Menu=Menü; Form=Formular; Field=Feld; Button=Schaltfläche; Label=Bezeichnung; Title=Titel; Note=Notiz; Comment=Kommentar; Post=Beitrag; News=Neuigkeiten; Recycle Bin=Papierkorb; Language=Sprache; Translation=Übersetzung
 
 ## Which words for people and access?
 - User=Benutzer; Account=Konto; Role=Rolle; Access=Zugriff; Password=Passwort; Contact=Kontakt; Contact group=Kontaktgruppe; Group=Gruppe; Member=Mitglied; Staff=Mitarbeiter; Customer=Kunde; Visitor=Besucher
@@ -23,7 +23,8 @@ description: The German word for each of the panel's 150 most used terms, so eve
 - Screen=Ansicht; Report=Bericht; Service=Dienst; Application=Anwendung; Workspace=Arbeitsbereich; Channel=Kanal; Task=Aufgabe; Project=Projekt; Calendar=Kalender; Event=Veranstaltung; Booking=Buchung; Room=Raum; Request=Anfrage; Enquiry=Anfrage; Question=Frage; Answer=Antwort; Message=Nachricht; E-mail=E-Mail; Address=Adresse; Phone=Telefon
 
 ## Which words for the shop and invoices?
-- Order=Bestellung; Product=Produkt; Price=Preis; Cart=Warenkorb; Checkout=Kasse; Payment=Zahlung; Invoice=Rechnung; Quote=Angebot; Offer=Aktion; Discount=Rabatt; Gift card=Geschenkkarte; Card=Karte; Shipping=Versand; Delivery=Lieferung; Stock=Lagerbestand; Tax=Steuer; VAT=MwSt.; Total=Gesamt; Subtotal=Zwischensumme; Refund=Erstattung; Return=Rücksendung; Currency=Währung; Free=Kostenlos
+- Order=Bestellung; Product=Produkt; Price=Preis; Cart=Warenkorb; Checkout=Kasse; Payment=Zahlung; Invoice=Rechnung; Quote=Angebot; Offer=Aktion (never Angebot, which is a quote or a carrier's price); Discount=Rabatt; Gift card=Geschenkkarte; Card=Karte
+- Shipping=Versand; Delivery=Lieferung; Stock=Lagerbestand; Tax=Steuer; VAT=MwSt.; Total=Gesamt; Subtotal=Zwischensumme; Refund=Erstattung; Return=Rücksendung; Return invoice=Retourenrechnung; Purchase order=Lieferantenbestellung; Currency=Währung; Free=Kostenlos
 
 ## Which words for states?
 - Active=Aktiv; Draft=Entwurf; Published=Veröffentlicht; Waiting=Ausstehend; Cancelled=Storniert (an event: Abgesagt); Saved=Gespeichert; Deleted=Gelöscht; Required=Erforderlich; Yes=Ja; No=Nein; All=Alle; None=Keine; Error=Fehler; Warning=Warnung
