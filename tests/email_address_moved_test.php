@@ -140,3 +140,30 @@ function test_one_click_unsubscribe_follows_the_person_to_the_new_address()
 
 	pg_assert_contains('foreach (pg_email_unsubscribe_addresses($one_click_address) as $one_click_target) {', _email_moved_source('email_preferences.php'), 'the one-click handler');
 }
+
+// An account's coming bookings made with its old address: the reminder and
+// the link that cancels the booking no longer go to the old mailbox.
+function test_account_address_change_takes_its_coming_bookings()
+{
+	$seen = _email_moved_run('pg_email_move_bookings', array(7, 'old@example.com', "n'ew@example.com", 1000));
+	pg_assert_same(array("UPDATE bookings SET email = 'n\\'ew@example.com' WHERE (user_id = '7') AND (email = 'old@example.com') AND (end_at > '1000') AND (status IN ('held', 'requested', 'confirmed'))"), $seen['writes'], 'the account\'s own, still to come, made with the old address');
+
+	foreach (array(
+		'no account' => array(array(0, 'old@example.com', 'new@example.com', 1000), array()),
+		'the same address' => array(array(7, 'old@example.com', 'OLD@example.com', 1000), array()),
+		'none before' => array(array(7, '', 'new@example.com', 1000), array()),
+		'no bookings yet' => array(array(7, 'old@example.com', 'new@example.com', 1000), array('bookings.hold_until')),
+	) as $label => $case) {
+		$seen = _email_moved_run('pg_email_move_bookings', $case[0], array(), array(), $case[1]);
+		pg_assert_same(array(), $seen['writes'], $label);
+	}
+
+	foreach (array(
+		'email_preferences.php' => 'pg_email_move_bookings((int) $user_id, $current_email_address, $liveform->get_field_value(\'email_address\'));',
+		'affiliate_sign_up_form.php' => 'pg_email_move_bookings((int) $user_id, $user_email_address, $liveform->get_field_value(\'email_address\'));',
+		'includes/fn/user_write.php' => 'pg_email_move_bookings($user_id, $old_email, $fields[\'email\'] ?? \'\');',
+		'includes/fn/user_list_edit.php' => 'if ($field === \'email\') { pg_email_move_bookings($user_id, (string) $stored[\'email\'], $change[\'value\']); }',
+	) as $file => $call) {
+		pg_assert_contains($call, _email_moved_source($file), $file);
+	}
+}

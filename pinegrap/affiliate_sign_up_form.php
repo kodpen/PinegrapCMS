@@ -65,6 +65,7 @@ if (!isset($_POST['submit'])) {
     $result = db_q($query, array((int) pg_session_user_id($_SESSION))) or output_error('Query failed.');
     $row = mysqli_fetch_assoc($result);
     $user_id = $row['user_id'];
+    $user_email_address = (string) $row['user_email'];
     $contact_id = $row['contact_id'];
     $contact_email_address = (string) $row['contact_email_address'];
     $existing_affiliate_approved = $row['affiliate_approved'];
@@ -364,6 +365,8 @@ if (!isset($_POST['submit'])) {
                     user_timestamp = UNIX_TIMESTAMP()
                  WHERE user_id = ?";
         $result = db_q($query, array((string) $liveform->get_field_value('email_address'), (string) $contact_id, (string) $user_id, (string) $user_id)) or output_error('Query failed.');
+
+        pg_email_move_bookings((int) $user_id, $user_email_address, $liveform->get_field_value('email_address'));
         
         // if there is a group offer and the affiliate has been approved, then determine if we need to add a key code for group offer for this affiliate
         if ((AFFILIATE_GROUP_OFFER_ID != 0) && ($affiliate_approved == 1)) {

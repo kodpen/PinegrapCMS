@@ -31,6 +31,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/user_permissions.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/user_form.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
 
 /**
  * Whether an editor may give an account this role: an administrator any
@@ -470,8 +471,10 @@ function pg_user_update($user_id, $fields, $editor, $save_access = true)
 {
     $user_id = (int) $user_id;
 
-    $result = db_q("SELECT user_role FROM user WHERE user_id = ?", array((string) $user_id)) or output_error('Query failed.');
-    $role = (mysqli_fetch_assoc($result) ?: array('user_role' => null))['user_role'];
+    $result = db_q("SELECT user_role, user_email FROM user WHERE user_id = ?", array((string) $user_id)) or output_error('Query failed.');
+    $stored = mysqli_fetch_assoc($result) ?: array('user_role' => null, 'user_email' => '');
+    $role = $stored['user_role'];
+    $old_email = (string) $stored['user_email'];
 
     // The last administrator keeps the role. The screen's role cards are
     // disabled then and post nothing; an empty role must not reach the
@@ -580,6 +583,8 @@ function pg_user_update($user_id, $fields, $editor, $save_access = true)
     mysqli_query(db::$con, $query) or output_error('Query failed.');
 
     pg_audit_record('update', 'user', $user_id, $audit_before);
+
+    pg_email_move_bookings($user_id, $old_email, $fields['email'] ?? '');
 
     if ($was_in_team && !pg_user_ws_in_team($user_id)) {
         ws_channels_user_left_team($user_id, (int) $editor['id']);

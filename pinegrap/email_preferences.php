@@ -292,6 +292,8 @@ if (!$_POST) {
             $sql_update_username_values,
             array((string) $contact_id, (string) $user_id))) or output_error('Query failed.');
         
+        pg_email_move_bookings((int) $user_id, $current_email_address, $liveform->get_field_value('email_address'));
+
         // if username was changed
         if ($sql_update_username) {
             // The remember-me token is keyed by user id, not username, so an

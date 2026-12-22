@@ -164,3 +164,34 @@ function pg_email_unsubscribe_addresses($email)
 
     return $addresses ? $addresses : array($email);
 }
+
+/**
+ * Gives an account's coming bookings its new address. A booking keeps the
+ * address it was made with and its mails, the reminder with the link that
+ * moves or cancels it among them, went on to the old mailbox. One made with
+ * another address than the account's keeps that; past bookings are left as
+ * they were.
+ *
+ * @param int      $user_id
+ * @param string   $old the account's address before
+ * @param string   $new the address saved
+ * @param int|null $now
+ * @return void
+ */
+function pg_email_move_bookings($user_id, $old, $new, $now = null)
+{
+    $old = trim((string) $old);
+    $new = trim((string) $new);
+
+    if (((int) $user_id <= 0) || ($old === '') || !pg_email_given($old, $new) || !pg_booking_ready()) {
+        return;
+    }
+
+    db("UPDATE bookings
+        SET email = '" . e($new) . "'
+        WHERE
+            (user_id = '" . (int) $user_id . "')
+            AND (email = '" . e($old) . "')
+            AND (end_at > '" . (($now === null) ? time() : (int) $now) . "')
+            AND (status IN ('held', 'requested', 'confirmed'))");
+}
