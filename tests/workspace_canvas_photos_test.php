@@ -228,3 +228,30 @@ function test_workspace_canvas_photos_file_stem()
 	pg_assert_same('Openverse', ws_canvas_photo_file_stem(''), 'no title');
 	pg_assert_same('Openverse', ws_canvas_photo_file_stem(' ... '), 'only dots');
 }
+
+// A photo with a quarter turn in its Exif is shown with its sides swapped, so
+// that is the size its layer is made in; the bytes stay as they came.
+function test_workspace_canvas_photos_shown_size()
+{
+	if (!function_exists('imagejpeg')) {
+		pg_assert_true(true, 'no GD here');
+		return;
+	}
+
+	$image = imagecreatetruecolor(12, 8);
+	ob_start();
+	imagejpeg($image);
+	$jpeg = (string) ob_get_clean();
+	pg_image_destroy($image);
+
+	foreach (array(1 => array(12, 8), 3 => array(12, 8), 6 => array(8, 12), 8 => array(8, 12)) as $orientation => $size) {
+		$exif = "Exif\x00\x00II" . pack('vVv', 42, 8, 1) . pack('vvVvv', 0x0112, 3, 1, $orientation, 0) . pack('V', 0);
+		$photo = substr($jpeg, 0, 2) . "\xFF\xE1" . pack('n', strlen($exif) + 2) . $exif . substr($jpeg, 2);
+		$checked = ws_canvas_photo_checked($photo);
+		pg_assert_same($size, array($checked[2], $checked[3]), 'orientation ' . $orientation);
+		pg_assert_true($checked[0] === $photo, 'the photo as it came');
+	}
+
+	$plain = ws_canvas_photo_checked($jpeg);
+	pg_assert_same(array(12, 8), array($plain[2], $plain[3]), 'no Exif');
+}

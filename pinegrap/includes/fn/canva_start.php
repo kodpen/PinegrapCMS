@@ -370,6 +370,9 @@ function pg_canva_store_page($file)
     if (!is_array($size) || (int) $size[0] < 1 || (int) $size[1] < 1) {
         return $refuse(lang(array('string' => '{var:1} could not be read as a picture.', 'vars' => array($name))));
     }
+    // The size the browser shows: a photo with a quarter turn in its Exif is
+    // stored on its side, and the sketch takes its frame's height from this.
+    list($width, $height) = pg_image_display_size($path);
     $folder = pg_canva_folder();
     if ($folder <= 0) {
         return $refuse(lang('You do not have access to upload files to this folder.'));
@@ -403,9 +406,9 @@ function pg_canva_store_page($file)
             'name'   => ($page_name !== '') ? $page_name : lang('Page'),
             'file'   => $name,
             'src'    => PATH . encode_url_path($stored['file']['name']),
-            'width'  => (int) $size[0],
-            'height' => (int) $size[1],
-            'colors' => pg_canva_measure(FILE_DIRECTORY_PATH . '/' . $stored['file']['name'], $kind, (int) $size[0], (int) $size[1]),
+            'width'  => $width,
+            'height' => $height,
+            'colors' => pg_canva_measure(FILE_DIRECTORY_PATH . '/' . $stored['file']['name'], $kind, $width, $height),
         ),
     );
 }
