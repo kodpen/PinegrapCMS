@@ -28,7 +28,6 @@ function _tlw_pending()
 {
 	return array(
 		'pinegrap-drivingschool', 'pinegrap-restaurant', 'pinegrap-sportsclub', 'pinegrap-theatre',
-		'pinegrap-zoo',
 	);
 }
 

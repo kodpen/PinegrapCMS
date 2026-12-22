@@ -54,7 +54,7 @@ $standard_pages[] = array(
             $container(array(
                 $row(array(
                     $col(array(
-                        $el('div', 'alert alert-warning d-flex gap-2 mb-4', lang('Note'), array(
+                        $el('div', 'alert alert-primary d-flex gap-2 mb-4', lang('Note'), array(
                             $icon('bi-info-circle', 'mt-1'),
                             $el('span', '', lang('Text'), array(
                                 $span(lang('Coming with a school or a group? Send a visit request, so our education team can plan the day with you.') . ' ', '', lang('Text')),
@@ -67,29 +67,29 @@ $standard_pages[] = array(
                         $el('div', 'p-4 rounded-4 bg-body-tertiary', lang('Contact Details'), array(
                             $heading('h2', lang('Visitor Services'), 'pzo-display h5 mb-3'),
                             $el('p', 'd-flex align-items-start gap-2 mb-2', lang('Address'), array(
-                                $icon('bi-geo-alt', 'text-success'),
+                                $icon('bi-geo-alt', 'text-primary'),
                                 $span($zoo['address'], '', lang('Text')),
                             )),
                             $el('p', 'd-flex align-items-center gap-2 mb-2', lang('Phone'), array(
-                                $icon('bi-telephone', 'text-success'),
+                                $icon('bi-telephone', 'text-primary'),
                                 $link($zoo['phone'], 'tel:' . str_replace(' ', '', $zoo['phone']), 'link-body-emphasis text-decoration-none'),
                             )),
                             $el('p', 'd-flex align-items-center gap-2 mb-2', lang('Email'), array(
-                                $icon('bi-envelope', 'text-success'),
+                                $icon('bi-envelope', 'text-primary'),
                                 $link($zoo['email'], 'mailto:' . $zoo['email'], 'link-body-emphasis text-decoration-none'),
                             )),
                             $el('p', 'd-flex align-items-center gap-2 mb-0', lang('Opening hours'), array(
-                                $icon('bi-clock', 'text-success'),
+                                $icon('bi-clock', 'text-primary'),
                                 $span($zoo['hours'], '', lang('Text')),
                             )),
                         )),
                         $el('div', 'p-4 rounded-4 border mt-4', lang('Inbox Note'), array(
                             $el('p', 'd-flex align-items-center gap-2 fw-semibold mb-2', lang('Title'), array(
-                                $icon('bi-inbox', 'text-success'),
+                                $icon('bi-inbox', 'text-primary'),
                                 $span(lang('Follow the answer in your inbox'), '', lang('Text')),
                             )),
                             $para(lang('Your message becomes a conversation: the page that opens after you send it, and your inbox, show our answers, and you can write back there. If you have no account yet, one is opened for you.'), 'small text-body-secondary mb-3'),
-                            $link(lang('Open my inbox'), '{{page:inbox}}', 'btn btn-sm btn-outline-success rounded-pill'),
+                            $link(lang('Open my inbox'), '{{page:inbox}}', 'btn btn-sm btn-outline-primary'),
                         )),
                     ), '', '5'),
                 ), '4', '', 'g-lg-5'),
@@ -191,15 +191,15 @@ $standard_pages[] = array(
                     $col(array(
                         $el('div', 'p-4 rounded-4 bg-body-tertiary mb-4', lang('Inbox Note'), array(
                             $el('p', 'd-flex align-items-center gap-2 fw-semibold mb-2', lang('Title'), array(
-                                $icon('bi-chat-left-text', 'text-success'),
+                                $icon('bi-chat-left-text', 'text-primary'),
                                 $span(lang('A question for our team?'), '', lang('Text')),
                             )),
                             $para(lang('Write to us from the contact page; your message and our answers stay here, in one conversation.'), 'small text-body-secondary mb-3'),
-                            $link(lang('New message'), '{{page:contact}}', 'btn btn-sm btn-success rounded-pill'),
+                            $link(lang('New message'), '{{page:contact}}', 'btn btn-sm btn-primary'),
                         )),
                         $el('div', 'p-4 rounded-4 border', lang('Requests Note'), array(
                             $para(lang('Messages about a school or group visit are written under the visit request itself.'), 'small text-body-secondary mb-3'),
-                            $link(lang('My Visits'), '{{page:my_visits}}', 'btn btn-sm btn-outline-success rounded-pill'),
+                            $link(lang('My Visits'), '{{page:my_visits}}', 'btn btn-sm btn-outline-primary'),
                         )),
                     ), '', '4'),
                 ), '4', '', 'g-lg-5'),
@@ -230,7 +230,7 @@ $standard_pages[] = array(
 // it, each a search section of its own.
 $help_topic = function ($icon_name, $text, $href) use ($el, $icon, $span) {
     return $el('a', 'list-group-item list-group-item-action d-flex align-items-center gap-2', lang('Topic'), array(
-        $icon($icon_name, 'text-success'),
+        $icon($icon_name, 'text-primary'),
         $span($text, '', lang('Link Text')),
     ), array('href' => $href));
 };
@@ -262,7 +262,7 @@ $standard_pages[] = array(
                         $el('div', 'p-4 rounded-4 border', lang('Still Need Help'), array(
                             $heading('h2', lang('Still need help?'), 'pzo-display h5 mb-2'),
                             $para(lang('Write to us from the contact page; the answer comes to your inbox on this site.'), 'small text-body-secondary mb-3'),
-                            $link(lang('Write to Us'), '{{page:contact}}', 'btn btn-sm btn-success rounded-pill'),
+                            $link(lang('Write to Us'), '{{page:contact}}', 'btn btn-sm btn-primary'),
                         )),
                     ), '', '4'),
                 ), '4', '', 'g-lg-5'),
@@ -336,7 +336,7 @@ $standard_widgets = array(
         'slug'   => 'form',
         'config' => array('regionType' => 'custom_form', 'form_source' => 'page'),
         'tree'   => $widget_root(array(
-            $icon('bi-envelope-paper', 'fs-1 text-success d-block mb-2'),
+            $icon('bi-envelope-paper', 'fs-1 text-primary d-block mb-2'),
             $heading('h2', lang('News from the zoo'), 'pzo-display h4 mb-2'),
             $para(lang('Leave your e-mail address; once a month we write about new arrivals, the events and our conservation work.'), 'text-body-secondary mb-4'),
             $newsletter_line('zoo-newsletter-email'),
@@ -432,11 +432,11 @@ $standard_widgets = array(
                             $icon('bi-journal-x', 'display-5 text-body-tertiary'),
                             $heading('h2', lang('Post not found'), 'h3 fw-semibold mt-3'),
                             $para(lang('This post could not be found. It may have been removed.'), 'text-body-secondary mb-4', $bind('not_found')),
-                            $link(lang('Back to the news'), '{{page:blog}}', 'btn btn-success rounded-pill px-4'),
+                            $link(lang('Back to the news'), '{{page:blog}}', 'btn btn-primary px-4'),
                         ), $show_when('record_not_found')),
                         $el('article', '', lang('Post'), array(
                             $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-3', lang('Toolbar'), array(
-                                $el('a', 'd-inline-flex align-items-center gap-1 small fw-semibold link-success text-decoration-none', lang('Link'), array(
+                                $el('a', 'd-inline-flex align-items-center gap-1 small fw-semibold link-primary text-decoration-none', lang('Link'), array(
                                     $icon('bi-arrow-left'),
                                     $span(lang('All news'), '', lang('Link Text')),
                                 ), array('href' => '{{page:blog}}')),
@@ -559,14 +559,14 @@ $standard_widgets = array(
                             $icon('bi-chat-left-dots', 'display-5 text-body-tertiary'),
                             $heading('h2', lang('Conversation not found'), 'h3 fw-semibold mt-3'),
                             $para(lang('This conversation could not be found, or it is not yours to read.'), 'text-body-secondary mb-4', $bind('not_found')),
-                            $link(lang('Back to the inbox'), '{{page:inbox}}', 'btn btn-success rounded-pill px-4'),
+                            $link(lang('Back to the inbox'), '{{page:inbox}}', 'btn btn-primary px-4'),
                         ), $show_when('record_not_found')),
                         $el('div', '', lang('Conversation'), array(
                             $el('div', 'alert alert-success d-flex gap-2', lang('Sent Notice'), array(
                                 $icon('bi-check-circle', 'mt-1'),
                                 $span(lang('Thank you, your message has reached us. Our answers appear on this page and in your inbox, and you can write back below.'), '', lang('Text')),
                             ), array_merge(array('_attrs' => array($attr('role', 'status'))), $show_when('submitted_this_session'))),
-                            $el('div', 'alert alert-info', lang('New Account'), array(
+                            $el('div', 'alert alert-primary', lang('New Account'), array(
                                 $el('p', 'fw-semibold mb-2', lang('Title'), array(), array('text' => lang('We opened an account for you'))),
                                 $el('p', 'mb-1', lang('Sign-in Email'), array(
                                     $span(lang('Email') . ': ', '', lang('Label')),
@@ -574,12 +574,12 @@ $standard_widgets = array(
                                 )),
                                 // The single-use set password link, for the person who sent the form
                                 // while it is live; the sentence below covers a used or expired link.
-                                $link(lang('Set your password'), '#', 'btn btn-sm btn-success rounded-pill', array(),
+                                $link(lang('Set your password'), '#', 'btn btn-sm btn-primary', array(),
                                     array('_bindings' => array('href' => '__new_account_set_password_url', 'eo_visible_if' => 'has_set_password_link'))),
                                 $para(lang('You can set a password with "Forgot password" on the sign-in page.'), 'small mt-2 mb-0'),
                             ), $show_when('has_new_account')),
                             $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-3', lang('Toolbar'), array(
-                                $el('a', 'd-inline-flex align-items-center gap-1 small fw-semibold link-success text-decoration-none', lang('Link'), array(
+                                $el('a', 'd-inline-flex align-items-center gap-1 small fw-semibold link-primary text-decoration-none', lang('Link'), array(
                                     $icon('bi-arrow-left'),
                                     $span(lang('Inbox'), '', lang('Link Text')),
                                 ), array('href' => '{{page:inbox}}')),
@@ -594,7 +594,7 @@ $standard_widgets = array(
                             )),
                             $el('div', 'p-4 rounded-4 bg-body-tertiary', lang('First Message'), array(
                                 $el('p', 'd-flex align-items-center gap-2 fw-semibold mb-2', lang('Sender'), array(
-                                    $icon('bi-person-circle', 'fs-5 text-success'),
+                                    $icon('bi-person-circle', 'fs-5 text-primary'),
                                     $span(lang('Jane'), '', lang('First Name'), $bind('first_name')),
                                     $span(lang('Cooper'), '', lang('Last Name'), $bind('last_name')),
                                 )),
@@ -660,7 +660,7 @@ $standard_widgets = array(
                         '_attrs'    => array($attr('type', 'search'), $attr('placeholder', lang('Search the site…')), $attr('aria-label', lang('Search the site'))),
                         '_bindings' => array('value' => 'search_query'),
                     )),
-                    $el('button', 'btn btn-success rounded-pill px-4', lang('Search Button'), array($icon('bi-search')), array(
+                    $el('button', 'btn btn-primary px-4', lang('Search Button'), array($icon('bi-search')), array(
                         '_attrs'    => array($attr('type', 'submit'), $attr('aria-label', lang('Search'))),
                         '_bindings' => array('action' => 'submit_search'),
                     )),
@@ -675,7 +675,7 @@ $standard_widgets = array(
                             $link(lang('Title'), '#', 'stretched-link link-body-emphasis text-decoration-none', array(),
                                 array('_bindings' => array('href' => '__result_url', 'text' => '__result_title'))),
                         )),
-                        $para(lang('Admission'), 'small fw-semibold text-success mb-1', array_merge(array('customName' => lang('Result Section')), $bind('__result_section'))),
+                        $para(lang('Admission'), 'small fw-semibold text-primary mb-1', array_merge(array('customName' => lang('Result Section')), $bind('__result_section'))),
                         $para(lang('Excerpt'), 'small text-body-secondary mb-0', $bind('__result_excerpt')),
                     )),
                 )),
