@@ -1708,8 +1708,8 @@ const StyleDesigner = (function () {
     // The names of ad regions, menus and other regions come with the page
     // (regionData). They are read again when the window is returned to, as a
     // region may have been made in another tab, and when the Options panel
-    // shows a chosen name the lists do not hold, as Publish and the opening
-    // of a design template make regions too. The panel is drawn again only
+    // shows a chosen name the lists do not hold, as the
+    // opening of a design template may make regions too. The panel is drawn again only
     // when a list changed.
     var _sdRegionsBusy = false;
     var _sdRegionsAsked = {};   // 'key:name' not found, already asked for
@@ -5426,11 +5426,23 @@ const StyleDesigner = (function () {
         });
     }
     function _sdCopyOneTree(list) {
+        // The row of an element picked inside a text names the text's node.
+        var inner = _sdInnerSel();
         ['active', 'sd-multi-selected', 'sd-tree-ws'].forEach(function (cls) {
             list.querySelectorAll('li.' + cls).forEach(function (li) {
-                if (li._sdNode && _sdTreeRowOf(list, li._sdNode) !== li) li.classList.remove(cls);
+                if (!li._sdNode) return;
+                var own = !li.classList.contains('sd-tree-inner') ? _sdTreeRowOf(list, li._sdNode)
+                    : (inner ? _sdTextInnerTreeRow(list, inner) : li);
+                if (own !== li) li.classList.remove(cls);
             });
         });
+    }
+
+    // Of the overview rows of one node, the one under the copy meant.
+    function _sdCopyRow(rows) {
+        var at = _sdCopyAtNow();
+        if (rows.length < 2 || !at) return rows[0] || null;
+        return rows[PGWidgetSwitch.nearest(rows.map(function (r) { return _sdCopyPath(r); }), at)];
     }
 
     // Before the element under a click is selected. A press alone selects
@@ -41198,11 +41210,8 @@ const StyleDesigner = (function () {
     // and inside a widget at once); of a widget placed twice, the row under
     // the copy last picked in.
     function _sdTreeRowOf(list, node) {
-        var rows = Array.prototype.filter.call(list.querySelectorAll('li[data-nid="' + String(node._id).replace(/["\\]/g, '\\$&') + '"]'),
-            function (r) { return r._sdNode === node; });
-        var at = _sdCopyAtNow();
-        if (rows.length < 2 || !at) return rows[0] || null;
-        return rows[PGWidgetSwitch.nearest(rows.map(function (r) { return _sdCopyPath(r); }), at)];
+        return _sdCopyRow(Array.prototype.filter.call(list.querySelectorAll('li[data-nid="' + String(node._id).replace(/["\\]/g, '\\$&') + '"]'),
+            function (r) { return r._sdNode === node; }));
     }
 
     // Folded chains the operator opened (by their first node), and the row
@@ -43135,9 +43144,8 @@ const StyleDesigner = (function () {
 
     // The overview row of the picked element.
     function _sdTextInnerTreeRow(list, s) {
-        var rows = list.querySelectorAll('li.sd-tree-inner[data-sd-inner="' + s.path.join('.') + '"]');
-        for (var i = 0; i < rows.length; i++) if (rows[i]._sdNode === s.node) return rows[i];
-        return null;
+        return _sdCopyRow(Array.prototype.filter.call(list.querySelectorAll('li.sd-tree-inner[data-sd-inner="' + s.path.join('.') + '"]'),
+            function (r) { return r._sdNode === s.node; }));
     }
 
     // The Options panel of the picked element.

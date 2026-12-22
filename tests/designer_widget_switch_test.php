@@ -194,6 +194,57 @@ function test_designer_widget_switch_section()
 	}
 }
 
+// The overview drawn whole: of the rows of one node the marks stay in the
+// copy meant, and an element picked inside a text keeps its own row's mark.
+function test_designer_widget_switch_overview_marks()
+{
+	$fns = '';
+
+	foreach (array('_sdCopyAtNow', '_sdCopyPath', '_sdCopyOneTree', '_sdCopyRow', '_sdTreeRowOf', '_sdTextInnerTreeRow') as $name) {
+		$fns .= designer_widget_switch_test_fn($name) . "\n";
+	}
+
+	$res = designer_widget_switch_test_node("var PGWidgetSwitch = W, canvasDoc = null, _activeKey = 'p1', _sdCopyAt = null, inner = null;\n"
+		. "function _sdInnerSel() { return inner; }\n" . $fns . <<<'JS'
+// Rows as { node, over: the row they stand under, cls }.
+function R(name, node, over, cls, path) {
+    var li = { name: name, _sdNode: node, path: path || null };
+    li.classList = { contains: function (c) { return cls.indexOf(c) !== -1; }, remove: function (c) { cls = cls.filter(function (x) { return x !== c; }); } };
+    li.closest = function () { return over ? { previousElementSibling: over } : null; };
+    return li;
+}
+function marks() {
+    var a = R('a', ref7, null, []), b = R('b', ref7b, null, []);
+    var rows = [a, R('a.part', part, a, ['active', 'sd-tree-ws']), R('a.in', part, a, inner ? ['sd-tree-inner', 'active'] : ['sd-tree-inner'], '0'),
+                b, R('b.part', part, b, ['active', 'sd-tree-ws']), R('b.in', part, b, inner ? ['sd-tree-inner', 'active'] : ['sd-tree-inner'], '0')];
+    var list = { querySelectorAll: function (q) {
+        if (q.indexOf('li.sd-tree-inner[') === 0) return rows.filter(function (r) { return r.path !== null; });
+        if (q.indexOf('li[data-nid') === 0) return rows.filter(function (r) { return r.path === null && q.indexOf('"' + r._sdNode._id + '"') !== -1; });
+        return rows.filter(function (r) { return r.classList.contains(q.slice(3)); });
+    } };
+    _sdCopyOneTree(list);
+    return rows.filter(function (r) { return r.classList.contains('active'); }).map(function (r) { return r.name; });
+}
+var none = marks();
+_sdCopyAt = { page: 'p1', path: [{ id: 'ref7b', sid: 7 }] };
+var second = marks();
+inner = { node: part, path: [0] };
+var innerSecond = marks();
+_activeKey = 'p2';
+out = [none, second, innerSecond, marks()];
+JS
+	);
+
+	if ($res === null) {
+		return;
+	}
+
+	pg_assert_same(array('a.part'), $res[0], 'the first copy without a pick');
+	pg_assert_same(array('b.part'), $res[1], 'the copy picked in');
+	pg_assert_same(array('b.part', 'b.in'), $res[2], 'and there the row of the element picked inside the text');
+	pg_assert_same(array('a.part', 'a.in'), $res[3], 'a pick on another page does not count');
+}
+
 // The body of function `$name` in the core, '' when absent.
 function designer_widget_switch_test_fn($name)
 {
@@ -216,7 +267,7 @@ function test_designer_widget_switch_hooks()
 	pg_assert_same(false, strpos(designer_widget_switch_test_fn('_sdWidgetSwitchOpen'), "'smooth'"), 'the widget\'s section is reached at once: a redraw while the panel still moves would keep it at the top');
 	pg_assert_contains('_sdCopyAtNow()', designer_widget_switch_test_fn('_sdPlacementOnPage'), 'the placement is the copy picked in');
 	pg_assert_contains('PGWidgetSwitch.nearest(', designer_widget_switch_test_fn('_findCanvasEl'), 'and so is the element on the canvas');
-	pg_assert_contains('PGWidgetSwitch.nearest(', designer_widget_switch_test_fn('_sdTreeRowOf'), 'and its row in the overview');
+	pg_assert_contains('PGWidgetSwitch.nearest(', designer_widget_switch_test_fn('_sdCopyRow'), 'and its row in the overview');
 
 	pg_assert_contains('_sdCopyOneCanvas();', designer_widget_switch_test_fn('_sdPartSelMark'), 'a canvas drawn whole marks the element in one copy');
 	pg_assert_contains('_sdCopyOneTree(list);', designer_widget_switch_test_fn('renderTree'), 'and the overview its row');
