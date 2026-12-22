@@ -298,3 +298,14 @@ function test_ws_ai_store_unclear_refund_is_told()
 	pg_assert_contains('return ws_ai_store_refund_answer($done, $id);', pg_test_function_source('ws_change_write_return'));
 	pg_assert_false(strpos(pg_test_function_source('ws_change_write_return'), "'unclear'") !== false, 'no exception made for it');
 }
+
+// A new cart quote's card names its products: "12 x 3" did not say what the
+// link sells.
+function test_ws_ai_store_cart_quote_names_its_products()
+{
+	$lines = ws_ai_store_cart_quote_lines(array('12 x 3', '14', '15:2'));
+	$products = array(12 => array('id' => 12, 'name' => 'TS-1', 'short_description' => 'Blue shirt'), 14 => array('id' => 14, 'name' => 'MUG', 'short_description' => ''));
+
+	pg_assert_same('Blue shirt (#12) × 3, MUG (#14) × 1, ' . lang('Deleted product') . ' (#15) × 2', ws_ai_store_cart_quote_text($lines, $products));
+	pg_assert_contains('ws_ai_store_cart_quote_text(', pg_test_function_source('ws_ai_store_show'), 'the card and the decision show it');
+}

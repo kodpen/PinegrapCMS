@@ -803,7 +803,41 @@ function ws_ai_store_show($type, $name, $value, $foreign = null)
         return pg_format_number(((int) $value) / 100, 2);
     }
 
+    if (($type === 'cart_quote') && ($name === 'lines')) {
+        $lines = ws_ai_store_cart_quote_lines($value);
+
+        return ws_ai_store_cart_quote_text($lines, pg_cart_quote_products($lines));
+    }
+
     return null;
+}
+
+/**
+ * A new cart quote's lines as its card shows them: each product by its name
+ * with its number and quantity, so the person sees what the link will sell.
+ * Pure but for lang().
+ *
+ * @param array $lines    list of product_id, quantity
+ * @param array $products id => products row (pg_cart_quote_products())
+ * @return string
+ */
+function ws_ai_store_cart_quote_text($lines, $products)
+{
+    $out = array();
+
+    foreach ((array) $lines as $line) {
+        $id = (int) $line['product_id'];
+        $row = $products[$id] ?? null;
+        $name = '';
+
+        foreach (array('short_description', 'name') as $column) {
+            $name = ($name !== '') ? $name : trim(strip_tags((string) ($row[$column] ?? '')));
+        }
+
+        $out[] = (($name !== '') ? $name : lang('Deleted product')) . ' (#' . $id . ') × ' . (int) $line['quantity'];
+    }
+
+    return empty($out) ? lang('(empty)') : implode(', ', $out);
 }
 
 /**
