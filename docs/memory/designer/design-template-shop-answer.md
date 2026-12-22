@@ -21,7 +21,7 @@ module: design_template_shop
 - A team list elsewhere (Hello Pinegrap's About page, 96) may take another size, as a square.
 
 ## What is left?
-- Launch and Ski Resort still read `ECOMMERCE` and have no photo size; Marina's photo has none. Both tests name them; a template that is finished leaves the list.
+- Launch and Ski Resort still read `ECOMMERCE` and have no photo size. Both tests name them; a template that is finished leaves the list.
 
 ## What tests it?
 - `tests/design_template_shop_answer_test.php`, `tests/design_template_staff_photo_test.php`.

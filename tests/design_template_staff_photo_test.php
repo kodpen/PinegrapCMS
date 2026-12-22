@@ -21,7 +21,7 @@ require_once(__DIR__ . '/helpers/template_threads.php');
 // The templates still without the size; the list only shrinks.
 function design_template_staff_photo_test_left()
 {
-	return array('pinegrap-launch', 'pinegrap-marina', 'pinegrap-skiresort');
+	return array('pinegrap-launch', 'pinegrap-skiresort');
 }
 
 function test_design_template_staff_photo_has_a_size()
