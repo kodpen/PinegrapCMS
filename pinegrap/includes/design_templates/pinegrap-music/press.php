@@ -112,7 +112,7 @@ $enquiry_aside = function () use ($el, $heading, $link, $check_list, $artist) {
 $bio_cols = array();
 foreach ($press_bios as $key => $b) {
     $bio_cols[] = $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm rounded-4', $b['title'], array(
+        $el('article', 'card h-100 shadow-sm rounded-4', $b['title'], array(
             $el('div', 'card-body p-4', lang('Card Body'), array(
                 $heading('h3', $b['title'], 'pmu-display h5 mb-2'),
                 $para($b['text'], 'small text-body-secondary mb-0'),
@@ -142,8 +142,8 @@ $press_pages[] = array(
     'tree'             => $page(array(
         $page_header(lang('Press Kit'), lang('Everything a promoter, a festival or a journalist needs: the story, the photos, the files and who to write to.'), array(
             $el('div', 'd-flex flex-wrap gap-2 mt-3', lang('Buttons'), array(
-                $link(lang('Send a Booking Enquiry'), '{{page:booking}}', 'btn btn-primary rounded-pill px-4'),
-                $link(sprintf(lang('Press: %s'), $artist['press']), 'mailto:' . $artist['press'], 'btn btn-outline-primary rounded-pill px-4'),
+                $link(lang('Send a Booking Enquiry'), '{{page:booking}}', 'btn btn-primary px-4'),
+                $link(sprintf(lang('Press: %s'), $artist['press']), 'mailto:' . $artist['press'], 'btn btn-outline-primary px-4'),
             )),
         )),
         $el('section', 'py-5', lang('The Band'), array(
@@ -228,7 +228,7 @@ $press_pages[] = array(
             $container(array(
                 $row(array(
                     $col(array(
-                        $el('div', 'card border-0 shadow-sm rounded-4', lang('Form Card'), array(
+                        $el('div', 'card shadow-sm rounded-4', lang('Form Card'), array(
                             $el('div', 'card-body p-4 p-lg-5', lang('Card Body'), array($widget('booking_form'))),
                         )),
                     ), '', '8'),
@@ -277,7 +277,7 @@ $press_pages[] = array(
                                 $span(lang('Another event?'), '', lang('Text')),
                             )),
                             $para(lang('Ask for another date or another city; your details are filled in for you.'), 'small text-body-secondary mb-3'),
-                            $link(lang('Send a Booking Enquiry'), '{{page:booking}}', 'btn btn-sm btn-primary rounded-pill px-3'),
+                            $link(lang('Send a Booking Enquiry'), '{{page:booking}}', 'btn btn-sm btn-primary px-3'),
                         )),
                     ), '', '4'),
                 ), '4', '', 'g-lg-5'),
@@ -363,7 +363,7 @@ $press_pages[] = array_merge($mail_settings, array(
 $press_file_card = function () use ($el, $span, $para, $icon, $col, $link, $bind, $press_samples) {
     $s = $press_samples[0];
     return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm rounded-4', lang('Press File Card'), array(
+        $el('article', 'card h-100 shadow-sm rounded-4', lang('Press File Card'), array(
             $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array(
                 $el('p', 'd-flex align-items-center gap-2 small fw-semibold text-primary mb-2', lang('Kind'), array(
                     $icon('bi-file-earmark-arrow-down'),
@@ -373,7 +373,7 @@ $press_file_card = function () use ($el, $span, $para, $icon, $col, $link, $bind
                 $para($s['summary'], 'small text-body-secondary mb-3', $bind('summary')),
                 $el('div', 'pg-hide-if-empty mt-auto', lang('Download'), array(
                     $el('span', 'pg-field-value', lang('Value'), array(
-                        $link(lang('Download'), '#', 'btn btn-sm btn-outline-primary rounded-pill px-3', array(),
+                        $link(lang('Download'), '#', 'btn btn-sm btn-outline-primary px-3', array(),
                             array('target' => '_blank', 'rel' => 'noopener', '_bindings' => array('href' => 'file'))),
                     )),
                 )),
@@ -418,7 +418,7 @@ $enquiry_row = function ($staff = false) use ($el, $span, $icon, $bind, $promote
     return $el('a', 'list-group-item list-group-item-action p-3', lang('Booking Enquiry'), array(
         $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-1', lang('Top Line'), array(
             $title,
-            $span($booking_statuses[0], 'badge rounded-pill bg-primary-subtle text-primary-emphasis', lang('Status'), $bind('status')),
+            $span($booking_statuses[0], 'badge bg-primary-subtle text-primary-emphasis', lang('Status'), $bind('status')),
         )),
         $el('div', 'd-flex flex-wrap column-gap-3 row-gap-1 small text-body-secondary', lang('Details'), $items),
     ), array('href' => '#', '_bindings' => array('href' => 'form_item_view')));
@@ -606,7 +606,7 @@ $press_widgets = array(
             $agree('mu-bk-consent', 'consent', lang('I agree that the band keeps these details to answer my enquiry and plan the show, as its privacy notice explains.'), true),
             $captcha(),
             $el('div', 'd-flex flex-wrap align-items-center gap-3', lang('Send Area'), array(
-                $submit(lang('Send the Enquiry'), 'btn btn-primary btn-lg rounded-pill px-4'),
+                $submit(lang('Send the Enquiry'), 'btn btn-primary btn-lg px-4'),
                 $para(lang('Our booking agent answers within two working days.'), 'small text-body-secondary mb-0'),
             )),
             $loop(array()),
@@ -624,7 +624,7 @@ $press_widgets = array(
                             $icon('bi-calendar-x', 'display-5 text-body-tertiary'),
                             $heading('h2', lang('Booking enquiry not found'), 'h3 fw-semibold mt-3'),
                             $para($enquiry_missing, 'text-body-secondary mb-4', $bind('not_found')),
-                            $link(lang('My Enquiries'), '{{page:my_bookings}}', 'btn btn-primary rounded-pill px-4'),
+                            $link(lang('My Enquiries'), '{{page:my_bookings}}', 'btn btn-primary px-4'),
                         ), $show_when('record_not_found')),
                         $el('div', '', lang('Record'), array(
                             $el('div', 'alert alert-success d-flex gap-2', lang('Sent Notice'), array(
@@ -650,14 +650,14 @@ $press_widgets = array(
                                 ), array('href' => '{{page:my_bookings}}')),
                                 $edit_button(lang('Change Status')),
                             )),
-                            $el('div', 'card border-0 shadow-sm rounded-4 mb-4', lang('Enquiry Card'), array(
+                            $el('div', 'card shadow-sm rounded-4 mb-4', lang('Enquiry Card'), array(
                                 $el('div', 'card-body p-4', lang('Card Body'), array(
                                     $el('div', 'd-flex flex-wrap align-items-start justify-content-between gap-2 mb-3', lang('Title'), array(
                                         $el('div', '', lang('Words'), array(
                                             $para(lang('Booking Enquiry'), 'pmu-eyebrow small text-uppercase fw-semibold text-primary mb-1'),
                                             $heading('h1', $sample_event_name, 'pmu-display h3 mb-0', $bind('event_name')),
                                         )),
-                                        $span($booking_statuses[0], 'badge rounded-pill bg-primary-subtle text-primary-emphasis fs-6', lang('Status'), $bind('status')),
+                                        $span($booking_statuses[0], 'badge bg-primary-subtle text-primary-emphasis fs-6', lang('Status'), $bind('status')),
                                     )),
                                     $el('dl', 'row small mb-0', lang('Details'), array_merge(
                                         $detail(lang('Kind of event'), '', lang('Kind of event'), $bound($sample_event, 'event')),

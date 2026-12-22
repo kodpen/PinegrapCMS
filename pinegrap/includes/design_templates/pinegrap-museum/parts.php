@@ -126,7 +126,7 @@ $photo = function ($seed, $width, $height) {
 $portrait = function ($name, $size = 480) {
     $initials = '';
     foreach (array_slice(preg_split('/\s+/u', trim($name)), 0, 2) as $w) $initials .= mb_strtoupper(mb_substr($w, 0, 1, 'UTF-8'), 'UTF-8');
-    return 'https://placehold.co/' . (int)$size . 'x' . (int)$size . '/f3e8ea/7f1d1d?text=' . rawurlencode($initials !== '' ? $initials : 'M');
+    return 'https://placehold.co/' . (int)$size . 'x' . (int)$size . '/f1f5f9/334155?text=' . rawurlencode($initials !== '' ? $initials : 'M');
 };
 
 // ── The museum: its hours, its tickets, its collection and its people ──
@@ -529,7 +529,7 @@ $icon_tile = function ($name, $class = '') use ($el, $icon) {
 // A numbered step of a short how-to.
 $step = function ($n, $title, $text) use ($el, $heading, $para, $span) {
     return $el('li', 'd-flex gap-3 mb-4', lang('Step'), array(
-        $span((string)$n, 'badge rounded-pill text-bg-primary fs-6 align-self-start', lang('Step Number')),
+        $span((string)$n, 'badge text-bg-primary fs-6 align-self-start', lang('Step Number')),
         $el('div', '', lang('Text'), array(
             $heading('h3', $title, 'h6 fw-bold mb-1'),
             $para($text, 'text-body-secondary mb-0'),
@@ -792,7 +792,7 @@ $hours_list = function ($class = '') use ($el, $para, $opening_hours, $museum) {
 };
 
 // The state of an exhibition as a badge, bound to its Status field.
-$status_badge = function ($text, $class = 'badge rounded-pill text-bg-primary') use ($span, $bind) {
+$status_badge = function ($text, $class = 'badge text-bg-primary') use ($span, $bind) {
     return $span($text, $class, lang('Status'), $bind('status'));
 };
 
@@ -820,7 +820,7 @@ $exhibition_facts = function ($sample_key = 'light', $class = 'list-unstyled d-f
 $exhibition_card = function ($sample_key = 'light') use ($el, $para, $span, $link, $image, $col, $bind, $icon, $exhibitions, $exhibition_status, $status_badge, $photo, $attr) {
     $x = $exhibitions[$sample_key];
     return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm overflow-hidden pmz-lift', lang('Exhibition Card'), array(
+        $el('article', 'card h-100 shadow-sm overflow-hidden pmz-lift', lang('Exhibition Card'), array(
             $el('span', 'pg-field-value d-block ratio ratio-4x3 bg-body-tertiary', lang('Picture Frame'), array(
                 $image($photo('exhibition-' . $sample_key, 800, 600), $x['title'], 'w-100 h-100 object-fit-cover',
                     array('_bindings' => array('src' => 'photo_1', 'alt' => 'title'), '_attrs' => array($attr('loading', 'lazy')))),
@@ -925,7 +925,7 @@ $event_facts = function ($sample_key = 'curator_talk', $class = 'list-unstyled d
 $event_card = function ($sample_key = 'curator_talk') use ($el, $para, $span, $link, $image, $col, $bind, $icon, $events, $event_kind, $photo, $attr) {
     $e = $events[$sample_key];
     return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm overflow-hidden pmz-lift', lang('Event Card'), array(
+        $el('article', 'card h-100 shadow-sm overflow-hidden pmz-lift', lang('Event Card'), array(
             $el('span', 'pg-field-value d-block ratio ratio-16x9 bg-body-tertiary', lang('Picture Frame'), array(
                 $image($photo('event-' . $sample_key, 800, 450), $e['title'], 'w-100 h-100 object-fit-cover',
                     array('_bindings' => array('src' => 'photo_1', 'alt' => 'title'), '_attrs' => array($attr('loading', 'lazy')))),
@@ -959,7 +959,7 @@ $event_card = function ($sample_key = 'curator_talk') use ($el, $para, $span, $l
 $admission_card = function ($key) use ($el, $heading, $para, $span, $col, $admission, $admission_price_text) {
     $a = $admission[$key];
     return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm p-4', lang('Ticket Card'), array(
+        $el('article', 'card h-100 shadow-sm p-4', lang('Ticket Card'), array(
             $heading('h3', $a['title'], 'pmz-display h5 mb-1'),
             $para($a['who'], 'small text-body-secondary mb-3'),
             $span($admission_price_text($key), 'pmz-price d-block h4 fw-bold text-primary mb-2', lang('Price')),
@@ -973,7 +973,7 @@ $admission_card = function ($key) use ($el, $heading, $para, $span, $col, $admis
 $tier_card = function ($key) use ($el, $heading, $para, $span, $col, $check_list, $tiers, $tier_price_text) {
     $t = $tiers[$key];
     return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm p-4', lang('Membership Card'), array(
+        $el('article', 'card h-100 shadow-sm p-4', lang('Membership Card'), array(
             $heading('h3', $t['title'], 'pmz-display h5 mb-1'),
             $para($t['who'], 'small text-body-secondary mb-3'),
             $span($tier_price_text($key), 'pmz-price d-block h4 fw-bold text-primary mb-3', lang('Price')),
@@ -987,7 +987,7 @@ $tier_card = function ($key) use ($el, $heading, $para, $span, $col, $check_list
 $session_card = function ($key) use ($el, $heading, $para, $span, $link, $col, $sessions, $query) {
     $s = $sessions[$key];
     return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm p-4', lang('Session Card'), array(
+        $el('article', 'card h-100 shadow-sm p-4', lang('Session Card'), array(
             $span($s['ages'], 'pmz-eyebrow d-block small text-uppercase fw-semibold text-primary mb-1', lang('Ages')),
             $heading('h3', $s['title'], 'pmz-display h5 mb-1'),
             $para($s['length'], 'small fw-semibold mb-2'),
@@ -1002,7 +1002,7 @@ $session_card = function ($key) use ($el, $heading, $para, $span, $link, $col, $
 $person_card = function ($n) use ($el, $heading, $para, $image, $col, $attr, $portrait, $people) {
     $t = $people[$n];
     return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm text-center p-4', lang('Staff Member'), array(
+        $el('article', 'card h-100 shadow-sm text-center p-4', lang('Staff Member'), array(
             $image($portrait($t['name'], 240), $t['name'], 'rounded-circle mx-auto mb-3', array('width' => '120', 'height' => '120', '_attrs' => array($attr('loading', 'lazy')))),
             $heading('h3', $t['name'], 'pmz-display h5 mb-1'),
             $para($t['role'], 'small fw-semibold text-primary mb-2'),
@@ -1015,7 +1015,7 @@ $person_card = function ($n) use ($el, $heading, $para, $image, $col, $attr, $po
 $testimonial_card = function ($n) use ($el, $para, $span, $col, $image, $attr, $icon, $portrait, $testimonials) {
     $t = $testimonials[$n];
     return $col(array(
-        $el('figure', 'card h-100 border-0 shadow-sm p-4 mb-0', lang('Visitor Quote'), array(
+        $el('figure', 'card h-100 shadow-sm p-4 mb-0', lang('Visitor Quote'), array(
             $icon('bi-quote', 'fs-2 text-primary lh-1 mb-2'),
             $el('blockquote', 'mb-4', lang('Quote'), array($para($t['quote'], 'pmz-quote mb-0'))),
             $el('figcaption', 'd-flex align-items-center gap-3 mt-auto', lang('Visitor Details'), array(
@@ -1115,7 +1115,7 @@ $form_step = function ($n, $title) use ($el, $span, $heading) {
 // The record's Edit button, shown to whoever may edit the submissions of
 // its form; it opens the record in the control panel and comes back.
 $edit_button = function ($text = '') use ($link) {
-    return $link($text !== '' ? $text : lang('Edit'), '#', 'btn btn-sm btn-outline-secondary rounded-pill', array(),
+    return $link($text !== '' ? $text : lang('Edit'), '#', 'btn btn-sm btn-outline-secondary', array(),
         array('_bindings' => array('href' => '__edit_url', 'eo_visible_if' => 'can_edit')));
 };
 
@@ -1160,10 +1160,10 @@ $comment_thread = function ($w) use ($el, $heading, $para, $link, $span, $attr, 
     $badges = array(
         $span(lang('Jane Cooper'), 'fw-semibold', lang('Name'), $bind('__comment_name')),
         $span('jane', 'small text-body-secondary', lang('User Name'), array('_bindings' => array('text' => '__comment_staff_name', 'eo_visible_if' => 'is_staff'))),
-        $span(lang('Badge'), 'badge rounded-pill text-bg-secondary', lang('Badge'), array('_bindings' => array('text' => '__comment_badge', 'eo_visible_if' => 'comment_has_badge'))),
+        $span(lang('Badge'), 'badge text-bg-secondary', lang('Badge'), array('_bindings' => array('text' => '__comment_badge', 'eo_visible_if' => 'comment_has_badge'))),
     );
     if ($w['reply']) {
-        $badges[] = $span(lang('Featured'), 'badge rounded-pill text-bg-primary', lang('Featured'), $show_when('comment_is_featured'));
+        $badges[] = $span(lang('Featured'), 'badge text-bg-primary', lang('Featured'), $show_when('comment_is_featured'));
     }
     $card = $el('div', 'card border-0 bg-body-tertiary rounded-4 flex-grow-1', lang('Comment Card'), array(
         $el('div', 'card-body p-4', lang('Card Body'), array(
@@ -1238,11 +1238,11 @@ $comment_thread = function ($w) use ($el, $heading, $para, $link, $span, $attr, 
     }
     $fields[] = $el('div', 'mb-3', lang('CAPTCHA'), array(), array('_bindings' => array('section' => 'comment_captcha')));
     $fields[] = $el('div', '', lang('Send Button'), array(
-        $el('button', 'btn btn-primary rounded-pill px-4', lang('Send Button'), array(), array('text' => $w['submit'], '_attrs' => array($attr('type', 'submit')), '_bindings' => array('action' => 'comment_submit'))),
+        $el('button', 'btn btn-primary px-4', lang('Send Button'), array(), array('text' => $w['submit'], '_attrs' => array($attr('type', 'submit')), '_bindings' => array('action' => 'comment_submit'))),
     ));
 
     $small_button = function ($text, $action) use ($el, $attr) {
-        return $el('button', 'btn btn-sm btn-outline-secondary rounded-pill', lang('Send Button'), array(), array('text' => $text, '_attrs' => array($attr('type', 'submit')), '_bindings' => array('action' => $action)));
+        return $el('button', 'btn btn-sm btn-outline-secondary', lang('Send Button'), array(), array('text' => $text, '_attrs' => array($attr('type', 'submit')), '_bindings' => array('action' => $action)));
     };
 
     $children = array(
@@ -1297,7 +1297,7 @@ $staff_bar = function () use ($el, $link, $span) {
     };
     return $el('div', 'border-bottom small', lang('Staff Bar'), array(
         $el('div', 'container d-flex flex-wrap align-items-center gap-4 py-2', lang('Staff Bar Container'), array(
-            $span(lang('Staff'), 'badge rounded-pill text-bg-primary', lang('Staff Badge')),
+            $span(lang('Staff'), 'badge text-bg-primary', lang('Staff Badge')),
             $el('nav', 'nav nav-underline gap-4', lang('Staff Links'), array(
                 $item('staff', lang('Staff Area')),
                 $item('staff_bookings', lang('Event Bookings')),
@@ -1364,7 +1364,7 @@ $optional_image = function ($token, $alt_token, $class, $frame, $sample, $alt) u
 // A blog post card of the lists (the blog page and the home page).
 $post_card = function () use ($el, $para, $span, $link, $col, $optional_image, $bind, $photo) {
     return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm overflow-hidden', lang('Post Card'), array(
+        $el('article', 'card h-100 shadow-sm overflow-hidden', lang('Post Card'), array(
             $optional_image('cover_image', 'title', 'card-img-top object-fit-cover', 'ratio ratio-16x9 bg-body-tertiary',
                 $photo('post', 800, 450), lang('Cover Image')),
             $el('div', 'card-body d-flex flex-column', lang('Card Body'), array(
@@ -1388,7 +1388,7 @@ $post_card = function () use ($el, $para, $span, $link, $col, $optional_image, $
 // anybody may open.
 $ai_summary = function () use ($el, $link, $icon, $span, $attr, $bind, $show_when) {
     $assistant = function ($text, $token) use ($link, $attr) {
-        return $link($text, '#', 'btn btn-sm btn-outline-primary rounded-pill', array($attr('rel', 'noopener nofollow')),
+        return $link($text, '#', 'btn btn-sm btn-outline-primary', array($attr('rel', 'noopener nofollow')),
             array('target' => '_blank', '_bindings' => array('href' => $token)));
     };
     return $el('aside', 'p-3 rounded-4 bg-body-tertiary mb-4', lang('AI Summary'), array(
@@ -1399,7 +1399,7 @@ $ai_summary = function () use ($el, $link, $icon, $span, $attr, $bind, $show_whe
             $assistant('Claude', '__ai_claude_url'),
             $assistant('Perplexity', '__ai_perplexity_url'),
             $assistant('Google AI', '__ai_google_url'),
-            $el('button', 'btn btn-sm btn-primary rounded-pill', lang('Summarize Here Button'), array(), array(
+            $el('button', 'btn btn-sm btn-primary', lang('Summarize Here Button'), array(), array(
                 'text' => lang('Summarize here'), '_bindings' => array('action' => 'ai_summarize'))),
         )),
         $el('div', 'small mt-3', lang('Summary Box'), array(), array_merge(
@@ -1564,7 +1564,7 @@ $highlights_trail = function ($keys, $id, $class = 'py-5') use ($el, $heading, $
             )),
             $heading('h3', $o['title'], 'pmz-display h5 mb-1'),
             $para($o['maker'] . ' · ' . $o['period'], 'small text-body-secondary mb-2'),
-            $el('div', 'badge rounded-pill bg-primary-subtle text-primary-emphasis d-inline-flex align-items-center gap-1', lang('Room'), array(
+            $el('div', 'badge bg-primary-subtle text-primary-emphasis d-inline-flex align-items-center gap-1', lang('Room'), array(
                 $icon('bi-geo-alt'),
                 $span($o['gallery'], '', lang('Room')),
             )),

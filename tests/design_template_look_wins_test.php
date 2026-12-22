@@ -27,8 +27,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer.php');
 function _tlw_pending()
 {
 	return array(
-		'pinegrap-architecture', 'pinegrap-drivingschool', 'pinegrap-museum', 'pinegrap-music',
-		'pinegrap-restaurant', 'pinegrap-school', 'pinegrap-sportsclub', 'pinegrap-theatre',
+		'pinegrap-drivingschool', 'pinegrap-restaurant', 'pinegrap-sportsclub', 'pinegrap-theatre',
 		'pinegrap-zoo',
 	);
 }
