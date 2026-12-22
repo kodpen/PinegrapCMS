@@ -119,6 +119,35 @@ function ws_flow_mention_at($text, $name)
 }
 
 /**
+ * The words of a message a mention of a flow is looked for in: without its
+ * blocks of code, code spans, web addresses and links' addresses, as a
+ * person's typed name is read (ws_mentions_typed()), and without its tags,
+ * whose person, department or application may carry the flow's name. Signs
+ * of a style come off (@name in bold). Pure.
+ *
+ * @param string $body as written
+ * @return string on one line
+ */
+function ws_flow_mention_words($body)
+{
+    $lines = preg_split('/\r\n|\r|\n/', (string) $body);
+
+    foreach (array_keys(ws_code_fence_lines($lines)) as $index) {
+        $lines[$index] = '';
+    }
+
+    $words = array();
+
+    foreach ($lines as $line) {
+        $line = preg_replace('/`[^`]*`|(?<=\])\([^)\s]*\)|(?:https?:\/\/|www\.)\S+|<[@#][a-z_]+:[0-9]{1,10}>/u', ' ', $line);
+        $line = preg_replace('/(?<![\p{L}\p{N}_])_([^_\n]{1,300}?)_(?![\p{L}\p{N}_])/u', '$1', (string) $line);
+        $words[] = str_replace(array('**', '~~', '=='), '', (string) $line);
+    }
+
+    return trim((string) preg_replace('/\s+/u', ' ', implode("\n", $words)));
+}
+
+/**
  * The flow a message mentions first, of those waiting in its channel; at
  * the same place the longer name wins (@Order check report over @Order
  * check). Pure.
@@ -303,16 +332,16 @@ function ws_flow_mention_after_send($viewer, $channel, $message_id, $body)
         return 0;
     }
 
-    // The event's text goes on to the flow and wherever it writes: a message
-    // tag reads as its number and every other # tag as its kind's word, as
-    // the webhooks read it.
-    $text = ws_plain_text($viewer, (string) $body, null, false, true);
-    $flow_id = ws_flow_mention_pick($text, ws_flow_mention_waiting((int) $channel['id']));
+    $flow_id = ws_flow_mention_pick(ws_flow_mention_words((string) $body), ws_flow_mention_waiting((int) $channel['id']));
 
     if (($flow_id <= 0) || ws_flow_mention_recent((int) $viewer['id'])) {
         return 0;
     }
 
+    // The event's text goes on to the flow and wherever it writes: a message
+    // tag reads as its number and every other # tag as its kind's word, as
+    // the webhooks read it.
+    $text = ws_plain_text($viewer, (string) $body, null, false, true);
     $author = array('id' => (int) $viewer['id'], 'name' => ws_person_name((int) $viewer['id']));
 
     return ws_event('workspace.flow.mentioned', ws_flow_mention_payload($author, $channel, $message_id, $flow_id, $text)) ? $flow_id : 0;

@@ -395,3 +395,13 @@ function test_zoo_public_map_of_places()
 	}
 	pg_assert_contains('.pg-map-', (string)$tpl['assets']['css'], 'the map\'s styles');
 }
+
+// The Today page has an address of its own, readable in Turkish: the word
+// "today" of the panel is "bugün", which a browser shows as b%C3%BCn.
+function test_zoo_today_address_is_plain()
+{
+	$map = pg_test_language_map('tr');
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-zoo/pages_public.php');
+	pg_assert_same(1, preg_match("/'key'\\s*=> 'today',\\s*'name'\\s*=> lang\\('([^']+)'\\)/", $source, $m), 'the page is there');
+	pg_assert_true((bool)preg_match('/^[a-z0-9-]+$/', isset($map[$m[1]]) ? $map[$m[1]] : ''), 'its Turkish address is plain ASCII');
+}

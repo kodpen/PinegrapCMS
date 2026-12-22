@@ -111,13 +111,22 @@ function ws_flow_set_variable_problems($config, $name, $variables)
 
 /**
  * A number a box's value gives: a plain decimal (1500.5), else one written
- * as the site writes numbers (1.500,50); null for no number. Pure.
+ * as the site writes numbers (1.500,50); null for no number. One typed in
+ * the box is read the site's way first (ws_flow_typed_number()): where a
+ * comma marks decimals 1.500 is fifteen hundred, while a run's 1.500 is a
+ * machine number. Pure but for the site's decimal mark.
  *
  * @param string $text
+ * @param bool   $typed written in the box, not filled in from the run
  * @return string|null ws_flow_variable_number()
  */
-function ws_flow_set_variable_number($text)
+function ws_flow_set_variable_number($text, $typed = false)
 {
+    // Its dots group thousands: taken out, so a long number keeps every digit.
+    if ($typed && ws_calc_decimal_comma() && (preg_match('/^[+-]?[1-9][0-9]{0,2}(\.[0-9]{3})+$/', trim((string) $text)) === 1)) {
+        $text = str_replace('.', '', (string) $text);
+    }
+
     $number = ws_flow_variable_number((string) $text);
 
     if ($number !== null) {
@@ -144,12 +153,14 @@ function ws_flow_set_variable_number($text)
 function ws_flow_set_variable_outcome($config, $kind, $now, $filled)
 {
     $name = $config['name'];
+    // Typed as it is, or filled in with a value of the run or a variable.
+    $typed = (strpos((string) ($config['value'] ?? ''), '{{') === false);
     $refused = function ($error) {
         return array('ok' => false, 'error' => $error, 'value' => '', 'amount' => '', 'text' => '');
     };
 
     if ($config['op'] === 'set') {
-        $value = ($kind === 'number') ? (($filled === '') ? '0' : ws_flow_set_variable_number($filled)) : ws_flow_variable_value($kind, $filled);
+        $value = ($kind === 'number') ? (($filled === '') ? '0' : ws_flow_set_variable_number($filled, $typed)) : ws_flow_variable_value($kind, $filled);
 
         if ($value === null) {
             return $refused(lang(array('string' => 'The variable {var:1} takes a number, not “{var:2}”.', 'vars' => array($name, $filled))));
@@ -163,7 +174,7 @@ function ws_flow_set_variable_outcome($config, $kind, $now, $filled)
         return $refused(lang(array('string' => 'The variable {var:1} is a text: only a number can be added to.', 'vars' => $name)));
     }
 
-    $amount = ws_flow_set_variable_number($filled);
+    $amount = ws_flow_set_variable_number($filled, $typed);
 
     if ($amount === null) {
         return $refused(lang(array('string' => 'The variable {var:1} takes a number, not “{var:2}”.', 'vars' => array($name, $filled))));
@@ -338,8 +349,11 @@ function ws_flow_variables_around($text, $values, $target, $rest)
 
 /**
  * A formula with each {{var.<name>}} that holds a number put in as that
- * number; one that holds none is left, so the formula gives no value, as
- * for a value of a box that is not a number. Pure.
+ * number, with the decimal mark the calculator reads formulas by (1.125 is
+ * 1,125 where a comma marks decimals, else it would read 1125) and inside
+ * brackets, so a comma after it separates arguments; one that holds none is
+ * left, so the formula gives no value, as for a value of a box that is not
+ * a number. Pure but for the site's decimal mark.
  *
  * @param string $formula
  * @param array  $values the variables under WS_FLOW_VARIABLES_KEY
@@ -356,7 +370,7 @@ function ws_flow_variables_fill_numbers($formula, $values)
     return (string) preg_replace_callback(WS_FLOW_VARIABLE_PATTERN, function ($match) use ($values) {
         $number = ws_flow_variable_number($values[WS_FLOW_VARIABLES_KEY][$match[1]] ?? null);
 
-        return ($number === null) ? $match[0] : (($number[0] === '-') ? '(' . $number . ')' : $number);
+        return ($number === null) ? $match[0] : '(' . (ws_calc_decimal_comma() ? str_replace('.', ',', $number) : $number) . ')';
     }, $formula);
 }
 
@@ -400,30 +414,44 @@ function ws_flow_variable_kind_in($graph, $name)
 
 /**
  * What a Set a variable box would do, without doing it, as Try and a trial
- * show it: the value read with the values known, the value after. Pure but
- * for lang().
+ * show it: the value read with the values known, the value after. A try
+ * without a run knows no value of the run: a box that reads one says so and
+ * is not refused for it. Pure but for lang().
  *
  * @param array $node   the box
  * @param array $graph  ws_flow_graph_normalize()
  * @param array $values the values known, the variables under WS_FLOW_VARIABLES_KEY
- * @return array outcome ('' when it would fail), refusal, said, data (value)
+ * @param bool  $known  the values are a run's, or a trial's
+ * @return array outcome ('' when it would fail), refusal, said, data (value), empty (values the run would give)
  */
-function ws_flow_set_variable_try($node, $graph, $values)
+function ws_flow_set_variable_try($node, $graph, $values, $known = true)
 {
     $config = ws_flow_set_variable_normalize((array) ($node['config'] ?? array()));
     $problems = ws_flow_set_variable_problems($config, ws_flow_box_kind_name($node), (array) ($graph['variables'] ?? array()));
 
     if (!empty($problems)) {
-        return array('outcome' => '', 'refusal' => (string) $problems[0], 'said' => '', 'data' => array());
+        return array('outcome' => '', 'refusal' => (string) $problems[0], 'said' => '', 'data' => array(), 'empty' => array());
     }
 
     $kind = ws_flow_variable_kind_in($graph, $config['name']);
     $now = (string) ($values[WS_FLOW_VARIABLES_KEY][$config['name']] ?? (($kind === 'number') ? '0' : ''));
     $filled = ws_flow_set_variable_filled($config['value'], $values);
     $outcome = ws_flow_set_variable_outcome($config, $kind, $now, $filled);
+    $missing = $known ? array() : ws_step_fill_missing($config['value'], $values);
+
+    // A value box is known but empty while what it reads is not.
+    if (!$known && (!empty($missing) || (!$outcome['ok'] && (preg_match(WS_STEP_VALUE_PATTERN, $config['value']) === 1)))) {
+        return array(
+            'outcome' => 'done',
+            'refusal' => '',
+            'said'    => lang(array('string' => 'Changes {var:1} by a value of the run: choose a run to see it.', 'vars' => $config['name'])),
+            'data'    => array(),
+            'empty'   => $missing,
+        );
+    }
 
     if (!$outcome['ok']) {
-        return array('outcome' => '', 'refusal' => $outcome['error'], 'said' => '', 'data' => array());
+        return array('outcome' => '', 'refusal' => $outcome['error'], 'said' => '', 'data' => array(), 'empty' => array());
     }
 
     return array(
@@ -431,6 +459,7 @@ function ws_flow_set_variable_try($node, $graph, $values)
         'refusal' => '',
         'said'    => lang(array('string' => 'Would change nothing in a try: {var:1}', 'vars' => $outcome['text'])),
         'data'    => array('value' => $outcome['value']),
+        'empty'   => array(),
     );
 }
 

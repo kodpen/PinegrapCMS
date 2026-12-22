@@ -11,4 +11,5 @@ module: core
 - A day across a daylight saving change lasts 23 or 25 hours. In the hour before midnight across a change a start date `time() + 86400 * N` came out a day off. Tests: `tests/calendar_days_later_test.php`.
 
 ## Where else does the same trap live?
+- A repeating event's later dates end by days and clock time, `pg_calendar_occurrence_window()`, never the start plus the first date's seconds (`calendar-reserve-occurrence.md`).
 - ERP overdue reminders use their own `erp_overdue_calendar_slot()` (`erp/erp-overdue-reminders.md`). New day arithmetic on local dates uses `pg_calendar_days_later()` or `mktime()` with the day moved.

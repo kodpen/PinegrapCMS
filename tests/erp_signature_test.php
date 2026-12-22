@@ -25,6 +25,8 @@ function erp_signature_test_quote()
 		'full_number' => 'PGFT2026000000007',
 		'account_id' => 3,
 		'currency' => 'TRY',
+		'exchange_rate' => '1.00000000',
+		'issue_date' => '2026-09-12',
 		'valid_until' => '2026-10-12',
 		'subtotal' => 10000,
 		'discount_total' => 0,
@@ -66,8 +68,8 @@ function test_erp_signature_document_hash_is_stable()
 	pg_assert_same($hash, erp_signature_document_hash_quote(erp_signature_test_quote()));
 }
 
-// A line, a figure, the account, the date, the number or the notes changed:
-// another hash.
+// A line, a figure, the account, a date, the rate, the number or the notes
+// changed: another hash.
 function test_erp_signature_document_hash_follows_what_was_signed()
 {
 	$hash = erp_signature_document_hash_quote(erp_signature_test_quote());
@@ -75,6 +77,8 @@ function test_erp_signature_document_hash_follows_what_was_signed()
 	$changes = array(
 		'grand_total' => 12001,
 		'account_id' => 4,
+		'issue_date' => '2026-09-13',
+		'exchange_rate' => '1.00000001',
 		'valid_until' => '2026-10-13',
 		'full_number' => 'PGFT2026000000008',
 		'currency' => 'EUR',
@@ -172,16 +176,96 @@ function test_erp_signature_document_matches_reads_the_older_hash()
 	pg_assert_same(true, erp_signature_document_matches($record, array_merge($quote, array('notes' => 'Another note'))), 'notes changed');
 }
 
-function test_erp_signature_document_matches_tells_a_changed_line_under_both_hashes()
+function test_erp_signature_document_matches_tells_a_changed_line_under_every_hash()
 {
 	$quote = erp_signature_test_quote();
 	$changed = array_merge($quote, array('line_data' => str_replace('"quantity":1', '"quantity":2', $quote['line_data'])));
 
 	pg_assert_true($changed['line_data'] !== $quote['line_data']);
 
-	foreach (array(erp_signature_document_hash_quote($quote), erp_signature_document_hash_quote_without_notes($quote)) as $stored) {
+	foreach (array(erp_signature_document_hash_quote($quote), erp_signature_document_hash_quote_without_date_rate($quote), erp_signature_document_hash_quote_without_notes($quote)) as $stored) {
 		pg_assert_same(true, erp_signature_document_matches(array('document_hash' => $stored), $quote));
 		pg_assert_same(false, erp_signature_document_matches(array('document_hash' => $stored), $changed));
+	}
+}
+
+// A quote in another currency, as a signature binds it and as the two older
+// readings keep it.
+function erp_signature_test_foreign_quote()
+{
+	return array_merge(erp_signature_test_quote(), array('currency' => 'EUR', 'exchange_rate' => '48.12500000'));
+}
+
+// The date and the rate are printed on the quote: changed after the signature,
+// the quote is no longer the one signed.
+function test_erp_signature_document_matches_binds_the_date_and_the_rate()
+{
+	$quote = erp_signature_test_foreign_quote();
+	$record = array('document_hash' => erp_signature_document_hash_quote($quote));
+
+	pg_assert_same(true, erp_signature_document_matches($record, $quote), 'untouched');
+	pg_assert_same(false, erp_signature_document_matches($record, array_merge($quote, array('issue_date' => '2026-09-13'))), 'date');
+	pg_assert_same(false, erp_signature_document_matches($record, array_merge($quote, array('exchange_rate' => '48.12500001'))), 'rate');
+	pg_assert_same(false, erp_signature_document_matches($record, array_merge($quote, array('exchange_rate' => '0.00000000'))), 'rate taken away');
+}
+
+// The rate reads the same however the row carries it.
+function test_erp_signature_document_hash_reads_the_rate_by_its_value()
+{
+	$quote = erp_signature_test_foreign_quote();
+	$hash = erp_signature_document_hash_quote($quote);
+
+	foreach (array('48.125', '48.125000', 48.125) as $rate) {
+		pg_assert_same($hash, erp_signature_document_hash_quote(array_merge($quote, array('exchange_rate' => $rate))), var_export($rate, true));
+	}
+}
+
+// Signatures kept before the date and the rate were bound, with the notes and
+// without them: their hashes are pinned as they were written then. A later
+// date or rate reads as unchanged; the notes are told by the one that holds
+// them.
+function test_erp_signature_document_matches_reads_the_hashes_without_date_and_rate()
+{
+	$quote = erp_signature_test_foreign_quote();
+	$with_notes = '83bb6783ef1ebd8118b7e2ff082f7b53f37033a0f75ad8cbb055a65a150858cb';
+	$without_notes = '8de4cf831feb4903cd630f3ba525bd3beeb8cfab1d2521bf552810f01d8552b0';
+
+	pg_assert_same($with_notes, erp_signature_document_hash_quote_without_date_rate($quote), 'the recipe with the notes is not changed');
+	pg_assert_same($without_notes, erp_signature_document_hash_quote_without_notes($quote), 'the recipe without the notes is not changed');
+	pg_assert_false(in_array(erp_signature_document_hash_quote($quote), array($with_notes, $without_notes), true), 'a new signature is kept with neither');
+
+	foreach (array($with_notes, $without_notes) as $stored) {
+		$record = array('document_hash' => $stored);
+		pg_assert_same(true, erp_signature_document_matches($record, $quote), 'untouched');
+		pg_assert_same(true, erp_signature_document_matches($record, array_merge($quote, array('issue_date' => '2026-09-13'))), 'date');
+		pg_assert_same(true, erp_signature_document_matches($record, array_merge($quote, array('exchange_rate' => '50.00000000'))), 'rate');
+	}
+
+	pg_assert_same(false, erp_signature_document_matches(array('document_hash' => $with_notes), array_merge($quote, array('notes' => 'Another note'))), 'notes');
+}
+
+// The customer's details are read from the account as it stands: a corrected
+// title or an erased address leaves every signature as it was.
+function test_erp_signature_document_matches_leaves_the_account_details_out()
+{
+	$quote = array_merge(erp_signature_test_foreign_quote(), array('account_title' => 'Mavi Ltd', 'account_email' => 'info@example.com', 'invoice_email' => ''));
+	$corrected = array_merge($quote, array('account_title' => 'Mavi Tasarım Ltd', 'account_email' => '', 'invoice_email' => 'bill@example.com'));
+
+	foreach (array(erp_signature_document_hash_quote($quote), erp_signature_document_hash_quote_without_date_rate($quote), erp_signature_document_hash_quote_without_notes($quote)) as $stored) {
+		pg_assert_same(true, erp_signature_document_matches(array('document_hash' => $stored), $corrected));
+	}
+}
+
+// The API reads its quote rows with a column list of its own: one the hash
+// covers and the list leaves out would read every signed quote as changed.
+function test_erp_signature_document_columns_are_read_by_the_api()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/api_resources.php');
+	$start = strpos($source, 'function erp_api_quote_select()');
+	$select = substr($source, $start, strpos($source, 'FROM erp_quotes q', $start) - $start);
+
+	foreach (array('line_data', 'subtotal', 'discount_total', 'tax_total', 'withholding_total', 'grand_total', 'currency', 'account_id', 'issue_date', 'valid_until', 'exchange_rate', 'full_number', 'notes') as $column) {
+		pg_assert_same(1, preg_match('/\bq\.' . $column . '\b/', $select), $column);
 	}
 }
 

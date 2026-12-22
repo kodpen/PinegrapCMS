@@ -93,6 +93,7 @@ if ((ECOMMERCE_CREDIT_DEBIT_CARD == true) && (ECOMMERCE_PAYMENT_GATEWAY == 'PayP
         "SELECT
             order_items.id as order_item_id,
             order_items.recurring_profile_id as id,
+            orders.id as order_id,
             products.recurring_profile_disabled_perform_actions,
             products.recurring_profile_disabled_expire_membership,
             products.recurring_profile_disabled_revoke_private_access,
@@ -222,19 +223,11 @@ if ((ECOMMERCE_CREDIT_DEBIT_CARD == true) && (ECOMMERCE_PAYMENT_GATEWAY == 'PayP
                     && ($recurring_profile['recurring_profile_disabled_revoke_private_access'] == 1)
                     && ($recurring_profile['user_id'])
                 ) {
-                    // if private folder is set, then revoke private access
+                    // if private folder is set, then revoke private access,
+                    // but for what the user's other orders still give;
+                    // counted only when access was still there to take
                     if ($recurring_profile['private_folder']) {
-                        $query =
-                            "UPDATE aclfolder
-                            SET aclfolder_rights = '0'
-                            WHERE
-                                (aclfolder_user = ?)
-                                && (aclfolder_folder = ?)
-                                && (aclfolder_rights = '1')";
-                        $result = db_q($query, array((string) $recurring_profile['user_id'], (string) $recurring_profile['private_folder'])) or exit(mysqli_error(db::$con));
-
-                        // Counted only when access was still there to take.
-                        if (mysqli_affected_rows(db::$con) > 0) {
+                        if (pg_order_folder_access_profile_ended($recurring_profile['user_id'], $recurring_profile['private_folder'], $recurring_profile['order_id'])) {
                             $number_of_revoked_private_access++;
                         }
                     }

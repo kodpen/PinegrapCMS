@@ -223,7 +223,8 @@ function ws_wtable_calendar_new_value($column, $date)
  * The month grid: the weekday heads, a cell a day with its number and, for
  * a writer, a "+" that opens a new row on the day; the day's chips, the
  * first few shown and "N more" showing the rest. A writer's chip opens its
- * row in the row drawer; a reader's is only text.
+ * row in the row drawer; a reader's is only text. Under the grid, the line a
+ * phone shows for a month it draws no day of (ws_wtable_calendar_style()).
  *
  * @param array[] $days   ws_wtable_calendar_days()
  * @param array   $placed ws_wtable_calendar_place()
@@ -241,11 +242,13 @@ function ws_wtable_calendar_grid_html($days, $placed, $open, $add)
     }
 
     $cells = '';
+    $drawn = false; // a day a phone draws: of the month, with a row or today
     $date_format = defined('DATE_FORMAT') ? (string) DATE_FORMAT : '';
     $time_format = defined('TIME_FORMAT') ? (string) TIME_FORMAT : '';
 
     foreach ($days as $day) {
         $chips = (array) ($placed['days'][$day['date']] ?? array());
+        $drawn = $drawn || ($day['in_month'] && ($day['today'] || !empty($chips)));
         $label = ($names[(int) date('N', strtotime($day['date'] . ' 12:00:00'))] ?? '') . ' ' . ws_wtable_screen_date_text($day['date'], $date_format, $time_format);
         $body = '';
 
@@ -282,14 +285,16 @@ function ws_wtable_calendar_grid_html($days, $placed, $open, $add)
 
     return '<div class="ws-cal ws-wt-cal">'
         . '<div class="ws-cal-head" aria-hidden="true">' . $head . '</div>'
-        . '<div class="ws-cal-grid" role="list">' . $cells . '</div></div>';
+        . '<div class="ws-cal-grid" role="list">' . $cells . '</div>'
+        . ($drawn ? '' : '<p class="ws-wt-cal-none pg-text-meta">' . h(lang('No row in this month.')) . '</p>') . '</div>';
 }
 
 /**
  * The calendar's own rules beside the Work Calendar's cells: a day is no
  * button here, "+" shows on a day the pointer is over or the keyboard is in,
  * and on a phone the month becomes one column of the days that hold a row
- * (and today), each named in full, as the Sends calendar does.
+ * (and today), each named in full, as the Sends calendar does, or a line
+ * when it has none.
  *
  * @return string HTML
  */
@@ -309,8 +314,13 @@ function ws_wtable_calendar_style()
     .ws-wt-cal .ws-cal-day-top {
         gap: .25rem;
     }
-    .ws-wt-cal-day-name {
+    .ws-wt-cal-day-name,
+    .ws-wt-cal-none {
         display: none;
+    }
+    .ws-wt-cal-none {
+        margin: 0;
+        padding: .75rem;
     }
     .ws-wt-cal-add {
         margin-inline-start: auto;
@@ -350,6 +360,9 @@ function ws_wtable_calendar_style()
         }
         .ws-wt-cal .ws-cal-day:is(.is-empty, .ws-cal-out) {
             display: none;
+        }
+        .ws-wt-cal-none {
+            display: block;
         }
         .ws-wt-cal .ws-cal-day-top {
             justify-content: flex-start;

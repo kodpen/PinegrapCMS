@@ -357,8 +357,7 @@ function test_architecture_no_fixed_dates()
 
 // Every literal of the parts has its Turkish, and the Turkish names the
 // template's things one way: a project is "proje", an enquiry "talep", a
-// consultation "görüşme" (the shared staff key says "danışma"), the
-// journal "Günce".
+// consultation "görüşme", the journal "Günce".
 function test_architecture_turkish_words()
 {
 	$map = pg_test_language_map('tr');
@@ -371,7 +370,86 @@ function test_architecture_turkish_words()
 		$tr = $map[$key];
 		if (preg_match('/\bProjects?\b/i', $key)) pg_assert_true(mb_stripos($tr, 'proje', 0, 'UTF-8') !== false, "'$key' says proje");
 		if (preg_match('/\benquir(y|ies)\b/i', $key)) pg_assert_true(mb_stripos($tr, 'talep', 0, 'UTF-8') !== false, "'$key' says talep");
-		if (preg_match('/\bconsultation\b/i', $key)) pg_assert_true((bool)preg_match('/görüşme|danışma/iu', $tr), "'$key' says görüşme or danışma");
+		if (preg_match('/\bconsultation\b/i', $key)) pg_assert_true(mb_stripos($tr, 'görüşme', 0, 'UTF-8') !== false, "'$key' says görüşme");
 		if ($key === 'Journal') pg_assert_same('Günce', $tr, 'the Journal is Günce');
 	}
+}
+
+// The whole source of the template, its folder included.
+function _test_ai_source()
+{
+	$text = '';
+	foreach (glob(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-architecture{,/*}.php', GLOB_BRACE) as $file) {
+		$text .= file_get_contents($file);
+	}
+	return $text;
+}
+
+// What the studio does is "hizmet" in its Turkish: the shared keys Service
+// and Services are the panel's "Servis" and "Servisler".
+function test_architecture_services_are_hizmet()
+{
+	$map = pg_test_language_map('tr');
+	$text = _test_ai_source();
+	foreach (array("lang('Service')", "lang('Services')") as $shared) {
+		pg_assert_true(strpos($text, $shared) === false, "the template does not use $shared");
+	}
+	pg_assert_contains("lang('Our Services')", $text);
+	pg_assert_same('Hizmetlerimiz', isset($map['Our Services']) ? $map['Our Services'] : '');
+	pg_assert_contains("lang('Studio Service')", $text);
+	pg_assert_same('Hizmet', isset($map['Studio Service']) ? $map['Studio Service'] : '');
+}
+
+// A project's setting is where it stands and its landscape credit is the
+// garden's design, not the panel's "Ayar" and a picture's "Manzara".
+function test_architecture_project_facts_words()
+{
+	$map = pg_test_language_map('tr');
+	$text = _test_ai_source();
+	foreach (array("lang('Setting')", "lang('Landscape')") as $shared) {
+		pg_assert_true(strpos($text, $shared) === false, "the template does not use $shared");
+	}
+	pg_assert_contains("lang('Surroundings')", $text);
+	pg_assert_same('Çevresi', isset($map['Surroundings']) ? $map['Surroundings'] : '');
+	pg_assert_contains("lang('Landscape design')", $text);
+	pg_assert_same('Peyzaj tasarımı', isset($map['Landscape design']) ? $map['Landscape design'] : '');
+}
+
+// A consultation request has one name everywhere, "ön görüşme talebi": the
+// shared staff and account keys say "danışma" and "danışmanlık".
+function test_architecture_consultation_requests_one_name()
+{
+	$map = pg_test_language_map('tr');
+	$text = _test_ai_source();
+	foreach (array("lang('Consultation Requests')", "lang('My Consultations')") as $shared) {
+		pg_assert_true(strpos($text, $shared) === false, "the template does not use $shared");
+	}
+	pg_assert_contains("lang('Requests for a Consultation')", $text);
+	pg_assert_same('Ön Görüşme Talepleri', isset($map['Requests for a Consultation']) ? $map['Requests for a Consultation'] : '');
+	pg_assert_contains("lang('My Consultation Requests')", $text);
+	pg_assert_same('Ön Görüşme Taleplerim', isset($map['My Consultation Requests']) ? $map['My Consultation Requests'] : '');
+}
+
+// "On site" is the stage of a building under way ("Şantiyede"); a first talk
+// at the client's place has words of its own.
+function test_architecture_meeting_place_is_not_a_building_site()
+{
+	$map = pg_test_language_map('tr');
+	$text = _test_ai_source();
+	pg_assert_true((bool)preg_match('/^\$consultation_places = .*$/m', $text, $places), 'the places to meet');
+	pg_assert_true(strpos($places[0], "lang('On site')") === false, 'a place to meet is not a building site');
+	pg_assert_contains("lang('At your site')", $text);
+	pg_assert_same('Projenin yapılacağı yerde', isset($map['At your site']) ? $map['At your site'] : '');
+}
+
+// The kinds of a press piece: the shared Feature is a product's "Özellik"
+// and the shared Interview a "Görüşme".
+function test_architecture_press_kinds_words()
+{
+	$map = pg_test_language_map('tr');
+	$text = _test_ai_source();
+	pg_assert_contains("lang('Feature article')", $text);
+	pg_assert_same('Dosya yazısı', isset($map['Feature article']) ? $map['Feature article'] : '');
+	pg_assert_contains("lang('Press interview')", $text);
+	pg_assert_same('Röportaj', isset($map['Press interview']) ? $map['Press interview'] : '');
 }

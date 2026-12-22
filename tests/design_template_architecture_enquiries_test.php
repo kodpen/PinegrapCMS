@@ -272,8 +272,8 @@ function test_architecture_enquiries_turkish_words()
 			$tr = $map[$key];
 			$words = preg_replace('/\^\^[a-z_]+\^\^/', '', $key);
 			if (strpos($words, '-') !== false && strpos($words, ' ') === false) continue;
-			// Shared with other templates' buttons and the staff bar (parts.php).
-			if (in_array($key, array('Book a Consultation', 'Consultation Requests'), true)) continue;
+			// Shared with other templates' buttons.
+			if ($key === 'Book a Consultation') continue;
 			if (preg_match('/\bproject enquir(y|ies)\b/i', $words)) pg_assert_true(mb_stripos($tr, 'proje tale', 0, 'UTF-8') !== false, "'$key' says proje talebi");
 			if (preg_match('/\bconsultations?\b/i', $words)) pg_assert_true(mb_stripos($tr, 'ön görüşme', 0, 'UTF-8') !== false, "'$key' says ön görüşme");
 		}

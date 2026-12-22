@@ -21,5 +21,5 @@ description: How e-mail campaign profiles become flows with no mail lost or sent
 - Flows run with the Workspace off since #9109 and #9154 (`workspace/automation-flows-gate.md`): `pg_event_record()` records an event there while a live flow waits for it.
 
 ## Twice by a retry?
-- No: an event start is keyed `sched:<ws_scheduled_runs id>`, and the e-mail box writes `began:email` before it sends, so a stale box fails instead of sending again (`workspace/workspace-flows-steps.md`).
+- No: an event start is keyed by its event (`workspace/workspace-flows-anchors.md`), and the e-mail box writes `began:email` before it sends, so a stale box fails instead of sending again (`workspace/workspace-flows-steps.md`).
 - What no box covers: [[campaign-profile-flow-gaps]]; the report: [[campaign-profile-flow-dry-run]].

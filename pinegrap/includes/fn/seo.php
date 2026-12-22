@@ -312,6 +312,57 @@ function pg_perf_label_display($label)
 }
 
 /**
+ * The Performance Log's grouped read of perf_stats: a row per page and area
+ * with the sums and extremes of its hourly buckets, for pg_perf_report().
+ *
+ * With $by_bucket the buckets are first folded by their key, then by page and
+ * area; the answer is the same. The rows come hour by hour from the primary
+ * key, so a page's buckets are far apart and each one looks its group up in
+ * the temporary table: the 40 character key is found faster there than the
+ * long label under its collation. A key stands for one label and area, so
+ * MIN() gives back the bucket's own; several keys can share a label (one per
+ * record behind it), and the outer grouping adds them up.
+ *
+ * ORDER BY NULL spares MariaDB's implicit sort of the groups. Pure.
+ *
+ * @param string $where       the WHERE clause, its values escaped
+ * @param bool   $by_bucket   fold by bucket_key first
+ * @param bool   $has_queries whether the query count columns exist
+ * @return string
+ */
+function pg_perf_report_sql($where, $by_bucket, $has_queries)
+{
+    $columns = array(
+        'hits' => 'SUM', 'slow_hits' => 'SUM', 'total_ms' => 'SUM', 'min_ms' => 'MIN', 'max_ms' => 'MAX',
+        'total_kb' => 'SUM', 'max_kb' => 'MAX', 'total_cpu_ms' => 'SUM',
+    );
+
+    if ($has_queries) {
+        $columns += array('total_queries' => 'SUM', 'max_queries' => 'MAX');
+    }
+
+    $sums = '';
+
+    foreach ($columns as $column => $function) {
+        $sums .= ', ' . $function . '(' . $column . ') AS ' . $column;
+    }
+
+    $from = 'perf_stats ' . $where;
+
+    if ($by_bucket) {
+        $from = '(SELECT MIN(label) AS label, MIN(area) AS area' . $sums . '
+            FROM ' . $from . '
+            GROUP BY bucket_key
+            ORDER BY NULL) AS bucket_sums';
+    }
+
+    return 'SELECT label, area' . $sums . '
+        FROM ' . $from . '
+        GROUP BY label, area
+        ORDER BY NULL';
+}
+
+/**
  * The Performance Log's summary and both page tables from one grouped read.
  *
  * $groups is one row per page and area for the period (a mysqli_result or an

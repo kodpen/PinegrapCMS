@@ -451,7 +451,7 @@ $figures = array(
     array('value' => '20', 'label' => lang('Habitats and an aquarium')),
     array('value' => '120', 'label' => lang('Species in our care')),
     array('value' => '14', 'label' => lang('Breeding programmes for endangered species')),
-    array('value' => '35,000', 'label' => lang('School children a year')),
+    array('value' => lang('35,000'), 'label' => lang('School children a year')),
 );
 
 // ── The answers of the forms' pick lists ────────────────────────────────

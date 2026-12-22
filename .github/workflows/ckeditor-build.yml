@@ -109,7 +109,7 @@ jobs:
       # The folder as the package ships it: no samples, adapters, vendor
       # files, changelog, config.js (the editor is given customConfig ""),
       # translation status or unminified oembed library; the build config
-      # kept beside it; the house's texts written into lang/en.js and tr.js.
+      # kept beside it; the house's texts written into its language files.
       - name: Shape the package folder
         run: |
           set -euo pipefail
@@ -120,7 +120,7 @@ jobs:
             "$pkg/config.js" "$pkg/lang/_translationstatus.txt" \
             "$pkg/plugins/oembed/libs/jquery.oembed.js"
           cp "$SHIPPED/build-config.js" "$pkg/build-config.js"
-          python3 -I .github/ckeditor/apply_house_texts.py "$pkg/lang" .github/ckeditor/house-texts.json
+          python3 -I .github/ckeditor/apply_house_texts.py "$pkg" .github/ckeditor/house-texts.json
           (cd "$pkg" && find . -type f | sort)
           echo "CKEDITOR_PKG=$pkg" >> "$GITHUB_ENV"
 

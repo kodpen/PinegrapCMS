@@ -1,6 +1,6 @@
 ---
 name: signature-document-readings
-description: Signed form document hash: office-use-only fields are outside it, and the three readings that keep older records (hashed with them) unchanged.
+description: Document hash of a signed form and a signed sales quote: what is bound, what stays out, and the readings that keep signatures made with an older hash unchanged.
 ---
 
 ## Are office-use-only fields part of the signed document?
@@ -20,5 +20,13 @@ description: Signed form document hash: office-use-only fields are outside it, a
 ## What still reads "changed", and is accepted?
 - An older record (c) cannot rebuild: signed through Add Submitted Form with office-use answers typed in, a default value or folder name changed since, an office-use field added since, a form shown on a page in another folder. These read as before #12728.
 - A field switched to or from office-use after signing reads "changed" for a record of today's recipe. Recipe b never held the flag, so an older record with that field's answer kept reads as before (unchanged).
+
+## Which readings has a sales quote's signature?
+- `erp_signature_document_matches()` (`includes/erp/signatures.php`) is true when the stored hash equals any of:
+- a. today's recipe: b plus the quote's date (`issue_date`) and its stored exchange rate (from #17835 on);
+- b. a quote signed from #17677 on: c plus the notes;
+- c. older ones: lines, totals, currency, account id, end date, number.
+- Out, with the reasons: the total in the home currency (follows from the rate and the lines); the customer's name, address, tax details, e-mail and phone (read live from the account: a corrected title or an erasure would read "changed"); the seller's details, logo and invoice template (presentation, not a term).
+- A new term is a new reading on top; an older one is never edited and no signature is worked out again. Details: docs/memory/erp/erp-quote-signature-notes.md
 
 Related: docs/memory/designer/signature-field-evidence.md, docs/memory/designer/signature-receipt-and-output.md

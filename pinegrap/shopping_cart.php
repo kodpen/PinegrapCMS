@@ -18,6 +18,9 @@
 
 include('init.php');
 
+// Nothing is sold while the shop is switched off.
+pg_shop_off_refuse();
+
 // A cart with a File Upload field posts multipart: a body over post_max_size
 // arrives empty and would read as a missing token.
 pg_upload_refuse_discarded_body();

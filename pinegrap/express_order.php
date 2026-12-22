@@ -44,6 +44,14 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
 // alike (pg_payment_is_return_mode()).
 $is_gateway_return = pg_payment_is_return_mode($_GET['mode'] ?? '');
 
+// Nothing is sold while the shop is switched off. A visitor coming back from
+// a payment started before that still finishes the order.
+if ($is_gateway_return) {
+    pg_shop_off_refuse_return('express_order', $_GET['mode'] ?? '');
+} else {
+    pg_shop_off_refuse();
+}
+
 // CSRF token validation — skipped for ALL three gateway return modes
 // because the cross-site POST from iyzipay/paypal can\'t echo our
 // session-bound CSRF token. The cookie re-stamp below ensures the session

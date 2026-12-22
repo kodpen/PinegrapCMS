@@ -9,7 +9,7 @@ description: Podcast Network 2.0.0: home, sponsorship, listening and hosts pages
 - `pages_public.php`: `$episode_hero()` (the home's only `h1`, dark band), `$transcript_band()`, `$host_profiles()`; `$eyebrow()` is `text-primary-emphasis`. `sponsors.php`: `$sp_placements()`, `$sp_steps()`. `episodes.php`: the episode page's cover sits in `pg-podcast-cover` over a `pg-podcast-wave`.
 
 ## What does each page hold?
-- Home: Episode Hero with chapters and the guest card (`pd-home-episode`), Latest Episodes, the figures as Stats: Counter, Podcasts, support band, News, ask band. The story band moved to the hosts page.
+- Home: Episode Hero with chapters and the guest card (`pd-home-episode`), Latest Episodes, the figures as Stats: Counter (`180K` and `1,200` are translated: "180 bin", "1.200"), Podcasts, support band, News, ask band. The story band moved to the hosts page.
 - Sponsorship: Who Listens, Sponsor Placements (`pd-sponsor-packages`), Steps: Numbered (`pd-sponsor-steps`), Past Sponsors, the call to action.
 - How to Listen: steps, apps, Transcript (`pd-listen-transcript`), support band. Hosts: Team: Profiles (`pd-hosts`), then the be-a-guest band.
 

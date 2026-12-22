@@ -22,7 +22,7 @@ module: design_themes
 
 ## What was left as it is?
 - An outline button's label and a link in a `.table-primary` row keep the shade made for white. Text of one colour on the other colour's band is not measured.
-- A link colour a design sets by hand over the palette's (`--bs-link-color`, `-rgb`) gives way to the palette's shade inside the primary's band, for the 13 primaries only.
+- A link colour a design sets by hand over the palette's (`--bs-link-color`, `-rgb`) gives way to the palette's shade inside the primary's band, for the 13 primaries only. A design that wants its own colour there writes `--pg-primary-on-subtle-rgb` itself (architect, 2026-12-22: accepted, the reach is narrow and the link reads).
 - A template's User Styles that draw band text in the emphasis shade still win.
 
 ## What guards it?

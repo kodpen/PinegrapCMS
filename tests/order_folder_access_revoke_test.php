@@ -81,39 +81,58 @@ function test_order_folder_access_bundle_refuses_a_private_access_component()
 	pg_assert_same('', pg_bundle_component_problem(array('grant_private_access' => '0')), 'no private access');
 }
 
-function test_order_folder_access_never_ending_stays_while_another_purchase_holds_it()
-{
-	$lines = array(
-		array('order_id' => 1, 'order_item_id' => 10, 'quantity' => 1),
-		array('order_id' => 2, 'order_item_id' => 20, 'quantity' => 2),
-	);
-
-	pg_assert_true(pg_order_folder_access_still_held($lines, array()), 'another order still holds the folder');
-	pg_assert_true(pg_order_folder_access_still_held($lines, array(2 => array(20 => 2))), 'order 1 holds it though order 2 was returned');
-	pg_assert_false(pg_order_folder_access_still_held($lines, array(1 => array(10 => 1), 2 => array(20 => 2))), 'every unit returned');
-	pg_assert_false(pg_order_folder_access_still_held(array(), array()), 'no other purchase');
-}
-
-function test_order_folder_access_return_lines_count_the_order_s_other_lines_on_the_folder()
+function test_order_folder_access_return_lines_are_the_returned_units()
 {
 	// The order's lines with the units each still holds after the return.
 	$lines = array(
 		array('order_item_id' => 1, 'quantity' => 0, 'grant_private_access' => '1', 'private_folder' => '5', 'private_days' => '0'),
 		array('order_item_id' => 2, 'quantity' => 1, 'grant_private_access' => '1', 'private_folder' => '5', 'private_days' => '0'),
 		array('order_item_id' => 3, 'quantity' => 0, 'grant_private_access' => '1', 'private_folder' => '6', 'private_days' => '0'),
-		array('order_item_id' => 4, 'quantity' => 2, 'grant_private_access' => '1', 'private_folder' => '7', 'private_days' => '30'),
 	);
 
-	$back = pg_order_folder_access_return_lines($lines, array(1 => 1, 3 => 1));
+	$back = pg_order_folder_access_return_lines($lines, array(1 => 1, 3 => 2));
 
 	pg_assert_same(2, count($back), 'only the returned lines');
 	pg_assert_same(1, $back[0]['quantity'], 'the units taken back');
-	pg_assert_same(1, $back[0]['held'], 'another line of the order still grants folder 5');
 	pg_assert_same('5', $back[0]['private_folder'], 'line fields kept');
-	pg_assert_same(0, $back[1]['held'], 'nothing else grants folder 6');
-
-	$back = pg_order_folder_access_return_lines($lines, array(4 => 1));
-
-	pg_assert_same(2, $back[0]['held'], 'a limited line counts its own held units');
+	pg_assert_same(2, $back[1]['quantity'], 'two units of the other line');
 	pg_assert_same(array(), pg_order_folder_access_return_lines($lines, array(9 => 1)), 'no line of the order');
+}
+
+function test_order_folder_access_bought_until_adds_the_sales_in_order()
+{
+	$sale = function ($day, $days, $quantity = 1) {
+		return array('day' => $day, 'private_days' => $days, 'quantity' => $quantity);
+	};
+
+	pg_assert_same('', pg_order_folder_access_bought_until(array()), 'no purchase');
+	pg_assert_same('2026-07-01', pg_order_folder_access_bought_until(array($sale('2026-01-01', 30), $sale('2026-06-01', 30))), 'the ended access adds nothing to the later one');
+	pg_assert_same('2026-08-10', pg_order_folder_access_bought_until(array($sale('2026-06-11', 30), $sale('2026-06-20', 30))), 'two that overlap add up');
+	pg_assert_same('0000-00-00', pg_order_folder_access_bought_until(array($sale('2026-06-01', 30), $sale('2026-06-02', 0))), 'one that never ends');
+	pg_assert_same('2026-07-01', pg_order_folder_access_bought_until(array($sale('2026-06-01', 30), $sale('2026-06-02', 0, 0))), 'every unit returned');
+}
+
+// The access row is shared by every purchase of the folder: taking one back
+// leaves the days another one paid for.
+function test_order_folder_access_left_keeps_what_other_purchases_give()
+{
+	$today = '2026-06-10';
+	$delete = array('action' => 'delete', 'expiration_date' => '');
+	$keep = array('action' => 'keep', 'expiration_date' => '');
+	$until = function ($end) {
+		return array('action' => 'update', 'expiration_date' => $end);
+	};
+
+	// January's thirty days ran out; June's are refused no day by its refund.
+	$plan = pg_order_folder_access_revoked('1', '2026-07-01', 30, 1, $today);
+	pg_assert_same($delete, $plan, 'taken alone, the old purchase would end the new one');
+	pg_assert_same($keep, pg_order_folder_access_left($plan, '2026-07-01', '2026-07-01', $today), 'the new purchase keeps its days');
+
+	pg_assert_same($until('2026-07-01'), pg_order_folder_access_left($delete, '0000-00-00', '2026-07-01', $today), 'a never-ending access falls back to the days bought beside it');
+	pg_assert_same($keep, pg_order_folder_access_left($delete, '0000-00-00', '0000-00-00', $today), 'another never-ending purchase keeps it');
+	pg_assert_same($delete, pg_order_folder_access_left($delete, '0000-00-00', '', $today), 'nothing else bought');
+	pg_assert_same($delete, pg_order_folder_access_left($delete, '0000-00-00', '2026-06-09', $today), 'the other purchase has ended');
+	pg_assert_same($until('2026-09-01'), pg_order_folder_access_left($until('2026-09-01'), '2026-10-01', '2026-07-01', $today), 'days a person added stay');
+	pg_assert_same($keep, pg_order_folder_access_left($until('2026-06-15'), '2026-06-20', '2026-07-01', $today), 'an end a person brought forward is never moved on');
+	pg_assert_same($keep, pg_order_folder_access_left($keep, '2026-06-20', '2026-07-01', $today), 'nothing to take back');
 }

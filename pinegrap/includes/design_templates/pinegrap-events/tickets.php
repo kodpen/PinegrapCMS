@@ -179,7 +179,8 @@ $ticket_widgets = array(
 
     // The passes on sale: the Tickets group's products, each a card with
     // its name (the link to its page), what it includes, its price with the
-    // reference price the shop's rule names, Add to cart, and the way to
+    // reference price the shop's rule names, Add to cart, a mark while the
+    // shop has the pass as featured in the group, and the way to
     // register with it (the pass's name in the address chooses it on the
     // form). The notice after an add links this shop's cart.
     'ticket_passes' => array(
@@ -205,7 +206,12 @@ $ticket_widgets = array(
                     $row(array($loop(array($col(array(
                         $el('article', 'card h-100 border-0 shadow-sm rounded-4 pev-lift', lang('Pass Card'), array(
                             $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array(
-                                $icon_tile('bi-ticket-perforated', 'mb-3 align-self-start'),
+                                // The mark stands beside the icon, so the name and the
+                                // price keep one line across the cards.
+                                $el('div', 'd-flex align-items-start justify-content-between gap-2 mb-3', lang('Card Header'), array(
+                                    $icon_tile('bi-ticket-perforated', 'flex-shrink-0'),
+                                    $span(lang('Most chosen'), 'badge text-bg-primary text-wrap', lang('Badge'), $show_when('catalog_item_is_featured')),
+                                )),
                                 $el('h3', 'h5 fw-bold mb-2 position-static', lang('Product Name'), array(
                                     $link(lang('Conference Pass'), '#', 'stretched-link link-body-emphasis text-decoration-none', array(),
                                         array('_bindings' => array('text' => '__short_description', 'href' => '__detail_url'))),

@@ -37,7 +37,7 @@ $standard_pages[] = array(
     'meta_description' => lang('Press, a talk, a partnership or just hello: write to the developer, and the answer comes to your inbox.'),
     'form'             => array(
         'form_name'            => lang('Contact Form'),
-        'confirmation_message' => lang('Thank you, your message has reached us. We will get back to you soon.'),
+        'confirmation_message' => lang('Thank you, your message has reached me. I will get back to you soon.'),
         // What is sent opens the conversation page: its first message is
         // this one, and the answers follow as comments. A visitor without an
         // account gets one (auto-registration), which that page tells them.
@@ -47,7 +47,7 @@ $standard_pages[] = array(
         'notify_subject'       => lang('New message: ^^topic^^'),
         'notify_page_id'       => '{{tab:email_new_message}}',
         'confirm_email'        => 1,
-        'confirm_subject'      => lang('We received your message'),
+        'confirm_subject'      => lang('Your message has reached me'),
         'confirm_page_id'      => '{{tab:email_message_received}}',
     ),
     'tree'             => $page(array(
@@ -92,7 +92,7 @@ $standard_pages[] = array(
                                 $icon('bi-inbox', 'text-primary'),
                                 $span(lang('Follow the answer in your inbox'), '', lang('Text')),
                             )),
-                            $para(lang('Your message becomes a conversation: the page that opens after you send it, and your inbox, show our answers, and you can write back there. If you have no account yet, one is opened for you.'), 'small text-body-secondary mb-3'),
+                            $para(lang('Your message becomes a conversation: the page that opens after you send it, and your inbox, show my answers, and you can write back there. If you have no account yet, one is opened for you.'), 'small text-body-secondary mb-3'),
                             $link(lang('Open my inbox'), '{{page:inbox}}', 'btn btn-sm btn-outline-primary'),
                         )),
                     ), '', '5'),
@@ -328,7 +328,7 @@ $standard_pages[] = array_merge($mail_settings, array(
     'tree'  => $mail_page(array(
         $mail_heading(lang('Welcome to the newsletter')),
         $mail_para(lang('Thank you for subscribing. A new app, a big update or a new Dev Notes post reaches you here first, once a month at most.')),
-        $mail_para(lang('Changed your mind? Every e-mail we send has a link to unsubscribe.'), 'small text-body-secondary mb-3'),
+        $mail_para(lang('Changed your mind? Every e-mail I send has a link to unsubscribe.'), 'small text-body-secondary mb-3'),
         $mail_button(lang('See the apps'), '{{page:apps}}'),
     )),
 ));
@@ -609,7 +609,7 @@ $standard_widgets = array(
                         $el('div', '', lang('Conversation'), array(
                             $el('div', 'alert alert-success d-flex gap-2', lang('Sent Notice'), array(
                                 $icon('bi-check-circle', 'mt-1'),
-                                $span(lang('Thank you, your message has reached us. Our answers appear on this page and in your inbox, and you can write back below.'), '', lang('Text')),
+                                $span(lang('Thank you, your message has reached me. My answers appear on this page and in your inbox, and you can write back below.'), '', lang('Text')),
                             ), array_merge(array('_attrs' => array($attr('role', 'status'))), $show_when('submitted_this_session'))),
                             $el('div', 'alert alert-info', lang('New Account'), array(
                                 $el('p', 'fw-semibold mb-2', lang('Title'), array(), array('text' => lang('We opened an account for you'))),
@@ -671,7 +671,7 @@ $standard_widgets = array(
         ),
         'tree'   => $comment_thread(array(
             'title'     => lang('Replies'),
-            'empty'     => lang('No replies yet. Our answer will appear here.'),
+            'empty'     => lang('No replies yet. My answer will appear here.'),
             'heading'   => lang('Write a reply'),
             'label'     => lang('Your reply'),
             'sign_in'   => lang('Sign in to reply.'),
@@ -777,9 +777,9 @@ $standard_widgets = array(
             'not_found_message'   => lang('The message could not be found.'),
         ),
         'tree'   => $widget_root(array(
-            $mail_heading(lang('Your message has reached us')),
+            $mail_heading(lang('Your message has reached me')),
             $mail_greeting(),
-            $mail_para(lang('Thank you for writing to us. Our answer will be on the conversation page and in your inbox, and we will let you know by e-mail when it is there.')),
+            $mail_para(lang('Thank you for writing. My answer will be on the conversation page and in your inbox, and you get an e-mail when it is there.')),
             $mail_box(array(
                 $el('p', 'fw-semibold mb-2', lang('Subject'), array(), array_merge(
                     array('text' => lang('Press and interviews'), '_attrs' => array($attr('style', 'font-weight:600;margin:0 0 8px'))), $bind('topic'))),

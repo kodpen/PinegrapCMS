@@ -189,6 +189,19 @@ function ws_flow_hours_key_until($key)
     return preg_match('/^hours:([1-9][0-9]{0,11})$/', (string) $key, $match) ? (int) $match[1] : 0;
 }
 
+/**
+ * The moment a waiting box's kept sentence names: always the date and the
+ * clock. The sentence is read on later days too (the run view, a webhook),
+ * when Tomorrow (ws_scheduled_moment()) would name another day. Pure.
+ *
+ * @param int $until
+ * @return string
+ */
+function ws_flow_hours_moment($until)
+{
+    return date('d.m.Y H:i', (int) $until);
+}
+
 /* ---------------------------------------------------------------------------
    The run and Try
    --------------------------------------------------------------------------- */
@@ -235,7 +248,7 @@ function ws_flow_hours_hold($step, $node, $graph)
     }
 
     $key = ws_flow_hours_key($until);
-    $text = lang(array('string' => 'Outside its sending hours: sends at {var:1}.', 'vars' => ws_scheduled_moment($until)));
+    $text = lang(array('string' => 'Outside its sending hours: sends at {var:1}.', 'vars' => ws_flow_hours_moment($until)));
 
     db("UPDATE ws_flow_run_steps SET status = 'waiting', effect = '', wait_event = '',
             wait_key = '" . e($key) . "', wake_at = '" . $until . "',

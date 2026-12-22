@@ -424,7 +424,7 @@ $account_widgets = array(
                             $link(lang('Support by E-mail'), '{{page:support_email}}', 'small link-primary'),
                         ), $show_when('has_requests')),
                         $account_card('bi-briefcase', lang('Your projects'),
-                            lang('The apps you asked us to build: the proposal, the progress and the messages.'),
+                            lang('The apps you asked me to build: the proposal, the progress and the messages.'),
                             array(
                                 $link(lang('My Projects'), '{{page:my_projects}}', 'btn btn-primary px-4'),
                                 $link(lang('Start a Project'), '{{page:hire}}', 'btn btn-outline-primary px-4'),
@@ -547,7 +547,7 @@ $account_widgets = array(
         'tree'   => $widget_root(array(
             $mail_heading(lang('Welcome!')),
             $mail_account_greeting(),
-            $mail_para(lang('Your account is ready. Your support requests, your projects and our answers are all in one place.')),
+            $mail_para(lang('Your account is ready. Your support requests, your projects and my answers are all in one place.')),
             $mail_button(lang('Go to my account'), '#', array('_bindings' => array('href' => '__my_account_url'))),
             $mail_para(lang('If you have any questions, we are here to help.'), 'small text-body-secondary mb-0', 'font-size:13px;color:#4b5563;margin:24px 0 0'),
         )),

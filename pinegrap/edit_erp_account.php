@@ -250,9 +250,9 @@ if (!$_POST) {
         ' . get_token_field() . '
         ' . $liveform->field(array('type' => 'hidden', 'name' => 'id')) . '
         ' . ($readonly
-            // The read-only accountant reads the card: every field, the
-            // contact search and Unlink disabled, no Save. The fieldset holds
-            // the whole row, so the cards stay straight in their columns.
+            // The read-only accountant reads the card: every field disabled,
+            // no contact search, no Save. The fieldset holds the whole row,
+            // so the cards stay straight in their columns.
             ? '<fieldset disabled>'
             : '') . '
     <div class="row">

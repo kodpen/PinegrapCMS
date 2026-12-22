@@ -662,7 +662,7 @@ $mail_support = function () use ($mail_box, $mail_line, $span, $bind, $support_t
     return $mail_box(array(
         $mail_line(lang('What it is about'), array($span($support_topics[1], '', lang('Topic'), $bind('issue')))),
         $mail_line(lang('Phone model'), array($span($sample_model, '', lang('Phone model'), $bind('model')))),
-        $mail_line(lang('Order number'), array($span('10042', '', lang('Order number'), $bind('order_number')))),
+        $mail_line(lang('Order number'), array($span('10042', '', lang('Order number'), $bind('phone_order')))),
     ), lang('Support Request'));
 };
 $sample_tradein_note = lang('The battery lasts about half a day; there is a small chip on the bottom corner. Box and cable included.');
@@ -798,7 +798,7 @@ $request_widgets = array(
                 $col(array($field('lx-sr-model', lang('Phone model'), $select('lx-sr-model', 'model', lang('Choose a model…'), $model_names, true, '', array('url_param' => 'model')))), '6'),
                 $col(array($field('lx-sr-topic', lang('What it is about'), $select('lx-sr-topic', 'issue', lang('Choose a topic…'), $support_topics))), '6'),
             ), '3'),
-            $field('lx-sr-order', lang('Order number'), $input('lx-sr-order', 'text', 'order_number', 'off', false), 'mb-3',
+            $field('lx-sr-order', lang('Order number'), $input('lx-sr-order', 'text', 'phone_order', 'off', false), 'mb-3',
                 lang('On your order e-mail; it helps us find the warranty. Leave it empty for a phone bought elsewhere.')),
             $field('lx-sr-description', lang('What happens?'), $textarea('lx-sr-description', 'description', 5), 'mb-3',
                 lang('What you see, since when, and what you have tried.')),
@@ -824,7 +824,7 @@ $request_widgets = array(
                         $record_title(lang('Support Request'), $support_topics[1], 'issue', $support_statuses[0]),
                         $el('dl', 'row small mb-0', lang('Details'), array_merge(
                             $detail(lang('Phone model'), '', lang('Phone model'), $bound($sample_model, 'model')),
-                            $detail(lang('Order number'), '', lang('Order number'), $bound('10042', 'order_number')),
+                            $detail(lang('Order number'), '', lang('Order number'), $bound('10042', 'phone_order')),
                             $detail(lang('Customer'), '', lang('Customer'), $person_name(), true),
                             $detail(lang('Receipt or photo'), 'text-break', lang('Documents'), $file_link('documents', 'receipt.pdf'), true),
                             $detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $bound('ABC123', 'reference_code'))
@@ -845,7 +845,7 @@ $request_widgets = array(
 
     'staff_support_list' => $request_list('staff_support', 'support', 'support_view', $support_row(true),
         lang('No support requests yet.'),
-        array('first_name', 'last_name', 'model', 'issue', 'order_number', 'status'),
+        array('first_name', 'last_name', 'model', 'issue', 'phone_order', 'status'),
         lang('Search by customer, model, topic, order or status...')),
 
     // The e-mail pages' widgets: drawn for the submission just sent.

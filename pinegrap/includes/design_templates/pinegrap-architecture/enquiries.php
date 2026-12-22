@@ -229,7 +229,7 @@ $enquiry_pages[] = array(
     'title'            => lang('Book a Consultation'),
     'meta_description' => lang('Ask for a free first consultation at the studio, on a video call or on your site; we answer with a time within two working days.'),
     'form'             => array(
-        'form_name'            => lang('Consultation Requests'),
+        'form_name'            => lang('Requests for a Consultation'),
         'confirmation_message' => lang('Thank you, your consultation request has reached us. We answer with a time within two working days.'),
         'confirmation_page_id' => '{{tab:consultation_view}}',
         'auto_registration'    => 1,
@@ -336,10 +336,10 @@ $enquiry_pages[] = array(
     'key'     => 'staff_consultations',
     'name'    => lang('all-consultation-requests'),
     'folder'  => 'private',
-    'title'   => lang('Consultation Requests'),
+    'title'   => lang('Requests for a Consultation'),
     'search'  => false,
     'sitemap' => false,
-    'tree'    => $staff_list_page(lang('Consultation Requests'),
+    'tree'    => $staff_list_page(lang('Requests for a Consultation'),
         lang('Every consultation request, newest first: propose a time under each, then set the status.'), 'staff_consultations_list'),
 );
 
@@ -437,11 +437,11 @@ $request_row = function ($staff, $service, $items, $status, $name, $field = 'ser
         $items[] = $row_item('bi-telephone', lang('Phone'), '+90 555 000 00 00', 'phone');
         $title = $el('span', 'fw-semibold', lang('Client'), array_merge($client_name(), array(
             $span(' · ', 'text-body-secondary', lang('Text')),
-            $span($service, 'text-body-secondary fw-normal', lang('Service'), $bind($field)),
+            $span($service, 'text-body-secondary fw-normal', lang('Studio Service'), $bind($field)),
         )));
     } else {
         $items[] = $row_item('bi-chat-left-text', lang('Messages'), '0', 'number_of_comments');
-        $title = $span($service, 'fw-semibold', lang('Service'), $bind($field));
+        $title = $span($service, 'fw-semibold', lang('Studio Service'), $bind($field));
     }
     return $el('a', 'list-group-item list-group-item-action px-0 py-3', $name, array(
         $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-1', lang('Top Line'), array(
@@ -673,7 +673,7 @@ $consultation_missing = lang('This consultation request could not be found, or i
 
 // The lines of each request for its e-mails.
 $mail_enquiry = $mail_lines(array(
-    array(lang('Service'), $sample_service, 'service'),
+    array(lang('Studio Service'), $sample_service, 'service'),
     array(lang('Project Type'), $sample_kind, 'project_type'),
     array(lang('Location'), $sample_location, 'location'),
     array(lang('The Site'), $sample_site, 'site'),
@@ -682,7 +682,7 @@ $mail_enquiry = $mail_lines(array(
     array(lang('Start'), $sample_start, 'start'),
 ), lang('Project Enquiry'));
 $mail_consultation = $mail_lines(array(
-    array(lang('Service'), $sample_consult_service, 'service'),
+    array(lang('Studio Service'), $sample_consult_service, 'service'),
     array(lang('Where to Meet'), $sample_place, 'place'),
     array(lang('Preferred Days'), $sample_days, 'days'),
 ), lang('Consultation Request'));
@@ -723,7 +723,7 @@ $enquiry_widgets = array(
         'tree'   => $widget_root(array_merge(array(
             $form_step(1, lang('Your project')),
             $row(array(
-                $col(array($field('ai-enq-service', lang('Service'), $select('ai-enq-service', 'service', lang('Choose a service…'), $enquiry_service_choices, true, '', array('url_param' => 'service')))), '6'),
+                $col(array($field('ai-enq-service', lang('Studio Service'), $select('ai-enq-service', 'service', lang('Choose a service…'), $enquiry_service_choices, true, '', array('url_param' => 'service')))), '6'),
                 $col(array($field('ai-enq-kind', lang('Project Type'), $select('ai-enq-kind', 'project_type', lang('Choose a type…'), $project_kinds))), '6'),
             ), '3'),
             $row(array(
@@ -808,7 +808,7 @@ $enquiry_widgets = array(
         'config' => array('regionType' => 'custom_form', 'form_source' => 'page'),
         'tree'   => $widget_root(array_merge(array(
             $form_step(1, lang('The consultation')),
-            $field('ai-con-service', lang('Service'), $select('ai-con-service', 'service', lang('Choose a service…'), $enquiry_service_choices, true, '', array('url_param' => 'service'))),
+            $field('ai-con-service', lang('Studio Service'), $select('ai-con-service', 'service', lang('Choose a service…'), $enquiry_service_choices, true, '', array('url_param' => 'service'))),
             $radios('ai-con-place', 'place', lang('Where to Meet'), array_map(function ($p) {
                 return array($p, $p);
             }, $consultation_places), $consultation_places[0]),

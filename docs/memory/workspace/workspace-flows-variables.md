@@ -9,8 +9,8 @@ description: A flow's variables, the store: graph key variables, table ws_flow_v
 
 ## How is a variable declared?
 - In the graph: `"variables": [{name, kind, start}]`, normalized by `ws_flow_variables_normalize()` (start cast to its kind: '0' or ''). Name `^[a-z][a-z0-9_]{0,31}$`, kind `number` or `text` (one line, 255 characters).
-- A number is a plain decimal string of up to six places, below 1e18 (`ws_flow_variable_number()`; DECIMAL(24,6) in SQL).
-- Graph check: `too_many` over `WS_FLOW_MAX_VARIABLES` (20), `bad_variable` for a wrong name, a name twice or a wrong kind (node null), `bad_reference` for a box whose texts (`ws_flow_node_texts()`) read `{{var.<name>}}` of a name not declared (`WS_FLOW_VARIABLE_PATTERN`, fallback as `{{node.*|text}}`).
+- A number is a plain decimal string of up to six places, below 1e18 (`ws_flow_variable_number()`; DECIMAL(24,6) in SQL). A start value or a correction that is no machine number is read as the site writes it (`12,5`, #17818); the editor types and shows it that way (`variableTyped()`, `variableShown()`).
+- Graph check: `too_many` over `WS_FLOW_MAX_VARIABLES` (20), `bad_variable` for a wrong name, a name twice or a wrong kind (node null), `bad_reference` for a box whose texts (`ws_flow_node_texts()`) read `{{var.<name>}}` of a name not declared (`WS_FLOW_VARIABLE_PATTERN`, fallback as `{{node.*|text}}`), or put a text variable into a webhook's address.
 
 ## What is stored, and when?
 - `ws_flow_variables` (flow_id, name UNIQUE per flow, kind, num_value, text_value, changed_at, changed_by person, changed_run run). Probe `ws_flow_variables_ready()`; listed in `get_tables()`.

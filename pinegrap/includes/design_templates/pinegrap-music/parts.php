@@ -165,7 +165,8 @@ $formats = array(
     'live'   => array('icon' => 'bi-broadcast', 'title' => lang('Live Recording')),
 );
 
-// The sample releases: the records the Releases form starts with. 'note'
+// The sample releases: the records the Releases form starts with, the
+// newest first (the lists show them in this order). 'note'
 // places the release in the band's story in words, never a year; each
 // track is its title and its length (minutes:seconds).
 $releases = array(
@@ -178,20 +179,6 @@ $releases = array(
             array(lang('Slow Traffic'), '5:02'), array(lang('Harbour Choir'), '3:49'), array(lang('Streetlight Waltz'), '3:20'),
             array(lang('Long Way Home'), '4:44'), array(lang('Morning Shift'), '6:10'),
         ), 'featured' => true),
-    'firstlight' => array('title' => lang('First Light'), 'format' => 'album', 'note' => lang('The debut album'),
-        'summary' => lang('The songs from the rehearsal room under the bakery, recorded before the first tour.'),
-        'credits' => lang('Recorded and mixed by the band in their rehearsal room.'),
-        'tracks'  => array(
-            array(lang('First Light'), '3:27'), array(lang('Under the Bakery'), '3:55'), array(lang('Friday Covers'), '2:58'),
-            array(lang('Empty Platform'), '4:16'), array(lang('Borrowed Amplifier'), '3:39'), array(lang('Coastline'), '4:48'),
-            array(lang('Small Hours'), '3:30'), array(lang('Goodnight Station'), '5:21'),
-        ), 'featured' => true),
-    'harbour' => array('title' => lang('Harbour Sessions'), 'format' => 'ep', 'note' => lang('Between the two albums'),
-        'summary' => lang('Four songs recorded in a boathouse, with strings and the sound of the water.'),
-        'credits' => lang('Strings arranged by Elif Kaya. Recorded in the boathouse on the old harbour.'),
-        'tracks'  => array(
-            array(lang('Boathouse'), '3:44'), array(lang('Tide Tables'), '4:02'), array(lang('Rope and Anchor'), '3:18'), array(lang('Coastline (Strings Version)'), '5:06'),
-        ), 'featured' => false),
     'rooftop' => array('title' => lang('Rooftop Static'), 'format' => 'single', 'note' => lang('The newest single'),
         'summary' => lang('The single from the second album, with a new song on the other side.'),
         'credits' => lang('Produced by the band, mixed by Selin Arda.'),
@@ -204,6 +191,20 @@ $releases = array(
             array(lang('Last Ferry'), '4:02'), array(lang('Neon on the Water'), '4:31'), array(lang('Under the Bakery'), '4:20'),
             array(lang('Slow Traffic'), '6:15'), array(lang('Goodnight Station'), '7:48'),
         ), 'featured' => false),
+    'harbour' => array('title' => lang('Harbour Sessions'), 'format' => 'ep', 'note' => lang('Between the two albums'),
+        'summary' => lang('Four songs recorded in a boathouse, with strings and the sound of the water.'),
+        'credits' => lang('Strings arranged by Elif Kaya. Recorded in the boathouse on the old harbour.'),
+        'tracks'  => array(
+            array(lang('Boathouse'), '3:44'), array(lang('Tide Tables'), '4:02'), array(lang('Rope and Anchor'), '3:18'), array(lang('Coastline (Strings Version)'), '5:06'),
+        ), 'featured' => false),
+    'firstlight' => array('title' => lang('First Light'), 'format' => 'album', 'note' => lang('The debut album'),
+        'summary' => lang('The songs from the rehearsal room under the bakery, recorded before the first tour.'),
+        'credits' => lang('Recorded and mixed by the band in their rehearsal room.'),
+        'tracks'  => array(
+            array(lang('First Light'), '3:27'), array(lang('Under the Bakery'), '3:55'), array(lang('Friday Covers'), '2:58'),
+            array(lang('Empty Platform'), '4:16'), array(lang('Borrowed Amplifier'), '3:39'), array(lang('Coastline'), '4:48'),
+            array(lang('Small Hours'), '3:30'), array(lang('Goodnight Station'), '5:21'),
+        ), 'featured' => true),
 );
 
 // A release's length: its tracks counted and their minutes added up,
@@ -744,7 +745,8 @@ $track_list = function ($sample_key = 'nightbus') use ($el, $heading, $tracks_te
 // A show's row of the tour list: the date (pg-music-day, the width the
 // Music: Tour Dates block gives a show's day, so the cities line up), the city and the country, the
 // venue, the doors, the ticket state and the ticket link (the venue's or a
-// ticket service's page, in a new window), and the show's own page. Every
+// ticket service's page, in a new window; left out when the show has no
+// ticket address), and the show's own page. Every
 // value is bound to the Shows form's field of the same name.
 $show_row = function ($sample_key = 'istanbul') use ($el, $span, $link, $icon, $bind, $shows, $countries, $ticket_states, $show_on, $attr) {
     $s = $shows[$sample_key];
@@ -774,7 +776,7 @@ $show_row = function ($sample_key = 'istanbul') use ($el, $span, $link, $icon, $
         $el('div', 'd-flex flex-wrap align-items-center gap-2 flex-shrink-0', lang('Tickets'), array(
             $span($state['title'], 'badge ' . $state['badge'], lang('Ticket State'), $bind('ticket_state')),
             $link(lang('Tickets'), '#', 'btn btn-sm btn-primary px-3', array($attr('rel', 'noopener')),
-                array('target' => '_blank', '_bindings' => array('href' => 'ticket_url'))),
+                array('target' => '_blank', '_bindings' => array('href' => 'ticket_url', 'show_if' => 'ticket_url'))),
         )),
     ));
 };

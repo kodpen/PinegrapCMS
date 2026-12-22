@@ -522,7 +522,17 @@ function _eo_installment_sync_js()
         .   'var hTws=form.querySelector(\'input[name="total_with_surcharge"]\');'
         .   'if(hTws&&totalCents>0)hTws.value=(totalCents/100).toFixed(2);'
         .   'if(hTotal&&totalCents>0)hTotal.value=(totalCents/100).toFixed(2);'
-        . '}';
+        . '}'
+        // The page's script redrew the totals without a plan's fee: the
+        // same total takes the chosen plan again, another one asks for the
+        // plans of the new total (fetchInst() and lastBin are the caller's).
+        . 'document.addEventListener("pg-eo-total",function(e){'
+        .   'var form=e.target,block=form.querySelector("[data-pg-eo-installments]");if(!block)return;'
+        .   'if(e.detail===form.__pgEoBaseCents){syncTotals(block);return;}'
+        .   'form.__pgEoBaseCents=0;block.__pgEoInstData=null;lastBin="";'
+        .   'var feeRow=form.parentNode.querySelector(".pg-eo-installment-fee-row");if(feeRow)feeRow.style.display="none";'
+        .   'var inp=form.querySelector("#card_number");if(inp)fetchInst(inp);'
+        . '});';
 }
 
 // The note under the totals while the page's amounts are converted from the
@@ -839,6 +849,111 @@ function _eo_replace_tokens($html, $vars)
 {
     if (!is_array($vars) || empty($vars)) return $html;
     return pg_sw_fill_token_map($html, $vars);
+}
+
+/**
+ * Marks the figures of the order summary for the page's script
+ * (_eo_render_widget_js()): each token that prints one is wrapped in a span
+ * with the class the script looks it up by, wherever the design placed it.
+ * A design saved without the classes, or built from other markup, is
+ * reached as it is. Left alone: a token whose element carries the class
+ * already, one in an attribute, a comment, a script, a style or a form
+ * control, and one with a format (%%upper%%). Runs before the tokens are
+ * replaced. Pure.
+ *
+ * @param string $html
+ * @return string
+ */
+function _eo_mark_summary_figures($html)
+{
+    $html = (string)$html;
+    if (strpos($html, '^^__cart_') === false) return $html;
+    $classes = array(
+        '__cart_subtotal'             => 'pg-eo-subtotal-formatted',
+        '__cart_discount'             => 'pg-eo-discount-formatted',
+        '__cart_tax'                  => 'pg-eo-tax-formatted',
+        '__cart_shipping'             => 'pg-eo-shipping-formatted',
+        '__cart_gift_card_discount'   => 'pg-eo-gift-card-formatted',
+        '__cart_surcharge'            => 'pg-eo-surcharge-formatted',
+        '__cart_total'                => 'pg-eo-total-base-formatted',
+        '__cart_total_with_surcharge' => 'pg-eo-total-formatted',
+        '__cart_total_charged'        => 'pg-eo-charged-formatted',
+    );
+    // Odd parts are what no markup may go into: a comment, an element that
+    // holds text only, or a tag with its attributes.
+    $parts = preg_split(
+        '#(<!--.*?-->|<(?:script|style|textarea|select|option|title)\b.*?</(?:script|style|textarea|select|option|title)\s*>|<[a-z/!](?:[^"\'>]++|"[^"]*+"|\'[^\']*+\')*+>)#is',
+        $html, -1, PREG_SPLIT_DELIM_CAPTURE
+    );
+    if (!is_array($parts)) return $html;
+    foreach ($parts as $i => $part) {
+        if ($i % 2 === 1 || strpos($part, '^^__cart_') === false) continue;
+        $tag = $i > 0 ? $parts[$i - 1] : '';
+        $parts[$i] = preg_replace_callback('/\^\^(__cart_[a-z_]+)\^\^(?!%%)/', function ($m) use ($classes, $part, $tag) {
+            if (!isset($classes[$m[1]])) return $m[0];
+            $class = $classes[$m[1]];
+            if (trim($part) === $m[0] && preg_match('/\sclass="(?:[^"]*\s)?' . $class . '[\s"]/', $tag)) return $m[0];
+            return '<span class="' . $class . '">' . $m[0] . '</span>';
+        }, $part);
+    }
+    return implode('', $parts);
+}
+
+// The style a summary row waits in until the page's script shows it:
+// !important, for a row whose class sets a display of its own.
+function _eo_hidden_row_style()
+{
+    return 'display:none !important';
+}
+
+/**
+ * Keeps the summary rows the address or the shipping method can bring: what
+ * a gift card pays and the card surcharge follow the total, and a classic
+ * layout prints the subtotal only beside another line. A row whose flag is
+ * off while $possible says it may come stays in the tree, hidden, for the
+ * page's script to show; every such row gets the class the script finds it
+ * by. The others are left to _eo_apply_visibility_bindings(), which runs
+ * after this.
+ *
+ * @param array $tree     changed in place
+ * @param array $context  the visibility flags, flag => bool
+ * @param array $possible flag => bool
+ */
+function _eo_keep_live_rows(&$tree, $context, $possible)
+{
+    if (!is_array($tree) || empty($tree['children']) || !is_array($tree['children'])) return;
+    $rows = array(
+        'has_gift_card'     => 'pg-eo-gift-card-row',
+        'has_surcharge'     => 'pg-eo-surcharge-row',
+        'has_subtotal_line' => 'pg-eo-subtotal-row',
+    );
+    foreach ($tree['children'] as $i => $child) {
+        if (!is_array($child)) continue;
+        $flag = (string)($child['props']['_bindings']['eo_visible_if'] ?? '');
+        if (isset($rows[$flag]) && (!empty($context[$flag]) || !empty($possible[$flag]))) {
+            $props = $child['props'];
+            $class = (string)($props['cssClass'] ?? '');
+            if (strpos(' ' . $class . ' ', ' ' . $rows[$flag] . ' ') === false) {
+                $props['cssClass'] = trim($class . ' ' . $rows[$flag]);
+            }
+            if (empty($context[$flag])) {
+                unset($props['_bindings']['eo_visible_if']);
+                $attrs = array();
+                $style = '';
+                foreach ((array)($props['_attrs'] ?? array()) as $attr) {
+                    if (is_array($attr) && strtolower((string)($attr['name'] ?? '')) === 'style') {
+                        $style .= rtrim((string)($attr['value'] ?? ''), "; \t\n") . ';';
+                    } else {
+                        $attrs[] = $attr;
+                    }
+                }
+                $attrs[] = array('name' => 'style', 'value' => $style . _eo_hidden_row_style());
+                $props['_attrs'] = $attrs;
+            }
+            $tree['children'][$i]['props'] = $props;
+        }
+        _eo_keep_live_rows($tree['children'][$i], $context, $possible);
+    }
 }
 
 // ── Designer bindings: <button> action wiring ───────────────────────────────
@@ -3834,12 +3949,15 @@ function _eo_render_payment_methods($lf, $cfg, $hosted_card_html = '')
 // ── Helper: render order totals sidebar ──────────────────────────────────────
 // Mirrors the legacy template's <table class="table"> totals block. Discount
 // rows hidden when zero so digital-only orders don't show empty "Discount: $0"
-// lines. The shipping row uses two spans (.pg-eo-ship-cost-formatted and
-// .pg-eo-ship-row-empty) so the shipping JS (Phase 2) can update the value
-// in-place when the visitor enters their address and a method is selected —
-// no need to re-render the whole sidebar.
-function _eo_render_order_totals($sub, $disc, $tax, $ship, $gc_disc, $total, $surcharge, $total_with_surcharge, $fmt, $needs_shipping)
+// lines. Each figure has the class _eo_render_widget_js() rewrites it by when
+// the visitor enters an address or picks a method.
+//
+// $live names the rows that may come with such a change: 'tax' (the site
+// takes tax: its row shows at zero too, as on a designed page), 'gift_card'
+// and 'surcharge' (drawn hidden while they are zero).
+function _eo_render_order_totals($sub, $disc, $tax, $ship, $gc_disc, $total, $surcharge, $total_with_surcharge, $fmt, $needs_shipping, $live = array())
 {
+    $hidden = ' style="' . _eo_hidden_row_style() . '"';
     $row = function ($label, $value_html, $emphasis = false, $extra_attrs = '') {
         $cls = $emphasis ? ' class="fw-bold border-top"' : '';
         return '<tr' . $cls . $extra_attrs . '>'
@@ -3850,19 +3968,20 @@ function _eo_render_order_totals($sub, $disc, $tax, $ship, $gc_disc, $total, $su
 
     $html = '<table class="table table-sm mb-3"><tbody>';
     $html .= $row(lang('Subtotal'), '<span class="pg-eo-subtotal-formatted">' . $fmt($sub) . '</span>');
-    if ($disc > 0)    $html .= $row(lang('Discount'), '-' . $fmt($disc));
-    if ($tax > 0)     $html .= $row(lang('Tax'), '<span class="pg-eo-tax-formatted">' . $fmt($tax) . '</span>');
+    if ($disc > 0)    $html .= $row(lang('Discount'), '<span class="pg-eo-discount-formatted">-' . $fmt($disc) . '</span>');
+    if ($tax > 0 || !empty($live['tax'])) $html .= $row(lang('Tax'), '<span class="pg-eo-tax-formatted">' . $fmt($tax) . '</span>');
     if ($needs_shipping) {
         // Empty when no method picked yet — the shipping JS injects the
         // value once the visitor's address resolves a method.
         $html .= $row(lang('Shipping'),
             '<span class="pg-eo-shipping-formatted">' . ($ship > 0 ? $fmt($ship) : '—') . '</span>');
     }
-    if ($gc_disc > 0) $html .= $row(lang('Gift card'), '-' . $fmt($gc_disc));
-    // Surcharge — only visible when site has surcharge configured AND the
-    // CC payment method is selected. We render it always (with class hook)
-    // and let the JS toggle visibility on payment_method change. Default
-    // visible when CC is the active method (which submit_order.php charges).
+    if ($gc_disc > 0 || !empty($live['gift_card'])) {
+        $html .= $row(lang('Gift card'), '<span class="pg-eo-gift-card-formatted">-' . $fmt($gc_disc) . '</span>', false,
+            ' class="pg-eo-gift-card-row"' . ($gc_disc > 0 ? '' : $hidden));
+    }
+    // Surcharge — only on a site that takes one. The script hides the row
+    // while a payment method other than the card is picked.
     if ($surcharge > 0) {
         $html .= '<tr class="pg-eo-surcharge-row" data-pg-eo-surcharge-cents="' . (int)$surcharge . '">'
               .   '<th class="ps-0 fw-normal text-muted">' . h(lang('Card surcharge')) . '</th>'
@@ -3882,6 +4001,10 @@ function _eo_render_order_totals($sub, $disc, $tax, $ship, $gc_disc, $total, $su
               .   '</td>'
               . '</tr>';
     } else {
+        if (!empty($live['surcharge'])) {
+            $html .= $row(lang('Card surcharge'), '<span class="pg-eo-surcharge-formatted">' . $fmt(0) . '</span>', false,
+                ' class="pg-eo-surcharge-row"' . $hidden);
+        }
         $html .= $row(lang('Total'), '<span class="pg-eo-total-formatted" data-pg-eo-total-cents="' . (int)$total . '">' . $fmt($total) . '</span>', true);
     }
     $html .= '</tbody></table>';
@@ -4645,7 +4768,10 @@ function _eo_render_shipping_section($recipients, $lf, $form_id, $widget_id, $in
 // carries what the totals table was drawn with, in the base currency's minor
 // units: the recipients' stored shipping ('shipping_drawn'), the shipping the
 // order is charged ('shipping', a minor unit lower where the order's tax
-// rates need it: pg_order_charges_reachable()) and the total shown ('total').
+// rates need it: pg_order_charges_reachable()), the total shown ('total'),
+// what the applied gift cards pay ('gift_card_discount') and what they could
+// ('gift_card_credit', 'gift_card_cards', 'gift_card_lines':
+// pg_express_order_live_totals()).
 function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients, $base_path, $totals = array())
 {
     // Always emit at minimum the gift-card delivery-date converter — gift
@@ -4688,6 +4814,14 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
     $_eo_ship_drawn   = (int)($totals['shipping_drawn'] ?? 0);
     $_eo_ship_charged = (int)($totals['shipping'] ?? $_eo_ship_drawn);
     $_eo_total_shown  = (int)($totals['total'] ?? 0);
+    $_eo_gift_drawn   = (int)($totals['gift_card_discount'] ?? 0);
+    $_eo_gift_credit  = (int)($totals['gift_card_credit'] ?? 0);
+    $_eo_gift_cards   = (int)($totals['gift_card_cards'] ?? 0);
+    $_eo_gift_lines   = (int)($totals['gift_card_lines'] ?? 0);
+    $_eo_other_lines  = (int)($totals['discount'] ?? 0) + (int)($totals['tax'] ?? 0);
+    // The "amount charged" row is written in the base currency with its code.
+    $_eo_base_symbol  = json_encode(pg_plain_text_currency_symbol(defined('BASE_CURRENCY_SYMBOL') ? BASE_CURRENCY_SYMBOL : ''), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP);
+    $_eo_base_code    = json_encode(defined('BASE_CURRENCY_CODE') ? ' ' . BASE_CURRENCY_CODE : '', JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP);
     // The card surcharge percentage in thousandths of a percent, the units
     // pg_percent_of() multiplies by.
     $_eo_surcharge_units = (defined('ECOMMERCE_SURCHARGE_PERCENTAGE') && (float)ECOMMERCE_SURCHARGE_PERCENTAGE > 0)
@@ -4709,8 +4843,15 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
     var SHIP_DRAWN   = {$_eo_ship_drawn};
     var SHIP_CHARGED = {$_eo_ship_charged};
     var TOTAL_SHOWN  = {$_eo_total_shown};
+    // What the applied gift cards pay of the drawn total, what they hold
+    // (store credit apart) and the part of the total credit cannot pay.
+    var GIFT_DRAWN = {$_eo_gift_drawn}, GIFT_CREDIT = {$_eo_gift_credit}, GIFT_CARDS = {$_eo_gift_cards}, GIFT_LINES = {$_eo_gift_lines};
     var SURCHARGE_UNITS = {$_eo_surcharge_units};
     var MONEY_STEP = {$_eo_money_step};
+    // The discount and the tax of the drawn total.
+    var OTHER_LINES = {$_eo_other_lines};
+    // The recipients no shipping method serves at the address on the page.
+    var NO_METHODS = {};
     var form = document.getElementById(FORM_ID);
     if (!form) return;
     // The posted total without the card surcharge, as drawn: read before
@@ -4940,11 +5081,9 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
         .catch(function () {});
     }
     function applyTaxTotals(json) {
-        // A tax row the template left out (has_tax false when drawn at 0)
-        // stays out; the totals below still move.
-        document.querySelectorAll('.pg-eo-tax-formatted').forEach(function (el) {
-            el.textContent = formatCost(json.tax / 100 * moneyRate());
-        });
+        drawFigure('subtotal', visitorMoney(json.subtotal));
+        drawFigure('discount', '-' + visitorMoney(json.discount));
+        drawFigure('tax', visitorMoney(json.tax));
         // The server's figures are taken on the shipping stored on the order;
         // they become the baselines the shipping picker moves the total from.
         TOTAL_SHOWN  = json.total_with_surcharge;
@@ -4953,30 +5092,18 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
         TOTAL_CARD = json.total_with_surcharge;
         SHIP_DRAWN   = json.shipping_drawn;
         SHIP_CHARGED = json.shipping;
-        var totalSpan = document.querySelector('.pg-eo-total-formatted');
-        if (totalSpan) {
-            totalSpan.textContent = formatCost(json.total_with_surcharge / 100 * moneyRate());
-            totalSpan.setAttribute('data-pg-eo-total-cents', json.total);
-            if (totalSpan.hasAttribute('data-pg-eo-total-with-surcharge-cents')) {
-                totalSpan.setAttribute('data-pg-eo-total-with-surcharge-cents', json.total_with_surcharge);
-            }
-        }
-        var surSpan = document.querySelector('.pg-eo-surcharge-formatted');
-        if (surSpan && json.surcharge > 0) surSpan.textContent = formatCost(json.surcharge / 100 * moneyRate());
+        OTHER_LINES = json.discount + json.tax;
+        GIFT_DRAWN  = json.gift_card_discount;
+        GIFT_CREDIT = json.gift_card_credit;
+        GIFT_CARDS  = json.gift_card_cards;
+        GIFT_LINES  = json.gift_card_lines;
         var hTotal = form.querySelector('input[name="total"]');
         var hTws = form.querySelector('input[name="total_with_surcharge"]');
         if (hTotal) hTotal.value = (json.total / 100).toFixed(2);
         if (hTws) hTws.value = (json.total_with_surcharge / 100).toFixed(2);
-        showTotalForMethod();
-        // A method picked on the page is not stored yet: count it again on
-        // the new baselines, as updateMethodSelection() does.
-        var picked = form.querySelectorAll('input.pg-eo-method-radio:checked');
-        if (!picked.length) return;
-        var ship = 0;
-        picked.forEach(function (r) { ship += parseFloat(r.getAttribute('data-pg-eo-cost') || 0); });
-        var shipCents = Math.round(ship * 100);
-        if (shipCents === SHIP_DRAWN) shipCents = SHIP_CHARGED;
-        recomputeSidebarTotal(shipCents);
+        // A method picked on the page is not stored yet: it is counted
+        // again on the new baselines.
+        redrawShipping();
     }
     form.addEventListener('change', function (e) {
         if (e.target && e.target.name && TAX_FIELD.test(e.target.name)) fetchTax();
@@ -4988,6 +5115,7 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
     // method picked (or the only one), the total without it for any other.
     // Both figures move with the live tax answer and a shipping pick.
     var TOTAL_BASE = POSTED_TOTAL, TOTAL_CARD = TOTAL_SHOWN;
+    var BASE_SYMBOL = {$_eo_base_symbol}, BASE_CODE = {$_eo_base_code};
     function cardPays() {
         var p = form.querySelector('input[name="payment_method"]:checked')
             || form.querySelector('input[type="hidden"][name="payment_method"]');
@@ -4996,11 +5124,34 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
     function showTotalForMethod() {
         if (SURCHARGE_UNITS <= 0) return;
         var card = cardPays();
-        document.querySelectorAll('.pg-eo-surcharge-row').forEach(function (row) {
-            row.style.display = card ? '' : 'none';
+        drawFigure('surcharge', visitorMoney(TOTAL_CARD - TOTAL_BASE));
+        showRow('.pg-eo-surcharge-row', card && TOTAL_CARD > TOTAL_BASE);
+        if (TOTAL_CARD > 0) drawTotal(card ? TOTAL_CARD : TOTAL_BASE);
+    }
+    // The figures of the summary: each stands in the page as often as the
+    // design placed it (_eo_mark_summary_figures()).
+    // Rounded half up as pg_visitor_money() does: toFixed() alone turned the
+    // 269.955 of a converted 299.95 into 269.95 beside the server's 269.96.
+    function visitorMoney(cents) {
+        return formatCost(Math.round(parseFloat((cents * moneyRate()).toPrecision(12))) / 100);
+    }
+    function drawFigure(name, text) {
+        document.querySelectorAll('.pg-eo-' + name + '-formatted').forEach(function (el) { el.textContent = text; });
+    }
+    function drawTotal(cents) {
+        drawFigure('total', visitorMoney(cents));
+        // What the gateway takes, in the base currency.
+        drawFigure('charged', (window.software_format_money
+            ? software_format_money(cents / 100, BASE_SYMBOL, '')
+            : BASE_SYMBOL + (cents / 100).toFixed(2)) + BASE_CODE);
+    }
+    // !important, as the server writes it: a row's own class may set a
+    // display (d-flex).
+    function showRow(selector, on) {
+        document.querySelectorAll(selector).forEach(function (row) {
+            if (on) row.style.removeProperty('display');
+            else row.style.setProperty('display', 'none', 'important');
         });
-        var totalSpan = document.querySelector('.pg-eo-total-formatted');
-        if (totalSpan && TOTAL_CARD > 0) totalSpan.textContent = formatCost((card ? TOTAL_CARD : TOTAL_BASE) / 100 * moneyRate());
     }
     form.addEventListener('change', function (e) {
         if (e.target && e.target.name === 'payment_method') showTotalForMethod();
@@ -5124,6 +5275,9 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
                 var detail = (json && json.message) ? String(json.message) : '';
                 var hidNone = form.querySelector('.pg-eo-shipping-methods[data-pg-eo-rid="' + rid + '"] .pg-eo-method-input');
                 if (hidNone) hidNone.value = '';
+                // No method, no shipping: the summary drops the last one's.
+                NO_METHODS[rid] = true;
+                redrawShipping();
                 statusEl.style.display = '';
                 // A missing or past requested arrival date is no address
                 // problem: its own message, not the "cannot ship here" notice.
@@ -5146,6 +5300,7 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
         var listEl = form.querySelector('.pg-eo-shipping-methods[data-pg-eo-rid="' + rid + '"] .pg-eo-methods-list');
         var hidEl  = form.querySelector('.pg-eo-shipping-methods[data-pg-eo-rid="' + rid + '"] .pg-eo-method-input');
         if (!listEl || !hidEl) return;
+        delete NO_METHODS[rid];
         var prevPick = hidEl.value;
         // Which entry gets the default tick when there's nothing to restore:
         // the cheapest, falling back to the first when costs tie or are
@@ -5193,59 +5348,63 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
         var hidEl = form.querySelector('.pg-eo-shipping-methods[data-pg-eo-rid="' + rid + '"] .pg-eo-method-input');
         if (!hidEl) return;
         hidEl.value = radio.value;
-        // Sidebar shipping update — sum cost across all recipients, in the
-        // base currency's minor units. While the methods picked are the ones
-        // the page was drawn with, the shipping is the one the order is
-        // charged: a minor unit lower where the order's tax rates need it
-        // (pg_order_charges_reachable() on the server).
-        var total = 0;
-        form.querySelectorAll('input.pg-eo-method-radio:checked').forEach(function (r) {
+        redrawShipping();
+    }
+    // Shows the shipping of the methods picked and moves the totals with it:
+    // the cost summed across all recipients, in the base currency's minor
+    // units. While the methods picked are the ones the page was drawn with,
+    // the shipping is the one the order is charged: a minor unit lower where
+    // the order's tax rates need it (pg_order_charges_reachable() on the
+    // server). With none picked it is the stored one, or none where no
+    // method serves the address.
+    function redrawShipping() {
+        var total = 0, picked = form.querySelectorAll('input.pg-eo-method-radio:checked');
+        picked.forEach(function (r) {
             total += parseFloat(r.getAttribute('data-pg-eo-cost') || 0);
         });
         var shipCents = Math.round(total * 100);
-        if (shipCents === SHIP_DRAWN) shipCents = SHIP_CHARGED;
-        var shipSpan = document.querySelector('.pg-eo-shipping-formatted');
-        // The method costs are in the base currency, the sidebar shows the
-        // visitor's.
-        if (shipSpan) shipSpan.textContent = shipCents > 0 ? formatCost(shipCents / 100 * moneyRate()) : '—';
+        if (picked.length ? shipCents === SHIP_DRAWN : !Object.keys(NO_METHODS).length) shipCents = SHIP_CHARGED;
+        if (RIDS.length) {
+            drawFigure('shipping', shipCents > 0 ? visitorMoney(shipCents) : (picked.length ? {$_eo_label_free} : '—'));
+        }
         recomputeSidebarTotal(shipCents);
     }
     function recomputeSidebarTotal(shipCents) {
-        // Guard: only trust this client-side recompute on a template whose
-        // Subtotal / Shipping / Total rows carry the hook classes
-        // (pg-eo-subtotal-formatted, pg-eo-shipping-formatted,
-        // pg-eo-total-formatted; _eo_default_designer_tree's \$tot_row
-        // calls). Express Order templates saved before they existed would
-        // otherwise get a new total beside a shipping row nothing updates;
-        // they keep the server-rendered total, and a full "Update"
-        // recalculates it. Their posted total does not move either, so
-        // submit_order() still asks them to confirm a higher total.
-        if (!document.querySelector('.pg-eo-subtotal-formatted')) return;
-        if (!document.querySelector('.pg-eo-shipping-formatted')) return;
-        var totalSpan = document.querySelector('.pg-eo-total-formatted');
-        if (!totalSpan || TOTAL_SHOWN <= 0) return;
+        // A page that shows no total keeps the posted one as drawn, so
+        // submit_order() still asks the visitor to confirm a higher total.
+        var totalSpan = document.querySelector('.pg-eo-total-formatted') || document.querySelector('.pg-eo-total-base-formatted');
+        if (!totalSpan) return;
         // The total the page was drawn with, moved by the difference between
         // the shipping picked now and the shipping it was drawn with: the
-        // discount, the tax and the gift cards stay as the server worked
-        // them out. Adding the displayed subtotal, tax and shipping left the
-        // order discount out. The card surcharge is taken again on the new
-        // total as submit_order() takes it (pg_percent_of()); while the
-        // shipping is the one drawn, the drawn figures stay as they are.
-        var base = POSTED_TOTAL, cents = TOTAL_SHOWN;
+        // discount and the tax stay as the server worked them out. The gift
+        // cards pay what they hold of the new total, as
+        // pg_gift_card_applied_discount() has them pay, and the card
+        // surcharge is taken again on the rest as submit_order() takes it
+        // (pg_percent_of()); while the shipping is the one drawn, the drawn
+        // figures stay as they are.
+        var base = POSTED_TOTAL, cents = TOTAL_SHOWN, gift = GIFT_DRAWN;
         if (shipCents !== SHIP_CHARGED) {
-            base = Math.max(0, POSTED_TOTAL + shipCents - SHIP_CHARGED);
+            var whole = Math.max(0, POSTED_TOTAL + GIFT_DRAWN + shipCents - SHIP_CHARGED);
+            var room = Math.max(0, whole - GIFT_LINES);
+            var credit = Math.min(GIFT_CREDIT, room);
+            credit -= credit % MONEY_STEP;
+            var cards = Math.min(GIFT_CARDS, room - credit);
+            cards -= cards % MONEY_STEP;
+            gift = credit + cards;
+            base = whole - gift;
             cents = base;
-            if (SURCHARGE_UNITS > 0 && TOTAL_SHOWN > POSTED_TOTAL) {
+            if (SURCHARGE_UNITS > 0) {
                 cents += Math.round(base * SURCHARGE_UNITS / 100000 / MONEY_STEP) * MONEY_STEP;
             }
         }
-        totalSpan.textContent = formatCost(cents / 100 * moneyRate());
+        drawFigure('gift-card', '-' + visitorMoney(gift));
+        showRow('.pg-eo-gift-card-row', gift > 0);
+        // A classic layout's subtotal line, hidden while it repeats the total.
+        showRow('.pg-eo-subtotal-row', OTHER_LINES + shipCents + gift > 0);
+        drawFigure('total-base', visitorMoney(base));
+        drawTotal(cents);
         totalSpan.setAttribute('data-pg-eo-total-cents', base);
-        if (totalSpan.hasAttribute('data-pg-eo-total-with-surcharge-cents')) {
-            totalSpan.setAttribute('data-pg-eo-total-with-surcharge-cents', cents);
-        }
-        var surSpan = document.querySelector('.pg-eo-surcharge-formatted');
-        if (surSpan && cents > base) surSpan.textContent = formatCost((cents - base) / 100 * moneyRate());
+        totalSpan.setAttribute('data-pg-eo-total-with-surcharge-cents', cents);
         // The posted totals follow the shown one: submit_order() refuses an
         // order whose total is above the one posted, and the picked method's
         // cost reaches ship_tos only with this POST, so a total left as drawn
@@ -5257,6 +5416,8 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
         TOTAL_BASE = base;
         TOTAL_CARD = cents;
         showTotalForMethod();
+        // The instalment plans are priced on the total (_eo_installment_sync_js()).
+        form.dispatchEvent(new CustomEvent('pg-eo-total', { bubbles: true, detail: cents }));
     }
     // software_money_format / software_format_money come from frontend.js
     // and write money the way the server does; the fallback below only
