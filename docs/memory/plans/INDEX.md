@@ -29,7 +29,6 @@
 - automation-platforms-steps-3.md: Plan automation-platforms, AX1 to AX4, the apps that wait for the release of 2026.11.0: the n8n node, the Zapier, Make and Pabbly Connect apps, what each needs of the owner, how each is built
 - automation-platforms-steps.md: Plan automation-platforms, steps AU1 to AU7: the contract and its test, newest-first lists, the subscription limit of 50, event fields and samples in three parts, the OAuth scheme
 - automation-platforms.md: Plan (owner 2026-11-17): a site reached from Zapier, Make, n8n and Pabbly Connect, by a published app or by a pasted address; features A1 to A13, steps AU1 to AU10, the apps AX1 to AX4 after 2026.11.0
-- board-card-order.md: Plan (owner 2026-12-21): a Board card keeps the place it is dropped at, shared on a channel's Board and each person's own under Mine on My Tasks; two columns; steps BO1-BO2
 - claude-plugin-bundle-steps.md: Plan claude-plugin-bundle, steps CB1 to CB4: the census, the checks, the bundle, the "Connect to Claude" button, the first submission (refused); the rest moved to the plan claude-site-skills
 - claude-plugin-bundle.md: Plan (owner 2026-11-14): a Pinegrap plugin bundle for Claude's directory, in its own repository: first submitted as skills only with the site's server as a connector, a fuller version later
 - claude-site-skills-connect-page.md: Plan claude-site-skills, steps KS8b and KS8c: the address box on pinegrap.com/claude that takes a person to Claude with their own site's address, the answer of the site it reads

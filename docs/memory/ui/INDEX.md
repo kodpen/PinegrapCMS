@@ -335,7 +335,7 @@
 - document-head-back.md: When the document head draws Back: only where the screen gives no other way back (My Notes under 1024 px, a window's Close on the phone); never beside the shell's back arrow, as on a Data table's page [decision: here]
 - document-head-notes-hunt.md: Hunt screen-document-head-notes (#12404): My Notes' card, a channel note's Edit window, a Data table's page against the document head drawing; fixed and read clean
 - document-head-part.md: The shared document head (assets/js/pg_doc_head.js, pgDocHead.build(), #12284): its options in order, setters, the more menu's groups, the phone shape, its words, styles and example [decision: decisions-made-product-121.md]
-- document-head-slot-in-menu.md: On a phone a window's slot controls stand in the document head's ⋯ menu: which press closes the menu, which keeps it open, where the focus goes, whose the keys are (issue #17471)
+- document-head-slot-in-menu.md: On a phone a window's slot controls stand in the document head's ⋯ menu: which press closes it, which keeps it open, the focus, the keys, how Import's menu shows there (issue #17471)
 - document-head.md: The document head rule: one head for a note, a Data table, the Artifact Canvas, the file window and the view windows; its order, state, main button, ⋯ menu, phone, each window's file [decision: decisions-made-product-120.md]
 - drawer-refusal-shown-inside.md: A refused save of a form in a drawer or dialog shows its sentence inside it, on the field at fault with the field error part; Application Access's edit drawer as the first case [decision: here]
 - duplicate-calendar-event-hunt.md: Bug hunt of Duplicate Calendar Event (duplicate_calendar_event.php, PR #14026): two faults fixed, what read clean
