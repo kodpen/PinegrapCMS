@@ -22,7 +22,7 @@ description: A channel's one Board tab (BM1 #11555, BM2): Board, List and Timeli
 - The bar parts come from workspace.js through `PGWsKit.bar`.
 - From 768 px it is one wrapping bar; under 768 px two rows (RL6, `workspace-board-rounder-look.md`): the search with "New task", then one tools row that scrolls sideways.
 
-## How does the List view filter?
+## How do the Board and List views filter?
 - In the read itself, up to the board's 500 tasks: `workspace-channel-board-list-read.md`.
 
 ## Which address opens it?
