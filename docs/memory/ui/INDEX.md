@@ -962,6 +962,7 @@
 - panel-without-jquery-ui.md: The panel loads no jQuery UI (#2762): what is undefined on panel screens, what replaces each widget, the test that keeps it out, who still loads it
 - password-strength-js.md: pg_password_strength.js, the panel copy of validate_password_strength() and the Bootstrap 6 Strength meter it drives (#1698, #2211, installer #2274): scoring on and off, where it shows, tests [decision: decisions-made-panel-3.md]
 - performance-log-hunt.md: Bug hunt of the Performance Log screen (2026-12-06, #13945): five faults fixed, no issue opened, what was read clean and what was left
+- performance-log-query-count.md: Cost of opening the Performance Log (view_performance_log.php): 33 queries, none a row; on a slow server the wait is perf_stats pages read from disk; the two keys that would cut it
 - performance-log-screen.md: Performance Log screen (view_performance_log.php): who may clear it, the period select, the search box's character cap, the slowest requests table's labels and dates [decision: decisions-made-product-21.md]
 - pg-checkbox-edge.md: The look's tick box .pg-checkbox draws its empty edge as a border, not an inset shadow, so the Workspace's focus rules (box-shadow: none) never leave a focused empty box undrawn (#16121)
 - pg-chips.md: Chips fields (data-pg-chips) on Bootstrap 6 Chips since B9a (#2208): the box drawn after the hidden input, silent fill, change back into the input, the translated Remove label, init timing
