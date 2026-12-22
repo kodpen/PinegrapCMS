@@ -102938,6 +102938,8 @@ const StyleDesigner = (function () {
             return {
                 key: p.key,
                 name: p.page_name || _sdT('New Page'),
+                // Shown as "New Page": the sheet asks for its name.
+                unnamed: !String(p.page_name || '').trim(),
                 state: state,
                 label: ver ? _sdT('Replaces {var:1}', ver.live_name || '') : ((hold && hold.label) || ''),
                 note: (hold && hold.hold_text) || '',
@@ -102957,6 +102959,16 @@ const StyleDesigner = (function () {
                 active: p.key === _activeKey
             };
         });
+    }
+
+    // A name typed in the Publish sheet: the page's, its tab's and, for the
+    // open page, the page settings' field.
+    function _pgPublishNameSet(key, val) {
+        var p = _pgPageByKey(key);
+        if (!p) return;
+        _pgPageNameSet(p, val);
+        var label = document.querySelector('.sd-tab[data-key="' + CSS.escape(key) + '"] .sd-tab-name');
+        if (label) label.textContent = val || _sdT('New Page');
     }
 
     // The controls of the Publish sheet by what they are, for finding one
@@ -103072,6 +103084,11 @@ const StyleDesigner = (function () {
                     _sdPartCall('versions', 'publish', [key, replace]).then(done, function () { _sdPartFailed(); done(null); });
                 },
                 texts: { replace: _sdT('Replace anyway'), cancel: _sdT('Cancel') }
+            },
+            // The name field on the card of a page without a name.
+            naming: {
+                set: _pgPublishNameSet,
+                texts: { need: _sdT('This page needs a name'), label: _sdT('Page name'), help: _sdT('The name is also the page\'s address on the site.') }
             },
             // Opened over the sheet; closing it gives the sheet back.
             compare: function (key) {
