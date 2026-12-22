@@ -17179,7 +17179,7 @@ const StyleDesigner = (function () {
             { __pager_number: '9' }
         ],
         'data.series': [
-            { __series_name: _sdT('Series') + ' 2', __series_mark_html: _sdDataViewSeriesMark('#6c757d', '') }
+            { __series_name: _sdT('Series') + ' 2', __series_mark_html: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="1em" height="1em" aria-hidden="true" focusable="false"><rect width="16" height="16" fill="#6c757d"/></svg>' }
         ]
     };
 

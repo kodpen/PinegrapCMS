@@ -689,7 +689,6 @@ function pg_data_view_widget_chart_view($tree, $cfg, $user_id, $staff, $reader, 
         'no_data_rows'    => $chart['empty'],
         'has_data_series' => (bool) $chart['series'],
     ));
-    _pg_inject_messages_node($tree, 'data_view');
 
     $marker = '<!--pg-data-chart-' . $widget_id . '-->';
 
@@ -730,9 +729,6 @@ function pg_data_view_widget_closed_view($tree, $view, $widget_id)
 {
     $opened = pg_data_view_widget_chart_open($tree, array());
 
-    // No form posts to this widget: its Messages block, if a layout
-    // carries one, is named for it alone and takes no other form's alerts.
-    _pg_inject_messages_node($tree, 'data_view');
     $marker = '<!--pg-data-view-' . (int) $widget_id . '-->';
     pg_data_view_widget_mark($tree, $marker);
 
@@ -778,6 +774,10 @@ function _render_system_widget_data_view($tree_json, $widget_id, $cfg = array(),
     if (!is_array($tree)) {
         $tree = array('type' => 'root', 'props' => array(), 'children' => array());
     }
+
+    // No form posts to this widget: its Messages block, if a layout
+    // carries one, is named for it alone and takes no other form's alerts.
+    _pg_inject_messages_node($tree, 'data_view');
 
     $cfg = is_array($cfg) ? $cfg : array();
     $description = $cfg;
