@@ -87,6 +87,7 @@
 - erp-expense-receipts.md: An ERP expense's receipt file: one door for form and API, type read from the bytes, replacing keeps the old copy (erp_archive_store again), readers take the newest row, MAX(id) in direct joins.
 - erp-expense-recurring-restart.md: Starting a stopped repeating expense again goes on from where it stopped and does not write past periods a second time; a restart keeps the first expense as its source
 - erp-expense-recurring-source-cancelled.md: Cancelling the expense a repeat was started from stops that repeat in the cancel itself, with the reason kept and said in the cancel's message; an expense the repeat wrote does not stop it [decision: here]
+- erp-expense-repeats-hunt.md: Bug hunt of repeating expenses and the purchase order API (2026-12-22, PR #17698): a run that died lost a month, wiped lock notices, unclear reasons, dry runs, 409s; what read clean, what was left
 - erp-expenses.md: ERP expenses (4.95): why an expense is nobody's debt, how payment and cancel post to the till, amount and base figures, date and till rules, categories, the API's cash gate and events.
 - erp-export-direction-and-dates.md: ERP Export screen — which formats take a direction, how its typed dates are read, who gets the receipts file, the record limit warning
 - erp-file-map-features.md: Where ERP work lives, part 2: stock, accountant pack, period lock, expenses, reports, rules, quotes, purchase orders, recurring documents, prices, cheques, bank statements, storefront, CSV.
@@ -276,6 +277,7 @@
 - erp-vat-report.md: ERP VAT report: the one place tax totals are added up (vat_report.php), calculated, deductible and difference, what never counts, the figures and chart on top, the menu name.
 - erp-vat-withholding.md: VAT withholding (tevkifat, migration 4.68) on ERP documents: what tax_total, withholding_total and grand_total hold, the line columns, the code list rule, returns, document type.
 - erp-vuk-509-fields.md: VUK 509 e-Arsiv fields on erp_invoices: what the order bridge derives for each, where orders.paid_at comes from, the carrier columns, and what a return copies. [decision: here]
+- erp-waybill-country-names.md: How a delivery note names countries: the form's Country select in the panel's language with the store's country first, the place line of the page, PDF and drawer, what still prints English
 - erp-waybill-save-checks.md: What a delivery note's save checks and fills (named invoice, empty recipient, field-level refusals), the one unit list, the list's three invoice states and the shipment-date term (PR #5708).
 - erp-waybills-hunt.md: The bug hunt of the ERP delivery notes (waybills.php, waybill_form.php, the four screens, the drawer, the API): the four faults fixed, what was read clean, what was left
 - order-profit.md: Order profit (2026.11.0, #10626 to #10792): each order's costs, net profit and margin; the features N1 to N14 with the PR and file of each, what differs from the plan, what was left out [decision: decisions-made-product-81.md]

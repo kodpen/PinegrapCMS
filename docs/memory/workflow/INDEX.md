@@ -630,6 +630,7 @@
 - test-shell-samples.md: No file under tests/ or tools/ holds a web shell line (Windows Defender, OneDrive flagged one); samples are joined with pg_test_join(), a guard test keeps it so [decision: here]
 - tools-git-without-shell.md: Why tools/free_work.php and its test run git through free_work_git() (proc_open, no shell) and never with >/dev/null, inline GIT_* variables or rm -rf; the Windows push that it unblocked (#11616)
 - trial-merge-check.md: Checking whether a branch or an open PR still merges into development without touching a checkout: git merge-tree --write-tree lists the conflicts; the merged tree's memory index from an export
+- unit-test-crlf-checkout.md: Unit tests on a checkout with CRLF line endings (core.autocrlf on Windows): reading a source with pg_test_read_source(), which tests still fail there and why, how to try the suite on one
 - unit-test-database-exit.md: A unit test that reaches db() ends the whole tools/test.php run, which is then red and names the test; throw with pg_error_throws(true) or keep queries out
 - unit-test-file-of-a-test.md: tools/test.php runs a test under the file that declares it, so a test file another one requires (at its top or inside a test) still runs; before #16948 its tests were skipped in the full run
 - unit-test-module-constants.md: ECOMMERCE, WORKSPACE_ENABLED, ERP_ENABLED in tools/test.php: set by whichever test file loads first, kept by static caches; a test green in the full run, red with a filter (#16864)
