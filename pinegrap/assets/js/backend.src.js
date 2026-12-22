@@ -1480,6 +1480,12 @@ $(document).ready(function () {
             }
         });
 
+        // A send another script stopped after this guard counted it
+        // (pg_form_keeper.js): the next press is a first one.
+        window.pgSubmitGuardForget = function (el) {
+            pg_sent.delete(el);
+        };
+
         // Back to this page from the history: everything on it can be sent
         // again.
         window.addEventListener('pageshow', function (e) {
@@ -16473,7 +16479,7 @@ window.pgCodeEditorReady = function (markup, done) {
     }
 
 
-    return { ready: ready, open: open, fromHash: fromHash, asked: asked, fromUrl: fromUrl, refresh: refresh };
+    return { unsaved: function () { return dirty; }, ready: ready, open: open, fromHash: fromHash, asked: asked, fromUrl: fromUrl, refresh: refresh };
 })();
 
 

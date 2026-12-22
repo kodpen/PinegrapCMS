@@ -112,6 +112,8 @@
         });
 
         return {
+            // The renewal itself, for a form that is about to be posted.
+            renew: renew,
             // put(token) runs at every renewal, and at once when the token
             // was renewed before this holder came.
             hold: function (put) {
