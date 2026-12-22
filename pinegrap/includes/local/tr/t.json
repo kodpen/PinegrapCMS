@@ -2689,6 +2689,7 @@
     "The archive names {var:1} file(s) outside the folder it is unpacked into. Nothing was changed: {var:2}": "Arşiv, açıldığı klasörün dışında {var:1} dosya adı içeriyor. Hiçbir şey değiştirilmedi: {var:2}",
     "The archive was empty, so nothing was extracted.": "Arşiv boştu, hiçbir şey çıkartılmadı.",
     "The archive was extracted to {var:1} and selected. {var:2} files were extracted.": "Arşiv {var:1} klasörüne açıldı ve seçildi. {var:2} dosya çıkartıldı.",
+    "The archive was not extracted: {var:1} could not be written. Free some disk space and try again.": "Arşiv çıkarılmadı: {var:1} yazılamadı. Disk alanı açıp yeniden deneyin.",
     "The archive {var:1} could not be brought to this server: {var:2}": "{var:1} arşivi bu sunucuya getirilemedi: {var:2}",
     "The archive {var:1} could not be written.": "{var:1} arşivi yazılamadı.",
     "The archive {var:1} was brought from the backup bucket to this server.": "{var:1} arşivi yedek kovasından bu sunucuya getirildi.",
