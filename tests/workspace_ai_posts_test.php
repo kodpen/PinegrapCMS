@@ -23,6 +23,7 @@ if (!defined('PG_API_ENTRY')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/api/response.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/scopes.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/api/auth.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/schema.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/router.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/api.php');
@@ -152,6 +153,31 @@ function test_ws_ai_posts_post_present()
 	pg_assert_same(array('picture' => 'https://example.com/cover.jpg'), $post['values']['cover']);
 	pg_assert_same(array('news', 'guides'), $post['values']['tags'], 'a choice per item, kept as a list');
 	pg_assert_same(WS_AI_POSTS_VALUE_MAX + 1, mb_strlen($post['values']['summary']), 'a long value is cut');
+}
+
+// A post tool's route runs as Pinegrap AI's key; a panel request that had no
+// application has none again after it, or the rest of the request would be
+// read as an API call (a talk and a direct message refuse one).
+function test_ws_ai_posts_route_leaves_no_application()
+{
+	$before = api_current_app();
+	$caller = array('app' => array('id' => 5, 'name' => 'Pinegrap AI', 'api_key' => 'k'), 'scopes' => array('forms:read'), 'owner' => array('id' => 1, 'username' => 'ada', 'role' => 0));
+
+	try {
+		api_current_app(false);
+		pg_assert_same(null, api_current_app(), 'the application can be taken away');
+
+		// Refused by the route's own input check, before any query.
+		$done = ws_ai_posts_route_run('forms.submissions', array('id' => 12), array('limit' => 'many'), $caller);
+		pg_assert_true(($done['status'] >= 400) && ($done['status'] < 500), 'the route ran and was refused');
+		pg_assert_same(null, api_current_app(), 'a panel request has no application after it');
+
+		api_current_app(array('id' => 9));
+		ws_ai_posts_route_run('forms.submissions', array('id' => 12), array('limit' => 'many'), $caller);
+		pg_assert_same(array('id' => 9), api_current_app(), 'an API request keeps its own');
+	} finally {
+		api_current_app(($before === null) ? false : $before);
+	}
 }
 
 // A draft is saved for later and holds the Status option that does not

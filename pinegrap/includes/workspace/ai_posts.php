@@ -690,10 +690,9 @@ function ws_ai_posts_route_run($id, $path, $input, $caller)
         api_request_body_keys($saved['body_keys']);
         api_current_scopes($saved['scopes']);
         api_header('X-Dry-Run', (string) $saved['dry_run']);
-
-        if ($saved['app'] !== null) {
-            api_current_app($saved['app']);
-        }
+        // A panel request has no application: left as Pinegrap AI's, the rest
+        // of it would read as an API call, which a talk refuses.
+        api_current_app(($saved['app'] === null) ? false : $saved['app']);
 
         if ($saved['route'] !== null) {
             api_current_route($saved['route']);
