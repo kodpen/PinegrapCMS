@@ -13,10 +13,11 @@ description: The daily digest's sheet (DG1): what the site gathers without the a
 - Waiting for approval: approvals and agent questions waiting for the asker, in channels `ws_runs_ai_channel()` passes, with their age; five of each, then how many more.
 - Flows that failed: per flow the asker reaches, the failed runs since yesterday's midnight and the box the newest stopped at; the flow's id is in the facts (no flow tag exists).
 - Figures (role < 3; orders also need `ecommerce`): visits (`visitor_stats_hourly.new_visitors`) and orders, yesterday whole and today's hours gone by, a row only at 30% or more (`WS_DIGEST_SHEET_DEVIATION`) from the same weekday's average of the four weeks before; visits need an average of 20.
+- Tasks and deadlines, Stock and campaigns (DG2): `workspace-daily-digest-sheet-wider.md`.
 - Then the brief's reads: `pg_dashboard_brief_traffic_order_reads()` and the slow pages (`pg_dashboard_brief_perf_window()`, `_traffic_move()`, `_pages_slower()`, taken out of `pg_dashboard_brief()` so both call them).
 
 ## Which topics are read?
-- `ws_digest_sheet_topics()`: the chosen ones the asker may read: mail `ws_mail_ai_offered()`, orders `ecommerce` and the order kind readable, approvals `ws_runs_ai_waiting_offered()`, flows `ws_runs_ai_flows_offered()`, figures role < 3. It replaced the check on the digest's own tool list, which no longer holds `list_mail` or `read_report`.
+- `ws_digest_sheet_topics()`: the chosen ones the asker may read: mail `ws_mail_ai_offered()`, orders `ecommerce` and the order kind readable, approvals `ws_runs_ai_waiting_offered()`, flows `ws_runs_ai_flows_offered()`, figures role < 3, tasks a reader of the digest's channel or a manager with forms, stock `ecommerce` with products or offers readable. It replaced the check on the digest's own tool list, which no longer holds `list_mail` or `read_report`.
 
 ## What is a quiet day?
 - `ws_digest_ai_queue()` gathers the sheet before it queues; nothing on it (`ws_digest_sheet_asks()` false) queues no request and spends no token, and `ws_digest_sheet_mark_quiet()` writes `quiet` (Y-m-d) into the `ws_daily_digest` row as stored, so the sheet is gathered once a day. No topic readable still queues, so the failure says why.
