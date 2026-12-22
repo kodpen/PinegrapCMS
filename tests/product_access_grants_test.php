@@ -79,3 +79,13 @@ function test_product_access_end_stays_inside_the_date_column()
 	pg_assert_same('9999-12-31', pg_order_extended_until('', 4294967295, 4294967295, '2026-12-22'), 'a figure no date reader takes');
 	pg_assert_same(array('action' => 'delete', 'expiration_date' => ''), pg_order_folder_access_revoked('1', '9999-12-31', 9999999, 1, '2026-12-22'), 'the refund takes it back');
 }
+
+// Contacts that share a member id are renewed together. One of them with a
+// lifetime membership, or a later end, was cut to the buyer's new end.
+function test_product_access_renewal_never_shortens_another_contact()
+{
+	pg_assert_same(array('sql' => " OR (expiration_date <> '0000-00-00' AND expiration_date < ?)", 'params' => array('2027-01-21')),
+		pg_order_membership_others_sql('2027-01-21'), 'only the ends that come sooner');
+	pg_assert_same(array('sql' => ' OR 1 = 1', 'params' => array()), pg_order_membership_others_sql('0000-00-00'), 'a lifetime renewal reaches everyone');
+	pg_assert_contains('WHERE member_id = ? AND (id = ?" . $others[\'sql\'] . ")"', pg_test_access_grants_function('pg_order_complete_line_membership'));
+}

@@ -2235,7 +2235,9 @@ function pg_order_complete_line_membership(array $line, $contact_id, $reference_
     $new_expiration_date = pg_order_membership_renewal_until($row['member_id'], $row['expiration_date'], $line['membership_renewal'], $line['quantity'], date('Y-m-d'));
 
     $audit_members = pg_audit_fetch_by('contacts', 'member_id', $member_id);
-    db_q("UPDATE contacts SET expiration_date = ? WHERE member_id = ?", array((string) $new_expiration_date, (string) $member_id)) or output_error('Query failed');
+    $others = pg_order_membership_others_sql($new_expiration_date);
+    db_q("UPDATE contacts SET expiration_date = ? WHERE member_id = ? AND (id = ?" . $others['sql'] . ")",
+        array_merge(array((string) $new_expiration_date, (string) $member_id, (string) $contact_id), $others['params'])) or output_error('Query failed');
     pg_audit_site_record_many('update', 'contacts', $audit_members);
 
     return true;
@@ -4390,6 +4392,24 @@ function pg_order_membership_renewal_until($member_id, $end, $days, $quantity, $
     }
 
     return pg_order_extended_until((string) $end, $days, $quantity, $today);
+}
+
+/**
+ * Which other contacts with the buyer's member id a renewal moves: every one
+ * when the membership never ends, else those whose own end comes sooner. A
+ * renewal never shortens what a member had, so a lifetime one and a later
+ * end stay. Pure.
+ *
+ * @param string $until pg_order_membership_renewal_until()
+ * @return array sql (joined to the buyer's own condition with OR), params
+ */
+function pg_order_membership_others_sql($until)
+{
+    if ($until === '0000-00-00') {
+        return array('sql' => ' OR 1 = 1', 'params' => array());
+    }
+
+    return array('sql' => " OR (expiration_date <> '0000-00-00' AND expiration_date < ?)", 'params' => array((string) $until));
 }
 
 /**
