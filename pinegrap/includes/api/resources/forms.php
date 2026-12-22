@@ -715,7 +715,9 @@ function api_form_submission_present($row, $values) {
 		// row as a completed enquiry would answer half-written ones.
 		'complete'          => ((int)$row['complete'] === 1),
 		'contact_id'        => ((int)$row['contact_id'] > 0) ? (int)$row['contact_id'] : null,
-		'quiz_score'        => ((int)$row['quiz_score'] > 0) ? (int)$row['quiz_score'] : null,
+		// Null for a form that is no quiz and for one saved for later, which
+		// is scored when it is completed; 0 is a score.
+		'quiz_score'        => (((int)$row['quiz_score'] > 0) || (!empty($row['quiz']) && ((int)$row['complete'] === 1))) ? (int)$row['quiz_score'] : null,
 		'submitted_at'      => api_time($row['submitted_timestamp']),
 		'submitted_at_unix' => (int)$row['submitted_timestamp'],
 		// Last changed, by the visitor finishing it or by staff editing it in
@@ -1569,6 +1571,13 @@ function api_form_submission_order_number($row) {
 
 }
 
+// Whether the submission's form is a quiz, as a column of its select.
+function api_form_submission_quiz_sql() {
+
+	return "(SELECT custom_form_pages.quiz FROM custom_form_pages WHERE custom_form_pages.page_id = forms.page_id LIMIT 1)";
+
+}
+
 // The submission columns every reader of one submission selects; the fee
 // columns only once the upgrade added them.
 function api_form_submission_select() {
@@ -1577,6 +1586,7 @@ function api_form_submission_select() {
 
 		return "SELECT forms.id, forms.page_id, forms.reference_code, forms.address_name, forms.complete,
 				forms.contact_id, forms.quiz_score, forms.submitted_timestamp, forms.last_modified_timestamp,
+				" . api_form_submission_quiz_sql() . " AS quiz,
 				forms.order_id, forms.paid_at, orders.order_number,
 				" . pg_form_answered_sql('forms') . " AS answered
 			FROM forms
@@ -1586,6 +1596,7 @@ function api_form_submission_select() {
 
 	return "SELECT forms.id, forms.page_id, forms.reference_code, forms.address_name, forms.complete,
 			forms.contact_id, forms.quiz_score, forms.submitted_timestamp, forms.last_modified_timestamp,
+			" . api_form_submission_quiz_sql() . " AS quiz,
 			" . pg_form_answered_sql('forms') . " AS answered
 		FROM forms";
 

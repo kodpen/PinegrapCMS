@@ -172,3 +172,20 @@ function test_form_quiz_a_question_nothing_can_answer_is_not_scored()
 	pg_assert_same(100, pg_cf_quiz_score(array($paris, _test_quiz_field(2, '', 'check box')), array('1' => 'Paris', '2' => '')));
 	pg_assert_same(100, pg_cf_quiz_score(array(_test_quiz_field(1, '0')), array('1' => '0')), 'zero is an answer');
 }
+
+// A quiz answered all wrong read as null, "no score", through the API.
+function test_form_quiz_the_api_tells_a_score_of_zero()
+{
+	require_once(__DIR__ . '/../pinegrap/includes/api/resources/forms.php');
+
+	$row = array('id' => 5, 'page_id' => 3, 'reference_code' => 'R', 'complete' => 1, 'contact_id' => 0,
+		'quiz_score' => '0', 'quiz' => '1', 'submitted_timestamp' => 0, 'last_modified_timestamp' => 0);
+
+	pg_assert_same(0, api_form_submission_present($row, array())['quiz_score']);
+	pg_assert_same(null, api_form_submission_present(array('complete' => 0) + $row, array())['quiz_score'], 'saved for later: not scored yet');
+	pg_assert_same(null, api_form_submission_present(array('quiz' => null) + $row, array())['quiz_score'], 'no quiz');
+	pg_assert_same(80, api_form_submission_present(array('quiz' => '0', 'quiz_score' => '80') + $row, array())['quiz_score'], 'a score kept after the quiz went off');
+
+	$api = _test_quiz_source('includes/api/resources/forms.php');
+	pg_assert_same(2, substr_count($api, "\" . api_form_submission_quiz_sql() . \" AS quiz,"), 'both selects read it');
+}
