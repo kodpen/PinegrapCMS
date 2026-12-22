@@ -81,3 +81,17 @@ function test_workspace_flow_variables_hunt_decimals_in_a_derived_value()
 		});
 	}
 }
+
+// A Calculate formula that reads a variable is one the calculator reads, so
+// the flow can be published; a formula that is broken is still named.
+function test_workspace_flow_variables_hunt_formula_with_a_variable_is_read()
+{
+	$problems = function ($formula) {
+		return ws_flow_derived_problems(ws_flow_derived_normalize(array('rule' => 'calculate', 'a' => $formula)), 'Sum');
+	};
+
+	pg_assert_same(array(), $problems('{{var.sent}} * 2'));
+	pg_assert_same(array(), $problems('({{node.a.count}} + {{var.sent}}) / {{var.rate|1}}'));
+	pg_assert_same(1, count($problems('{{var.sent}} * * 2')), 'a broken formula');
+	pg_assert_same(1, count($problems('{{var.sent}} * total')), 'a word nobody gave');
+}
