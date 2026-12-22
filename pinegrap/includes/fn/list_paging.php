@@ -475,8 +475,9 @@ function pg_list_cell($html, $class = 'align-middle', $attributes = array())
  * Types: number (an int or a float), money (integer minor units in the
  * site's currency, rounded, never cut), date (Y-m-d, or a Unix time read in
  * the site's time zone), datetime (Y-m-d H:i[:s], or a Unix time) and text.
- * null or '' writes an empty cell. A value that is not of its type leaves
- * the cell as it was, so it is written as its shown text.
+ * null or '' writes an empty cell. A value that is not of its type, or a
+ * date the workbook has no number for (before 1900), leaves the cell as it
+ * was, so it is written as its shown text.
  *
  * @param array  $cell  pg_list_cell()
  * @param string $type  see above

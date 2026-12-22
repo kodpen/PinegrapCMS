@@ -6,7 +6,8 @@
  * made Excel refuse or repair a workbook: bytes that are no UTF-8, the
  * non-characters U+FFFE and U+FFFF, a text over 32,767 characters and a
  * number that is not finite. Also the report workbooks' dates, written as
- * date cells rather than text.
+ * date cells rather than text, and the days Excel counts its own way or has
+ * no number for (before March 1900).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -99,4 +100,95 @@ function test_xlsx_write_cells_volunteer_week_date()
 
 	pg_assert_same(array('t' => 'd', 'v' => (string) pg_xlsx_date_serial('2026-11-09')), $sheets[1]['rows'][2][0], 'a date cell');
 	pg_assert_same(array('t' => 'n', 'v' => '2'), $sheets[1]['rows'][2][1], 'the figures stay numbers');
+}
+
+// The rows of a one-sheet workbook as the importers' reader gives them.
+function xlsx_write_cells_test_read($path)
+{
+	$error = '';
+	$rows = array();
+
+	foreach (pg_sheet_rows($path, 'xlsx', $error, 0) as $cells) {
+		$rows[] = array_map('pg_sheet_cell_text', $cells);
+	}
+
+	pg_assert_same('', $error, 'the workbook is read');
+
+	return $rows;
+}
+
+// Excel has no number for a day before 1900 and counts a 29 February 1900
+// that never was: 1890-05-06 was written as the number of 1909-08-25.
+function test_xlsx_write_cells_old_dates_read_back()
+{
+	pg_assert_same(null, pg_xlsx_date_serial('1890-05-06'), 'no number before 1900');
+	pg_assert_same(null, pg_xlsx_date_serial('1899-12-31 23:59'), 'nor with a time');
+	pg_assert_same(1, pg_xlsx_date_serial('1900-01-01'), "Excel's day 1");
+	pg_assert_same(1.5, pg_xlsx_date_serial('1900-01-01 12:00'), 'its noon');
+	pg_assert_same(59, pg_xlsx_date_serial('1900-02-28'), "Excel's day 59");
+	pg_assert_same(61, pg_xlsx_date_serial('1900-03-01'), "Excel's day 61");
+
+	if (!class_exists('ZipArchive')) {
+		return;
+	}
+
+	$days = array('1890-05-06', '1899-12-31', '1900-01-01', '1900-02-28', '1900-03-01', date('Y-m-d'), '1890-05-06 10:30:00', '1900-01-01 10:30:00', date('Y-m-d') . ' 10:30:00');
+	$expected = array_map(function ($day) {
+		return array($day);
+	}, $days);
+	$path = tempnam(sys_get_temp_dir(), 'pgxd');
+
+	$rows = array_map(function ($day) {
+		return array(array('date' => $day));
+	}, $days);
+	pg_assert_true(pg_xlsx_write_plain(array('Day'), $rows, $path, 'Days'), 'the plain sheet is written');
+	pg_assert_same(array_merge(array(array('Day')), $expected), xlsx_write_cells_test_read($path), 'the plain sheet');
+
+	pg_assert_true(pg_xlsx_write_layout(array('first_row' => 1, 'columns' => 1), $rows, $path), 'the laid out sheet is written');
+	pg_assert_same($expected, xlsx_write_cells_test_read($path), 'the laid out sheet');
+
+	pg_assert_true(pg_xlsx_write_book(array(array('name' => 'Days')), function () use ($days) {
+		foreach ($days as $index => $day) {
+			yield $index + 1 => array(pg_xlsx_date_cell($day));
+		}
+	}, $path), 'the typed sheet is written');
+	pg_assert_same($expected, xlsx_write_cells_test_read($path), 'the typed sheet');
+
+	@unlink($path);
+}
+
+// A cell the reader gave is written back as the number it was read from: a
+// copy of an .xls moved each day before March 1900 one day on.
+function test_xlsx_write_cells_reader_day_keeps_its_number()
+{
+	foreach (array('1', '1.5', '59', '61', '46335', '46335.25', '0.5') as $number) {
+		$cell = array('t' => 'd', 'v' => pg_sheet_excel_serial($number));
+
+		pg_assert_true(strpos(pg_xlsx_typed_cell('A1', $cell), '<v>' . $number . '</v>') !== false, $number);
+	}
+}
+
+function test_xlsx_write_cells_date_cell()
+{
+	pg_assert_same(array('t' => 'd', 'v' => '46335'), pg_xlsx_date_cell('2026-11-09'), 'a day');
+	pg_assert_same(array('t' => 'd', 'v' => '46335', 'f' => 'datetime'), pg_xlsx_date_cell('2026-11-09 00:00:00'), 'a midnight keeps its time format');
+	pg_assert_same(array('t' => 's', 'v' => '1890-05-06'), pg_xlsx_date_cell('1890-05-06'), 'a day with no number is text');
+	pg_assert_same(null, pg_xlsx_date_cell(''), 'no date, no cell');
+	pg_assert_same(null, pg_xlsx_date_cell('0000-00-00'), 'an unset date, no cell');
+}
+
+// One old date in a report or a list stays in its own cell; the other dates
+// of the column are date cells.
+function test_xlsx_write_cells_old_date_keeps_to_its_cell()
+{
+	$week = array('needed' => 2, 'filled' => 1, 'no_show' => 0, 'late' => 0, 'minutes' => 60);
+	$sheets = pg_volunteer_report_sheets(array(
+		'weeks' => array('1899-12-25' => $week, '2026-11-09' => $week),
+		'roles' => array(),
+		'volunteers' => array(),
+		'total' => $week,
+	), array('active' => 1, 'left' => 0), array('from' => '1899-12-25', 'to' => '2026-11-15'), array());
+
+	pg_assert_same(array('t' => 's', 'v' => '1899-12-25'), $sheets[1]['rows'][2][0], 'the old week as text');
+	pg_assert_same(array('t' => 'd', 'v' => '46335'), $sheets[1]['rows'][3][0], 'the other week a date');
 }
