@@ -189,3 +189,52 @@ function test_workspace_ai_cards_claude_route()
 	pg_assert_contains("api_fail_not_found(lang('Card'))", $handler, '404 for no such card');
 	pg_assert_same(array_keys(ws_api_claude_talk_card_schema()), array_merge(array('request_id'), array_keys(ws_ai_card_view('c1', 'change', '', '', '', array()))));
 }
+
+// A tool's answer reaches Pinegrap AI cut at 12,000 characters
+// (ws_ai_tool_message()), so a longer card is given in parts that say where
+// the next one starts: the end of a long document was lost in silence.
+function test_workspace_ai_cards_long_card_is_read_in_parts()
+{
+	$short = ws_ai_card_view('c1', 'change', 'update product #3', 'pending', 'Cheaper', array('price: 900'));
+	pg_assert_same(array('card' => $short), ws_ai_card_answer($short, 0), 'a card that fits is given as it is');
+
+	$text = str_repeat("Çiçek \"açtı\".\n", 1300) . 'The end.';
+	$card = ws_ai_card_view('d34.1', 'document', 'Spring', 'written, not saved', $text, array());
+	$read = '';
+	$from = 0;
+	$steps = 0;
+
+	do {
+		$answer = ws_ai_card_answer($card, $from);
+		$told = ws_ai_tool_message('c1', $answer);
+		pg_assert_false(strpos($told['content'], '…[cut]') !== false, 'nothing is lost after a part');
+		$read .= $answer['part'];
+		$from = (int) ($answer['next_from'] ?? 0);
+	} while (($from > 0) && (++$steps < 10));
+
+	pg_assert_same($text, $read, 'the parts together are the whole text');
+	pg_assert_same('d34.1', $answer['card']['handle']);
+
+	$rows = ws_ai_card_answer(ws_ai_card_view('c2', 'change', 'T', 'pending', 'Why', array('name: A', 'body: ' . str_repeat('x', 15000))), 0);
+	pg_assert_contains("Why\nname: A\nbody: xxx", $rows['part'], 'a long proposal\'s values too');
+	pg_assert_true($rows['next_from'] > 0);
+
+	$past = ws_ai_card_answer($card, 999999);
+	pg_assert_same('', $past['part'], 'past its end there is nothing');
+	pg_assert_false(isset($past['next_from']));
+
+	$tool = ws_ai_card_tool(function ($name, $description, $properties, $required) {
+		return array('properties' => $properties);
+	});
+	pg_assert_same('integer', $tool['properties']['from']['type'], 'the tool takes the place to go on from');
+	pg_assert_contains('ws_ai_card_answer($card,', pg_test_function_source('ws_ai_card_tool_run'));
+}
+
+// A mail's body or a page's text is a value of more than 4,000 characters:
+// it was read back cut, by either assistant, as if it were whole.
+function test_workspace_ai_cards_long_value_is_read_whole()
+{
+	$body = str_repeat('Merhaba dünya. ', 2500);
+	$change = ws_ai_card_change_whole(array('id' => 12, 'record_type' => 'campaign', 'action' => 'create', 'status' => 'pending', 'fields' => json_encode(array('body' => $body))));
+	pg_assert_same('body: ' . $body, $change['rows'][0]);
+}

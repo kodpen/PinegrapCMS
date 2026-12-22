@@ -103,6 +103,31 @@ function ws_ai_answer_length($data)
 }
 
 /**
+ * The longest start of a text whose JSON takes at most $room characters. Pure.
+ *
+ * @param string $text
+ * @param int    $room
+ * @return string
+ */
+function ws_ai_text_fitting($text, $room)
+{
+    $low = 0;
+    $high = min(mb_strlen((string) $text, 'UTF-8'), max(0, (int) $room));
+
+    while ($low < $high) {
+        $middle = (int) ceil(($low + $high) / 2);
+
+        if ((ws_ai_answer_length(ws_ai_file_text_cut($text, $middle)['text']) - 2) <= $room) {
+            $low = $middle;
+        } else {
+            $high = $middle - 1;
+        }
+    }
+
+    return ws_ai_file_text_cut($text, $low)['text'];
+}
+
+/**
  * read_file's answer with a file's text: as much of its start as one tool
  * answer holds, cut told when the file goes on. Pure.
  *
@@ -121,22 +146,7 @@ function ws_ai_file_text_answer($answer, $kind, $text)
     }
 
     $cut = $answer + array('kind' => $kind, 'text' => '', 'cut' => true, 'note' => 'Only the first part of the file is given: it is too long to read whole here. Say so in your answer.');
-    $room = WS_AI_ANSWER_MAX - ws_ai_answer_length($cut);
-    $low = 0;
-    $high = min(mb_strlen($text, 'UTF-8'), $room);
-
-    // The longest start whose JSON fits.
-    while ($low < $high) {
-        $middle = (int) ceil(($low + $high) / 2);
-
-        if ((ws_ai_answer_length(ws_ai_file_text_cut($text, $middle)['text']) - 2) <= $room) {
-            $low = $middle;
-        } else {
-            $high = $middle - 1;
-        }
-    }
-
-    $cut['text'] = ws_ai_file_text_cut($text, $low)['text'];
+    $cut['text'] = ws_ai_text_fitting($text, WS_AI_ANSWER_MAX - ws_ai_answer_length($cut));
 
     return $cut;
 }
