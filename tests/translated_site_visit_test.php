@@ -143,3 +143,16 @@ function test_translated_site_page_links_to_scripts_carry_language()
 		pg_tr_script_links($html, 'fr', pg_tr_visitor_scripts()), 'the panel and the pages stay');
 	pg_assert_contains('pg_tr_script_links($content, $current, pg_tr_visitor_scripts())', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/translate/render.php'));
 }
+
+// The installer writes the country names in the site's language. Those intl
+// words another way were taken for names the operator typed, and an English
+// country list kept "Fildişi Sahili" and "Çek Cumhuriyeti".
+function test_translated_site_installed_country_names_are_not_edited_ones()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/sales_map.php');
+	pg_assert_same(true, pg_geo_country_name_seeded('Fildişi Sahili', 'CI', 'tr'));
+	pg_assert_same(true, pg_geo_country_name_seeded('Çek Cumhuriyeti', 'CZ', 'tr'));
+	pg_assert_same(false, pg_geo_country_name_seeded('Fildişi Sahili', 'CZ', 'tr'), 'the name of another code');
+	pg_assert_same(false, pg_geo_country_name_seeded('Our Ivory Coast', 'CI', 'tr'), 'a name the operator typed');
+	pg_assert_same(false, pg_geo_country_name_seeded('Nowhere', 'ZZ', 'tr'), 'an unknown code');
+}
