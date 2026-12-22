@@ -627,8 +627,10 @@ if (
     // payment too, but no transfer is coming: it is paid by the account's
     // due date, once it is invoiced. It is never cancelled here. A shipped
     // order is left out by the query, so it never takes a place in the batch,
-    // and so is a cash-on-delivery order: it expects no transfer.
-    $unpaid_orders = db_items(pg_offline_payment_cancel_sql($cancel_before_timestamp, pg_schema_has('orders', 'erp_on_account'), 50, pg_cod_event_on()));
+    // and so is a cash-on-delivery order: it expects no transfer. A restored
+    // order counts its days from the restore.
+    $cancel_facts = array('restores' => pg_audit_ready());
+    $unpaid_orders = db_items(pg_offline_payment_cancel_sql($cancel_before_timestamp, pg_schema_has('orders', 'erp_on_account'), 50, pg_cod_event_on(), $cancel_facts));
 
     $cancel_reason = lang(array('string' => 'Cancelled automatically: bank transfer not received within {var:1} days.', 'vars' => array($cancel_days)));
 
