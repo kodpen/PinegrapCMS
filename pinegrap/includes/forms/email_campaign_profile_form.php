@@ -1218,7 +1218,7 @@ function pg_email_campaign_profile_form_cards($liveform, $user, $product_id = 0,
             '<div class="col-12 md:col-6 my-3 collapse ' . $rows['product_id'] . '" id="product_id_row">
                 <label for="product_id" class="form-label">' . lang('Product') . '<span class="pg-required-marker fg-danger ms-1" aria-hidden="true">*</span></label>
                 ' . $gone_notices['product_id'] . '
-                ' . $liveform->output_field(array('type'=>'select', 'name'=>'product_id', 'id'=>'product_id', 'class'=>'form-control', 'required'=>($rows['product_id'] == 'show' ? 'required' : ''), 'options'=>get_product_options(true, $product_id) )) . '
+                ' . pg_picker_product_field('product_id', $liveform->get_field_value('product_id'), $product_id, array('required' => ($rows['product_id'] == 'show'), 'invalid' => $liveform->check_field_error('product_id'))) . '
             </div>';
     }
 
