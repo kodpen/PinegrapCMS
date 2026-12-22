@@ -875,7 +875,7 @@ function ws_github_links_page_card($self_url, $viewer)
                         <span class="connections-row-name text-break"><i class="bi bi-github me-1" aria-hidden="true"></i>' . h($link['repository']) . '</span>
                         <span class="pg-text-2 d-block">→ #' . h(is_array($channel) ? (string) $channel['name'] : lang('deleted channel')) . '</span>
                         <span class="pg-text-meta d-block">' . h(implode(' · ', $events)) . '</span>
-                        ' . (($link['last_error'] !== '') ? '<span class="pg-text-meta pg-field-error d-block text-break">' . h(date('d.m.Y H:i', $link['last_error_at'])) . ': ' . h($link['last_error']) . '</span>' : '') . '
+                        ' . (($link['last_error'] !== '') ? '<span class="pg-text-meta pg-field-error d-block text-break">' . h(pg_short_time_text($link['last_error_at'])) . ': ' . h($link['last_error']) . '</span>' : '') . '
                     </span>
                     <span class="connections-row-side">
                         <button type="submit" class="pg-button pg-button-sm pg-button-danger" onclick="' . $ask . '">' . h(lang('Remove')) . '</button>
