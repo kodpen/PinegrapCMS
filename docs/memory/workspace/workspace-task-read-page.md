@@ -12,7 +12,7 @@ description: The task drawer's read page (TM3, TL1 to TL4): value chips that sav
 
 ## How is one value saved?
 - `taskDrawer.render()` builds the whole form; the page moves it into a hidden `.ws-tr-form`. A chip's picker writes that form's field and `saveValue()` sends `taskDrawer.values()` to `ws_task_save`, the form's own action, with its clash check and "Save it anyway".
-- After a save the page is drawn again from `ws_task_get`; a refusal draws the task as it was, with the store's sentence in rose under the chips (`state.why`). New task: `workspace-task-new-form.md`.
+- After a save the page is drawn again from `ws_task_get`; a refusal draws the task as it was, with the store's sentence in rose under the chips (`state.why`); words written stay. New task: `workspace-task-new-form.md`.
 - Repeat and Remind show their form boxes under the chips with Save and Cancel; closing without Save draws the page again, so nothing half-changed rides along with the next save.
 - A tagged record added or removed saves at once (`taskDrawer.refsChanged`).
 - Answers, due time, refusals: `workspace-task-read-saves.md`.
