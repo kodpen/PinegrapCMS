@@ -6,7 +6,7 @@ module: site_push
 
 ## How is a message written?
 - `pg_site_push_message_send($input, $kind, $created_by, $subscription_id)`: nothing while the switch is off (`off`). Kind 0 (news) queues every subscription, read by id in pages and written by `INSERT IGNORE` in batches of 500; kind 1 (a test) queues the one subscription named. Kinds 2 and 3 are written by VP5 and VP6.
-- `pg_site_push_message_check()`: title 1 to 60 characters, text at most 200, control characters dropped. The link goes through `pg_site_push_url_path()`: a path, or an address on `HOSTNAME_SETTING` / `HOSTNAME`, stored as the path without the host; empty is the site's home; on a site in a subfolder a path without the folder gets it in front (`pg_site_path_in_folder()`); `//host`, a backslash or another host is refused.
+- `pg_site_push_message_check()`: title 1 to 60 characters, text at most 200, control characters dropped. The link goes through `pg_site_push_url_path()`: a path, or an address on `HOSTNAME_SETTING` / `HOSTNAME`, stored as its path; empty is `PATH`, the site folder is added; `//host`, a backslash or another host is refused.
 - `queued_count` is the number of rows the batches wrote.
 
 ## How is it sent?
