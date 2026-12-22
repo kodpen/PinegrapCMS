@@ -187,6 +187,40 @@ function test_site_log_merged_export_of_picked_rows()
 	pg_assert_same(10, $page['total'], 'the twelve warnings of the search less the two left out');
 }
 
+// One byte that is not UTF-8 (a query, a file name or a visitor's input in
+// another encoding) emptied the message on screen and the cursor after it.
+function test_site_log_merged_reads_a_text_that_is_not_utf8()
+{
+	$range = site_log_merged_test_range();
+	$lines = array();
+
+	for ($i = 0; $i < 9; $i++) {
+		$lines[] = '[05-Dec-2026 10:00:0' . $i . ' UTC] PHP Warning:  ' . $i . " Bozuk \xE7\xFE bayt";
+	}
+
+	$entries = pg_site_log_error_entries($lines, $range, 'main_directory', 1);
+
+	foreach (array('time:desc', 'description:asc', 'description:desc') as $sort) {
+		$source = site_log_merged_test_source($sort);
+		$seen = array();
+		$cursor = null;
+
+		for ($guard = 0; $guard < 9; $guard++) {
+			$page = pg_site_log_merged_page($source, array('bozuk', 'bayt'), $cursor, 4, $range, 'warn', $entries);
+			$seen = array_merge($seen, $page['rows']);
+			$cursor = $page['next'];
+
+			if (($cursor === null) || ($cursor === '')) {
+				break;
+			}
+		}
+
+		pg_assert_same(null, $cursor, $sort . ': every batch has a cursor');
+		pg_assert_same(9, count($seen), $sort . ': every entry is found');
+		pg_assert_contains('Bozuk', $seen[0]['cells']['description']['html'], 'the message is shown');
+	}
+}
+
 function test_site_log_merged_asks_the_table_for_one_batch()
 {
 	$source = site_log_merged_test_source();

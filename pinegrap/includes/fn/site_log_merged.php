@@ -149,8 +149,8 @@ function pg_site_log_error_lines($path, $tail_bytes = 0)
  * @param string $place      a key of pg_site_log_error_files()
  * @param int    $file_time  the time of an entry whose date cannot be read
  * @return array list of entries as pg_site_log_list_row() takes them;
- *               log_description is the text as the file holds it
- *               (pg_site_log_error_text())
+ *               log_description is the text as the file holds it, in valid
+ *               UTF-8 (pg_site_log_error_text())
  */
 function pg_site_log_error_entries(array $lines, array $range, $place, $file_time)
 {
@@ -168,7 +168,10 @@ function pg_site_log_error_entries(array $lines, array $range, $place, $file_tim
             $entries[] = array(
                 'log_id' => (string) ($first_id + count($entries)),
                 'log_type' => 'Error Log',
-                'log_description' => implode("\n", $open),
+                // A log holds whatever was logged. One byte that is not
+                // UTF-8 would empty the message on screen, take it out of
+                // every search and leave the batch without a cursor.
+                'log_description' => pg_json_utf8_substitute(implode("\n", $open)),
                 'log_ip' => '',
                 'log_user' => $user,
                 'log_location' => $location,
