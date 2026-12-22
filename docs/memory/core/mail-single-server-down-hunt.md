@@ -6,7 +6,7 @@ module: mail_queue
 
 ## What was fixed? (#18230)
 - A send waited up to PHPMailer's 300 s for the connection and again for each answer: `pg_smtp_tls_waits()`, `platform/smtp-port-repair.md`.
-- Application decision e-mails: an entry whose e-mail was refused was marked mailed, and the screen said sent (`core/application-review-decisions.md`).
+- Application decision e-mails: an entry whose e-mail was refused (no scheduled job, so it goes at once) was marked mailed and the screen said sent. Now `pg_application_mail_send_rows()` gives the claim back: `mailed_at` 0, no audit line, no result shown to the submitter, and the screen says which still wait with the server's reason. A failure that may pass ends the run; an address the mailer refuses does not.
 - The staff notices of a sign-up and a membership activation, and the affiliate sign-up's three e-mails, were sent in the request and lost when refused: now `'queue' => true`.
 - The recurring payments job's "profile ended" e-mail (`platform/recurring-payment-job-hunt.md`).
 - Create User with a refused invitation pointed only at "Forgot password", which the same server mails: the notice now carries the link (`core/admin-new-account-email-link.md`).
