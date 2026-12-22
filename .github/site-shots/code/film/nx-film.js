@@ -13,7 +13,9 @@
     video.playsInline = true;
     video.preload = 'auto';
     video.setAttribute('aria-label', button.innerText.replace(/\s+/g, ' ').trim());
-    [[name + '-av1.mp4', 'video/mp4; codecs="av01.0.09M.08, mp4a.40.2"'], [name + '.mp4', 'video/mp4; codecs="avc1.64002a, mp4a.40.2"']].forEach(function (s) {
+    var sources = [[name + '.mp4', 'video/mp4; codecs="avc1.640029, mp4a.40.2"']];
+    if (!tall) { sources.unshift([name + '-av1.mp4', 'video/mp4; codecs="av01.0.09M.08, mp4a.40.2"']); }
+    sources.forEach(function (s) {
       var source = document.createElement('source');
       source.src = s[0];
       source.type = s[1];
