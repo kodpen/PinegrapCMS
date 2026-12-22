@@ -481,7 +481,9 @@ function test_courses_shop_sells_courses_and_membership()
 		}
 	}
 	foreach ($shop['widgets'] as $key => $w) {
-		if ($w['page'] === '') continue;
+		// The cart link names no page; a course's card and line name the page
+		// they lead to and stand on two others.
+		if ($w['page'] === '' || preg_match('/^course_(card|line)_/', $key)) continue;
 		pg_assert_same(array($w['page']), isset($placed[$key]) ? $placed[$key] : array(), "widget $key placed once on its page");
 	}
 

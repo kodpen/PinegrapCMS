@@ -8,7 +8,7 @@ description: Events template 2.2.0: the venue map over the Venue Places list, pr
 - The list reads the Venue Places collection of the private `place_entry` page ("Add a Venue Place" in the staff bar and the staff area; fields `ev-place-*`). Two samples: the congress centre and the metro station.
 - Newsletter page: the Notify Me block (`#notify`, [[visitor-push-block]]) for programme news; the footer's "Notifications" link.
 - `events` key ([[design-template-events-key]]): "Conference Calendar" with four events 5, 12, 19 and 26 days after publishing.
-- `features`: forms, commerce, calendars, tickets, maps, site_push.
+- `features`: forms, commerce, calendars, tickets, maps, site_push. The events capability (`pg_site_capability_template()`) takes `maps` and `site_push` only with a page that has the block: the venue and newsletter pages are not among its pages. Without that rule a site adding events also switched both on (#17419); the same rule took `maps` off the booking, listings and rentals capabilities, which have no map.
 
 ## How are the passes drawn?
 - Once, by the shop: `ticket_passes` (`catalog_listing` of the Tickets group) holds the pass cards: name, what it includes (the product's description), price with the reference price line, Add to cart, "Register with this pass". The hand-drawn cards beside it are gone; the template left the widget map test's list ([[design-template-widget-map-test]]).

@@ -4,7 +4,7 @@ description: Online Courses template 1.4.0: course cards, lines and buy boxes dr
 ---
 
 ## Where do the course names and prices on the pages come from?
-- From the products (`shop.php`). Each course is the one product of its group `courses_<key>`, so a `catalog_listing` with `max_results` 1 draws it: `course_card_<key>` (home, courses), `course_line_<key>` (pricing, instructors), `buy_<key>` (the course page's enrol card). Widgets placed on two pages have `page` empty.
+- From the products (`shop.php`). Each course is the one product of its group `courses_<key>`, so a `catalog_listing` with `max_results` 1 draws it: `course_card_<key>` (home, courses), `course_line_<key>` (pricing, instructors), `buy_<key>` (the course page's enrol card). A card's and a line's `page` is `course_<key>`, the page it leads to: a site taking only some pages (`pg_site_capability_template()`) gets no card without its course page and product group.
 - Why one widget a course: a listing's card can link only to the product page; its own widget gives each card the fixed link to its course page (`{{page:course_<key>}}`), its picture, subject, level and length.
 - Before 1.4.0 the names and prices were typed on six pages and kept the old value when the operator changed the product; the template left the widget map test's list (11 entries, [[design-template-widget-map-test]]).
 - Every price has the reference price line under it ([[design-template-shop-reference-track]]). The price's size is on the price itself, not on the box: `small` is in `em`, so inside a large box the line printed large.

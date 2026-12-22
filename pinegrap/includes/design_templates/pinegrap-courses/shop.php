@@ -355,9 +355,11 @@ $first_course = reset($courses);
 $shop_widgets = array();
 foreach ($courses as $key => $c) {
     $shop_widgets['buy_' . $key] = $group_listing('course_' . $key, 'courses_' . $key, 1, $buy_box($c['price'], lang('Buy the course')));
-    // Placed on more pages than one, so they name none.
-    $shop_widgets['course_card_' . $key] = $group_listing('', 'courses_' . $key, 1, $course_card($key));
-    $shop_widgets['course_line_' . $key] = $group_listing('', 'courses_' . $key, 1, $course_line($key));
+    // Placed on more pages than one; they name the page they lead to, so a
+    // site that takes only some of the template's pages (site_capability.php)
+    // and not that one gets no card leading nowhere.
+    $shop_widgets['course_card_' . $key] = $group_listing('course_' . $key, 'courses_' . $key, 1, $course_card($key));
+    $shop_widgets['course_line_' . $key] = $group_listing('course_' . $key, 'courses_' . $key, 1, $course_line($key));
 }
 $shop_widgets['buy_membership'] = $group_listing('pricing', 'membership', 2, $membership_box);
 // The whole section is the widget's, so a site without the shop shows
