@@ -739,6 +739,9 @@ function pg_site_capability_template($cap, $tpl, $shop_on, $has = array())
             return $w;
         }, _pg_site_capability_reword($out['widgets'], $words));
     }
+    if ($cap === 'booking') {
+        $out['pages'] = _pg_site_capability_print_hours($out['pages'], pg_site_capability_booking_hours());
+    }
 
     // What the pages name, by its token.
     $json = (string) json_encode(array($out['pages'], $out['widgets']), JSON_UNESCAPED_SLASHES);
@@ -793,22 +796,91 @@ function pg_site_capability_template($cap, $tpl, $shop_on, $has = array())
 }
 
 /**
+ * The opening hours of the booking capability, the one place they are
+ * written: the pages print these rows (_pg_site_capability_print_hours())
+ * and the sample staff member works them (pg_site_capability_booking()).
+ * The form's times of day lie inside them, the evening on the days it
+ * names. Pure but for lang().
+ *
+ * @return array rows of name (the days as the page says them), days (ISO
+ *               weekdays 1 to 7), ranges ([from, to] each, none when closed)
+ */
+function pg_site_capability_booking_hours()
+{
+    return array(
+        array('name' => lang('Monday'), 'days' => array(1), 'ranges' => array()),
+        array('name' => lang('Tuesday–Friday'), 'days' => array(2, 3, 4, 5), 'ranges' => array(array('10:00', '20:00'))),
+        array('name' => lang('Saturday'), 'days' => array(6), 'ranges' => array(array('09:00', '19:00'))),
+        array('name' => lang('Sunday'), 'days' => array(7), 'ranges' => array(array('11:00', '17:00'))),
+    );
+}
+
+/**
+ * Pages with $hours in their lists of opening hours. Such a list is a
+ * definition list with hours alone ("10:00–20:00") in one of its lines; its
+ * first day and time give the look of the others. Pure but for lang().
+ *
+ * @param mixed $value pages, or a part of one
+ * @param array $hours pg_site_capability_booking_hours()
+ * @return mixed
+ */
+function _pg_site_capability_print_hours($value, $hours)
+{
+    if (!is_array($value)) {
+        return $value;
+    }
+    if (isset($value['props']['tag'], $value['children'][1]) && $value['props']['tag'] === 'dl') {
+        $texts = array();
+        foreach ($value['children'] as $child) {
+            $texts[] = isset($child['props']['text']) ? (string) $child['props']['text'] : '';
+        }
+        if (!preg_grep('/^\d\d:\d\d–\d\d:\d\d$/u', $texts)) {
+            return $value;
+        }
+        list($day, $time) = $value['children'];
+        $value['children'] = array();
+        foreach ($hours as $row) {
+            $day['props']['text'] = $row['name'];
+            $time['props']['text'] = $row['ranges'] ? implode(', ', array_map(function ($range) {
+                return implode('–', $range);
+            }, $row['ranges'])) : lang('Closed');
+            $value['children'][] = $day;
+            $value['children'][] = $time;
+        }
+        return $value;
+    }
+    foreach ($value as $key => $part) {
+        $value[$key] = _pg_site_capability_print_hours($part, $hours);
+    }
+
+    return $value;
+}
+
+/**
  * The sample services Publish makes for the booking page of a site that is
  * no template's: named by their length, since the trade the template's own
  * stand for (a salon's haircuts) is not the site's. Free until the person
- * gives them a price; five working days. Pure but for lang().
+ * gives them a price. The staff work the hours the pages print. Pure but
+ * for lang().
  *
  * @return array a template's `booking` key (pg_design_template_booking_problems())
  */
 function pg_site_capability_booking()
 {
+    $hours = array();
+    foreach (pg_site_capability_booking_hours() as $row) {
+        foreach ($row['ranges'] ? $row['days'] : array() as $day) {
+            $hours[$day] = $row['ranges'];
+        }
+    }
+
     return array(
         'services' => array(
             array('name' => lang('Short appointment'), 'minutes' => 30, 'price' => 0),
             array('name' => lang('Standard appointment'), 'minutes' => 60, 'price' => 0),
             array('name' => lang('Long appointment'), 'minutes' => 90, 'price' => 0),
         ),
-        'staff' => array('hours' => array_fill(1, 5, array(array('09:00', '17:00')))),
+        'staff' => array('hours' => $hours),
     );
 }
 
