@@ -11,3 +11,4 @@ description: Beauty Salon template wording (1.1.1, #4807): hizmet and randevu, o
 
 ## What does the online booking sell?
 - The sample services of `pinegrap-salon.php` (`booking`) are treatments of the price list in `parts.php`: Cut & Blow-dry 60 minutes, Colour & Gloss 120, Gel Manicure 60, each at its "from" price (1.5.1). Before, it sold "Haircut" 45 minutes for $35 and "Manicure" 45 minutes for $25 beside a list saying 60 minutes from $45 and 60 minutes for $35. Change both together. Test: `test_salon_online_booking_sells_the_price_list`.
+- The booking's price is in the site's base currency (`$online_prices` in `parts.php`: USD, TRY; 1.5.2): a lira site sold the cut at ₺45 beside a list saying ₺1.400. Test: `test_salon_online_booking_costs_the_lira_price_list`.

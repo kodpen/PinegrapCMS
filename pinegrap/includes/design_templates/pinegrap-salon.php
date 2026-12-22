@@ -177,9 +177,16 @@ $salon_css = implode("\n", array(
     '.bg-primary-subtle .btn-outline-secondary{--bs-btn-color:var(--bs-secondary-text-emphasis)}',
 ));
 
+// The price of a treatment booked online, in minor units of the site's base
+// currency; the dollar's figure for a currency without its own.
+$online_price = function ($key) use ($online_prices, $shop_currency) {
+    $prices = $online_prices[$key];
+    return 100 * (isset($prices[$shop_currency]) ? $prices[$shop_currency] : $prices['USD']);
+};
+
 return array(
     'name'        => lang('Beauty Salon'),
-    'version'     => '1.5.1',
+    'version'     => '1.5.2',
     // Switched on at the first Publish where they are off: the forms the
     // booking and contact pages are, the shop the gift cards are sold in,
     // and the map of the contact page.
@@ -190,9 +197,9 @@ return array(
     // minor units), and the weekly hours of the staff member.
     'booking'     => array(
         'services' => array(
-            array('name' => lang('Cut & Blow-dry'), 'minutes' => 60, 'price' => 4500),
-            array('name' => lang('Colour & Gloss'), 'minutes' => 120, 'price' => 9000),
-            array('name' => lang('Gel Manicure'), 'minutes' => 60, 'price' => 3500),
+            array('name' => lang('Cut & Blow-dry'), 'minutes' => 60, 'price' => $online_price('cut')),
+            array('name' => lang('Colour & Gloss'), 'minutes' => 120, 'price' => $online_price('colour')),
+            array('name' => lang('Gel Manicure'), 'minutes' => 60, 'price' => $online_price('mani')),
         ),
         'staff'    => array('hours' => array(
             2 => array(array('09:00', '19:00')),
