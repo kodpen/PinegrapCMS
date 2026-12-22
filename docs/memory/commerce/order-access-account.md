@@ -20,7 +20,7 @@ module: order_access_account
 - It is printed directly, never added to the form's messages: those stay in the session and a Messages element prints them once, so a line removed from the cart would still be told.
 
 ## What does staff read?
-- `pg_order_access_waiting($order_id)` works out from the order as it stands which folders wait and why (`unproven`, else `none`); `pg_order_access_waiting_html()` is the notice for the order screen, which view_order.php does not call yet. No column keeps it.
+- `pg_order_access_waiting($order_id)` works out from the order as it stands which folders wait and why (`unproven`, else `none`); `pg_order_access_waiting_html()` is the notice View Order draws above the order's head. No column keeps it, and the bell does not tell it yet (#17809).
 - Nothing waits for: an incomplete or cancelled order, a counter sale, a line refunded in full, a folder the account with the billing e-mail holds since (staff gave it).
 
 ## What else is lost without an account?

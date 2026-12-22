@@ -446,10 +446,10 @@ $public_pages[] = array(
     'key'              => 'services',
     'name'             => lang('services'),
     'folder'           => 'public',
-    'title'            => lang('Services'),
+    'title'            => lang('Our Services'),
     'meta_description' => lang('Selling, letting, property management and finding a home: what the agency does for owners, buyers and tenants.'),
     'tree'             => $page(array(
-        $page_header(lang('Services'), lang('For owners who sell or let, for buyers and tenants, and for those who want someone to look after their home.')),
+        $page_header(lang('Our Services'), lang('For owners who sell or let, for buyers and tenants, and for those who want someone to look after their home.')),
         $el('section', 'py-5', lang('Services'), array(
             $container(array($rise($row($service_cards, '4')))),
         )),

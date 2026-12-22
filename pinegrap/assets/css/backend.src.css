@@ -31543,6 +31543,15 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
   margin-bottom: .35rem;
   font-size: .82rem;
 }
+/* An option chip of Create and Edit Product: a pill that a long label wraps
+   inside, so the chip keeps to its card. */
+.pg-pb-option + .btn {
+  max-width: 100%;
+  border-radius: 1rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
 /* A contact group's name wraps beside its switch. */
 [data-pg-contact-group] label {
   min-width: 0;

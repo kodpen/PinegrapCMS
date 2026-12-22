@@ -12,7 +12,7 @@ module: site_photos
 - Its three photos in turn, each shown twice: `photoSpots()` lists every sample picture of the band and `photoFill()` fills them all. A drawn banner takes its turn with the photos.
 
 ## When does the last line name a page?
-- When a marked band with a sample picture got no photo: none found, an error, or a band past the fourth. "Rooms keeps sample pictures: no free photo was found for them."
+- When a marked band with a sample picture got no photo, with a sentence of its own for each reason (`site-photos-refused.md`). A band past the fourth: "Some sample pictures stay on Rooms: free photos are searched for the first 4 picture sections of a page."
 
 ## What was wrong?
 - #17735: the limits stood in `photoSpots()`, which cut a band's list to three pictures and a fifth band's to none. `photoFill()` fills and counts only that list, so a gallery's fourth to sixth picture and a fifth band stayed picsum samples and the last line did not say so.

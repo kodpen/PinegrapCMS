@@ -698,7 +698,7 @@ $admission_widgets = array(
                                         $ad_detail(lang('Relation to the child'), '', lang('Relation'), $ad_bound($relation_choices[0], 'relation')),
                                         $ad_detail(lang('Documents'), 'text-break', lang('Documents'), array(
                                             $link('birth-certificate.pdf', '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
-                                                '_bindings' => array('href' => 'documents', 'text' => 'documents'))),
+                                                '_bindings' => array('href' => 'documents', 'text' => 'documents__file_name'))),
                                         ), true),
                                         $ad_detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $ad_bound('ABC123', 'reference_code'))
                                     )),

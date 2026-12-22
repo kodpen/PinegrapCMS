@@ -112,8 +112,18 @@
         });
     }
 
+    // Whether a condition or consent is offered: one marked shop needs the
+    // shop, which is off, and stays only in the row that was opened with it.
+    function offered(entry, id, kept) {
+        return !entry.shop || id === kept;
+    }
+
+    function shopLabel(entry, label) {
+        return entry.shop ? label + ' (' + text.shop_off + ')' : label;
+    }
+
     // The value parts of one condition row, for its key and operator.
-    function valueParts(condition, entry) {
+    function valueParts(condition, entry, kept) {
         var parts = [];
         var op = condition.op;
 
@@ -144,7 +154,7 @@
             parts.push(field);
             parts.push(labelled(text.value, el('input', { type: 'text', 'class': 'form-control form-control-sm', maxlength: '100', value: condition.value || '' })));
         } else if (entry.value === 'consent') {
-            parts.push(labelled(text.value, select(catalogue.consents, condition.value)));
+            parts.push(labelled(text.value, select(consentOptions(kept.consent), condition.value)));
         } else if (entry.value === 'status') {
             parts.push(labelled(text.value, select(catalogue.statuses, condition.value)));
         } else if (entry.value === 'stage') {
@@ -171,17 +181,29 @@
         return parts;
     }
 
-    function conditionSelect(key) {
+    function consentOptions(kept) {
+        return catalogue.consents.filter(function (consent) {
+            return offered(consent, consent.id, kept);
+        }).map(function (consent) {
+            return { id: consent.id, text: shopLabel(consent, consent.text) };
+        });
+    }
+
+    function conditionSelect(key, kept) {
         var node = el('select', { 'class': 'form-control form-control-sm', 'data-part': 'key' });
         var groups = {};
 
         catalogue.conditions.forEach(function (entry) {
+            if (!offered(entry, entry.key, kept)) {
+                return;
+            }
+
             if (!groups[entry.family]) {
                 groups[entry.family] = el('optgroup', { label: catalogue.families[entry.family] || entry.family });
                 node.appendChild(groups[entry.family]);
             }
 
-            var option = el('option', { value: entry.key, text: entry.label });
+            var option = el('option', { value: entry.key, text: shopLabel(entry, entry.label) });
 
             if (entry.key === key) {
                 option.selected = true;
@@ -193,7 +215,12 @@
         return node;
     }
 
-    function conditionRow(condition) {
+    // What a row was opened with, kept on the row for its redraws.
+    function keptOf(condition) {
+        return { key: condition.key || '', consent: (condition.key === 'consent' && condition.value) || '' };
+    }
+
+    function conditionRow(condition, kept) {
         var entry = byKey[condition.key] || catalogue.conditions[0];
         var ops = select(entry.ops.map(function (o) { return { id: o.op, text: o.label }; }), condition.op);
         ops.setAttribute('data-part', 'op');
@@ -201,9 +228,9 @@
         var remove = el('button', { type: 'button', 'class': 'btn btn-sm btn-outline theme-danger', 'data-action': 'remove', title: text.remove },
             [el('span', { 'class': 'material-icons', 'aria-hidden': 'true', text: 'close' }), el('span', { 'class': 'visually-hidden', text: text.remove })]);
 
-        var row = el('li', { 'class': 'pg-audience-row d-flex flex-wrap align-items-center gap-2 my-2', 'data-kind': 'condition' },
-            [labelled(text.condition, conditionSelect(entry.key)), labelled(text.operator, ops)]
-                .concat(valueParts(condition, entry))
+        var row = el('li', { 'class': 'pg-audience-row d-flex flex-wrap align-items-center gap-2 my-2', 'data-kind': 'condition', 'data-kept-key': kept.key, 'data-kept-consent': kept.consent },
+            [labelled(text.condition, conditionSelect(entry.key, kept.key)), labelled(text.operator, ops)]
+                .concat(valueParts(condition, entry, kept))
                 .concat([remove]));
 
         return row;
@@ -216,7 +243,7 @@
         var list = el('ul', { 'class': 'list-unstyled m-0', 'data-list': '1' });
 
         level.conditions.forEach(function (condition) {
-            list.appendChild(condition.conditions ? levelBox(condition, 1) : conditionRow(condition));
+            list.appendChild(condition.conditions ? levelBox(condition, 1) : conditionRow(condition, keptOf(condition)));
         });
 
         var buttons = [el('button', { type: 'button', 'class': 'btn btn-sm btn-outline theme-primary', 'data-action': 'add' },
@@ -324,7 +351,7 @@
     // A changed condition or operator redraws its own row only, so focus
     // stays where the user is.
     function redrawRow(row, condition) {
-        var fresh = conditionRow(condition);
+        var fresh = conditionRow(condition, { key: row.getAttribute('data-kept-key'), consent: row.getAttribute('data-kept-consent') });
         row.parentNode.replaceChild(fresh, row);
         initFields(fresh);
         var focus = fresh.querySelector('[data-part="' + (condition.op === (byKey[condition.key] || {}).ops[0].op ? 'key' : 'op') + '"]');
@@ -362,7 +389,7 @@
         var node = null;
 
         if (action === 'add') {
-            node = conditionRow(freshCondition(''));
+            node = conditionRow(freshCondition(''), keptOf({}));
             list.appendChild(node);
         } else if (action === 'add_nested') {
             node = levelBox({ match: 'any', conditions: [freshCondition('')] }, 1);

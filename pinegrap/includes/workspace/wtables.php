@@ -2297,3 +2297,32 @@ function ws_wtable_column_move($viewer, $table, $column, $input)
 
     return array('ok' => true, 'error' => '', 'field' => '', 'status' => 200, 'position' => (int) array_search((string) (int) $column['id'], $order, true) + 1);
 }
+
+/**
+ * The key an import form carries for the file it was drawn for, '' when none
+ * is kept. The session keeps one file, so a file read in another tab takes
+ * its place, a file of the same name too. Pure.
+ *
+ * @param array|null $kept as ws_wtable_import_keep() leaves it in the session
+ * @return string
+ */
+function ws_wtable_import_form_key($kept)
+{
+    $path = is_array($kept) ? (string) ($kept['path'] ?? '') : '';
+
+    return ($path === '') ? '' : substr(hash('sha256', $path . '|' . (string) ($kept['file'] ?? '')), 0, 16);
+}
+
+/**
+ * Was this import form drawn for the file kept now? Pure.
+ *
+ * @param array|null $kept
+ * @param mixed      $posted the form's wt_kept
+ * @return bool
+ */
+function ws_wtable_import_form_is_for($kept, $posted)
+{
+    $key = ws_wtable_import_form_key($kept);
+
+    return ($key !== '') && is_string($posted) && hash_equals($key, $posted);
+}

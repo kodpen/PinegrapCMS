@@ -20,7 +20,7 @@ description: The Wait box ("Bekle", kind delay) of a flow (F5b #2135, until mode
 - Publish check: no `at`; a written `at` that is no date. `ws_flow_node_texts()` gives `at` only in until mode (reference check).
 
 ## How does it wait?
-- `ws_flow_delay_run()`: one conditional UPDATE (running → waiting) writes effect and wait_key `delay:<until>`, `wait_event` '', `wake_at` = until, result "Waits until …" (the run view shows it). No sleep; a time needs nobody's rights.
+- `ws_flow_delay_run()`: one conditional UPDATE (running → waiting) writes effect and wait_key `delay:<until>`, `wait_event` '', `wake_at` = until, result "Waits until 24.12.2026 09:00." (the run view shows it; the date, never Tomorrow: `workspace-flows-wait-date.md`). No sleep; a time needs nobody's rights.
 - `ws_flow_due()` and `ws_flow_steps_recheck()` see it when `wake_at` passes; `ws_flow_step_recheck()` hands a `delay:` key to `ws_flow_delay_recheck()`, which settles it done/done (or puts `wake_at` back if the time has not come). A waiting box keeps the boxes after it unready and the run `waiting`.
 - No event wakes it (`ws_flow_effect_wait()` null). Cancel skips it like any open box.
 

@@ -641,7 +641,7 @@ setTimeout(function () {
 		log: log,
 		skip: asked[1] ? asked[1].skip : null,
 		u1: trees.u1.children[0].children.map(function (c) { return c.props.src; }),
-		line: line.indexOf('About keeps sample pictures: no free photo was found for them.') !== -1 && line.indexOf('Home keeps') === -1
+		line: line.indexOf('Sample pictures stay on About: free photos cannot be searched right now. Try again later.') !== -1 && line.indexOf('no free photo was found') === -1 && line.indexOf('Home') === -1
 	}));
 }, 30);
 JS
@@ -656,20 +656,20 @@ JS
 	pg_assert_same(array(array('/olive.jpg', 'Olive grove'), array('https://example.com/own.jpg', 'Picture'), array('/olive.jpg', 'Olive grove')), $out['srcs'], 'a band with fewer photos takes them in turn');
 	pg_assert_same('min-height: 420px; background-image: url(/farm%20%281%29.jpg); background-size: cover', $out['bg'], 'a background picture replaced, its address made safe for url()');
 	pg_assert_same(array(true, true, true, true), $out['marks'], 'every mark taken away');
-	pg_assert_same(array('used' => array('x1', 'x2'), 'missed' => 0), $out['got'], 'the ids used; a band with no picture is not missed');
+	pg_assert_same(array('used' => array('x1', 'x2'), 'missed' => 0, 'past' => 0), $out['got'], 'the ids used; a band with no picture is not missed');
 	pg_assert_same(array(2, 'https://picsum.photos/seed/sk1-1/800/600'), $out['none'], 'no answer: the samples stay, the bands that asked are counted');
 	pg_assert_same(array('fp:/f.jpg:true', 'keep'), $out['fps'], 'a band the photos changed keeps counting as sample: its fingerprint taken again after the mark went');
 	pg_assert_same(array('build k:1', 'photos', 'draw u1', 'write k:1', 'build k:2', 'photos', 'draw u2', 'write k:2'), $out['log'], 'the photos between the build and the texts, the page drawn again');
 	pg_assert_same(array('p1', 'p2', 'p3'), $out['skip'], 'the next page skips the photos used');
 	pg_assert_same(array('/a.jpg', 'https://example.com/own.jpg', '/b.jpg'), $out['u1'], 'the run places the photos');
-	pg_assert_true($out['line'], 'the page that found none is named on the last line');
+	pg_assert_true($out['line'], 'a request that failed is not told as a search that found nothing');
 }
 
 /**
  * A gallery of six pictures and a page of five marked bands (#17735): every
  * picture of a band takes the photos found in turn, the request asks no
- * more than three a band and none past the fourth, and a band past it is
- * missed, so its page is named on the last line.
+ * more than three a band and none past the fourth, and the page of a band
+ * past it is named on the last line, without the word that none was found.
  */
 function test_site_run_photos_past_the_limits()
 {
@@ -729,7 +729,7 @@ setTimeout(function () {
 		home: srcs(trees.u1.children[0]),
 		rooms: trees.u2.children.map(function (b) { return srcs(b)[0]; }),
 		marks: trees.u2.children.every(function (b) { return b.props._sketchPhoto === undefined; }),
-		line: line.indexOf('Rooms keeps sample pictures: no free photo was found for them.') !== -1 && line.indexOf('Home') === -1
+		line: line.indexOf('Some sample pictures stay on Rooms: free photos are searched for the first 4 picture sections of a page.') !== -1 && line.indexOf('no free photo was found') === -1 && line.indexOf('Home') === -1
 	}));
 }, 30);
 JS
@@ -743,7 +743,7 @@ JS
 
 	pg_assert_same(array(3), $out['ask'], 'a gallery of six asks three photos');
 	pg_assert_same($turn, $out['gallery'], 'all six pictures take the photos found in turn');
-	pg_assert_same(array('used' => array('g0', 'g1', 'g2'), 'missed' => 0), $out['got'], 'each id once, the band not missed');
+	pg_assert_same(array('used' => array('g0', 'g1', 'g2'), 'missed' => 0, 'past' => 0), $out['got'], 'each id once, the band not missed');
 	pg_assert_same(array(2), $out['trimmed'], 'with a banner the band asks two');
 	pg_assert_same(array('/banner.png', '/g0.jpg', '/g1.jpg', '/banner.png', '/g0.jpg', '/g1.jpg'), $out['banner'], 'the banner takes its turn with the photos');
 	pg_assert_same(array(array(3), array(1, 1, 1, 1, 0)), $out['asked'], 'the run asks none past the fourth band');
@@ -751,6 +751,110 @@ JS
 	pg_assert_same(array('/a0.jpg', '/b0.jpg', '/c0.jpg', '/d0.jpg', 'https://picsum.photos/seed/e-0/800/600'), $out['rooms'], 'the fifth band keeps its sample');
 	pg_assert_true($out['marks'], 'its mark is taken away all the same');
 	pg_assert_true($out['line'], 'the last line names the page of the fifth band only');
+}
+
+/**
+ * A photo search that stopped (#17736): the run asks for no more photos,
+ * keeps those found before, and says so once on its last line;
+ * a search that found nothing keeps its own sentence.
+ */
+function test_site_run_photo_search_stopped()
+{
+	$out = site_run_test_node(<<<'JS'
+function band(q) { return { type: 'semantic', props: { _sketchPhoto: q }, children: [{ type: 'content', props: { contentType: 'image', src: 'https://picsum.photos/seed/' + q + '/800/600' }, children: [] }] }; }
+function site(answers) {
+	var pages = ['Home', 'Services', 'About'].map(function (n, i) { return { id: i + 1, name: n, boxes: [{ id: 1 }], details: { address: n.toLowerCase() } }; });
+	var trees = {};
+	var built = {};
+	var got = { asked: 0, trees: trees };
+	pages.forEach(function (p) { trees['u' + p.id] = { children: [band('a' + p.id), band('b' + p.id)] }; });
+	var ai = { draw: function () { return Promise.resolve({ ok: true }); }, write: function () { return Promise.resolve({ ok: true }); }, stop: function () {} };
+	var build = { auto: function (b, f) { var p = pages.filter(function (x) { return 'k:' + x.id === f; })[0]; p.built = { uid: 'u' + p.id }; built['u' + p.id] = true; return Promise.resolve({ ok: true }); } };
+	got.host = {
+		pages: function () { return pages; },
+		page: function (f) { return pages.filter(function (p) { return 'k:' + p.id === f; })[0] || null; },
+		name: function (p) { return p.name; },
+		ai: function () { return { page: got.host.page, pageOf: function (uid) { return built[uid] ? { uid: uid } : null; }, treeOf: function (p) { return trees[p.uid]; }, drawPage: function () {} }; },
+		build: function () { return { site: function () { return { name: 'S', path: '/', pages: [] }; }, shared: function () { return Promise.resolve(null); } }; },
+		aiOn: function () { return true; },
+		part: function (n) { return Promise.resolve(n === 'sketchai' ? ai : build); },
+		ref: function () { return null; },
+		zoom: function () {},
+		photos: function () { return Promise.resolve(answers[got.asked++] || answers[answers.length - 1]); },
+		el: function (tag, cls, text) { var e = new El(tag, cls); if (text) e.textContent = text; return e; },
+		announce: function () {}
+	};
+	return got;
+}
+var plan = { pages: ['Home', 'Services', 'About'].map(function (n) { return { name: n, address: n.toLowerCase(), menu: 'main' }; }) };
+var none = { status: 'success', photos: [[], []], stopped: '' };
+var found = { status: 'success', photos: [[{ id: 'x', url: '/x.jpg' }], [{ id: 'y', url: '/y.jpg' }]], stopped: '' };
+var cases = {
+	busy: [{ status: 'success', photos: [[{ id: 'x', url: '/x.jpg' }], []], stopped: 'busy' }],
+	down: [found, { status: 'success', photos: [[], []], stopped: 'down' }],
+	other: [found, { status: 'success', photos: [[], []], stopped: 'a reason of a later version' }],
+	late: [none, { status: 'success', photos: found.photos, stopped: 'busy' }],
+	none: [none],
+	found: [found]
+};
+var result = {};
+(function run(names) {
+	if (!names.length) { console.log(JSON.stringify(result)); return; }
+	var s = site(cases[names[0]]);
+	part.start(s.host, plan);
+	setTimeout(function () {
+		var card = document.body.children[0];
+		var m = /sd-sr-line">([^<]*)</.exec(card.innerHTML);
+		result[names[0]] = { asked: s.asked, line: m ? m[1].replace('Save keeps them; Publish puts them on the site. ', '').replace('Save keeps them; Publish puts them on the site.', '') : null, home: s.trees.u1.children.map(function (b) { return b.children[0].props.src; }) };
+		card.children[card.children.length - 1].children.slice(-1)[0].handlers.click({ stopPropagation: function () {} });
+		run(names.slice(1));
+	}, 40);
+})(Object.keys(cases));
+JS
+	. "\n");
+
+	if ($out === null) {
+		return;
+	}
+
+	$stopped = function ($pages) {
+		return 'Sample pictures stay on ' . $pages . ': free photos cannot be searched right now. Try again later.';
+	};
+
+	pg_assert_same(array('asked' => 1, 'line' => $stopped('Home, Services, About'), 'home' => array('/x.jpg', 'https://picsum.photos/seed/b1/800/600')), $out['busy'], 'busy: one request in the run, one sentence, the photo found before it kept');
+	pg_assert_same(array(2, $stopped('Services, About')), array($out['down']['asked'], $out['down']['line']), 'down on the second page: the first is not named, the third not asked');
+	pg_assert_same(array(2, $stopped('Services, About')), array($out['other']['asked'], $out['other']['line']), 'an unknown reason reads the same');
+	pg_assert_same(array(2, 'Home keeps sample pictures: no free photo was found for them. ' . $stopped('About')), array($out['late']['asked'], $out['late']['line']), 'a page searched in vain keeps its own sentence; a page filled before the refusal is not named');
+	pg_assert_same(array(3, 'Home, Services, About keeps sample pictures: no free photo was found for them.'), array($out['none']['asked'], $out['none']['line']), 'nothing found: every page asks, as before');
+	pg_assert_same(array(3, ''), array($out['found']['asked'], $out['found']['line']), 'photos found: no sentence');
+}
+
+/**
+ * The reasons a page keeps sample pictures: a page searched in vain that
+ * also has a band past the limit is named for both, one whose search stopped once.
+ */
+function test_site_run_photo_reasons()
+{
+	$out = site_run_test_node(<<<'JS'
+var P = part.pure;
+var ok = { status: 'success', photos: [] };
+out = [
+	P.photoWhy({ missed: 0, past: 0 }, ok, false),
+	P.photoWhy({ missed: 1, past: 1 }, ok, false),
+	P.photoWhy({ missed: 1, past: 1 }, ok, true),
+	P.photoWhy({ missed: 0, past: 1 }, ok, true),
+	P.photoWhy({ missed: 1, past: 0 }, null, false),
+	P.photoWhy({ missed: 2, past: 0 }, { status: 'error' }, false),
+	[P.photoStopped({ status: 'success', stopped: 'busy' }), P.photoStopped({ status: 'success', stopped: 'limit' }), P.photoStopped({ status: 'success', stopped: '' }), P.photoStopped(ok), P.photoStopped(null)]
+];
+JS
+	);
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(array(), array('none', 'past'), array('stopped'), array('past'), array('stopped'), array('stopped'), array(true, true, false, false, false)), $out);
 }
 
 /**

@@ -871,7 +871,8 @@ function pg_migration_import_design($entry, $user, $page_map = array(), $folder_
     $saved = pg_design_template_custom_save(array('template' => $entry['template'], 'source_style_id' => 0), $user);
     if (empty($saved['ok'])) return $saved;
 
-    $opts = array('home' => false);
+    // The pages keep the addresses they had on the source site.
+    $opts = array('home' => false, 'keep_names' => true);
     foreach (array('look', 'palette') as $k) {
         if (isset($entry['template'][$k]) && is_string($entry['template'][$k]) && $entry['template'][$k] !== '') $opts[$k] = $entry['template'][$k];
     }

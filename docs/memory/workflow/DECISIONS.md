@@ -562,6 +562,18 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-285.md: Which sources, and who chooses them? (owner, 2026-12-22)
 - decisions-made-product-285.md: What happens to an Unsplash key a site typed itself? (owner, 2026-12-22)
 - decisions-made-product-285.md: What leaves the site with a search? (architect, 2026-12-22, following the decision above)
+- decisions-made-product-286.md: Does a bulk campaign still go when its time passed long ago? (owner, 2026-12-22, agent channel poll, message 5354)
+- decisions-made-product-286.md: Do unpaid transfer orders get cancelled right after a long stop? (owner, 2026-12-22, agent channel poll, message 5355)
+- decisions-made-product-286.md: What happens to a message bound to an event that has started? (architect, 2026-12-22)
+- decisions-made-product-287.md: What does a site do when its cloud backup folder changes with its address? (#17989)
+- decisions-made-product-287.md: What does a customer see after an order when the cart is opened again? (#17982)
+- decisions-made-product-287.md: Does Import Users follow the consent rule of Import Contacts? (#17935)
+- decisions-made-product-287.md: How long may a quiz's right answer be? (#17884)
+- decisions-made-product-287.md: What is an offer whose required product was deleted? (#17969)
+- decisions-made-product-287.md: Is an erased person's address taken out of ERP log lines of another title? (follow-up of #18103)
+- decisions-made-product-288.md: How are several rows chosen on a list by touch? (designer, 2026-12-22, #18134)
+- decisions-made-product-288.md: Is the File Manager's selection circle shown on touch? (designer, 2026-12-22, #18134)
+- decisions-made-product-288.md: What does a board read do past 500 tasks? (architect, 2026-12-22, #17957)
 - decisions-made-product-29.md: Does the external API delete a store credit card? (#6783)
 - decisions-made-product-29.md: Is a gift card line over 100 units refused? (#6821)
 - decisions-made-product-3.md: Which label formats does the label layer admit? (#3123)
@@ -993,6 +1005,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-schema-8.md: The Assistant card's daily summary (architect, 2026-11-02, #5014, #5227)
 - decisions-made-schema-8.md: The 2026-11 feature plans (architect, 2026-11-02; shapes in the issues)
 - decisions-made-schema-80.md: How long may an address line be? (owner, 2026-12-22, agent channel poll, message 5332, and message 5335, #17946)
+- decisions-made-schema-81.md: Does erp_invoices get an index on parent_invoice_id? (owner, 2026-12-22, agent channel poll, message 5343, #17942)
 - decisions-made-schema-9.md: Which columns were approved?
 - decisions-made-schema.md: Which schema steps are approved in advance?
 - decisions-made-schema.md: Which schema was approved on 2026-10-27?
@@ -1492,6 +1505,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - core/campaign-profile-screens-left.md: Profile screens after the switch to flows (MA9f): only profiles left, converted ones lead to their flow, screens leave with none, the report and who reads what of it, reasons as specs
 - core/campaign-profile-switch-writer.md: The code that switches e-mail campaign profiles to their flows (MA9e2): update step marks due, general job converts, the file in data/, the window on events, the report notice and bell, a second run
 - core/contact-import-group-joins.md: Contact, user and platform (Shopify, Squarespace, Wix) imports announce the group joins they write, once a group after the file or run slice (architect 2026-12-13)
+- core/content-translation-named-rows.md: Bookable services, shipping methods and mailing lists in the site translation: their groups on the Translations screen, which rows enter, where they are drawn, which saves open a job
 - core/content-translation-record-save-jobs.md: Translate on save for form records: who opens a translation job by saving a record (never a visitor), the records scope, and the save paths that are not hooked
 - core/form-single-opt-in-resubscribe.md: A signed-in visitor who left a mailing list and signs up again through its single opt-in form is subscribed again: the group's opt_in row 1, consent_log granted, contacts.opt_in untouched
 - core/init-constants-and-config-file.md: Constants defined in init.php (CONFIG_FILE_PATH, OUTPUT_PATH, ECOMMERCE, ADS ...) and how data/config.php is written (installer, settings screens, escaping, closing tag).
@@ -1902,6 +1916,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - platform/ops-alerts.md: Operations alerts (includes/fn/ops_alerts.php): codes, the once-a-day rule, channels, where each source is checked, the notification row as the record, settings columns, cron limits
 - platform/page-cache-own-address.md: Page cache, one copy per page: /About, /ABOUT and /about/ open the page but only its own address (stored name spelling) stores the copy; item pages keep one per item
 - platform/panel-picture-change-stamp.md: A panel picture drawn by a file's own address carries its change stamp (?v=, pg_file_stamped_address()), so a picture saved again under its name shows at once (#8913)
+- platform/photo-route.md: The server's free photo searches go through the Kodpen API (photo_route.php): what a call sends, its own installation id, what each answer does, when Openverse is asked itself
 - platform/place-coordinates.md: Coordinates of a collection's places (#10000): fields found by name, "Find from the address" on a record, "Find missing coordinates" on the record list, place_coordinates.php, always Photon
 - platform/place-list-near.md: Near me and the typed-address box of the Map of places block (#10613): position kept in the browser, the POST lookup in places.php, 10 a minute, nothing typed kept
 - platform/place-list.md: The "Map of places" block's list (#10062, #10535): places.php and its gate, the records an answer carries, the cut at 500, the designer's note, pg_map.js, the locations-map block

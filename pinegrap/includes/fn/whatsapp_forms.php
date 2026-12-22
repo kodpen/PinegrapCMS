@@ -262,10 +262,11 @@ function pg_whatsapp_form_save($page_id, $post, $user_id)
  * The WhatsApp section of a custom form's settings, after the sender's
  * e-mail copy. Drawn once the form has fields: a new page has none yet.
  *
- * @param int $page_id
+ * @param int   $page_id
+ * @param array $posted  What a refused save stored (pg_page_form_posted())
  * @return string
  */
-function pg_whatsapp_form_section_html($page_id)
+function pg_whatsapp_form_section_html($page_id, $posted = array())
 {
     $page_id = (int) $page_id;
     $fields = ($page_id > 0) ? pg_whatsapp_form_fields($page_id) : array();
@@ -276,8 +277,8 @@ function pg_whatsapp_form_section_html($page_id)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/whatsapp.php');
 
-    $stored = pg_whatsapp_form_normalize(pg_whatsapp_form_options(), $page_id);
     $offered = pg_whatsapp_message_templates();
+    $stored = pg_whatsapp_form_redraw_choice(pg_whatsapp_form_normalize(pg_whatsapp_form_options(), $page_id), $posted, $offered);
     $phones = pg_whatsapp_form_phone_choices($fields);
     $column = 'col-12 sm:col-6 my-1';
 
@@ -318,6 +319,45 @@ function pg_whatsapp_form_section_html($page_id)
                     </div>
                 </div>
             </div>' . pg_whatsapp_message_settings_script();
+}
+
+/**
+ * The choice the section draws (pure): the stored one, or what a refused
+ * save posted, so the switch and the lists come back as typed. An unticked
+ * switch is not posted, so it reads as off.
+ *
+ * @param array $stored  pg_whatsapp_form_normalize()
+ * @param array $posted  What a refused save stored (pg_page_form_posted())
+ * @param array $offered pg_whatsapp_message_offered()
+ * @return array on, phone_field, template, vars
+ */
+function pg_whatsapp_form_redraw_choice($stored, $posted, $offered)
+{
+    if (!is_array($posted) || empty($posted['wa_form_card'])) {
+        return $stored;
+    }
+
+    $template = (isset($posted['wa_form_template']) && is_string($posted['wa_form_template'])) ? trim($posted['wa_form_template']) : '';
+    $vars = ($template === $stored['template']) ? $stored['vars'] : array();
+
+    if (isset($offered[$template])) {
+        $vars = array();
+
+        foreach ($offered[$template]['slots'] as $position => $slot) {
+            $value = $posted[pg_whatsapp_choice_var_name('wa_form', $template, $position)] ?? '';
+
+            if (is_string($value) && ($value !== '')) {
+                $vars[$slot['key']] = $value;
+            }
+        }
+    }
+
+    return array(
+        'on'          => !empty($posted['wa_form_on']),
+        'phone_field' => max(0, (int) ($posted['wa_form_phone_field'] ?? 0)),
+        'template'    => $template,
+        'vars'        => $vars,
+    );
 }
 
 /**

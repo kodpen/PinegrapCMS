@@ -220,6 +220,14 @@ if ($liveform->check_form_errors()) {
 // without a word, and the screen then said Saved over unchanged rows.
 $booking_written = pg_booking_settings_save_services($booking_service_rows, $booking_service_new, $booking_now);
 
+// Translate on save: the services that are new or whose texts changed go to
+// the engine.
+if (function_exists('pg_tr_owner_auto_saved')) {
+    foreach (pg_booking_settings_services_changed($booking_known, pg_booking_settings_services()) as $service_id) {
+        pg_tr_owner_auto_saved('booking_service', $service_id, (int) $user['id']);
+    }
+}
+
 $booking_enabled_services = array();
 
 foreach ($booking_known as $service_id => $service) {

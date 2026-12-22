@@ -336,7 +336,7 @@ function designer_paste_target_test_run($cases, $history = false)
 	pg_assert_true(($from !== false) && ($to !== false), 'the designer has canDrop() and its helpers');
 	$code .= substr($source, $from, $to - $from);
 
-	$script = 'var tree, selectedNode = null, selectedNodes = [], _sharedCache = {}, _sharedDirty = {}, mark = {};'
+	$script = 'var tree, selectedNode = null, selectedNodes = [], _sharedCache = {}, _sharedDirty = {}, mark = {}; function _sdComponentOnly() { return false; }'
 		. ($history
 			? 'var saves = 0, undoStack = [], redoStack = [], _sharedSnapshots = {}, _saveStateRun = { key: null, at: 0, one: null, seq: 0 }, SAVE_STATE_RUN_MS = 700;'
 				. 'function _dragIndexDrop() {} function _sdEditableInvalidate() {} function scheduleAutosave() {} function updateUndoRedoState() {}'

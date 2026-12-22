@@ -149,13 +149,24 @@ function _pg_sw_gallery_form_fields($widgets, $cfg)
  * The pages design $style_id made from template $tpl's pages: key =>
  * array('url', 'id'). A template page is taken under its own name, or the
  * name with the lowest -2, -3 … suffix opening gave it when the name was
- * taken (_pg_tpl_unique_page_name()).
+ * taken (_pg_tpl_unique_page_name()). The name as the template writes it
+ * ("menü") is read first: a design opened before the names were put in plain
+ * letters has its pages under it.
  */
 function pg_sw_template_page_map($tpl, $style_id)
 {
     $style_id = (int)$style_id;
     if ($style_id <= 0 || !is_array($tpl) || empty($tpl['pages'])) return array();
     $rows = db_items("SELECT page_id, page_name FROM page WHERE page_style = '$style_id'");
+    return pg_sw_template_page_map_of($tpl, $rows);
+}
+
+/**
+ * pg_sw_template_page_map() for the design's page rows (page_id, page_name).
+ * Pure.
+ */
+function pg_sw_template_page_map_of($tpl, $rows)
+{
     $by_name = array();
     foreach ($rows ? $rows : array() as $r) {
         $by_name[mb_strtolower((string)$r['page_name'], 'UTF-8')] = array('id' => (int)$r['page_id'], 'name' => (string)$r['page_name']);
@@ -163,17 +174,19 @@ function pg_sw_template_page_map($tpl, $style_id)
     $out = array();
     foreach ($tpl['pages'] as $p) {
         if (!is_array($p) || !isset($p['key'])) continue;
-        $base = trim((string)(isset($p['name']) ? $p['name'] : $p['key']));
-        if ($base === '') continue;
-        for ($n = 1; $n < 50; $n++) {
-            $lower = mb_strtolower(($n === 1) ? $base : $base . '-' . $n, 'UTF-8');
-            if (!isset($by_name[$lower])) continue;
-            $hit = $by_name[$lower];
-            $out[(string)$p['key']] = array(
-                'id'  => $hit['id'],
-                'url' => (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . encode_url_path($hit['name']),
-            );
-            break;
+        $written = trim((string)(isset($p['name']) ? $p['name'] : $p['key']));
+        foreach (array_unique(array($written, pg_design_template_page_name($p))) as $base) {
+            if ($base === '') continue;
+            for ($n = 1; $n < 50; $n++) {
+                $lower = mb_strtolower(($n === 1) ? $base : $base . '-' . $n, 'UTF-8');
+                if (!isset($by_name[$lower])) continue;
+                $hit = $by_name[$lower];
+                $out[(string)$p['key']] = array(
+                    'id'  => $hit['id'],
+                    'url' => (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . encode_url_path($hit['name']),
+                );
+                break 2;
+            }
         }
     }
     return $out;

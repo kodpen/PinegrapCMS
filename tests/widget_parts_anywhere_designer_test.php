@@ -304,6 +304,7 @@ function test_widget_parts_anywhere_designer_row_element_not_offered()
 	$js = 'var widget = ' . json_encode($tree) . ";\n"
 		. 'var _sharedCache = { 7: { tree: widget } };' . "\n"
 		. 'function _isInsideSystemWidget(n) { return n === widget ? 0 : 7; }' . "\n"
+		. 'function _sdComponentOnly() { return false; }' . "\n"
 		. 'function _sdPartKindOf(sid) { return "catalog_item_view"; }' . "\n"
 		. 'function _sdAnyParent(node) { var hit = null; (function walk(p) { (p.children || []).forEach(function (c) { if (c === node) hit = p; else walk(c); }); })(widget); return hit ? { parent: hit, sid: 7 } : null; }' . "\n"
 		. $code

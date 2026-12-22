@@ -27,6 +27,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 $ticket_pages = array();
 
+// Without the shop there is no pass to buy: the page speaks of registering.
+$shop_on = pg_design_template_shop_on();
+
 // ── The catalog ─────────────────────────────────────────────────────────
 // Made once when the template is first opened (_pg_tpl_catalog()): the
 // Tickets group under the site's top group, a product for each pass found
@@ -85,12 +88,16 @@ $ticket_pages[] = array(
     'name'             => lang('tickets'),
     'folder'           => 'public',
     'title'            => lang('Tickets'),
-    'meta_description' => lang('The conference passes, what each includes and what it costs; buy online or register and pay by invoice.'),
+    'meta_description' => $shop_on
+        ? lang('The conference passes, what each includes and what it costs; buy online or register and pay by invoice.')
+        : lang('How to register for the conference, choose a pass and pay by invoice.'),
     'tree'             => $page(array(
-        $page_header(lang('Tickets'), lang('Three passes for the conference; most of our other events are free. Buy online, or register and we send your company an invoice.')),
+        $page_header(lang('Tickets'), $shop_on
+            ? lang('Three passes for the conference; most of our other events are free. Buy online, or register and we send your company an invoice.')
+            : lang('Register for the conference, choose your pass and we send you an invoice; most of our other events are free.')),
         // The passes on sale in the shop; left out on a site without it.
         $widget('ticket_passes'),
-        $el('section', 'pb-5', lang('Register'), array(
+        $el('section', $shop_on ? 'pb-5' : 'py-5', lang('Register'), array(
             $container(array(
                 $el('div', 'd-flex flex-column flex-md-row align-items-md-center gap-3 p-4 rounded-4 bg-primary-subtle', lang('Note'), array(
                     $icon('bi-receipt', 'fs-3 text-primary'),
@@ -115,12 +122,12 @@ $ticket_pages[] = array(
                         $link(lang('Contact us'), '{{page:contact}}', 'btn btn-outline-primary px-4'),
                     ), '', '4'),
                     $col(array(
-                        $el('div', 'accordion', lang('Questions'), array(
+                        $el('div', 'accordion', lang('Questions'), array_values(array_filter(array(
                             $faq(1, lang('Can my company pay by invoice?'), lang('Yes. Choose a pass on the registration form and add the invoice address in the notes; the invoice comes within a working day.'), lang('invoice, bank transfer, company, pay later'), 'ev-ticket-faq'),
                             $faq(2, lang('Can I get a refund?'), lang('Up to 30 days before the conference, in full. After that, pass your ticket to a colleague instead: write under your registration.'), lang('refund, cancel, money back'), 'ev-ticket-faq'),
-                            $faq(3, lang('Do I still need to register after buying?'), lang('Yes, once for each attendee, with the e-mail the pass was bought with, so we can print the badges.'), lang('register, badge, attendee, after buying'), 'ev-ticket-faq'),
-                            $faq(4, lang('Are there student or non-profit prices?'), lang('A few places at half price for students and non-profits. Write to us before buying.'), lang('student, discount, non-profit, NGO, cheaper'), 'ev-ticket-faq'),
-                        ), array('id' => 'ev-ticket-faq')),
+                            $shop_on ? $faq(3, lang('Do I still need to register after buying?'), lang('Yes, once for each attendee, with the e-mail the pass was bought with, so we can print the badges.'), lang('register, badge, attendee, after buying'), 'ev-ticket-faq') : null,
+                            $faq(4, lang('Are there student or non-profit prices?'), lang('A few places at half price for students and non-profits. Write to us first.'), lang('student, discount, non-profit, NGO, cheaper'), 'ev-ticket-faq'),
+                        ))), array('id' => 'ev-ticket-faq')),
                     ), '', '8'),
                 ), '4', '', 'g-lg-5'),
             )),

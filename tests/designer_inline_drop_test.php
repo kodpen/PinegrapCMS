@@ -52,7 +52,7 @@ function designer_inline_drop_test_run($setup, $cases)
 	$spot_to = strpos($source, '// One choice of a checkbox/radio group', (int) $spot_from);
 	pg_assert_true(($spot_from !== false) && ($spot_to !== false), 'the designer has _sdInsertSpot() and _sdInsertAt()');
 
-	$script = 'var _sharedCache = {}; var tree = null;'
+	$script = 'var _sharedCache = {}; var tree = null; function _sdComponentOnly() { return false; }'
 		. 'function hasLockedAncestor(n) { var p = _parentOf(n); while (p) { if (p.props && p.props._locked) return true; p = _parentOf(p); } return false; }'
 		. 'function _sdDragSharedIds() { return []; } function _sdSharedOwnerOf() { return 0; } function _sdSharedReaches() { return false; } function _sdBlockFamilyOf() { return null; }'
 		. 'function _subtreeContainsLoopArea() { return false; } function _sdRequiredSectionIn() { return false; } function _resolveSharedSid() { return 0; }'

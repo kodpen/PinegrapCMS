@@ -5,7 +5,7 @@
 
     <!-- category -->
     <div class="form-group">
-        <label for="130"><?=$field['130']['label']?></label>
+        <label for="130"><?=h($field['130']['label'])?></label>
        	<div class="select-option">
 			<i class="ti-angle-down"></i>
         	<select name="130" id="130"></select>
@@ -14,19 +14,19 @@
     
     <!-- item -->
     <div class="form-group">
-        <label for="131"><?=$field['131']['label']?></label>
+        <label for="131"><?=h($field['131']['label'])?></label>
         <input type="text" name="131" id="131" class="form-control">
     </div>
     
     <!-- description -->
     <div class="form-group">
-        <label for="132"><?=$field['132']['label']?></label>
+        <label for="132"><?=h($field['132']['label'])?></label>
         <textarea name="132" id="132" class="form-control"></textarea>
     </div>
     
     <!-- price -->
     <div class="form-group mb48">
-        <label for="133"><?=$field['133']['label']?></label>
+        <label for="133"><?=h($field['133']['label'])?></label>
         <input type="text" name="133" id="133" class="form-control">
         <!-- info -->
     	<?=$field['219']['information']?>
@@ -34,13 +34,13 @@
     
     <!-- seller -->
     <div class="form-group mb48">
-        <label for="134"><?=$field['134']['label']?></label>
+        <label for="134"><?=h($field['134']['label'])?></label>
         <textarea name="134" id="134" class="form-control"></textarea>
     </div>
     
     <!-- photo -->
     <div class="form-group mb48">
-        <label for="268"><?=$field['268']['label']?></label>
+        <label for="268"><?=h($field['268']['label'])?></label>
         <input type="file" name="268" id="268" class="form-control">
         <!-- photo info -->
     	<?=$field['269']['information']?>
@@ -48,7 +48,7 @@
     
     <?php if ($office_use_only): ?>
         <!-- status -->
-        <div><?=$field['136']['label']?></div>
+        <div><?=h($field['136']['label'])?></div>
         
         <div class="radio">
             <label>

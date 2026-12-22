@@ -737,14 +737,30 @@ function pg_tr_auto_update_page($page_id, $user_id = 0)
 }
 
 /**
- * After a product, product group, offer or form was saved in the panel or
- * through the API: each language set to translate on save whose engine is
+ * The owner types whose save opens a job of its own
+ * (pg_tr_owner_auto_saved()); a type is also the name of its scope.
+ *
+ * @return string[]
+ */
+function pg_tr_saved_owner_types()
+{
+    return array('product', 'product_group', 'offer', 'form', 'booking_service', 'shipping_method', 'contact_group');
+}
+
+/**
+ * After a product, product group, offer, form, bookable service, shipping
+ * method or mailing list was saved in the panel or through the API: each language set to translate on save whose engine is
  * ready gets a job for that item's pending texts, opened the way a page
  * save opens one (pg_tr_auto_update(): only that item is read again, no
  * engine is called here, an open job of the same scope is not opened
- * twice). A disabled product or offer has nothing to translate.
+ * twice). A disabled product or offer, a closed service or a contact group
+ * that is no mailing list has nothing to translate.
  *
- * @param string $owner_type product | product_group | offer | form
+ * Callers come here only from a save by a signed-in user who may edit the
+ * record, or by the external API's key: never from what a visitor does (a
+ * booking, a checkout, a change of their subscriptions).
+ *
+ * @param string $owner_type one of pg_tr_saved_owner_types()
  * @param int    $owner_id   the item's id; a form's page id
  * @param int    $user_id
  * @return int jobs opened
@@ -753,7 +769,7 @@ function pg_tr_owner_auto_saved($owner_type, $owner_id, $user_id = 0)
 {
     $owner_id = (int) $owner_id;
 
-    if (!pg_tr_ready() || ($owner_id <= 0) || !in_array($owner_type, array('product', 'product_group', 'offer', 'form'), true)) {
+    if (!pg_tr_ready() || ($owner_id <= 0) || !in_array($owner_type, pg_tr_saved_owner_types(), true)) {
         return 0;
     }
 

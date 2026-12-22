@@ -933,6 +933,9 @@ function pg_di_node($node, $ctx)
         $next = $node->nextSibling;
         if ($txt[0] === ' ' && $prev && $prev->nodeType === XML_ELEMENT_NODE) $text = ' ' . $text;
         if (substr($txt, -1) === ' ' && $next && $next->nodeType === XML_ELEMENT_NODE) $text .= ' ';
+        // A content node's text is markup, and the parser has decoded the
+        // entities: what was written as "&lt;b&gt;" stays text.
+        $text = str_replace(array('<', '>'), array('&lt;', '&gt;'), preg_replace('/&(?=#?[A-Za-z0-9]+;)/', '&amp;', $text));
         return pg_di_mk('content', array('contentType' => 'span', 'text' => $text, 'cssClass' => ''));
     }
     if ($node->nodeType !== XML_ELEMENT_NODE) return null;

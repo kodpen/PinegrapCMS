@@ -168,7 +168,7 @@ function pg_tr_context($string_ids, $language)
     $uses = db_items("SELECT u.string_id, u.owner_type, u.owner_id, u.field, u.position, u.prev_string_id
                       FROM translation_uses u
                       WHERE u.string_id IN ($list) AND u.string_id > 0
-                      ORDER BY FIELD(u.owner_type, 'page', 'page_seo', 'shared', 'menu', 'product', 'product_group', 'attribute', 'offer', 'form', 'form_records', 'ui'), u.owner_id, u.position");
+                      ORDER BY FIELD(u.owner_type, 'page', 'page_seo', 'shared', 'menu', 'product', 'product_group', 'attribute', 'offer', 'booking_service', 'shipping_method', 'contact_group', 'form', 'form_records', 'ui'), u.owner_id, u.position");
 
     $first = array();
 
@@ -183,7 +183,7 @@ function pg_tr_context($string_ids, $language)
     }
 
     // The owners' names, one query per kind.
-    $owners = array('page' => array(), 'shared' => array(), 'menu' => array(), 'product' => array(), 'product_group' => array(), 'attribute' => array(), 'offer' => array(), 'form' => array(), 'form_records' => array());
+    $owners = array('page' => array(), 'shared' => array(), 'menu' => array(), 'product' => array(), 'product_group' => array(), 'attribute' => array(), 'offer' => array(), 'booking_service' => array(), 'shipping_method' => array(), 'contact_group' => array(), 'form' => array(), 'form_records' => array());
 
     foreach ($first as $use) {
         $type = ($use['owner_type'] === 'page_seo') ? 'page' : $use['owner_type'];
@@ -193,7 +193,7 @@ function pg_tr_context($string_ids, $language)
         }
     }
 
-    $names = array('page' => array(), 'shared' => array(), 'menu' => array(), 'product' => array(), 'product_group' => array(), 'attribute' => array(), 'offer' => array(), 'form' => array(), 'form_records' => array());
+    $names = array('page' => array(), 'shared' => array(), 'menu' => array(), 'product' => array(), 'product_group' => array(), 'attribute' => array(), 'offer' => array(), 'booking_service' => array(), 'shipping_method' => array(), 'contact_group' => array(), 'form' => array(), 'form_records' => array());
 
     if ($owners['page']) {
         foreach ((array) db_items("SELECT page_id, page_name, page_title FROM page WHERE page_id IN (" . implode(',', array_keys($owners['page'])) . ")") as $row) {
@@ -213,13 +213,17 @@ function pg_tr_context($string_ids, $language)
         }
     }
 
-    // The catalog, the forms and their records: what a translator should
+    // The catalog, the services, shipping methods and mailing lists, the
+    // forms and their records: what a translator should
     // know the text is.
     foreach (array(
         'product'       => array("SELECT id, IF(short_description <> '', short_description, name) AS label FROM products WHERE id IN (%s)", lang('Product')),
         'product_group' => array("SELECT id, name AS label FROM product_groups WHERE id IN (%s)", lang('Product Group')),
         'attribute'     => array("SELECT id, name AS label FROM product_attributes WHERE id IN (%s)", lang('Product attribute')),
         'offer'         => array("SELECT id, code AS label FROM offers WHERE id IN (%s)", lang('Offer')),
+        'booking_service' => array("SELECT id, name AS label FROM booking_services WHERE id IN (%s)", lang('Bookable service')),
+        'shipping_method' => array("SELECT id, name AS label FROM shipping_methods WHERE id IN (%s)", lang('Shipping method')),
+        'contact_group' => array("SELECT id, name AS label FROM contact_groups WHERE id IN (%s)", lang('Mailing list')),
         'form'          => array("SELECT page_id AS id, form_name AS label FROM custom_form_pages WHERE page_id IN (%s)", lang('Form')),
         'form_records'  => array("SELECT page_id AS id, form_name AS label FROM custom_form_pages WHERE page_id IN (%s)", lang('Form record')),
     ) as $type => $spec) {

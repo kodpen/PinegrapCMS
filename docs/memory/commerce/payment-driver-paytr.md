@@ -11,7 +11,7 @@ description: PayTR iFrame driver (method 'PayTR', 11.0.122, PR #3036): get-token
 ## How does a payment go?
 - `authorize()`: `merchant_oid` = `PG<order id>T<unix time>` (new per attempt); `payment_amount` = hundredths (kuruş) with `round()`; basket = base64 JSON `[name, "unit price", qty]`; `no_installment`/`max_installment` from the setting; currency TRY → `TL` (EUR, USD, GBP, RUB as is; another store currency is refused). `paytr_token` = base64 HMAC-SHA256 (key) of merchant_id, user_ip, merchant_oid, email, payment_amount, user_basket, no_installment, max_installment, currency, test_mode + salt (`pg_payment_paytr_token_hash()`).
 - Answer: `redirect` with `html` = a small page framing `https://www.paytr.com/odeme/guvenli/<token>` plus PayTR's `iframeResizer.min.js`; `transaction_id` = the merchant_oid, kept by the incomplete order (`pg_payment_started_order_values()`, A1).
-- `merchant_ok_url` = the checkout page's next page (`pg_order_checkout_page_row()`), else the checkout page; `merchant_fail_url` = the checkout page. Neither confirms anything.
+- `merchant_ok_url` = the checkout page's next page (`pg_order_checkout_page_row()`), else a receipt or the checkout page; `merchant_fail_url` = the checkout page. Neither confirms anything.
 
 ## How is the callback read?
 - `payment_callback.php?driver=paytr` ("Webhook Address" on the settings; the operator enters it as the Notification URL in the PayTR panel). Body form-encoded; hash = base64 HMAC-SHA256 (key) of merchant_oid + salt + status + total_amount (`pg_payment_paytr_callback_hash()`), compared with `hash_equals()`.

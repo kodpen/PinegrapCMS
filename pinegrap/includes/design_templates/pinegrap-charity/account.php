@@ -385,7 +385,7 @@ $request_card = function ($name, $icon_name, $title, $text, $buttons, $class) us
 $pledge_row = function ($staff = false) use ($request_row) {
     return $request_row(lang('Pledge'), 'pledge_kind', lang('A bank transfer'), array(
         array('bi-flag', lang('Where the gift goes'), lang('Where It Is Needed Most'), 'campaign'),
-        array('bi-cash-coin', lang('Amount'), '5,000', 'amount'),
+        array('bi-cash-coin', lang('Amount'), lang('5,000'), 'amount'),
     ), $staff);
 };
 

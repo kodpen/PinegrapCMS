@@ -238,7 +238,7 @@ return array(
     'icon'        => 'bi-stars',
     // Turned on by Publish when they are off (pg_design_template_features()).
     'features'    => array('forms', 'commerce', 'calendars', 'tickets', 'maps'),
-    'description' => lang('A planetarium with a public observatory: tonight\'s sky, dome shows by date and audience with a page each, telescope nights with the staff\'s call on the day, a sky calendar of events with places to book, the visit with a map of places, tickets, memberships and gifts of any amount sold with the shop on with product reviews, the visitors\' Google reviews, school visit requests the teacher follows from their account, News, a newsletter, an inbox, a staff area and a help page that searches the whole site.'),
+    'description' => lang('A planetarium with a public observatory: tonight\'s sky, dome shows by date and audience with a page each, telescope nights with the staff\'s call on the day, a sky calendar with a page for each event, the visit with a map of places, tickets, memberships and gifts of any amount sold with the shop on with product reviews, the visitors\' Google reviews, school visit requests the teacher follows from their account, News, a newsletter, an inbox, a staff area and a help page that searches the whole site.'),
 
     // The theme the template is made for; the operator can pick another
     // before opening it, and change it later in the editor. The template's

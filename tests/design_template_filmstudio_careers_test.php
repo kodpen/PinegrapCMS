@@ -208,7 +208,7 @@ function test_filmstudio_careers_application()
 			foreach (array('text', 'href') as $prop) {
 				$token = (string)($n['props']['_bindings'][$prop] ?? '');
 				if ($token === '' || strpos($token, '__') === 0 || in_array($token, array('reference_code', 'not_found', 'number_of_comments', 'submitted_date_and_time', 'form_item_view'), true)) continue;
-				pg_assert_true(in_array($token, $fields, true), "$key binds $token, a field of the form");
+				pg_assert_true(in_array(preg_replace('/__file_name$/', '', $token), $fields, true), "$key binds $token, a field of the form");
 			}
 			// A link bound to the showreel opens a new window.
 			if (($n['props']['_bindings']['href'] ?? '') === 'showreel') pg_assert_same('_blank', $n['props']['target'] ?? '', "$key: the showreel opens a new window");

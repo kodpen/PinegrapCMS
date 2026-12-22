@@ -238,7 +238,7 @@ $exhibitions = array(
 $availability = array(
     'available' => lang('Available'),
     'reserved'  => lang('Reserved'),
-    'sold'      => lang('Sold'),
+    'sold'      => lang('Work sold'),
 );
 
 // The works: the records the Works form starts with. 'artist' is a key of
@@ -356,7 +356,7 @@ $contact_choices = array(
     array(lang('Phone'), lang('Phone')),
 );
 // The states of an enquiry, set by the gallery in the panel.
-$enquiry_statuses = array(lang('Enquiry received'), lang('Answered'), lang('Reserved for you'), lang('Sold'), lang('Closed'));
+$enquiry_statuses = array(lang('Enquiry received'), lang('Answered'), lang('Reserved for you'), lang('Work sold'), lang('Closed'));
 // The states of a private viewing request, set in the panel.
 $viewing_statuses = array(lang('Viewing requested'), lang('Confirmed'), lang('Another time offered'), lang('Cancelled'));
 
