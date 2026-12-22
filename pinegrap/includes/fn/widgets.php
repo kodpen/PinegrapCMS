@@ -4233,9 +4233,10 @@ function _render_system_widget_form_item_view($custom_form_page_id, $tree_json, 
         // The record's allow-listed values (widgets_entity_fields.php): the
         // quiz score of a quiz form, the title, summary, picture, date and
         // author the record's page shows anybody. This view shows one record
-        // to whoever may open it; the list view offers none of them.
+        // to whoever may open it; the list view offers none of them. A form
+        // saved for later has no score yet.
         $_fiv_entity = pg_sw_entity_values('form_record', $form_row + array(
-            'quiz' => (int)db_value("SELECT quiz FROM custom_form_pages WHERE page_id = '" . $custom_form_page_id . "' LIMIT 1"),
+            'quiz' => empty($form_row['complete']) ? 0 : (int)db_value("SELECT quiz FROM custom_form_pages WHERE page_id = '" . $custom_form_page_id . "' LIMIT 1"),
             'post_author' => pg_submitted_form_author_name((int)$form_row['id']),
         ) + pg_sw_entity_post_values($data_rows, $custom), array(
             'format_stamp' => function ($stamp) { return date(pg_sw_default_date_format('date'), $stamp); },

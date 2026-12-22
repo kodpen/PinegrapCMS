@@ -1562,7 +1562,8 @@ if ($liveform->check_form_errors() == false) {
     }
     
     // if this is a quiz custom form, then calculate score for quiz and update submitted form
-    if ($quiz == 1) {
+    // (one saved for later is scored when it is completed, pg_cf_quiz_rescore())
+    if (($quiz == 1) && $complete) {
         $quiz_values = array();
 
         foreach ($fields as $field) {
@@ -1811,7 +1812,7 @@ if ($liveform->check_form_errors() == false) {
     }
 
     // if this is a quiz custom form, then verify that user has passed quiz
-    if ($quiz == 1) {
+    if (($quiz == 1) && $complete) {
         // if quiz score is less than the quiz pass percentage, then prepare notice and send user back to custom form
         if ($quiz_score < $quiz_pass_percentage) {
             $liveform->add_notice(lang(array('string'=>'The quiz was submitted successfully, however you did not pass the quiz. Your score was {var:1}%.','vars'=>$quiz_score)) );

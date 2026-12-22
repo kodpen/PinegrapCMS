@@ -54,3 +54,18 @@ function test_form_quiz_a_question_the_visitor_was_not_shown_is_not_scored()
 	$form = _test_quiz_source('custom_form.php');
 	pg_assert_contains('pg_cf_quiz_score($fields, $quiz_values, $shown_when_hidden', $form, 'the form\'s own script scores through it');
 }
+
+// "Save for Later" is no answer yet: it was scored on what was filled so far
+// and sent back with "you did not pass the quiz".
+function test_form_quiz_saved_for_later_is_neither_scored_nor_failed()
+{
+	$form = _test_quiz_source('custom_form.php');
+
+	pg_assert_same(2, substr_count($form, 'if (($quiz == 1) && $complete) {'), 'the score and the pass mark wait for the sent form');
+	pg_assert_false(strpos($form, 'if ($quiz == 1) {'), 'no quiz step runs for a draft');
+}
+
+function test_form_quiz_the_record_page_shows_no_score_of_a_draft()
+{
+	pg_assert_contains("'quiz' => empty(\$form_row['complete']) ? 0 : (int)db_value(", _test_quiz_source('includes/fn/widgets.php'), 'a draft would read 0%');
+}
