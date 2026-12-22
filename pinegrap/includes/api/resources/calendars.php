@@ -48,36 +48,40 @@ function api_calendars_require() {
 // The calendars the application's owner may open, as an IN list for SQL, or
 // null for all of them. The calendar screens open every calendar to roles 0 to
 // 2 and the assigned ones to a user with the calendars right, and an
-// application never reads more than the person who owns it.
-function api_calendar_ids_visible() {
+// application never reads more than the person who owns it. $owner is that
+// person; left out, the calling application's. A caller without one (Pinegrap
+// AI's read in a panel request) passes it.
+function api_calendar_ids_visible($owner = null) {
 
-	static $ids = false;
+	static $ids = array();
 
-	if ($ids !== false) {
+	if ($owner === null) {
 
-		return $ids;
-
-	}
-
-	$app = api_current_app();
-
-	if ((int)$app['owner']['role'] < 3) {
-
-		$ids = null;
-
-		return $ids;
+		$owner = api_current_app()['owner'];
 
 	}
 
-	$ids = array();
+	if ((int)$owner['role'] < 3) {
 
-	foreach (api_rows("SELECT calendar_id FROM users_calendars_xref WHERE user_id = '" . (int)$app['owner']['id'] . "'") as $row) {
-
-		$ids[] = (int)$row['calendar_id'];
+		return null;
 
 	}
 
-	return $ids;
+	$id = (int)$owner['id'];
+
+	if (!isset($ids[$id])) {
+
+		$ids[$id] = array();
+
+		foreach (api_rows("SELECT calendar_id FROM users_calendars_xref WHERE user_id = '" . $id . "'") as $row) {
+
+			$ids[$id][] = (int)$row['calendar_id'];
+
+		}
+
+	}
+
+	return $ids[$id];
 
 }
 
@@ -274,9 +278,17 @@ function api_calendar_present($row) {
 
 function api_calendars_list($params) {
 
+	api_calendars_list_for(api_current_app()['owner'], $params);
+
+}
+
+// api_calendars_list() for one owner: the calling application's, or the person
+// who asked an assistant.
+function api_calendars_list_for($owner, $params) {
+
 	api_calendars_require();
 
-	$visible = api_calendar_ids_visible();
+	$visible = api_calendar_ids_visible($owner);
 
 	$where = '';
 
@@ -302,11 +314,19 @@ function api_calendars_list($params) {
 
 function api_calendar_events_list($params) {
 
+	api_calendar_events_list_for(api_current_app()['owner'], $params);
+
+}
+
+// api_calendar_events_list() for one owner: the calling application's, or the person
+// who asked an assistant.
+function api_calendar_events_list_for($owner, $params) {
+
 	api_calendars_require();
 
 	$where = array();
 
-	$visible = api_calendar_ids_visible();
+	$visible = api_calendar_ids_visible($owner);
 
 	if (isset($params['calendar_id'])) {
 
@@ -451,6 +471,14 @@ function api_calendar_events_list($params) {
 
 function api_calendar_events_get($params) {
 
+	api_calendar_events_get_for(api_current_app()['owner'], $params);
+
+}
+
+// api_calendar_events_get() for one owner: the calling application's, or the person
+// who asked an assistant.
+function api_calendar_events_get_for($owner, $params) {
+
 	api_calendars_require();
 
 	$id = (int)$params['id'];
@@ -467,7 +495,7 @@ function api_calendar_events_get($params) {
 
 	// An event on none of the owner's calendars is answered like one that does
 	// not exist.
-	$visible = api_calendar_ids_visible();
+	$visible = api_calendar_ids_visible($owner);
 
 	if (($visible !== null) && !array_intersect(isset($extras['calendars'][$id]) ? $extras['calendars'][$id] : array(), $visible)) {
 
@@ -1340,13 +1368,17 @@ function api_calendars_delete($params) {
 // The event location screens open to roles 0 to 2 only: a user with the
 // calendars right reaches its assigned calendars, not the rooms every calendar
 // shares, so such an owner is refused every location route.
-function api_calendar_locations_require() {
+function api_calendar_locations_require($owner = null) {
 
 	api_calendars_require();
 
-	$app = api_current_app();
+	if ($owner === null) {
 
-	if ((int)$app['owner']['role'] >= 3) {
+		$owner = api_current_app()['owner'];
+
+	}
+
+	if ((int)$owner['role'] >= 3) {
 
 		api_fail(403, 'forbidden', lang('The account that owns this application may not manage event locations.'));
 
@@ -1436,7 +1468,15 @@ function api_calendar_location_name_in($name, $except_id = 0) {
 
 function api_calendar_locations_list($params) {
 
-	api_calendar_locations_require();
+	api_calendar_locations_list_for(api_current_app()['owner'], $params);
+
+}
+
+// api_calendar_locations_list() for one owner: the calling application's, or the person
+// who asked an assistant.
+function api_calendar_locations_list_for($owner, $params) {
+
+	api_calendar_locations_require($owner);
 
 	$out = array();
 
@@ -1454,7 +1494,15 @@ function api_calendar_locations_list($params) {
 
 function api_calendar_locations_get($params) {
 
-	api_calendar_locations_require();
+	api_calendar_locations_get_for(api_current_app()['owner'], $params);
+
+}
+
+// api_calendar_locations_get() for one owner: the calling application's, or the person
+// who asked an assistant.
+function api_calendar_locations_get_for($owner, $params) {
+
+	api_calendar_locations_require($owner);
 
 	api_ok(api_calendar_location_present(api_calendar_location_or_fail($params['id'])));
 
@@ -1545,13 +1593,13 @@ function api_calendar_locations_delete($params) {
 /* ----- Reservations ------------------------------------------------------- */
 
 // An event on one of the calendars the owner may open, or 404.
-function api_calendar_event_visible_or_fail($id) {
+function api_calendar_event_visible_or_fail($id, $owner = null) {
 
 	$id = (int)$id;
 
 	$row = api_row(api_calendar_event_select() . " WHERE calendar_events.id = '" . $id . "' LIMIT 1");
 
-	$visible = api_calendar_ids_visible();
+	$visible = api_calendar_ids_visible($owner);
 
 	if (($row !== null) && ($visible !== null)) {
 
@@ -1587,11 +1635,15 @@ function api_calendar_reservation_customer_shown($owner, $scopes) {
 
 }
 
-function api_calendar_owner_reads_orders() {
+function api_calendar_owner_reads_orders($owner = null) {
 
-	$app = api_current_app();
+	if ($owner === null) {
 
-	return api_calendar_reservation_customer_shown($app['owner'], api_current_scopes());
+		$owner = api_current_app()['owner'];
+
+	}
+
+	return api_calendar_reservation_customer_shown($owner, api_current_scopes());
 
 }
 
@@ -1654,9 +1706,17 @@ function api_calendar_reservation_customer_schema() {
 // with its status, as the order keeps it.
 function api_calendar_event_reservations($params) {
 
+	api_calendar_event_reservations_for(api_current_app()['owner'], $params);
+
+}
+
+// api_calendar_event_reservations() for one owner: the calling application's, or the person
+// who asked an assistant.
+function api_calendar_event_reservations_for($owner, $params) {
+
 	api_calendars_require();
 
-	$event = api_calendar_event_visible_or_fail($params['id']);
+	$event = api_calendar_event_visible_or_fail($params['id'], $owner);
 
 	$where = array(
 		"order_items.calendar_event_id = '" . (int)$event['id'] . "'",
@@ -1724,7 +1784,7 @@ function api_calendar_event_reservations($params) {
 
 	}
 
-	$with_customer = api_calendar_owner_reads_orders();
+	$with_customer = api_calendar_owner_reads_orders($owner);
 
 	$out = array();
 
