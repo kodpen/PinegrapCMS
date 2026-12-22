@@ -2499,13 +2499,27 @@ function waf_rules()
         array('id' => 'sqli-numeq',   'cat' => 'sqli', 'score' => 10,
               're'  => '/\b(?:or|and)\b\s+\d+\s*=\s*\d+\s*(?:$|--|#|\/\*|[\'"\);(]|\b(?:and|or|xor|limit|order|group|union|having|select|into|procedure)\b)/i'),
         // The call takes a number, a string, a nested call, a variable, a
-        // comment or a subquery: "sleep (badly)" takes a word.
+        // comment or a subquery: "sleep (badly)" takes a word, and so does a
+        // number the bracket goes on from in words ("sleep (8 hours)",
+        // "Baby Sleep (0-3 months)").
         array('id' => 'sqli-timing',  'cat' => 'sqli', 'score' => 10,
-              're'  => '/\b(?:sleep|benchmark|pg_sleep)\s*\(\s*(?:\d|\(|@|-|[\'"]|\/\*|select\b|[a-z_]\w*\s*\()|\bdbms_pipe\.receive_message\s*\(|\bwaitfor\s+delay\b/i'),
+              're'  => '/\b(?:sleep|benchmark|pg_sleep)\s*\(\s*(?:\d(?![\d.\-]*\s+(?!(?:and|or|xor|div|mod|in|is|not|like|between|regexp|rlike|sounds|collate)\b)[a-z\x80-\xff]{2,}(?!\w|\s*\())|\(|@|-|[\'"]|\/\*|select\b|[a-z_]\w*\s*\()|\bdbms_pipe\.receive_message\s*\(|\bwaitfor\s+delay\b/i'),
         array('id' => 'sqli-schema',  'cat' => 'sqli', 'score' => 10,
               're'  => '/\b(?:information_schema|sysobjects|syscolumns|pg_catalog|mysql\s*\.\s*user)\b/i'),
+        // The statement goes on as SQL. FROM, INTO and USER are also words of
+        // a sentence, which goes on with a second word instead: "; delete
+        // from your mailing list", "; insert into slot B", "; create user
+        // account for me".
         array('id' => 'sqli-stacked', 'cat' => 'sqli', 'score' => 10,
-              're'  => '/;\s*(?:drop|truncate|alter|create|delete|update|insert|grant|shutdown)\s+(?:table|database|schema|from|into|user)\b/i'),
+              're'  => '/;\s*(?:'
+                     . '(?:drop|truncate|alter|create|grant)\s+(?:table|database|schema)\b'
+                     . '|(?:drop|truncate|alter|create)\s+user\b(?!\s+(?!if\b)[a-z\x80-\xff]+\s+(?!(?:identified|with|default|require|account\s+(?:lock|unlock)|rename|cascade)\b)[a-z\x80-\xff])'
+                     . '|delete\s+from\b(?!\s+[a-z\x80-\xff]+\s+(?!(?:as|where|limit|order|using|partition|force)\b|\w+\s+where\b)[a-z\x80-\xff])'
+                     . '|delete\s+user\s+(?:from|where)\b'
+                     . '|insert\s+into\b(?!\s+[a-z\x80-\xff]+(?:\s+(?!(?:values?|select|set|partition|as|with|table)\b)[a-z\x80-\xff]|\s*[.!?,](?:\s|$)|\s*$))'
+                     . '|insert\s+user\s*(?:\(|(?:values?|select|set)\b)'
+                     . '|update\s[^;]{1,200}?\bset\b[^;=]{1,80}='
+                     . ')/i'),
         array('id' => 'sqli-outfile', 'cat' => 'sqli', 'score' => 10,
               're'  => '/\b(?:load_file\s*\(|into\s+(?:out|dump)file\b|extractvalue\s*\(|updatexml\s*\(|group_concat\s*\()/i'),
         // Weak on purpose: a surname like O'Brien followed by a dash, or a

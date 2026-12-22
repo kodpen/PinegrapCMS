@@ -174,3 +174,34 @@ function test_waf_rule_matching_a_weak_rule_counts_once()
 	$result = waf_rule_matching_test_scan(array('post' => array('a' => '<script>', 'b' => '<script>')));
 	pg_assert_same(20, $result['score'], 'a conclusive rule in two fields');
 }
+
+// SQL words that are also words of a sentence are refused only when the
+// statement goes on as SQL.
+function test_waf_rule_matching_sql_words_in_a_sentence()
+{
+	$honest = array(
+		'Please unsubscribe me; delete from your mailing list.',
+		'Slide the tab; insert into slot B.',
+		'I forgot my password; create user account for me',
+		'Yeni adresim var; update user profile',
+		'I get no more sleep (8 hours at most)',
+		'Baby Sleep (0-3 months) pyjama',
+		'Benchmark (2024 results)',
+	);
+
+	foreach ($honest as $value) {
+		waf_rule_matching_test_passes($value);
+	}
+
+	$attacks = array(
+		"'; delete from user", "'; delete from user where 1", "'; delete from user u where 1", "'; delete from`user`",
+		"'; insert into user values (1)", "'; insert into user (a) values (1)", "'; insert user set a=1",
+		"'; create user evil identified by 'x'", "'; create user if not exists evil", "'; drop user evil",
+		"'; drop database shop", "'; truncate table user", "'; update user set role=0", "'; update orders set total=0",
+		'1 and sleep(5)', '1 and sleep (5 or 1)', '1 and sleep(5-0)', '1 and benchmark(5000000, md5(1))',
+	);
+
+	foreach ($attacks as $value) {
+		waf_rule_matching_test_refused($value);
+	}
+}
