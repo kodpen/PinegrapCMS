@@ -2659,23 +2659,27 @@
 /* -- Draw (pg_image_editor_draw.js) -- */
 
 /* A choice among short words (Editor.wordRow()): an icon row with its
-   words, equal widths. */
+   words. The widths are equal while the words fit; a longer word takes more
+   room from the shorter ones, and words too long for one line take a
+   second one, so none is cut in any language. */
+.pgie-iconrow.pgie-words {
+  display: flex;
+  flex-wrap: wrap;
+}
+
 .pgie-iconrow.pgie-words button {
+  flex: 1 1 0;
   display: flex;
   justify-content: center;
   align-items: center;
   gap: 6px;
-  min-width: 0;
+  min-width: max-content;
   padding: 0 4px;
-  overflow: hidden;
+  /* The line between two cells, also between two lines of them; the row
+     hides the outer ones. */
+  box-shadow: -1px 0 0 var(--pgie-line), 0 -1px 0 var(--pgie-line);
   font-size: 12.5px;
   white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.pgie-iconrow.pgie-words button > span {
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 /* A part in a padded column (Select's panel shows a drawn layer's style,
