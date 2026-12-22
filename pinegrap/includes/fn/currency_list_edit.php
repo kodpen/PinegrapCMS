@@ -312,13 +312,18 @@ function pg_currency_quick_cell_view(array $cell)
  * @param array  $cells  pg_currency_list_cells()
  * @param string $field  the edited cell's column
  * @param array  $others id => pg_currency_list_cells() of the other rows to redraw
+ * @param string $notice plain text the list says once after the save, '' none
  * @return array
  */
-function pg_currency_quick_saved(array $cells, $field, array $others = array())
+function pg_currency_quick_saved(array $cells, $field, array $others = array(), $notice = '')
 {
     $answer = array('ok' => true) + pg_currency_quick_cell_view($cells[$field]);
     $answer['value'] = $answer['value'] ?? '';
     $answer['cells'] = array();
+
+    if ((string) $notice !== '') {
+        $answer['notice'] = (string) $notice;
+    }
 
     foreach ($cells as $key => $cell) {
         if ($key !== $field) {
@@ -397,6 +402,7 @@ function pg_currency_quick_update($currency_id, $field, $value, $user_id, array 
 
     $now_base = ((int) $currency['base'] === 1);
     $others = array();
+    $notice = ($changed && $now_base && !$was_base) ? pg_store_currency_base_move_note($base_code, (string) $currency['code']) : '';
 
     // The base moved, or the base's code changed: every other row's mark or
     // reverse rate changes with it.
@@ -412,5 +418,5 @@ function pg_currency_quick_update($currency_id, $field, $value, $user_id, array 
         $base_code = defined('BASE_CURRENCY_CODE') ? (string) BASE_CURRENCY_CODE : '';
     }
 
-    return pg_currency_quick_saved(pg_currency_list_cells($currency, $quick_edit, $base_code), $field, $others);
+    return pg_currency_quick_saved(pg_currency_list_cells($currency, $quick_edit, $base_code), $field, $others, $notice);
 }

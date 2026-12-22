@@ -266,6 +266,32 @@ function pg_store_currency_rebase_unwritten($codes = null)
 }
 
 /**
+ * What making another currency the base does not do, for the person who does
+ * it: the rates are rebased, but no stored amount is converted, so prices,
+ * balances and the orders already placed read their old figures in the new
+ * currency. '' when the base does not move (the first one of a store, or the
+ * base saved again). Pure but for lang().
+ *
+ * @param string $old_code the base's code before
+ * @param string $new_code the code of the currency made the base
+ * @return string plain text
+ */
+function pg_store_currency_base_move_note($old_code, $new_code)
+{
+    $old_code = strtoupper(trim((string) $old_code));
+    $new_code = strtoupper(trim((string) $new_code));
+
+    if (($old_code === '') || ($new_code === '') || ($old_code === $new_code)) {
+        return '';
+    }
+
+    return lang(array(
+        'string' => 'A new base currency converts no amount: product prices, shipping rates, offers, gift card balances and the orders already placed keep their figures and are read in {var:1} instead of {var:2}. Enter the new prices yourself.',
+        'vars' => array($new_code, $old_code),
+    ));
+}
+
+/**
  * The names of the markets priced in a currency, enabled or not: a disabled
  * market keeps its currency and sells in it again once switched on. Pure.
  *
