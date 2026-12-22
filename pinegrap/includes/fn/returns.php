@@ -368,8 +368,11 @@ function pg_return_text($value, $max)
 
 /**
  * The carrier the goods go back with, as stored: the key of a carrier the
- * site knows (pg_shipping_carriers()) when the value names one by its key,
- * otherwise the text itself, cut to the column.
+ * site knows (pg_shipping_carriers()) when the value is its key or, as a
+ * whole, one of its names ("Yurtiçi Kargo"), in any letter case; otherwise
+ * the text itself, cut to the column. A name kept as text would find neither
+ * the carrier's return code nor its label service. Words inside a longer text
+ * are not read: "Aras Ekspres" is a carrier the site does not know.
  *
  * @param mixed $value
  * @return string
@@ -377,13 +380,61 @@ function pg_return_text($value, $max)
 function pg_return_carrier($value)
 {
     $value = pg_return_text($value, 32);
+
+    if (($value === '') || !function_exists('pg_shipping_carriers')) {
+        return $value;
+    }
+
+    $carriers = pg_shipping_carriers();
     $key = strtolower($value);
 
-    if (($value !== '') && function_exists('pg_shipping_carriers') && array_key_exists($key, pg_shipping_carriers())) {
+    if (array_key_exists($key, $carriers)) {
         return $key;
     }
 
+    $name = pg_shipping_carrier_text($value);
+
+    if ($name === '') {
+        return $value;
+    }
+
+    foreach ($carriers as $key => $entry) {
+        if (in_array($name, pg_shipping_carrier_names($key, $entry), true) || ($name === pg_shipping_carrier_text($entry['name']))) {
+            return (string) $key;
+        }
+    }
+
     return $value;
+}
+
+/**
+ * The carrier an approval names and its latest return code: the carrier as
+ * stored (pg_return_carrier()) and the code of the earlier approvals for it,
+ * '' for none. A carrier the site does not know is the same one in any letter
+ * case. Pure.
+ *
+ * @param mixed $value the carrier by its key, its name or as free text
+ * @param array $codes carrier => code (pg_return_approval_codes())
+ * @return array carrier, carrier_code
+ */
+function pg_return_carrier_with_code($value, $codes)
+{
+    $carrier = pg_return_carrier($value);
+
+    // One form for both names, Turkish capitals too ("ÖZEL KARGO").
+    $read = function ($name) {
+        return function_exists('pg_shipping_carrier_text') ? pg_shipping_carrier_text($name) : strtolower(trim((string) $name));
+    };
+
+    if ($carrier !== '') {
+        foreach (is_array($codes) ? $codes : array() as $key => $code) {
+            if ($read($key) === $read($carrier)) {
+                return array('carrier' => $carrier, 'carrier_code' => (string) $code);
+            }
+        }
+    }
+
+    return array('carrier' => $carrier, 'carrier_code' => '');
 }
 
 /**
@@ -2690,18 +2741,7 @@ function pg_return_approval_defaults($delivery_carrier, $site_default, $previous
         $carrier = pg_return_carrier($previous[0]['carrier']);
     }
 
-    $code = '';
-
-    if ($carrier !== '') {
-        foreach (pg_return_approval_codes($previous) as $key => $given) {
-            if (strcasecmp((string) $key, $carrier) === 0) {
-                $code = $given;
-                break;
-            }
-        }
-    }
-
-    return array('carrier' => $carrier, 'carrier_code' => $code);
+    return pg_return_carrier_with_code($carrier, pg_return_approval_codes($previous));
 }
 
 /**

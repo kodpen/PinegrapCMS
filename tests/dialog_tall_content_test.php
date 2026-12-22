@@ -105,7 +105,7 @@ function dialog_tall_content_test_own_scroll()
 	return array(
 		'pg-settings-modal', // Site Settings: .pg-sm-body scrolls the pane
 		'sd-sg-dialog',      // Style guide: the guide's frame fills .sd-sg-body
-		'ws-palette',        // Workspace palette: its list scrolls
+		'pg-search-window',  // Search window: its list scrolls
 	);
 }
 

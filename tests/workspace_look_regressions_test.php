@@ -52,13 +52,13 @@ function test_workspace_look_palette_scope_fits()
 {
 	$css = pg_css_bundle_text('assets/css/backend.min.css');
 
-	pg_assert_contains('min-width: 0;', workspace_look_regressions_rule($css, '.ws-palette-scope > .pg-seg-item'));
-	pg_assert_contains('max-width: 100%;', workspace_look_regressions_rule($css, '.ws-palette-scope'));
+	pg_assert_contains('min-width: 0;', workspace_look_regressions_rule($css, '.pg-search-window-scope > .pg-seg-item'));
+	pg_assert_contains('max-width: 100%;', workspace_look_regressions_rule($css, '.pg-search-window-scope'));
 
-	$script = workspace_look_regressions_source('assets/js/workspace_palette.js');
+	$script = workspace_look_regressions_source('assets/js/pg_search_window.js');
 
-	pg_assert_contains("item.appendChild(el('span', 'text-truncate', option[1]));", $script);
-	pg_assert_contains('item.title = option[1];', $script);
+	pg_assert_contains("item.appendChild(el('span', 'text-truncate', option.label));", $script);
+	pg_assert_contains('item.title = option.label;', $script);
 }
 
 function test_workspace_look_board_group_by_wraps()

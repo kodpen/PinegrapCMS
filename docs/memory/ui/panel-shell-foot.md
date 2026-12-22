@@ -16,7 +16,7 @@ description: Panel foot at the window's bottom, none on the Workspace channel vi
 ## Where does the top bar's description end?
 - From 1400px, where the search field stands in the bar's middle, `.pg-navhead` is at most `min(26rem, calc(50% - var(--pg-searchbar-w) / 2 - 15.375rem))`: 234px for the menu button, logo group and separator in front of it, 16px of gap, less its own 4px end padding. The description ends 16px before the field with an ellipsis; its full text is in the heading's popover.
 - The old `50vw - … - 12rem` let the description run 42px under the field at 1400px.
-- A private-label logo is narrower, so the gap is only wider there.
+- A private-label logo is never wider than Pinegrap's lockup (149px, `private-label-panel-head.md`), so the 234px hold there too.
 
 ## Why no Ctrl+K on a Workspace screen's top bar?
 - `body.workspace #header .pg-searchbar-kbd { display: none }`: on a Workspace screen Ctrl+K opens the Workspace's own search, which the list's field in the main menu names.

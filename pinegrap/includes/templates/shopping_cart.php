@@ -510,7 +510,7 @@ if (!defined('PG_INIT_LOADED')) {
 							<label for="quantity[<?=$item['id']?>]" class="visible-xs-inline-block">
 							<?=h(lang('Qty'))?>
 							</label>
-							<input type="number" name="quantity[<?=$item['id']?>]" id="quantity[<?=$item['id']?>]" class="form-control" style="min-width: 5em">
+							<input type="number" name="quantity[<?=$item['id']?>]" id="quantity[<?=$item['id']?>]" aria-label="<?=h(lang('Quantity'))?>: <?=h($item['short_description'])?>" class="form-control" style="min-width: 5em">
 						</div>
 						<?php endif ?>
 						<?php endif ?>
@@ -531,7 +531,7 @@ if (!defined('PG_INIT_LOADED')) {
 								<span class="input-group-addon">
 								<?=$currency_symbol?>
 								</span>
-								<input type="number" step="any" name="donations[<?=$item['id']?>]" id="donations[<?=$item['id']?>]" class="form-control" style="min-width: 6em">
+								<input type="number" step="any" name="donations[<?=$item['id']?>]" id="donations[<?=$item['id']?>]" aria-label="<?=h(lang('Amount'))?>: <?=h($item['short_description'])?>" class="form-control" style="min-width: 6em">
 								<?php if ($currency_code): ?>
 								<span class="input-group-addon">
 								<?=h($currency_code)?>
@@ -906,7 +906,7 @@ if (!defined('PG_INIT_LOADED')) {
 							<label for="quantity[<?=$item['id']?>]" class="visible-xs-inline-block">
 							<?=h(lang('Qty'))?>
 							</label>
-							<input type="number" name="quantity[<?=$item['id']?>]" id="quantity[<?=$item['id']?>]" class="form-control" style="min-width: 5em">
+							<input type="number" name="quantity[<?=$item['id']?>]" id="quantity[<?=$item['id']?>]" aria-label="<?=h(lang('Quantity'))?>: <?=h($item['short_description'])?>" class="form-control" style="min-width: 5em">
 						</div>
 						<?php endif ?>
 						<?php endif ?>
@@ -942,7 +942,7 @@ if (!defined('PG_INIT_LOADED')) {
 								<span class="input-group-addon">
 								<?=$currency_symbol?>
 								</span>
-								<input type="number" step="any" name="donations[<?=$item['id']?>]" id="donations[<?=$item['id']?>]" class="form-control" style="min-width: 6em">
+								<input type="number" step="any" name="donations[<?=$item['id']?>]" id="donations[<?=$item['id']?>]" aria-label="<?=h(lang('Amount'))?>: <?=h($item['short_description'])?>" class="form-control" style="min-width: 6em">
 								<?php if ($currency_code): ?>
 								<span class="input-group-addon">
 								<?=h($currency_code)?>

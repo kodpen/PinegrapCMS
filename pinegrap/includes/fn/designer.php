@@ -1063,7 +1063,9 @@ function _expand_system_widgets($html, $mode = 'preview', $email = false)
             if ($region_type === 'catalog_item_view') {
                 if (!$tree_json) return '<!-- pg-system-widget:' . $sid . ' has no tree_json (designer never saved) -->';
                 $product_group_id = isset($cfg['product_group_id']) ? (int)$cfg['product_group_id'] : 0;
-                return _render_system_widget_catalog_item_view($product_group_id, $tree_json, $sid, $cfg);
+                return pg_sw_name_quantity_boxes(
+                    _render_system_widget_catalog_item_view($product_group_id, $tree_json, $sid, $cfg), '/^quantity$/'
+                );
             }
 
             // 'form_item_view' — single submitted-form detail. Reads ?r= from URL,
@@ -1121,9 +1123,9 @@ function _expand_system_widgets($html, $mode = 'preview', $email = false)
             if ($region_type === 'shopping_cart') {
                 if (!$tree_json) return '<!-- pg-system-widget:' . $sid . ' has no tree_json (designer never saved) -->';
                 // A cart in a market prints as it is, in its currency.
-                return pg_market_cart_drawn(function () use ($tree_json, $sid, $cfg) {
+                return pg_sw_name_quantity_boxes(pg_market_cart_drawn(function () use ($tree_json, $sid, $cfg) {
                     return _render_system_widget_shopping_cart($tree_json, $sid, $cfg);
-                });
+                }), '/^quantities\[(\d+)\]$/', 'pg_sw_order_line_names');
             }
 
             // 'express_order' — single-page checkout: cart + billing + shipping (when needed)

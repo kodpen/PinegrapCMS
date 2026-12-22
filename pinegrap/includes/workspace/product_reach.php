@@ -46,8 +46,9 @@ function ws_pr_field_names()
  * What Pinegrap AI is told of a product besides its fields: which of the two
  * name fields is which, where a picture comes from, and what waits until the
  * product is made (ws_pr_check()). An assistant's job has a kind of its own
- * for a new product, which is told the names only. The text depends on the
- * site's fields alone, so it is the same from one request to the next. Pure.
+ * for a new product, which is told the names and what waits. The text depends
+ * on the site's fields alone, so it is the same from one request to the next.
+ * Pure.
  *
  * @param string $kind   product or product_new
  * @param array  $fields the kind's fields
@@ -57,11 +58,11 @@ function ws_pr_guide($kind, $fields)
 {
     $names = 'name is the Product ID / SKU, the shop\'s own short code, which no two products share; short_description is the Product Name, which customers see: a name, never a sentence (that goes into full_description)';
 
-    if ($kind !== 'product') {
-        return $names;
-    }
-
     $later = array_values(array_intersect(array_diff(ws_pr_field_names(), array('images')), array_keys($fields)));
+
+    if ($kind !== 'product') {
+        return $names . ($later ? '. ' . implode(', ', $later) . ' are set only on a product already made' : '');
+    }
 
     return $names . '. Asked to rename a product, change name and short_description both where both hold the old name'
         . '. images are files already on the site, by file name (search_records, type file), a picture drawn in the person\'s talk by the name it was given, or an Artifact Canvas drawing once it is saved into Files (type file, action create); nothing is fetched from another site'

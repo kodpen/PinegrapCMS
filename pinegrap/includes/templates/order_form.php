@@ -148,7 +148,7 @@ if (!defined('PG_INIT_LOADED')) {
 					</label>
 					<div class="input-group">
 						<span class="input-group-addon"><?=$currency_symbol?></span>
-						<input type="number" step="any" name="donation_<?=$product['id']?>" id="donation_<?=$product['id']?>" class="form-control" style="min-width: 6em">
+						<input type="number" step="any" name="donation_<?=$product['id']?>" id="donation_<?=$product['id']?>" aria-label="<?=h(lang('Amount'))?>: <?=h($product['short_description'])?>" class="form-control" style="min-width: 6em">
 						<?php if ($currency_code): ?>
 						<span class="input-group-addon"><?=h($currency_code)?></span>
 						<?php endif ?>
@@ -176,7 +176,7 @@ if (!defined('PG_INIT_LOADED')) {
 					<label for="product_<?=$product['id']?>" class="visible-xs-inline-block">
 					<?=h(lang('Qty'))?>
 					</label>
-					<input type="number" name="product_<?=$product['id']?>" id="product_<?=$product['id']?>" class="form-control" style="min-width: 5em">
+					<input type="number" name="product_<?=$product['id']?>" id="product_<?=$product['id']?>" aria-label="<?=h(lang('Quantity'))?>: <?=h($product['short_description'])?>" class="form-control" style="min-width: 5em">
 				</div>
 				<?php endif ?>
 				<?php endif ?>
