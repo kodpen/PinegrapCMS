@@ -1618,6 +1618,7 @@
     "Repeats its row for each recipient of the order, with where and how it ships.": "Siparişin her alıcısı için satırını, nereye ve nasıl gönderildiğiyle birlikte yineler.",
     "Repeats its row for each record above this one, from the top: the breadcrumbs of a category or an article.": "Bu kaydın üstündeki her kayıt için, en üstten başlayarak satırını tekrarlar: bir kategorinin ya da makalenin içerik haritası.",
     "Repeats its row for each record that names this one in a field, such as the sub-categories or the articles of a category.": "Bir alanında bu kaydı anan her kayıt için satırını tekrarlar; örneğin bir kategorinin alt kategorileri ya da makaleleri.",
+    "Repeats its row for each series of the Data widget's chart: its legend.": "Satırını Veri bileşeninin grafiğindeki her seri için tekrarlar: grafiğin göstergesi.",
     "Repeats its row for each step of the order, from placed to delivered.": "Siparişin verilmesinden teslimine kadar her adımı için satırını yineler.",
     "Repeats its row for each step of the path from the catalog home to this category or product.": "Katalog ana sayfasından bu kategoriye ya da ürüne giden yolun her adımı için satırını yineler.",
     "Repeats its row for each store credit card of the signed-in member.": "Oturum açmış üyenin her mağaza kredisi kartı için satırını yineler.",
