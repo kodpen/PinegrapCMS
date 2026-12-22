@@ -93,3 +93,21 @@ function test_erp_archive_files_api_does_not_delete_a_kept_document()
 	pg_assert_true($asked !== false, 'asked by name');
 	pg_assert_true(($asked !== false) && ($asked < strpos($body, 'api_dry_run_stop(')), 'before the rehearsal answers and anything is written');
 }
+
+// The API promises the file the panel downloads: the copy kept at issue, not
+// a rendering of today, and nothing of the store's own for a purchase.
+function test_erp_archive_api_answers_with_the_kept_document()
+{
+	$invoice = erp_document_archive_test_body('includes/erp/api_resources.php', 'erp_api_invoices_document');
+	$waybill = erp_document_archive_test_body('includes/erp/api_resources.php', 'erp_api_waybills_document');
+
+	pg_assert_contains("erp_archive_pdf('invoice', (int) \$row['id'], (string) \$row['status'])", $invoice, 'an invoice');
+	pg_assert_contains("erp_archive_pdf('waybill', (int) \$row['id'], (string) \$row['status'])", $waybill, 'a delivery note');
+	pg_assert_true(strpos($invoice, 'erp_invoice_html(') === false, 'never drawn by the endpoint itself');
+
+	$gate = strpos($invoice, 'erp_archive_keeps_rendering(');
+	pg_assert_true(($gate !== false) && ($gate < strpos($invoice, 'erp_archive_pdf(')), 'a purchase invoice is refused first');
+
+	$body = erp_document_archive_test_body('includes/erp/archive.php', 'erp_archive_pdf');
+	pg_assert_contains("(string) \$status !== 'cancelled'", $body, 'a cancelled document is drawn with its mark');
+}

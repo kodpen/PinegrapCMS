@@ -320,6 +320,36 @@ function erp_archive_waybill($waybill_id, $user_id = 0)
 }
 
 /**
+ * The PDF of an issued sales invoice or delivery note as bytes, the one the
+ * panel downloads: the copy kept at issue (kept now when there is none), or a
+ * rendering for this request alone where none can be kept or fetched. A
+ * cancelled document is drawn as it stands, with its mark, and never kept.
+ *
+ * @param string $doc_type  'invoice' | 'waybill'
+ * @param int    $doc_id
+ * @param string $status    The document's own status
+ * @param int    $user_id
+ * @return string|false  false when it could not be made
+ */
+function erp_archive_pdf($doc_type, $doc_id, $status, $user_id = 0)
+{
+    $is_invoice = ((string) $doc_type === 'invoice');
+
+    if ((string) $status !== 'cancelled') {
+        $kept = $is_invoice ? erp_archive_invoice($doc_id, $user_id) : erp_archive_waybill($doc_id, $user_id);
+        $bytes = ($kept !== null) ? @file_get_contents($kept['path']) : false;
+
+        if (is_string($bytes) && ($bytes !== '')) {
+            return $bytes;
+        }
+    }
+
+    $html = $is_invoice ? erp_invoice_html((int) $doc_id) : erp_waybill_html((int) $doc_id);
+
+    return ($html !== false) ? erp_invoice_pdf($html) : false;
+}
+
+/**
  * Keeps the provider's copy of an e-document, once GİB has accepted it and
  * only when what came back is a PDF (İşbaşı hands an HTML rendering back for
  * a document GİB has not got yet).
