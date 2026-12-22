@@ -38,5 +38,5 @@ module: site_address_move
 
 ## What still carries the old address?
 
-- A calendar entry's `UID` (`includes/fn/booking_messages.php`) ends in the current host, so a change sent after the move does not match the entry sent before it.
+- A booking's calendar `UID` ends in the Hostname the booking was made under, on purpose, so a change sent after the move matches the entry sent before it (`commerce/booking-calendar-uid.md`).
 - A cloud backup with no folder name uses the host as its folder (`includes/fn/backup_cloud.php`): after the move a new folder starts, and the old one is neither read nor pruned.
