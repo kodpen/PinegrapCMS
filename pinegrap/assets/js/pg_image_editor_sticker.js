@@ -160,9 +160,9 @@
         return box;
     }
 
-    // A built-in sticker's label: a translated word, a fixed text, or none.
+    // A built-in sticker's label: a translated text, or none.
     function stickerText(def) {
-        return def.label ? ((/^sticker/.test(def.label)) ? t(def.label) : def.label) : '';
+        return def.label ? t(def.label) : '';
     }
 
     // ---- stickers ----
