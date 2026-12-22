@@ -142,6 +142,34 @@ function test_assistant_own_plans_stay_out_of_channels()
 	pg_assert_same('', ws_ai_own_plans_kept_in($read, 'propose_change', array('type' => array('x'))), 'a malformed kind');
 }
 
+// A later line of the same conversation is told the answer that named a
+// plan: its request is kept in as the one that read it, until New
+// conversation.
+function test_assistant_own_plans_later_lines_are_kept_in_too()
+{
+	$requests = array(
+		array('id' => 1, 'message_id' => 5),
+		array('id' => 2, 'message_id' => 8),
+		array('id' => 3, 'message_id' => 11),
+	);
+	$read = function ($request_id) {
+		return ($request_id >= 2) ? array('own_plans_read' => 1) : array();
+	};
+
+	pg_assert_same(8, ws_ai_own_plans_first($requests, $read), 'the line whose request read a plan first, answered or not');
+	pg_assert_same(0, ws_ai_own_plans_first($requests, function () {
+		return array('own_plans' => 1);
+	}), 'the switch on, no plan read');
+	pg_assert_same(0, ws_ai_own_plans_first(array(), $read), 'a new conversation');
+
+	$source = assistant_own_plans_test_source('includes/workspace/ai_own_plans.php');
+	$keep = substr($source, strpos($source, 'function ws_ai_own_plans_keep('), 1600);
+	$run = substr($source, strpos($source, 'function ws_ai_own_plans_tool_run('), 4200);
+
+	pg_assert_contains('ws_ai_own_plans_since(', $keep, 'a line sent after a plan was read');
+	pg_assert_contains('ws_ai_own_plans_mark_read(', $run, 'a line waiting while a plan is read');
+}
+
 // "Remember": a channel reading the talk gets no answer from the first
 // one given after a plan was read on; the person's own lines stay.
 function test_assistant_own_plans_left_out_of_a_channel_read()

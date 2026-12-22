@@ -19,10 +19,11 @@
  * person opened to them is left out, as in the Site API. Nothing is
  * written.
  *
- * What was read stays in the talk: a request that read plans may not
- * propose something a channel's members get, and a channel request reading
- * the asker's talk ("Remember") gets no answer given after a plan was read
- * in it. Files only: no table or column.
+ * What was read stays in the talk: from the request that read a plan until
+ * New conversation, no request of the talk may propose something a channel's
+ * members get (each is told the answers before it), and a channel request
+ * reading the asker's talk ("Remember") gets no answer given after the line
+ * that had a plan read. Files only: no table or column.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -114,8 +115,9 @@ function ws_ai_own_plans_view($assistant)
 }
 
 /**
- * Marks the requests a line just made while the switch is on: the asker's
- * own queued requests of that line.
+ * Marks the requests a line just made: own_plans while the switch is on,
+ * and own_plans_read, switch or not, where a plan was read earlier in the
+ * talk's conversation, whose answers they are told.
  *
  * @param int $message_id
  * @param int $user_id
@@ -123,17 +125,47 @@ function ws_ai_own_plans_view($assistant)
  */
 function ws_ai_own_plans_keep($message_id, $user_id)
 {
-    if (!ws_ai_own_plans_on() || ((int) $message_id <= 0)) {
+    if ((int) $message_id <= 0) {
         return;
     }
 
-    foreach (db_items("SELECT id FROM ws_ai_requests WHERE message_id = '" . (int) $message_id . "' AND requested_by = '" . (int) $user_id . "' AND status = 'queued'") as $request) {
-        ws_talk_work_file_change((int) $request['id'], function ($file) {
-            $file['own_plans'] = 1;
+    $since = array();
 
-            return $file;
-        });
+    foreach (db_items("SELECT id, channel_id, status FROM ws_ai_requests WHERE message_id = '" . (int) $message_id . "' AND requested_by = '" . (int) $user_id . "' AND status IN ('queued', 'sent', 'running')") as $request) {
+        $talk = (int) $request['channel_id'];
+
+        if (!isset($since[$talk])) {
+            $since[$talk] = ws_ai_own_plans_since(array('id' => $talk));
+        }
+
+        if ($since[$talk] > 0) {
+            ws_ai_own_plans_mark_read((int) $request['id']);
+        }
+
+        if (ws_ai_own_plans_on() && ((string) $request['status'] === 'queued')) {
+            ws_talk_work_file_change((int) $request['id'], function ($file) {
+                $file['own_plans'] = 1;
+
+                return $file;
+            });
+        }
     }
+}
+
+/**
+ * Marks a request as one that knows what a plan says: it read one, or is
+ * told the answers of one that did.
+ *
+ * @param int $request_id
+ * @return void
+ */
+function ws_ai_own_plans_mark_read($request_id)
+{
+    ws_talk_work_file_change((int) $request_id, function ($file) {
+        $file['own_plans_read'] = 1;
+
+        return $file;
+    });
 }
 
 /**
@@ -327,11 +359,13 @@ function ws_ai_own_plans_tool_run($row, $asker, $args)
         return array('days' => $told['days'], 'plans' => 'None on these days.');
     }
 
-    ws_talk_work_file_change((int) $row['id'], function ($file) {
-        $file['own_plans_read'] = 1;
+    // The lines waiting after this one are told its answer.
+    ws_ai_own_plans_mark_read((int) $row['id']);
 
-        return $file;
-    });
+    foreach (db_values("SELECT id FROM ws_ai_requests WHERE channel_id = '" . (int) $row['channel_id'] . "' AND requested_by = '" . $me . "' AND id > '" . (int) $row['id'] . "' AND status IN ('queued', 'sent', 'running')") as $waiting) {
+        ws_ai_own_plans_mark_read((int) $waiting);
+    }
+
     $told['plans'] = pg_ai_data_block('my_plans', (string) json_encode($lines, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
 
     return $told;
@@ -348,7 +382,7 @@ function ws_ai_own_plans_channel_kinds()
 }
 
 /**
- * Why a call may not be made by a request that has read plans: it would
+ * Why a call may not be made by a request marked own_plans_read: it would
  * carry words into a channel. '' when it may. Pure.
  *
  * @param array  $file the request's work file
@@ -363,22 +397,35 @@ function ws_ai_own_plans_kept_in($file, $name, $args)
         return '';
     }
 
-    return 'This request has read the person\'s own plans, so it puts nothing into a channel. Give the answer here; the person can write in the channel themselves.';
+    return 'The person\'s own plans were read in this conversation, so nothing is put into a channel from it until they start a New conversation. Give the answer here; the person can write in the channel themselves.';
 }
 
 /**
- * The first answer of a talk's current conversation given after a plan was
- * read; 0 when none was.
+ * The line of a talk's current conversation whose request read a plan
+ * first, answered or not; 0 when none did.
  *
- * @param array $talk
+ * @param array $talk id
  * @return int message id
  */
 function ws_ai_own_plans_since($talk)
 {
-    foreach (db_items("SELECT id, reply_message_id FROM ws_ai_requests
-        WHERE channel_id = '" . (int) $talk['id'] . "' AND reply_message_id > '" . ws_channel_floor((int) $talk['id']) . "' ORDER BY reply_message_id") as $request) {
-        if (!empty(ws_talk_work_file((int) $request['id'])['own_plans_read'])) {
-            return (int) $request['reply_message_id'];
+    return ws_ai_own_plans_first(db_items("SELECT id, message_id FROM ws_ai_requests
+        WHERE channel_id = '" . (int) $talk['id'] . "' AND message_id > '" . ws_channel_floor((int) $talk['id']) . "' ORDER BY message_id, id"), 'ws_talk_work_file');
+}
+
+/**
+ * The first of these requests, oldest first, that read a plan. Pure but for
+ * $file_of.
+ *
+ * @param array[]  $requests id, message_id
+ * @param callable $file_of  request id => its work file
+ * @return int its line's message id, 0 for none
+ */
+function ws_ai_own_plans_first($requests, $file_of)
+{
+    foreach ((array) $requests as $request) {
+        if (!empty($file_of((int) $request['id'])['own_plans_read'])) {
+            return (int) $request['message_id'];
         }
     }
 
