@@ -179,7 +179,9 @@ function api_cart_quote_state_clause($state, $now) {
 
 // The last moment the link of a new quote works: the end of the day sent, in
 // the site's time zone; no end for an empty value; the screen's default, 30
-// days from today, when nothing is sent.
+// days from today, when nothing is sent. Null for a day pg_cart_quote_until()
+// does not read, such as the far one a timestamp in milliseconds names: as 0
+// it would be a link without an end.
 function api_cart_quote_until_in($params, $now) {
 
 	if (!array_key_exists('valid_until', $params)) {
@@ -194,7 +196,7 @@ function api_cart_quote_until_in($params, $now) {
 
 	}
 
-	return (int)pg_cart_quote_until(date('Y-m-d', (int)$params['valid_until']));
+	return pg_cart_quote_until(date('Y-m-d', (int)$params['valid_until']));
 
 }
 
@@ -362,6 +364,15 @@ function api_cart_quotes_create($params) {
 	$contact_id = isset($params['contact_id']) ? (int)$params['contact_id'] : 0;
 
 	$until = api_cart_quote_until_in($params, $now);
+
+	if ($until === null) {
+
+		api_fail_validation(lang(array(
+			'string' => '{var:1} must be a date, in ISO-8601 or YYYY-MM-DD form.',
+			'vars'   => 'valid_until'
+		)), 'valid_until');
+
+	}
 
 	$checked = pg_cart_quote_create_check($contact_id, $params['lines'], $until, $now, $app['owner']);
 

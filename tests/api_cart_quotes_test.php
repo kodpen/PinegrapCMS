@@ -191,6 +191,13 @@ function test_api_cart_quotes_last_day()
 	pg_assert_same(0, api_cart_quote_until_in(array('valid_until' => ''), $now), 'empty: no end');
 	pg_assert_same(mktime(23, 59, 59, 12, 31, 2026), api_cart_quote_until_in(array('valid_until' => mktime(0, 0, 0, 12, 31, 2026)), $now), 'a day: the whole day');
 	pg_assert_same(mktime(23, 59, 59, 12, 31, 2026), api_cart_quote_until_in(array('valid_until' => mktime(9, 15, 0, 12, 31, 2026)), $now), 'a moment: the whole day it falls on');
+	// A timestamp in milliseconds names a day thousands of years off; read as
+	// 0 it made a link without an end.
+	pg_assert_same(null, api_cart_quote_until_in(array('valid_until' => mktime(0, 0, 0, 12, 31, 2026) * 1000), $now), 'milliseconds: no day, never no end');
+
+	$create = api_cart_quotes_test_code('api_cart_quotes_create');
+	$refused = strpos($create, 'if ($until === null) {');
+	pg_assert_true(($refused !== false) && ($refused < strpos($create, 'pg_cart_quote_create_check(')), 'and the request is refused');
 	pg_assert_same(30, PG_CART_QUOTE_DEFAULT_DAYS, 'the screen\'s default');
 }
 
