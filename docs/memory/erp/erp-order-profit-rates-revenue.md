@@ -1,6 +1,6 @@
 ---
 name: erp-order-profit-rates-revenue
-description: How the profit pass works out an order's typed rates (payment, shipping by recipients' part, marketplace) and its revenue less a refund without tax (#10792)
+description: How the profit pass works out an order's typed rates (payment, shipping by recipients' part, marketplace), its revenue less a refund without tax (#10792), and an order charged in another currency (#17658)
 ---
 
 ## How is each typed rate applied?
@@ -14,5 +14,11 @@ description: How the profit pass works out an order's typed rates (payment, ship
 - `refunded_amount` is money paid back, tax included: it comes off as `refunded_amount` × revenue / (total + gift card), with `round()`, capped at the gross. A full refund leaves 0.
 - Before #10792 the refund came off whole, so a fully refunded order showed its tax as a negative revenue and landed in "Sold at a loss".
 
+## How is an order charged in another currency worked out?
+- Its rows stay in `orders.charged_currency` (architect's rule, `erp-order-profit-record.md`). Product costs and a rate's fixed part are kept in the base, so the pass takes them at the order's `charged_rate` (`erp_order_profit_from_base()`, a line's total, not its unit). No rate known: no product cost, `incomplete`.
+- Every reader (Profit card, order list, Profitability, its workbook, the bell, Edit Product's Performance card, the API) shows and adds base units: it selects `pg_order_card_rate_select_sql()` and passes the row through `erp_order_profit_in_base()`. A new reader does the same.
+- Such an order's `basis` starts with `c` (`ERP_ORDER_PROFIT_CHARGED_BASIS`): its kept `item:` rows are in its own currency; without it they were written in the base before the currency was filled and are worked out again.
+- Before #17658 base costs were taken off a revenue in another currency, and lira were added up as dollars in Profitability.
+
 ## Where is it tested?
-- `tests/erp_order_profit_test.php`: `test_erp_order_profit_refund`, `_full_refund_leaves_no_revenue`, `_shipping_rate_on_each_methods_part`.
+- `tests/erp_order_profit_test.php`: `test_erp_order_profit_refund`, `_full_refund_leaves_no_revenue`, `_shipping_rate_on_each_methods_part`; `tests/erp_order_profit_currency_test.php`.
