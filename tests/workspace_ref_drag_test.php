@@ -211,7 +211,10 @@ function test_workspace_ref_drag_wiring()
 
 	// The rows.
 	pg_assert_true(strpos($board, 'PGWsRefDrag.mark(card') !== false, 'a Board task card');
-	pg_assert_true(substr_count($workspace, 'refMark(') >= 4, 'message, task rows and plan items mark themselves');
+	pg_assert_true(strpos($workspace, "refMark(node, 'message'") !== false, 'a message marks itself');
+	pg_assert_true(strpos($workspace, "refMark(item, 'plan'") !== false, 'a plan item too');
+	pg_assert_true(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_my_tasks.js'), "h.refMark(node, 'task'") !== false, 'every task row, through the set of its parts');
+	pg_assert_true(strpos($workspace, 'parts.menu(row, task, helpers, onChange);') !== false, 'a row of taskRows() takes it from there');
 
 	// The menus.
 	pg_assert_true(strpos($workspace, 'function refAskItem(') !== false, 'one maker of the menu entry');

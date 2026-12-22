@@ -2033,7 +2033,7 @@ function ws_calsync_card($user_id)
         if ($state['error'] !== '') {
             $status = '<span class="fg-danger">' . h($state['error']) . '</span>';
         } elseif ($state['synced_at'] > 0) {
-            $status = h(lang(array('string' => '{var:1} tasks · written {var:2}', 'vars' => array(count($state['written']), date('d.m.Y H:i', $state['synced_at'])))));
+            $status = h(lang(array('string' => '{var:1} tasks · written {var:2}', 'vars' => array(count($state['written']), pg_short_time_text($state['synced_at'])))));
         } else {
             $status = h(lang('Not written yet.'));
         }
@@ -2179,7 +2179,7 @@ function ws_calsync_plans_card($user_id)
         $meta .= h(lang(array('string' => 'Your plans calendar in {var:1} is removed at the next run; your plans here stay.', 'vars' => $calendar)));
     } elseif ($on && ($state['synced_at'] > 0)) {
         $meta .= h(lang(array('string' => '{var:1} · {var:2} plans · written {var:3}', 'vars' => array(
-            $calendar, count($state['plans_written']), date('d.m.Y H:i', $state['synced_at']),
+            $calendar, count($state['plans_written']), pg_short_time_text($state['synced_at']),
         ))));
     } elseif (!$account) {
         $meta .= h(lang('Connect your Google or Microsoft account under Calendar subscription first.')) . $link;

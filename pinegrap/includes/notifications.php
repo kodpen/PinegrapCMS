@@ -434,6 +434,13 @@ function pg_notification_visible($notification, $rights)
 		return ((defined('ERP_ENABLED') && ERP_ENABLED) && $rights['manage_erp']);
 	}
 
+	// Unpaid bank transfer orders held back from being cancelled
+	// (includes/fn/transfer_cancel_wait.php): for whoever may manage orders,
+	// as the order lines; an application needs orders:read.
+	if ($action == 'transfer_cancel_wait') {
+		return ((ECOMMERCE === true) && $rights['manage_ecommerce'] && (!isset($rights['orders_read']) || $rights['orders_read']));
+	}
+
 	// Anything else - a message written by the software itself - is for
 	// everybody who can sign in.
 	return true;
@@ -1353,6 +1360,20 @@ function pg_notification_display($notification, $reader_role = null)
 		$display['icon']        = 'assets/images/notification-general.png';
 		$display['badge']       = 'assets/images/notification-general-badge.png';
 		$display['action']      = $action;
+
+	} elseif ($action == 'transfer_cancel_wait') {
+
+		// title is the number of orders, order_total the end of the wait and
+		// form_id the date of the oldest order (pg_transfer_cancel_notice()).
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/transfer_cancel_wait.php');
+
+		$display['title']       = lang('Bank transfer orders past their time');
+		$display['description'] = h(pg_transfer_cancel_wait_text((int) $notification['title'], (int) ($notification['order_total'] ?? 0)));
+		$display['url']         = pg_transfer_cancel_orders_url((int) ($notification['form_id'] ?? 0), time());
+		$display['icon']        = 'assets/images/notification-order.png';
+		$display['badge']       = 'assets/images/notification-order-badge.png';
+		$display['glyph']       = 'bi-bank';
+		$display['action']      = $action;
 	}
 
 	return $display;
@@ -1716,6 +1737,11 @@ function pg_notification_module($action)
 
 	if ($action === 'workspace') {
 		return 'team';
+	}
+
+	// Unpaid bank transfer orders held back from being cancelled.
+	if ($action === 'transfer_cancel_wait') {
+		return 'shop';
 	}
 
 	return 'system';

@@ -281,10 +281,9 @@ function pg_layout_save($page_id, $content)
     } else {
         // A page marked modified includes this file when it is drawn, so a
         // write that failed (folder missing or not writable, disk full)
-        // leaves the page as it was instead of drawing nothing.
-        $content = (string) $content;
-
-        if (@file_put_contents($path, $content) !== strlen($content)) {
+        // leaves the page and its stored layout as they were instead of
+        // drawing nothing or a cut-off layout.
+        if (!pg_file_write_whole($path, $content)) {
             return array('ok' => false, 'modified' => 0, 'message' => lang('The layout could not be saved.'));
         }
 

@@ -5692,7 +5692,8 @@ function ws_handle_action($action, $request)
                 return ws_action_error($channel);
             }
 
-            return ws_action_ok(array('tasks' => ws_channel_board_list($viewer, $channel, array(
+            // after is where the batch before ended.
+            return ws_action_ok(ws_channel_board_list($viewer, $channel, array(
                 'status'   => (string) ($request['status'] ?? 'all'),
                 'q'        => trim((string) ($request['q'] ?? '')),
                 'priority' => (string) ($request['priority'] ?? ''),
@@ -5700,7 +5701,8 @@ function ws_handle_action($action, $request)
                 'mine'     => !empty($request['mine']),
                 'label'    => (int) ($request['label'] ?? 0),
                 'figure'   => (string) ($request['figure'] ?? ''),
-            ))));
+                'after'    => (string) ($request['after'] ?? ''),
+            )));
 
         case 'ws_search':
             return ws_action_ok(array('messages' => ws_message_search($viewer, (string) ($request['q'] ?? ''), (int) ($request['channel_id'] ?? 0))));
@@ -5741,6 +5743,7 @@ function ws_handle_action($action, $request)
                 'done_all'  => !empty($request['done_all']),
                 'figure'    => (string) ($request['figure'] ?? ''),
                 'figures_only' => !empty($request['figures_only']),
+                'rows'      => is_array($request['rows'] ?? null) ? $request['rows'] : array(),
             )));
 
         case 'ws_command_suggest':

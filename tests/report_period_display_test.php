@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/log_filters.php');
+
 require_once(__DIR__ . '/helpers/source_reader.php');
 
 function report_period_display_test_source($screen)
@@ -33,10 +35,10 @@ function test_performance_log_period_select_marks_the_period()
 	$source = report_period_display_test_source('view_performance_log.php');
 
 	pg_assert_same(array(1, 7, 30), array_keys(array('1' => 'a', '7' => 'b', '30' => 'c')), 'numeric string keys are held as integers');
-	pg_assert_contains("\$range = isset(\$_GET['range']) && is_string(\$_GET['range']) && isset(\$range_options[\$_GET['range']]) ? \$_GET['range'] : '7';", $source, 'the period is a string, 7 days by default');
-	pg_assert_contains("foreach (\$range_options as \$value => \$label) {\n    \$selected = ((string) \$value === \$range) ? ' selected' : '';", $source, 'the option of the period is selected');
-	pg_assert_false(strpos($source, '($value === $range)') !== false, 'no integer key compared with the string period');
-	pg_assert_contains('<select id="perf_log_range" name="range" class="form-control form-control-sm w-auto" onchange="this.form.submit()">\' . $range_select . \'</select>', $source, 'the select carries those options');
+	pg_assert_same('30', pg_log_filters_checked(array('range' => '30'), array('range' => pg_log_periods()), array('range' => '7'))['range'], 'the period is a string');
+	pg_assert_contains("pg_filter_select('range', pg_log_periods(), \$range,", $source, 'the select carries those periods');
+	pg_assert_contains('<option value="7" selected>', pg_filter_select('range', pg_log_periods(), '7'), 'the option of the period is selected');
+	pg_assert_same(1, substr_count(pg_filter_select('range', pg_log_periods(), '7'), ' selected'), 'and no other');
 }
 
 // get_absolute_time() draws a <time> element; the badge prints the range as

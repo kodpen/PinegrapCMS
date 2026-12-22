@@ -30,6 +30,21 @@ function test_software_languages_without_database()
 	pg_assert_same('en', pg_software_language_without_database('../tr', '', 'it'), 'no path from a constant');
 }
 
+// The one list of yes and no knows what every offered panel writes for
+// them, so a file from a panel in another language is read. A new language
+// adds its two words to pg_yes_no_words().
+function test_software_languages_yes_no_words()
+{
+	$words = pg_yes_no_words();
+
+	foreach (pg_software_languages() as $code => $language) {
+		foreach (array('Yes' => true, 'No' => false) as $word => $means) {
+			$written = mb_strtolower(($code === 'en') ? $word : (string) lang(array('string' => $word, 'language' => $code, 'if_known' => true)));
+			pg_assert_same($means, $words[$written] ?? null, $code . ': ' . $word . ' is ' . $written);
+		}
+	}
+}
+
 // A throwaway includes/local with the given language folders, each holding
 // one shard ('' for an empty folder).
 function pg_test_software_languages_local($folders)

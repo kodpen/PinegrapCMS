@@ -221,6 +221,10 @@ function ws_scheduled_convert($id)
 {
     $now = time();
 
+    // What a request that died left is closed first: the claim below would
+    // write over the one that names its run, and the flow would do it again.
+    ws_scheduled_settle($id);
+
     db("UPDATE ws_scheduled_actions SET running_at = '" . $now . "'
         WHERE id = '" . (int) $id . "' AND kind = 'action' AND flow_id = 0 AND anchor = ''
         AND running_at < '" . ($now - WS_SCHEDULED_LOCK) . "'");

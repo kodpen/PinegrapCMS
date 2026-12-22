@@ -142,10 +142,11 @@
         return ((start.slice(0, 4) === due.slice(0, 4)) ? shortLabel(start) : dayLabel(start)) + '–' + dayLabel(due);
     }
 
+    // "24. Dezember", "24 de diciembre": the form is the server's.
     function dayMonth(value) {
         var date = parse(value);
 
-        return date.getUTCDate() + ' ' + ((REPEAT.months || {})[date.getUTCMonth() + 1] || '');
+        return text('repeat_day_month', date.getUTCDate(), (REPEAT.months || {})[date.getUTCMonth() + 1] || '');
     }
 
     // ── Days off, the same answers as ws_day_off() and ws_next_workday() ──

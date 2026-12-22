@@ -1209,8 +1209,8 @@ function ws_ai_request_state($viewer, $row)
     // before the hold included (the licence's other calls still running).
     if (in_array($status, array('queued', 'sent', 'running'), true) && ($hold > time())) {
         $label = ($config['error'] !== '')
-            ? lang(array('string' => 'Waiting: {var:1} Next try: {var:2}.', 'vars' => array(rtrim($config['error'], '. ') . '.', date('H:i', $hold))))
-            : lang(array('string' => 'Waiting: Pinegrap AI could not be reached. Next try: {var:1}.', 'vars' => date('H:i', $hold)));
+            ? lang(array('string' => 'Waiting: {var:1} Next try: {var:2}.', 'vars' => array(rtrim($config['error'], '. ') . '.', ws_time_label($hold))))
+            : lang(array('string' => 'Waiting: Pinegrap AI could not be reached. Next try: {var:1}.', 'vars' => ws_time_label($hold)));
         $status = 'queued';
     }
 
@@ -2195,12 +2195,12 @@ function ws_ai_quota_sentence($reason, $retry_after, $now)
     switch ((string) $reason) {
         case 'daily_tokens_used':
             return ((int) $retry_after > 0)
-                ? lang(array('string' => 'Today\'s Pinegrap AI allowance is used up. It renews at {var:1}.', 'vars' => date('H:i', $renews)))
+                ? lang(array('string' => 'Today\'s Pinegrap AI allowance is used up. It renews at {var:1}.', 'vars' => pg_short_time_text($renews, 'time')))
                 : lang('Today\'s Pinegrap AI allowance is used up.');
 
         case 'month_budget':
             return ((int) $retry_after > 0)
-                ? lang(array('string' => 'This month\'s Pinegrap AI budget is used up. It renews on {var:1}.', 'vars' => date('d.m.Y H:i', $renews)))
+                ? lang(array('string' => 'This month\'s Pinegrap AI budget is used up. It renews on {var:1}.', 'vars' => pg_short_time_text($renews)))
                 : lang('This month\'s Pinegrap AI budget is used up.');
 
         case 'call_too_large':
@@ -2539,7 +2539,7 @@ function ws_ai_claims_done($text)
  */
 function ws_ai_tool_names()
 {
-    return array_merge(array('answer', 'fail', 'load_tools', 'read_channel', 'read_task', 'search_records', 'read_record', 'propose_task', 'propose_change', 'propose_bulk_change', 'propose_scheduled_action', 'propose_flow', 'read_flow', 'add_task_note', 'send_voice_message', 'read_page', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_rewrite', 'draw_canvas', 'read_canvas', 'edit_canvas', 'make_live_page', 'read_live_page', 'edit_live_page', 'list_mail', 'read_mail_conversation', 'read_report', 'read_site', 'read_module', 'search_messages', 'read_flow_runs', 'list_waiting', 'read_talk', 'read_card', 'read_file', 'ask_page_design', 'change_canvas', 'find_photos', 'find_screen', 'find_post_homes', 'read_posts', 'draft_post', 'view_image'), ws_ai_channel_tool_names(), ws_ai_screen_tool_names(), ws_ai_own_plans_tool_names());
+    return array_merge(array('answer', 'fail', 'load_tools', 'read_channel', 'read_task', 'search_records', 'read_record', 'propose_task', 'propose_change', 'propose_bulk_change', 'propose_scheduled_action', 'propose_flow', 'read_flow', 'add_task_note', 'send_voice_message', 'read_page', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_rewrite', 'draw_canvas', 'read_canvas', 'edit_canvas', 'make_live_page', 'read_live_page', 'edit_live_page', 'list_mail', 'read_mail_conversation', 'read_report', 'read_site', 'read_module', 'search_messages', 'read_flow_runs', 'list_waiting', 'read_talk', 'read_card', 'read_file', 'ask_page_design', 'change_canvas', 'find_photos', 'find_screen', 'find_post_homes', 'read_posts', 'draft_post', 'view_image'), ws_ai_channel_tool_names(), ws_ai_screen_tool_names(), ws_ai_own_plans_tool_names(), ws_ai_allowance_tool_names());
 }
 
 /**
@@ -5264,6 +5264,8 @@ function ws_ai_tools($row)
     $tools = array_merge($tools, ws_ai_screen_tools($tool, $row, $asker));
     // The asker's own plans, in their own talk while they let it (ai_own_plans.php).
     $tools = array_merge($tools, ws_ai_own_plans_tools($tool, $row, $asker));
+    // What is left of the day's AI tokens (ai_allowance.php).
+    $tools = array_merge($tools, ws_ai_allowance_tools($tool, $row, $asker));
 
     // The screens the person who asked may open, to name as links
     // (assistant_talk_screens.php): a request of a channel or a talk.
@@ -5488,6 +5490,7 @@ function ws_ai_tool_groups()
             'words' => array('rapor', 'report', 'ziyaret', 'visit', 'trafik', 'traffic', 'satış', 'satis', 'sales', 'sold', 'sattı', 'ciro', 'revenue', 'gelir', 'kazan', 'kaç', 'how many', 'how much', 'toplam', 'total', 'ortalama', 'average', 'dönüşüm', 'donusum', 'conversion', 'kaynak', 'source', 'istatistik', 'statistic', 'analiz', 'analy', 'performans', 'performance', 'en çok', 'most', 'alacak', 'borç', 'aging', 'tıkla', 'click', 'arama', 'search term', 'hız', 'speed', 'vitals', 'sepet', 'cart'),
         ),
         'site' => ws_ai_reads_group(),
+        'allowance' => ws_ai_allowance_group(),
         'screen' => array(
             'tools' => array('find_screen'),
             'about' => 'find a screen of the panel or the Workspace and its address, to name it as a link',
@@ -5774,6 +5777,10 @@ function ws_ai_tool_run($row, &$state, $name, $args)
 
     if ($name === 'read_my_plans') {
         return ws_ai_own_plans_tool_run($row, $asker, (array) $args);
+    }
+
+    if ($name === 'read_ai_allowance') {
+        return ws_ai_allowance_tool_run($row, $asker);
     }
 
     // What a plan says is not carried into a channel (ai_own_plans.php).
@@ -6463,7 +6470,7 @@ function ws_ai_license_label()
         case 'valid':
             return array(
                 'label' => ($config['license_expires'] > 0)
-                    ? lang(array('string' => 'Valid until {var:1}', 'vars' => date('d.m.Y', $config['license_expires'])))
+                    ? lang(array('string' => 'Valid until {var:1}', 'vars' => pg_short_time_text($config['license_expires'], 'date')))
                     : lang('Valid'),
                 'tone'  => 'success',
             );
@@ -6820,7 +6827,7 @@ function ws_ai_settings_card($self_url, $viewer, $form = null)
     }
 
     if ($config['hold_until'] > time()) {
-        $notices[] = array('tone' => 'warning', 'text' => lang(array('string' => 'Requests wait until {var:1}.', 'vars' => date('d.m.Y H:i', $config['hold_until']))));
+        $notices[] = array('tone' => 'warning', 'text' => lang(array('string' => 'Requests wait until {var:1}.', 'vars' => pg_short_time_text($config['hold_until']))));
     }
 
     // The licence as a pill on the facts line: a problem is a word there,
@@ -7174,3 +7181,6 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_screen.php');
 
 // The asker's own plans, read in their own talk (tools of ws_ai_step()).
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_own_plans.php');
+
+// What is left of the day's AI tokens (tools of ws_ai_step()).
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_allowance.php');

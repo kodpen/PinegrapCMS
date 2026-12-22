@@ -20,6 +20,5 @@ description: The bug hunt in outgoing webhook bodies (webhook_payloads.php and w
 
 ## What is left?
 - `calendar_event.reserved` and `ticket.checked_in` send `order_number` as an integer (declared so), while the order events send a string. Changing either breaks receivers built on it.
-- `order.cancelled`'s `refund_status` lists `pending` and `failed`, which no path writes today (`pg_payment_cancel_outcome()` gives `refunded` or `manual_required`).
 - `order.shipped`'s `tracking_numbers` says only a marketplace import sends one number; ShipWorks does too.
 - `experiment.*`'s `goal_kind` does not list its keys (`form`, `order`, `click`, `page`, `pg_experiment_goal_kinds()`).

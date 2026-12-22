@@ -86,7 +86,7 @@ function ws_assist_agent_state($agent, $now)
     }
 
     if (((int) $now - $seen) >= WS_AGENT_NOT_SEEN_AFTER) {
-        return array('state' => 'asleep', 'why' => lang(array('string' => '{var:1} has not read its requests since {var:2}: the job waits in its queue until it does.', 'vars' => array($handle, date('d.m.Y H:i', $seen)))));
+        return array('state' => 'asleep', 'why' => lang(array('string' => '{var:1} has not read its requests since {var:2}: the job waits in its queue until it does.', 'vars' => array($handle, pg_short_time_text($seen)))));
     }
 
     return array('state' => 'on', 'why' => '');
