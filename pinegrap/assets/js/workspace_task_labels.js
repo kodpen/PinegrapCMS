@@ -372,6 +372,8 @@
         function draw() {
             var words = search.value.trim();
             var lower = words.toLowerCase();
+            var turkish = words.toLocaleLowerCase('tr');
+            var folded = window.PGWsKit.foldText(words);
             var chosen = ids(ctx.task.labels);
             var exact = false;
             var shown = 0;
@@ -381,11 +383,12 @@
 
             [['team', t('lb_team'), data.team || []], ['channel', t('lb_channel'), data.channel || []]].forEach(function (group) {
                 var rows = groupRows(group[0], group[2]).filter(function (label) {
-                    if (label.name.toLowerCase() === lower) {
+                    // The server's rule for one name (ws_label_names_same()): either lower case.
+                    if ((label.name.toLowerCase() === lower) || (label.name.toLocaleLowerCase('tr') === turkish)) {
                         exact = true;
                     }
 
-                    return !lower || (label.name.toLowerCase().indexOf(lower) !== -1);
+                    return !folded || (window.PGWsKit.foldText(label.name).indexOf(folded) !== -1);
                 });
 
                 if (!rows.length) {

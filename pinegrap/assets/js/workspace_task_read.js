@@ -1001,12 +1001,12 @@
         search.value = ctx.state.search || '';
 
         function draw() {
-            var words = search.value.trim().toLowerCase();
+            var words = window.PGWsKit.foldText(search.value.trim());
             var chosen = field.value();
 
             h.clear(list);
             people.forEach(function (member) {
-                if (words && member.name.toLowerCase().indexOf(words) === -1) {
+                if (words && window.PGWsKit.foldText(member.name).indexOf(words) === -1) {
                     return;
                 }
 
