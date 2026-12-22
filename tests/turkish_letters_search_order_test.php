@@ -174,3 +174,35 @@ function test_turkish_letters_catalog_order()
 	pg_assert_same(array(), pg_catalog_browse_sort(array()));
 	pg_assert_same(false, strpos(turkish_letters_test_source('get_catalog.php'), 'array_multisort'));
 }
+
+function test_turkish_letters_panel_filter_boxes()
+{
+	$install = turkish_letters_test_cut(turkish_letters_test_source('assets/js/pg_install.js'), '    function foldText(text) {', "\n    }\n");
+	pg_assert_true($install !== '', 'the installer has a fold');
+
+	$found = turkish_letters_test_node($install . 'console.log(JSON.stringify([foldText("ÇİÇEK Işık"), foldText("Größe"), foldText("Café")]));');
+
+	if ($found !== null) {
+		pg_assert_same(array('cicek isik', 'große', 'café'), $found);
+	}
+
+	$chat = turkish_letters_test_cut(turkish_letters_test_source('assets/js/chat_backend.src.js'), '    function applyFilter() {', "\n    }\n");
+	$found = turkish_letters_test_node(turkish_letters_test_window() . $chat . '
+var document = { documentElement: { lang: "tr" } }, state = {};
+function finds(typed, name) {
+	var row = { getAttribute: function () { return name; } };
+	state = { query: typed, listBody: { querySelectorAll: function (what) { return (what === "[data-pg-chat-search]") ? [row] : []; }, querySelector: function () { return null; } } };
+	applyFilter();
+	return !row.hidden;
+}
+console.log(JSON.stringify([finds("ISTANBUL", "İstanbul Ofis"), finds("sule", "Şule"), finds(" WILLIAM ", "William"), finds("ali", "Can")]));');
+
+	if ($found !== null) {
+		pg_assert_same(array(true, true, true, false), $found, 'chat');
+	}
+
+	foreach (array('assets/js/translations.js', 'assets/js/api_app_access.js', 'assets/js/pg_image_editor_data.js', 'includes/api/app_agent_view.php', 'includes/workspace/assistant_use.php') as $file) {
+		pg_assert_contains('window.pgFoldTR', turkish_letters_test_source($file), $file);
+		pg_assert_same(false, strpos(turkish_letters_test_source($file), '.toLocaleLowerCase()'), $file);
+	}
+}

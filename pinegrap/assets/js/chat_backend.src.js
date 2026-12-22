@@ -703,11 +703,11 @@ function pgChatMount(options) {
         return body;
     }
 
-    // Hides the rows the search does not match, and a group left empty.
+    // Hides the rows the search does not match, and a group left empty. Both
+    // sides are read with the panel's fold, whatever language the page is in.
     function applyFilter() {
         var body = state.listBody;
-        var lang = document.documentElement.lang || undefined;
-        var query = state.query.replace(/^\s+|\s+$/g, '').toLocaleLowerCase(lang);
+        var query = window.pgFoldTR(state.query.replace(/^\s+|\s+$/g, ''));
         var shown = 0;
 
         if (!body) {
@@ -715,7 +715,7 @@ function pgChatMount(options) {
         }
 
         Array.prototype.forEach.call(body.querySelectorAll('[data-pg-chat-search]'), function (row) {
-            var match = !query || row.getAttribute('data-pg-chat-search').toLocaleLowerCase(lang).indexOf(query) !== -1;
+            var match = !query || window.pgFoldTR(row.getAttribute('data-pg-chat-search')).indexOf(query) !== -1;
 
             row.hidden = !match;
             shown += match ? 1 : 0;
