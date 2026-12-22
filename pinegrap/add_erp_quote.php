@@ -105,6 +105,7 @@ if (!$_POST) {
     <form name="form" action="add_erp_quote.php" method="post" autocomplete="off">
         ' . get_token_field() . '
         ' . erp_invoice_form_cards($liveform, array_merge($card_options, array(
+            'account_picker' => true,
             'columns' => true,
             // The templates fill and keep the lines, so they sit with the
             // form, above the quote, not in the status column.
@@ -117,7 +118,7 @@ if (!$_POST) {
             </nav>',
         ))) . '
     </form>
-    ' . erp_account_quick_modal() . '
+    ' . pg_picker_script() . erp_account_quick_modal() . '
 </main>' .
     output_footer();
 

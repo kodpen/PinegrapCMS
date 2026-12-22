@@ -416,6 +416,10 @@ function erp_invoice_form_currency($posted, $fx_on, $stored, $base)
  *                           status (HTML under the totals in the status
  *                           column), save_bar (the save bar's nav, drawn in
  *                           the row's last column, which is the sticky one),
+ *                           account_picker (the account is searched on the
+ *                           server, pg_picker_erp_account_field(), instead of
+ *                           a select of every account; for the screens of a
+ *                           new document, which print pg_picker_script()),
  *                           lead (HTML at the top of the form column, above
  *                           the document card), stored (the stored draft,
  *                           quote or purchase order an edit screen shows)
@@ -433,13 +437,16 @@ function erp_invoice_form_cards($liveform, $options = array())
     $direction = $is_quote ? 'sales' : ($is_order ? 'purchase' : (string) $liveform->get_field_value('direction'));
     $is_purchase = ($direction === 'purchase') && !$is_order;
 
+    // The screens of a new document search the accounts on the server
+    // instead of listing every one of them.
+    $account_picker = !empty($options['account_picker']);
     $account_options = array();
     $account_options[lang('Choose an account')] = '';
     // liveform prints option labels as-is; account titles come from contact names typed at checkout.
     // Keyed by id with the title as the label, so two accounts of the same name stay two options.
     // A purchase order goes to a supplier: accounts kept as customers only
     // are left out (erp_purchase_order_account_refusal()).
-    foreach (erp_accounts(array('status' => 'active', 'kind' => $is_order ? 'supplier' : '')) as $account) {
+    foreach ($account_picker ? array() : erp_accounts(array('status' => 'active', 'kind' => $is_order ? 'supplier' : '')) as $account) {
         $account_options['account_' . (int) $account['id']] = array('label' => h($account['title']), 'value' => (string) (int) $account['id']);
     }
 
@@ -568,10 +575,12 @@ function erp_invoice_form_cards($liveform, $options = array())
                         'class' => 'form-control', 'options' => $direction_options)) . '
                 </div>') . '
                 <div class="col-12 md:col-6 my-3">
-                    <label for="account_id" class="form-label">' . ($is_order ? lang('Supplier') : lang('Account')) . '</label>
-                    ' . $liveform->output_field(array(
+                    <label for="' . ($account_picker ? 'account_id_search' : 'account_id') . '" class="form-label">' . ($is_order ? lang('Supplier') : lang('Account')) . '</label>
+                    ' . ($account_picker
+                        ? pg_picker_erp_account_field($liveform->get_field_value('account_id'), $liveform->check_field_error('account_id'))
+                        : $liveform->output_field(array(
                         'type' => 'select', 'id' => 'account_id', 'name' => 'account_id',
-                        'class' => 'form-control', 'data-pg-combobox' => '', 'options' => $account_options)) . '
+                        'class' => 'form-control', 'data-pg-combobox' => '', 'options' => $account_options))) . '
                     ' . erp_account_quick_link('#account_id', 'auto') . '
                 </div>
                 <div class="col-12 md:col-3 my-3">
