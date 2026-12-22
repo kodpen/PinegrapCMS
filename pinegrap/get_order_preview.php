@@ -18,6 +18,11 @@
 
 function get_order_preview($properties) {
 
+    // Nothing of the shop is drawn while it is switched off.
+    if (pg_shop_off()) {
+        return '';
+    }
+
     // The cart follows the visitor's market first (a country picked on this
     // page is posted back to it), then an order kept in another currency
     // than the base prints in it, as it is to be charged, not converted into

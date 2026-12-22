@@ -25,6 +25,11 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 function add_to_cart($request) {
 
+    // Nothing is sold while the shop is switched off.
+    if (pg_shop_off()) {
+        return error_response(lang('E-commerce is not enabled on this site.'));
+    }
+
     // The quantity is optional: the storefront button sends none, which means one.
     // When it is present it has to be a whole number of at least one, otherwise
     // add_order_item() would store the cast value (0 for "-5" or "abc") as a cart line.
