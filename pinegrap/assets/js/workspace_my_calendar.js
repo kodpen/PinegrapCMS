@@ -843,7 +843,8 @@
             }
 
             // Repeat: every day, week, month or year; until a day or N times.
-            // A roadmap does not repeat, so its section hides while one is set.
+            // A roadmap does not repeat, so its section hides while one is set;
+            // with steps it stays, as they are to be removed first.
             var repeat = part.select([['', s('repeat_none')]].concat(Object.keys(S.repeat_options || {}).map(function (key) {
                 return [key, S.repeat_options[key]];
             })), plan ? (plan.repeat || '') : '');
@@ -889,7 +890,7 @@
                 unitNote.textContent = repeat.value ? s('repeat_unit_' + repeat.value) : '';
 
                 if (roadmap) {
-                    roadmap.node.classList.toggle('d-none', !!repeat.value);
+                    roadmap.node.classList.toggle('d-none', !!repeat.value && !roadmap.filled());
                 }
             }
 
@@ -997,7 +998,8 @@
                 reopen: function (planId) {
                     done();
                     openPlan(planId);
-                }
+                },
+                changed: function () { repeatView(); }
             }) : null;
 
             if (roadmap) {
@@ -1091,6 +1093,21 @@
             }
 
             function send(mode) {
+                // A roadmap given a repeat: its steps are never dropped
+                // unsaid; those removed here go first, or the plan would
+                // still have them.
+                if (repeat.value && roadmap && roadmap.filled()) {
+                    return Promise.reject(new Error(s('roadmap_no_repeat')));
+                }
+
+                if (repeat.value && plan && roadmap && roadmap.cleared()) {
+                    return roadmap.save(plan.id).then(function () { return write(mode); });
+                }
+
+                return write(mode);
+            }
+
+            function write(mode) {
                 return h.api('ws_personal_plan_save', {
                     mode: mode || '',
                     time_day: plan ? (plan.time_day || plan.start) : '',

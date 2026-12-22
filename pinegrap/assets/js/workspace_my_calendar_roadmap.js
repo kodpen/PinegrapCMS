@@ -71,8 +71,11 @@
      * @param {Object|null} plan the plan opened, null for a new one
      * @param {Object} hooks range(): the drawer's first and last day;
      *                       saveAll(): saves the plan and its steps, resolving
-     *                       with the roadmap; reopen(planId): draws the drawer again
-     * @return {Object} node, save(planId)
+     *                       with the roadmap; reopen(planId): draws the drawer
+     *                       again; changed(): the steps were drawn (read, added,
+     *                       removed)
+     * @return {Object} node, redraw(), save(planId), filled(): it has a step
+     *                  with a title, cleared(): the saved steps were removed here
      */
     function section(h, s, plan, hooks) {
         var el = h.el;
@@ -454,6 +457,14 @@
 
             drawBar();
             drawFoot();
+
+            if (hooks.changed) {
+                hooks.changed();
+            }
+        }
+
+        function filled() {
+            return steps.some(function (step) { return step.title.trim() !== ''; });
         }
 
         function take(roadmap) {
@@ -494,6 +505,8 @@
             node: root,
             // The bar follows the drawer's days.
             redraw: drawBar,
+            filled: filled,
+            cleared: function () { return known.length > 0 && !filled(); },
             save: function (planId) {
                 return read.then(function (done) {
                     if (!editable || !done) {
