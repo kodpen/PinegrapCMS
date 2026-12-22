@@ -46,7 +46,7 @@ function pg_mcp_resource_kinds() {
 			'route'       => 'workspace.my_day.get',
 			'name'        => 'workspace_my_day',
 			'title'       => 'My day',
-			'description' => 'What the person who connected has on their plate today: open tasks due today or overdue, the running timer, today\'s plan items, approvals and read receipts waiting for their answer, changes proposed at their request, and replies and mentions written to them lately.'
+			'description' => 'What the person who connected has on their plate today: open tasks due today or overdue, the running timer, today\'s plan items, approvals and read receipts waiting for their answer, changes proposed at their request, and replies and mentions written to them lately. left_out names tasks:read when the connection may not read tasks; the tasks, the timer and the plan items are empty then.'
 		),
 
 		'channel_context' => array(
@@ -54,7 +54,7 @@ function pg_mcp_resource_kinds() {
 			'route'        => 'workspace.channels.context',
 			'name'         => 'workspace_channel_context',
 			'title'        => 'Channel context',
-			'description'  => 'What a Workspace channel or discussion is about, in one read: its summary, latest decisions and notes, latest messages (oldest first) and open tasks. id is the channel\'s id; only channels the person may read.'
+			'description'  => 'What a Workspace channel or discussion is about, in one read: its summary, latest decisions and notes, latest messages (oldest first) and open tasks. left_out names tasks:read when the connection may not read tasks; open_tasks is empty then. id is the channel\'s id; only channels the person may read.'
 		),
 
 		'channel_customer' => array(

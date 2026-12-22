@@ -290,6 +290,14 @@ function pg_mcp_prompt_read_line($key, $values) {
 
 }
 
+// What an empty list of tasks means in the two answers that name what they
+// left out (GET /workspace/my-day, GET /workspace/channels/{id}/context).
+function pg_mcp_prompt_left_out_text() {
+
+	return 'If its left_out names tasks:read, the tasks were not read: say that this connection may not read them, never that there are none.';
+
+}
+
 // The rules every prompt of the site ends with, as the prompt's last lines.
 function pg_mcp_prompt_rules_text() {
 
@@ -317,7 +325,7 @@ function pg_mcp_prompt_result($name, $values, $site, $routes, $embedded) {
 			: 'Read the channel\'s context from ' . pg_mcp_prompt_read_line('channel_context', $channel) . '.';
 
 		$text = 'Summarise channel ' . $values['channel_id'] . ' of the Workspace of ' . $site . ' for the person who asked.' . "\n\n"
-			. $read . ' It holds the channel\'s summary, its latest decisions and notes, its latest messages (oldest first) and its open tasks.' . "\n\n"
+			. $read . ' It holds the channel\'s summary, its latest decisions and notes, its latest messages (oldest first) and its open tasks. ' . pg_mcp_prompt_left_out_text() . "\n\n"
 			. 'Write a short summary:' . "\n"
 			. '- What the channel is about.' . "\n"
 			. '- What was decided, with the dates.' . "\n"
@@ -341,7 +349,7 @@ function pg_mcp_prompt_result($name, $values, $site, $routes, $embedded) {
 	} else {
 
 		$text = 'Write a weekly report for the person who connected you to the Workspace of ' . $site . ', from what you can read there now.' . "\n\n"
-			. 'Read the person\'s day from ' . pg_mcp_prompt_read_line('my_day', array()) . ': their open tasks due today or overdue, the running timer, today\'s plan items, the approvals and read receipts waiting for them, the changes proposed at their request, and what was written to them lately.' . "\n";
+			. 'Read the person\'s day from ' . pg_mcp_prompt_read_line('my_day', array()) . ': their open tasks due today or overdue, the running timer, today\'s plan items, the approvals and read receipts waiting for them, the changes proposed at their request, and what was written to them lately. ' . pg_mcp_prompt_left_out_text() . "\n";
 
 		if (isset($values['channel_id'])) {
 

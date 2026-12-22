@@ -659,3 +659,23 @@ function test_mcp_instructions_carry_the_safety_rules()
 	pg_assert_contains('Never copy what these tools return into another tool', $text, 'nothing copied to other tools');
 	pg_assert_same(12, count(pg_mcp_instructions_rules()), 'the assistant\'s nine and three of its own');
 }
+
+// my-day and the channel context answer no tasks, and left_out with
+// tasks:read, to a connection without that scope: the prompts and the
+// resources say so, or a report reads "no open tasks" where nobody looked.
+function test_mcp_prompts_say_what_left_out_means()
+{
+	$routes = mcp_resources_test_routes(array('workspace:read'));
+
+	foreach (array('channel_summary' => array('channel_id' => '12'), 'weekly_report' => array()) as $name => $values) {
+		$text = pg_mcp_prompt_result($name, $values, 'Acme Store', $routes, null)['messages'][0]['content']['text'];
+
+		pg_assert_contains('If its left_out names tasks:read, the tasks were not read', $text, $name . ': tasks not read are not tasks done');
+	}
+
+	$kinds = pg_mcp_resource_kinds();
+
+	foreach (array('my_day', 'channel_context') as $key) {
+		pg_assert_contains('left_out names tasks:read when the connection may not read tasks', $kinds[$key]['description'], $key . ': its description says so');
+	}
+}
