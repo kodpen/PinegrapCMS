@@ -2113,18 +2113,27 @@ function pg_update_changed_set(array $staged, array $live)
  * other files; pg_update_rollback_delete_order() removes the added ones after
  * that. Package order within each group.
  *
+ * The version list, includes/migrations/versions.php, is last both ways.
+ * While it is ahead of the database the panel sends every screen to the
+ * installer (pg_schema_upgrade_pending()): an update cut before its end
+ * keeps the panel, where it is run again, and is not offered the upgrade
+ * over a mixed tree; a rollback cut before its end keeps the installer,
+ * which offers it again.
+ *
  * @param array $changed entry => 'added'|'changed', pg_update_changed_set()
  * @param bool  $reverse
  * @return array entry names
  */
 function pg_update_write_order(array $changed, $reverse = false)
 {
-    $groups = array('added' => array(), 'changed' => array(), 'entry' => array());
+    $groups = array('added' => array(), 'changed' => array(), 'entry' => array(), 'versions' => array());
 
     foreach ($changed as $entry => $kind) {
         $entry = (string) $entry;
 
-        if (pg_update_entry_is_entry_point($entry)) {
+        if ($entry === 'pinegrap/includes/migrations/versions.php') {
+            $groups['versions'][] = $entry;
+        } elseif (pg_update_entry_is_entry_point($entry)) {
             $groups['entry'][] = $entry;
         } else {
             $groups[($kind === 'added') ? 'added' : 'changed'][] = $entry;
@@ -2132,8 +2141,8 @@ function pg_update_write_order(array $changed, $reverse = false)
     }
 
     return $reverse
-        ? array_merge($groups['entry'], $groups['changed'], $groups['added'])
-        : array_merge($groups['added'], $groups['changed'], $groups['entry']);
+        ? array_merge($groups['entry'], $groups['changed'], $groups['added'], $groups['versions'])
+        : array_merge($groups['added'], $groups['changed'], $groups['entry'], $groups['versions']);
 }
 
 /**

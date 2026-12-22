@@ -235,6 +235,34 @@ function test_extract_archive_keeps_the_mode_of_a_replaced_file()
 	pg_test_replace_cleanup($base);
 }
 
+// The version list goes last both ways. The panel sends every screen to the
+// installer while the list is ahead of the database: an update cut before the
+// end must not open that gate over a mixed tree, and a rollback cut before
+// its end must not close the screen that offers it again.
+function test_update_write_order_version_list_last()
+{
+	$changed = array(
+		'pinegrap/includes/migrations/versions.php' => 'changed',
+		'pinegrap/init.php' => 'changed',
+		'pinegrap/includes/fn/update.php' => 'changed',
+		'pinegrap/includes/fn/new.php' => 'added',
+	);
+
+	pg_assert_same(array(
+		'pinegrap/includes/fn/new.php',
+		'pinegrap/includes/fn/update.php',
+		'pinegrap/init.php',
+		'pinegrap/includes/migrations/versions.php',
+	), pg_update_write_order($changed));
+
+	pg_assert_same(array(
+		'pinegrap/init.php',
+		'pinegrap/includes/fn/update.php',
+		'pinegrap/includes/fn/new.php',
+		'pinegrap/includes/migrations/versions.php',
+	), pg_update_write_order($changed, true));
+}
+
 // Too little free disk refuses before anything is written.
 function test_extract_archive_refuses_without_disk_space()
 {
