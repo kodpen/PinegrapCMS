@@ -102,7 +102,7 @@ function test_workspace_ai_module_reads_named_offered_handled()
 		pg_assert_false($family['step'] === 'PP3', $key . ': nothing left for the read families\' step');
 	}
 
-	pg_assert_same(lang('Read a record'), ws_talk_work_label('read_module'), 'the talk\'s work list names it a read');
+	pg_assert_same(lang('Looked up a record'), ws_talk_work_label('read_module'), 'the talk\'s work list names it a read');
 }
 
 // Each module kind is a GET route Claude reads, under the scope the

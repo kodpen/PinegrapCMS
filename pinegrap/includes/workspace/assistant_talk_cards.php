@@ -255,7 +255,8 @@ function ws_talk_work_label($tool)
     }
 
     if (in_array($tool, $read, true)) {
-        return lang('Read a record');
+        // What was done; the shared lang('Read a record') names a flow's box.
+        return lang('Looked up a record');
     }
 
     if (in_array($tool, $propose, true)) {
