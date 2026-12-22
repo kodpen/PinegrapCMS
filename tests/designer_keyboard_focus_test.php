@@ -241,3 +241,21 @@ JS
 	pg_assert_contains("document.addEventListener('keydown', _sdHelpKey, true);", $js, 'heard before the panel\'s own "?"');
 	pg_assert_contains('_sdHelpKey(e)', designer_overview_move_fn($js, '_sdShortcutKeydown'), 'from the canvas too');
 }
+
+// --sd-focus-ring is a whole shadow: used as a colour the rule is dropped
+// and no ring is drawn.
+function test_designer_keyboard_focus_ring_is_never_a_colour()
+{
+	$text = designer_keyboard_focus_css();
+
+	foreach (glob(PG_FUNCTIONS_DIR . '/assets/js/style_designer*.js') as $file) {
+		$text .= (substr($file, -7) === '.min.js') ? '' : file_get_contents($file);
+	}
+
+	preg_match_all('/[^;{}]*[a-z0-9)] +var\(--sd-focus-ring\)/', $text, $bad);
+	pg_assert_same(array(), $bad[0], 'no colour made of the ring');
+
+	foreach (array('.sd-search-box:focus-within', '.sd-move-search:focus-within', '.sd-help-row:focus-visible', '.sd-tree-ctx-item:focus-visible') as $rule) {
+		pg_assert_contains($rule, $text, $rule . ' is drawn');
+	}
+}
