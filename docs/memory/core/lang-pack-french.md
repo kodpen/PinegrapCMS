@@ -25,7 +25,7 @@ module: software_languages
 
 ## What did the screens show at 1440 and 390 px?
 - Opened: the dashboard, all twenty Site Settings panes, View Order, View Orders, All My Pages, the designer, a Workspace channel, products, offers, users, contacts, the installer. Every button, tab and table head was measured against the English panel.
-- Shortened because they broke a line or left their box: "Team and working hours", "Closes again", "Email Gift Card".
+- Shortened because they broke a line or left their box: "Team and working hours", "Closes again", "Email Gift Card", "Save and Keep Editing", the Google Analytics "Tag off · figures not connected" badge.
 - Left: "Visitors and privacy" takes two lines in the Site Settings menu; the designer's three palette tabs are cut with an ellipsis, as in English.
 
 ## What is still wrong?
