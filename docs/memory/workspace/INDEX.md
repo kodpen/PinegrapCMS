@@ -328,6 +328,7 @@
 - claude-talk-tools.md: Claude's halves of the talk tools (PP18): POST …/document (write_document), POST …/work (the work list), the report link button, the brief's line, the register's talk family
 - contact-group-joined-event.md: Flow event contact_group.joined: one ws_events_in row per contact added to a group, from pg_announce_contact_group_members(); payload, group filter kept as status, outputs [decision: decisions-made-product-27.md]
 - conversation-timeline-hunt.md: Bug hunt of the conversation timeline's server read (conversation_timeline.php), 2026-12-19, #16846: a moved task's title, raw tags in record words, an emoji cut in two; what read clean
+- daily-digest-sheet-counts.md: How the daily digest's sheet counts "N more" (#17639): the rule is in each query, six rows read and the rest counted, so 200 overdue tasks no longer hide the one due today; costs on 150,000 orders
 - daily-digest-sheet-hunt.md: Bug hunt of the daily digest's sheet with data in every row (2026-12-22, #17642): eight faults fixed, among them orders, late flow runs and two digests a day; what read clean, what was left
 - data-list-hunt.md: The bug hunt of the Workspace Data list (includes/workspace/wtable_list.php, 2026-12-05): the one fault it fixed and what read clean
 - data-site-access-api.md: A Data table's site access in the external API and MCP (#15997): GET and POST /workspace/tables/{id}/site-access, WorkspaceTableSiteAccess, who may, why the save is no MCP tool
