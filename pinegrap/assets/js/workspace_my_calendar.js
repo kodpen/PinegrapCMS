@@ -41,6 +41,27 @@
         }
     }
 
+    // The site's calendars as a layer (includes/workspace/site_calendars.php),
+    // off until switched on; one choice per browser for My calendar and the
+    // Work Calendar. Which calendars it holds is the server's to decide.
+    var SITE_KEY = 'pg.ws.siteCalendars';
+
+    function siteLayer() {
+        try {
+            return window.localStorage.getItem(SITE_KEY) === '1';
+        } catch (error) {
+            return false;
+        }
+    }
+
+    function keepSiteLayer(on) {
+        try {
+            window.localStorage.setItem(SITE_KEY, on ? '1' : '0');
+        } catch (error) {
+            // A private window keeps no choice; the layer is off next time.
+        }
+    }
+
     // A phone: the month's chosen day listed under the grid, the week one
     // day at a time.
     var PHONE = '(max-width: 575.98px)';
@@ -77,7 +98,9 @@
             template: parseInt(query.get('template') || 0, 10) || 0,
             // On a phone: the month's chosen day and the week's one day.
             picked: '',
-            day: ''
+            day: '',
+            // The site's calendars on the days; never without a switch.
+            site: !!h.cfg.site_calendars && siteLayer()
         };
         var data = null;
         var plans = planKit(h, S, function () { load(); });
@@ -178,10 +201,45 @@
         bar.appendChild(el('div', 'pg-toolbar-grow'));
         frame.appendChild(bar);
 
+        // The site's calendars: a switch at the bar's end, drawn only for a
+        // reader who may open one of them. Where the window has no room left
+        // on the bar it is a line of its own under it.
+        var site = null;
+        var siteNarrow = window.matchMedia ? window.matchMedia('(max-width: 767.98px)') : null;
+
+        if (h.cfg.site_calendars) {
+            site = h.form.switchRow(h.cfg.site_calendars.label, state.site);
+
+            site.row.title = h.cfg.site_calendars.help;
+            site.row.classList.add('ws-mycal-site');
+            site.input.addEventListener('change', function () {
+                state.site = site.input.checked;
+                keepSiteLayer(state.site);
+                load();
+            });
+        }
+
+        function placeSite() {
+            if (!site) {
+                return;
+            }
+
+            if (siteNarrow && siteNarrow.matches) {
+                root.insertBefore(site.row, card);
+            } else if (site.row.parentNode !== bar) {
+                bar.appendChild(site.row);
+            }
+        }
+
+        if (site && siteNarrow && siteNarrow.addEventListener) {
+            siteNarrow.addEventListener('change', placeSite);
+        }
+
         var card = el('div', 'ws-cal card ws-mycal');
 
         root.appendChild(frame);
         root.appendChild(card);
+        placeSite();
 
         // Turning a phone or widening the window redraws for its width.
         if (window.matchMedia) {
@@ -263,8 +321,19 @@
 
         // ── loading ──
 
+        var loadSerial = 0;
+
         function load() {
-            h.api('ws_my_calendar', { view: state.view, date: state.date }).then(function (result) {
+            var serial = ++loadSerial;
+
+            (state.site
+                ? h.api('ws_site_calendars', { calendar: 'my', view: state.view, date: state.date })
+                : h.api('ws_my_calendar', { view: state.view, date: state.date })).then(function (result) {
+                // Only the answer to the latest question is drawn.
+                if (serial !== loadSerial) {
+                    return;
+                }
+
                 // The calendar read what its cell of the Workspace list counted.
                 if (window.PGWsSide && window.PGWsSide.notices && (typeof result.cell_notices === 'number')) {
                     window.PGWsSide.notices('my_calendar', result.cell_notices, result.menu_notices);
@@ -367,7 +436,9 @@
                 });
             }
 
-            if (event.readonly && !event.url) {
+            if (event.kind === 'site') {
+                item.appendChild(h.icon('bi-globe2', 'me-1'));
+            } else if (event.readonly && !event.url) {
                 item.appendChild(h.icon('bi-calendar2-heart', 'me-1'));
             }
 
@@ -1221,5 +1292,5 @@
         planKit(h, strings || {}, done || function () {}).drawer(null, values || {});
     }
 
-    window.PGWsMyCalendar = { screen: screen, fromMail: fromMail, fill: fill };
+    window.PGWsMyCalendar = { screen: screen, fromMail: fromMail, fill: fill, siteLayer: siteLayer, keepSiteLayer: keepSiteLayer };
 })();

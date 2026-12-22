@@ -29448,6 +29448,16 @@ html[data-bs-theme="dark"] .ws-cal-today .ws-cal-num {
 .ws-cal-event-dot.ws-kind-personal {
   background: var(--pg-tone-violet);
 }
+/* An event of the site's calendars (includes/workspace/site_calendars.php):
+   look A's teal tone; a link where its own screen opens for the reader. */
+.ws-cal-event.ws-kind-site {
+  background: color-mix(in srgb, var(--pg-tone-teal) 16%, transparent);
+  color: var(--pg-fg-body);
+  text-decoration: none;
+}
+.ws-cal-event-dot.ws-kind-site {
+  background: var(--pg-tone-teal);
+}
 .ws-cal-channel {
   color: var(--ws-accent);
   background: transparent;
@@ -29770,6 +29780,22 @@ button.ws-cal-more {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+/* The Work Calendar's "What the calendar shows" in the box "Filter" opens on
+   a phone: two to a row, as four do not fit one line of the box. */
+.ws-bar-box .ws-bar-shows {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  height: auto;
+}
+.ws-bar-box .ws-bar-shows > .pg-seg-item {
+  min-height: 36px;
+}
+/* My calendar's "Site calendars" switch on its own line under a narrow
+   window's bar, a finger's height. */
+.ws-mycal-screen > .ws-mycal-site {
+  min-height: 40px;
+  margin: 0 4px 4px;
+}
 /* The board's "⋯" carries the clash count as a badge on its corner. */
 .ws-bar-board-more {
   position: relative;
@@ -29883,6 +29909,9 @@ button.ws-cal-more {
   }
   .ws-mycal-one-day .ws-cal-event.ws-kind-personal {
     background: color-mix(in srgb, var(--pg-tone-violet) 16%, transparent);
+  }
+  .ws-mycal-one-day .ws-cal-event.ws-kind-site {
+    background: color-mix(in srgb, var(--pg-tone-teal) 16%, transparent);
   }
 }
 .ws-mycal-list {
@@ -30740,6 +30769,9 @@ button.ws-cal-more {
   /* A plan of the reader's own: its violet as strong as the list's dot. */
   .ws-cal-event.ws-kind-personal {
     background: color-mix(in srgb, var(--pg-tone-violet) 80%, transparent);
+  }
+  .ws-cal-event.ws-kind-site {
+    background: color-mix(in srgb, var(--pg-tone-teal) 80%, transparent);
   }
   .ws-cal-channel {
     background: rgba(var(--ws-accent-rgb), .25);

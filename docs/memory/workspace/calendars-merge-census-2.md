@@ -38,6 +38,5 @@ description: MC4 census (2026-12-22), part 2: what the calendars build twice (re
 ## What needs the owner's word?
 - Piece 6, the panel's new Calendars look.
 - An event over several days on each of its days in the panel, the classic page and the card. Small.
-- A gap, not a merge: the site's events as a read-only layer on the Work Calendar and My calendar, for who may open that calendar. One step.
 
 Related: docs/memory/workspace/calendars-merge-census.md

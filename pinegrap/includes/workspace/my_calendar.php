@@ -154,11 +154,13 @@ function ws_my_calendar_task_item($row, $people, $today)
  * @param array  $viewer ws_viewer()
  * @param string $view   month | week | list
  * @param string $anchor Y-m-d, a day of the range ('' for today)
+ * @param bool   $site_calendars the site's calendars the reader may open are
+ *                       laid on the days too (site_calendars.php)
  * @return array view, label, from, to, prev, next, today, days (in order,
  *               each date, day, label, today, weekend, in_range, tasks,
  *               events), spans (tasks over several days), weekdays, layers
  */
-function ws_my_calendar($viewer, $view, $anchor = '')
+function ws_my_calendar($viewer, $view, $anchor = '', $site_calendars = false)
 {
     $me = (int) $viewer['id'];
     $today = date('Y-m-d');
@@ -304,6 +306,12 @@ function ws_my_calendar($viewer, $view, $anchor = '')
         }
 
         $days = ws_personal_plans_place($days, $plans, $me, $names);
+    }
+
+    // ── The site's calendars, read-only ──
+
+    if ($site_calendars) {
+        $days = ws_site_calendar_days($days, $viewer);
     }
 
     foreach ($days as $date => $day) {
