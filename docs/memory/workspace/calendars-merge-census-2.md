@@ -20,7 +20,7 @@ description: MC4 census (2026-12-22), part 2: what the calendars build twice (re
 - With none: an event over several days, drawn on every day in the Workspace and the calendar widget, on its first day only in the panel, the classic page and the dashboard card (open since #14663); the grid's look and its phone form.
 
 ## Who else draws a calendar?
-- Sends › Calendar and a Data table's Calendar view: the Work Calendar's classes, own PHP grids.
+- Sends › Calendar and a Data table's Calendar view: the Work Calendar's classes on one PHP grid (`ui/calendar-grid.md`).
 - Bookings (`view_bookings.php`): own day cards, the panel's week start. Staff hours: a weekday form.
 - The dashboard's Calendars card (five weeks) and the site's calendar widget (month): own grids over `get_calendar()`'s rows.
 - Date fields and the booking widget: the vanilla-calendar library (`pg_datetime.js`). The task page's day picker and the Planning Board's week draw their own.
@@ -31,7 +31,7 @@ description: MC4 census (2026-12-22), part 2: what the calendars build twice (re
 2. One "k-th date" function for task series, plans and ERP; the script twin stays. Small.
 3. One escape and fold pair in `includes/fn/`, cleaning as the Workspace's. Small.
 4. One "weeks of a month" function taking the first day: built.
-5. One server-drawn grid for Sends and Data tables. One step.
+5. One server-drawn grid for Sends and Data tables: built.
 6. The panel's site calendar on that grid: whole weeks, chips, "+N more", the phone form. The Workspace's look wins: it reads on a phone. Several steps.
 - 1 to 5 change nothing a person sees. No schema change in any.
 

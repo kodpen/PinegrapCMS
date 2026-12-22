@@ -78,8 +78,8 @@ function test_workspace_wtable_calendar_days()
 	pg_assert_same('2026-01-26', $days[0]['date']);
 	pg_assert_same('2026-03-01', $days[34]['date']);
 	pg_assert_same(42, count(ws_wtable_calendar_days('2026-03', '2026-02-10', 1)), 'March 2026 takes six weeks');
-	pg_assert_false($days[0]['in_month']);
-	pg_assert_true($days[6]['in_month'], 'the 1st is a Sunday');
+	pg_assert_false($days[0]['in_range']);
+	pg_assert_true($days[6]['in_range'], 'the 1st is a Sunday');
 	pg_assert_true($days[6]['weekend']);
 	pg_assert_same(1, $days[6]['day']);
 	pg_assert_true($days[15]['today']);
