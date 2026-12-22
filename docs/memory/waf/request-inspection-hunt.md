@@ -18,13 +18,11 @@ description: Firewall request inspection hunt: Indonesian phones, "Location:" in
 ## What read clean?
 - `waf_run()`: the latches, the list gate, a remembered sign-in known before the init pass, no exit from the try/catch but `waf_deny()`; a config, list or counter query that fails lets the request pass.
 - The switches: attack tools, bot verification, signature scan, rate limits, automatic bans, sensitivity; the limits' lower bounds at save (no zero that would read as "no limit" but Open at Once).
-- `waf_collect_targets()`: a cap per source, keys read too, the rewrite header on IIS; webhooks read their raw body, which the scan never sees, but `sms_webhook.php` for Twilio (below).
+- `waf_collect_targets()`: a cap per source, keys read too, the rewrite header on IIS; webhooks read their raw body, which the scan never sees; a form a service signs is left out once its signature verifies (`waf-signed-form.md`).
 - `waf_classify_bot()` order, the in-app browsers, the exempt paths by running script.
 
 ## What was left?
 - Still refused, too close to an attack's own form to tell apart: `system ("CRM")`, "< math", "(2 and 2 = 4)", "union (select", `Content-Type:` on a line of a message.
-- An incoming Twilio text message arrives as a form, so the scan judges a customer's words on Twilio's address (#17723).
-- `xss-handler` names only part of the browser's events (#17724).
 - The scan spares any signed-in session, a member's too (`form-submission-checks.md`).
 
 Related: docs/memory/waf/waf-signature-honest-corpus.md, docs/memory/waf/waf-score-calibration-and-bot-order.md

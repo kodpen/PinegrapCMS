@@ -2691,6 +2691,57 @@ function waf_rules()
 }
 
 /**
+ * The addresses another service posts a person's words to as a form, each
+ * with the file and the function that say whether the post carries that
+ * service's signature. A webhook that sends JSON is not here: its raw body
+ * is no form field, so the scan never sees it.
+ *
+ * @return array script name => array(file under the software directory, function)
+ */
+function waf_signed_form_scripts()
+{
+    return array(
+        'sms_webhook.php' => array('includes/fn/sms_inbox.php', 'pg_sms_webhook_signed'),
+    );
+}
+
+/**
+ * Whether the form of this request is signed by the service that posts to
+ * $script, so its fields are left out of the signature scan: they are what
+ * the service's customer wrote, and a refusal counted against the service's
+ * own address and banned it.
+ *
+ * Only a signature that verifies opens this; the script's name, the sender's
+ * address or the presence of a header does not. The query string, the
+ * cookies and the headers are scanned all the same: the signature says
+ * nothing about them. Asked at the init stage alone, where functions.php is
+ * loaded; without it, or when the check fails, the form is scanned.
+ *
+ * @param string $script waf_script_name()
+ * @return bool
+ */
+function waf_form_is_signed($script)
+{
+    $scripts = waf_signed_form_scripts();
+
+    if (empty($_POST) || !isset($scripts[$script]) || !defined('PG_FUNCTIONS_DIR')) {
+        return false;
+    }
+
+    list($file, $check) = $scripts[$script];
+
+    try {
+        require_once(PG_FUNCTIONS_DIR . '/' . $file);
+
+        return $check() === true;
+    } catch (Exception $e) {
+        return false;
+    } catch (Error $e) {
+        return false;
+    }
+}
+
+/**
  * Collect every value worth inspecting, keyed by a human-readable target
  * name so the log entry says WHERE the hit was, not just that there was one.
  */
@@ -2700,7 +2751,7 @@ function waf_collect_targets()
 
     $sources = array(
         'ARGS'   => isset($_GET) ? $_GET : array(),
-        'BODY'   => isset($_POST) ? $_POST : array(),
+        'BODY'   => (isset($_POST) && !waf_form_is_signed(waf_script_name())) ? $_POST : array(),
         'COOKIE' => isset($_COOKIE) ? $_COOKIE : array(),
     );
 
