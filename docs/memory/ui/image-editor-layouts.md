@@ -24,7 +24,7 @@ module: image_editor
 - `M.layoutCells(box, layout)`: the margin off each side, the gap between neighbouring cells (none on the margin's edge), each `{ x, y, w, h, r }`, `r` held to half the cell's shorter side.
 - `M.layoutInner()` finds the margin's inside from the frames' boxes and their cells, so a moved group, or one with a frame deleted, is laid where it is. `M.layoutLay(layers, gid, patch, side, inner)` lays each frame on its cell: a slider keeps the outer box (a margin grows inward), a resize passes the new inner box. Pictures keep `zoom`, `fx`, `fy` (`frameFit()` covers the new box).
 - `M.layoutChange()` (Change layout): frames take the new cells in reading order, filled ones first; a missing cell gets an empty frame on top of the group, a frame past the new count leaves the group if it holds a picture, else goes. One undo step.
-- A turned group is laid upright on the next change.
+- Turned, small, locked: `image-editor-layouts-relaid.md`.
 
 ## How does it save?
 - As frames (`image-editor-frames.md`); the server's draw leaves them and `layout` to a browser (tested).

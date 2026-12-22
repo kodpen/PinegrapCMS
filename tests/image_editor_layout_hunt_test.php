@@ -71,3 +71,22 @@ function test_image_editor_layout_hunt_small()
 	pg_assert_same(array(true, true), $r['seen'], 'every frame stays to be seen');
 	pg_assert_same(array(true, 16, true, 40), $r['held'], 'only the slider that was moved is held');
 }
+
+// A group with a locked frame is not laid again, as it has no corners to
+// drag.
+function test_image_editor_layout_hunt_locked()
+{
+	$r = image_editor_layout_node(
+		'var grid = { id: "bento-feature", kind: "bento", cells: [[0, 0, 0.6, 1], [0.6, 0, 0.4, 0.5], [0.6, 0.5, 0.4, 0.5]] };'
+		. 'var f = M.layoutFrames(grid, { x: 0, y: 0, w: 1000, h: 500 }, { gap: 40, radius: 20, margin: 40 }, 500, "g1");'
+		. 'f.forEach(function (l, i) { l.id = "l" + i; }); var ids = ["l0", "l1", "l2"], out = { free: M.layoutPicked(f, ids) };'
+		. 'f[1].locked = true; out.locked = M.layoutPicked(f, ids); f[1].locked = false; out.again = M.layoutPicked(f, ids);'
+		. 'console.log(JSON.stringify(out));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_same(array('free' => 'g1', 'locked' => '', 'again' => 'g1'), $r, 'the Layout part shows while no frame is locked');
+}

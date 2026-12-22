@@ -17386,12 +17386,12 @@
         return l ? Object.assign({ id: String(l.layout.id || '') }, layoutValues(l.layout)) : null;
     }
 
-    // The laid group ids pick (M.groupPicked(), each member laid); ''
-    // otherwise.
+    // The laid group ids pick (M.groupPicked(), each member laid and none
+    // locked: laying it again moves them all); '' otherwise.
     function layoutPicked(layers, ids) {
         var gid = groupPicked(layers, ids);
 
-        return (gid && (layers || []).every(function (l) { return (groupPath(l).indexOf(gid) < 0) || layoutMember(l, gid); })) ? gid : '';
+        return (gid && (layers || []).every(function (l) { return (groupPath(l).indexOf(gid) < 0) || (layoutMember(l, gid) && !l.locked); })) ? gid : '';
     }
 
     // The inner box (the margin's inside) group gid's frames are laid in,
