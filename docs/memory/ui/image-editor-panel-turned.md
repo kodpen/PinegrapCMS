@@ -12,7 +12,7 @@ module: image_editor
 
 ## What did the kit gain?
 - `choice(label, items, value, pick, off)`: two to four words of nine letters or fewer as an icon row of words, else the editor's select.
-- `iconRow()` items take `off` (disabled, 0.38), `title` (a tooltip other than the name) and no `icon` (the name shown, a word row). `tabLine()` tabs take `cls`.
+- `iconRow()` items take `off` (disabled, 0.38), `title` (a tooltip other than the name) and no `icon` (the name shown, a word row). Icons with their words (a path's Smooth, Sharp, Closed) add a `<span>` a button: there every item needs an icon, else its word is printed twice (Closed, until 2026-12-22). `tabLine()` tabs take `cls`.
 - `slideRow()` takes `unit` and `off`; `numField()` takes `off`. A long slider name wraps in its column (`image-editor-panel-use.md`); CP5's name above the track (`M.slideHeaded()`, `.pgie-headed`) went in CP6 (#16291).
 - `X.timeRow()` (motion part): a slider row in seconds kept in ms, unit `motionSecondsUnit`; `M.numParse()` reads past a short unit word (s, sn).
 

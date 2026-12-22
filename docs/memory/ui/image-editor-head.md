@@ -26,6 +26,7 @@ module: image_editor
 ## Why is the size hidden at a tablet's width?
 - At 834 px the name was squeezed to nothing and "W × H px" (`flex: none`) ran under Undo and Redo (#16231). The foot bar under the stage shows the same size from 600 px up; a phone has no foot bar, so it keeps the size in the head.
 
-## What is left?
-- Import's own menu opened from the ⋯ menu on a phone sits inside that menu's scroll box; not checked in a browser.
-- Tests: `tests/image_editor_head_test.php`.
+## How does Import's own menu show on a phone?
+- Inside the ⋯ menu, a line of its own under the slot's buttons, never cut (#17536): `document-head-slot-in-menu.md`.
+
+Tests: `tests/image_editor_head_test.php`.
