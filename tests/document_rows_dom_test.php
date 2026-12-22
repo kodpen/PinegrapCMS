@@ -313,3 +313,22 @@ JS
 		pg_assert_same(array(array('INPUT', 'Rooms'), array('INPUT', 'Single'), array('TEXTAREA', "One bed.\nOne window."), array('INPUT', 'Double'), array('TEXTAREA', "Two beds.\nTwo windows.")), $out, 'a one-line field drops the line break');
 	}
 }
+
+// Escape in a row's kind list closes the list alone: the key's own action
+// is held too, or the browser closes the window (a native dialog) with it.
+function test_document_rows_escape_in_the_kind_list()
+{
+	$out = document_rows_dom_run(<<<'JS'
+start();
+readText('# One\n\nFirst\n\n# Two\n\nSecond');
+var opener = box.querySelector('.pg-doc-kind');
+press(opener);
+var out = [said('.pg-doc-menu').length], e = document.activeElement.fire('keydown', {key: 'Escape'});
+return out.concat(e.prevented, e.stopped, said('.pg-doc-menu').length, document.activeElement === opener, opener.getAttribute('aria-expanded'));
+JS
+	);
+
+	if ($out !== null) {
+		pg_assert_same(array(1, true, true, 0, true, 'false'), $out, 'the list closes, its button has the focus, the window hears nothing');
+	}
+}
