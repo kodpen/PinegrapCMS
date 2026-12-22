@@ -146,3 +146,24 @@ function test_disk_full_new_files_are_whole_or_absent()
 		pg_assert_true(strpos(pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file), $call) !== false, $file);
 	}
 }
+
+// A copy that does not fit leaves no file behind; one that was there before
+// is not deleted.
+function test_disk_full_copy_leaves_nothing()
+{
+	$folder = pg_test_full_disk_folder();
+	file_put_contents($folder . '/big.jpg', str_repeat('x', 20000));
+
+	$answer = pg_test_full_disk_run('echo json_encode(pg_file_copy_new($argv[1], $argv[2]));', array($folder . '/big.jpg', $folder . '/copy.jpg'));
+	pg_assert_true(($answer === null) || ($answer === false), 'refused');
+	pg_assert_false(file_exists($folder . '/copy.jpg'), 'no cut-off copy');
+
+	pg_assert_true(pg_file_copy_new($folder . '/big.jpg', $folder . '/whole.jpg'), 'one that fits');
+	pg_assert_false(pg_file_copy_new($folder . '/missing.jpg', $folder . '/whole.jpg'), 'a source that is not there');
+	pg_assert_same(array('big.jpg' => 20000, 'whole.jpg' => 20000), pg_test_full_disk_clean($folder), 'the file under that name stays');
+
+	foreach (array('add_design_file.php', 'editor_add_file.php', 'add_comment.php', 'includes/api/resources/files.php', 'includes/fn/install_samples.php', 'view_folder_and_files_f.php') as $file) {
+		$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
+		pg_assert_true(strpos($source, 'pg_file_copy_new(') !== false, $file . ' copies through it');
+	}
+}

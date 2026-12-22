@@ -550,7 +550,7 @@ function pg_explorer_copy_folder($source_id, $target_parent_id, $user, &$errors,
             $new_file_name = get_unique_name(array('name' => prepare_file_name($file['name']), 'type' => 'file'));
             $new_path = FILE_DIRECTORY_PATH . '/' . $new_file_name;
 
-            if (@copy($source_path, $new_path) == false) {
+            if (!pg_file_copy_new($source_path, $new_path)) {
                 $errors[] = lang(array('string' => 'The file could not be copied ({var:1}).', 'vars' => $file['name']));
                 continue;
             }
