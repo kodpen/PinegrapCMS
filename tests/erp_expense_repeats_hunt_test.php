@@ -1,0 +1,243 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for the run of repeating expenses (erp_expense_recurring_run(),
+ * includes/erp/expense_recurring.php) against a database kept in memory: a
+ * run that stops half way, a repeat changed while the run is under way, a
+ * date skipped in a locked period, and the words a repeat is written and
+ * refused with. Each run is a PHP process of its own.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/expenses.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/expense_recurring.php');
+
+// Runs the repeats due on $today over one recurrence row. $setup is PHP put
+// before the run: it may set $GLOBALS['on_save'], called with the data of
+// each expense and answering '' (saved), an error, or exiting. Returns the
+// row as the database keeps it, the expenses kept and the run's answer; null
+// when PHP cannot be started.
+function erp_expense_repeats_hunt_run($recurrence, $today, $setup = '')
+{
+	if (!function_exists('exec') || !defined('PHP_BINARY') || (PHP_BINARY === '')) {
+		return null;
+	}
+
+	$file = @tempnam(sys_get_temp_dir(), 'pgexprep');
+
+	if ($file === false) {
+		return null;
+	}
+
+	$script = <<<'PHP'
+define('PG_FUNCTIONS_DIR', $pg_dir);
+define('PG_ERP_ENTRY', true);
+
+class db { public static $con = null; }
+
+$GLOBALS['row'] = $row;
+$GLOBALS['expenses'] = array();
+$GLOBALS['kept'] = null;
+$GLOBALS['depth'] = 0;
+$GLOBALS['affected'] = 0;
+$GLOBALS['result'] = null;
+$GLOBALS['lock'] = '';
+$GLOBALS['rate'] = array('rate' => 40.0, 'rate_date' => '2026-01-01', 'source' => 'tcmb');
+$GLOBALS['category'] = array('id' => 2, 'name' => 'Rent', 'is_active' => 1);
+$GLOBALS['on_save'] = function ($data) { return ''; };
+$GLOBALS['on_list'] = function () { };
+
+// What a connection that closes inside a transaction leaves behind.
+register_shutdown_function(function () {
+	if ($GLOBALS['depth'] > 0) {
+		erp_tx_rollback();
+	}
+	print json_encode(array('row' => $GLOBALS['row'], 'expenses' => $GLOBALS['expenses'], 'result' => $GLOBALS['result']));
+});
+
+function lang($text)
+{
+	if (!is_array($text)) { return (string) $text; }
+	$out = (string) $text['string'];
+	foreach (array_values((array) $text['vars']) as $i => $value) { $out = str_replace('{var:' . ($i + 1) . '}', (string) $value, $out); }
+	return $out;
+}
+function escape($value) { return (string) $value; }
+function prepare_form_data_for_output($value, $type) { return (string) $value; }
+function get_month_name_from_number($number) { return date('F', mktime(0, 0, 0, (int) $number, 1, 2026)); }
+function waf_table_has_column($table, $column) { return true; }
+function erp_expenses_ready() { return true; }
+function erp_base_currency() { return 'TRY'; }
+function erp_fx_rate_for($currency, $date) { return $GLOBALS['rate']; }
+function erp_lock_date() { return $GLOBALS['lock']; }
+function erp_lock_refusal($date) { return (($GLOBALS['lock'] !== '') && ($date <= $GLOBALS['lock'])) ? 'locked' : ''; }
+function erp_db_error() { return ''; }
+
+function erp_tx_begin()
+{
+	if ($GLOBALS['depth'] === 0) { $GLOBALS['kept'] = array($GLOBALS['row'], $GLOBALS['expenses']); }
+	$GLOBALS['depth']++;
+	return true;
+}
+function erp_tx_depth() { return $GLOBALS['depth']; }
+function erp_tx_commit() { $GLOBALS['depth'] = max(0, $GLOBALS['depth'] - 1); return true; }
+function erp_tx_rollback()
+{
+	if ($GLOBALS['depth'] > 0) { list($GLOBALS['row'], $GLOBALS['expenses']) = $GLOBALS['kept']; }
+	$GLOBALS['depth'] = 0;
+	return true;
+}
+
+function erp_expense_save($data, $user_id = 0, $id = 0)
+{
+	erp_tx_begin();
+	$GLOBALS['expenses'][] = array('date' => $data['expense_date'], 'amount' => $data['amount'], 'description' => $data['description']);
+	$error = call_user_func($GLOBALS['on_save'], $data);
+	if ($error !== '') {
+		// Its own transaction undone, as the real one does.
+		if ($GLOBALS['depth'] > 0) { erp_tx_rollback(); }
+		return array('success' => false, 'id' => 0, 'error' => $error, 'field' => '');
+	}
+	erp_tx_commit();
+	return array('success' => true, 'id' => 100 + count($GLOBALS['expenses']), 'error' => '', 'field' => '');
+}
+
+function repeats_where($sql)
+{
+	$where = substr($sql, (int) strpos($sql, 'WHERE'));
+	preg_match_all("/(\\w+) = '([^']*)'/", $where, $all, PREG_SET_ORDER);
+	foreach ($all as $one) {
+		if ((string) $GLOBALS['row'][$one[1]] !== $one[2]) { return false; }
+	}
+	return true;
+}
+function db($sql)
+{
+	$GLOBALS['affected'] = 0;
+	if (strpos($sql, 'UPDATE erp_expense_recurrences') === false) { return true; }
+	if (!repeats_where($sql)) { return true; }
+	$sets = substr($sql, 0, (int) strpos($sql, 'WHERE'));
+	preg_match_all("/(\\w+) = (?:'([^']*)'|(\\w+ \\+ 1)|(\\d+))/", $sets, $all, PREG_SET_ORDER);
+	foreach ($all as $one) {
+		$GLOBALS['row'][$one[1]] = !empty($one[3]) ? ((int) $GLOBALS['row'][$one[1]] + 1) : (isset($one[4]) ? $one[4] : $one[2]);
+	}
+	$GLOBALS['affected'] = 1;
+	return true;
+}
+function erp_query($sql) { return db($sql); }
+function erp_affected() { return $GLOBALS['affected']; }
+function db_item($sql)
+{
+	if (strpos($sql, 'erp_expense_categories') !== false) { return $GLOBALS['category']; }
+	return repeats_where($sql) ? $GLOBALS['row'] : null;
+}
+function db_items($sql)
+{
+	$rows = (($GLOBALS['row']['status'] === 'active') && ($GLOBALS['row']['next_date'] <= $today = $GLOBALS['today'])) ? array($GLOBALS['row']) : array();
+	call_user_func($GLOBALS['on_list']);
+	return $rows;
+}
+
+$GLOBALS['today'] = $today;
+/* setup */
+// The count of changed rows is the memory's, not a connection's.
+$source = str_replace('mysqli_affected_rows(db::$con)', 'erp_affected()', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/expense_recurring.php'));
+eval('?>' . $source);
+$GLOBALS['result'] = erp_expense_recurring_run($today);
+PHP;
+
+	$row = $recurrence + array('id' => 5, 'source_expense_id' => 1, 'category_id' => 2, 'supplier' => 'Landlord', 'supplier_tax_number' => '',
+		'description' => 'Shop rent', 'currency' => 'TRY', 'amount' => 100000, 'includes_tax' => 1, 'tax_rate' => '20.000', 'tax_deductible' => 1,
+		'every_months' => 1, 'day_of_month' => 5, 'due_days' => 0, 'pay_mode' => 'unpaid', 'cash_account_id' => 0, 'payment_method' => '',
+		'next_date' => '2026-12-05', 'end_date' => '0000-00-00', 'occurrences' => 0, 'last_expense_id' => 0, 'last_error' => '',
+		'status' => 'active', 'stopped_at' => 0, 'stopped_by' => 0, 'created_by' => 1, 'updated_at' => 0);
+
+	$head = "<?php\n\$pg_dir = " . var_export(PG_FUNCTIONS_DIR, true) . ";\n\$today = " . var_export($today, true) . ";\n\$row = " . var_export($row, true) . ";\n";
+	file_put_contents($file, $head . str_replace('/* setup */', $setup, $script));
+
+	$output = array();
+	exec(escapeshellarg(PHP_BINARY) . ' -d display_errors=stderr -d date.timezone=UTC ' . escapeshellarg($file) . ' 2>&1', $output);
+	@unlink($file);
+
+	$answer = json_decode((string) end($output), true);
+	pg_assert_true(is_array($answer), 'the run answered: ' . implode("\n", $output));
+
+	return $answer;
+}
+
+function test_erp_expense_repeats_hunt_run_writes_and_moves_on()
+{
+	if (($run = erp_expense_repeats_hunt_run(array('next_date' => '2026-10-31', 'day_of_month' => 31), '2026-12-22')) === null) {
+		return;
+	}
+
+	pg_assert_same(array('2026-10-31', '2026-11-30'), array_column($run['expenses'], 'date'), 'both months are written');
+	pg_assert_same('2026-12-31', $run['row']['next_date'], 'the last day of the month is kept');
+	pg_assert_same(2, (int) $run['row']['occurrences'], 'and counted');
+	pg_assert_same(2, $run['result']['written'], 'and said');
+}
+
+// The date was moved on in a statement of its own before the expense was
+// written: a run that ended between the two left the month out for good.
+function test_erp_expense_repeats_hunt_run_that_dies_loses_no_month()
+{
+	if (($run = erp_expense_repeats_hunt_run(array(), '2026-12-22', '$GLOBALS["on_save"] = function ($data) { exit; };')) === null) {
+		return;
+	}
+
+	pg_assert_same(array(), $run['expenses'], 'nothing was written');
+	pg_assert_same('2026-12-05', $run['row']['next_date'], 'the date waits for the next run');
+	pg_assert_same('active', $run['row']['status'], 'the repeat goes on');
+}
+
+function test_erp_expense_repeats_hunt_last_date_that_dies_does_not_stop_the_repeat()
+{
+	if (($run = erp_expense_repeats_hunt_run(array('end_date' => '2026-12-31'), '2026-12-22', '$GLOBALS["on_save"] = function ($data) { exit; };')) === null) {
+		return;
+	}
+
+	pg_assert_same('active', $run['row']['status'], 'its last expense is still to come');
+	pg_assert_same('2026-12-05', $run['row']['next_date'], 'on its date');
+}
+
+function test_erp_expense_repeats_hunt_refused_date_waits_with_the_reason()
+{
+	if (($run = erp_expense_repeats_hunt_run(array('end_date' => '2026-12-31'), '2026-12-22', '$GLOBALS["on_save"] = function ($data) { return "no money"; };')) === null) {
+		return;
+	}
+
+	pg_assert_same(array(), $run['expenses'], 'nothing was written');
+	pg_assert_same('2026-12-05', $run['row']['next_date'], 'the date waits');
+	pg_assert_same('active', $run['row']['status'], 'the repeat goes on');
+	pg_assert_same('no money', $run['row']['last_error'], 'the reason is kept');
+}
+
+// The run read its repeats once at the start: an amount corrected while the
+// ones before it were written went out with the old figure.
+function test_erp_expense_repeats_hunt_run_writes_the_row_as_it_is_now()
+{
+	if (($run = erp_expense_repeats_hunt_run(array(), '2026-12-22', '$GLOBALS["on_list"] = function () { $GLOBALS["row"]["amount"] = 150000; };')) === null) {
+		return;
+	}
+
+	pg_assert_same(array(150000), array_map('intval', array_column($run['expenses'], 'amount')), 'the corrected amount');
+}
+
+function test_erp_expense_repeats_hunt_run_leaves_a_repeat_stopped_meanwhile()
+{
+	if (($run = erp_expense_repeats_hunt_run(array(), '2026-12-22', '$GLOBALS["on_list"] = function () { $GLOBALS["row"]["status"] = "stopped"; };')) === null) {
+		return;
+	}
+
+	pg_assert_same(array(), $run['expenses'], 'stopped since the list was read');
+	pg_assert_same('2026-12-05', $run['row']['next_date'], 'its date stays');
+}

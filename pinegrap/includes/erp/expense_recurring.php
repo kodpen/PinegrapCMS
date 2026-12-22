@@ -714,9 +714,115 @@ function erp_expense_recurring_description($recurrence, $date)
 }
 
 /**
+ * Write the expense of one due date of a repeat, or skip the date when it
+ * falls in a locked period. The repeat's row is locked and read again, its
+ * date moved on and the expense written in one transaction: a run beside
+ * this one waits and then finds the date gone, a repeat changed or stopped
+ * meanwhile is written as it is now, and a run that ends half way leaves the
+ * date to the next one.
+ *
+ * @param int    $id
+ * @param string $date  Y-m-d the repeat is due
+ * @return array ['state' => 'written' | 'skipped' | 'failed' | 'gone',
+ *               'next_date' => string, 'ended' => bool, 'error' => string]
+ */
+function erp_expense_recurring_write($id, $date)
+{
+    $answer = function ($state, $next_date = '', $ended = false, $error = '') {
+        return array('state' => $state, 'next_date' => $next_date, 'ended' => $ended, 'error' => $error);
+    };
+
+    if (!erp_tx_begin()) {
+        return $answer('failed', '', false, lang('Could not start a database transaction.'));
+    }
+
+    $recurrence = db_item("SELECT * FROM erp_expense_recurrences
+        WHERE id = '" . (int) $id . "' AND next_date = '" . escape($date) . "' AND status = 'active'
+        LIMIT 1 FOR UPDATE");
+
+    if (!is_array($recurrence)) {
+        erp_tx_rollback();
+        return $answer('gone');
+    }
+
+    $following = erp_expense_recurring_step($date, (int) $recurrence['every_months'], (int) $recurrence['day_of_month']);
+    $ended = ((string) $recurrence['end_date'] !== '0000-00-00') && ($following > (string) $recurrence['end_date']);
+    $moved = "next_date = '" . escape($following) . "', updated_at = '" . time() . "'"
+        . ($ended ? ", status = 'stopped', stopped_at = '" . time() . "'" : '');
+
+    // The date stays where it is, so the next run tries again once whatever
+    // stood in the way (a till, a rate) is put right.
+    $fail = function ($error) use ($answer, $id, $date) {
+        erp_tx_rollback();
+        db("UPDATE erp_expense_recurrences SET last_error = '" . escape(mb_substr($error, 0, 255)) . "', updated_at = '" . time() . "'
+            WHERE id = '" . (int) $id . "' AND next_date = '" . escape($date) . "' AND status = 'active'");
+
+        return $answer('failed', '', false, $error);
+    };
+
+    if (erp_lock_refusal($date) !== '') {
+        db("UPDATE erp_expense_recurrences SET " . $moved . ", last_error = '" . escape(mb_substr(lang(array(
+            'string' => '{var:1} was not written: the books are locked up to {var:2}.',
+            'vars' => array(prepare_form_data_for_output($date, 'date', false), prepare_form_data_for_output(erp_lock_date(), 'date', false)),
+        )), 0, 255)) . "' WHERE id = '" . (int) $id . "'");
+
+        return erp_tx_commit() ? $answer('skipped', $following, $ended) : $fail(lang('The repeat could not be saved.'));
+    }
+
+    $pay = ((string) $recurrence['pay_mode'] === 'paid');
+    $base = erp_base_currency();
+    $currency = strtoupper((string) $recurrence['currency']);
+    $rate = 1.0;
+    $rate_date = $date;
+    $rate_source = 'base';
+
+    // A foreign-currency expense takes the rate recorded for its day; with
+    // none recorded it cannot be written yet.
+    if ($currency !== $base) {
+        $recorded = erp_fx_rate_for($currency, $date);
+        $rate = is_array($recorded) ? (float) $recorded['rate'] : 0.0;
+        $rate_date = is_array($recorded) ? (string) $recorded['rate_date'] : $date;
+        $rate_source = is_array($recorded) ? (string) $recorded['source'] : '';
+    }
+
+    $saved = erp_expense_save(array(
+        'expense_date' => $date,
+        'category_id' => (int) $recurrence['category_id'],
+        'supplier' => (string) $recurrence['supplier'],
+        'supplier_tax_number' => (string) $recurrence['supplier_tax_number'],
+        'document_no' => '',
+        'description' => erp_expense_recurring_description($recurrence, $date),
+        'currency' => $currency,
+        'exchange_rate' => $rate,
+        'exchange_rate_date' => $rate_date,
+        'exchange_rate_source' => $rate_source,
+        'amount' => (int) $recurrence['amount'],
+        'includes_tax' => ((int) $recurrence['includes_tax'] === 1),
+        'tax_rate' => (float) $recurrence['tax_rate'],
+        'tax_amount' => null,
+        'tax_deductible' => ((int) $recurrence['tax_deductible'] === 1),
+        'due_date' => (!$pay && ((int) $recurrence['due_days'] > 0)) ? date('Y-m-d', strtotime($date . ' +' . (int) $recurrence['due_days'] . ' day')) : '',
+        'pay' => $pay,
+        'cash_account_id' => (int) $recurrence['cash_account_id'],
+        'payment_method' => (string) $recurrence['payment_method'],
+        'paid_date' => $date,
+    ), (int) $recurrence['created_by']);
+
+    if (!$saved['success']) {
+        return $fail((string) $saved['error']);
+    }
+
+    db("UPDATE erp_expenses SET recurrence_id = '" . (int) $id . "' WHERE id = '" . (int) $saved['id'] . "'");
+    db("UPDATE erp_expense_recurrences SET " . $moved . ", occurrences = occurrences + 1, last_expense_id = '" . (int) $saved['id'] . "', last_error = ''
+        WHERE id = '" . (int) $id . "'");
+
+    return erp_tx_commit() ? $answer('written', $following, $ended) : $fail(lang('The expense was not saved.'));
+}
+
+/**
  * Write every expense that has come due. Safe to call often: one indexed read
- * when nothing is due, and each recurrence is claimed by moving its date in
- * the same statement that checks it, so two runs cannot write the same one.
+ * when nothing is due, and each date is written under the lock of its repeat
+ * (erp_expense_recurring_write()), so two runs cannot write the same one.
  *
  * @param string|null $today  Y-m-d, today when null
  * @param int         $limit  Recurrences looked at in one run
@@ -732,100 +838,32 @@ function erp_expense_recurring_run($today = null, $limit = 50)
 
     $today = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $today) ? (string) $today : date('Y-m-d');
 
-    foreach ((array) db_items("SELECT * FROM erp_expense_recurrences
+    foreach ((array) db_items("SELECT id, next_date FROM erp_expense_recurrences
         WHERE status = 'active' AND next_date > '0000-00-00' AND next_date <= '" . escape($today) . "'
         ORDER BY next_date ASC, id ASC
         LIMIT " . max(1, (int) $limit)) as $recurrence) {
 
-        for ($round = 0; ($round < 12) && ((string) $recurrence['next_date'] <= $today); $round++) {
-            $date = (string) $recurrence['next_date'];
-            $following = erp_expense_recurring_step($date, (int) $recurrence['every_months'], (int) $recurrence['day_of_month']);
-            $ended = ((string) $recurrence['end_date'] !== '0000-00-00') && ($following > (string) $recurrence['end_date']);
+        $date = (string) $recurrence['next_date'];
 
-            // Claim this date: only the run that moves it on writes it.
-            db("UPDATE erp_expense_recurrences SET next_date = '" . escape($following) . "', updated_at = '" . time() . "'"
-                . ($ended ? ", status = 'stopped', stopped_at = '" . time() . "'" : '') . "
-                WHERE id = '" . (int) $recurrence['id'] . "' AND next_date = '" . escape($date) . "' AND status = 'active'");
+        for ($round = 0; ($round < 12) && ($date <= $today); $round++) {
+            $made = erp_expense_recurring_write((int) $recurrence['id'], $date);
 
-            if (mysqli_affected_rows(db::$con) !== 1) {
-                break;
-            }
-
-            $recurrence['next_date'] = $following;
-
-            if (($refusal = erp_lock_refusal($date)) !== '') {
+            if ($made['state'] === 'written') {
+                $result['written']++;
+            } elseif ($made['state'] === 'skipped') {
                 $result['skipped']++;
-                db("UPDATE erp_expense_recurrences SET last_error = '" . escape(mb_substr(lang(array(
-                    'string' => '{var:1} was not written: the books are locked up to {var:2}.',
-                    'vars' => array(prepare_form_data_for_output($date, 'date', false), prepare_form_data_for_output(erp_lock_date(), 'date', false)),
-                )), 0, 255)) . "' WHERE id = '" . (int) $recurrence['id'] . "'");
             } else {
-                $pay = ((string) $recurrence['pay_mode'] === 'paid');
-                $base = erp_base_currency();
-                $currency = strtoupper((string) $recurrence['currency']);
-                $rate = 1.0;
-                $rate_date = $date;
-                $rate_source = 'base';
-
-                // A foreign-currency expense takes the rate recorded for its
-                // day; with none recorded it cannot be written yet.
-                if ($currency !== $base) {
-                    $recorded = erp_fx_rate_for($currency, $date);
-                    $rate = is_array($recorded) ? (float) $recorded['rate'] : 0.0;
-                    $rate_date = is_array($recorded) ? (string) $recorded['rate_date'] : $date;
-                    $rate_source = is_array($recorded) ? (string) $recorded['source'] : '';
+                if ($made['state'] === 'failed') {
+                    $result['errors'][] = '#' . (int) $recurrence['id'] . ' ' . $date . ': ' . $made['error'];
                 }
-
-                $saved = erp_expense_save(array(
-                    'expense_date' => $date,
-                    'category_id' => (int) $recurrence['category_id'],
-                    'supplier' => (string) $recurrence['supplier'],
-                    'supplier_tax_number' => (string) $recurrence['supplier_tax_number'],
-                    'document_no' => '',
-                    'description' => erp_expense_recurring_description($recurrence, $date),
-                    'currency' => $currency,
-                    'exchange_rate' => $rate,
-                    'exchange_rate_date' => $rate_date,
-                    'exchange_rate_source' => $rate_source,
-                    'amount' => (int) $recurrence['amount'],
-                    'includes_tax' => ((int) $recurrence['includes_tax'] === 1),
-                    'tax_rate' => (float) $recurrence['tax_rate'],
-                    'tax_amount' => null,
-                    'tax_deductible' => ((int) $recurrence['tax_deductible'] === 1),
-                    'due_date' => (!$pay && ((int) $recurrence['due_days'] > 0)) ? date('Y-m-d', strtotime($date . ' +' . (int) $recurrence['due_days'] . ' day')) : '',
-                    'pay' => $pay,
-                    'cash_account_id' => (int) $recurrence['cash_account_id'],
-                    'payment_method' => (string) $recurrence['payment_method'],
-                    'paid_date' => $date,
-                ), (int) $recurrence['created_by']);
-
-                if ($saved['success']) {
-                    $result['written']++;
-                    db("UPDATE erp_expenses SET recurrence_id = '" . (int) $recurrence['id'] . "' WHERE id = '" . (int) $saved['id'] . "'");
-                    db("UPDATE erp_expense_recurrences SET occurrences = occurrences + 1, last_expense_id = '" . (int) $saved['id'] . "', last_error = ''
-                        WHERE id = '" . (int) $recurrence['id'] . "'");
-                } else {
-                    // Given back its date, so the next run tries again once
-                    // whatever stood in the way (a till, a rate) is put right.
-                    $result['errors'][] = '#' . (int) $recurrence['id'] . ' ' . $date . ': ' . $saved['error'];
-                    // Only while the date is still the one this run moved
-                    // it to: a run beside it that has written that later
-                    // date since would otherwise be wound back under it and
-                    // the later date written twice.
-                    db("UPDATE erp_expense_recurrences SET next_date = '" . escape($date) . "', last_error = '" . escape(mb_substr($saved['error'], 0, 255)) . "'"
-                        . ($ended ? ", status = 'active', stopped_at = 0" : '') . "
-                        WHERE id = '" . (int) $recurrence['id'] . "' AND next_date = '" . escape($following) . "'");
-
-                    if (mysqli_affected_rows(db::$con) !== 1) {
-                        db("UPDATE erp_expense_recurrences SET last_error = '" . escape(mb_substr($saved['error'], 0, 255)) . "' WHERE id = '" . (int) $recurrence['id'] . "'");
-                    }
-                    break;
-                }
-            }
-
-            if ($ended) {
                 break;
             }
+
+            if ($made['ended']) {
+                break;
+            }
+
+            $date = $made['next_date'];
         }
     }
 
