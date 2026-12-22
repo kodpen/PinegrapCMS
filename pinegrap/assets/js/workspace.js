@@ -10004,6 +10004,8 @@
             chip.href = ref.url;
         }
 
+        // The name a narrow chip cuts, whole; a name is never read as marks.
+        chip.title = String(ref.label || '');
         chip.appendChild(badgedIcon(ref.icon || 'bi-dot', ref.badge || ''));
         chip.appendChild(el('span', '', ref.label));
 
