@@ -211,11 +211,14 @@ function ws_approval_due($approval, $now)
 function ws_approval_eligible($channel, $user_ids)
 {
     $out = array();
+    // A disabled account stays a member of its channels and keeps its
+    // rights, but nobody signs in to answer.
+    $disabled = ws_disabled_ids($user_ids);
 
     foreach ((array) $user_ids as $user_id) {
         $user_id = (int) $user_id;
 
-        if (($user_id <= 0) || in_array($user_id, $out, true) || !ws_channel_membership($channel['id'], $user_id)) {
+        if (($user_id <= 0) || in_array($user_id, $out, true) || in_array($user_id, $disabled, true) || !ws_channel_membership($channel['id'], $user_id)) {
             continue;
         }
 

@@ -32,3 +32,12 @@ function test_workspace_gone_mail_is_let_go()
 	pg_assert_contains('SET assignee_id = 0', $release);
 	pg_assert_contains('ws_message_touch(', $release, 'open screens draw the card again');
 }
+
+// A disabled account stays in its channels, so it is asked for by itself.
+function test_workspace_gone_disabled_is_not_asked_to_approve()
+{
+	$eligible = pg_test_function_source('ws_approval_eligible');
+
+	pg_assert_contains('$disabled = ws_disabled_ids($user_ids)', $eligible);
+	pg_assert_contains('in_array($user_id, $disabled, true)', $eligible);
+}
