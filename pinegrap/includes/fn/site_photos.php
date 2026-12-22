@@ -32,8 +32,8 @@ define('PG_SITE_PHOTOS_BAND', 3);
 // The longest side a photo is kept at, in pixels: a page shows it no larger,
 // and the original of a stock photo may be a camera's own size.
 define('PG_SITE_PHOTOS_EDGE', 2560);
-// Further photos one request may try in place of lost ones.
-define('PG_SITE_PHOTOS_SPARE', 3);
+// Further photos one request may try in place of lost ones: one a band.
+define('PG_SITE_PHOTOS_SPARE', 4);
 // Requests a person may make in a minute: one a page of the run.
 define('PG_SITE_PHOTOS_PER_MINUTE', 12);
 
