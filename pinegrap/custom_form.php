@@ -1571,7 +1571,7 @@ if ($liveform->check_form_errors() == false) {
         }
 
         // A question "Shown when" hid from the visitor was not asked.
-        $quiz_score = pg_cf_quiz_score($fields, $quiz_values, $shown_when_hidden);
+        $quiz_score = pg_cf_quiz_score($fields, $quiz_values, $shown_when_hidden, pg_cf_quiz_options($fields));
         
         // update submitted form with quiz score
         $query =

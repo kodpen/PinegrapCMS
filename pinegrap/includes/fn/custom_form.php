@@ -7256,9 +7256,10 @@ function pg_cf_article_suggest_script()
  * @param array $values the answers by field id, a list for several choices
  * @param array $hidden the fields the visitor was not shown, id => true
  *                      (pg_cf_shown_when_hidden())
+ * @param array $options the choices by field id (pg_cf_quiz_options())
  * @return int
  */
-function pg_cf_quiz_score($fields, $values, $hidden = array())
+function pg_cf_quiz_score($fields, $values, $hidden = array(), $options = array())
 {
     $questions = 0;
     $right = 0;
@@ -7270,7 +7271,10 @@ function pg_cf_quiz_score($fields, $values, $hidden = array())
 
         $questions++;
 
-        if (pg_cf_quiz_right($field, isset($values[$field['id']]) ? $values[$field['id']] : '')) {
+        if (pg_cf_quiz_right(
+            $field,
+            isset($values[$field['id']]) ? $values[$field['id']] : '',
+            isset($options[$field['id']]) ? $options[$field['id']] : array())) {
             $right++;
         }
     }
@@ -7284,12 +7288,30 @@ function pg_cf_quiz_score($fields, $values, $hidden = array())
  *
  * @param array $field a form_fields row
  * @param mixed $given the answer, or a list of them
+ * @param array $options the field's choices: label and value
  * @return bool
  */
-function pg_cf_quiz_right($field, $given)
+function pg_cf_quiz_right($field, $given, $options = array())
 {
     // The designer stores a date as it was typed.
     $answer = prepare_form_data_for_input(trim((string) $field['quiz_answer']), $field['type']);
+
+    // A choice sends its value; a correct answer that is no choice's value
+    // is read as the text of one.
+    $named = array();
+
+    foreach ((array) $options as $option) {
+        if (pg_cf_quiz_same($option['value'], $answer)) {
+            $named = array();
+            break;
+        }
+
+        if (((string) $option['value'] !== '') && pg_cf_quiz_same($option['label'], $answer)) {
+            $named[] = $option['value'];
+        }
+    }
+
+    $answers = array_merge(array($answer), $named);
 
     foreach (is_array($given) ? $given : array($given) as $value) {
         $said = array(prepare_form_data_for_input($value, $field['type']));
@@ -7307,13 +7329,42 @@ function pg_cf_quiz_right($field, $given)
         }
 
         foreach ($said as $one) {
-            if (pg_cf_quiz_same($one, $answer)) {
-                return true;
+            foreach ($answers as $answer) {
+                if (pg_cf_quiz_same($one, $answer)) {
+                    return true;
+                }
             }
         }
     }
 
     return false;
+}
+
+/**
+ * The choices of a quiz's questions, for pg_cf_quiz_score().
+ *
+ * @param array $fields form_fields rows
+ * @return array field id => rows of label and value
+ */
+function pg_cf_quiz_options($fields)
+{
+    $ids = array();
+
+    foreach ((array) $fields as $field) {
+        if (((int) $field['quiz_question'] === 1) && pg_cf_type_has_options($field['type'])) {
+            $ids[] = (int) $field['id'];
+        }
+    }
+
+    $options = array();
+
+    if ($ids) {
+        foreach ((array) db_items("SELECT form_field_id, label, value FROM form_field_options WHERE form_field_id IN (" . implode(', ', $ids) . ") ORDER BY sort_order, id") as $row) {
+            $options[$row['form_field_id']][] = $row;
+        }
+    }
+
+    return $options;
 }
 
 /**
@@ -7417,7 +7468,8 @@ function pg_cf_quiz_rescore($form_id)
     $score = pg_cf_quiz_score(
         $fields,
         pg_cf_quiz_stored_values($fields, $rows),
-        pg_cf_shown_when_hidden($fields, pg_cf_quiz_stored_values($fields, $rows, true)));
+        pg_cf_shown_when_hidden($fields, pg_cf_quiz_stored_values($fields, $rows, true)),
+        pg_cf_quiz_options($fields));
 
     db_q("UPDATE forms SET quiz_score = ? WHERE id = ?", array((string) $score, (string) $form_id));
 

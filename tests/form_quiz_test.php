@@ -135,3 +135,24 @@ function test_form_quiz_an_other_answer_can_be_the_correct_one()
 	pg_assert_same(false, pg_cf_quiz_right(_test_quiz_field(1, 'Paris', 'radio button', $rules), 'Other: Rome'));
 	pg_assert_same(false, pg_cf_quiz_right(_test_quiz_field(1, 'Paris'), 'Other: Paris'), 'a field without the option');
 }
+
+// A choice stores its value ("CA"), the author reads and types its text
+// ("California"); a radio group of the designer is born with values the
+// author never sees ("secenek_1").
+function test_form_quiz_the_correct_choice_may_be_named_by_its_text()
+{
+	$options = array('1' => array(
+		array('label' => 'Arkansas', 'value' => 'AK'),
+		array('label' => 'California', 'value' => 'CA'),
+	));
+
+	pg_assert_same(true, pg_cf_quiz_right(_test_quiz_field(1, 'california', 'pick list'), 'CA', $options['1']));
+	pg_assert_same(true, pg_cf_quiz_right(_test_quiz_field(1, 'CA', 'pick list'), 'CA', $options['1']), 'its value, as before');
+	pg_assert_same(false, pg_cf_quiz_right(_test_quiz_field(1, 'California', 'pick list'), 'AK', $options['1']));
+	pg_assert_same(100, pg_cf_quiz_score(array(_test_quiz_field(1, 'California', 'pick list')), array('1' => 'CA'), array(), $options));
+
+	$crossed = array(array('label' => '2', 'value' => '1'), array('label' => '1', 'value' => '2'));
+	pg_assert_same(false, pg_cf_quiz_right(_test_quiz_field(1, '1', 'radio button'), '2', $crossed), 'an answer that is a value names no text');
+
+	pg_assert_contains('$shown_when_hidden, pg_cf_quiz_options($fields))', _test_quiz_source('custom_form.php'), 'the site\'s form');
+}
