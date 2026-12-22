@@ -22,6 +22,7 @@ module: design_themes
 
 ## What was left as it is?
 - One role's text on the other role's band is not measured by the rule: `.text-secondary` on `.bg-primary-subtle` is under 4.5:1 in four palettes (Silver 3.91, the others 4.44 to 4.49), `.text-primary` on `.bg-secondary-subtle` in six (Electric Blue 3.88, the others 4.41 to 4.49).
+- Light mode: a colour's readable shade (`--pg-<role>-fg`, links) is made for white, not for the colour's own subtle background. There it is under 4.5:1 for 26 of the 68 colours, 13 primaries and 13 secondaries: Coral's primary 3.41, Electric Blue's 3.74, Amber's 3.81, Classic Blue's 3.89, up to Sage's 4.497. Emphasis text reads on all of them (7.35:1 or more).
 
 ## What guards it?
 - `tests/design_themes_catalog_test.php`: all 68 colours for the background, its border and the three texts on it, and one hash over the light blocks.
