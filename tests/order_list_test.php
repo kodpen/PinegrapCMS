@@ -150,7 +150,7 @@ function test_order_list_state_join_is_scoped_to_the_country()
 
 function test_orders_list_state_filters_use_the_country_scoped_join()
 {
-	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_orders.php');
+	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/order_page_list.php');
 
 	pg_assert_true(strpos($src, '= billing_states.code"') === false, 'the billing state join no longer matches a code of any country');
 	pg_assert_true(strpos($src, '= shipping_states.code"') === false, 'the shipping state join no longer matches a code of any country');

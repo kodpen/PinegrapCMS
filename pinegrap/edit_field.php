@@ -502,6 +502,7 @@ if (!$_POST) {
         pg_field_form_validate_name($liveform, $name, pg_field_form_names_in_use($form_type_filter, $id, $name), $field_name);
         pg_field_form_validate_type($liveform, $_POST['type'] ?? '', $form_type);
         $numbers = pg_field_form_validate_numbers($liveform, $_POST);
+        pg_field_form_validate_quiz($liveform, $_POST);
         $upload_rules = pg_field_form_validate_upload($liveform, $_POST, $form_type, pg_schema_has('form_fields', 'rules') ? db_value("SELECT rules FROM form_fields WHERE id = '" . (int) $id . "'") : null);
         
         // if there are errors in the liveform then send the user back to the edit field screen
@@ -518,7 +519,7 @@ if (!$_POST) {
         $sql_quiz = "";
         if (($form_type == 'custom') && ($quiz == 1)) {
             $sql_quiz = "quiz_question = '" . escape($_POST['quiz_question'] ?? '') . "',
-                    quiz_answer = '" . escape(prepare_form_data_for_input($_POST['quiz_answer'] ?? '', $_POST['type'])) . "',";
+                    quiz_answer = '" . escape(pg_cf_quiz_answer_for_input($_POST['quiz_answer'] ?? '', $_POST['type'])) . "',";
         }
 
         // Only a custom form's text box or text area can be left out of

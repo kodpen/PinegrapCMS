@@ -23,7 +23,6 @@ module: core
 - Values a form or a script reads: a poll's `closes_date` (`Y-m-d`) and `closes_time` (`H:i`), sort keys, export values.
 
 ## What still prints a fixed d.m pattern?
-- `hashMessageWhen()` in `assets/js/workspace.js`, the script's twin of `ws_time_label()` for a message in the # list.
-- Other files under `includes/workspace/` with their own `date('d.m…')`: `grep -rn "date('d\.m" pinegrap/includes/workspace`.
+- Under `includes/workspace/`: `workspace/workspace-dates-site-format.md` names what stays and what is still to be moved.
 
 Test: `tests/workspace_quote_invoice_dates_test.php`.

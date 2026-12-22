@@ -125,7 +125,7 @@
 - date-language-pattern.md: A written date per panel language: pg_date_pattern(), pg_date_day_dot(), pg_date_of_word(), pg_date_bare(); German (#12772), Spanish (#17547), French "mardi 1 décembre 2026" (#17634)
 - db-legacy-and-magic-quotes.md: PHP 5 remnants removed (PR #3149, #3195): the DB_LEGACY mysql_* connection in db_connect() and router.php, the magic quotes strip of init.php and the installer; a config that still sets DB_LEGACY [decision: decisions-made-product-3.md]
 - default-visitor-pages-hunt.md: Bug hunt of the visitor pages a site shows without a design of its own (email preferences, membership and registration entrance, redrawn in #17147), 2026-12-21: one fix, what read clean, what was left
-- deleted-record-pointers-hunt.md: Bug hunt of records that point to one deleted or in the Recycle Bin (2026-12-22): start page, next pages, blank e-mails fixed; what read clean, what was left as issues
+- deleted-record-pointers-hunt.md: Bug hunt of records that point to one deleted or in the Recycle Bin (2026-12-22): start page, next pages, blank e-mails fixed; what read clean, what was left as issues [decision: decisions-made-product-287.md]
 - deprecated-resource-free-calls.md: Handles are freed with unset(), not curl_close(); a test keeps own code free of what PHP 8.1-8.6 deprecates; db_connect() checks with SELECT 1; pg_office_object_key() replaces spl_object_hash()
 - designer-i18n-audit-tool.md: The designer text audit tool docs/_tools/designer_i18n.php (not in the repository): check/extract/apply workflow, how Turkish is detected, and the three classes allowed in skip.
 - designer-stylesheet-sources.md: The visual designer's stylesheet from several sources (LF5): style_designer.txt, a new style_designer_<topic>.css, the @layer custom block, a part's own stylesheet, the reader tests use
@@ -352,6 +352,7 @@
 - sign-in-one-message.md: The sign-in screens give one message for an unknown name and a wrong password, and an unknown name costs the same password_verify() (pg_login_refused_message(), pg_password_dummy_verify()) [decision: decisions-made-product-13.md, decisions-made-product-39.md]
 - sign-in-page-recycle-bin.md: A single-page type's page (sign-in, account, order, error) in the Recycle Bin is not the site's page: pg_page_type_live_row(), its screens, social sign-up, the comments' sign-in link
 - sign-in-sessions-hunt.md: Bug hunt of sign-in sessions (2026-12-17): token binding, device limit, remembered sign-in, log in as, guest flag, social sign-in; what was fixed, what read clean, what is left
+- sign-up-text-lengths.md: The longest e-mail address, username and name the sign-up, membership, e-mail preferences and account-opening custom forms take, and who refuses a longer one
 - site-fetch-language.md: Site-side fetch()/XMLHttpRequest calls send the page language (pg_lang from <html data-pg-lang>) themselves: which scripts do it, how the server reads it, the scan test
 - site-log-client-address.md: Which address a site log row, an order, a form submission, a payment call and the ERP audit log record: pg_auth_request_address(), the visitor behind a trusted proxy (#2044, PR #14549)
 - site-path-detection.md: How a request finds the site path (PATH) from SCRIPT_NAME and the software folder, in any case; when config.path is written and when it is not (cron reads it)

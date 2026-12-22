@@ -624,7 +624,7 @@ function ws_agent_report_words($agent, $now)
     }
 
     foreach (ws_agent_report_windows($agent['report_usage'] ?? '') as $window) {
-        $parts[] = lang(array('string' => '{var:1} {var:2}%, resets {var:3}', 'vars' => array($labels[$window['name']], $window['percent'], date('d.m H:i', $window['resets_at']))));
+        $parts[] = lang(array('string' => '{var:1} {var:2}%, resets {var:3}', 'vars' => array($labels[$window['name']], $window['percent'], pg_short_time_text($window['resets_at'], 'day_and_time'))));
     }
 
     $parts[] = lang(array('string' => 'reported {var:1}', 'vars' => ws_seen_ago_words($at, $now)));

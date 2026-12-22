@@ -2433,6 +2433,7 @@ function get_system_status_checks()
         'Canvas Drawing'           => 'Canvas',
         'Unlisted Proxy'           => 'Proxy',
         'Payment Mode'             => 'Payments',
+        'Unpaid Transfers'         => 'Transfers',
     );
 
     // The three checks that answer "can someone get in": files that have been
@@ -2473,6 +2474,7 @@ function get_system_status_checks()
         'Object Storage',
         'Unlisted Proxy',
         'Payment Mode',
+        'Unpaid Transfers',
     );
 
     // Records one check. Named $makeIcon still, and still called as
@@ -5092,6 +5094,31 @@ function get_system_status_checks()
                 }
             }
         }
+    }
+
+    // 🏦 Unpaid transfers (includes/fn/transfer_cancel_wait.php)
+    //
+    // A tile only while the general job, back after standing still for more
+    // than a day, holds back the cancelling of unpaid bank transfer orders:
+    // the time left to enter the transfers that came in. Reported, not
+    // scored, like Product Feeds. The wait ends by the clock, so its end goes
+    // into the cache as 'stale_at' beside that of Maintenance Mode.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/transfer_cancel_wait.php');
+
+    $transfer_wait = pg_transfer_cancel_waiting(time());
+
+    if ($transfer_wait !== null) {
+
+        $stale_at = ($stale_at > 0) ? min($stale_at, $transfer_wait['until']) : $transfer_wait['until'];
+
+        $output .= $makeIcon(
+            'bi-bank',
+            'fg-warning',
+            'Unpaid Transfers',
+            pg_transfer_cancel_wait_text($transfer_wait['count'], $transfer_wait['until']),
+            lang(array('string' => 'Until {var:1}', 'vars' => array(pg_maintenance_time_text($transfer_wait['until'])))),
+            OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' . pg_transfer_cancel_orders_url($transfer_wait['oldest'], time())
+        );
     }
 
     // The fallback carrier, when the site names one.

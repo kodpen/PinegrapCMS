@@ -641,7 +641,7 @@ function ws_approvals_map($message_ids, $viewer)
 
             if ($staff) {
                 $audit = ($decision === 'pending')
-                    ? lang(array('string' => 'link sent {var:1}, valid until {var:2}', 'vars' => array(ws_time_label($answer['sent_at']), date('d.m.Y H:i', (int) $answer['expires_at']))))
+                    ? lang(array('string' => 'link sent {var:1}, valid until {var:2}', 'vars' => array(ws_time_label($answer['sent_at']), pg_short_time_text((int) $answer['expires_at']))))
                     : lang(array('string' => 'answered through the link {var:1}… from {var:2}', 'vars' => array((string) $answer['decided_hint'], (string) $answer['decided_ip'])));
             }
 
@@ -691,7 +691,7 @@ function ws_approvals_map($message_ids, $viewer)
             'rule_label'  => (string) ($rules[$row['rule']] ?? ''),
             'outcome'     => (string) $row['outcome'],
             'open'        => $open,
-            'closes'      => ((int) $row['closes_at'] > 0) ? date('d.m.Y H:i', (int) $row['closes_at']) : '',
+            'closes'      => ((int) $row['closes_at'] > 0) ? pg_short_time_text((int) $row['closes_at']) : '',
             'closed_on'   => $open ? '' : ws_time_label($row['closed_at']),
             'closed_by'   => ((int) $row['closed_by'] > 0) ? ws_person_name($row['closed_by']) : '',
             'asker'       => $asker ? array('id' => (int) $asker['id'], 'name' => (string) $asker['name'], 'avatar' => (string) $asker['avatar']) : null,
@@ -1449,7 +1449,8 @@ function ws_approvals_waiting($viewer, $limit = 5)
             'title'      => (string) $row['title'],
             'asker'      => ws_person_name($row['created_by']),
             'asker_id'   => (int) $row['created_by'],
-            'closes'     => ((int) $row['closes_at'] > 0) ? date('d.m.Y H:i', (int) $row['closes_at']) : '',
+            'closes'     => ((int) $row['closes_at'] > 0) ? pg_short_time_text((int) $row['closes_at']) : '',
+            'closes_at'  => (int) $row['closes_at'],
             'time'       => ws_time_label($row['created_at']),
             'channel'    => array('id' => (int) $channel['id'], 'name' => (string) $channel['name'], 'private' => ($channel['kind'] !== 'public')),
             'url'        => $base . '?channel=' . (int) $channel['id'] . '&message=' . (int) $row['message_id'],
@@ -1515,7 +1516,7 @@ function ws_approval_inbox_describe($viewer, $row, $actor, $base)
 
     if ($row['kind'] === 'approval_reminder') {
         return array(
-            'title' => lang(array('string' => 'Your approval is awaited until {var:1}', 'vars' => ($approval && ((int) $approval['closes_at'] > 0)) ? date('d.m.Y H:i', (int) $approval['closes_at']) : '')),
+            'title' => lang(array('string' => 'Your approval is awaited until {var:1}', 'vars' => ($approval && ((int) $approval['closes_at'] > 0)) ? pg_short_time_text((int) $approval['closes_at']) : '')),
             'body'  => $title,
             'url'   => $url,
             'icon'  => 'bi-hourglass-split',

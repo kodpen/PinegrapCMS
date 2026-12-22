@@ -109,7 +109,7 @@ $out = array();
 
 foreach (json_decode($argv[3], true) as $options) {
 	$GLOBALS['asked'] = 0;
-	$tasks = ws_channel_board_list($viewer, array('id' => 4), $options);
+	$tasks = ws_channel_board_list($viewer, array('id' => 4, 'kind' => 'public'), $options)['tasks'];
 	$out[] = array(array_column($tasks, 'id'), $GLOBALS['asked']);
 }
 

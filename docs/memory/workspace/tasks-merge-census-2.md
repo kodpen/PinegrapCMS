@@ -4,8 +4,8 @@ description: MC6 census, second part: what the task rows, bars and reads build t
 ---
 
 ## What is built twice?
-- The row: `taskRows()` (workspace.js, 146 lines; a channel's List, a room's Tasks tab, a record's window) and My Tasks' `row()` (127). Ten parts stand in both: number, title, labels, due text, column chip, agent channel, "Made by", progress, paper clip, priority; then people, "Mark done" and the menu's "Message <name>" rows.
-- The column chip three times in JavaScript (both rows, `taskCard()`), "Mark done" three times (both rows, Today's card), the task object handed to `taskMenu()` four times by hand, the statuses' icons three times in channel_board.php.
+- The row is placed twice, by `taskRows()` (workspace.js; a channel's List, a room's Tasks tab, a record's window) and My Tasks' `row()`, from one set of parts (`workspace-task-row-parts.md`); number, title, labels and due text stay each row's own.
+- "Mark done" and the priority pill a second time on Today's card, the statuses' icons three times in channel_board.php.
 - The List/Board choice: in words (`ws-board-view`) and as two icons (`ws-tasks-layout`).
 
 ## What differs for a reason?
@@ -16,7 +16,7 @@ description: MC6 census, second part: what the task rows, bars and reads build t
 ## What differs for none?
 - "Today": My Tasks reads the reader's day, the channel's Board and List the site's; one task can be overdue on one alone. The week ends by the language on My Tasks, always on Sunday on the channel's figures.
 - The List of a channel reads 200 tasks, everything else 500 (#17649).
-- A cleared filter's empty state, a refused "Mark done", the notes' icon (journal, chat), progress as percent or as 3/5, "Message <name>" in the rows' menus alone; a channel's own row shows estimate, time, repeat, lock, assistant and notes, My Tasks' none.
+- A cleared filter's empty state, progress as percent or as 3/5, "Message <name>" in the rows' menus alone; a channel's own row shows estimate, time, repeat, lock, assistant and notes, My Tasks' none.
 - `decisions-made-workspace-90.md` is part built: Board first, agent channels shown at first, a file dropped on a card (#17651).
 
 ## Which other places draw a task?
@@ -27,8 +27,7 @@ description: MC6 census, second part: what the task rows, bars and reads build t
 ## What is the proposal?
 - Not one screen: My Tasks is a person's work, the Board tab a channel's. One row builder and one read; each screen keeps its grouping and layout.
 - 1 (small): `ws_channel_tasks` reads as the Board does (500, person and label in SQL, `ws_tasks_filters_sql()`); #17649.
-- 2 (small): one `menuTask()` builds what `taskMenu()` gets, blockers included; #17650.
-- 3 (one step): the row's parts (column chip, priority, clip, notes, progress, "Made by", "Mark done", people menu) become one set in `workspace_my_tasks.js`; `taskRows()` and `row()` only place them. My Tasks' way wins: newer, in look A's parts, it keeps the focus and answers a refusal. `taskCard()` takes the column chip and the icons.
+- 2 and 3 are built: one `menuTask()` and one set of row parts (`workspace-task-row-parts.md`).
 - 4 (small): `barEmptyFound()` in the channel's List; one status icon list in PHP.
 - 5 (several, only on the owner's yes): `taskRows()` goes and the channel's List is My Tasks' one-line list with its date groups.
 

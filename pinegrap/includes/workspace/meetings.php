@@ -135,7 +135,7 @@ function ws_meeting_block_titles($which)
 function ws_meeting_note_body($event)
 {
     $all_day = ((int) $event['all_day'] === 1);
-    $when = date('d.m.Y', (int) $event['starts_at']) . ($all_day ? '' : ' ' . date('H:i', (int) $event['starts_at']) . '–' . date('H:i', (int) $event['ends_at']));
+    $when = pg_short_time_text((int) $event['starts_at'], 'date') . ($all_day ? '' : ' ' . pg_short_time_text((int) $event['starts_at'], 'time') . '–' . pg_short_time_text((int) $event['ends_at'], 'time'));
     $lines = array('<#plan:' . (int) $event['id'] . '> · ' . $when);
 
     if ((string) ($event['meeting_url'] ?? '') !== '') {
@@ -210,7 +210,7 @@ function ws_meeting_note_open($viewer, $event_id)
     }
 
     $saved = ws_note_save($viewer, array(
-        'title' => mb_substr($event['title'] . ' · ' . date('d.m.Y', (int) $event['starts_at']), 0, 200),
+        'title' => mb_substr($event['title'] . ' · ' . pg_short_time_text((int) $event['starts_at'], 'date'), 0, 200),
         'body'  => ws_meeting_note_body($event),
     ));
 

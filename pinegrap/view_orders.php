@@ -19,7 +19,7 @@
 include('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/commerce_list.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/fn/advanced_filters.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_page_list.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
 
 // A status changed in place on the list (pg_list_edit_request() in
@@ -37,18 +37,6 @@ if (pg_list_edit_requested()) {
 }
 
 $output = '';
-$where = '';
-
-// These joins are only added for some of the advanced filters, so they have to start out empty.
-$join_order_items = '';
-$join_ship_tos = '';
-$join_billing_states = '';
-$join_billing_countries = '';
-$join_shipping_states = '';
-$join_shipping_countries = '';
-
-// Set by the advanced filters on a ship-to field; the ship_tos join follows it.
-$shipping = false;
 
 $liveform = new liveform('view_orders');
 
@@ -128,143 +116,11 @@ if (isset($_SESSION['software']['ecommerce']['view_orders']['type']) == false) {
     $_SESSION['software']['ecommerce']['view_orders']['type'] = pg_order_list_default_type();
 }
 
-// The refund columns arrive with the 2026.1.27 upgrade. Probed once and reused
-// by both the filter below and its pick-list entry further down, so an
-// installation that has not been upgraded never offers an option that cannot
-// work.
-$refund_columns_exist = pg_schema_has('orders', 'refund_status');
-
-// paid_at arrives with the 2026.4.4 upgrade and is what tells a bank transfer
-// order that is still unpaid from one whose money came in. Probed the same way.
-$paid_at_column_exists = pg_schema_has('orders', 'paid_at');
-
-// The refunded amount (2026.1.14) and the account flag (2026.4.10) feed the
-// Payment column's pill; probed the same way.
-$refunded_amount_exists = pg_schema_has('orders', 'refunded_amount');
-$on_account_exists = pg_schema_has('orders', 'erp_on_account');
-
-$sql_status = "";
-
-// Prepare SQL status filter differently based on the selected status.
-switch (($_SESSION['software']['ecommerce']['view_orders']['status'] ?? '')) {
-    case 'any':
-        $sql_status = "";
-        break;
-
-    case 'incomplete':
-        $sql_status = "AND (orders.status = 'incomplete')";
-        break;
-
-    case 'complete':
-        $sql_status = "AND (orders.status = 'complete')";
-        break;
-
-    case 'exported':
-        $sql_status = "AND (orders.status = 'exported')";
-        break;
-
-    case 'canceled':
-    case 'cancelled':
-        // Accept both spellings in the session value for backward compat with
-        // any bookmarked / linked filter URLs; the canonical enum (2026.1.26+)
-        // is 'cancelled'.
-        $sql_status = "AND (orders.status = 'cancelled')";
-        break;
-
-    case 'refund_pending':
-        // Cancelled orders whose money has not gone back to the customer yet.
-        // Not a value of orders.status — the order's own status stays
-        // 'cancelled' — so this reads the refund column instead. 'pending' and
-        // 'failed' belong here with 'manual_required': all three mean the
-        // customer is still owed. Only 'refunded' and '' are settled.
-        if ($refund_columns_exist) {
-            $sql_status = "AND (orders.refund_status IN ('manual_required', 'failed', 'pending'))";
-            break;
-        }
-
-        // Column not present, which means a filter kept in the session from a
-        // newer build. Falls through to the default view rather than quietly
-        // listing something that means something else.
-        // no break
-
-    case 'awaiting_transfer':
-        // Bank transfer orders whose money has not arrived. Also not a value of
-        // orders.status: the order is complete, the payment is what is missing,
-        // so this is the same predicate pg_order_awaiting_payment() applies to a
-        // single row. Falls through to the default view on an older schema.
-        // An order whose gift cards left part unpaid waits for that money too.
-        if ($paid_at_column_exists) {
-            $sql_status = "AND ((((orders.payment_method = 'Offline Payment') AND (orders.paid_at = 0) AND (orders.status IN ('complete', 'exported')))"
-                . (pg_order_gift_card_short_ready() ? " OR " . pg_order_gift_card_short_waits_sql('orders') : '') . "))";
-            break;
-        }
-        // no break
-
-    case 'complete_or_exported':
-    default:
-        $sql_status = "AND ((orders.status = 'complete') OR (orders.status = 'exported'))";
-        break;
-}
-
-// Prepare SQL type filter.
-$sql_type = "";
-switch (($_SESSION['software']['ecommerce']['view_orders']['type'] ?? '')) {
-    // "Online" means the order came from outside rather than being typed in
-    // here, so a marketplace order belongs inside it. Giving marketplace orders
-    // a type of their own and leaving this reading `= 'online'` would hide them
-    // behind a filter nobody changed, which is how an order gets missed.
-    case 'online':
-        $sql_type = "AND (orders.type IN ('online', 'marketplace'))";
-        break;
-
-    case 'marketplace':
-        $sql_type = "AND (orders.type = 'marketplace')";
-        break;
-
-    case 'local':
-        $sql_type = "AND (orders.type = 'local')";
-        break;
-
-    case 'any':
-    default:
-        $sql_type = "";
-        break;
-}
-
-// The Type filter alone, taken apart by the count of what the filters hide.
-$sql_type_only = $sql_type;
-
-// The order's net profit (includes/erp/order_profit_view.php): the column
-// and the "Sold at a loss" filter only with Accounting on and ERP access,
-// as product cost is seen nowhere else. Without it neither is drawn and a
-// filter kept in the session does nothing.
-$order_profit_on = false;
-if (defined('ERP_ENABLED') && ERP_ENABLED && (((int) $user['role'] < 3) || !empty($user['manage_erp']))) {
-    require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
-    require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_profit_view.php');
-    $order_profit_on = erp_order_profit_shown($user);
-}
-
-if ($order_profit_on) {
-    $sql_type .= ' ' . erp_order_profit_filter_sql((string) ($_SESSION['software']['ecommerce']['view_orders']['profit'] ?? ''));
-}
-
 // The quick filters (All, Awaiting payment, To ship, Shipped, Delivered),
 // kept in the session as the status select is. They narrow every query the
 // other filters narrow; their counts are taken over the list without them.
 $quick_filter = pg_order_list_quick_value($_SESSION['software']['ecommerce']['view_orders']['quick'] ?? '');
 $_SESSION['software']['ecommerce']['view_orders']['quick'] = $quick_filter;
-$quick_today = date('Y-m-d');
-$quick_status_ready = pg_shipment_rows_ready();
-$sql_type_without_quick = $sql_type;
-$sql_quick = pg_order_list_quick_sql($quick_filter, $quick_today, $paid_at_column_exists, $quick_status_ready);
-
-if ($sql_quick !== '') {
-    $sql_type .= ' AND ' . $sql_quick;
-}
-
-// The filters after Type (profit, quick filter): kept by that count.
-$sql_type_rest = (string) substr($sql_type, strlen($sql_type_only));
 
 $decrease_year['start_month'] = '01';
 $decrease_year['start_day'] = '01';
@@ -341,10 +197,6 @@ $increase_day['stop_month'] = $increase_day['new_month'];
 $increase_day['stop_day'] = $increase_day['new_day'];
 $increase_day['stop_year'] = $increase_day['new_year'];
 
-// get timestamps for start and stop dates
-$start_timestamp = mktime(0, 0, 0, ($_SESSION['software']['ecommerce']['view_orders']['start_month'] ?? ''), ($_SESSION['software']['ecommerce']['view_orders']['start_day'] ?? ''), ($_SESSION['software']['ecommerce']['view_orders']['start_year'] ?? ''));
-$stop_timestamp = mktime(23, 59, 59, ($_SESSION['software']['ecommerce']['view_orders']['stop_month'] ?? ''), ($_SESSION['software']['ecommerce']['view_orders']['stop_day'] ?? ''), ($_SESSION['software']['ecommerce']['view_orders']['stop_year'] ?? ''));
-
 // The range on screen, in the site's date order, short so the bar stays one row.
 $output_date_range_time = h(pg_list_period_heading($_SESSION['software']['ecommerce']['view_orders'] ?? array(), null, true));
 
@@ -353,209 +205,49 @@ if (isset($_SESSION['software']['ecommerce']['view_orders']['advanced_filters'])
     $_SESSION['software']['ecommerce']['view_orders']['advanced_filters'] = false;
 }
 
-// The period reads the order date, or with the advanced filters open the
-// ship date or the delivered date the Date Type picks
-// (pg_order_list_date_type()). The delivered date keeps the orders with a
-// parcel delivered in the period: the dashboard's Delivered box counts the
-// same orders (pg_order_list_delivered_sql()).
-$delivered_date_ready = pg_schema_has('shipping_tracking_numbers', 'delivered_at');
-$order_date_type = pg_order_list_date_type(
-    $_SESSION['software']['ecommerce']['view_orders']['date_type'] ?? '',
-    (bool) ($_SESSION['software']['ecommerce']['view_orders']['advanced_filters'] ?? false),
-    $delivered_date_ready);
-
-if ($order_date_type === 'ship_date') {
-    $where = "WHERE (ship_tos.ship_date >= '" . date('Y-m-d', $start_timestamp) . "') AND (ship_tos.ship_date <= '" . date('Y-m-d', $stop_timestamp) . "')";
-
-} elseif ($order_date_type === 'delivered_date') {
-    $where = "WHERE " . pg_order_list_delivered_sql($start_timestamp, $stop_timestamp);
-
-} else {
-    $where = "WHERE (orders.order_date >= $start_timestamp) AND (orders.order_date <= $stop_timestamp)";
+// The advanced filters' pick lists open on "any".
+if (!empty($_SESSION['software']['ecommerce']['view_orders']['advanced_filters'])) {
+    $_SESSION['software']['ecommerce']['view_orders'] += array('payment_method' => 'any', 'address_type' => 'any', 'shipping_status' => 'any');
 }
 
-// The same condition over the period before, of the same length: the
-// filtered figures of the strip show their change against it.
-list($previous_start_timestamp, $previous_stop_timestamp) = pg_order_list_previous_period($start_timestamp, $stop_timestamp);
-$where_period = $where;
-$where_previous_period = str_replace(
-    array((string) $start_timestamp, (string) $stop_timestamp, date('Y-m-d', $start_timestamp), date('Y-m-d', $stop_timestamp)),
-    array((string) $previous_start_timestamp, (string) $previous_stop_timestamp, date('Y-m-d', $previous_start_timestamp), date('Y-m-d', $previous_stop_timestamp)),
-    $where_period
-);
+// Every filter of the screen as SQL (pg_order_page_list_filter()): the
+// figures, the exports and the list read the same orders.
+$orders_filter = pg_order_page_list_filter($_SESSION['software']['ecommerce']['view_orders'], $user);
 
+list(
+    'where' => $where,
+    'where_period' => $where_period,
+    'where_previous_period' => $where_previous_period,
+    'status' => $sql_status,
+    'type' => $sql_type,
+    'type_only' => $sql_type_only,
+    'type_rest' => $sql_type_rest,
+    'type_without_quick' => $sql_type_without_quick,
+    'product_id' => $order_product_id,
+    'today' => $quick_today,
+    'status_ready' => $quick_status_ready,
+    'profit_on' => $order_profit_on,
+    'refund_known' => $refund_columns_exist,
+    'paid_known' => $paid_at_column_exists,
+    'delivered_ready' => $delivered_date_ready,
+    'joins' => $orders_joins
+) = $orders_filter;
 
-// One product by its id (product_id=), as Edit Product's Performance card
-// links to it: its orders and carts only. Not an advanced filter, so it
-// applies with the panel closed; the Product Name search stays a search.
-$order_product_id = pg_order_list_product_id($_SESSION['software']['ecommerce']['view_orders']['product_id'] ?? '');
-$where .= pg_order_list_product_sql($order_product_id, pg_order_item_active_sql('order_items'));
+list(
+    'order_items' => $join_order_items,
+    'ship_tos' => $join_ship_tos,
+    'billing_states' => $join_billing_states,
+    'billing_countries' => $join_billing_countries,
+    'shipping_states' => $join_shipping_states,
+    'shipping_countries' => $join_shipping_countries
+) = $orders_joins;
+
+// The product named above the list.
 $output_product_filter = '';
 
 if ($order_product_id > 0) {
     $order_product = db_item("SELECT name, short_description FROM products WHERE id = '" . $order_product_id . "'");
     $output_product_filter = pg_order_list_product_note_html($order_product_id, (string) ($order_product['short_description'] ?? ''), (string) ($order_product['name'] ?? ''));
-}
-
-// if advanced filters are on, prepare SQL
-if (($_SESSION['software']['ecommerce']['view_orders']['advanced_filters'] ?? '') == true) {
-    if (($_SESSION['software']['ecommerce']['view_orders']['order_number'] ?? '')) {$where .= " AND (orders.order_number LIKE '" . escape(pg_list_like_pattern(($_SESSION['software']['ecommerce']['view_orders']['order_number'] ?? ''))) . "')";}
-    if (($_SESSION['software']['ecommerce']['view_orders']['transaction_id'] ?? '')) {$where .= " AND (orders.transaction_id LIKE '" . escape(pg_list_like_pattern(($_SESSION['software']['ecommerce']['view_orders']['transaction_id'] ?? ''))) . "')";}
-    if (($_SESSION['software']['ecommerce']['view_orders']['authorization_code'] ?? '')) {$where .= " AND (orders.authorization_code LIKE '" . escape(pg_list_like_pattern(($_SESSION['software']['ecommerce']['view_orders']['authorization_code'] ?? ''))) . "')";}
-    if (($_SESSION['software']['ecommerce']['view_orders']['special_offer_code'] ?? '')) {$where .= " AND (orders.special_offer_code LIKE '" . escape(pg_list_like_pattern(($_SESSION['software']['ecommerce']['view_orders']['special_offer_code'] ?? ''))) . "')";}
-    if (($_SESSION['software']['ecommerce']['view_orders']['referral_source_code'] ?? '')) {$where .= " AND (orders.referral_source_code LIKE '" . escape(pg_list_like_pattern(($_SESSION['software']['ecommerce']['view_orders']['referral_source_code'] ?? ''))) . "')";}
-    if (($_SESSION['software']['ecommerce']['view_orders']['reference_code'] ?? '')) {$where .= " AND (orders.reference_code LIKE '" . escape(pg_list_like_pattern(($_SESSION['software']['ecommerce']['view_orders']['reference_code'] ?? ''))) . "')";}
-    if (($_SESSION['software']['ecommerce']['view_orders']['tracking_code'] ?? '')) {$where .= " AND (orders.tracking_code LIKE '" . escape(pg_list_like_pattern(($_SESSION['software']['ecommerce']['view_orders']['tracking_code'] ?? ''))) . "')";}
-    if (($_SESSION['software']['ecommerce']['view_orders']['http_referer'] ?? '')) {$where .= " AND (orders.http_referer LIKE '" . escape(pg_list_like_pattern(($_SESSION['software']['ecommerce']['view_orders']['http_referer'] ?? ''))) . "')";}
-    if (($_SESSION['software']['ecommerce']['view_orders']['ip_address'] ?? '')) {$where .= " AND (INET_NTOA(orders.ip_address) LIKE '" . escape(pg_list_like_pattern(($_SESSION['software']['ecommerce']['view_orders']['ip_address'] ?? ''))) . "')";}
-    // order_items.product_name is the SKU (products.name); the name people
-    // know is products.short_description, so the filter matches either. A
-    // subquery, not a join: the order items exports read order_items
-    // directly, without $join_order_items.
-    if (($_SESSION['software']['ecommerce']['view_orders']['product_name'] ?? '')) {
-        $product_name_like = escape(pg_list_like_pattern(($_SESSION['software']['ecommerce']['view_orders']['product_name'] ?? '')));
-        $where .= " AND ((order_items.product_name LIKE '" . $product_name_like . "') OR (order_items.product_id IN (SELECT products.id FROM products WHERE products.short_description LIKE '" . $product_name_like . "')))";
-    }
-
-    // If payment method has not been set yet, then set it to any by default.
-    if (isset($_SESSION['software']['ecommerce']['view_orders']['payment_method']) == false) {
-        $_SESSION['software']['ecommerce']['view_orders']['payment_method'] = 'any';
-    }
-
-    // The methods the filter offers: none, the built-in ones it has always
-    // listed and each redirect driver's (pg_payment_driver_methods()).
-    $payment_method_filters = array_merge(array('', 'Credit/Debit Card', 'PayPal Express Checkout', 'Offline Payment'), array_keys(pg_payment_driver_methods()));
-
-    if (in_array((string) ($_SESSION['software']['ecommerce']['view_orders']['payment_method'] ?? ''), $payment_method_filters, true)) {
-        $where .= " AND (orders.payment_method = '" . escape(($_SESSION['software']['ecommerce']['view_orders']['payment_method'] ?? '')) . "')";
-    }
-
-    if (($_SESSION['software']['ecommerce']['view_orders']['card_type'] ?? '')) {$where .= " AND (orders.card_type LIKE '" . escape(pg_list_like_pattern(($_SESSION['software']['ecommerce']['view_orders']['card_type'] ?? ''))) . "')";}
-    if (($_SESSION['software']['ecommerce']['view_orders']['cardholder'] ?? '')) {$where .= " AND (orders.cardholder LIKE '" . escape(pg_list_like_pattern(($_SESSION['software']['ecommerce']['view_orders']['cardholder'] ?? ''))) . "')";}
-    if (($_SESSION['software']['ecommerce']['view_orders']['card_number'] ?? '')) {$where .= " AND (orders.card_number LIKE '" . escape(pg_list_like_pattern(($_SESSION['software']['ecommerce']['view_orders']['card_number'] ?? ''))) . "')";}
-
-    if (AFFILIATE_PROGRAM == true) {
-        if (($_SESSION['software']['ecommerce']['view_orders']['affiliate_code'] ?? '')) {$where .= " AND (orders.affiliate_code LIKE '" . escape(pg_list_like_pattern(($_SESSION['software']['ecommerce']['view_orders']['affiliate_code'] ?? ''))) . "')";}
-    }
-
-    if (($_SESSION['software']['ecommerce']['view_orders']['custom_field_1'] ?? '')) {$where .= " AND (orders.custom_field_1 LIKE '" . escape(pg_list_like_pattern(($_SESSION['software']['ecommerce']['view_orders']['custom_field_1'] ?? ''))) . "')";}
-    if (($_SESSION['software']['ecommerce']['view_orders']['custom_field_2'] ?? '')) {$where .= " AND (orders.custom_field_2 LIKE '" . escape(pg_list_like_pattern(($_SESSION['software']['ecommerce']['view_orders']['custom_field_2'] ?? ''))) . "')";}
-    if (($_SESSION['software']['ecommerce']['view_orders']['billing_salutation'] ?? '')) {$where .= " AND (orders.billing_salutation LIKE '" . escape(pg_list_like_pattern(($_SESSION['software']['ecommerce']['view_orders']['billing_salutation'] ?? ''))) . "')";}
-    if (($_SESSION['software']['ecommerce']['view_orders']['billing_first_name'] ?? '')) {$where .= " AND (orders.billing_first_name LIKE '" . escape(pg_list_like_pattern(($_SESSION['software']['ecommerce']['view_orders']['billing_first_name'] ?? ''))) . "')";}
-    if (($_SESSION['software']['ecommerce']['view_orders']['billing_last_name'] ?? '')) {$where .= " AND (orders.billing_last_name LIKE '" . escape(pg_list_like_pattern(($_SESSION['software']['ecommerce']['view_orders']['billing_last_name'] ?? ''))) . "')";}
-    if (($_SESSION['software']['ecommerce']['view_orders']['billing_company'] ?? '')) {$where .= " AND (orders.billing_company LIKE '" . escape(pg_list_like_pattern(($_SESSION['software']['ecommerce']['view_orders']['billing_company'] ?? ''))) . "')";}
-    if (($_SESSION['software']['ecommerce']['view_orders']['billing_address_1'] ?? '')) {$where .= " AND (orders.billing_address_1 LIKE '" . escape(pg_list_like_pattern(($_SESSION['software']['ecommerce']['view_orders']['billing_address_1'] ?? ''))) . "')";}
-    if (($_SESSION['software']['ecommerce']['view_orders']['billing_address_2'] ?? '')) {$where .= " AND (orders.billing_address_2 LIKE '" . escape(pg_list_like_pattern(($_SESSION['software']['ecommerce']['view_orders']['billing_address_2'] ?? ''))) . "')";}
-    if (($_SESSION['software']['ecommerce']['view_orders']['billing_city'] ?? '')) {$where .= " AND (orders.billing_city LIKE '" . escape(pg_list_like_pattern(($_SESSION['software']['ecommerce']['view_orders']['billing_city'] ?? ''))) . "')";}
-    if (($_SESSION['software']['ecommerce']['view_orders']['billing_state'] ?? '')) {$where .= " AND ((orders.billing_state LIKE '" . escape(pg_list_like_pattern(($_SESSION['software']['ecommerce']['view_orders']['billing_state'] ?? ''))) . "') OR (billing_states.name LIKE '" . escape(pg_list_like_pattern(($_SESSION['software']['ecommerce']['view_orders']['billing_state'] ?? ''))) . "'))";}
-    if (($_SESSION['software']['ecommerce']['view_orders']['billing_zip_code'] ?? '')) {$where .= " AND (orders.billing_zip_code LIKE '" . escape(pg_list_like_pattern(($_SESSION['software']['ecommerce']['view_orders']['billing_zip_code'] ?? ''))) . "')";}
-    if (($_SESSION['software']['ecommerce']['view_orders']['billing_country_code'] ?? '') !== '') {$where .= pg_order_billing_country_exact_sql($_SESSION['software']['ecommerce']['view_orders']['billing_country_code']);}
-    elseif (($_SESSION['software']['ecommerce']['view_orders']['billing_country'] ?? '')) {$where .= " AND ((orders.billing_country LIKE '" . escape(pg_list_like_pattern(($_SESSION['software']['ecommerce']['view_orders']['billing_country'] ?? ''))) . "') OR (billing_countries.name LIKE '" . escape(pg_list_like_pattern(($_SESSION['software']['ecommerce']['view_orders']['billing_country'] ?? ''))) . "')" . pg_order_country_filter_sql('orders.billing_country', $_SESSION['software']['ecommerce']['view_orders']['billing_country']) . ")";}
-    if (($_SESSION['software']['ecommerce']['view_orders']['billing_phone_number'] ?? '')) {$where .= " AND (orders.billing_phone_number LIKE '" . escape(pg_list_like_pattern(($_SESSION['software']['ecommerce']['view_orders']['billing_phone_number'] ?? ''))) . "')";}
-    if (($_SESSION['software']['ecommerce']['view_orders']['billing_fax_number'] ?? '')) {$where .= " AND (orders.billing_fax_number LIKE '" . escape(pg_list_like_pattern(($_SESSION['software']['ecommerce']['view_orders']['billing_fax_number'] ?? ''))) . "')";}
-    if (($_SESSION['software']['ecommerce']['view_orders']['billing_email_address'] ?? '')) {$where .= " AND (orders.billing_email_address LIKE '" . escape(pg_list_like_pattern(($_SESSION['software']['ecommerce']['view_orders']['billing_email_address'] ?? ''))) . "')";}
-
-    if (($_SESSION['software']['ecommerce']['view_orders']['opt_in_status'] ?? '') == 'opt_in') {
-        $where .= " AND (orders.opt_in = '1')";
-    } else if (($_SESSION['software']['ecommerce']['view_orders']['opt_in_status'] ?? '') == 'opt_out') {
-        $where .= " AND (orders.opt_in = '0')";
-    }
-
-    if (($_SESSION['software']['ecommerce']['view_orders']['po_number'] ?? '')) {$where .= " AND (orders.po_number LIKE '" . escape(pg_list_like_pattern(($_SESSION['software']['ecommerce']['view_orders']['po_number'] ?? ''))) . "')";}
-
-    if (($_SESSION['software']['ecommerce']['view_orders']['tax_status'] ?? '') == 'tax_exempt') {
-        $where .= " AND (orders.tax_exempt = '1')";
-    } else if (($_SESSION['software']['ecommerce']['view_orders']['tax_status'] ?? '') == 'not_tax_exempt') {
-        $where .= " AND (orders.tax_exempt = '0')";
-    }
-
-    if (($_SESSION['software']['ecommerce']['view_orders']['ship_to_name'] ?? '')) {$where .= " AND (ship_tos.ship_to_name LIKE '" . escape(pg_list_like_pattern(($_SESSION['software']['ecommerce']['view_orders']['ship_to_name'] ?? ''))) . "')"; $shipping = true;}
-    if (($_SESSION['software']['ecommerce']['view_orders']['shipping_salutation'] ?? '')) {$where .= " AND (ship_tos.salutation LIKE '" . escape(pg_list_like_pattern(($_SESSION['software']['ecommerce']['view_orders']['shipping_salutation'] ?? ''))) . "')"; $shipping = true;}
-    if (($_SESSION['software']['ecommerce']['view_orders']['shipping_first_name'] ?? '')) {$where .= " AND (ship_tos.first_name LIKE '" . escape(pg_list_like_pattern(($_SESSION['software']['ecommerce']['view_orders']['shipping_first_name'] ?? ''))) . "')"; $shipping = true;}
-    if (($_SESSION['software']['ecommerce']['view_orders']['shipping_last_name'] ?? '')) {$where .= " AND (ship_tos.last_name LIKE '" . escape(pg_list_like_pattern(($_SESSION['software']['ecommerce']['view_orders']['shipping_last_name'] ?? ''))) . "')"; $shipping = true;}
-    if (($_SESSION['software']['ecommerce']['view_orders']['shipping_company'] ?? '')) {$where .= " AND (ship_tos.company LIKE '" . escape(pg_list_like_pattern(($_SESSION['software']['ecommerce']['view_orders']['shipping_company'] ?? ''))) . "')"; $shipping = true;}
-    if (($_SESSION['software']['ecommerce']['view_orders']['shipping_address_1'] ?? '')) {$where .= " AND (ship_tos.address_1 LIKE '" . escape(pg_list_like_pattern(($_SESSION['software']['ecommerce']['view_orders']['shipping_address_1'] ?? ''))) . "')"; $shipping = true;}
-    if (($_SESSION['software']['ecommerce']['view_orders']['shipping_address_2'] ?? '')) {$where .= " AND (ship_tos.address_2 LIKE '" . escape(pg_list_like_pattern(($_SESSION['software']['ecommerce']['view_orders']['shipping_address_2'] ?? ''))) . "')"; $shipping = true;}
-    if (($_SESSION['software']['ecommerce']['view_orders']['shipping_city'] ?? '')) {$where .= " AND (ship_tos.city LIKE '" . escape(pg_list_like_pattern(($_SESSION['software']['ecommerce']['view_orders']['shipping_city'] ?? ''))) . "')"; $shipping = true;}
-    if (($_SESSION['software']['ecommerce']['view_orders']['shipping_state'] ?? '')) {$where .= " AND ((ship_tos.state LIKE '" . escape(pg_list_like_pattern(($_SESSION['software']['ecommerce']['view_orders']['shipping_state'] ?? ''))) . "') OR (shipping_states.name LIKE '" . escape(pg_list_like_pattern(($_SESSION['software']['ecommerce']['view_orders']['shipping_state'] ?? ''))) . "'))"; $shipping = true;}
-    if (($_SESSION['software']['ecommerce']['view_orders']['shipping_zip_code'] ?? '')) {$where .= " AND (ship_tos.zip_code LIKE '" . escape(pg_list_like_pattern(($_SESSION['software']['ecommerce']['view_orders']['shipping_zip_code'] ?? ''))) . "')"; $shipping = true;}
-    if (($_SESSION['software']['ecommerce']['view_orders']['shipping_country'] ?? '')) {$where .= " AND ((ship_tos.country LIKE '" . escape(pg_list_like_pattern(($_SESSION['software']['ecommerce']['view_orders']['shipping_country'] ?? ''))) . "') OR (shipping_countries.name LIKE '" . escape(pg_list_like_pattern(($_SESSION['software']['ecommerce']['view_orders']['shipping_country'] ?? ''))) . "')" . pg_order_country_filter_sql('ship_tos.country', $_SESSION['software']['ecommerce']['view_orders']['shipping_country']) . ")"; $shipping = true;}
-    
-    // If address type has not been set yet, then set it to any by default.
-    if (isset($_SESSION['software']['ecommerce']['view_orders']['address_type']) == false) {
-        $_SESSION['software']['ecommerce']['view_orders']['address_type'] = 'any';
-    }
-
-    if ((($_SESSION['software']['ecommerce']['view_orders']['address_type'] ?? '') == '') || (($_SESSION['software']['ecommerce']['view_orders']['address_type'] ?? '') == 'residential') || (($_SESSION['software']['ecommerce']['view_orders']['address_type'] ?? '') == 'business')) {
-        $where .= " AND (ship_tos.address_type = '" . escape(($_SESSION['software']['ecommerce']['view_orders']['address_type'] ?? '')) . "')";
-        $shipping = true;
-    }
-    
-    if (($_SESSION['software']['ecommerce']['view_orders']['shipping_phone_number'] ?? '')) {$where .= " AND (ship_tos.phone_number LIKE '" . escape(pg_list_like_pattern(($_SESSION['software']['ecommerce']['view_orders']['shipping_phone_number'] ?? ''))) . "')"; $shipping = true;}
-    if (($_SESSION['software']['ecommerce']['view_orders']['arrival_date_code'] ?? '')) {$where .= " AND (ship_tos.arrival_date_code LIKE '" . escape(pg_list_like_pattern(($_SESSION['software']['ecommerce']['view_orders']['arrival_date_code'] ?? ''))) . "')"; $shipping = true;}
-    if (($_SESSION['software']['ecommerce']['view_orders']['shipping_method_code'] ?? '')) {$where .= " AND (ship_tos.shipping_method_code LIKE '" . escape(pg_list_like_pattern(($_SESSION['software']['ecommerce']['view_orders']['shipping_method_code'] ?? ''))) . "')"; $shipping = true;}
-
-    // If shipping status has not been set yet, then set it to any by default.
-    if (isset($_SESSION['software']['ecommerce']['view_orders']['shipping_status']) == false) {
-        $_SESSION['software']['ecommerce']['view_orders']['shipping_status'] = 'any';
-    }
-
-    if (($_SESSION['software']['ecommerce']['view_orders']['shipping_status'] ?? '') == 'shipped') {
-        $where .=
-            " AND
-            ((SELECT COUNT(*)
-            FROM order_items
-            WHERE
-                (order_items.order_id = orders.id)
-                AND (order_items.ship_to_id != '0')
-                AND (order_items.quantity > order_items.shipped_quantity)) = 0)";
-
-    } else if (($_SESSION['software']['ecommerce']['view_orders']['shipping_status'] ?? '') == 'unshipped') {
-        $where .=
-            " AND
-            ((SELECT COUNT(*)
-            FROM order_items
-            WHERE
-                (order_items.order_id = orders.id)
-                AND (order_items.ship_to_id != '0')
-                AND (order_items.quantity > order_items.shipped_quantity)) > 0)";
-    }
-
-    if ((ECOMMERCE_MULTICURRENCY === true) && (($_SESSION['software']['ecommerce']['view_orders']['currency_code'] ?? ''))) {$where .= " AND (orders.currency_code = '" . escape(($_SESSION['software']['ecommerce']['view_orders']['currency_code'] ?? '')) . "')";}
-
-    if ($order_date_type === 'ship_date') {
-        $shipping = true;
-    }
-
-    // if user is searching by product name, add a left join
-    if (($_SESSION['software']['ecommerce']['view_orders']['product_name'] ?? '')) {
-        $join_order_items = " LEFT JOIN order_items ON orders.id = order_items.order_id";
-    }
-
-    // if user is searching by a shipping field, add a left join
-    if ($shipping == true) {
-        $join_ship_tos = " LEFT JOIN ship_tos ON orders.id = ship_tos.order_id";
-    }
-
-    // if user is searching by billing state, add a left join
-    if (($_SESSION['software']['ecommerce']['view_orders']['billing_state'] ?? '')) {
-        $join_billing_states = pg_order_list_state_join('billing_states', 'orders.billing_state', 'orders.billing_country');
-    }
-
-    // if user is searching by billing country, add a left join
-    if (($_SESSION['software']['ecommerce']['view_orders']['billing_country'] ?? '')) {
-        $join_billing_countries = " LEFT JOIN countries as billing_countries ON orders.billing_country = billing_countries.code";
-    }
-
-    // if user is searching by shipping state, add a left join
-    if (($_SESSION['software']['ecommerce']['view_orders']['shipping_state'] ?? '')) {
-        $join_shipping_states = pg_order_list_state_join('shipping_states', 'ship_tos.state', 'ship_tos.country');
-    }
-
-    // if user is searching by shipping country, add a left join
-    if (($_SESSION['software']['ecommerce']['view_orders']['shipping_country'] ?? '')) {
-        $join_shipping_countries = " LEFT JOIN countries as shipping_countries ON ship_tos.country = shipping_countries.code";
-    }
 }
 
 // The question of "Mark Shipped Selected" promises the shipping e-mail only
@@ -796,12 +488,9 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
         }
     }
 
-    // if multi currency is enabled
-    if (ECOMMERCE_MULTICURRENCY === true) {
-        $multi_currency_column_name = '"currency_code",';
-    } else {
-        $multi_currency_column_name = '';
-    }
+    // The currency the amounts of each order are in.
+    $currency_column = pg_order_page_list_export_currency_on($orders, BASE_CURRENCY_CODE, ECOMMERCE_MULTICURRENCY === true);
+    $multi_currency_column_name = $currency_column ? '"currency_code",' : '';
 
     // prepare first row of orders.csv data
     $order_data =
@@ -934,12 +623,7 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
             $opt_in = 'no';
         }
 
-        // if multi currency is enabled
-        if (ECOMMERCE_MULTICURRENCY === true) {
-            $currency_code = '"' . pg_csv_formula_guard($order['currency_code']) . '",';
-        } else {
-            $currency_code = '';
-        }
+        $currency_code = pg_order_page_list_export_currency_cell($order, BASE_CURRENCY_CODE, $currency_column);
         
         $ip_address = $order['ip_address'];
         
@@ -1465,7 +1149,7 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
             orders.utm_term,
             orders.utm_content,
             orders.affiliate_code,
-            orders.currency_code,
+            " . (pg_order_charged_ready() ? "orders.charged_currency," : "") . "
             orders.http_referer,
             INET_NTOA(ip_address) as ip_address,
             contacts.member_id
@@ -1624,12 +1308,9 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
          $orders[$row['order_id']]['ship_tos'][$row['ship_to_id']]['shipping_tracking_numbers'][$row['id']] = $row;
     }
 
-    // if multi currency is enabled
-    if (ECOMMERCE_MULTICURRENCY === true) {
-        $multi_currency_column_name = '"currency_code",';
-    } else {
-        $multi_currency_column_name = '';
-    }
+    // The currency the amounts of each order are in.
+    $currency_column = pg_order_page_list_export_currency_on($orders, BASE_CURRENCY_CODE, ECOMMERCE_MULTICURRENCY === true);
+    $multi_currency_column_name = $currency_column ? '"currency_code",' : '';
 
     // Initialize array that will be used for storing custom field names for custom billing form data.
     $custom_billing_field_names = array();
@@ -1938,12 +1619,7 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
             $opt_in = 'no';
         }
 
-        // if multi currency is enabled
-        if (ECOMMERCE_MULTICURRENCY === true) {
-            $currency_code = '"' . pg_csv_formula_guard($order['currency_code']) . '",';
-        } else {
-            $currency_code = '';
-        }
+        $currency_code = pg_order_page_list_export_currency_cell($order, BASE_CURRENCY_CODE, $currency_column);
         
         $ip_address = $order['ip_address'];
         
@@ -2653,8 +2329,8 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
                 " . (pg_order_charged_ready() ? "orders.charged_currency, orders.charged_rate," : "") . "
                 " . ($paid_at_column_exists ? "orders.paid_at" : "0 AS paid_at") . ",
                 " . pg_order_gift_card_short_select_sql('orders', pg_order_gift_card_short_ready()) . ",
-                " . ($refunded_amount_exists ? "orders.refunded_amount" : "0 AS refunded_amount") . ",
-                " . ($on_account_exists ? "orders.erp_on_account" : "0 AS erp_on_account") . ",
+                " . (pg_schema_has('orders', 'refunded_amount') ? "orders.refunded_amount" : "0 AS refunded_amount") . ",
+                " . (pg_schema_has('orders', 'erp_on_account') ? "orders.erp_on_account" : "0 AS erp_on_account") . ",
                 orders.parasut_exported,
                 orders.parasut_invoice_id,
                 orders.order_number,

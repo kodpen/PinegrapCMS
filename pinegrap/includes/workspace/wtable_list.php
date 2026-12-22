@@ -526,7 +526,7 @@ function ws_wtable_list_deleted_cells(array $table)
         'name'    => pg_list_cell(ws_wtable_list_name_html($table, ''), 'align-middle', array('data-pg-sort-value' => (string) $table['name'])),
         'rows'    => pg_list_cell_export(pg_list_cell((string) $rows, 'align-middle pg-tabular', array('data-pg-sort-value' => $rows)), 'number', (int) $rows),
         'deleted' => pg_list_table_when_cell((int) $table['deleted_at']),
-        'expires' => pg_list_cell_export(pg_list_cell(h(date('d.m.Y', $expires)), 'align-middle pg-tabular', array('data-pg-sort-value' => $expires)), 'date', pg_list_export_time($expires)),
+        'expires' => pg_list_cell_export(pg_list_cell(h(pg_short_time_text($expires, 'date')), 'align-middle pg-tabular', array('data-pg-sort-value' => $expires)), 'date', pg_list_export_time($expires)),
         'actions' => pg_list_cell($restore),
     );
 }
