@@ -855,6 +855,20 @@ function ws_ai_agenda_read_right($viewer, $kind)
 }
 
 /**
+ * The calendars the person reaches, as a condition on the calendars table:
+ * every one below the user role, else those given to them (the rule of
+ * ws_change_calendar_access()). Pure.
+ *
+ * @param array $viewer
+ * @return string SQL starting with AND, or ''
+ */
+function ws_ai_agenda_calendar_scope_sql($viewer)
+{
+    return ((int) ($viewer['role'] ?? 9) < 3) ? ''
+        : " AND calendars.id IN (SELECT calendar_id FROM users_calendars_xref WHERE user_id = '" . (int) ($viewer['id'] ?? 0) . "')";
+}
+
+/**
  * Rows of a kind by a number (the id) or a word of the name, newest first.
  * Marking them read is the caller's (ws_ai_content_rows()).
  *
@@ -873,12 +887,11 @@ function ws_ai_agenda_rows($viewer, $kind, $try, $id, $max)
     if ($kind === 'calendar') {
         $where = ($id > 0) ? "id = '" . (int) $id . "'" : (ctype_digit($try) ? "id = '" . (int) $try . "'"
             : (($try !== '') ? "name LIKE '%" . $like . "%'" : '1 = 1'));
-        $rows = (array) db_items("SELECT id, name, (SELECT COUNT(*) FROM calendar_events_calendars_xref x WHERE x.calendar_id = calendars.id) AS events
-            FROM calendars WHERE " . $where . " ORDER BY id DESC LIMIT " . (int) $max);
 
-        return array_values(array_filter($rows, function ($row) use ($viewer) {
-            return ws_change_calendar_access($viewer, (int) $row['id']);
-        }));
+        // Narrowed before the limit, or a user's own calendar older than the
+        // newest ones would not be found.
+        return (array) db_items("SELECT id, name, (SELECT COUNT(*) FROM calendar_events_calendars_xref x WHERE x.calendar_id = calendars.id) AS events
+            FROM calendars WHERE " . $where . ws_ai_agenda_calendar_scope_sql($viewer) . " ORDER BY id DESC LIMIT " . (int) $max);
     }
 
     $scope = ws_ai_agenda_booking_scope($viewer);

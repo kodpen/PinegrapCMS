@@ -229,3 +229,11 @@ function test_ws_ai_agenda_form_rows_refusal()
 	pg_assert_contains('ws_ai_agenda_form_rows_refusal(', $check, 'the check asks it');
 	pg_assert_contains('pg_coll_rows_outside_refusal(', $check, 'by the rule of the API');
 }
+
+// A user's own calendars are picked in the query, not among the newest 25.
+function test_ws_ai_agenda_calendars_reached()
+{
+	pg_assert_same('', ws_ai_agenda_calendar_scope_sql(array('id' => 7, 'role' => 2)), 'a manager reaches every calendar');
+	pg_assert_contains("user_id = '7'", ws_ai_agenda_calendar_scope_sql(array('id' => 7, 'role' => 3)), 'a user those given to them');
+	pg_assert_contains('ws_ai_agenda_calendar_scope_sql(', pg_test_function_source('ws_ai_agenda_rows'), 'before the limit');
+}
