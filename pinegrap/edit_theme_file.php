@@ -57,6 +57,8 @@ if (!$_POST) {
 
     $file_name = $row['name'];
     $file_folder = $row['folder'];
+    // Sent to the Recycle Bin itself: Folder offers the bin alone.
+    $theme_binned = pg_folder_holds_binned_row($file_folder, pg_recycle_bin_folder_id());
     $description = $row['description'];
     $activated_desktop_theme = $row['activated_desktop_theme'];
     $activated_mobile_theme = $row['activated_mobile_theme'];
@@ -114,6 +116,8 @@ if (!$_POST) {
         if ($liveform->field_in_session('id') == FALSE) {
             $liveform->assign_field_value('activated_desktop_theme', $activated_desktop_theme);
             $liveform->assign_field_value('activated_mobile_theme', $activated_mobile_theme);
+        } else {
+            $liveform->assign_field_value('name', pg_binned_row_form_name((string) $liveform->get_field_value('name'), $file_name, (int) $_GET['id']));
         }
 
         // check to see if this is a system theme
@@ -211,7 +215,8 @@ if (!$_POST) {
                                         <label for="activated_mobile_theme">' . lang('Activate for Mobile') . '</label>
                                     </div>
                                 </div>
-                            </div>' . pg_design_file_form_access_card(pg_theme_file_folder_options(select_folder($file_folder), (int) $file_folder, (string) db_value("SELECT folder_name FROM folder WHERE folder_id = '" . (int) $file_folder . "'"), pg_recycle_bin_folder_ids())),
+                            </div>' . pg_design_file_form_access_card(pg_theme_file_folder_options(select_folder($file_folder), (int) $file_folder, (string) db_value("SELECT folder_name FROM folder WHERE folder_id = '" . (int) $file_folder . "'"), pg_recycle_bin_folder_ids(), pg_recycle_bin_folder_id()),
+                            array('extra_rows' => $theme_binned ? '<div class="form-text">' . h(pg_theme_file_binned_text()) . '</div>' : '')),
                         '
                                         ' . pg_save_bar_return_button() . '
                                         <button type="submit" name="delete" value="Delete" formnovalidate class="btn my-1 btn-solid theme-danger" data-confirm-content="' . lang(array('string' => 'WARNING: This {var:1} will be permanently deleted.', 'vars' => array(lang('theme')))) . '"><span class="material-icons me-3" aria-hidden="true">delete</span><span class="pg-btn-label">' . lang('Delete') . '</span></button>
