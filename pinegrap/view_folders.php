@@ -270,6 +270,29 @@ if ($initial_mode == 'short_links') {
     }
 }
 
+// The short link window's destination types, by the type the opened link has
+// ('' for a new link): with the shop switched off a type that leads into it
+// is offered only to a link that already has it.
+require_once(PG_FUNCTIONS_DIR . '/includes/forms/short_link_form.php');
+
+$explorer_short_link_types = array();
+
+foreach (array_merge(array(''), pg_short_link_form_shop_types()) as $explorer_stored_type) {
+    $explorer_type_options = pg_shop_choices(
+        array(
+            lang('Page') => 'page',
+            lang('Product Group') => 'product_group',
+            lang('Product') => 'product',
+            lang('File') => 'file',
+            lang('URL') => 'url'),
+        pg_short_link_form_shop_types(),
+        $explorer_stored_type);
+
+    foreach ($explorer_type_options as $explorer_type_label => $explorer_type) {
+        $explorer_short_link_types[$explorer_stored_type][] = array('v' => $explorer_type, 't' => (string) $explorer_type_label);
+    }
+}
+
 // Strings the client-side renderer needs. Keys stay English (tr.json rule).
 $explorer_lang = array(
     'loading' => lang('Loading'),
@@ -2496,6 +2519,10 @@ body.col-resizing { cursor: col-resize; user-select: none; }
     'use strict';
 
     var L = <?php echo encode_json($explorer_lang); ?>;
+
+    // The short link window's destination types by the type the link has
+    // ('' for a new link).
+    var shortLinkTypes = <?php echo encode_json($explorer_short_link_types); ?>;
 
     // What another screen left for this one (a file saved, a folder
     // duplicated, an upload's warnings), shown as toasts once the script runs.
@@ -11114,6 +11141,8 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                     '</div>';
             }
 
+            var typeOptions = shortLinkTypes[shortLinkEditing ? shortLinkEditing.destination_type : ''] || shortLinkTypes[''];
+
             body.innerHTML =
                 '<p class="form-text mt-0">' + esc(L.short_links_note) + '</p>' +
                 nameHtml +
@@ -11123,11 +11152,9 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                     '<label class="form-label" for="sl_type">' + esc(L.destination_type) + '</label>' +
                     '<select class="form-control" id="sl_type">' +
                         '<option value="">- ' + esc(L.select_one) + ' -</option>' +
-                        '<option value="page">' + esc(L.page) + '</option>' +
-                        '<option value="product_group">' + esc(L.product_group_word) + '</option>' +
-                        '<option value="product">' + esc(L.product) + '</option>' +
-                        '<option value="file">' + esc(L.file) + '</option>' +
-                        '<option value="url">' + esc(L.url_word) + '</option>' +
+                        typeOptions.map(function (option) {
+                            return '<option value="' + esc(option.v) + '">' + esc(option.t) + '</option>';
+                        }).join('') +
                     '</select>' +
                 '</div>' +
                 '<div id="sl_fields"></div>' +
