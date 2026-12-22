@@ -45,12 +45,6 @@ function _test_dtwm_known()
 		'pinegrap-florist|home|product_cards'              => 'catalog products drawn as hand-built cards',
 		'pinegrap-florist|home|product_price'              => 'a catalog product\'s price written by hand',
 		'pinegrap-florist|subscriptions|product_price'     => 'a catalog product\'s price written by hand',
-		'pinegrap-launch|buy|product_cards'                => 'hand-built cards repeat the listing on the same page',
-		'pinegrap-launch|buy|product_price'                => 'prices repeat the listing on the same page',
-		'pinegrap-launch|camera|product_price'             => 'a catalog product\'s price written by hand',
-		'pinegrap-launch|compare|product_price'            => 'a catalog product\'s price written by hand',
-		'pinegrap-launch|home|product_price'               => 'a catalog product\'s price written by hand',
-		'pinegrap-launch|specs|product_price'              => 'a catalog product\'s price written by hand',
 		'pinegrap-market|categories|product_cards'         => 'catalog products drawn as hand-built cards',
 		'pinegrap-market|categories|product_price'         => 'a catalog product\'s price written by hand',
 		'pinegrap-market|gift_guide|product_cards'         => 'catalog products drawn as hand-built cards',
@@ -88,7 +82,7 @@ function _test_dtwm_known()
 // ones of the templates that left it (Online Courses 11, Events 2).
 function _test_dtwm_known_start()
 {
-	return 60;
+	return 54;
 }
 
 // Blocks that read as an event list or a calendar grid but redraw no
