@@ -130,3 +130,10 @@ function test_calendar_event_page_skips_the_bin()
 	pg_assert_same('/page-4', $run(array(), array('page_id' => '9'), array(array('page_id' => '4'))), 'a designed page first');
 	pg_assert_same('/page-3', $run(array('event_page_id' => 3), array('page_id' => '9'), array()), 'the chosen page');
 }
+
+// The product address sent to MailChimp, which its e-mails link to.
+function test_mailchimp_product_page_skips_the_bin()
+{
+	$body = page_type_live_links_test_body('mailchimp.php', 'mailchimp_sync_products');
+	pg_assert_same(1, preg_match("/page_type = 'catalog detail'\s+AND page_search = '1'\s+AND sitemap = '1'\"\s*\. pg_designer_not_binned_sql\('page_folder'\)/", $body), 'the bin is left out');
+}
