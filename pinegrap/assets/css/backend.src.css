@@ -23705,6 +23705,20 @@ button.ws-mt-done:focus-visible,
   .ws-mt-row.is-noticed .ws-mt-head > .ws-mt-name {
     flex-basis: calc(100% - 18px);
   }
+  /* The state of a task the reader cannot tick, as wide as the circle. */
+  .ws-mt-done.is-still {
+    width: var(--pg-icon-button-touch);
+    height: var(--pg-icon-button-touch);
+  }
+  /* The unread dot ends the title's line; the label dots and the rest stand
+     under it from the left, as on a row without one. */
+  .ws-mt-head > .ws-lb-dots,
+  .ws-mt-head > .ws-mt-meta {
+    order: 1;
+  }
+  .ws-mt-row.is-noticed .ws-mt-meta {
+    margin-left: 0;
+  }
   /* A long column chip shrinks instead of pushing the line out. */
   .ws-mt-meta {
     min-width: 0;

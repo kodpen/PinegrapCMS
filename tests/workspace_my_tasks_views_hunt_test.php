@@ -191,7 +191,7 @@ function test_workspace_my_tasks_views_hunt_refused_mark_done_reads_the_list_aga
 	$refused = (string) substr($done, (int) strpos($done, '.catch('));
 
 	pg_assert_contains('h.fail(error);', $refused);
-	pg_assert_contains("if (error && (error.field !== undefined)) {\n", $refused, 'the server\'s refusal, not a lost connection');
+	pg_assert_contains("if (error && ('field' in error)) {\n", $refused, 'the server\'s refusal, not a lost connection');
 	pg_assert_contains('again();', $refused);
 }
 
@@ -209,4 +209,17 @@ function test_workspace_my_tasks_views_hunt_notification_group_keeps_the_focus()
 
 	pg_assert_contains('passFocus(node, id);', $read);
 	pg_assert_true(strpos($read, 'passFocus(node, id);') < strpos($read, 'node.parentNode.removeChild(node);'), 'before the row goes');
+}
+
+// On a phone the group's Mark done circles were 28 px beside the list's 40,
+// so its rows stood 12 px off the list's, its dates sat at the right edge
+// and the unread dot fell under the title once the task had a label.
+function test_workspace_my_tasks_views_hunt_notification_group_on_a_phone()
+{
+	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+
+	pg_assert_contains("pane.classList.add('pg-round');", workspace_my_tasks_views_hunt_test_function('noticed'), 'the round look of the list, its touch size with it');
+	pg_assert_contains("  .ws-mt-done.is-still {\n    width: var(--pg-icon-button-touch);\n    height: var(--pg-icon-button-touch);\n  }\n", $css, 'a closed task\'s state as wide as the circle');
+	pg_assert_contains("  .ws-mt-row.is-noticed .ws-mt-meta {\n    margin-left: 0;\n  }\n", $css);
+	pg_assert_contains("  .ws-mt-head > .ws-lb-dots,\n  .ws-mt-head > .ws-mt-meta {\n    order: 1;\n  }\n", $css, 'the title and its dot first');
 }

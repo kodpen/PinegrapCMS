@@ -99,7 +99,7 @@
 
                     // The server's refusal (its errors carry a field): the
                     // task is not what the row says any more.
-                    if (error && (error.field !== undefined)) {
+                    if (error && ('field' in error)) {
                         again();
                     }
                 });
@@ -440,6 +440,8 @@
     // opens at first. With none, the pane is hidden: no heading, no text.
     function noticed(pane, tasks, h, parts, onChange) {
         h.clear(pane);
+        // The round look of the list's card, with its touch sizes on a phone.
+        pane.classList.add('pg-round');
         pane.hidden = !(tasks && tasks.length);
 
         if (pane.hidden) {
