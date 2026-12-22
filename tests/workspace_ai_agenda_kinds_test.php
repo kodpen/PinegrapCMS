@@ -55,7 +55,8 @@ function test_ws_ai_agenda_proposals_ask_their_read_scope()
 // now, a reason only with a cancellation.
 function test_ws_ai_agenda_booking_refusal()
 {
-	pg_assert_same('', ws_ai_agenda_booking_refusal('create', array('name' => 'Ada')), 'confirmed by default');
+	pg_assert_true(ws_ai_agenda_booking_refusal('create', array('name' => 'Ada')) !== '', 'a card without a status would mail the customer unsaid');
+	pg_assert_same('', ws_ai_agenda_booking_refusal('create', array('status' => 'confirmed')), 'confirmed');
 	pg_assert_same('', ws_ai_agenda_booking_refusal('create', array('status' => 'requested')), 'requested');
 	pg_assert_true(ws_ai_agenda_booking_refusal('create', array('status' => 'done')) !== '', 'a new one is not done');
 	pg_assert_true(ws_ai_agenda_booking_refusal('create', array('reason' => 'x')) !== '', 'no reason on a new one');

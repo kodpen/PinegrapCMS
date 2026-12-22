@@ -110,7 +110,7 @@ function ws_ai_agenda_kinds($bookings = null)
             ),
             'tier3'      => array('status', 'reason'),
             'ask_always' => true,
-            'guide'      => 'A new one books a free time of the staff agenda: service_id, staff_id (read_module bookings lists services, staff and their free starts), start_at in the site\'s time zone, name, an e-mail address or a phone, status confirmed (the customer is mailed) or requested. update moves status to confirmed, no_show, done (no_show and done from its start) or cancelled (reason, added to its notes; the customer is told). Its time and customer are changed on the agenda',
+            'guide'      => 'A new one books a free time of the staff agenda: service_id, staff_id (read_module bookings lists services, staff and their free starts), start_at in the site\'s time zone, name, an e-mail address or a phone, and status, always named: confirmed (the customer is mailed) or requested. update moves status to confirmed, no_show, done (no_show and done from its start) or cancelled (reason, added to its notes; the customer is told). Its time and customer are changed on the agenda',
         );
     }
 
@@ -169,7 +169,7 @@ function ws_ai_agenda_start($value)
 }
 
 /**
- * Whether a booking may take this change: a new one confirmed or requested;
+ * Whether a booking may take this change: a new one named confirmed or requested;
  * a move one the agenda offers the booking now, a reason only with a
  * cancellation. Pure but for lang().
  *
@@ -184,7 +184,9 @@ function ws_ai_agenda_booking_refusal($action, $values, $moves = array(), $wait 
     $status = (string) ($values['status'] ?? '');
 
     if ($action === 'create') {
-        if (($status !== '') && !in_array($status, array('confirmed', 'requested'), true)) {
+        // Named, never assumed: a confirmed one mails the customer, and the
+        // card shows only the fields the proposal holds.
+        if (!in_array($status, array('confirmed', 'requested'), true)) {
             return lang('A new booking is confirmed or requested.');
         }
 
