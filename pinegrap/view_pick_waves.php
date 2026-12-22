@@ -105,7 +105,7 @@ foreach (pg_pick_wave_list() as $wave) {
             'units' => pg_list_cell_export(pg_list_cell(h(pg_format_number($wave['units'], 0)), 'align-middle', array('data-pg-sort-value' => (int) $wave['units'])), 'number', (int) $wave['units']),
             'status' => pg_list_cell(pg_pick_wave_pill($wave['status']), 'align-middle', array('data-pg-sort-value' => (int) $wave['status'])),
             'packed' => pg_list_cell_export(pg_list_cell(h(lang(array('string' => '{var:1} of {var:2}', 'vars' => array((int) $wave['packed'], (int) $wave['addresses'])))), 'align-middle', array('data-pg-sort-value' => (int) $wave['packed'])), 'number', (int) $wave['packed']),
-            'actions' => pg_list_cell('<a class="pg-button pg-button-quiet pg-button-sm" href="' . $url . '">' . h(lang('Open')) . '</a>'
+            'actions' => pg_list_cell('<a class="pg-button pg-button-quiet pg-button-sm" href="' . $url . '">' . h(lang('Open it')) . '</a>'
                 . ' <a class="pg-button pg-button-quiet pg-button-sm" href="print_pick_list.php?id=' . $id . '" target="_blank" rel="noopener">' . h(lang('Print the pick list')) . '</a>'
                 . ($delete !== ''
                     ? ' <span class="pg-menu-wrap"><button type="button" class="pg-icon-button pg-icon-button-sm" data-bs-toggle="menu" data-bs-container="body" aria-expanded="false" aria-label="' . h(lang('More actions')) . '"><i class="bi bi-three-dots" aria-hidden="true"></i></button>'

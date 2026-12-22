@@ -750,7 +750,7 @@ if ($ap_view === 'entries') {
             . (($ap_entry['consensus'] === 1) ? '<span class="pg-pill pg-tone-amber">' . h(lang('Needs consensus')) . '</span>' : '')
             . (($ap_entry['consensus'] === 2) ? '<span class="pg-pill pg-tone-gray">' . h(lang('Settled')) . '</span>' : '')
             . (($ap_entry['shortlisted'] === 1) ? '<span class="pg-pill pg-tone-teal">' . h(lang('Shortlisted')) . '</span>' : '');
-        $ap_actions = '<a class="pg-button pg-button-quiet pg-button-sm" href="edit_submitted_form.php?id=' . (int) $ap_entry['form_id'] . '">' . h(lang('Open')) . '</a>'
+        $ap_actions = '<a class="pg-button pg-button-quiet pg-button-sm" href="edit_submitted_form.php?id=' . (int) $ap_entry['form_id'] . '">' . h(lang('Open it')) . '</a>'
             . (($ap_entry['eligible'] === 2) ? '<button type="button" class="pg-button pg-button-quiet pg-button-sm" data-pg-ap-note="aprog_let_in" data-pg-ap-entry="' . (int) $ap_eid . '" data-pg-ap-entry-name="' . h($ap_ref) . '">' . h(lang('Let it in')) . '</button>' : '')
             . (($ap_entry['consensus'] === 1) ? '<button type="button" class="pg-button pg-button-quiet pg-button-sm" data-pg-ap-note="aprog_settle" data-pg-ap-entry="' . (int) $ap_eid . '" data-pg-ap-entry-name="' . h($ap_ref) . '">' . h(lang('Settle')) . '</button>' : '');
 

@@ -64,7 +64,7 @@ function pg_dashboard_v2_card_starthere($user, $period, $compare)
         'labels' => array(
             'menu'   => lang('Start here options'),
             'hide'   => lang('Hide'),
-            'open'   => lang('Open'),
+            'open'   => lang('Open it'),
             'failed' => lang('The change could not be saved.'),
         ),
     ));

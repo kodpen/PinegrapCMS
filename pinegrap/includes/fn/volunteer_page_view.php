@@ -226,7 +226,7 @@ function pg_volunteer_page_html(array $views, array $form, array $classes)
                 // The volunteer's own file, opened through get_file.php's
                 // volunteer door.
                 $open = ((string) ($document['file_name'] ?? '') !== '')
-                    ? ' <a class="' . $c['link'] . '" href="' . h(OUTPUT_PATH . encode_url_path($document['file_name'])) . '" target="_blank" rel="noopener">' . h(lang('Open')) . '</a>'
+                    ? ' <a class="' . $c['link'] . '" href="' . h(OUTPUT_PATH . encode_url_path($document['file_name'])) . '" target="_blank" rel="noopener">' . h(lang('Open it')) . '</a>'
                     : '';
                 $date = pg_volunteer_document_date_text($document['valid_until'], date('Y-m-d'));
                 $rows .= '<div class="' . $c['item'] . '"><span>' . h($document['kind']) . $open . '</span><span class="' . ($date[1] ? $c['expired'] : $c['meta']) . '">'

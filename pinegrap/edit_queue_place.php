@@ -450,7 +450,7 @@ foreach (array(
         . '<div class="flex-grow-1 min-w-0"><strong class="pg-list-row-title d-block">' . h($screen[1]) . '</strong><div class="pg-text-meta">' . h($screen[2]) . '</div>'
         . '<div class="pg-text-meta text-break" id="qp_screen_' . $kind . '">' . h($url) . '</div></div>'
         . pg_copy_button($url, lang(array('string' => 'Copy the link of {var:1}', 'vars' => array($screen[1]))), 'qp_screen_' . $kind)
-        . '<a class="pg-button pg-button-quiet pg-button-sm" href="' . h($url) . '" target="_blank" rel="noopener">' . h(lang('Open')) . '</a></div>';
+        . '<a class="pg-button pg-button-quiet pg-button-sm" href="' . h($url) . '" target="_blank" rel="noopener">' . h(lang('Open it')) . '</a></div>';
 }
 
 $qp_screens_html = ($qp_screen_rows === '') ? '' : '<section class="pg-card p-5 mb-5" aria-labelledby="qp_screens_title"><h2 class="pg-title-section mb-0" id="qp_screens_title">' . h(lang('Screens')) . '</h2>'
