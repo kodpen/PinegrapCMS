@@ -50,7 +50,7 @@ if (pg_post_body_discarded()) {
 }
 
 if (!defined('USER_LOGGED_IN') || !USER_LOGGED_IN) {
-    erp_taxpayer_lookup_json(array('ok' => false, 'code' => 'session', 'message' => lang('Your session has expired. Reload the page and sign in again.')), 401);
+    erp_taxpayer_lookup_json(array('ok' => false, 'code' => 'session', 'message' => lang('You are signed out. What you typed stays on this page: sign in again in a new tab, come back here and try again.')), 401);
 }
 
 $user = validate_user();

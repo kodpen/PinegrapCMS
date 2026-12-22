@@ -374,3 +374,15 @@ function test_panel_open_overnight_screens_with_a_copy_of_the_token()
 	pg_assert_contains("Reload the page and try again.'), 'code' => 'token')", panel_overnight_source('picker.php'), 'the picker\'s endpoint names the refusal');
 	pg_assert_same(0, preg_match('/token(?:\'|\"|):? ?[:,] ?cfg\.token/', $product), 'the product screen sends no copy');
 }
+
+// Once the sign-in ended, "reload the page" would throw away what is typed in
+// it: the refusal says that it stays and where to sign in.
+function test_panel_open_overnight_the_refusal_keeps_the_page()
+{
+	foreach (array('api.php', 'erp_account_quick.php', 'event_check_in.php', 'pack.php', 'picker.php') as $file) {
+		$source = panel_overnight_source($file);
+
+		pg_assert_contains('You are signed out. What you typed stays on this page: sign in again in a new tab, come back here and try again.', $source, $file);
+		pg_assert_same(false, strpos((string) preg_replace('/^.*\'code\' => \'token\'.*$/m', '', $source), 'Your session has expired. Reload the page and sign in again.'), $file . ' does not send the person to a reload');
+	}
+}

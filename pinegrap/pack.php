@@ -43,7 +43,7 @@ function pack_json(array $data, $status = 200)
 
 // A script waiting for JSON gets its refusal in JSON, not the login page.
 if (($request !== '') && !USER_LOGGED_IN) {
-    pack_json(array('ok' => false, 'message' => lang('Your session has expired. Reload the page and sign in again.')), 401);
+    pack_json(array('ok' => false, 'message' => lang('You are signed out. What you typed stays on this page: sign in again in a new tab, come back here and try again.')), 401);
 }
 
 $user = validate_user();
