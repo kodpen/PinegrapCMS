@@ -10,6 +10,7 @@ module: image_editor
 
 ## How does the stage show it?
 - `redactNode()`: the picture again under an SVG filter, cut to the area by a mask (`maskUnits="userSpaceOnUse"`, a white rect or round-capped stroke). Pixelate: one sample per block (feFlood, feTile, composite, feMorphology dilate), the grid from the crop box's corner. Blur: feGaussianBlur. Solid: `#111317`. The picture carries the core's colour filter inside it.
+- On the stage, block and sigma are the picture's sizes times the picture's place on its canvas (`picturePlace().k`); the blur left out k until the 2026-12-21 hunt, so a photo shrunk on its canvas showed more blur than its save got.
 - Sizes: `M.redactSizes(strength, longer side)` = `pg_image_edit_redact_sizes()` before the output scale (block 3.5 %, sigma 2 % of the longer side at full strength); `tests/image_editor_redact_test.php` holds them equal.
 
 ## What does a save send and the server do?
