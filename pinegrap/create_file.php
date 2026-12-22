@@ -155,7 +155,7 @@ if (!$_POST) {
                 case "js": language = "javascript"; lint = true; break;
                 case "json": language = "json"; lint = true; break;
                 case "xml":
-                case "svg": language = "html"; lint = true; break;
+                case "svg": language = "xml"; lint = true; break;
                 case "txt": default: language = "html"; lint = false; break;
             }
 
