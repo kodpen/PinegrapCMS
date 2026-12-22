@@ -6,11 +6,11 @@ description: Pinegrap AI proposes a file posted in a channel and a message's fil
 ## What can Pinegrap AI write here?
 - Through `propose_change`, as two kinds of `ws_change_types()` (`includes/workspace/ai_file_kinds.php`, joined by `ws_ai_wk_kinds()`). The person who asked applies each in their own name.
 - `channel_file` create: channel_id and one of file_id (a file of the file manager, `ws_library_send_check()`), new (xlsx or docx, `pg_office_new_bytes()`), or name with content (a text file it writes, at most 128 KB of text); text beside it, parent_id to answer a message. Posted by `ws_message_send_file_bytes()`.
-- `message_file` update, on a message whose file read_file read whole (`message_file:ID` marked seen): one of cells (`{"B2": "42", "Sheet2!C5": "=SUM(C1:C4)"}`), paragraphs (`{"p3": "text", "after 5": "text", "delete 7": ""}`), content (a text file's whole new text), copy (an .xls written again as .xlsx). cells and paragraphs take version.
+- `message_file` update, on a message whose file read_file read whole (`message_file:ID` marked seen): one of cells (`{"B2": "42", "Sheet2!C5": "=SUM(C1:C4)"}`), paragraphs (`{"p3": "text", "after 5": "text", "delete 7": ""}`), content (a text file's whole new text), copy (an .xls written again as .xlsx). cells and paragraphs take version, content too when it replaces the file. content is written in the file's own encoding and never empty, as the text window saves it (`ws_ai_wf_text_bytes()`).
 - The edit goes into a copy posted in reply (as `workspace.messages.file.office.edit`); replace true saves over the person's own file, the old one kept as its earlier version (`ws_message_file_replace()`). A copy is never saved over.
 
 ## How does it know the version and the paragraphs?
-- read_file adds version for an .xlsx or .docx, and reads a document with `[p N]` before each paragraph (`ws_ai_wf_read_extra()`, through `ws_api_office_paragraphs()`). A sheet stays as rows of cells by tab, the row number first.
+- read_file adds version for an .xlsx, a .docx or a text file, and reads a document with `[p N]` before each paragraph (`ws_ai_wf_read_extra()`, through `ws_api_office_paragraphs()`). A sheet stays as rows of cells by tab, the row number first.
 - The cells and paragraphs are mapped by `ws_api_office_cell_changes()` / `ws_api_office_paragraph_changes()` and written by `ws_file_office_edited()`: the Site API's and the preview window's own checks. A version changed since is refused.
 
 ## Who may apply one?
@@ -25,6 +25,7 @@ description: Pinegrap AI proposes a file posted in a channel and a message's fil
 
 ## What is still open?
 - `ws_change_check()` (changes.php) does not yet send the two kinds to `ws_ai_wk_check()`: until it does, a proposal is checked only when applied (the writers check everything again).
+- A `message_file` update cannot be proposed yet: #17542.
 - Tests: `tests/workspace_ai_file_kinds_test.php`. Not run against a database: the writers' posts and replaces.
 
-Related: docs/memory/api/workspace-office-file-writes-api.md, workspace-office-edits.md, pinegrap-ai-workspace-writes-more.md, pinegrap-ai-parity-writes.md
+Related: agenda-file-note-ai-hunt.md, docs/memory/api/workspace-office-file-writes-api.md, workspace-office-edits.md, pinegrap-ai-workspace-writes-more.md, pinegrap-ai-parity-writes.md

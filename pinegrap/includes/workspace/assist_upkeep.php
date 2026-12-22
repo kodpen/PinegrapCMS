@@ -1063,8 +1063,8 @@ function ws_assist_up_type_label($type, $fields, $status, $about)
 
 /**
  * ws_assist_up_type_label() for a stored change of an assistant's job, its
- * thread, address and count read; the kind of a store record changed, so its
- * card names the record; '' for any other.
+ * thread, address and count read; the kind of a store record changed or of a
+ * booking moved, so its card names the record; '' for any other.
  *
  * @param array $row ws_ai_changes
  * @return string
@@ -1076,6 +1076,12 @@ function ws_assist_up_change_label($row)
 
     if ($store !== '') {
         return $store;
+    }
+
+    // A booking has no tag: its card, a job's or not, is headed by the
+    // kind and names the booking with ws_assist_up_record_label().
+    if (($type === 'booking') && ((int) ($row['record_id'] ?? 0) > 0) && ((string) ($row['action'] ?? '') === 'update')) {
+        return lang('Booking');
     }
 
     if (((int) ($row['assist_job_id'] ?? 0) <= 0) || !in_array($type, array('comment', 'redirect', 'page'), true)) {
@@ -1105,7 +1111,7 @@ function ws_assist_up_change_label($row)
 }
 
 /**
- * The name of a comment, a logged address or a store record
+ * The name of a comment, a logged address, a booking or a store record
  * (ws_ai_store_record_label()), for the drawer's and the card's title.
  *
  * @param string $type
@@ -1120,6 +1126,10 @@ function ws_assist_up_record_label($type, $id)
 
     if ($type === 'redirect') {
         return '/' . (string) db_value("SELECT path FROM not_found_log WHERE id = '" . (int) $id . "'");
+    }
+
+    if ($type === 'booking') {
+        return ws_ai_agenda_booking_label((int) $id);
     }
 
     return function_exists('ws_ai_store_record_label') ? ws_ai_store_record_label($type, $id) : '';

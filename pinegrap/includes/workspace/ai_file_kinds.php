@@ -131,7 +131,7 @@ function ws_ai_wf_kinds()
                 'replace'    => array('bool', 0, lang('Save over the file'), ''),
                 'copy'       => array('bool', 0, lang('Save a copy as .xlsx'), ''),
             ),
-            'guide'    => 'id is a message whose file read_file read. One of: cells for a workbook (.xlsx), a JSON object of cell => value such as {"B2": "42", "Sheet2!C5": "=SUM(C1:C4)"}, the first shown sheet when no sheet is named; paragraphs for a document (.docx), a JSON object such as {"p3": "new text", "after 5": "a new paragraph", "delete 7": ""} by the [p N] numbers read_file gave; with either, version as read_file gave it. content is the whole new text of a text file. The changes go into a copy posted in reply; replace true saves over the file instead, only in the person\'s own message (the old file stays as its earlier version). copy true writes an .xls again as .xlsx, posted in reply',
+            'guide'    => 'id is a message whose file read_file read. One of: cells for a workbook (.xlsx), a JSON object of cell => value such as {"B2": "42", "Sheet2!C5": "=SUM(C1:C4)"}, the first shown sheet when no sheet is named; paragraphs for a document (.docx), a JSON object such as {"p3": "new text", "after 5": "a new paragraph", "delete 7": ""} by the [p N] numbers read_file gave; with either, version as read_file gave it. content is the whole new text of a text file, with version when it replaces the file. The changes go into a copy posted in reply; replace true saves over the file instead, only in the person\'s own message (the old file stays as its earlier version). copy true writes an .xls again as .xlsx, posted in reply',
         ),
     );
 }
@@ -389,6 +389,55 @@ function ws_ai_wf_xls_bytes($message)
 }
 
 /**
+ * A text file's new words as the preview window writes them: in the
+ * encoding and with the byte order mark it came in, never empty. Pure but
+ * for lang().
+ *
+ * @param string $text
+ * @param string $encoding ws_file_text_source_encoding()
+ * @return array ok, error, bytes
+ */
+function ws_ai_wf_text_bytes($text, $encoding)
+{
+    $text = str_replace("\r\n", "\n", (string) $text);
+
+    if (trim($text) === '') {
+        return array('ok' => false, 'error' => lang('The file is empty.'), 'bytes' => '');
+    }
+
+    $bytes = ws_file_text_encode($text, $encoding);
+
+    if ($bytes === null) {
+        return array('ok' => false, 'error' => lang('Some of the characters you wrote cannot be saved in this file\'s encoding. Remove them and save again.'), 'bytes' => '');
+    }
+
+    // UTF-16 takes two bytes a letter: the bytes written are measured.
+    if (strlen($bytes) > WS_FILE_TEXT_MAX) {
+        return array('ok' => false, 'error' => lang(array('string' => 'The file is larger than {var:1} MB.', 'vars' => round(WS_FILE_TEXT_MAX / 1048576, 1))), 'bytes' => '');
+    }
+
+    return array('ok' => true, 'error' => '', 'bytes' => $bytes);
+}
+
+/**
+ * Whether a text file may be saved over: only as the version it was read
+ * as, so words written since are not replaced unseen. Pure but for lang().
+ *
+ * @param bool   $replace saved over the file, not posted as a copy
+ * @param string $read    the version read_file gave
+ * @param string $now     the file's version now, '' when it cannot be read
+ * @return string why not, or ''
+ */
+function ws_ai_wf_text_version_refusal($replace, $read, $now)
+{
+    if (!$replace || (((string) $now !== '') && hash_equals((string) $now, (string) $read))) {
+        return '';
+    }
+
+    return lang('The file was changed after it was read. Read it again and send the changes with its new version.');
+}
+
+/**
  * What a change of a message's file comes to for this person, checked as
  * the preview window, the editors' save and the Site API's routes check it:
  * the message and its channel, the name and bytes of the file, whether it
@@ -445,10 +494,14 @@ function ws_ai_wf_message_plan($viewer, $record, $values)
         $made = ws_ai_wf_xls_bytes($message);
         $name = pg_office_xls_copy_name((string) $message['file_name']);
     } elseif ($move['what'] === 'content') {
-        $content = (string) $values['content'];
-        $made = (strlen($content) > WS_FILE_TEXT_MAX)
-            ? array('ok' => false, 'error' => lang(array('string' => 'The file is larger than {var:1} MB.', 'vars' => round(WS_FILE_TEXT_MAX / 1048576, 1))))
-            : array('ok' => true, 'bytes' => $content);
+        $path = $replace ? ws_ai_file_path((int) $message['file_id']) : '';
+        $stale = ws_ai_wf_text_version_refusal($replace, (string) ($values['version'] ?? ''), ($path !== '') ? pg_office_version($path) : '');
+
+        if ($stale !== '') {
+            return $fail($stale);
+        }
+
+        $made = ws_ai_wf_text_bytes($values['content'], ws_file_text_source_encoding((int) $message['file_id']));
         $name = (string) $message['file_name'];
     } else {
         $made = ws_ai_wf_office_bytes($message, $move['what'], $values);

@@ -55,7 +55,8 @@ function test_ws_ai_agenda_proposals_ask_their_read_scope()
 // now, a reason only with a cancellation.
 function test_ws_ai_agenda_booking_refusal()
 {
-	pg_assert_same('', ws_ai_agenda_booking_refusal('create', array('name' => 'Ada')), 'confirmed by default');
+	pg_assert_true(ws_ai_agenda_booking_refusal('create', array('name' => 'Ada')) !== '', 'a card without a status would mail the customer unsaid');
+	pg_assert_same('', ws_ai_agenda_booking_refusal('create', array('status' => 'confirmed')), 'confirmed');
 	pg_assert_same('', ws_ai_agenda_booking_refusal('create', array('status' => 'requested')), 'requested');
 	pg_assert_true(ws_ai_agenda_booking_refusal('create', array('status' => 'done')) !== '', 'a new one is not done');
 	pg_assert_true(ws_ai_agenda_booking_refusal('create', array('reason' => 'x')) !== '', 'no reason on a new one');
@@ -110,6 +111,12 @@ function test_ws_ai_agenda_start()
 		pg_assert_same(gmmktime(7, 30, 0, 3, 2, 2027), ws_ai_agenda_start('2027-03-02 10:30:00'), 'Istanbul is UTC+3');
 		pg_assert_same(0, ws_ai_agenda_start('tomorrow'), 'no time');
 		pg_assert_same(0, ws_ai_agenda_start(''), 'empty');
+
+		// Berlin's clocks go from 02:00 to 03:00 on 28 March 2027.
+		date_default_timezone_set('Europe/Berlin');
+		pg_assert_same(0, ws_ai_agenda_start('2027-03-28 02:30:00'), 'an hour the clocks skip is no time, not the hour after it');
+		pg_assert_same(gmmktime(1, 30, 0, 3, 28, 2027), ws_ai_agenda_start('2027-03-28 03:30:00'), 'the hour after it stays');
+		pg_assert_same(0, ws_ai_agenda_start('2027-02-30 10:00:00'), 'a day the month lacks');
 	} finally {
 		date_default_timezone_set($zone);
 	}
@@ -166,4 +173,67 @@ function test_ws_ai_agenda_kinds_are_wired()
 	pg_assert_contains('ws_ai_agenda_rows(', pg_test_function_source('ws_ai_content_rows'), 'search_records reads them');
 	pg_assert_contains('ws_ai_seen_record(', pg_test_function_source('ws_ai_content_rows'), 'and marks the ids read');
 	pg_assert_contains('pg_booking_agenda_moves_now(', pg_test_function_source('ws_change_write_booking'), 'a move is checked again at the write');
+}
+
+// The card of a booking moved says which booking: its number, service and
+// time, never the customer, whom every member of the channel would read.
+function test_ws_ai_agenda_booking_card_names_the_booking()
+{
+	$zone = date_default_timezone_get();
+	date_default_timezone_set('Europe/Istanbul');
+
+	try {
+		$label = ws_ai_agenda_booking_label_of(array('id' => 12, 'service' => 'Haircut', 'start_at' => gmmktime(7, 30, 0, 3, 2, 2027), 'name' => 'Ada Lovelace'));
+	} finally {
+		date_default_timezone_set($zone);
+	}
+
+	pg_assert_contains('#12', $label, 'its number');
+	pg_assert_contains('Haircut', $label, 'its service');
+	pg_assert_contains('10:30', $label, 'its time');
+	pg_assert_true(strpos($label, 'Ada') === false, 'not the customer');
+	pg_assert_same(lang('Booking'), ws_assist_up_change_label(array('record_type' => 'booking', 'action' => 'update', 'record_id' => 12, 'fields' => '[]', 'status' => 'pending')), 'the card asks for the record\'s label');
+	pg_assert_same('', ws_assist_up_change_label(array('record_type' => 'booking', 'action' => 'create', 'record_id' => 0, 'fields' => '[]', 'status' => 'pending')), 'a new one is named by its fields');
+	pg_assert_contains('ws_ai_agenda_booking_label(', pg_test_function_source('ws_assist_up_record_label'), 'which reads it');
+}
+
+// A hold with no customer details is not confirmed, as on the agenda.
+function test_ws_ai_agenda_booking_confirmed_needs_its_customer()
+{
+	$hold = array('status' => 'held', 'name' => '', 'email' => '', 'phone' => '');
+
+	pg_assert_true(ws_ai_agenda_booking_customer_refusal($hold, 'confirmed') !== '', 'nobody to mail or call');
+	pg_assert_same('', ws_ai_agenda_booking_customer_refusal($hold, 'cancelled'), 'it is let go without them');
+	pg_assert_same('', ws_ai_agenda_booking_customer_refusal(array('name' => 'Ada', 'phone' => '0555') + $hold, 'confirmed'), 'a name and a phone');
+	pg_assert_contains('ws_ai_agenda_booking_customer_refusal(', pg_test_function_source('ws_ai_agenda_check'), 'asked at the proposal and the approval');
+}
+
+// A new submission takes over no row another record keeps.
+function test_ws_ai_agenda_form_rows_refusal()
+{
+	$fields = array(array('id' => 4, 'name' => 'title'), array('id' => 5, 'name' => 'lines'));
+	$kinds = array(5 => array('kind' => 'rows', 'reference_page_id' => 9));
+	$asked = array();
+	$refuse = function ($value, $page_id, $field_id, $name) use (&$asked) {
+		$asked[] = array($value, $page_id, $field_id, $name);
+
+		return 'kept elsewhere';
+	};
+
+	pg_assert_same('', ws_ai_agenda_form_rows_refusal($fields, array('title' => 'A'), $kinds, $refuse), 'a plain text');
+	pg_assert_same(array(), $asked, 'is not asked');
+	pg_assert_same('kept elsewhere', ws_ai_agenda_form_rows_refusal($fields, array('title' => 'A', 'lines' => 'ABC123'), $kinds, $refuse), 'a rows field is');
+	pg_assert_same(array(array('ABC123', 9, 5, 'lines')), $asked, 'with its rows collection');
+
+	$check = pg_test_function_source('ws_ai_agenda_form_check');
+	pg_assert_contains('ws_ai_agenda_form_rows_refusal(', $check, 'the check asks it');
+	pg_assert_contains('pg_coll_rows_outside_refusal(', $check, 'by the rule of the API');
+}
+
+// A user's own calendars are picked in the query, not among the newest 25.
+function test_ws_ai_agenda_calendars_reached()
+{
+	pg_assert_same('', ws_ai_agenda_calendar_scope_sql(array('id' => 7, 'role' => 2)), 'a manager reaches every calendar');
+	pg_assert_contains("user_id = '7'", ws_ai_agenda_calendar_scope_sql(array('id' => 7, 'role' => 3)), 'a user those given to them');
+	pg_assert_contains('ws_ai_agenda_calendar_scope_sql(', pg_test_function_source('ws_ai_agenda_rows'), 'before the limit');
 }

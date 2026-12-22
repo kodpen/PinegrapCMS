@@ -110,7 +110,7 @@ function ws_ai_agenda_kinds($bookings = null)
             ),
             'tier3'      => array('status', 'reason'),
             'ask_always' => true,
-            'guide'      => 'A new one books a free time of the staff agenda: service_id, staff_id (read_module bookings lists services, staff and their free starts), start_at in the site\'s time zone, name, an e-mail address or a phone, status confirmed (the customer is mailed) or requested. update moves status to confirmed, no_show, done (no_show and done from its start) or cancelled (reason, added to its notes; the customer is told). Its time and customer are changed on the agenda',
+            'guide'      => 'A new one books a free time of the staff agenda: service_id, staff_id (read_module bookings lists services, staff and their free starts), start_at in the site\'s time zone, name, an e-mail address or a phone, and status, always named: confirmed (the customer is mailed) or requested. update moves status to confirmed, no_show, done (no_show and done from its start) or cancelled (reason, added to its notes; the customer is told). Its time and customer are changed on the agenda',
         );
     }
 
@@ -148,7 +148,7 @@ function ws_ai_agenda_load()
 /**
  * A start given as the site's local date and time, as a unix instant (the
  * agenda's slots are instants; the site's zone is PHP's default zone). 0
- * when it is no time. Pure but for the zone.
+ * when it is no time, or one the clocks skip that day. Pure but for the zone.
  *
  * @param string $value Y-m-d H:i:s
  * @return int
@@ -162,14 +162,18 @@ function ws_ai_agenda_start($value)
     }
 
     try {
-        return (new DateTime($value, new DateTimeZone(date_default_timezone_get())))->getTimestamp();
+        $start = new DateTime($value, new DateTimeZone(date_default_timezone_get()));
+
+        // PHP moves a time the clocks skip in spring to the hour after it:
+        // the booking would stand at another time than the card showed.
+        return ($start->format('Y-m-d H:i') === substr($value, 0, 16)) ? $start->getTimestamp() : 0;
     } catch (Exception $exception) {
         return 0;
     }
 }
 
 /**
- * Whether a booking may take this change: a new one confirmed or requested;
+ * Whether a booking may take this change: a new one named confirmed or requested;
  * a move one the agenda offers the booking now, a reason only with a
  * cancellation. Pure but for lang().
  *
@@ -184,7 +188,9 @@ function ws_ai_agenda_booking_refusal($action, $values, $moves = array(), $wait 
     $status = (string) ($values['status'] ?? '');
 
     if ($action === 'create') {
-        if (($status !== '') && !in_array($status, array('confirmed', 'requested'), true)) {
+        // Named, never assumed: a confirmed one mails the customer, and the
+        // card shows only the fields the proposal holds.
+        if (!in_array($status, array('confirmed', 'requested'), true)) {
             return lang('A new booking is confirmed or requested.');
         }
 
@@ -204,6 +210,59 @@ function ws_ai_agenda_booking_refusal($action, $values, $moves = array(), $wait 
     }
 
     return '';
+}
+
+/**
+ * Why a booking cannot be confirmed for its customer as it stands: a
+ * visitor's hold has no name or address yet, and the agenda confirms none
+ * without them. Pure but for lang().
+ *
+ * @param array  $booking
+ * @param string $status  the status it moves to
+ * @return string why not, or ''
+ */
+function ws_ai_agenda_booking_customer_refusal($booking, $status)
+{
+    if ((string) $status !== 'confirmed') {
+        return '';
+    }
+
+    ws_ai_agenda_load();
+    $errors = pg_booking_agenda_change_errors($booking, 'confirmed', $booking['name'] ?? '', $booking['email'] ?? '', $booking['phone'] ?? '');
+
+    return empty($errors) ? '' : (string) reset($errors);
+}
+
+/**
+ * A booking as the card of a move names it: its number, service and time.
+ * The customer is left out: every member of the channel reads the card.
+ * Pure but for the site's date form and zone.
+ *
+ * @param array $row id, service, start_at
+ * @return string
+ */
+function ws_ai_agenda_booking_label_of($row)
+{
+    ws_ai_agenda_load();
+
+    return implode(' · ', array_filter(array(
+        '#' . (int) $row['id'],
+        trim((string) ($row['service'] ?? '')),
+        pg_booking_agenda_time((int) $row['start_at'], true),
+    ), 'strlen'));
+}
+
+/**
+ * ws_ai_agenda_booking_label_of() of a stored booking.
+ *
+ * @param int $id
+ * @return string '' when it is gone
+ */
+function ws_ai_agenda_booking_label($id)
+{
+    $row = db_item("SELECT b.id, b.start_at, s.name AS service FROM bookings b LEFT JOIN booking_services s ON s.id = b.service_id WHERE b.id = '" . (int) $id . "'");
+
+    return is_array($row) ? ws_ai_agenda_booking_label_of($row) : '';
 }
 
 /**
@@ -279,6 +338,36 @@ function ws_ai_agenda_form_answers_refusal($fields, $answers, $complete)
             $caption = trim((string) ($field['label'] ?? '')) !== '' ? trim((string) $field['label']) : (string) $field['name'];
 
             return lang(array('string' => '{var:1} is required.', 'vars' => $caption));
+        }
+    }
+
+    return '';
+}
+
+/**
+ * Why a new submission may not take these rows: each Record rows field
+ * answered is laid against $refuse. Pure but for $refuse.
+ *
+ * @param array    $fields  the form's fields: id, name
+ * @param array    $answers field name => text
+ * @param array    $kinds   pg_coll_field_kinds()
+ * @param callable $refuse  (value, rows page id, field id, name) => why not, or ''
+ * @return string why not, or ''
+ */
+function ws_ai_agenda_form_rows_refusal($fields, $answers, $kinds, $refuse)
+{
+    foreach ((array) $fields as $field) {
+        $id = (int) $field['id'];
+        $name = (string) $field['name'];
+
+        if (!array_key_exists($name, (array) $answers) || !pg_coll_is_rows_field($id, $kinds)) {
+            continue;
+        }
+
+        $refusal = (string) call_user_func($refuse, $answers[$name], (int) $kinds[$id]['reference_page_id'], $id, $name);
+
+        if ($refusal !== '') {
+            return $refusal;
         }
     }
 
@@ -431,8 +520,10 @@ function ws_ai_agenda_check($viewer, $type, $action, $record, $values)
 
     $status = (string) ($values['status'] ?? '');
 
-    return ws_ai_agenda_booking_refusal($action, $values, pg_booking_agenda_moves_now($record, time()),
+    $refusal = ws_ai_agenda_booking_refusal($action, $values, pg_booking_agenda_moves_now($record, time()),
         ($status !== '') ? pg_booking_agenda_move_wait($record, $status, time()) : '');
+
+    return ($refusal !== '') ? $refusal : ws_ai_agenda_booking_customer_refusal($record, $status);
 }
 
 /* ---------------------------------------------------------------------------
@@ -620,7 +711,28 @@ function ws_ai_agenda_form_check($viewer, $action, $record, $values)
         return pg_submitted_form_field_writable($field, true);
     });
 
-    return ws_ai_agenda_form_answers_refusal($fields, (array) ($values['answers'] ?? array()), !array_key_exists('complete', $values) || !empty($values['complete']));
+    $answers = (array) ($values['answers'] ?? array());
+    $refusal = ws_ai_agenda_form_answers_refusal($fields, $answers, !array_key_exists('complete', $values) || !empty($values['complete']));
+
+    if ($refusal !== '') {
+        return $refusal;
+    }
+
+    // A rows field takes only records no other record keeps, of a form the
+    // person may edit: a new record takes over nobody's rows.
+    return ws_ai_agenda_form_rows_refusal($fields, $answers, pg_coll_field_kinds((int) $form['page_id']), function ($value, $page_id, $field_id, $name) use ($viewer) {
+        if (trim((string) $value) === '') {
+            return '';
+        }
+
+        $folder = db_value("SELECT page_folder FROM page WHERE page_id = '" . (int) $page_id . "'");
+
+        if (!is_numeric($folder) || !pg_folder_edit_access((int) $folder, (int) $viewer['id'], (int) $viewer['role'])) {
+            return lang('Access denied.');
+        }
+
+        return pg_coll_rows_outside_refusal($value, $page_id, 0, $field_id, $name);
+    });
 }
 
 /**
@@ -743,6 +855,20 @@ function ws_ai_agenda_read_right($viewer, $kind)
 }
 
 /**
+ * The calendars the person reaches, as a condition on the calendars table:
+ * every one below the user role, else those given to them (the rule of
+ * ws_change_calendar_access()). Pure.
+ *
+ * @param array $viewer
+ * @return string SQL starting with AND, or ''
+ */
+function ws_ai_agenda_calendar_scope_sql($viewer)
+{
+    return ((int) ($viewer['role'] ?? 9) < 3) ? ''
+        : " AND calendars.id IN (SELECT calendar_id FROM users_calendars_xref WHERE user_id = '" . (int) ($viewer['id'] ?? 0) . "')";
+}
+
+/**
  * Rows of a kind by a number (the id) or a word of the name, newest first.
  * Marking them read is the caller's (ws_ai_content_rows()).
  *
@@ -761,12 +887,11 @@ function ws_ai_agenda_rows($viewer, $kind, $try, $id, $max)
     if ($kind === 'calendar') {
         $where = ($id > 0) ? "id = '" . (int) $id . "'" : (ctype_digit($try) ? "id = '" . (int) $try . "'"
             : (($try !== '') ? "name LIKE '%" . $like . "%'" : '1 = 1'));
-        $rows = (array) db_items("SELECT id, name, (SELECT COUNT(*) FROM calendar_events_calendars_xref x WHERE x.calendar_id = calendars.id) AS events
-            FROM calendars WHERE " . $where . " ORDER BY id DESC LIMIT " . (int) $max);
 
-        return array_values(array_filter($rows, function ($row) use ($viewer) {
-            return ws_change_calendar_access($viewer, (int) $row['id']);
-        }));
+        // Narrowed before the limit, or a user's own calendar older than the
+        // newest ones would not be found.
+        return (array) db_items("SELECT id, name, (SELECT COUNT(*) FROM calendar_events_calendars_xref x WHERE x.calendar_id = calendars.id) AS events
+            FROM calendars WHERE " . $where . ws_ai_agenda_calendar_scope_sql($viewer) . " ORDER BY id DESC LIMIT " . (int) $max);
     }
 
     $scope = ws_ai_agenda_booking_scope($viewer);
