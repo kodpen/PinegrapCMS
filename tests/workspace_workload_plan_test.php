@@ -132,3 +132,35 @@ function test_workspace_workload_pool_keeps_the_people_the_viewer_may_assign()
 		'one person outside the led departments does not empty the list');
 	pg_assert_same(array(), ws_assignment_pool(array(6), array(3), array(3, 6), $can), 'nobody assignable');
 }
+
+function workspace_workload_plan_test_task($id, $title)
+{
+	return array('id' => $id, 'title' => $title, 'minutes' => 240, 'status' => 'doing', 'priority' => 'urgent', 'due' => true, 'new' => false,
+		'estimated' => true, 'due_date' => '2026-12-09', 'progress' => array('done' => 1, 'total' => 2, 'percent' => 50), 'upcoming' => false,
+		'repeat' => 'Every week', 'moved_from' => '', 'waits_for' => '', 'series_latest' => true, 'made_by' => 'Helper');
+}
+
+// The board holder outside a private channel: its task weighs on the day
+// and is said, not named, as on the dashboard's Team card.
+function test_workspace_workload_a_task_out_of_reach_is_not_named()
+{
+	$tasks = array(workspace_workload_plan_test_task(5, 'Salary talk'), workspace_workload_plan_test_task(6, 'Price list'));
+	$told = ws_plan_tasks_told($tasks, array(6 => true));
+
+	pg_assert_same($tasks[1], $told[1], 'a task the reader may see is told whole');
+	pg_assert_same(lang('A task you cannot see'), $told[0]['title'], 'the other one has no title');
+	pg_assert_same(array(5, 240, true, false), array($told[0]['id'], $told[0]['minutes'], $told[0]['due'], $told[0]['upcoming']), 'its place and its share of the day stay');
+	pg_assert_same(array('normal', null, '', '', false), array($told[0]['priority'], $told[0]['progress'], $told[0]['repeat'], $told[0]['made_by'], $told[0]['series_latest']), 'and nothing else is told');
+}
+
+function test_workspace_workload_board_and_clashes_name_only_what_the_reader_sees()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/schedule.php');
+
+	foreach (array('ws_board', 'ws_conflicts') as $name) {
+		$start = strpos($source, "\nfunction " . $name . '(');
+		$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
+
+		pg_assert_contains('ws_plan_grid_told($viewer, ws_plan_grid(', $body, $name . '() reads the grid as the reader may see it');
+	}
+}

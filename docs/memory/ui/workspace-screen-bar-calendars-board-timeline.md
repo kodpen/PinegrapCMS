@@ -12,8 +12,8 @@ description: The one-line bar and empty screens of Work Calendar, My calendar, P
 - `workspace_my_calendar.js` builds it from `h.bar` (`featureHelpers()`: `steps`, `views`, `label`, `button`): New plan (filled, shown once `data.plans`), Work Calendar (quiet, its word in `.ws-bar-label`), previous / Today / next, the range's name, the views Month, Week, List (`barViews()` as icon segments, `.pg-seg-icons`, never a select; on a phone the range's short name, `workspace/workspace-my-calendar-phone.md`). The saved view (`pg.ws.myCalendar.view`) and `?view=`, `?date=` are kept.
 
 ## What does the Planning Board's bar hold?
-- `startBoard()`: Add to the plan (filled), New task (quiet), the week's arrows round "Today", the range, 1 week or 2 weeks (`pg-seg`, `aria-pressed`); the grow slot; "Only me" (a switch), the agents toggle, Clashes with its count, "Filter" (department, priority).
-- The count is `ws_conflicts` over the same two weeks its drawer lists, asked again after each load; no count, no badge.
+- `startBoard()`: Add to the plan (filled), New task (quiet), the week's arrows round "Today", the range, 1 week or 2 weeks (`pg-seg`, `aria-pressed`); the grow slot; "Only me" (a switch), the agents toggle, Clashes with its count, "Filter" (person, department, priority; `?person=` picks the person).
+- The count is `ws_conflicts` over the same two weeks its drawer lists, with the board's agent channel choice, asked again after each load; no count, no badge.
 - Nobody on the board: `emptyScreen()` (violet `bi-people`, "Nobody on the board", the old sentence); with a department chosen, `barEmptyFound()` and Clear.
 
 ## What does the Decision Timeline's bar hold?

@@ -33190,7 +33190,7 @@
         // One line (board S2 of plans/workspace-interface): Add to the plan,
         // New task; the week's arrows and "Today", the range, 1 week or 2
         // weeks; then "Just me", the agents toggle, Clashes with its count
-        // and "Filter" (department, priority).
+        // and "Filter" (person, department, priority).
         // Under 576 px one row (board T6 of the rounder look): Add to the
         // plan as the round filled icon button, the week's steps, then "⋯"
         // with New task, Clashes and "Filter".
@@ -33222,10 +33222,24 @@
         addTask.addEventListener('click', newTask);
         bar.appendChild(addTask);
 
-        function shift(days) {
-            var date = new Date(state.from + 'T12:00:00');
+        // A day some days from another, as Y-m-d on the reader's own clock.
+        function dayText(day, days) {
+            var date = new Date(day + 'T12:00:00');
+
             date.setDate(date.getDate() + days);
-            state.from = date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' + String(date.getDate()).padStart(2, '0');
+
+            return date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' + String(date.getDate()).padStart(2, '0');
+        }
+
+        // The due date of a task carried from one day to another. It moves
+        // by the days carried, so a task over several days goes as far as
+        // the piece taken hold of; one with no due date gets the day itself.
+        function dueCarried(due, from, to) {
+            return due ? dayText(due, Math.round((new Date(to + 'T12:00:00') - new Date(from + 'T12:00:00')) / 86400000)) : to;
+        }
+
+        function shift(days) {
+            state.from = dayText(state.from, days);
             load();
         }
 
@@ -33279,6 +33293,12 @@
         conflicts.addEventListener('click', showConflicts);
         bar.appendChild(conflicts);
 
+        var personSelect = formParts.select([[0, t('everyone')]].concat(BOOT.people.map(function (member) { return [member.id, member.name]; })), state.person_id, true);
+        personSelect.addEventListener('change', function () {
+            state.person_id = parseInt(personSelect.value, 10) || 0;
+            load();
+        });
+
         var dept = formParts.select(departmentOptions(t('all_departments')), '0', true);
         dept.addEventListener('change', function () {
             state.department_id = parseInt(dept.value, 10) || 0;
@@ -33299,6 +33319,7 @@
 
         var filter = barFilter({
             fields: [
+                { label: t('person'), control: personSelect, tag: function () { return state.person_id ? selectedText(personSelect) : ''; }, clear: function () { state.person_id = 0; personSelect.value = '0'; } },
                 { label: t('department'), control: dept, tag: function () { return state.department_id ? t('department') + ': ' + selectedText(dept) : ''; }, clear: function () { state.department_id = 0; dept.value = '0'; } },
                 { label: t('priority'), control: priority, tag: function () { return state.priority ? t('priority') + ': ' + selectedText(priority) : ''; }, clear: function () { state.priority = ''; priority.value = ''; } }
             ],
@@ -33350,6 +33371,9 @@
             api('ws_board', state).then(function (data) {
                 agents.shown(data.agent_channels || 0);
                 lastData = data;
+                // Somebody the reader may not see is not picked.
+                state.person_id = data.person_id || 0;
+                personSelect.value = String(state.person_id);
                 filter.refresh();
                 draw(data);
             }).catch(fail);
@@ -33357,11 +33381,7 @@
         }
 
         function conflictRange() {
-            var to = new Date(state.from + 'T12:00:00');
-
-            to.setDate(to.getDate() + 13);
-
-            return { from: state.from, to: to.toISOString().slice(0, 10) };
+            return { from: state.from, to: dayText(state.from, 13), agent_channels: state.agent_channels };
         }
 
         // Only the answer to the latest question is counted.
@@ -33480,6 +33500,17 @@
                             return;
                         }
 
+                        // A task the reader may not see weighs on the day
+                        // and is said, not named: nothing opens or moves it.
+                        if (task.unseen) {
+                            var unseen = el('div', 'ws-board-item', task.title);
+                            unseen.title = task.title + ' · ' + t('minutes_short', task.minutes);
+                            unseen.style.cursor = 'default';
+                            box.appendChild(unseen);
+
+                            return;
+                        }
+
                         // A copy of a repeating task that is not handed out
                         // yet: shown where it will run, not moved from here.
                         if (task.upcoming) {
@@ -33534,10 +33565,11 @@
                         }
                         item.draggable = true;
                         item.addEventListener('dragstart', function (event) {
-                            dragged = { task_id: task.id, from_user_id: row.person.id, latest: !!task.series_latest, due_date: task.due_date || '' };
+                            dragged = { task_id: task.id, from_user_id: row.person.id, from_date: day.date, latest: !!task.series_latest, due_date: task.due_date || '' };
                             event.dataTransfer.effectAllowed = 'move';
                             event.dataTransfer.setData('text/plain', String(task.id));
                         });
+                        item.addEventListener('dragend', function () { dragged = null; });
                         item.addEventListener('click', function () { taskDrawer.open(task.id, null, load); });
                         onContext(item, function () {
                             var others = data.rows.filter(function (other) { return other.person.id !== row.person.id; }).slice(0, 8).map(function (other) {
@@ -33564,7 +33596,7 @@
                         box.appendChild(el('span', 'ws-board-pct', cell.holiday ? t('holiday') : t('away')));
                     }
 
-                    var plus = button('ws-board-add', '', 'bi-plus', t('add_here'));
+                    var plus = menuButton(button('ws-board-add', '', 'bi-plus', t('add_here')));
                     plus.addEventListener('click', function (event) {
                         event.stopPropagation();
                         addHere(row.person, day.date, plus);
@@ -33605,9 +33637,17 @@
                             return;
                         }
 
-                        var move = { task_id: dragged.task_id, date: day.date, from_user_id: dragged.from_user_id, to_user_id: row.person.id };
-                        var repeating = dragged.latest && (dragged.due_date !== day.date);
+                        var from = dragged;
+
                         dragged = null;
+
+                        // Dropped where it was taken from.
+                        if ((from.from_date === day.date) && (from.from_user_id === row.person.id)) {
+                            return;
+                        }
+
+                        var move = { task_id: from.task_id, date: dueCarried(from.due_date, from.from_date, day.date), from_user_id: from.from_user_id, to_user_id: row.person.id };
+                        var repeating = from.latest && (from.due_date !== move.date);
 
                         if (!repeating) {
                             moveTask(move, false);
@@ -33657,37 +33697,14 @@
             }).catch(fail);
         }
 
+        // The menu of a cell's "+", over the board and not cut at its edge.
         function addHere(member, date, anchor) {
-            var menu = el('div', 'menu show');
-            menu.style.position = 'absolute';
-            menu.style.zIndex = 30;
-            menu.style.top = '1.6rem';
-            menu.style.right = '0';
+            var box = anchor.getBoundingClientRect();
 
-            var task = button('menu-item pg-link-body-emphasis', t('new_task'), 'bi-check2-square');
-            task.addEventListener('click', function () {
-                menu.remove();
-                taskDrawer.open(0, { assignees: [member.id], due_date: date }, load);
-            });
-
-            var item = button('menu-item pg-link-body-emphasis', t('add_plan_item'), 'bi-calendar-plus');
-            item.addEventListener('click', function () {
-                menu.remove();
-                eventForm(null, { people: [member.id], start: date }, load);
-            });
-
-            menu.appendChild(task);
-            menu.appendChild(item);
-            anchor.parentNode.appendChild(menu);
-
-            setTimeout(function () {
-                document.addEventListener('click', function close(event) {
-                    if (!menu.contains(event.target)) {
-                        menu.remove();
-                        document.removeEventListener('click', close);
-                    }
-                });
-            }, 0);
+            ctxMenu(Math.max(8, box.right - 220), box.bottom + 4, [
+                { icon: 'bi-check2-square', label: t('new_task'), action: function () { taskDrawer.open(0, { assignees: [member.id], due_date: date }, load); } },
+                { icon: 'bi-calendar-plus', label: t('add_plan_item'), action: function () { eventForm(null, { people: [member.id], start: date }, load); } }
+            ]);
         }
 
         function showConflicts() {
@@ -34237,7 +34254,7 @@
                     }).catch(fail);
                 } },
                 '-',
-                { icon: 'bi-calendar-week', label: t('open_board_week'), action: function () { window.location.href = CFG.urls.board + (state.person_id ? '?person=' + state.person_id : ''); } }
+                { icon: 'bi-calendar-week', label: t('open_board_week'), action: function () { window.location.href = CFG.urls.board + '?from=' + day.date + (state.person_id ? '&person=' + state.person_id : ''); } }
             ];
         }
 
