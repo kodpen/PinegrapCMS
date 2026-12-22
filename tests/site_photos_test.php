@@ -68,3 +68,34 @@ function test_site_photos_pick()
 	pg_assert_same(array(array('id' => 'A1'), array('id' => 'c3')), pg_site_photos_pick($records, 2, array('b2')), 'used and repeated ids skipped');
 	pg_assert_same(array(), pg_site_photos_pick(null, 2, array()), 'no records');
 }
+
+/**
+ * A photo that could not be downloaded or kept gives its place to the next
+ * one found, a few times a request; a band never gets more than it asked.
+ */
+function test_site_photos_gather_past_a_lost_photo()
+{
+	$records = array_map(function ($id) {
+		return array('id' => $id);
+	}, array('a', 'b', 'c', 'd', 'e', 'f'));
+	$keep = function ($lost) {
+		return function ($record) use ($lost) {
+			return in_array($record['id'], $lost, true) ? null : array('url' => '/' . $record['id']);
+		};
+	};
+	$urls = function ($kept) {
+		return array_column($kept, 'url');
+	};
+
+	$used = array('b');
+	$spare = PG_SITE_PHOTOS_SPARE;
+	pg_assert_same(array('/c', '/d'), $urls(pg_site_photos_gather($records, 2, $used, $spare, $keep(array('a')))), 'the next one stands in');
+	pg_assert_same(array('b', 'a', 'c', 'd'), $used, 'what was tried is not tried again');
+	pg_assert_same(PG_SITE_PHOTOS_SPARE - 1, $spare);
+
+	$used = array();
+	$spare = 1;
+	pg_assert_same(array(), $urls(pg_site_photos_gather($records, 1, $used, $spare, $keep(array('a', 'b', 'c')))), 'a source that serves none is not asked for every photo');
+	pg_assert_same(array('a', 'b'), $used);
+	pg_assert_same(array('/c'), $urls(pg_site_photos_gather($records, 1, $used, $spare, $keep(array()))), 'the next band still asks its own');
+}

@@ -29,6 +29,8 @@ define('PG_SITE_PHOTOS_PAGE', 6);
 define('PG_SITE_PHOTOS_BANDS', 4);
 // Photos one band may ask for (a carousel's three slides).
 define('PG_SITE_PHOTOS_BAND', 3);
+// Further photos one request may try in place of lost ones.
+define('PG_SITE_PHOTOS_SPARE', 3);
 // Requests a person may make in a minute: one a page of the run.
 define('PG_SITE_PHOTOS_PER_MINUTE', 12);
 
@@ -113,6 +115,42 @@ function pg_site_photos_pick($records, $n, $used)
 }
 
 /**
+ * The first $n photos that can be kept: one that is lost on the way (its
+ * download, its bytes) gives its place to the next record, while $spare
+ * lasts. Pure apart from $keep.
+ *
+ * @param array    $records ws_canvas_photo_search()'s photos
+ * @param int      $n
+ * @param string[] $used    ids tried already, added to
+ * @param int      $spare   further photos the request may try, taken from
+ * @param callable $keep    function (array $record): array|null, the kept photo
+ * @return array the kept photos
+ */
+function pg_site_photos_gather($records, $n, &$used, &$spare, $keep)
+{
+    $kept = array();
+
+    foreach (pg_site_photos_pick($records, $n + $spare, $used) as $i => $record) {
+        if (count($kept) >= $n) {
+            break;
+        }
+
+        if ($i >= $n) {
+            $spare--;
+        }
+
+        $used[] = strtolower((string) $record['id']);
+        $photo = call_user_func($keep, $record);
+
+        if ($photo !== null) {
+            $kept[] = $photo;
+        }
+    }
+
+    return $kept;
+}
+
+/**
  * The editor's request (designer/site_photos): for each band, the photos
  * found and kept as the site's files, in its order: {id, url, alt, width,
  * height} (the kept file's size in pixels, 0 when unknown). A band
@@ -158,27 +196,17 @@ function pg_site_photos_request($request, $user)
     }
 
     $used = $in['skip'];
+    $spare = PG_SITE_PHOTOS_SPARE;
     $out = array();
 
     foreach ($in['asks'] as $ask) {
-        $kept = array();
+        $found = ($ask['n'] > 0) ? ws_canvas_photo_search('openverse', $ask['q'], 1, '') : array('error' => '', 'photos' => array());
+        $out[] = ($found['error'] !== '') ? array() : pg_site_photos_gather($found['photos'], $ask['n'], $used, $spare, function ($record) use ($folder, $user) {
+            $file = ws_canvas_photo_keep($record, (int) $folder['folder'], $user);
 
-        if ($ask['n'] > 0) {
-            $found = ws_canvas_photo_search('openverse', $ask['q'], 1, '');
-            $records = ($found['error'] === '') ? pg_site_photos_pick($found['photos'], $ask['n'], $used) : array();
-
-            foreach ($records as $record) {
-                $file = ws_canvas_photo_keep($record, (int) $folder['folder'], $user);
-                $used[] = strtolower((string) $record['id']);
-
-                if ($file !== null) {
-                    $kept[] = array('id' => (string) $record['id'], 'url' => (string) $file['url'], 'alt' => mb_substr(trim((string) $record['title']), 0, 120),
-                        'width' => isset($file['width']) ? (int) $file['width'] : 0, 'height' => isset($file['height']) ? (int) $file['height'] : 0);
-                }
-            }
-        }
-
-        $out[] = $kept;
+            return ($file === null) ? null : array('id' => (string) $record['id'], 'url' => (string) $file['url'], 'alt' => mb_substr(trim((string) $record['title']), 0, 120),
+                'width' => isset($file['width']) ? (int) $file['width'] : 0, 'height' => isset($file['height']) ? (int) $file['height'] : 0);
+        });
     }
 
     return array('status' => 'success', 'photos' => $out);
