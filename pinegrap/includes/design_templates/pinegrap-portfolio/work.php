@@ -70,9 +70,9 @@ $work_card_grid = function () use ($widget_root, $row, $loop, $project_card, $fx
 // project, each opening the work page with ?category= set to the kind's
 // words (the Category list's answers).
 $work_filter_bar = function () use ($el, $link, $attr, $query, $categories) {
-    $children = array($link(lang('All'), '{{page:work}}', 'btn btn-sm btn-outline-secondary rounded-pill'));
+    $children = array($link(lang('All'), '{{page:work}}', 'btn btn-sm btn-outline-secondary'));
     foreach ($categories as $c) {
-        $children[] = $link($c['title'], '{{page:work}}?' . $query(array('category' => $c['title'])), 'btn btn-sm btn-outline-secondary rounded-pill');
+        $children[] = $link($c['title'], '{{page:work}}?' . $query(array('category' => $c['title'])), 'btn btn-sm btn-outline-secondary');
     }
     return $el('nav', 'd-flex flex-wrap align-items-center gap-2 mb-4', lang('Filters'), $children,
         array('_attrs' => array($attr('aria-label', lang('Kinds of project'))), '_fx' => array('effect' => 'fade', 'trigger' => 'view', 'duration' => 500)));
@@ -319,7 +319,7 @@ $work_widgets['project_detail'] = array(
                 $icon('bi-folder-x', 'display-5 text-body-tertiary'),
                 $heading('h2', lang('Case study not found'), 'h3 fw-semibold mt-3'),
                 $para(lang('This case study could not be found. It may have been taken off the site.'), 'text-body-secondary mb-4', $bind('not_found')),
-                $link(lang('See the work'), '{{page:work}}', 'btn btn-primary rounded-pill px-4'),
+                $link(lang('See the work'), '{{page:work}}', 'btn btn-primary px-4'),
             ), $show_when('record_not_found')),
             $el('article', '', lang('Case Study'), array(
                 $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-4', lang('Toolbar'), array(
@@ -333,7 +333,7 @@ $work_widgets['project_detail'] = array(
                 // summary, fading in.
                 $fx($el('header', 'col-lg-9 mb-5', lang('Section Header'), array(
                     $el('div', 'd-flex flex-wrap align-items-center gap-2 small mb-3', lang('Meta'), array(
-                        $span($categories[$work_sample['category']]['title'], 'badge rounded-pill text-bg-primary', lang('Category'), $bind('category')),
+                        $span($categories[$work_sample['category']]['title'], 'badge text-bg-primary', lang('Category'), $bind('category')),
                         $span((string)$work_sample['year'], 'text-body-secondary', lang('Year'), $bind('year')),
                     )),
                     $heading('h1', $work_sample['title'], 'pdp-display display-5 fw-bold mb-3', $bind('title')),
@@ -359,7 +359,7 @@ $work_widgets['project_detail'] = array(
                             $work_phase(lang('The approach'), 'approach', $work_sample['approach']),
                             $work_phase(lang('The results'), 'results', $work_sample['results']),
                         ))),
-                        $el('aside', 'card border-0 shadow-sm rounded-4', lang('Facts'), array(
+                        $el('aside', 'card shadow-sm rounded-4', lang('Facts'), array(
                             $el('div', 'card-body p-4', lang('Card Body'), array(
                                 $el('dl', 'mb-4', lang('Facts List'), array(
                                     $work_fact(lang('Client'), 'client', $work_sample['client']),
@@ -369,11 +369,11 @@ $work_widgets['project_detail'] = array(
                                     $work_fact(lang('Tools'), 'tools', $work_sample['tools']),
                                 )),
                                 // The live site, shown only when the record has its address.
-                                $link(lang('Visit the live site'), '#', 'btn btn-outline-primary rounded-pill w-100 mb-2',
+                                $link(lang('Visit the live site'), '#', 'btn btn-outline-primary w-100 mb-2',
                                     array($attr('rel', 'noopener')),
                                     array('target' => '_blank', '_bindings' => array('href' => 'url', 'show_if' => 'url'))),
                                 // Opens the brief with this kind of project chosen (?type=).
-                                $link(lang('Start a project like this'), '#', 'btn btn-primary rounded-pill w-100', array(),
+                                $link(lang('Start a project like this'), '#', 'btn btn-primary w-100', array(),
                                     $work_page_link('brief', array('type' => 'category'))),
                             )),
                         )),

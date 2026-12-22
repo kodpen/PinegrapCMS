@@ -70,7 +70,7 @@ function ws_ai_screen_path($user_id, $what)
 
 /**
  * Writes the person's switch for the process that runs a request: on,
- * stamped now; off, the stamp taken away.
+ * stamped now; off, the stamp and the last look's text taken away.
  *
  * @param int  $user_id
  * @param bool $on
@@ -86,8 +86,14 @@ function ws_ai_screen_watch_mark($user_id, $on)
 
     if ($on) {
         @file_put_contents($file, (string) time(), LOCK_EX);
-    } elseif (is_file($file)) {
-        @unlink($file);
+    } else {
+        // Off leaves nothing read before it: the last look's text goes too,
+        // and an open ask is not answered any more.
+        foreach (array($file, ws_ai_screen_path($user_id, 'look')) as $old) {
+            if (is_file($old)) {
+                @unlink($old);
+            }
+        }
     }
 
     clearstatcache(true, $file);
@@ -320,6 +326,13 @@ function ws_ai_screen_look($row, $wait = WS_AI_SCREEN_WAIT)
             $mine = ($ask['request'] === (int) ($row['id'] ?? 0)) ? $ask['picture'] : '';
 
             return array('seen' => true, 'text' => $ask['text'], 'picture' => $mine);
+        }
+
+        // Turned off while the look waited: said at once, never as late.
+        clearstatcache(true, ws_ai_screen_path($user_id, 'watch'));
+
+        if (!is_file(ws_ai_screen_path($user_id, 'watch'))) {
+            return array('seen' => false, 'why' => 'off');
         }
 
         if (microtime(true) >= $until) {

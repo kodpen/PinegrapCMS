@@ -25,7 +25,7 @@ module: site_capability
 - `checkCaps()` gives addresses after the plan's and the kit's; "Make my site" marks an empty name and keeps `capabilities` in `pg_site_plan` (`capsPlan()`: keys, pages key, cap, name, address, stands, cannot).
 
 ## What is left for SC5b?
-- The run does not read `pg_site_plan.capabilities` yet: `style_designer_siterun.js` and `site_kit.php` were held by SC3b (#17309). After it lands, the run makes each capability's pages from its template through the template Publish path, as the kit's (forms without sample records, folders, the stood-for page), and its last line names what could not be made.
+- The run does not read `pg_site_plan.capabilities` yet. The builder is there: `pg_site_capability_template()` cuts a capability and `pg_site_capability_setup()` its switches, as the Studio Assistant's `add_capability` uses them (`designer/assistant-add-capability.md`). The run is to make each capability's pages with it (forms without sample records, folders, the stood-for page), and its last line names what could not be made.
 
 ## Tests?
 - `tests/site_capability_test.php`: every page from its template, roles, asked, needs, cannot, a forum brief and a shop brief mapped to their rows, the request's wiring, the Node twin.

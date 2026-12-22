@@ -196,7 +196,7 @@ $sc_squad = function ($team) use ($el, $span, $heading, $link, $image, $row, $co
                 $el('div', 'card h-100 shadow-sm position-relative', lang('Player Card'), array(
                     $image($portrait($p['name'], 400), $p['name'], 'card-img-top pg-ratio-1x1', array('_attrs' => array($attr('loading', 'lazy')))),
                     $el('div', 'card-body d-flex align-items-center gap-3', lang('Card Body'), array(
-                        $span((string)$p['number'], 'pg-sc-number', lang('Shirt Number')),
+                        $span((string)$p['number'], 'pg-sc-number psp-number', lang('Shirt Number')),
                         $el('div', '', lang('Player Name'), array(
                             $link($p['name'], $href, 'd-block fw-bold text-body text-decoration-none stretched-link'),
                             $span($p['summary'], 'small text-body-secondary', lang('Text')),

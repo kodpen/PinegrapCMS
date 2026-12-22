@@ -35,6 +35,7 @@
 - assistant-panel-context.md: The panel Assistant's Context row, the ring's popover, the More menu, the commands typed with / (assistant_talk_command) and New conversation's mark row with "Previous conversation" folded above it
 - assistant-panel-flow-draft-card.md: A flow draft's card under an answer of the panel's Assistant and the Workspace talk: Open as a flow, Dismiss, the opened line with Open the flow (#17206)
 - assistant-panel-hunt.md: Bug hunt of the panel's Assistant column (2026-12-18): phone width keeps Tab in the column, the about line wraps whole, a new answer is announced as words; what read clean
+- assistant-panel-over-window.md: The Assistant column while Site Settings or another modal panel dialog is open: it moves into the dialog, stays reachable, Escape and focus, Watch my screen, the docked width (#17366)
 - assistant-panel-screen.md: The top bar's Ask the assistant button and its phone item, and what a panel screen names to the Assistant column: its record or its list or report line
 - assistant-panel-talk.md: The panel Assistant column's states and words, the api.php actions assistant_talk_open/_send/_sync/_stop and assistant_panel_state, what they read, polling, focus and Escape
 - assistant-panel-task-card.md: A task an assistant proposes in a talk (propose_task): its card under the answer, Open the task and Dismiss through the channel's own actions (#17246, #17290)
@@ -272,6 +273,7 @@
 - dashboard-v2-goals-card.md: Start file of the new dashboard's My goals card: why it grew, twelve goals, the Period day to year, the ring by the card's own width, "+{n} more" in a drawer, moving goals, what was left out [decision: here]
 - dashboard-v2-looks.md: The new dashboard's looks: eight card styles (four only its own: Paper, Outline, Tinted, Sunset), Auto backdrops, the Card style grid of faces, compact density, lights off [decision: decisions-made-panel-26.md, decisions-made-panel-7.md]
 - dashboard-v2-mail-card.md: New dashboard Incoming e-mail card (cards/mail.php): who is offered it, the unread head and tab link, the eight newest Incoming conversations as the screen lists them, refresh [decision: decisions-made-product-78.md]
+- dashboard-v2-maps-carts-forms-hunt.md: Bug hunt of the new dashboard's Visitor map, Sales map data, Recovered carts, Form submissions and Ecommerce summary (2026-12-21): two fixes, what read clean
 - dashboard-v2-markets-card.md: New dashboard Marketplaces card (DG8): screen gate, none without an account, queue waiting and failed, account rows with state and orders today, reads shared with marketplace_settings.php
 - dashboard-v2-new-site-default.md: On a new installation everyone starts on the new dashboard: the config_text marker new_installation, the default it gives a person without a row, the first row written, what an upgraded site keeps
 - dashboard-v2-notes-card.md: The new dashboard's My notes card as a shortcut to My Notes (PR #8693): the add box, the latest notes, who is offered it, the one move of the old card's text [decision: decisions-made-panel-5.md]
@@ -475,10 +477,12 @@
 - image-editor-animation.md: The Artifact Canvas's animation as a whole: what binds it (own code, no schema change, editor-only presentation), the AN step ids and their topic files, the timeline keys and the WCAG 2.2.2 note [decision: decisions-made-product-15.md, decisions-made-product-16.md, decisions-made-product-195.md]
 - image-editor-area-cut.md: The Artifact Canvas's Cut to a layer (owner, 2026-11-05), why Erase is named Erase inside, and why the hole an erase leaves is the picture's own, not a piece [decision: decisions-made-product-28.md, decisions-made-product-31.md]
 - image-editor-area-deselect.md: How the Artifact Canvas's selected area (marching ants) is dropped outside Select area: a click outside it with Select, Escape's order; the ants that stayed after Adjust inside (#7994)
+- image-editor-area-odd-cases.md: The Artifact Canvas's Select area in odd states (#17423): a Keep or Remove brush left without its subject, Remove background on an inverted subject, Keep only beside the picture, a soft cut-out's size
 - image-editor-area-pixels.md: What a Artifact Canvas selection does to pixels (E27b, #6678): Erase inside and Adjust inside layers, Keep only, Copy to a layer, the masks a save sends, the engine's mask step under GD and Imagick
 - image-editor-area.md: The Artifact Canvas's Select area tool (E27a): shapes, magic wand, add and subtract, invert, feather, marching ants, doc.selection, outline from pixels; the actions of E27b
 - image-editor-artboard.md: The Artifact Canvas's board (E12): New image dialog, Canvas tool on a board or a photo (grow or trim with a fill), outward frames, Image tool, the ARTBOARD model section
 - image-editor-assistant-looks.md: How the open canvas runs change_canvas's looks (assistLooks()), the ground's gradient and texture, a device, a layout and a ready look, and the rows they leave
+- image-editor-assistant-picture-hunt.md: The bug hunt of the Artifact Canvas Assistant's picture (2026-12-21): what was fixed, what read clean, what was left
 - image-editor-assistant-picture.md: The canvas picture a line from the Artifact Canvas's Assistant tab carries (#17190's builder): drawn ahead, its limits, kept as a file, shown to Pinegrap AI with the first turn
 - image-editor-assistant-steps.md: The assistant's steps on the open Artifact Canvas: an answer's operations run at once, one undo step each, rows under the answer, the quiet line with Undo [decision: here]
 - image-editor-assistant.md: The Artifact Canvas's Assistant tab: the panel's tab holder Layers | Assistant, the talk in it, the scope Selection or Canvas, the outline a line carries
@@ -488,7 +492,7 @@
 - image-editor-builder.md: The Artifact Canvas's Shape builder: pathfinder buttons, the drag that merges or removes overlap regions, and the model's own path booleans (flatten, Martinez-Rueda, refit)
 - image-editor-callers.md: Who opens the Artifact Canvas and how (#4609): the openImageEditor alias, data-pg-image-edit buttons, the live site's copy into content, Workspace's save.url, the redirect [decision: decisions-made-product-15.md]
 - image-editor-canvas-adjust.md: Adjust on an Artifact Canvas (PP3): the selected picture layer or filled frame coloured through its fields adjust and filter, stage and save from one matrix; tests [decision: decisions-made-product-254.md]
-- image-editor-canvas-crop-keys.md: Crop on an Artifact Canvas: the stage takes the focus so Enter applies (also after a second Crop press); Ctrl+Z / Ctrl+Y step through the crop's own changes; no selection bar or outline, Ctrl held too
+- image-editor-canvas-crop-keys.md: Canvas crop keys: the stage takes the focus so Enter applies; Ctrl+Z / Ctrl+Y and the Undo / Redo buttons step through the crop's own changes; no selection bar or outline
 - image-editor-canvas-crop.md: Crop on an Artifact Canvas (PP2): the Photo item's Crop mode cuts the one selected picture layer; Apply makes it a rectangle photo frame; the line when nothing is cropped; the zoom limit; tests [decision: decisions-made-product-254.md]
 - image-editor-canvas-save-conflict.md: The Artifact Canvas's Save over a canvas someone (an agent, a colleague) saved since it was opened: the version sent as after, the 409 conflict, the dialog's three buttons (#16055) [decision: here]
 - image-editor-canvas-save.md: How a photo's grown or trimmed canvas and an outward frame are saved (extend step), pictures from the computer as files rows, a canvas file keeping and reopening its document
@@ -951,7 +955,7 @@
 - panel-times-user-time-zone.md: Which time zone get_relative_time() and get_absolute_time() draw in (the person's or the site's, pg_time_in_user_zone()), and how stored zone names are read (pg_timezone_canonical(), old IANA links)
 - panel-toast-timing.md: pgToast() timing: danger and warning toasts stay until closed and are not stacked twice; success and info keep their timer
 - panel-toasts.md: Every panel toast comes from pgToast() with one look (Look A: toasts), Close at the end edge and centred; why it drifted, the options, the screens that call it [decision: here]
-- panel-top-bar-phone.md: Panel top bar (#header) on a phone: below 768px the mascot alone down to 320px, the account button the initials alone, below 576px no quick note, why, the test that keeps it [decision: decisions-made-panel-27.md, decisions-made-product-145.md]
+- panel-top-bar-phone.md: Panel top bar on a phone: the mascot alone down to 320px, the account button the initials alone, no quick note below 576px, Ask the assistant from 360px, why, the test [decision: decisions-made-panel-27.md, decisions-made-product-145.md]
 - panel-validation-state.md: Invalid and valid fields in the panel on Bootstrap 6: why v6's own state was invisible, the panel rules on --pg-danger/--pg-success, focus ring, what stays on the bridge
 - panel-without-jquery-ui.md: The panel loads no jQuery UI (#2762): what is undefined on panel screens, what replaces each widget, the test that keeps it out, who still loads it
 - password-strength-js.md: pg_password_strength.js, the panel copy of validate_password_strength() and the Bootstrap 6 Strength meter it drives (#1698, #2211, installer #2274): scoring on and off, where it shows, tests [decision: decisions-made-panel-3.md]

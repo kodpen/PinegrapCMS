@@ -158,7 +158,7 @@ $homeservices_fonts = array(
 // descendants and pseudo-classes only, so they hold on the editor's canvas
 // too. Colours are tokens only, so they follow any palette in both themes.
 $homeservices_css = implode("\n", array(
-    ':root,[data-bs-theme]{--pg-font-heading:"Manrope",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;'
+    '[data-pg-look="modern-sharp"],[data-pg-look="modern-sharp"] [data-bs-theme],[data-pg-look=""],[data-pg-look=""] [data-bs-theme]{--pg-font-heading:"Manrope",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;'
         . '--pg-font-body:"Source Sans 3",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;'
         . '--pg-heading-weight:700;--pg-display-weight:800;--pg-heading-tracking:-.01em;--pg-heading-line-height:1.2}',
     'h1,h2,h3,h4,h5,h6,.h1,.h2,.h3,.h4,.h5,.h6,.display-1,.display-2,.display-3,.display-4,.display-5,.display-6{font-family:var(--pg-font-heading)}',
@@ -211,7 +211,7 @@ $homeservices_css = implode("\n", array(
 
 return array(
     'name'        => lang('Home Services'),
-    'version'     => '2.1.0',
+    'version'     => '2.1.1',
     'framework'   => 'bootstrap5',
     'order'       => 123,
     'icon'        => 'bi-tools',

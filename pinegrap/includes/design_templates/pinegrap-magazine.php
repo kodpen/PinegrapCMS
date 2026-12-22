@@ -28,7 +28,8 @@
  * rules, all named pm-. Fonts: Fraunces for headings and DM Sans for labels
  * and controls, from the editor's font picker; the reading text is the
  * system serif (Iowan Old Style, Palatino, Georgia), which has true
- * italics.
+ * italics. These fonts show under the Editorial look and with no look;
+ * any other look gives its own.
  *
  * Opening the template gives the site the newsletter's contact group
  * ('contact_groups'), made once and found again by its name the next time
@@ -397,13 +398,16 @@ $magazine_fonts = array(
 // fallback for the plain Bootstrap palette, and the paper tone is mixed
 // from tokens, so it follows any palette in both themes.
 $magazine_css = implode("\n", array(
-    // Fonts, weights and the accent: the palette's second colour, else the
-    // theme's own.
-    ':root,[data-bs-theme]{--pm-text:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;'
+    // The accent: the palette's second colour, else the theme's own. The
+    // magazine's fonts and weights show under its first look and with no
+    // look; under any other look the text and label faces are its body font.
+    ':root,[data-bs-theme]{--pm-text:var(--pg-font-body);--pm-sans:var(--pg-font-body);'
+        . '--pm-accent:var(--pg-secondary-fg,var(--bs-secondary-text-emphasis))}',
+    '[data-pg-look="editorial"],[data-pg-look="editorial"] [data-bs-theme],[data-pg-look=""],[data-pg-look=""] [data-bs-theme]{'
+        . '--pm-text:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;'
         . '--pm-sans:"DM Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;'
         . '--pg-font-heading:"Fraunces",Georgia,"Times New Roman",serif;--pg-font-body:var(--pm-text);'
-        . '--pg-heading-weight:600;--pg-display-weight:400;--pg-heading-tracking:-.005em;--pg-heading-line-height:1.18;'
-        . '--pm-accent:var(--pg-secondary-fg,var(--bs-secondary-text-emphasis))}',
+        . '--pg-heading-weight:600;--pg-display-weight:400;--pg-heading-tracking:-.005em;--pg-heading-line-height:1.18}',
     // Paper: a 6% tint of the accent on the page colour. The plain tertiary
     // background first: a custom value holding an unsupported color-mix()
     // would drop the background to transparent.
@@ -741,9 +745,9 @@ $listen = function ($class = '') use ($el, $span, $icon, $attr) {
         ), array('_attrs' => $attrs));
     };
     return $el('div', trim('pg-listen ' . $class), lang('Listen'), array(
-        $button('play', 'btn btn-primary btn-sm rounded-pill px-3', 'bi-play-fill', lang('Listen'), false),
-        $button('pause', 'btn btn-secondary btn-sm rounded-pill px-3', 'bi-pause-fill', lang('Pause'), true),
-        $button('stop', 'btn btn-secondary btn-sm rounded-pill px-3', 'bi-stop-fill', lang('Stop'), true),
+        $button('play', 'btn btn-primary btn-sm px-3', 'bi-play-fill', lang('Listen'), false),
+        $button('pause', 'btn btn-secondary btn-sm px-3', 'bi-pause-fill', lang('Pause'), true),
+        $button('stop', 'btn btn-secondary btn-sm px-3', 'bi-stop-fill', lang('Stop'), true),
     ), array('_attrs' => array(
         $attr('data-pg-listen', ''),
         $attr('hidden', ''),
@@ -781,7 +785,7 @@ $edit_button = function ($text = '') use ($link) {
 // anybody may open; left out of a printed page.
 $ai_summary = function () use ($el, $link, $icon, $span, $attr, $bind, $show_when) {
     $assistant = function ($text, $token) use ($link, $attr) {
-        return $link($text, '#', 'btn btn-sm btn-secondary rounded-pill', array($attr('rel', 'noopener nofollow')),
+        return $link($text, '#', 'btn btn-sm btn-secondary', array($attr('rel', 'noopener nofollow')),
             array('target' => '_blank', '_bindings' => array('href' => $token)));
     };
     // An aside, so its own words stay out of the summary; named for the
@@ -794,7 +798,7 @@ $ai_summary = function () use ($el, $link, $icon, $span, $attr, $bind, $show_whe
             $assistant('Claude', '__ai_claude_url'),
             $assistant('Perplexity', '__ai_perplexity_url'),
             $assistant('Google AI', '__ai_google_url'),
-            $el('button', 'btn btn-sm btn-primary rounded-pill', lang('Summarize Here Button'), array(), array(
+            $el('button', 'btn btn-sm btn-primary', lang('Summarize Here Button'), array(), array(
                 'text' => lang('Summarize here'), '_bindings' => array('action' => 'ai_summarize'))),
         )),
         $el('div', 'small mt-3', lang('Summary Box'), array(), array_merge(
@@ -992,7 +996,7 @@ $sent_notices = function ($thanks) use ($el, $icon, $span, $para, $link, $attr, 
     );
 };
 // A story's Status as a badge.
-$status_badge = function ($sample, $class = 'badge rounded-pill bg-primary-subtle text-primary-emphasis') use ($span, $bind) {
+$status_badge = function ($sample, $class = 'badge bg-primary-subtle text-primary-emphasis') use ($span, $bind) {
     return $span($sample, $class, lang('Status'), $bind('status'));
 };
 // A record page's toolbar: back to its list, and the editors' button.
@@ -1336,7 +1340,7 @@ $masthead = function () use ($el, $link, $icon, $span, $attr, $lang_switcher, $w
                     // The palette's Theme Switcher (Toggle): the page loads its
                     // script because of the marker.
                     $el('div', 'd-inline-block', lang('Theme Switcher'), array(
-                        $el('button', 'btn btn-outline-secondary btn-sm rounded-pill', lang('Theme Toggle Button'), array(
+                        $el('button', 'btn btn-outline-secondary btn-sm', lang('Theme Toggle Button'), array(
                             $icon('bi-moon-stars-fill'),
                         ), array('_attrs' => array(
                             $attr('type', 'button'),
@@ -1863,7 +1867,7 @@ $pages[] = array(
 $section_chips = function ($current) use ($el, $link, $icon, $span, $attr, $container, $sections) {
     $chips = array();
     foreach ($sections as $key => $s) {
-        $chips[] = $link($s[0], '{{page:' . $key . '}}', 'btn btn-sm rounded-pill text-nowrap ' . ($key === $current ? 'btn-primary' : 'btn-secondary'),
+        $chips[] = $link($s[0], '{{page:' . $key . '}}', 'btn btn-sm text-nowrap ' . ($key === $current ? 'btn-primary' : 'btn-secondary'),
             $key === $current ? array($attr('aria-current', 'page')) : array(), array('_label' => lang('Topic Link')));
     }
     return $el('nav', 'bg-body border-top d-print-none', lang('Section Chips'), array(
@@ -4083,7 +4087,7 @@ $widgets['submission_view'] = array(
                                             $para($sample['section'], 'pm-kicker mb-1', $bind('section')),
                                             $heading('h1', $sample['title'], 'h3 pm-title mb-0', $bind('title')),
                                         )),
-                                        $status_badge($statuses[0], 'badge rounded-pill bg-primary-subtle text-primary-emphasis fs-6'),
+                                        $status_badge($statuses[0], 'badge bg-primary-subtle text-primary-emphasis fs-6'),
                                     )),
                                     $el('dl', 'small mb-0 pm-sans', lang('Details'), array(
                                         $record_detail(lang('Your name as readers will see it'), $sample['byline'], 'byline', false, 'fw-semibold'),
@@ -4741,7 +4745,7 @@ foreach ($pages as $i => $p) {
 
 return array(
     'name'        => lang('Long-Read Magazine'),
-    'version'     => '1.4.0',
+    'version'     => '1.4.1',
     'framework'   => 'bootstrap5',
     'order'       => 80,
     'icon'        => 'bi-journal-richtext',

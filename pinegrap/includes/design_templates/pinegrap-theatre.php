@@ -226,7 +226,7 @@ $theatre_css = implode("\n", array(
     // The seat plan's stalls take the theme's primary as it is, which several
     // palettes keep too dark for a dark page: there they take the primary
     // made readable on it.
-    '[data-bs-theme=dark] .pg-theatre-band-1{--pg-seat:var(--pg-primary-fg,var(--bs-primary-text-emphasis))}',
+    '[data-bs-theme=dark] .pth-stalls{--pg-seat:var(--pg-primary-fg,var(--bs-primary-text-emphasis))}',
     // A solid button on a dark ground: several palettes' colours are as dark
     // as the ground itself, so the button keeps an edge mixed from its own
     // text colour.

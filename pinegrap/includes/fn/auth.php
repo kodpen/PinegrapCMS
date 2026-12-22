@@ -7067,7 +7067,7 @@ function pg_new_user_notice_link_box($set_password_url)
     $label = lang('Set password link');
 
     return '<span class="d-flex align-items-center gap-2 mt-2">'
-        . '<input type="text" class="form-control form-control-sm" id="pg_new_user_link" value="' . h($set_password_url) . '" readonly aria-label="' . h($label) . '">'
+        . '<input data-pg-secret type="text" class="form-control form-control-sm" id="pg_new_user_link" value="' . h($set_password_url) . '" readonly aria-label="' . h($label) . '">'
         . '<span class="pg-copy">' . pg_copy_button($set_password_url, lang('Copy the link'), 'pg_new_user_link') . '</span>'
         . '</span>';
 }

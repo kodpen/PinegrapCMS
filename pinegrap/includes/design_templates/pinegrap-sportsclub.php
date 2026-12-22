@@ -223,7 +223,7 @@ $sportsclub_css = implode("\n", array(
     // The squad's shirt numbers take the theme's primary as it is, which several
     // palettes keep too dark for a dark page: there they take the primary
     // made readable on it.
-    '[data-bs-theme=dark] .pg-sc-number{color:var(--pg-primary-fg,var(--bs-primary-text-emphasis))}',
+    '[data-bs-theme=dark] .psp-number{color:var(--pg-primary-fg,var(--bs-primary-text-emphasis))}',
     // A solid button on a dark ground: several palettes' colours are as dark
     // as the ground itself, so the button keeps an edge mixed from its own
     // text colour.

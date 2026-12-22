@@ -144,7 +144,7 @@ $licence_board = function ($id, $title, $lead, $class = 'py-5 bg-body-tertiary')
             $el('article', 'card h-100 shadow-sm pdr-lift', lang('Licence Card'), array(
                 $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array(
                     $el('div', 'd-flex align-items-center justify-content-between gap-3 mb-3', lang('Card Head'), array(
-                        $span($l['code'], 'pg-drv-plate pdr-display fs-4', lang('Licence Class')),
+                        $span($l['code'], 'pg-drv-plate pdr-sign pdr-display fs-4', lang('Licence Class')),
                         $icon($l['icon'], 'fs-2 text-primary'),
                     )),
                     $heading('h3', $l['title'], 'pdr-display h5 mb-2'),
@@ -346,7 +346,7 @@ $plate_links = array();
 foreach ($licences as $key => $l) {
     $plate_links[] = $el('li', '', $l['title'], array(
         $el('a', 'd-inline-flex align-items-center gap-2 btn btn-secondary', lang('Licence Link'), array(
-            $span($l['code'], 'pg-drv-plate pdr-display', lang('Licence Class')),
+            $span($l['code'], 'pg-drv-plate pdr-sign pdr-display', lang('Licence Class')),
             $span($l['title'], '', lang('Text')),
         ), array('href' => '{{page:licence_' . $key . '}}')),
     ));

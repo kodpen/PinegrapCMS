@@ -251,3 +251,63 @@ function _site_cap_node($body)
 
 	return json_decode(implode("\n", $lines), true);
 }
+
+// The page keys a capability's links and settings name, that it does not make.
+function _site_cap_loose_links($made, $has)
+{
+	preg_match_all('/\{\{(?:page|tab):([a-z0-9_-]+)\}\}/', (string) json_encode(array($made['pages'])), $m);
+	return array_values(array_diff(array_unique($m[1]), array_column($made['pages'], 'key'), $has, array('email_reply')));
+}
+
+// Every capability is cut from its template: its pages, widgets that exist
+// for every place, no link out of the site, no sample record, in the
+// site's own folders.
+function test_site_capability_template_cut()
+{
+	$has = pg_site_kit_page_keys(array('account', 'staff'));
+	foreach (pg_site_capability_items() as $cap => $item) {
+		$made = pg_site_capability_template($cap, _tpl_threads_tpl($item['template']), true, $has);
+		pg_assert_same(array(), array_values(array_diff($item['pages'], array_column($made['pages'], 'key'))), $cap . ' makes its pages');
+		pg_assert_same(array(), _site_cap_loose_links($made, $has), $cap . ' links to no page the site lacks');
+		pg_assert_same('site', $made['folders']['root']['name'], $cap . ' in the kit\'s folder');
+		pg_assert_same($item['template'], $made['id'], $cap . ' by its template');
+		$placed = array();
+		foreach ($made['pages'] as $p) {
+			_pg_site_kit_widget_refs($p['tree'], $placed);
+			pg_assert_false(isset($p['form']['sample_records']), $cap . ' starts empty');
+			pg_assert_true(isset($made['folders'][$p['folder']]), $cap . ' has the folder of ' . $p['key']);
+		}
+		pg_assert_same(array(), array_values(array_diff($placed, array_keys($made['widgets']))), $cap . ' carries every widget it places');
+		pg_assert_true(in_array('forms', $made['features'], true), $cap . ' needs forms');
+	}
+}
+
+function test_site_capability_template_shop_off()
+{
+	$tpl = _tpl_threads_tpl('pinegrap-events');
+	$on = pg_site_capability_template('events', $tpl, true);
+	$off = pg_site_capability_template('events', $tpl, false);
+	pg_assert_true(in_array('tickets', array_column($on['pages'], 'key'), true), 'tickets with the shop on');
+	pg_assert_same(array('tickets'), array_keys($on['catalog']['groups']), 'with the group they are in');
+	pg_assert_false(in_array('tickets', array_column($off['pages'], 'key'), true), 'none with it off');
+	pg_assert_false(isset($off['catalog']), 'and no product');
+	pg_assert_same(array('forms', 'calendars'), $off['features'], 'the shop is not switched on');
+	pg_assert_same(null, pg_site_capability_template('blog', $tpl, true), 'an unknown capability');
+}
+
+function test_site_capability_band_room()
+{
+	$band = function ($class) {
+		return _pg_site_capability_band(array('type' => 'semantic', 'props' => array('tag' => 'section', 'cssClass' => $class)))['props']['cssClass'];
+	};
+	pg_assert_same('pf-band pb-4 pt-5', $band('pf-band pb-4'), 'room where the theme gives none');
+	pg_assert_same('py-4 py-lg-5 border-bottom', $band('py-4 py-lg-5 border-bottom'), 'its own room stays');
+}
+
+function test_site_capability_setup_joins_the_kit()
+{
+	$setup = pg_site_capability_setup(array('name' => 'x', 'features' => array('forms'), 'pages' => array()),
+		array('account', 'capability:booking', 'capability:events', 'capability:none'), false, '_tpl_threads_tpl');
+	pg_assert_same(array('forms', 'maps', 'calendars'), $setup['features'], 'each switch once');
+	pg_assert_true(!empty($setup['booking']['services']), 'the booking page has services to book');
+}

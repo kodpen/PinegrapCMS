@@ -24,8 +24,9 @@ description: Plan (owner 2026-12-20): Delete on a part its system widget cannot 
 - The pure part (which widget a node belongs to, which placement, when the part is forgotten) is a module tested under Node; texts through `_sdT()`.
 - Screen check: a Data widget, a list widget, a custom form and a comments thread, at a wide panel and under 300 px.
 
-## Order?
-- WB1, then WB2: both are in `style_designer.src.js`, one at a time. One worker each.
+## Which steps are there?
+- Done: WB1 #17225.
+- WB2 (L) The widget switch in the Options panel, as written above; one worker, in `style_designer.src.js`.
 
 ## Close-out (with WB2)
 - `designer/widget-switch-in-options.md` (new); `comments-widget-panel.md`, `custom-form-settings-shortcut.md`, `bound-section-part-canvas.md` and `designer-options-overview.md` corrected; this file is deleted.

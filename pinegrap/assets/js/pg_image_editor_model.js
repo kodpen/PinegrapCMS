@@ -14623,14 +14623,15 @@
         return groupBreak(layers, gid);
     }
 
-    // The mask as a save's canvas cuts with it: its shape drawn solid and
-    // fully opaque, without line, gradient, shadow, eraser's strokes or
-    // motion, as an SVG <clipPath> takes only the shape's area. A text
-    // keeps its letters and its background box.
+    // The mask as the stage and a save's canvas cut with it: its shape
+    // drawn solid and fully opaque, without line, gradient, shadow,
+    // eraser's strokes or motion, as an SVG <clipPath> takes only the
+    // shape's area. A text keeps its letters and its background box, its
+    // letters filled: no picture, hollow, echo or splice.
     function clipSolid(l) {
         var c = clone(l);
 
-        ['clipMask', 'grp', 'gfx', 'hidden', 'shadow', 'grad', 'bgGrad', 'erase', 'ink', 'outline', 'anim', 'att'].forEach(function (k) { delete c[k]; });
+        ['clipMask', 'grp', 'gfx', 'hidden', 'shadow', 'grad', 'bgGrad', 'erase', 'ink', 'outline', 'anim', 'att', 'pic', 'hollow', 'echo', 'splice'].forEach(function (k) { delete c[k]; });
         c.opacity = 1;
         c.color = '#000000';
 
@@ -20416,7 +20417,7 @@
         outputSize: outputSize, ADJUST: ADJUST, FILTERS: FILTERS, FILTER_NAMES: FILTER_NAMES, colorValues: colorValues,
         colorMatrix: colorMatrix, applyColor: applyColor, vignetteStops: vignetteStops, sharpenKernel: sharpenKernel,
         DUO_READY: DUO_READY, duoPair: duoPair, duoReady: duoReady,
-        newId: newId, corners: corners, bounds: bounds, local: local, hitLayer: hitLayer, layersInBox: layersInBox, insideBox: insideBox, resizeBox: resizeBox, angleTo: angleTo,
+        newId: newId, corners: corners, bounds: bounds, drawnBounds: drawnBounds, local: local, hitLayer: hitLayer, layersInBox: layersInBox, insideBox: insideBox, resizeBox: resizeBox, angleTo: angleTo,
         align: align, distribute: distribute, snapBox: snapBox, reorder: reorder, pressSelects: pressSelects,
         ownsKey: ownsKey, focusMatch: focusMatch, panelTitle: panelTitle, helpAnchor: helpAnchor
     };

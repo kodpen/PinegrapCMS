@@ -137,6 +137,7 @@
 - assistant-claude-canvas-routes.md: Claude's two canvas routes in a person's talk: a design drawn, read and edited in the chat, and steps sent to the open Artifact Canvas; the channel route's refusal in a talk
 - assistant-design-card.md: A design the assistant draws in a talk (AC9): the canvas tools in a talk, its hidden line, the design's card, Download of a design, a video and a document [decision: here]
 - assistant-job-leave.md: A talk's leave for one job: what a job is ("Go on"), the card that asks, each choice, what always asks, where it is kept, applied_by_kind assist with no job [decision: here]
+- assistant-note-writes.md: Pinegrap AI proposes a note kept in a group, moved, shared to change, deleted or copied; a channel note; a Word file in a channel; note groups (PP5g notes part); the lock; permissions; Claude's routes
 - assistant-picture-card.md: A picture an assistant draws in a talk (AC3): the talk's private folder, its card, Claude's picture route, a record carrying it copied to a public folder on apply [decision: here]
 - assistant-prompt-cache-hunt.md: Bug hunt of the assistant prompt cache (cached tokens, stable start, Anthropic's cache marks, use screens), 2026-12-17, #15922: what was fixed and what read clean
 - assistant-prompt-cache-overview.md: Start file of the assistant prompt cache (Context caching): why, what was found, which PR built what, the rules a change keeps, the share read from the cache on the test site [decision: decisions-made-schema-70.md]
@@ -151,9 +152,10 @@
 - assistant-screen-links.md: The assistant names a screen as a link (Notes, Tasks, Planning Board, a panel screen): the brief's screens block, find_screen, the link check of an answer, the screen link buttons (#17183)
 - assistant-screen-list-order.md: A list screen's Sort: and Rows shown: in a talk's screen block, read from the list when the line goes; the answer names the order it read when its tool cannot sort so [decision: here]
 - assistant-screen-look.md: Looking at the screen again while a request runs: look_at_screen and Claude's /screen route, the switch stamp, the ask answered by the column's next sync
-- assistant-screen-picture.md: "Also as a picture" beside "Watch my screen": the browser's own sharing of this tab, one frame a line and a look, secrets covered, kept as a file, shown to Pinegrap AI as an image part [decision: here]
+- assistant-screen-picture.md: "Also as a picture" beside "Watch my screen": the browser's own sharing of this tab, one frame a line and a look, secrets covered, kept as a file, shown to Pinegrap AI as an image part
 - assistant-screen-view-switch.md: "Watch my screen" kept from screen to screen: the session key, the assistant_panel_state action, the eye taking the action's answer, #17285 not reproduced
 - assistant-screen-view.md: "Watch my screen" as text: the panel Assistant's eye button, what the text holds and never reads, the data-pg-secret mark, the screen_view block [decision: decisions-made-product-271.md]
+- assistant-screen-watch-hunt.md: Bug hunt of "Watch my screen" (#17399): secrets inside cells and notices, shut drawers, covers that missed after a scroll or zoom, another tab shared, Stop in one tab, the screens marked secret
 - assistant-talk-ask-hunt.md: Bug hunt of asking in an assistant talk: the fault fixed (Pinegrap AI answered a talk's later question first), what is sound, the Studio tab's bell question answered [decision: here]
 - assistant-talk-ask.md: Asking in a person's talk with an assistant: the talk's own assistant asked with no name, refusals, the answer as the next line through its person, one question at a time, the place tag and its words [decision: here]
 - assistant-talk-canvas-files.md: The pictures of Files an assistant puts on a canvas in a talk: one reader for the open canvas and the talk's designs, and a size never stored measured, never 1 x 1 (#16579) [decision: here]
@@ -518,7 +520,7 @@
 - pinegrap-ai-campaign-writes.md: PP4e writes: kinds campaign, contact_group and event_location (ai_campaign_kinds.php); rights, ids, the leave, the shared contact group delete, what changes.php still owes
 - pinegrap-ai-content-writes.md: Change kinds menu_item, short_link and folder of ai_content_kinds.php (PP4b): who may propose and apply them, how Pinegrap AI finds their ids, what a leave applies
 - pinegrap-ai-parity-register.md: ws_ai_parity() holds every Site API route in a family against Pinegrap AI's tools, a step or a reason; the test fails on an unplaced route; drawn under the Pinegrap AI card
-- pinegrap-ai-parity-writes.md: The parity register's writes lists (PP5c): each write route of files, tasks, notes and plans against Pinegrap AI's tool or the step that owes it (PP5d, PP5e); the test; commands as plumbing
+- pinegrap-ai-parity-writes.md: The parity register's writes lists (PP5c): each write route of files, tasks, notes and plans against Pinegrap AI's tool or the step that owes it (PP5e); the test; commands as plumbing
 - pinegrap-ai-store-writes-more.md: Change kinds commission (status) and cart_quote (made, cancelled) of ai_store_kinds.php, and the store kinds search_records reads (gift_card, commission, cart_quote): scopes, rights, always asked
 - pinegrap-ai-store-writes.md: Change kinds return (moved, refunded) and gift_card (issued, deleted) of ai_store_kinds.php (PP4a): the app's write permission, Claude's route, always asked [decision: here]
 - pinegrap-ai-workspace-writes-more.md: Pinegrap AI proposes a table row, a flow switched or run, a plan item, a memory entry, an e-mail answer (a send always asks); permissions; Claude's routes [decision: here]
@@ -656,6 +658,8 @@
 - workspace-ai-search-messages.md: Pinegrap AI's search_messages across the channels and search_records' filters: tasks by assignee, status, due range; calendar events and plan items by date (agent-reach AR5)
 - workspace-ai-search-shop-records.md: Pinegrap AI's search_records on orders, products and customers (contacts): status, date and total filters, low stock, sorts, the figures each hit carries
 - workspace-ai-step-size.md: How big one step of Pinegrap AI's channel, talk, task or note request is: what each part cost, the tool groups a request's words call for, load_tools, where the changes guide went
+- workspace-ai-store-attribute-offer.md: Pinegrap AI's product attribute kind (options added, renamed, removed) and a new offer as POST /offers takes it: shared writes, scopes, the leave (PP4g)
+- workspace-ai-store-setting-writes.md: Pinegrap AI and Claude propose the store settings (shipping, zones, taxes, countries, arrival dates, currencies, rates): the store.* routes' checks and saves, what asks every time (PP4g)
 - workspace-ai-token-counter.md: Pinegrap AI's daily token counter of the licence under the licence card's days and on the Pinegrap AI settings row: where the figure comes from, when it is asked again, when the day ends [decision: here]
 - workspace-ai-turn-calls.md: How ws_ai_step() makes one model turn's tool calls: answer, fail and decide last; a failed canvas, live page or page tool holds the turn's answer back; why
 - workspace-api-bin-flow-blocks-followup.md: Workspace API routes of CA16 (#9831): a binned table row deleted for good (person only, no MCP tool), a draft flow from a table, titled blocks searched and read, a customer channel's follow-up
@@ -697,6 +701,7 @@
 - workspace-attachment-uploads.md: How the Workspace screen sends channel and note attachments: a form part over XMLHttpRequest with a progress card and Cancel (#3745), the shared server check, base64 still taken, limits [decision: decisions-made-product-10.md, decisions-made-workspace-44.md]
 - workspace-block-windows.md: The writing box's block windows (table, calculation, checklist, code block) and the channel's "Write a note" under the document head: which PR built what, where each part's rules are, what stays [decision: decisions-made-workspace-79.md]
 - workspace-board-card-menu.md: A task's cover and labels from the card (BE1, #15126): the Board card's "⋯", the task menu's "Select a cover…" and "Labels…", the floating label picker, the boxes [decision: decisions-made-workspace-68.md, decisions-made-workspace-70.md]
+- workspace-board-card-place.md: A channel Board card keeps the place it is dropped at (BO1): ws_tasks.board_position, the order of a column, the first drop, the renumbering, ws_task_place, the keyboard and the phone's Move up/down
 - workspace-board-columns-api.md: A channel's own board columns in the API and MCP (routes, stage on WorkspaceTask, dry runs) and in channel templates (columns in body, a task's "To do" column); BD3's second PR
 - workspace-board-columns-flows.md: Board columns in Flows (start filter "A task comes to a column", the Task boxes' column field), the rule line under an own column, the template screen's "Board columns" card (BD3)
 - workspace-board-columns-places.md: Where a task shows its channel's own board column outside the board (BD3): drawer status control and menu, task rows, My Tasks, cards outside their column, the task card message
@@ -852,6 +857,7 @@
 - workspace-exports-hunt.md: Bug hunt of the Workspace exports (2026-12-17): a channel's Markdown and print page, a note's Markdown, Word and print page, the notes zip vault; what was fixed, what read clean, what was left
 - workspace-field-names.md: How Workspace drawer and dialog fields get their screen-reader names: formRow(), saLabelled(), ask(), labelTarget()/hasName(), the pickers
 - workspace-file-address-gate.md: Who get_file.php serves a Workspace channel's or note's file to by its address (#11476): readers of the channel or note; staff never by rank; users left to the folder's view right
+- workspace-file-ai-writes.md: Pinegrap AI proposes a file posted in a channel and a message's file edited, replaced or copied (PP5e); permissions; Claude's routes
 - workspace-file-card-preview.md: A channel file's name opens it on the screen (message file card, Files tab), Preview and Download in words, Save as data for a sheet into a Data table of the channel (#11028)
 - workspace-file-edits-hunt.md: Bug hunt of editing a file posted in a Workspace conversation (file_edits.php): two saves at once, a stale text save, UTF-16 text files, Markdown headings beside code blocks
 - workspace-file-groups-agents.md: Files sent together in the API, MCP, webhook and agents (FG4 #12316): file_group, group and follow, message.files, brief lines, the head held while files follow
@@ -1279,6 +1285,7 @@
 - workspace-task-overview.md: The workspace-task-* files as a whole: which file answers which question about a Workspace task (read page, saves, labels, files and cover, duplicate, filters, timer, reminders, dates, /task)
 - workspace-task-page-top.md: The task page's top (TL1): quick dates over the month, cover with "Change the cover", channel link, label chips, value chips in a set order, "Add" and its tiles, the part "Fields" [decision: decisions-made-workspace-69.md]
 - workspace-task-page-under-chips.md: The task page under the chips (TL2): the description's heading and bar, parts only when filled, "Files" as tiles, the two newest notes, the foot with a note box and the next step [decision: decisions-made-workspace-87.md]
+- workspace-task-parts-assistants.md: A task's parts for Pinegrap AI and Claude (PP5d): the task change kind's due time, estimate, labels, column, checklist and cover; the task_file kind; POST /workspace/tasks/{id}/files [decision: here]
 - workspace-task-read-drawing.md: The drawing of a task opened to read in My Tasks (TM3): one sheet of eight boards, the read drawer, its states, New task, phone width, sizes and keys
 - workspace-task-read-page.md: The task drawer's read page (TM3, TL1 to TL4): value chips that save at once through ws_task_save and the hidden form; which file holds the top, the parts, the foot, the task menu and New task [decision: decisions-made-workspace-69.md, decisions-made-workspace-88.md]
 - workspace-task-read-saves.md: The task read page's saves (#12491): only the latest answer draws, only while the drawer shows that task; the due time waits for a day; a refused tagged record says why

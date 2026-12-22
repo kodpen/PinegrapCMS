@@ -5,7 +5,7 @@ description: Driving School template 1.1.5: fonts only under its own look (bold)
 
 ## What did 1.1.5 change?
 - Its fonts and heading tokens (Barlow, Inter, weights, tracking) are declared only under `[data-pg-look="bold"]` and `[data-pg-look=""]` with their `[data-bs-theme]` descendants: any other look gives its own type ([[design-template-look-wins]]). `pdr-display` keeps its own weight and spacing only there; under another look a title takes that look's. Inter is loaded up to 800: Pill sets 700 and 800, which fell back to 600.
-- Licence plates (`pdr-plate`, `pg-drv-plate`) and the format and try badges (`pdr-badge`) are signs: under a look with serif headings (Paper) they take the body face, not the serif.
+- Licence plates (`pdr-plate`, and `pdr-sign` on the board's plates) and the format and try badges (`pdr-badge`) are signs: under a look with serif headings (Paper) they take the body face, not the serif.
 - No `btn` or `badge` node keeps `rounded-pill`; it left the look-wins test's pending list.
 - The test day's times share one width (`pdr-time`), so the stages' titles line up beside "1 hour before" and "5 min" alike.
 - Filled cards lost `border-0`: the look draws the edge (Bold's outline beside its hard shadow). On a dark page cards, lists and accordions also get a hairline (`outline`), and solid buttons an edge mixed from their text colour: the second colour of Royal and Amber is as dark as the opening band.

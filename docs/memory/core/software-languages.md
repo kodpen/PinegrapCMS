@@ -12,7 +12,7 @@ module: software_languages
 
 ## What did the owner decide, and what comes next?
 - Owner (2026-11-27, poll 247): "Önce düzenek ve Almanca": first this mechanism, then German; his yes covered the ENUM's widening and nothing else in the schema (`workflow/decisions-made-product-118.md`).
-- Arabic with the right-to-left panel and further languages come after German, each in a plan of its own. A panel language per user is not in this work: it needs a column, asked like any other.
+- Owner (2026-12-22, `decisions-made-product-277.md`): French and Spanish next; Arabic and the right-to-left panel later. A panel language per user is not in this work: it needs a column, asked like any other.
 
 ## Which codes can config.software_language store?
 - `config.software_language` stays an ENUM, never a VARCHAR: the `config` row has no room (`data/config-table-no-varchar.md`); an ENUM of up to 255 members is one byte.

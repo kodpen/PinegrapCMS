@@ -1219,7 +1219,8 @@ function ws_task_set_status_check($viewer, $task, $status)
  * who created it hears that it is done, and the channel it came from gets a
  * line when it is finished. The task goes to the given column of its
  * channel's board, or with 0 to the first column of the status
- * (channel_stages.php).
+ * (channel_stages.php), at the top of it as a card never placed by hand
+ * (board_place.php).
  *
  * @param array  $viewer
  * @param array  $task
@@ -1247,6 +1248,7 @@ function ws_task_set_status($viewer, $task, $status, $stage_id = 0)
             completed_at = '" . ($done ? $now : 0) . "',
             completed_by = '" . ($done ? (int) $viewer['id'] : 0) . "',
             " . (ws_channel_stages_ready() ? "stage_id = '" . (int) $stage_id . "'," : '') . "
+            " . (ws_board_place_ready() ? "board_position = 0," : '') . "
             updated_at = '" . $now . "'
         WHERE id = '" . (int) $task['id'] . "'");
 

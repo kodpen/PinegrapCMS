@@ -70,6 +70,36 @@ function pg_dashboard_v2_visitmap_home($by_country, $own)
 }
 
 /**
+ * The site's country as the maps key it. pg_erp_store_country() gives the
+ * countries row's code as typed, and that row is the operator's to edit: one
+ * shop's only row carried "TÜRKİYE", which no visit's ISO code matched, so
+ * every visit read as abroad. A code the maps know stays; else the value is
+ * read as a country's name (pg_sales_map_iso_code()); else it stays as it
+ * is. Pure apart from lang().
+ *
+ * @param string $own
+ * @return string two letters, or '' for none
+ */
+function pg_dashboard_v2_visitmap_own($own)
+{
+    $own = trim((string) $own);
+
+    if ($own === '') {
+        return '';
+    }
+
+    $upper = strtoupper($own);
+
+    if (isset(pg_sales_map_iso_countries()[$upper])) {
+        return $upper;
+    }
+
+    $iso = pg_sales_map_iso_code($own);
+
+    return ($iso !== '') ? $iso : $upper;
+}
+
+/**
  * The world map's marks: each country with visits in one of four steps
  * (pg_sales_map_steps(), quantiles, so one busy country does not leave the
  * rest in the palest step) and its tip, "<country>: N visits". A country
@@ -155,7 +185,7 @@ function pg_dashboard_v2_visitmap_data($countries, $cities, $period, $maps_url, 
 
     $by_country = pg_dashboard_v2_visitmap_countries($countries['rows'] ?? array());
     $known = array_sum($by_country);
-    $choice = pg_dashboard_v2_visitmap_home($by_country, $own);
+    $choice = pg_dashboard_v2_visitmap_home($by_country, pg_dashboard_v2_visitmap_own($own));
     $home = $known ? $choice['home'] : '';
     $home_visits = (int) ($by_country[$home] ?? 0);
 

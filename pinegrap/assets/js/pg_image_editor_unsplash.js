@@ -94,6 +94,12 @@
                     return;
                 }
 
+                // A canvas crop still open under Import's menu is kept, as
+                // another tool keeps it; toSelect() alone would drop it.
+                if (self.layerCropping && self.layerCropping()) {
+                    self.applyLayerCrop('select');
+                }
+
                 self.toSelect();
                 self.addLayers([l], 0);
             }, fail);

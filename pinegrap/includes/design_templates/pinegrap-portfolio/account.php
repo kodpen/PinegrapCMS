@@ -114,12 +114,12 @@ $account_pages[] = array(
             $container(array(
                 $row(array(
                     $col(array(
-                        $span(lang('Staff only'), 'badge rounded-pill text-bg-primary mb-3', lang('Badge')),
+                        $span(lang('Staff only'), 'badge text-bg-primary mb-3', lang('Badge')),
                         $heading('h1', lang('Welcome to the staff area'), 'display-6 fw-semibold mb-3'),
                         $para(lang('The project briefs, the case studies and the conversations are kept here. Open a brief and press Change Status once the proposal is sent; what you write under it reaches the client by e-mail.'), 'lead text-body-secondary mb-4'),
                         $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                            $link(lang('All Briefs'), '{{page:staff_briefs}}', 'btn btn-primary rounded-pill px-4'),
-                            $link(lang('Open the control panel'), $panel_url, 'btn btn-outline-primary rounded-pill px-4'),
+                            $link(lang('All Briefs'), '{{page:staff_briefs}}', 'btn btn-primary px-4'),
+                            $link(lang('Open the control panel'), $panel_url, 'btn btn-outline-primary px-4'),
                         )),
                     ), '', '8'),
                 )),
@@ -395,8 +395,8 @@ $account_widgets = array(
                                     )),
                                 )),
                                 $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                                    $link(lang('My Briefs'), '{{page:my_briefs}}', 'btn btn-primary rounded-pill px-4'),
-                                    $link(lang('Start a Project'), '{{page:brief}}', 'btn btn-outline-primary rounded-pill px-4'),
+                                    $link(lang('My Briefs'), '{{page:my_briefs}}', 'btn btn-primary px-4'),
+                                    $link(lang('Start a Project'), '{{page:brief}}', 'btn btn-outline-primary px-4'),
                                 )),
                             )),
                         )),

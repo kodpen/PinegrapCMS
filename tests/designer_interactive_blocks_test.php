@@ -517,7 +517,7 @@ function test_designer_palette_dialog_opener_wiring()
 	foreach (array('    function handleDrop(', '    function _paletteInsert(', "                var _nNode = createFromPalette(dragData.type", "                var n = createFromPalette(type, extra);", '            place: function (list, skip) {') as $fn) {
 		$from = strpos($source, $fn);
 		pg_assert_true($from !== false, trim($fn) . ' exists');
-		$body = substr($source, (int) $from, $fn === '    function handleDrop(' ? 9000 : 2400);
+		$body = substr($source, (int) $from, $fn === '    function handleDrop(' ? 9000 : 3600);
 		pg_assert_true(strpos($body, '_sdPlaceDialogOpener(') !== false, trim($fn) . ' puts in the dialog\'s opener');
 	}
 }

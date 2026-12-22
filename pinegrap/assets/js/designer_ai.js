@@ -307,6 +307,36 @@
 
     window.PgDesignerAICompare = { offered: compareOffered, path: comparePath, state: compareState, off: compareOff, fields: compareFields };
 
+    // Which of the picked go into the writing box: each once, none already
+    // there, as many as the room left under max; over says some were left
+    // out for the limit, so the person is told. Pure.
+    function attachTake(have, picked, max) {
+        var seen = {};
+        var take = [];
+        var over = false;
+
+        (have || []).forEach(function (a) { seen[a.kind + ':' + a.id] = true; });
+        (picked || []).forEach(function (p) {
+            var key = p ? p.kind + ':' + p.id : '';
+
+            if (!p || !p.id || seen[key]) {
+                return;
+            }
+
+            seen[key] = true;
+
+            if ((have || []).length + take.length >= max) {
+                over = true;
+            } else {
+                take.push(p);
+            }
+        });
+
+        return { take: take, over: over };
+    }
+
+    window.PgDesignerAIAttach = { take: attachTake };
+
     window.PgDesignerAIList = { talk: listTalk, lines: listLines, context: listContext, withEarlier: listWithEarlier, scrollAfter: listScrollAfter, pollNext: listPollNext, agent: listAgent, replace: listReplace, here: listHere };
 
     var cfg = (window.sdDesign && window.sdDesign.ai) ? window.sdDesign.ai : null;
@@ -739,8 +769,16 @@
         return attachOffered() && !!c.endpoint && !!c.token;
     }
 
+    function attachMax() {
+        return parseInt(cfg.attachMax, 10) || 6;
+    }
+
     function attachRoom() {
-        return Math.max(0, (parseInt(cfg.attachMax, 10) || 6) - state.attachments.length);
+        return Math.max(0, attachMax() - state.attachments.length);
+    }
+
+    function attachFull() {
+        toast(esc(t('attach_full', { n: attachMax() })), 'warning');
     }
 
     function plusMenu(on) {
@@ -774,7 +812,7 @@
 
     function attach(how) {
         if (!attachRoom()) {
-            toast(esc(t('attach_full', { n: cfg.attachMax || 6 })), 'warning');
+            attachFull();
             return;
         }
 
@@ -785,17 +823,30 @@
 
         window.pgPicker.open(how === 'folder' ? { kind: 'file', folders: true } : { kind: 'file', multiple: true }).then(function (picked) {
             var list = !picked ? [] : (how === 'folder' ? [{ kind: 'folder', id: picked.folder }] : [].concat(picked).map(function (item) { return { kind: 'file', id: item.id }; }));
+            var pick = attachTake(state.attachments, list, attachMax());
+            var over = pick.over;
 
-            return Promise.all(list.slice(0, attachRoom()).map(function (entry) {
+            return Promise.all(pick.take.map(function (entry) {
                 return post('ai_attach_check', entry).then(function (resp) { add(resp.attachment); }, function (err) {
                     toast(esc(problem(err)), 'error', 8000);
                 });
-            }));
+            })).then(function () {
+                if (over) {
+                    attachFull();
+                }
+            });
         }).then(function () { el.input.focus(); });
     }
 
+    // A chip checked by the server: refused past the limit, as an upload
+    // may have filled the box while the check was on its way.
     function add(item) {
         if (!item || state.attachments.some(function (a) { return a.kind === item.kind && a.id === item.id; })) {
+            return;
+        }
+
+        if (!attachRoom()) {
+            attachFull();
             return;
         }
 
@@ -806,6 +857,10 @@
     // "Upload a file": into the design's folder, made at the first upload,
     // through the picker's own upload, which keeps the File Manager's rules.
     function upload(files) {
+        if (files.length > attachRoom()) {
+            attachFull();
+        }
+
         files = files.slice(0, attachRoom());
 
         if (!files.length) {
@@ -2814,8 +2869,11 @@
                     ((state.unpicked[p.id] || {})[d.pick] ? '' : ' checked') + '>'
                 : '<span class="bi bi-circle-fill" aria-hidden="true"></span>';
 
+            // A photo or a drawing is seen before it is applied.
+            var shot = d.preview ? '<span class="sd-ai-card-pic sd-ai-card-shot"><img src="' + esc(d.preview) + '" alt="" loading="lazy"></span>' : '';
+
             return '<li>' + pick + '<span>' + esc(d.line) +
-                (vals ? '<span class="sd-ai-card-val">' + esc(vals) + '</span>' : '') + '</span></li>';
+                (vals ? '<span class="sd-ai-card-val">' + esc(vals) + '</span>' : '') + shot + '</span></li>';
         }).join('');
     }
 

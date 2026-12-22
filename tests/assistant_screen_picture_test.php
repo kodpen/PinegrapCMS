@@ -166,9 +166,34 @@ function test_assistant_screen_picture_secret_rule()
 	// the text never reads.
 	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_watch.js');
 	pg_assert_contains("document.querySelector(\"[data-pg-secret='screen']\")) {\n            return \"\";", $script);
-	pg_assert_contains('pictureCovers(secretBoxes(), view, size)', $script);
+	pg_assert_contains('pictureCovers(boxes, view, size)', $script);
 	pg_assert_contains('cursor: "always"', $script, 'the pointer drawn in the frame');
 	pg_assert_contains('preferCurrentTab: true', $script);
+}
+
+// The covers stand where the frame shows the secret parts: moved with a
+// pinch zoom, and no frame while they have just moved (the video runs
+// behind the page). Another tab's frame is never taken.
+function test_assistant_screen_picture_covers_land()
+{
+	$got = assistant_screen_picture_test_node('var track = function (handle) { return {getCaptureHandle: function () { return handle ? {handle: handle} : null; }}; }; console.log(JSON.stringify({'
+		. ' zoom: P.covers([{x: 400, y: 300, w: 100, h: 20}], {x: 200, y: 100, w: 720, h: 450}, {w: 1440, h: 900}),'
+		. ' moving: P.still(1000, 1300), still: P.still(1000, 2000),'
+		. ' own: P.own(track("pg-1"), "pg-1"), other: P.own(track("pg-2"), "pg-1"), nameless: P.own(track(""), "pg-1"), old: P.own({}, "pg-1")}));');
+
+	if ($got === null) {
+		pg_assert_true(true, 'node is not available');
+		return;
+	}
+
+	pg_assert_same(null, $got['error'] ?? null);
+	pg_assert_same(array('x' => 392, 'y' => 392, 'w' => 216, 'h' => 56), $got['zoom'][0]);
+	pg_assert_false($got['moving'], 'just scrolled');
+	pg_assert_true($got['still']);
+	pg_assert_true($got['own']);
+	pg_assert_false($got['other'], 'another panel tab');
+	pg_assert_false($got['nameless'], 'another site\'s tab');
+	pg_assert_true($got['old'], 'a browser without capture handles');
 }
 
 // The brief line: Pinegrap AI now sees the screen itself; without vision,

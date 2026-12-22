@@ -26,7 +26,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/api/schema.php');
 
 function test_api_product_attributes_options_are_checked_and_tidied()
 {
-	$read = api_product_attribute_options_from(array(
+	$read = pg_product_attribute_options_from(array(
 		array('label' => ' Small '),
 		array('label' => 'Medium', 'no_value' => false),
 		array('label' => 'No thanks', 'no_value' => 'true'),
@@ -43,7 +43,7 @@ function test_api_product_attributes_options_are_checked_and_tidied()
 function test_api_product_attributes_options_refuse_what_cannot_be_an_option()
 {
 	$problem = function ($raw, $with_ids) {
-		$read = api_product_attribute_options_from($raw, $with_ids);
+		$read = pg_product_attribute_options_from($raw, $with_ids);
 		return ($read['problem'] === null) ? null : $read['problem']['kind'];
 	};
 
@@ -56,7 +56,7 @@ function test_api_product_attributes_options_refuse_what_cannot_be_an_option()
 	pg_assert_same('twice', $problem(array(array('label' => 'Red'), array('label' => 'red')), false), 'the same label in another case');
 	pg_assert_same(null, $problem(array(array('id' => 4, 'label' => 'Red'), array('id' => null, 'label' => 'Blue')), true), 'an id, and none');
 
-	$read = api_product_attribute_options_from(array(array('label' => 'Red'), array('label' => 'RED')), false);
+	$read = pg_product_attribute_options_from(array(array('label' => 'Red'), array('label' => 'RED')), false);
 
 	pg_assert_same(1, $read['problem']['index'], 'the second one is the repeat');
 	pg_assert_same('RED', $read['problem']['label']);
@@ -74,7 +74,7 @@ function api_product_attributes_test_current()
 
 function test_api_product_attributes_a_new_option_is_added_and_the_others_stay()
 {
-	$plan = api_product_attribute_option_plan(api_product_attributes_test_current(), array(array('id' => 0, 'label' => 'XL')), array());
+	$plan = pg_product_attribute_option_plan(api_product_attributes_test_current(), array(array('id' => 0, 'label' => 'XL')), array());
 
 	pg_assert_same(null, $plan['problem']);
 	pg_assert_same(array(array('label' => 'XL', 'no_value' => false)), $plan['insert']);
@@ -84,24 +84,24 @@ function test_api_product_attributes_a_new_option_is_added_and_the_others_stay()
 
 function test_api_product_attributes_a_renamed_option_keeps_its_no_value_unless_sent()
 {
-	$plan = api_product_attribute_option_plan(api_product_attributes_test_current(), array(array('id' => 12, 'label' => 'Medium')), array());
+	$plan = pg_product_attribute_option_plan(api_product_attributes_test_current(), array(array('id' => 12, 'label' => 'Medium')), array());
 
 	pg_assert_same(array(array('id' => 12, 'label' => 'Medium', 'no_value' => true)), $plan['update']);
 
-	$plan = api_product_attribute_option_plan(api_product_attributes_test_current(), array(array('id' => 12, 'label' => 'M', 'no_value' => false)), array());
+	$plan = pg_product_attribute_option_plan(api_product_attributes_test_current(), array(array('id' => 12, 'label' => 'M', 'no_value' => false)), array());
 
 	pg_assert_same(array(array('id' => 12, 'label' => 'M', 'no_value' => false)), $plan['update']);
 }
 
 function test_api_product_attributes_options_go_only_when_named()
 {
-	$plan = api_product_attribute_option_plan(api_product_attributes_test_current(), array(), array(13, 13));
+	$plan = pg_product_attribute_option_plan(api_product_attributes_test_current(), array(), array(13, 13));
 
 	pg_assert_same(null, $plan['problem']);
 	pg_assert_same(array(13), $plan['remove'], 'once');
 
 	// The label of an option being removed is free for another one.
-	$plan = api_product_attribute_option_plan(api_product_attributes_test_current(), array(array('id' => 11, 'label' => 'L')), array(13));
+	$plan = pg_product_attribute_option_plan(api_product_attributes_test_current(), array(array('id' => 11, 'label' => 'L')), array(13));
 
 	pg_assert_same(null, $plan['problem'], 'L is free once 13 goes');
 }
@@ -109,7 +109,7 @@ function test_api_product_attributes_options_go_only_when_named()
 function test_api_product_attributes_option_changes_that_cannot_be_made()
 {
 	$kind = function ($sent, $remove) {
-		$plan = api_product_attribute_option_plan(api_product_attributes_test_current(), $sent, $remove);
+		$plan = pg_product_attribute_option_plan(api_product_attributes_test_current(), $sent, $remove);
 		return ($plan['problem'] === null) ? null : $plan['problem']['kind'];
 	};
 
@@ -132,7 +132,7 @@ function test_api_product_attributes_labels_fold_as_on_the_attribute_screen()
 		foreach ($labels as $label) {
 			$raw[] = array('label' => $label);
 		}
-		$read = api_product_attribute_options_from($raw, false);
+		$read = pg_product_attribute_options_from($raw, false);
 		return ($read['problem'] === null) ? null : $read['problem']['kind'];
 	};
 
@@ -142,7 +142,7 @@ function test_api_product_attributes_labels_fold_as_on_the_attribute_screen()
 	pg_assert_same(null, $problem(array('Kirmizi', 'Kırmızı')), 'two words');
 
 	$current = array(array('id' => '21', 'label' => 'Kırmızı', 'no_value' => '0'));
-	$plan = api_product_attribute_option_plan($current, array(array('id' => 0, 'label' => 'KIRMIZI')), array());
+	$plan = pg_product_attribute_option_plan($current, array(array('id' => 0, 'label' => 'KIRMIZI')), array());
 
 	pg_assert_same('taken', ($plan['problem'] === null) ? null : $plan['problem']['kind'], 'a new option reading like a stored one');
 	pg_assert_same(21, $plan['problem']['id'], 'the stored option it meets');
@@ -163,7 +163,7 @@ function api_product_attributes_test_stored_twins()
 function test_api_product_attributes_stored_twins_do_not_block_other_changes()
 {
 	$problem = function ($sent, $remove) {
-		$plan = api_product_attribute_option_plan(api_product_attributes_test_stored_twins(), $sent, $remove);
+		$plan = pg_product_attribute_option_plan(api_product_attributes_test_stored_twins(), $sent, $remove);
 		return $plan['problem'];
 	};
 
@@ -176,27 +176,27 @@ function test_api_product_attributes_stored_twins_do_not_block_other_changes()
 
 function test_api_product_attributes_a_label_meeting_a_stored_twin_names_it()
 {
-	$plan = api_product_attribute_option_plan(api_product_attributes_test_stored_twins(), array(array('id' => 0, 'label' => 'kırmızı')), array());
+	$plan = pg_product_attribute_option_plan(api_product_attributes_test_stored_twins(), array(array('id' => 0, 'label' => 'kırmızı')), array());
 
 	pg_assert_same('taken', $plan['problem']['kind'], 'a new option reading like the stored twins');
 	pg_assert_same(13, $plan['problem']['id'], 'the first stored option it meets');
 	pg_assert_same('kırmızı', $plan['problem']['label']);
 
-	$plan = api_product_attribute_option_plan(api_product_attributes_test_stored_twins(), array(array('id' => 13, 'label' => 'Kırmızı ')), array());
+	$plan = pg_product_attribute_option_plan(api_product_attributes_test_stored_twins(), array(array('id' => 13, 'label' => 'Kırmızı ')), array());
 
 	pg_assert_same(null, $plan['problem'], 'the same label with a trailing space is not a change');
 
-	$plan = api_product_attribute_option_plan(api_product_attributes_test_stored_twins(), array(array('id' => 13, 'label' => 'KIRMIZI')), array());
+	$plan = pg_product_attribute_option_plan(api_product_attributes_test_stored_twins(), array(array('id' => 13, 'label' => 'KIRMIZI')), array());
 
 	pg_assert_same('taken', $plan['problem']['kind'], 'renamed into its twin');
 	pg_assert_same(17, $plan['problem']['id']);
 
 	// Two sent labels meeting each other are refused as given twice.
-	$plan = api_product_attribute_option_plan(api_product_attributes_test_stored_twins(), array(array('id' => 13, 'label' => 'Mavi'), array('id' => 0, 'label' => 'MAVI')), array());
+	$plan = pg_product_attribute_option_plan(api_product_attributes_test_stored_twins(), array(array('id' => 13, 'label' => 'Mavi'), array('id' => 0, 'label' => 'MAVI')), array());
 
 	pg_assert_same('twice', $plan['problem']['kind']);
 
-	$plan = api_product_attribute_option_plan(array(array('id' => '13', 'label' => 'Kirmizi', 'no_value' => '0')), array(array('id' => 0, 'label' => 'Kırmızı')), array());
+	$plan = pg_product_attribute_option_plan(array(array('id' => '13', 'label' => 'Kirmizi', 'no_value' => '0')), array(array('id' => 0, 'label' => 'Kırmızı')), array());
 
 	pg_assert_same(null, $plan['problem'], 'Kirmizi and Kırmızı are two words');
 }

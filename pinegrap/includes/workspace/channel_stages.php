@@ -995,7 +995,9 @@ function ws_task_set_stage($viewer, $task, $ref)
         return array('ok' => true, 'error' => '');
     }
 
-    db_q("UPDATE ws_tasks SET stage_id = ?, updated_at = ? WHERE id = ?", array((int) $stage['id'], time(), (int) $task['id']));
+    // In another column it stands first, as a card never placed by hand
+    // (board_place.php).
+    db_q("UPDATE ws_tasks SET stage_id = ?" . (ws_board_place_ready() ? ', board_position = 0' : '') . ", updated_at = ? WHERE id = ?", array((int) $stage['id'], time(), (int) $task['id']));
 
     ws_task_stage_announce($viewer, $task, ws_task($task['id']));
 

@@ -209,7 +209,8 @@ function test_ws_ai_store_read_kinds()
 {
 	$kinds = ws_ai_store_read_kinds();
 
-	pg_assert_same(array('gift_card', 'commission', 'cart_quote'), array_keys($kinds), 'the kinds read');
+	pg_assert_same(array('gift_card', 'commission', 'cart_quote', 'product_attribute',
+		'shipping_method', 'shipping_zone', 'tax_zone', 'country', 'state', 'arrival_date', 'ship_date_adjustment', 'verified_address', 'referral_source', 'currency'), array_keys($kinds), 'the kinds read');
 	pg_assert_same('gift_cards:write', $kinds['gift_card']['scope'], 'a gift card is read under its write');
 	pg_assert_true(ws_ai_store_read_right(array('ecommerce' => true), 'commission'), 'the store\'s right reads them');
 	pg_assert_false(ws_ai_store_read_right(array('ecommerce' => false), 'gift_card'), 'without it none');

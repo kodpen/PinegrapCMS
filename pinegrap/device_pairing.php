@@ -108,7 +108,7 @@ if ($refusal !== '') {
 	$body = '
 	<div class="card" style="max-width:520px">
 		<div class="card-body text-center">
-			<div class="d-inline-block p-5 bg-white rounded-3 mb-5" id="pairing_qr">'
+			<div class="d-inline-block p-5 bg-white rounded-3 mb-5" id="pairing_qr" data-pg-secret>'
 				. pg_qr_svg($payload, 260, array('label' => lang('Pairing code'))) . '
 			</div>
 			<p class="mb-2">' . h(lang('Open the team app, choose Scan QR code and point the camera at this code.')) . '</p>

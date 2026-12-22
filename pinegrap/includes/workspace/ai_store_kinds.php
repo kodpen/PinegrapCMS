@@ -5,12 +5,15 @@
  * Workspace - the store's writes an assistant proposes beside the kinds of
  * changes.php: a return request moved (approved, rejected, sent back,
  * received, closed, refunded), a gift card issued or deleted, a
- * commission's status set, and a cart quote made or cancelled. Each is a
- * kind of ws_change_types(), so Pinegrap AI proposes it with propose_change
- * and an application (Claude) with workspace.changes.propose; the person
- * who asked applies it with their own rights. Each moves money, reaches
- * the customer or the webhooks, or has no undo, so a leave for a job never
- * applies one: each is asked (ws_talk_leave_kinds()). Pinegrap AI proposes
+ * commission's status set, a cart quote made or cancelled, a product
+ * attribute made, changed or deleted, the store's settings
+ * (ai_store_setting_kinds.php), and the checks and write of a new offer (a
+ * kind of changes.php). Each is a kind of ws_change_types(), so
+ * Pinegrap AI proposes it with propose_change and an application (Claude)
+ * with workspace.changes.propose; the person who asked applies it with
+ * their own rights. Each but an attribute's name and label moves money,
+ * reaches the customer, the webhooks or the products, or has no undo, so a
+ * leave for a job never applies one (ws_talk_leave_kinds()). Pinegrap AI proposes
  * one only while its application holds the kind's write permission
  * (ws_ai_store_scope_refusal()), and finds the ids it names with
  * search_records (ws_ai_store_read_kinds()).
@@ -54,7 +57,10 @@ function ws_ai_store_scopes()
         // PATCH /commissions/{id}; POST /cart-quotes and its cancel.
         'commission' => array('read' => 'commissions:read', 'write' => 'commissions:write'),
         'cart_quote' => array('read' => 'orders:read', 'write' => 'orders:write'),
-    );
+        // The product_attributes routes.
+        'product_attribute' => array('read' => 'products:read', 'write' => 'products:write'),
+        // The store.* routes (ai_store_setting_kinds.php).
+    ) + array_fill_keys(array_merge(array_keys(ws_ai_setting_read_kinds()), array('exchange_rates')), ws_ai_setting_scopes());
 }
 
 /**
@@ -179,7 +185,33 @@ function ws_ai_store_kinds()
         );
     }
 
-    return $kinds;
+    if (function_exists('pg_schema_has') && pg_schema_has('product_attributes', 'label')) {
+        $kinds['product_attribute'] = array(
+            'label'    => lang('Product attribute'),
+            'right'    => 'ecommerce',
+            'tag'      => '',
+            'scope'    => $scopes['product_attribute']['read'],
+            'table'    => 'product_attributes',
+            'actions'  => array('create', 'update', 'delete'),
+            'required' => array('name'),
+            'names'    => array('name'),
+            'fields'   => array(
+                'name'           => array('text', 100, lang('Name'), 'name'),
+                'label'          => array('text', 255, lang('Label'), 'label'),
+                // As the route takes options and remove_option_ids: only the
+                // options named change, the others stay.
+                'options'        => array('lines', array(100, 270), lang('Options added or renamed'), ''),
+                'remove_options' => array('lines', array(100, 270), lang('Options removed'), ''),
+            ),
+            // An option removed or renamed leaves or changes every product
+            // that comes in it; a delete takes the attribute off all of them.
+            'tier3'    => array('options', 'remove_options'),
+            'guide'    => 'What variants are told apart by (Size) and the options they come in (S, M, L). name is its unique code, label what the shop shows. A new one names name and options (one label a line). An update adds an option by its label, renames one as "id: new label", and removes one in remove_options (its id or label); options not named stay. Removing an option takes it off every product that came in it; delete takes the attribute off every product and group. Find the id with search_records (type product_attribute)',
+        );
+    }
+
+    // The store's settings (ai_store_setting_kinds.php).
+    return $kinds + ws_ai_setting_kinds();
 }
 
 /**
@@ -338,6 +370,14 @@ function ws_ai_store_check($viewer, $type, $action, $record, $values)
 
     if ($type === 'commission') {
         return ws_ai_store_commission_refusal($record, (array) $values);
+    }
+
+    if ($type === 'product_attribute') {
+        return ws_ai_store_attribute_check((string) $action, $record, (array) $values);
+    }
+
+    if (ws_ai_setting_is($type)) {
+        return ws_ai_setting_check($viewer, $type, (string) $action, $record, (array) $values);
     }
 
     if ($type !== 'cart_quote') {
@@ -677,6 +717,327 @@ function ws_change_write_cart_quote($viewer, $action, $record, $values)
 }
 
 /* ---------------------------------------------------------------------------
+   A product attribute and a new offer
+   --------------------------------------------------------------------------- */
+
+/**
+ * An attribute's option lines as the route's options take them: "label" is
+ * a new option, "id: label" renames one the attribute has (only where ids
+ * are taken). Pure.
+ *
+ * @param mixed $lines    list of strings, as ws_change_value() made them
+ * @param bool  $with_ids
+ * @return array list of {id?, label}
+ */
+function ws_ai_store_attribute_options($lines, $with_ids)
+{
+    $out = array();
+
+    foreach ((array) $lines as $line) {
+        if ($with_ids && preg_match('/^\s*#?(\d+)\s*[:=]\s*(.+)$/u', (string) $line, $match)) {
+            $out[] = array('id' => (int) $match[1], 'label' => trim($match[2]));
+        } else {
+            $out[] = array('label' => trim((string) $line));
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * The ids of the options remove_options names, each by its id ("13",
+ * "13: M") or its label. Pure.
+ *
+ * @param mixed $lines
+ * @param array $current the attribute's options (id, label)
+ * @return array|string the ids, or why one is not an option of it
+ */
+function ws_ai_store_attribute_removals($lines, $current)
+{
+    $ids = array();
+
+    foreach ((array) $lines as $line) {
+        $line = trim((string) $line);
+        $id = 0;
+
+        if (preg_match('/^#?(\d+)(?:\s*[:=].*)?$/u', $line, $match)) {
+            $id = (int) $match[1];
+        } else {
+            foreach ((array) $current as $option) {
+                if (pg_product_attribute_form_label_taken($line, array((string) $option['label']))) {
+                    $id = (int) $option['id'];
+                    break;
+                }
+            }
+        }
+
+        if ($id <= 0) {
+            return lang(array('string' => 'The attribute has no option {var:1}.', 'vars' => $line));
+        }
+
+        $ids[] = $id;
+    }
+
+    return $ids;
+}
+
+/**
+ * What an attribute change comes to, as the route works it out: the
+ * columns set and the plan of its options, or why it cannot be made.
+ *
+ * @param string     $action create | update
+ * @param array|null $record a product_attributes row
+ * @param array      $values
+ * @param array      $current its options now (an update)
+ * @return array set, options (a create), plan (an update), error
+ */
+function ws_ai_store_attribute_plan($action, $record, $values, $current)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_write.php');
+
+    $out = array('set' => array(), 'options' => array(), 'plan' => null, 'error' => '');
+    $id = is_array($record) ? (int) $record['id'] : 0;
+
+    if (isset($values['name'])) {
+        $name = trim((string) $values['name']);
+        $taken = ($name === '') ? 0 : pg_product_attribute_name_taken($name, $id);
+
+        if ($name === '') {
+            return array('error' => lang(array('string' => '{var:1} is required.', 'vars' => 'name'))) + $out;
+        }
+
+        if ($taken > 0) {
+            return array('error' => pg_product_attribute_name_taken_text($name, $taken)) + $out;
+        }
+
+        $out['set']['name'] = $name;
+    }
+
+    if (isset($values['label'])) {
+        $out['set']['label'] = (string) $values['label'];
+    }
+
+    $read = pg_product_attribute_options_from(ws_ai_store_attribute_options($values['options'] ?? array(), $action === 'update'), $action === 'update');
+
+    if ($read['problem'] !== null) {
+        return array('error' => pg_product_attribute_options_problem_text($read['problem'], $action === 'update')) + $out;
+    }
+
+    if ($action === 'create') {
+        if (isset($values['remove_options'])) {
+            return array('error' => lang(array('string' => '{var:1} is not read by the action {var:2}.', 'vars' => array('remove_options', 'create')))) + $out;
+        }
+
+        $out['options'] = $read['options'];
+
+        return empty($read['options']) ? array('error' => lang('Please add an option.')) + $out : $out;
+    }
+
+    $remove = ws_ai_store_attribute_removals($values['remove_options'] ?? array(), $current);
+
+    if (is_string($remove)) {
+        return array('error' => $remove) + $out;
+    }
+
+    $plan = pg_product_attribute_option_plan($current, $read['options'], $remove);
+
+    if ($plan['problem'] !== null) {
+        return array('error' => pg_product_attribute_plan_problem_text($plan['problem'], $id, $current)) + $out;
+    }
+
+    $out['plan'] = $plan;
+
+    return $out;
+}
+
+/**
+ * ws_change_check() for a product attribute.
+ *
+ * @param string     $action
+ * @param array|null $record
+ * @param array      $values
+ * @return string why not, or ''
+ */
+function ws_ai_store_attribute_check($action, $record, $values)
+{
+    if ($action === 'delete') {
+        return is_array($record) ? '' : lang('That record could not be found.');
+    }
+
+    if (($action === 'update') && !is_array($record)) {
+        return lang('That record could not be found.');
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_write.php');
+
+    $current = ($action === 'update') ? pg_product_attribute_options_of((int) $record['id']) : array();
+
+    return ws_ai_store_attribute_plan($action, $record, $values, $current)['error'];
+}
+
+/**
+ * A product attribute made, changed or deleted by the person who applies
+ * the change, through the writes the product_attributes routes call
+ * (product_attribute_write.php), checked again against its options now.
+ *
+ * @param array      $viewer
+ * @param string     $action
+ * @param array|null $record
+ * @param array      $values
+ * @return array ok, error, id
+ */
+function ws_change_write_product_attribute($viewer, $action, $record, $values)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_write.php');
+
+    $id = is_array($record) ? (int) $record['id'] : 0;
+
+    if ($action === 'delete') {
+        if ($id <= 0) {
+            return array('ok' => false, 'error' => lang('That record could not be found.'), 'id' => 0);
+        }
+
+        pg_product_attribute_delete($id);
+        ws_change_log(lang(array('string' => 'Product attribute ({var:1}) was deleted in the Workspace.', 'vars' => (string) $record['name'])));
+
+        return array('ok' => true, 'error' => '', 'id' => $id);
+    }
+
+    $current = ($id > 0) ? pg_product_attribute_options_of($id) : array();
+    $made = ws_ai_store_attribute_plan((string) $action, $record, (array) $values, $current);
+
+    if ($made['error'] !== '') {
+        return array('ok' => false, 'error' => $made['error'], 'id' => $id);
+    }
+
+    if ($action === 'create') {
+        $id = pg_product_attribute_create((string) $made['set']['name'], (string) ($made['set']['label'] ?? ''), $made['options'], (int) $viewer['id']);
+
+        if ($id <= 0) {
+            return array('ok' => false, 'error' => lang('The record could not be saved.'), 'id' => 0);
+        }
+
+        ws_change_log(lang(array('string' => 'Product attribute ({var:1}) was created in the Workspace.', 'vars' => (string) $made['set']['name'])));
+
+        return array('ok' => true, 'error' => '', 'id' => $id);
+    }
+
+    if (($action !== 'update') || ($id <= 0)) {
+        return array('ok' => false, 'error' => lang('That record could not be found.'), 'id' => $id);
+    }
+
+    pg_product_attribute_update($id, $made['set'], $made['plan'], (int) $viewer['id']);
+    ws_change_log(lang(array('string' => 'Product attribute ({var:1}) was changed in the Workspace.', 'vars' => (string) ($made['set']['name'] ?? $record['name']))));
+
+    return array('ok' => true, 'error' => '', 'id' => $id);
+}
+
+/**
+ * Loads POST /offers' readers and checks (offers_create.php) and the offer
+ * editor they hand over to, outside an API request.
+ */
+function ws_ai_store_offer_library()
+{
+    if (!function_exists('api_offer_create_check')) {
+        if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
+            define('PG_API_PANEL', true);
+        }
+
+        require_once(PG_FUNCTIONS_DIR . '/edit_offer_f.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/offers.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/offers_create.php');
+    }
+}
+
+/**
+ * A new offer's fields as POST /offers' body names them: status is enabled,
+ * the rest by the same name. Pure.
+ *
+ * @param array $values
+ * @return array
+ */
+function ws_ai_store_offer_params($values)
+{
+    $params = array('code' => (string) ($values['code'] ?? ''));
+
+    if (isset($values['status'])) {
+        $params['enabled'] = ((string) $values['status'] === 'enabled');
+    }
+
+    foreach (array('description', 'require_code', 'start_date', 'end_date', 'conditions', 'actions') as $name) {
+        if (array_key_exists($name, $values)) {
+            $params[$name] = $values[$name];
+        }
+    }
+
+    return $params;
+}
+
+/**
+ * A new offer read and checked as POST /offers reads and checks it
+ * (api_offer_payload(), api_offer_create_check()).
+ *
+ * @param array $values
+ * @return array clean (the editor's offer) or null, error
+ */
+function ws_ai_store_offer_checked($values)
+{
+    ws_ai_store_offer_library();
+
+    list($payload, $error) = api_offer_payload(ws_ai_store_offer_params($values), _pg_offer_new_state(), date('Y-m-d'));
+
+    if ($error !== '') {
+        return array('clean' => null, 'error' => $error);
+    }
+
+    list($clean, $refusal) = api_offer_create_check($payload);
+
+    return array('clean' => $clean, 'error' => ($refusal === null) ? '' : (string) $refusal['message']);
+}
+
+/**
+ * ws_change_check() for a new offer.
+ *
+ * @param array $values
+ * @return string why not, or ''
+ */
+function ws_ai_store_offer_check($values)
+{
+    return ws_ai_store_offer_checked($values)['error'];
+}
+
+/**
+ * A new offer written by the person who applies the change, through the
+ * editor's save as POST /offers writes it (_pg_offer_save(): its log line,
+ * audit and offer.created announcement).
+ *
+ * @param array $viewer
+ * @param array $values
+ * @return array ok, error, id
+ */
+function ws_ai_store_offer_create($viewer, $values)
+{
+    $checked = ws_ai_store_offer_checked($values);
+
+    if ($checked['clean'] === null) {
+        return array('ok' => false, 'error' => $checked['error'], 'id' => 0);
+    }
+
+    $code = (string) $checked['clean']['offer']['code'];
+    $who = (string) ($_SESSION['sessionusername'] ?? '');
+
+    // Applied through the API: the person signed in on the device.
+    if (($who === '') && function_exists('api_current_app')) {
+        $who = (string) (api_current_app()['owner']['username'] ?? '');
+    }
+
+    $id = (int) _pg_offer_save($checked['clean'], $viewer, $who, ws_change_sentence('Offer ({var:1}) was created in the Workspace, on Claude\'s proposal.',
+        'Offer ({var:1}) was created in the Workspace by the scheduled action “{var:2}”.', $code, 'Offer ({var:1}) was created in the Workspace by {var:2}.'));
+
+    return ($id > 0) ? array('ok' => true, 'error' => '', 'id' => $id) : array('ok' => false, 'error' => lang('The offer could not be saved.'), 'id' => 0);
+}
+
+/* ---------------------------------------------------------------------------
    Reading: search_records and read_record (record_ai_site.php)
    --------------------------------------------------------------------------- */
 
@@ -699,7 +1060,8 @@ function ws_ai_store_read_kinds()
         'gift_card'  => array('label' => 'Gift cards', 'scope' => $scopes['gift_card']['read']),
         'commission' => array('label' => 'Commissions', 'scope' => $scopes['commission']['read']),
         'cart_quote' => array('label' => 'Cart quotes', 'scope' => $scopes['cart_quote']['read']),
-    );
+        'product_attribute' => array('label' => 'Product attributes', 'scope' => $scopes['product_attribute']['read']),
+    ) + ws_ai_setting_read_kinds();
 }
 
 /**
@@ -716,7 +1078,8 @@ function ws_ai_store_read_ready($kind)
 
 /**
  * Whether the person may read a kind of this file in the panel: the
- * store's right, which opens Gift Cards, Commissions and Cart Quotes.
+ * store's right, which opens Gift Cards, Commissions, Cart Quotes and
+ * Product Attributes and the store's settings.
  * Pure.
  *
  * @param array  $viewer
@@ -749,6 +1112,18 @@ function ws_ai_store_read_line($kind, $row)
             'store_credit'    => ((int) ($row['user_id'] ?? 0) > 0),
             'order_id'        => (int) ($row['order_id'] ?? 0),
             'notes'           => mb_substr((string) ($row['notes'] ?? ''), 0, 200),
+        );
+    }
+
+    if ($kind === 'product_attribute') {
+        return array(
+            'type'    => 'product_attribute',
+            'id'      => (int) $row['id'],
+            'name'    => (string) $row['name'],
+            'label'   => (string) $row['label'],
+            'options' => array_map(function ($option) {
+                return (int) $option['id'] . ': ' . (string) $option['label'];
+            }, (array) ($row['__options'] ?? array())),
         );
     }
 
@@ -794,10 +1169,29 @@ function ws_ai_store_rows(&$state, $kind, $try, $id = 0)
     $like = e(escape_like($try));
     $digits = ctype_digit($try);
 
+    if (isset(ws_ai_setting_read_kinds()[$kind])) {
+        $found = ws_ai_setting_rows($kind, $try, (int) $id);
+
+        foreach ($found as $line) {
+            ws_ai_seen_record($state, $kind, (int) $line['id']);
+        }
+
+        return $found;
+    }
+
     if ($kind === 'gift_card') {
         $where = ($id > 0) ? "id = '" . (int) $id . "'" : ($digits ? "(id = '" . (int) $try . "' OR order_id = '" . (int) $try . "')"
             : (($try !== '') ? "notes LIKE '%" . $like . "%'" : '1 = 1'));
         $rows = (array) db_items("SELECT * FROM gift_cards WHERE " . $where . " ORDER BY id DESC LIMIT " . (int) WS_AI_STORE_READ_MAX);
+    } elseif ($kind === 'product_attribute') {
+        $where = ($id > 0) ? "id = '" . (int) $id . "'" : ($digits ? "id = '" . (int) $try . "'"
+            : (($try !== '') ? "(name LIKE '%" . $like . "%' OR label LIKE '%" . $like . "%')" : '1 = 1'));
+        $rows = (array) db_items("SELECT id, name, label FROM product_attributes WHERE " . $where . " ORDER BY id DESC LIMIT " . (int) WS_AI_STORE_READ_MAX);
+
+        foreach ($rows as $index => $row) {
+            $rows[$index]['__options'] = (array) db_items("SELECT id, label FROM product_attribute_options
+                WHERE product_attribute_id = '" . (int) $row['id'] . "' ORDER BY sort_order ASC, id ASC LIMIT 100");
+        }
     } elseif ($kind === 'commission') {
         $status = in_array(strtolower($try), ws_ai_store_commission_statuses(), true) ? strtolower($try) : '';
         $where = ($id > 0) ? "c.id = '" . (int) $id . "'" : ($digits ? "(c.id = '" . (int) $try . "' OR c.order_id = '" . (int) $try . "' OR o.order_number = '" . e($try) . "')"
@@ -869,6 +1263,9 @@ function ws_ai_store_read(&$state, $kind, $id)
 
     return empty($found) ? array('error' => 'There is no such record.') : $found[0];
 }
+
+// The store's settings: shipping, taxes, countries, currencies and the rest.
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_store_setting_kinds.php');
 
 // The content's writes proposed the same way: a menu item, a short link, a
 // folder (kinds of ws_change_types()).

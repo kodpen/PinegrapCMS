@@ -76,8 +76,8 @@ $figure_row = function () use ($el, $para, $row, $col, $figures) {
 // A band that sends a question on: to the contact page, and a second way
 // if one is given.
 $ask_band = function ($title, $text, $second = array()) use ($el, $heading, $para, $link, $container) {
-    $buttons = array($link(lang('Contact Us'), '{{page:contact}}', 'btn btn-primary rounded-pill px-4 text-nowrap'));
-    if ($second) $buttons[] = $link($second[0], $second[1], 'btn btn-outline-primary rounded-pill px-4 text-nowrap');
+    $buttons = array($link(lang('Contact Us'), '{{page:contact}}', 'btn btn-primary px-4 text-nowrap'));
+    if ($second) $buttons[] = $link($second[0], $second[1], 'btn btn-outline-primary px-4 text-nowrap');
     return $el('section', 'py-5', lang('Write to Us'), array(
         $container(array(
             $el('div', 'd-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-3', lang('Text'), array(
@@ -167,8 +167,8 @@ $bw_abv = function ($figure, $class = 'fs-4') use ($el, $span) {
 // Two buttons of a block.
 $bw_buttons = function ($name, $first, $second) use ($el, $link) {
     return $el('div', 'd-flex flex-wrap gap-3', $name, array(
-        $link($first[0], $first[1], 'btn btn-primary btn-lg rounded-pill px-4'),
-        $link($second[0], $second[1], 'btn btn-outline-primary btn-lg rounded-pill px-4'),
+        $link($first[0], $first[1], 'btn btn-primary btn-lg px-4'),
+        $link($second[0], $second[1], 'btn btn-outline-primary btn-lg px-4'),
     ));
 };
 
@@ -188,8 +188,8 @@ $bw_hero = $el('section', 'pbw-hero py-5 bg-body text-body overflow-hidden', lan
                     $heading('h1', lang('Fresh from the tank.'), 'display-1 fw-bold text-uppercase lh-1 mb-4'),
                     $para($brewery['tagline'] . '.', 'lead text-body-secondary mb-4'),
                     $el('div', 'd-flex flex-wrap gap-3', lang('Hero Buttons'), array(
-                        $link(lang('See what is on tap'), '{{page:taproom}}', 'btn btn-primary btn-lg rounded-pill px-4'),
-                        $link(lang('Book a tour'), '{{page:tours}}', 'btn btn-secondary btn-lg rounded-pill px-4'),
+                        $link(lang('See what is on tap'), '{{page:taproom}}', 'btn btn-primary btn-lg px-4'),
+                        $link(lang('Book a tour'), '{{page:tours}}', 'btn btn-secondary btn-lg px-4'),
                     )),
                 )), array('effect' => 'slide-up', 'trigger' => 'load', 'duration' => 900)),
                 $fx($el('ul', 'list-unstyled d-flex flex-wrap gap-3 gap-lg-4 small mt-5 mb-0', lang('Facts'), array(
@@ -221,7 +221,7 @@ $bw_release_fact = function ($n, $label, $figure) use ($el, $span) {
 };
 $bw_release_notes = array();
 foreach (array(lang('Sour cherry'), lang('Lemon'), lang('Light, dry finish')) as $t) {
-    $bw_release_notes[] = $el('li', 'badge rounded-pill bg-body text-body-emphasis border fw-normal', lang('Note'), array($span($t, '', lang('Text'))));
+    $bw_release_notes[] = $el('li', 'badge bg-body text-body-emphasis border fw-normal', lang('Note'), array($span($t, '', lang('Text'))));
 }
 $bw_release = $el('section', 'py-5 bg-body-tertiary overflow-hidden', lang('Brewery Release'), array(
     $container(array(
@@ -263,7 +263,7 @@ foreach ($beers as $b) {
     $bw_tap_title = array($heading('h3', $b['name'], 'h5 fw-bold mb-0'));
     if ($b['availability'] !== 'core') {
         // The badge may wrap, or a long one would hold the row wider than a phone.
-        $bw_tap_title[] = $span($availabilities[$b['availability']]['title'], 'badge rounded-pill text-wrap text-start ' . $availabilities[$b['availability']]['badge'], lang('Beer Availability'));
+        $bw_tap_title[] = $span($availabilities[$b['availability']]['title'], 'badge text-wrap text-start ' . $availabilities[$b['availability']]['badge'], lang('Beer Availability'));
     }
     $bw_taps[] = $el('li', 'col', str_replace('{var}', $bw_tap_n, lang('Tap {var}')), array(
         $el('div', 'd-flex align-items-center gap-2 gap-sm-3 py-3 border-bottom', lang('Tap Row'), array(

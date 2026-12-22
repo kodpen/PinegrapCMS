@@ -100014,12 +100014,49 @@ const StyleDesigner = (function () {
                         if (res && res.message) sdToast(esc(res.message), 'warning', 8000);
                         return missed + 1;
                     }
+                    if (res.note) sdToast(esc(res.note), 'info', 8000);
+                    // What they need switched on, for the Publish sheet.
+                    (Array.isArray(res.kit_parts) ? res.kit_parts : []).forEach(function (part) {
+                        _sdSiteKitParts = _sdSiteKitParts || [];
+                        if (_sdSiteKitParts.indexOf(part) === -1) _sdSiteKitParts.push(part);
+                    });
                     var mail = Array.isArray(res.email_pages) ? res.email_pages : [];
                     _pgTemplateApply(res, { kit: true, frame: function (pt, sp) {
                         if (mail.indexOf(sp.key) !== -1 || !pt || !Array.isArray(pt.children)) return pt;
                         pt.children = head.map(ref).concat(pt.children, foot.map(ref));
                         return pt;
                     } });
+                    return missed;
+                }, function () { return missed + 1; });
+            });
+        }, Promise.resolve(0));
+    }
+
+    // The photos and drawings of an applied Assistant proposal (places of
+    // kind 'picture', pg_design_ai_photo_op()): each kept by the server as a
+    // file (designer/ai_photo_keep), one after another, then put in its
+    // picture on the page they were applied to, whichever tab is open by
+    // then. Answers how many could not be placed.
+    function _sdAiPictureAll(items) {
+        if (!items.length) return Promise.resolve(0);
+        var page = _pgActivePage();
+        return items.reduce(function (chain, it) {
+            return chain.then(function (missed) {
+                return _pgApiPost('ai_photo_keep', { photo: it.photo || '', svg: it.svg || '', name: it.name || '', alt: it.alt || '' }).then(function (res) {
+                    if (!res || res.status !== 'success' || !res.url) {
+                        if (res && res.message) sdToast(esc(res.message), 'warning', 8000);
+                        return missed + 1;
+                    }
+                    var node = findNodeById(it.node, page ? _pgTreeOf(page) : tree);
+                    if (!node || !node.props) return missed + 1;
+                    node.props.src = res.url;
+                    if (res.alt) node.props.alt = res.alt;
+                    // Its size, so the page does not jump while it loads; a
+                    // size given already stays.
+                    if (node.type === 'content' && res.width > 0 && res.height > 0 && String(node.props.width || '') === '' && String(node.props.height || '') === '') {
+                        node.props.width = String(res.width);
+                        node.props.height = String(res.height);
+                    }
                     return missed;
                 }, function () { return missed + 1; });
             });
@@ -109923,7 +109960,10 @@ const StyleDesigner = (function () {
                 // Pages, forms and folders added to the site open as tabs.
                 var isSite = function (it) { return it && it.kind === 'site'; };
                 var added = _sdAiSiteAll(bound.rest.filter(isSite));
-                var jobs = bound.rest.filter(function (it) { return !isVars(it) && !isSite(it); }).map(function (it) {
+                // Photos and drawings are kept as files, then placed.
+                var isPicture = function (it) { return it && it.kind === 'picture'; };
+                var pictures = _sdAiPictureAll(bound.rest.filter(isPicture));
+                var jobs = bound.rest.filter(function (it) { return !isVars(it) && !isSite(it) && !isPicture(it); }).map(function (it) {
                     var made = (it.kind === 'library')
                         ? _sdPartCall('mylibrary', 'place', [it.id]).catch(function () { return null; })
                         : Promise.resolve(it.kind === 'block' ? createFromPalette('component', { componentType: String(it.id) }) : null);
@@ -109945,9 +109985,9 @@ const StyleDesigner = (function () {
                         else parent.children.splice(at, 0, put);
                         _sdPlaceDialogOpener(d.node);
                     });
-                    return Promise.all([bound.done, moved, added]).then(function (not) {
+                    return Promise.all([bound.done, moved, added, pictures]).then(function (not) {
                         render();
-                        return missed + not[0] + not[1] + not[2];
+                        return missed + not[0] + not[1] + not[2] + not[3];
                     });
                 });
             },

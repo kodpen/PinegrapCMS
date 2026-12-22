@@ -8,7 +8,7 @@ description: Theatre template 2.0.1: fonts only under its own look (luxe), no pi
 - No `btn` or `badge` node keeps `rounded-pill`; it left the look-wins test's pending list.
 - Panels and pictures that were square in every look (how to get there, ways to help, the request pages' side boxes and notes, the production and performance forms, a production's second and third photo, the framed pictures of Your Visit and About) are `rounded-3` or `rounded-4`: beside Pill's and Layered's round cards they looked like another site's.
 - Filled cards lost `border-0`: the look draws the edge. On a dark page cards, lists and accordions also get a hairline (`outline`, following the corners), as Layered and Pill give only a shadow, which a dark page swallows; solid buttons get an edge mixed from their text colour.
-- The seat plan's stalls took `--bs-primary` as it is, nearly lost in Plum on a dark page: there `pg-theatre-band-1` takes `--pg-primary-fg`. The circle and balcony bands keep the block's colours, so the three stay apart.
+- The seat plan's stalls took `--bs-primary` as it is, nearly lost in Plum on a dark page: there `pth-stalls` on that band gives `--pg-primary-fg`. The circle and balcony bands keep the block's colours, so the three stay apart.
 - Sample portraits are the neutral `f1f5f9/334155` (were a crimson tint in every palette). On a phone the account bar's icon is hidden: with a wider body face it stood on a line of its own.
 
 ## What keeps a fixed colour, and why?

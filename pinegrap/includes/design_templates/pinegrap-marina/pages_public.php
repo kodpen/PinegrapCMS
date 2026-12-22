@@ -95,7 +95,7 @@ $pontoon_plan = function ($id, $title, $text, $more_text, $more_href, $topics, $
         $n++;
         $pills = array();
         foreach ($pt['amenities'] as $a) {
-            $pills[] = $el('li', 'd-inline-flex align-items-center gap-1 badge rounded-pill text-bg-secondary fw-normal', $pontoon_amenities[$a]['title'], array(
+            $pills[] = $el('li', 'd-inline-flex align-items-center gap-1 badge text-bg-secondary fw-normal', $pontoon_amenities[$a]['title'], array(
                 $icon($pontoon_amenities[$a]['icon']),
                 $span($pontoon_amenities[$a]['title'], '', lang('Text')),
             ));
@@ -128,7 +128,7 @@ $pontoon_plan = function ($id, $title, $text, $more_text, $more_href, $topics, $
                     $heading('h2', $title, 'pmn-display h2 mb-1'),
                     $para($text, 'text-body-secondary mb-0'),
                 )),
-                $link($more_text, $more_href, 'btn btn-primary rounded-pill px-4'),
+                $link($more_text, $more_href, 'btn btn-primary px-4'),
             )),
             $rise($row($cols, '4')),
             $para(lang('The length overall of your boat decides the pontoon; the harbour office gives you the berth number on arrival.'), 'small text-body-secondary text-center mt-4 mb-0'),
@@ -156,7 +156,7 @@ $arrival_band = function ($id, $topics, $more = array())
     };
     $leg = function ($n, $title, $text) use ($el, $heading, $para, $span) {
         return $el('li', 'd-flex gap-3 pb-3', $title, array(
-            $span((string)$n, 'badge rounded-pill text-bg-primary align-self-start', lang('Step Number')),
+            $span((string)$n, 'badge text-bg-primary align-self-start', lang('Step Number')),
             $el('div', '', lang('Text'), array(
                 $heading('h4', $title, 'h6 fw-bold mb-1'),
                 $para($text, 'small text-body-secondary mb-0'),
@@ -205,7 +205,7 @@ $ask_band = function ($title, $text) use ($el, $heading, $para, $link, $containe
                     $heading('h2', $title, 'pmn-display h4 mb-1'),
                     $para($text, 'text-body-secondary mb-0'),
                 )),
-                $link(lang('Contact Us'), '{{page:contact}}', 'btn btn-primary rounded-pill px-4 text-nowrap'),
+                $link(lang('Contact Us'), '{{page:contact}}', 'btn btn-primary px-4 text-nowrap'),
             )),
         )),
     ));
@@ -266,8 +266,8 @@ $public_pages[] = array(
                             $heading('h1', lang('A safe berth at the head of the bay'), 'pmn-display display-3 mb-3'),
                             $para($harbour['tagline'] . '.', 'lead text-body-secondary mb-4'),
                             $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                                $link(lang('Request a Berth'), '{{page:berth_request}}', 'btn btn-primary btn-lg rounded-pill px-4'),
-                                $link(lang('Charter a Boat'), '{{page:charters}}', 'btn btn-outline-secondary btn-lg rounded-pill px-4'),
+                                $link(lang('Request a Berth'), '{{page:berth_request}}', 'btn btn-primary btn-lg px-4'),
+                                $link(lang('Charter a Boat'), '{{page:charters}}', 'btn btn-outline-secondary btn-lg px-4'),
                             )),
                         )), array('effect' => 'slide-up', 'trigger' => 'load', 'duration' => 800, 'stagger' => 120)),
                     ), '', '5'),
@@ -383,8 +383,8 @@ foreach ($kinds as $key => $k) {
                             $heading('h2', lang('What the berth includes'), 'pmn-display h4 mb-3'),
                             $rise($check_list($k['points'], 'list-unstyled mb-4'), 70),
                             $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                                $link(lang('Request a Berth'), '{{page:berth_request}}?' . $query(array('kind' => $k['title'])), 'btn btn-primary rounded-pill px-4'),
-                                $link(lang('Arriving by Sea'), '{{page:arriving}}', 'btn btn-outline-secondary rounded-pill px-4'),
+                                $link(lang('Request a Berth'), '{{page:berth_request}}?' . $query(array('kind' => $k['title'])), 'btn btn-primary px-4'),
+                                $link(lang('Arriving by Sea'), '{{page:arriving}}', 'btn btn-outline-secondary px-4'),
                             )),
                         ), '', '6'),
                         $col(array($framed($photo('berth-' . $key, 1200, 900), $k['title'])), '', '6'),
@@ -432,8 +432,8 @@ $public_pages[] = array(
                         $check_list($rate_includes, 'list-unstyled mb-4'),
                         $para($harbour['arrival'] . '.', 'small text-body-secondary mb-4'),
                         $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                            $link(lang('Request a Berth'), '{{page:berth_request}}', 'btn btn-primary rounded-pill px-4'),
-                            $link(lang('Harbour Services'), '{{page:services}}', 'btn btn-outline-secondary rounded-pill px-4'),
+                            $link(lang('Request a Berth'), '{{page:berth_request}}', 'btn btn-primary px-4'),
+                            $link(lang('Harbour Services'), '{{page:services}}', 'btn btn-outline-secondary px-4'),
                         )),
                     ), '', '6'),
                 ), '4', '', 'g-lg-5'),
@@ -457,7 +457,7 @@ $public_pages[] = array(
         $story_band('mn-services-yard', lang('The boatyard'), lang('Lift-out, repairs and winter storage'),
             array($services[2]['text'], lang('Many berth holders lift out with us each autumn: the boat is washed, stored ashore and launched again in spring, ready to sail.')),
             $photo('services-yard', 1200, 900), lang('A sailing yacht held in the slings of a travel lift above the water'), false,
-            array($link(lang('See the Rates'), '{{page:rates}}', 'btn btn-outline-secondary rounded-pill px-4')),
+            array($link(lang('See the Rates'), '{{page:rates}}', 'btn btn-outline-secondary px-4')),
             lang('lift out, haul out, antifouling, winter storage, repairs'), 'py-5 bg-body-tertiary'),
     )),
 );
@@ -559,7 +559,7 @@ $public_pages[] = array(
         $arrival_band('mn-arriving', lang('vhf, radio, channel, coordinates, gps, chart, harbour office'), array(
             $el('p', 'd-flex align-items-start gap-2 small mt-4 mb-3', lang('Office Hours'), array($icon('bi-clock', 'text-primary'), $span($harbour['hours'], '', lang('Text')))),
             $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                $link(lang('Open in maps'), $map_url, 'btn btn-outline-primary rounded-pill px-4', array($attr('rel', 'noopener')), array('target' => '_blank')),
+                $link(lang('Open in maps'), $map_url, 'btn btn-outline-primary px-4', array($attr('rel', 'noopener')), array('target' => '_blank')),
                 $link(lang('The harbour on the map'), '#mn-harbour-map', 'btn btn-link px-2'),
             )),
         )),

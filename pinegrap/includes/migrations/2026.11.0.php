@@ -325,6 +325,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_lead_repair();             // 11.0.336
 	upgrade_2026_11_0_mp_category_attributes_read(); // 11.0.337
 	upgrade_2026_11_0_ws_task_deleted_at();     // 11.0.338
+	upgrade_2026_11_0_ws_board_card_order();    // 11.0.339
 
 }
 
@@ -11560,5 +11561,39 @@ function upgrade_2026_11_0_ws_task_deleted_at() {
 	}
 
 	install_note('Workspace: a task can be deleted and brought back from the bin for the Recycle Bin days. Existing tasks stay as they are.');
+
+}
+
+/**
+ * 2026.11.0 step 11.0.339: a Board card keeps the place it is dropped at.
+ * ws_tasks.board_position is the card's place in its column on its channel's
+ * Board, the same for every reader; ws_task_assignees.position is the
+ * assignee's own place for the task under "Mine" on My Tasks. 0 means never
+ * placed by hand, so every board looks as before until a card is dropped.
+ * No index: a column's cards are ordered in PHP.
+ */
+function upgrade_2026_11_0_ws_board_card_order() {
+
+	if (!install_table_exists('ws_tasks')) {
+
+		install_skipped('ws_tasks does not exist, skipped');
+
+	} else {
+
+		install_add_column('ws_tasks', 'board_position', "INT UNSIGNED NOT NULL DEFAULT 0");
+
+	}
+
+	if (!install_table_exists('ws_task_assignees')) {
+
+		install_skipped('ws_task_assignees does not exist, skipped');
+
+	} else {
+
+		install_add_column('ws_task_assignees', 'position', "INT UNSIGNED NOT NULL DEFAULT 0");
+
+	}
+
+	install_note('Workspace: a card dropped between two others on a channel\'s Board keeps that place. Existing boards keep their order until a card is dropped.');
 
 }

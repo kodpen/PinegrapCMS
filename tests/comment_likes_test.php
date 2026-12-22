@@ -183,7 +183,7 @@ function test_comment_likes_every_comment_delete_takes_the_likes()
 		'edit_pages.php' => 'pg_comment_likes_forget_comments("page_id = ?"',
 		'includes/explorer/recycle_bin.php' => 'pg_comment_likes_forget_comments("page_id = ?"',
 		'includes/api/resources/comments.php' => 'pg_comment_likes_forget_ids(array($id));',
-		'includes/workspace/assist_upkeep.php' => 'pg_comment_likes_forget_ids(array($newest));',
+		'includes/workspace/assist_upkeep.php' => 'pg_comment_likes_forget_ids(array(',
 		'includes/fn/activitypub_moderation.php' => 'pg_comment_likes_forget_ids($ids);',
 		'includes/import/write_comment.php' => 'pg_comment_likes_forget_ids(array($comment_id));',
 		'includes/fn/comments.php' => 'pg_comment_likes_forget_comments($thread, $id)',

@@ -543,7 +543,7 @@ if (!$readonly && erp_quote_links_ready()) {
                     <div class="alert theme-success" role="status">
                         <div class="mb-5">' . lang('Copy the link now: it is not shown again. A new link stops the earlier one.') . '</div>
                         <div class="d-flex gap-5">
-                            <input type="text" class="form-control" id="erp_guest_link_url" readonly value="' . h($shown_url) . '" aria-label="' . h(lang('Guest link')) . '" />
+                            <input data-pg-secret type="text" class="form-control" id="erp_guest_link_url" readonly value="' . h($shown_url) . '" aria-label="' . h(lang('Guest link')) . '" />
                             <button type="button" class="btn btn-sm btn-outline theme-secondary text-nowrap" id="erp_guest_link_copy"><i class="bi bi-clipboard me-1" aria-hidden="true"></i>' . lang('Copy') . '</button>
                         </div>
                     </div>

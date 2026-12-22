@@ -1,0 +1,126 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for the Studio Assistant's pictures for a page
+ * (includes/fn/designer_ai_photo.php): place_photo and draw_illustration
+ * check their place, leave the page as it is, hand the Studio what to
+ * keep, and show the picture on the card; who may draw, with the setting
+ * that allows it. No photo source is asked.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2026 Erdal Güral. All rights reserved.
+ * @license     Proprietary, see license-editors.txt
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
+
+define('DESIGNER_AI_PHOTO_TEST_ID', '0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0');
+
+function _designer_ai_photo_tree()
+{
+	return pg_design_ai_tree(array('type' => 'root', '_id' => 'sd_1', 'props' => array(), 'children' => array(
+		array('type' => 'content', '_id' => 'sd_2', 'props' => array('contentType' => 'image', 'src' => '/a.jpg'), 'children' => array()),
+		array('type' => 'content', '_id' => 'sd_3', 'props' => array('contentType' => 'heading', 'text' => 'Home'), 'children' => array()),
+		array('type' => 'content', '_id' => 'sd_4', 'props' => array('contentType' => 'image', 'src' => '', '_bindings' => array('src' => 'image')), 'children' => array()),
+	)));
+}
+
+function _designer_ai_photo_svg()
+{
+	return '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="90"><rect width="160" height="90" fill="#88aa66"/></svg>';
+}
+
+function test_designer_ai_photo_leaves_the_page_and_hands_the_studio()
+{
+	$tree = _designer_ai_photo_tree();
+	$ops = array(
+		array('op' => 'place_photo', 'node' => 'sd_2', 'id' => strtoupper(DESIGNER_AI_PHOTO_TEST_ID), 'alt' => 'Olives'),
+		array('op' => 'draw_illustration', 'node' => 'sd_2', 'svg' => "```svg\n" . _designer_ai_photo_svg() . "\n```", 'name' => 'Grove'),
+	);
+	$result = pg_design_ai_apply_ops($tree, $ops);
+
+	pg_assert_true($result['ok'], $result['error']);
+	pg_assert_same(pg_design_ai_hash($tree), pg_design_ai_hash($result['tree']), 'the page is as it was');
+	pg_assert_same(array('kind' => 'picture', 'node' => 'sd_2', 'alt' => 'Olives', 'photo' => DESIGNER_AI_PHOTO_TEST_ID), $result['place'][0]);
+	pg_assert_same(_designer_ai_photo_svg(), $result['place'][1]['svg'], 'the svg alone, without its fence');
+	pg_assert_true(pg_design_ai_place_in_studio($ops), 'only the Studio applies it');
+	pg_assert_same(1, pg_design_ai_photo_count($ops, 'place_photo'));
+	pg_assert_same(2, pg_design_ai_photo_count(json_encode($ops)));
+	pg_assert_same(array(), pg_design_ai_pictures_present($ops), 'no drawn file of draw_picture');
+}
+
+function test_designer_ai_photo_refusals()
+{
+	$tree = _designer_ai_photo_tree();
+	$run = function ($op) use ($tree) { return pg_design_ai_apply_ops($tree, array($op)); };
+	$photo = array('op' => 'place_photo', 'id' => DESIGNER_AI_PHOTO_TEST_ID);
+
+	pg_assert_same('design_node_unknown', $run($photo + array('node' => 'sd_9'))['code']);
+	pg_assert_contains('is not a picture', $run($photo + array('node' => 'sd_3'))['error']);
+	pg_assert_contains('comes from the data', $run($photo + array('node' => 'sd_4'))['error']);
+	pg_assert_contains('find_photos', $run(array('op' => 'place_photo', 'node' => 'sd_2', 'id' => 'abc'))['error']);
+	pg_assert_contains('one <svg>', $run(array('op' => 'draw_illustration', 'node' => 'sd_2', 'svg' => 'a tree'))['error']);
+	pg_assert_contains('bytes', $run(array('op' => 'draw_illustration', 'node' => 'sd_2', 'svg' => '<svg>' . str_repeat('x', PG_DESIGN_AI_DRAWING_MAX) . '</svg>'))['error']);
+
+	$six = array_fill(0, PG_DESIGN_AI_PHOTOS, $photo);
+	pg_assert_contains('at most 6 photos', pg_design_ai_photo_ready($photo, $six, array())['error'], 'before the source is asked');
+}
+
+function test_designer_ai_photo_who_may_draw()
+{
+	$may = array('ai' => '', 'ready' => true, 'reason' => '', 'assistants' => true, 'versions' => true, 'draws' => true);
+
+	pg_assert_same('', pg_design_ai_photo_refusal($may));
+	pg_assert_contains('Workspace Settings, Pinegrap AI', pg_design_ai_photo_refusal(array('ai' => 'No model.') + $may));
+	pg_assert_contains('"May use assistants"', pg_design_ai_photo_refusal(array('assistants' => false) + $may));
+	pg_assert_same('This server cannot draw a canvas picture.', pg_design_ai_photo_refusal(array('draws' => false) + $may), 'no setting does');
+}
+
+function test_designer_ai_photo_card()
+{
+	$lines = pg_design_ai_photo_present(array(
+		array('op' => 'css', 'css' => ''),
+		array('op' => 'place_photo', 'node' => 'sd_2', 'id' => DESIGNER_AI_PHOTO_TEST_ID, 'title' => 'Olive grove', 'credit' => 'Photo by A', 'alt' => 'Olives'),
+		array('op' => 'draw_illustration', 'node' => 'sd_2', 'svg' => str_replace('<rect', '<script>x()</script><rect', _designer_ai_photo_svg())),
+	));
+
+	pg_assert_same(2, count($lines));
+	pg_assert_same('Free photo “Olive grove”', $lines[0]['line']);
+	pg_assert_same('https://api.openverse.org/v1/images/' . DESIGNER_AI_PHOTO_TEST_ID . '/thumb/', $lines[0]['preview'], 'built from the id, never taken from the proposal');
+	pg_assert_same('Photo by A', $lines[0]['values'][0]['value']);
+	pg_assert_contains('Photos folder', $lines[0]['values'][2]['value']);
+	$svg = base64_decode(substr($lines[1]['preview'], strlen('data:image/svg+xml;base64,')));
+	pg_assert_contains('#88aa66', $svg);
+	pg_assert_false(strpos($svg, 'script') !== false, 'the drawing is cleaned');
+}
+
+function test_designer_ai_photo_tools()
+{
+	$names = function ($row) { return array_map(function ($t) { return $t['function']['name']; }, pg_design_ai_tools($row)); };
+	$studio = $names(array('page_id' => 4, 'message_id' => 0, 'note_id' => 0, 'node_id' => ''));
+
+	foreach (pg_design_ai_photo_op_names() as $name) {
+		pg_assert_true(in_array($name, pg_design_ai_tool_names(), true) && in_array($name, $studio, true), $name . ' is a tool');
+	}
+
+	pg_assert_true(in_array('find_photos', $studio, true), 'photos are searched in the Studio');
+	pg_assert_false(in_array('find_photos', $names(null), true), 'elsewhere the canvas tools bring it');
+	pg_assert_same(array('op' => 'place_photo', 'node' => 'sd_2', 'id' => 'x'), pg_design_ai_tool_op('place_photo', array('page_id' => 4, 'node' => 'sd_2', 'id' => 'x', 'svg' => 'y')));
+
+	$line = pg_design_ai_work_line_of('find_photos', array('q' => 'olive  grove'), array('photos' => array(1, 2)));
+	pg_assert_same(array('photos', 'olive grove', 2), array($line['kind'], $line['q'], $line['n']));
+}
+
+function test_designer_ai_photo_wiring()
+{
+	$panel = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/designer.php');
+	pg_assert_true(strpos($panel, "case 'ai_photo_keep':") !== false && strpos($panel, 'pg_design_ai_photo_keep(') !== false, 'the action keeps it');
+	pg_assert_true(in_array('ai_photo_keep', pg_page_cache_panel_sub_actions()['designer']['clean'], true), 'it writes no page');
+	pg_assert_contains("_pgApiPost('ai_photo_keep'", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js'), 'the Studio asks at Apply');
+}

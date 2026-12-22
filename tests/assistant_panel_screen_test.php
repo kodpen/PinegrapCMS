@@ -212,6 +212,8 @@ function assistant_panel_screen_test_reports_left_out()
 		'delivery'      => 'no screen draws the whole report: the carrier scorecard and the problems list are parts of it',
 		'customer_value' => 'the Customers Report\'s parts and stages change what it shows and are not yet named in words',
 		'cash_flow'     => 'erp_cashflow.php draws two screens (the forecast and the flow) from one file; left for a step that names each',
+		'erp_dashboard' => 'the accounting\'s first screen is cards over several reports, each with its own screen',
+		'cash_forecast' => 'the forecast of erp_cashflow.php, which draws the flow from the same file; left with cash_flow',
 		'seo_issues'    => 'the SEO findings sit on each page\'s and product\'s screen, not on one list',
 	);
 }

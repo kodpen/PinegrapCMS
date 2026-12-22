@@ -8,7 +8,8 @@ description: Bug hunt of the Site API product attribute routes (/product-attribu
 
 ## What was fixed?
 - Two option labels that differ only by a Turkish capital I (`Kırmızı` and `KIRMIZI`, `İnce` and `ince`) were accepted by create and update: the API folded case with `mb_strtolower()` only, while the attribute screen refuses them (`commerce/product-attribute-options-save.md`). The shop then showed two options reading the same in the variant picker. Both checks now use the screen's fold, `pg_product_attribute_form_label_keys()` (#16662).
-- Update holds only the labels the call adds or renames (`api_product_attribute_option_plan()`) against the attribute's other labels. Twins stored before #16662 stand until one is renamed or removed: they no longer turn a name-only call or an unrelated new option into 422 "given more than once" (#16692). A label meeting an option the call leaves alone is 422 naming that option's id and label (kind `taken`); two sent labels meeting each other stay "given more than once".
+- Update holds only the labels the call adds or renames (`pg_product_attribute_option_plan()`, shared with the Workspace in `includes/fn/product_attribute_write.php`) against the attribute's other labels.
+- Twins stored before #16662 stand until one is renamed or removed: they no longer turn a name-only call or an unrelated new option into 422 "given more than once" (#16692). A label meeting an option the call leaves alone is 422 naming that option's id and label (kind `taken`); two sent labels meeting each other stay "given more than once".
 - An API rename wrote only the new name into the Site Log line, so a search for the old name found nothing. The line now reads `old → new` (`api_product_attribute_log_name()`), as the attribute screen writes it.
 - The update route answers 409 `name_taken` but its description did not say so; it now does, and both write routes say how labels are compared.
 

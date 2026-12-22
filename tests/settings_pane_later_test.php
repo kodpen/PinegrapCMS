@@ -45,7 +45,7 @@ function settings_pane_later_test_body($file, $name)
 
 	$end = strpos($source, "\nfunction ", $start + 10);
 
-	return substr($source, $start, ($end === false) ? null : $end - $start);
+	return substr($source, $start, ($end === false) ? strlen($source) : $end - $start);
 }
 
 function test_settings_pane_later_url()

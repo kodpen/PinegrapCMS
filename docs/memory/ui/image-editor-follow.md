@@ -5,13 +5,13 @@ module: image_editor
 ---
 
 ## What does it do?
-- In Animate, with one movable layer that is not a video selected while a video shows at the playhead: Follow (Path tab beside Record, and the bar over the object) arms; a drag draws a box (12 px a side at least); the clip's frames from the playhead are searched for that patch; the layer keeps its place at the playhead and moves as the patch moved. Plain linear keys in `anim.keys`, one undo step.
+- In Animate, with what Record arms selected (a movable layer, not a video; a picked group holding none) while a video shows at the playhead: Follow (Path tab, the bar over the object) arms; a drag draws a box (12 px a side at least); the clip's frames from the playhead are searched for that patch; the layer keeps its place at the playhead and moves as the patch moved. Linear keys in `anim.keys` (a group's: its own keys, `M.groupRecordApply()`; before #17422 lost), one undo step.
 - Owner (2026-11-16): asked for it; accepted the look in poll 110 (`workflow/decisions-made-product-69.md`).
 - Files: part `follow` (`pg_image_editor_follow.js`, after `record`, labels `pg_image_editor_strings_follow()`), the tracker `pg_image_editor_track.js` (own bundle, `config.track`), the model's `FOLLOW` section. Built in #9973 (tracker), #9997 (command), #10123 (bar, phone); a small thing #10538.
 
 ## How does the tracker work?
 - Zero-mean normalised cross-correlation of the first frame's patch, frames grey at 320 px on the longer side. Search round the last place plus the last move, radius max(16 px, half the box's longer side); sub-pixel peak by a parabola.
-- A small thing (GC3): where the box's shorter side would be under 24 px at 320, frames are read at the scale that makes it 24 px, never above the clip's own pixels (`M.followSize(w, h, side)`), and only the region round the last place: each answer's `want`, the first frame `M.followRegion()`. At 320 px a ship 2 % wide was a few pixels and was lost.
+- A small thing (GC3): where the box's shorter side would be under 24 px at 320, frames are read at the scale that makes it 24 px, never above the clip's own pixels (`M.followSize(w, h, side)`), and only the region round the last place: each answer's `want`, the first frame `M.followRegion()`.
 - Template renewed by 5 % of a patch scoring at least 0.85; back to the first template where that scores under 0.5 (drift). Lost: under 0.6 five frames running, or under half the box inside the frame; the keys stop at the last good frame. `lost.why`: `edge` (left the picture) or `match`.
 - Lost message (`M.followLostText()`): why and what helps (`followLostSmall`, `followLostMatch`) the first time in the editor only, then the short `followLost`; leaving the picture: `followLostEdge`. Owner (2026-11-20): warned on every try (`workflow/decisions-made-product-80.md`).
 - A worker, or on the page one frame a slice where a site refuses the worker (`pageSession()`). Frames come from a decoder of its own on the file's bytes, each source frame once, at most 30 a second.

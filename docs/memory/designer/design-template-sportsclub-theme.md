@@ -6,7 +6,7 @@ description: Sports Club template 2.1.1: fonts only under its own look (bold), c
 ## What did 2.1.1 change?
 - Its fonts and heading tokens (Barlow Condensed, Inter, weights, tracking) are declared only under `[data-pg-look="bold"]` and `[data-pg-look=""]` with their `[data-bs-theme]` descendants: any other look gives its own type ([[design-template-look-wins]]). `psp-display` keeps its own weight and spacing only there; its capitals stay in every look, as they are the template's character. Inter is loaded up to 800: Layered and Pill set 700 and 800, which fell back to 600.
 - No `btn` or `badge` node keeps `rounded-pill`; it left the look-wins test's pending list.
-- The squad's shirt numbers (`pg-sc-number`) took `--bs-primary` as it is, 1.97:1 on a dark page in Pine: there they take `--pg-primary-fg`, the primary made readable.
+- The squad's shirt numbers (the block's `pg-sc-number`) took `--bs-primary` as it is, 1.97:1 on a dark page in Pine: there `psp-number` on them gives `--pg-primary-fg`, the primary made readable.
 - Filled cards lost `border-0`, the match day band's last result card too: the look draws the edge (Bold's outline beside its hard shadow). On a dark page cards, lists and accordions also get a hairline (`outline`), as Layered gives only a shadow, which a dark page swallows; solid buttons get an edge mixed from their text colour.
 - An event's facts keep their label on one line. On a phone the account bar's icon is hidden, as it stood on a line of its own.
 - Sample portraits and sponsor marks are the neutral `f1f5f9/334155` (were green in every palette).

@@ -300,6 +300,14 @@
         this.panel.appendChild(body);
     };
 
+    // Delete as the server allows it, except on the version the open
+    // document is drawn on: every save, a copy too, renders from that row,
+    // and the server refuses a base that is gone, so the work on the canvas
+    // could no longer be saved.
+    Editor.prototype.mayDeleteVersion = function (v) {
+        return !!v['delete'] && (v.id !== this.versionBase);
+    };
+
     Editor.prototype.versionRow = function (v, mayRestore) {
         var self = this, name = M.versionText(t('versionN'), v.no);
         var previewing = this.versionPreview && (this.versionPreview.id === v.id);
@@ -328,7 +336,7 @@
             } }));
         }
 
-        if (v['delete']) {
+        if (this.mayDeleteVersion(v)) {
             actions.appendChild(button('pgie-ibtn sm', t('versionDelete') + ': ' + name, 'trash', function () { self.deleteVersion(v); }));
         }
 
@@ -397,9 +405,8 @@
         this.endVersionPreview();
         this.setSaving(true);
         this.request({ action: 'restore', file_id: this.opts.fileId, version_id: v.id }).then(function (r) {
-            self.setSaving(false);
-
             if (!r || (r.status !== 'success')) {
+                self.setSaving(false);
                 self.showMessage((r && r.message) || t('saveError'), true);
                 return;
             }
@@ -408,9 +415,26 @@
             // earlier save.
             self.restoredFile = r.file;
             self.savedResult = null;
-            self.reopen(r);
-            self.showMessage(M.versionText(t('versionRestoredMsg'), r.no));
-            self.loadVersions();
+
+            // The restore answer names no canvas (a canvas's document has no
+            // base row), so the file is read as opening reads it: a canvas
+            // comes back with its layers, not as a flat picture whose next
+            // Save would write a photo over the canvas file. When that read
+            // fails the restore answer itself is opened.
+            var done = function (o) {
+                self.setSaving(false);
+                self.reopen(o);
+                self.showMessage(M.versionText(t('versionRestoredMsg'), r.no));
+                self.loadVersions();
+            };
+
+            self.request({ action: 'open', file_id: self.opts.fileId }).then(function (o) {
+                done((o && (o.status === 'success') && o.file)
+                    ? { url: o.file.url, versions: o.versions, doc: o.doc, base: o.base, version: o.version, canvas: o.canvas, template: o.template }
+                    : r);
+            }, function () {
+                done(r);
+            });
         }, function () {
             self.setSaving(false);
             self.showMessage(t('saveError'), true);

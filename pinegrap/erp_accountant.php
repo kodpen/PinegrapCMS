@@ -659,7 +659,7 @@ if (is_array($new_link) && !empty($new_link['url'])) {
     $link_qr = pg_qr_svg($link_url, 0, $link_qr_options);
 
     $output_link_qr = ($link_qr !== '')
-        ? '<div class="text-center mb-5"><div class="d-inline-block border rounded-4 p-3 bg-white" style="width:200px">' . $link_qr . '</div></div>'
+        ? '<div class="text-center mb-5"><div data-pg-secret class="d-inline-block border rounded-4 p-3 bg-white" style="width:200px">' . $link_qr . '</div></div>'
         : '';
 
     $output_link_download = ($link_qr !== '')
@@ -679,7 +679,7 @@ if (is_array($new_link) && !empty($new_link['url'])) {
                             ))) . '</p>
                             ' . $output_link_qr . '
                             <div class="d-flex gap-3">
-                                <input type="text" class="pg-input font-monospace" id="erp_accountant_link" value="' . h($link_url) . '" readonly aria-label="' . h(lang('Link')) . '" />
+                                <input data-pg-secret type="text" class="pg-input font-monospace" id="erp_accountant_link" value="' . h($link_url) . '" readonly aria-label="' . h(lang('Link')) . '" />
                                 <button type="button" class="pg-button pg-button-quiet text-nowrap" id="erp_accountant_link_copy"><i class="bi bi-clipboard" aria-hidden="true"></i>' . h(lang('Copy')) . '</button>
                             </div>
                             <span class="visually-hidden" role="status" aria-live="polite" id="erp_accountant_link_status" data-copied="' . h(lang('Copied')) . '" data-refused="' . h(lang('The browser did not let the text be copied. Select it and copy it from here.')) . '"></span>

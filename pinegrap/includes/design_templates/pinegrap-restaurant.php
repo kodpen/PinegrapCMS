@@ -176,9 +176,6 @@ $restaurant_css = implode("\n", array(
     // A price on the menu or the wine list: figures of one width, so the
     // prices of a column line up.
     '.prt-price{font-variant-numeric:tabular-nums;white-space:nowrap}',
-    // The plate of the evening hero is round: the picture's own height gives
-    // way to the rule's square.
-    '.pg-restaurant-plate img{height:auto}',
     // The wine list's price columns: the same width in every colour's table,
     // so the glasses and the bottles line up down the page.
     '@media (min-width:576px){.prt-wines :is(th,td):not(:first-child){width:9rem}}',

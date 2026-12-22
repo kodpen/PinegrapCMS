@@ -172,8 +172,8 @@ $ds_css = implode("\n", array(
     '.pdr-badge{font-weight:600;letter-spacing:.02em}',
     // Plates and these badges are signs: the template's own sans, or the body
     // face under a look whose headings are a serif.
-    '.pdr-plate,.pdr-badge,.pg-drv-plate{font-family:var(--pg-font-body)}',
-    ':is([data-pg-look="bold"],[data-pg-look=""]) :is(.pdr-plate,.pdr-badge,.pg-drv-plate){font-family:var(--pg-font-heading)}',
+    '.pdr-plate,.pdr-badge,.pdr-sign{font-family:var(--pg-font-body)}',
+    ':is([data-pg-look="bold"],[data-pg-look=""]) :is(.pdr-plate,.pdr-badge,.pdr-sign){font-family:var(--pg-font-heading)}',
     // The minutes of the test day: one width, so the stages' titles line up.
     '.pdr-time{min-width:5.5rem}',
     // A learner's own words.

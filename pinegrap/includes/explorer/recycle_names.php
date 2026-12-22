@@ -414,7 +414,48 @@ function pg_recycle_display_name($item_kind, $item_id)
     return ($original !== '') ? $original : $name;
 }
 
-// The user the daily purge deletes as: the visitor's id with the
+// Whether a folder (the place of a page or file, or a binned folder itself)
+// is in the bin: the bin or anywhere below it. A folder missing from $rows,
+// or no bin, answers true: the delete or restore reports a gone row itself.
+// $rows are folder rows keyed by id with folder_parent. Pure.
+function pg_recycle_place_in_bin($rows, $place_id, $bin_id)
+{
+    if (((int) $bin_id <= 0) || !isset($rows[(int) $place_id])) {
+        return true;
+    }
+
+    return pg_folder_in_bin_chain($rows, (int) $place_id, (int) $bin_id);
+}
+
+// Whether the folder, page or file a bin record names is still in the bin.
+// A row can leave it by a way that keeps the record (Edit Page's Folder
+// field saves a binned page into a live folder); emptying the bin, the daily
+// purge and a restore must then leave that row alone, or a live page or file
+// is deleted or moved. Short links carry their own flag and a style has no
+// row outside its record, so those answer true. $map is
+// pg_explorer_folder_map() or a restore's copy of it.
+function pg_recycle_entry_in_bin($item_kind, $item_id, $map = null)
+{
+    $item_id = (int) $item_id;
+
+    if ($item_kind === 'folder') {
+        $place = $item_id;
+    } elseif ($item_kind === 'page') {
+        $place = db_value("SELECT page_folder FROM page WHERE page_id = '" . e($item_id) . "'");
+    } elseif ($item_kind === 'file') {
+        $place = db_value("SELECT folder FROM files WHERE id = '" . e($item_id) . "'");
+    } else {
+        return true;
+    }
+
+    if (($place === null) || ($place === false)) {
+        return true;
+    }
+
+    return pg_recycle_place_in_bin(($map === null) ? pg_explorer_folder_map() : $map, (int) $place, pg_recycle_folder_id(false));
+}
+
+// The user the daily purge deletes as:the visitor's id with the
 // administrator role. The purge is the software's own work, run on whoever's
 // explorer visit came first; with that visitor's rights a folder-rights user
 // claimed the day and deleted nothing (the bin folder is not theirs), and a
@@ -427,6 +468,26 @@ function pg_recycle_purge_user($user)
     $purge_user['role'] = 0;
 
     return $purge_user;
+}
+
+// The entries a purge run deleted, oldest first: $delete is tried on each
+// until $cap of them were deleted, so one it refuses is passed, not waited
+// on. Pure but for $delete.
+function pg_recycle_purge_batch($entries, $delete, $cap)
+{
+    $done = array();
+
+    foreach ((array) $entries as $entry) {
+        if (count($done) >= (int) $cap) {
+            break;
+        }
+
+        if ($delete($entry)) {
+            $done[] = (int) $entry['id'];
+        }
+    }
+
+    return $done;
 }
 
 // Purge bin entries older than the retention window. Claimed once a day by
@@ -450,18 +511,20 @@ function pg_recycle_purge_if_due($user)
 
     $cutoff = time() - (pg_recycle_retention_days() * 86400);
 
+    // Read past the head of the queue: an entry the delete refuses (a page
+    // holding submitted forms) stays, and thirty of them read as the whole
+    // run kept every younger entry in the bin for good.
     $entries = db_items(
         "SELECT id, item_type, item_id
         FROM recycle_bin
         WHERE deleted_at < '" . e($cutoff) . "'
-        ORDER BY deleted_at
-        LIMIT 30");
+        ORDER BY deleted_at, id
+        LIMIT 300");
 
     if (!$entries) {
         return;
     }
 
-    $purged = 0;
     $purge_user = pg_recycle_purge_user($user);
 
     // The purge is the software's own work, run on whoever's visit came first;
@@ -469,14 +532,24 @@ function pg_recycle_purge_if_due($user)
     $was_job = pg_audit_as_job(true);
 
     try {
-        foreach ($entries as $entry) {
+        $purged = count(pg_recycle_purge_batch($entries, function ($entry) use ($purge_user) {
+
+            // Its row left the bin another way: the record goes, the row stays.
+            if (!pg_recycle_entry_in_bin($entry['item_type'], $entry['item_id'])) {
+                db("DELETE FROM recycle_bin WHERE id = '" . e($entry['id']) . "'");
+                return false;
+            }
+
             $result = pg_recycle_hard_delete_item($entry['item_type'], $entry['item_id'], $purge_user);
 
-            if ($result['status'] == 'success') {
-                db("DELETE FROM recycle_bin WHERE id = '" . e($entry['id']) . "'");
-                $purged++;
+            if ($result['status'] != 'success') {
+                return false;
             }
-        }
+
+            db("DELETE FROM recycle_bin WHERE id = '" . e($entry['id']) . "'");
+
+            return true;
+        }, 30));
     } finally {
         pg_audit_as_job($was_job);
     }

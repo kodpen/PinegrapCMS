@@ -7,6 +7,8 @@
     "Xero gave no id.": "Xero hat keine ID geliefert.",
     "Xero has to be connected again: {var:1}": "Xero muss erneut verbunden werden: {var:1}",
     "Xero is not connected to this organisation.": "Xero ist nicht mit dieser Organisation verbunden.",
+    "Xero keeps the site's books. Disconnect Xero first, then connect QuickBooks again.": "Xero führt die Bücher der Website. Trennen Sie zuerst Xero und verbinden Sie dann QuickBooks erneut.",
+    "Xero keeps the site's books. Disconnect Xero first: one accounting service at a time.": "Xero führt die Bücher der Website. Trennen Sie zuerst Xero: immer nur ein Buchhaltungsdienst.",
     "Xero organisation": "Xero-Organisation",
     "Xero takes no record of this kind.": "Xero nimmt keinen Datensatz dieser Art an.",
     "Xero takes no withheld tax and no second tax on a line, so this invoice was not sent.": "Xero nimmt keine Quellensteuer und keine zweite Steuer auf einer Zeile an, daher wurde diese Rechnung nicht gesendet.",

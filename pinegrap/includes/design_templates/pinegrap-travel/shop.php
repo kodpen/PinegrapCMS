@@ -110,7 +110,7 @@ $shop_pages[] = array(
                         $el('div', 'p-4 rounded-4 bg-body border', lang('Box'), array(
                             $heading('h3', lang('Pay a deposit only once we confirm'), 'ptv-display h5 mb-2'),
                             $para(lang('A deposit holds places we have confirmed for you. Not booked yet? Send a booking request first; a gift card can be named in its wishes.'), 'text-body-secondary mb-3'),
-                            $link(lang('Book a Tour'), '{{page:book}}', 'btn btn-primary rounded-pill px-4'),
+                            $link(lang('Book a Tour'), '{{page:book}}', 'btn btn-primary px-4'),
                         )),
                     ), '', '6'),
                 ), '4', '', 'g-lg-5'),
@@ -172,7 +172,7 @@ $package_card = function ($v) use ($el, $link, $span, $col, $bind, $icon_tile, $
                 )),
                 $el('div', 'd-flex align-items-center justify-content-between gap-3 mt-auto pt-3', lang('Buy Line'), array(
                     $span($money($v['price']), 'ptv-price fw-semibold fs-5', lang('Price'), $bind('__price_formatted')),
-                    $shop_button(lang('Add to cart'), 'primary', 'position-relative z-2 text-nowrap rounded-pill',
+                    $shop_button(lang('Add to cart'), 'primary', 'position-relative z-2 text-nowrap',
                         array('size' => 'sm', '_bindings' => array('action' => 'catalog_add_to_cart'))),
                 )),
             )),

@@ -146,7 +146,7 @@ foreach ($pages as $i => $p) {
 // a monospace for the version numbers and the tools.
 $appstudio_fonts = array(
     array('family' => 'Space Grotesk', 'weights' => array('500', '700'), 'enabled' => true),
-    array('family' => 'Inter', 'weights' => array('400', '500', '600'), 'enabled' => true),
+    array('family' => 'Inter', 'weights' => array('400', '500', '600', '700', '800'), 'enabled' => true),
     array('family' => 'JetBrains Mono', 'weights' => array('400', '500'), 'enabled' => true),
 );
 
@@ -156,7 +156,7 @@ $appstudio_fonts = array(
 // hold on the editor's canvas too. Colours are tokens only, so they follow
 // any palette in both themes.
 $appstudio_css = implode("\n", array(
-    ':root,[data-bs-theme]{--pg-font-heading:"Space Grotesk",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;'
+    '[data-pg-look="glass"],[data-pg-look="glass"] [data-bs-theme],[data-pg-look=""],[data-pg-look=""] [data-bs-theme]{--pg-font-heading:"Space Grotesk",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;'
         . '--pg-font-body:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;'
         . '--pg-font-mono:"JetBrains Mono",SFMono-Regular,Menlo,Consolas,monospace;'
         . '--pg-heading-weight:700;--pg-display-weight:700;--pg-heading-tracking:-.02em;--pg-heading-line-height:1.1}',
@@ -169,7 +169,7 @@ $appstudio_css = implode("\n", array(
     // The developer's name in the header and the footer, in the heading font.
     '.pma-brand{font-family:var(--pg-font-heading);font-weight:700;letter-spacing:-.01em}',
     // Version numbers and tool names: monospace figures of one width.
-    '.pma-mono{font-family:var(--pg-font-mono);font-variant-numeric:tabular-nums;letter-spacing:0}',
+    '.pma-mono{font-family:var(--pg-font-mono,var(--bs-font-monospace));font-variant-numeric:tabular-nums;letter-spacing:0}',
     // An app's icon: a square frame, larger in the app page's heading.
     '.pma-icon{width:4rem;height:4rem;background-color:var(--bs-tertiary-bg)}',
     'header .pma-icon{width:6rem;height:6rem}',
@@ -196,11 +196,15 @@ $appstudio_css = implode("\n", array(
     ':is(.bg-body-tertiary,.bg-primary-subtle) .nav{--bs-nav-link-color:var(--tpl-tinted-fg);--bs-nav-link-hover-color:var(--bs-emphasis-color)}',
     ':is(.bg-body-tertiary,.bg-primary-subtle) :is(.text-secondary,.link-secondary){color:var(--bs-secondary-color)!important}',
     ':is(.bg-body-tertiary,.bg-primary-subtle) .btn-outline-secondary{--bs-btn-color:var(--bs-secondary-color)}',
+    // A solid button on a dark ground: several palettes' colours are as dark
+    // as the ground itself (Graphite, Warm Mono, the second colour of Royal
+    // and Plum), so the button keeps an edge mixed from its own text colour.
+    '[data-bs-theme=dark] :is(.btn-primary,.btn-secondary){--bs-btn-border-color:color-mix(in srgb,var(--bs-btn-color) 35%,var(--bs-btn-bg))}',
 ));
 
 return array(
     'name'        => lang('Mobile App Developer'),
-    'version'     => '1.2.1',
+    'version'     => '1.2.2',
     'framework'   => 'bootstrap5',
     'order'       => 73,
     'icon'        => 'bi-phone',

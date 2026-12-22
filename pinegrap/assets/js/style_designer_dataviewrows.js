@@ -44,12 +44,15 @@ StyleDesigner.definePart('dataviewrows', function (K) {
 
     // What a person may change in the starter's rows, as text: each node's
     // kind, tag, classes, words, bindings and attributes. Ids and the
-    // editor's own keys are left out.
+    // editor's own keys are left out. A date column's sample is the day the
+    // starter was written (_sdDataViewSampleText()), so any Y-m-d date
+    // reads alike: a starter saved on an earlier day still follows.
     function _sdDataViewRowsSig(parts) {
         var one = function (n) {
             if (!n) return null;
             var p = n.props || {};
-            return [n.type, p.tag || '', p.cssClass || '', p.text || '', JSON.stringify(p._bindings || {}), JSON.stringify(p._attrs || []),
+            var text = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(String(p.text || '')) ? '0000-00-00' : (p.text || '');
+            return [n.type, p.tag || '', p.cssClass || '', text, JSON.stringify(p._bindings || {}), JSON.stringify(p._attrs || []),
                 (n.children || []).map(one)];
         };
         return JSON.stringify([one(parts.head), parts.loop ? (parts.loop.children || []).map(one) : null]);
@@ -68,6 +71,48 @@ StyleDesigner.definePart('dataviewrows', function (K) {
         var next = _sdDataViewRowsParts(_sdDataViewRowsTree(nextCols));
         parts.head.children = next.head.children;
         parts.loop.children = next.loop.children;
+        return true;
+    }
+
+    // A Data cards or Data list starter's column parts follow another
+    // table: in the main loop, the block whose children are just the parts
+    // _sdLgDataColumnNodes() wrote for `prevCols` (null: the sample
+    // columns), each with the sample, name and binding the starter gave it,
+    // is written again from `nextCols`, the first as its lead part, the
+    // others as its second. A table row is the table starter's
+    // (_sdDataViewRowsFill()); a part whose words or binding the person
+    // changed keeps them all, while changed classes carry over. Returns whether the parts were written. Pure; changes `layout` in
+    // place.
+    function _sdDataViewColumnsFill(layout, prevCols, nextCols) {
+        var loop = _sdDataViewRowsParts(layout).loop;
+        if (!loop || !Array.isArray(nextCols) || !nextCols.length) return false;
+        var was = _sdDataViewRowsParts(_sdDataViewRowsTree(prevCols)).loop;
+        var cells = (was && was.children && was.children[0] && was.children[0].children) || [];
+        if (!cells.length) return false;
+        var day = function (t) { t = String(t || ''); return /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(t) ? '0000-00-00' : t; };
+        var same = function (n, cell) {
+            var p = (n && n.props) || {}, c = cell.props || {};
+            return n.type === 'semantic' && !(n.children || []).length && day(p.text) === day(c.text)
+                && String(p.customName || '') === String(c.customName || '') && JSON.stringify(p._bindings || {}) === JSON.stringify(c._bindings || {})
+                && !(p._attrs || []).length;
+        };
+        var holder = null;
+        (function walk(n) {
+            if (holder || !n || _sdListIsSourced(n)) return;
+            var kids = n.children || [];
+            var tag = String((n.props && n.props.tag) || '').toLowerCase();
+            if (n !== loop && tag !== 'tr' && kids.length === cells.length && kids.every(function (k, i) { return same(k, cells[i]); })) { holder = n; return; }
+            kids.forEach(walk);
+        })(loop);
+        if (!holder) return false;
+        var spec = function (n) { return n ? { tag: n.props.tag, cssClass: n.props.cssClass || '' } : null; };
+        var lead = spec(holder.children[0]), rest = spec(holder.children[1]) || { tag: 'p', cssClass: '' };
+        holder.children = nextCols.slice(0, 12).map(function (c, i) {
+            var s = (i === 0) ? lead : rest, id = String(c.id == null ? '' : c.id), type = String(c.type || '');
+            var p = { tag: s.tag, cssClass: s.cssClass, text: _sdDataViewSampleText(type), customName: String(c.name || '') };
+            if (/^[0-9]+$/.test(id)) p._bindings = { text: '__data_col_' + id };
+            return createNode('semantic', p, []);
+        });
         return true;
     }
 
@@ -107,7 +152,8 @@ StyleDesigner.definePart('dataviewrows', function (K) {
     }
 
     // Another table chosen for designed rows: the head row and the loop
-    // row the starter wrote follow its columns (_sdDataViewRowsFill()); a
+    // row the starter wrote follow its columns (_sdDataViewRowsFill()), or
+    // a gallery starter's column parts (_sdDataViewColumnsFill()); a
     // row the person changed is kept. One undo step brings the layout and
     // the table back.
     function follow(sid, prevCfg, nextCfg) {
@@ -118,7 +164,7 @@ StyleDesigner.definePart('dataviewrows', function (K) {
         if (!nextCols) return;
         var prevCols = prevCfg.table ? _sdDataViewStarterColumns(prevCfg, K._sdDataViewTableOf(prevCfg.table)) : null;
         var copy = JSON.parse(JSON.stringify(cached.tree));
-        if (!_sdDataViewRowsFill(copy, prevCols, nextCols)) return;
+        if (!_sdDataViewRowsFill(copy, prevCols, nextCols) && !_sdDataViewColumnsFill(copy, prevCols, nextCols)) return;
         var before = {}, after = {};
         ['table', 'label', 'values', 'columns', 'where'].forEach(function (k) {
             before[k] = (prevCfg[k] === undefined) ? undefined : JSON.parse(JSON.stringify(prevCfg[k]));
@@ -131,8 +177,9 @@ StyleDesigner.definePart('dataviewrows', function (K) {
     // "Add to the row": a part bound to `col` (its id, name and type)
     // appended to the widget's main loop row. A table row gets a cell (a
     // number to the end, as the starter writes it) and the head row its
-    // heading; any other row a paragraph inside the row's one block, or in
-    // the loop itself. Returns whether a part was added. Pure; changes
+    // heading; any other row a part beside its last column part, written
+    // as that one is, else a paragraph inside the row's innermost one
+    // block, or in the loop itself. Returns whether a part was added. Pure; changes
     // `layout` in place.
     /* @pg-site-output */
     function _sdDataViewAddPart(layout, col) {
@@ -156,8 +203,32 @@ StyleDesigner.definePart('dataviewrows', function (K) {
             }
             return true;
         }
-        var into = (row && ['div', 'article', 'section', 'li', 'figure', 'aside'].indexOf(rowTag) !== -1) ? row : parts.loop;
-        (into.children || (into.children = [])).push(node('p', { cssClass: '', text: _sdDataViewSampleText(type), customName: name, _bindings: { text: '__data_col_' + id } }));
+        // Beside the row's last part bound to a column, as it is written: a
+        // card's or a list item's columns sit inside it (the Data cards and
+        // Data list starters), not in its outer block.
+        var last = null, lastIn = null;
+        (function walk(n) {
+            if (!n || _sdListIsSourced(n)) return;
+            (n.children || []).forEach(function (c) {
+                var b = c && c.props && c.props._bindings;
+                if (b && /^__data_col_[0-9]+$/.test(String(b.text || ''))) { last = c; lastIn = n; }
+                walk(c);
+            });
+        })(parts.loop);
+        var text = _sdDataViewSampleText(type), bind = { text: '__data_col_' + id };
+        if (last && lastIn) {
+            var lastTag = String((last.props && last.props.tag) || '').toLowerCase();
+            var copy = node(/^(h[1-6]|p|div|span|strong|small|em)$/.test(lastTag) ? lastTag : 'p', { cssClass: String((last.props && last.props.cssClass) || ''), text: text, customName: name, _bindings: bind });
+            lastIn.children.splice(lastIn.children.indexOf(last) + 1, 0, copy);
+            return true;
+        }
+        // Else inside the row's one block, down through the blocks that
+        // only wrap one more (a column around a card around its body).
+        var blocks = ['div', 'article', 'section', 'li', 'figure', 'aside'];
+        var isBlock = function (n) { return !!n && n.type === 'semantic' && blocks.indexOf(String((n.props && n.props.tag) || '').toLowerCase()) !== -1; };
+        var into = isBlock(row) ? row : parts.loop;
+        while (into !== parts.loop && into.children && into.children.length === 1 && isBlock(into.children[0])) into = into.children[0];
+        (into.children || (into.children = [])).push(node('p', { cssClass: '', text: text, customName: name, _bindings: bind }));
         return true;
     }
 

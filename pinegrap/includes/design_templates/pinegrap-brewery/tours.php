@@ -117,8 +117,8 @@ $tour_pages[] = array(
         $page_header(lang('Brewery Tours'),
             lang('See where the beer is made, from the grain to the tank, and taste it with the brewer who made it.'),
             array($el('div', 'd-flex flex-wrap gap-2 mt-4', lang('Buttons'), array(
-                $link(lang('Book a Tour'), '{{page:tour_booking}}', 'btn btn-primary rounded-pill px-4'),
-                $link(lang('Private Tastings'), '{{page:book_online}}', 'btn btn-outline-primary rounded-pill px-4'),
+                $link(lang('Book a Tour'), '{{page:tour_booking}}', 'btn btn-primary px-4'),
+                $link(lang('Private Tastings'), '{{page:book_online}}', 'btn btn-outline-primary px-4'),
             )))),
         $el('section', 'py-5', lang('Tours'), array(
             $container(array(
@@ -153,7 +153,7 @@ $tour_pages[] = array(
                             $para(lang('Your own table in the taproom and a brewer pouring six beers for your group. Pick a free time online and it is yours as soon as you confirm.'), 'mb-0'),
                         ), '', '8'),
                         $col(array(
-                            $link(lang('Pick a Free Time'), '{{page:book_online}}', 'btn btn-primary btn-lg rounded-pill px-4'),
+                            $link(lang('Pick a Free Time'), '{{page:book_online}}', 'btn btn-primary btn-lg px-4'),
                         ), '', '4', '', '12', 'text-lg-end'),
                     ), '4', '', 'align-items-center'),
                 ), array('_attrs' => array($attr('data-bs-theme', 'dark')))),
@@ -196,7 +196,7 @@ $tour_pages[] = array(
                         $el('div', 'p-4 rounded-4 border mt-4', lang('Private Tastings'), array(
                             $heading('h2', lang('Only here to taste?'), 'pbw-display h5 mb-2'),
                             $para(lang('Book a guided tasting for your group at a free time.'), 'small text-body-secondary mb-3'),
-                            $link(lang('Pick a Free Time'), '{{page:book_online}}', 'btn btn-sm btn-outline-primary rounded-pill px-3'),
+                            $link(lang('Pick a Free Time'), '{{page:book_online}}', 'btn btn-sm btn-outline-primary px-3'),
                         )),
                     ), '', '8'),
                     $col($tour_aside(), '', '4'),
@@ -244,7 +244,7 @@ $tour_pages[] = array(
                                 $span(lang('Another visit?'), '', lang('Text')),
                             )),
                             $para(lang('Ask for another tour or another day; your details are filled in for you.'), 'small text-body-secondary mb-3'),
-                            $link(lang('Book a Tour'), '{{page:tour_booking}}', 'btn btn-sm btn-primary rounded-pill px-3'),
+                            $link(lang('Book a Tour'), '{{page:tour_booking}}', 'btn btn-sm btn-primary px-3'),
                         )),
                     ), '', '4'),
                 ), '4', '', 'g-lg-5'),
@@ -293,8 +293,8 @@ $tour_pages[] = array(
                             $heading('h2', lang('Rather join a tour?'), 'h5 fw-semibold mb-2'),
                             $para(lang('Walk through the brewhouse with a brewer and taste the beer where it is made; ask for a day and we confirm it.'), 'small text-body-secondary mb-3'),
                             $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                                $link(lang('See the tours'), '{{page:tours}}', 'btn btn-sm btn-outline-primary rounded-pill px-3'),
-                                $link(lang('Book a Tour'), '{{page:tour_booking}}', 'btn btn-sm btn-outline-primary rounded-pill px-3'),
+                                $link(lang('See the tours'), '{{page:tours}}', 'btn btn-sm btn-outline-primary px-3'),
+                                $link(lang('Book a Tour'), '{{page:tour_booking}}', 'btn btn-sm btn-outline-primary px-3'),
                             )),
                         )),
                         $el('div', 'p-4 rounded-4 border mb-4', lang('Opening hours'), array(
@@ -400,7 +400,7 @@ $tour_booking_row = function ($staff = false) use ($el, $span, $icon, $bind, $vi
     return $el('a', 'list-group-item list-group-item-action p-3', lang('Tour Booking'), array(
         $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-1', lang('Top Line'), array(
             $title,
-            $span($booking_statuses[0], 'badge rounded-pill bg-primary-subtle text-primary-emphasis', lang('Status'), $bind('status')),
+            $span($booking_statuses[0], 'badge bg-primary-subtle text-primary-emphasis', lang('Status'), $bind('status')),
         )),
         $el('div', 'd-flex flex-wrap column-gap-3 row-gap-1 small text-body-secondary', lang('Details'), $items),
     ), array('href' => '#', '_bindings' => array('href' => 'form_item_view')));
@@ -548,7 +548,7 @@ $tour_widgets = array(
             $agree('bw-tb-consent', 'consent', lang('I agree that the brewery keeps these details to answer my request and welcome us, as its privacy notice explains.'), true),
             $captcha(),
             $el('div', 'd-flex flex-wrap align-items-center gap-3', lang('Send Area'), array(
-                $submit(lang('Send the Request'), 'btn btn-primary btn-lg rounded-pill px-4'),
+                $submit(lang('Send the Request'), 'btn btn-primary btn-lg px-4'),
                 $para(lang('We answer within a working day.'), 'small text-body-secondary mb-0'),
             )),
             $loop(array()),
@@ -566,7 +566,7 @@ $tour_widgets = array(
                             $icon('bi-calendar-x', 'display-5 text-body-tertiary'),
                             $heading('h2', lang('Tour booking not found'), 'h3 fw-semibold mt-3'),
                             $para($tour_booking_missing, 'text-body-secondary mb-4', $bind('not_found')),
-                            $link(lang('My Tour Bookings'), '{{page:my_bookings}}', 'btn btn-primary rounded-pill px-4'),
+                            $link(lang('My Tour Bookings'), '{{page:my_bookings}}', 'btn btn-primary px-4'),
                         ), $show_when('record_not_found')),
                         $el('div', '', lang('Record'), array(
                             $el('div', 'alert alert-success d-flex gap-2', lang('Sent Notice'), array(
@@ -599,7 +599,7 @@ $tour_widgets = array(
                                             $para(lang('Tour Booking'), 'pbw-eyebrow small text-uppercase fw-semibold text-primary mb-1'),
                                             $heading('h1', $sample_tour, 'pbw-display h3 mb-0', $bind('tour')),
                                         )),
-                                        $span($booking_statuses[0], 'badge rounded-pill bg-primary-subtle text-primary-emphasis fs-6', lang('Status'), $bind('status')),
+                                        $span($booking_statuses[0], 'badge bg-primary-subtle text-primary-emphasis fs-6', lang('Status'), $bind('status')),
                                     )),
                                     $el('dl', 'row small mb-0', lang('Details'), array_merge(
                                         $detail(lang('Tour date'), '', lang('Tour date'), $bound($sample_tour_date, 'tour_date')),

@@ -11,7 +11,7 @@ description: Plan (owner 2026-11-07): block families in their own source files (
 - Done: B0 #8022, L1 #8052, L2 #8077, L3 #8094, G1 #8082, G2 #8082. Family files: [[designer-block-family-files]]; Launch: [[designer-blocks-launch]], `designer/design-template-launch.md`.
 
 ## Where does it start?
-- The polishing round: take the first step of [[design-template-own-looks-order]] that no open PR holds (a `<id>-1` first; its `-2` waits for it).
+- Nowhere: the polishing round is finished (2026-12-08); [[design-template-own-looks-order]] names every template's PRs. What follows is `plans/template-second-round.md`.
 - The owner's line of 2026-11-11 ([[design-template-owner-line]]) takes `appstudio` and `dealership` first, ahead of the order file, as bolder pages with motion.
 - Owner (2026-12-06, agent channel message 809): "işçi sınırları 11 karşımdaki geçerli değil bu günki kurallarla ilerleriz". The round has no worker count of its own: its steps are taken like any other plan step.
 

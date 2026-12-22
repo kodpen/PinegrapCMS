@@ -97,6 +97,8 @@ function workspace_ai_step_size_load()
 		'/ws_bulk_guide\(\$asker\)/' => "str_repeat('Bulk guide. ', 170)",
 		// The channel tools come only when the request's words ask for them.
 		workspace_ai_step_size_call('ws_ai_channel_tools') => 'array()',
+		// The look at the screen is offered while the asker's switch is on.
+		workspace_ai_step_size_call('ws_ai_screen_tools') => 'array()',
 	)));
 	eval(workspace_ai_step_size_source('ws_ai_system_prompt', 'workspace_ai_step_size_system', $open + array(
 		'/ws_person_name\(\$asker\[\'id\'\]\)/' => "'Ayşe Yılmaz'",

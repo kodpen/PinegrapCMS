@@ -803,7 +803,7 @@ foreach (pg_product_feed_format_texts() as $product_feeds_format => $product_fee
                     <div class="col-12">
                         <div class="d-flex align-items-center gap-2 pg-f-lg">
                             ' . (($product_feeds_token !== '')
-                                ? '<input type="text" class="form-control" readonly value="' . h(pg_product_feed_url($product_feeds_token)) . '" aria-label="' . h(lang('Feed address')) . '" onfocus="this.select()" />'
+                                ? '<input data-pg-secret type="text" class="form-control" readonly value="' . h(pg_product_feed_url($product_feeds_token)) . '" aria-label="' . h(lang('Feed address')) . '" onfocus="this.select()" />'
                                 : '<span class="form-control fg-secondary">' . h(lang('This address cannot be shown again on this site. Make a new address to see it.')) . '</span>') . '
                             <button type="button" class="pg-button pg-button-quiet pg-button-sm text-nowrap" data-bs-toggle="drawer" data-bs-target="#' . h($product_feeds_drawer) . '" aria-controls="' . h($product_feeds_drawer) . '"><i class="bi bi-arrow-repeat" aria-hidden="true"></i>' . lang('New address') . '</button>
                         </div>

@@ -64,9 +64,8 @@ function pg_explorer_bin_entry($row, $retention_days, $map, $now, $bin_id = 0, $
         if ($target['reason'] === 'gone') {
             $origin_name = lang(array('string' => '{var:1} (its folder is gone)', 'vars' => array($target_name)));
         } elseif ($target['reason'] === 'binned') {
-            $parked = (string) $map[$origin_id]['folder_name'];
-            $unparked = pg_recycle_parked_original($parked, $origin_id);
-            $origin_name = lang(array('string' => '{var:1} (its folder {var:2} is in the recycle bin)', 'vars' => array($target_name, ($unparked !== '') ? $unparked : $parked)));
+            $binned_name = pg_explorer_own_name($map[$origin_id]['folder_name'], $origin_id);
+            $origin_name = lang(array('string' => '{var:1} (its folder {var:2} is in the recycle bin)', 'vars' => array($target_name, $binned_name)));
         } else {
             $origin_name = $target_name;
         }
@@ -390,7 +389,7 @@ function pg_explorer_handle_list($type, $request, $user, $folders_that_user_has_
     if (($folder_id > 0) && isset($map[$folder_id])) {
         $current = array(
             'id' => $folder_id,
-            'name' => $map[$folder_id]['folder_name'],
+            'name' => pg_explorer_own_name($map[$folder_id]['folder_name'], $folder_id),
             'is_root' => ((int) $map[$folder_id]['folder_parent'] == 0),
             'own_access_control_type' => (string) $map[$folder_id]['folder_access_control_type'],
             'access_control_type' => get_access_control_type($folder_id),
@@ -464,12 +463,7 @@ function pg_explorer_handle_list($type, $request, $user, $folders_that_user_has_
         $unpark = function (&$rows_to_fix) {
 
             foreach ($rows_to_fix as &$row_to_fix) {
-
-                $original = pg_recycle_parked_original($row_to_fix['name'], $row_to_fix['id']);
-
-                if ($original != '') {
-                    $row_to_fix['name'] = $original;
-                }
+                $row_to_fix['name'] = pg_explorer_own_name($row_to_fix['name'], $row_to_fix['id']);
             }
 
             unset($row_to_fix);

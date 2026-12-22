@@ -12,7 +12,7 @@ module: widgets_data_view
 
 ## What does the panel's "Columns" hold for designed rows?
 - Under "Show as" and "Also add as JSON": one line per open column with its name, a type badge (`_sdDataViewTypeWord()`: Text, Number, Money, Date, Tick, Status; formula is Number, other types Text), a check "Bound" while a part reads its `__data_col_` token (`_sdDataViewReadIds()`), and an icon button "Add to the row" (`bi-plus-lg`).
-- "Add to the row" (`data-sw-dv-bind-add`, the part `dataviewrows`' `addColumn`, `_sdDataViewAddPart()`): a table loop row gets a `td` bound to the column (number, money, formula `text-end`) and the head row its `th`; any other row a `p` inside its one block (div, article, section, li, figure, aside), else in the loop. One undo step (`_sdDataViewTreeStep(sid, tree, null, null)`).
+- "Add to the row" (`data-sw-dv-bind-add`, the part `dataviewrows`' `addColumn`, `_sdDataViewAddPart()`): a table loop row gets a `td` bound to the column (number, money, formula `text-end`) and the head row its `th`; any other row a part beside its last column part, as that one is written, else a `p` in the row's innermost block, else in the loop (`data-view-rows-hunt.md`). One undo step (`_sdDataViewTreeStep(sid, tree, null, null)`).
 - An amber hint "A part reads a column closed to the site" under the list while a part reads one.
 - Then "Sort by" ("As the table stands" and the open columns, stored as `sort` = the column id) and, when a column is chosen, "Direction" ("A to Z" / "Z to A", `dir`). Then "Rows", "Filter", "Title" as for a table.
 

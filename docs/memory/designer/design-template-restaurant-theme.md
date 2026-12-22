@@ -1,13 +1,13 @@
 ---
 name: design-template-restaurant-theme
-description: Restaurant template 2.0.2: fonts only under its own look (elegant), no pill buttons or badges, diet tags on the palette, round hero plate, aligned wine prices, footer hours, card edges
+description: Restaurant template 2.0.2: fonts only under its own look (elegant), no pill buttons or badges, diet tags on the palette, aligned wine prices, footer hours, card edges
 ---
 
 ## What did 2.0.2 change?
 - Its fonts and heading tokens (Cormorant Garamond, Jost, weights, tracking) are declared only under `[data-pg-look="elegant"]` and `[data-pg-look=""]` with their `[data-bs-theme]` descendants: any other look gives its own type ([[design-template-look-wins]]). `prt-display` keeps its light 500 only there; under another look a title takes that look's weight and tracking (Paper showed 500 and 600 titles side by side).
 - No `btn` or `badge` node keeps `rounded-pill`; it left the look-wins test's pending list.
 - The diet tags were green, blue and red in every palette: Vegetarian, Vegan and Gluten free are now the second colour's tint, Spicy the primary's. Contains nuts keeps the warning colour, as it names an allergen.
-- The evening hero's plate was drawn as a tall oval in every look: the picture's `height` attribute won over the block's `aspect-ratio`. `.pg-restaurant-plate img{height:auto}` makes it round. Its caption and `alt` no longer name a dish on a sample picture ([[design-template-sample-pictures]]).
+- The evening hero's caption and `alt` no longer name a dish on a sample picture ([[design-template-sample-pictures]]).
 - The footer's opening hours fell out of their line in larger type: a `div` inside a `p`, which a browser closes first. They are a `span` now.
 - The wine list's tables share one width for the glass and bottle columns (`prt-wines`), so the prices line up down the page.
 - Filled cards lost `border-0`: the look draws the edge. On a dark page cards, lists and accordions also get a hairline (`outline`), and solid buttons an edge mixed from their text colour.

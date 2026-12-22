@@ -333,7 +333,7 @@ $vet_widgets['vet_detail'] = array(
                             $portrait($vet_sample['name'], 900), lang('Photo')),
                     ), '5', '4'),
                     $col(array(
-                        $span($species[$vet_sample['species']]['title'], 'badge rounded-pill bg-primary-subtle text-primary-emphasis mb-2', lang('Pets'), $bind('species')),
+                        $span($species[$vet_sample['species']]['title'], 'badge bg-primary-subtle text-primary-emphasis mb-2', lang('Pets'), $bind('species')),
                         $heading('h1', $vet_sample['name'], 'pvt-display display-6 mb-1', $bind('name')),
                         $para($vet_sample['role'], 'fw-semibold mb-3', $bind('role')),
                         $el('p', 'd-flex align-items-center gap-1 text-body-secondary mb-3', lang('Years of Practice'), array(

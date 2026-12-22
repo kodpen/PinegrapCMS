@@ -1586,7 +1586,7 @@ $th_curtain = function () use ($el, $heading, $para, $link, $image, $container, 
 $th_seats = function ($id = '', $topics = '', $class = 'py-5') use ($el, $heading, $para, $link, $container, $row, $col, $icon, $attr, $fx, $searchable,
     $th_eyebrow, $th_second, $tickets, $ticket_prices, $money, $facilities) {
     $hidden = array('_attrs' => array($attr('aria-hidden', 'true')));
-    $band_classes = array(1 => 'pg-theatre-band pg-theatre-band-1', 2 => 'pg-theatre-band pg-theatre-band-2', 3 => 'pg-theatre-band pg-theatre-band-3');
+    $band_classes = array(1 => 'pg-theatre-band pg-theatre-band-1 pth-stalls', 2 => 'pg-theatre-band pg-theatre-band-2', 3 => 'pg-theatre-band pg-theatre-band-3');
     $widths = array(1 => 'pg-theatre-seats-w1', 2 => 'pg-theatre-seats-w2', 3 => 'pg-theatre-seats-w3', 4 => 'pg-theatre-seats-w4', 5 => 'pg-theatre-seats-w5', 6 => 'pg-theatre-seats-w6');
     $levels = array(1 => array('stalls', array(1, 2, 3, 4, 5)), 2 => array('circle', array(5, 6, 6)), 3 => array('balcony', array(6, 6)));
     $legend = array();
