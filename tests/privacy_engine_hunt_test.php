@@ -79,3 +79,45 @@ function test_privacy_passive_contacts_rule_reads_bookings_and_messages()
 	pg_assert_same("(`customer_email` IN ('a@example.com') OR `contact_id` IN (7) OR `user_id` IN (9))", $checks['ws_mail_conversations.last_in_at'] ?? '', 'a mail received');
 	pg_assert_same("(`contact_id` IN (7) OR `person_hash` IN ('abc'))", $checks['feedback_responses.answered_at'] ?? '', 'a survey answered');
 }
+
+// An erased account takes with it all that a deleted account takes: what
+// pg_user_delete() removes is an entry of the erasure or done by its account
+// step, so a thing added to one side fails here until the other has it.
+function test_privacy_erase_account_takes_what_a_deleted_account_takes()
+{
+	$delete = pg_test_function_source('pg_user_delete');
+	$step = pg_test_function_source('_pg_privacy_erase_apply_user');
+	$tables = array_keys(pg_privacy_erase_tables());
+
+	// The functions pg_user_delete() calls whose work an entry does.
+	$entries = array(
+		'pg_mfa_reset'               => 'user_mfa',
+		'pg_signin_identities_forget' => 'user_identities',
+		'pg_wishlist_forget_user'    => 'wishlist_items',
+		'pg_comment_likes_forget_user' => 'comment_likes',
+		'pg_stock_notify_forget_user' => 'stock_notify',
+		'pg_data_site_forget_user'   => 'ws_wtable_site_people',
+		'pg_credit_forget_user'      => 'store_credit',
+		'pg_course_forget_user'      => 'course_progress',
+	);
+
+	preg_match_all('/\b(\w*(?:_forget|_forget_user|_revoke_user|_mfa_reset|_user_deleted))\(/', $delete, $calls);
+	pg_assert_true(count(array_unique($calls[1])) >= 11, 'the calls are read');
+
+	foreach (array_unique($calls[1]) as $call) {
+		if (isset($entries[$call])) {
+			pg_assert_true(in_array($entries[$call], $tables, true), $call . ' is the entry ' . $entries[$call]);
+		} else {
+			pg_assert_contains($call . '(', $step, 'the account step calls ' . $call . '()');
+		}
+	}
+
+	preg_match_all('/DELETE FROM (\w+)/', $delete, $deletes);
+
+	foreach (array_unique($deletes[1]) as $table) {
+		pg_assert_true(in_array($table, $tables, true) || (strpos($step, "'" . $table . "'") !== false), $table . ' rows go');
+	}
+
+	// The line a channel gets says somebody left, never the erased name.
+	pg_assert_contains('ws_channels_user_deleted((int) $user_id, 0, $name)', $step, 'the replaced name');
+}

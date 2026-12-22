@@ -2741,14 +2741,27 @@ function _pg_privacy_erase_apply_consent_log($where, array $fields, array $scope
 }
 
 /**
- * An account goes as delete_users.php deletes one, without the audit line
- * per row: its API devices are revoked, and its rights and memberships go
- * with it.
+ * An account goes as pg_user_delete() deletes one, without the audit line
+ * per row: its API devices are revoked, its connected accounts ended and
+ * revoked, its rights and memberships go with it, and so do the Workspace
+ * rows that are only its own (saved replies, command answers, highlights,
+ * its plans). It leaves its channels, and one it owned passes on; the line
+ * a channel gets carries the replaced name.
  */
 function _pg_privacy_erase_apply_user($where, array $fields, array $scope, $name)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_write.php');
+
     foreach ($scope['user_ids'] as $user_id) {
         pg_auth_token_revoke_user($user_id);
+
+        if (function_exists('pg_connect_forget_user')) {
+            pg_connect_forget_user($user_id);
+        }
+
+        if (pg_user_ws_load()) {
+            ws_channels_user_deleted((int) $user_id, 0, $name);
+        }
     }
 
     _pg_privacy_erase_write('user', $where, array(), $name);
@@ -2762,11 +2775,23 @@ function _pg_privacy_erase_apply_user($where, array $fields, array $scope, $name
         'users_menus_xref'             => 'user_id',
         'users_messages_xref'          => 'user_id',
         'users_shared_components_xref' => 'user_id',
+        'ws_saved_replies'             => 'user_id',
+        'ws_app_answers'               => 'user_id',
+        'ws_highlights'                => 'user_id',
     );
 
     foreach ($links as $table => $column) {
         if (pg_schema_has($table, $column)) {
             _pg_privacy_erase_write($table, _pg_privacy_export_in($column, $scope['user_ids']), array(), $name);
+        }
+    }
+
+    // The person's own plans, and their place on plans shared with them.
+    if (is_file(PG_FUNCTIONS_DIR . '/includes/workspace/personal_plans.php')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/personal_plans.php');
+
+        foreach ($scope['user_ids'] as $user_id) {
+            ws_personal_plans_user_deleted((int) $user_id);
         }
     }
 }
