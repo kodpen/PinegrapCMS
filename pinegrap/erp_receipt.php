@@ -66,6 +66,10 @@ if ($_POST) {
             go($self_url);
         }
 
+        // The orders the cancellation may put back to waiting, read while the
+        // allocations still stand.
+        $orders_to_wait = erp_txn_orders_to_wait($ledger_id);
+
         $result = erp_receipt_cancel($cash_id, (string) ($_POST['reason'] ?? ''), (int) $user['id']);
 
         if ($result['success']) {
@@ -74,6 +78,11 @@ if ($_POST) {
             $liveform->add_notice(($reopened > 0)
                 ? lang(array('string' => $is_collection ? 'The receipt has been cancelled and {var:1} invoice(s) reopened.' : 'The payment has been cancelled and {var:1} invoice(s) reopened.', 'vars' => $reopened))
                 : ($is_collection ? lang('The receipt has been cancelled.') : lang('The payment has been cancelled.')));
+
+            $orders_text = erp_orders_waiting_text(erp_orders_put_back($orders_to_wait), true);
+            if ($orders_text !== '') {
+                $liveform->add_notice($orders_text);
+            }
         } else {
             $liveform->mark_error('_error', h($result['error']));
         }
@@ -82,11 +91,19 @@ if ($_POST) {
     }
 
     if ($action === 'unsettle') {
-        $result = erp_settlement_remove((int) ($_POST['settlement_id'] ?? 0), (int) $user['id'], array('account_txn_id' => $ledger_id));
+        $settlement_id = (int) ($_POST['settlement_id'] ?? 0);
+        $orders_to_wait = array_intersect_key(erp_txn_orders_to_wait($ledger_id), array($settlement_id => true));
+
+        $result = erp_settlement_remove($settlement_id, (int) $user['id'], array('account_txn_id' => $ledger_id));
 
         if ($result['success']) {
             log_activity(lang(array('string' => $is_collection ? 'erp allocation was removed from receipt (#{var:1})' : 'erp allocation was removed from payment (#{var:1})', 'vars' => $cash_id)), $_SESSION['sessionusername']);
             $liveform->add_notice(lang('The allocation has been removed.'));
+
+            $orders_text = erp_orders_waiting_text(erp_orders_put_back($orders_to_wait), true);
+            if ($orders_text !== '') {
+                $liveform->add_notice($orders_text);
+            }
         } else {
             // Escaped as the cancel's and the allocation's refusals are: a
             // failed write returns the database's error text.
@@ -212,6 +229,10 @@ $output_header = '
                 </div>
             </div>';
 
+// The orders that wait for their payment again when an allocation goes, named
+// in the questions below.
+$orders_to_wait = (!$readonly && !$is_cancelled) ? erp_txn_orders_to_wait($ledger_id) : array();
+
 // The allocations, and what is left over.
 $output_allocation_rows = '';
 
@@ -220,12 +241,13 @@ foreach ($settlements as $settlement) {
 
     $output_remove = '';
     if (!$readonly && !$is_cancelled && ((string) $settlement['invoice_status'] !== 'cancelled')) {
+        $remove_orders = erp_orders_waiting_text(array_intersect_key($orders_to_wait, array((int) $settlement['id'] => true)), false);
         $output_remove = '<form method="post" action="erp_receipt.php" class="d-inline">
                                         ' . get_token_field() . '
                                         <input type="hidden" name="id" value="' . $cash_id . '" />
                                         <input type="hidden" name="erp_action" value="unsettle" />
                                         <input type="hidden" name="settlement_id" value="' . (int) $settlement['id'] . '" />
-                                        <button type="submit" class="btn btn-sm btn-outline theme-warning" title="' . lang('Remove allocation') . '" onclick="return confirm(\'' . h(lang('Remove this allocation? The money stays on the account; the invoice will ask for it again.')) . '\');"><i class="bi bi-x-circle me-1"></i>' . lang('Remove') . '</button>
+                                        <button type="submit" class="btn btn-sm btn-outline theme-warning" title="' . lang('Remove allocation') . '" data-confirm-content="' . h(lang('Remove this allocation? The money stays on the account; the invoice will ask for it again.')) . (($remove_orders !== '') ? ' ' . $remove_orders : '') . '"><i class="bi bi-x-circle me-1"></i>' . lang('Remove') . '</button>
                                     </form>';
     }
 
@@ -375,6 +397,7 @@ if ($receipt_cheque !== null) {
             </nav>
             <p class="small fg-secondary text-center mx-auto mb-7" style="max-width:40rem" id="erp_receipt_cancel_note">' . h($cancel_locked) . '</p>';
 } elseif (!$is_cancelled) {
+    $cancel_orders = erp_orders_waiting_text($orders_to_wait, false);
     $output_cancel = '
             <nav class="buttons navigation text-center mb-7" aria-label="' . h(lang('data edit buttons')) . '">
                 <div class="container">
@@ -395,6 +418,7 @@ if ($receipt_cheque !== null) {
                             </div>
                             <div class="dialog-body">
                                 <p>' . lang('The till and the account get an opposite movement of the same amount, dated today; nothing is deleted. Every invoice this money closed will ask for it again.') . '</p>
+                                ' . (($cancel_orders !== '') ? '<p>' . $cancel_orders . '</p>' : '') . '
                                 <label for="reason" class="form-label">' . lang('Reason for the cancellation') . '</label>
                                 <textarea name="reason" id="reason" class="form-control" rows="3" maxlength="200" required></textarea>
                             </div>

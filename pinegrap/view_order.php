@@ -2213,6 +2213,23 @@ if (!$_POST) {
             </form>';
     }
 
+    // Payment Received pressed by mistake, or a transfer that went back: the
+    // paid mark is taken back from the three-dots menu.
+    $output_undo_paid_menu_item = '';
+    if (($order_paid_at > 0) && (pg_order_payment_undo_refusal($head_order, pg_order_has_return($id)) === '')) {
+        $undo_paid_invoice = (defined('ERP_ENABLED') && ERP_ENABLED && ((int) ($head_order['erp_invoice_id'] ?? 0) > 0))
+            ? (string) db_value("SELECT full_number FROM erp_invoices WHERE id = '" . (int) $head_order['erp_invoice_id'] . "' AND status = 'paid'")
+            : '';
+        $undo_paid_days = pg_order_payment_undo_cancel_days($head_order, defined('ECOMMERCE_OFFLINE_PAYMENT_CANCEL_DAYS') ? ECOMMERCE_OFFLINE_PAYMENT_CANCEL_DAYS : 0, time());
+        $output_undo_paid_menu_item =
+            '<form method="post" class="d-contents disable_shortcut">
+                ' . get_token_field() . '
+                <input type="hidden" name="id" value="' . h($id) . '">
+                <input type="hidden" name="send_to" value="' . h($_GET['send_to'] ?? '') . '">
+                <button type="submit" name="submit_undo_paid" value="undo" class="menu-item pg-link-body-emphasis" data-confirm-content="' . h(pg_order_payment_undo_question($undo_paid_invoice, $undo_paid_days)) . '"><i class="bi bi-arrow-counterclockwise me-3" aria-hidden="true"></i>' . lang('Take Back Payment Received') . '</button>
+            </form>';
+    }
+
     // ── Manual refund state ─────────────────────────────────────────────
     //
     // process_order_cancellation() writes refund_status = 'manual_required'
@@ -2694,7 +2711,7 @@ if (!$_POST) {
     // workspace go into the three-dots menu, so the bar never holds more
     // than four buttons beside the primary one.
     $toolbar_more = array_values(array_filter(array_merge(
-        array($output_gateway_menu_item),
+        array($output_undo_paid_menu_item, $output_gateway_menu_item),
         $output_parasut_menu_items,
         $output_erp_menu_items,
         array($output_workspace_button)
@@ -3264,6 +3281,30 @@ if (!$_POST) {
         pg_audit_record('update', 'orders', $order_id, $audit_before);
 
         $liveform->add_notice(lang('Payment recorded.'));
+        go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $order_id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
+
+    // if the operator took back a payment recorded by mistake
+    } elseif ($liveform->get_field_value('submit_undo_paid') == 'undo') {
+
+        $order_id = $id;
+
+        $paid_row = db_item("SELECT * FROM orders WHERE id = '" . e($order_id) . "'");
+
+        if (!$paid_row) {
+            output_error(lang('Order not found.'));
+        }
+
+        $undo_refusal = pg_order_payment_undo_refusal($paid_row, pg_order_has_return($order_id));
+
+        // A press the page no longer offers: another tab, an order cancelled
+        // or refunded since it was opened.
+        if ($undo_refusal !== '') {
+            $liveform->mark_error('_error', $undo_refusal);
+        } elseif (pg_order_unmark_paid($order_id, (int) (isset($user['id']) ? $user['id'] : 0))) {
+            pg_audit_record('update', 'orders', $order_id, $audit_before);
+            $liveform->add_notice(lang('The payment was taken back. The order waits for its payment again.'));
+        }
+
         go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $order_id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
 
     // if the operator confirmed that they processed the refund themselves

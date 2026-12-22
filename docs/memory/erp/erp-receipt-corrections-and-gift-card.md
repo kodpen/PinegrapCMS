@@ -13,6 +13,7 @@ description: ERP receipt cancel, settlement removal/late allocation, FX reversal
 ## How are receipts corrected? (`erp_receipt.php`, gate `manage_erp_cash`)
 - Cancel = cash + account counter entries (`doc_type='cancel'`, `doc_id` = the cash movement, original `amount_base`, dated today; `erp_receipt_cancel()`).
 - Its allocations go first through `erp_txn_unsettle_all()` (`includes/erp/cash.php`), which the cheque bounce shares; each invoice is worked out again. The stored description says "payment" for money out ("Cancellation of payment #N dated …"), "receipt" for money in; before #4438 (PR #4517) every cancel read "receipt", kept on old rows.
+- An order whose invoice stops being paid waits for its payment again, and the screen names it: `erp-order-waits-again.md`.
 - Cancelled state is derived from the counter-entry row (`erp_receipt_is_cancelled()`; a subquery in lists).
 - A double cancel (two presses, two tabs, two API calls) is refused under a lock: inside its transaction `erp_receipt_cancel()` locks the till and the receipt's till row and asks for the reversal again, before any write (`erp-lock-order.md`). Before this, both requests passed the check made outside the transaction and each posted a reversal pair, moving the till and the account back twice. Test: `tests/erp_receipt_cancel_once_test.php`.
 - Remove a settlement: `erp_settlement_remove()` → `erp_unsettle()`.

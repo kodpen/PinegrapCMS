@@ -18,7 +18,7 @@ description: The bug hunt of the automatic invoice from an order and its e-docum
 - The decision's order of reasons, paid (paid_at, on account, nothing to pay, gift card shortfall), the minimum in the home currency, the tax number filter and the difference hold.
 - One invoice per order: the named lock, the writer's own status and existing-invoice checks, the refusal answered `invoiced` when another request won, the deferred queue keyed by order and trigger and emptied as it runs.
 - A cancelled order or invoice: refused by status, a cancelled invoice left to the operator, a marketplace package cancelled in the same pass read cancelled at shutdown.
-- `paid_at` is written only by `pg_order_mark_paid()`, checkout and the marketplace import; every one reaches the decision.
+- `paid_at` is set only by `pg_order_mark_paid()`, checkout and the marketplace import; every one reaches the decision (`pg_order_unmark_paid()` only clears it).
 - The marketplace push: only after a done answer, never to a cancelled package, a failure logged and never in `last_error`.
 
 ## What was left?

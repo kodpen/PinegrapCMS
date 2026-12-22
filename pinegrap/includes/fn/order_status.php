@@ -159,3 +159,173 @@ function pg_order_to_ship_sql($column = 'orders.status')
 {
     return '(' . $column . " IN ('complete', 'exported'))";
 }
+
+/**
+ * Put a paid bank transfer order back to waiting for its payment: paid_at
+ * goes to 0, and Payment Received or the receipt that closes its invoice
+ * records the payment again (pg_order_mark_paid()).
+ *
+ * Only the paid mark is taken back. What ran when the payment was recorded
+ * stays: the automatic invoice, a printed label, a form's record, a booking's
+ * deposit, the row for the accounting service. A cancelled order keeps its
+ * mark, which tells what its cancellation owes the customer
+ * (pg_order_cancel_refund_owed()).
+ *
+ * @param int $order_id
+ * @param int $user_id the operator taking the payment back; 0 when the
+ *                     order's ERP invoice stopped being paid
+ * @return bool true when this call put the order back
+ */
+function pg_order_unmark_paid($order_id, $user_id = 0)
+{
+    $order_id = (int) $order_id;
+
+    if (($order_id <= 0) || !pg_schema_has('orders', 'paid_at')) {
+        return false;
+    }
+
+    db(pg_order_unmark_paid_sql($order_id));
+
+    if (mysqli_affected_rows(db::$con) <= 0) {
+        return false;
+    }
+
+    $order_number = (string) db_value("SELECT order_number FROM orders WHERE id = '" . $order_id . "'");
+
+    log_activity(pg_order_unpaid_log_text($order_number, $user_id));
+
+    return true;
+}
+
+/**
+ * The UPDATE of pg_order_unmark_paid(). Its conditions are the gate: only a
+ * paid bank transfer order that is complete or exported changes, so a second
+ * press, or a cancellation in between, changes no row. Pure.
+ *
+ * @param int $order_id
+ * @return string
+ */
+function pg_order_unmark_paid_sql($order_id)
+{
+    return "UPDATE orders SET paid_at = 0, " . pg_order_touch_sql() . "
+        WHERE id = '" . (int) $order_id . "' AND paid_at > 0
+            AND payment_method = 'Offline Payment' AND " . pg_order_to_ship_sql();
+}
+
+/**
+ * The Site Log line of an order put back to waiting for its payment. Who did
+ * it is the log's user column; the line says whether Payment Received was
+ * taken back or the order followed its ERP invoice.
+ *
+ * @param string $order_number
+ * @param int    $user_id 0 when the order followed its invoice
+ * @return string
+ */
+function pg_order_unpaid_log_text($order_number, $user_id)
+{
+    if ((int) $user_id > 0) {
+        return lang(array('string' => 'Order (#{var:1}) waits for its payment again: Payment Received was taken back.', 'vars' => array((string) $order_number)));
+    }
+
+    return lang(array('string' => 'Order (#{var:1}) waits for its payment again: its invoice is no longer paid.', 'vars' => array((string) $order_number)));
+}
+
+/**
+ * Why Payment Received cannot be taken back by hand on an order, or '' when
+ * it can. Pure.
+ *
+ * @param array $order    status, payment_method, paid_at, gift_card_short,
+ *                        refunded_amount, refund_status
+ * @param bool  $returned money or goods of the order went back
+ *                        (pg_order_has_return())
+ * @return string
+ */
+function pg_order_payment_undo_refusal(array $order, $returned = false)
+{
+    if ((string) ($order['status'] ?? '') === 'cancelled') {
+        return lang('This order was cancelled, so its payment cannot be taken back.');
+    }
+
+    if (((string) ($order['payment_method'] ?? '') !== 'Offline Payment')
+        || ((int) ($order['paid_at'] ?? 0) <= 0)
+        || !in_array((string) ($order['status'] ?? ''), array('complete', 'exported'), true)
+        || pg_order_awaiting_payment($order)) {
+        return lang('This order has no bank transfer recorded as received.');
+    }
+
+    if ($returned || ((int) ($order['refunded_amount'] ?? 0) > 0) || ((string) ($order['refund_status'] ?? '') !== '')) {
+        return lang('This order has a refund or a return, so its payment cannot be taken back.');
+    }
+
+    return '';
+}
+
+/**
+ * Whether money or goods of an order went back: a refund row (payment money
+ * or a gift card's part), or an ERP return invoice that stands.
+ *
+ * @param int $order_id
+ * @return bool
+ */
+function pg_order_has_return($order_id)
+{
+    $order_id = (int) $order_id;
+
+    if (pg_schema_has('order_refunds', 'order_id')
+        && ((int) db_value("SELECT COUNT(*) FROM order_refunds WHERE order_id = '" . $order_id . "'") > 0)) {
+        return true;
+    }
+
+    return pg_schema_has('erp_invoices', 'doc_type')
+        && ((int) db_value("SELECT COUNT(*) FROM erp_invoices
+            WHERE order_id = '" . $order_id . "' AND doc_type = 'return' AND status NOT IN ('cancelled', 'draft')") > 0);
+}
+
+/**
+ * The question asked before Payment Received is taken back. It says what
+ * stays, names an ERP invoice that still reads paid, and warns when the order
+ * is already old enough for the unpaid orders' automatic cancellation. Plain
+ * text the caller escapes. Pure.
+ *
+ * @param string $paid_invoice number of the order's paid ERP invoice, '' for none
+ * @param int    $cancel_days  days after which an unpaid transfer is cancelled,
+ *                             0 when this order is not due for it
+ * @return string
+ */
+function pg_order_payment_undo_question($paid_invoice, $cancel_days)
+{
+    $parts = array(lang('Take the recorded payment back? The order waits for its payment again; documents and labels already made stay.'));
+
+    if ((string) $paid_invoice !== '') {
+        $parts[] = lang(array('string' => 'Invoice {var:1} still reads paid: cancel its receipt in Accounting if the money did not arrive.', 'vars' => array((string) $paid_invoice)));
+    }
+
+    if ((int) $cancel_days > 0) {
+        $parts[] = lang(array('string' => 'Unpaid orders are cancelled automatically after {var:1} day(s), and this order is older than that.', 'vars' => array((int) $cancel_days)));
+    }
+
+    return implode(' ', $parts);
+}
+
+/**
+ * The days setting of the unpaid orders' automatic cancellation when an order
+ * put back to waiting would be old enough for it, else 0. An invoiced order
+ * and one on the customer's account are never cancelled by it
+ * (pg_offline_payment_cancel_sql()). Pure.
+ *
+ * @param array $order order_date, status, erp_invoice_id, erp_on_account
+ * @param int   $days  the setting, 0 for off
+ * @param int   $now
+ * @return int
+ */
+function pg_order_payment_undo_cancel_days(array $order, $days, $now)
+{
+    $days = (int) $days;
+
+    if (($days <= 0) || ((string) ($order['status'] ?? '') !== 'complete')
+        || !empty($order['erp_invoice_id']) || !empty($order['erp_on_account'])) {
+        return 0;
+    }
+
+    return ((int) ($order['order_date'] ?? 0) < ((int) $now - ($days * 86400))) ? $days : 0;
+}
