@@ -178,3 +178,28 @@ function test_ws_ai_content_guest_link_is_not_a_short_link()
 	pg_assert_same(lang('Record not found.'), ws_ai_content_check($viewer, 'short_link', 'update', $guest, array('tracking_code' => 'x')), 'nor changed');
 	pg_assert_contains("destination_type <> 'workspace_guest'", pg_test_function_source('ws_ai_content_rows'), 'search_records leaves guest links out');
 }
+
+// A user's own menus and folders are picked in the query, before its limit,
+// not among the newest rows of the whole site.
+function test_ws_ai_content_reach_is_in_the_query()
+{
+	$manager = array('id' => 4, 'role' => 2);
+	$user = array('id' => 7, 'role' => 3);
+
+	pg_assert_same('', ws_ai_content_menu_reach_sql($manager), 'a manager reaches every menu');
+	pg_assert_same(" AND mi.menu_id IN (SELECT menu_id FROM users_menus_xref WHERE user_id = '7')", ws_ai_content_menu_reach_sql($user), 'a user the menus given to them');
+
+	pg_assert_same('', ws_ai_content_folder_reach_sql($manager, array()), 'a manager reaches every folder');
+	pg_assert_same(' AND folder_id IN (12,30)', ws_ai_content_folder_reach_sql($user, array('12', '30', '0', '12')), 'a user those they may edit');
+	pg_assert_same(' AND 1 = 0', ws_ai_content_folder_reach_sql($user, array()), 'none given, none found');
+
+	// The rights on a folder hold for every folder below it.
+	$tree = array(array('id' => 12, 'parent_folder_id' => 1), array('id' => 30, 'parent_folder_id' => 12), array('id' => 31, 'parent_folder_id' => 30), array('id' => 40, 'parent_folder_id' => 1));
+	pg_assert_same(' AND folder_id IN (12,30,31)', ws_ai_content_folder_reach_sql($user, array_merge(array(12), get_child_folders(12, $tree))), 'with the folders below it');
+
+	$rows = pg_test_function_source('ws_ai_content_rows');
+	pg_assert_contains('ws_ai_content_menu_reach_sql($viewer)', $rows, 'the menu items ask it');
+	pg_assert_contains('ws_ai_content_folder_reach_sql($viewer, ', $rows, 'the folders ask it');
+	pg_assert_contains('get_folders_that_user_has_access_to(', $rows, 'inherited rights counted');
+	pg_assert_true(strpos($rows, 'array_filter(') === false, 'no row is dropped after the limit');
+}

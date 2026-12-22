@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_record_new.php');
+require_once(__DIR__ . '/helpers/source_reader.php');
 
 function test_workspace_flow_assist_record_new_checklist_read()
 {
@@ -200,4 +201,14 @@ function test_workspace_flow_assist_record_new_drawer_undone()
 
 	pg_assert_true(strpos($html['head'], 'New record · Events · made, not published') !== false);
 	pg_assert_true(strpos($html['foot'], 'data-ws-diff="open"') !== false);
+}
+
+// pg_submitted_form_delete() gives the names of the files deleted with the
+// record: an empty list is a record deleted with no file, not a failure.
+function test_workspace_flow_assist_record_new_taken_back_without_files()
+{
+	$writer = pg_test_function_source('ws_change_write_record_new');
+
+	pg_assert_contains("if (pg_submitted_form_delete((int) \$record['id']) === false) {", $writer, 'only false is a failure');
+	pg_assert_same(1, substr_count($writer, 'pg_submitted_form_delete('), 'and it is asked once');
 }
