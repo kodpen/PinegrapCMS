@@ -14962,8 +14962,13 @@ var pgSettingsModal = (function () {
         // the top right with a padding of its own, so a shortened alert cannot
         // contain it and the button hangs out of the box.
         var alert = $('<div class="alert pg-alert-dismissible show mb-5" role="alert"></div>')
-            .addClass(tone)
-            .text(text);
+            .addClass(tone);
+
+        // A save can say several things (words() keeps them on their own
+        // lines): each stands on its own line, not in one run of text.
+        String(text).split('\n').forEach(function (line, index) {
+            $('<div></div>').addClass(index ? 'mt-2' : '').text(line).appendTo(alert);
+        });
 
         $('<button type="button" class="btn-close no-popover" data-bs-dismiss="alert"></button>')
             .attr('aria-label', say('close'))
@@ -14974,7 +14979,7 @@ var pgSettingsModal = (function () {
 
 
     function words(list) {
-        return (list && list.length) ? list.join(' ') : '';
+        return (list && list.length) ? list.join('\n') : '';
     }
 
 
@@ -15516,7 +15521,7 @@ window.pgCodeEditorReady = function (markup, done) {
         // send the operator back with something to read. The endpoint hands it
         // over once, on the first pane the dialog asks for.
         if (response.errors && response.errors.length) {
-            notice(response.errors.join(' '), true, words(response.warnings));
+            notice(response.errors.join('\n'), true, words(response.warnings));
         } else {
             notice(words(response.notices), false, words(response.warnings));
         }
@@ -15812,7 +15817,7 @@ window.pgCodeEditorReady = function (markup, done) {
             load(pane, place).done(function (answer) {
                 if (answer && (answer.status === 'success')) {
 
-                    var later = ((answer.errors || []).join(' ') + ' ' + words(answer.warnings)).trim();
+                    var later = ((answer.errors || []).join('\n') + '\n' + words(answer.warnings)).trim();
 
                     if (later) {
                         notice(said, false, later);
