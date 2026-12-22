@@ -17,6 +17,7 @@
  */
 
 include('init.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
 
 // if user has not yet completed form
 if (!$_POST) {
@@ -433,6 +434,8 @@ if (!$_POST) {
     // The opt-in column is written only when the form drew its control; its
     // value goes beside the clause. $sql_update_user holds an integer only.
     $opt_in_posted = pg_sw_posted_control($pg_controls, 'opt_in');
+    $opt_in_saved = $opt_in_posted ? (($liveform->get_field_value('opt_in') === '1') ? '1' : '0') : null;
+    $stored_opt_in = (int) db_value("SELECT opt_in FROM contacts WHERE id = '" . (int) $contact_id . "'");
 
     // loop through all contacts in order to update them
     foreach ($contacts as $contact) {
@@ -509,6 +512,20 @@ if (!$_POST) {
         }
     }
     
+    // A member who moves to an address that other contacts have: an opt-out
+    // on either side holds for the address, unless the member switched the
+    // opt-in on just now. A box that only stood ticked was about the old
+    // address.
+    $address_opted_out = false;
+
+    if (
+        ($user_id > 0)
+        && pg_email_given($current_email_address, $liveform->get_field_value('email_address'))
+        && !(($opt_in_saved === '1') && pg_email_opt_in_answered($stored_opt_in, $opt_in_saved))
+    ) {
+        $address_opted_out = pg_email_keep_opt_out((int) $contact_id, $liveform->get_field_value('email_address'), true);
+    }
+
     // The answers of this post for the consent log, under the same guards as
     // the writes above: the opt-in and the lists the screen drew. When the
     // opt-in is unticked the lists are left out: the legacy screen hides their
@@ -517,7 +534,8 @@ if (!$_POST) {
     // the open lists were on it.
     $consent_answers = array();
 
-    if (pg_sw_posted_control($pg_controls, 'opt_in')) {
+    // A box that stood ticked for an address that stays opted out is no yes.
+    if (pg_sw_posted_control($pg_controls, 'opt_in') && !($address_opted_out && ($opt_in_saved === '1'))) {
         $consent_answers['email:marketing'] = ($liveform->get_field_value('opt_in') === '1');
     }
 

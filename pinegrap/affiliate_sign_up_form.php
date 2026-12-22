@@ -18,6 +18,7 @@
 
 
 include('init.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
 
 // With the program switched off nobody applies: the form would approve an
 // affiliate or ask the staff to, and mail a welcome to a program that pays
@@ -55,6 +56,7 @@ if (!isset($_POST['submit'])) {
             user.user_id,
             user.user_email,
             contacts.id as contact_id,
+            contacts.email_address AS contact_email_address,
             contacts.affiliate_approved,
             contacts.affiliate_code
         FROM user
@@ -64,6 +66,7 @@ if (!isset($_POST['submit'])) {
     $row = mysqli_fetch_assoc($result);
     $user_id = $row['user_id'];
     $contact_id = $row['contact_id'];
+    $contact_email_address = (string) $row['contact_email_address'];
     $existing_affiliate_approved = $row['affiliate_approved'];
     $existing_affiliate_code = $row['affiliate_code'];
 
@@ -334,6 +337,12 @@ if (!isset($_POST['submit'])) {
             pg_announce_contact_created($contact_id);
         }
         
+        // An address whose contacts opted out of e-mail stays opted out when
+        // this contact is given it.
+        if (pg_email_given($contact_email_address, $liveform->get_field_value('email_address'))) {
+            pg_email_keep_opt_out((int) $contact_id, $liveform->get_field_value('email_address'), true);
+        }
+
         // add contact to the affiliate contact group (skipped when the group
         // is gone or filled by rules, or the contact is already in it) and
         // announce the join

@@ -84,3 +84,18 @@ function test_staff_address_change_keeps_the_address_opted_out()
 	pg_assert_contains("if ((api_customer_opt_in_sent(\$params) === null) && pg_email_given(\$existing['email_address'], \$email)) { pg_email_keep_opt_out(\$id, \$email); }", $api, 'the API without opt_in');
 	pg_assert_contains("api_customer_reachable_or_fail(\$id, 'contacts.id, contacts.lead_source, contacts.email_address')", $api, 'the stored address is read');
 }
+
+// A signed-in member who moves to an address with a contact of its own: an
+// opt-out on either side holds for the address, a box ticked just now is the
+// member's answer, and a box that only stood ticked is not recorded as one.
+function test_member_address_change_keeps_an_unsubscribe()
+{
+	$source = _email_moved_source('email_preferences.php');
+
+	pg_assert_contains("\$stored_opt_in = (int) db_value(\"SELECT opt_in FROM contacts WHERE id = '\" . (int) \$contact_id . \"'\");", $source, 'the opt-in before the save');
+	pg_assert_contains("if ( (\$user_id > 0) && pg_email_given(\$current_email_address, \$liveform->get_field_value('email_address')) && !((\$opt_in_saved === '1') && pg_email_opt_in_answered(\$stored_opt_in, \$opt_in_saved)) ) { \$address_opted_out = pg_email_keep_opt_out((int) \$contact_id, \$liveform->get_field_value('email_address'), true); }", $source, 'the address keeps its opt-out');
+	pg_assert_contains("if (pg_sw_posted_control(\$pg_controls, 'opt_in') && !(\$address_opted_out && (\$opt_in_saved === '1'))) {", $source, 'no yes is recorded for it');
+
+	$affiliate = _email_moved_source('affiliate_sign_up_form.php');
+	pg_assert_contains("if (pg_email_given(\$contact_email_address, \$liveform->get_field_value('email_address'))) { pg_email_keep_opt_out((int) \$contact_id, \$liveform->get_field_value('email_address'), true); }", $affiliate, 'the affiliate sign-up');
+}
