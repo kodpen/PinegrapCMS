@@ -4171,6 +4171,11 @@ function pg_order_complete_line_email_page(array $line, $billing_email_address, 
     }
 
     $page_id = (int) $line['email_page'];
+
+    if (!pg_order_mail_page_exists($page_id, lang('E-mail Additional Page to Customer'))) {
+        return;
+    }
+
     $form_page_id = $line['submit_form_custom_form_page_id'];
     $first_product_form = isset($product_forms[1]) ? $product_forms[1] : null;
 
@@ -4606,6 +4611,7 @@ function pg_order_complete_rewards($user_id, $contact_id, $reward_points, $order
         (ECOMMERCE_REWARD_PROGRAM_EMAIL == true)
         && (ECOMMERCE_REWARD_PROGRAM_EMAIL_PAGE_ID != 0)
         && (trim((string) $billing_email_address) !== '')
+        && pg_order_mail_page_exists(ECOMMERCE_REWARD_PROGRAM_EMAIL_PAGE_ID, ECOMMERCE_REWARD_PROGRAM_EMAIL_SUBJECT)
     ) {
         require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
 

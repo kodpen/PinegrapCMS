@@ -252,6 +252,7 @@ if ((ECOMMERCE_CREDIT_DEBIT_CARD == true) && (ECOMMERCE_PAYMENT_GATEWAY == 'PayP
                     ($recurring_profile['recurring_profile_disabled_email'] == 1)
                     && ($recurring_profile['recurring_profile_disabled_email_page_id'])
                     && ($recurring_profile['email_address'])
+                    && pg_order_mail_page_exists($recurring_profile['recurring_profile_disabled_email_page_id'], $recurring_profile['recurring_profile_disabled_email_subject'])
                 ) {
 
                     require_once(dirname(__FILE__) . '/get_page_content.php');
