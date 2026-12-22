@@ -18,11 +18,13 @@
  * SW_VISIBILITY_FLAGS): every flag listed is evaluated by a renderer, and
  * every flag a renderer evaluates is listed.
  *
- * Not every token belongs in a dropdown, so two shapes are exempt:
+ * Not every token belongs in a dropdown, so these are exempt:
  *   • `*_inner_html` — the section-binding pass writes these into the tree
  *     itself; the designer marks a wrapper, never picks the token.
  *   • `__link_label` — a sentinel the catalog renderer expands into
  *     `__link_label_0`, `__link_label_1`, … one per bound node.
+ *   • `__item_qty_label` — the express order writes it into a cart row's
+ *     quantity box that has no name of its own.
  *
  * `__page_link` (a link to another page with a record's values) is a
  * sentinel of the same kind, but needs no exemption: it is in no palette,
@@ -68,7 +70,10 @@ $descriptor_glob = 'includes/fn/widgets_lists*.php';
 
 // Tokens a dropdown is not expected to carry, and why.
 $exempt_suffix = '_inner_html';   // written by the section-binding pass
-$exempt_exact  = array('__link_label');   // sentinel, expands per bound node
+$exempt_exact  = array(
+	'__link_label',       // sentinel, expands per bound node
+	'__item_qty_label',   // written by _eo_name_unlabelled_walk()
+);
 
 $root = isset($argv[1]) ? rtrim($argv[1], '/\\') : dirname(__DIR__) . '/pinegrap';
 

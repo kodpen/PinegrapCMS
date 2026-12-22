@@ -188,7 +188,7 @@ function get_order_form($properties) {
                             // if the product is available then prepare various info
                             if ($available == TRUE) {
                                 $quantity_selections_exist = true;
-                                $output_order_field = $form->output_field(array('type'=>'text', 'name'=>'product_' . $product['id'], 'value'=>$product['default_quantity'], 'size'=>'2', 'maxlength'=>'9', 'class'=>'software_input_text'));
+                                $output_order_field = $form->output_field(array('type'=>'text', 'name'=>'product_' . $product['id'], 'value'=>$product['default_quantity'], 'size'=>'2', 'maxlength'=>'9', 'class'=>'software_input_text', 'aria-label'=>pg_sw_quantity_label(($product['short_description'] != '') ? $product['short_description'] : $product['name'])));
                                 $non_donations_exist = true;
                             }
                             
@@ -197,7 +197,7 @@ function get_order_form($properties) {
                         case 'donation':
                             // if the product is available then prepare various info
                             if ($available == TRUE) {
-                                $output_price = VISITOR_CURRENCY_SYMBOL . $form->output_field(array('type'=>'text', 'name'=>'donation_' . $product['id'], 'size'=>'5', 'class'=>'software_input_text', 'style'=>'text-align: right')) . h(VISITOR_CURRENCY_CODE_FOR_OUTPUT);
+                                $output_price = VISITOR_CURRENCY_SYMBOL . $form->output_field(array('type'=>'text', 'name'=>'donation_' . $product['id'], 'size'=>'5', 'class'=>'software_input_text', 'style'=>'text-align: right', 'aria-label'=>pg_sw_amount_label(($product['short_description'] != '') ? $product['short_description'] : $product['name']))) . h(VISITOR_CURRENCY_CODE_FOR_OUTPUT);
                                 $output_order_field = '&nbsp;';
                                 $donations_exist = true;
                             }
@@ -526,8 +526,8 @@ function get_order_form($properties) {
                 ) {
                     $output_quantity_row =
                         '<tr id="quantity_row">
-                            <td><strong>' . lang('Qty') . ':</strong></td>
-                            <td>' . $form->output_field(array('type'=>'number', 'name'=>'quantity', 'size'=>'3', 'maxlength'=>'9', 'min'=>'1', 'max'=>'999999999', 'value'=>'1', 'class'=>'software_input_text')) . '</td>
+                            <td><strong><label for="quantity_' . $page_id . '">' . lang('Qty') . ':</label></strong></td>
+                            <td>' . $form->output_field(array('type'=>'number', 'name'=>'quantity', 'id'=>'quantity_' . $page_id, 'size'=>'3', 'maxlength'=>'9', 'min'=>'1', 'max'=>'999999999', 'value'=>'1', 'class'=>'software_input_text')) . '</td>
                         </tr>';
                 }
 

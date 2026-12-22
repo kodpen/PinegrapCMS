@@ -301,6 +301,21 @@ function pg_sw_unnamed_inputs($html, $name_re)
     return $out;
 }
 
+// The name of a quantity box, plain text: "Quantity of <product>", so two
+// rows are told apart, or "Quantity" where no product is known.
+function pg_sw_quantity_label($product = '')
+{
+    $product = trim((string)$product);
+    return (string)(($product !== '') ? lang(array('string' => 'Quantity of {var:1}', 'vars' => array($product))) : lang('Quantity'));
+}
+
+// The name of a donation's amount box, plain text: "Amount: <product>".
+function pg_sw_amount_label($product = '')
+{
+    $product = trim((string)$product);
+    return lang('Amount') . (($product !== '') ? ': ' . $product : '');
+}
+
 /**
  * Names every quantity box of $html that has no name. The box's name in the
  * form matches $name_re; the pattern's first group, when it has one, is the
@@ -325,7 +340,7 @@ function pg_sw_name_quantity_boxes($html, $name_re, $products = null)
     // From the last box to the first, so the offsets before it stay right.
     foreach (array_reverse($boxes, true) as $i => $box) {
         $product = isset($names[$ids[$i]]) ? trim((string)$names[$ids[$i]]) : '';
-        $label = ($product !== '') ? lang(array('string' => 'Quantity of {var:1}', 'vars' => array($product))) : lang('Quantity');
+        $label = pg_sw_quantity_label($product);
         $tag = preg_replace('~\saria-label(?:\s*=\s*(?:"[^"]*"|\'[^\']*\'))?(?=[\s/>])~i', '', $box[1]);
         $tag = substr($tag, 0, 6) . ' aria-label="' . h($label) . '"' . substr($tag, 6);
         $html = substr_replace($html, $tag, $box[0], strlen($box[1]));
