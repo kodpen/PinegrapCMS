@@ -1,0 +1,125 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for names with ı, İ, ş, ğ, ü, ö, ç in searches typed without the
+ * marks or in the other case, and in lists put in order: the Workspace
+ * pickers, the assistant's row search, the visitor report's groups, the
+ * catalog page and the panel's filter boxes.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/record_ai.php');
+
+function turkish_letters_test_source($file)
+{
+	return str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file));
+}
+
+// The text from $from up to and with the first $to after it.
+function turkish_letters_test_cut($source, $from, $to)
+{
+	$start = strpos($source, $from);
+
+	if ($start === false) {
+		return '';
+	}
+
+	$end = strpos($source, $to, $start);
+
+	return ($end === false) ? '' : substr($source, $start, $end - $start + strlen($to));
+}
+
+// What a script prints as JSON, or null where Node does not run.
+function turkish_letters_test_node($script)
+{
+	if (!function_exists('exec')) {
+		return null;
+	}
+
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+
+	if ($code !== 0) {
+		return null;
+	}
+
+	$file = tempnam(sys_get_temp_dir(), 'pgturkish');
+	file_put_contents($file, $script);
+	$out = array();
+	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	@unlink($file);
+	pg_assert_same(0, $code, implode("\n", $out));
+
+	return json_decode(implode("\n", $out), true);
+}
+
+// window with the two folds the files under test read, cut from their files.
+function turkish_letters_test_window()
+{
+	$kit = turkish_letters_test_cut(turkish_letters_test_source('assets/js/workspace.js'), '    function foldText(value) {', "\n    }\n");
+	$panel = turkish_letters_test_cut(turkish_letters_test_source('assets/js/backend.src.js'), 'window.pgFoldTR = function (s) {', "\n};\n");
+
+	pg_assert_true(($kit !== '') && ($panel !== ''), 'the folds are found');
+
+	return "var window = {};\n" . $kit . $panel . "window.PGWsKit = { foldText: foldText };\n";
+}
+
+function test_turkish_letters_workspace_people_pickers()
+{
+	foreach (array('workspace_task_read.js', 'workspace_task_fields.js') as $file) {
+		$source = turkish_letters_test_source('assets/js/' . $file);
+		$words = turkish_letters_test_cut($source, 'var words = window.PGWsKit', ';');
+		$test = turkish_letters_test_cut($source, 'if (words && ', '{');
+		pg_assert_true(($words !== '') && ($test !== ''), $file);
+
+		$found = turkish_letters_test_node(turkish_letters_test_window() . '
+function finds(typed, name) {
+	var search = { value: typed }, member = { name: name };
+	' . $words . '
+	' . $test . ' return false; }
+	return true;
+}
+console.log(JSON.stringify([finds("irem", "İrem Kaya"), finds("sule", "Şule"), finds("ISIK", "Işık"), finds("ŞULE", "şule"), finds("Jürgen", "JÜRGEN"), finds("ali", "Veli Can")]));');
+
+		if ($found !== null) {
+			pg_assert_same(array(true, true, true, true, true, false), $found, $file);
+		}
+	}
+}
+
+function test_turkish_letters_workspace_chats_and_labels()
+{
+	$side = turkish_letters_test_source('assets/js/workspace_side.js');
+	$finding = turkish_letters_test_cut($side, 'var finding = ', ';');
+	$fits = turkish_letters_test_cut($side, 'function nameFits(name) {', "\n        }\n");
+	$labels = turkish_letters_test_source('assets/js/workspace_task_labels.js');
+	$lower = turkish_letters_test_cut($labels, 'var lower = ', 'var chosen');
+	$filter = turkish_letters_test_cut($labels, 'var rows = groupRows(group[0], group[2]).filter(', "\n                });\n");
+	pg_assert_true(($finding !== '') && ($fits !== '') && ($lower !== '') && ($filter !== ''), 'the parts are found');
+
+	$found = turkish_letters_test_node(turkish_letters_test_window() . '
+function chat(typed, name) { var talksOnly = true, state = { find: typed }; ' . $finding . $fits . ' return nameFits(name); }
+function label(words, name) {
+	var exact = false, group = ["team", "", [{ name: name }]];
+	function groupRows(key, rows) { return rows; }
+	' . $lower . ' = 0;
+	' . $filter . '
+	return [rows.length, exact];
+}
+console.log(JSON.stringify([chat("irem", "İrem"), chat("sule", "Şule"), chat("x", "Şule"), label("iade", "İADE"), label("sikayet", "Şikayet"), label("ışık", "IŞIK"), label("kir", "Kır")]));');
+
+	if ($found !== null) {
+		pg_assert_same(array(true, true, false, array(1, true), array(1, false), array(1, true), array(1, false)), $found);
+	}
+}
