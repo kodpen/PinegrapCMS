@@ -3766,6 +3766,30 @@
   left: 0;
 }
 
+/* On a phone Import stands in the document head's "…" menu, a scroll box
+   that cuts what hangs out of it: the import menu is a line of its own
+   there, under the slot's buttons, and the "…" menu grows with it. The
+   button's wrapper has no box, so the slot itself lays the menu out. */
+.pg-doc-head-menu-slot .pgie-importwrap {
+  display: contents;
+}
+
+.pg-doc-head-menu-slot .pgie-menu.pgie-importmenu {
+  position: static;
+  order: 1;
+  flex: 1 0 100%;
+  min-width: 0;
+  padding: 4px;
+  box-shadow: none;
+}
+
+.pg-doc-head-menu-slot .pgie-menu.pgie-importmenu button {
+  height: auto;
+  min-height: 38px;
+  padding: 6px 10px;
+  white-space: normal;
+}
+
 .pgie-importbox {
   display: flex;
   flex-direction: column;
