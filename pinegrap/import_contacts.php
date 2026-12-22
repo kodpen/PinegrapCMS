@@ -386,13 +386,26 @@ if (!$_POST) {
 
             // The address as it is stored, for the insert and for every
             // comparison below.
+            $refused_address = '';
+
             if (isset($email_address_key)) {
+                $refused_address = trim((string) ($row[$email_address_key] ?? ''));
                 $email_address = pg_contact_import_email($row[$email_address_key] ?? '', $column_lengths['email_address'] ?? 0);
                 $row[$email_address_key] = $email_address['value'];
 
-                if ($email_address['problem'] !== '') {
-                    $problems[] = array($line, $email_address['problem']);
-                }
+            }
+
+            // A total line or a note beside the table is not a contact, nor
+            // is a row whose only value was an address that was refused.
+            if (pg_contact_import_row_empty($row, $column_names)) {
+                $problems[] = array($line, ($refused_address !== '')
+                    ? lang(array('string' => 'The e-mail address "{var:1}" cannot be used and the row names nobody else, so it was not imported.', 'vars' => array($refused_address)))
+                    : lang('The row has nothing that names a contact, so it was not imported.'));
+                continue;
+            }
+
+            if (isset($email_address_key) && ($email_address['problem'] !== '')) {
+                $problems[] = array($line, $email_address['problem']);
             }
 
             switch ($_POST['import_mode']) {
