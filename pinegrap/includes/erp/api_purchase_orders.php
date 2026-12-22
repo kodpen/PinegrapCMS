@@ -433,8 +433,11 @@ function erp_api_purchase_order_in($params, $order)
 
     $account_id = $sent('account_id') ? (int) $params['account_id'] : (int) ($kept['account_id'] ?? 0);
 
-    if (!is_array(erp_account($account_id))) {
-        api_fail_validation(lang('Choose an account.'), 'account_id');
+    // An account kept as a customer only is refused by the save too.
+    $account_refusal = erp_purchase_order_account_refusal(erp_account($account_id), (int) ($kept['account_id'] ?? 0));
+
+    if ($account_refusal !== '') {
+        api_fail_validation($account_refusal, 'account_id');
     }
 
     $header = erp_api_document_header($params, $kept, 'expected_date', 'expected_date');
@@ -555,18 +558,18 @@ function erp_api_purchase_orders_invoice($params)
         api_fail_validation(lang('Choose an account.'), 'id');
     }
 
-    $lines = 0;
-
-    foreach ($progress as $row) {
-        $lines += ((float) $row['remaining'] > 0) ? 1 : 0;
-    }
+    // The draft the order becomes, checked as its save will check it: a
+    // currency taken off the list, or a total today's rate cannot convert,
+    // is refused on a rehearsal too.
+    $built = erp_api_document_check(erp_purchase_order_invoice_data($order, $progress, (int) erp_api_owner()['id']),
+        array('account_id' => 'id', 'currency' => 'id', 'exchange_rate' => 'id', 'due_date' => 'id'));
 
     api_dry_run_stop('created', 'erp_invoice', array(
         'status' => 'draft',
         'direction' => 'purchase',
         'purchase_order_id' => (int) $order['id'],
         'issue_date' => date('Y-m-d'),
-        'lines' => $lines,
+        'lines' => count($built['lines']),
     ));
 
     $made = erp_purchase_order_to_invoice((int) $order['id'], erp_api_owner()['id']);
