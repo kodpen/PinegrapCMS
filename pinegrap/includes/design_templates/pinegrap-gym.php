@@ -217,16 +217,28 @@ $gym_css = implode("\n", array(
     '.bg-primary-subtle .btn-outline-secondary{--bs-btn-color:var(--bs-secondary-text-emphasis)}',
 ));
 
+// A trainer's hour and the fitness assessment.
+$trainer_prices = array(
+    'session'    => array('USD' => 40, 'EUR' => 37, 'GBP' => 32, 'TRY' => 1400),
+    'assessment' => array('USD' => 25, 'EUR' => 23, 'GBP' => 20, 'TRY' => 900),
+);
+
+// The price of a service booked online, in minor units of the site's base
+// currency; the dollar's figure for a currency without its own.
+$booking_price = function (array $prices) use ($base_currency) {
+    return 100 * (isset($prices[$base_currency]) ? $prices[$base_currency] : $prices['USD']);
+};
+
 return array(
     'name'        => lang('Gym'),
-    'version'     => '1.3.1',
+    'version'     => '1.3.2',
     // Sample bookings Publish makes while Settings › Bookings has no
     // service (includes/fn/design_template_booking.php): prices in
     // minor units, the weekly hours of the staff member.
     'booking'     => array(
         'services' => array(
-            array('name' => lang('Personal training session'), 'minutes' => 60, 'price' => 4000),
-            array('name' => lang('Fitness assessment'), 'minutes' => 45, 'price' => 2500),
+            array('name' => lang('Personal training session'), 'minutes' => 60, 'price' => $booking_price($trainer_prices['session'])),
+            array('name' => lang('Fitness assessment'), 'minutes' => 45, 'price' => $booking_price($trainer_prices['assessment'])),
         ),
         'staff'    => array('hours' => array(
             1 => array(array('07:00', '21:00')),

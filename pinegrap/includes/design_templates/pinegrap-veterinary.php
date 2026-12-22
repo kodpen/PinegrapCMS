@@ -210,9 +210,15 @@ $veterinary_css = implode("\n", array(
     '[data-bs-theme=dark] .bg-body-tertiary .link-danger{color:var(--bs-danger-text-emphasis)!important}',
 ));
 
+// The price of a service booked online, in minor units of the site's base
+// currency; the dollar's figure for a currency without its own.
+$booking_price = function (array $prices) use ($base_currency) {
+    return 100 * (isset($prices[$base_currency]) ? $prices[$base_currency] : $prices['USD']);
+};
+
 return array(
     'name'        => lang('Veterinary'),
-    'version'     => '1.4.1',
+    'version'     => '1.4.2',
     // Switched on at the first Publish where they are off: the forms the
     // requests, the vets and the contact page are, the shop the plans, the
     // pet care products and their reviews are sold in, and the map on the
@@ -223,9 +229,9 @@ return array(
     // minor units, the weekly hours of the staff member.
     'booking'     => array(
         'services' => array(
-            array('name' => lang('Check-up'), 'minutes' => 20, 'price' => 3500),
-            array('name' => lang('Vaccination'), 'minutes' => 15, 'price' => 2500),
-            array('name' => lang('Dental check'), 'minutes' => 30, 'price' => 4500),
+            array('name' => lang('Check-up'), 'minutes' => 20, 'price' => $booking_price($services['wellness']['from'])),
+            array('name' => lang('Vaccination'), 'minutes' => 15, 'price' => $booking_price($services['vaccination']['from'])),
+            array('name' => lang('Dental check'), 'minutes' => 30, 'price' => $booking_price($services['dental']['from'])),
         ),
         'staff'    => array('hours' => array(
             1 => array(array('08:00', '19:00')),

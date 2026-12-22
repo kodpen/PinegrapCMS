@@ -460,6 +460,12 @@ function api_contact_groups_create($params) {
 
 	}
 
+	// Translate on save: a mailing list's name and description go to the
+	// engine.
+	if (function_exists('pg_tr_owner_auto_saved')) {
+		pg_tr_owner_auto_saved('contact_group', $id, $owner_id);
+	}
+
 	log_activity(lang(array(
 		'string' => 'Contact group ({var:1}) was created through the API by the application {var:2} (key {var:3}).',
 		'vars'   => array($data['name'], $app['name'], $app['api_key'])
@@ -516,6 +522,12 @@ function api_contact_groups_update($params) {
 			last_modified_user_id = '" . (int)$app['owner']['id'] . "',
 			last_modified_timestamp = UNIX_TIMESTAMP()
 		WHERE id = '" . $id . "'");
+
+	// Translate on save: a mailing list's name and description go to the
+	// engine.
+	if (function_exists('pg_tr_owner_auto_saved')) {
+		pg_tr_owner_auto_saved('contact_group', $id, (int)$app['owner']['id']);
+	}
 
 	log_activity(lang(array(
 		'string' => 'Contact group ({var:1}) was changed through the API by the application {var:2} (key {var:3}).',

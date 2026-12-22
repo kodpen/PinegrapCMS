@@ -81,7 +81,9 @@ function test_request_details_leave_no_bare_label()
 		pg_assert_same(substr_count(_test_rql_html($list, $full), '<dt '), $all, "$name: a filled record shows every detail");
 		if ($file !== '') pg_assert_true(isset($fields[$file]), "$name: shows the file");
 		foreach (array_diff(array_keys($fields), $together) as $field) {
-			$html = pg_sw_hide_empty_fields(_test_rql_html($list, array($field => '') + $full));
+			// A file's address and its name are empty together.
+			$base = preg_replace('/__file_name$/', '', $field);
+			$html = pg_sw_hide_empty_fields(_test_rql_html($list, array($base => '', $base . '__file_name' => '') + $full));
 			pg_assert_same(array($all - 1, $all - 1), array(substr_count($html, '<dt '), substr_count($html, '<dd ')), "$name: no label for an empty $field");
 		}
 	}

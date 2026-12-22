@@ -30,6 +30,17 @@ require_once(PG_FUNCTIONS_DIR . '/includes/forms/contact_form.php');
 // exceptions. It is read back with the list's own query and the user's
 // rights (pg_contact_list_selected_ids()).
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_list.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_tab.php');
+
+// The filters the page was drawn with: a whole-list selection is read by
+// them, not by a filter picked in another tab since.
+$list_tab_state = pg_list_tab_state('view_contacts', pg_list_tab_posted($_POST['selection'] ?? '', $_POST['list_params'] ?? ''));
+
+if ($list_tab_state === null) {
+    output_error(lang('The filters of this list are no longer known, so nothing was changed. Check the list and try again.') . ' <a href="view_contacts.php">' . lang('Go back') . '</a>.');
+}
+
+$_SESSION['software']['view_contacts'] = $list_tab_state;
 $contact_ids = pg_contact_list_selected_ids($user, $_POST['selection'] ?? '', $_POST['list_params'] ?? '');
 
 if ($contact_ids === false) {

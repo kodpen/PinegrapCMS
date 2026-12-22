@@ -62,3 +62,13 @@ function test_calendar_links_and_descriptions_promise_no_booking()
 		}
 	}
 }
+
+// What the template's card says of the calendar is what its pages keep.
+function test_template_descriptions_promise_no_booking()
+{
+	foreach (_test_calendar_words_files() as $file) {
+		$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/design_templates/' . dirname($file) . '.php');
+		pg_assert_false(strpos($source, 'with places to book') !== false, dirname($file) . ': the description');
+		pg_assert_false(strpos($source, 'whose places are booked') !== false, dirname($file) . ': the points on its card');
+	}
+}

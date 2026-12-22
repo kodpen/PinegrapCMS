@@ -1117,37 +1117,66 @@ if (
 // next page properties to an express order page, then we just assume they want to use express order
 // for everything, and we ignore the non-express order property.
 
-// First, look for an express order page in the next page with shipping.
-$express_order_name = db(
-    "SELECT page_name FROM page
-    WHERE
-        page_id = '" . e($page['next_page_id_with_shipping']) . "'
-        AND page_type = 'express order'");
+// First, look for an express order page in the next page with shipping, and if one was not found
+// there, then look for one in the next page without shipping. One that was deleted or lies in the
+// Recycle Bin does not count.
+$express_order_name = '';
 
-// If one was not found there, then look for one in the next page without shipping
-if (!$express_order_name) {
-    $express_order_name = db(
-        "SELECT page_name FROM page
-        WHERE
-            page_id = '" . e($page['next_page_id_without_shipping']) . "'
-            AND page_type = 'express order'");
+foreach (array('next_page_id_with_shipping', 'next_page_id_without_shipping') as $pg_next_page_field) {
+    if (db("SELECT page_type FROM page WHERE page_id = '" . e($page[$pg_next_page_field]) . "'") == 'express order') {
+        $express_order_name = pg_live_page_name($page[$pg_next_page_field]);
+    }
+
+    if ($express_order_name !== '') {
+        break;
+    }
 }
 
 // If an express order page was found for a next page, then just forward the user there.
-if ($express_order_name) {
+if ($express_order_name !== '') {
 
     header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . encode_url_path($express_order_name));
     
 // Otherwise we are dealing with a traditional order pathway, so deal with that.
 } else {
 
+    // Sends the shopper to the page of the next step, with ?ship_to_id= for a recipient.
+    // None: the checkout cannot go on, so the shopper comes back to the cart and is told why.
+    $pg_cart_go = function ($next_page_id, $ship_to_id = 0) use ($liveform) {
+        $next_page_name = ($next_page_id > 0) ? (string) get_page_name($next_page_id) : '';
+
+        if ($next_page_name === '') {
+            $back_page_name = pg_live_page_name($_POST['page_id'] ?? 0);
+
+            if ($back_page_name === '') {
+                output_error(pg_checkout_next_page_missing_message());
+            }
+
+            $liveform->mark_error('', pg_checkout_next_page_missing_message());
+            header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . encode_url_path($back_page_name));
+            exit();
+        }
+
+        header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . encode_url_path($next_page_name)
+            . (($ship_to_id > 0) ? '?ship_to_id=' . (int) $ship_to_id : ''));
+    };
+
+    // The billing information page of this order pathway: the next page without shipping or, when
+    // that is not set, deleted or in the Recycle Bin, the one the site has.
+    $pg_billing_page_id = pg_checkout_next_page_id('shopping_cart', (int) ($_POST['page_id'] ?? 0), $page['next_page_id_without_shipping']);
+
     // If an order preview page has not been saved in the session yet, get order preview page for
     // this order pathway (in case shipping and billing information screens can be bypassed)
-    if (!isset($_SESSION['ecommerce']['order_preview_page_id'])) {
+    if (empty($_SESSION['ecommerce']['order_preview_page_id'])) {
         $_SESSION['ecommerce']['order_preview_page_id'] = db(
             "SELECT next_page_id FROM billing_information_pages
-            WHERE page_id = '" . e($page['next_page_id_without_shipping']) . "'");
+            WHERE page_id = '" . e($pg_billing_page_id) . "'");
     }
+
+    // It is found the same way when it is missing. A site without one still has the page the
+    // order pathway starts from.
+    $_SESSION['ecommerce']['order_preview_page_id'] = pg_checkout_next_page_id('billing_information', $pg_billing_page_id, $_SESSION['ecommerce']['order_preview_page_id']);
+    $pg_order_preview_page_id = $_SESSION['ecommerce']['order_preview_page_id'] ?: $pg_billing_page_id;
 
     // find out if billing information is complete (we will use this later is several places)
     $query = "SELECT billing_complete FROM orders WHERE id = ?";
@@ -1262,7 +1291,9 @@ if ($express_order_name) {
         // if an incomplete ship to was found, forward user to shipping address & arrival page for ship to
         if (mysqli_num_rows($result) > 0) {
             $row = mysqli_fetch_assoc($result);
-            header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . get_page_name($page['next_page_id_with_shipping']) . '?ship_to_id=' . $row['id']);
+            $pg_shipping_page_id = pg_checkout_next_page_id('shopping_cart_shipping', (int) ($_POST['page_id'] ?? 0), $page['next_page_id_with_shipping']);
+            // An express order page found in its place takes every recipient on the one page.
+            $pg_cart_go($pg_shipping_page_id, (($pg_shipping_page_id != $page['next_page_id_with_shipping']) && pg_checkout_page_is_express($pg_shipping_page_id)) ? 0 : $row['id']);
         
         // else all ship tos are complete, so send user to billing information or order preview screen   
         } else {
@@ -1274,11 +1305,11 @@ if ($express_order_name) {
             
             // if billing information is not complete, send user to billing information screen
             if ($billing_complete == 0) {
-                header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . get_page_name($page['next_page_id_without_shipping']));
+                $pg_cart_go($pg_billing_page_id);
                 
             // else billing information is complete, so send user to order preview screen
             } else {
-                header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . get_page_name($_SESSION['ecommerce']['order_preview_page_id']));
+                $pg_cart_go($pg_order_preview_page_id);
             }
         }
         
@@ -1293,11 +1324,11 @@ if ($express_order_name) {
 
         // if billing information is not complete, send user to billing information screen
         if ($billing_complete == 0) {
-            header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . get_page_name($page['next_page_id_without_shipping']));
+            $pg_cart_go($pg_billing_page_id);
             
         // else billing information is complete, so send user to order preview screen
         } else {
-            header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . get_page_name($_SESSION['ecommerce']['order_preview_page_id']));
+            $pg_cart_go($pg_order_preview_page_id);
         }
     }
     

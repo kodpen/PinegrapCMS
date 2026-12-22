@@ -212,9 +212,15 @@ $pharmacy_css = implode("\n", array(
     '.bg-danger-subtle .btn-outline-danger{--bs-btn-color:var(--bs-danger-text-emphasis)}',
 ));
 
+// The price of a service booked online, in minor units of the site's base
+// currency; the dollar's figure for a currency without its own.
+$booking_price = function (array $prices) use ($base_currency) {
+    return 100 * (isset($prices[$base_currency]) ? $prices[$base_currency] : $prices['USD']);
+};
+
 return array(
     'name'        => lang('Pharmacy'),
-    'version'     => '2.2.0',
+    'version'     => '2.2.1',
     // Switched on at the first Publish where they are off: the forms the
     // requests, the pharmacists, the places and the contact page are, the
     // map of the getting here page, and the shop the health products and
@@ -226,8 +232,8 @@ return array(
     'booking'     => array(
         'services' => array(
             array('name' => lang('Medication review'), 'minutes' => 20, 'price' => 0),
-            array('name' => lang('Blood pressure check'), 'minutes' => 15, 'price' => 500),
-            array('name' => lang('Vaccination'), 'minutes' => 15, 'price' => 2000),
+            array('name' => lang('Blood pressure check'), 'minutes' => $checks['blood_pressure']['minutes'], 'price' => $booking_price($checks['blood_pressure']['price'])),
+            array('name' => lang('Vaccination'), 'minutes' => 15, 'price' => $booking_price($services['vaccinations']['from'])),
         ),
         'staff'    => array('hours' => array(
             1 => array(array('09:00', '19:00')),

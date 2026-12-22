@@ -566,7 +566,7 @@ $event_widgets = array(
                                         $ev_detail(lang('Company'), 'pg-hide-if-empty', lang('Company'), $ev_bound(lang('Sample Company'), 'company')),
                                         $ev_detail(lang('Agenda or plans'), 'pg-hide-if-empty text-break', lang('Documents'), array(
                                             $link('seating-plan.pdf', '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
-                                                '_bindings' => array('href' => 'documents', 'text' => 'documents'))),
+                                                '_bindings' => array('href' => 'documents', 'text' => 'documents__file_name'))),
                                         ), true),
                                         $ev_detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $ev_bound('ABC123', 'reference_code'))
                                     )),

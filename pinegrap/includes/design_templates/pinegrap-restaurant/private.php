@@ -298,7 +298,7 @@ $private_widgets = array(
                 $detail(lang('Company'), 'pg-hide-if-empty', lang('Company'), $bound(lang('Sample Company'), 'company')),
                 $detail(lang('Seating plan or menu ideas'), 'pg-hide-if-empty text-break', lang('Documents'), array(
                     $link('seating-plan.pdf', '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
-                        '_bindings' => array('href' => 'documents', 'text' => 'documents'))),
+                        '_bindings' => array('href' => 'documents', 'text' => 'documents__file_name'))),
                 ), true),
                 $detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $bound('ABC123', 'reference_code'))
             ),

@@ -179,7 +179,7 @@ $events_css = implode("\n", array(
 
 return array(
     'name'        => lang('Events and Conferences'),
-    'version'     => '2.2.1',
+    'version'     => '2.2.2',
     'framework'   => 'bootstrap5',
     'order'       => 65,
     'icon'        => 'bi-calendar2-event',
@@ -201,7 +201,7 @@ return array(
                 'description' => lang('What the volunteers do over the two days, and how to join them.')),
         ),
     ),
-    'description' => lang('An events and conference organiser: the annual conference\'s programme by day and track, the speakers, the venue, coming events with online registration the attendee follows from their account, an events calendar with places to book, passes on a tickets page that come as tickets with a code, news, an inbox, a staff area with the registrations and a help center that searches the whole site.'),
+    'description' => lang('An events and conference organiser: the annual conference\'s programme by day and track, the speakers, the venue, coming events with online registration the attendee follows from their account, an events calendar with a page for each event, passes on a tickets page that come as tickets with a code, news, an inbox, a staff area with the registrations and a help center that searches the whole site.'),
 
     // The theme the template is made for; the operator can pick another
     // before opening it, and change it later in the editor. The template's
@@ -219,7 +219,7 @@ return array(
         lang('Coming events added from the panel, each with its own page, and a registration the attendee follows with its status and messages from their account.'),
         lang('A tickets page that sells the passes as products with cart and checkout, or registers an attendee who pays by invoice.'),
         lang('A staff area with the registrations, the conversations with attendees and the forms for events and news, and a help center that searches the whole site.'),
-        lang('An events calendar by the month whose places are booked from each event\'s page, and passes and places that come as tickets with a code to check in at the door.'),
+        lang('An events calendar by the month with a page for each event, and passes that come as tickets with a code to check in at the door.'),
         lang('The venue and its places on a map with the way to each, and programme news as a notification on the visitor\'s own device.'),
     ),
 

@@ -483,8 +483,23 @@ function pg_commission_list_source($user, $params)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_tab.php');
+
+    // The next rows and the Excel file keep the range their page shows; the
+    // range picked last, maybe in another tab, stays the kept one.
+    $kept = $_SESSION['software']['ecommerce']['view_commissions'] ?? array();
+    $tab = pg_list_tab_state('view_commissions', $params['list_tab'] ?? '');
+
+    if ($tab !== null) {
+        $_SESSION['software']['ecommerce']['view_commissions'] = $tab;
+    }
 
     $range = pg_commission_list_range();
+    $list_tab = pg_list_tab_keep('view_commissions', $_SESSION['software']['ecommerce']['view_commissions']);
+
+    if ($tab !== null) {
+        $_SESSION['software']['ecommerce']['view_commissions'] = $kept;
+    }
 
     return pg_list_table_source(array(
         'list' => 'view_commissions',
@@ -501,6 +516,7 @@ function pg_commission_list_source($user, $params)
             created_user.user_username AS created_username, last_modified_user.user_username AS last_modified_username',
         'search' => pg_commission_list_search_columns(),
         'levels' => pg_commission_list_sort()['sort_levels'],
+        'params_out' => array('list_tab' => $list_tab),
         'created' => 'commissions.created_timestamp',
         'rows' => function ($records) {
             return array_map('pg_commission_list_row', $records);

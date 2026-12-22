@@ -458,8 +458,8 @@
         if (targetsCheapest(a)) {
             // The cart picks the line; there is nothing to choose here.
         } else if (targetsGroup(a)) {
-            if (!(a.group_id > 0)) { return L.selectGroup; }
-        } else if ((a.type === 'discount product' || a.type === 'add product') && !(a.product_id > 0)) { return L.selectProduct; }
+            if (!(a.group_id > 0) || !groupLabel(a.group_id)) { return L.selectGroup; }
+        } else if ((a.type === 'discount product' || a.type === 'add product') && (!(a.product_id > 0) || !productLabel(a.product_id))) { return L.selectProduct; }
         if (hasTiers(a)) { return tierError(a.tiers); }
         if (a.type !== 'add product' && !(a.value > 0)) { return L.enterValue; }
         if (a.value < 0) { return L.enterValue; }

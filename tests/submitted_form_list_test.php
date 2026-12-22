@@ -260,6 +260,33 @@ function test_submitted_form_import_complete()
 	pg_assert_same('1', pg_submitted_form_import_complete(''), 'an empty cell is complete');
 }
 
+// A file exported from a panel in any offered language comes back in every
+// other one. A new language fails here until its two words are added to
+// pg_submitted_form_import_status_words().
+function test_submitted_form_import_complete_reads_every_panel_language()
+{
+	foreach (array_keys(pg_software_languages()) as $code) {
+		foreach (array('Complete' => '1', 'Incomplete' => '0') as $status => $complete) {
+			$word = ($code === 'en') ? $status : lang(array('string' => $status, 'language' => (string) $code, 'if_known' => true));
+
+			pg_assert_true(is_string($word) && ($word !== ''), $code . ' has a word for ' . $status);
+			pg_assert_same($complete, pg_submitted_form_import_complete($word), $code . ': ' . $word);
+			pg_assert_same($complete, pg_submitted_form_import_complete(' ' . mb_strtoupper((string) $word, 'UTF-8') . ' '), $code . ': ' . $word . ' in capitals');
+			pg_assert_same($complete, pg_submitted_form_import_complete(pg_transliterate_to_ascii($word)), $code . ': ' . $word . ' without its accents');
+		}
+	}
+}
+
+function test_submitted_form_import_complete_does_not_guess_another_word()
+{
+	foreach (array('Pending', 'Beklemede', 'Not complete', '0', '1') as $word) {
+		pg_assert_same(null, pg_submitted_form_import_complete($word), $word . ' is no status');
+	}
+
+	$import = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/import_submitted_forms.php');
+	pg_assert_true(strpos($import, 'is not Complete or Incomplete') !== false, 'the import names the cell');
+}
+
 function test_submitted_form_import_value_converts_dates()
 {
 	pg_assert_same('2026-12-20', pg_submitted_form_import_value('2026-12-20', 'date'), 'the export ISO date stays');

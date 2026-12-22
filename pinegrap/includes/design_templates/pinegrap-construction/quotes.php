@@ -577,7 +577,7 @@ $quote_widgets = array(
                                         $detail(lang('Client'), '', lang('Client'), $client_name(), true),
                                         $detail(lang('Plans and Photos'), 'text-break', lang('Plans and Photos'), array(
                                             $link('site-plan.pdf', '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
-                                                '_bindings' => array('href' => 'plans', 'text' => 'plans'))),
+                                                '_bindings' => array('href' => 'plans', 'text' => 'plans__file_name'))),
                                         ), true),
                                         $detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $bound('ABC123', 'reference_code'))
                                     )),

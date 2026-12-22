@@ -38,8 +38,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 $request_pages = array();
 
 // The statuses, in the order a request moves through them.
-$application_statuses = array(lang('Received'), lang('In review'), lang('Approved'), lang('Not this time'));
-$help_statuses = array(lang('Received'), lang('In progress'), lang('Waiting for your answer'), lang('Resolved'));
+$application_statuses = array(lang('Application received'), lang('In review'), lang('Approved'), lang('Not this time'));
+$help_statuses = array(lang('Request received'), lang('In progress'), lang('Waiting for your answer'), lang('Resolved'));
 
 // The category titles, the values the application stores (the Sellers
 // collection stores the same words).
@@ -378,7 +378,7 @@ $request_row = function ($name, $title_field, $title_sample, $details, $staff) u
     return $el('a', 'list-group-item list-group-item-action p-3', $name, array(
         $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-1', lang('Top Line'), array(
             $title,
-            $span(lang('Received'), 'badge bg-primary-subtle text-primary-emphasis', lang('Status'), $bind('status')),
+            $span(lang('Request received'), 'badge bg-primary-subtle text-primary-emphasis', lang('Status'), $bind('status')),
         )),
         $el('div', 'd-flex flex-wrap column-gap-3 row-gap-1 small text-body-secondary', lang('Details'), $items),
     ), array('href' => '#', '_bindings' => array('href' => 'form_item_view')));
@@ -474,7 +474,7 @@ $request_record_title = function ($kind, $sample, $field) use ($el, $heading, $p
             $para($kind, 'pmk-eyebrow small text-uppercase fw-semibold text-primary mb-1'),
             $heading('h1', $sample, 'h3 fw-semibold mb-0', $bind($field)),
         )),
-        $span(lang('Received'), 'badge bg-primary-subtle text-primary-emphasis fs-6', lang('Status'), $bind('status')),
+        $span(lang('Request received'), 'badge bg-primary-subtle text-primary-emphasis fs-6', lang('Status'), $bind('status')),
     ));
 };
 // A long text the record carries, in a soft box that leaves when empty.

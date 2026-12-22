@@ -260,7 +260,7 @@ return array(
         'calendar' => lang('Theatre Calendar'),
         'items'    => $calendar_events,
     ),
-    'description' => lang('A theatre or performing-arts venue: the season with productions now playing, coming and past and a page each, performances from today with access performances, your visit with the box office hours, venue hire enquiries, school group requests and youth theatre places followed from the account, support and friends, a calendar of events with places to book, tickets, friends membership, gift cards and gifts to the theatre in the shop with product reviews, News, a newsletter, an inbox, a staff area and a help center that searches the whole site.'),
+    'description' => lang('A theatre or performing-arts venue: the season with productions now playing, coming and past and a page each, performances from today with access performances, your visit with the box office hours, venue hire enquiries, school group requests and youth theatre places followed from the account, support and friends, a calendar with a page for each event, tickets, friends membership, gift cards and gifts to the theatre in the shop with product reviews, News, a newsletter, an inbox, a staff area and a help center that searches the whole site.'),
 
     // The theme the template is made for; the operator can pick another
     // before opening it, and change it later in the editor. The e-mails'

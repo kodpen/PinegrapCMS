@@ -2000,7 +2000,7 @@ function get_shipping_methods($properties) {
             WHERE id = ?";
         $result = db_q($query, array((string) $shipping_method_id)) or output_error('Query failed.');
         $row = mysqli_fetch_assoc($result);
-        $shipping_method_name = $row['name'];
+        $shipping_method_name = pg_tr_data_text((string) $row['name']);
         $shipping_method_description = pg_stock_pickup_describe($shipping_method_id, $row['description']);
         $shipping_method_service = $row['service'];
         $shipping_method_realtime_rate = $row['realtime_rate'];

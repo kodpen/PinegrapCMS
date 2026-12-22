@@ -816,8 +816,9 @@ function pg_tr_screen_suspicious_reason($source, $text)
 /**
  * The places a text is used, as a row's "Used in:" lists them: one line a
  * place, a page's title and description folded into the page, pages first,
- * then shared components, menus, the catalog, the forms, the pictures and
- * the cookie window, each by name. A line's scope is the screen's query
+ * then shared components, menus, the catalog, the services, shipping methods
+ * and mailing lists, the forms, the pictures and the cookie window, each by
+ * name. A line's scope is the screen's query
  * that lists that place's texts: a page, or the group it belongs to; a
  * shared component and a menu have none.
  *
@@ -827,7 +828,7 @@ function pg_tr_screen_suspicious_reason($source, $text)
  */
 function pg_tr_screen_use_lines($uses, $names)
 {
-    $order = array('page', 'shared', 'menu', 'product', 'product_group', 'attribute', 'offer', 'form', 'form_records', 'file', 'ui');
+    $order = array('page', 'shared', 'menu', 'product', 'product_group', 'attribute', 'offer', 'booking_service', 'shipping_method', 'contact_group', 'form', 'form_records', 'file', 'ui');
     $icons = array(
         'page'          => 'bi-file-earmark-text',
         'shared'        => 'bi-layers',
@@ -836,12 +837,15 @@ function pg_tr_screen_use_lines($uses, $names)
         'product_group' => 'bi-bag',
         'attribute'     => 'bi-bag',
         'offer'         => 'bi-bag',
+        'booking_service' => 'bi-calendar-check',
+        'shipping_method' => 'bi-truck',
+        'contact_group' => 'bi-envelope',
         'form'          => 'bi-ui-checks',
         'form_records'  => 'bi-ui-checks',
         'file'          => 'bi-image',
         'ui'            => 'bi-shield-check',
     );
-    $groups = array('product' => 'catalog', 'product_group' => 'catalog', 'attribute' => 'catalog', 'offer' => 'catalog', 'form' => 'forms', 'form_records' => 'forms', 'file' => 'pictures', 'ui' => 'ui');
+    $groups = array('product' => 'catalog', 'product_group' => 'catalog', 'attribute' => 'catalog', 'offer' => 'catalog', 'booking_service' => 'services', 'shipping_method' => 'shipping', 'contact_group' => 'lists', 'form' => 'forms', 'form_records' => 'forms', 'file' => 'pictures', 'ui' => 'ui');
     $names = is_array($names) ? $names : array();
     $lines = array();
 
@@ -948,6 +952,9 @@ function pg_tr_screen_details($string_id, $language, $limit = 12)
         'product_group' => 'SELECT id, name FROM product_groups WHERE id IN (%s)',
         'attribute'     => 'SELECT id, name FROM product_attributes WHERE id IN (%s)',
         'offer'         => 'SELECT id, code AS name FROM offers WHERE id IN (%s)',
+        'booking_service' => 'SELECT id, name FROM booking_services WHERE id IN (%s)',
+        'shipping_method' => 'SELECT id, name FROM shipping_methods WHERE id IN (%s)',
+        'contact_group' => 'SELECT id, name FROM contact_groups WHERE id IN (%s)',
         'form'          => 'SELECT page_id AS id, form_name AS name FROM custom_form_pages WHERE page_id IN (%s)',
         'form_records'  => 'SELECT page_id AS id, form_name AS name FROM custom_form_pages WHERE page_id IN (%s)',
         'file'          => 'SELECT id, name FROM files WHERE id IN (%s)',

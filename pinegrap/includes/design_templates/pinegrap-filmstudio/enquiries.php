@@ -581,7 +581,7 @@ $enquiry_request = array(
         $detail(lang('Contact by'), '', lang('Contact by'), $bound($contact_choices[0][1], 'contact_method')),
         $detail(lang('Brief or References'), 'text-break', lang('Brief or References'), array(
             $link('brief.pdf', '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
-                '_bindings' => array('href' => 'brief', 'text' => 'brief'))),
+                '_bindings' => array('href' => 'brief', 'text' => 'brief__file_name'))),
         ), true),
         $detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $bound('ABC123', 'reference_code'))
     ),

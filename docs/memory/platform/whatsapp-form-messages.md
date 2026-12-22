@@ -13,6 +13,7 @@ module: whatsapp_forms
 ## Where is it kept?
 - `connect_apps` row `whatsapp_forms`, `options` = `{"forms":{"<page id>":{"on":bool,"phone_field":id,"template":"name|language","vars":{"<slot>":"<value>"}}}}`; no schema. A copied form page does not take the choice with it, and a deleted page's entry stays unread.
 - Saved by `pg_page_form_save_type_links()` (add, edit and the page type pane). A refused choice stops the save: `pg_whatsapp_form_errors()` is added to `pg_page_form_number_errors()` in `edit_page.php` and `page_type_pane.php` (a new page has no fields, so no section).
+- A refused save of Edit Page draws the switch and the lists as typed, not as stored (`pg_whatsapp_form_redraw_choice()`, #18006).
 
 ## When does it go?
 - With the form's e-mails: `pg_cf_form_mails_send()` calls `pg_whatsapp_form_message()` unless a fee is owed, so a form with a fee sends it when the record is marked paid ([[custom-form-mails]]).

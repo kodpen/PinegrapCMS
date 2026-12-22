@@ -771,6 +771,8 @@ $explorer_lang = array(
     'catalog_bin_groups' => lang('{var:1} product group(s) and everything under them will be moved to the Recycle Bin. The products in them are not deleted and stay in their other groups.'),
     'catalog_bin_products' => lang('{var:1} product(s) will be moved to the Recycle Bin.'),
     'catalog_bin_mixed' => lang('{var:1} product group(s) with everything under them, and {var:2} product(s), will be moved to the Recycle Bin. The products in the groups are not deleted and stay in their other groups.'),
+    'catalog_purge_offers' => lang('Offers that need a new product after this delete: {var:1}.'),
+    'catalog_purge_offers_more' => lang('Offers that need a new product after this delete: {var:1} and {var:2} more.'),
     'catalog_purge_confirm' => lang('{var:1} item(s) will be permanently deleted. This cannot be undone.'),
     // The selection strip along the bottom: what is picked, and what can be
     // done with it.
@@ -3758,6 +3760,26 @@ body.col-resizing { cursor: col-resize; user-select: none; }
     // Leaving a group is not deleting, and the confirmation says so in those
     // words -- an operator who reads "delete" here would expect the product to
     // be gone from the shop, which is the opposite of what happens.
+    // The offers that need a new product once these products are deleted for
+    // good (state.binOffers), as one sentence: the first five names and the
+    // count of the rest. '' when there are none.
+    function catalogPurgeOfferNote(offers, items, all) {
+
+        var ids = (items || []).filter(function (entry) { return entry.kind === 'product'; }).map(function (entry) { return Number(entry.id); });
+        var names = [];
+
+        (offers || []).forEach(function (offer) {
+            var gone = all || offer.products.every(function (id) { return ids.indexOf(Number(id)) >= 0; });
+            if (gone && (names.indexOf(offer.code) < 0)) { names.push(offer.code); }
+        });
+
+        if (names.length === 0) { return ''; }
+
+        return (names.length <= 5)
+            ? fmt(L.catalog_purge_offers, [names.join(', ')])
+            : fmt(L.catalog_purge_offers_more, [names.slice(0, 5).join(', '), String(names.length - 5)]);
+    }
+
     // The last step out of the store's bin. It goes through the same deletes
     // the edit screens use, so a group loses its images, attributes, short
     // links and tag clouds exactly as it would there. Products under a purged
@@ -3780,13 +3802,15 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         // Emptying the whole bin has nothing to list, so it keeps the short
         // question; a picked set goes through the modal like every other
         // delete on this screen.
+        var offerNote = catalogPurgeOfferNote(state.binOffers, payload, all);
+
         if (all) {
-            if (!window.confirm(fmt(L.bin_confirm_empty, [state.recycle.count]))) { return; }
+            if (!window.confirm(fmt(L.bin_confirm_empty, [state.recycle.count]) + (offerNote ? '\n\n' + offerNote : ''))) { return; }
             send();
             return;
         }
 
-        openDeleteSelectionModal(items, 'purge', function (confirmed, done) { send(done); });
+        openDeleteSelectionModal(items, 'purge', function (confirmed, done) { send(done); }, offerNote);
     }
 
     // Publish or unpublish what is selected.
@@ -4087,6 +4111,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             if (response.capabilities) { state.caps = Object.assign({}, state.caps, response.capabilities); }
             if (response.recycle) { state.recycle = response.recycle; }
             state.binEntries = response.bin_entries || {};
+            state.binOffers = response.bin_offers || [];
 
             var query = (state.allFilter === 'products')
                 ? '?view=products'
@@ -12743,7 +12768,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
     // it used to be the plain browser confirm box while the careful one was
     // reserved for the smaller case. Same modal, same shape, one agreed word
     // instead of a name.
-    function openDeleteSelectionModal(selected, mode, run) {
+    function openDeleteSelectionModal(selected, mode, run, note) {
 
         // One badge per kind that is actually in the selection, store rows
         // included -- the same modal serves the folders and the catalog, so
@@ -12790,6 +12815,11 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         // operator picked and not what is standing inside them.
         if (folderCount > 0) {
             html += '<p class="empty-note mb-5">' + esc(L.delete_many_folder_note) + '</p>';
+        }
+
+        // What else the delete touches, said by the caller.
+        if (note) {
+            html += '<p class="empty-note mb-5">' + esc(note) + '</p>';
         }
 
         // Typing the word is for a deletion that takes something away without

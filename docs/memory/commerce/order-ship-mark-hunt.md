@@ -10,8 +10,8 @@ module: order_ship_mark
 ## What was fixed?
 - A carrier label records its parcel silently (`source` carrier: no ship date, no lines shipped, no e-mail). The order then counted as "has a tracking number": the card drew no "Mark as shipped" and Mark Shipped Selected skipped the order as already shipped, so the customer was never told. Now only a parcel the customer was told of counts (`pg_order_ship_mark_has_told()`).
 - A number on one address hid the button of every other address of the order (the check read the whole order). The card now reads its own address; the bulk action still reads the order.
-- The mark sent the card's numbers without the carrier picked in each parcel's select, so a carrier changed just before pressing it was lost (Save keeps it). `pg_order_ship_mark_entries()` sends it as Save does.
-- A number typed twice (or in other case) was named twice in `order.shipped` and the text message; `pg_order_ship_mark_numbers()` keeps each once, first spelling.
+- The mark sent the card's numbers without the carrier picked in each parcel's select, so a carrier changed just before pressing it was lost (Save keeps it). The mark sends it as Save does.
+- A number typed twice (or in other case) was named twice in `order.shipped` and the text message; `pg_order_opened_numbers()` keeps each once, first spelling.
 
 ## What read clean?
 - Gate and token (the screen's `validate_token_field()`), a fresh read before the write ("This shipment can no longer be marked shipped."), cancelled refused in `update_order()`, marking twice refused (lines shipped in full), `remove_form()` before the notice, the hidden default submit for Return.

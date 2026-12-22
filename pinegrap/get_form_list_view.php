@@ -141,6 +141,10 @@ function get_form_list_view($properties) {
     $result = db_q($query, array((string) $custom_form_page_id)) or output_error('Query failed.');
     $custom_fields = mysqli_fetch_items($result);
 
+    // What the layout's names stand for: a form's own order_number or paid
+    // field before the payment column of that name.
+    $layout_standard_fields = pg_form_view_standard_fields($standard_fields, $custom_fields, true);
+
     // Incomplete records stay out unless the list shows the viewer's own.
     $sql_viewer_filter = pg_form_list_view_complete_sql($viewer_filter == 1);
 
@@ -504,7 +508,7 @@ function get_form_list_view($properties) {
 
                     // loop through the standard fields in order to determine
                     // if the field name is valid and to get field info
-                    foreach ($standard_fields as $standard_field) {
+                    foreach ($layout_standard_fields as $standard_field) {
                         // if this standard field value matches the field name, then the field name is valid,
                         // so remember that, store field info, and break out of the loop
                         if ($standard_field['value'] == $field['name']) {
@@ -1941,7 +1945,7 @@ function get_form_list_view($properties) {
             forms.address_name";
 
         // loop through the standard fields in order to prepare selects and determine which joins we need
-        foreach ($standard_fields as $standard_field) {
+        foreach ($layout_standard_fields as $standard_field) {
             // If this standard field is in the layout, and it is not the reference code field,
             // and it is not the address name field, then select it.  We always select the reference code
             // and address name fields, so we don't want to add a duplicate selection here for those.
@@ -2968,7 +2972,7 @@ function get_form_list_view($properties) {
                 $field_group = '';
                 
                 // loop through the standard fields in order to determine if the field name is a valid standard field name
-                foreach ($standard_fields as $standard_field) {
+                foreach ($layout_standard_fields as $standard_field) {
                     // if this standard field value matches the field name,
                     // then the field name is valid, so remember that and break out of the loop
                     if ($standard_field['value'] == $field_name) {
@@ -3039,7 +3043,7 @@ function get_form_list_view($properties) {
                 $field_group = '';
                 
                 // loop through the standard fields in order to determine if the field name is a valid standard field name
-                foreach ($standard_fields as $standard_field) {
+                foreach ($layout_standard_fields as $standard_field) {
                     // if this standard field value matches the field name,
                     // then the field name is valid, so remember that and break out of the loop
                     if ($standard_field['value'] == $field_name) {
@@ -3116,7 +3120,7 @@ function get_form_list_view($properties) {
 
                 // loop through the standard fields in order to determine
                 // if the field name is valid and to get field info
-                foreach ($standard_fields as $standard_field) {
+                foreach ($layout_standard_fields as $standard_field) {
                     // if this standard field value matches the field name, then the field name is valid,
                     // so remember that, store field info, and break out of the loop
                     if ($standard_field['value'] == $field_name) {

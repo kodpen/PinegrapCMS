@@ -3226,6 +3226,8 @@ function ws_flow_step_task_find($owner, $run_id, $marker, $since)
  * cancelled while the box was on its way opens no task; one cancelled while
  * the task was being opened keeps its id on the box. A box with a timeout
  * says in its result when it runs out; its next look is no later than that.
+ * The result is read on later days too, so it names the date
+ * (pg_short_time_text()), never Today or Tomorrow (ws_scheduled_moment()).
  *
  * @param array $run
  * @param array $flow
@@ -3308,7 +3310,7 @@ function ws_flow_step_task($run, $flow, $step, $node, $owner)
     $timeout_at = ws_flow_timeout_at($config, $now);
     $text = lang(array('string' => 'task {var:1} “{var:2}” opened', 'vars' => array(ws_task_number($task_id), $title)))
         . ($unassigned ? ' · ' . lang('with nobody on it: the people it was meant for could not be given it') : '')
-        . (($timeout_at > 0) ? ' · ' . lang(array('string' => 'leaves on timeout at {var:1}', 'vars' => ws_scheduled_moment($timeout_at))) : '');
+        . (($timeout_at > 0) ? ' · ' . lang(array('string' => 'leaves on timeout at {var:1}', 'vars' => pg_short_time_text($timeout_at))) : '');
 
     db("UPDATE ws_flow_run_steps SET effect = 'task:" . $task_id . "', status = 'waiting',
             wait_event = '" . e(WS_FLOW_TASK_WAIT) . "', wait_key = 'task:" . $task_id . "', wake_at = '" . ($adopted ? $now : ws_flow_timeout_next_look($now, $timeout_at)) . "',
@@ -3554,7 +3556,7 @@ function ws_flow_delay_run($step, $node, $run = null)
     }
 
     $key = ws_flow_delay_key($until);
-    $text = lang(array('string' => 'Waits until {var:1}.', 'vars' => ws_scheduled_moment($until)));
+    $text = lang(array('string' => 'Waits until {var:1}.', 'vars' => pg_short_time_text($until)));
 
     db("UPDATE ws_flow_run_steps SET effect = '" . e($key) . "', status = 'waiting',
             wait_event = '', wait_key = '" . e($key) . "', wake_at = '" . $until . "',
@@ -3606,7 +3608,8 @@ function ws_flow_delay_run_until($run, $step, $config)
 /**
  * A waiting delay box looks at its time (ws_flow_delay_settlement()): come,
  * it settles done; not yet (a look before it, as a clock moved), its next
- * look goes back to the moment. A run that ended meanwhile lets it go.
+ * look goes back to the moment. A run that ended meanwhile lets it go. The
+ * sentence stays in the finished run, so it names the date.
  *
  * @param array $step ws_flow_run_steps row, waiting
  * @return bool whether the box settled
@@ -3633,7 +3636,7 @@ function ws_flow_delay_recheck($step)
         return false;
     }
 
-    return ws_flow_step_settle($step, 'waiting', 'done', 'done', lang(array('string' => 'Waited until {var:1}.', 'vars' => ws_scheduled_moment($until))), $settled['data']);
+    return ws_flow_step_settle($step, 'waiting', 'done', 'done', lang(array('string' => 'Waited until {var:1}.', 'vars' => pg_short_time_text($until))), $settled['data']);
 }
 
 /**
@@ -3642,7 +3645,8 @@ function ws_flow_delay_recheck($step)
  * conditional write it forgets what it began (its next try may post or send
  * again, as the scheduled action that started itself again did), waits on no
  * event and has its next look at the moment, keyed retry:<until>. Its result
- * says why it failed and when it tries again. Each try counts against the
+ * says why it failed and when it tries again, by its date: it is read on
+ * later days too. Each try counts against the
  * run's limit of boxes, as every claim does.
  *
  * @param array  $step ws_flow_run_steps row, running
@@ -3661,7 +3665,7 @@ function ws_flow_retry_wait($step, $node, $text, $data = array())
         return false;
     }
 
-    $said = lang(array('string' => '{var:1} Tries again at {var:2} (try {var:3} of {var:4}).', 'vars' => array(rtrim($text), ws_scheduled_moment($until), $attempt + 1, $config['retry'] + 1)));
+    $said = lang(array('string' => '{var:1} Tries again at {var:2} (try {var:3} of {var:4}).', 'vars' => array(rtrim($text), pg_short_time_text($until), $attempt + 1, $config['retry'] + 1)));
     $key = ws_flow_retry_key($until);
 
     db("UPDATE ws_flow_run_steps SET status = 'waiting', effect = '', wait_event = '',

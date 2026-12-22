@@ -10,7 +10,7 @@ description: The timeout of a flow task box (F5d): hours to wait, the timeout ou
 
 ## When does it run out?
 - `ws_flow_timeout_at($config, $since)`: the box's claim (`claimed_at`) + hours. No new column: `wake_at` stays the next look, `ws_flow_timeout_next_look()` = the hourly look or the deadline, whichever is sooner. A box tried again counts from its new claim.
-- `ws_flow_step_task()` writes the first look with it and adds "leaves on timeout at …" to the result; `ws_flow_step_recheck()` brings a look the hourly pass moved past the deadline back to it (`AND status = 'waiting' AND wake_at > deadline`).
+- `ws_flow_step_task()` writes the first look with it and adds "leaves on timeout at 24.12.2026 09:00" to the result (the date: `workspace-flows-wait-date.md`); `ws_flow_step_recheck()` brings a look the hourly pass moved past the deadline back to it (`AND status = 'waiting' AND wake_at > deadline`).
 
 ## How does it settle?
 - `ws_flow_step_recheck()` reads the task first: done, cancelled or gone wins even after the deadline. Still open and `ws_flow_timed_out()`: `ws_flow_timeout_settlement()` = done/timeout where an arrow leaves on timeout, else failed/timeout (the run fails), as a cancelled task without its arrow. The task stays open; its later status event finds no waiting box.

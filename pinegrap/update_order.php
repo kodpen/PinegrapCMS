@@ -176,7 +176,9 @@ function update_order($request) {
         // If there are tracking numbers in the request, then handle them. The
         // list replaces what the address has: each number is recorded (added,
         // or its row updated in place), then the rows of numbers that are no
-        // longer listed are removed.
+        // longer listed are removed. With tracking_numbers_shown (the numbers
+        // the caller's screen was opened with) only those can be removed: a
+        // parcel recorded since then stays.
         if (isset($recipient_request['tracking_numbers'])) {
 
             $kept_numbers = array();
@@ -237,7 +239,8 @@ function update_order($request) {
             }
 
             // Delete old tracking numbers that were not included in this request.
-            pg_shipment_prune($recipient['id'], $kept_numbers);
+            pg_shipment_prune($recipient['id'], $kept_numbers,
+                isset($recipient_request['tracking_numbers_shown']) ? (array) $recipient_request['tracking_numbers_shown'] : null);
         }
 
         // If there are items in the request, then deal with updating shipped qty for them.

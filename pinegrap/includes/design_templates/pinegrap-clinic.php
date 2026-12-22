@@ -3810,9 +3810,24 @@ foreach ($pages as $i => $p) {
     $pages[$i]['tree'] = $searchable_tree($p['tree'], $search_sections[$p['key']], $used);
 }
 
+// What the visits booked online cost: the figures of the price list
+// ($services), the lira's as its Turkish wording gives them.
+$base_currency = defined('BASE_CURRENCY_CODE') ? strtoupper((string)BASE_CURRENCY_CODE) : 'USD';
+$visit_prices = array(
+    'family'   => array('USD' => 80, 'TRY' => 2500),
+    'children' => array('USD' => 90, 'TRY' => 2800),
+    'heart'    => array('USD' => 140, 'TRY' => 4400),
+);
+
+// The price of a service booked online, in minor units of the site's base
+// currency; the dollar's figure for a currency without its own.
+$booking_price = function (array $prices) use ($base_currency) {
+    return 100 * (isset($prices[$base_currency]) ? $prices[$base_currency] : $prices['USD']);
+};
+
 return array(
     'name'        => lang('Clinic'),
-    'version'     => '1.5.2',
+    'version'     => '1.5.3',
     // Switched on at the first Publish where they are off: the forms the
     // appointment, contact and staff pages are, and the map of the
     // contact page.
@@ -3822,9 +3837,9 @@ return array(
     // minor units, the weekly hours of the staff member.
     'booking'     => array(
         'services' => array(
-            array('name' => lang('First consultation'), 'minutes' => 30, 'price' => 6000),
-            array('name' => lang('Check-up'), 'minutes' => 20, 'price' => 4000),
-            array('name' => lang('Follow-up visit'), 'minutes' => 15, 'price' => 3000),
+            array('name' => $services['family']['title'], 'minutes' => 20, 'price' => $booking_price($visit_prices['family'])),
+            array('name' => $services['children']['title'], 'minutes' => 30, 'price' => $booking_price($visit_prices['children'])),
+            array('name' => $services['heart']['title'], 'minutes' => 40, 'price' => $booking_price($visit_prices['heart'])),
         ),
         'staff'    => array('hours' => array(
             1 => array(array('08:00', '12:00'), array('13:00', '17:00')),

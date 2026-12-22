@@ -14,6 +14,7 @@ module: payments
 ## Is the cap check fresh?
 - Yes, on all three writers. Each reads the money left (`total - refunded_amount`) under the order's payment refund lock (`pg_payment_refund_lock_name()`), so none passes its check while another is between its read and its write.
 - The order screen takes it without waiting (a second screen refund is turned away). A return's refund takes the return lock (`pg_return_lock_name()`), then the payment lock, waiting `pg_payment_refund_lock_wait()` (30 s), before it reads the return and `pg_return_refund_plan()`; busy is refused with "A refund is being sent for this order". The store credit refund of a cancelled order waits for the payment lock too.
+- The figure the screen showed is held too, under the same lock: `refunded_was` (`order-screen-opened-earlier.md`).
 - Lock order is always return lock, then payment lock (`pg_return_refund_lock_names()`); nobody takes the payment lock and then a return lock, so two requests never wait on each other. `pg_payment_refund_locks_take()` / `_release()` take in order and let go last first, on every exit. Fixed in #15231 (issue #15063: a return refund and a screen refund both passed the cap and refunded an order twice).
 - The cancellation's void takes the payment lock without waiting and goes on unlocked when it is held. No fallback for servers that hold one named lock only: supported servers hold several (`release/database-server-compatibility.md`).
 
