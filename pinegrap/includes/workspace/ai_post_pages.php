@@ -114,29 +114,67 @@ function ws_ai_post_pages_body_key($places)
 }
 
 /**
- * The place that shows an article's title: the first one whose words are
- * the page's title, as plain words (no tags or values of its own, so a new
- * title fits it); '' when none. Pure.
+ * How each text place of a page is drawn, by "<node id>:<field>": inline (a
+ * content element's own text, markup printed as it is) or text (escaped when
+ * drawn: a heading or paragraph tag's text, a picture's alternative text).
+ * Pure.
+ *
+ * @param array $tree pg_design_ai_tree()
+ * @return array key => inline or text
+ */
+function ws_ai_post_pages_formats($tree)
+{
+    ws_assist_pt_load();
+    $out = array();
+    $walk = function ($node) use (&$walk, &$out) {
+        if (!is_array($node)) {
+            return;
+        }
+
+        if (isset($node['_id'], $node['type']) && !empty($node['props']) && is_array($node['props'])) {
+            foreach (pg_tr_node_fields((string) $node['type'], $node['props']) as $spec) {
+                $out[$node['_id'] . ':' . $spec[0]] = (string) $spec[1];
+            }
+        }
+
+        foreach ((!empty($node['children']) && is_array($node['children'])) ? $node['children'] : array() as $child) {
+            $walk($child);
+        }
+    };
+
+    $walk($tree);
+
+    return $out;
+}
+
+/**
+ * The places that show an article's title (its heading, a breadcrumb, a
+ * picture's alternative text): each whose words are the page's title, as
+ * plain words (no tags or values of its own, so a new title fits it). Pure.
  *
  * @param array  $places ws_assist_pn_places()
  * @param string $title  the page's title
- * @return string the place's key
+ * @param array  $tree   the page's tree
+ * @return array the place's key => how it is drawn (ws_ai_post_pages_formats())
  */
-function ws_ai_post_pages_title_key($places, $title)
+function ws_ai_post_pages_title_keys($places, $title, $tree)
 {
     $title = mb_strtolower(ws_ai_post_pages_plain($title));
 
     if ($title === '') {
-        return '';
+        return array();
     }
+
+    $formats = ws_ai_post_pages_formats($tree);
+    $keys = array();
 
     foreach ((array) $places as $key => $text) {
         if (!preg_match('~<[^>]*>|\{var:\d+\}~', (string) $text) && (mb_strtolower(ws_ai_post_pages_plain($text)) === $title)) {
-            return (string) $key;
+            $keys[(string) $key] = $formats[$key] ?? 'text';
         }
     }
 
-    return '';
+    return $keys;
 }
 
 /**
@@ -196,7 +234,7 @@ function ws_ai_post_pages_home_of($pages)
  * told back. The sentence for the model when a value is wrong. Pure but for
  * the cleaner.
  *
- * @param array $home   ws_ai_post_pages_homes() entry: folder, template, __places, __title_key, __body_key
+ * @param array $home   ws_ai_post_pages_homes() entry: folder, template, __places, __title_keys, __body_key
  * @param mixed $values title, body, description
  * @return array values (for ws_change_check()/ws_change_write()), removed; or error
  */
@@ -218,6 +256,11 @@ function ws_ai_post_pages_change($home, $values)
         return array('error' => 'values.title: at most 255 characters.');
     }
 
+    // The new page change reads these as markup in a place of plain words.
+    if (preg_match('~<[^>]*>|\{var:\d+\}~', $title)) {
+        return array('error' => 'values.title: write it in plain words, without tags.');
+    }
+
     if ($body === '') {
         return array('error' => 'values.body: give the article its body as HTML.');
     }
@@ -235,8 +278,10 @@ function ws_ai_post_pages_change($home, $values)
 
     $words = array((string) $home['__body_key'] => $body);
 
-    if ((string) $home['__title_key'] !== '') {
-        $words[(string) $home['__title_key']] = htmlspecialchars($title, ENT_NOQUOTES, 'UTF-8');
+    // A place drawn escaped takes the title as it is: escaped here too, an
+    // "&" would be read as "&amp;" on the page.
+    foreach ((array) $home['__title_keys'] as $key => $format) {
+        $words[(string) $key] = ($format === 'inline') ? htmlspecialchars($title, ENT_NOQUOTES, 'UTF-8') : $title;
     }
 
     ksort($words);
@@ -274,7 +319,7 @@ function ws_ai_post_pages_change($home, $values)
  * @param array $viewer ws_viewer()
  * @param int   $max
  * @return array[] home id => ws_ai_posts_home_present() with folder, template,
- *                 ids, __fields, __places, __title_key, __body_key
+ *                 ids, __fields, __places, __title_keys, __body_key
  */
 function ws_ai_post_pages_homes($viewer, $max)
 {
@@ -379,7 +424,7 @@ function ws_ai_post_pages_folder_home($folder, $name)
     $home['__read'] = $read;
     $home['__places'] = $template['places'];
     $home['__body_key'] = ws_ai_post_pages_body_key($template['places']);
-    $home['__title_key'] = ws_ai_post_pages_title_key($template['places'], (string) $template['page']['page_title']);
+    $home['__title_keys'] = ws_ai_post_pages_title_keys($template['places'], (string) $template['page']['page_title'], pg_design_ai_tree($template['page']['tree_json']));
 
     return $home;
 }

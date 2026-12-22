@@ -75,14 +75,24 @@ function test_ws_ai_post_pages_body_key()
 	pg_assert_same('', ws_ai_post_pages_body_key(array()));
 }
 
-// The title place repeats the page's title in plain words; a place with
-// tags of its own is not written.
-function test_ws_ai_post_pages_title_key()
+// Every place that repeats the page's title in plain words takes the new
+// one, with how it is drawn: a content element's markup raw, any other
+// escaped. A place with tags of its own is not written.
+function test_ws_ai_post_pages_title_keys()
 {
-	pg_assert_same('sd_2:text', ws_ai_post_pages_title_key(ws_test_app_places(), ' Spring  in the GARDEN '));
-	pg_assert_same('', ws_ai_post_pages_title_key(ws_test_app_places(), 'Another title'));
-	pg_assert_same('', ws_ai_post_pages_title_key(array('sd_2:text' => '<strong>Spring</strong>'), 'Spring'));
-	pg_assert_same('', ws_ai_post_pages_title_key(ws_test_app_places(), ''));
+	$tree = array('type' => 'root', '_id' => 'sd_0', 'children' => array(
+		array('type' => 'content', '_id' => 'sd_1', 'props' => array('contentType' => 'image', 'alt' => 'Spring in the garden')),
+		array('type' => 'semantic', '_id' => 'sd_2', 'props' => array('tag' => 'h1', 'text' => 'Spring in the garden')),
+		array('type' => 'semantic', '_id' => 'sd_5', 'props' => array('tag' => 'nav'), 'children' => array(
+			array('type' => 'content', '_id' => 'sd_6', 'props' => array('contentType' => 'span', 'text' => 'Spring in the garden')),
+		)),
+		array('type' => 'content', '_id' => 'sd_7', 'props' => array('contentType' => 'heading', 'text' => '<strong>Spring</strong> in the garden')),
+	));
+	$places = ws_assist_pn_places($tree);
+
+	pg_assert_same(array('sd_1:alt' => 'text', 'sd_2:text' => 'text', 'sd_6:text' => 'inline'), ws_ai_post_pages_title_keys($places, ' Spring  in the GARDEN ', $tree));
+	pg_assert_same(array(), ws_ai_post_pages_title_keys($places, 'Another title', $tree));
+	pg_assert_same(array(), ws_ai_post_pages_title_keys($places, '', $tree));
 }
 
 // A folder is a home when three of its pages or more, made with one design,
@@ -121,7 +131,7 @@ function test_ws_ai_post_pages_home_of()
 // title and body places filled, the body cleaned; never published.
 function test_ws_ai_post_pages_change()
 {
-	$home = array('folder' => 14, 'template' => 4, '__body_key' => 'sd_4:text', '__title_key' => 'sd_2:text');
+	$home = array('folder' => 14, 'template' => 4, '__body_key' => 'sd_4:text', '__title_keys' => array('sd_2:text' => 'inline', 'sd_1:alt' => 'text', 'sd_5:text' => 'text'));
 	$made = ws_ai_post_pages_change($home, array(
 		'title'       => ' Summer  & the roses ',
 		'body'        => '<h2>Roses</h2><p>Water them early.</p><script>alert(1)</script>',
@@ -134,18 +144,21 @@ function test_ws_ai_post_pages_change()
 	pg_assert_same(4, $made['values']['template']);
 	pg_assert_same('How to keep roses.', $made['values']['description']);
 	pg_assert_same('sd_4:text', $made['values']['__article_body']);
-	pg_assert_same('Summer &amp; the roses', $made['values']['words']['sd_2:text']);
+	pg_assert_same('Summer &amp; the roses', $made['values']['words']['sd_2:text'], 'a content element is drawn raw');
+	pg_assert_same('Summer & the roses', $made['values']['words']['sd_5:text'], 'an element that escapes its text is given the title as it is');
+	pg_assert_same('Summer & the roses', $made['values']['words']['sd_1:alt'], 'every place that showed the old title');
 	pg_assert_same(false, strpos($made['values']['words']['sd_4:text'], 'script'), 'the body is cleaned');
 	pg_assert_true(strpos($made['values']['words']['sd_4:text'], '<h2>Roses</h2>') !== false);
 	pg_assert_true(!empty($made['removed']['tags']), 'what was taken out is told');
 	pg_assert_true(!isset($made['values']['publish']), 'a drafted article is never published');
 
 	// No title place: the body alone, the page's title still set.
-	$made = ws_ai_post_pages_change(array('__title_key' => '') + $home, array('title' => 'T', 'body' => '<p>B</p>'));
+	$made = ws_ai_post_pages_change(array('__title_keys' => array()) + $home, array('title' => 'T', 'body' => '<p>B</p>'));
 	pg_assert_same(array('sd_4:text'), array_keys($made['values']['words']));
 	pg_assert_same('T', $made['values']['title']);
 
 	pg_assert_same('values.title: give the article a title.', ws_ai_post_pages_change($home, array('body' => '<p>B</p>'))['error']);
+	pg_assert_same('values.title: write it in plain words, without tags.', ws_ai_post_pages_change($home, array('title' => 'The <br> tag', 'body' => '<p>B</p>'))['error']);
 	pg_assert_same('values.body: give the article its body as HTML.', ws_ai_post_pages_change($home, array('title' => 'T'))['error']);
 	pg_assert_same('values.body: nothing of it is left once cleaned.', ws_ai_post_pages_change($home, array('title' => 'T', 'body' => '<script>x</script>'))['error']);
 	pg_assert_same('values must be an object of field name => value.', ws_ai_post_pages_change($home, null)['error']);
