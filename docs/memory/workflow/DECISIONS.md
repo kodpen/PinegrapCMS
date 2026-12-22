@@ -554,6 +554,9 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-283.md: What happens when private folder access is bought without an account? (owner, 2026-12-22, agent channel poll, message 5243, #17809)
 - decisions-made-product-283.md: Does a quiz form give its grants to a visitor who did not pass? (owner, 2026-12-22, agent channel poll, message 5289, #17885)
 - decisions-made-product-283.md: How is a quiz question with several right options read? (architect, 2026-12-22, #17884)
+- decisions-made-product-284.md: Which record texts join the Translations screen? (architect, 2026-12-22, #17922)
+- decisions-made-product-284.md: What does the booking widget say after a booking? (architect, 2026-12-22, #17785)
+- decisions-made-product-284.md: What does an erasure do to ERP log lines? (architect, 2026-12-22, #17734)
 - decisions-made-product-29.md: Does the external API delete a store credit card? (#6783)
 - decisions-made-product-29.md: Is a gift card line over 100 units refused? (#6821)
 - decisions-made-product-3.md: Which label formats does the label layer admit? (#3123)
@@ -984,6 +987,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-schema-79.md: Are the three indexes the slow screens lacked added? (owner, 2026-12-22, agent channel poll, message 5076)
 - decisions-made-schema-8.md: The Assistant card's daily summary (architect, 2026-11-02, #5014, #5227)
 - decisions-made-schema-8.md: The 2026-11 feature plans (architect, 2026-11-02; shapes in the issues)
+- decisions-made-schema-80.md: How long may an address line be? (owner, 2026-12-22, agent channel poll, message 5332, and message 5335, #17946)
 - decisions-made-schema-9.md: Which columns were approved?
 - decisions-made-schema.md: Which schema steps are approved in advance?
 - decisions-made-schema.md: Which schema was approved on 2026-10-27?
