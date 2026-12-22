@@ -557,6 +557,64 @@ function pg_calendar_event_form_exceptions_cleared($liveform, $calendar_event_id
 }
 
 /**
+ * The product a stored event sells its reservations with.
+ *
+ * @param int|string $calendar_event_id the event being edited, 0 for a new one
+ * @return string the product's id, '' for none
+ */
+function pg_calendar_event_form_stored_product($calendar_event_id)
+{
+    if ((int) $calendar_event_id <= 0) {
+        return '';
+    }
+
+    $result = db_q("SELECT product_id FROM calendar_events WHERE id = ?", array((string) $calendar_event_id));
+    $row = $result ? mysqli_fetch_assoc($result) : null;
+
+    return ((int) ($row['product_id'] ?? 0) > 0) ? (string) $row['product_id'] : '';
+}
+
+/**
+ * The Reservation Product picker's options. Every product needs the shop:
+ * while it is switched off only the one the stored event has is left, marked.
+ *
+ * @param array     $options label => product id, '' for the empty choice
+ * @param string    $stored  the stored event's product, '' for none
+ * @param bool|null $shop_on null reads the site's switch
+ * @return array label => product id
+ */
+function pg_calendar_event_form_product_options(array $options, $stored, $shop_on = null)
+{
+    if (!pg_shop_off($shop_on)) {
+        return $options;
+    }
+
+    $options = array_map('strval', $options);
+
+    return pg_shop_choices($options, array_values(array_diff($options, array(''))), $stored, $shop_on);
+}
+
+/**
+ * Whether the save refuses a Reservation Product: the shop is switched off
+ * and the stored event does not have the product already.
+ *
+ * @param mixed     $product_id the product sent
+ * @param string    $stored     the stored event's product, '' for none
+ * @param bool|null $shop_on    null reads the site's switch
+ * @return bool
+ */
+function pg_calendar_event_form_product_refused($product_id, $stored, $shop_on = null)
+{
+    $product_id = is_scalar($product_id) ? (string) $product_id : '';
+
+    if (($product_id === '') || ($product_id === '0')) {
+        return false;
+    }
+
+    return pg_shop_choice_refused($product_id, array($product_id), $stored, $shop_on);
+}
+
+/**
  * Checks a submitted calendar event and marks every error on the form.
  *
  * @param liveform $liveform          The submitted form (fields in session)
@@ -815,6 +873,14 @@ function pg_calendar_event_form_validate($liveform, $calendar_event_id = '0')
         $liveform->validate_required_field('reserve_button_label', lang('Reserve Button Label is required.'));
         $liveform->validate_required_field('product_id', lang('Reservation Product is required.'));
         $liveform->validate_required_field('next_page_id', lang('Next Page is required.'));
+    }
+
+    // After the required check, which clears the error of a field that has a
+    // value, and with reservations off as well: the product is stored either way.
+    $stored_product_id = pg_calendar_event_form_stored_product($calendar_event_id);
+
+    if (pg_calendar_event_form_product_refused($liveform->get_field_value('product_id'), $stored_product_id)) {
+        $liveform->mark_error('product_id', lang('E-commerce is not enabled on this site.'));
     }
 
     return array(
@@ -1167,6 +1233,15 @@ function pg_calendar_event_form_cards($liveform, $user, $calendars, $calendar_ev
         $product_id = $liveform->get_field_value('product_id');
     }
 
+    $stored_product_id = pg_calendar_event_form_stored_product($calendar_event_id);
+    $output_product_shop_off = '';
+
+    // With no product to choose the empty picker says why.
+    if (pg_shop_off() && ($stored_product_id === '')) {
+        $output_product_shop_off = '
+                                                            <div class="form-text">' . lang('E-commerce is not enabled on this site.') . '</div>';
+    }
+
     // The form column of the edit screen layout (ui/edit-screen-wide-layout.md)
     // holds the four field cards; the calendars the event is posted to and
     // whether it is published sit in a sticky status column on the right.
@@ -1417,7 +1492,7 @@ function pg_calendar_event_form_cards($liveform, $user, $calendars, $calendar_ev
                                                         </div>
                                                         <div class="col-12 md:col-6 my-3">
                                                             <label for="product_id" class="form-label">' . lang('Reservation Product') . '</label>
-                                                            ' . $liveform->output_field(array('type'=>'select', 'name'=>'product_id', 'id'=>'product_id', 'class'=>'form-control', 'options'=>get_product_options(true, $product_id))) . '
+                                                            ' . $liveform->output_field(array('type'=>'select', 'name'=>'product_id', 'id'=>'product_id', 'class'=>'form-control', 'options'=>pg_calendar_event_form_product_options(get_product_options(true, $product_id), $stored_product_id))) . $output_product_shop_off . '
                                                         </div>
                                                         <div class="col-12 md:col-6 my-3">
                                                             <label for="next_page_id" class="form-label">' . lang('Next Page') . '</label>
