@@ -1,11 +1,13 @@
 ---
 name: mail-page-addresses
 description: How the links and pictures of a page sent as a mail become whole addresses on a site in a subfolder, which addresses stay as written, and why a name in angle brackets stays in the plain text part
-module: mail, forms, order_completion
+module: mail, forms, order_completion, email_campaign_create
 ---
 
 ## Which function makes a mail's addresses whole?
-`pg_mail_page_absolute_links($body, $site, $base = null)` (`includes/fn/mail.php`), one rule for links, `img src`, CSS `background-image` and the `background` attribute. `prepare_page_for_email()` (form mails, order receipt, everything `email()` draws as HTML), the gift card mail (`includes/fn/order_completion.php`), automatic campaigns and the flows' mails call it. `$base` is the site's folder, `PATH` when left out.
+`pg_mail_page_absolute_links($body, $site, $base = null)` (`includes/fn/mail.php`), one rule for links, `img src`, CSS `background-image` and the `background` attribute. `$base` is the site's folder, `PATH` when left out.
+
+Called by `prepare_page_for_email()` (form mails, order receipt, everything `email()` draws as HTML), the gift card mail (`includes/fn/order_completion.php`), a campaign made on the Create E-Mail Campaign screen (`pg_email_campaign_prepare_html_body()`), automatic campaigns and the flows' mails.
 
 ## What does it do with each address?
 - `shop`, `./shop`, `?q=1` and an empty address: joined to the site's folder (`https://host/magaza/shop`).
@@ -21,8 +23,5 @@ On a site in `/magaza/` a mail's `shop` opened `https://host/shop` and its pictu
 
 ## Why did a name in angle brackets vanish from the plain text part (#17975)?
 `convert_html_to_text()` turned `&lt;` into `<` before `strip_tags()`, so `<Şişli>` in a name was taken for a tag, and `<5 m` took the rest of the line. The entities are decoded after `strip_tags()`, in one pass, so `&amp;lt;` reads `&lt;`. What it returns is text, never HTML: a caller that prints it into a page escapes it with `h()`.
-
-## What is left?
-`pg_email_campaign_prepare_html_body()` (`includes/fn/email_campaign_create.php`), the body of a campaign made on the Create E-Mail Campaign screen, still has its own copy of the old block, with both faults of #17955 (#18122).
 
 Tests: `tests/mail_page_absolute_links_test.php`, `tests/mail_html_to_text_test.php`, `tests/email_campaign_tracking_test.php`.

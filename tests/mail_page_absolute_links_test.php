@@ -126,7 +126,7 @@ function test_mail_page_absolute_links_site_in_folder()
 // keeps a rule of its own.
 function test_mail_page_absolute_links_one_rule()
 {
-	foreach (array('forms.php', 'order_completion.php') as $file) {
+	foreach (array('forms.php', 'order_completion.php', 'email_campaign_create.php') as $file) {
 		$code = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $file);
 
 		pg_assert_true(strpos($code, 'pg_mail_page_absolute_links(') !== false, $file . ' uses the shared rule');
