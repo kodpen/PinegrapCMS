@@ -63,6 +63,23 @@ function ws_channel_board_available($channel)
 }
 
 /**
+ * The icon of each task status, wherever a status is drawn as a column or a
+ * mark: a channel's Board, My Tasks' Board, the dashboard's tasks. Pure.
+ *
+ * @return array status (ws_task_statuses()) => Bootstrap icon class
+ */
+function ws_task_status_icons()
+{
+    return array(
+        'todo'      => 'bi-circle',
+        'doing'     => 'bi-play-circle',
+        'waiting'   => 'bi-pause-circle',
+        'done'      => 'bi-check2-circle',
+        'cancelled' => 'bi-x-circle',
+    );
+}
+
+/**
  * The last day of the week a day falls in (Sunday; the week starts on
  * Monday).
  *
@@ -929,7 +946,7 @@ function ws_tasks_with_covers($cards, $covers)
 function ws_tasks_status_board($briefs, $status, $today, $covers = array(), $places = null)
 {
     $priorities = ws_task_priorities();
-    $icons = array('todo' => 'bi-circle', 'doing' => 'bi-play-circle', 'waiting' => 'bi-pause-circle', 'done' => 'bi-check2-circle', 'cancelled' => 'bi-x-circle');
+    $icons = ws_task_status_icons();
     $cards = array();
 
     foreach ((array) $briefs as $brief) {
@@ -1124,7 +1141,7 @@ function ws_channel_board_columns($tasks, $grouping)
                 break;
             }
 
-            $icons = array('todo' => 'bi-circle', 'doing' => 'bi-play-circle', 'waiting' => 'bi-pause-circle', 'done' => 'bi-check2-circle', 'cancelled' => 'bi-x-circle');
+            $icons = ws_task_status_icons();
 
             foreach (ws_task_statuses() as $status => $label) {
                 if (($status === 'cancelled') && !$grouping['cancelled']) {
@@ -1486,7 +1503,7 @@ function ws_channel_board_stage_order($stages, $statuses)
  */
 function ws_channel_board_stage_columns($stages, $tasks, $statuses, $options)
 {
-    $icons = array('todo' => 'bi-circle', 'doing' => 'bi-play-circle', 'waiting' => 'bi-pause-circle', 'done' => 'bi-check2-circle', 'cancelled' => 'bi-x-circle');
+    $icons = ws_task_status_icons();
     $ordered = ws_channel_board_stage_order($stages, $statuses);
     $by_status = array();
     $cards = array();
