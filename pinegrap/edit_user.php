@@ -21,6 +21,7 @@ include_once('liveform.class.php');
 include_once('includes/user_permissions.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/user_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_write.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/person_records.php');
 $liveform_view_users = new liveform('view_users');
 $liveform = new liveform('edit_user');
 $liveform_credit = new liveform('edit_user_store_credit');
@@ -316,13 +317,8 @@ if (!$_POST) {
             user_set_page_type_billing_information,
             user_set_page_type_order_preview,
             user_set_page_type_order_receipt,
-            contacts.image AS contact_image,
-            contacts.file_id AS contact_file_id,
-            contacts.id AS contact_id,
             contacts.first_name,
-            contacts.last_name,
-            contacts.email_address,
-            contacts.member_id" . (pg_user_has_disabled_at() ? ", user.user_disabled_at" : "") . "
+            contacts.last_name" . (pg_user_has_disabled_at() ? ", user.user_disabled_at" : "") . "
         FROM user
         LEFT JOIN contacts ON user.user_contact = contacts.id
         WHERE user_id = ?";
@@ -381,14 +377,10 @@ if (!$_POST) {
     $set_page_type_values['set_page_type_billing_information'] = $row['user_set_page_type_billing_information'];
     $set_page_type_values['set_page_type_order_preview'] = $row['user_set_page_type_order_preview'];
     $set_page_type_values['set_page_type_order_receipt'] = $row['user_set_page_type_order_receipt'];
-    $contact_image = $row['contact_image'];
-    $contact_file_id = $row['contact_file_id'];
-    $contact_id = $row['contact_id'];
     // Contact columns come from a LEFT JOIN and are NULL for a user without a contact.
     $first_name = trim((string) $row['first_name']);
     $last_name = trim((string) $row['last_name']);
-    $email_address = trim((string) $row['email_address']);
-    $member_id = trim((string) $row['member_id']);
+    $person_records = pg_person_records('user_account', $id, array('direct_names' => true) + pg_person_viewer($user));
 
     $output_login_as_user_button = '';
 
@@ -714,24 +706,7 @@ if (!$_POST) {
         $identity_name = $username;
     }
 
-    $identity_photo = '';
-
-    if ($contact_id != '') {
-        if ($contact_file_id != 0) {
-            // A file deleted in the File Manager leaves contacts.file_id
-            // behind; without its files row the initial shows.
-            // The address carries the file's change stamp, so a picture
-            // saved again under its name is drawn anew.
-            $contact_picture_address = pg_contact_picture_address($contact_file_id);
-
-            if ($contact_picture_address !== '') {
-                $identity_photo = $contact_picture_address;
-            }
-        } elseif ($contact_image != '') {
-            // An address as it is, an older bare file name after the site path.
-            $identity_photo = pg_contact_image_address($contact_image);
-        }
-    }
+    $identity_photo = pg_person_contact_photo($person_records['contact']);
 
     if ($identity_photo != '') {
         $output_identity_picture = '<img class="pg-identity-pic" src="' . h($identity_photo) . '" alt="" />';
@@ -867,70 +842,28 @@ if (!$_POST) {
         . ((($edit_user_session_latest > 0) && ((time() - $edit_user_session_latest) < 300)) ? '<span class="badge theme-success fw-light">' . h(lang('Online')) . '</span>' : '')
         . $output_identity_lock_tag;
 
-    // ── Contact card ─────────────────────────────────────────────────────
-    if ($contact_id != '') {
-
-        $output_contact_lines = '<span>' . h($email_address) . '</span>';
-
-        if ($member_id != '') {
-            $output_contact_lines .= '<span>' . h(MEMBER_ID_LABEL) . ': ' . h($member_id) . '</span>';
-        }
-
-        $output_contact_body =
-            '<a class="pg-contact-card pg-link-body-emphasis text-decoration-none" href="edit_contact.php?id=' . (int) $contact_id . '&send_to=' . h(urlencode(get_request_uri())) . '">'
-            . (($identity_photo != '')
-                ? '<img class="pg-contact-pic" src="' . h($identity_photo) . '" alt="" />'
-                : '<span class="pg-contact-pic d-inline-flex align-items-center justify-content-center bg-subtle-secondary fg-secondary fs-xl"><i class="bi bi-person"></i></span>')
-            . '<span class="pg-contact-who"><b>' . h($identity_name) . '</b>' . $output_contact_lines . '</span>'
-            . '<i class="bi bi-chevron-right ms-auto fg-secondary"></i>'
-            . '</a>';
-
-        $output_contact_header =
-            '<a class="btn btn-sm btn-text theme-secondary" href="edit_contact.php?id=' . (int) $contact_id . '&send_to=' . h(urlencode(get_request_uri())) . '">' . h(lang('Open contact')) . '</a>';
-
-        // The ledger account behind the contact, for an operator the ERP lets
-        // in: user -> contact -> account is one chain, and the last link is
-        // worth a click from here. Read from the account side, the truth;
-        // contacts.erp_account_id is only a mirror.
-        if (defined('ERP_ENABLED') && ERP_ENABLED && (($user['role'] < 3) || !empty($user['manage_erp']))) {
-            $erp_account = db_item("SELECT id, balance FROM erp_accounts WHERE contact_id = '" . (int) $contact_id . "' ORDER BY id ASC LIMIT 1");
-
-            if (is_array($erp_account)) {
-                require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
-
-                $erp_balance = (int) $erp_account['balance'];
-                $erp_side = ($erp_balance > 0) ? lang('owes you') : (($erp_balance < 0) ? lang('you owe') : '');
-
-                $output_contact_header .=
-                    '<a class="btn btn-sm btn-text theme-secondary" href="edit_erp_account.php?id=' . (int) $erp_account['id'] . '"><i class="bi bi-journal-text me-1"></i>' . h(lang('Ledger account')) . ': <b class="' . (($erp_balance > 0) ? 'fg-success' : (($erp_balance < 0) ? 'fg-danger' : '')) . '">' . h(erp_money_out(abs($erp_balance))) . '</b>' . (($erp_side !== '') ? ' <span class="fg-secondary">' . h($erp_side) . '</span>' : '') . '</a>';
-            } else {
-                $output_contact_header .=
-                    '<a class="btn btn-sm btn-text theme-secondary" href="add_erp_account.php?contact_id=' . (int) $contact_id . '"><i class="bi bi-journal-plus me-1"></i>' . h(lang('Open an Account')) . '</a>';
-            }
-        }
-
-    } else {
-
-        // This button is printed inside the main form, and Return in a field
-        // presses the form's first submit button. The form therefore opens
-        // with a hidden nameless submit, which reaches the save branch (the
-        // final else, which reads no button name). The button itself also
-        // reaches that branch: it saves the form, then creates the contact.
-        $output_contact_body =
-            '<p class="small fg-secondary mb-3">' . h(lang('This User does not currently have a Contact connected to it. Connecting a Contact to this User is required to use the Membership features. A Contact will be created and connected to this User automatically when the User performs certain actions (e.g. updates his/her profile, submits a Custom Form, submits an Order, and etc.). However, if for any reason, you would like to do this now, you can.')) . '</p>'
-            . '<button type="submit" id="submit_create_contact" name="submit_create_contact" value="Create Contact" class="btn btn-sm btn-outline theme-secondary rounded-pill px-5"><i class="bi bi-person-plus me-1"></i><span class="pg-btn-label">' . h(lang('Create Contact')) . '</span></button>';
-
-        $output_contact_header = '';
+    // ── Connected records ────────────────────────────────────────────────
+    //
+    // The contact goes by the name in the head of this screen.
+    if (is_array($person_records['contact']) && $person_records['contact']['known']) {
+        $person_records['contact']['name'] = $identity_name;
     }
 
-    $output_contact_card =
-        '<div class="card mb-5">
-            <div class="card-header bg-reset border-0 pg-title-section d-flex justify-content-between align-items-center">
-                <span>' . h(lang('Contact')) . '</span>
-                <span class="d-flex flex-wrap justify-content-end gap-1">' . $output_contact_header . '</span>
-            </div>
-            <div class="card-body">' . $output_contact_body . '</div>
-        </div>';
+    // This button is printed inside the main form, and Return in a field
+    // presses the form's first submit button. The form therefore opens
+    // with a hidden nameless submit, which reaches the save branch (the
+    // final else, which reads no button name). The button itself also
+    // reaches that branch: it saves the form, then creates the contact.
+    $output_create_contact =
+        '<p class="small fg-secondary mb-3">' . h(lang('This User does not currently have a Contact connected to it. Connecting a Contact to this User is required to use the Membership features. A Contact will be created and connected to this User automatically when the User performs certain actions (e.g. updates his/her profile, submits a Custom Form, submits an Order, and etc.). However, if for any reason, you would like to do this now, you can.')) . '</p>'
+        . '<button type="submit" id="submit_create_contact" name="submit_create_contact" value="Create Contact" class="btn btn-sm btn-outline theme-secondary rounded-pill px-5"><i class="bi bi-person-plus me-1"></i><span class="pg-btn-label">' . h(lang('Create Contact')) . '</span></button>';
+
+    $output_contact_card = pg_person_records_card_html($person_records, array(
+        'class'        => 'mb-5',
+        'send_to'      => get_request_uri(),
+        'open_account' => pg_person_may_open_account($user),
+        'missing'      => '<div>' . $output_create_contact . '</div>',
+    ));
 
     // ── Sign-in and sessions card ────────────────────────────────────────
     //

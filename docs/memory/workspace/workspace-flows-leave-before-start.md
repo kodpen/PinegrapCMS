@@ -18,8 +18,8 @@ description: A leave event that comes while a flow's start still waits in the qu
 - By hand, by web address, on customers who stopped ordering: the run is written at once, no event came between.
 - By time, a join, a chain, a table row, a mention: the run is about no record and never leaves.
 
-## What is left?
-- A converted action's own history says the run left, but its status reads done, not skipped: `ws_scheduled_execute()` writes the result after the run ended.
+## What does a converted action's own history show?
+- The run as skipped, with the text that it left (#18041): `ws_scheduled_execute()` writes its result after the flow run ended, so it asks `ws_scheduled_flow_run_left()` first. It read as done before.
 
 ## Where is it tested?
 - `tests/workspace_flow_leave_test.php`. On a sandbox: write both events (`pg_event_record()`), then one `ws_scheduled_run()`.

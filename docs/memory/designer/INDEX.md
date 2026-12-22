@@ -235,6 +235,7 @@
 - custom-form-payment-step.md: The payment step of a designed form on the site (FL5, #6368): choices, pg_payment_box(), submit, the fee order's completion, 3-D Secure return, the payment alone on retry
 - custom-form-payment.md: Fee of a designed form: the setting's shape and store, pg_form_fee() rules, the fee order, forms.order_id and paid_at [decision: decisions-made-product-19.md]
 - custom-form-picture.md: The "Picture choice" form field (kind picture, board N5): tiles of a picture and a text, One or Several, the Options panel's "Picture" cell, the option's text as the stored answer
+- custom-form-quiz-several-answers.md: Quiz form's Correct Answer with several lines: the exact set for several choices, any one line for one choice or a typed answer, the order for a Ranking [decision: decisions-made-product-283.md, decisions-made-product-287.md]
 - custom-form-quiz.md: A custom form that is a quiz: which fields are scored, when an answer is right (Turkish letters, Other, a choice's text), when the score is written, what a draft shows
 - custom-form-ranking.md: The "Ranking" form field (kind ranking, board N4): one text area stored as the options in order, the place pick lists, the grip and buttons with script, the site check
 - custom-form-render.md: custom_form visitor-facing behaviour: hide-from-visitor (office_use_only) and pg_cf_apply_field_bindings render rules (name/id, select options, required, defaults).
@@ -864,6 +865,7 @@
 - designer-keyboard-focus.md: How Page Design Studio keeps the keyboard focus: over a redraw, in its windows and menus, on "?" and Enter, on a docked side panel; the focus ring value
 - designer-layer-names.md: Rules for node customName (layer names) in designer blocks: one name per role, contextual generic names, no embedded numbers, no empty names.
 - designer-lazy-dirty-checks.md: When the designer compares a page with its baseline (the 1.5 s poll, the tab strip, save) and how the answer for a page not open is kept (_pgDirtyMemo) (D4, PR #8091)
+- designer-leave-question.md: When Page Design Studio asks about unsaved changes on leaving: _pgLeaveAsks() and its start baseline, why isDirty() is not asked, what an untouched new design, template or link start counts as
 - designer-left-column-heads.md: Left column heads of the Page Design Studio (board F4): the palette tab holder as its head, rail icons under 230 px, the Overview in one row, Recently used as a label
 - designer-left-panel-hide.md: The Page Design Studio toolbar's menu button (#sd-left-toggle) opens and shuts the panel's main menu as the phone drawer at every width (#9712); the old left panel hide (sd-hide-left) is gone
 - designer-library-export-import.md: My library's Export and Import (ML4): the export file and its name, names kept beside, the import's report, the endpoints and the part
@@ -1342,6 +1344,7 @@
 - photo-gallery-classic-page.md: The classic photo gallery page (get_photo_gallery.php): which files are photos, how an album opens, the script list, the album frames, the lightbox's pictures, caption, count and fit to the window
 - photo-gallery-hunt.md: Bug hunt of the Photo Gallery widget, the classic photo gallery page and the gallery part of Where used (2026-12-19, #16716): what was fixed, what read clean, what was left
 - photo-gallery-widget.md: Photo Gallery widget and classic page: folder setting, ?folder_id= and the Recycle Bin, photos and alt, tokens, flags, Where used, what is left out. [decision: decisions-made-widgets.md]
+- picture-place-kept.md: How a site picture without a width and height keeps its place before its file arrives (#17983): the pass on the finished page, its two rules and script, why no attributes, how it is measured
 - preview-as-bar.md: The "Preview as" bar in the Preview window (PW3): the part previewas, the core hooks, the choice kept per page, what each chooser sends, the lines under the bar, the narrow sheet
 - preview-as-check.md: "Check all cases" of the Preview as built (PW4): where it starts, which cases it draws, how each is measured in the Preview's own window, the list, a row opening its case, the core hooks
 - product-name-sku-and-canvas-placeholders.md: Which product token is the SKU and which the store name, their Bind Data labels and canvas samples; the placeholder of a value with no sample; a bound section's canvas name (#4200)

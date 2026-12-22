@@ -63,7 +63,7 @@ function test_picker_clear_is_public()
 {
 	$js = picker_page_fields_screens_test_source('assets/js/pg_picker.js');
 
-	pg_assert_contains('root.pgPicker = { open: open, clear: clear, pure: pure };', $js, 'pgPicker.clear() is exported');
+	pg_assert_contains('root.pgPicker = { open: open, clear: clear, set: set, pure: pure };', $js, 'pgPicker.clear() is exported');
 	pg_assert_contains("if (field && field.value.value !== '') {\n            field.set(null);", $js, 'it empties only a field that holds a value, firing change');
 }
 

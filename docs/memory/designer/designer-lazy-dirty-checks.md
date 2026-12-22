@@ -4,7 +4,7 @@ description: When the designer compares a page with its baseline (the 1.5 s poll
 ---
 
 ## When is a page compared with its baseline?
-- The 1.5 s poll (`_pgTabsPollDirty()`) compares the open page only after an edit (the edit epoch moved) and sweeps every page each tenth tick (`_pgTabsRefreshDirty()`). The tab strip (`_pgTabsRender()`), the save (`_pgPageUnchanged()`), leaving the editor (`isDirty()`) and a tab switch ask `_pgPageDirty()` too.
+- The 1.5 s poll (`_pgTabsPollDirty()`) compares the open page only after an edit (the edit epoch moved) and sweeps every page each tenth tick (`_pgTabsRefreshDirty()`). The tab strip (`_pgTabsRender()`), the save (`_pgPageUnchanged()`), leaving the editor (`_pgLeaveAsks()`, `designer-leave-question.md`) and a tab switch ask `_pgPageDirty()` too.
 - No dirty check runs inside `render()`. The shared snapshots (`_sdSharedBaseline()`) are taken once per component on its first draw and compared at save (`_sdSharedCatchEdits()`) and when a tab's prefetch would replace a cached tree (`_sdSharedChanged()`).
 
 ## What is kept, and when is it dropped?

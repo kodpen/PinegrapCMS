@@ -81,3 +81,32 @@ function test_lang_pack_german_relative_time_starts_with_vor_or_in()
 	pg_assert_same('vor 6 Tag(en)', $say('{var:1} day{suffix:1} {var:2}', '6', 'ago'));
 	pg_assert_same('{var:1} einem Moment', $wording['a moment {var:1}'] ?? null);
 }
+
+function test_lang_pack_german_has_one_word_for_a_flow_box_and_one_for_the_canvas()
+{
+	$wording = lang_pack_german_words_all();
+
+	foreach (array(
+		'Add a box' => 'Baustein hinzufügen',
+		'Search boxes' => 'Bausteine durchsuchen',
+		'Drag to the box that comes after it' => 'Auf den Baustein ziehen, der danach kommt',
+		'Box deleted' => 'Baustein gelöscht',
+		'Canvases' => 'Leinwände',
+		'New canvas' => 'Neue Leinwand',
+		'Untitled canvas' => 'Unbenannte Leinwand',
+	) as $key => $german) {
+		pg_assert_same($german, $wording[$key] ?? null, $key);
+	}
+
+	foreach ($wording as $key => $german) {
+		// The box of a flow by what only a flow says of it.
+		if (preg_match('/\b(the|this) box \{var:1\}|\b(flow|arrow|loop)\b.*\bbox(es)?\b|\bbox(es)?\b.*\b(flow|arrow|loop)\b/i', $key) && (stripos($key, 'mail') === false)) {
+			pg_assert_same(0, preg_match('/\bKastens?\b|\bKästen\b|\bBox(en)?\b/u', $german), $key . ' => ' . $german);
+		}
+
+		// The canvas has no second name; "Artifact Canvas" is a product's.
+		if (stripos($key, 'canvas') !== false) {
+			pg_assert_same(0, preg_match('/Arbeitsfläche|\b(der|den|dem|das|des|ein|einem|einen|eines) Canvas\b(?!-)/u', $german), $key . ' => ' . $german);
+		}
+	}
+}

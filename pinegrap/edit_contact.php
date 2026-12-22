@@ -35,6 +35,7 @@ if (($id < 1) || ((int) db_value("SELECT COUNT(*) FROM contacts WHERE id = '" . 
 include_once('liveform.class.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/contact_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/feedback_report.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/person_records.php');
 
 // if user does not have access to contact, then output error
 if (validate_contact_access($user, $id) == false) {
@@ -54,28 +55,6 @@ if (!$_POST) {
     if ((ECOMMERCE === true) && (($user['role'] < 3) || ($user['manage_ecommerce'] == true))) {
         $output_bar_links .= '
                     <a class="btn btn-link pg-link-secondary py-0 mb-3 " href="view_orders_for_contact.php?id=' . $id . '"><span class="material-icons me-1" aria-hidden="true">storefront</span>' . lang('View Orders') . '</a>';
-    }
-
-    // The ledger account behind this contact, for a user the ERP module lets
-    // in: its balance and a way to it, or a button to open one filled in from
-    // this card. Read from the account side; contacts.erp_account_id is only
-    // a mirror.
-    if (defined('ERP_ENABLED') && ERP_ENABLED && (($user['role'] < 3) || !empty($user['manage_erp']))) {
-        $erp_account = db_item("SELECT id, balance FROM erp_accounts WHERE contact_id = '" . $id . "' ORDER BY id ASC LIMIT 1");
-
-        if (is_array($erp_account)) {
-            require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
-
-            $erp_balance = (int) $erp_account['balance'];
-            $erp_side = ($erp_balance > 0) ? lang('owes you') : (($erp_balance < 0) ? lang('you owe') : '');
-
-            $output_bar_links .= '
-                    <a class="btn btn-link pg-link-secondary py-0 mb-3 " href="edit_erp_account.php?id=' . (int) $erp_account['id'] . '"><i class="bi bi-journal-text me-1"></i>' . lang('Ledger account') . ': <b class="' . (($erp_balance > 0) ? 'fg-success' : (($erp_balance < 0) ? 'fg-danger' : '')) . '">' . h(erp_money_out(abs($erp_balance))) . '</b>' . (($erp_side !== '') ? ' <span class="fg-secondary">' . h($erp_side) . '</span>' : '') . '</a>';
-        } elseif (($user['role'] < 3) || empty($user['manage_erp_readonly'])) {
-            // The ERP's read-only right opens no account.
-            $output_bar_links .= '
-                    <a class="btn btn-link pg-link-secondary py-0 mb-3 " href="add_erp_account.php?contact_id=' . $id . '"><i class="bi bi-journal-plus me-1"></i>' . lang('Open an Account') . '</a>';
-        }
     }
 
     // Everything the site keeps about this contact, and its erasure, for a
@@ -151,12 +130,8 @@ if (!$_POST) {
             contacts.affiliate_commission_rate,
             contacts.tax_number,
             contacts.tax_office,
-            contacts.parasut_contact_id,
-            user.user_id,
-            user.user_username AS username,
-            user.user_role
+            contacts.parasut_contact_id
         FROM contacts
-        LEFT JOIN user ON contacts.id = user.user_contact
         WHERE contacts.id = ?";
     $result = db_q($query, array((string) $id)) or output_error('Query failed');
     $row = mysqli_fetch_assoc($result);
@@ -184,45 +159,24 @@ if (!$_POST) {
     // shows its letters in the card's empty tile.
     $avatar = pg_avatar_markup_for($row['first_name'] ?? '', $row['last_name'] ?? '', $row['company'] ?? '', $id, 'avatar-xl');
     $parasut_contact_id = h($row['parasut_contact_id'] ?? '');
-    $user_id = $row['user_id'];
-    $username = $row['username'];
-    $user_role = $row['user_role'];
 
-    // If this contact has a user connected to it, then output username.
-    if ($username != '') {
-        // If the editor user is an administrator or the editor user has access to edit this user,
-        // then prepare username with link.
-        if ((USER_ROLE == 0) || (USER_ROLE < $user_role)) {
-            $output_user_info = '
-            <div class="col-12 my-3">
-                <a class="btn btn-link pg-link-secondary py-0 mb-3  users-color" href="edit_user.php?id=' . $user_id . '"><span class="material-icons me-3" aria-hidden="true">account_circle</span>' . h($username) . '</a>
-            </div>';
+    // The contact's user by name, a link only when its screen would open, and
+    // the ledger account behind the contact.
+    $person_records = pg_person_records('contact', $id, array('direct_names' => true) + pg_person_viewer($user));
 
-        // Otherwise the editor user does not have access to edit this user,
-        // so prepare username without link.
-        } else {
-            $output_user_info ='
-            <div class="col-12 my-3">
-                <span class="py-3 mb-3 users-color"><span class="material-icons me-3" aria-hidden="true">account_circle</span>' . h($username) . '</span>
-            </div>';
-        }
-
-    // Otherwise this contact does not have a user connected to it, so output different content.
-    } else {
-        // If the user editing this contact has a manager role or above,
-        // then add button to allow user to create a user for this contact.
-        $output_create_user_button = '';
-        if (USER_ROLE < 3) {
-            $output_create_user_button = ' <a class="alert-link" href="' . h(PATH . SOFTWARE_DIRECTORY . '/add_user.php?contact_id=' . $id) . '">' . h(lang('Create a user for this contact')) . '</a>';
-        }
-
-        $output_user_info ='
-        <div class="col-12 my-3">
-            <div class="alert theme-primary">
-                <p class="mb-0">' . h(lang('This contact has no user connected to it.')) . $output_create_user_button . '</p>
-            </div>
-        </div>';
+    // Without a user, a manager and above may create one for this contact.
+    $output_create_user_button = '';
+    if (USER_ROLE < 3) {
+        $output_create_user_button = ' <a class="alert-link" href="' . h(PATH . SOFTWARE_DIRECTORY . '/add_user.php?contact_id=' . $id) . '">' . h(lang('Create a user for this contact')) . '</a>';
     }
+
+    $output_connected_card = pg_person_records_card_html($person_records, array(
+        'class'        => 'mb-7',
+        'open_account' => pg_person_may_open_account($user),
+        'missing'      => '<div class="alert theme-primary mb-0">
+                <p class="mb-0">' . h(lang('This contact has no user connected to it.')) . $output_create_user_button . '</p>
+            </div>',
+    ));
 
     // The form shows the expiration date in the site's date format, a
     // lifetime membership blank; after a refused save, as it was typed.
@@ -304,17 +258,7 @@ if (!$_POST) {
                             . pg_lead_journey_contact_card($id, $user)
                             . pg_customer_rhythm_contact_card($id, (string) $row['email_address'], $user)
                             . pg_feedback_contact_card($id, $row),
-                        pg_contact_form_picture_card($row, $avatar) . pg_lead_score_contact_card($id) . '
-                                <div class="card pg-card mb-7">
-                                    <h2 class="card-header bg-reset border-0 pg-title-section">
-                                        ' . lang('Connected Account of this Contact') . '
-                                    </h2>
-                                    <div class="card-body">
-                                        <div class="row">
-                                            ' . $output_user_info . '
-                                        </div>
-                                    </div>
-                                </div>',
+                        pg_contact_form_picture_card($row, $avatar) . pg_lead_score_contact_card($id) . $output_connected_card,
                         '
                                         ' . pg_save_bar_return_button() . '
                                         <button type="submit" name="submit_delete" value="Delete" class="btn my-1 btn-solid theme-danger" data-confirm-content="' . lang(array('string'=>'WARNING: This {var:1} will be permanently deleted.','vars'=>array(lang('contact')))) . '"><span class="material-icons me-3" aria-hidden="true">delete</span><span class="pg-btn-label">' . lang(array('string'=>'Delete') ) . '</span></button>

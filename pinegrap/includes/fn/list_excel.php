@@ -127,6 +127,7 @@ function pg_list_excel_capture($types = array(), $sheet_title = '')
         'types'  => (array) $types,
         'title'  => (string) $sheet_title,
         'buffer' => $buffer,
+        'bytes'  => 0,
         'level'  => ob_get_level() + 1,
     );
 
@@ -156,10 +157,25 @@ function pg_list_excel_capturing()
 function pg_list_excel_collect($chunk)
 {
     if (!empty($GLOBALS['pg_list_excel']) && ($chunk !== '')) {
-        fwrite($GLOBALS['pg_list_excel']['buffer'], $chunk);
+        @fwrite($GLOBALS['pg_list_excel']['buffer'], $chunk);
+        $GLOBALS['pg_list_excel']['bytes'] += strlen($chunk);
     }
 
     return '';
+}
+
+/**
+ * Whether everything the export printed was kept. Past 2 MB php://temp is a
+ * file in the system's temporary folder, which may be full.
+ *
+ * @param array $state $GLOBALS['pg_list_excel']
+ * @return bool
+ */
+function pg_list_excel_whole($state)
+{
+    $stat = fstat($state['buffer']);
+
+    return isset($stat['size']) && ((int) $stat['size'] === (int) $state['bytes']);
 }
 
 /**
@@ -180,8 +196,24 @@ function pg_list_excel_finish()
         ob_end_flush();
     }
 
+    // Read again: the last flush added to the count.
+    $state = $GLOBALS['pg_list_excel'];
     $GLOBALS['pg_list_excel'] = null;
     $buffer = $state['buffer'];
+
+    // A part of the list sent as the list would be read as all of it.
+    if (!pg_list_excel_whole($state)) {
+        fclose($buffer);
+
+        if (!headers_sent()) {
+            header_remove('Content-Disposition');
+            header_remove('Content-Length');
+            header('Content-Type: text/html; charset=utf-8');
+        }
+
+        output_error(lang('The export file could not be created. Please try again.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.', 500);
+    }
+
     rewind($buffer);
 
     $is_csv = false;

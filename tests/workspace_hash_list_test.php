@@ -366,6 +366,39 @@ function test_workspace_hash_list_recent_message_time()
 	pg_assert_same('14:05', $answer['found'], 'a found row keeps the time the search gave');
 }
 
+// The same times in the site's date order and clock, which the page gives its
+// date picker (get_date_picker_format()), as ws_time_label() says them.
+function test_workspace_hash_list_recent_message_time_site_format()
+{
+	$answer = workspace_hash_list_test_node('
+		var zone = "Europe/Istanbul";
+		var at = function (y, m, d, h, i) { return Math.floor(Date.UTC(y, m, d, h - 3, i) / 1000); };
+		var now = new Date(at(2026, 11, 29, 15, 0) * 1000);
+		var say = function (options) {
+			globalThis.datetimepicker_options = options;
+
+			return [at(2026, 11, 29, 14, 5), at(2026, 11, 28, 9, 30), at(2026, 11, 24, 0, 5), at(2026, 11, 24, 12, 0), at(2025, 11, 24, 8, 0)].map(function (moment) {
+				return hashMessageWhen(moment, now, zone);
+			});
+		};
+		return {
+			month: say({ dateFormat: "m/d/yy", timeFormat: "h:mm TT" }),
+			day: say({ dateFormat: "d/m/yy", timeFormat: "HH:mm" }),
+			mixed: say({ dateFormat: "m/d/yy", timeFormat: "HH:mm" }),
+			none: say(undefined)
+		};');
+
+	if ($answer === null) {
+		return;
+	}
+
+	$day_first = array('14:05', 'Yesterday 09:30', '24.12 00:05', '24.12 12:00', '24.12.2025');
+	pg_assert_same(array('2:05 PM', 'Yesterday 9:30 AM', '12/24 12:05 AM', '12/24 12:00 PM', '12/24/2025'), $answer['month'], 'month first, 12 hours');
+	pg_assert_same($day_first, $answer['day'], 'day first, 24 hours');
+	pg_assert_same(array('14:05', 'Yesterday 09:30', '12/24 00:05', '12/24 12:00', '12/24/2025'), $answer['mixed'], 'each setting on its own');
+	pg_assert_same($day_first, $answer['none'], 'a page without the picker');
+}
+
 // Recent keeps a message pick while another record is tagged: the kept
 // list is narrowed to the kinds a box offers only when it is drawn, so a
 // pick in a box without the Message kind no longer wipes the messages.

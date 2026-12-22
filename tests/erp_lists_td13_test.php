@@ -32,7 +32,6 @@ function erp_lists_td13_source($file)
 function test_erp_lists_td13_printed()
 {
 	$files = array(
-		'erp_accounts' => 'erp_accounts.php',
 		'erp_invoices' => 'erp_invoices.php',
 		'erp_waybills' => 'erp_waybills.php',
 		'erp_cash' => 'erp_cash.php',
@@ -71,7 +70,7 @@ function test_erp_lists_td13_drawer_button()
 	pg_assert_false(strpos($drawer, 'function erp_drawer_row_attributes') !== false, 'a row click no longer opens the drawer');
 	pg_assert_contains("closest('button[data-erp-drawer-id]')", $script, 'the script listens to the button');
 
-	foreach (array('erp_accounts.php', 'erp_invoices.php', 'erp_waybills.php') as $file) {
+	foreach (array('includes/fn/erp_account_list.php', 'erp_invoices.php', 'erp_waybills.php') as $file) {
 		pg_assert_contains("'actions' => pg_list_cell(erp_drawer_button(\$id)),", erp_lists_td13_source($file), $file . ': Quick look in the actions column');
 	}
 }

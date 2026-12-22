@@ -110,7 +110,7 @@ function test_orders_list_country_codes_by_label()
 	pg_assert_same(array('IT'), pg_order_country_codes_by_label('ital', $labels), 'dotted capital I folds');
 	pg_assert_same(array(), pg_order_country_codes_by_label('  ', $labels), 'empty term');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_orders.php');
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/order_page_list.php');
 	pg_assert_contains("pg_order_country_filter_sql('orders.billing_country'", $source, 'billing filter');
 	pg_assert_contains("pg_order_country_filter_sql('ship_tos.country'", $source, 'shipping filter');
 }
@@ -174,7 +174,7 @@ function test_orders_list_country_exact_match()
 
 	pg_assert_true($pairs >= 8, 'the names inside others are checked (Niger, Guinea, Dominica, Oman, Mali, Sudan, Congo)');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_orders.php');
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/order_page_list.php');
 	pg_assert_contains("pg_order_billing_country_exact_sql(", $source, 'the list uses the exact filter');
 }
 

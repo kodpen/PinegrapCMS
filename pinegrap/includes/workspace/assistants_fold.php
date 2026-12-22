@@ -104,7 +104,7 @@ function ws_assistants_fold_claude($facts, $now)
     $last = (int) ($facts['last_run'] ?? 0);
 
     if ($last > 0) {
-        $when = (date('Y-m-d', $last) === date('Y-m-d', (int) $now)) ? date('H:i', $last) : date('d.m.Y H:i', $last);
+        $when = pg_short_time_text($last, (date('Y-m-d', $last) === date('Y-m-d', (int) $now)) ? 'time' : 'date_and_time');
         $run = lang(array('string' => 'last run {var:1}', 'vars' => $when));
     } else {
         $run = lang('no run yet');

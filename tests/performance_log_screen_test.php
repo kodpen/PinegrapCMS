@@ -47,19 +47,22 @@ function test_performance_log_status_buckets_are_named()
 	pg_assert_false(strpos($source, "h(\$r['label'])") !== false, 'no raw bucket key printed');
 }
 
-// Changing the period, the area or the search submits the toolbar form. It
-// carried no sort, so both tables fell back to their default order, while the
-// column headers and the clear dialog kept it.
-function test_performance_log_filter_form_keeps_the_sort()
+// Each filter is a form of its own and carries the other filters and the sort
+// of both tables: without them the tables fell back to their default order.
+function test_performance_log_filters_keep_the_sort()
 {
 	$source = performance_log_screen_test_source();
-	$start = strpos($source, '<form action="view_performance_log.php" method="get"');
-	$end = strpos($source, '</form>', (int) $start);
-	pg_assert_true($start !== false && $end !== false, 'the filter form is found');
-	$form = substr($source, (int) $start, (int) $end - (int) $start);
+
+	foreach (array('range', 'area') as $name) {
+		pg_assert_true((bool) preg_match("/pg_filter_select\\('" . $name . "', .*'keep' => \\\$filter_keep/", $source), 'the select ' . $name . ' carries the rest');
+	}
+
+	pg_assert_contains("\$filter_keep = array_keys(\$filter_defaults);", $source, 'the rest is every filter and sort');
+	pg_assert_contains("pg_log_filters_hidden(\$filters, \$filter_defaults, 'search')", $source, 'the search form carries them too');
+	pg_assert_contains('<form action="\' . h($list_url) . \'" method="post">', $source, 'the clear dialog posts to the filtered address');
 
 	foreach (array('slow_sort', 'slow_dir', 'mem_sort', 'mem_dir') as $name) {
-		pg_assert_contains('<input type="hidden" name="' . $name . '" value="\' . h($' . $name . ') . \'">', $form, 'the filter form carries ' . $name);
+		pg_assert_true((bool) preg_match("/^    '" . $name . "' +=> '[a-z_]+',$/m", $source), $name . ' has a default');
 	}
 }
 
@@ -280,7 +283,8 @@ function test_performance_log_unfinished_read_is_no_report()
 	$source = performance_log_screen_test_source();
 	pg_assert_contains('$report = pg_perf_report_read($groups_result,', $source, 'the screen reads through it');
 	pg_assert_contains("\$liveform->output_notices() . \$unread_notice", $source, 'the notice stands above the cards');
-	pg_assert_same(6, substr_count($source, '$unread ? \'&mdash;\' :'), 'no card shows a zero and no page table an empty period for a read that failed');
+	pg_assert_same(4, substr_count($source, '$unread ? \'—\' :'), 'no card shows a zero for a read that failed');
+	pg_assert_same(2, substr_count($source, '$unread ? \'&mdash;\' :'), 'and no page table an empty period');
 	pg_assert_contains('!$recent_slow_result ? \'&mdash;\' :', $source, 'nor does the table of single requests');
 }
 

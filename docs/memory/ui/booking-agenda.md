@@ -27,6 +27,6 @@ module: booking_agenda
 - `pg_audit()` type `booking`, actions create / update / cancel, label `#id`, fields from `pg_booking_agenda_audit_fields()`: service, staff, start, end, status, source and `notes_length`. Name, e-mail, phone and notes stay out (erasure). `audit_view.php` links the type to `edit_booking.php?id=`.
 
 ## How does the panel search find a booking?
-- `includes/panel/search.php`: type `booking`, name or e-mail LIKE, holds left out, the viewer's scope applied, sub line = time and e-mail; last in the type order. `backend.src.js` `TYPE_META.booking` opens `edit_booking.php`.
+- `includes/panel/search.php`: type `booking`, by name, service, e-mail, phone or number, the viewer's scope applied, holds left out (`workspace/workspace-record-kind-search.md`), sub line = time and e-mail.
 
 Related: docs/memory/commerce/bookings-model.md

@@ -5,10 +5,10 @@ module: picker
 ---
 
 ## Where is the registry?
-- `pg_picker_kinds()` in `includes/fn/picker.php` (PR #8515, `picker-overview.md`), loaded by `includes/fn/file_picker_search.php` with `require_once`, not by a manifest line.
+- `pg_picker_kinds()` in `includes/fn/picker.php` (`picker-overview.md`), loaded by `includes/fn/file_picker_search.php` with `require_once`, not by a manifest line.
 - Kinds: `file` (any type, stores the file id), `image` (`pg_picker_image_types()`: the editor image browser's types plus avif, stores the name), `public_image` and `site_icon` (public files only, store the name, role up to 2), `page` (stores the page id; pages in an archived folder and binned pages listed with a mark, never choosable: `picker-pages.md`).
 - Page kinds kept to some page types: `pg_picker_page_type_kinds()` (the `page` row with `types`), found by `pg_picker_page_kind_for($types)`; the page settings name them (`page-form-page-fields.md`); `page_view` (view access) and `page_form` (form pages): `picker-page-fields-screens.md`. A new typed setting adds a row there.
-- Fields: `source` (files, pages, products), `types`, `public`, `design`, `archived`, `value` (id or name), `role` (highest role), `tree`, `pictures`, `upload`. `product`: `picker-product-kind.md`.
+- Fields: `source` (the table), `types`, `public`, `design`, `archived`, `value` (id or name), `role` (highest role), `tree`, `pictures`, `upload`. Records: `picker-product-kind.md`, `picker-erp-account-kind.md`.
 - `pg_file_picker_kinds()` is the registry's `site_icon`, `public_image` and `file` under their names; any other name stays 404 on `file_picker_search.php`, so its contract does not grow.
 
 ## What does picker.php answer?
@@ -16,10 +16,10 @@ module: picker
 - `list` without `folder` answers every item of the kind, sorted and paged by a cursor: `picker-all-list-server.md`.
 - Item: `{id, value, text, type, folder}`; `value` is what a pick stores; a file item also has size, picture size, modified, access, address and picture (`picker-dialog.md`). Paged answers carry `page`, `per_page`, `more` (read one row past the page).
 - `pg_picker_request($_GET)` checks: unknown kind 404, unknown request 400 (`Invalid request.`); page size default 50, held at 100; page held at 1000; at most 25 branches and 50 values; ids whole numbers only, names up to 255 characters.
-- No session: 403 JSON before `validate_user()`. Read only, so no CSRF token (as `file_picker_search.php`); the session lock is released before answering.
+- No session: 403 JSON before `validate_user()`. Read only, so no CSRF token; the session lock is released before answering.
 
 ## Who may pick what?
-- `pg_picker_access_verdict()`: role above the kind's `role` is denied; a role 3 user needs edit rights (`no_acl_check()`).
+- `pg_picker_access_verdict()`: role above the kind's `role` is denied; a role 3 user needs edit rights (`no_acl_check()`); a record kind asks its own right.
 - `pg_picker_folder_allowed()`: never the Recycle Bin or a folder inside it; a role 3 user only the folders `get_folders_that_user_has_access_to()` gives. A list or tree of a refused folder is empty. Why: the picker shows what the File Manager shows that person, and the bin is offline for visitors (`core/recycle-bin-offline.md`). A User's folder line and binned picks: `picker-user-folders.md`.
 - The client names a kind, never a condition; `pg_picker_files_where()` and `pg_picker_pages_where()` build it from the registry.
 

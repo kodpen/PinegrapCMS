@@ -1435,6 +1435,29 @@ function test_comments_widget_watcher_helpers()
 	pg_assert_same('3 people will be notified when a reply is added.', pg_comments_watcher_count_text('3', true, 'reply'), 'three');
 	pg_assert_same('', pg_comments_watcher_count_text(array(3), false, 'comment'), 'not a number');
 
+	// One and many in each panel language: the verb follows the number, and
+	// the sentence is the same whether or not the reader is one of the many.
+	foreach (array(
+		'de' => array('1 Person wird benachrichtigt, ', '2 Personen werden benachrichtigt, '),
+		'es' => array('1 persona recibirá un aviso ', '2 personas recibirán un aviso '),
+		'fr' => array('1 personne sera prévenue ', '2 personnes seront prévenues '),
+		'tr' => array('1 kişi, bir yorum eklendiğinde ', '2 kişi, bir yorum eklendiğinde '),
+	) as $language => $starts) {
+		$said = pg_tr_hold_language($language, function () use ($language) {
+			$label = ($language === 'tr') ? 'yorum' : 'comment';
+
+			return array(
+				pg_comments_watcher_count_text(1, false, $label),
+				pg_comments_watcher_count_text(2, false, $label),
+				pg_comments_watcher_count_text(2, true, $label),
+			);
+		});
+
+		pg_assert_same(0, strpos($said[0], $starts[0]), $language . ', one: ' . $said[0]);
+		pg_assert_same(0, strpos($said[1], $starts[1]), $language . ', two: ' . $said[1]);
+		pg_assert_same($said[1], $said[2], $language . ', the reader is one of the two');
+	}
+
 	$masks = array(
 		array('jane@example.com', 'j***@example.com'),
 		array('Ölçü@örnek.com', 'Ö***@örnek.com'),

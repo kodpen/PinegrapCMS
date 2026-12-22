@@ -18,6 +18,6 @@ description: A WhatsApp or SMS conversation in the Incoming e-mail reading pane:
 ## How is it answered from the pane?
 - `ws_mail_pane_phone_reply()` gives `phone` (whatsapp | sms | none) and `phone_window` (the seconds left) by the card's rules; `phoneAnswer()` in `workspace_mail.js` draws Reply by WhatsApp or Reply by SMS and opens the card's form, and says so once the 24 hours or 7 days passed. No Reply by e-mail, no Reply to all.
 - Symptom fixed (PR #17764): the pane offered only a disabled Reply by e-mail, "This conversation has no address to answer."
-- With the Workspace off Reply by SMS is not drawn until its two actions are in `ws_mail_actions_without_workspace()`.
+- With the Workspace off Reply by SMS is drawn as with it on: its two actions are in `ws_mail_actions_without_workspace()` (#17773).
 
 Tests: `tests/workspace_personal_plan_mail_test.php`, `tests/workspace_mail_list_test.php` (`test_workspace_mail_pane_html`, `test_workspace_mail_pane_phone_conversation`), `tests/workspace_mail_forward_test.php`.
