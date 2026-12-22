@@ -385,7 +385,48 @@ function pg_recycle_style_record($style_id)
 // 'original_name', 'components'): the name it came back under and the one it
 // went in with, which differ when that one was taken meanwhile, and how many
 // components came back with it.
+//
+// One restore of a style at a time: two people pressing Restore at once (or
+// one restoring the style while the other restores its page) both read the
+// record, and the second wrote the style again as "Name[1]" and moved its
+// pages to that copy. The one that waited finds the record gone and answers
+// with the style the first brought back.
 function pg_recycle_restore_style($style_id, $user)
+{
+    $style_id = (int) $style_id;
+    $kept = ((int) $user['role'] <= 1) ? pg_recycle_style_record($style_id) : null;
+
+    if ($kept === null) {
+        return pg_recycle_restore_style_write($style_id, $user);
+    }
+
+    // GET_LOCK names belong to the whole database server, hence the database.
+    $lock = "CONCAT('pg_recycle_style_', MD5(CONCAT(DATABASE(), ':', " . $style_id . ")))";
+
+    if ((int) db_value("SELECT GET_LOCK(" . $lock . ", 10)") !== 1) {
+        return array('status' => 'error', 'message' => lang('Sorry, we could not accept your request.'), 'id' => 0, 'name' => '', 'original_name' => '', 'components' => 0);
+    }
+
+    try {
+
+        if (pg_recycle_style_record($style_id) === null) {
+
+            $name = (string) db_value("SELECT style_name FROM style WHERE style_id = '" . e($style_id) . "'");
+
+            if ($name !== '') {
+                return array('status' => 'success', 'message' => '', 'id' => $style_id, 'name' => $name, 'original_name' => $name, 'components' => 0);
+            }
+        }
+
+        return pg_recycle_restore_style_write($style_id, $user);
+
+    } finally {
+        db_value("SELECT RELEASE_LOCK(" . $lock . ")");
+    }
+}
+
+// The writes of pg_recycle_restore_style(), under its lock.
+function pg_recycle_restore_style_write($style_id, $user)
 {
     $style_id = (int) $style_id;
     $out = array('status' => 'error', 'message' => '', 'id' => 0, 'name' => '', 'original_name' => '', 'components' => 0);
