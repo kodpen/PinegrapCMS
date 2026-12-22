@@ -156,3 +156,19 @@ function test_translated_site_installed_country_names_are_not_edited_ones()
 	pg_assert_same(false, pg_geo_country_name_seeded('Our Ivory Coast', 'CI', 'tr'), 'a name the operator typed');
 	pg_assert_same(false, pg_geo_country_name_seeded('Nowhere', 'ZZ', 'tr'), 'an unknown code');
 }
+
+// The installer's own settings texts and arrival dates are no owner of the
+// Translations screen: a page in another language takes the software's word.
+function test_translated_site_installed_texts_in_page_language()
+{
+	pg_tr_load();
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/install_seed.php');
+	$keys = pg_tr_seed_keys(pg_install_seed_rows(), function ($entry) {
+		return lang(array('string' => $entry['string'], 'language' => 'tr'));
+	});
+	pg_assert_same('Send me offers', $keys['Tekliflerden haberdar et'] ?? null);
+	pg_assert_same('At Once', $keys['En kısa sürede'] ?? null);
+	pg_assert_same('Requested Arrival Date', $keys['İstenen Varış Tarihi'] ?? null);
+	pg_assert_same(false, in_array('My Website', $keys, true), 'the site\'s name is the operator\'s');
+	pg_assert_same(null, pg_tr_seed_text('Weekly offers by e-mail, please'), 'a text the operator wrote');
+}
