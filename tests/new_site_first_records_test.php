@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards/seo.php');
+
 // A screen's source from the first mark to the next one.
 function new_site_first_records_test_part($file, $from, $to)
 {
@@ -69,4 +71,12 @@ function test_new_site_first_records_programme_without_id_opens_the_list()
 
 	pg_assert_true($guard !== false, 'the guard');
 	pg_assert_true($guard < strpos($source, '$vp_kinds = pg_volunteer_programme_kinds($vp);'), 'before the programme is read');
+}
+
+// SEO health: "nothing is missing" is said of pages that were looked at.
+function test_new_site_first_records_seo_card_says_there_is_no_page()
+{
+	pg_assert_same(lang('Nothing is missing on the pages.'), pg_dashboard_v2_seo_none(80));
+	pg_assert_same(lang('Nothing is missing on the pages.'), pg_dashboard_v2_seo_none(0));
+	pg_assert_same(lang('There is no page yet.'), pg_dashboard_v2_seo_none(null));
 }
