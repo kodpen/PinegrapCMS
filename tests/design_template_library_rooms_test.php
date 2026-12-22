@@ -81,10 +81,10 @@ function test_library_rooms_pages_and_widgets()
 {
 	$d = _test_lbr_load();
 	pg_assert_same(array('pages', 'widgets'), array_keys($d['part']), 'the part returns pages and widgets');
-	pg_assert_same(array('room_booking', 'room_booking_view', 'my_room_bookings', 'staff_room_bookings', 'email_room_booking_new', 'email_room_booking_received'), array_keys($d['pages']));
+	pg_assert_same(array('room_booking', 'book_online', 'room_booking_view', 'my_room_bookings', 'staff_room_bookings', 'email_room_booking_new', 'email_room_booking_received'), array_keys($d['pages']));
 	pg_assert_same(array('room_booking_form', 'room_booking_detail', 'room_booking_messages', 'my_room_bookings_list', 'staff_room_bookings_list',
-		'email_room_booking_admin', 'email_room_booking_client'), array_keys($d['widgets']));
-	$folders = array('room_booking' => 'public', 'room_booking_view' => 'registration', 'my_room_bookings' => 'registration',
+		'email_room_booking_admin', 'email_room_booking_client', 'booking_slots'), array_keys($d['widgets']));
+	$folders = array('room_booking' => 'public', 'book_online' => 'public', 'room_booking_view' => 'registration', 'my_room_bookings' => 'registration',
 		'staff_room_bookings' => 'private', 'email_room_booking_new' => 'private', 'email_room_booking_received' => 'private');
 	foreach ($folders as $key => $folder) pg_assert_same($folder, $d['pages'][$key]['folder'], "$key is $folder");
 	$names = $d['other_names'];

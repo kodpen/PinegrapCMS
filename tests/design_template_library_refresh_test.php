@@ -7,7 +7,9 @@
  * and its event page, the branches on the contact page's map with their
  * sample records, the accessibility statement, the volunteering page whose
  * offer form a volunteer programme reads, My Account's shifts, the links
- * to each, and the features Publish switches on.
+ * to each, the study room booked at a free time with its sample services,
+ * the sample events, the Friends' reference price, and the features
+ * Publish switches on.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -127,4 +129,51 @@ function test_library_refresh_volunteering()
 	$account = json_encode($tpl['widgets']['my_account']['tree']);
 	pg_assert_contains('"section":"volunteering"', $account, 'My Account lists the shifts');
 	pg_assert_contains('"eo_visible_if":"has_volunteering"', $account, 'only for a volunteer');
+}
+
+// A free time in the group study room is booked on a page of its own: the
+// booking widget beside the room request; the request, the spaces page and
+// the footer link it, and Publish makes the services.
+function test_library_refresh_study_room_booking()
+{
+	$tpl = _tpl_threads_tpl('pinegrap-library');
+	$page = _tpl_threads_page($tpl, 'book_online');
+	pg_assert_same('public', $page['folder']);
+	pg_assert_contains('"templateWidget":"booking_slots"', json_encode($page['tree']), 'the page places the booking widget');
+	pg_assert_contains('{{page:room_booking}}', json_encode($page['tree']), 'the other rooms are asked for');
+	pg_assert_contains('"_fx"', json_encode($page['tree']), 'the page moves');
+	foreach (array('room_booking', 'spaces') as $key) {
+		pg_assert_contains('{{page:book_online}}', json_encode(_tpl_threads_page($tpl, $key)['tree']), "$key links the booking page");
+	}
+	pg_assert_contains('{{page:book_online}}', json_encode($tpl['shared']['footer']['tree']), 'the footer links the booking page');
+	pg_assert_same(array(60, 120), array_column($tpl['booking']['services'], 'minutes'), 'an hour or two');
+	foreach ($tpl['booking']['services'] as $s) pg_assert_same(0, $s['price'], 'free');
+	$hours = $tpl['booking']['staff']['hours'];
+	pg_assert_same(array(1, 2, 3, 4, 5, 6, 7), array_keys($hours), 'open every day');
+	pg_assert_same(array(array('09:00', '18:00')), $hours[6], 'the Central Library\'s Saturday');
+	pg_assert_same(array(array('12:00', '17:00')), $hours[7], 'the Central Library\'s Sunday');
+}
+
+// Publish fills the empty calendar with sample events.
+function test_library_refresh_sample_events()
+{
+	$tpl = _tpl_threads_tpl('pinegrap-library');
+	pg_assert_true(isset($tpl['events']) && count($tpl['events']['items']) >= 3, 'sample events');
+}
+
+// A Friends price that is reduced shows the lowest price of the last 30
+// days under it, on the card and on the about page's band, and nothing
+// when the shop has none to show.
+function test_library_refresh_friends_reference_price()
+{
+	$tpl = _tpl_threads_tpl('pinegrap-library');
+	foreach (array('friends_catalog', 'friends_band') as $key) {
+		$found = false;
+		foreach (_tpl_threads_nodes($tpl['widgets'][$key]['tree']) as $n) {
+			if (strpos((string)($n['props']['cssClass'] ?? ''), 'pg-hide-if-empty') === false) continue;
+			$json = json_encode($n);
+			if (strpos($json, '__reference_label') !== false && strpos($json, '__reference_price') !== false) $found = true;
+		}
+		pg_assert_true($found, "$key shows the reference price, hidden while empty");
+	}
 }

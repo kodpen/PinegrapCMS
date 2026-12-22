@@ -37,13 +37,16 @@
  * year, and every page and widget of the Friends needs the shop.
  *
  * Publish switches on what the template needs ('features'): the forms,
- * the calendar, the map and the shop.
+ * the calendar, the map and the shop. It fills an empty calendar with
+ * sample events ('events') and makes the booking page's sample service,
+ * the group study room for one hour or two ('booking').
  *
  * A title and an event are records of their forms, collections: the staff
  * add one on the new title or new event page and the lists show it at
  * once, filtered by the address (?format=, ?audience=, ?kind=). A library
- * card, a reservation, an event place and a room booking are records of
- * their own forms, requests and never a loan or a confirmed booking: a
+ * card, a reservation, an event place and a room booking request are
+ * records of their own forms, requests and never a loan or a confirmed
+ * booking (the group study room alone is booked at a free time): a
  * visitor without an account gets one (auto-registration), so the
  * request's page and the account's list show it at once. A request's Status
  * is an office-use-only field the staff change in the control panel; the
@@ -225,11 +228,11 @@ $library_css = implode("\n", array(
 
 return array(
     'name'        => lang('Public Library'),
-    'version'     => '2.1.2',
+    'version'     => '2.2.0',
     'framework'   => 'bootstrap5',
     'order'       => 103,
     'icon'        => 'bi-book',
-    'description' => lang('A public library with branches: opening hours and a page per branch, the catalogue with new arrivals and a page per title, events and reading clubs with place requests, library card requests, title reservations and room bookings followed from the account, children and teens, the digital library, News, a newsletter, an inbox, a staff area and a help center that searches the whole site.'),
+    'description' => lang('A public library with branches: opening hours and a page per branch, the catalogue with new arrivals and a page per title, events and reading clubs with place requests, library card requests, title reservations and room bookings followed from the account, the group study room booked online, children and teens, the digital library, News, a newsletter, an inbox, a staff area and a help center that searches the whole site.'),
 
     // The theme the template is made for; the operator can pick another
     // before opening it, and change it later in the editor. The e-mails'
@@ -237,6 +240,43 @@ return array(
     // as white button text. The template's own look travels in its User
     // Styles ('assets'), so it holds under any look and palette.
     'features'    => array('forms', 'calendars', 'maps', 'commerce'),
+    // Sample events Publish makes while the site has no calendar event to
+    // come (includes/fn/design_template_events.php): days after the day of
+    // publishing, local start times when the Central Library is open on any
+    // day.
+    'events'      => array(
+        'calendar' => lang('Library Calendar'),
+        'items'    => array(
+            array('name' => lang('Afternoon Book Club'), 'day' => 5, 'start' => '15:00', 'minutes' => 90,
+                'description' => lang('One novel a month, read at home and talked over with tea. New readers are welcome.')),
+            array('name' => lang('Digital Help Drop-In'), 'day' => 9, 'start' => '14:00', 'minutes' => 120,
+                'description' => lang('Bring your phone, tablet or laptop; a librarian helps you one to one.')),
+            array('name' => lang('Meet the Author'), 'day' => 14, 'start' => '15:00', 'minutes' => 90,
+                'description' => lang('A reading, a talk and questions from the room, with copies to borrow and to sign.')),
+            array('name' => lang('Family Story Time'), 'day' => 19, 'start' => '14:00', 'minutes' => 45,
+                'description' => lang('Picture books, songs and a craft for children up to six and the grown-ups with them.')),
+        ),
+    ),
+    // The sample services Publish makes while Settings › Bookings has no
+    // service (includes/fn/design_template_booking.php): the one group study
+    // room, for an hour or two. A staff member has one booking at a time, so
+    // the publisher stands for the one room; the weekly hours are the Central
+    // Library's ($branches).
+    'booking'     => array(
+        'services' => array(
+            array('name' => lang('Group study room, one hour'), 'minutes' => 60, 'price' => 0),
+            array('name' => lang('Group study room, two hours'), 'minutes' => 120, 'price' => 0),
+        ),
+        'staff'    => array('hours' => array(
+            1 => array(array('09:00', '20:00')),
+            2 => array(array('09:00', '20:00')),
+            3 => array(array('09:00', '20:00')),
+            4 => array(array('09:00', '20:00')),
+            5 => array(array('09:00', '20:00')),
+            6 => array(array('09:00', '18:00')),
+            7 => array(array('12:00', '17:00')),
+        )),
+    ),
 
     'look'        => 'elegant',
     'palette'     => 'forest',
@@ -249,7 +289,7 @@ return array(
         lang('The visit: opening hours day by day, a page per branch with what it offers, getting here and access.'),
         lang('The catalogue as a collection: a page per title with author, format, shelf and branch, filters by format and audience, and new arrivals on the home page.'),
         lang('Events and reading clubs with a page each and place requests; library card requests, title reservations and room bookings followed from the account with the status and the library\'s answers.'),
-        lang('A library calendar, every branch on a map, a volunteering page, an accessibility statement and the Friends of the Library sold in the shop.'),
+        lang('The group study room booked at a free time, a library calendar, every branch on a map, a volunteering page, an accessibility statement and the Friends of the Library sold in the shop.'),
         lang('Children and teens, the digital library, rooms and spaces, News, a newsletter, an inbox, a staff area and a help center.'),
     ),
 

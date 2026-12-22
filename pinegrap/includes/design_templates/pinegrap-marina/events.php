@@ -5,7 +5,9 @@
  * Design template "Marina", its events and event entries: the staff page
  * that adds an event (the Events form, a collection, with the sample
  * events written in when it is made), the list of every event with its
- * kind filter, the event's own page and the list the home page places;
+ * kind filter, the event's own page and the list the home page places; the
+ * harbour's calendar (the site's calendars month by month) with the page a
+ * date opens;
  * the entry request, the entry's own page with its messages, My Event
  * Entries and the staff's list, and the e-mails of the entry form.
  * Included after parts.php, mail.php, charters.php and requests.php in
@@ -143,7 +145,9 @@ $event_pages[] = array(
     'title'            => lang('Events'),
     'meta_description' => lang('Regattas, open days, sailing courses, evenings on the quay and the boat show at the marina, and how to take part.'),
     'tree'             => $page(array(
-        $page_header(lang('Events'), lang('Racing, learning to sail or an evening on the quay: choose a kind of event, then ask to take part.')),
+        $page_header(lang('Events'), lang('Racing, learning to sail or an evening on the quay: choose a kind of event, then ask to take part.'), array(
+            $link(lang('See the harbour calendar'), '{{page:calendar}}', 'd-inline-block fw-semibold link-primary mt-3'),
+        )),
         $el('section', 'py-5', lang('Events'), array(
             $container(array(
                 $mn_filter_bar('events', array(
@@ -152,6 +156,66 @@ $event_pages[] = array(
                 $widget('events_list'),
             )),
         ), $searchable('mn-events', lang('event, regatta, race, open day, sailing course, learn to sail, social, boat show'))),
+    )),
+);
+
+// The harbour's calendar: the dates the staff keep under Calendars, a month
+// at a time. The Events collection stays the list a skipper enters; the
+// calendar adds the days. Publish fills it with the template's sample
+// events; an empty month shows the widget's own empty text.
+$event_pages[] = array(
+    'key'              => 'calendar',
+    'name'             => lang('calendar'),
+    'folder'           => 'public',
+    'title'            => lang('Harbour Calendar'),
+    'meta_description' => lang('The harbour\'s month on one page: regattas, courses, evenings on the quay and the days a dock or the crane is closed.'),
+    'tree'             => $page(array(
+        $page_header(lang('Harbour Calendar'), lang('The month at a glance: racing, courses, evenings on the quay and the days a dock or the crane is closed. Open a date for the details.'), array(
+            $link(lang('All Events'), '{{page:events}}', 'd-inline-block fw-semibold link-primary mt-3'),
+        )),
+        $el('section', 'py-5', lang('Calendar'), array(
+            $container(array(
+                $row(array(
+                    $col(array($widget('marina_calendar')), '', '8'),
+                    $col(array(
+                        $el('aside', 'p-4 rounded-4 bg-body-tertiary', lang('Calendar Note'), array(
+                            $heading('h2', lang('Found a date?'), 'pmn-display h5 mb-3'),
+                            $el('ol', 'list-unstyled mb-0', lang('Steps'), array(
+                                $step(1, lang('Open the date'), lang('Its page says when it starts, how long it lasts and where to meet.')),
+                                $step(2, lang('Enter the event'), lang('Send an entry for yourself or your crew; the harbour office answers in your account.')),
+                                $step(3, lang('Keep a berth'), lang('Coming by sea? Ask for a visitor berth for the nights around it, as event weekends fill first.')),
+                            ), array('_fx' => array('effect' => 'slide-up', 'trigger' => 'view', 'stagger' => 90))),
+                            $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
+                                $link(lang('Enter an Event'), '{{page:event_entry}}', 'btn btn-primary px-4'),
+                                $link(lang('Request a Berth'), '{{page:berth_request}}', 'btn btn-outline-primary px-4'),
+                            )),
+                        )),
+                    ), '', '4'),
+                ), '4', '', 'g-lg-5'),
+            )),
+        ), array_merge($searchable('mn-calendar', lang('calendar, dates, this month, regatta dates, course dates, closed, crane, what\'s on')),
+            array('_fx' => array('effect' => 'fade', 'trigger' => 'view')))),
+    )),
+);
+
+// One date of the calendar: its calendar event.
+$event_pages[] = array(
+    'key'              => 'calendar_event',
+    'name'             => lang('calendar-event'),
+    'folder'           => 'public',
+    'title'            => lang('Calendar Event'),
+    'meta_description' => lang('A date on the harbour\'s calendar: when it is, how long it lasts and what happens.'),
+    'sitemap'          => false,
+    'tree'             => $page(array(
+        $el('section', 'py-5', lang('Calendar Event'), array(
+            $container(array(
+                $widget('marina_calendar_event'),
+                $el('div', 'd-flex flex-wrap gap-2 mt-4', lang('Buttons'), array(
+                    $link(lang('Back to the Calendar'), '{{page:calendar}}', 'btn btn-outline-primary px-4'),
+                    $link(lang('All Events'), '{{page:events}}', 'btn btn-link px-0'),
+                )),
+            )),
+        ), array('_fx' => array('effect' => 'fade', 'trigger' => 'view'))),
     )),
 );
 
@@ -495,6 +559,28 @@ $event_widgets = array(
             $mn_mail_new_account(),
         )),
     ),
+);
+
+// The calendar: every calendar of the site, a month at a time, Monday
+// first, each date opening the calendar event page. The editor's own
+// layouts draw both.
+$event_widgets['marina_calendar'] = array(
+    'page'   => 'calendar',
+    'slug'   => lang('calendar'),
+    'config' => array(
+        'regionType'    => 'calendar_view',
+        'default_view'  => 'monthly',
+        'week_start'    => 'monday',
+        'event_page_id' => '{{tab:calendar_event}}',
+        'empty_message' => lang('Nothing on the calendar this month. See all events, or call the harbour office.'),
+    ),
+    'tree'   => 'starter',
+);
+$event_widgets['marina_calendar_event'] = array(
+    'page'   => 'calendar_event',
+    'slug'   => lang('calendar-event'),
+    'config' => array('regionType' => 'calendar_event_view'),
+    'tree'   => 'starter',
 );
 
 return array('pages' => $event_pages, 'widgets' => $event_widgets);
