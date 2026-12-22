@@ -236,7 +236,6 @@ pg_page_shell(array(
     )) . '
 <main id="content" class="container-fluid">
     <div id="check_in" class="mx-auto" style="max-width:36rem;"
-        data-token="' . h((string) ($_SESSION['software']['token'] ?? '')) . '"
         data-texts="' . h(json_encode($texts, JSON_UNESCAPED_UNICODE)) . '">
         ' . $body . '
     </div>

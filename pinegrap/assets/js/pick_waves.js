@@ -130,17 +130,23 @@
         body.set('id', list.getAttribute('data-pg-pick-id'));
         body.set('key', row.getAttribute('data-pg-pick-key'));
         body.set('on', on ? '1' : '0');
-        body.set('token', list.getAttribute('data-pg-pick-token'));
         tick.disabled = true;
 
-        fetch(list.getAttribute('data-pg-pick-url'), { method: 'POST', credentials: 'same-origin', body: body, headers: { 'X-Requested-With': 'XMLHttpRequest' } })
-            .then(function (response) {
-                return response.json().then(function (answer) {
-                    if (!response.ok || !answer.ok) {
-                        throw new Error(answer.message || String(response.status));
-                    }
-                    return answer;
+        // Read as it leaves: the page's keeper (pg_token_retry.js) renews a
+        // token that ran out while the screen was left open and sends again.
+        window.pgPanelToken.ask(function () {
+            body.set('token', window.software_token);
+
+            return fetch(list.getAttribute('data-pg-pick-url'), { method: 'POST', credentials: 'same-origin', body: body, headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+                .then(function (response) {
+                    return response.json();
                 });
+        })
+            .then(function (answer) {
+                if (!answer.ok) {
+                    throw new Error(answer.message || '');
+                }
+                return answer;
             })
             .then(function (answer) {
                 row.classList.toggle('is-read', on);

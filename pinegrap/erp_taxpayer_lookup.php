@@ -78,7 +78,7 @@ $session_token = (string) ($_SESSION['software']['token'] ?? '');
 $post_token = (isset($_POST['token']) && is_string($_POST['token'])) ? $_POST['token'] : '';
 
 if (($session_token === '') || !hash_equals($session_token, $post_token)) {
-    erp_taxpayer_lookup_json(array('ok' => false, 'code' => 'session', 'message' => lang('Your session has expired. Reload the page and sign in again.')), 403);
+    erp_taxpayer_lookup_json(array('ok' => false, 'code' => 'token', 'message' => lang('Your session has expired. Reload the page and sign in again.')), 403);
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');

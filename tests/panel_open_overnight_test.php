@@ -147,3 +147,41 @@ function test_panel_open_overnight_chat_sends_with_the_renewed_token()
 		'renewals' => 1,
 	), $r, 'the message goes out, the polls go on, a lost connection is told');
 }
+
+// The screens with an endpoint of their own: the token is read as each
+// request leaves, and the endpoint names a stale one before it works.
+function test_panel_open_overnight_own_endpoints()
+{
+	foreach (array(
+		'assets/js/translations.js' => 'translations_action.php',
+		'assets/js/add_order.js' => 'add_order.php',
+		'assets/js/pack.js' => 'pack.php',
+		'assets/js/marketplace_products.js' => 'marketplace_products.php',
+		'assets/js/pick_waves.js' => 'pick_wave.php',
+		'assets/js/event_check_in.js' => 'event_check_in.php',
+		'assets/js/erp_account_quick.js' => 'erp_account_quick.php',
+		'includes/erp/account_form.php' => 'erp_taxpayer_lookup.php',
+	) as $script => $endpoint) {
+		$source = panel_overnight_source($script);
+		pg_assert_true((bool) preg_match('/pgPanelToken\.ask\(function \(\) \{\s*(body\.set\([\'"]token[\'"], |payload\.token = )window\.software_token/', $source), $script . ' sends through the page\'s token keeper');
+		pg_assert_false(strpos($source, "append('token'"), $script . ' keeps no token of its own');
+		pg_assert_contains("'code' => 'token'", panel_overnight_source($endpoint), $endpoint . ' names a stale token');
+	}
+}
+
+function test_panel_open_overnight_pack_scan_counts_with_the_renewed_token()
+{
+	$post = panel_overnight_function(panel_overnight_source('assets/js/pack.js'), 'post', '    ');
+	$r = panel_overnight_node('window.software_token = "old"; window.pgPanelToken.hold(function (t) { window.software_token = t; });'
+		. 'var fetch = function (url, o) { sent.push(o.body); var ok = o.body.indexOf("token=new") >= 0;'
+		. ' return Promise.resolve(new Response(JSON.stringify(ok ? { ok: true } : { ok: false, code: "token", message: "stale" }), { status: ok ? 200 : 403 })); };' . "\n"
+		. $post . "\n"
+		. 'post({ code: "869" }).then(function (a) { return post({ code: "870" }).then(function (b) {'
+		. ' console.log(JSON.stringify({ a: a.ok, b: b.ok, sent: sent, renewals: renewals })); }); });');
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_same(array('a' => true, 'b' => true, 'sent' => array('code=869&token=old', 'code=869&token=new', 'code=870&token=new'), 'renewals' => 1), $r, 'one renewal, each scan counted once');
+}

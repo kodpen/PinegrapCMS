@@ -235,26 +235,31 @@
     function post(action, data) {
         var body = new FormData();
         body.append('action', action);
-        body.append('token', cfg.token);
         Object.keys(data || {}).forEach(function (key) {
             body.append(key, data[key]);
         });
 
-        return fetch(cfg.url, {
-            method: 'POST',
-            body: body,
-            credentials: 'same-origin',
-            headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
-        }).then(function (response) {
-            return response.text().then(function (text) {
-                try {
-                    return JSON.parse(text);
-                } catch (e) {
-                    throw { kind: 'bad' };
-                }
+        // Read as it leaves: the page's keeper (pg_token_retry.js) renews a
+        // token that ran out while the screen was left open and sends again.
+        return window.pgPanelToken.ask(function () {
+            body.set('token', window.software_token);
+
+            return fetch(cfg.url, {
+                method: 'POST',
+                body: body,
+                credentials: 'same-origin',
+                headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
+            }).then(function (response) {
+                return response.text().then(function (text) {
+                    try {
+                        return JSON.parse(text);
+                    } catch (e) {
+                        throw { kind: 'bad' };
+                    }
+                });
+            }, function () {
+                throw { kind: 'offline' };
             });
-        }, function () {
-            throw { kind: 'offline' };
         });
     }
 
@@ -323,7 +328,7 @@
             return;
         }
 
-        if ((d.code === 'session') || (d.code === 'denied')) {
+        if ((d.code === 'session') || (d.code === 'token') || (d.code === 'denied')) {
             showSession(d.message);
             return;
         }

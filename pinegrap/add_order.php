@@ -208,7 +208,7 @@ if ($action !== '') {
         $session_token = (string) ($_SESSION['software']['token'] ?? '');
         $post_token = (isset($_POST['token']) && is_string($_POST['token'])) ? $_POST['token'] : '';
         if (($session_token === '') || !hash_equals($session_token, $post_token)) {
-            add_order_json(array('ok' => false, 'code' => 'session', 'message' => lang('Your session has expired. Reload the page and sign in again.')), 403);
+            add_order_json(array('ok' => false, 'code' => 'token', 'message' => lang('Your session has expired. Reload the page and sign in again.')), 403);
         }
     } else {
         validate_token_field();
@@ -318,7 +318,6 @@ $default_mode = $can_erp ? 'belge' : 'kasa';
 $methods = local_sale_methods();
 $config = array(
     'url' => $page_url,
-    'token' => (string) ($_SESSION['software']['token'] ?? ''),
     'symbol' => html_entity_decode(BASE_CURRENCY_SYMBOL, ENT_QUOTES | ENT_HTML5, 'UTF-8'),
     // How local_sale_money() writes amounts, for the change and the quick
     // amounts the script formats itself.

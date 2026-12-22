@@ -63,7 +63,7 @@ if ($request !== '') {
     $session_token = (string) ($_SESSION['software']['token'] ?? '');
 
     if (($session_token === '') || !hash_equals($session_token, $post_token)) {
-        pack_json(array('ok' => false, 'message' => lang('Your session expired. Reload the page and try again.')), 403);
+        pack_json(array('ok' => false, 'code' => 'token', 'message' => lang('Your session expired. Reload the page and try again.')), 403);
     }
 
     $code = (isset($_POST['code']) && is_string($_POST['code'])) ? $_POST['code'] : '';
@@ -166,7 +166,6 @@ $texts = array(
     'short' => lang('Short'),
     'missing' => lang('{var:1} missing'),
 );
-$token = h((string) ($_SESSION['software']['token'] ?? ''));
 
 // The scan field and its camera, the same in both states.
 $scan_field = function ($label, $help) use ($texts) {
@@ -346,7 +345,7 @@ echo pg_page_shell(array(
     ),
 )) . '
 <main id="content" class="container-fluid">
-    <div class="pg-pack" id="pack" data-pg-pack data-token="' . $token . '" data-ship-to="' . ($address ? (int) $address['ship_to_id'] : 0) . '"
+    <div class="pg-pack" id="pack" data-pg-pack data-ship-to="' . ($address ? (int) $address['ship_to_id'] : 0) . '"
         data-texts="' . h(json_encode($texts, JSON_UNESCAPED_UNICODE)) . '">
         ' . $body . '
         ' . $foot . '
