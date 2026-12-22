@@ -75,7 +75,7 @@ $request_page = function ($title, $lead, $form_widget, $steps, $before = array()
             $container(array(
                 $row(array(
                     $col(array(
-                        $el('div', 'card border-0 shadow-sm rounded-3', lang('Form Card'), array(
+                        $el('div', 'card shadow-sm rounded-3', lang('Form Card'), array(
                             $el('div', 'card-body p-4 p-lg-5', lang('Card Body'), array($widget($form_widget))),
                         )),
                     ), '', '8'),
@@ -176,7 +176,7 @@ $request_pages[] = array(
             $container(array(
                 $row(array(
                     $col(array(
-                        $el('div', 'card border-0 shadow-sm rounded-3', lang('Booking Card'), array(
+                        $el('div', 'card shadow-sm rounded-3', lang('Booking Card'), array(
                             $el('div', 'card-body p-4 p-lg-5', lang('Card Body'), array($widget('booking_slots'))),
                         )),
                     ), '', '8'),
@@ -411,7 +411,7 @@ $request_row = function ($name, $title_field, $title_sample, $details, $staff) u
     return $el('a', 'list-group-item list-group-item-action p-3', $name, array(
         $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-1', lang('Top Line'), array(
             $title,
-            $span(lang('Received'), 'badge rounded-pill bg-primary-subtle text-primary-emphasis', lang('Status'), $bind('status')),
+            $span(lang('Received'), 'badge bg-primary-subtle text-primary-emphasis', lang('Status'), $bind('status')),
         )),
         $el('div', 'd-flex flex-wrap column-gap-3 row-gap-1 small text-body-secondary', lang('Details'), $items),
     ), array('href' => '#', '_bindings' => array('href' => 'form_item_view')));
@@ -501,7 +501,7 @@ $record_title = function ($kind, $sample, $field) use ($el, $heading, $para, $sp
             $para($kind, 'small text-uppercase fw-semibold text-primary mb-1'),
             $heading('h1', $sample, 'h3 fw-semibold mb-0', $bind($field)),
         )),
-        $span(lang('Received'), 'badge rounded-pill bg-primary-subtle text-primary-emphasis fs-6', lang('Status'), $bind('status')),
+        $span(lang('Received'), 'badge bg-primary-subtle text-primary-emphasis fs-6', lang('Status'), $bind('status')),
     ));
 };
 // A long text the record carries, in a soft box that leaves when empty.
@@ -725,7 +725,7 @@ $request_widgets = array(
             'my_viewings', lang('My Viewings'),
             lang('Thank you, your request has reached us. An agent confirms the time within a working day; this page shows the status, and you can write to us below.'),
             array(
-                $el('div', 'card border-0 shadow-sm rounded-3 mb-4', lang('Viewing Card'), array(
+                $el('div', 'card shadow-sm rounded-3 mb-4', lang('Viewing Card'), array(
                     $el('div', 'card-body p-4', lang('Card Body'), array(
                         $record_title(lang('Viewing'), $sample_listing, 'listing'),
                         $el('dl', 'row small mb-0', lang('Details'), array_merge(
@@ -805,7 +805,7 @@ $request_widgets = array(
             'my_valuations', lang('My Valuations'),
             lang('Thank you, your request has reached us. An agent calls you within a working day to arrange the visit; this page shows the status, and you can write to us below.'),
             array(
-                $el('div', 'card border-0 shadow-sm rounded-3 mb-4', lang('Valuation Card'), array(
+                $el('div', 'card shadow-sm rounded-3 mb-4', lang('Valuation Card'), array(
                     $el('div', 'card-body p-4', lang('Card Body'), array(
                         $record_title(lang('Valuation'), $area_titles[0], 'area'),
                         $el('dl', 'row small mb-0', lang('Details'), array_merge(

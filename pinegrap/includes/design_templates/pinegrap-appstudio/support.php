@@ -82,7 +82,7 @@ $my_page = function ($title, $lead, $list_widget, $new_title, $new_text, $new_li
                                 $span($new_title, '', lang('Text')),
                             )),
                             $para($new_text, 'small text-body-secondary mb-3'),
-                            $link($new_link_text, '{{page:' . $new_key . '}}', 'btn btn-sm btn-primary rounded-pill px-3'),
+                            $link($new_link_text, '{{page:' . $new_key . '}}', 'btn btn-sm btn-primary px-3'),
                         )),
                     ), '', '4'),
                 ), '4', '', 'g-lg-5'),
@@ -129,7 +129,7 @@ $support_pages[] = array(
             $container(array(
                 $row(array(
                     $col(array(
-                        $el('div', 'card border-0 shadow-sm rounded-4', lang('Form Card'), array(
+                        $el('div', 'card shadow-sm rounded-4', lang('Form Card'), array(
                             $el('div', 'card-body p-4 p-lg-5', lang('Card Body'), array($widget('support_form'))),
                         )),
                     ), '', '8'),
@@ -200,8 +200,8 @@ $support_pages[] = array(
                             $heading('h2', lang('All your requests in one place'), 'h5 fw-semibold mb-2'),
                             $para(lang('Write from the address of your account: My Account lists your e-mail requests with their state, beside the ones you sent with the form.'), 'small text-body-secondary mb-3'),
                             $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                                $link(lang('My Account'), '{{page:my_account}}', 'btn btn-primary rounded-pill px-4'),
-                                $link(lang('Use the form instead'), '{{page:support}}', 'btn btn-outline-primary rounded-pill px-4'),
+                                $link(lang('My Account'), '{{page:my_account}}', 'btn btn-primary px-4'),
+                                $link(lang('Use the form instead'), '{{page:support}}', 'btn btn-outline-primary px-4'),
                             )),
                         ), array('_fx' => array('effect' => 'fade', 'trigger' => 'view'))),
                     ), '', '5'),
@@ -352,7 +352,7 @@ $ticket_row = function ($staff = false) use ($el, $span, $icon, $bind, $person_n
     return $el('a', 'list-group-item list-group-item-action p-3', lang('Support Request'), array(
         $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-1', lang('Top Line'), array(
             $title,
-            $span($ticket_statuses[0], 'badge rounded-pill bg-primary-subtle text-primary-emphasis', lang('Status'), $bind('status')),
+            $span($ticket_statuses[0], 'badge bg-primary-subtle text-primary-emphasis', lang('Status'), $bind('status')),
         )),
         $el('div', 'd-flex flex-wrap column-gap-3 row-gap-1 small text-body-secondary', lang('Details'), $items),
     ), array('href' => '#', '_bindings' => array('href' => 'form_item_view')));
@@ -525,7 +525,7 @@ $support_widgets = array(
             $agree('ma-st-consent', 'consent', lang('I agree that the developer keeps these details and my files to answer me and fix the app, as the privacy notice explains.'), true),
             $captcha(),
             $el('div', 'd-flex flex-wrap align-items-center gap-3', lang('Send Area'), array(
-                $submit(lang('Send the Request'), 'btn btn-primary btn-lg rounded-pill px-4'),
+                $submit(lang('Send the Request'), 'btn btn-primary btn-lg px-4'),
                 $para(lang('An answer within two working days.'), 'small text-body-secondary mb-0'),
             )),
             $loop(array()),
@@ -551,7 +551,7 @@ $support_widgets = array(
                             $icon('bi-life-preserver', 'display-5 text-body-tertiary'),
                             $heading('h2', lang('Support request not found'), 'h3 fw-semibold mt-3'),
                             $para($ticket_missing, 'text-body-secondary mb-4', $bind('not_found')),
-                            $link(lang('My Support Requests'), '{{page:my_tickets}}', 'btn btn-primary rounded-pill px-4'),
+                            $link(lang('My Support Requests'), '{{page:my_tickets}}', 'btn btn-primary px-4'),
                         ), $show_when('record_not_found')),
                         $el('div', '', lang('Record'), array(
                             $el('div', 'alert alert-success d-flex gap-2', lang('Sent Notice'), array(
@@ -577,14 +577,14 @@ $support_widgets = array(
                                 ), array('href' => '{{page:my_tickets}}')),
                                 $edit_button(lang('Change Status')),
                             )),
-                            $el('div', 'card border-0 shadow-sm rounded-4 mb-4', lang('Request Card'), array(
+                            $el('div', 'card shadow-sm rounded-4 mb-4', lang('Request Card'), array(
                                 $el('div', 'card-body p-4', lang('Card Body'), array(
                                     $el('div', 'd-flex flex-wrap align-items-start justify-content-between gap-2 mb-3', lang('Title'), array(
                                         $el('div', '', lang('Words'), array(
                                             $para(lang('Support Request'), 'small text-uppercase fw-semibold text-primary mb-1'),
                                             $heading('h1', $sample_ticket_subject, 'h3 fw-semibold mb-0', $bind('subject')),
                                         )),
-                                        $span($ticket_statuses[0], 'badge rounded-pill bg-primary-subtle text-primary-emphasis fs-6', lang('Status'), $bind('status')),
+                                        $span($ticket_statuses[0], 'badge bg-primary-subtle text-primary-emphasis fs-6', lang('Status'), $bind('status')),
                                     )),
                                     $el('dl', 'row small mb-0', lang('Details'), array_merge(
                                         $detail(lang('App'), '', lang('App'), $bound($sample_ticket_app, 'app')),

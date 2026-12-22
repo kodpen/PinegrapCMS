@@ -76,8 +76,8 @@ $launch_hero = function () use ($el, $heading, $para, $link, $image, $span, $con
                         $para(lang('Made to last. A brighter screen, three matched cameras and a battery that sees out the weekend.'), 'lead text-body-secondary mb-4'),
                         $span($price_from($featured_model), 'd-block fs-5 fw-semibold pg-launch-figure', lang('Price')),
                         $el('div', 'd-flex flex-wrap justify-content-center justify-content-lg-start gap-3 mt-4', lang('Buttons'), array(
-                            $link(lang('Buy'), '{{page:buy}}#buy-' . $featured_model, 'btn btn-primary btn-lg rounded-pill px-4'),
-                            $link(lang('Explore the features'), '{{page:features}}', 'btn btn-secondary btn-lg rounded-pill px-4'),
+                            $link(lang('Buy'), '{{page:buy}}#buy-' . $featured_model, 'btn btn-primary btn-lg px-4'),
+                            $link(lang('Explore the features'), '{{page:features}}', 'btn btn-secondary btn-lg px-4'),
                         )),
                     )), array('effect' => 'slide-up', 'trigger' => 'load', 'duration' => 800, 'stagger' => 120)),
                 ), '', '6', '', '12', 'order-2 order-lg-1 text-center text-lg-start'),
@@ -103,19 +103,19 @@ $launch_camera = function ($first = false) use ($el, $heading, $para, $link, $sp
         ), '', '', '4');
     };
     return $fx($el('section', 'd-flex pg-launch-band', lang('Camera'), array(
-        $el('div', 'd-flex flex-column justify-content-end w-100 py-5 text-body pg-shade-bottom', lang('Overlay'), array(
+        $el('div', 'd-flex flex-column justify-content-end w-100 py-5 text-body pg-shade-bottom plx-shade', lang('Overlay'), array(
             $container(array(
-                $para(lang('Camera'), 'plx-eyebrow text-uppercase fw-semibold text-primary mb-2'),
+                $para(lang('Camera'), 'plx-eyebrow text-uppercase fw-semibold text-body-emphasis mb-2'),
                 $heading($first ? 'h1' : 'h2', lang('Three cameras, one look'), ($first ? 'display-4' : 'display-5') . ' fw-semibold mb-3'),
                 $para(lang('Wide, ultra wide and zoom share one colour science, so the photos of a day look like one set. At night the main camera takes in four times more light.'), 'lead mb-4'),
                 $row(array(
                     $figure(lang('50 MP'), lang('Main and ultra wide')),
                     $figure(lang('5x'), lang('Optical zoom on One Plus')),
                     $figure(lang('4K 120'), lang('Slow-motion video')),
-                ), '4', '', 'mb-4 text-center text-sm-start'),
+                ), '4', '', 'mb-4'),
                 $first
-                    ? $link(lang('Camera specifications'), '{{page:specs}}#spec-camera', 'btn btn-primary rounded-pill px-4')
-                    : $link(lang('See the camera'), '{{page:camera}}', 'btn btn-primary rounded-pill px-4'),
+                    ? $link(lang('Camera specifications'), '{{page:specs}}#spec-camera', 'btn btn-primary px-4')
+                    : $link(lang('See the camera'), '{{page:camera}}', 'btn btn-primary px-4'),
             )),
         ), array('_attrs' => array($attr('data-bs-theme', 'dark')))),
     ), array('_attrs' => array($attr('style', 'background-image: url(' . $photo($first ? 'camera-stage' : 'camera-night', 1920, 1080) . ');')))),
@@ -267,7 +267,7 @@ $public_pages[] = array(
                         $heading('h2', lang('Trade in your old phone'), 'h3 fw-semibold mb-2'),
                         $para(lang('Tell us what you have and its condition; we send a quote, and the credit comes off your Orbit.'), 'mb-0'),
                     )),
-                    $link(lang('Get a quote'), '{{page:tradein}}', 'btn btn-primary btn-lg rounded-pill px-4 text-nowrap'),
+                    $link(lang('Get a quote'), '{{page:tradein}}', 'btn btn-primary btn-lg px-4 text-nowrap'),
                 )),
             )),
         )),
@@ -412,7 +412,7 @@ foreach ($models as $key => $m) {
             $heading('h2', $m['name'], 'h5 fw-semibold mb-1'),
             $para($m['tagline'], 'small text-body-secondary mb-2'),
             $para($price_from($key), 'fw-semibold mb-3 plx-price'),
-            $link(lang('Buy'), '{{page:buy}}#buy-' . $key, 'btn btn-sm btn-primary rounded-pill px-4'),
+            $link(lang('Buy'), '{{page:buy}}#buy-' . $key, 'btn btn-sm btn-primary px-4'),
         )),
     ), '4', '', '', '4');
 }
@@ -501,7 +501,7 @@ $public_pages[] = array(
                         $heading('h2', lang('Press and partners'), 'h4 fw-semibold mb-1'),
                         $para(lang('Journalists, retailers and repair partners: write to us and the right person answers.'), 'text-body-secondary mb-0'),
                     )),
-                    $link(lang('Contact Us'), '{{page:contact}}', 'btn btn-primary rounded-pill px-4 text-nowrap'),
+                    $link(lang('Contact Us'), '{{page:contact}}', 'btn btn-primary px-4 text-nowrap'),
                 )),
             )),
         )),

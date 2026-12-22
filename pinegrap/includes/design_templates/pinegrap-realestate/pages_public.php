@@ -199,7 +199,7 @@ $figure_row = function ($class = '') use ($el, $para, $row, $col, $figures) {
 $service_card = function ($key, $lg = '6') use ($el, $heading, $para, $link, $icon_tile, $check_list, $col, $searchable, $services) {
     $s = $services[$key];
     return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm rounded-3', $s['title'], array(
+        $el('article', 'card h-100 shadow-sm rounded-3', $s['title'], array(
             $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array(
                 $icon_tile($s['icon'], 'mb-3 align-self-start'),
                 $heading('h3', $s['title'], 'h5 fw-semibold mb-2'),
