@@ -457,7 +457,8 @@ function pg_design_ai_place_op($tree, $index, $op, $found)
 
 /**
  * A place's values of a shared component's open fields, named by their
- * label (any case, İ, I, ı and i alike) or their id; each value as the field's kind takes it.
+ * label (any case, İ, I, ı and i alike) or their id; each value as the
+ * field's kind takes it.
  *
  * @param array $component the component's tree
  * @param mixed $fields    label or id => value
