@@ -370,6 +370,8 @@ if ((isset($_POST['submit_update_cart']) || $checkout) && $oid > 0) {
     // rules are the legacy ones too: ClearCommerce needs 2-999 payments and
     // always starts today, First Data needs 1-99, everyone else takes any
     // count (blank = no limit) and a start date that is not in the past.
+    // A line saved for later is not on the page, so nothing is posted for it:
+    // it keeps the schedule the customer chose and holds up no checkout.
     // A row that fails validation keeps its stored schedule and the message
     // lands on $lf for the widget's Messages node.
     $_rec_rows = db_items(
@@ -378,7 +380,7 @@ if ((isset($_POST['submit_update_cart']) || $checkout) && $oid > 0) {
                 p.number_of_payments AS product_number_of_payments, p.start AS recurring_start_days
          FROM order_items oi
          INNER JOIN products p ON p.id = oi.product_id AND p.recurring = 1
-         WHERE oi.order_id = '" . (int)$oid . "'"
+         WHERE oi.order_id = '" . (int)$oid . "'" . pg_order_item_active_sql('oi')
     );
     $_rec_cc      = defined('ECOMMERCE_CREDIT_DEBIT_CARD') && ECOMMERCE_CREDIT_DEBIT_CARD == true;
     $_rec_gateway = defined('ECOMMERCE_PAYMENT_GATEWAY') ? (string)ECOMMERCE_PAYMENT_GATEWAY : '';
