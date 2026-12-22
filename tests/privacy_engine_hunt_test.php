@@ -57,3 +57,25 @@ function test_privacy_forms_rule_deletes_only_the_files_the_record_owns()
 	pg_assert_false(strpos($rule, 'SELECT file_id FROM form_data') !== false, 'never every file the answers name');
 	pg_assert_contains('pg_privacy_erase_form_file_ids(', pg_test_function_source('pg_privacy_erase_scope'), 'the erasure scope');
 }
+
+// A person who booked, came to an appointment, wrote in the site's chat, by
+// WhatsApp or to a mail box, or answered a survey in the period is not
+// passive: none of these writes the contact, an order or a sign-in.
+function test_privacy_passive_contacts_rule_reads_bookings_and_messages()
+{
+	$scope = array('order_ids' => array(4), 'form_ids' => array(5), 'contact_ids' => array(7), 'user_ids' => array(9), 'emails' => array('a@example.com'), 'phones' => array('905321112233'), 'feedback_hashes' => array('abc'));
+	$checks = array();
+
+	foreach (pg_privacy_rule_activity_checks($scope) as $check) {
+		$checks[$check[0] . '.' . $check[1]] = $check[2];
+	}
+
+	foreach (array('bookings.created_at', 'bookings.start_at') as $key) {
+		pg_assert_same("(`user_id` IN (9) OR `email` IN ('a@example.com'))", $checks[$key] ?? '', $key);
+	}
+
+	pg_assert_same("(`party_email` IN ('a@example.com') OR `initiator_user_id` IN (9))", $checks['chat_conversations.last_message_at'] ?? '', 'a chat on the site');
+	pg_assert_same("(`from_number` IN ('905321112233') OR `contact_id` IN (7))", $checks['whatsapp_inbox.received_at'] ?? '', 'a WhatsApp message received');
+	pg_assert_same("(`customer_email` IN ('a@example.com') OR `contact_id` IN (7) OR `user_id` IN (9))", $checks['ws_mail_conversations.last_in_at'] ?? '', 'a mail received');
+	pg_assert_same("(`contact_id` IN (7) OR `person_hash` IN ('abc'))", $checks['feedback_responses.answered_at'] ?? '', 'a survey answered');
+}
