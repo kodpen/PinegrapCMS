@@ -5175,3 +5175,20 @@ JS
 	pg_assert_same(array('1.125', '-0.5', '1500', '0'), $result['dotTwice']);
 	pg_assert_same(array('1.500', '1.5'), $result['text'], 'a text stays as typed');
 }
+
+// An arm added after another was removed takes a letter no arm goes by: the
+// arms B and C were joined by a second C, which stopped the publishing.
+function test_workspace_flows_canvas_split_new_arm_name()
+{
+	$result = ws_flows_canvas_test_node(array('splitLetter', 'splitNewName'), <<<'JS'
+function named(names) { return splitNewName(names.map(function (name) { return { name: name, share: 50 }; })); }
+console.log(JSON.stringify([named(['A', 'B']), named(['B', 'C']), named(['a', 'Long', 'b']), named(['Long', '']), named(['A', 'B', 'C', 'E'])]));
+JS
+	);
+
+	if (!is_array($result)) {
+		return;
+	}
+
+	pg_assert_same(array('C', 'A', 'C', 'A', 'D'), $result);
+}

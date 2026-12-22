@@ -13173,6 +13173,21 @@
         return String.fromCharCode(65 + Math.max(0, Math.min(25, index)));
     }
 
+    // The name a new arm starts with: the first letter no arm goes by, so
+    // an arm added after one was removed is not called as another. Pure.
+    function splitNewName(arms) {
+        var taken = arms.map(function (arm, index) {
+            return (String(arm.name || '').trim() || splitLetter(index)).toUpperCase();
+        });
+        var index = 0;
+
+        while (taken.indexOf(splitLetter(index)) !== -1) {
+            index++;
+        }
+
+        return splitLetter(index);
+    }
+
     // The arms and their shares: A 50% · B 50%.
     function splitMeta(node) {
         return splitArms(node.config).map(function (arm, index) {
@@ -13263,7 +13278,7 @@
         add.setAttribute('data-refocus', 'split-arm-add-' + node.id);
         add.disabled = !state.edit || (config.arms.length >= 5);
         add.addEventListener('click', function () {
-            config.arms.push({ name: splitLetter(config.arms.length), share: 0 });
+            config.arms.push({ name: splitNewName(config.arms), share: 0 });
             state.refocus = 'split-arm-' + node.id + '-' + (config.arms.length - 1);
             refreshNode(node);
             drawSettings();
