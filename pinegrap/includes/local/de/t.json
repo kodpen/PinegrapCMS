@@ -8908,6 +8908,7 @@
     "The statement cannot be deleted: these lines are recorded or matched to the books: {var:1}": "Der Kontoauszug kann nicht gelöscht werden: Diese Zeilen sind gebucht oder den Büchern zugeordnet: {var:1}",
     "The statement could not be found.": "Der Kontoauszug wurde nicht gefunden.",
     "The statement has no new lines.": "Der Kontoauszug hat keine neuen Zeilen.",
+    "The status \"{var:1}\" is not Complete or Incomplete, so the record was imported as incomplete.": "Der Status „{var:1}“ ist weder Abgeschlossen noch Unvollständig, daher wurde der Datensatz als unvollständig importiert.",
     "The status checks are not available on this installation.": "Die Statusprüfungen sind in dieser Installation nicht verfügbar.",
     "The status of {var:1} is now {var:2}": "Der Status von {var:1} ist jetzt {var:2}",
     "The status shows Booking confirmed once your place on board is yours.": "Der Status zeigt „Buchung bestätigt“, sobald Ihr Platz an Bord feststeht.",

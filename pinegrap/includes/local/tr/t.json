@@ -9012,6 +9012,7 @@
     "The statement cannot be deleted: these lines are recorded or matched to the books: {var:1}": "Ekstre silinemez: şu satırlar kaydedildi ya da kayıtlarla eşleşti: {var:1}",
     "The statement could not be found.": "Ekstre bulunamadı.",
     "The statement has no new lines.": "Ekstrede yeni satır yok.",
+    "The status \"{var:1}\" is not Complete or Incomplete, so the record was imported as incomplete.": "\"{var:1}\" durumu Tamamlanmış ya da Tamamlanmamış değil, bu yüzden kayıt tamamlanmamış olarak içe aktarıldı.",
     "The status checks are not available on this installation.": "Bu kurulumda durum kontrolleri bulunmuyor.",
     "The status of {var:1} is now {var:2}": "{var:1} durumu {var:2} oldu",
     "The status shows Booking confirmed once your place on board is yours.": "Gemideki yeriniz kesinleştiğinde durum Rezervasyon onaylandı olarak görünür.",

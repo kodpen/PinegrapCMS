@@ -2068,24 +2068,41 @@ function pg_submitted_form_import_fixed_columns($columns)
 }
 
 /**
- * The complete flag of an imported record from the export's status cell:
- * '0' for the incomplete status the export writes (in the panel language or
- * in English), '1' otherwise.
+ * The status words the export writes, in every panel language => the complete
+ * flag: a file exported from a panel in one language is read in another.
+ * Written out, as reading every language's wording for two words takes some
+ * 80 MB. Folded as pg_submitted_form_import_complete() folds the cell.
+ *
+ * @return array
+ */
+function pg_submitted_form_import_status_words()
+{
+    return array(
+        'complete' => '1', 'incomplete' => '0',
+        'tamamlanmis' => '1', 'tamamlanmamis' => '0',
+        'abgeschlossen' => '1', 'unvollstandig' => '0',
+        'completo' => '1', 'incompleto' => '0',
+        'termine' => '1', 'incomplet' => '0',
+    );
+}
+
+/**
+ * The complete flag of an imported record from the export's status cell, case
+ * and accents aside: '1' or '0' for a status word of any panel language, '1'
+ * for an empty cell, null for any other word.
  *
  * @param mixed $cell
- * @return string
+ * @return string|null
  */
 function pg_submitted_form_import_complete($cell)
 {
-    $status = mb_strtolower(trim((string) $cell), 'UTF-8');
+    $status = mb_strtolower(pg_transliterate_to_ascii(trim((string) $cell)), 'UTF-8');
 
-    foreach (array('Incomplete', lang('Incomplete')) as $incomplete) {
-        if ($status === mb_strtolower($incomplete, 'UTF-8')) {
-            return '0';
-        }
+    if ($status === '') {
+        return '1';
     }
 
-    return '1';
+    return pg_submitted_form_import_status_words()[$status] ?? null;
 }
 
 /**
