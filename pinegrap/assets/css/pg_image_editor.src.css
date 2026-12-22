@@ -848,6 +848,9 @@
   right: 0;
   bottom: 0;
   background: var(--pgie-surface);
+  /* Covers the gap up to the line and the rail's own padding past the
+     button, where a tool would peek out. */
+  box-shadow: 0 2px 0 6px var(--pgie-surface);
 }
 
 /* Pressed: the dark theme's tint is see-through, so it lies over the rail's
@@ -5443,18 +5446,20 @@ a.pgie-langthumb:focus-visible {
   }
 
   /* The Layers button keeps its whole label at the bar's right end, and a
-     tool scrolled under it fades out instead of being cut by its line. */
+     tool scrolled under it fades out instead of being cut by its line; the
+     second shadow covers the bar's padding at the right. */
   .pgie-rail .pgie-layersbtn {
     flex: none;
     min-width: max-content;
     margin-left: 6px;
     padding-right: 6px;
     padding-left: 6px;
-    box-shadow: -14px 0 10px -4px var(--pgie-surface);
+    box-shadow: -14px 0 10px -4px var(--pgie-surface), 2px 0 0 4px var(--pgie-surface);
   }
 
   .pgie-tool {
     flex: none;
+    justify-content: center;
     min-width: 62px;
   }
 
