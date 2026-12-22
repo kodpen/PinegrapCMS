@@ -493,7 +493,7 @@ $artist_widgets['artist_detail'] = array(
                         )),
                     ), '', '7'),
                 ), '4', '', 'g-lg-5 mb-5'),
-                $heading('h2', lang('In the studio'), 'pgl-display h4 mb-3'),
+                $heading('h2', lang('In the artist\'s studio'), 'pgl-display h4 mb-3'),
                 $row(array(
                     $studio_photo(1, $artist_sample_key),
                     $studio_photo(2, $artist_sample_key),
