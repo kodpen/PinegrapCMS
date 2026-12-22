@@ -3567,11 +3567,11 @@ function api_schema() {
 			'handler' => 'api_calendar_event_tickets',
 			'returns' => array('list' => 'EventTicket', 'counts' => 'EventTicketCounts'),
 			'summary' => 'The tickets of an event',
-			'description' => 'One ticket per place of a placed order that reserved the event, oldest first, cursor paged; made when the order completes while Tickets is on in Site Settings. state: valid, used (checked in at the door) or void (its order was cancelled). guest_name is the name the product form asked for, else the buyer\'s. counts gives sold, checked_in and void for the event, or the repeat asked, whatever the state filter. A ticket\'s code is never answered. 404 for an event on none of the calendars the owner may open.',
-			'details' => 'A used ticket has checked_in_at and checked_in_by, the user who scanned it. sold counts valid and used tickets. 503 service_unavailable before the database update that adds tickets. The ticket.checked_in webhook announces each check-in.',
+			'description' => 'One ticket per place of a placed order that reserved the event, oldest first, cursor paged; made when the order completes while Tickets is on in Site Settings. state: valid, used (checked in at the door) or void (its order was cancelled). guest_name is the name the product form asked for, else the buyer\'s. counts gives sold, checked_in and void for the event, or the repeat asked, whatever the state filter. A series ticket stays valid; its entries are in check_ins. A ticket\'s code is never answered. 404 for an event on none of the calendars the owner may open.',
+			'details' => 'A repeating event whose dates share their places gives one ticket for the whole series: it is checked in once on each date, its state stays valid and check_ins lists its entries (recurrence_number, checked_in_at, checked_in_by), so read those and not state for who came. A used ticket has checked_in_at and checked_in_by, the user who scanned it. sold counts valid and used tickets. 503 service_unavailable before the database update that adds tickets. The ticket.checked_in webhook announces each check-in.',
 			'params'  => array(
 				array('name' => 'id',                'in' => 'path',  'type' => 'int', 'min' => 1, 'required' => true),
-				array('name' => 'recurrence_number', 'in' => 'query', 'type' => 'int', 'min' => 0, 'description' => 'Only the tickets of this repeat.'),
+				array('name' => 'recurrence_number', 'in' => 'query', 'type' => 'int', 'min' => 0, 'description' => 'Only the tickets of this repeat. When the event\'s dates share their places, the tickets of the series, with counts.checked_in the entries of this date.'),
 				array('name' => 'state',             'in' => 'query', 'type' => 'enum', 'values' => array('valid', 'used', 'void'), 'description' => 'Only the tickets in this state.'),
 				array('name' => 'limit',             'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 250, 'default' => 50),
 				array('name' => 'cursor',            'in' => 'query', 'type' => 'string', 'max_length' => 200),
@@ -7225,6 +7225,7 @@ function api_schema() {
 			'returns' => 'Booking',
 			'summary' => 'Change a booking\'s status',
 			'description' => 'confirmed (a request or a visitor\'s live hold), no_show or done, as the agenda offers it: cancelled, no_show and done are final, a hold that ran out can only be cancelled, and no_show and done wait for the booking\'s start. 409 booking_state when the booking cannot move there (yet), or was changed meanwhile; 409 slot_taken when a request without its slot (a deposit paid after its hold ran out) is confirmed while another booking sits on its start. A booking becoming confirmed announces booking.confirmed and mails the customer. To cancel, use POST /bookings/{id}/cancel.',
+			'details' => 'A hold is confirmed only once its visitor has entered a name and an e-mail address or a phone; before that it is 409 booking_state.',
 			'params'  => array(
 				array('name' => 'id',     'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'status', 'in' => 'body', 'type' => 'enum', 'values' => array('confirmed', 'no_show', 'done'), 'required' => true)

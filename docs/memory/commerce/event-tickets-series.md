@@ -23,7 +23,8 @@ module: event_tickets, event_check_in, event_tickets_page
 
 ## What do the page, the API and the export show?
 - `tickets.php`: the card's date is the first and last date with the times of the first (`pg_event_ticket_series_when()`); "Add to calendar" (`&ics=<event>-0`) holds every date, each its own VEVENT and UID (`pg_event_tickets_ics_merge()`, 500 dates at most).
-- `GET /calendars/events/{id}/tickets`: each ticket has `check_ins` (recurrence_number, checked_in_at, checked_in_by; empty for other tickets). `recurrence_number=<date>` on a series reads its date-0 tickets, and `counts.checked_in` counts that date's entries (any date when none is asked).
+- `GET /calendars/events/{id}/tickets`: each ticket has `check_ins` (recurrence_number, checked_in_at, checked_in_by; empty for other tickets). `recurrence_number=<date>` on a series reads its date-0 tickets, and `counts.checked_in` counts that date's entries, as the door does; with no date, each ticket entered on any date or used before the event was a series, once (`api_event_ticket_series_checked_in_sql()`).
+- The route's `state` filter reads the stored state, so `state=used` finds no series ticket: its entries are in `check_ins`.
 - Personal data export: each ticket's `check_ins` (event_date, checked_in_at).
 
 ## Tests?
