@@ -259,3 +259,17 @@ function test_designer_keyboard_focus_ring_is_never_a_colour()
 		pg_assert_contains($rule, $text, $rule . ' is drawn');
 	}
 }
+
+// The button that parks a side panel is a button, and a parked panel's
+// controls are out of the Tab order.
+function test_designer_keyboard_focus_dock_toggle()
+{
+	$js = designer_overview_move_js('style_designer.src.js');
+	$fn = designer_overview_move_fn($js, '_sdAddDockToggle');
+
+	pg_assert_contains("var tog = document.createElement('button');", $fn, 'a button');
+	pg_assert_contains('.sd-dock-toggle:focus-visible', designer_keyboard_focus_css(), 'with a ring');
+	pg_assert_contains('_sdDockRailFocus(side)', $fn, 'the strip\'s button takes the focus');
+	pg_assert_contains("setAttribute('aria-label'", designer_overview_move_fn($js, '_sdDockSyncToggle'), 'with a name');
+	pg_assert_true((bool) preg_match('/\.sd-body\.sd-dock-left  > \.sd-panel-left,\n\.sd-body\.sd-dock-right > \.sd-panel-right \{[^}]*visibility: hidden;/', designer_keyboard_focus_css()), 'a parked panel is hidden');
+}

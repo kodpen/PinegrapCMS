@@ -8064,7 +8064,9 @@ body.sd-view-mode .sd-pane-locked > *:not(.sd-page-locked-note) { pointer-events
     position: absolute; top: 0; bottom: 0;
     z-index: 60;
     min-width: 0; max-width: none;
-    transition: transform .22s ease;
+    /* Slid away, its controls leave the Tab order too. */
+    visibility: hidden;
+    transition: transform .22s ease, visibility 0s linear .22s;
     box-shadow: 0 0 26px rgba(0,0,0,.5);
 }
 .sd-body.sd-dock-left > .sd-panel-left {
@@ -8078,7 +8080,7 @@ body.sd-view-mode .sd-pane-locked > *:not(.sd-page-locked-note) { pointer-events
     transform: translateX(calc(100% + 34px));
 }
 .sd-body.sd-dock-left.sd-open-left   > .sd-panel-left,
-.sd-body.sd-dock-right.sd-open-right > .sd-panel-right { transform: translateX(0); }
+.sd-body.sd-dock-right.sd-open-right > .sd-panel-right { transform: translateX(0); visibility: visible; transition-delay: 0s; }
 
 /* Backdrop only in forced (narrow) mode — on a wide screen a docked panel
    stays open while the canvas underneath is still clickable. */
@@ -8092,7 +8094,9 @@ body.sd-view-mode .sd-pane-locked > *:not(.sd-page-locked-note) { pointer-events
 .sd-dock-toggle {
     cursor: pointer; font-size: .8rem; color: var(--sd-text-muted);
     flex-shrink: 0; padding: 0 .1rem; line-height: 1; transition: color .12s;
+    border: 0; background: none;
 }
+.sd-dock-toggle:focus-visible { outline: 2px solid var(--sd-accent); outline-offset: 1px; border-radius: 3px; }
 .sd-dock-toggle:hover { color: var(--sd-text); }
 
 /* ── Docked bottom panel: three strips on the bottom edge ── */

@@ -71683,6 +71683,7 @@ const StyleDesigner = (function () {
         if (_sdDockForced) { tog.classList.add('bi-x-lg'); tog.title = _sdT('Close'); }
         else if (docked)   { tog.classList.add(back); tog.title = _sdT('Return to the layout'); }
         else               { tog.classList.add(edge); tog.title = _sdT('Dock to the edge'); }
+        tog.setAttribute('aria-label', tog.title);
     }
 
     function _sdDockSetDocked(side, on) {
@@ -71814,20 +71815,29 @@ const StyleDesigner = (function () {
         var sp = document.createElement('span');
         sp.className = 'sd-dock-spacer';
         hdr.appendChild(sp);
-        var tog = document.createElement('span');
+        var tog = document.createElement('button');
+        tog.type = 'button';
         tog.id = 'sd-dock-toggle-' + side;
         tog.className = 'sd-dock-toggle bi';
         tog.addEventListener('click', function (e) {
             e.stopPropagation();
             // Narrow screens cannot undock, so the same control closes the
             // drawer instead.
-            if (_sdDockForced) { _sdDockSetOpen(side, false); return; }
+            if (_sdDockForced) { _sdDockSetOpen(side, false); _sdDockRailFocus(side); return; }
             _sdDockPref[side] = !_sdDockPref[side];
             _sdDockPrefWrite(side, _sdDockPref[side]);
             _sdDockApply();
+            if (_sdDockPref[side]) _sdDockRailFocus(side);
         });
         hdr.appendChild(tog);
         _sdDockSyncToggle(side);
+    }
+
+    // Parked, a panel and the buttons in its head are hidden: the edge
+    // strip's button for the panel takes the focus.
+    function _sdDockRailFocus(side) {
+        var rail = document.querySelector('#sd-rail-' + side + ' .sd-rail-btn.active') || document.querySelector('#sd-rail-' + side + ' .sd-rail-btn');
+        if (rail) rail.focus();
     }
 
     function _sdDockOnResize() {
