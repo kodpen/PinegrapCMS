@@ -117,8 +117,12 @@ function pgChatMount(options) {
         return node;
     }
 
+    // Whether the page's keeper of the form token writes config.token.
+    var tokenHeld = false;
+
     function api(action, data, done, fail) {
-        var payload = { action: action, token: config.token };
+        var payload = { action: action };
+        var keeper = window.pgPanelToken;
         var key;
 
         for (key in (data || {})) {
@@ -127,16 +131,32 @@ function pgChatMount(options) {
             }
         }
 
-        $.ajax({
-            url: config.api_url,
-            type: 'POST',
-            contentType: 'application/json',
-            data: JSON.stringify(payload)
-        }).done(function (response) {
+        // The token is read at each sending: the page's keeper
+        // (pg_token_retry.js) renews one that ran out while the chat was
+        // left open, and the request is made once more.
+        function request() {
+            payload.token = config.token;
+
+            return Promise.resolve($.ajax({
+                url: config.api_url,
+                type: 'POST',
+                contentType: 'application/json',
+                data: JSON.stringify(payload)
+            }));
+        }
+
+        if (keeper && !tokenHeld) {
+            tokenHeld = true;
+            keeper.hold(function (token) {
+                config.token = token;
+            });
+        }
+
+        (keeper ? keeper.ask(request) : request()).then(function (response) {
             if (done) {
                 done(response || {});
             }
-        }).fail(function () {
+        }, function () {
             if (fail) {
                 fail();
             }

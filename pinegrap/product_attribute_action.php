@@ -84,7 +84,11 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 $posted_token = isset($_POST['token']) ? $_POST['token'] : '';
 
 if (($_SESSION['software']['token'] == '') || ($posted_token !== $_SESSION['software']['token'])) {
-    pg_paa_error(lang('Sorry, we could not accept your request because it appears that your session expired or you logged out.'));
+    // The code tells the screen to renew its token and send this once more.
+    pg_paa_respond(array(
+        'error' => lang('Sorry, we could not accept your request because it appears that your session expired or you logged out.'),
+        'code'  => 'token',
+    ));
 }
 
 $action = isset($_POST['action']) ? $_POST['action'] : '';
