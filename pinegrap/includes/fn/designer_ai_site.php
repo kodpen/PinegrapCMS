@@ -119,11 +119,8 @@ function pg_design_ai_site_any($ops)
 function pg_design_ai_site_address($text)
 {
     $text = is_scalar($text) ? mb_strtolower(trim((string) $text), 'UTF-8') : '';
-    $text = strtr(str_replace("i\xCC\x87", 'i', $text), array(
-        'ı' => 'i', 'ğ' => 'g', 'ü' => 'u', 'ş' => 's', 'ö' => 'o', 'ç' => 'c', 'â' => 'a', 'î' => 'i', 'û' => 'u',
-        'á' => 'a', 'à' => 'a', 'ä' => 'a', 'é' => 'e', 'è' => 'e', 'ê' => 'e', 'ë' => 'e', 'í' => 'i', 'ó' => 'o',
-        'ú' => 'u', 'ñ' => 'n', 'ß' => 'ss',
-    ));
+    $text = strtr(str_replace("i\xCC\x87", 'i', $text), array('ș' => 's', 'ț' => 't', 'đ' => 'd'));
+    $text = strtolower(pg_ascii_file_name($text));
     $text = trim((string) preg_replace('/[^a-z0-9]+/', '-', $text), '-');
 
     return rtrim(substr($text, 0, 60), '-');
@@ -245,6 +242,10 @@ function pg_design_ai_site_check($op, $commerce)
 
         if ($type === 'standard' && $title === '') {
             return $fail('title: the page\'s title.');
+        }
+
+        if ($type === 'standard' && $address === '') {
+            return $fail('address: the page\'s address, in Latin letters.');
         }
 
         // A kit page keeps the folder it works from (a sign-in page open

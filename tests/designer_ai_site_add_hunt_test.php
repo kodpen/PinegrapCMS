@@ -131,3 +131,21 @@ function test_designer_ai_site_add_hunt_a_folder_there_is_not_changed()
 
 	pg_assert_false(pg_design_ai_site_folder_there($add, array('id' => 9, 'name' => 'Belgeler', 'access' => 'public', 'binned' => true))['ok'], 'the Recycle Bin is not taken for a folder');
 }
+
+function test_designer_ai_site_add_hunt_addresses_keep_their_letters()
+{
+	foreach (array('Hôtel de la Gare' => 'hotel-de-la-gare', 'São João' => 'sao-joao', 'Smørrebrød på Å' => 'smorrebrod-pa-a',
+		'Účtenky a žádosti' => 'uctenky-a-zadosti', 'Œuvre' => 'oeuvre', 'Știri și țări' => 'stiri-si-tari',
+		'İletişim Sayfası' => 'iletisim-sayfasi', 'Straße_7' => 'strasse-7', 'Ağaç — Çiçek' => 'agac-cicek') as $title => $address) {
+		pg_assert_same($address, pg_design_ai_site_address($title), $title);
+	}
+
+	$field = pg_design_ai_site_check(array('op' => 'add_form', 'title' => 'X', 'fields' => array(array('label' => 'Prénom et rôle'))), false)['add']['fields'][0];
+	pg_assert_same('prenom_et_role', $field['name'], 'an answer is kept under the same letters');
+
+	$greek = pg_design_ai_site_check(array('op' => 'add_page', 'title' => 'Επικοινωνία'), false);
+	pg_assert_false($greek['ok'], 'a plain page whose title gives no address asks for one, as a form does');
+	pg_assert_contains('address', $greek['error']);
+	pg_assert_same('epikoinonia', pg_design_ai_site_check(array('op' => 'add_page', 'title' => 'Επικοινωνία', 'address' => 'epikoinonia'), false)['add']['address']);
+	pg_assert_true(pg_design_ai_site_check(array('op' => 'add_page', 'type' => 'login', 'title' => 'Είσοδος'), false)['ok'], 'a kit page has its own');
+}
