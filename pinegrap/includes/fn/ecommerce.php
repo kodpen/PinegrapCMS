@@ -2884,6 +2884,8 @@ function update_order_item_prices()
 
                 order_items.ship_to_id,
 
+                products.name AS current_name,
+
                 products.short_description,
 
                 products.shippable,
@@ -2914,6 +2916,11 @@ function update_order_item_prices()
         // If a product was found for the order item and the product is enabled,
         // then continue to determine if price needs to be updated.
         if (($order_items[$key]['product_id']) && ($order_items[$key]['product_enabled'] == 1)) {
+            // The order names the product by the item code it has when it is
+            // placed: the packing slip, the shipping export and the ERP read it.
+            if ((string) $order_items[$key]['product_name'] !== (string) $order_items[$key]['current_name']) {
+                db_q("UPDATE order_items SET product_name = ? WHERE id = ?", array((string) $order_items[$key]['current_name'], (string) $order_items[$key]['id']));
+            }
             // A product that started to ship after it was added needs a
             // recipient, or the order is placed with no address and no shipping.
             if (pg_cart_line_needs_recipient(ECOMMERCE_SHIPPING == true, $order_items[$key]['shippable'], $order_items[$key]['ship_to_id'])) {

@@ -140,3 +140,12 @@ function test_cart_product_changes_line_needs_recipient()
 	$prices = cart_product_changes_test_between('includes/fn/ecommerce.php', 'function update_order_item_prices()', "\n}\n");
 	pg_assert_contains('pg_cart_line_give_recipient(', $prices, 'given when the cart is priced');
 }
+
+// The line kept the item code the product had when it was added, so an order
+// placed later named a code the shop no longer had.
+function test_cart_product_changes_line_takes_the_current_item_code()
+{
+	$prices = cart_product_changes_test_between('includes/fn/ecommerce.php', 'function update_order_item_prices()', "\n}\n");
+	pg_assert_contains('UPDATE order_items SET product_name = ? WHERE id = ?', $prices, 'written when the cart is priced');
+	pg_assert_contains('products.name AS current_name', $prices, 'from the product');
+}
