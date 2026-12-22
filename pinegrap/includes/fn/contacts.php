@@ -2207,6 +2207,26 @@ function pg_contact_heading_name($contact)
 }
 
 /**
+ * The contact an e-mail address belongs to. contacts.email_address is not
+ * unique: when several contacts share the address the oldest one is taken,
+ * the record the person's earlier orders, forms and mails hang on. Contacts
+ * without an address are never the answer.
+ *
+ * @param string $address
+ * @return int contact id, 0 for none
+ */
+function pg_contact_of_address($address)
+{
+    $address = trim((string) $address);
+
+    if ($address === '') {
+        return 0;
+    }
+
+    return (int) db_value("SELECT id FROM contacts WHERE email_address = '" . e($address) . "' ORDER BY id LIMIT 1");
+}
+
+/**
  * The contacts a person with the user role (3) may open, as SQL: those filed
  * in a contact group given to them (users_contact_groups_xref), the rule of
  * validate_contact_access() written as one condition. A contact in no group,
