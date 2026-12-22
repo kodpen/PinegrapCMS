@@ -39,8 +39,8 @@ function ws_chip_html($ref)
     $class = 'ws-chip ws-chip-' . preg_replace('/[^a-z]/', '', $ref['type']) . ($ref['known'] ? '' : ' ws-chip-muted');
     // A channel's own icon carries the mark of its kind (ws_channel_icon_badge()).
     $icon = ($ref['icon'] !== '') ? ws_icon_badged_html($ref['icon'], (string) ($ref['badge'] ?? '')) : '';
-    $title = trim($ref['meta'] . (($ref['status'] !== '') ? ' · ' . $ref['status'] : ''), ' ·');
-    $title_attr = ($title !== '') ? ' title="' . h($title) . '"' : '';
+    // The name first: a narrow line cuts it with an ellipsis.
+    $title_attr = ' title="' . h(implode(' · ', array_filter(array_map('strval', array($ref['label'], $ref['meta'], $ref['status'])), 'strlen'))) . '"';
     $data = ' data-ws-ref="' . h($ref['type'] . ':' . $ref['id']) . '"';
 
     if ($ref['url'] !== '') {
@@ -82,6 +82,7 @@ function ws_tag_card_html($body, $refs)
     // The head holds only the icon and the name: the tag menu reads its
     // words as the record's name (chipMenus() in workspace.js).
     $head = $icon . '<span>' . h($ref['label']) . '</span>';
+    $data .= ' title="' . h($ref['label']) . '"';
     $head = ($ref['url'] !== '')
         ? '<a class="ws-tag-card-head" href="' . h($ref['url']) . '"' . $data . '>' . $head . '</a>'
         : '<span class="ws-tag-card-head"' . $data . '>' . $head . '</span>';

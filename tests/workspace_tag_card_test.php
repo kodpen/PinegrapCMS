@@ -102,3 +102,18 @@ function test_workspace_tag_card_reader_without_the_right()
 	pg_assert_false(strpos($chip, 'Acme') !== false, 'no customer name');
 	pg_assert_false(strpos($chip, 'href') !== false, 'no link');
 }
+
+// The name is cut where the line ends: the title holds it whole, before what
+// the chip said on hover already.
+function test_workspace_tag_title_holds_the_whole_name()
+{
+	$refs = workspace_tag_card_test_refs(true);
+
+	pg_assert_contains(' title="Order #1007 · Acme · 120,00 · Complete"', ws_chip_html($refs['order:7']));
+	pg_assert_contains(' title="@Ada"', ws_chip_html($refs['user:2']), 'a tag with nothing more to say names itself');
+	pg_assert_contains(' title="Call &lt;Acme&gt; · Ada · Open"', ws_chip_html($refs['task:9']), 'escaped');
+	pg_assert_contains(' title="Order #1007"', ws_tag_card_html('<#order:7>', $refs), 'the card\'s head: its line and status stand on the card');
+
+	// A reader without the right hovers over no more than they see.
+	pg_assert_contains(' title="Order #1007"', ws_chip_html(workspace_tag_card_test_refs(false)['order:7']));
+}

@@ -584,8 +584,10 @@
         items.forEach(function (item) {
             var link = el("a", "pg-button pg-button-quiet pg-button-sm");
             link.href = item.url;
+            // A long record name is cut at the line's end.
+            link.title = item.text;
             link.appendChild(icon(item.icon || "bi-box-arrow-up-right"));
-            link.appendChild(document.createTextNode(item.text));
+            link.appendChild(el("span", "", item.text));
             row.appendChild(link);
         });
 
