@@ -2447,12 +2447,15 @@ function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null)
                 $where .= ' AND ' . ws_ref_file_search_where(ws_library_parents(), ws_library_workspace_folder());
             }
 
-            // A number typed: the record with that very number first, then
-            // those starting with it, so newer ones that only hold it do not
-            // take its place.
-            $first = ($search['number'] && ($number !== ''))
-                ? "(" . $search['title'] . " = '" . $number . "' OR " . $search['id'] . " = '" . (int) $number . "') DESC, (" . $search['title'] . " LIKE '" . $number . "%') DESC, "
-                : '';
+            // A number typed: the record named by that very number first, then
+            // those starting with it, then the one with it as its id, so
+            // newer ones that only hold it do not take their place.
+            $first = '';
+
+            if ($search['number'] && ($number !== '')) {
+                $first = '(' . $search['title'] . " = '" . $number . "') DESC, (" . $search['title'] . " LIKE '" . $number . "%') DESC, ("
+                    . $search['id'] . " = '" . (int) $number . "') DESC, ";
+            }
 
             $found = db_values("SELECT " . $search['id'] . " FROM " . $search['from'] . "
                 WHERE " . $where . "
