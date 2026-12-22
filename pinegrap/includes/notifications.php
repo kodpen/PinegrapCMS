@@ -423,9 +423,9 @@ function pg_notification_visible($notification, $rights)
 	}
 
 	// An order that did not get its automatic invoice: for whoever may use
-	// the ERP, who can issue it from the order screen.
+	// the ERP and open the order screen, where it is issued.
 	if ($action == 'erp_auto_invoice') {
-		return ((defined('ERP_ENABLED') && ERP_ENABLED) && $rights['manage_erp']);
+		return ((defined('ERP_ENABLED') && ERP_ENABLED) && pg_notification_auto_invoice_open_to($rights));
 	}
 
 	// A product sold at a loss: for whoever may use the ERP, as only they see
@@ -437,6 +437,14 @@ function pg_notification_visible($notification, $rights)
 	// Anything else - a message written by the software itself - is for
 	// everybody who can sign in.
 	return true;
+}
+
+// Who the notice of an order not invoiced is for: the accounting right to
+// issue the invoice and the commerce right View Order asks for, where the
+// notice leads. Pure.
+function pg_notification_auto_invoice_open_to($rights)
+{
+	return !empty($rights['manage_erp']) && !empty($rights['manage_ecommerce']);
 }
 
 // A customer's WhatsApp message: the manager role and up see every one; the
@@ -617,6 +625,51 @@ function pg_notification_unread_rows($user_id, $full_row = false)
 			AND notification_reads.user_id = '" . $user_id . "'
 		WHERE notification_reads.notification_id IS NULL" . $target_filter . "
 		ORDER BY notifications.timestamp DESC");
+}
+
+// A row written only to carry a device banner (the overdue digest with the
+// panel notification off, erp_overdue_send()) is read for everybody from the
+// start, so no bell counts it. Its read mark has no time (0), which tells it
+// from a row a person read: the push queue and the service worker still take
+// it. The worker is handed such a row while it waits in the person's push
+// queue, and for an hour after it was written, since the queue's row may be
+// gone by the time the woken worker asks. Pure.
+function pg_notification_banner_only_sql($user_id, $now)
+{
+	$user_id = (int) $user_id;
+
+	return "SELECT notifications.*
+		FROM notification_reads
+		INNER JOIN notifications ON notifications.id = notification_reads.notification_id
+		WHERE notification_reads.user_id = '" . $user_id . "' AND notification_reads.timestamp = 0
+			AND notifications.action = 'erp_overdue'
+			AND (notifications.timestamp > '" . ((int) $now - 3600) . "'
+				OR EXISTS (SELECT 1 FROM push_queue
+					WHERE push_queue.user_id = '" . $user_id . "' AND push_queue.source = 'notification'
+						AND push_queue.reference_id = notifications.id))
+		ORDER BY notifications.timestamp DESC";
+}
+
+function pg_notification_banner_only_rows($user_id)
+{
+	include_once(dirname(__FILE__) . '/push.php');
+
+	if (!pg_notification_reads_available() || !pg_push_queue_available()) {
+		return array();
+	}
+
+	return (array) db_items(pg_notification_banner_only_sql($user_id, time()));
+}
+
+// Whether one row is read for this person only by such a timeless mark.
+function pg_notification_banner_only($notification_id, $user_id)
+{
+	if (!pg_notification_reads_available()) {
+		return false;
+	}
+
+	return (int) db_value("SELECT COUNT(*) FROM notification_reads
+		WHERE notification_id = '" . (int) $notification_id . "' AND user_id = '" . (int) $user_id . "' AND timestamp = 0") > 0;
 }
 
 // The columns the visibility ladder reads, for the endpoints that act on a
