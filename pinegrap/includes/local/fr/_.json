@@ -2975,7 +2975,7 @@
     "{var:1} {var:2} is not a working day.": "{var:1} {var:2} n’est pas un jour ouvré.",
     "{var:1} {var:2} of {var:3}": "{var:1} {var:2} sur {var:3}",
     "{var:1} {var:2} were skipped because they belong to another user.": "{var:1} {var:2} ignorés, car ils appartiennent à un autre utilisateur.",
-    "{var:1} {var:2} will be notified when a {var:3} is added.": "{var:1} {var:2} seront prévenus lors de l’ajout suivant : {var:3}.",
+    "{var:1} {var:2} will be notified when a {var:3} is added.": "{var:1} {var:2} seront prévenues lors de l’ajout suivant : {var:3}.",
     "{var:1} {var:2} {var:3}": "{var:1} {var:2} {var:3}",
     "{var:1} {var:2} {var:3}, at {var:4}": "{var:1} {var:2} {var:3}, à {var:4}",
     "{var:1} {var:2}%": "{var:1} {var:2} %",
