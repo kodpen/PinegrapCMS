@@ -8,10 +8,10 @@ module: address_autocomplete
 - `includes/fn/address_autocomplete.php`: the layer (`pg_addr_*`); drivers in `includes/geo/autocomplete/<key>.php` with `pg_addr_<key>_suggest($text, $country, $lang, $app, $session)` and, when a suggestion has no address yet, `pg_addr_<key>_fill($id, $lang, $app, $session)` (Google only).
 - Every driver answers one shape, `pg_addr_empty()`: street, street_2, city, neighbourhood, district, state, state_code, postcode, country (ISO). Turkey: `district` is the İlçe (Google `administrative_area_level_2`, Mapbox `place`, Photon `county`); `neighbourhood` (mahalle): `address-autocomplete-mahalle.md`.
 - `pg_addr_boxes()` turns it into form boxes (`address_1`, `address_2`, `city`, `state`, `state_code`, `zip_code`, `country`) by `address-labels-by-country.md`: a Turkish address writes the İlçe into the city box; a district or city that is the İl (folded) leaves it as typed. House number before the street only in `pg_addr_street_line()`'s list (US, GB, FR…).
-- Layer, endpoint, card: PR #5087; form hook: SF1b.
+- Layer, endpoint, card: PR #5087.
 
 ## How does the browser ask?
-- `address_suggest.php` (root), POST `action=suggest` (`q`, `country` two-letter code, `lang`) → `{ok, suggestions:[{id,label}]}` (at most `PG_ADDR_SUGGESTIONS` = 5); `action=fill` (`id`, `lang`) → `{ok, boxes}`. Form token (403 JSON); rate bucket `addr_suggest` 60/min per `waf_ip_subject()` (429, `rate-address-suggest`); not a page-cache dirtying POST.
+- `address_suggest.php` (root), POST `action=suggest` (`q`, `country` two-letter code, `lang`) → `{ok, suggestions:[{id,label}]}` (at most `PG_ADDR_SUGGESTIONS` = 5); `action=fill` (`id`, `lang`) → `{ok, boxes}`. Form token (403 JSON); rate bucket `addr_suggest` 60/min per `waf_ip_subject()` (429, `rate-address-suggest`), not the firewall's sensitive allowance; not a page-cache dirtying POST.
 - Suggestions live in `$_SESSION['software']['address_suggest']` (provider, Google session token, id → address or null); a fill takes only an id this session was given; a pick clears it, ending Google's billing session. No key or provider script reaches the browser, so the cookie notice needs nothing.
 - A failing or switched-off provider answers `ok:false`, an empty list, 200: the box keeps what was typed. `pg_curl_run()`, 5 s, 512 KB cap.
 
