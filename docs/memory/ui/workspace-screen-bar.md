@@ -23,7 +23,7 @@ description: A Workspace screen's one-line bar (My Tasks first): "Filter", its b
 - A list its filters or search narrowed to nothing: `barEmptyFound(text, onClear)`, "Nothing found" with "Clear" (filters and search back to their defaults).
 
 ## What did My Tasks keep?
-- Every filter's meaning, address parameter and default: the same `ws_tasks` state, `agents=1`, `urgent=1` (now `setSoon(true)` before the first load), `task`, `new`. Status, department, priority, Made by agents and "Pressing, coming up" stand behind "Filter"; every view but My time carries its count (`workspace/workspace-tasks-view-counts.md`).
+- Every filter's meaning, address parameter and default: the same `ws_tasks` state, `agents=1` (`workspace/my-tasks-agent-switch.md`), `urgent=1` (now `setSoon(true)` before the first load), `task`, `new`. Status, department, priority, Made by agents and "Pressing, coming up" stand behind "Filter"; every view but My time carries its count (`workspace/workspace-tasks-view-counts.md`).
 
 ## Which screens have it?
 - My Tasks (#11104); My Notes and Data (#11214, `workspace-screen-bar-notes-data.md`); a Data table's own screen, drawn by the server (#12057, `workspace/workflow-tables-screen-bar.md`); Work Calendar, My calendar, Planning Board and Decision Timeline (#11238, `workspace-screen-bar-calendars-board-timeline.md`), with `barSteps()` for date stepping.

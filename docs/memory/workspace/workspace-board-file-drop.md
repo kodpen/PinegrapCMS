@@ -1,6 +1,6 @@
 ---
 name: workspace-board-file-drop
-description: A file dropped on a channel Board card (BE2, #15180): which drags and cards take it, the ring and the cover place, the upload as "Add a file", the cover, the toast with "Undo"
+description: A file dropped on a card of a channel's Board or My Tasks' Board (#15180): which drags and cards take it, the ring and cover place, the upload, the cover, "Undo"
 ---
 
 ## Which drags does a card take?
@@ -8,7 +8,8 @@ description: A file dropped on a channel Board card (BE2, #15180): which drags a
 - Only in the Board tab's "Board" view. "List" and "Timeline" keep the channel's drop into the message box (`bindDrop()` in workspace.js), which skips the Board view through `PGWsChannelBoard.takesFiles()`. Before BE2 that overlay covered the Board too and a drop opened the Messages tab.
 
 ## Which cards take a drop?
-- `PGWsTaskCover.dropCard()`: a task card of the channel Board the reader may change (`can_edit`) in a channel they may write to (`can_post`), not while its last drop is on its way. A workflow table's row cards, My Tasks' Board (both source boards, `mountSource()`) and a phone (under 768 px) take none.
+- `PGWsTaskCover.dropCard()`: a task card of a channel's Board or My Tasks' the reader may change (`can_edit`) in a channel they may write to (`can_post`), not while its last drop is on its way. A workflow table's row cards and a phone (under 768 px) take none.
+- A source board (`mountSource()`) takes files only with `files: true` (My Tasks, #17868). It mixes channels: a card whose task is in no channel takes none (nowhere to post the file), and a channel the reader may not write to is refused by the server, said in a toast.
 - Over anything else on the tab the pointer shows "not allowed" and a drop does nothing, so the browser never opens the file.
 
 ## What does the card show?
