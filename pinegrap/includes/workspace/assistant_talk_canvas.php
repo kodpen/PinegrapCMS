@@ -40,7 +40,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_photos.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_look_fields.php');
 
 // The most layers an outline names, the characters of a layer's text, and
-// the outline's size as the browser sends it, in bytes.
+// the outline's size as the browser sends it, in bytes: room for that many
+// layers with their longest texts in a script of three bytes a letter.
 if (!defined('WS_TALK_CANVAS_LAYERS')) {
     define('WS_TALK_CANVAS_LAYERS', 200);
 }
@@ -50,7 +51,7 @@ if (!defined('WS_TALK_CANVAS_TEXT')) {
 }
 
 if (!defined('WS_TALK_CANVAS_BYTES')) {
-    define('WS_TALK_CANVAS_BYTES', 98304);
+    define('WS_TALK_CANVAS_BYTES', 262144);
 }
 
 // The canvas's picture: its long side in pixels, its JPEG's bytes, and how

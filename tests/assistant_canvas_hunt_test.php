@@ -90,3 +90,22 @@ function test_assistant_canvas_hunt_cut_emoji()
 	pg_assert_same('C:\\ud83d', $got['outline']['layers'][0]['name'] ?? null, 'a typed backslash is no escape');
 	pg_assert_false(ws_talk_canvas_check('{"size":')['ok'], 'broken JSON is still refused');
 }
+
+// An outline within the layers' and the texts' limits fits whatever its
+// script: an Arabic letter takes two bytes, a Japanese one three.
+function test_assistant_canvas_hunt_long_scripts()
+{
+	foreach (array('a', "\u{0639}", "\u{65E5}") as $letter) {
+		$outline = assistant_canvas_hunt_outline(array_map(function ($n) use ($letter) {
+			return array('l' . $n, 'text', str_repeat($letter, 80));
+		}, range(1, WS_TALK_CANVAS_LAYERS)));
+
+		foreach ($outline['layers'] as $n => $layer) {
+			$outline['layers'][$n]['text'] = str_repeat($letter, WS_TALK_CANVAS_TEXT);
+		}
+
+		$got = ws_talk_canvas_check((string) json_encode($outline, JSON_UNESCAPED_UNICODE));
+		pg_assert_true($got['ok'], $letter);
+		pg_assert_true(ws_talk_canvas_of(array('ai_state' => ws_talk_canvas_state($got['outline']))) !== null, 'read back: ' . $letter);
+	}
+}
