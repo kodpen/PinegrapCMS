@@ -207,18 +207,13 @@ if ( !isset( $_GET['request'] ) && empty( $_GET['request'] ) && ($_GET['request'
                     if(button){
                         read_button.disabled = true;
                     }
-                    $.ajax({
-                        contentType: "application/json",
-                        url: "barcode_increase_inventory.php?request=action",
-                        data: JSON.stringify({
-                            action: "update_inventory_quantity",
-                            token: software_token,
-                            barcode: barcode,
-                            quantity: quantity,
-                            location_id: $("#scanner_location_input").length ? $("#scanner_location_input").val() : 0
-                        }),
-                        type: "POST",
-                        success: function(response) {
+                    pg_token_ajax({
+                        action: "update_inventory_quantity",
+                        barcode: barcode,
+                        quantity: quantity,
+                        location_id: $("#scanner_location_input").length ? $("#scanner_location_input").val() : 0
+                    }, "barcode_increase_inventory.php?request=action")
+                        .done(function(response) {
                             if(response.status == "success"){
                                 if( $(".remove_this_first_scan").length > 0){
                                     $(".remove_this_first_scan").remove();
@@ -263,18 +258,17 @@ if ( !isset( $_GET['request'] ) && empty( $_GET['request'] ) && ($_GET['request'
                                 restore_quantity(quantity);
                                 alert(response.message);
                             }
-                        },
-                        error: function() {
+                        })
+                        .fail(function() {
                             // A dropped connection or a failed page can come after the
                             // stock was written, so scanning again blindly may count twice.
                             alert("' . escape_javascript(lang('No answer came, so the inventory quantity may or may not have changed. Check the inventory of the product before scanning again.')) . '");
-                        },
-                        complete: function() {
+                        })
+                        .always(function() {
                             if(button){
                                 read_button.disabled = false;
                             }
-                        }
-                    });
+                        });
                 }
             </script>
         </main>
@@ -319,8 +313,11 @@ if ( !isset( $_GET['request'] ) && empty( $_GET['request'] ) && ($_GET['request'
             || (!is_string($token))
             || (!hash_equals($session_token, $token))
         ) {
+            // code 'token': the page renews its token and sends the scan once
+            // more (assets/js/pg_token_retry.js); no stock was moved yet.
             respond(array(
                 'status' => 'error',
+                'code' => 'token',
                 'message' => lang('Your session expired. Reload the page and try again.')));
         }
     }

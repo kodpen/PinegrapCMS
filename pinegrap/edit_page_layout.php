@@ -107,8 +107,6 @@ $summary_rows = array(
 
 $editor = array(
     'pageId' => (int) $page['id'],
-    'token' => (string) ($_SESSION['software']['token'] ?? ''),
-    'apiUrl' => PATH . SOFTWARE_DIRECTORY . '/api.php',
     'readOnly' => $read_only,
     'labels' => array(
         'saved' => lang('The layout has been saved.'),
@@ -170,14 +168,9 @@ print
         if (regenerate) { regenerate.disabled = on; }
     }
     function post(sub, extra) {
-        var body = { action: "layout_code", sub_action: sub, page_id: D.pageId, token: D.token };
+        var body = { action: "layout_code", sub_action: sub, page_id: D.pageId };
         if (extra) { Object.keys(extra).forEach(function (k) { body[k] = extra[k]; }); }
-        return fetch(D.apiUrl, {
-            method: "POST",
-            credentials: "same-origin",
-            headers: { "Content-Type": "application/json", "X-Requested-With": "XMLHttpRequest", "Accept": "application/json" },
-            body: JSON.stringify(body)
-        }).then(function (r) { return r.json(); }).then(function (data) {
+        return window.pgTokenFetch(body).then(function (data) {
             if (data && data.status === "success") { return data; }
             throw new Error((data && data.message) || L.network);
         }, function () { throw new Error(L.network); });

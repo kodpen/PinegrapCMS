@@ -12,7 +12,8 @@ description: A Workspace or panel request refused for a stale form token renews 
 - `send(request)` is for a request that rejects when refused (`api()` in `assets/js/workspace.js`), `ask(request)` for one that resolves to the server's answer as it came (the menu's lists, `pg_token_ajax()`).
 - The panel's own callers (the bell, the menu's lists) and those not covered: `ui/panel-stale-token-callers.md`.
 - So sending, reactions, tasks and notes all renew silently: they all go through `api()`.
-- Not covered: `apiUpload()` (a file post) and the `ws_calc` reads of `workspace_editor.js`, which hold their own copy of the config; `apiUpload()` works again once any request of the page has renewed the token, the others after a reload.
+- The `ws_calc` reads of `workspace_editor.js` (`calcAsk()`) and a mail's `formPost()` (`workspace_mail.js`) renew too.
+- Not covered: `apiUpload()` (a file post); it works again once any request of the page has renewed the token.
 
 ## What is the session_token action?
 - A row in `pg_panel_actions()` (`includes/panel/dashboard.php`, `pg_panel_session_token()`): `any_role`, so the general gate refuses a request without a signed-in session with `code: 'session'`; it reads, needs no token, and refuses a request that signed in with a password (no page token to renew). It answers `data.token`.

@@ -272,13 +272,9 @@
 
         node.appendChild(main);
 
+        // Opened, its lines are read (ws_task_get): the drawer calls read().
         function openTask() {
             h.openTask(task.id, onChange);
-
-            // Opened, its lines are read (ws_task_get): its dots go now.
-            if (notice) {
-                read(task.id);
-            }
         }
 
         node.addEventListener('click', openTask);

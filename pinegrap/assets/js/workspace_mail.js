@@ -2682,7 +2682,6 @@
         var form = new FormData();
 
         form.append('action', action);
-        form.append('token', h.cfg.token);
         Object.keys(fields).forEach(function (key) {
             form.append(key, fields[key]);
         });
@@ -2690,21 +2689,29 @@
             form.append('files[]', file, file.name);
         });
 
-        return fetch(h.cfg.api_url, { method: 'POST', credentials: 'same-origin', body: form }).then(function (response) {
-            return response.json().catch(function () {
-                throw new Error(h.t('error_generic'));
+        function once() {
+            form.set('token', h.cfg.token);
+
+            return fetch(h.cfg.api_url, { method: 'POST', credentials: 'same-origin', body: form }).then(function (response) {
+                return response.json().catch(function () {
+                    throw new Error(h.t('error_generic'));
+                });
+            }).then(function (json) {
+                if (!json || json.status !== 'success') {
+                    var error = new Error((json && json.message) ? json.message : h.t('error_generic'));
+
+                    error.field = json ? json.field : '';
+                    error.code = (json && json.code) ? json.code : '';
+                    throw error;
+                }
+
+                return json.data || {};
             });
-        }).then(function (json) {
-            if (!json || json.status !== 'success') {
-                var error = new Error((json && json.message) ? json.message : h.t('error_generic'));
+        }
 
-                error.field = json ? json.field : '';
-                error.code = (json && json.code) ? json.code : '';
-                throw error;
-            }
-
-            return json.data || {};
-        });
+        // Sent again once when the page's token had gone stale: the server
+        // refuses it before the mail is taken.
+        return window.pgPanelToken ? window.pgPanelToken.send(once) : once();
     }
 
     // options.channel: the channel the form was opened from; its first

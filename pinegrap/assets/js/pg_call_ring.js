@@ -456,20 +456,7 @@
             return;
         }
 
-        if (!window.fetch) {
-            return;
-        }
-
-        fetch('api.php', {
-            method: 'POST',
-            credentials: 'same-origin',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                action: 'ws_call_decline',
-                call_id: ring.call_id,
-                token: (typeof software_token !== 'undefined') ? software_token : ''
-            })
-        }).catch(function () {});
+        window.pgTokenFetch({ action: 'ws_call_decline', call_id: ring.call_id }).catch(function () {});
     }
 
     function accept(ring) {

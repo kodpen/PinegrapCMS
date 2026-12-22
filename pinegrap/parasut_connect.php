@@ -35,7 +35,7 @@ pg_request_single_values(array('format'));
 
 if (isset($_POST['format']) && is_string($_POST['format']) && ($_POST['format'] === 'json')) {
 
-    $parasut_connect_refuse = function ($message, $status) {
+    $parasut_connect_refuse = function ($message, $status, $code = '') {
         http_response_code($status);
         header('Content-Type: application/json; charset=utf-8');
         header('X-Robots-Tag: noindex');
@@ -45,6 +45,7 @@ if (isset($_POST['format']) && is_string($_POST['format']) && ($_POST['format'] 
             'icon' => 'bi-x-circle',
             'lines' => array($message),
             'note' => '',
+            'code' => $code,
         ), JSON_UNESCAPED_UNICODE);
         exit();
     };
@@ -57,7 +58,9 @@ if (isset($_POST['format']) && is_string($_POST['format']) && ($_POST['format'] 
     $parasut_connect_post_token = (isset($_POST['token']) && is_string($_POST['token'])) ? $_POST['token'] : '';
 
     if (($parasut_connect_session_token === '') || !hash_equals($parasut_connect_session_token, $parasut_connect_post_token)) {
-        $parasut_connect_refuse(lang('Your session expired. Reload the page and try again.'), 403);
+        // code 'token': the page renews its token and sends once more
+        // (assets/js/pg_token_retry.js); nothing was asked or saved yet.
+        $parasut_connect_refuse(lang('Your session expired. Reload the page and try again.'), 403, 'token');
     }
 }
 

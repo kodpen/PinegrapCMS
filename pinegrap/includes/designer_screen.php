@@ -2777,9 +2777,7 @@ function pg_designer_template_gallery($templates, $from_pages)
                 };
                 var run = function () {
                     btn.disabled = true;
-                    fetch("api.php", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
-                           body: JSON.stringify({ action: "designer", sub_action: "template_delete", template: tpl, token: (typeof software_token !== "undefined" ? software_token : "") }) })
-                    .then(function (r) { return r.json(); })
+                    window.pgTokenFetch({ action: "designer", sub_action: "template_delete", template: tpl })
                     .then(function (res) {
                         if (!res || res.status !== "success") { fail((res && res.message) || ' . json_encode(lang('Sorry, we could not accept your request.')) . '); return; }
                         var col = btn.closest(".sd-tpl-card");

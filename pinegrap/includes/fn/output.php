@@ -2192,7 +2192,9 @@ function pg_list_edit_request($columns, $allowed)
     $post_token = (isset($_POST['token']) && is_string($_POST['token'])) ? $_POST['token'] : '';
 
     if (($session_token === '') || !hash_equals($session_token, $post_token)) {
-        pg_list_edit_reply(array('ok' => false, 'code' => 'session', 'message' => lang('Your session has expired. Reload the page and sign in again.')), 403);
+        // code 'token': the page renews its token and sends once more
+        // (assets/js/pg_token_retry.js); nothing was read or written yet.
+        pg_list_edit_reply(array('ok' => false, 'code' => 'token', 'message' => lang('Your session expired. Reload the page and try again.')), 403);
     }
 
     $field = (isset($_POST['field']) && is_string($_POST['field'])) ? $_POST['field'] : '';

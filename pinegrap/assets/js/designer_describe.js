@@ -838,10 +838,6 @@
         }
     }
 
-    function token() {
-        return (typeof software_token !== 'undefined') ? software_token : '';
-    }
-
     // The plan of pages for a checked brief: one request, unless the same
     // brief was planned already in this window (Back, then "Plan my site"
     // again without a change keeps the rows as the person left them).
@@ -860,14 +856,7 @@
         drawFoot(s);
         say(s, s.P.planning);
 
-        fetch('api.php', {
-            method: 'POST',
-            credentials: 'same-origin',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ action: 'designer', sub_action: 'site_plan', token: token(), brief: brief })
-        }).then(function (response) {
-            return response.json();
-        }).then(function (answer) {
+        window.pgTokenFetch({ action: 'designer', sub_action: 'site_plan', brief: brief }).then(function (answer) {
             s.busy = false;
             if (!answer || answer.status !== 'success' || !answer.plan || !Array.isArray(answer.plan.pages)) {
                 drawFoot(s);

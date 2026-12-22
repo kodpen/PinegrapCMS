@@ -27,7 +27,7 @@ pg_request_single_values(array('format'));
 
 if (isset($_POST['format']) && is_string($_POST['format']) && ($_POST['format'] === 'json')) {
 
-    $edoc_test_refuse = function ($message, $status) {
+    $edoc_test_refuse = function ($message, $status, $code = '') {
         http_response_code($status);
         header('Content-Type: application/json; charset=utf-8');
         header('X-Robots-Tag: noindex');
@@ -37,6 +37,7 @@ if (isset($_POST['format']) && is_string($_POST['format']) && ($_POST['format'] 
             'icon' => 'bi-x-circle',
             'lines' => array($message),
             'note' => '',
+            'code' => $code,
         ), JSON_UNESCAPED_UNICODE);
         exit();
     };
@@ -49,7 +50,9 @@ if (isset($_POST['format']) && is_string($_POST['format']) && ($_POST['format'] 
     $edoc_test_post_token = (isset($_POST['token']) && is_string($_POST['token'])) ? $_POST['token'] : '';
 
     if (($edoc_test_session_token === '') || !hash_equals($edoc_test_session_token, $edoc_test_post_token)) {
-        $edoc_test_refuse(lang('Your session expired. Reload the page and try again.'), 403);
+        // code 'token': the page renews its token and sends once more
+        // (assets/js/pg_token_retry.js); nothing was asked or saved yet.
+        $edoc_test_refuse(lang('Your session expired. Reload the page and try again.'), 403, 'token');
     }
 
     // The card is drawn on the accounting settings with the ERP module off

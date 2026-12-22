@@ -289,14 +289,12 @@ StyleDesigner.definePart('import', function (K) {
                     (host || tree).props.smartActive = true;
                 }
                 _backfillIds(tree);
-                var url = (K.design && K.design.apiUrl) ? K.design.apiUrl : ((window.OUTPUT_PATH || '/') + (typeof software_directory !== 'undefined' ? software_directory : 'pinegrap') + '/api.php');
-                return fetch(url, { method: 'POST', credentials: 'same-origin',
-                    headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
-                    body: JSON.stringify({ action: 'shared_component', sub_action: 'create', token: _pgToken(),
-                        name: _pgImportBlockName(g.nodes[0], projectName),
-                        tree_json: JSON.stringify(tree),
-                        category: 'import:' + String(projectName || 'paste').slice(0, 80) })
-                }).then(function (r) { return r.json(); }).then(function (res) {
+                return window.pgTokenFetch({
+                    action: 'shared_component', sub_action: 'create',
+                    name: _pgImportBlockName(g.nodes[0], projectName),
+                    tree_json: JSON.stringify(tree),
+                    category: 'import:' + String(projectName || 'paste').slice(0, 80)
+                }).then(function (res) {
                     var sid = res && res.status === 'success' ? parseInt(res.id, 10) : 0;
                     if (!(sid > 0)) return;
                     made++;

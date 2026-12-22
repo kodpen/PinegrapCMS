@@ -41,14 +41,8 @@
 
     function api(body) {
         body.action = 'designer';
-        body.token = (typeof software_token !== 'undefined') ? software_token : '';
 
-        return fetch('api.php', {
-            method: 'POST',
-            credentials: 'same-origin',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(body)
-        }).then(function (response) { return response.json(); });
+        return window.pgTokenFetch(body);
     }
 
     var state = null;

@@ -45,7 +45,7 @@ function test_refund_once_barcode_read_button()
 		pg_assert_contains('role="status"', $source, $file . ' status line');
 		pg_assert_contains('id="barcode_status"', $source, $file . ' status id');
 		pg_assert_contains('read_button.disabled = true;', $source, $file . ' disabled while it runs');
-		pg_assert_contains('complete: function', $source, $file . ' enabled again on every path');
+		pg_assert_contains('.always(function() {', $source, $file . ' enabled again on every path');
 		pg_assert_contains('read_button.disabled = false;', $source, $file . ' enabled again');
 		pg_assert_contains('.textContent = ', $source, $file . ' status set as text');
 		pg_assert_true(strpos($source, 'onclick="read_manual()"') === false, $file . ' no inline handler');

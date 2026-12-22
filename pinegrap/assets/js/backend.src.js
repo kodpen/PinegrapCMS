@@ -30,15 +30,16 @@ window.pgPanelToken.hold(function (token) {
 
 // One api.php action over jQuery, through pgPanelToken: body is the request
 // without its token. The promise answers as $.ajax's does: done with the
-// server's answer, a refusal included, fail with the jqXHR.
-function pg_token_ajax(body) {
+// server's answer, a refusal included, fail with the jqXHR. url: a screen's
+// own endpoint that answers as api.php does; api.php without it.
+function pg_token_ajax(body, url) {
     var told = $.Deferred();
 
     window.pgPanelToken.ask(function () {
         return new Promise(function (resolve, reject) {
             $.ajax({
                 contentType: 'application/json',
-                url: pg_api_url(),
+                url: url || pg_api_url(),
                 type: 'POST',
                 dataType: 'json',
                 data: JSON.stringify($.extend({}, body, { token: software_token }))
@@ -56,6 +57,23 @@ function pg_token_ajax(body) {
 
     return told.promise();
 }
+
+// The same over fetch(), for the panel's other scripts: resolves to the
+// server's answer, a refusal included, and rejects when none came or it was
+// not JSON. body goes without its token; one in it is replaced.
+window.pgTokenFetch = function (body) {
+    return window.pgPanelToken.ask(function () {
+        return window.fetch(pg_api_url(), {
+            method: 'POST',
+            credentials: 'same-origin',
+            cache: 'no-store',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(Object.assign({}, body, { token: window.software_token }))
+        }).then(function (response) {
+            return response.json();
+        });
+    });
+};
 
 // Panel script errors and unhandled promise rejections go to
 // js_error_report.php, which counts them per signature for Site Log
@@ -3014,7 +3032,6 @@ $(document).ready(function () {
             token = $button.closest("form").find("input[name=token]").val();
         }
 
-        data.append("token", token || "");
         data.append("format", "json");
 
         $card.find("[name^='" + prefix + "']").each(function () {
@@ -3034,20 +3051,26 @@ $(document).ready(function () {
         // whatever the status. A redirect means the sign-in page was followed
         // and anything that is not that shape is a failed page: both get the
         // translated failure line, never the raw parse error.
-        window.fetch(action, { method: "POST", body: data, credentials: "same-origin" })
-            .then(function (response) {
-                if (response.redirected) {
-                    return Promise.reject(new Error("redirected"));
-                }
+        window.pgPanelToken.ask(function () {
+            // The page's token is the one a renewal replaces; the form's own
+            // stays as it was drawn.
+            data.set("token", window.software_token || token || "");
 
-                return response.json().then(function (answer) {
-                    if (!answer || !$.isArray(answer.lines)) {
-                        return Promise.reject(new Error("shape"));
+            return window.fetch(action, { method: "POST", body: data, credentials: "same-origin" })
+                .then(function (response) {
+                    if (response.redirected) {
+                        return Promise.reject(new Error("redirected"));
                     }
 
-                    return answer;
+                    return response.json().then(function (answer) {
+                        if (!answer || !$.isArray(answer.lines)) {
+                            return Promise.reject(new Error("shape"));
+                        }
+
+                        return answer;
+                    });
                 });
-            })
+        })
             .then(function (answer) {
 
                 var $alert = $("<div>").addClass("alert theme-" + (answer.tone || "secondary") + " d-flex align-items-start gap-3 mb-1");
@@ -4438,7 +4461,6 @@ function pg_contact_quick_init() {
         var button = form.querySelector('button[type=submit]');
         var body = {
             action: 'contact_quick_save',
-            token: (typeof software_token !== 'undefined') ? software_token : '',
             photo: photo
         };
 
@@ -4449,14 +4471,7 @@ function pg_contact_quick_init() {
         button.disabled = true;
         error.textContent = '';
 
-        fetch(form.getAttribute('data-api'), {
-            method: 'POST',
-            credentials: 'same-origin',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(body)
-        }).then(function (response) {
-            return response.json();
-        }).then(function (json) {
+        window.pgTokenFetch(body).then(function (json) {
             if (json && json.status === 'success') {
                 window.location.reload();
                 return;
@@ -4535,14 +4550,7 @@ function pg_quick_note_init() {
         button.disabled = true;
         status.textContent = '';
 
-        fetch(form.getAttribute('data-api'), {
-            method: 'POST',
-            credentials: 'same-origin',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ action: 'ws_note_save', token: software_token, title: '', body: body })
-        }).then(function (response) {
-            return response.json();
-        }).then(function (json) {
+        window.pgTokenFetch({ action: 'ws_note_save', title: '', body: body }).then(function (json) {
             var note = (json && json.status === 'success' && json.data) ? json.data.note : null;
 
             if (note && note.id) {
@@ -9370,14 +9378,7 @@ function editBarcodeTemplate(opts) {
             $btn.prop('disabled', true);
             var templateJson = JSON.stringify(editor.getTemplate());
 
-            var apiUrl = pg_api_url();
-
-            fetch(apiUrl, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ action: 'save_barcode_template', template: templateJson, token: opts.apiToken || '' })
-            })
-                .then(function (r) { return r.json(); })
+            window.pgTokenFetch({ action: 'save_barcode_template', template: templateJson })
                 .then(function (res) {
                     if (res.status === 'success') {
                         // Update in-page opts so Print uses the new template immediately
@@ -9408,7 +9409,7 @@ function editBarcodeTemplate(opts) {
 /* ════════════════════════════════════════════════════════════════════════
    PRODUCT BARCODE PRINT  (view_products.php)
    Fetches the first barcode for a product and opens a print window.
-   Page must set window._pgViewBarcodeOpts = { apiUrl, token, labelTemplate };
+   Page must set window._pgViewBarcodeOpts = { labelTemplate };
    the button carries what the label prints in data-pg-barcode-product (JSON:
    sku, short_description, price, productImageSrc).
 ════════════════════════════════════════════════════════════════════════ */
@@ -9440,15 +9441,16 @@ function pgPrintProductBarcode(productId, button) {
         try { w.close(); } catch (e) { }
     };
 
-    fetch(opts.apiUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'get_product_barcodes', product_id: productId, token: opts.token })
-    })
-        .then(function (r) { return r.json(); })
+    window.pgTokenFetch({ action: 'get_product_barcodes', product_id: productId })
         .then(function (res) {
             if (res.status !== 'success' || !res.barcodes || !res.barcodes.length) {
                 closeOnFailure();
+
+                // A refusal (an ended sign-in) says so; the empty window
+                // that closed again told nothing.
+                if (res.status !== 'success' && res.message) {
+                    alert(res.message);
+                }
                 return;
             }
             var b = res.barcodes[0];
@@ -10292,18 +10294,8 @@ function bindPageRenameRedirect(ids) {
     /* ═══════════════════════════════════════════════════════════════════
        HELPER UTILITIES
     ═══════════════════════════════════════════════════════════════════ */
-    // pg_api_url() and the software_token global are defined by the backend
-    // header script; the function declaration is hoisted, so it is available here.
-    const PG_BARCODE_API = pg_api_url();
-
-    const PG_TOKEN = (typeof software_token !== 'undefined') ? software_token : '';
-
     function api(action, data) {
-        return fetch(PG_BARCODE_API, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(Object.assign({ action, token: PG_TOKEN }, data))
-        }).then(r => r.json());
+        return window.pgTokenFetch(Object.assign({ action }, data));
     }
 
     /* ═══════════════════════════════════════════════════════════════════
@@ -11162,7 +11154,6 @@ window.onload = function() {
     ═══════════════════════════════════════════════════════════════════ */
     function initProductBarcode(opts) {
         const productId = opts.productId;
-        const token = opts.apiToken || PG_TOKEN;
 
         const barcodeInput = document.getElementById('pg-barcode-input');
         const barcodeTypeEl = document.getElementById('pg-barcode-type');
@@ -11202,7 +11193,7 @@ window.onload = function() {
         }
 
         // Fetch initial count
-        api('get_product_barcodes', { product_id: productId, token }).then(res => {
+        api('get_product_barcodes', { product_id: productId }).then(res => {
             if (res.status === 'success') updateCount(res.barcodes.length);
         });
 
@@ -11224,7 +11215,7 @@ window.onload = function() {
             if (!barcode) { setStatus(pgLang('Barcode value is required.'), 'fg-danger'); return; }
             if (triggerBtn) triggerBtn.disabled = true;
             setStatus(pgLang('Saving...'), 'fg-secondary');
-            api('save_product_barcode', { product_id: productId, barcode, barcode_type: type, token })
+            api('save_product_barcode', { product_id: productId, barcode, barcode_type: type })
                 .then(res => {
                     setStatus(res.message || (res.status === 'success' ? pgLang('Barcode saved.') : pgLang('Error.')),
                         res.status === 'success' ? 'fg-success' : 'fg-danger');
@@ -11232,7 +11223,7 @@ window.onload = function() {
                         currentBarcode = barcode;
                         currentType = type;
                         // Refresh count badge
-                        api('get_product_barcodes', { product_id: productId, token }).then(r => {
+                        api('get_product_barcodes', { product_id: productId }).then(r => {
                             if (r.status === 'success') updateCount(r.barcodes.length);
                         });
                     }
@@ -11247,8 +11238,7 @@ window.onload = function() {
                 setStatus(pgLang('Generating...'), 'fg-secondary');
                 api('generate_product_barcode', {
                     product_id: productId,
-                    barcode_type: barcodeTypeEl ? barcodeTypeEl.value : currentType,
-                    token
+                    barcode_type: barcodeTypeEl ? barcodeTypeEl.value : currentType
                 }).then(res => {
                     if (res.status === 'success') {
                         if (barcodeInput) barcodeInput.value = res.barcode;
@@ -11305,7 +11295,7 @@ window.onload = function() {
         function loadBarcodeList() {
             const body = document.getElementById('pg-blist-body');
             if (!body) return;
-            api('get_product_barcodes', { product_id: productId, token }).then(res => {
+            api('get_product_barcodes', { product_id: productId }).then(res => {
                 if (res.status !== 'success') { body.innerHTML = '<p class="fg-danger p-3">' + (res.message || pgLang('Error.')) + '</p>'; return; }
                 if (!res.barcodes.length) {
                     body.innerHTML = '<p class="fg-secondary p-5 mb-0">' + pgLang('No barcodes assigned to this product.') + '</p>';
@@ -11330,7 +11320,7 @@ window.onload = function() {
                     btn.addEventListener('click', () => {
                         if (!confirm(pgLang('Are you sure you want to delete the barcode for this product?'))) return;
                         btn.disabled = true;
-                        api('delete_product_barcode', { id: +btn.dataset.id, product_id: productId, token })
+                        api('delete_product_barcode', { id: +btn.dataset.id, product_id: productId })
                             .then(r => { if (r.status === 'success') loadBarcodeList(); else alert(r.message || pgLang('Error.')); })
                             .catch(() => alert(pgLang('Network error.')))
                             .finally(() => { btn.disabled = false; });
@@ -18060,21 +18050,24 @@ window.pgSubmitConfirmed = function (form, submitter) {
         cell.appendChild(spinner);
 
         body.append('pg_list_edit', '1');
-        body.append('token', tokenFor(state.table));
         body.append('field', cell.getAttribute('data-pg-edit'));
         body.append('id', cell.getAttribute('data-pg-edit-id') || '');
         body.append('value', value);
 
-        window.fetch(state.table.getAttribute('data-pg-edit-url'), {
-            method: 'POST',
-            body: body,
-            credentials: 'same-origin',
-            headers: { 'Accept': 'application/json' }
-        }).then(function (response) {
-            return response.json().then(function (data) {
-                return data;
-            }, function () {
-                return null;
+        window.pgPanelToken.ask(function () {
+            body.set('token', tokenFor(state.table));
+
+            return window.fetch(state.table.getAttribute('data-pg-edit-url'), {
+                method: 'POST',
+                body: body,
+                credentials: 'same-origin',
+                headers: { 'Accept': 'application/json' }
+            }).then(function (response) {
+                return response.json().then(function (data) {
+                    return data;
+                }, function () {
+                    return null;
+                });
             });
         }).then(function (data) {
             if (data && data.ok) {
@@ -18442,16 +18435,7 @@ window.pgSubmitConfirmed = function (form, submitter) {
 (function () {
 
     function api(body) {
-        body.token = (typeof software_token !== 'undefined') ? software_token : '';
-
-        return fetch('api.php', {
-            method: 'POST',
-            credentials: 'same-origin',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(body)
-        }).then(function (response) {
-            return response.json();
-        });
+        return window.pgTokenFetch(body);
     }
 
     function failed() {

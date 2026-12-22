@@ -514,12 +514,9 @@ StyleDesigner.definePart('code', function (K) {
     function _sdDregionCodeOpen(name) {
         if (!name) return;
         var post = function (sub, extra, cb) {
-            var body = { action: 'dynamic_region_code', sub_action: sub, name: name, token: _pgToken() };
+            var body = { action: 'dynamic_region_code', sub_action: sub, name: name };
             if (extra) Object.keys(extra).forEach(function (k) { body[k] = extra[k]; });
-            var url = (K.design && K.design.apiUrl) ? K.design.apiUrl : ((window.OUTPUT_PATH || '/') + (typeof software_directory !== 'undefined' ? software_directory : 'pinegrap') + '/api.php');
-            fetch(url, { method: 'POST', body: JSON.stringify(body), credentials: 'same-origin',
-                         headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' } })
-                .then(function (r) { return r.json(); })
+            window.pgTokenFetch(body)
                 .then(function (data) {
                     if (data && data.status === 'success') cb({ ok: true, content: data.content || '' });
                     else cb({ ok: false, message: (data && data.message) || _sdT('Network error') });
@@ -551,12 +548,9 @@ StyleDesigner.definePart('code', function (K) {
         var readOnly = !!(K.design && K.design.layoutReadOnly);
         if (regenerate && readOnly) return;
         var post = function (sub, extra, cb) {
-            var body = { action: 'layout_code', sub_action: sub, page_id: page.page_id, token: _pgToken() };
+            var body = { action: 'layout_code', sub_action: sub, page_id: page.page_id };
             if (extra) Object.keys(extra).forEach(function (k) { body[k] = extra[k]; });
-            var url = (K.design && K.design.apiUrl) ? K.design.apiUrl : ((window.OUTPUT_PATH || '/') + (typeof software_directory !== 'undefined' ? software_directory : 'pinegrap') + '/api.php');
-            fetch(url, { method: 'POST', body: JSON.stringify(body), credentials: 'same-origin',
-                         headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' } })
-                .then(function (r) { return r.json(); })
+            window.pgTokenFetch(body)
                 .then(function (data) {
                     if (data && data.status === 'success') cb({ ok: true, content: data.content || '' });
                     else cb({ ok: false, message: (data && data.message) || _sdT('Network error') });

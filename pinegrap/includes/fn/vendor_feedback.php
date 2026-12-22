@@ -408,20 +408,12 @@ function pg_vendor_feedback_dialog()
                     send.disabled = true;
                     say("");
 
-                    window.fetch("api.php", {
-                        method: "POST",
-                        credentials: "same-origin",
-                        headers: { "Content-Type": "application/json", "Accept": "application/json" },
-                        body: JSON.stringify({
-                            action: "feedback_send",
-                            token: (typeof software_token !== "undefined") ? software_token : "",
-                            text: text.value,
-                            reply_email: document.getElementById("pg_feedback_email").value,
-                            include_site: document.getElementById("pg_feedback_site").checked ? 1 : 0,
-                            screen: window.location.pathname.split("/").pop()
-                        })
-                    }).then(function (response) {
-                        return response.json();
+                    window.pgTokenFetch({
+                        action: "feedback_send",
+                        text: text.value,
+                        reply_email: document.getElementById("pg_feedback_email").value,
+                        include_site: document.getElementById("pg_feedback_site").checked ? 1 : 0,
+                        screen: window.location.pathname.split("/").pop()
                     }).then(function (answer) {
                         if (answer && answer.status === "success") {
                             form.reset();

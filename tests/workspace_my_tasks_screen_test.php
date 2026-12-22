@@ -100,7 +100,18 @@ function test_workspace_my_tasks_screen_noticed_group_only_with_a_task()
 
 	pg_assert_contains("root.appendChild(noticePane);\n        root.appendChild(list);", $start, 'over the list card, so over "Add a task…" and the first date group');
 	pg_assert_same(2, substr_count($start, 'drawNoticed(data);'), 'in List and in Board alike');
-	pg_assert_contains('window.PGWsMyTasks.read(taskId);', $start, 'a Board card opened loses its dot');
+	pg_assert_same(2, substr_count($start, 'agentNames(data);'), 'a noticed row names its agent channel over the Board too');
+}
+
+// Opened means the server answered: a task that failed to open keeps its dot
+// and its row, whose notification is still unread.
+function test_workspace_my_tasks_screen_read_after_the_answer()
+{
+	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js'));
+
+	pg_assert_same(1, preg_match("/api\('ws_task_get', \{ task_id: taskId \}\)\.then\(function \(data\) \{\n(.*?)\n                \}\)\.catch\(fail\);/s", $source, $match), 'the drawer\'s opening is found');
+	pg_assert_contains('window.PGWsMyTasks.read(taskId);', $match[1] ?? '', 'read once the task came');
+	pg_assert_same(1, substr_count($source, 'PGWsMyTasks.read(taskId)'), 'and nowhere before');
 }
 
 function test_workspace_my_tasks_screen_row_carries_the_unread_dot()
@@ -109,7 +120,7 @@ function test_workspace_my_tasks_screen_row_carries_the_unread_dot()
 
 	pg_assert_contains("(notice ? ' is-noticed' : '')", $body, 'a heavier title');
 	pg_assert_contains("head.appendChild(noticeDot(h, h.t('mt_notices', notice), 'ws-mt-dot'));", $body, 'after the title, named with its lines');
-	pg_assert_contains("read(task.id);", $body, 'opened, its dots go at once');
+	pg_assert_false(strpos($body, 'read(task.id)') !== false, 'its dots go when the drawer has the task, not at the press');
 
 	$read = workspace_my_tasks_screen_test_function('workspace_my_tasks.js', 'read(taskId)');
 

@@ -73,14 +73,6 @@
         return Object.prototype.hasOwnProperty.call(labels, key) ? String(labels[key]) : key;
     }
 
-    function apiUrl() {
-        return (typeof window.pg_api_url === 'function') ? window.pg_api_url() : 'api.php';
-    }
-
-    function formToken() {
-        return (typeof window.software_token !== 'undefined') ? window.software_token : '';
-    }
-
     function settingsOf(button) {
         try {
             var settings = JSON.parse(button.getAttribute('data-pg-ai-write') || '{}');
@@ -443,14 +435,7 @@
     }
 
     function post(payload) {
-        return fetch(apiUrl(), {
-            method: 'POST',
-            credentials: 'same-origin',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload)
-        }).then(function (response) {
-            return response.json();
-        }).then(null, function () {
+        return window.pgTokenFetch(payload).then(null, function () {
             throw failure(label('failed'));
         });
     }
@@ -471,7 +456,6 @@
 
         return {
             action: 'ai_write',
-            token: formToken(),
             target: settings.target,
             record: settings.record,
             record_id: recordIdOf(settings),
@@ -1043,7 +1027,6 @@
         }).then(function (text) {
             return post({
                 action: 'ai_write',
-                token: formToken(),
                 engine: 'browser',
                 step: 'finish',
                 target: request.target,

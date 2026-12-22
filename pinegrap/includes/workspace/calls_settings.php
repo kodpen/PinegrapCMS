@@ -497,8 +497,6 @@ function ws_calls_settings_script()
                 }
 
                 var result = card.querySelector(\'[data-ws-calls-result]\');
-                var form = card.closest(\'form\');
-                var token = (form && form.querySelector(\'input[name="token"]\')) || document.querySelector(\'input[name="token"]\');
                 var value = function (name) {
                     var field = card.querySelector(\'[name="\' + name + \'"]\');
                     return field ? field.value : \'\';
@@ -511,20 +509,12 @@ function ws_calls_settings_script()
 
                 button.disabled = true;
                 result.textContent = words.running;
-                fetch(card.getAttribute(\'data-api\'), {
-                    method: \'POST\',
-                    credentials: \'same-origin\',
-                    headers: { \'Content-Type\': \'application/json\' },
-                    body: JSON.stringify({
-                        action: \'ws_calls_test_ice\',
-                        token: token ? token.value : \'\',
-                        stun: value(\'ws_calls_stun\'),
-                        turn_url: value(\'ws_calls_turn_url\'),
-                        turn_user: value(\'ws_calls_turn_user\'),
-                        turn_secret: value(\'ws_calls_turn_secret\')
-                    })
-                }).then(function (response) {
-                    return response.json();
+                window.pgTokenFetch({
+                    action: \'ws_calls_test_ice\',
+                    stun: value(\'ws_calls_stun\'),
+                    turn_url: value(\'ws_calls_turn_url\'),
+                    turn_user: value(\'ws_calls_turn_user\'),
+                    turn_secret: value(\'ws_calls_turn_secret\')
                 }).then(function (json) {
                     if (!json || json.status !== \'success\') {
                         var refused = new Error((json && json.message) || words.failed);

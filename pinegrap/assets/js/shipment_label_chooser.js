@@ -19,13 +19,12 @@
     var PHONE = '(max-width: 575.98px)';
     var drawer = document.getElementById('shipment-label-chooser');
 
-    if (!drawer || !window.pgUI || (typeof pg_api_url !== 'function')) {
+    if (!drawer || !window.pgUI || !window.pgTokenFetch) {
         return;
     }
 
     var rows = document.getElementById('shipment-label-chooser-rows');
     var create = document.getElementById('shipment-label-chooser-create');
-    var token = (typeof software_token !== 'undefined') ? software_token : '';
     // Each opening counts, so an answer for an earlier address is dropped.
     var opened = 0;
 
@@ -47,14 +46,7 @@
         line(drawer.getAttribute('data-reading'));
         pgUI.drawer.show(drawer);
 
-        fetch(pg_api_url(), {
-            method: 'POST',
-            credentials: 'same-origin',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ action: 'shipment_label_choose', token: token, ship_to_id: shipToId })
-        }).then(function (response) {
-            return response.json();
-        }).then(function (answer) {
+        window.pgTokenFetch({ action: 'shipment_label_choose', ship_to_id: shipToId }).then(function (answer) {
             if (count !== opened) {
                 return;
             }
