@@ -49,3 +49,19 @@ function pg_contact_import_email($cell, $max_length = 0)
 
     return array('value' => $address, 'problem' => '');
 }
+
+/**
+ * The escape character the file is read with. An uploaded CSV file is read
+ * as the panel's exports and spreadsheets write it (pg_csv_escape_char()): a
+ * quote is doubled and a backslash is text, so a cell ending in a backslash
+ * does not run into the next one. The CSV file a workbook was turned into is
+ * written for the backslash reader (pg_sheet_import_csv_line()).
+ *
+ * @param string   $path     the file about to be read
+ * @param callable $uploaded whether PHP received it by upload (tests stub it)
+ * @return string
+ */
+function pg_contact_import_csv_escape($path, $uploaded = 'is_uploaded_file')
+{
+    return $uploaded($path) ? pg_csv_escape_char() : '\\';
+}

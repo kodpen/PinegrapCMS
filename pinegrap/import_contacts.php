@@ -243,8 +243,9 @@ if (!$_POST) {
     // The header line says which separator the file uses (Excel in Turkish
     // writes ';').
     $separator = pg_csv_read_separator($handle);
+    $csv_escape = pg_contact_import_csv_escape($_FILES['file']['tmp_name']);
     // get column names from first row of CSV file
-    $columns = fgetcsv($handle, 100000, $separator, '"', '\\');
+    $columns = fgetcsv($handle, 100000, $separator, '"', $csv_escape);
 
     // if file is empty
     if (!$columns) {
@@ -359,7 +360,7 @@ if (!$_POST) {
     $next_line = 2;
 
     // loops through all rows of data in CSV file
-    while ($row = fgetcsv($handle, 100000, $separator, '"', '\\')) {
+    while ($row = fgetcsv($handle, 100000, $separator, '"', $csv_escape)) {
         // The file line the row starts on.
         $line = $next_line;
         $next_line += pg_csv_row_lines($row);

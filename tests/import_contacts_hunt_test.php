@@ -84,3 +84,27 @@ function test_import_contacts_refuses_an_address_longer_than_the_column()
 	pg_assert_same($long, pg_contact_import_email($long, 102)['value'], 'an address that fits is kept');
 	pg_assert_same($long, pg_contact_import_email($long, 0)['value'], 'no known length, no limit');
 }
+
+// The contacts export doubles every quote and leaves a backslash alone. Read
+// with a backslash escape, a cell ending in one swallowed the cells after it.
+function test_import_contacts_reads_a_backslash_as_text()
+{
+	pg_assert_true(function_exists('pg_contact_import_csv_escape'), 'the escape is chosen by the file');
+
+	if (!function_exists('pg_contact_import_csv_escape')) {
+		return;
+	}
+
+	// Not a file PHP received by upload: the CSV a workbook was turned into.
+	pg_assert_same('\\', pg_contact_import_csv_escape(__FILE__), 'the converted sheet is written for the backslash reader');
+	pg_assert_same(pg_csv_escape_char(), pg_contact_import_csv_escape(__FILE__, function () { return true; }), 'an uploaded CSV is read as the export writes it');
+
+	if (PHP_VERSION_ID >= 70400) {
+		$cells = array('C:\\x\\', 'say \\"hi\\"', 'a@example.com');
+		$line = implode(',', array_map(function ($cell) { return '"' . csv_cell($cell) . '"'; }, $cells));
+		$escape = pg_contact_import_csv_escape(__FILE__, function () { return true; });
+		pg_assert_same($cells, str_getcsv($line, ',', '"', $escape), 'the export line reads back unchanged');
+	}
+
+	pg_assert_same(2, substr_count(import_contacts_hunt_source(), "\$separator, '\"', \$csv_escape)"), 'the header and the rows are read with it');
+}
