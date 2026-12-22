@@ -18,9 +18,6 @@ module: assistant_panel
 ## Which cards come back?
 - The answer's changes, design proposals, drafted posts (`ws_talk_answer_post_cards()`, the work file's posts) and proposed tasks, as `ws_talk_extras()` draws them. Before, the posts' cards left the list after "Apply all" until the talk was opened again.
 
-## What is left?
-- `ws_change_write_page()` (`includes/workspace/changes.php`) does not check its `UPDATE page` result, so a failed write is still marked applied.
-
 ## Test?
 - `tests/assistant_panel_cards_test.php`, `test_assistant_cards_apply_all_pages`.
 
