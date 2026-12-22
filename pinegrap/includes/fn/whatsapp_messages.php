@@ -48,28 +48,33 @@ function pg_whatsapp_message_key()
  * The values each may use are the SMS event's fields of the same name
  * (pg_sms_message_events()).
  *
- * @return array event => kind (whatsapp_outbox.kind), label, fields
+ * @return array event => kind (whatsapp_outbox.kind), label, fields, shop
+ *               (optional: only offered while the shop is on)
  */
 function pg_whatsapp_message_events()
 {
     return array(
         'order_received' => array(
             'kind'   => 'order',
+            'shop'   => true,
             'label'  => lang('Order received'),
             'fields' => array('store', 'name', 'order_number', 'total'),
         ),
         'order_shipped' => array(
             'kind'   => 'shipping',
+            'shop'   => true,
             'label'  => lang('Order shipped'),
             'fields' => array('store', 'name', 'order_number', 'carrier', 'tracking_number', 'tracking_url'),
         ),
         'order_delivered' => array(
             'kind'   => 'shipping',
+            'shop'   => true,
             'label'  => lang('Order delivered'),
             'fields' => array('store', 'name', 'order_number'),
         ),
         'stock_back' => array(
             'kind'   => 'stock',
+            'shop'   => true,
             'label'  => lang('Product back in stock'),
             'fields' => array('store', 'product', 'url'),
         ),
@@ -110,6 +115,32 @@ function pg_whatsapp_message_events()
             'service' => true,
         ),
     );
+}
+
+/**
+ * Whether the card offers an event: an order, shipping or stock event only
+ * while the shop is on.
+ *
+ * @param array     $definition pg_whatsapp_message_events() row
+ * @param bool|null $shop_on    null reads the site's switch
+ * @return bool
+ */
+function pg_whatsapp_message_event_shown($definition, $shop_on = null)
+{
+    return empty($definition['shop']) || !pg_shop_off($shop_on);
+}
+
+/**
+ * The mark an event the card does not offer leaves in the form: a save keeps
+ * its settings as stored. The settings themselves are not carried, because a
+ * template Meta no longer approves would be refused in a field nobody sees.
+ *
+ * @param string $event
+ * @return string
+ */
+function pg_whatsapp_message_event_hidden_fields($event)
+{
+    return '<input type="hidden" name="' . h('wa_msg_' . $event . '_kept') . '" value="1"/>';
 }
 
 /**
@@ -634,6 +665,11 @@ function pg_whatsapp_message_settings_decide($post, $before, $offered)
     $marks = array();
 
     foreach (pg_whatsapp_message_events() as $event => $definition) {
+        if (!empty($post['wa_msg_' . $event . '_kept'])) {
+            $events[$event] = $before[$event];
+            continue;
+        }
+
         $choices = array_intersect_key($labels, array_flip($definition['fields']));
         $decided = pg_whatsapp_choice_decide($post, 'wa_msg_' . $event, $before[$event], $offered, $choices);
         $events[$event] = $decided['row'];
@@ -839,6 +875,12 @@ function pg_whatsapp_message_settings_fields()
     }
 
     foreach (pg_whatsapp_message_events() as $event => $definition) {
+        if (!pg_whatsapp_message_event_shown($definition)) {
+            $html .= '
+                                        ' . pg_whatsapp_message_event_hidden_fields($event);
+            continue;
+        }
+
         $html .= pg_whatsapp_message_event_html($event, $definition, $settings[$event], $offered);
     }
 
