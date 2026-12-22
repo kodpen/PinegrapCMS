@@ -4456,6 +4456,7 @@
     "The e-invoice is now marked as taken in by that purchase invoice.": "e-Fatura, o alış faturasıyla ERP'ye alınmış olarak işaretlendi.",
     "The e-invoice is waiting to be taken in again.": "e-Fatura yeniden ERP'ye alınmayı bekliyor.",
     "The e-mail": "E-posta",
+    "The e-mail address \"{var:1}\" is longer than {var:2} characters, so the contact was imported without it.": "\"{var:1}\" e-posta adresi {var:2} karakterden uzun, bu yüzden kişi adressiz içe aktarıldı.",
     "The e-mail address \"{var:1}\" is not valid, so the contact was imported without it.": "\"{var:1}\" e-posta adresi geçerli değil, bu yüzden kişi e-posta adresi olmadan içe aktarıldı.",
     "The e-mail address is invalid.": "E-posta adresi geçersiz.",
     "The e-mail address is invalid. <a href=\"javascript:history.go(-1);\">Go back</a>.": "E-posta adresi geçersiz. <a href=\"javascript:history.go(-1);\">Geri git</a>.",

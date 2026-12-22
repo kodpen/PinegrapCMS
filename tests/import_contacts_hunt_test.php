@@ -18,6 +18,10 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+if (is_file(PG_FUNCTIONS_DIR . '/includes/fn/contact_import.php')) {
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_import.php');
+}
+
 function import_contacts_hunt_source()
 {
 	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/import_contacts.php');
@@ -37,4 +41,46 @@ function test_import_contacts_sends_once()
 	pg_assert_contains('window.addEventListener("pageshow", function (event) {', $source, 'a restored page resets it');
 	pg_assert_contains('form.setAttribute("aria-busy", "true");', $source, 'the form is busy while the import runs');
 	pg_assert_contains("escape_javascript(lang('Importing…'))", $source, 'the status line says the import is running');
+}
+
+// The address was compared as the cell held it and stored as
+// pg_import_contact_value() read it, so an opted-out address behind the
+// export's apostrophe was stored again as opted in.
+function test_import_contacts_reads_the_address_as_it_is_stored()
+{
+	pg_assert_true(function_exists('pg_contact_import_email'), 'one reader for the address');
+
+	if (!function_exists('pg_contact_import_email')) {
+		return;
+	}
+
+	pg_assert_same(array('value' => '+a@example.com', 'problem' => ''), pg_contact_import_email(" '+a@example.com ", 100), 'the export guard and the spaces are gone');
+	pg_assert_same(array('value' => "o'neil@example.com", 'problem' => ''), pg_contact_import_email("o'neil@example.com", 100), 'an apostrophe of the address stays');
+	pg_assert_same(array('value' => '', 'problem' => ''), pg_contact_import_email('  ', 100), 'an empty cell is no problem');
+
+	$bad = pg_contact_import_email('not-an-address', 100);
+	pg_assert_same('', $bad['value'], 'an invalid address is not stored');
+	pg_assert_contains('not-an-address', $bad['problem'], 'and is named');
+
+	$source = import_contacts_hunt_source();
+	$read = strpos($source, "\$row[\$email_address_key] = \$email_address['value'];");
+	pg_assert_true($read !== false, 'the row carries the read address');
+	pg_assert_true($read < strpos($source, "switch (\$_POST['import_mode'])"), 'before either mode compares or stores it');
+	pg_assert_false(strpos($source, 'validate_email_address(') !== false, 'no second reading in the screen');
+}
+
+// An address longer than its column was cut and stored as another address.
+function test_import_contacts_refuses_an_address_longer_than_the_column()
+{
+	if (!function_exists('pg_contact_import_email')) {
+		pg_assert_true(false, 'pg_contact_import_email() is missing');
+		return;
+	}
+
+	$long = str_repeat('a', 90) . '@example.com';
+	$read = pg_contact_import_email($long, 100);
+	pg_assert_same('', $read['value'], 'a cut address is another address');
+	pg_assert_contains('100', $read['problem'], 'the limit is named');
+	pg_assert_same($long, pg_contact_import_email($long, 102)['value'], 'an address that fits is kept');
+	pg_assert_same($long, pg_contact_import_email($long, 0)['value'], 'no known length, no limit');
 }

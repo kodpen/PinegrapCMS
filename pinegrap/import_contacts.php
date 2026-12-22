@@ -30,6 +30,7 @@ $user = validate_user();
 validate_contacts_access($user);
 
 include_once('liveform.class.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_import.php');
 
 if (!$_POST) {
     // get all contact groups
@@ -295,7 +296,6 @@ if (!$_POST) {
         foreach ($column_names as $key => $column) {
             $read = pg_import_contact_value($column, $row[$key] ?? '', $column_lengths[$column] ?? 0, trim((string) $columns[$key]));
 
-            // One contact per affiliate code, as the contact form keeps it.
             if ($read['problem'] !== '') {
                 $problems[] = array($line, $read['problem']);
             }
@@ -382,18 +382,20 @@ if (!$_POST) {
         // If this line has at least one value, then continue to process it.
         if ($line_has_value == true) {
             $contact_id = 0;
-            
+
+            // The address as it is stored, for the insert and for every
+            // comparison below.
+            if (isset($email_address_key)) {
+                $email_address = pg_contact_import_email($row[$email_address_key] ?? '', $column_lengths['email_address'] ?? 0);
+                $row[$email_address_key] = $email_address['value'];
+
+                if ($email_address['problem'] !== '') {
+                    $problems[] = array($line, $email_address['problem']);
+                }
+            }
+
             switch ($_POST['import_mode']) {
                 case 'import_all_contacts':
-                    // if e-mail address data was supplied in CSV file and e-mail address is invalid, clear e-mail address value
-                    if ((isset($email_address_key) == true) && (validate_email_address(trim($row[$email_address_key] ?? '')) == false)) {
-                        if (trim($row[$email_address_key] ?? '') != '') {
-                            $problems[] = array($line, lang(array('string' => 'The e-mail address "{var:1}" is not valid, so the contact was imported without it.', 'vars' => array(trim($row[$email_address_key])))));
-                        }
-
-                        $row[$email_address_key] = '';
-                    }
-                    
                     $data_list = $contact_values($row, $line) . "'$user[id]', UNIX_TIMESTAMP()";
                     
                     // insert row of data into database
@@ -403,10 +405,10 @@ if (!$_POST) {
                     $contact_id = mysqli_insert_id(db::$con);
                     
                     // if e-mail address exists
-                    if (isset($email_address_key) && (trim($row[$email_address_key] ?? '') != '')) {
+                    if (isset($email_address_key) && ($row[$email_address_key] != '')) {
                         // check to see if contact should be opted out
                         $query = "SELECT id FROM contacts WHERE (opt_in = 0) AND (email_address = ?) AND (id != ?)";
-                        $result = db_q($query, array((string) trim($row[$email_address_key]), (string) $contact_id)) or output_error('Query failed.');
+                        $result = db_q($query, array((string) $row[$email_address_key], (string) $contact_id)) or output_error('Query failed.');
                         
                         // if a contact was found
                         if (mysqli_num_rows($result) > 0) {
@@ -427,27 +429,18 @@ if (!$_POST) {
                     
                     // if e-mail address data was supplied in CSV file
                     if (isset($email_address_key)) {
-                        // if e-mail address is not valid, set e-mail address to empty
-                        if (validate_email_address(trim($row[$email_address_key] ?? '')) == false) {
-                            if (trim($row[$email_address_key] ?? '') != '') {
-                                $problems[] = array($line, lang(array('string' => 'The e-mail address "{var:1}" is not valid, so the contact was imported without it.', 'vars' => array(trim($row[$email_address_key])))));
-                            }
-
-                            $row[$email_address_key] = '';
-                        }
-
                         // if e-mail address is not empty
-                        if (trim($row[$email_address_key]) != '') {
+                        if ($row[$email_address_key] != '') {
                             // query database to determine if e-mail address is already in use
                             $query = "SELECT id FROM contacts WHERE email_address = ?";
-                            $result = db_q($query, array((string) trim($row[$email_address_key]))) or output_error('Query failed.');
+                            $result = db_q($query, array((string) $row[$email_address_key])) or output_error('Query failed.');
                             
                             // if a contact was not found
                             if (mysqli_num_rows($result) == 0) {
                                 $unique = true;
                             } else {
                                 $unique = false;
-                                $problems[] = array($line, lang(array('string' => 'A contact with the e-mail address "{var:1}" already exists, so the row was not imported.', 'vars' => array(trim($row[$email_address_key])))));
+                                $problems[] = array($line, lang(array('string' => 'A contact with the e-mail address "{var:1}" already exists, so the row was not imported.', 'vars' => array($row[$email_address_key]))));
                             }
                             
                         // else e-mail address is empty
@@ -492,13 +485,13 @@ if (!$_POST) {
                 $joins = pg_contact_import_joins_add($joins, $contact_id, $contact_groups);
 
                 // A list the address left stays left for the new contact.
-                if ($contact_groups && isset($email_address_key) && (trim($row[$email_address_key] ?? '') != '')) {
+                if ($contact_groups && isset($email_address_key) && ($row[$email_address_key] != '')) {
                     $left_group_ids = array_column((array) db_items(
                         "SELECT DISTINCT opt_in.contact_group_id
                         FROM opt_in
                         INNER JOIN contacts ON contacts.id = opt_in.contact_id
                         WHERE
-                            (contacts.email_address = '" . e(trim($row[$email_address_key])) . "')
+                            (contacts.email_address = '" . e($row[$email_address_key]) . "')
                             AND (contacts.id != '" . (int) $contact_id . "')
                             AND (opt_in.opt_in = 0)"), 'contact_group_id');
 
