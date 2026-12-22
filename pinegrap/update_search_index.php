@@ -647,9 +647,12 @@ foreach ($pages as $page) {
 
                 // If the calendar event view, that this calendar view links to,
                 // exists and is included in search and is not archived,
-                // then continue to get search items for it.
+                // then continue to get search items for it. While Calendars is
+                // switched off its pages draw no event: a search found the
+                // event and opened an empty page.
                 if (
                     ($calendar_event_view_page_id != '')
+                    && (pg_sw_feature_off('calendar_event_view') === '')
                     && ($calendar_event_view_search == 1)
                     && ($calendar_event_view_archived == 0)
                 ) {
