@@ -41,6 +41,7 @@ function pg_software_language_catalog()
         'en' => array('name' => 'English', 'dir' => 'ltr', 'first_day' => 0),
         'tr' => array('name' => 'Türkçe', 'dir' => 'ltr', 'first_day' => 1),
         'de' => array('name' => 'Deutsch', 'dir' => 'ltr', 'first_day' => 1, 'day_dot' => true),
+        'es' => array('name' => 'Español', 'dir' => 'ltr', 'first_day' => 1),
     );
 }
 
