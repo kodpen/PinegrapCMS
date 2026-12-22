@@ -394,6 +394,57 @@
         return state.sliceDoc(pos, pos + 2) === '<?' && state.sliceDoc(pos + 2).indexOf('?>') === -1;
     }
 
+    // The text the HTML grammar is asked about: `text` with every closed
+    // "<?…?>" block inside a tag blanked out, character for character, so an
+    // error found in it stands at the same place in `text`. The grammar takes
+    // such a block for markup: it ends the tag there with an error and reads
+    // the tag's other attributes as text, so an attribute left open after the
+    // block would go unseen. A block that is an unquoted value becomes a
+    // word; anywhere else it becomes space. Blocks outside a tag, those in a
+    // quoted value and one that is the tag's name are read well as they are.
+    // Tags in comments and in <script>, <style> and <textarea> are no tags.
+    function _blankPhpInTags(text) {
+        if (text.indexOf('<?') === -1) return text;
+        var len = text.length, out = [], kept = 0, pos = 0;
+        var after = function (what, from) {
+            var at = text.indexOf(what, from);
+            return at === -1 ? len : at + what.length;
+        };
+        while ((pos = text.indexOf('<', pos)) !== -1) {
+            if (text.startsWith('<?', pos)) { pos = after('?>', pos + 2); continue; }
+            if (text.startsWith('<!--', pos)) { pos = after('-->', pos + 4); continue; }
+            var name = /^<\/?([a-z][^\s<>\/]*)/i.exec(text.slice(pos, pos + 100));
+            if (!name) { pos++; continue; }
+            pos += name[0].length;
+            var value = false;       // right after an attribute's "="
+            while (pos < len && text.charAt(pos) !== '>') {
+                var ch = text.charAt(pos);
+                if (text.startsWith('<?', pos)) {
+                    var end = text.indexOf('?>', pos + 2);
+                    if (end === -1) { pos = len; break; }
+                    end += 2;
+                    out.push(text.slice(kept, pos), text.slice(pos, end).replace(/[^\n]/g, value ? 'x' : ' '));
+                    kept = pos = end;
+                    value = false;
+                } else if (value && (ch === '"' || ch === "'")) {
+                    pos++;
+                    while (pos < len && text.charAt(pos) !== ch) pos = text.startsWith('<?', pos) ? after('?>', pos + 2) : pos + 1;
+                    pos++;
+                    value = false;
+                } else {
+                    if (!/\s/.test(ch)) value = (ch === '=');
+                    pos++;
+                }
+            }
+            var raw = /^<(script|style|textarea)$/i.exec(name[0]);
+            if (raw) {
+                var close = text.slice(pos).search(new RegExp('</' + raw[1], 'i'));
+                pos = (close === -1) ? len : pos + close;
+            }
+        }
+        return out.length ? out.join('') + text.slice(kept) : text;
+    }
+
     // Syntax errors as diagnostics: the parser leaves an error node where a
     // tag or a block does not close. JSON has a real parser to ask. An empty
     // document has nothing to check: the HTML parser leaves a zero-length
@@ -409,7 +460,8 @@
     // between them, so a 2 MB file does not freeze the page; the parse goes
     // on from where the last slice stopped, and an edit reuses the tree
     // outside the changed part. A result for a text that has changed since
-    // is dropped (by the lint extension as well).
+    // is dropped (by the lint extension as well). HTML that has PHP inside a
+    // tag (_blankPhpInTags) is parsed beside the editor, in a state of its own.
     //
     // `alive()` says whether this linter is still the editor's current one.
     // When it was replaced (setLanguage, setLint) or the editor was closed,
@@ -428,11 +480,18 @@
         return cm.lint.linter(function (view) {
             var state = view.state, len = state.doc.length;
             if (len === 0) return [];
+            var checked = state;
+            if (lang === 'html') {
+                var text = state.doc.toString(), blanked = _blankPhpInTags(text);
+                if (blanked !== text) {
+                    checked = cm.state.EditorState.create({ doc: blanked, extensions: [state.facet(cm.language.language).extension] });
+                }
+            }
             return new Promise(function (resolve) {
                 (function slice() {
                     if (alive && !alive()) return;
                     if (view.state.doc !== state.doc) { resolve([]); return; }
-                    var tree = cm.language.ensureSyntaxTree(state, len, 50);
+                    var tree = cm.language.ensureSyntaxTree(checked, len, 50);
                     if (!tree) { setTimeout(slice, 0); return; }
                     var out = [];
                     tree.iterate({

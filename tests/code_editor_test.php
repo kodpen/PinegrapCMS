@@ -188,7 +188,7 @@ function test_code_editor_lint_skips_an_empty_document()
 	pg_assert_true($linter !== '', 'the linter is found');
 
 	$empty = strpos($linter, 'if (len === 0) return [];');
-	$tree = strpos($linter, 'cm.language.ensureSyntaxTree(state, len, 50)');
+	$tree = strpos($linter, 'cm.language.ensureSyntaxTree(checked, len, 50)');
 
 	pg_assert_true(($empty !== false) && ($tree !== false) && ($empty < $tree), 'an empty document is not parsed for errors');
 
@@ -239,7 +239,7 @@ function test_code_editor_lint_reads_the_whole_document()
 	$linter = code_editor_test_linter_source();
 
 	pg_assert_false(strpos($linter, 'cm.language.syntaxTree(') !== false, 'the tree as far as the background parse got is not read');
-	pg_assert_contains('var tree = cm.language.ensureSyntaxTree(state, len, 50);', $linter, 'parsed to the end of the document, 50 ms at a time');
+	pg_assert_contains('var tree = cm.language.ensureSyntaxTree(checked, len, 50);', $linter, 'parsed to the end of the document, 50 ms at a time');
 	pg_assert_contains('if (!tree) { setTimeout(slice, 0); return; }', $linter, 'the next slice after a pause');
 	pg_assert_contains('if (view.state.doc !== state.doc) { resolve([]); return; }', $linter, 'a text changed meanwhile is not parsed further');
 	pg_assert_contains('if (out.length >= 200) return false;', $linter, 'at most 200 errors');
@@ -263,7 +263,7 @@ function test_code_editor_lint_stops_when_the_linter_is_replaced()
 	pg_assert_contains('function _syntaxLinter(cm, lang, labels, alive)', $linter, 'the linter is told how to ask whether it is still current');
 
 	$stop = strpos($linter, 'if (alive && !alive()) return;');
-	$parse = strpos($linter, 'cm.language.ensureSyntaxTree(state, len, 50)');
+	$parse = strpos($linter, 'cm.language.ensureSyntaxTree(checked, len, 50)');
 
 	pg_assert_true(($stop !== false) && ($parse !== false) && ($stop < $parse), 'a replaced linter stops before the next slice is parsed');
 

@@ -111,3 +111,60 @@ function test_code_editor_lint_takes_a_php_tag_left_open_at_the_end()
 	pg_assert_true(count($result[3]) > 0, 'an attribute left open before the tag is still marked');
 	pg_assert_true(count($result[4]) > 0, 'a comment left open is still marked');
 }
+
+// A layout prints attributes from PHP. The HTML grammar takes a PHP block
+// between a tag's attributes for markup and ends the tag there with an
+// error, so the check reads the tag with such blocks blanked out.
+function test_code_editor_lint_takes_php_inside_a_tag()
+{
+	$texts = array(
+		'<form <?=$attributes?>>x</form>',
+		'<option value="1"<?php if ($a): ?> selected<?php endif ?>>x</option>',
+		'<option<?=$selected?>>x</option>',
+		'<input type=<?=$type?> name="a">',
+		'<br <?=$a?>/>',
+		'<h<?=$n?>>x</h<?=$n?>>',
+		'<<?=$tag?> class="a">x</<?=$tag?>>',
+		'<a title="<?=h("x > y")?>" <?=$b?>>x</a>',
+		'<div data-<?=$k?>="v" <?php if ($a->b < 2) { ?>class="c"<?php } ?>>x</div>',
+		'<div <?=$a?> style="width:<?=$w?>px" onclick="go(<?=$i?>)">x</div>',
+		"<div\n\t<?php if (\$a): ?>\n\tid=\"b\"\n\t<?php endif ?>\n>x</div>",
+		'<script <?=$a?>>if (a<b) {}</script><p <?=$b?>>x</p>',
+		'<!-- <a <?=$x?> --><p <?=$b?>>x</p>',
+	);
+	$result = code_editor_hunt_lint(array_map(function ($text) { return array('html', $text); }, $texts));
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_false(isset($result['error']), isset($result['error']) ? $result['error'] : 'ran');
+
+	foreach ($texts as $i => $text) {
+		pg_assert_same(array(), $result[$i], $text);
+	}
+}
+
+// A real fault stays marked, at its own place, also in the tag that holds
+// the PHP block and after it.
+function test_code_editor_lint_marks_a_real_fault_beside_php_in_a_tag()
+{
+	$result = code_editor_hunt_lint(array(
+		array('html', '<p <b>x</p>'),
+		array('html', '<p <?=$a?> <b>x</p>'),
+		array('html', '<form <?=$a?> class="x>y</form>'),
+		array('html', '<p class="a <?=$a?>>x</p>'),
+		array('html', '<p <?=$a?>>x</p><!-- open'),
+	));
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_false(isset($result['error']), isset($result['error']) ? $result['error'] : 'ran');
+	pg_assert_same(array(array(3, 4)), $result[0], 'a tag opened inside a tag');
+	pg_assert_same(array(array(11, 12)), $result[1], 'a tag opened inside a tag, after a PHP block');
+	pg_assert_same(31, $result[2][0][0] ?? null, 'an attribute left open after a PHP block: marked at the end');
+	pg_assert_same(25, $result[3][0][0] ?? null, 'an attribute left open before a PHP block: marked at the end');
+	pg_assert_same(25, $result[4][0][0] ?? null, 'a comment left open after a PHP block: marked at the end');
+}

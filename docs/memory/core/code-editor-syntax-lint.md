@@ -5,13 +5,10 @@ description: The code editor's syntax lint (_syntaxLinter): what is marked, empt
 
 ## What does the syntax lint mark?
 - `_syntaxLinter()` (`assets/js/pg_code_editor.js`) marks every error node of the engine's syntax tree as "Syntax error" (the caller's `labels.syntaxError`); JSON asks the JSON parser instead. At most 200 marks; the cap is checked before each node. `lint: false` (plain text) or `setLint(false)` turns it off. It runs 500 ms after the last edit.
+- PHP and XML shown with the HTML grammar, and what stays marked there: `code-editor-lint-php-xml.md`.
 
 ## Why is an empty document not checked?
 - The HTML parser leaves a zero-length error node at the start of an empty document and the JSON parser reports an unexpected end, so every empty field was red until #629. An empty document, and a blank JSON one, return no marks.
-
-## Why is a PHP tag left open at the end not marked?
-- PHP code fields use the HTML grammar, which reads `<?php` as a processing instruction that must close. PHP leaves `?>` out at the end of a file and a Dynamic Region's code keeps its opening tag (`prepare_for_eval()`), so such a field was red at its first character. `_phpOpenToEnd()` skips the error at a `<?` that no `?>` follows (#17433).
-- Still marked: bare PHP (no `<?php`) read as HTML, issue #17428; XML self-closing tags such as the sitemap's `<xhtml:link/>`, issue #17429.
 
 ## Why does the lint parse the whole document first?
 - The engine parses in the background no further than 100,000 characters past the visible part (`MaxParseAhead`), and a tree cut there carries an error node at the cut. The lint read that tree: in a file over ~100 KB a valid line at the cut was marked (bootstrap.css 147 KB line 4958 `.label-danger[href]:focus {`, theme_modern.css line 5244), real errors after it were never shown, and an early run marked the cut of the first, shorter parse instead. Fixed in #1059 (issue #783).
