@@ -3455,6 +3455,7 @@
     "The category list could not be downloaded.": "Kategori listesi indirilemedi.",
     "The category list was downloaded.": "Kategori listesi indirildi.",
     "The category of {var:1} article(s) was saved.": "{var:1} ürün grubunun kategorisi kaydedildi.",
+    "The category {var:1} is switched off, so the expense was not written. Switch it on again, or change the category of the expense.": "{var:1} kategorisi kapalı olduğu için gider yazılmadı. Kategoriyi yeniden açın ya da giderin kategorisini değiştirin.",
     "The catering request could not be found.": "Catering talebi bulunamadı.",
     "The cats' favourite: quiet hands, a towel always ready and plenty of time for nervous patients.": "Kedilerin gözdesi: sakin eller, her an hazır bir havlu ve ürkek hastalar için bolca vakit.",
     "The cell to the left less a discount": "Soldaki hücreden indirim düş",

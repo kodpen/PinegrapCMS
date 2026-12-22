@@ -1877,6 +1877,7 @@
     "No excess to pay for damage, tyres or glass, and a smaller deposit at pick-up.": "Hasar, lastik ya da cam için muafiyet ödemezsiniz; teslim almada depozito da daha düşüktür.",
     "No exchange rate is recorded for {var:1} on {var:2}. Run Update Exchange Rates or enter the rate.": "{var:2} tarihi için {var:1} kuru kayıtlı değil. Döviz Kurlarını Güncelle'yi çalıştırın ya da kuru girin.",
     "No exchange rate is recorded for {var:1} on {var:2}. Run Update Exchange Rates, then record the transfer.": "{var:2} tarihi için {var:1} kuru kayıtlı değil. Önce Döviz Kurlarını Güncelle'yi çalıştırın, sonra virmanı kaydedin.",
+    "No exchange rate is recorded for {var:1} on {var:2}. Run Update Exchange Rates; the expense is written on the next run.": "{var:2} tarihi için {var:1} kuru kayıtlı değil. Döviz Kurlarını Güncelle'yi çalıştırın; gider bir sonraki çalışmada yazılır.",
     "No exchange rate is recorded for {var:1} on {var:2}. Set exchange_rate on the draft, or run Update Exchange Rates in the panel.": "{var:2} tarihi için {var:1} kuru kayıtlı değil. Taslağa exchange_rate girin ya da panelde Döviz Kurlarını Güncelle'yi çalıştırın.",
     "No exhibition in this list yet. Choose another, or see all exhibitions.": "Bu listede henüz sergi yok. Başka bir liste seçin ya da tüm sergileri görün.",
     "No exhibition in this list yet. Choose another, or see every exhibition.": "Bu listede henüz sergi yok. Başka birini seçin ya da tüm sergilere bakın.",

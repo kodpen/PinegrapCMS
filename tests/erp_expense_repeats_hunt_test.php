@@ -290,3 +290,30 @@ function test_erp_expense_repeats_hunt_long_description_keeps_its_month()
 	pg_assert_same(255, mb_strlen($text), 'as long as the column takes');
 	pg_assert_same($month, mb_substr($text, -mb_strlen($month)), 'with its month');
 }
+
+// "Choose a category." on a repeat nobody chooses a category for, and "Enter
+// an exchange rate greater than zero." where there is no box to enter one:
+// the refusal says what is wrong and what puts it right.
+function test_erp_expense_repeats_hunt_switched_off_category_is_said()
+{
+	if (($run = erp_expense_repeats_hunt_run(array(), '2026-12-22', '$GLOBALS["category"]["is_active"] = 0;')) === null) {
+		return;
+	}
+
+	pg_assert_same(array(), $run['expenses'], 'nothing is written');
+	pg_assert_same('2026-12-05', $run['row']['next_date'], 'the date waits');
+	pg_assert_same('The category Rent is switched off, so the expense was not written. Switch it on again, or change the category of the expense.',
+		$run['row']['last_error'], 'the category is named');
+}
+
+function test_erp_expense_repeats_hunt_missing_rate_is_said()
+{
+	if (($run = erp_expense_repeats_hunt_run(array('currency' => 'USD'), '2026-12-22', '$GLOBALS["rate"] = false;')) === null) {
+		return;
+	}
+
+	pg_assert_same(array(), $run['expenses'], 'nothing is written');
+	pg_assert_same('2026-12-05', $run['row']['next_date'], 'the date waits');
+	pg_assert_same('No exchange rate is recorded for USD on 2026-12-05. Run Update Exchange Rates; the expense is written on the next run.',
+		$run['row']['last_error'], 'the currency and the day are named');
+}

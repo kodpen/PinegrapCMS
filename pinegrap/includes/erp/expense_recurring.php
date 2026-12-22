@@ -811,6 +811,17 @@ function erp_expense_recurring_write($id, $date, $skipped = array())
         return erp_tx_commit() ? $answer('skipped', $following, $ended) : $fail(lang('The repeat could not be saved.'));
     }
 
+    // The save would refuse both in the words of its form, which has a box
+    // for them; the repeat has none.
+    $category = db_item("SELECT name, is_active FROM erp_expense_categories WHERE id = '" . (int) $recurrence['category_id'] . "' LIMIT 1");
+
+    if (is_array($category) && ((int) $category['is_active'] !== 1)) {
+        return $fail(lang(array(
+            'string' => 'The category {var:1} is switched off, so the expense was not written. Switch it on again, or change the category of the expense.',
+            'vars' => (string) $category['name'],
+        )));
+    }
+
     $pay = ((string) $recurrence['pay_mode'] === 'paid');
     $base = erp_base_currency();
     $currency = strtoupper((string) $recurrence['currency']);
@@ -822,9 +833,17 @@ function erp_expense_recurring_write($id, $date, $skipped = array())
     // none recorded it cannot be written yet.
     if ($currency !== $base) {
         $recorded = erp_fx_rate_for($currency, $date);
-        $rate = is_array($recorded) ? (float) $recorded['rate'] : 0.0;
-        $rate_date = is_array($recorded) ? (string) $recorded['rate_date'] : $date;
-        $rate_source = is_array($recorded) ? (string) $recorded['source'] : '';
+
+        if (!is_array($recorded)) {
+            return $fail(lang(array(
+                'string' => 'No exchange rate is recorded for {var:1} on {var:2}. Run Update Exchange Rates; the expense is written on the next run.',
+                'vars' => array($currency, prepare_form_data_for_output($date, 'date', false)),
+            )));
+        }
+
+        $rate = (float) $recorded['rate'];
+        $rate_date = (string) $recorded['rate_date'];
+        $rate_source = (string) $recorded['source'];
     }
 
     $saved = erp_expense_save(array(
