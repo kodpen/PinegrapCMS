@@ -21,9 +21,9 @@ description: Mobile App Developer template (pinegrap-appstudio): apps and releas
 - Not built: live store data, crash reports, TestFlight invites, payments.
 
 ## What is the pma- look?
+- Palette and look: [[design-template-appstudio-theme]].
 - The block rules ship through `pg_design_template_user_styles()` with the four `appstudio-` names. `pma-brand`, `pma-display` (heading font, tighter), `pma-eyebrow`, `pma-mono` (version numbers and tools), `pma-icon` (square app-icon frame, 4rem; 6rem inside the app page's `header`), `pma-lift`; three fonts (Space Grotesk headings, Inter body, JetBrains Mono). Classes `pma-`, field ids `ma-`.
 - Turkish trap: `Paid` reads Ödenmiş, so the price model says `Paid app` (Ücretli).
-- No `opacity-*` on text (the faded-text test).
 
 ## Which tests cover it?
 - `design_template_appstudio_test.php` (data, shared parts) and `…_public_`, `…_apps_`, `…_releases_`, `…_support_`, `…_projects_`, `…_standard_`, `…_account_test.php` load the parts; `…_assembly_test.php` the main file: offered without a catalog, pages in order, widgets once and all placed, placeholders name pages and folders, contact search sections, `pma-` classes equal rules, the four comment threads and the reply e-mail card, sample apps and release notes kept. Also in the collection-form, account-email, submitter-name, consent-privacy and faded-text lists.

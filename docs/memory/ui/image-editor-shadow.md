@@ -11,6 +11,8 @@ module: image_editor
 
 ## Which layers draw it?
 - Drawn layers (and paths) and texts draw their own in `node()` and `paint()` (`image-editor-draw.md`, `image-editor-text.md`).
+- A drawn layer's stage filter covers `M.drawnBounds()` grown by its line plus `M.shadowRegion()`, in user space (#17402): as a share of the bounding box a level line (no height) vanished with its shadow and a thin shape's shadow was cut.
+- A text under 1 opacity is saved as the stage draws it: shadow cast from the opaque text on a canvas of its own, laid on at the opacity (#17402); before, the shadow tinted the half-clear letters.
 - A picture (`image`), a sticker, an icon (`glyph`), an element (`svg`) and a photo frame gain it in `pg_image_editor_shadow.js` (`layerShadow()`): stage, `layerNode()` wrapped in a `<g>` with an `feDropShadow` filter over `M.shadowRegion()`; canvas, `paintLayers()` paints the layer (clipped) on a canvas of its own and puts it on with the canvas shadow (`shadowPaint()`).
 - So the shadow lies outside the layer's clip and its colour adjustment on both. On an opened SVG file these types draw and offer none (`svgFileId`).
 - The server's drawing does not know `shadow`: such a layer is left to a browser (`tests/image_draw_test.php`).

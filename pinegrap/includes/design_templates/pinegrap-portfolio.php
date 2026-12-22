@@ -128,7 +128,7 @@ foreach ($pages as $i => $p) {
 // quiet sans for the rest.
 $portfolio_fonts = array(
     array('family' => 'Space Grotesk', 'weights' => array('500', '700'), 'enabled' => true),
-    array('family' => 'Inter', 'weights' => array('400', '500', '600'), 'enabled' => true),
+    array('family' => 'Inter', 'weights' => array('400', '500', '600', '700', '800'), 'enabled' => true),
 );
 
 // The template's own CSS in User Styles. Every class is named pdp- (the
@@ -137,7 +137,7 @@ $portfolio_fonts = array(
 // canvas too. Colours are tokens only, so they follow any palette in both
 // themes; a tint mixed with color-mix() comes after a plain fallback.
 $portfolio_css = implode("\n", array(
-    ':root,[data-bs-theme]{--pg-font-heading:"Space Grotesk",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;'
+    '[data-pg-look="bold"],[data-pg-look="bold"] [data-bs-theme],[data-pg-look=""],[data-pg-look=""] [data-bs-theme]{--pg-font-heading:"Space Grotesk",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;'
         . '--pg-font-body:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;'
         . '--pg-heading-weight:700;--pg-display-weight:700;--pg-heading-tracking:-.02em;--pg-heading-line-height:1.1}',
     'h1,h2,h3,h4,h5,h6,.h1,.h2,.h3,.h4,.h5,.h6,.display-1,.display-2,.display-3,.display-4,.display-5,.display-6{font-family:var(--pg-font-heading)}',
@@ -189,11 +189,15 @@ $portfolio_css = implode("\n", array(
     '.bg-primary-subtle :is(.btn-outline-primary,.btn-link){--bs-btn-color:var(--bs-primary-text-emphasis)}',
     '.bg-primary-subtle .link-secondary{color:var(--bs-secondary-text-emphasis)!important}',
     '.bg-primary-subtle .btn-outline-secondary{--bs-btn-color:var(--bs-secondary-text-emphasis)}',
+    // A solid button on a dark ground: several palettes' colours are as dark
+    // as the ground itself (Graphite, Warm Mono, the second colour of Royal
+    // and Plum), so the button keeps an edge mixed from its own text colour.
+    '[data-bs-theme=dark] :is(.btn-primary,.btn-secondary){--bs-btn-border-color:color-mix(in srgb,var(--bs-btn-color) 35%,var(--bs-btn-bg))}',
 ));
 
 return array(
     'name'        => lang('Web Designer Portfolio'),
-    'version'     => '1.0.5',
+    'version'     => '1.0.6',
     'framework'   => 'bootstrap5',
     'order'       => 72,
     'icon'        => 'bi-vector-pen',

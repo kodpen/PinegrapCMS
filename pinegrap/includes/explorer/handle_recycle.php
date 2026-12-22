@@ -417,9 +417,16 @@ function pg_explorer_handle_recycle_delete($type, $request, $user)
 // the root when that folder is gone or is itself in the bin by now. The
 // reason is '' for the folder it came from, 'gone' or 'binned' for the root.
 // $map is pg_explorer_folder_map(); $bin_id is 0 when there is no bin.
-function pg_explorer_restore_target($original_parent_id, $map, $bin_id, $root_id)
+// $hidden_ids are folders that exist but this person does not see (a direct
+// message's folder, left out of $map): reason 'hidden' and no folder, as the
+// root would open the item to everybody.
+function pg_explorer_restore_target($original_parent_id, $map, $bin_id, $root_id, $hidden_ids = array())
 {
     $target_id = (int) $original_parent_id;
+
+    if (($target_id > 0) && in_array($target_id, array_map('intval', (array) $hidden_ids), true)) {
+        return array('id' => 0, 'reason' => 'hidden');
+    }
 
     if (($target_id <= 0) || (isset($map[$target_id]) == false)) {
         return array('id' => (int) $root_id, 'reason' => 'gone');
@@ -591,6 +598,21 @@ function pg_explorer_handle_recycle_restore($type, $request, $user)
             WHERE (item_type = '" . e($item_kind) . "') AND (item_id = '" . e($item_id) . "')");
 
         if (!$entry) {
+            $nested_name = in_array($item_kind, array('folder', 'page', 'file'), true) ? pg_recycle_display_name($item_kind, $item_id) : '';
+
+            // A row inside a binned folder has no record of its own: the
+            // folder that went in comes back with it.
+            if (($nested_name !== '') && pg_recycle_entry_in_bin($item_kind, $item_id, $folder_map)) {
+                $errors[] = lang(array('string' => '{var:1} is inside a folder in the Recycle Bin. Restore that folder, or drag it out to a folder.', 'vars' => array($nested_name)));
+            }
+
+            continue;
+        }
+
+        // Its row left the bin another way: moving it now would take a live
+        // page or file out of the folder it was put in. Only the record goes.
+        if (!pg_recycle_entry_in_bin($item_kind, $item_id, $folder_map)) {
+            db("DELETE FROM recycle_bin WHERE id = '" . e($entry['id']) . "'");
             continue;
         }
 
@@ -658,8 +680,15 @@ function pg_explorer_handle_recycle_restore($type, $request, $user)
 
         // Back to where it came from; to the root when that place is
         // gone or is itself in the bin by now.
-        $target = pg_explorer_restore_target($entry['original_parent_id'], $folder_map, pg_recycle_folder_id(false), $root_id);
+        $target = pg_explorer_restore_target($entry['original_parent_id'], $folder_map, pg_recycle_folder_id(false), $root_id, pg_explorer_direct_folders_hidden());
         $target_id = $target['id'];
+
+        // It came from a direct message's folder this person is not in: it
+        // stays in the bin for the two people of that message.
+        if ($target['reason'] === 'hidden') {
+            $errors[] = lang(array('string' => '{var:1} stays in the Recycle Bin: it came from a folder you cannot open.', 'vars' => array(pg_recycle_display_name($item_kind, $item_id))));
+            continue;
+        }
 
         if (check_edit_access($target_id) == false) {
             $errors[] = lang('You do not have access to move items to the folder that you selected.');
@@ -676,7 +705,7 @@ function pg_explorer_handle_recycle_restore($type, $request, $user)
                 $design = (int) db_value("SELECT design FROM files WHERE id = '" . e($item_id) . "'");
 
                 if (($design == 1) && ($user['role'] > 1)) {
-                    $errors[] = lang('Design files in this folder can only be deleted by a designer or administrator.');
+                    $errors[] = lang(array('string' => '{var:1} is a design file: only a designer or an administrator can restore it.', 'vars' => array(pg_recycle_display_name('file', $item_id))));
                     continue 2;
                 }
 
@@ -701,11 +730,12 @@ function pg_explorer_handle_recycle_restore($type, $request, $user)
 
                     if ($page_style['status'] == 'success') {
                         $notes = array_merge($notes, pg_explorer_restore_notes($page_style['original_name'], '', $page_style['name']));
+                    } else {
+                        $page_style_left_name = pg_recycle_style_left_name($page_style_in_bin);
                     }
 
                 } elseif ($page_style_in_bin > 0) {
-                    $page_style_left = pg_recycle_style_record($page_style_in_bin);
-                    $page_style_left_name = (string) ($page_style_left['style']['style_name'] ?? '');
+                    $page_style_left_name = pg_recycle_style_left_name($page_style_in_bin);
                 }
                 break;
 
@@ -957,10 +987,18 @@ function pg_explorer_handle_hard_delete($type, $request, $user)
         $items = array();
         // Only what this bin holds: the store's rows live in the
         // same table and are emptied from its own screen.
-        $rows = db_items("SELECT item_type, item_id FROM recycle_bin WHERE item_type IN (" . pg_recycle_item_types_sql($user) . ")");
+        $rows = db_items("SELECT id, item_type, item_id FROM recycle_bin WHERE item_type IN (" . pg_recycle_item_types_sql($user) . ")");
 
         if ($rows) {
             foreach ($rows as $row) {
+
+                // A row that left the bin another way keeps living; only
+                // its stale record goes.
+                if (!pg_recycle_entry_in_bin($row['item_type'], $row['item_id'])) {
+                    db("DELETE FROM recycle_bin WHERE id = '" . e($row['id']) . "'");
+                    continue;
+                }
+
                 $items[] = array('kind' => $row['item_type'], 'id' => $row['item_id']);
             }
         }

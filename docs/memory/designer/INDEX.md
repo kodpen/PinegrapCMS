@@ -277,6 +277,7 @@
 - design-preview-address.md: design_preview.php, the panel's preview address: a template page, its tour, or a visual design page as a first-time visitor sees it; who may open it, what is left out, caching [decision: decisions-made-product-35.md]
 - design-style-guide-model.md: The style guide sheet's model (SG1, 2026.11.0): variables, the stylesheet's text styles and shared components in, the six blocks out; the contrast pairs; what it leaves to the drawing
 - design-template-appstudio-support-email.md: Mobile App Developer template 1.2.0 (TR20): Support by E-mail page, My Account's e-mail requests, features forms and workspace
+- design-template-appstudio-theme.md: App Studio template 1.2.2: fonts only under its own look (glass) and with no look, no pill buttons or badges, card edges from the look, neutral icons; what keeps a fixed colour, what was opened
 - design-template-appstudio.md: Mobile App Developer template (pinegrap-appstudio): apps and release notes as collections, support and project requests followed from the account, beta sign-up, pma- look, tests.
 - design-template-architecture-booking.md: Architecture & Interiors Studio 2.1.0 (TR21): a free first meeting booked at a free time on book_online beside the consultation request, features, sample first meetings and hours
 - design-template-architecture-pages.md: Architecture template 2.0.0: home, projects and the project page on the Architecture blocks: the builders, each page's composition, motion, what left, the test
@@ -310,19 +311,22 @@
 - design-template-cafe.md: Cafe and Clinic templates: event weekdays, price hint, rating numbers, guests pattern, consent privacy link, subject dates, booking links that fill the form.
 - design-template-campsite-map.md: Campsite template 2.1.0 (TR24): Map of places over the Places on the Map list on the Getting Here page, the Add a Place to the Map form, links, features forms and maps
 - design-template-campsite-pages.md: Campsite template 2.0.0: home, places to stay and the tent pitches page on the Campsite blocks: the builders, each page's composition, motion, the test
+- design-template-campsite-theme.md: Campsite template 2.1.2: its fonts only under its own look (elegant) and with no look, no pill buttons or badges; what keeps a fixed colour
 - design-template-campsite.md: Campsite template (pinegrap-campsite): kinds of stay, Pitches and Cabins collection, prices as words, stay requests and group enquiries, no shop, pcp- look, tests.
 - design-template-carrental-desks-map.md: Car Rental template 2.1.0 (TR25): the Map of places block over the Rental Desks list on the locations page, the Add a Desk form seeded with the three desks, its links, the features forms and maps
 - design-template-carrental-pages.md: Car Rental template 2.0.0: home and extras on the Car Rental blocks, motion on the other public pages: the builders, each page's composition, the cover data, what could not be done, the test
 - design-template-carrental.md: Car Rental template (pinegrap-carrental): the fleet as a collection, booking requests with extras and deals, business rentals, desks, extras, deals and terms as fixed content, pcr- look, tests.
 - design-template-charity-pages.md: Charity template 1.2.0 (charity-2): home and signature pages on the Charity block family, where each block sits, its links, motion, what stayed, tests
-- design-template-charity-theme.md: Charity template 1.1.1 (charity-1): what was fixed so its pages follow the palette and the look, what keeps a fixed colour and why, what was opened on a sandbox, the tests
+- design-template-charity-theme.md: Charity template 1.1.1 and 1.2.1 (fonts under its own look only, no pill buttons or badges): what follows the palette and the look, fixed colours, what was opened, the tests
 - design-template-charity-volunteer-shifts.md: Charity template 1.1.0 (TR7): the public Volunteer Shifts page linked from Get Involved, the offer's free-days field a volunteer programme reads, My Account's My Shifts, its features
 - design-template-charity.md: Charity template (pinegrap-charity): causes and campaigns with progress, gifts as donation products, pledges and volunteers followed from the account, events, reports, News, pch- look, tests.
 - design-template-cityhall-booking-calendar-map.md: City Hall 2.1.0 (TR26): desk appointments booked online, the city calendar (first template with calendar_view), accessibility statement, service points on a map; no walk-in queue
 - design-template-cityhall-pages.md: City Hall template 2.0.0: home, council and the service-area pages on the City Hall blocks: the builders, each page's composition, motion, what left, the test
 - design-template-cityhall-tests.md: The tests of the City Hall template (pinegrap-cityhall): which file checks what, and the shared lists it sits in
+- design-template-cityhall-theme.md: City Hall template 2.1.2: its fonts only under its own look (minimal) and with no look, no pill buttons or badges; what keeps a fixed colour
 - design-template-cityhall.md: City Hall template (pinegrap-cityhall): services directory, Notices and Events collections, citizen and meeting requests, no shop, pcy- look, tests.
 - design-template-clinic-places-map.md: Clinic template 1.4.0 (TR16): the Map of places block over the Practice Places list on the contact page, its form and links, the features forms and maps, the queue left out
+- design-template-clinic-theme.md: Clinic template 1.5.2: no pill buttons, the look gives their corner; it left the look-wins pending list
 - design-template-clinic.md: Clinic template 1.5.0 (clinic-2): home and the practice's own pages on the Clinic blocks, their motion, the theme check, what the editor lacks, tests
 - design-template-comment-labels.md: Which comments labels the design templates set (singular nouns; `reply` on the forum topic and every conversation page, tested) and why not the verb key `Reply` (#3453, #4584).
 - design-template-construction-booking.md: Construction Firm 2.1.0 (TR27): a free site visit booked at a free time on book_online beside the quote request, features, sample site visits and hours
@@ -376,6 +380,7 @@
 - design-template-guards.md: The guards a design template is made under (owner, 2026-12-19): likeness test, widget map and its test, brief, loop text test, sample picture rule, the architect's look [decision: decisions-made-product-264.md, decisions-made-product-265.md]
 - design-template-gym-home.md: Gym template's home, classes and timetable pages on the Gym blocks (1.1.0, #8655): sections, motion, the parallax picture layer, pgy-anchor and pgy-depth, what the editor cannot do yet, tests
 - design-template-gym-renewal-reviews.md: Gym template 1.2.0 (TR19): Unlimited renewed monthly (a recurring catalog product), member reviews with stars, Buy a Membership in the footer, subscriptions, features
+- design-template-gym-theme.md: Gym template 1.2.1: its fonts only under its own look (bold) and with no look, no pill buttons or badges; what keeps a fixed colour
 - design-template-gym.md: Gym template (pinegrap-gym): classes and a timetable, trainers, plans, class booking and join requests, memberships in the shop with a members' area, pgy- look, tests.
 - design-template-hello-motion.md: Hello 2.7.0 polish: home feature tiles on the Bento: Features structure, quiet motion on home, about and services, colours fixed for dark mode
 - design-template-hello.md: Hello template 2.7.0: Comments widget threads, product reviews, Favourites page with shop-only links, Google Reviews beside the testimonials [decision: decisions-made-product-16.md]
@@ -391,13 +396,15 @@
 - design-template-launch-home.md: Launch template's home and features pages on the Product Launch blocks: builders, sections, motion, the colour picker's swatch classes, what left
 - design-template-launch-pages.md: Launch template's camera, specs and compare pages on the Product Launch blocks: the spec comparison from $spec_groups, the differences-only compare, motion, what was dropped
 - design-template-launch-support-email.md: Phone Launch Site template 2.1.0 (TR33): Support by E-mail page, My Account's e-mail requests, features forms and workspace
-- design-template-launch.md: Phone Launch Site template (pinegrap-launch, 2.0.0): the Orbit in three models from one data file, pages on the launch- blocks, a buy page without the shop, requests, tests
+- design-template-launch-theme.md: Launch template 2.1.1: fonts only under its own look (minimal), no pill buttons or badges, card edges from the look, readable camera band, neutral pictures
+- design-template-launch.md: Phone Launch Site template (pinegrap-launch): the Orbit in three models from one data file, pages on the launch- blocks, a buy page without the shop, requests, tests
 - design-template-law-offices-map.md: Law Firm template 1.2.0 (TR4): the Map of places block over the Offices list on the contact page, the Add an Office form, its links, the features forms and maps
 - design-template-law-pages.md: Law Firm template 1.3.0 (law-2): its home and signature pages on the Law Firm block family, fades only, the consultation page's conflict check, what was opened on a sandbox
 - design-template-law-theme.md: Law Firm template 1.2.1 and 1.3.2 (fonts under its own look only, no pill buttons or badges): what follows the palette and the look, fixed colours, what was opened
 - design-template-law.md: Law Firm template (pinegrap-law): practice areas, lawyers, results, fees, a consultation request with a conflict check followed from the account, careers, no shop, plw- look, tests.
 - design-template-library-pages.md: Public Library 2.0.0 (#8846): home, visit, Central Library and catalogue drawn on the Library blocks and the general hours and floor blocks; the data behind them, motion, browser fixes, tests
 - design-template-library-refresh.md: Public Library 2.1.0 (TR34): library calendar, Friends of the Library membership products, accessibility statement, volunteering page, branches on the contact page's map, features
+- design-template-library-theme.md: Library template 2.1.2: its fonts only under its own look (elegant) and with no look, no pill buttons or badges; what keeps a fixed colour
 - design-template-library.md: Public Library template (pinegrap-library): branches as data, catalogue and events as collections, card, reservation, place and room requests, no shop, plb- look, tests.
 - design-template-likeness.md: The likeness test between design templates (TG1, TG7): the three profiles compared (home page, signature pages, both), the thresholds and why, the list of alike pairs, how a pair leaves it [decision: here]
 - design-template-look-wins.md: data-pg-look on <html> (site, canvas, preview); a design template's fonts only under [data-pg-look], no rounded-pill or rounded-0 on a btn; test and pending list [decision: here]
@@ -408,10 +415,12 @@
 - design-template-magazine-motion.md: Magazine 1.4.0: the sections' ribbon (pg-marquee) under the cover, a section page's chips, the story's writer card, and the quiet fades on the home, section, issues and contributors pages.
 - design-template-magazine-publishing.md: Magazine template publishing: the shared live rule and leak closures, the desk lists, letter names (the contact's display name), author HTML and photos, the staff note's rules for renaming fields.
 - design-template-magazine-refresh.md: Magazine template 1.3.0 (TR12): the Listen block in the story, the Notify Me block on the newsletter page, a paid subscription (monthly, yearly) with its page and shop pages; its features
+- design-template-magazine-theme.md: Magazine template 1.4.1: its fonts (Fraunces, Iowan Old Style, DM Sans) only under its own look (editorial) and with no look, no pill buttons or badges
 - design-template-magazine.md: Long-Read Magazine template (pinegrap-magazine): what it ships, the contract shared with news, what it adds or drops, samples, no "haber", platform limits.
 - design-template-mail-frame-light.md: Every design template's E-mail Frame is data-bs-theme="light" so the 600 px E-mail Card stays light under a dark page theme; the test over all templates (#10070).
 - design-template-marina-map.md: Marina template 2.1.0 (TR35): the Map of places block over the Harbour Places list on the Arriving page, the Add a Place to the Map form seeded with four places, its links, the features forms and maps
 - design-template-marina-pages.md: Marina template 2.0.0: home, berths, the kind pages and arriving on the Marina blocks: the builders, each page's composition, motion, what left, the test
+- design-template-marina-theme.md: Marina template 2.1.2: its fonts only under its own look (minimal) and with no look, no pill buttons or badges; what keeps a fixed colour
 - design-template-marina.md: Marina template (pinegrap-marina): kinds of berth, rates as words, Charter Boats and Events collections, berth requests, charter enquiries, event entries, no shop, pmn- look, tests.
 - design-template-market-pages.md: Marketplace template 1.2.0 (market-2): home, sell page and maker page on the Marketplace block family, the motion, the sandbox theme check, the test
 - design-template-market-reviews-favourites.md: Marketplace template 1.1.0 (TR6): product reviews with stars under every product, the Favourites page and its links, the market's Google reviews under the home page's promises, its features
@@ -427,6 +436,7 @@
 - design-template-news-pages.md: News Portal 1.4.0: the front page on News: Trending Topics and Category Columns, motion on the public lists, what stays still, the theme check, the test
 - design-template-news-publishing.md: News template publishing: who may submit, the three-row live rule, scheduling and search, where a draft could leak, search noise, structured data and feeds, author HTML, signed-in tips, e-mails. [decision: decisions-made-schema-6.md]
 - design-template-news-subscription.md: News Portal 1.3.0 (TR11): the paid subscription (recurring plans, Subscribe page, shop pages), the Listen block in the article, Notify Me on the newsletter page, its features
+- design-template-news-theme.md: News Portal template 1.4.1: its fonts only under modern-sharp and no look, no pill buttons, badges or chips, section colours turned from the palette, what was opened
 - design-template-news.md: News Portal template (pinegrap-news): what it ships, the Articles form contract, the look, ?r= addresses, sample dates, preview, platform limits.
 - design-template-newsroom-comments.md: News and magazine templates (1.1.0) on the Comments widget: post_comments, conversation_replies, desk_messages, the e-mail card on both comment e-mails, why explicit trees, older sites [decision: here]
 - design-template-overview.md: Start file for the design-template(s)-* files: the Choose a Template catalog, Use This Template, a template file, its own look rule, rows and standard pages, and each template's file [decision: here]
@@ -442,17 +452,18 @@
 - design-template-photo.md: Photography Studio template (pinegrap-photo): galleries collection, shoot booking requests, private proofing folders and selections, deposits and vouchers, pph- look, tests.
 - design-template-planetarium-refresh.md: Planetarium template 1.1.0 (TR40): Sky Calendar and event page, ticket and year-long membership products, product reviews with stars, Google reviews on the home, features
 - design-template-planetarium.md: Planetarium template (pinegrap-planetarium): dome shows and telescope nights as dated collections, school visit requests, tickets and memberships, planetarium- blocks, ppm- look, tests.
+- design-template-playground-theme.md: Playground template 1.2.1: no pill buttons, the look gives their corner; what keeps its pill (stickers, badges, e-mail button)
 - design-template-playground.md: Playground 1.2.0: ink outlines that follow dark mode, the ribbon, polaroids and counters its pages place, its motion, what keeps a fixed colour, the tests
 - design-template-podcast-pages.md: Podcast Network 2.0.0: home, sponsorship, listening and hosts pages on the Podcast blocks and Stats, Steps, Team blocks; builders, limits, phone and dark fixes, test
 - design-template-podcast-subscription-ratings.md: Podcast Network 2.1.0 (TR41): the Friend tier renewed monthly as a subscription on the support page, My Subscriptions in My Account, the footer link, star ratings on episode comments, its features
 - design-template-podcast.md: Podcast Network template (pinegrap-podcast): podcasts and episodes as collections, bound player, sponsorship and pitch requests, supporters' membership folder, ppd- look, tests.
 - design-template-portfolio-pages.md: Portfolio template 1.0.5 (portfolio-2): home on the Studio Hero and a case study, the case study page and brief steps on the numbered list, counting figures, motion, theme check, test
-- design-template-portfolio-theme.md: Portfolio template 1.0.4 (portfolio-1): what was fixed so its pages follow the palette and the look, what keeps a fixed colour and why, what was opened on a sandbox, the test
+- design-template-portfolio-theme.md: Portfolio template 1.0.4 and 1.0.6 (fonts under its own look only, no pill buttons or badges, frameless work cards): what follows the palette and the look, fixed colours, what was opened
 - design-template-portfolio.md: Web Designer Portfolio template (pinegrap-portfolio): case studies as a collection, services with three packages, a project brief followed from the account, pdp- look, tests.
 - design-template-read-alone.md: pg_design_template() reads one template's file or row alone; the editor home's thinned list pg_design_templates_light(); what each costs in memory, and what is still heavy
 - design-template-realestate-booking-map.md: Real Estate template 1.1.0 (TR5, #13413): a viewing booked at a free time on book_online beside the request, the Map of places over the Office Places list, features, sample viewings
 - design-template-realestate-pages.md: Real Estate template 1.2.0 (realestate-2): home, lists, listing page, neighbourhoods and area pages on the realestate- block family, motion, what was left out, the sandbox check
-- design-template-realestate-theme.md: Real Estate template 1.1.1 (realestate-1): what was fixed so its pages follow the palette and the look, what keeps a fixed colour and why, what was opened on a sandbox, the tests
+- design-template-realestate-theme.md: Real Estate template 1.1.1 and 1.2.2 (fonts under its own look only, no pill badges, card edges from the look): what follows the palette and the look, fixed colours, what was opened
 - design-template-realestate.md: Real Estate Agency template (pinegrap-realestate): listings as a collection, neighbourhoods, agents, viewing and valuation requests followed from the account, pre- look, tests.
 - design-template-record-schema.md: What the built-in design templates preset for record pages: Item page (ItemPage) on every non-article collection form, sample photos ending in .jpg so sample records carry a picture (TP1)
 - design-template-recruitment-pages.md: Recruitment Agency 2.0.0 (recruitment-2): home, jobs and employers drawn on the Recruitment blocks, the job lists' cards, the salary guide data, motion, initials badges, sandbox check
@@ -495,6 +506,7 @@
 - design-template-theme-suggestions.md: The palettes and looks each shipped design template suggests (TF5, #13274): three palettes and two looks each, the table the template files copy [decision: decisions-made-product-156.md]
 - design-template-threads.md: Café, Clinic, Playground and Salon 1.1.0 comment threads on the Comments widget, the comment e-mail cards before the System region, Google Reviews beside the sample testimonials [decision: here]
 - design-template-travel-pages.md: Travel Agency template 2.0.0: home, tour page and destination page on the Travel blocks, motion on about, travel information, deals and FAQ: the builders, each page's composition, what left, the test
+- design-template-travel-theme.md: Travel template 2.0.4: its fonts only under its own look (modern-soft) and with no look, no pill buttons or badges; what keeps a fixed colour
 - design-template-travel.md: Travel Agency template (pinegrap-travel): tours and destinations as collections, reviews, booking requests and tailor-made enquiries, deposits and gift cards in the shop, ptv- look, tests.
 - design-template-veterinary-pages.md: Veterinary template 1.3.0 (veterinary-2): which blocks its home, services, pets, emergency, new clients and health plans pages place, their motion, what the theme check found, the test
 - design-template-veterinary-reviews.md: Veterinary template 1.1.0 (TR14): product reviews with stars on the product page, its features (forms, commerce), why the walk-in queue is left out
@@ -516,7 +528,7 @@
 - design-templates-newsroom.md: News Portal and Magazine templates as one effort: the owner's decisions (2026-10-22), the platform steps built for them, the follow-ups still open (search, feeds, caching).
 - design-templates-rows.md: Rows a template or import makes on opening: origin markers, pagehide discard, 12-hour reuse read in one pass, page names freed on the first save, testing Publish inside them.
 - design-templates-standard-pages.md: What every design template carries: account, inbox, staff and blog pages under fixed keys, sample records, the support-center search sections, e-mail pages, settings keys checked against the renderer.
-- design-theme-dark-lines.md: Dark mode lines and text: a dark palette colour lifted to 3:1 for outlines, focus and range (#9057); the readable text shade for bg-body-tertiary; danger red as #ea868f (#9097)
+- design-theme-dark-lines.md: Dark mode lines and text: a dark palette colour lifted to 3:1 for outlines, focus and range (#9057); the readable text shade for bg-body-tertiary; danger red as #ea868f (#9097) [decision: here]
 - design-theme-look-and-palette.md: A visual design's look and colour palette (style.style_look / style_palette, 2026.4.5): values, the stylesheets and their load order on site, canvas and preview, tokens for new component styles. [decision: decisions-made-product-184.md, decisions-made-product-44.md]
 - design-theme-look-drawing.md: The small drawing of a look (_sdLookDrawing() in the editor, the Themes tab's head row): what it draws from the preview row, where it shows, its test
 - design-theme-new-palettes-drawing.md: The drawing of plan template-refresh's TF3: twelve palettes of four colours (primary, secondary, paper, accent) and three looks (Pill, Layered, Paper), with their values [decision: decisions-made-product-156.md]
@@ -576,6 +588,7 @@
 - designer-block-product-bar.md: The Product Bar blocks (spotlight-bar, spotlight-bar-dark) in Marketing: a sticky bar under a sticky site header with the product name, section links and one button; offset 56, light and dark
 - designer-block-sample-content.md: Canonical sample content (brand, companies, people, plans, domains, images, prices) to use when writing ready-made designer blocks.
 - designer-block-style.md: Where CSS for ready-made designer blocks may live: Bootstrap classes, _SD_BLOCK_CSS in the Styles panel, never inline style or a <style> element; how a design template ships them.
+- designer-block-text-on-primary.md: Text a block's own rule puts on a --bs-primary fill reads var(--pg-on-primary, var(--bs-white)), never --bs-body-bg; what each palette writes, which files still differ, saved designs keep the old rule
 - designer-block-theme-colours.md: Which classes keep a ready-made designer block in step with the design's look and colour palette, which ones break it, and the contrast traps measured on the ready-made blocks.
 - designer-block-theme-surfaces.md: How a ready-made designer block writes a dark navbar, a hero on a photo, buttons and links on tinted or primary surfaces, and carousel slides so they pass contrast in every look, palette and mode.
 - designer-block-variant-picker.md: Variant Picker block (variant-picker, Marketing): radios and :has() switch a picture, colour dots or text pills, two to six choices, its Options panel, Product Launch's colour band

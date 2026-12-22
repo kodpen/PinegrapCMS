@@ -37,7 +37,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                              '.pg-museum-label > * { margin-bottom: .125rem; }',
         // A detail to look for and a stop on the trail: a round number in
         // tabular figures.
-        'pg-museum-no':      '.pg-museum-no { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 2.25rem; height: 2.25rem; border-radius: 50%; background: var(--bs-primary); color: var(--bs-body-bg); font-weight: 700; font-variant-numeric: tabular-nums; }',
+        'pg-museum-no':      '.pg-museum-no { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 2.25rem; height: 2.25rem; border-radius: 50%; background: var(--bs-primary); color: var(--pg-on-primary, var(--bs-white)); font-weight: 700; font-variant-numeric: tabular-nums; }',
         // The trail: from lg up a dashed route runs through the stops'
         // numbers, which sit on it.
         'pg-museum-trail':   '.pg-museum-trail > li { position: relative; } ' +

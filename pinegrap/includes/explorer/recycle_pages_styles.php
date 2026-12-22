@@ -421,7 +421,12 @@ function pg_recycle_restore_style($style_id, $user)
         }
     }
 
-    pg_recycle_insert_row('style', $row);
+    // A row that cannot be written back leaves the record, which is all
+    // that is left of the style, in the bin.
+    if (pg_recycle_insert_row('style', $row) == false) {
+        $out['message'] = lang('Sorry, we could not accept your request.');
+        return $out;
+    }
 
     $new_id = $id_free ? $style_id : (int) mysqli_insert_id(db::$con);
 
@@ -492,6 +497,15 @@ function pg_recycle_restore_style($style_id, $user)
     $out['original_name'] = $name;
 
     return $out;
+}
+
+// The name of a binned style, for the note of a page that came back without
+// it; '' when it has no record.
+function pg_recycle_style_left_name($style_id)
+{
+    $kept = pg_recycle_style_record($style_id);
+
+    return (string) ($kept['style']['style_name'] ?? '');
 }
 
 // The binned style a page was built on, or 0. Asked when a page comes out of

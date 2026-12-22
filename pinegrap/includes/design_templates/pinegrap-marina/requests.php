@@ -86,7 +86,7 @@ $mn_new_card = function ($icon_name, $title, $text, $button, $page_key) use ($el
             $span($title, '', lang('Text')),
         )),
         $para($text, 'small text-body-secondary mb-3'),
-        $link($button, '{{page:' . $page_key . '}}', 'btn btn-sm btn-primary rounded-pill px-3'),
+        $link($button, '{{page:' . $page_key . '}}', 'btn btn-sm btn-primary px-3'),
     ));
 };
 
@@ -370,7 +370,7 @@ $mn_row = function ($name, $title_sample, $title_label, $title_field, $status, $
     return $el('a', 'list-group-item list-group-item-action p-3', $name, array(
         $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-1', lang('Top Line'), array(
             $title,
-            $span($status, 'badge rounded-pill bg-primary-subtle text-primary-emphasis', lang('Status'), $bind('status')),
+            $span($status, 'badge bg-primary-subtle text-primary-emphasis', lang('Status'), $bind('status')),
         )),
         $el('div', 'd-flex flex-wrap column-gap-3 row-gap-1 small text-body-secondary', lang('Details'), $nodes),
     ), array('href' => '#', '_bindings' => array('href' => 'form_item_view')));
@@ -453,7 +453,7 @@ $mn_record = function ($w) use ($widget_root, $container, $row, $col, $el, $icon
                         $icon('bi-calendar-x', 'display-5 text-body-tertiary'),
                         $heading('h2', $w['not_found_title'], 'h3 fw-semibold mt-3'),
                         $para($w['missing'], 'text-body-secondary mb-4', $bind('not_found')),
-                        $link($w['list_title'], '{{page:' . $w['list_key'] . '}}', 'btn btn-primary rounded-pill px-4'),
+                        $link($w['list_title'], '{{page:' . $w['list_key'] . '}}', 'btn btn-primary px-4'),
                     ), $show_when('record_not_found')),
                     $el('div', '', lang('Record'), array(
                         $el('div', 'alert alert-success d-flex gap-2', lang('Sent Notice'), array(
@@ -487,7 +487,7 @@ $mn_record = function ($w) use ($widget_root, $container, $row, $col, $el, $icon
                                         $para($w['eyebrow'], 'pmn-eyebrow small text-uppercase fw-semibold text-primary mb-1'),
                                         $heading('h1', $w['title_sample'], 'pmn-display h3 mb-0', $bind($w['title_field'])),
                                     )),
-                                    $span($w['status'], 'badge rounded-pill bg-primary-subtle text-primary-emphasis fs-6', lang('Status'), $bind('status')),
+                                    $span($w['status'], 'badge bg-primary-subtle text-primary-emphasis fs-6', lang('Status'), $bind('status')),
                                 )),
                                 $el('dl', 'row small mb-0', lang('Details'), $w['details']),
                             )),
@@ -626,7 +626,7 @@ $mn_form_end = function ($consent_id, $consent_text, $button, $line) use ($el, $
         $agree($consent_id, 'consent', $consent_text, true),
         $captcha(),
         $el('div', 'd-flex flex-wrap align-items-center gap-3', lang('Send Area'), array(
-            $submit($button, 'btn btn-primary btn-lg rounded-pill px-4'),
+            $submit($button, 'btn btn-primary btn-lg px-4'),
             $para($line, 'small text-body-secondary mb-0'),
         )),
         $loop(array()),

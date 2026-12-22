@@ -1053,7 +1053,9 @@
         return out;
     }
 
-    function pinSearch(body, data, entry) {
+    // saving.on while a pins save runs: each save sends the whole list, so a
+    // second one sent before the first answered wrote its pin back.
+    function pinSearch(body, data, entry, saving) {
         var el = pgDash.el;
         var L = data.labels;
         var box = el("div", "pg-dash-pin-search");
@@ -1092,10 +1094,15 @@
                     pick.appendChild(el("span", "pg-dash-pin-choice-note", choice.note));
                 }
                 pick.addEventListener("click", function () {
+                    if (saving.on) {
+                        return;
+                    }
+                    saving.on = true;
                     pick.disabled = true;
                     save("pins", (data.stored || []).concat([choice.pin]), function () {
                         pgDash.reload(entry);
                     }, function (message) {
+                        saving.on = false;
                         pick.disabled = false;
                         note.textContent = message || L.failed;
                     });
@@ -1109,6 +1116,8 @@
             window.clearTimeout(timer);
             var query = input.value.trim();
             if (query.length < 2) {
+                // A search still out answers a query no longer there.
+                asked++;
                 found.textContent = "";
                 note.textContent = "";
                 return;
@@ -1147,6 +1156,8 @@
         var L = data.labels || {};
         var stored = data.stored || [];
         var note = status();
+        // One save at a time: the card is drawn anew once it is saved.
+        var saving = {on: false};
 
         if (!(data.pins || []).length) {
             body.appendChild(el("p", "pg-dash-item-none", L.none));
@@ -1166,12 +1177,17 @@
                 var remove = button("btn btn-icon btn-sm pg-dash-pin-remove", "", fill(L.remove, pin.text));
                 remove.appendChild(icon("bi-x-lg"));
                 remove.addEventListener("click", function () {
+                    if (saving.on) {
+                        return;
+                    }
+                    saving.on = true;
                     remove.disabled = true;
                     save("pins", stored.filter(function (_pin, i) {
                         return i !== index;
                     }), function () {
                         pgDash.reload(entry);
                     }, function (message) {
+                        saving.on = false;
                         remove.disabled = false;
                         note.textContent = message || L.failed;
                     });
@@ -1190,7 +1206,7 @@
                 var slot = (data.pins || []).length ? el("li", "pg-dash-pin-adder") : null;
                 add.addEventListener("click", function () {
                     (slot || add).remove();
-                    pinSearch(body, data, entry);
+                    pinSearch(body, data, entry, saving);
                 });
                 if (slot) {
                     slot.appendChild(add);
@@ -1289,7 +1305,8 @@
         }
 
         function save() {
-            var text = box.value.replace(/\s+$/, "");
+            var sent = box.value;
+            var text = sent.replace(/\s+$/, "");
             if (saving) {
                 return;
             }
@@ -1314,8 +1331,12 @@
             }).done(function (answer) {
                 var made = (answer && answer.status === "success" && answer.data) ? answer.data.note : null;
                 if (made && made.id) {
-                    box.value = "";
-                    grow(false);
+                    // Text written while the save ran stays in the box.
+                    var rest = (box.value.indexOf(sent) === 0) ? box.value.slice(sent.length).replace(/^\s+/, "") : box.value;
+                    box.value = rest;
+                    // Saved with Ctrl+Enter the box keeps the focus, and
+                    // the next note is written in it with its tools.
+                    grow((rest !== "") || (document.activeElement === box));
                     add(made);
                     say(L.saved, made.id);
                     return;
@@ -1333,6 +1354,10 @@
             grow(true);
         });
         box.addEventListener("input", function () {
+            // Writing opens a box left one line high with the focus in it.
+            if (!form.classList.contains("is-open")) {
+                grow(true);
+            }
             if (note.textContent !== "") {
                 say("");
             }

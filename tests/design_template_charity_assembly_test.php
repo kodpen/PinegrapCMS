@@ -270,16 +270,16 @@ function test_charity_assembly_follows_the_theme()
 		}
 	}
 	$pill_buttons = array();
-	$pill_badges = 0;
+	$pill_badges = array();
 	$fixed = array();
 	foreach ($nodes as $n) {
 		$cls = ' ' . (isset($n['props']['cssClass']) ? $n['props']['cssClass'] : '') . ' ';
 		if (strpos($cls, ' btn ') !== false && strpos($cls, ' rounded-pill ') !== false) $pill_buttons[] = trim($cls);
-		if (strpos($cls, ' badge ') !== false && strpos($cls, ' rounded-pill ') !== false) $pill_badges++;
+		if (strpos($cls, ' badge ') !== false && strpos($cls, ' rounded-pill ') !== false) $pill_badges[] = trim($cls);
 		if (preg_match('/ (text-bg-warning|border-warning|bg-warning-subtle|alert-light) /', $cls)) $fixed[] = trim($cls);
 	}
 	pg_assert_same(array(), $pill_buttons, 'no button with rounded-pill: the look gives the corner');
-	pg_assert_true($pill_badges > 0, 'badges keep their pill');
+	pg_assert_same(array(), $pill_badges, 'no badge with rounded-pill: the look gives the corner');
 	pg_assert_same(array(), $fixed, 'no status yellow or light alert in place of the palette');
 	pg_assert_true(count($nodes) > 1000, 'the trees were walked');
 
@@ -305,7 +305,7 @@ function test_charity_assembly_follows_the_theme()
 function test_charity_assembly_pages_on_the_charity_blocks()
 {
 	$tpl = _test_ch_asm_tpl();
-	pg_assert_same('1.2.0', $tpl['version'], 'the version moved for the pages on the blocks');
+	pg_assert_true(version_compare($tpl['version'], '1.2.0', '>='), 'the version moved for the pages on the blocks');
 	$css = json_decode($tpl['assets']['css'], true)[0]['content'];
 	$pages = array();
 	foreach ($tpl['pages'] as $p) $pages[$p['key']] = $p;

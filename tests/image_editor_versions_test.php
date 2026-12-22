@@ -264,3 +264,75 @@ function test_image_editor_versions_restore_animation()
 	pg_assert_same('redacted', pg_file_versions_kind(array('version_no' => 3, 'source' => 'redact', 'redacted' => 1, 'doc_json' => '')), 'a redaction');
 	pg_assert_same('saved', pg_file_versions_kind(array('version_no' => 3, 'source' => 'save', 'redacted' => 0, 'doc_json' => '{"animation":{"restored":2}}')), 'a still save naming restored');
 }
+
+// Runs $script on the core and the versions part with a bare editor from
+// fake(answers): request() answers each call from answers (by action) and
+// keeps it in e.sent; the drawing calls do nothing. Null without Node.
+function image_editor_versions_editor_node($script)
+{
+	$js = PG_FUNCTIONS_DIR . '/assets/js/';
+
+	return image_editor_versions_node('global.window = global; global.document = { activeElement: null, addEventListener: function () {} }; global.navigator = { platform: "Linux" };' . "\n"
+		. 'window.PgImageEditorModel = M;' . "\n"
+		. 'require(' . json_encode($js . 'pg_image_editor.js') . '); require(' . json_encode($js . 'pg_image_editor_versions.js') . ');' . "\n"
+		. 'var X = window.PgImageEditor.parts, Editor = X.Editor, none = function () {};' . "\n"
+		. 'X.t = function (k) { return "[" + k + "]"; };' . "\n"
+		. 'function fake(answers) {' . "\n"
+		. ' var e = Object.create(Editor.prototype); e.opts = { fileId: 7 }; e.saveMode = "replace"; e.tools = { list: ["select"] };' . "\n"
+		. ' Editor.inits.forEach(function (fn) { try { fn.call(e); } catch (err) {} });' . "\n"
+		. ' e.sent = []; e.reopened = []; e.render = e.renderPanel = e.showMessage = e.setSaving = e.loadVersions = none;' . "\n"
+		. ' e.request = function (b) { this.sent.push(b.action); return Promise.resolve(answers[b.action]); };' . "\n"
+		. ' e.reopen = function (r) { this.reopened.push(r); };' . "\n"
+		. ' return e;' . "\n"
+		. '}' . "\n"
+		. $script);
+}
+
+// A canvas's version restored opens as the canvas, its layers editable: the
+// restore answer names no canvas (its document has no base row), so the
+// editor reads the file as opening does and reopens from that answer. Before,
+// the restored canvas opened as a flat picture and its next Save wrote a
+// photo over the canvas file.
+function test_image_editor_versions_restore_canvas_reopens_as_canvas()
+{
+	$r = image_editor_versions_editor_node(
+		'var doc = { v: 1, source: null, artboard: { width: 800, height: 600 }, geometry: {}, layers: [{ id: "t", type: "text" }] };' . "\n"
+		. 'var e = fake({ restore: { status: "success", no: 3, file: { id: 7, name: "Card.png", url: "/Card.png" }, url: "/Card.png", versions: 5, doc: null, base: 0, version: 5 },'
+		. ' open: { status: "success", file: { id: 7, name: "Card.png", url: "/Card.png?v=2" }, versions: 5, doc: doc, base: 0, version: 5, canvas: true, template: false } });' . "\n"
+		. 'var p = fake({ restore: { status: "success", no: 2, file: { id: 7, name: "P.jpg", url: "/P.jpg" }, url: "/P.jpg", versions: 4, doc: null, base: 0, version: 4 }, open: null });' . "\n"
+		. 'e.restoreVersion({ id: 33, no: 3 }); p.restoreVersion({ id: 22, no: 2 });' . "\n"
+		. 'setTimeout(function () { console.log(JSON.stringify({ sent: e.sent, canvas: e.reopened.map(function (o) { return [!!o.canvas, o.doc ? o.doc.layers.length : 0, o.url, o.version]; }),'
+		. ' file: e.restoredFile.name, failed: p.reopened.map(function (o) { return o.url; }), kept: p.restoredFile.name })); }, 50);'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_same(array('restore', 'open'), $r['sent'], 'the file is read again after the restore');
+	pg_assert_same(array(array(true, 1, '/Card.png?v=2', 5)), $r['canvas'], 'reopened once, as the canvas with its layers');
+	pg_assert_same('Card.png', $r['file'], 'Close still hands over the restored file');
+	pg_assert_same(array('/P.jpg'), $r['failed'], 'an open that answers nothing reopens from the restore answer');
+	pg_assert_same('P.jpg', $r['kept'], 'and still hands over the restored file');
+}
+
+// The drawer offers no Delete on the version the open document is drawn on
+// (versionBase): every Save, and Save as a copy, renders from that row, and
+// the server refuses a base that is gone, so the work could no longer be
+// saved. The others keep the server's word.
+function test_image_editor_versions_no_delete_of_the_open_base()
+{
+	$r = image_editor_versions_editor_node(
+		'var e = fake({}); e.versionBase = 12;' . "\n"
+		. 'console.log(JSON.stringify([e.mayDeleteVersion({ id: 12, "delete": true }), e.mayDeleteVersion({ id: 13, "delete": true }), e.mayDeleteVersion({ id: 14, "delete": false }),'
+		. ' (function () { e.versionBase = 0; return e.mayDeleteVersion({ id: 12, "delete": true }); }())]));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_same(array(false, true, false, true), $r, 'not the base the document is drawn on; the rest as the server says');
+}
