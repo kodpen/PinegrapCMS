@@ -26,7 +26,9 @@ function api_visitors_window($params, $max_days) {
 
 	$to = isset($params['to']) ? (int)$params['to'] : time();
 
-	$from = isset($params['from']) ? (int)$params['from'] : ($to - (29 * 86400));
+	// Counted in calendar days from noon: a clock change in between makes 29
+	// times 86400 seconds land on the day before or after.
+	$from = isset($params['from']) ? (int)$params['from'] : strtotime(date('Y-m-d', $to) . ' 12:00:00 -29 days');
 
 	if ($from > $to) {
 

@@ -78,6 +78,26 @@ function test_api_reports_window_counts_whole_days_across_a_clock_change()
 	pg_assert_same(31, $window['days'], 'every day of March');
 }
 
+// Without from the window is thirty days whatever the clock did in between:
+// 29 times 86400 seconds back from the end of a day lands on another day once
+// a clock change lies between.
+function test_api_reports_window_defaults_to_thirty_days_across_a_clock_change()
+{
+	$zone = date_default_timezone_get();
+
+	date_default_timezone_set('Europe/Berlin');
+
+	$autumn = api_visitors_window(array('to' => strtotime('2026-11-10 23:59:59')), 400);
+	$spring = api_visitors_window(array('to' => strtotime('2026-04-10 00:30:00')), 400);
+
+	date_default_timezone_set($zone);
+
+	pg_assert_same('2026-10-12', $autumn['first'], 'twenty-nine days before, clocks set back');
+	pg_assert_same(30, $autumn['days'], 'thirty days in autumn');
+	pg_assert_same('2026-03-12', $spring['first'], 'twenty-nine days before, clocks set forward');
+	pg_assert_same(30, $spring['days'], 'thirty days in spring');
+}
+
 function test_api_reports_channel_needs_a_flag_to_call_a_visit_paid()
 {
 	$dimensions = api_visitors_dimensions();
