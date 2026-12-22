@@ -1045,36 +1045,6 @@ function erp_contact_summary($contact_id)
 }
 
 /**
- * What a viewer may search among the contacts from the ERP. Every ERP place
- * that searches or lists contacts asks this.
- *
- * all    with the contacts right (validate_contacts_access()): names,
- *        companies and e-mail addresses, answered with the details
- * names  an ERP clerk without it: names and companies, nothing else
- * none   the read-only accountant, who cannot link a contact, and anybody
- *        without the ERP right
- *
- * @param array|null $user  validate_user() row, or null for the viewer
- * @return string  'all', 'names' or 'none'
- */
-function erp_contact_search_scope($user = null)
-{
-    if ($user === null) {
-        $user = validate_user();
-    }
-
-    if ((int) $user['role'] < 3) {
-        return 'all';
-    }
-
-    if (empty($user['manage_erp']) || !empty($user['manage_erp_readonly'])) {
-        return 'none';
-    }
-
-    return validate_contacts_access($user, true) ? 'all' : 'names';
-}
-
-/**
  * Contacts matching what was typed, for the account form's search box.
  *
  * Names and companies are searched, and e-mail addresses too when $scope is
@@ -1133,6 +1103,36 @@ function erp_contact_search($query, $limit = 15, $scope = 'names')
     }
 
     return $results;
+}
+
+/**
+ * What a viewer may search among the contacts from the ERP. Every ERP place
+ * that searches or lists contacts asks this.
+ *
+ * all    with the contacts right (validate_contacts_access()): names,
+ *        companies and e-mail addresses, answered with the details
+ * names  an ERP clerk without it: names and companies, nothing else
+ * none   the read-only accountant, who cannot link a contact, and anybody
+ *        without the ERP right
+ *
+ * @param array|null $user  validate_user() row, or null for the viewer
+ * @return string  'all', 'names' or 'none'
+ */
+function erp_contact_search_scope($user = null)
+{
+    if ($user === null) {
+        $user = validate_user();
+    }
+
+    if ((int) $user['role'] < 3) {
+        return 'all';
+    }
+
+    if (empty($user['manage_erp']) || !empty($user['manage_erp_readonly'])) {
+        return 'none';
+    }
+
+    return validate_contacts_access($user, true) ? 'all' : 'names';
 }
 
 /**
