@@ -1,0 +1,184 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for the dates the Workspace's scripts write in digits
+ * (assets/js/workspace_dates.js): the site's date order and clock whatever
+ * the panel's language is, in copied messages, a board rule's runs, a page
+ * card's versions, a Data table card, My highlights, a channel's memory and
+ * the conversation timeline. Skipped where Node cannot run.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(__DIR__ . '/helpers/source_reader.php');
+
+function workspace_dates_in_scripts_source($name)
+{
+	$file = PG_FUNCTIONS_DIR . '/assets/js/' . $name . '.js';
+
+	return is_file($file) ? (string) pg_test_read_source($file) : '';
+}
+
+// "function name(" of a script, up to the closing brace at its own indent.
+function workspace_dates_in_scripts_function($script, $name)
+{
+	pg_assert_same(1, preg_match('/\n    function ' . $name . '\([^)]*\) \{\n.*?\n    \}\n/s', workspace_dates_in_scripts_source($script), $match), $script . ' has ' . $name . '()');
+
+	return $match[0];
+}
+
+// What every place writes for a site's picker formats and a panel language;
+// null without Node. The browser stands in UTC, the site in Istanbul.
+function workspace_dates_in_scripts_run($locale, $date_format, $time_format)
+{
+	$lines = array();
+	$code = 1;
+	@exec('node --version 2>&1', $lines, $code);
+
+	if ($code !== 0) {
+		return null;
+	}
+
+	pg_assert_same(1, preg_match('/\n        copySelected: (function \(\) \{\n.*?\n        \}),\n/s', workspace_dates_in_scripts_source('workspace'), $copy));
+	pg_assert_same(1, preg_match('/\n            (var when = [^\n]*row\.message_at[^\n]*;)\n/', workspace_dates_in_scripts_source('workspace_highlights'), $highlight));
+
+	$timeline = '';
+
+	foreach (array('dayKey', 'dayBefore', 'written', 'relativeDay', 'when', 'dayWords') as $name) {
+		$timeline .= workspace_dates_in_scripts_function('workspace_conversation_timeline', $name);
+	}
+
+	$script = 'var window = {}, PICKER = ' . json_encode(array('dateFormat' => $date_format, 'timeFormat' => $time_format)) . ', datetimepicker_options = PICKER;
+' . workspace_dates_in_scripts_source('workspace_dates') . '
+// The clock stands at 2026-12-23 15:00 in Istanbul.
+Date.now = function () { return Date.UTC(2026, 11, 23, 12, 0); };
+var RealDate = Date;
+Date = function (value) { return new RealDate(arguments.length ? value : RealDate.now()); };
+Date.UTC = RealDate.UTC; Date.now = RealDate.now;
+var CFG = { locale: ' . json_encode($locale) . ', timezone: "Europe/Istanbul" };
+var h = { cfg: CFG, t: function (key, value) { return key + (value ? " " + value : ""); } };
+window.PGWsKit = h;
+var evening = Date.UTC(2026, 11, 21, 21, 5) / 1000, noon = Date.UTC(2026, 11, 22, 9, 45) / 1000;
+var today = Date.UTC(2026, 11, 23, 6, 5) / 1000, older = Date.UTC(2025, 11, 24, 13, 5) / 1000;
+var out = {};
+(function () {
+	var copied = "";
+	function copyText(text) { copied = text; }
+	function readableText(html) { return html; }
+	function t(key) { return key; }
+	var screen = { selectedMessages: function () { return [{ timestamp: noon, html: "Hi", sender: { name: "Ada" } }]; }, endSelect: function () {}, copy: ' . $copy[1] . ' };
+	screen.copy();
+	out.copied = copied;
+})();
+(function () {
+	function kit() { return h; }
+	' . workspace_dates_in_scripts_function('workspace_board_channel', 'runTime') . '
+	out.run = [runTime(today), runTime(noon), runTime(older)];
+})();
+(function () {
+	' . workspace_dates_in_scripts_function('workspace_page_card', 'formatTime') . '
+	out.page = formatTime(evening, h);
+})();
+(function () {
+	' . workspace_dates_in_scripts_function('workspace_table_card', 'dayText') . '
+	out.table = dayText(h)(evening);
+})();
+(function () {
+	var row = { message_at: evening };
+	' . $highlight[1] . '
+	out.highlight = when;
+})();
+(function () {
+	' . workspace_dates_in_scripts_function('workspace_memory', 'day') . workspace_dates_in_scripts_function('workspace_memory', 'dayShown') . '
+	out.memory = [dayShown(evening), day(evening)];
+})();
+(function () {
+	var dayFormat = null;
+	' . $timeline . '
+	out.timeline = [when(today, h), when(noon, h), when(evening - 86400, h), when(older, h)];
+	out.days = [dayWords(today, h).full, dayWords(evening - 86400, h).full, dayWords(evening - 86400, h).short, dayWords(older, h).full];
+})();
+if (window.PGWsDates) {
+	var text = window.PGWsDates.text;
+	out.parts = ["date_and_time", "date", "day", "day_and_time", "time"].map(function (part) { return text(older, part, CFG.timezone); });
+	out.edges = [text(evening, "time", CFG.timezone), text(0), text("x"), text(noon, "date_and_time", "Nowhere/Else"), text(evening, "iso", CFG.timezone)];
+	datetimepicker_options = undefined;
+	out.bare = text(older, "date_and_time", CFG.timezone);
+}
+console.log(JSON.stringify(out));';
+
+	$file = tempnam(sys_get_temp_dir(), 'pgwsdates');
+	file_put_contents($file, $script);
+	$lines = array();
+	@exec('TZ=UTC node ' . escapeshellarg($file) . ' 2>&1', $lines, $code);
+	@unlink($file);
+	$result = json_decode(implode("\n", $lines), true);
+	pg_assert_true(is_array($result), implode("\n", $lines));
+
+	return $result;
+}
+
+function test_workspace_dates_in_scripts_month_first_twelve_hours_turkish_panel()
+{
+	$out = workspace_dates_in_scripts_run('tr', 'm/d/yy', 'h:mm TT');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(
+		'copied'    => "[12/22/2026 12:45 PM] Ada:\nHi",
+		'run'       => array('9:05 AM', '12/22 12:45 PM', '12/24/2025 4:05 PM'),
+		'page'      => '12/22/2026 12:05 AM',
+		'table'     => '12/22/2026',
+		'highlight' => '12/22/2026',
+		'memory'    => array('12/22/2026', '2026-12-22'),
+		'timeline'  => array('ctl_today_at 9:05 AM', 'ctl_yesterday_at 12:45 PM', '12/21 12:05 AM', '12/24/2025 4:05 PM'),
+		'days'      => array('ctl_today', '12/21', '21', '12/24'),
+		'parts'     => array('12/24/2025 4:05 PM', '12/24/2025', '12/24', '12/24 4:05 PM', '4:05 PM'),
+		'edges'     => array('12:05 AM', '', '', '12/22/2026 9:45 AM', '2026-12-22'),
+		'bare'      => '24.12.2025 16:05',
+	), $out);
+}
+
+function test_workspace_dates_in_scripts_day_first_twenty_four_hours_english_panel()
+{
+	$out = workspace_dates_in_scripts_run('en', 'd/m/yy', 'HH:mm');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(
+		'copied'    => "[22.12.2026 12:45] Ada:\nHi",
+		'run'       => array('09:05', '22.12 12:45', '24.12.2025 16:05'),
+		'page'      => '22.12.2026 00:05',
+		'table'     => '22.12.2026',
+		'highlight' => '22.12.2026',
+		'memory'    => array('22.12.2026', '2026-12-22'),
+		'timeline'  => array('ctl_today_at 09:05', 'ctl_yesterday_at 12:45', '21.12 00:05', '24.12.2025 16:05'),
+		'days'      => array('ctl_today', '21.12', '21', '24.12'),
+		'parts'     => array('24.12.2025 16:05', '24.12.2025', '24.12', '24.12 16:05', '16:05'),
+		'edges'     => array('00:05', '', '', '22.12.2026 09:45', '2026-12-22'),
+		'bare'      => '24.12.2025 16:05',
+	), $out);
+}
+
+// The helper is in the bundle, and no script that calls it asks the browser
+// for a language's date again.
+function test_workspace_dates_in_scripts_wiring()
+{
+	pg_assert_true(in_array('assets/js/workspace_dates.js', pg_js_bundles()['assets/js/workspace.min.js'], true), 'the helper is on every Workspace screen');
+
+	foreach (array('workspace_page_card', 'workspace_table_card', 'workspace_highlights', 'workspace_memory', 'workspace_board_channel', 'workspace_conversation_timeline') as $script) {
+		pg_assert_same(0, preg_match('/toLocale(Date|Time)?String\(/', workspace_dates_in_scripts_source($script)), $script . ' writes its dates with PGWsDates.text()');
+	}
+}
