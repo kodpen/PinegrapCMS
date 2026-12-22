@@ -7,7 +7,7 @@ description: MC6 census of the task screens (2026-12-22): My Tasks, a channel's 
 - The task drawer: one for every screen (`taskDrawer` in workspace.js, 1,099 lines; its page `workspace_task_read.js`, 2,991). There is no separate task page: `workspace_tasks.php?task=N` opens the drawer over My Tasks.
 - The Board: My Tasks mounts the channel's component (`mountSource()`), so columns, cards, dragging, keyboard and hand order are built once; its own part is `workspace_my_tasks_board.js` (172 lines).
 - The task menu `taskMenu()`, "Deleted tasks" `taskBinRows()`, the bar parts (`barFilter()`, `barSearch()`), the read `ws_tasks_list()` + `ws_task_brief()`, the card's data `ws_channel_board_task_card()`.
-- What is still built twice is the row, the bar's fields and the two reads: `tasks-merge-census-2.md`.
+- The row's parts are one set (`workspace-task-row-parts.md`). What is still built twice is the bar's fields and the two reads: `tasks-merge-census-2.md`.
 
 ## What does each side have?
 | | My Tasks | A channel's Board tab |
@@ -32,7 +32,7 @@ description: MC6 census of the task screens (2026-12-22): My Tasks, a channel's 
 
 ## What do empty and failed states do?
 - My Tasks: "No tasks" with "New task", or "Nothing found" with "Clear". The channel's List: "All clear - no tasks here." even when a filter emptied it; a Board column "Nothing here.".
-- A failed read is a toast on both. A refused "Mark done" reads the list again on My Tasks (#17573); the channel's List only toasts.
+- A failed read is a toast on both. A refused "Mark done" reads the list again on both (`workspace-task-row-parts.md`).
 
 ## Who may use what?
 - Both: `ws_can_see_task()` for each task, `can_edit` for a change. "Everyone" needs the team board right; columns, labels and task fields the channel's manager. My Tasks adds no right.

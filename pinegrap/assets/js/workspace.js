@@ -10150,6 +10150,19 @@
         };
     }
 
+    // What a task's row is drawn with (PGWsMyTasks, workspace_my_tasks.js).
+    function rowHelpers() {
+        var helpers = partHelpers();
+
+        helpers.progressBar = progressBar;
+        helpers.refMark = refMark;
+        helpers.onContext = onContext;
+        helpers.taskMenu = taskMenu;
+        helpers.directMessage = directMessage;
+
+        return helpers;
+    }
+
     // The read page of a task (workspace_task_read.js): the parts' helpers
     // and the ones it draws the description, the menus and the checks with.
     function readHelpers() {
@@ -24564,15 +24577,14 @@
                 var title = card.querySelector('.ws-task-card-title');
                 var number = card.querySelector('.ws-task-number');
 
-                return taskMenu({
+                return taskMenu(window.PGWsMyTasks.parts.menuTask({
                     id: parseInt(card.getAttribute('data-ws-task-card'), 10),
                     number: number ? number.textContent : '',
                     title: title ? title.textContent : '',
                     status: card.getAttribute('data-ws-status') || '',
                     due_date: card.getAttribute('data-ws-due') || '',
-                    blocked_by: window.PGWsTaskLinks ? window.PGWsTaskLinks.reader(parseInt(card.getAttribute('data-ws-task-card'), 10)) : [],
                     can_delete: canDelete
-                }, function () { self.sync(); });
+                }), function () { self.sync(); });
             });
         },
 
@@ -32688,7 +32700,30 @@
 
     // ── Task rows (the tasks screen, a channel's task tab, drawers) ────
 
+    // The parts My Tasks' rows draw too come from PGWsMyTasks.parts
+    // (workspace_my_tasks.js); this row places them as a card has room.
     function taskRows(container, tasks, onChange) {
+        var parts = window.PGWsMyTasks.parts;
+        var helpers = rowHelpers();
+
+        function put(box, node, className) {
+            if (node) {
+                if (className) {
+                    node.classList.add(className);
+                }
+
+                box.appendChild(node);
+            }
+        }
+
+        // A part of the line under the title, after a middle dot.
+        function putAfterDot(box, node) {
+            if (node) {
+                box.appendChild(document.createTextNode(' · '));
+                box.appendChild(node);
+            }
+        }
+
         clear(container);
 
         if (!tasks.length) {
@@ -32697,7 +32732,7 @@
         }
 
         tasks.forEach(function (task) {
-            var row = el('div', 'ws-list-row' + (task.open ? '' : ' ws-row-done'));
+            var row = el('div', 'ws-list-row ws-row-task' + (task.open ? '' : ' ws-row-done'));
             row.appendChild(el('span', 'ws-status-dot ws-s-' + task.status));
 
             var main = el('div', 'ws-grow');
@@ -32725,95 +32760,32 @@
             sub.appendChild(el('span', task.overdue ? 'fg-danger' : '', task.due_label));
             sub.appendChild(document.createTextNode(' · ' + task.status_label + (task.estimate_label ? ' · ' + task.estimate_label : '')));
 
-            // The channel's own column, named apart from its status, as a
-            // quiet chip (channel_stages.php).
-            if (task.stage_chip) {
-                var stage = el('span', 'ws-stage-chip ms-1');
-                stage.appendChild(el('span', 'ws-cb-dot ws-cb-tone-' + (task.stage_tone || 'gray')));
-                stage.appendChild(el('span', 'ws-stage-chip-name', task.stage_chip));
-                stage.title = task.stage_chip;
-
-                sub.appendChild(stage);
-            }
-
-            // A task of an agent channel names its channel, so one assigned
-            // to the reader is told apart in "Mine".
-            if (task.agent_channel_name) {
-                var agentChannel = el('span', 'ws-row-agent-channel ms-1');
-                agentChannel.appendChild(document.createTextNode('· '));
-                agentChannel.appendChild(icon('bi-robot', 'me-1'));
-                agentChannel.appendChild(document.createTextNode('#' + task.agent_channel_name));
-                sub.appendChild(agentChannel);
-            }
-
-            // A task an application created says so beside the rest.
-            if (task.made_by_label) {
-                var madeBy = el('span', 'ws-task-made-by ms-1');
-                madeBy.appendChild(document.createTextNode('· '));
-                madeBy.appendChild(icon('bi-robot', 'me-1'));
-                madeBy.appendChild(document.createTextNode(task.made_by_label));
-                sub.appendChild(madeBy);
-            }
+            put(sub, parts.stage(task, helpers), 'ms-1');
+            putAfterDot(sub, parts.agentChannel(task, helpers));
+            putAfterDot(sub, parts.madeBy(task, helpers));
 
             if (window.PGWsTaskTime) {
-                window.PGWsTaskTime.rowTags(sub, task, partHelpers());
+                window.PGWsTaskTime.rowTags(sub, task, helpers);
             }
 
             if (window.PGWsTaskLinks) {
-                window.PGWsTaskLinks.rowTag(sub, task, partHelpers());
+                window.PGWsTaskLinks.rowTag(sub, task, helpers);
             }
 
             if (window.PGWsTaskDelegate) {
-                window.PGWsTaskDelegate.rowTag(sub, task, partHelpers());
+                window.PGWsTaskDelegate.rowTag(sub, task, helpers);
             }
 
             main.appendChild(sub);
             row.appendChild(main);
 
-            if (task.progress) {
-                var share = el('span', 'ws-row-progress');
-                share.appendChild(progressBar(task.progress, true));
-                share.appendChild(el('span', '', t('percent', task.progress.percent)));
-                share.title = t('progress_text', task.progress.done, task.progress.total, task.progress.percent);
-                row.appendChild(share);
-            }
-
-            if (task.notes_count) {
-                var notes = el('span', 'ws-row-notes');
-                notes.appendChild(icon('bi-journal-text', 'me-1'));
-                notes.appendChild(document.createTextNode(String(task.notes_count)));
-                notes.title = t('notes_count', task.notes_count);
-                row.appendChild(notes);
-            }
-
-            // The files the task tags: a paper clip and the count, no picture.
-            if (task.files_count) {
-                var clip = el('span', 'ws-row-notes ws-row-files');
-                clip.appendChild(icon('bi-paperclip', 'me-1'));
-                clip.appendChild(document.createTextNode(String(task.files_count)));
-                clip.title = t('files_count', task.files_count);
-                row.appendChild(clip);
-            }
-
-            if (task.priority === 'urgent' || task.priority === 'high') {
-                // The same badge as the Today card (the kit's .pg-pill with
-                // the priority's word): high amber, urgent rose.
-                row.appendChild(el('span', 'pg-pill ws-priority ' + (task.priority === 'urgent' ? 'pg-tone-rose' : 'pg-tone-amber'), BOOT.priorities[task.priority]));
-            }
-
+            put(row, parts.progress(task, helpers));
+            put(row, parts.notes(task, helpers, 'ws-row-notes'));
+            put(row, parts.files(task, helpers, 'ws-row-notes'));
+            put(row, parts.priority(task, helpers), 'ws-priority');
             row.appendChild(avatarStack('', task.assignees, 4));
 
-            if (task.can_edit && task.open) {
-                var done = button('pg-icon-button pg-icon-button-sm', '', 'bi-check2-circle', t('mark_done'));
-                done.addEventListener('click', function (event) {
-                    event.stopPropagation();
-                    api('ws_task_status', { task_id: task.id, status: 'done' }).then(function () {
-                        toast(t('task_saved'), 'success');
-                        onChange();
-                    }).catch(fail);
-                });
-                row.appendChild(done);
-            }
+            put(row, parts.done(task, helpers, onChange, true));
 
             function openTask() {
                 taskDrawer.open(task.id, null, onChange);
@@ -32821,18 +32793,12 @@
 
             row.addEventListener('click', openTask);
             pressKeys(row, openTask);
-            refMark(row, 'task', task.id, task.title, 'bi-check2-square');
-
-            onContext(row, function () {
-                var people = task.assignees.map(function (member) {
-                    return { icon: 'bi-chat-dots', label: t('direct_message_to', member.name), action: function () { directMessage(member.id); } };
-                }).filter(function (item, index) { return index < 3 && task.assignees[index].id !== BOOT.me.id; });
-
-                return taskMenu(task, onChange, people.length ? ['-'].concat(people) : []);
-            });
+            parts.menu(row, task, helpers, onChange);
 
             container.appendChild(row);
         });
+
+        parts.refocus(container);
     }
 
     // ═══════════════════════════════════════════════════════════════════
@@ -33393,24 +33359,6 @@
             }
         }
 
-        // My Tasks' own rows (workspace_my_tasks.js): the open tasks without
-        // a search stand under their date groups, which fold; closed tasks,
-        // all of them or a search keep one list. The row's menu and progress
-        // bar are lent from here.
-        var rowParts = {
-            progressBar: progressBar,
-            menu: function (row, task, onChange) {
-                refMark(row, 'task', task.id, task.title, 'bi-check2-square');
-                onContext(row, function () {
-                    var people = task.assignees.map(function (member) {
-                        return { icon: 'bi-chat-dots', label: t('direct_message_to', member.name), action: function () { directMessage(member.id); } };
-                    }).filter(function (item, index) { return index < 3 && task.assignees[index].id !== BOOT.me.id; });
-
-                    return taskMenu(task, onChange, people.length ? ['-'].concat(people) : []);
-                });
-            }
-        };
-
         // The Board layout reads the same tasks with their columns, again
         // after every move; the counts follow each reading. mine is load()'s
         // serial: an answer to a question asked before the latest load()
@@ -33448,7 +33396,7 @@
                     taskDrawer.open(taskId, null, load);
                 },
                 menu: function (item, extra) {
-                    return taskMenu({ id: item.id, number: item.number, title: item.title, status: item.status, open: item.open, due_date: item.due_date || '', can_edit: item.can_edit, can_delete: item.can_delete, cover: item.cover || '', files_count: item.files_count, blocked_by: item.blocked_by }, load, extra);
+                    return taskMenu(window.PGWsMyTasks.parts.menuTask(item, item.blocked_by), load, extra);
                 }
             });
         }
@@ -33457,17 +33405,15 @@
         // with the same row as the list (workspace_my_tasks.js).
         function drawNoticed(data) {
             if (window.PGWsMyTasks && window.PGWsMyTasks.noticed) {
-                window.PGWsMyTasks.noticed(noticePane, data.noticed || [], partHelpers(), rowParts, load);
+                window.PGWsMyTasks.noticed(noticePane, data.noticed || [], rowHelpers(), load);
             }
         }
 
+        // My Tasks' own rows (workspace_my_tasks.js): the open tasks without
+        // a search stand under their date groups, which fold; closed tasks,
+        // all of them or a search keep one list.
         function drawMyTasks(tasks, fresh) {
-            if (!window.PGWsMyTasks) {
-                taskRows(listBody, tasks, load);
-                return;
-            }
-
-            window.PGWsMyTasks.list(listBody, tasks, (state.status === 'open') && !state.search, partHelpers(), rowParts, load, fresh);
+            window.PGWsMyTasks.list(listBody, tasks, (state.status === 'open') && !state.search, rowHelpers(), load, fresh);
         }
 
         // Nothing in the list: narrowed by a filter or the search, it says
@@ -33932,7 +33878,7 @@
                                 } };
                             });
 
-                            return taskMenu({ id: task.id, title: task.title, status: task.status, due_date: task.due_date || '' }, load, others.length ? ['-'].concat(others) : []);
+                            return taskMenu(window.PGWsMyTasks.parts.menuTask({ id: task.id, title: task.title, status: task.status, due_date: task.due_date }), load, others.length ? ['-'].concat(others) : []);
                         });
                         box.appendChild(item);
                     });

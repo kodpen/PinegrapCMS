@@ -191,7 +191,7 @@ function test_workspace_my_tasks_views_hunt_opening_a_card_keeps_the_chip_dot()
 // the list was read) left the row standing, to be refused again.
 function test_workspace_my_tasks_views_hunt_refused_mark_done_reads_the_list_again()
 {
-	$done = workspace_my_tasks_views_hunt_test_function('doneMark');
+	$done = workspace_my_tasks_views_hunt_test_function('doneButton');
 	$refused = (string) substr($done, (int) strpos($done, '.catch('));
 
 	pg_assert_contains('h.fail(error);', $refused);
@@ -204,10 +204,10 @@ function test_workspace_my_tasks_views_hunt_refused_mark_done_reads_the_list_aga
 // so closing the task sent a keyboard back to the page's start.
 function test_workspace_my_tasks_views_hunt_notification_group_keeps_the_focus()
 {
-	pg_assert_contains("noticed: !!node.closest('.ws-mt-noticed')", workspace_my_tasks_views_hunt_test_function('doneMark'));
-	pg_assert_contains('restoreFocus(box, true);', workspace_my_tasks_views_hunt_test_function('noticed'));
-	pg_assert_same(2, substr_count(workspace_my_tasks_views_hunt_test_function('list'), 'restoreFocus(box, false);'));
-	pg_assert_contains('wanted.noticed !== inNoticed', workspace_my_tasks_views_hunt_test_function('restoreFocus'));
+	pg_assert_contains("return node.closest('.ws-mt-noticed') ? 'noticed' : ", workspace_my_tasks_views_hunt_test_function('listKind'));
+	pg_assert_contains("restoreFocus(box, 'noticed');", workspace_my_tasks_views_hunt_test_function('noticed'));
+	pg_assert_same(2, substr_count(workspace_my_tasks_views_hunt_test_function('list'), "restoreFocus(box, 'list');"));
+	pg_assert_contains('wanted.list !== kind', workspace_my_tasks_views_hunt_test_function('restoreFocus'));
 
 	$read = workspace_my_tasks_views_hunt_test_function('read');
 

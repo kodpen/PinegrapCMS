@@ -1241,7 +1241,6 @@ function ws_channel_board_js_strings()
         'cb_empty'         => lang('Nothing here.'),
         'cb_add'           => lang('New task in this column'),
         'cb_column'        => lang('Column'),
-        'cb_notes'         => ws_js_template('{var:1} notes', 1),
         'cb_reminder'      => lang('A reminder is set'),
         'cb_repeating'     => lang('Repeating task'),
         'cb_no_drop'       => lang('A card cannot be put in this column.'),

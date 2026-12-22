@@ -1159,7 +1159,7 @@
             };
         } else if (item.kind === 'task') {
             menu = function () {
-                return k.taskMenu({ id: item.id, number: item.number, title: item.title, status: item.status, open: item.open, due_date: item.due_date || '', can_edit: item.can_edit, can_delete: item.can_delete, cover: item.cover || '', files_count: item.files_count, blocked_by: window.PGWsTaskLinks ? window.PGWsTaskLinks.reader(item.id) : [] }, reload, stageMoveItems(self, item, columnIndex).concat(placeMoveItems(self, item, columnIndex)));
+                return k.taskMenu(window.PGWsMyTasks.parts.menuTask(item), reload, stageMoveItems(self, item, columnIndex).concat(placeMoveItems(self, item, columnIndex)));
             };
         }
 
@@ -1500,18 +1500,11 @@
         // channel's column it stands in, before the labels; never inside it
         // (channel_stages.php).
         if (item.stage_chip && (!board || board.source || (board.data.group_by !== 'status'))) {
-            var stage = k.el('span', 'ws-stage-chip');
-
-            stage.appendChild(k.el('span', 'ws-cb-dot ws-cb-tone-' + (item.stage_tone || 'gray')));
-            stage.appendChild(k.el('span', 'ws-stage-chip-name', item.stage_chip));
-            stage.title = item.stage_chip;
-
-
             if (!labels) {
                 labels = k.el('span', 'ws-lb-chips');
             }
 
-            labels.insertBefore(stage, labels.firstChild);
+            labels.insertBefore(window.PGWsMyTasks.parts.stage(item, k), labels.firstChild);
         }
 
         if (labels) {
@@ -1559,20 +1552,13 @@
             meta.appendChild(share);
         }
 
+        // The notes and the files, as a task row counts them.
         if (item.notes_count) {
-            var notes = k.el('span', 'ws-cb-notes');
-            notes.appendChild(k.icon('bi-chat-left-text', 'me-1'));
-            notes.appendChild(document.createTextNode(String(item.notes_count)));
-            notes.title = t('cb_notes', item.notes_count);
-            meta.appendChild(notes);
+            meta.appendChild(window.PGWsMyTasks.parts.notes(item, k, 'ws-cb-notes'));
         }
 
         if (item.files_count) {
-            var clip = k.el('span', 'ws-cb-notes ws-cb-files');
-            clip.appendChild(k.icon('bi-paperclip', 'me-1'));
-            clip.appendChild(document.createTextNode(String(item.files_count)));
-            clip.title = t('files_count', item.files_count);
-            meta.appendChild(clip);
+            meta.appendChild(window.PGWsMyTasks.parts.files(item, k, 'ws-cb-notes ws-cb-files'));
         }
 
         // The assistant or agent holding the task, as a task row shows it
