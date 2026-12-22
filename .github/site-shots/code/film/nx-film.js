@@ -12,7 +12,8 @@
     video.controls = true;
     video.playsInline = true;
     video.preload = 'auto';
-    video.setAttribute('aria-label', button.innerText.replace(/\s+/g, ' ').trim());
+    var title = document.querySelector('#film h2');
+    if (title) { video.setAttribute('aria-label', title.innerText.trim()); }
     var sources = [[name + '.mp4', 'video/mp4; codecs="avc1.640029, mp4a.40.2"']];
     if (!tall) { sources.unshift([name + '-av1.mp4', 'video/mp4; codecs="av01.0.09M.08, mp4a.40.2"']); }
     sources.forEach(function (s) {
