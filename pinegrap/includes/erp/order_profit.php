@@ -386,10 +386,20 @@ function erp_order_profit_compute($input)
     $marketplace = $input['marketplace'] ?? null;
 
     $real = array();
+    $deducted = 0;
 
     foreach ($recorded as $row) {
         $real[(string) $row['kind']] = true;
+
+        if ((string) $row['kind'] === 'marketplace') {
+            $deducted += (int) $row['amount'];
+        }
     }
+
+    // Deductions below zero are commission given back on a sale whose own
+    // record was never read (older than the first read, or no rate on its
+    // day): they come off the estimate instead of replacing it.
+    $sale_unread = ($deducted < 0);
 
     $product = erp_order_profit_product_rows($input);
     $costs = $product['rows'];
@@ -452,7 +462,7 @@ function erp_order_profit_compute($input)
     // Marketplace, until its own deductions are read: the listing's
     // commission rate on each line, else the rate typed for the account,
     // added up; an estimate when any line took the listing's rate.
-    if (is_array($marketplace) && empty($real['marketplace'])) {
+    if (is_array($marketplace) && (empty($real['marketplace']) || $sale_unread)) {
         $account = (string) (int) ($marketplace['account_id'] ?? 0);
         $commission = (array) ($marketplace['commission'] ?? array());
         $amount = 0;
@@ -479,7 +489,7 @@ function erp_order_profit_compute($input)
     }
 
     $by_kind = array_fill_keys(erp_order_profit_kinds(), 0);
-    $estimate = false;
+    $estimate = $sale_unread;
 
     foreach (array_merge($costs, $recorded) as $row) {
         $kind = in_array($row['kind'], erp_order_profit_kinds(), true) ? $row['kind'] : 'other';
@@ -488,6 +498,10 @@ function erp_order_profit_compute($input)
         if (in_array($row['source'], array('rate', 'estimate', 'supplier'), true)) {
             $estimate = true;
         }
+    }
+
+    if ($sale_unread) {
+        $by_kind['marketplace'] = max(0, $by_kind['marketplace']);
     }
 
     $revenue = erp_order_profit_revenue($order);

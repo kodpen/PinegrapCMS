@@ -193,6 +193,44 @@ function test_erp_order_profit_deductions_replace_the_estimate()
 	pg_assert_same('final', $result['profit']['state']);
 }
 
+// A return read without its sale's record (the sale is older than the first
+// read, or its day had no rate) takes its commission off the estimate, which
+// stays: alone it was a cost below zero and the order read as final.
+function test_erp_order_profit_deductions_return_without_its_sale_keeps_the_estimate()
+{
+	$input = array(
+		'order' => array('id' => 41, 'status' => 'complete', 'total' => 12000, 'gift_card_discount' => 0, 'tax' => 2000,
+			'refunded_amount' => 0, 'shipping' => 0, 'payment_method' => '', 'erp_invoice_id' => 0),
+		'items' => array(array('id' => 501, 'product_id' => 7, 'quantity' => 1, 'price' => 10000, 'tax_total' => 2000)),
+		'averages' => array(7 => 1000),
+		'marketplace' => array('account_id' => 7, 'commission' => array(7 => 15.0)),
+		'recorded' => array(array('kind' => 'marketplace', 'source' => 'marketplace', 'ref' => 'settlement:2', 'amount' => -600)),
+	);
+
+	$profit = erp_order_profit_compute($input)['profit'];
+	pg_assert_same(1200, $profit['cost_marketplace'], '15% of 120.00 less the 6.00 given back');
+	pg_assert_same(7800, $profit['net']);
+	pg_assert_same('estimate', $profit['state']);
+
+	// Given back more than the estimate, or no estimate known: nothing kept.
+	$input['recorded'][0]['amount'] = -2500;
+	$profit = erp_order_profit_compute($input)['profit'];
+	pg_assert_same(0, $profit['cost_marketplace']);
+	pg_assert_same('estimate', $profit['state']);
+
+	$input['marketplace']['commission'] = array();
+	$profit = erp_order_profit_compute($input)['profit'];
+	pg_assert_same(0, $profit['cost_marketplace']);
+	pg_assert_same(9000, $profit['net']);
+	pg_assert_same('estimate', $profit['state']);
+
+	// The sale's record read as well: the estimate goes.
+	$input['recorded'][] = array('kind' => 'marketplace', 'source' => 'marketplace', 'ref' => 'settlement:1', 'amount' => 2500);
+	$profit = erp_order_profit_compute($input)['profit'];
+	pg_assert_same(0, $profit['cost_marketplace'], 'a full return leaves no commission');
+	pg_assert_same('final', $profit['state']);
+}
+
 // With Accounting off nothing is read or written.
 function test_erp_order_profit_deductions_off_reads_nothing()
 {
