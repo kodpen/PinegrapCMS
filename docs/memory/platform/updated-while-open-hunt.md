@@ -18,7 +18,7 @@ module: maintenance_mode, update, editor
 - A form opened before an update does not send the settings the update brought, and a missing checkbox reads as "off", so saving switched them off. The form now carries a release field and an older one is refused with a notice (`../ui/settings-pane-stale-page.md`).
 
 ## What if two people press Update?
-- The second run's `pg_extract_archive()` swept the first one's staging files while it was replacing. Now `pg_extract_archive_lock()` holds a `flock` on `data/temp/update_files.lock`; the second is refused with `$failure['busy']` and a message, and leaves the first run's replacing mark alone. A server that cannot lock goes on without it.
+- The second run's `pg_extract_archive()` swept the first one's staging files while it was replacing. Now `pg_extract_archive_lock()` holds a `flock` on `data/temp/update_files.lock`; the second is refused with `$failure['busy']` and a message, and leaves the first run's replacing mark alone. A killed run lets the lock go, so the next one starts at once. A server that cannot lock goes on without it.
 - Left: the second person's backup step deletes the first one's `update_backup_*` folder; the first run then stops with a message.
 
 ## Can a browser keep an old script or style?

@@ -345,6 +345,45 @@ function test_extract_archive_refuses_while_another_run_replaces_the_files()
 	pg_test_replace_cleanup($base);
 }
 
+// A run the server killed while it held the lock does not keep the next one
+// out: the lock belongs to the process and goes with it, the file it leaves
+// behind means nothing.
+function test_extract_archive_goes_on_after_a_run_killed_while_it_replaced()
+{
+	if (!class_exists('ZipArchive') || !function_exists('proc_open') || (DIRECTORY_SEPARATOR === '\\')) {
+		return;
+	}
+
+	$base = sys_get_temp_dir() . '/pg_replace_' . bin2hex(random_bytes(6));
+	mkdir($base . '/root/pinegrap', 0755, true);
+	mkdir($base . '/stage', 0755, true);
+	file_put_contents($base . '/root/pinegrap/a.php', 'old');
+
+	$zip = new ZipArchive();
+	$zip->open($base . '/package.zip', ZipArchive::CREATE);
+	$zip->addFromString('pinegrap/a.php', 'new');
+	$zip->close();
+
+	$code = '$h = fopen(' . var_export($base . '/stage/update_files.lock', true) . ', "c"); flock($h, LOCK_EX); echo "held\n"; sleep(30);';
+	$first = proc_open('exec ' . escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg($code), array(1 => array('pipe', 'w')), $pipes);
+	pg_assert_same("held\n", fgets($pipes[1]));
+
+	$result = pg_extract_archive($base . '/package.zip', $base . '/root', array('staging' => $base . '/stage'));
+	pg_assert_true(!empty($result['busy']), 'refused while the first run lives');
+
+	proc_terminate($first, 9);
+	fclose($pipes[1]);
+	proc_close($first);
+
+	pg_assert_true(is_file($base . '/stage/update_files.lock'), 'the killed run leaves the lock file');
+
+	$result = pg_extract_archive($base . '/package.zip', $base . '/root', array('staging' => $base . '/stage'));
+	pg_assert_true($result['ok'], $result['message']);
+	pg_assert_same('new', file_get_contents($base . '/root/pinegrap/a.php'));
+
+	pg_test_replace_cleanup($base);
+}
+
 // Too little free disk refuses before anything is written.
 function test_extract_archive_refuses_without_disk_space()
 {
