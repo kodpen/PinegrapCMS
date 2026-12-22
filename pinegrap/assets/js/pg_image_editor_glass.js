@@ -184,9 +184,32 @@
             var g = self.layerGroups[l.id], gl = (g && !l.hidden) ? M.glassOf(l) : null;
 
             if (gl) {
-                g.insertBefore(self.glassNode(l, gl, g), g.firstChild);
+                g.pgGlass = self.glassNode(l, gl, g);
+                g.insertBefore(g.pgGlass, g.firstChild);
             }
         });
+    };
+
+    // The backdrop in l's group g as the layer moves (motionGroup(), st its
+    // state at the playhead): what lies beneath stays where it is while the
+    // shape moves over it, so its <use> undoes g's transform; the blur
+    // grows with the layer, and it fades in with a drawn stroke's fill, as
+    // on a canvas (glassPaint()).
+    Editor.prototype.glassMoved = function (g, l, st) {
+        var use = g.pgGlass.lastChild.firstChild, blur = g.pgGlass.querySelector('feGaussianBlur'), scale = Number(st.scale) || 0;
+        var cx = (Number(l.x) || 0) + (Number(l.w) || 0) / 2, cy = (Number(l.y) || 0) + (Number(l.h) || 0) / 2;
+
+        if (scale && (st.x || st.y || st.rot || (scale !== 1))) {
+            use.setAttribute('transform', 'translate(' + cx + ' ' + cy + ') scale(' + (1 / scale) + ') rotate(' + (-st.rot) + ') translate(' + (-cx - st.x) + ' ' + (-cy - st.y) + ')');
+        } else {
+            use.removeAttribute('transform');
+        }
+
+        if (blur) {
+            blur.setAttribute('stdDeviation', String(M.glassBlurPx(M.glassOf(l), M.saveBox(this.doc)) * (scale || 1)));
+        }
+
+        g.pgGlass.lastChild.setAttribute('opacity', String((st.draw < 1) ? Math.max(0, st.draw) : 1));
     };
 
     if (at >= 0) {
