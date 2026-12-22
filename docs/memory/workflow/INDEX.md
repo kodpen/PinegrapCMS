@@ -431,6 +431,7 @@
 - decisions-made-schema-76.md: Decisions made, schema part 76 (2026-12-18): currencies.exchange_rate is widened from DECIMAL(10,5) to DECIMAL(18,8), as the rate table and the ERP documents keep it (poll 303)
 - decisions-made-schema-77.md: Decisions made, schema part 77 (2026-12-19): marketplace_categories gets one column for the moment a category's attributes were read, so "read, none" differs from "not read yet" (poll 318)
 - decisions-made-schema-78.md: Decisions made, schema part 78 (2026-12-21): a Board card keeps the place it is dropped at; two columns hold it, ws_tasks.board_position and ws_task_assignees.position, no new table
+- decisions-made-schema-79.md: Decisions made, schema part 79 (2026-12-22): perf_stats primary key (hour_start, bucket_key), idx_hour goes; three indexes on ws_mail_items and aclfolder; none on perf_log.duration_ms
 - decisions-made-schema-8.md: Decisions list, schema part 8 (2026-11-02 on): tables and columns of the 2026-11 feature plans (#5032-#5042) and the Assistant card summary columns (#5014, #5227)
 - decisions-made-schema-9.md: Decisions list, schema part 9 (2026-11-03 on): columns of the external API coverage steps, the designer form fee, the booking slot key, the disabled user stamp
 - decisions-made-schema.md: Decisions list, schema part: steps approved in advance (ENUM appends in the 4.48 shape), the tables and columns approved on 2026-10-27 and 2026-10-28, who decides schema

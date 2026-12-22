@@ -969,6 +969,9 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-schema-77.md: Does a marketplace category record that its attributes were read? (owner, 2026-12-19, agent channel poll 318, channel message 4317)
 - decisions-made-schema-78.md: Does a Board card keep the place it is dropped at? (owner, 2026-12-21, to the architect)
 - decisions-made-schema-78.md: How did the architect settle the rest? (architect, 2026-12-21)
+- decisions-made-schema-79.md: Does the primary key of perf_stats start with the hour? (owner, 2026-12-22, agent channel poll, message 5094)
+- decisions-made-schema-79.md: Are the three indexes the slow screens lacked added? (owner, 2026-12-22, agent channel poll, message 5076)
+- decisions-made-schema-79.md: How did the architect settle the rest? (architect, 2026-12-22)
 - decisions-made-schema-8.md: The Assistant card's daily summary (architect, 2026-11-02, #5014, #5227)
 - decisions-made-schema-8.md: The 2026-11 feature plans (architect, 2026-11-02; shapes in the issues)
 - decisions-made-schema-9.md: Which columns were approved?
