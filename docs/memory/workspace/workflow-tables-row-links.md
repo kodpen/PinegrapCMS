@@ -16,7 +16,7 @@ description: Row links of workflow tables (type row, "Row link", wtable_links.ph
 - `ws_wtable_link_label()`: the linked row's key, else its first filled text cell, else `#N`. `ws_wtable_link_texts()` reads them once per page, checked per linked table for whoever reads (`ws_wtable_link_readable()`).
 - Owner (2026-11-09, `workflow/decisions-made-product-40.md`): a reader who does not read the linked table sees "A row of a table you do not read" (`ws_wtable_link_unread_text()`), never the row's text.
 - The texts ride in the people list under `WS_WTABLE_LINKS_KEY` (`ws_wtable_people_with_links()`): the list, board cards, Excel download and bin summary show them.
-- Row form: a searchable select of the linked table's rows, "text · #N" (`ws_wtable_link_choices()`). A person who does not read the linked table sees a disabled field; it is not posted and the row keeps the link. Query bar: the same list; conditions compare the row id (eq, neq, empty, not_empty).
+- Row form: a searchable select of the linked table's rows, "text · #N" (`ws_wtable_link_choices()`, on opening). A person who does not read the linked table sees a disabled field; it is not posted and the row keeps the link. Query bar: the same list; conditions compare the row id (eq, neq, empty, not_empty).
 - Columns card: "Row link · <table name>". New column form: "Linked table", "(this table)" marked.
 
 ## What happens when a linked row is deleted?
