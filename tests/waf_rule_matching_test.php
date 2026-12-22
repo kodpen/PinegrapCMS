@@ -232,3 +232,13 @@ function test_waf_rule_matching_javascript_in_a_title()
 		pg_assert_true($result['score'] >= WAF_THRESHOLD_MEDIUM, waf_rule_matching_test_note($value, $result));
 	}
 }
+
+// A page whose address carries the only credential is counted when it is
+// opened, unless it keeps a limit of its own.
+function test_waf_rule_matching_token_pages_are_sensitive()
+{
+	foreach (array('workspace_share.php', 'workspace_approval.php', 'erp_accountant_download.php', 'subscription_card.php', 'confirm_subscription.php', 'confirm_email_address.php') as $script) {
+		pg_assert_true(file_exists(PG_FUNCTIONS_DIR . '/' . $script), $script . ' exists');
+		pg_assert_true(waf_sensitive_request_counts('GET', $script, 'document', 'text/html'), $script);
+	}
+}
