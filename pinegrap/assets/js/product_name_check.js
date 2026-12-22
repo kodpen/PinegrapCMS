@@ -19,7 +19,7 @@
     var field = document.getElementById('name');
     var form = document.getElementById('pg_pb_form');
 
-    if (!field || !form || (typeof pg_api_url !== 'function')) {
+    if (!field || !form || !window.pgTokenFetch) {
         return;
     }
 
@@ -28,8 +28,6 @@
     var requiredText = feedback ? feedback.textContent : '';
     var initial = field.defaultValue.trim();
     var exceptId = parseInt(field.getAttribute('data-pg-name-except'), 10) || 0;
-    var token = (window.PinegrapProductBuilder && window.PinegrapProductBuilder.token)
-        || ((typeof software_token !== 'undefined') ? software_token : '');
 
     // The last answer that found the typed code taken, while it still is.
     var taken = null;
@@ -80,14 +78,7 @@
             return;
         }
 
-        fetch(pg_api_url(), {
-            method: 'POST',
-            credentials: 'same-origin',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ action: 'product_name_check', token: token, name: code, product_id: exceptId })
-        }).then(function (response) {
-            return response.json();
-        }).then(function (answer) {
+        window.pgTokenFetch({ action: 'product_name_check', name: code, product_id: exceptId }).then(function (answer) {
             // Typed on since: the newer code gets its own answer.
             if (field.value.trim() !== code) {
                 return;

@@ -856,19 +856,23 @@
         var self = this;
 
         body.append('pg_list_edit', '1');
-        body.append('token', this.token());
         body.append('field', field);
         body.append('id', id);
         body.append('value', value);
         body.append('was', was);
 
-        return window.fetch(this.editUrl, {
-            method: 'POST',
-            body: body,
-            credentials: 'same-origin',
-            headers: { 'Accept': 'application/json' }
-        }).then(function (response) {
-            return response.json().catch(function () { return null; });
+        // Sent again once when the page's token had gone stale.
+        return window.pgPanelToken.ask(function () {
+            body.set('token', self.token());
+
+            return window.fetch(self.editUrl, {
+                method: 'POST',
+                body: body,
+                credentials: 'same-origin',
+                headers: { 'Accept': 'application/json' }
+            }).then(function (response) {
+                return response.json().catch(function () { return null; });
+            });
         }).then(function (data) {
             return (data && (typeof data === 'object')) ? data : { ok: false, message: self.texts.saveFailed };
         }, function () {

@@ -226,8 +226,6 @@ if (($_GET['submit_data'] ?? '') == 'Export Products') {
         $barcode_print_js = '
         <script>
         window._pgViewBarcodeOpts = {
-            apiUrl:        ' . json_encode(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/api.php') . ',
-            token:         ' . json_encode($_SESSION['software']['token']) . ',
             labelTemplate: ' . json_encode(BARCODE_LABEL_TEMPLATE ?: null) . '
         };
         </script>';

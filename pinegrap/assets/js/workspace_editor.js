@@ -52,6 +52,24 @@
     // Templates and function names for sums (includes/workspace/calc.php).
     var CALC = CFG.calc || {};
 
+    // One reading of a calculation or a table (ws_calc), through the page's
+    // renewal of a stale form token (window.pgTokenFetch, backend.src.js);
+    // a page without the panel's scripts sends the token it was drawn with.
+    function calcAsk(fields) {
+        if (window.pgTokenFetch) {
+            return window.pgTokenFetch(Object.assign({ action: 'ws_calc' }, fields));
+        }
+
+        return fetch(CFG.api_url, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(Object.assign({ action: 'ws_calc', token: CFG.token }, fields))
+        }).then(function (response) {
+            return response.json();
+        });
+    }
+
     // How many steps back Ctrl+Z goes in a writing box.
     var HISTORY_MAX = 100;
 
@@ -5529,14 +5547,7 @@
                 cards.forEach(function (card) { card.wsShown = null; });
             }
 
-            fetch(CFG.api_url, {
-                method: 'POST',
-                credentials: 'same-origin',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ action: 'ws_calc', token: CFG.token, blocks: wanted })
-            }).then(function (response) {
-                return response.json();
-            }).then(function (json) {
+            calcAsk({ blocks: wanted }).then(function (json) {
                 var drawn = (json && (json.status === 'success') && json.data && json.data.blocks) || null;
 
                 if (!drawn) {
@@ -7548,14 +7559,7 @@
 
             var mine = ++calcSerial;
 
-            fetch(CFG.api_url, {
-                method: 'POST',
-                credentials: 'same-origin',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ action: 'ws_calc', token: CFG.token, grid: grid, scope: options.scope ? options.scope() : '' })
-            }).then(function (response) {
-                return response.json();
-            }).then(function (json) {
+            calcAsk({ grid: grid, scope: options.scope ? options.scope() : '' }).then(function (json) {
                 if ((mine !== calcSerial) || !json || (json.status !== 'success')) {
                     return;
                 }
@@ -9297,14 +9301,7 @@
                 return;
             }
 
-            fetch(CFG.api_url, {
-                method: 'POST',
-                credentials: 'same-origin',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ action: 'ws_calc', token: CFG.token, body: fence() + '\n' + body + '\n```', scope: options.scope ? options.scope() : '' })
-            }).then(function (response) {
-                return response.json();
-            }).then(function (json) {
+            calcAsk({ body: fence() + '\n' + body + '\n```', scope: options.scope ? options.scope() : '' }).then(function (json) {
                 if ((mine === serial) && json && (json.status === 'success')) {
                     shown.innerHTML = json.data.html || '';
                     outside = json.data.names || [];
@@ -9452,14 +9449,7 @@
             }
         });
 
-        fetch(CFG.api_url, {
-            method: 'POST',
-            credentials: 'same-origin',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ action: 'ws_calc', token: CFG.token, live: payload })
-        }).then(function (response) {
-            return response.json();
-        }).then(function (json) {
+        calcAsk({ live: payload }).then(function (json) {
             if (!json || (json.status !== 'success')) {
                 return;
             }

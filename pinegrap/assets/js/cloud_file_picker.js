@@ -97,16 +97,21 @@
 
     function post(data) {
         data.set('action', 'cloud_pick');
-        data.set('token', token());
 
-        return fetch('api.php?action=cloud_pick', {
-            method: 'POST',
-            body: data,
-            credentials: 'same-origin',
-            headers: {'X-Requested-With': 'XMLHttpRequest'}
-        }).then(function (response) {
-            return response.json().catch(function () {
-                return {status: 'error', message: config.texts.failed};
+        // Sent again once when the page's token had gone stale: the server
+        // refuses it before the file is taken.
+        return window.pgPanelToken.ask(function () {
+            data.set('token', token());
+
+            return fetch('api.php?action=cloud_pick', {
+                method: 'POST',
+                body: data,
+                credentials: 'same-origin',
+                headers: {'X-Requested-With': 'XMLHttpRequest'}
+            }).then(function (response) {
+                return response.json().catch(function () {
+                    return {status: 'error', message: config.texts.failed};
+                });
             });
         });
     }

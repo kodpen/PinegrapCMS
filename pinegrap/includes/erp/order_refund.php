@@ -602,14 +602,7 @@ function erp_order_refund_dialog($source, $order_id, $refunded_cents, $remaining
                                         if (counts[id] > 0) { quantities[id] = counts[id]; }
                                     });
                                     if (!Object.keys(quantities).length || !window.fetch) { return; }
-                                    fetch("api.php", {
-                                        method: "POST",
-                                        credentials: "same-origin",
-                                        headers: {"Content-Type": "application/json"},
-                                        body: JSON.stringify({action: "erp_refund_preview", token: (typeof software_token !== "undefined") ? software_token : "", order_id: orderId, quantities: quantities})
-                                    }).then(function (response) {
-                                        return response.json();
-                                    }).then(function (answer) {
+                                    window.pgTokenFetch({action: "erp_refund_preview", order_id: orderId, quantities: quantities}).then(function (answer) {
                                         if ((number !== asked) || !answer) { return; }
                                         // A choice the refund itself would refuse (a credit
                                         // line out of step with its goods) says why here and

@@ -3625,10 +3625,8 @@ function pg_designer_target_modal()
                     list.innerHTML = "<div class=\"list-group-item small fg-secondary\">" + esc(T.loading) + "</div>";
                     go.disabled = true;
                     pgUI.dialog.show(modal);
-                    fetch("api.php", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ action: "designer", sub_action: "design_targets", folder_id: opts.folder || 0,
-                                               exclude_style_id: opts.exclude || 0, token: (typeof software_token !== "undefined" ? software_token : "") }) })
-                    .then(function (r) { return r.json(); })
+                    window.pgTokenFetch({ action: "designer", sub_action: "design_targets", folder_id: opts.folder || 0,
+                                          exclude_style_id: opts.exclude || 0 })
                     .then(function (res) {
                         if (!res || res.status !== "success") throw new Error("failed");
                         var html = (res.designs || []).map(function (d) {

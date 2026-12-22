@@ -86,20 +86,12 @@
         save.disabled = true;
         say('');
 
-        fetch('api.php', {
-            method: 'POST',
-            credentials: 'same-origin',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                action: 'ws_contact_followup',
-                token: (typeof software_token !== 'undefined') ? software_token : '',
-                contact_id: form.elements.contact_id.value,
-                title: value('title'),
-                due_date: value('due_date'),
-                due_time: value('due_time')
-            })
-        }).then(function (response) {
-            return response.json();
+        window.pgTokenFetch({
+            action: 'ws_contact_followup',
+            contact_id: form.elements.contact_id.value,
+            title: value('title'),
+            due_date: value('due_date'),
+            due_time: value('due_time')
         }).then(function (json) {
             var task = (json && json.status === 'success' && json.data) ? json.data.task : null;
 

@@ -14229,14 +14229,17 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             return;
         }
 
-        fetch('api.php', {
-            method: 'POST',
-            credentials: 'same-origin',
-            cache: 'no-store',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ action: 'explorer_side', token: (typeof window.software_token !== 'undefined') ? window.software_token : '', area: state.area, node_ids: [], shortcut_ids: ids.slice(0, 50) })
-        }).then(function (response) {
-            return response.json();
+        // Sent again once when the page's token had gone stale.
+        window.pgPanelToken.ask(function () {
+            return fetch('api.php', {
+                method: 'POST',
+                credentials: 'same-origin',
+                cache: 'no-store',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'explorer_side', token: (typeof window.software_token !== 'undefined') ? window.software_token : '', area: state.area, node_ids: [], shortcut_ids: ids.slice(0, 50) })
+            }).then(function (response) {
+                return response.json();
+            });
         }).then(function (json) {
             if (json && (json.status === 'success') && Array.isArray(json.shortcuts)) {
                 json.shortcuts.forEach(function (entry) { shortcutNames[entry.id] = String(entry.name); });

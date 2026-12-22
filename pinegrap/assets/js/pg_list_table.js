@@ -2190,22 +2190,12 @@
         }
 
         // A list printed whole: the ticket first, then the screen again.
-        window.fetch('api.php', {
-            method: 'POST',
-            credentials: 'same-origin',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                action: 'list_table_export_ticket',
-                token: window.software_token || '',
-                list: this.name,
-                columns: exportColumns(this.columns),
-                ids: this.exportIds(),
-                title: this.table.getAttribute('aria-label') || ''
-            })
-        }).then(function (response) {
-            return response.json().catch(function () {
-                return null;
-            });
+        window.pgTokenFetch({
+            action: 'list_table_export_ticket',
+            list: this.name,
+            columns: exportColumns(this.columns),
+            ids: this.exportIds(),
+            title: this.table.getAttribute('aria-label') || ''
         }).then(function (answer) {
             if (!answer || (answer.status !== 'success') || !answer.ticket) {
                 finish((answer && answer.message) || self.texts.exportFailed || '', true);
@@ -2309,7 +2299,6 @@
         var number = ++this.request;
         var body = {
             action: 'list_table_rows',
-            token: window.software_token || '',
             list: this.name,
             params: this.params,
             search: this.search,
@@ -2331,13 +2320,9 @@
         this.setStatus(this.texts.loading, false);
         this.paint();
 
-        window.fetch('api.php', {
-            method: 'POST',
-            credentials: 'same-origin',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(body)
-        }).then(function (response) {
-            return response.json().catch(function () { return null; });
+        window.pgTokenFetch(body).catch(function () {
+            // No answer, or not one of ours: the list's own sentence.
+            return null;
         }).then(function (answer) {
             if (number !== self.request) {
                 return;
@@ -2652,12 +2637,7 @@
             return;
         }
 
-        window.fetch('api.php', {
-            method: 'POST',
-            credentials: 'same-origin',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ action: 'list_table_sort', token: window.software_token || '', list: this.name, sort: sortValue(this.levels) })
-        }).catch(function () {
+        window.pgTokenFetch({ action: 'list_table_sort', list: this.name, sort: sortValue(this.levels) }).catch(function () {
             // Offline: the sort lasts for this page.
         });
     };

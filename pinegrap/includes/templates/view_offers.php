@@ -69,8 +69,6 @@ if (!defined('PG_INIT_LOADED')) {
 
     <script>
     $(function () {
-        var token = <?=encode_json($_SESSION['software']['token'])?>;
-        var apiUrl = <?=encode_json(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/api.php')?>;
         var labels = <?=encode_json(array(
             'request_failed' => lang('Sorry, we could not accept your request.'),
             'enable'         => lang('Enable offer'),
@@ -97,9 +95,7 @@ if (!defined('PG_INIT_LOADED')) {
 
         function api(body) {
             body.action = 'offer_editor';
-            body.token = token;
-            return fetch(apiUrl, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
-                .then(function (r) { return r.json(); });
+            return window.pgTokenFetch(body);
         }
         function toast(message, variant) {
             if (window.pgToast) { window.pgToast({ message: message, variant: variant || 'info' }); }

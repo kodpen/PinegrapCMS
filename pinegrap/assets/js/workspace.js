@@ -10113,6 +10113,12 @@
                         window.PGWsSide.notices('tasks', data.cell_notices, data.menu_notices);
                     }
 
+                    // Its dots and its row under "With a notification" go
+                    // too; a task that did not open keeps them.
+                    if (window.PGWsMyTasks && window.PGWsMyTasks.read) {
+                        window.PGWsMyTasks.read(taskId);
+                    }
+
                     self.render(data.task, {});
                     showOffcanvas(self.node);
                 }).catch(fail);
@@ -33129,11 +33135,7 @@
 
             api('ws_tasks', state).then(function (data) {
                 if (mine === serial) {
-                    var names = data.agent_names || {};
-
-                    data.tasks.concat(data.noticed || []).forEach(function (task) {
-                        task.agent_channel_name = names[task.channel_id] || '';
-                    });
+                    agentNames(data);
                     taskCounts(data);
                     madeByField.off = !data.made_by_ready;
                     filter.refresh();
@@ -33148,6 +33150,15 @@
                     }
                 }
             }).catch(fail);
+        }
+
+        // The agent channel of each row, named on the row.
+        function agentNames(data) {
+            var names = data.agent_names || {};
+
+            data.tasks.concat(data.noticed || []).forEach(function (task) {
+                task.agent_channel_name = names[task.channel_id] || '';
+            });
         }
 
         // Every view's count with what the bar sets, and how many agent
@@ -33218,6 +33229,7 @@
                 read: function () {
                     return api('ws_tasks', Object.assign({}, state, { layout: 'board' })).then(function (data) {
                         if (mine === serial) {
+                            agentNames(data);
                             taskCounts(data);
                             madeByField.off = !data.made_by_ready;
                             filter.refresh();
@@ -33231,11 +33243,6 @@
                 },
                 openTask: function (taskId) {
                     taskDrawer.open(taskId, null, load);
-
-                    // Opened, its notifications are read: its dots go.
-                    if (window.PGWsMyTasks && window.PGWsMyTasks.read) {
-                        window.PGWsMyTasks.read(taskId);
-                    }
                 },
                 menu: function (item, extra) {
                     return taskMenu({ id: item.id, number: item.number, title: item.title, status: item.status, open: item.open, due_date: item.due_date || '', can_edit: item.can_edit, can_delete: item.can_delete, cover: item.cover || '', files_count: item.files_count }, load, extra);

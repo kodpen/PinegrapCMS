@@ -793,14 +793,7 @@ var PgDesignerPublish = (function () {
 
     function setupPost(run) {
         var d = (typeof sdDesign !== 'undefined' && sdDesign) ? sdDesign : null;
-        var tok = (typeof software_token !== 'undefined' && software_token) ? software_token : '';
-        if (!tok) {
-            var t = document.querySelector('#style_designer_form input[name="token"]');
-            tok = t ? t.value : '';
-        }
-        var url = (d && d.apiUrl) ? d.apiUrl
-            : ((window.OUTPUT_PATH || '/') + (typeof software_directory !== 'undefined' ? software_directory : 'pinegrap') + '/api.php');
-        var body = { action: 'designer', sub_action: 'template_setup', template: setup.tpl, run: run ? 1 : 0, token: tok };
+        var body = { action: 'designer', sub_action: 'template_setup', template: setup.tpl, run: run ? 1 : 0 };
         // A run's kit: the switches its pages need; no page is replaced.
         if (setup.tpl.indexOf('kit:') === 0) {
             body.template = '';
@@ -813,9 +806,7 @@ var PgDesignerPublish = (function () {
             body.replace = 1;
             body.rows = bridge.template.rows();
         }
-        return fetch(url, { method: 'POST', body: JSON.stringify(body), credentials: 'same-origin',
-                            headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' } })
-            .then(function (r) { return r.json(); })
+        return window.pgTokenFetch(body)
             .then(function (a) { return (a && a.status === 'success' && Array.isArray(a.items)) ? a : null; }, function () { return null; });
     }
 

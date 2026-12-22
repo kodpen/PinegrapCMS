@@ -91,11 +91,10 @@ XMLHttpRequest.prototype.send = function (form) { this.form = form; };
 XMLHttpRequest.prototype.abort = function () { if (this.onabort) { this.onabort(); } };
 function FormData() { this.fields = {}; }
 FormData.prototype.append = function (k, v) { this.fields[k] = v; };
-function fetch(url, init) {
-    calls.push(JSON.parse(init.body));
-    var given = answer;
-    return Promise.resolve({ json: function () { return given; } });
-}
+window.pgTokenFetch = function (body) {
+    calls.push(JSON.parse(JSON.stringify(body)));
+    return Promise.resolve(answer);
+};
 function ev(type, props) {
     var e = { type: type, defaultPrevented: false, preventDefault: function () { e.defaultPrevented = true; } };
     Object.keys(props || {}).forEach(function (k) { e[k] = props[k]; });
