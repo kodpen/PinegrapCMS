@@ -213,13 +213,13 @@ $snow_band = function () use ($el, $heading, $para, $link, $container, $row, $co
                 $col(array(
                     $heading('h2', lang('See you on the mountain'), 'psk-display h2 mb-2'),
                     $para($resort['hours'] . '. ' . $resort['season'] . '.', 'mb-0'),
-                ), '', '8'),
+                ), '', '7'),
                 $col(array(
                     $el('div', 'd-flex flex-wrap gap-2 justify-content-lg-end', lang('Buttons'), array(
                         $link(lang('Today\'s Conditions'), '{{page:conditions}}', 'btn btn-secondary btn-lg px-4'),
                         $link(lang('Book a Lesson'), '{{page:lesson_request}}', 'btn btn-link btn-lg text-reset'),
                     )),
-                ), '', '4'),
+                ), '', '5'),
             ), '4', '', 'align-items-center'),
         )),
     ));
@@ -281,7 +281,7 @@ $difficulty_card = function ($key) use ($el, $para, $link, $col, $icon, $difficu
 $area_card = function ($key) use ($el, $para, $link, $col, $icon, $areas, $query) {
     $a = $areas[$key];
     return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm p-4 psk-lift', lang('Area Card'), array(
+        $el('article', 'card h-100 p-4 psk-lift', lang('Area Card'), array(
             $icon($a['icon'], 'fs-3 text-primary mb-2'),
             $el('h3', 'psk-display h5 position-static mb-1', lang('Area'), array(
                 $link($a['title'], '{{page:slopes}}?' . $query(array('area' => $a['title'])), 'stretched-link link-body-emphasis text-decoration-none'),
@@ -292,7 +292,7 @@ $area_card = function ($key) use ($el, $para, $link, $col, $icon, $areas, $query
 };
 
 // The state of a slope or a lift as a badge, bound to its Status field.
-$status_badge = function ($text, $class = 'badge rounded-pill text-bg-primary') use ($span, $bind) {
+$status_badge = function ($text, $class = 'badge text-bg-primary') use ($span, $bind) {
     return $span($text, $class, lang('Status'), $bind('status'));
 };
 
@@ -323,7 +323,7 @@ $slope_facts = function ($sample_key = 'meadow', $class = 'list-unstyled small m
 $slope_card = function ($sample_key = 'meadow') use ($el, $para, $span, $link, $image, $col, $bind, $icon, $slopes, $slope_difficulty, $slope_area, $slope_status, $status_badge, $photo, $attr) {
     $s = $slopes[$sample_key];
     return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm overflow-hidden psk-lift', lang('Slope Card'), array(
+        $el('article', 'card h-100 overflow-hidden psk-lift', lang('Slope Card'), array(
             $el('span', 'pg-field-value d-block ratio ratio-16x9 bg-body-tertiary', lang('Picture Frame'), array(
                 $image($photo('slope-' . $sample_key, 800, 450), $s['title'], 'w-100 h-100 object-fit-cover',
                     array('_bindings' => array('src' => 'photo_1', 'alt' => 'title'), '_attrs' => array($attr('loading', 'lazy')))),
@@ -387,7 +387,7 @@ $event_card = function ($sample_key = 'torchlight') use ($el, $para, $span, $lin
     $e = $events[$sample_key];
     $date = $event_on($e['weekday'], $e['weeks']);
     return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm overflow-hidden psk-lift', lang('Event Card'), array(
+        $el('article', 'card h-100 overflow-hidden psk-lift', lang('Event Card'), array(
             $el('div', 'position-relative', lang('Picture Area'), array(
                 $el('span', 'pg-field-value d-block ratio ratio-16x9 bg-body-tertiary', lang('Picture Frame'), array(
                     $image($photo('event-' . $sample_key, 800, 450), $e['title'], 'w-100 h-100 object-fit-cover',
@@ -427,7 +427,7 @@ $event_card = function ($sample_key = 'torchlight') use ($el, $para, $span, $lin
 $lift_pass_card = function ($key) use ($el, $heading, $para, $span, $col, $lift_passes, $lift_pass_prices, $money) {
     $p = $lift_passes[$key];
     return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm p-4', lang('Pass Card'), array(
+        $el('article', 'card h-100 p-4', lang('Pass Card'), array(
             $heading('h3', $p['title'], 'psk-display h5 mb-1'),
             $para($p['who'], 'small text-body-secondary mb-3'),
             $span($money($lift_pass_prices[$key]), 'psk-price d-block h4 fw-bold text-primary mb-2', lang('Price')),
@@ -441,7 +441,7 @@ $lift_pass_card = function ($key) use ($el, $heading, $para, $span, $col, $lift_
 $season_pass_card = function ($key) use ($el, $heading, $para, $span, $col, $check_list, $season_passes, $season_price_text) {
     $p = $season_passes[$key];
     return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm p-4', lang('Season Pass Card'), array(
+        $el('article', 'card h-100 p-4', lang('Season Pass Card'), array(
             $heading('h3', $p['title'], 'psk-display h5 mb-1'),
             $para($p['who'], 'small text-body-secondary mb-3'),
             $span($season_price_text($key), 'psk-price d-block h4 fw-bold text-primary mb-3', lang('Price')),
@@ -455,7 +455,7 @@ $season_pass_card = function ($key) use ($el, $heading, $para, $span, $col, $che
 $rental_card = function ($key) use ($el, $heading, $para, $span, $col, $icon_tile, $rental, $rental_price_text) {
     $r = $rental[$key];
     return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm p-4', lang('Rental Card'), array(
+        $el('article', 'card h-100 p-4', lang('Rental Card'), array(
             $icon_tile($r['icon'], 'mb-3 align-self-start'),
             $heading('h3', $r['title'], 'psk-display h5 mb-1'),
             $span($rental_price_text($key), 'psk-price d-block h5 fw-bold text-primary mb-2', lang('Price')),
@@ -471,10 +471,10 @@ $lesson_card = function ($key) use ($el, $heading, $para, $span, $link, $col, $l
     $l = $lessons[$key];
     $params = array('lesson' => $l['title'], 'level' => $levels[$l['level']], 'age' => $age_groups[$l['age']]);
     return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm p-4', lang('Lesson Card'), array(
+        $el('article', 'card h-100 p-4', lang('Lesson Card'), array(
             $span($age_groups[$l['age']], 'psk-eyebrow d-block small text-uppercase fw-semibold text-primary mb-1', lang('Ages')),
             $heading('h3', $l['title'], 'psk-display h5 mb-1'),
-            $span($levels[$l['level']], 'badge rounded-pill bg-primary-subtle text-primary-emphasis align-self-start mb-2', lang('Level')),
+            $span($levels[$l['level']], 'badge bg-primary-subtle text-primary-emphasis align-self-start mb-2', lang('Level')),
             $para($l['length'], 'small fw-semibold mb-1'),
             $span($lesson_price_text($key), 'psk-price d-block small fw-bold text-primary mb-2', lang('Price')),
             $para($l['summary'], 'small text-body-secondary mb-3'),
@@ -489,7 +489,7 @@ $lesson_card = function ($key) use ($el, $heading, $para, $span, $link, $col, $l
 $stay_card = function ($key) use ($el, $heading, $para, $span, $link, $col, $icon_tile, $lodging, $lodging_price_text, $query) {
     $s = $lodging[$key];
     return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm p-4', lang('Stay Card'), array(
+        $el('article', 'card h-100 p-4', lang('Stay Card'), array(
             $icon_tile($s['icon'], 'mb-3 align-self-start'),
             $heading('h3', $s['title'], 'psk-display h5 mb-1'),
             $para($s['where'], 'small text-body-secondary mb-1'),
@@ -506,7 +506,7 @@ $stay_card = function ($key) use ($el, $heading, $para, $span, $link, $col, $ico
 $person_card = function ($n) use ($el, $heading, $para, $image, $col, $attr, $portrait, $people) {
     $t = $people[$n];
     return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm text-center p-4', lang('Staff Member'), array(
+        $el('article', 'card h-100 text-center p-4', lang('Staff Member'), array(
             $image($portrait($t['name'], 240), $t['name'], 'rounded-circle mx-auto mb-3', array('width' => '120', 'height' => '120', '_attrs' => array($attr('loading', 'lazy')))),
             $heading('h3', $t['name'], 'psk-display h5 mb-1'),
             $para($t['role'], 'small fw-semibold text-primary mb-2'),
@@ -519,7 +519,7 @@ $person_card = function ($n) use ($el, $heading, $para, $image, $col, $attr, $po
 $testimonial_card = function ($n) use ($el, $para, $span, $col, $image, $attr, $icon, $portrait, $testimonials) {
     $t = $testimonials[$n];
     return $col(array(
-        $el('figure', 'card h-100 border-0 shadow-sm p-4 mb-0', lang('Guest Quote'), array(
+        $el('figure', 'card h-100 p-4 mb-0', lang('Guest Quote'), array(
             $icon('bi-quote', 'fs-2 text-primary lh-1 mb-2'),
             $el('blockquote', 'mb-4', lang('Quote'), array($para($t['quote'], 'psk-quote mb-0'))),
             $el('figcaption', 'd-flex align-items-center gap-3 mt-auto', lang('Guest Details'), array(
@@ -612,14 +612,14 @@ $radios = function ($id, $name, $legend, $options, $checked) use ($el, $attr) {
 $form_step = function ($n, $title) use ($el, $span, $heading) {
     return $el('div', 'd-flex align-items-center gap-2 mt-2 mb-3', lang('Step'), array(
         $span((string)$n, 'badge rounded-circle text-bg-primary', lang('Step Number')),
-        $heading('h2', $title, 'h6 fw-bold mb-0'),
+        $heading('h2', $title, 'h6 mb-0'),
     ));
 };
 
 // The record's Edit button, shown to whoever may edit the submissions of
 // its form; it opens the record in the control panel and comes back.
 $edit_button = function ($text = '') use ($link) {
-    return $link($text !== '' ? $text : lang('Edit'), '#', 'btn btn-sm btn-outline-secondary rounded-pill', array(),
+    return $link($text !== '' ? $text : lang('Edit'), '#', 'btn btn-sm btn-outline-secondary', array(),
         array('_bindings' => array('href' => '__edit_url', 'eo_visible_if' => 'can_edit')));
 };
 
@@ -664,10 +664,10 @@ $comment_thread = function ($w) use ($el, $heading, $para, $link, $span, $attr, 
     $badges = array(
         $span(lang('Jane Cooper'), 'fw-semibold', lang('Name'), $bind('__comment_name')),
         $span('jane', 'small text-body-secondary', lang('User Name'), array('_bindings' => array('text' => '__comment_staff_name', 'eo_visible_if' => 'is_staff'))),
-        $span(lang('Badge'), 'badge rounded-pill text-bg-secondary', lang('Badge'), array('_bindings' => array('text' => '__comment_badge', 'eo_visible_if' => 'comment_has_badge'))),
+        $span(lang('Badge'), 'badge text-bg-secondary', lang('Badge'), array('_bindings' => array('text' => '__comment_badge', 'eo_visible_if' => 'comment_has_badge'))),
     );
     if ($w['reply']) {
-        $badges[] = $span(lang('Featured'), 'badge rounded-pill text-bg-primary', lang('Featured'), $show_when('comment_is_featured'));
+        $badges[] = $span(lang('Featured'), 'badge text-bg-primary', lang('Featured'), $show_when('comment_is_featured'));
     }
     $card = $el('div', 'card border-0 bg-body-tertiary rounded-4 flex-grow-1', lang('Comment Card'), array(
         $el('div', 'card-body p-4', lang('Card Body'), array(
@@ -703,7 +703,7 @@ $comment_thread = function ($w) use ($el, $heading, $para, $link, $span, $attr, 
         // The comment being answered. Reply shows the box by its hidden
         // attribute, so it takes no display utility (d-flex would keep it
         // on screen, empty).
-        $fields[] = $el('div', 'alert alert-secondary py-2 small', lang('Replying To'), array(
+        $fields[] = $el('div', 'alert bg-body-tertiary border py-2 small', lang('Replying To'), array(
             $span(lang('Replying to'), 'me-1', lang('Text')),
             $el('strong', '', lang('Name'), array(), array('text' => lang('Jane Cooper'), '_bindings' => array('text' => '__reply_to_name'))),
             $link(lang('Cancel'), '#', 'ms-3 alert-link', array(), array('_bindings' => array('action' => 'comment_reply_cancel'))),
@@ -742,15 +742,15 @@ $comment_thread = function ($w) use ($el, $heading, $para, $link, $span, $attr, 
     }
     $fields[] = $el('div', 'mb-3', lang('CAPTCHA'), array(), array('_bindings' => array('section' => 'comment_captcha')));
     $fields[] = $el('div', '', lang('Send Button'), array(
-        $el('button', 'btn btn-primary rounded-pill px-4', lang('Send Button'), array(), array('text' => $w['submit'], '_attrs' => array($attr('type', 'submit')), '_bindings' => array('action' => 'comment_submit'))),
+        $el('button', 'btn btn-primary px-4', lang('Send Button'), array(), array('text' => $w['submit'], '_attrs' => array($attr('type', 'submit')), '_bindings' => array('action' => 'comment_submit'))),
     ));
 
     $small_button = function ($text, $action) use ($el, $attr) {
-        return $el('button', 'btn btn-sm btn-outline-secondary rounded-pill', lang('Send Button'), array(), array('text' => $text, '_attrs' => array($attr('type', 'submit')), '_bindings' => array('action' => $action)));
+        return $el('button', 'btn btn-sm btn-outline-secondary', lang('Send Button'), array(), array('text' => $text, '_attrs' => array($attr('type', 'submit')), '_bindings' => array('action' => $action)));
     };
 
     $children = array(
-        $heading('h2', $w['title'], 'h4 fw-bold mb-3', array('_bindings' => array('text' => '__comments_title', 'eo_visible_if' => 'has_comments'))),
+        $heading('h2', $w['title'], 'h4 mb-3', array('_bindings' => array('text' => '__comments_title', 'eo_visible_if' => 'has_comments'))),
         $el('div', 'pg-hide-if-empty', lang('Comment List'), array(
             $loop(array($el('div', 'd-flex mb-3', lang('Comment'), array(
                 $el('div', 'flex-shrink-0 border-start border-2 ms-2 me-3', lang('Reply Indent'), array(), $show_when('comment_is_reply')),
@@ -760,10 +760,10 @@ $comment_thread = function ($w) use ($el, $heading, $para, $link, $span, $attr, 
         )),
         $para($w['empty'], 'text-body-secondary', $show_when('no_comments')),
         $el('div', 'mt-4', lang('Add a comment'), array(
-            $heading('h3', $w['heading'], 'h5 fw-bold mb-2', $show_when('comments_open')),
+            $heading('h3', $w['heading'], 'h5 mb-2', $show_when('comments_open')),
             $el('p', 'small text-body-secondary mb-3 pg-hide-if-empty', lang('Text'), array(), array('_bindings' => array('text' => '__comments_intro', 'eo_visible_if' => 'comments_open'))),
-            $el('div', 'alert alert-secondary', lang('Closed'), array(), array('_bindings' => array('text' => '__comments_closed_message', 'eo_visible_if' => 'comments_closed'))),
-            $el('div', 'alert alert-secondary d-flex flex-wrap align-items-center gap-2', lang('Sign in'), array(
+            $el('div', 'alert bg-body-tertiary border', lang('Closed'), array(), array('_bindings' => array('text' => '__comments_closed_message', 'eo_visible_if' => 'comments_closed'))),
+            $el('div', 'alert bg-body-tertiary border d-flex flex-wrap align-items-center gap-2', lang('Sign in'), array(
                 $span($w['sign_in'], '', lang('Text')),
                 $link(lang('Sign in'), '#', 'alert-link', array(), array('rel' => 'nofollow', '_bindings' => array('href' => '__login_url'))),
             ), $show_when('must_sign_in')),
@@ -801,7 +801,7 @@ $staff_bar = function () use ($el, $link, $span) {
     };
     return $el('div', 'border-bottom small', lang('Staff Bar'), array(
         $el('div', 'container d-flex flex-wrap align-items-center gap-4 py-2', lang('Staff Bar Container'), array(
-            $span(lang('Staff'), 'badge rounded-pill text-bg-primary', lang('Staff Badge')),
+            $span(lang('Staff'), 'badge text-bg-primary', lang('Staff Badge')),
             $el('nav', 'nav nav-underline gap-4', lang('Staff Links'), array(
                 $item('staff', lang('Staff Area')),
                 $item('staff_lessons', lang('Lesson Requests')),
@@ -867,12 +867,12 @@ $optional_image = function ($token, $alt_token, $class, $frame, $sample, $alt) u
 // A blog post card of the lists (the blog page and the home page).
 $post_card = function () use ($el, $para, $span, $link, $col, $optional_image, $bind, $photo) {
     return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm overflow-hidden', lang('Post Card'), array(
+        $el('article', 'card h-100 overflow-hidden', lang('Post Card'), array(
             $optional_image('cover_image', 'title', 'card-img-top object-fit-cover', 'ratio ratio-16x9 bg-body-tertiary',
                 $photo('post', 800, 450), lang('Cover Image')),
             $el('div', 'card-body d-flex flex-column', lang('Card Body'), array(
                 $para(lang('Date'), 'small text-uppercase fw-semibold text-primary mb-2', $bind('submitted_date_and_time')),
-                $el('h3', 'h5 card-title fw-bold position-static', lang('Post Title'), array(
+                $el('h3', 'psk-display h5 card-title position-static', lang('Post Title'), array(
                     $link(lang('How we groom the slopes overnight'), '#', 'stretched-link link-body-emphasis text-decoration-none', array(),
                         array('_bindings' => array('text' => 'title', 'href' => 'form_item_view'))),
                 )),
@@ -891,7 +891,7 @@ $post_card = function () use ($el, $para, $span, $link, $col, $optional_image, $
 // anybody may open.
 $ai_summary = function () use ($el, $link, $icon, $span, $attr, $bind, $show_when) {
     $assistant = function ($text, $token) use ($link, $attr) {
-        return $link($text, '#', 'btn btn-sm btn-outline-primary rounded-pill', array($attr('rel', 'noopener nofollow')),
+        return $link($text, '#', 'btn btn-sm btn-outline-primary', array($attr('rel', 'noopener nofollow')),
             array('target' => '_blank', '_bindings' => array('href' => $token)));
     };
     return $el('aside', 'p-3 rounded-4 bg-body-tertiary mb-4', lang('AI Summary'), array(
@@ -902,7 +902,7 @@ $ai_summary = function () use ($el, $link, $icon, $span, $attr, $bind, $show_whe
             $assistant('Claude', '__ai_claude_url'),
             $assistant('Perplexity', '__ai_perplexity_url'),
             $assistant('Google AI', '__ai_google_url'),
-            $el('button', 'btn btn-sm btn-primary rounded-pill', lang('Summarize Here Button'), array(), array(
+            $el('button', 'btn btn-sm btn-primary', lang('Summarize Here Button'), array(), array(
                 'text' => lang('Summarize here'), '_bindings' => array('action' => 'ai_summarize'))),
         )),
         $el('div', 'small mt-3', lang('Summary Box'), array(), array_merge(

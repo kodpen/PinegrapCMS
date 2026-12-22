@@ -71,7 +71,7 @@ $standard_pages[] = array(
             $container(array(
                 $row(array(
                     $col(array(
-                        $el('div', 'alert alert-success d-flex gap-2 mb-4', lang('Note'), array(
+                        $el('div', 'alert alert-primary d-flex gap-2 mb-4', lang('Note'), array(
                             $icon('bi-info-circle', 'mt-1'),
                             $el('span', '', lang('Text'), array(
                                 $span(lang('Need a car? The booking request reaches the desk faster and tells us the dates and the class.') . ' ', '', lang('Text')),
@@ -82,7 +82,7 @@ $standard_pages[] = array(
                     ), '', '7'),
                     $col(array(
                         $el('div', 'p-4 rounded-4 bg-body-tertiary', lang('Contact Details'), array(
-                            $heading('h2', lang('Head Office'), 'h5 fw-semibold mb-3'),
+                            $heading('h2', lang('Head Office'), 'h5 mb-3'),
                             $el('p', 'd-flex align-items-start gap-2 mb-2', lang('Address'), array(
                                 $icon('bi-geo-alt', 'text-primary'),
                                 $span($company['address'], '', lang('Text')),
@@ -103,7 +103,7 @@ $standard_pages[] = array(
                                 $span(lang('Follow the answer in your inbox'), '', lang('Text')),
                             )),
                             $para(lang('Your message becomes a conversation: the page that opens after you send it, and your inbox, show our answers, and you can write back there. If you have no account yet, one is opened for you.'), 'small text-body-secondary mb-3'),
-                            $link(lang('Open my inbox'), '{{page:inbox}}', 'btn btn-sm btn-outline-primary rounded-pill'),
+                            $link(lang('Open my inbox'), '{{page:inbox}}', 'btn btn-sm btn-outline-primary'),
                         )),
                     ), '', '5'),
                 ), '4', '', 'g-lg-5'),
@@ -138,7 +138,7 @@ $standard_pages[] = array(
                     ), '', '7'),
                     $col(array(
                         $el('div', 'p-4 rounded-4 bg-body-tertiary', lang('What You Get'), array(
-                            $heading('h2', lang('In every letter'), 'h5 fw-semibold mb-3'),
+                            $heading('h2', lang('In every letter'), 'h5 mb-3'),
                             $check_list(array(
                                 lang('The deals of the month, before they are on the site'),
                                 lang('New cars in the fleet'),
@@ -210,11 +210,11 @@ $standard_pages[] = array(
                                 $span(lang('A question for the desk?'), '', lang('Text')),
                             )),
                             $para(lang('Write to us from the contact page; your message and our answers stay here, in one conversation.'), 'small text-body-secondary mb-3'),
-                            $link(lang('New message'), '{{page:contact}}', 'btn btn-sm btn-primary rounded-pill'),
+                            $link(lang('New message'), '{{page:contact}}', 'btn btn-sm btn-primary'),
                         )),
                         $el('div', 'p-4 rounded-4 border', lang('Requests Note'), array(
                             $para(lang('Messages about a booking or a business rental are written under the request itself.'), 'small text-body-secondary mb-3'),
-                            $link(lang('My Bookings'), '{{page:my_bookings}}', 'btn btn-sm btn-outline-primary rounded-pill'),
+                            $link(lang('My Bookings'), '{{page:my_bookings}}', 'btn btn-sm btn-outline-primary'),
                         )),
                     ), '', '4'),
                 ), '4', '', 'g-lg-5'),
@@ -263,7 +263,7 @@ $standard_pages[] = array(
                     $col(array($widget('site_search')), '', '8'),
                     $col(array(
                         $el('div', 'p-4 rounded-4 bg-body-tertiary mb-4', lang('Popular Topics'), array(
-                            $heading('h2', lang('Popular topics'), 'h5 fw-semibold mb-3'),
+                            $heading('h2', lang('Popular topics'), 'h5 mb-3'),
                             $el('nav', 'list-group', lang('Topics'), array(
                                 $help_topic('bi-car-front', lang('Our Fleet'), '{{page:fleet}}'),
                                 $help_topic('bi-geo-alt', lang('Locations'), '{{page:locations}}'),
@@ -274,9 +274,9 @@ $standard_pages[] = array(
                             ), array('_attrs' => array($attr('aria-label', lang('Popular topics'))))),
                         )),
                         $el('div', 'p-4 rounded-4 border', lang('Still Need Help'), array(
-                            $heading('h2', lang('Still need help?'), 'h5 fw-semibold mb-2'),
+                            $heading('h2', lang('Still need help?'), 'h5 mb-2'),
                             $para(lang('Write to us from the contact page; the answer comes to your inbox on this site.'), 'small text-body-secondary mb-3'),
-                            $link(lang('Write to Us'), '{{page:contact}}', 'btn btn-sm btn-primary rounded-pill'),
+                            $link(lang('Write to Us'), '{{page:contact}}', 'btn btn-sm btn-primary'),
                         )),
                     ), '', '4'),
                 ), '4', '', 'g-lg-5'),
@@ -394,7 +394,7 @@ $standard_widgets = array(
                     $el('div', 'd-flex align-items-start gap-3 h-100 p-4 rounded-4 border bg-body', lang('Desk Card'), array(
                         $icon('bi-signpost-split', 'fs-4 text-primary'),
                         $el('div', 'min-w-0', lang('Details'), array(
-                            $heading('h3', $locations['airport']['title'], 'h6 fw-semibold mb-1', $bind('name')),
+                            $heading('h3', $locations['airport']['title'], 'h6 mb-1', $bind('name')),
                             $el('p', 'pg-hide-if-empty small text-body-secondary mb-0', lang('How to get here'), array(
                                 $span($locations['airport']['way'], 'pg-field-value', lang('Value'), $bind('getting_here')),
                             )),
@@ -413,7 +413,7 @@ $standard_widgets = array(
         'config' => array('regionType' => 'custom_form', 'form_source' => 'page'),
         'tree'   => $widget_root(array(
             $icon('bi-envelope-paper', 'fs-1 text-primary d-block mb-2'),
-            $heading('h2', lang('Deals and road trips by e-mail'), 'h4 fw-semibold mb-2'),
+            $heading('h2', lang('Deals and road trips by e-mail'), 'h4 mb-2'),
             $para(lang('Leave your e-mail address; once a month we send the new deals and a road trip worth a weekend.'), 'text-body-secondary mb-4'),
             $newsletter_line('cr-newsletter-email'),
             $newsletter_consent('cr-newsletter-consent'),
@@ -577,9 +577,9 @@ $standard_widgets = array(
                     $col(array(
                         $el('div', 'text-center py-5', lang('Not Found'), array(
                             $icon('bi-journal-x', 'display-5 text-body-tertiary'),
-                            $heading('h2', lang('Post not found'), 'h3 fw-semibold mt-3'),
+                            $heading('h2', lang('Post not found'), 'h3 mt-3'),
                             $para(lang('This post could not be found. It may have been removed.'), 'text-body-secondary mb-4', $bind('not_found')),
-                            $link(lang('Back to the Road Trip Journal'), '{{page:blog}}', 'btn btn-primary rounded-pill px-4'),
+                            $link(lang('Back to the Road Trip Journal'), '{{page:blog}}', 'btn btn-primary px-4'),
                         ), $show_when('record_not_found')),
                         $el('article', '', lang('Post'), array(
                             $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-3', lang('Toolbar'), array(
@@ -605,7 +605,7 @@ $standard_widgets = array(
                             $para(lang('A short summary of the post. It is what makes a visitor open it, so two sentences are enough.'), 'lead mb-4', $bind('summary')),
                             $el('div', 'fs-6 lh-lg', lang('Post Content'), array(), array_merge(
                                 array('text' => lang('The body of the post. Write it on the staff page; line breaks are kept.')), $bind('content'))),
-                            $el('div', 'alert alert-secondary d-flex flex-wrap align-items-center gap-2 small mt-5 mb-0', lang('Note'), array(
+                            $el('div', 'alert bg-body-tertiary border d-flex flex-wrap align-items-center gap-2 small mt-5 mb-0', lang('Note'), array(
                                 $icon('bi-key'),
                                 $span(lang('Want to drive it yourself? Collect a car at the airport or in town.'), '', lang('Text')),
                                 $link(lang('Book a Car'), '{{page:book}}', 'alert-link'),
@@ -696,9 +696,9 @@ $standard_widgets = array(
                     $col(array(
                         $el('div', 'text-center py-5', lang('Not Found'), array(
                             $icon('bi-chat-left-dots', 'display-5 text-body-tertiary'),
-                            $heading('h2', lang('Conversation not found'), 'h3 fw-semibold mt-3'),
+                            $heading('h2', lang('Conversation not found'), 'h3 mt-3'),
                             $para($conversation_missing, 'text-body-secondary mb-4', $bind('not_found')),
-                            $link(lang('Back to the inbox'), '{{page:inbox}}', 'btn btn-primary rounded-pill px-4'),
+                            $link(lang('Back to the inbox'), '{{page:inbox}}', 'btn btn-primary px-4'),
                         ), $show_when('record_not_found')),
                         $el('div', '', lang('Conversation'), array(
                             $el('div', 'alert alert-success d-flex gap-2', lang('Sent Notice'), array(
@@ -724,7 +724,7 @@ $standard_widgets = array(
                                 ), array('href' => '{{page:inbox}}')),
                                 $edit_button(),
                             )),
-                            $heading('h1', $contact_topics[0], 'h3 fw-semibold mb-1', $bind('topic')),
+                            $heading('h1', $contact_topics[0], 'h3 mb-1', $bind('topic')),
                             $el('p', 'd-flex flex-wrap align-items-center gap-2 small text-body-secondary mb-4', lang('Conversation Details'), array(
                                 $icon('bi-calendar3'),
                                 $span(lang('Date'), '', lang('Date'), $bind('submitted_date_and_time')),

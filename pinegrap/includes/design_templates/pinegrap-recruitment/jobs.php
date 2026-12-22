@@ -94,9 +94,9 @@ $rc_filter_bar = function ($groups) use ($el, $link, $span, $query) {
     $navs = array();
     foreach ($groups as $g) {
         $children = array($span($g['label'], 'small fw-semibold text-body-secondary me-1', lang('Label')));
-        $children[] = $link(lang('All'), '{{page:jobs}}', 'btn btn-sm btn-outline-secondary rounded-pill');
+        $children[] = $link(lang('All'), '{{page:jobs}}', 'btn btn-sm btn-outline-secondary');
         foreach ($g['values'] as $v) {
-            $children[] = $link($v, '{{page:jobs}}?' . $query(array($g['param'] => $v)), 'btn btn-sm btn-outline-secondary rounded-pill');
+            $children[] = $link($v, '{{page:jobs}}?' . $query(array($g['param'] => $v)), 'btn btn-sm btn-outline-secondary');
         }
         $navs[] = $el('div', 'd-flex flex-wrap align-items-center gap-2 mb-2', $g['label'], $children);
     }
@@ -302,7 +302,7 @@ $job_widgets['job_detail'] = array(
         $container(array(
             $el('div', 'text-center py-5', lang('Not Found'), array(
                 $icon('bi-briefcase', 'display-5 text-body-tertiary'),
-                $heading('h2', lang('Job not found'), 'h3 fw-semibold mt-3'),
+                $heading('h2', lang('Job not found'), 'h3 mt-3'),
                 $para($job_not_found, 'text-body-secondary mb-4', $bind('not_found')),
                 $link(lang('See the Open Jobs'), '{{page:jobs}}', 'btn btn-primary px-4'),
             ), $show_when('record_not_found')),
@@ -315,8 +315,8 @@ $job_widgets['job_detail'] = array(
                     $edit_button(),
                 )),
                 $el('div', 'd-flex flex-wrap gap-2 mb-2', lang('Badges'), array(
-                    $span($sectors[$sample_job['sector']]['title'], 'badge rounded-pill bg-primary-subtle text-primary-emphasis', lang('Sector'), $bind('sector')),
-                    $span($contract_types[$sample_job['type']], 'badge rounded-pill text-bg-secondary', lang('Contract Type'), $bind('contract_type')),
+                    $span($sectors[$sample_job['sector']]['title'], 'badge bg-primary-subtle text-primary-emphasis', lang('Sector'), $bind('sector')),
+                    $span($contract_types[$sample_job['type']], 'badge text-bg-secondary', lang('Contract Type'), $bind('contract_type')),
                 )),
                 $heading('h1', $sample_job['title'], 'prc-display display-6 mb-1', $bind('title')),
                 $para($sample_job['employer'], 'fw-semibold mb-2 pg-hide-if-empty', $bind('employer')),
@@ -328,7 +328,7 @@ $job_widgets['job_detail'] = array(
                         $rc_lines(lang('What you need'), 'requirements', $requirements_text($job_sample_key)),
                     ), '', '8'),
                     $col(array(
-                        $fx($el('aside', 'card border-0 shadow-sm rounded-4', lang('Apply Card'), array(
+                        $fx($el('aside', 'card rounded-4', lang('Apply Card'), array(
                             $el('div', 'card-body p-4', lang('Card Body'), array(
                                 $heading('h2', lang('Interested?'), 'prc-display h5 mb-2'),
                                 $para(lang('Apply with your CV. A consultant reads every application and calls you back.'), 'small text-body-secondary mb-3'),

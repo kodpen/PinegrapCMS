@@ -149,7 +149,7 @@ foreach ($pages as $i => $p) {
 // and the gallery's name, a clean sans for the rest and the wall labels.
 $gallery_fonts = array(
     array('family' => 'DM Serif Display', 'weights' => array('400'), 'enabled' => true),
-    array('family' => 'Inter', 'weights' => array('400', '500', '600'), 'enabled' => true),
+    array('family' => 'Inter', 'weights' => array('400', '500', '600', '700', '800'), 'enabled' => true),
 );
 
 // The template's own CSS in User Styles. Every class is named pgl- (the
@@ -157,17 +157,22 @@ $gallery_fonts = array(
 // descendants and pseudo-classes only, so they hold on the editor's canvas
 // too. Colours are tokens only, so they follow any palette in both themes.
 $gallery_css = implode("\n", array(
-    ':root,[data-bs-theme]{--pg-font-heading:"DM Serif Display",Georgia,"Times New Roman",serif;'
+    // The template's fonts and the weights drawn for them belong to its own
+    // look and to a design with no look; any other look gives its own type.
+    '[data-pg-look="precision"],[data-pg-look="precision"] [data-bs-theme],[data-pg-look=""],[data-pg-look=""] [data-bs-theme]{--pg-font-heading:"DM Serif Display",Georgia,"Times New Roman",serif;'
         . '--pg-font-body:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;'
         . '--pg-heading-weight:400;--pg-display-weight:400;--pg-heading-tracking:0;--pg-heading-line-height:1.15}',
-    'h1,h2,h3,h4,h5,h6,.h1,.h2,.h3,.h4,.h5,.h6,.display-1,.display-2,.display-3,.display-4,.display-5,.display-6{font-family:var(--pg-font-heading);font-weight:400}',
+    'h1,h2,h3,h4,h5,h6,.h1,.h2,.h3,.h4,.h5,.h6,.display-1,.display-2,.display-3,.display-4,.display-5,.display-6{font-family:var(--pg-font-heading)}',
+    ':is([data-pg-look="precision"],[data-pg-look=""]) :is(h1,h2,h3,h4,h5,h6,.h1,.h2,.h3,.h4,.h5,.h6,.display-1,.display-2,.display-3,.display-4,.display-5,.display-6){font-weight:400}',
     'body{font-family:var(--pg-font-body)}',
     // Titles, artist and work names: the display serif, in its one weight.
-    '.pgl-display{font-family:var(--pg-font-heading);font-weight:400;letter-spacing:-.005em}',
+    '.pgl-display{font-family:var(--pg-font-heading)}',
+    ':is([data-pg-look="precision"],[data-pg-look=""]) .pgl-display{font-weight:400;letter-spacing:-.005em}',
     // The small line over a title: spaced capitals.
     '.pgl-eyebrow{letter-spacing:.16em;font-size:.75rem}',
     // The gallery's name in the header and the footer.
-    '.pgl-brand{font-family:var(--pg-font-heading);font-weight:400;letter-spacing:.01em}',
+    '.pgl-brand{font-family:var(--pg-font-heading);font-weight:var(--pg-brand-weight,400);letter-spacing:var(--pg-heading-tracking,normal)}',
+    ':is([data-pg-look="precision"],[data-pg-look=""]) .pgl-brand{font-weight:400;letter-spacing:.01em}',
     // The home page's opening band: a white wall with a hairline under it.
     '.pgl-hero{background:var(--bs-body-bg);border-bottom:1px solid var(--bs-border-color)}',
     // A work on the wall: a thin frame round the picture.
@@ -217,7 +222,7 @@ $gallery_css = implode("\n", array(
 
 return array(
     'name'        => lang('Art Gallery'),
-    'version'     => '1.3.0',
+    'version'     => '1.3.1',
     'framework'   => 'bootstrap5',
     'order'       => 133,
     'icon'        => 'bi-easel2',
@@ -227,10 +232,10 @@ return array(
     // before opening it, and change it later in the editor. The template's
     // own look travels in its User Styles ('assets'), so it holds under any
     // look and palette.
-    'look'        => 'minimal',
+    'look'        => 'precision',
     'palette'     => 'graphite',
     'palettes'    => array('terracotta', 'warm-mono', 'graphite'),
-    'looks'       => array('minimal', 'paper'),
+    'looks'       => array('precision', 'paper'),
 
     // What Publish switches on when it is off: the calendars (the
     // exhibitions calendar and its event page), the shop (its pages, the

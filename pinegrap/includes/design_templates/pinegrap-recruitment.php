@@ -101,7 +101,7 @@ foreach ($parts as $part) {
 // plain sans for the rest.
 $recruitment_fonts = array(
     array('family' => 'Plus Jakarta Sans', 'weights' => array('500', '600', '700', '800'), 'enabled' => true),
-    array('family' => 'Inter', 'weights' => array('400', '500', '600'), 'enabled' => true),
+    array('family' => 'Inter', 'weights' => array('400', '500', '600', '700', '800'), 'enabled' => true),
 );
 
 // The template's own CSS in User Styles. Every class is named prc- (the
@@ -109,17 +109,22 @@ $recruitment_fonts = array(
 // descendants and pseudo-classes only, so they hold on the editor's canvas
 // too. Colours are tokens only, so they follow any palette in both themes.
 $recruitment_css = implode("\n", array(
-    ':root,[data-bs-theme]{--pg-font-heading:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;'
+    // The template's fonts and the weights drawn for them belong to its own
+    // look and to a design with no look; any other look gives its own type.
+    '[data-pg-look="modern-soft"],[data-pg-look="modern-soft"] [data-bs-theme],[data-pg-look=""],[data-pg-look=""] [data-bs-theme]{--pg-font-heading:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;'
         . '--pg-font-body:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;'
         . '--pg-heading-weight:700;--pg-display-weight:800;--pg-heading-tracking:-.015em;--pg-heading-line-height:1.15}',
     'h1,h2,h3,h4,h5,h6,.h1,.h2,.h3,.h4,.h5,.h6,.display-1,.display-2,.display-3,.display-4,.display-5,.display-6{font-family:var(--pg-font-heading)}',
+    ':is([data-pg-look="modern-soft"],[data-pg-look=""]) :is(h1,h2,h3,h4,h5,h6,.h1,.h2,.h3,.h4,.h5,.h6){font-weight:700}',
     'body{font-family:var(--pg-font-body)}',
     // Titles: the geometric sans, bold and drawn a little tighter.
-    '.prc-display{font-family:var(--pg-font-heading);font-weight:700;letter-spacing:-.02em}',
+    '.prc-display{font-family:var(--pg-font-heading)}',
+    ':is([data-pg-look="modern-soft"],[data-pg-look=""]) .prc-display{font-weight:700;letter-spacing:-.02em}',
     // The small line over a title: spaced capitals.
     '.prc-eyebrow{letter-spacing:.12em;font-size:.75rem}',
     // The agency's name in the header and the footer.
-    '.prc-brand{font-family:var(--pg-font-heading);font-weight:800;letter-spacing:-.02em}',
+    '.prc-brand{font-family:var(--pg-font-heading);font-weight:var(--pg-brand-weight,800);letter-spacing:var(--pg-heading-tracking,normal)}',
+    ':is([data-pg-look="modern-soft"],[data-pg-look=""]) .prc-brand{font-weight:800;letter-spacing:-.02em}',
     // A figure of the agency and a salary band: figures of one width.
     '.prc-stat{font-family:var(--pg-font-heading);font-variant-numeric:tabular-nums;letter-spacing:-.02em}',
     '.prc-salary{font-variant-numeric:tabular-nums}',
@@ -172,7 +177,7 @@ $recruitment_css = implode("\n", array(
 
 return array(
     'name'        => lang('Recruitment Agency'),
-    'version'     => '2.0.0',
+    'version'     => '2.0.1',
     'framework'   => 'bootstrap5',
     'order'       => 137,
     'icon'        => 'bi-person-workspace',

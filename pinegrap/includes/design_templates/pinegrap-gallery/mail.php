@@ -44,8 +44,8 @@ $mail_para = function ($text, $class = 'mb-3', $style = 'margin:0 0 16px') use (
 };
 $mail_button = function ($text, $href, $extra = array()) use ($el, $link, $mail_style, $attr) {
     return $el('p', 'my-4', lang('Button'), array(
-        $link($text, $href, 'btn btn-primary rounded-0 px-4', array($attr('style',
-            'display:inline-block;padding:10px 22px;font-weight:600;text-decoration:none;'
+        $link($text, $href, 'btn btn-primary px-4', array($attr('style',
+            'display:inline-block;padding:10px 22px;border-radius:0;font-weight:600;text-decoration:none;'
             . 'background-color:#18181b;background-color:var(--bs-primary,#18181b);color:#ffffff;color:var(--pg-on-primary,#ffffff)')), $extra),
     ), $mail_style('margin:24px 0'));
 };
