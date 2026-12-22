@@ -57,8 +57,10 @@ if (!$_POST) {
 
     $file_name = $row['name'];
     $file_folder = $row['folder'];
-    // Sent to the Recycle Bin itself: Folder offers the bin alone.
+    // Sent to the Recycle Bin itself: Folder offers the bin alone, and the
+    // theme is shown under its own name, which only a restore gives back.
     $theme_binned = pg_folder_holds_binned_row($file_folder, pg_recycle_bin_folder_id());
+    $shown_name = pg_row_shown_name($file_name, $id, $file_folder, pg_recycle_bin_folder_id());
     $description = $row['description'];
     $activated_desktop_theme = $row['activated_desktop_theme'];
     $activated_mobile_theme = $row['activated_mobile_theme'];
@@ -70,7 +72,7 @@ if (!$_POST) {
     if (($_GET['export'] ?? '') == TRUE) {
 
         // remove the file extension from the filename
-        $file_name_for_csv = mb_substr($file_name, 0, -4);
+        $file_name_for_csv = mb_substr($shown_name, 0, -4);
         
         // force download dialog
         header("Content-type: text/csv");
@@ -108,7 +110,7 @@ if (!$_POST) {
         }
         
         // log the activity
-        log_activity(lang(array('string' => 'theme file ({var:1}) was exported', 'vars' => array($file_name))), $_SESSION['sessionusername']);
+        log_activity(lang(array('string' => 'theme file ({var:1}) was exported', 'vars' => array($shown_name))), $_SESSION['sessionusername']);
     
     // else output the page
     } else {
@@ -116,8 +118,9 @@ if (!$_POST) {
         if ($liveform->field_in_session('id') == FALSE) {
             $liveform->assign_field_value('activated_desktop_theme', $activated_desktop_theme);
             $liveform->assign_field_value('activated_mobile_theme', $activated_mobile_theme);
-        } else {
-            $liveform->assign_field_value('name', pg_binned_row_form_name((string) $liveform->get_field_value('name'), $file_name, (int) $_GET['id']));
+        } elseif ($theme_binned) {
+            // A name typed before the theme went to the bin is not drawn again.
+            $liveform->assign_field_value('name', $shown_name);
         }
 
         // check to see if this is a system theme
@@ -136,6 +139,11 @@ if (!$_POST) {
             $output_edit_theme_button = '<button type="button" class="btn btn-sm btn-text theme-secondary" onclick="window.location=\'' . h(escape_javascript(PATH . SOFTWARE_DIRECTORY . '/edit_theme_css.php?id=' . urlencode($_GET['id']) . '&send_to=' . urlencode(get_request_uri()) . '&from=edit_theme_file')) . '\'"><i class="bi bi-filetype-css me-2" aria-hidden="true"></i>' . lang('Edit CSS') . '</button>';
             $output_export_button = '';
             $output_download_file_button = '<button type="button" class="btn btn-sm btn-text theme-secondary" onclick="window.open(\'' . h(escape_javascript(PATH . encode_url_path($file_name))) . '\')"><i class="bi bi-file-earmark-arrow-down me-2" aria-hidden="true"></i>' . lang('Download File') . '</button>';
+        }
+
+        // The editors open no design file in the Recycle Bin.
+        if (in_array((int) $file_folder, pg_recycle_bin_folder_ids(), true)) {
+            $output_edit_theme_button = '';
         }
 
         // A theme recorded here but missing from the disk says so before it is
@@ -165,7 +173,7 @@ if (!$_POST) {
                 'cancel'=>array('enable'=>'true','url'=>'view_themes.php'),
                 'breadcrumb' => array(
                     array('label' => lang('Themes'), 'url' => 'view_themes.php'),
-                    array('label' => $file_name),
+                    array('label' => $shown_name),
                 ),
             ]) . '
 <main id="content" class="container-fluid">
@@ -191,7 +199,8 @@ if (!$_POST) {
                                     <div class="row">
                                         <div class="col-12 my-3">
                                             <label for="name" class="form-label">' . lang('Name') . '</label>
-                                            ' . $liveform->output_field(array('type'=>'text', 'name'=>'name', 'id'=>'name', 'value'=>$file_name, 'maxlength'=>'100', 'class'=>'form-control', 'required'=>'required')) . '
+                                            ' . $liveform->output_field(array('type'=>'text', 'name'=>'name', 'id'=>'name', 'value'=>$shown_name, 'maxlength'=>'100', 'class'=>'form-control', 'required'=>'required', 'readonly'=>$theme_binned ? 'readonly' : '')) . '
+                                            ' . ($theme_binned ? '<div class="form-text">' . h(pg_theme_file_binned_name_text()) . '</div>' : '') . '
                                         </div>
                                         <div class="col-12 my-3">
                                             <label for="description" class="form-label">' . lang('Description') . '</label>
@@ -251,11 +260,13 @@ if (!$_POST) {
     // Create new liveform
     $liveform_view_themes = new liveform('view_themes');
     
-    // The stored name: the file the delete removes from the disk.
+    // The stored name: the file the delete removes from the disk. The log
+    // names a theme in the Recycle Bin by its own name.
     $original_name = (string) db_value("SELECT name FROM files WHERE id = '" . (int) $liveform->get_field_value('id') . "'");
 
     // The row every write below acts on, for its Audit Trail line.
     $audit_id = (int) $liveform->get_field_value('id');
+    $shown_name = pg_row_shown_name($original_name, $audit_id, (int) db_value("SELECT folder FROM files WHERE id = '" . $audit_id . "'"), pg_recycle_bin_folder_id());
     
     // if file was selected for delete
     if (!empty($_POST['delete'])) {
@@ -276,7 +287,7 @@ if (!$_POST) {
         @unlink(FILE_DIRECTORY_PATH . '/' . $original_name);
         
         // log activity, add a notice to the liveform, and then send the user back to the view themes screen
-        log_activity(lang(array('string' => 'theme file ({var:1}) was deleted', 'vars' => array($original_name))), $_SESSION['sessionusername']);
+        log_activity(lang(array('string' => 'theme file ({var:1}) was deleted', 'vars' => array($shown_name))), $_SESSION['sessionusername']);
         $liveform_view_themes->add_notice(lang('The theme file was deleted successfully.'));
         header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/view_themes.php');
     
