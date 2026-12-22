@@ -647,7 +647,7 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $kinds, $h
                     $contact_line('bi-geo-alt', $link($hub['address'], '{{page:location}}', $plain), lang('Address')),
                     $contact_line('bi-telephone', $link($hub['phone'], 'tel:' . preg_replace('/[^0-9+]/', '', $hub['phone']), $plain), lang('Phone')),
                     $contact_line('bi-envelope', $link($hub['email'], 'mailto:' . $hub['email'], $plain . ' text-break'), lang('Email')),
-                    $contact_line('bi-clock', $el('div', '', lang('Opening Hours'), $hours), lang('Opening Hours')),
+                    $contact_line('bi-clock', $el('span', '', lang('Opening Hours'), $hours), lang('Opening Hours')),
                 )),
             )),
             $el('div', 'd-flex flex-column flex-md-row justify-content-between align-items-center gap-3 border-top mt-4 pt-4', lang('Footer Bottom'), array(

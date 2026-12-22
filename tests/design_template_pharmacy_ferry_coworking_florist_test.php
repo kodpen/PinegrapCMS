@@ -191,3 +191,22 @@ function test_ferry_coworking_florist_header_gives_the_name_room()
 		pg_assert_contains('.navbar-brand{min-width:0;max-width:calc(100% - 5rem)}', $css, "$name: the name leaves room for the menu button");
 	}
 }
+
+// A footer's contact lines are paragraphs. A div inside one ended it in the
+// browser, so the coworking space's hours fell under their icon in larger
+// text, on every page.
+function test_the_four_footers_contact_lines_hold_no_block()
+{
+	foreach (array('pinegrap-pharmacy', 'pinegrap-ferry', 'pinegrap-coworking', 'pinegrap-florist') as $name) {
+		$inside = array();
+		$walk = function ($node, $in_paragraph) use (&$walk, &$inside) {
+			$tag = isset($node['props']['tag']) ? $node['props']['tag'] : '';
+			if ($in_paragraph && in_array($tag, array('div', 'p', 'ul', 'ol'), true)) $inside[] = $tag;
+			foreach (isset($node['children']) ? (array) $node['children'] : array() as $child) {
+				$walk($child, $in_paragraph || $tag === 'p');
+			}
+		};
+		$walk(_tpl_threads_tpl($name)['shared']['footer']['tree'], false);
+		pg_assert_same(array(), $inside, "$name: no block element inside a paragraph");
+	}
+}
