@@ -218,3 +218,40 @@ function test_workspace_digest_sheet_rows_and_names_are_bounded()
 	$rows = ws_digest_sheet_form_rows($forms, $now);
 	pg_assert_same(array(6, '3 more forms hold submissions unread for over a day.'), array(count($rows), $rows[5]['facts']), 'forms');
 }
+
+// Every screen that opens asks whether the digest is due. Gathering the
+// sheet takes a while, so the question and the request are one at a time.
+function test_workspace_digest_queued_by_one_screen_at_a_time()
+{
+	$free = true;
+	$calls = array();
+	$lock = function () use (&$free, &$calls) {
+		$calls[] = 'lock';
+
+		return $free;
+	};
+	$release = function () use (&$calls) {
+		$calls[] = 'release';
+	};
+	$queue = function () use (&$calls) {
+		$calls[] = 'queue';
+
+		return true;
+	};
+
+	pg_assert_true(ws_digest_queue_once($queue, $lock, $release), 'queued');
+	pg_assert_same(array('lock', 'queue', 'release'), $calls, 'under the lock');
+
+	$free = false;
+	$calls = array();
+	pg_assert_false(ws_digest_queue_once($queue, $lock, $release), 'another screen is at it');
+	pg_assert_same(array('lock'), $calls, 'nothing gathered, nothing released');
+
+	foreach (array('digest_ai.php' => 'ws_digest_ai_queue', 'claude.php' => 'ws_claude_summary_queue') as $file => $function) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file);
+		$start = strpos($source, 'function ' . $function . '($now)');
+		$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
+		pg_assert_contains('ws_digest_queue_once(', $body, $function . ' takes the lock');
+		pg_assert_false(strpos($body, 'INSERT INTO') !== false, $function . ' writes only under it');
+	}
+}
