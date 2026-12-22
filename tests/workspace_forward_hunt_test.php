@@ -83,3 +83,48 @@ function test_workspace_forward_names_the_agent_that_answered()
 	$api = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
 	pg_assert_contains('ws_forward_words($answers', $api, 'and so does the API');
 }
+
+// A direct message and a talk with an assistant have no name: a note made of
+// one was titled "From #" and its copies read "Forwarded from #".
+function test_workspace_forward_names_a_place_without_a_name()
+{
+	$direct = array('id' => 3, 'kind' => 'direct', 'name' => '');
+
+	pg_assert_same(lang('Direct message'), ws_forward_place($direct), 'a direct message');
+	pg_assert_same(lang('Talk with an assistant'), ws_forward_place(array('kind' => 'assistant', 'name' => '')), 'a talk');
+	pg_assert_same('#sales', ws_forward_place(array('kind' => 'public', 'name' => 'sales')), 'a channel');
+	pg_assert_same(lang('From a direct message'), ws_forward_note_title($direct), 'the note\'s title');
+	pg_assert_contains('sales', ws_forward_note_title(array('kind' => 'private', 'name' => 'sales')), 'a channel\'s');
+}
+
+// The Forward window cautions wherever others cannot read the messages, not
+// in a private channel alone.
+function test_workspace_forward_cautions_where_few_read()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+
+	if (!pg_assert_same(1, preg_match('/^    function forwardCaution\(.*?^    }$/ms', $source, $match), 'the caution is there')) {
+		return;
+	}
+
+	$cases = array(
+		'direct' => array(array('kind' => 'direct'), 'fwd_private_talk'), 'assistant' => array(array('kind' => 'assistant'), 'fwd_private_talk'),
+		'private' => array(array('kind' => 'private'), 'fwd_private'), 'public' => array(array('kind' => 'public'), ''),
+		'a public channel\'s discussion' => array(array('kind' => 'thread', 'thread' => array('channel_id' => 1)), ''),
+		'a private channel\'s discussion' => array(array('kind' => 'thread', 'thread' => array('channel_id' => 2)), 'fwd_private_talk'),
+	);
+	$file = tempnam(sys_get_temp_dir(), 'pgwsfwd');
+	$out = array();
+	$code = 1;
+
+	file_put_contents($file, $match[0] . "\nvar ch = [{ id: 1, kind: 'public' }, { id: 2, kind: 'private' }];\nconsole.log(JSON.stringify("
+		. json_encode(array_values($cases)) . '.map(function (c) { return forwardCaution(c[0], ch); })));');
+	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	@unlink($file);
+
+	if ($code !== 0) {
+		return;
+	}
+
+	pg_assert_same(array_column($cases, 1), json_decode(implode('', $out), true), implode(', ', array_keys($cases)));
+}

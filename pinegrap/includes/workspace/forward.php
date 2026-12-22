@@ -444,7 +444,7 @@ function ws_forward_to_note_check($viewer, $message_ids, $note_id = 0, $comment 
 
     $people = ws_people(array_map(function ($copy) { return ($copy['source_sender_kind'] === 'user') ? (int) $copy['source_sender_id'] : 0; }, $copies));
     $answers = ws_forward_answers(array_column($copies, 'source_message_id'));
-    $places = array((int) $picked['channel']['id'] => ' · #' . $picked['channel']['name']);
+    $places = array((int) $picked['channel']['id'] => ' · ' . ws_forward_place($picked['channel']));
     $parts = array();
 
     if (trim((string) $comment) !== '') {
@@ -458,7 +458,7 @@ function ws_forward_to_note_check($viewer, $message_ids, $note_id = 0, $comment 
         // goes without its name.
         if (!isset($places[$place])) {
             $channel = ws_channel($place);
-            $places[$place] = ($channel && ws_can_read_channel($viewer, $channel)) ? ' · #' . $channel['name'] : '';
+            $places[$place] = ($channel && ws_can_read_channel($viewer, $channel)) ? ' · ' . ws_forward_place($channel) : '';
         }
 
         $words = ws_forward_words($answers, $copy['source_message_id'], $copy['source_sender_kind'], $copy['source_sender_id'], $copy['body'], $people);
@@ -487,7 +487,7 @@ function ws_forward_to_note_check($viewer, $message_ids, $note_id = 0, $comment 
         $data = array('note_id' => $note_id, 'body' => (($body !== '') ? $body . "\n\n---\n\n" : '') . $block);
     } else {
         $data = array(
-            'title' => lang(array('string' => 'From #{var:1}', 'vars' => $picked['channel']['name'])),
+            'title' => ws_forward_note_title($picked['channel']),
             'body'  => $block,
         );
     }
@@ -620,6 +620,46 @@ function ws_forward_sender($kind, $id, $people)
 }
 
 /**
+ * How a note names where a message it takes was written: a channel's #name;
+ * a direct message and a talk with an assistant have no name of their own
+ * and are named by their kind. Pure but for lang().
+ *
+ * @param array $channel ws_channels row
+ * @return string
+ */
+function ws_forward_place($channel)
+{
+    switch ((string) ($channel['kind'] ?? '')) {
+        case 'direct':
+            return lang('Direct message');
+
+        case 'assistant':
+            return lang('Talk with an assistant');
+    }
+
+    return '#' . $channel['name'];
+}
+
+/**
+ * The title of a new note made of forwarded messages. Pure but for lang().
+ *
+ * @param array $channel the ws_channels row they come from
+ * @return string
+ */
+function ws_forward_note_title($channel)
+{
+    switch ((string) ($channel['kind'] ?? '')) {
+        case 'direct':
+            return lang('From a direct message');
+
+        case 'assistant':
+            return lang('From a talk with an assistant');
+    }
+
+    return lang(array('string' => 'From #{var:1}', 'vars' => $channel['name']));
+}
+
+/**
  * Who wrote a message that was forwarded or quoted, with its words as the
  * channel shows them. An MCP agent's answer is kept in the name of the
  * person who asked, under a line naming the tool: it reads as the agent's,
@@ -676,6 +716,7 @@ function ws_forward_js_strings()
         'fwd_to'           => lang('To the channel'),
         'fwd_comment'      => lang('A few words above them (optional)'),
         'fwd_private'      => lang('These messages are from a private channel. Whoever reads the channel you forward them to reads them too.'),
+        'fwd_private_talk' => lang('Others cannot read these messages where they were written. Whoever reads the channel you forward them to reads them too.'),
         'fwd_sent'         => lang('The messages are forwarded.'),
         'fwd_note_title'   => lang('Into a note'),
         'fwd_note_new'     => lang('A new note'),
@@ -683,6 +724,8 @@ function ws_forward_js_strings()
         'fwd_note_done'    => lang('The messages are in the note.'),
         'fwd_open_note'    => lang('Open the note'),
         'fwd_from'         => ws_js_template('Forwarded from #{var:1}', 1),
+        'fwd_from_direct'  => lang('Forwarded from a direct message'),
+        'fwd_from_talk'    => lang('Forwarded from a talk with an assistant'),
         'fwd_from_hidden'  => lang('Forwarded from a channel you cannot open'),
         'fwd_open'         => lang('Open the original'),
         'fwd_file'         => lang('The file stays in the channel it was sent in.'),

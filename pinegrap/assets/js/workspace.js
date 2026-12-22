@@ -13804,8 +13804,10 @@
             body.appendChild(formRow(t('fwd_to'), target));
             body.appendChild(formRow(t('fwd_comment'), comment));
 
-            if (source && source.kind === 'private') {
-                body.appendChild(el('div', 'alert theme-warning small py-3', t('fwd_private')));
+            var caution = forwardCaution(source, BOOT.channels);
+
+            if (caution) {
+                body.appendChild(el('div', 'alert theme-warning small py-3', t(caution)));
             }
 
             var cancel = button('pg-button pg-button-ghost pg-button-sm', t('cancel'));
@@ -13912,7 +13914,7 @@
                 var head = el('div', 'ws-fwd-head');
 
                 head.appendChild(icon('bi-forward', 'me-1'));
-                head.appendChild(document.createTextNode(card.channel ? t('fwd_from', card.channel.name) : t('fwd_from_hidden')));
+                head.appendChild(document.createTextNode(forwardedFrom(card.channel)));
 
                 if (card.can_open) {
                     var open = button('pg-button pg-button-ghost pg-button-sm ms-auto', t('fwd_open'), 'bi-box-arrow-up-right');
@@ -35379,6 +35381,41 @@
         }
 
         return channel.id || 0;
+    }
+
+    // The caution the Forward window gives before messages leave where few
+    // read them: a private channel or a discussion of one, a direct message,
+    // a talk with an assistant; '' for the rest. Pure.
+    function forwardCaution(source, channels) {
+        if (!source) {
+            return '';
+        }
+
+        if (source.kind === 'direct' || source.kind === 'assistant') {
+            return 'fwd_private_talk';
+        }
+
+        if (source.kind === 'thread') {
+            var parent = (channels || []).filter(function (item) { return item.id === (source.thread || {}).channel_id; })[0];
+
+            return (parent && parent.kind === 'public') ? '' : 'fwd_private_talk';
+        }
+
+        return source.kind === 'private' ? 'fwd_private' : '';
+    }
+
+    // Where a forwarded copy was written, over its words; a direct message
+    // and a talk with an assistant carry no name. Pure but for t().
+    function forwardedFrom(channel) {
+        if (!channel) {
+            return t('fwd_from_hidden');
+        }
+
+        if (channel.kind === 'direct' || channel.kind === 'assistant') {
+            return t(channel.kind === 'direct' ? 'fwd_from_direct' : 'fwd_from_talk');
+        }
+
+        return t('fwd_from', channel.name);
     }
 
     function quickEditSection(type, id, data, open, reopen) {
