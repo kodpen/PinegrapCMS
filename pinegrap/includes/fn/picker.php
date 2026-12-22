@@ -65,7 +65,9 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/picker_products.php');
  * draws or plays; office_picture is a Word document's Picture in the file
  * window, by id. product is a product of the catalog by id, searched by
  * name, with no tree (picker_products.php; its commerce field asks a role 3
- * user for the commerce right instead of folder rights).
+ * user for the commerce right instead of folder rights). erp_account is an
+ * active ERP account by id, searched by name, tax number, e-mail and number;
+ * its erp field asks for the ERP right (pg_picker_kind_open()).
  *
  * @return array name => definition
  */
@@ -107,6 +109,7 @@ function pg_picker_kinds()
     }
 
     $kinds['product'] = pg_picker_product_kind();
+    $kinds['erp_account'] = pg_picker_erp_account_kind();
 
     return $kinds;
 }
@@ -217,8 +220,9 @@ function pg_picker_access_verdict($kind, $role, $edit_rights, $kinds = null)
         return 'denied';
     }
 
-    // A User without edit rights has no panel screen to pick from.
-    if (($role >= 3) && !$edit_rights) {
+    // A User without edit rights has no panel screen to pick from. An ERP
+    // kind has no folders: pg_picker_kind_open() asks for its right.
+    if (($role >= 3) && !$edit_rights && empty($kinds[$kind]['erp'])) {
         return 'denied';
     }
 
@@ -245,7 +249,8 @@ function pg_picker_channel_ready($user = null)
 
 /**
  * Whether a kind is open to a user beyond its role: a channel kind only to
- * the Workspace's members.
+ * the Workspace's members, an ERP kind only with the ERP right while the
+ * module is on.
  *
  * @param string $kind_name a kind of pg_picker_kinds()
  * @param array  $user      validate_user()
@@ -254,6 +259,10 @@ function pg_picker_channel_ready($user = null)
 function pg_picker_kind_open($kind_name, $user)
 {
     $kinds = pg_picker_kinds();
+
+    if (!empty($kinds[$kind_name]['erp']) && !pg_picker_erp_rights($user, defined('ERP_ENABLED') && ERP_ENABLED)) {
+        return false;
+    }
 
     return empty($kinds[$kind_name]['channel']) || pg_picker_channel_ready($user);
 }
@@ -1525,6 +1534,10 @@ function pg_picker_resolve_answer($request, $user)
         return pg_picker_product_resolve_answer($request, $user);
     }
 
+    if ($kind['source'] === 'erp_accounts') {
+        return pg_picker_erp_account_resolve_answer($request);
+    }
+
     $bin_ids = pg_recycle_bin_folder_ids();
     $granted = pg_picker_granted_folders($user, $kind);
     // The folders the kind closes beyond the Recycle Bin (a channel kind's
@@ -1797,6 +1810,211 @@ function pg_picker_upload_answer($request, $user, $file)
 }
 
 /**
+ * The ERP account kind's registry row (pg_picker_kinds()). erp: open with
+ * the ERP right, whatever folders a user may edit. Pure.
+ *
+ * @return array
+ */
+function pg_picker_erp_account_kind()
+{
+    return array('source' => 'erp_accounts', 'types' => array(), 'public' => false, 'design' => false, 'archived' => false, 'value' => 'id', 'role' => 3, 'erp' => true, 'tree' => false, 'pictures' => false, 'upload' => false);
+}
+
+/**
+ * Whether a user may read the ERP's records, as validate_erp_access() lets
+ * them in, without its error page. Pure.
+ *
+ * @param array $user    validate_user()
+ * @param bool  $enabled the ERP module is on
+ * @return bool
+ */
+function pg_picker_erp_rights($user, $enabled)
+{
+    return $enabled && isset($user['role']) && (((int) $user['role'] < 3) || !empty($user['manage_erp']));
+}
+
+/**
+ * An ERP account as a picker item: the line under its name is its tax
+ * number, city and account number, which tell two accounts of one name
+ * apart. Pure.
+ *
+ * @param array $row id, title, tax_number, city
+ * @return array id, value, text, type, folder, detail, thumb
+ */
+function pg_picker_erp_account_item($row)
+{
+    $id = (int) ($row['id'] ?? 0);
+
+    return array(
+        'id' => $id,
+        'value' => $id,
+        'text' => (string) ($row['title'] ?? ''),
+        'type' => 'erp_account',
+        'folder' => 0,
+        'detail' => implode(' · ', array_filter(array(
+            trim((string) ($row['tax_number'] ?? '')),
+            trim((string) ($row['city'] ?? '')),
+            '#' . $id,
+        ), 'strlen')),
+        'thumb' => '',
+    );
+}
+
+/**
+ * The account number a typed text names, written "42" or "#42". Pure.
+ *
+ * @param mixed $query
+ * @return int 0 for none
+ */
+function pg_picker_erp_account_code($query)
+{
+    return preg_match('/^#?([1-9][0-9]{0,8})$/', trim((string) $query), $match) ? (int) $match[1] : 0;
+}
+
+/**
+ * The condition of an account search: the columns the ERP's account list
+ * searches (name, tax number, e-mail), and the account number.
+ *
+ * @param string $query
+ * @return string
+ */
+function pg_picker_erp_account_search_sql($query)
+{
+    $term = e(pg_picker_like_term($query));
+    $code = pg_picker_erp_account_code($query);
+
+    return "((LOWER(title) LIKE '%" . $term . "%') OR (tax_number LIKE '%" . $term . "%') OR (LOWER(email) LIKE '%" . $term . "%')"
+        . (($code > 0) ? " OR (id = " . $code . ")" : '') . ")";
+}
+
+/**
+ * The account rows a typed text finds, folded as the picker folds: the
+ * account of that number first, then those with a column starting with the
+ * text, then the rest, each group in the order read. Pure.
+ *
+ * @param array $rows
+ * @param mixed $query
+ * @return array
+ */
+function pg_picker_erp_account_matches($rows, $query)
+{
+    $needle = pg_picker_fold($query);
+    $code = pg_picker_erp_account_code($query);
+    $groups = array(array(), array(), array());
+
+    if ($needle === '') {
+        return array();
+    }
+
+    foreach ((array) $rows as $row) {
+        if (($code > 0) && ((int) $row['id'] === $code)) {
+            $groups[0][] = $row;
+            continue;
+        }
+
+        $at = array();
+
+        foreach (array('title', 'tax_number', 'email') as $key) {
+            $found = mb_strpos(pg_picker_fold($row[$key] ?? ''), $needle, 0, 'UTF-8');
+
+            if ($found !== false) {
+                $at[] = $found;
+            }
+        }
+
+        if ($at) {
+            $groups[(min($at) === 0) ? 1 : 2][] = $row;
+        }
+    }
+
+    return array_merge($groups[0], $groups[1], $groups[2]);
+}
+
+/**
+ * The answer to a request of the ERP account kind: search, list (every
+ * active account by name, paged), tree (no folders; the count of accounts),
+ * resolve. The caller has asked for the ERP right (pg_picker_kind_open()).
+ *
+ * @param array $request pg_picker_request()
+ * @return array
+ */
+function pg_picker_erp_account_answer($request)
+{
+    $columns = 'id, title, tax_number, email, city';
+    $live = "status = 'active'";
+
+    switch ($request['request']) {
+        case 'search':
+            $rows = array();
+
+            if (pg_picker_fold($request['q']) !== '') {
+                $term = e(pg_picker_like_term($request['q']));
+                $rows = db_items(
+                    "SELECT " . $columns . " FROM erp_accounts
+                    WHERE " . $live . " AND " . pg_picker_erp_account_search_sql($request['q']) . "
+                    ORDER BY (id = " . pg_picker_erp_account_code($request['q']) . ") DESC,
+                        ((LOWER(title) LIKE '" . $term . "%') OR (tax_number LIKE '" . $term . "%') OR (LOWER(email) LIKE '" . $term . "%')) DESC, title, id
+                    LIMIT " . pg_picker_scan_limit());
+            }
+
+            $rows = array_slice(pg_picker_erp_account_matches(is_array($rows) ? $rows : array(), $request['q']), pg_picker_offset($request['page'], $request['per_page']), $request['per_page'] + 1);
+            $slice = pg_picker_page_slice($rows, $request['per_page']);
+
+            return array('items' => array_map('pg_picker_erp_account_item', $slice['items']), 'page' => $request['page'], 'per_page' => $request['per_page'], 'more' => $slice['more']);
+
+        case 'list':
+            $rows = db_items(
+                "SELECT " . $columns . " FROM erp_accounts
+                WHERE " . $live . "
+                ORDER BY title, id
+                LIMIT " . pg_picker_offset($request['page'], $request['per_page']) . ", " . ($request['per_page'] + 1));
+            $slice = pg_picker_page_slice(is_array($rows) ? $rows : array(), $request['per_page']);
+
+            return array('folder' => 0, 'crumbs' => array(), 'items' => array_map('pg_picker_erp_account_item', $slice['items']), 'page' => $request['page'], 'per_page' => $request['per_page'], 'more' => $slice['more'], 'next' => '');
+
+        case 'tree':
+            return array('types' => array(), 'nodes' => array(), 'total' => (int) db_value("SELECT COUNT(*) FROM erp_accounts WHERE " . $live));
+
+        case 'resolve':
+            return pg_picker_erp_account_resolve_answer($request);
+    }
+
+    return array('items' => array());
+}
+
+/**
+ * The state of each account id a field holds: 'ok', 'passive' (with its
+ * name) or 'missing'.
+ *
+ * @param array $request values
+ * @return array items: [{value, text, state, ...}]
+ */
+function pg_picker_erp_account_resolve_answer($request)
+{
+    $ids = pg_picker_ids($request['values'] ?? array());
+    $rows = $ids ? db_items("SELECT id, title, tax_number, city, status FROM erp_accounts WHERE id IN (" . implode(', ', $ids) . ")") : array();
+    $found = array();
+    $items = array();
+
+    foreach ((is_array($rows) ? $rows : array()) as $row) {
+        $found[(int) $row['id']] = $row;
+    }
+
+    foreach ((array) ($request['values'] ?? array()) as $value) {
+        $row = $found[(int) $value] ?? null;
+
+        if ($row === null) {
+            $items[] = array('value' => $value, 'text' => '', 'state' => 'missing');
+            continue;
+        }
+
+        $items[] = array_merge(pg_picker_erp_account_item($row), array('value' => $value, 'state' => ($row['status'] === 'active') ? 'ok' : 'passive'));
+    }
+
+    return array('items' => $items);
+}
+
+/**
  * The answer to a checked request (pg_picker_request() without an error) of
  * a user the caller has let through pg_picker_access_verdict().
  *
@@ -1811,6 +2029,10 @@ function pg_picker_answer($request, $user)
 
     if ($kinds[$request['kind']]['source'] === 'products') {
         return $answer + pg_picker_product_answer($request, $user);
+    }
+
+    if ($kinds[$request['kind']]['source'] === 'erp_accounts') {
+        return $answer + pg_picker_erp_account_answer($request);
     }
 
     switch ($request['request']) {
@@ -2105,7 +2327,8 @@ function pg_picker_field_meta($item)
         $parts[] = (string) $item['address'];
     }
 
-    // A record's own line (a product's short description).
+    // A record's own line (a product's short description, an account's
+    // tax number and city).
     if (isset($item['detail'])) {
         $parts[] = (string) $item['detail'];
     }
@@ -2174,6 +2397,22 @@ function pg_picker_field_view($kind, $value, $item)
             $view['note'] = lang('This product is in the Recycle Bin. Restore it or choose another.');
             $view['tone'] = 'danger';
         }
+
+        return $view;
+    }
+
+    // Only an active account can be chosen: a passive or deleted one leaves
+    // the field empty, and nothing of it is posted.
+    if ($kind['source'] === 'erp_accounts') {
+        if ($state !== 'ok') {
+            $view['state'] = 'empty';
+
+            return $view;
+        }
+
+        $view['text'] = (string) ($item['text'] ?? '');
+        $view['meta'] = pg_picker_field_meta($item);
+        $view['icon'] = 'bi-person-vcard';
 
         return $view;
     }
