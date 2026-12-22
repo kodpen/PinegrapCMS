@@ -90,6 +90,28 @@ function test_page_type_of_a_switched_off_module_is_not_set()
 	})), 'a type the picker hides with its module');
 }
 
+function test_search_results_page_keeps_its_product_search_while_the_shop_is_off()
+{
+	// With the shop off the form draws no product search rows, so the post
+	// carries none; read as an empty form they switched the product search
+	// off and dropped the page's tag cloud keywords.
+	$stored = array('search_catalog_items' => '1', 'product_group_id' => '37', 'catalog_detail_page_id' => '986', 'search_folder_id' => '1');
+	$posted = array('name' => 'site-search', 'search_results_search_folder_id' => '4');
+
+	pg_assert_same(
+		$posted + array('search_results_search_catalog_items' => '1', 'search_results_product_group_id' => '37', 'search_results_catalog_detail_page_id' => '986'),
+		pg_page_type_search_results_post($posted, $stored, false), 'the shop off: as stored');
+	pg_assert_same($posted, pg_page_type_search_results_post($posted, $stored, true), 'the shop on: the form\'s own answer');
+	pg_assert_same($posted, pg_page_type_search_results_post($posted, array(), false), 'no stored row: a new search results page');
+
+	// Before the properties are read, so the tag cloud, which reads the post
+	// after the save, sees the same values.
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/page_type_pane.php');
+	$body = substr($source, strpos($source, 'function pg_page_type_properties_for_save('));
+	$kept = strpos($body, 'pg_page_type_search_results_post(');
+	pg_assert_true(($kept !== false) && ($kept < strpos($body, 'pg_page_form_type_properties_from_post(')), 'put back before the properties are read');
+}
+
 function test_page_type_pane_layout_type()
 {
 	pg_assert_same('custom', pg_page_type_pane_layout_type('catalog', 'custom', 'system', 1), 'designer');

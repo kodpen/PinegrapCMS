@@ -442,6 +442,31 @@ function pg_page_type_create_reach_errors($page_type, $source, $role, $contact_g
 }
 
 /**
+ * The post of a search results page with its product search put back as
+ * stored while the shop is off: the form draws those rows only while it is
+ * on, and a row that is not drawn posts nothing, which would switch the
+ * product search off and drop the page's tag cloud keywords. Pure.
+ *
+ * @param array $post
+ * @param array $stored  the page's row (get_page_type_properties()), empty
+ *                       for a page that was no search results page
+ * @param bool  $shop_on ECOMMERCE
+ * @return array
+ */
+function pg_page_type_search_results_post($post, $stored, $shop_on)
+{
+    if ($shop_on || !$stored) {
+        return $post;
+    }
+
+    foreach (array('search_catalog_items', 'product_group_id', 'catalog_detail_page_id') as $column) {
+        $post['search_results_' . $column] = (string) ($stored[$column] ?? '');
+    }
+
+    return $post;
+}
+
+/**
  * The properties a save writes for a page type, read from $_POST and held to
  * the access rules of edit_page.php: a basic user keeps the stored contact
  * group, private folder or custom form when the posted one is out of their
@@ -462,6 +487,10 @@ function pg_page_type_create_reach_errors($page_type, $source, $role, $contact_g
  */
 function pg_page_type_properties_for_save($page_type, $page_id, $user)
 {
+    if ($page_type == 'search results') {
+        $_POST = pg_page_type_search_results_post($_POST, get_page_type_properties($page_id, $page_type) ?: array(), ECOMMERCE == true);
+    }
+
     $properties = pg_page_form_type_properties_from_post($page_type, $page_id);
     $errors = array();
     $old_properties = array();
