@@ -579,6 +579,7 @@
 - update-rollback-installer.md: Rolling back to a pre-update archive from the installer when the upgrade after an update failed and every panel screen goes to install/index.php (#12631) [decision: here]
 - update-status-tile.md: When the Software Update tile of System Status may say "up to date": only from a recent check the update server answered, never from a failed, old or switched-off one.
 - update-tls-verification.md: TLS on outgoing cURL: pg_curl_tls() / da_curl_tls(), no silent downgrade, the store from pg_ca_bundle_effective(), ALLOW_INSECURE_UPDATE_TLS; who uses it (classic Stripe and iyzico do not). [decision: decisions-made-access.md]
+- updated-while-open-hunt.md: Pages, forms and payments open while the software is updated (PR #18216): what the old page, the gap before the upgrade steps and a second updater did, what was fixed, what read clean, what is left
 - upload-base64-decode.md: Base64 uploads (panel upload_file, chat attachments) decode with pg_upload_base64_decode(), cut at the first "base64,", strict; one whose text held "base64" was stored cut short (#8385)
 - upload-drop-area-sizes.md: Upload Design Files writes the drop-area sizes and the too-big refusal in the panel's units and decimal mark, not Dropzone's
 - upload-folder-in-recycle-bin.md: Where chat, product and API uploads (POST /files) go when their folder is in the Recycle Bin or deleted: pg_default_upload_folder(), "Private uploads", the API's 422
