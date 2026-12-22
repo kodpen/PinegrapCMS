@@ -331,3 +331,12 @@ function test_school_turkish_words()
 		if (preg_match('/\bParents?\b/', $key)) pg_assert_true(mb_stripos($tr, 'veli', 0, 'UTF-8') !== false, "'$key' says veli");
 	}
 }
+
+// A figure with a thousands separator is written the site's way.
+function test_school_figures_are_translated()
+{
+	$map = pg_test_language_map('tr');
+	$text = file_get_contents(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-school/parts.php');
+	pg_assert_contains("'value' => lang('3,000 m²')", $text);
+	pg_assert_same('3.000 m²', isset($map['3,000 m²']) ? $map['3,000 m²'] : '');
+}
