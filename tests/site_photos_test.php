@@ -47,12 +47,12 @@ function site_photos_test_keep($record, $words)
 	return $record;
 }
 
-// The ids of each band's records.
-function site_photos_test_ids($bands)
+// The ids of each band's records in pg_site_photos_find()'s answer.
+function site_photos_test_ids($found)
 {
 	return array_map(function ($records) {
 		return array_column($records, 'id');
-	}, $bands);
+	}, $found['photos']);
 }
 
 /**
@@ -250,7 +250,7 @@ function test_site_photos_find_limit()
 	$found = pg_site_photos_find(array(
 		array('q' => 'one two three four five', 'n' => 3),
 		array('q' => 'no photos asked', 'n' => 0),
-	), array(), 0, site_photos_test_search(array(), $log), 'site_photos_test_keep');
+	), array(), 0, site_photos_test_search(array(), $log), 'site_photos_test_keep')['photos'];
 	pg_assert_same(array(array(), array()), $found, 'nothing found: every band has its empty list');
 	pg_assert_same(array('one two three four five', 'four five', 'one two', 'four'), $log, 'four searches, then the band keeps its samples');
 
@@ -279,6 +279,7 @@ function test_site_photos_find_failed()
 		), array(), 0, site_photos_test_search(array('olive grove' => array('a', 'b'), 'scada control room' => $error, 'control room' => array('c'), 'factory' => array('d')), $log), 'site_photos_test_keep');
 		pg_assert_same(array(array('a'), array(), array(), array('b')), site_photos_test_ids($found), $error . ': the photos already found are used');
 		pg_assert_same(array('olive grove', 'scada control room'), $log, $error . ': no search after it');
+		pg_assert_same($error, $found['stopped'], $error . ': the answer says why');
 	}
 }
 
@@ -299,14 +300,14 @@ function test_site_photos_find_past_lost_photos()
 	$log = array();
 	$found = pg_site_photos_find(array(array('q' => 'scada control room', 'n' => 2)), array(), 4,
 		site_photos_test_search(array('scada control room' => array('a', 'd'), 'control room' => array('a', 'b', 'e', 'f')), $log), $keep);
-	pg_assert_same(array(array(array('id' => 'd', 'words' => 'scada control room'), array('id' => 'e', 'words' => 'control room'))), $found, 'each with the words that found it');
+	pg_assert_same(array(array(array('id' => 'd', 'words' => 'scada control room'), array('id' => 'e', 'words' => 'control room'))), $found['photos'], 'each with the words that found it');
 	pg_assert_same(array('a', 'd', 'b', 'e'), $tried, 'a lost photo is not tried again');
 
 	$log = array();
 	$tried = array();
 	$found = pg_site_photos_find(array(array('q' => 'factory', 'n' => 1), array('q' => 'bakery', 'n' => 1)), array(), 1,
 		site_photos_test_search(array('factory' => array('a', 'b', 'd'), 'bakery' => array('c', 'e')), $log), $keep);
-	pg_assert_same(array(array(), array()), $found);
+	pg_assert_same(array('photos' => array(array(), array()), 'stopped' => ''), $found, 'photos lost on the way are no failed search');
 	pg_assert_same(array('a', 'b', 'c'), $tried, 'one further try in all, not one a band');
 }
 
@@ -319,5 +320,7 @@ function test_site_photos_request_wiring()
 	pg_assert_contains("pg_site_photos_find(\$in['asks'], \$in['skip'], PG_SITE_PHOTOS_SPARE,", $source);
 	pg_assert_contains("'alt' => pg_site_photos_alt(\$record['title'], \$words)", $source, 'the words that found the photo');
 	pg_assert_contains("ws_canvas_photo_search('openverse', \$words, 1, '')", $source);
+	pg_assert_contains("return array('status' => 'success') + \$found;", $source, 'the photos and why the searching stopped');
+	pg_assert_same(array('photos' => array(array()), 'stopped' => ''), array_diff_key(pg_site_photos_request(array('asks' => array(array('q' => '', 'n' => 1))), array('id' => 1)), array('status' => 1)), 'nothing asked: nothing stopped');
 	pg_assert_same(array('cc0', 'pdm'), ws_canvas_photo_openverse_licences(), 'the free licences only');
 }

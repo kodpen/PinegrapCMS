@@ -201,25 +201,27 @@ function pg_site_photos_gather($records, $n, &$used, &$spare, $keep)
  * @param callable $search words => ws_canvas_photo_search()'s answer
  * @param callable $keep   function (array $record, string $words): array|null,
  *                         the kept photo; $words are those that found it
- * @return array for each band its kept photos
+ * @return array photos: for each band its kept photos; stopped: the error
+ *               ('busy', 'down') of the search that ended the searching, ''
+ *               for none
  */
 function pg_site_photos_find($asks, $used, $spare, $search, $keep)
 {
     $out = array();
     $answers = array();
-    $failed = false;
+    $stopped = '';
 
     foreach ($asks as $ask) {
         $kept = array();
 
         foreach (($ask['n'] > 0) ? ws_canvas_photo_queries($ask['q']) : array() as $words) {
             if (!isset($answers[$words])) {
-                if ($failed) {
+                if ($stopped !== '') {
                     continue;
                 }
 
                 $answers[$words] = call_user_func($search, $words);
-                $failed = ($answers[$words]['error'] !== '');
+                $stopped = (string) $answers[$words]['error'];
             }
 
             $kept = array_merge($kept, pg_site_photos_gather($answers[$words]['photos'], $ask['n'] - count($kept), $used, $spare, function ($record) use ($keep, $words) {
@@ -234,7 +236,7 @@ function pg_site_photos_find($asks, $used, $spare, $search, $keep)
         $out[] = $kept;
     }
 
-    return $out;
+    return array('photos' => $out, 'stopped' => $stopped);
 }
 
 /**
@@ -300,7 +302,8 @@ function pg_site_photos_file($record, $folder, $user)
  * found and kept as the site's files, in its order: {id, url, alt, width,
  * height} (the kept file's size in pixels, 0 when unknown). A band
  * whose search or download failed gets fewer or none; the run keeps its
- * samples there.
+ * samples there. `stopped` says why the searching ended early, '' when it
+ * did not (pg_site_photos_find()).
  *
  * @param array $request pg_site_photos_input()'s
  * @param array $user    validate_user()
@@ -314,7 +317,7 @@ function pg_site_photos_request($request, $user)
     $in = pg_site_photos_input($request);
 
     if (!array_sum(array_column($in['asks'], 'n'))) {
-        return array('status' => 'success', 'photos' => array_fill(0, count($in['asks']), array()));
+        return array('status' => 'success', 'photos' => array_fill(0, count($in['asks']), array()), 'stopped' => '');
     }
 
     if (!function_exists('ws_canvas_photo_search')) {
@@ -340,7 +343,7 @@ function pg_site_photos_request($request, $user)
         session_write_close();
     }
 
-    $photos = pg_site_photos_find($in['asks'], $in['skip'], PG_SITE_PHOTOS_SPARE, function ($words) {
+    $found = pg_site_photos_find($in['asks'], $in['skip'], PG_SITE_PHOTOS_SPARE, function ($words) {
         return ws_canvas_photo_search('openverse', $words, 1, '');
     }, function ($record, $words) use ($folder, $user) {
         $file = pg_site_photos_file($record, (int) $folder['folder'], $user);
@@ -349,7 +352,7 @@ function pg_site_photos_request($request, $user)
             'width' => (int) $file['width'], 'height' => (int) $file['height']);
     });
 
-    return array('status' => 'success', 'photos' => $photos);
+    return array('status' => 'success') + $found;
 }
 
 /**
