@@ -1117,6 +1117,7 @@ function ws_handle_action($action, $request)
         // A card dropped at a place of a column on its channel's Board: the
         // column as ws_task_stage writes it, then the place
         // (board_place.php). after / before: the cards it lands between.
+        // mine: a status column of My Tasks' "Mine", the reader's own place.
         case 'ws_task_place':
             $task = ws_task((int) ($request['task_id'] ?? 0));
 
@@ -1124,7 +1125,8 @@ function ws_handle_action($action, $request)
                 return ws_action_error(lang('That task could not be found.'));
             }
 
-            $result = ws_board_place($viewer, $task, (string) ($request['stage'] ?? ''), (int) ($request['after'] ?? 0), (int) ($request['before'] ?? 0));
+            $place = empty($request['mine']) ? 'ws_board_place' : 'ws_board_mine';
+            $result = $place($viewer, $task, (string) ($request['stage'] ?? ''), (int) ($request['after'] ?? 0), (int) ($request['before'] ?? 0));
 
             if (!$result['ok']) {
                 return ws_action_error($result['error']);
@@ -6560,8 +6562,14 @@ function ws_handle_action($action, $request)
             )), $noticed_lines);
 
             // The Board layout: the same tasks, a column a status, each card
-            // with the cover the reader may open (ws_task_files.php).
-            $board = (($request['layout'] ?? '') === 'board') ? ws_tasks_status_board($tasks, $filters['status'], $filters['today'], ws_task_covers_map($viewer, $tasks)) : null;
+            // with the cover the reader may open (ws_task_files.php); "Mine"
+            // in the reader's own order (board_place.php).
+            $board = null;
+
+            if (($request['layout'] ?? '') === 'board') {
+                $places = (($filters['scope'] === 'mine') && ws_board_mine_ready()) ? ws_board_mine_places($viewer['id'], array_column($tasks, 'id')) : null;
+                $board = ws_tasks_status_board($tasks, $filters['status'], $filters['today'], ws_task_covers_map($viewer, $tasks), $places);
+            }
 
             // Every view's count with what the bar sets, and how many agent
             // channels' tasks the pressed one holds, toggle on or off.

@@ -460,6 +460,44 @@ function ws_subtask_list_parts($viewer, $task, $can_edit, $checks)
 }
 
 /**
+ * The parents of a set of tasks that are not in the bin.
+ *
+ * @param array[] $tasks rows of ws_tasks
+ * @return array parent id => true
+ */
+function ws_subtask_live_parents($tasks)
+{
+    $ids = array();
+
+    foreach ((array) $tasks as $task) {
+        if ((int) ($task['parent_task_id'] ?? 0) > 0) {
+            $ids[(int) $task['parent_task_id']] = (int) $task['parent_task_id'];
+        }
+    }
+
+    if (empty($ids)) {
+        return array();
+    }
+
+    return array_fill_keys(array_map('intval', (array) db_values("SELECT id FROM ws_tasks WHERE id IN (" . implode(',', $ids) . ") AND " . ws_task_live_sql())), true);
+}
+
+/**
+ * The parent a sub-task names in lists and on cards, null without one or
+ * while it is in the bin. Pure.
+ *
+ * @param array $task
+ * @param array $live ws_subtask_live_parents()
+ * @return array|null id, number
+ */
+function ws_subtask_parent_brief($task, $live)
+{
+    $parent_id = (int) ($task['parent_task_id'] ?? 0);
+
+    return (($parent_id > 0) && isset($live[$parent_id])) ? array('id' => $parent_id, 'number' => ws_task_number($parent_id)) : null;
+}
+
+/**
  * The parent a sub-task shows ("Part of T-128"), or null.
  *
  * @param array $viewer
