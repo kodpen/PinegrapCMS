@@ -123,3 +123,28 @@ JS
 	pg_assert_contains('K._sdWinKeep(', designer_overview_move_js('style_designer_findreplace.js'), 'Find & Replace keeps the focus');
 	pg_assert_true(strpos(designer_overview_move_fn($js, 'openNotesPopup'), 'setTimeout(') === false, 'the note takes the focus at once, or a key right after N acts on the element');
 }
+
+// "?" opens the studio's Help and is taken from the panel's own list of
+// shortcuts; typed in a text it is a letter.
+function test_designer_keyboard_focus_help_key_opens_one_window()
+{
+	$got = designer_overview_move_run('style_designer.src.js', array('_sdHelpKey'), designer_keyboard_focus_stubs() . <<<'JS'
+
+var opened = 0;
+function openShortcutsModal() { opened++; }
+function press(k, el, more) { opened = 0; var e = K(k, E('t', el), more); _sdHelpKey(e); return [opened, e.defaultPrevented]; }
+out([press('?', {}), press('F1', {}), press('?', { tagName: 'INPUT' }), press('?', { isContentEditable: true }), press('?', {}, { ctrlKey: true }), press('a', {})]);
+JS
+	);
+
+	if ($got === null) {
+		return;
+	}
+
+	$no = array(0, false);
+	pg_assert_same(array(array(1, true), array(1, true), $no, $no, $no, $no), $got[0], '?, F1, in a field, in a text, with Ctrl, another key');
+
+	$js = designer_overview_move_js('style_designer.src.js');
+	pg_assert_contains("document.addEventListener('keydown', _sdHelpKey, true);", $js, 'heard before the panel\'s own "?"');
+	pg_assert_contains('_sdHelpKey(e)', designer_overview_move_fn($js, '_sdShortcutKeydown'), 'from the canvas too');
+}

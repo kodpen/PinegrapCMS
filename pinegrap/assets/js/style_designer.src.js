@@ -6855,6 +6855,9 @@ const StyleDesigner = (function () {
                 return;
             }
 
+            // ? and F1 — the Help window.
+            if (_sdHelpKey(e)) return;
+
             // Shift+G — the layout lines.
             if (_sdLinesKey(e)) { e.preventDefault(); return; }
 
@@ -108853,12 +108856,20 @@ const StyleDesigner = (function () {
             }
             // Preview (Ctrl+Alt+P)
             if ((e.ctrlKey || e.metaKey) && e.altKey && !e.shiftKey && e.key.toLowerCase() === 'p') { e.preventDefault(); openPreview(); }
-            // Shortcuts overlay (? or F1)
-            if (!e.ctrlKey && !e.metaKey && !e.altKey && (e.key === '?' || e.key === 'F1')) {
-                if (e.key === 'F1') e.preventDefault();
-                openShortcutsModal();
-            }
         });
+        document.addEventListener('keydown', _sdHelpKey, true);
+    }
+
+    // The Help window (? or F1). Taken on the way down, before the panel's
+    // own "?" (backend.src.js) opens its list of shortcuts under it.
+    function _sdHelpKey(e) {
+        if (e.ctrlKey || e.metaKey || e.altKey || (e.key !== '?' && e.key !== 'F1')) return false;
+        var t = e.target;
+        if (/^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName) || t.isContentEditable) return false;
+        if (t.closest && t.closest('#sd-proto, .sd-bp-bar.sd-bp-proto, .cm-editor')) return false;
+        e.preventDefault();
+        openShortcutsModal();
+        return true;
     }
 
     // ========================= ZOOM BLOCK =========================
