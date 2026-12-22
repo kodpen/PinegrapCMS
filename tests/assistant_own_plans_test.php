@@ -267,6 +267,116 @@ function test_assistant_own_plans_script()
 	pg_assert_contains('assistant_talk_plans', $script);
 	pg_assert_contains('BroadcastChannel("pg_assistant_plans")', $script);
 
+	// A holder drawn again, with another assistant's talk too, lets go of the
+	// talk before it: its switch puts no pill into the new one.
+	$talk = assistant_own_plans_test_source('assets/js/pg_assistant_talk.js');
+	pg_assert_true((strpos($talk, 'pgAssistantPlans.detach(holder)') !== false)
+		&& (strpos($talk, 'pgAssistantPlans.detach(holder)') < strpos($talk, 'pgAssistantContext.attach(')), 'before the Context row is looked for');
+
 	// "Think deeply" is kept in both senders; so is this.
 	pg_assert_same(2, substr_count(assistant_own_plans_test_source('includes/fn/assistant_panel.php'), 'ws_ai_own_plans_keep('), 'a line and a file sent');
+}
+
+// The script run on a holder of its own: Pinegrap AI's talk, then Claude's in
+// the same holder, then the switch turned on in another tab.
+function test_assistant_own_plans_pill_stays_out_of_the_next_talk()
+{
+	$node = function_exists('exec') ? 0 : 1;
+	$version = array();
+
+	if ($node === 0) {
+		@exec('node --version 2>&1', $version, $node);
+	}
+
+	$file = ($node === 0) ? @tempnam(sys_get_temp_dir(), 'pgassplans') : false;
+
+	if ($file === false) {
+		return;
+	}
+
+	file_put_contents($file, <<<'JS'
+function Node(tag) {
+	this.tagName = String(tag || "").toUpperCase();
+	this.className = "";
+	this.children = [];
+	this.parentNode = null;
+	this.isConnected = true;
+	this.classList = {toggle: function () {}, add: function () {}, remove: function () {}};
+}
+Node.prototype = {
+	setAttribute: function () {},
+	addEventListener: function () {},
+	appendChild: function (node) { return this.insertBefore(node, null); },
+	insertBefore: function (node, before) {
+		var at = before ? this.children.indexOf(before) : -1;
+		node.parentNode = this;
+		this.children.splice((at < 0) ? this.children.length : at, 0, node);
+		return node;
+	},
+	remove: function () {
+		if (this.parentNode) {
+			this.parentNode.children.splice(this.parentNode.children.indexOf(this), 1);
+			this.parentNode = null;
+		}
+	},
+	querySelector: function (selector) {
+		var name = selector.split(" ")[0].replace(".", "");
+		if (selector.indexOf(" ") > 0) {
+			return null;
+		}
+		for (var i = 0; i < this.children.length; i++) {
+			var child = this.children[i];
+			var found = (child.className.split(" ").indexOf(name) >= 0) ? child : child.querySelector(selector);
+			if (found) {
+				return found;
+			}
+		}
+		return null;
+	}
+};
+Object.defineProperty(Node.prototype, "firstElementChild", {get: function () { return this.children[0] || null; }});
+Object.defineProperty(Node.prototype, "firstChild", {get: function () { return this.children[0] || null; }});
+var tab = null;
+var document = {createElement: function (tag) { return new Node(tag); }};
+var window = {BroadcastChannel: true};
+function BroadcastChannel() { tab = this; }
+
+JS
+	. assistant_own_plans_test_source('assets/js/pg_assistant_plans.js') . <<<'JS'
+
+var plans = function (on) { return {on: on, label: "l", help: "h", reading: "r", stop: "s"}; };
+var pill = function (holder) { return !!holder.querySelector(".pg-assistant-reading-plans"); };
+var row = function (holder) { return !!holder.querySelector(".pg-assistant-context"); };
+var out = [];
+
+// The panel's column: its Context row is its own.
+var column = new Node("div");
+var context = new Node("div");
+context.className = "pg-assistant-context";
+column.appendChild(context);
+window.pgAssistantPlans.attach({holder: column, plans: plans(false), send: function () {}});
+tab.onmessage({data: {on: true}});
+out.push(pill(column));
+window.pgAssistantPlans.detach(column);
+out.push(pill(column));
+tab.onmessage({data: {on: false}});
+tab.onmessage({data: {on: true}});
+out.push(pill(column), row(column));
+
+// A holder with no Context row: the one made for the pill goes too.
+var canvas = new Node("div");
+window.pgAssistantPlans.attach({holder: canvas, plans: plans(true), send: function () {}});
+out.push(pill(canvas), row(canvas));
+window.pgAssistantPlans.detach(canvas);
+out.push(pill(canvas), row(canvas));
+console.log(JSON.stringify(out));
+JS
+	);
+	$out = array();
+	$status = 1;
+	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $status);
+	@unlink($file);
+
+	pg_assert_same(0, $status, 'the Node script runs: ' . implode("\n", array_slice($out, 0, 8)));
+	pg_assert_same(array(true, false, false, true, true, true, false, false), json_decode(end($out), true));
 }

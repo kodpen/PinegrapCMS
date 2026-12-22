@@ -252,6 +252,11 @@
 
         talkBox.textContent = "";
 
+        // The talk drawn here before leaves no "Reading my plans" behind.
+        if (window.pgAssistantPlans) {
+            pgAssistantPlans.detach(holder);
+        }
+
         // Nobody to ask: the sentence alone, no box.
         if (!assistant) {
             talkBox.appendChild(el("p", "pg-text-2 pg-assistant-none", words.none));
