@@ -90,3 +90,12 @@ function test_theme_designer_opens_no_binned_theme()
 
 	pg_assert_contains('pg_design_files_bin_where()', substr($source, 0, (int) strpos($source, 'system_theme_css_rules WHERE file_id')), 'before anything is read or written');
 }
+
+function test_toolbar_names_a_linked_binned_page_by_its_own_name()
+{
+	pg_assert_same(
+		array('label' => 'Next Page', 'text' => 'about', 'url' => '/site/pgbin_12_about'),
+		pg_page_fact_page('Next Page', 'pgbin_12_about', '/site/', 12),
+		'the address stays the stored one');
+	pg_assert_same('pgbin_13_about', pg_page_fact_page('Skip Page', 'pgbin_13_about', '/', 12)['text'], 'the prefix of another row is part of the name');
+}
