@@ -19,6 +19,9 @@ description: Bakery template 1.2.0 (TR22): reviews with stars under every produc
 - The calendar's sample events come from the template's `events` key ([[design-template-events-key]]). A workshop date is not tied to a Baking Classes record; the place request is asked with the date named in it.
 - No booking widget: the classes keep their request form ([[booking-templates]]).
 
+## Why does the staff photo carry 64 x 64?
+- `$optional_image()` takes a last argument `$size` for a round photo, which has no ratio frame: without a width and a height an uploaded photo was drawn at its file's size and pushed the name out of the card (#17766).
+
 ## Which tests cover it?
 - `design_template_bakery_classes_test.php` (`test_bakery_classes_workshop_calendar`, the five pages, the widgets), `…_shop_test.php` (`test_bakery_shop_product_reviews`; the year check skips the stars' SVG namespace), `…_assembly_test.php` (the product thread among the comments widgets, its label and stars), `_test_bk_page_keys()`.
 

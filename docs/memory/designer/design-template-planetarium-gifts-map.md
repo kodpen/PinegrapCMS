@@ -20,6 +20,9 @@ module: designer
 - `events`: four sample sky events, only while the site has no event ahead ([[design-template-events-key]]). `features`: forms, commerce, calendars, tickets, maps.
 - No link to `track_shipment.php`: nothing is shipped.
 
+## Why does the staff photo carry 64 x 64?
+- `$optional_image()` takes a last argument `$size` for a round photo, which has no ratio frame: without a width and a height an uploaded photo was drawn at its file's size and pushed the name out of the card (#17766).
+
 ## Which tests cover it?
 - `design_template_planetarium_refresh_test.php` (map, features), `…_public_test.php` and `…_shop_test.php` (listings, gifts).
 

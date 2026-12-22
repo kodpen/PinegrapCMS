@@ -19,6 +19,9 @@ module: designer
 ## What else?
 - `features`: `commerce`, `forms`, `site_push`. No link to `track_shipment.php`: nothing is shipped.
 
+## Why does the staff photo carry 64 x 64?
+- `$optional_image()` takes a last argument `$size` for a round photo, which has no ratio frame: without a width and a height an uploaded photo was drawn at its file's size and pushed the name out of the card (#17766).
+
 ## Which tests cover it?
 - `design_template_podcast_supporters_test.php` (groups, listings, gift), `…_public_test.php` (latest comments), `…_assembly_test.php` (features, widgets).
 

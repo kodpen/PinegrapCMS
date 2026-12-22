@@ -199,3 +199,15 @@ function test_podcast_account_turkish_words()
 		if (preg_match('/\b[Gg]uests?\b/', $key)) pg_assert_true((bool)preg_match('/konu[kğ]/iu', $tr), "'$key' says konuk");
 	}
 }
+
+// A staff photo keeps its small round size whatever the file's own size is:
+// without a width and a height an uploaded photo was drawn at full size.
+function test_podcast_staff_photo_has_a_size()
+{
+	$tree = json_encode(_test_ppda_load()['widgets']['staff_directory']['tree']);
+	$picture = strstr($tree, '"cssClass":"rounded-circle object-fit-cover"');
+	pg_assert_true($picture !== false, 'the photo is there');
+	$picture = substr($picture, 0, strpos($picture, '"children"'));
+	pg_assert_contains('"width":"64"', $picture, 'a width');
+	pg_assert_contains('"height":"64"', $picture, 'a height');
+}
