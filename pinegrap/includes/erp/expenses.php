@@ -824,6 +824,23 @@ function erp_expense_all_period($first, $last, $today)
 }
 
 /**
+ * The years the expenses list's period picker offers, the newest first: this
+ * year and last year, and every earlier one back to the first expense, so a
+ * year does not leave the picker on 1 January while it has expenses. Pure.
+ *
+ * @param string $first  Y-m-d of the earliest expense, '' when there is none
+ * @param string $today  Y-m-d
+ * @return int[]
+ */
+function erp_expense_period_years($first, $today)
+{
+    $year = (int) substr((string) $today, 0, 4);
+    $oldest = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $first) ? (int) substr((string) $first, 0, 4) : $year;
+
+    return range($year, min($year - 1, max(ERP_PROFIT_FIRST_YEAR, $oldest)));
+}
+
+/**
  * Check a till can pay an amount in a currency.
  *
  * @param int    $cash_account_id

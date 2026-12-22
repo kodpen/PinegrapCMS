@@ -114,3 +114,12 @@ function test_turn_of_the_year_chat_times()
 		pg_assert_same(array('30.12.2026 14:05', '01.01 09:00', '14:05', '12/30/2026 14:05', '01/01 09:00'), $read);
 	}
 }
+
+function test_turn_of_the_year_expense_years()
+{
+	pg_assert_same(array(2027, 2026, 2025, 2024), erp_expense_period_years('2024-03-05', '2027-01-01'), 'the year before last stays while it has expenses');
+	pg_assert_same(array(2027, 2026), erp_expense_period_years('2026-12-31', '2027-01-01'), 'this year and last year are always there');
+	pg_assert_same(array(2027, 2026), erp_expense_period_years('', '2027-01-01'), 'no expense yet');
+	pg_assert_same(ERP_PROFIT_FIRST_YEAR, min(erp_expense_period_years('1024-03-05', '2027-01-01')), 'no year the reports do not reach');
+	pg_assert_true(strpos((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/erp_expenses.php'), 'erp_expense_period_years(') !== false, 'the screen offers them');
+}
