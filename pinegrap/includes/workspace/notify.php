@@ -812,6 +812,12 @@ function ws_inbox_describe($viewer, $row)
         case 'approval_decided':
         case 'approval_reminder':
         case 'approval_answered':
+            // An answer from outside names no account; a line that names one
+            // is about somebody asked who is gone (gone_work.php).
+            if (((string) $row['kind'] === 'approval_answered') && ((int) $row['actor_id'] > 0)) {
+                return ws_gone_approval_describe($row, $base);
+            }
+
             if (function_exists('ws_approval_inbox_describe')) {
                 return ws_approval_inbox_describe($viewer, $row, $actor, $base);
             }

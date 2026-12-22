@@ -211,14 +211,11 @@ function ws_approval_due($approval, $now)
 function ws_approval_eligible($channel, $user_ids)
 {
     $out = array();
-    // A disabled account stays a member of its channels and keeps its
-    // rights, but nobody signs in to answer.
-    $disabled = ws_disabled_ids($user_ids);
 
     foreach ((array) $user_ids as $user_id) {
         $user_id = (int) $user_id;
 
-        if (($user_id <= 0) || in_array($user_id, $out, true) || in_array($user_id, $disabled, true) || !ws_channel_membership($channel['id'], $user_id)) {
+        if (($user_id <= 0) || in_array($user_id, $out, true) || !ws_channel_membership($channel['id'], $user_id)) {
             continue;
         }
 
@@ -1499,17 +1496,6 @@ function ws_approval_inbox_describe($viewer, $row, $actor, $base)
     // (approval_guests.php): the one who did by the time the row was written,
     // not whoever answered after it.
     if ($row['kind'] === 'approval_answered') {
-        // An answer from outside has no account behind it; a line that names
-        // one is about a person who is gone (gone_work.php).
-        if ((int) $row['actor_id'] > 0) {
-            return array(
-                'title' => lang('Somebody you asked to approve is no longer on the team'),
-                'body'  => $title,
-                'url'   => $url,
-                'icon'  => 'bi-patch-exclamation',
-            );
-        }
-
         $answer = ($approval && function_exists('ws_approval_guests_ready') && ws_approval_guests_ready())
             ? db_item("SELECT name, decision FROM ws_approval_guests WHERE approval_id = '" . (int) $approval['id'] . "' AND decision <> 'pending'
                 AND decided_at <= '" . (int) ($row['created_at'] ?? time()) . "'

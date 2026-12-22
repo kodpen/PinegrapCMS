@@ -33,15 +33,6 @@ function test_workspace_gone_mail_is_let_go()
 	pg_assert_contains('ws_message_touch(', $release, 'open screens draw the card again');
 }
 
-// A disabled account stays in its channels, so it is asked for by itself.
-function test_workspace_gone_disabled_is_not_asked_to_approve()
-{
-	$eligible = pg_test_function_source('ws_approval_eligible');
-
-	pg_assert_contains('$disabled = ws_disabled_ids($user_ids)', $eligible);
-	pg_assert_contains('in_array($user_id, $disabled, true)', $eligible);
-}
-
 // A request is said to wait in vain only when nobody else can approve it.
 function test_workspace_gone_approval_stuck()
 {
@@ -61,4 +52,5 @@ function test_workspace_gone_approval_is_said()
 	pg_assert_contains('ws_gone_approvals_tell($user_id, $name)', pg_test_function_source('ws_channels_user_deleted'));
 	pg_assert_contains('ws_gone_approvals_tell($user_id, $name, $quiet)', pg_test_function_source('ws_channels_user_left_team'));
 	pg_assert_contains("'actor_id' => 0", substr(strstr((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/approval_guests.php'), "'approval_answered'"), 0, 200), 'an answer from outside names no account, so the two lines are told apart');
+	pg_assert_contains('return ws_gone_approval_describe($row, $base)', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/notify.php'), 'its own words in the inbox');
 }

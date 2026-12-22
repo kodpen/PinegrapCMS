@@ -12,7 +12,7 @@ description: Bug hunt of a person who leaves the team (2026-12-22): what is let 
 - An open approval request only they could still settle (rule "all", or nobody of the team, customer or agent still to answer: `ws_gone_approval_stuck()`, pure) gets a line in its channel, and its asker the inbox kind `approval_answered` with the gone person as actor, which reads "Somebody you asked to approve is no longer on the team". The request stays open; asker or staff take it back. No vote is dropped.
 
 ## What else was fixed?
-- A disabled person is not asked to approve (`ws_approval_eligible()`), a check-in does not wait for one (`ws_status_cards_map()`), a direct message with one is read only (`ws_direct_reachable()`), and their Send later mail is held as a draft (`mail-send-later.md`).
+- A check-in does not wait for one (`ws_status_cards_map()`), a direct message with one is read only (`ws_direct_reachable()`), and their Send later mail is held as a draft (`mail-send-later.md`).
 - A walk-in desk left open or paused by a deleted or disabled account reads Closed, can be opened by the next staff member and removed (`pg_waiting_desk_left()`, `pg_waiting_desk_release_left()`); a number still at it stays for whoever opens it, and holds the removal.
 - Edit User's Delete question and the Users list's notice after Delete name what is left behind (`includes/fn/user_left_behind.php`): running flows, scheduled messages, open tasks, application keys, notes and tables nobody else opens.
 
@@ -20,7 +20,7 @@ description: Bug hunt of a person who leaves the team (2026-12-22): what is let 
 - Flows, scheduled messages, repeating tasks, the calendar address and its sync, connected accounts, shared mailboxes (site accounts, not a person's), prototype links (they stay open: owner), push, API keys of a disabled owner, booking staff, reviewers of applications, mail rules and the away stand-in.
 
 ## What was left?
-- Issues: the site chat's operator, a repository line written in a disabled person's name, a closed e-mail conversation of a disabled holder that opens again.
+- Issues: a disabled person can still be asked to approve, the site chat's operator, a repository line written in a disabled person's name, a closed e-mail conversation of a disabled holder that opens again.
 - Accounts gone before this change keep what they held: no upgrade pass.
 
 Tests: `tests/workspace_gone_work_test.php`, `user_left_behind_test.php`, `walk_in_queue_places_test.php`, `workspace_status_test.php`, `workspace_direct_test.php`, `workspace_mail_later_test.php`.
