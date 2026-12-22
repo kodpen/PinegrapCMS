@@ -3578,6 +3578,7 @@
     "“{var:1}” is used in {var:2} places. They lose its value.": "« {var:1} » est utilisé à {var:2} endroits. Ils perdent sa valeur.",
     "“{var:1}” opens no dialog": "« {var:1} » n’ouvre aucune boîte de dialogue",
     "“{var:1}” was made by a newer Pinegrap. Update this site, then import it.": "« {var:1} » a été créé par un Pinegrap plus récent. Mettez ce site à jour, puis importez-le.",
+    "“{var:1}” was not added: {var:2}": "« {var:1} » n’a pas été ajouté : {var:2}",
     "“{var:1}” {var:2}%": "« {var:1} » {var:2} %",
     "“{var}” has not been saved yet. Save it and it joins the phone's page list.": "« {var} » n’a pas encore été enregistré. Enregistrez-le et il rejoint la liste des pages du téléphone.",
     "“{var}” is closed. Places show the component's icon again.": "« {var} » est fermé. Les emplacements montrent de nouveau l’icône du composant.",
