@@ -18,7 +18,7 @@ module: designer
 - Footer, only while `ECOMMERCE` is on when the template opens (`$shop_on` in `$footer`): Tickets and Gift Cards under Your Visit, Make a Gift under The Theatre. Theatre Calendar is linked on every site. The header is unchanged.
 
 ## What is not built?
-- No sample calendar or event: a template has no key for them, so the calendar shows its empty text until the staff add events under Calendars. The PR (#13464) names it under "Needs from the designer".
+- 2.1.0 added the sample events and the map: [[design-template-theatre-map-events]].
 - The old `THEATRE-GIFT-*` vouchers were plain products with no code; 1.1.0 drops them from the catalog. A site that opened 1.0.x keeps them as the operator has them.
 
 ## Which tests cover it?

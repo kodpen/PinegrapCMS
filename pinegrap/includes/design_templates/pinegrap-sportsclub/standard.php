@@ -92,7 +92,7 @@ $st_pages[] = array(
                             $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
                                 $link(lang('Ask for a trial'), '{{page:trial}}', 'btn btn-sm btn-outline-primary'),
                                 $link(lang('Academy Registration'), '{{page:academy_register}}', 'btn btn-sm btn-outline-primary'),
-                                $link(lang('Getting Here'), '{{page:ground}}', 'btn btn-sm btn-outline-primary'),
+                                $link(lang('Getting Here'), '{{page:ground}}#sp-map', 'btn btn-sm btn-outline-primary'),
                             )),
                         )),
                         $el('div', 'p-4 rounded-4 border mt-4', lang('Inbox Note'), array(
@@ -109,6 +109,39 @@ $st_pages[] = array(
         )),
     )),
 );
+
+// The palette's "Notify Me" block (newsletter-notify) in the club's words:
+// match days as a notification on this device. The section stays hidden
+// until the site's script (pg_site_push.js, added while Site Settings ›
+// Features › Visitor notifications is on) finds a browser that can take
+// them; then it shows the part for the visitor's state. The club writes and
+// sends each notification from the control panel.
+$st_notify_me = function () use ($el, $heading, $para, $icon, $attr, $container) {
+    $status = $attr('role', 'status');
+    $button = function ($text, $class, $mark) use ($el, $attr) {
+        return $el('button', $class, $text, array(), array('text' => $text, '_attrs' => array($attr('type', 'button'), $attr($mark, ''))));
+    };
+    return $el('section', 'py-5 bg-body-tertiary', lang('Notify Me'), array(
+        $container(array(
+            $el('div', 'col-lg-7 mx-auto text-center', lang('Notify Me Body'), array(
+                $icon('bi-bell', 'text-primary mb-3 fs-2 d-inline-block'),
+                $heading('h2', lang('Match days on this device'), 'psp-display h3 mb-2'),
+                $para(lang('A notification on match days: the kick-off, a change of ground or time, and the final score. No account and no e-mail address; stop whenever you like.'), 'text-body-secondary mb-0'),
+                $el('div', 'mt-4', lang('Before Subscribing'), array(
+                    $button(lang('Notify Me'), 'btn btn-primary px-4', 'data-pg-push-on'),
+                ), array('_attrs' => array($attr('data-pg-push-ask', '')))),
+                $el('div', 'mt-4', lang('Notifications On'), array(
+                    $para(lang('Notifications are on.'), 'fw-semibold mb-2', array('_attrs' => array($status))),
+                    $button(lang('Stop'), 'btn btn-sm px-3 border border-secondary text-body-emphasis', 'data-pg-push-stop'),
+                ), array('_attrs' => array($attr('data-pg-push-done', ''), $attr('hidden', '')))),
+                $para(lang('Notifications are blocked for this site in your browser. Allow them in the settings of the browser, then reload the page.'), 'small text-body-secondary mt-4 mb-0',
+                    array('_attrs' => array($attr('data-pg-push-blocked', ''), $status, $attr('hidden', '')))),
+                $para(lang('Notifications could not be turned on. Please try again.'), 'small text-danger-emphasis mt-3 mb-0',
+                    array('_attrs' => array($attr('data-pg-push-failed', ''), $status, $attr('hidden', '')))),
+            )),
+        )),
+    ), array('id' => 'sp-notify', '_attrs' => array($attr('data-pg-push', ''), $attr('hidden', ''))));
+};
 
 // The newsletter: the page owns the form. What is sent adds the address
 // to the newsletter's contact group, and the subscriber gets the welcome
@@ -149,6 +182,7 @@ $st_pages[] = array(
                 ), '4', '', 'g-lg-5'),
             )),
         )),
+        $st_notify_me(),
     ), false),
 );
 

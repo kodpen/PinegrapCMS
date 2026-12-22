@@ -41,7 +41,10 @@
  * tiers, gift cards, gifts) is made only on a site with the shop; the
  * shop's pages carry 'requires' and leave a site without it. Publish
  * switches on what the template needs ('features'): the forms, the shop,
- * Calendars and Tickets.
+ * Calendars, Tickets and Maps, and while the site has no calendar event to
+ * come it makes the theatre's ('events'). The visit page shows the
+ * theatre's places (the Theatre Places collection) as cards with a search
+ * box, on a map once the visitor allows it.
  *
  * A production and a performance are records of their forms, collections:
  * the staff add one on the new production or new performance page and the
@@ -242,12 +245,18 @@ $theatre_css = implode("\n", array(
 
 return array(
     'name'        => lang('Theatre'),
-    'version'     => '2.0.1',
+    'version'     => '2.1.0',
     'framework'   => 'bootstrap5',
     'order'       => 107,
     'icon'        => 'bi-ticket-perforated',
     // Turned on by Publish when they are off (pg_design_template_features()).
-    'features'    => array('forms', 'commerce', 'calendars', 'tickets'),
+    'features'    => array('forms', 'commerce', 'calendars', 'tickets', 'maps'),
+    // Sample events Publish makes while the site has no calendar event to
+    // come (includes/fn/design_template_events.php).
+    'events'      => array(
+        'calendar' => lang('Theatre Calendar'),
+        'items'    => $calendar_events,
+    ),
     'description' => lang('A theatre or performing-arts venue: the season with productions now playing, coming and past and a page each, performances from today with access performances, your visit with the box office hours, venue hire enquiries, school group requests and youth theatre places followed from the account, support and friends, a calendar of events with places to book, tickets, friends membership, gift cards and gifts to the theatre in the shop with product reviews, News, a newsletter, an inbox, a staff area and a help center that searches the whole site.'),
 
     // The theme the template is made for; the operator can pick another
@@ -268,6 +277,7 @@ return array(
         lang('Venue hire enquiries, school group requests and youth theatre places followed from the account with the status and the theatre\'s answers.'),
         lang('Tickets, friends membership and gift cards with the shop on, your visit, News, a newsletter, an inbox, a staff area and a help center.'),
         lang('A calendar of talks, workshops and open rehearsals whose places come as tickets with a code, gift cards sent by e-mail, gifts to the theatre and product reviews with stars.'),
+        lang('The theatre and its car park on a map on the visit page, and a calendar that opens with sample events.'),
     ),
 
     // Made (or found again) when the template is opened; see _pg_tpl_folders().
@@ -313,7 +323,7 @@ return array(
     // family, then its pth- rules in the same User Styles entry, and its
     // two fonts.
     'assets'      => array(
-        'css'   => pg_design_template_user_styles(array('theatre-curtain', 'theatre-season', 'theatre-seats', 'theatre-cast', 'locations-spaces'), $theatre_css),
+        'css'   => pg_design_template_user_styles(array('theatre-curtain', 'theatre-season', 'theatre-seats', 'theatre-cast', 'locations-spaces', 'locations-map'), $theatre_css),
         'fonts' => json_encode($theatre_fonts),
     ),
 );

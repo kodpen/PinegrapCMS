@@ -41,11 +41,15 @@
  * (_pg_tpl_contact_groups()). With the shop on it also gets the Kit,
  * Season Tickets and Memberships groups and a product per item ('catalog',
  * _pg_tpl_catalog()); a membership renews the buyer's membership, which
- * opens the members folder. Only the shop pages need the shop, and the
- * shared parts never link them. Publish switches on what the template
- * needs ('features'): the forms, the shop, Calendars and Tickets; and while
- * Bookings has no service it makes the trial sessions and gives the
- * publisher the coaches' hours ('booking').
+ * opens the members folder. Only the shop pages need the shop; the footer
+ * links the kit shop, Favourites and the parcel page while it is on.
+ * Publish switches on what the template needs ('features'): the forms, the
+ * shop, Calendars, Tickets, Maps and Visitor notifications; while Bookings
+ * has no service it makes the trial sessions and gives the publisher the
+ * coaches' hours ('booking'), and while the site has no calendar event to
+ * come it makes the club's ('events'). The ground's page shows the club's
+ * places (the Club Places collection) as cards with a search box, on a map
+ * once the visitor allows it.
  *
  * Teams are fixed data (they change once a season). A player, a match and
  * a club event are records of collections the staff add from the staff
@@ -239,12 +243,18 @@ $sportsclub_css = implode("\n", array(
 
 return array(
     'name'        => lang('Sports Club'),
-    'version'     => '2.1.1',
+    'version'     => '2.2.0',
     'framework'   => 'bootstrap5',
     'order'       => 113,
     'icon'        => 'bi-trophy',
     // Turned on by Publish when they are off (pg_design_template_features()).
-    'features'    => array('forms', 'commerce', 'calendars', 'tickets'),
+    'features'    => array('forms', 'commerce', 'calendars', 'tickets', 'maps', 'site_push'),
+    // Sample events Publish makes while the site has no calendar event to
+    // come (includes/fn/design_template_events.php).
+    'events'      => array(
+        'calendar' => lang('Club Calendar'),
+        'items'    => $calendar_events,
+    ),
     'description' => lang('An amateur football and multi-sport club: teams with a page each, squads and player pages, fixtures and results with match reports, the youth academy with registrations and trial requests followed from the account, trial sessions booked online, club events and a club calendar with places to book, sponsorship enquiries, kit, season tickets and memberships sold in the shop with a members\' area and product reviews, Club News, a newsletter, an inbox, a staff area and a club help that searches the whole site.'),
 
     // The trial sessions Publish makes while Bookings has no service, free
@@ -283,6 +293,7 @@ return array(
         lang('Academy registrations and trial requests followed from the account with the status and the coaches\' answers; club events and sponsorship enquiries.'),
         lang('With the shop on, kit, season tickets and memberships that open a members\' area; Club News, a newsletter, an inbox, a staff area and a club help.'),
         lang('A trial session booked online at a free time, a club calendar whose places come as tickets with a code, and product reviews with stars.'),
+        lang('The ground and its car park on a map, Favourites in the kit shop, and match days as a notification on the fan\'s own device.'),
     ),
 
     // Made (or found again) when the template is opened; see _pg_tpl_folders().
@@ -331,7 +342,7 @@ return array(
     // fixtures, results and teams pages place, and its psp- rules, in one
     // User Styles entry; and its two fonts.
     'assets'      => array(
-        'css'   => pg_design_template_user_styles(array('sportsclub-matchday', 'sportsclub-table', 'sportsclub-squad'), $sportsclub_css),
+        'css'   => pg_design_template_user_styles(array('sportsclub-matchday', 'sportsclub-table', 'sportsclub-squad', 'locations-map'), $sportsclub_css),
         'fonts' => json_encode($sportsclub_fonts),
     ),
 );

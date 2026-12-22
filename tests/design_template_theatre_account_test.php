@@ -55,7 +55,7 @@ function test_theatre_account_pages_load()
 	$d = _test_tha_load();
 	pg_assert_same(array('login', 'register', 'forgot_password', 'set_password', 'logout',
 		'my_account', 'profile', 'change_password', 'email_preferences', 'address_book', 'staff_directory',
-		'staff', 'blog_new', 'staff_entry', 'email_account_welcome', 'email_password_reset'), array_keys($d['pages']));
+		'staff', 'place_entry', 'blog_new', 'staff_entry', 'email_account_welcome', 'email_password_reset'), array_keys($d['pages']));
 	foreach ($d['pages'] as $key => $p) {
 		pg_assert_true(isset($p['name'], $p['title'], $p['tree'], $p['folder']), "$key: name, title, tree, folder");
 		pg_assert_same('root', $p['tree']['type'], "$key: root tree");
@@ -64,7 +64,7 @@ function test_theatre_account_pages_load()
 	foreach (array('my_account', 'profile', 'change_password', 'email_preferences', 'address_book', 'staff_directory') as $key) {
 		pg_assert_same('registration', $d['pages'][$key]['folder'], "$key: signed in");
 	}
-	foreach (array('staff', 'blog_new', 'staff_entry', 'email_account_welcome', 'email_password_reset') as $key) {
+	foreach (array('staff', 'place_entry', 'blog_new', 'staff_entry', 'email_account_welcome', 'email_password_reset') as $key) {
 		pg_assert_same('private', $d['pages'][$key]['folder'], "$key: private");
 		pg_assert_same(true, $d['pages'][$key]['noindex'], "$key: noindex");
 	}
@@ -136,7 +136,7 @@ function test_theatre_account_emails_and_widgets()
 	pg_assert_same('{{tab:hire_view}}', $list['config']['detail_page_id']);
 	pg_assert_false(isset($list['config']['search_enabled']) || isset($list['config']['viewer_filter']), 'no search, no viewer filter');
 	$staff = json_encode($d['pages']['staff']['tree']);
-	foreach (array('staff_hire', 'staff_school_groups', 'staff_youth_places', 'production_new', 'performance_new', 'inbox', 'blog_new', 'staff_entry') as $key) {
+	foreach (array('staff_hire', 'staff_school_groups', 'staff_youth_places', 'production_new', 'performance_new', 'inbox', 'blog_new', 'place_entry', 'staff_entry') as $key) {
 		pg_assert_contains('{{page:' . $key . '}}', $staff, "staff area links $key");
 	}
 
