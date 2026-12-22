@@ -142,6 +142,16 @@ $practice = array(
     'phone'     => '+90 555 000 00 10',
     'emergency' => '+90 555 000 00 11',
     'email'     => 'hello@example.com',
+    // The first records of the Practice Places collection, on the Getting
+    // Here page's map.
+    'places' => array(
+        array('name' => lang('The practice'), 'address' => lang('Chestnut Lane 14, Old Town'),
+            'hours' => lang('Monday to Friday 08:00–19:00, Saturday 09:00–15:00'), 'phone' => '+90 555 000 00 10', 'latitude' => '41.0150', 'longitude' => '28.9550',
+            'getting_here' => lang('The green front door on Chestnut Lane, just off the market square; cats wait in the quiet room.')),
+        array('name' => lang('Old Town bus stop'), 'address' => lang('Market Square, Old Town'),
+            'hours' => '', 'phone' => '', 'latitude' => '41.0162', 'longitude' => '28.9571',
+            'getting_here' => lang('Two minutes on foot: cross the market square and turn into Chestnut Lane.')),
+    ),
 );
 
 // The days of the week the vets work, in order; a vet's days are keys of
@@ -241,9 +251,10 @@ $vets = array(
         'bio'      => lang('Emre joined the practice after his training and sees most of the young patients: first vaccinations, microchips and the questions every new owner has. He also takes the evening emergency line.')),
 );
 
-// The pet health plans, with the price of a month per currency. The health
-// plans page and the home show them; with the shop each is a product that
-// pays a year of the plan at once ('months').
+// The pet health plans, with the price of a month per currency. With the
+// shop each is sold twice: a product charged every month until it is
+// cancelled (on the home and the health plans page) and one that pays a year
+// at once ('months', on the shop page).
 $plans = array(
     'young'  => array('sku' => 'VET-PLAN-YOUNG', 'icon' => 'bi-balloon-heart', 'title' => lang('Puppy and Kitten Plan'), 'months' => 12, 'featured' => false,
         'species' => array('dog', 'cat'),
@@ -549,8 +560,11 @@ $header = function () use ($el, $link, $icon, $span, $attr) {
 
 // The footer, on a dark band: the practice in a sentence and its profiles,
 // the care by pet, the owners' pages, the practice's pages and how to reach
-// it with the opening hours; at the bottom the year and the site's name.
-$footer = function () use ($el, $para, $link, $icon, $span, $heading, $species, $practice, $opening_hours, $query, $attr) {
+// it with the opening hours; at the bottom the year and the site's name. The
+// favourites and the parcel's page are listed only while the shop is on.
+$shop_on   = defined('ECOMMERCE') && ECOMMERCE;
+$track_url = (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . (defined('OUTPUT_SOFTWARE_DIRECTORY') ? OUTPUT_SOFTWARE_DIRECTORY : 'pinegrap') . '/track_shipment.php';
+$footer = function () use ($shop_on, $track_url, $el, $para, $link, $icon, $span, $heading, $species, $practice, $opening_hours, $query, $attr) {
     $plain = 'link-body-emphasis text-decoration-none';
     $list = function ($links) use ($el) {
         $items = array();
@@ -602,7 +616,7 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $species, 
                 )),
                 $el('div', 'col-6 col-md-3 col-lg-2', lang('Pet Owners'), array(
                     $heading('h2', lang('For Pet Owners'), 'h6 text-uppercase small fw-bold mb-3'),
-                    $list(array(
+                    $list(array_merge(array(
                         $link(lang('Book an Appointment'), '{{page:appointment}}', $plain),
                         $link(lang('Pick a Free Time'), '{{page:book_online}}', $plain),
                         $link(lang('My Appointments'), '{{page:my_appointments}}', $plain),
@@ -610,7 +624,10 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $species, 
                         $link(lang('FAQ'), '{{page:faq}}', $plain),
                         $link(lang('Privacy Policy'), '{{page:privacy}}', $plain),
                         $link(lang('My Account'), '{{page:my_account}}', $plain),
-                    )),
+                    ), $shop_on ? array(
+                        $link(lang('Favourites'), '{{page:favourites}}', $plain),
+                        $link(lang('Track Your Shipment'), $track_url, $plain),
+                    ) : array())),
                 )),
                 $el('div', 'col-6 col-md-3 col-lg-2', lang('Footer Links'), array(
                     $heading('h2', lang('The Practice'), 'h6 text-uppercase small fw-bold mb-3'),
@@ -739,30 +756,6 @@ $vet_card = function ($sample_key = 'elif') use ($el, $para, $span, $link, $imag
                     $span((string)$v['years'], 'pvt-price', lang('Value'), $bind('years')),
                     $span(lang('years in practice'), '', lang('Unit')),
                 )),
-            )),
-        )),
-    ), '6', '3');
-};
-
-// A plan's card (the health plans page and the home): the name, the pets,
-// the price of a month, a line, what it holds and a link that opens the
-// sign-up request with the plan chosen. The plan most owners choose is
-// marked.
-$plan_card = function ($key) use ($el, $heading, $para, $link, $span, $col, $check_list, $icon_tile, $species_badges, $plans, $plan_price, $query) {
-    $p = $plans[$key];
-    $top = array($icon_tile($p['icon']));
-    if ($p['featured']) $top[] = $span(lang('Most chosen'), 'badge text-bg-primary', lang('Badge'));
-    return $col(array(
-        $el('article', 'card h-100 shadow-sm rounded-4 ' . ($p['featured'] ? 'border-primary border-2' : 'border-0'), lang('Plan Card'), array(
-            $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array(
-                $el('div', 'd-flex align-items-start justify-content-between gap-2 mb-3', lang('Plan Heading'), $top),
-                $heading('h3', $p['title'], 'pvt-display h5 mb-2'),
-                $species_badges($p['species']),
-                $para($plan_price($key), 'pvt-price h5 fw-bold mb-2'),
-                $para($p['text'], 'small text-body-secondary mb-3'),
-                $check_list($p['points'], 'list-unstyled small mb-4'),
-                $link(lang('Join this plan'), '{{page:plan_join}}?' . $query(array('plan' => $p['title'])),
-                    ($p['featured'] ? 'btn btn-primary' : 'btn btn-outline-primary') . ' mt-auto'),
             )),
         )),
     ), '6', '3');
@@ -1357,6 +1350,7 @@ $staff_bar = function () use ($el, $link, $span) {
                 $item('staff_plan_joins', lang('Health Plan Requests')),
                 $item('vet_new', lang('New Vet')),
                 $item('blog_new', lang('New Article')),
+                $item('place_entry', lang('Add a Place')),
                 $item('inbox', lang('Inbox')),
             ), array('smartActive' => true)),
         )),

@@ -8,7 +8,7 @@
  * the work as a Projects collection by industry and service with a page
  * per project (the film's link, stills, facts, the credits and the
  * client's words); how a production runs, the studio's stages and suites
- * with a hire request, the crew, about and the questions; project
+ * with a map and a hire request, the crew, about and the questions; project
  * enquiries and studio hire requests followed from the account with their
  * status and the studio's answers; crew calls with applications; a
  * contact page whose messages become conversations, the Journal (the
@@ -220,11 +220,15 @@ $filmstudio_css = implode("\n", array(
 
 return array(
     'name'        => lang('Film Studio'),
-    'version'     => '2.0.4',
+    'version'     => '2.1.0',
+    // Switched on at the first Publish where they are off: the forms the
+    // projects, the requests and the contact page are, and the map on the
+    // studio page.
+    'features'    => array('forms', 'maps'),
     'framework'   => 'bootstrap5',
     'order'       => 127,
     'icon'        => 'bi-film',
-    'description' => lang('A film and video production studio: the showreel, the services with a page each, the projects by industry and service with the film, its stills and credits, the studio\'s stages for hire, the crew, project enquiries and studio hire requests the client follows from their account, crew calls with applications, the Journal, a newsletter, an inbox, a staff area and a help that searches the whole site.'),
+    'description' => lang('A film and video production studio: the showreel, the services with a page each, the projects by industry and service with the film, its stills and credits, the studio\'s stages for hire with a map of the way there, the crew, project enquiries and studio hire requests the client follows from their account, crew calls with applications, the Journal, a newsletter, an inbox, a staff area and a help that searches the whole site.'),
 
     // The theme the template is made for; the operator can pick another
     // before opening it, and change it later in the editor. The template's
@@ -241,7 +245,7 @@ return array(
         lang('The showreel on the home page, the services with a page each and sample projects the staff replace from a form, filtered by industry and service.'),
         lang('A page per project with the film\'s link, its stills, the facts, the credits and the client\'s words.'),
         lang('Project enquiries and studio hire requests, each with its own page, status and the studio\'s answers, followed from the account.'),
-        lang('The studio\'s stages and suites, the crew, crew calls with applications, the Journal, a newsletter, an inbox and a staff area.'),
+        lang('The studio\'s stages and suites with a map of the way there, the crew, crew calls with applications, the Journal, a newsletter, an inbox and a staff area.'),
     ),
 
     // Made (or found again) when the template is opened; see _pg_tpl_folders().
@@ -282,7 +286,7 @@ return array(
     // The template's own look: the rules of the blocks its pages place and
     // its pfm- rules in one User Styles entry, and its two fonts.
     'assets'      => array(
-        'css'   => pg_design_template_user_styles(array('filmstudio-reel', 'filmstudio-credits', 'filmstudio-formats', 'timeline-horizontal'), $filmstudio_css),
+        'css'   => pg_design_template_user_styles(array('filmstudio-reel', 'filmstudio-credits', 'filmstudio-formats', 'timeline-horizontal', 'locations-map'), $filmstudio_css),
         'fonts' => json_encode($filmstudio_fonts),
     ),
 );
