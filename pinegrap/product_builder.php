@@ -3008,7 +3008,9 @@ function pg_pb_render_dimensions($selected_option_ids = array(), $default_option
  * One option chip.
  *
  * btn-check keeps this a real checkbox for the browser and for the JS, while
- * rendering as a pill. No custom CSS involved.
+ * rendering as a pill. The radius comes from backend.src.css
+ * (.pg-pb-option + .btn), not from .rounded-pill: a long label wraps, and that
+ * utility would draw the wrapped chip as an oval.
  *
  * Also called by product_attribute_action.php so a freshly created option is
  * built by the same code as the ones drawn on page load — the alternative is a
@@ -3027,7 +3029,7 @@ function pg_pb_render_option_chip($option, $checked = FALSE)
             id="pg_pb_opt_' . h($option['id']) . '"
             value="' . h($option['id']) . '"
             data-label="' . h($option['label']) . '"' . $checked_attribute . ' />
-        <label class="btn btn-sm btn-outline theme-primary rounded-pill" for="pg_pb_opt_' . h($option['id']) . '">' . h($option['label']) . '</label>';
+        <label class="btn btn-sm btn-outline theme-primary" for="pg_pb_opt_' . h($option['id']) . '">' . h($option['label']) . '</label>';
 }
 
 
@@ -4111,6 +4113,7 @@ function pg_pb_render_styles()
                one pill wider than its column and the page scrolled sideways. */
             .pg-pb-token {
                 white-space: normal;
+                border-radius: 1rem;
                 max-width: 100%;
                 overflow-wrap: anywhere;
                 text-align: start;
@@ -4275,6 +4278,7 @@ function pg_pb_render_styles()
                first digit. */
             @media (min-width: 1024px) {
                 .pg-pb-vtable .pg-pb-strip { min-width: 5.125rem; }
+                .pg-pb-vtable .pg-pb-variant > td:first-child { min-width: 8rem; }
                 .pg-pb-vtable .input-group:has(> .pg-pb-v-price) { min-width: 6.5rem; }
             }
 
@@ -4289,7 +4293,28 @@ function pg_pb_render_styles()
             /* Price rules: one small input group per option, wrapping. The
                value box is sized for a price ("12,345.00"), the unit select
                for a symbol. */
-            .pg-pb-pr-option { width: auto; flex-wrap: nowrap; }
+            .pg-pb-pr-option { width: auto; max-width: 100%; flex-wrap: nowrap; }
+            /* A long option label wraps in its box instead of pushing the
+               value past the card. */
+            .pg-pb-pr-option > .input-group-text:first-child {
+                flex: 0 1 auto;
+                min-width: 0;
+                white-space: normal;
+                overflow-wrap: anywhere;
+                text-align: start;
+            }
+            /* On a phone a label with no room beside the value takes the line
+               above it; a short one stays beside it. */
+            @media (max-width: 575.98px) {
+                .pg-pb-pr-option { flex-wrap: wrap; }
+            }
+            /* The combinations a long option label is part of. */
+            #pg_pb_combo_preview .badge {
+                max-width: 100%;
+                white-space: normal;
+                overflow-wrap: anywhere;
+                text-align: start;
+            }
             .pg-pb-pr-option .pg-pb-pr-value { width: 6.5rem; flex: 0 0 auto; text-align: right; }
             .pg-pb-pr-option .pg-pb-pr-unit { width: 4.25rem; flex: 0 0 auto; }
             .pg-pb-pr-mode { width: auto; }
@@ -5232,19 +5257,21 @@ function pg_pb_render_product_screen($values = array(), $context = array())
                             '<i class="bi bi-pencil-square me-1" aria-hidden="true"></i><small>' . lang('Edit Template') . '</small></button>' .
                     '</div>' .
                 '</div>' .
-                // Inline JS init data for this product
+                // Inline JS init data for this product. JSON_HEX_TAG: a name
+                // holding <!--<script> would keep the browser from seeing the
+                // end of this script.
                 '<script>
                 window._pgBarcodeOpts = {
                     productId:        ' . (int) $pg_product_id . ',
-                    barcodeValue:     ' . json_encode($bc_value) . ',
-                    barcodeType:      ' . json_encode($bc_type)  . ',
-                    shortDescription: ' . json_encode($values['short_description']) . ',
-                    sku:              ' . json_encode($values['name']) . ',
-                    price:            ' . json_encode($values['price']) . ',
-                    attributes:       ' . json_encode($bc_attributes) . ',
-                    labelTemplate:    ' . json_encode(BARCODE_LABEL_TEMPLATE) . ',
-                    productImageSrc:  ' . json_encode($values['image_name'] ? OUTPUT_PATH . $values['image_name'] : '') . ',
-                    apiToken:         ' . json_encode($_SESSION['software']['token'] ?? '') . '
+                    barcodeValue:     ' . json_encode($bc_value, JSON_HEX_TAG) . ',
+                    barcodeType:      ' . json_encode($bc_type, JSON_HEX_TAG)  . ',
+                    shortDescription: ' . json_encode($values['short_description'], JSON_HEX_TAG) . ',
+                    sku:              ' . json_encode($values['name'], JSON_HEX_TAG) . ',
+                    price:            ' . json_encode($values['price'], JSON_HEX_TAG) . ',
+                    attributes:       ' . json_encode($bc_attributes, JSON_HEX_TAG) . ',
+                    labelTemplate:    ' . json_encode(BARCODE_LABEL_TEMPLATE, JSON_HEX_TAG) . ',
+                    productImageSrc:  ' . json_encode($values['image_name'] ? OUTPUT_PATH . $values['image_name'] : '', JSON_HEX_TAG) . ',
+                    apiToken:         ' . json_encode($_SESSION['software']['token'] ?? '', JSON_HEX_TAG) . '
                 };
                 </script>' .
             '</div>';

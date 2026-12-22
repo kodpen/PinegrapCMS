@@ -2930,7 +2930,7 @@
 
             '<td class="d-block lg:d-table-cell align-middle">' +
             '<span class="badge theme-secondary me-1">' + (index + 1) + '</span>' +
-            '<span class="fw-semibold">' + esc(comboLabel(combo)) + '</span>' +
+            '<span class="fw-semibold text-break">' + esc(comboLabel(combo)) + '</span>' +
             advancedToggle(index, combo) +
             '</td>' +
 
@@ -3029,7 +3029,7 @@
 
         for (var i = 0; i < dimensions.length; i++) {
             var name = dimensions[i][0].attr_name;
-            html += '<button type="button" class="btn btn-sm btn-outline theme-secondary rounded-pill py-0 pg-pb-token" ' +
+            html += '<button type="button" class="btn btn-sm btn-outline theme-secondary py-0 pg-pb-token" ' +
                 'data-pg-pb-token="' + esc(name) + '">{' + esc(name) + '}</button>';
         }
 
