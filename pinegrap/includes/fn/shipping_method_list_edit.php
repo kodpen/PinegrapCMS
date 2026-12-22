@@ -676,6 +676,12 @@ function pg_shipping_method_quick_update($method_id, $field, $value, $user_id, a
 
         pg_announce('shipping_method.updated', array('id' => $method_id, 'name' => (string) ($changed['name'] ?? $method['name'])));
 
+        // Translate on save: a new name, or a method switched on, goes to the
+        // engine.
+        if (function_exists('pg_tr_owner_auto_saved')) {
+            pg_tr_owner_auto_saved('shipping_method', $method_id, (int) $user_id);
+        }
+
         $method = db_item(pg_shipping_method_list_sql($method_id));
     }
 

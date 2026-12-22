@@ -356,7 +356,7 @@ function pg_stock_pickup_methods_filter(array $method_ids, $order_id)
 
 /**
  * A shipping method's description with its pickup place, for the checkout,
- * the receipt and the order screen.
+ * the receipt and the order screen, in the language of the page.
  *
  * @param int    $method_id
  * @param string $description
@@ -367,6 +367,9 @@ function pg_stock_pickup_methods_filter(array $method_ids, $order_id)
  */
 function pg_stock_pickup_describe($method_id, $description, $html = false, $enabled_only = true)
 {
+    // On its own here: with the place after it, the pass over the finished
+    // page no longer finds the description as one text.
+    $description = pg_tr_data_text((string) $description, (strpos((string) $description, '<') === false) ? 'text' : 'inline');
     $location = pg_stock_pickup_location($method_id, $enabled_only);
 
     return pg_stock_pickup_description($description, $location ? pg_stock_pickup_place($location) : '', $html);
