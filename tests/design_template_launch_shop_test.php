@@ -229,6 +229,36 @@ function test_launch_shop_cards_show_the_reference_price()
 	pg_assert_same(7, $listings, 'the sizes and the From price of each model, the accessories');
 }
 
+// Every accessory brings a picture of its own, and the card shows the
+// product's picture in a frame that goes when the product has none.
+function test_launch_accessories_show_their_pictures()
+{
+	$d = _test_launch_shop_load();
+	$dir = PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-launch';
+	$products = $d['shop']['catalog']['groups']['accessories']['products'];
+	$pictures = array();
+	foreach ($products as $p) {
+		$path = $dir . '/' . ($p['image'] ?? '');
+		pg_assert_true(!empty($p['image']) && is_file($path), $p['sku'] . ': its picture is in the template\'s folder');
+		// _pg_tpl_catalog_file() takes no other name, and files it under this
+		// name for the whole site, so the template's own word stands in it.
+		pg_assert_true((bool)preg_match('/^launch-[a-z0-9-]+\.jpg$/', $p['image'] ?? ''), $p['sku'] . ': a name of its own on the site');
+		if (is_file($path)) $pictures[$p['sku']] = md5_file($path);
+	}
+	pg_assert_same(count($products), count(array_unique($pictures)), 'no picture on two products');
+
+	$nodes = array();
+	_test_launch_nodes($d['shop']['widgets']['accessory_catalog']['tree'], $nodes);
+	$frames = 0;
+	foreach ($nodes as $n) {
+		if (($n['props']['_bindings']['eo_visible_if'] ?? '') !== 'catalog_item_has_image') continue;
+		$frames++;
+		pg_assert_same(array('src' => '__image_url', 'alt' => '__short_description'), $n['children'][0]['props']['_bindings'], 'the product\'s picture, named by the product');
+	}
+	pg_assert_same(1, $frames, 'one picture frame, drawn only with a picture');
+	pg_assert_false(strpos(json_encode($d['shop']['widgets']['accessory_catalog']['tree']), 'bi-bag') !== false, 'no icon shared by every card');
+}
+
 // The product page takes reviews with stars and questions, each its own
 // Comments widget under the product.
 function test_launch_product_page_reviews_and_questions()

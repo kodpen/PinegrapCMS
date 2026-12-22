@@ -69,6 +69,7 @@ $accessory_products = array();
 foreach ($accessories as $a) {
     $accessory_products[] = array(
         'sku'         => $a['sku'],
+        'image'       => $a['image'],
         'title'       => $a['title'],
         'description' => $a['text'],
         'price'       => $a['price'],
@@ -310,12 +311,16 @@ $shop_price = function ($sample, $class, $before = '', $after = '') use ($el, $s
 $shop_add = $shop_button(lang('Add to cart'), 'primary', 'position-relative z-2 text-nowrap',
     array('size' => 'sm', '_bindings' => array('action' => 'catalog_add_to_cart')));
 
-// An accessory's card: its name (the link to its page), its line, its price
-// and Add to cart.
+// An accessory's card: its picture where the product has one, its name (the
+// link to its page), its line, its price and Add to cart.
 $accessory_card = $col(array(
-    $el('div', 'card h-100 shadow-sm rounded-4 plx-lift', lang('Product Card'), array(
+    $el('div', 'card h-100 shadow-sm rounded-4 overflow-hidden plx-lift', lang('Product Card'), array(
+        $el('div', 'ratio ratio-4x3 bg-body-tertiary', lang('Picture Frame'), array(
+            $image($render($accessories['case']['title'], 1200, 900), $accessories['case']['title'], 'object-fit-cover', array(
+                '_attrs'    => array($attr('loading', 'lazy')),
+                '_bindings' => array('src' => '__image_url', 'alt' => '__short_description'))),
+        ), $show_when('catalog_item_has_image')),
         $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array(
-            $icon_tile('bi-bag', 'align-self-start mb-3'),
             $el('h3', 'h6 fw-semibold mb-2 position-static', lang('Product Name'), array(
                 $link($accessories['case']['title'], '#', 'stretched-link link-body-emphasis text-decoration-none', array(),
                     array('_bindings' => array('text' => '__short_description', 'href' => '__detail_url'))),
