@@ -49,3 +49,23 @@ function test_disk_full_installer_keeps_the_server_rules()
 	pg_assert_same(2, substr_count($block, 'pg_file_write_in_place($server_config_target[\'file\'], '), 'both writes');
 	pg_assert_contains("\$server_config_target['name'], 'warning');", $block, 'a file that was not written is said');
 }
+
+// A restore that cannot record its progress stops before it loads or extracts
+// anything: the next request started from the old record and loaded the same
+// rows again. No cut-off record is left either, one was with every step.
+function test_disk_full_restore_stops_without_its_record()
+{
+	$code = '$before = glob(pg_restore_state_path() . ".*"); $state = array("id" => "0123456789abcdef", "folder" => pg_restore_baseline_name(), "archive" => false, "phase" => "load", "offset" => 0, "running" => false, "steps" => 0, "sets" => array("broken"), "lock" => "", "step_seconds" => 4);'
+		. ' $written = pg_restore_state_write($state); $step = pg_restore_step($state);'
+		. ' echo json_encode(array($written, $step["status"], $step["error"] === pg_restore_state_error(), count(glob(pg_restore_state_path() . ".*")) - count($before)));';
+	$answer = pg_test_full_disk_run($code, array(), 0);
+
+	pg_assert_true(($answer === null) || ($answer === array(false, 'error', true, 0)), 'stopped: ' . var_export($answer, true));
+
+	$extract = pg_test_function_source('pg_restore_extract_step');
+	pg_assert_true(strpos($extract, 'if (!pg_restore_state_write($state)) {') < strpos($extract, '@mkdir('), 'before the first folder is made');
+
+	$swap = pg_test_function_source('pg_restore_swap');
+	pg_assert_true(strpos($swap, 'if (!pg_restore_state_write($state)) {') < strpos($swap, "'RENAME TABLE '"), 'and before the tables are swapped');
+	pg_assert_true(strpos($swap, 'if (!pg_restore_state_write($state)) {') !== false, 'the swap asks at all');
+}

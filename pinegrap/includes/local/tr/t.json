@@ -7729,6 +7729,7 @@
     "The programme was saved and the round's criteria were kept as a template.": "Program kaydedildi ve turun ölçütleri şablon olarak saklandı.",
     "The programme was saved.": "Program kaydedildi.",
     "The programme, partnerships and attendee teams, and how to reach them.": "Program, iş birlikleri ve katılımcı ekipleri ve onlara nasıl ulaşılır.",
+    "The progress of the restore could not be stored in data/temp. Check that the disk is not full and that the web server can write to this folder.": "Geri yüklemenin ilerlemesi data/temp içine kaydedilemedi. Diskin dolu olmadığını ve web sunucusunun bu klasöre yazabildiğini kontrol edin.",
     "The project": "Proje",
     "The project briefs, the case studies and the conversations are kept here. Open a brief and press Change Status once the proposal is sent; what you write under it reaches the client by e-mail.": "Proje brifleri, vaka çalışmaları ve yazışmalar burada tutulur. Teklifi gönderdiğinizde brifi açıp Durumu Değiştir'e basın; altına yazdıklarınız müşteriye e-postayla ulaşır.",
     "The project enquiries, the consultation requests, the job applications and the conversations are kept here. Open a request, set its status and write under it; what you write reaches the client by e-mail.": "Proje talepleri, ön görüşme talepleri, iş başvuruları ve yazışmalar burada tutulur. Bir talebi açın, durumunu belirleyin ve altına yazın; yazdığınız müşteriye e-postayla ulaşır.",
