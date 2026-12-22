@@ -16071,6 +16071,8 @@
 
                 if (!self.channel || (self.channel.id !== data.channel.id)) {
                     self.appLinesOpen = {};
+                    // A send still out belongs to the channel left.
+                    self.busy = false;
                 }
 
                 // The read mark the visit began with, and the last message
@@ -25568,11 +25570,18 @@
                 : { channel_id: self.channel.id, body: self.tokens(raw), parent_id: self.reply ? self.reply.id : 0 };
 
             Object.keys(when || {}).forEach(function (key) { data[key] = when[key]; });
-            self.busy = true;
+
+            var ended = self.sending();
 
             api('ws_scheduled_message_save', data).then(function (result) {
-                self.busy = false;
-                self.clearInput();
+                toast(t('sm_saved', result.item ? result.item.when : ''), 'success');
+
+                // Another channel is open by now: its box is left alone.
+                if (!ended()) {
+                    return;
+                }
+
+                self.clearSent(data.body);
                 self.reply = null;
                 self.replyMore = null;
                 self.editingScheduled = null;
@@ -25583,9 +25592,8 @@
                 }
 
                 self.drawScheduledBar();
-                toast(t('sm_saved', result.item ? result.item.when : ''), 'success');
             }).catch(function (error) {
-                self.busy = false;
+                ended();
                 fail(error);
             });
         },
@@ -26246,10 +26254,42 @@
         // Empties the box only while it still holds the text that was sent.
         // A card's button sends the text the card was drawn from, so a draft
         // typed into the box after the card appeared was never sent and stays.
+        // Words typed on after it while the send was on its way stay alone.
         clearSent: function (sent) {
-            if (this.tokens(this.inputText()) === sent) {
+            var now = this.tokens(this.inputText());
+
+            if (now === sent) {
                 this.clearInput();
+                return;
             }
+
+            if ((sent !== '') && (now.indexOf(sent) === 0) && /^\s+\S/.test(now.slice(sent.length))) {
+                var labels = this.draftLabels();
+
+                this.clearInput();
+                this.putDraft({ raw: now.slice(sent.length).trim(), labels: labels });
+                this.typed();
+                this.keepDraft();
+            }
+        },
+
+        // A send is on its way: other sends of this box wait for it.
+        // Answers a function for its end, which says whether the box is
+        // still that conversation's: another channel may be open by then,
+        // with words of its own in the box and a send of its own.
+        sending: function () {
+            var self = this;
+            var mark = { channel: self.channel ? self.channel.id : 0 };
+
+            self.busy = mark;
+
+            return function () {
+                if (self.busy === mark) {
+                    self.busy = false;
+                }
+
+                return !!self.channel && (self.channel.id === mark.channel);
+            };
         },
 
         // ── The unsent text of this box (draftKey(), draftWrite()) ──
@@ -26365,9 +26405,14 @@
             var key = self.draftSlot();
             var kept = (key && self.input && self.inputEmpty()) ? draftRead(key) : null;
 
-            if (!kept) {
-                return;
+            if (kept) {
+                self.putDraft(kept);
             }
+        },
+
+        // Text with its tags' labels ({raw, labels}) into the box.
+        putDraft: function (kept) {
+            var self = this;
 
             if (self.rich) {
                 self.rich.setMarkup(kept.raw, kept.labels);
@@ -26693,20 +26738,26 @@
             }
 
             var body = self.tokens(raw);
-            self.busy = true;
+            var ended = self.sending();
+            var draft = self.draftSlot();
 
             // A scheduled message's new text; its time stays.
             if (self.editingScheduled) {
                 var waiting = self.editingScheduled;
 
                 api('ws_scheduled_message_save', { id: waiting.id, body: body, date: waiting.date, time: waiting.time }).then(function (data) {
-                    self.busy = false;
-                    self.editingScheduled = null;
-                    self.clearInput();
-                    self.drawReplyBar();
+                    if (ended() && (self.editingScheduled === waiting)) {
+                        // Changed further meanwhile: still being changed.
+                        if (self.tokens(self.inputText()) === body) {
+                            self.editingScheduled = null;
+                            self.clearInput();
+                            self.drawReplyBar();
+                        }
+                    }
+
                     toast(t('sm_saved', data.item ? data.item.when : waiting.when), 'success');
                 }).catch(function (error) {
-                    self.busy = false;
+                    ended();
                     self.sendFailed(error);
                 });
                 return;
@@ -26716,16 +26767,26 @@
                 var editing = self.editing;
 
                 api('ws_edit', { message_id: editing.id, body: body }).then(function (data) {
-                    self.busy = false;
-                    self.editHoldEnd(true);
+                    // Another channel is open: its box is not this one's.
+                    if (!ended()) {
+                        return;
+                    }
+
                     self.replaceMessage(data.message);
-                    self.clearInput();
-                    self.editing = null;
-                    self.drawReplyBar();
-                    self.autosize();
+
+                    // Changed further meanwhile: the message is still being
+                    // changed, with the words typed since.
+                    if ((self.editing === editing) && (self.tokens(self.inputText()) === body)) {
+                        self.editHoldEnd(true);
+                        self.clearInput();
+                        self.editing = null;
+                        self.drawReplyBar();
+                        self.autosize();
+                    }
+
                     self.mentionNotice(data.notice);
                 }).catch(function (error) {
-                    self.busy = false;
+                    ended();
                     self.sendFailed(error);
                 });
                 return;
@@ -26746,7 +26807,7 @@
             var searchWords = (!options && !commandsOff(self) && window.PGWsPalette) ? commandSearchWords(body, BOOT ? BOOT.commands : []) : null;
 
             if (searchWords !== null) {
-                self.busy = false;
+                ended();
                 self.clearInput();
                 window.PGWsPalette.open({ scope: 'here', query: searchWords });
                 return;
@@ -26774,8 +26835,31 @@
             // held by "Mark as unread" is let go.
             self.heldUnread = false;
 
+            var reply = self.reply;
+
             api('ws_send', data).then(function (result) {
-                self.busy = false;
+                // Another channel was opened while the send was out: its box,
+                // its reply and its lines are left alone. What the line did
+                // is in its own channel, and its kept draft was sent.
+                if (!ended()) {
+                    if (draft && ((draftRead(draft) || {}).raw === body) && !result.command) {
+                        draftWrite(draft, '', null);
+                    }
+
+                    if (result.claude) {
+                        api('ws_claude_kick').catch(function () {});
+                    }
+
+                    if (result.ai) {
+                        self.kickAi(true);
+                    }
+
+                    if (result.agent) {
+                        self.kickAgent(true);
+                    }
+
+                    return;
+                }
 
                 if (result.command && result.command.type === 'preview') {
                     self.pending = { body: data.body };
@@ -26946,14 +27030,13 @@
 
                 // A card's button names the text it sends; a different one in
                 // the box was not sent and is kept.
-                if (options && (typeof options.body === 'string')) {
-                    self.clearSent(options.body);
-                } else {
-                    self.clearInput();
+                self.clearSent((options && (typeof options.body === 'string')) ? options.body : body);
+
+                if (self.reply === reply) {
+                    self.reply = null;
+                    self.replyMore = null;
                 }
 
-                self.reply = null;
-                self.replyMore = null;
                 self.pending = null;
                 clear(self.previewBox);
                 self.drawReplyBar();
@@ -26977,7 +27060,7 @@
                     self.kickAgent(true);
                 }
             }).catch(function (error) {
-                self.busy = false;
+                ended();
                 self.sendFailed(error);
             });
         },

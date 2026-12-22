@@ -37,6 +37,38 @@ function workspace_slow_line_test_node($script)
 	return workspace_agent_card_js_test_node('process.on("uncaughtException", function (e) { console.log(JSON.stringify({ error: String(e) })); process.exit(0); });' . "\n" . $script);
 }
 
+function test_workspace_slow_line_box_keeps_words_typed_since()
+{
+	$seen = workspace_slow_line_test_node(workspace_slow_line_test_method('clearSent') . '
+function box(text) {
+	return { text: text, tokens: function (t) { return t; }, inputText: function () { return this.text; }, draftLabels: function () { return {}; },
+		clearInput: function () { this.text = ""; }, putDraft: function (d) { this.text = d.raw; }, typed: function () {}, keepDraft: function () {} };
+}
+function after(text, sent) { var b = box(text); clearSent.call(b, sent); return b.text; }
+console.log(JSON.stringify([after("slow one", "slow one"), after("slow one and more", "slow one"), after("slow ones", "slow one"), after("another", "slow one"), after("a card", "")]));');
+
+	if ($seen !== null) {
+		pg_assert_same(array('', 'and more', 'slow ones', 'another', 'a card'), $seen);
+	}
+}
+
+function test_workspace_slow_line_send_belongs_to_its_channel()
+{
+	$seen = workspace_slow_line_test_node(workspace_slow_line_test_method('sending') . '
+var screen = { channel: { id: 1 }, busy: false };
+var first = sending.call(screen);
+screen.channel = { id: 2 };
+screen.busy = false;
+var second = sending.call(screen);
+var out = [first(), !!screen.busy, second(), screen.busy];
+console.log(JSON.stringify(out));');
+
+	if ($seen !== null) {
+		// The first send's end neither speaks for channel 2 nor frees its send.
+		pg_assert_same(array(false, true, true, false), $seen);
+	}
+}
+
 function test_workspace_slow_line_lost_answer_is_said_in_words()
 {
 	$once = workspace_agent_card_js_test_function('apiOnce');
