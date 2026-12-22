@@ -6932,5 +6932,12 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
         $content = pg_sw_edit_chip_css_inject($content);
     }
 
+    // The pictures keep their place before their files arrive
+    // (pg_img_place_html()). Not in the page editor, which saves the markup
+    // it shows.
+    if (!$email && ($mode != 'edit') && function_exists('pg_img_place_html')) {
+        $content = pg_img_place_html($content);
+    }
+
     return $content;
 }

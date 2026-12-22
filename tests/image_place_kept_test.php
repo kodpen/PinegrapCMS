@@ -122,6 +122,15 @@ function test_img_place_size_needs_a_known_file()
 	pg_assert_same(null, pg_img_place_size('/logo.svg'));
 }
 
+// An e-mail and the page editor, which saves the markup it shows, take none.
+function test_img_place_only_on_a_page_shown_to_a_visitor()
+{
+	$source = file_get_contents(dirname(__DIR__) . '/pinegrap/get_page_content.php');
+
+	pg_assert_contains("if (!\$email && (\$mode != 'edit') && function_exists('pg_img_place_html')) {", $source);
+	pg_assert_same(1, substr_count($source, 'pg_img_place_html($content)'));
+}
+
 // Nothing of it stays in an e-mail made from a drawn page's markup.
 function test_img_place_stripped_for_email()
 {
