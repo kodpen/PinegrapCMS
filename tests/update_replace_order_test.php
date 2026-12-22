@@ -58,7 +58,8 @@ function test_update_changed_set()
 }
 
 // Added files first, changed ones next, entry points last; package order
-// inside each group. The reverse walks the same states back.
+// inside each group. The reverse walks the same states back, except that a
+// file missing on the disk still goes first: the old entry points require it.
 function test_update_write_order()
 {
 	$changed = array(
@@ -84,14 +85,14 @@ function test_update_write_order()
 	), pg_update_write_order($changed));
 
 	pg_assert_same(array(
+		'pinegrap/includes/workspace/flow_change_events.php',
+		'pinegrap/includes/fn/clean_up_tool.php',
 		'pinegrap/functions.php',
 		'index.php',
 		'pinegrap/new_script.php',
 		'pinegrap/init.php',
 		'pinegrap/includes/workspace/bootstrap.php',
 		'pinegrap/includes/fn/development_mode.php',
-		'pinegrap/includes/workspace/flow_change_events.php',
-		'pinegrap/includes/fn/clean_up_tool.php',
 	), pg_update_write_order($changed, true));
 }
 
@@ -158,6 +159,145 @@ function test_extract_archive_places_only_changed_files()
 	pg_assert_same(array($base . '/root/pinegrap/includes/fn/added.php', $base . '/root/pinegrap/includes/old.php'), $result['files']);
 	pg_assert_same(0, $result['copied']);
 	pg_assert_same(array(), array_values(array_diff(scandir($base . '/stage'), array('.', '..'))), 'staging removed');
+
+	pg_test_replace_cleanup($base);
+}
+
+// The working folder on another filesystem than the web root (a data volume):
+// PHP's rename() then copies over its target. The live file is never written
+// into: a handle opened before still reads the whole old content.
+function test_extract_archive_never_writes_into_a_live_file_across_filesystems()
+{
+	if (!class_exists('ZipArchive') || !is_dir('/dev/shm') || !is_writable('/dev/shm')) {
+		return;
+	}
+
+	$base = sys_get_temp_dir() . '/pg_replace_' . bin2hex(random_bytes(6));
+	$stage = '/dev/shm/pg_replace_' . bin2hex(random_bytes(6));
+	mkdir($base . '/root/pinegrap/includes', 0755, true);
+	mkdir($stage, 0755, true);
+
+	if (stat($base)['dev'] === stat($stage)['dev']) {
+		pg_test_replace_cleanup($base);
+		pg_test_replace_cleanup($stage);
+		return;
+	}
+
+	file_put_contents($base . '/root/pinegrap/includes/old.php', 'the old content');
+
+	$zip = new ZipArchive();
+	$zip->open($base . '/package.zip', ZipArchive::CREATE);
+	$zip->addFromString('pinegrap/includes/old.php', 'new');
+	$zip->addFromString('pinegrap/includes/fn/added.php', 'added');
+	$zip->close();
+
+	$reader = fopen($base . '/root/pinegrap/includes/old.php', 'rb');
+	$result = pg_extract_archive($base . '/package.zip', $base . '/root', array('staging' => $stage));
+
+	pg_assert_true($result['ok'], $result['message']);
+	pg_assert_same('the old content', stream_get_contents($reader), 'the old file is not written into');
+	fclose($reader);
+	pg_assert_same('new', file_get_contents($base . '/root/pinegrap/includes/old.php'));
+	pg_assert_same(array('added.php'), array_values(array_diff(scandir($base . '/root/pinegrap/includes/fn'), array('.', '..'))));
+	pg_assert_same(array('fn', 'old.php'), array_values(array_diff(scandir($base . '/root/pinegrap/includes'), array('.', '..'))));
+
+	pg_test_replace_cleanup($base);
+	pg_test_replace_cleanup($stage);
+}
+
+// A replaced file keeps the mode of the one it replaces, whatever the umask
+// of PHP: a static file the web server's own user reads stays readable.
+function test_extract_archive_keeps_the_mode_of_a_replaced_file()
+{
+	if (!class_exists('ZipArchive') || (DIRECTORY_SEPARATOR !== '/')) {
+		return;
+	}
+
+	$base = sys_get_temp_dir() . '/pg_replace_' . bin2hex(random_bytes(6));
+	mkdir($base . '/root/pinegrap', 0755, true);
+	mkdir($base . '/stage', 0755, true);
+	file_put_contents($base . '/root/pinegrap/shared.css', 'old');
+	chmod($base . '/root/pinegrap/shared.css', 0664);
+
+	$zip = new ZipArchive();
+	$zip->open($base . '/package.zip', ZipArchive::CREATE);
+	$zip->addFromString('pinegrap/shared.css', 'new');
+	$zip->close();
+
+	$umask = umask(0077);
+	$result = pg_extract_archive($base . '/package.zip', $base . '/root', array('staging' => $base . '/stage'));
+	umask($umask);
+
+	clearstatcache();
+	pg_assert_true($result['ok'], $result['message']);
+	pg_assert_same('new', file_get_contents($base . '/root/pinegrap/shared.css'));
+	pg_assert_same('0664', sprintf('%04o', fileperms($base . '/root/pinegrap/shared.css') & 0777));
+
+	pg_test_replace_cleanup($base);
+}
+
+// The version list goes last both ways. The panel sends every screen to the
+// installer while the list is ahead of the database: an update cut before the
+// end must not open that gate over a mixed tree, and a rollback cut before
+// its end must not close the screen that offers it again.
+function test_update_write_order_version_list_last()
+{
+	$changed = array(
+		'pinegrap/includes/migrations/versions.php' => 'changed',
+		'pinegrap/init.php' => 'changed',
+		'pinegrap/includes/fn/update.php' => 'changed',
+		'pinegrap/includes/fn/new.php' => 'added',
+	);
+
+	pg_assert_same(array(
+		'pinegrap/includes/fn/new.php',
+		'pinegrap/includes/fn/update.php',
+		'pinegrap/init.php',
+		'pinegrap/includes/migrations/versions.php',
+	), pg_update_write_order($changed));
+
+	pg_assert_same(array(
+		'pinegrap/includes/fn/new.php',
+		'pinegrap/init.php',
+		'pinegrap/includes/fn/update.php',
+		'pinegrap/includes/migrations/versions.php',
+	), pg_update_write_order($changed, true));
+}
+
+// What a killed run left behind goes at the start of the next one: its
+// unpacked package, a rollback's folder and the new files still waiting next
+// to their targets. A folder young enough to be another run's stays.
+function test_extract_archive_removes_what_a_killed_run_left()
+{
+	if (!class_exists('ZipArchive')) {
+		return;
+	}
+
+	$base = sys_get_temp_dir() . '/pg_replace_' . bin2hex(random_bytes(6));
+	mkdir($base . '/root/pinegrap', 0755, true);
+	mkdir($base . '/stage/update_stage_0123456789ab/pinegrap', 0755, true);
+	mkdir($base . '/stage/update_stage_ba9876543210', 0755, true);
+	mkdir($base . '/stage/rollback_20260101000000_01234567', 0755, true);
+	mkdir($base . '/stage/update_stage_notours', 0755, true);
+	file_put_contents($base . '/stage/update_stage_0123456789ab/pinegrap/a.php', 'left');
+	file_put_contents($base . '/root/pinegrap/same.php', 'same');
+	file_put_contents($base . '/root/pinegrap/same.php.pg-new', 'left');
+
+	foreach (array('update_stage_0123456789ab', 'rollback_20260101000000_01234567', 'update_stage_notours') as $name) {
+		touch($base . '/stage/' . $name, time() - PG_UPDATE_REPLACING_MAX - 60);
+	}
+
+	$zip = new ZipArchive();
+	$zip->open($base . '/package.zip', ZipArchive::CREATE);
+	$zip->addFromString('pinegrap/same.php', 'same');
+	$zip->close();
+
+	clearstatcache();
+	$result = pg_extract_archive($base . '/package.zip', $base . '/root', array('staging' => $base . '/stage'));
+
+	pg_assert_true($result['ok'], $result['message']);
+	pg_assert_same(array('update_stage_ba9876543210', 'update_stage_notours'), array_values(array_diff(scandir($base . '/stage'), array('.', '..'))));
+	pg_assert_same(array('same.php'), array_values(array_diff(scandir($base . '/root/pinegrap'), array('.', '..'))));
 
 	pg_test_replace_cleanup($base);
 }
