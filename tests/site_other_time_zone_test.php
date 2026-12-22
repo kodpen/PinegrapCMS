@@ -81,3 +81,33 @@ function test_site_other_time_zone_volunteer_check_in_keeps_the_shifts_clock()
 		(string) pg_test_read_source(PG_FUNCTIONS_DIR . '/volunteer_check_in.php')
 	);
 }
+
+// Site in Los Angeles, person in Tokyo: 21 December 16:30 on the site is
+// 22 December 09:30 for them. The greeting card said "21 December · 09:30",
+// and called a sign-in of their yesterday evening "today".
+function test_site_other_time_zone_greeting_has_the_persons_day()
+{
+	$answer = site_other_time_zone_run('America/Los_Angeles', 'Asia/Tokyo', <<<'PHP'
+require_once($pg_dir . '/includes/dashboard/v2/layout.php');
+require_once($pg_dir . '/includes/dashboard/v2/page_greeting.php');
+$now = strtotime('2026-12-21 16:30:00');
+$answer = array(
+	'when' => strip_tags(pg_dashboard_v2_local_when($now, ' · ', 'long')),
+	'evening' => strip_tags(pg_dashboard_v2_since_text(strtotime('2026-12-21 06:00:00'), $now)),
+	'morning' => strip_tags(pg_dashboard_v2_since_text(strtotime('2026-12-21 15:30:00'), $now)),
+	'older' => strip_tags(pg_dashboard_v2_since_text(strtotime('2026-12-18 16:30:00'), $now)),
+	'older_is' => strip_tags(get_absolute_time(array('timestamp' => strtotime('2026-12-19 12:00:00'), 'type' => 'date'))) . ' 09:30',
+);
+PHP
+	);
+
+	if ($answer === null) {
+		return;
+	}
+
+	pg_assert_contains('22', (string) ($answer['when'] ?? json_encode($answer)));
+	pg_assert_contains(' · 09:30', (string) ($answer['when'] ?? ''));
+	pg_assert_same('yesterday 23:00', $answer['evening'] ?? null);
+	pg_assert_same('today 08:30', $answer['morning'] ?? null);
+	pg_assert_same($answer['older_is'] ?? '', $answer['older'] ?? null);
+}

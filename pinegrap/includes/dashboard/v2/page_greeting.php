@@ -20,19 +20,51 @@ if (!defined('PG_DASHBOARD_V2')) {
 }
 
 /**
- * The hour of the day where the person is: their own time zone when they set
- * one, else the site's (the zone get_absolute_time() draws the line in).
+ * A moment where the person is: their own time zone when they set one, else
+ * the site's (the zone get_absolute_time() draws a time in).
+ *
+ * @param int $timestamp
+ * @return DateTime
+ */
+function pg_dashboard_v2_local($timestamp)
+{
+    $date = new DateTime('@' . (int) $timestamp);
+    $zone = pg_time_uses_user_zone(array()) ? (string) USER_TIMEZONE : '';
+    $date->setTimezone(pg_timezone_object($zone));
+
+    return $date;
+}
+
+/**
+ * The hour of the day where the person is.
  *
  * @param int $timestamp
  * @return int 0-23
  */
 function pg_dashboard_v2_local_hour($timestamp)
 {
-    $date = new DateTime('@' . (int) $timestamp);
-    $zone = pg_time_uses_user_zone(array()) ? (string) USER_TIMEZONE : '';
-    $date->setTimezone(pg_timezone_object($zone));
+    return (int) pg_dashboard_v2_local($timestamp)->format('G');
+}
 
-    return (int) $date->format('G');
+/**
+ * The date and the time of a moment, both where the person is:
+ * get_absolute_time() draws a date alone in the site's zone and a time alone
+ * in the person's, so the two side by side named a day the clock beside them
+ * was not on.
+ *
+ * @param int    $timestamp
+ * @param string $between   what stands between the two
+ * @param string $size      '' or 'long', the date's
+ * @return string HTML (get_absolute_time() writes <time> elements)
+ */
+function pg_dashboard_v2_local_when($timestamp, $between, $size = '')
+{
+    // Noon of the person's day read in the site's zone, the one a date is
+    // drawn in: noon is there on every day, whatever the clocks do.
+    $noon = strtotime(pg_dashboard_v2_local($timestamp)->format('Y-m-d') . ' 12:00:00');
+
+    return get_absolute_time(array('timestamp' => $noon, 'type' => 'date', 'size' => $size))
+        . $between . get_absolute_time(array('timestamp' => $timestamp, 'type' => 'time'));
 }
 
 /**
@@ -122,7 +154,7 @@ function pg_dashboard_v2_greeting_settings($layout_json, $shop)
 
 /**
  * The previous sign-in for the chips' line: "today 09:12", "yesterday
- * 22:14", else the date and time.
+ * 22:14", else the date and time, the day being the person's as the time is.
  *
  * @param int $timestamp
  * @param int $now
@@ -130,18 +162,18 @@ function pg_dashboard_v2_greeting_settings($layout_json, $shop)
  */
 function pg_dashboard_v2_since_text($timestamp, $now)
 {
-    $time = get_absolute_time(array('timestamp' => $timestamp, 'type' => 'time'));
-    $day = date('Y-m-d', $timestamp);
+    $day = pg_dashboard_v2_local($timestamp)->format('Y-m-d');
+    $today = pg_dashboard_v2_local($now);
+    $words = array(
+        $today->format('Y-m-d') => lang('today'),
+        $today->modify('-1 day')->format('Y-m-d') => lang('yesterday'),
+    );
 
-    if ($day === date('Y-m-d', $now)) {
-        return h(lang('today')) . ' ' . $time;
+    if (isset($words[$day])) {
+        return h($words[$day]) . ' ' . get_absolute_time(array('timestamp' => $timestamp, 'type' => 'time'));
     }
 
-    if ($day === date('Y-m-d', strtotime('-1 day', $now))) {
-        return h(lang('yesterday')) . ' ' . $time;
-    }
-
-    return get_absolute_time(array('timestamp' => $timestamp, 'type' => 'date')) . ' ' . $time;
+    return pg_dashboard_v2_local_when($timestamp, ' ');
 }
 
 /**
@@ -157,8 +189,7 @@ function pg_dashboard_v2_greeting($user)
     $row = pg_dashboard_v2_row_for($user);
     $settings = pg_dashboard_v2_greeting_settings((string) ($row['layout'] ?? ''), defined('ECOMMERCE') && (ECOMMERCE === true));
 
-    $when = get_absolute_time(array('timestamp' => $now, 'type' => 'date', 'size' => 'long'))
-        . ' · ' . get_absolute_time(array('timestamp' => $now, 'type' => 'time'));
+    $when = pg_dashboard_v2_local_when($now, ' · ', 'long');
 
     // Switched off in the top section, the brief is not worked out at all.
     $brief = $settings['top']['brief'] ? pg_dashboard_v2_brief_data($user, $now) : null;
