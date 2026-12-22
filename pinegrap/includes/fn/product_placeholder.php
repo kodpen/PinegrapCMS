@@ -76,23 +76,26 @@ function pg_product_placeholder_text($title, $code, $drawable)
 }
 
 /**
- * The tile as a document of the image editor. Pure.
+ * The tile as a document of the image editor. The renderer centres lines
+ * within the widest of them, so the text's box is as wide as that line and
+ * is itself put in the middle. Pure.
  *
  * @param string[] $lines the words, cut to the tile's width; none for a
  *                        tile without words
+ * @param float    $width the widest line's, in pixels
  * @return array
  */
-function pg_product_placeholder_document($lines)
+function pg_product_placeholder_document($lines, $width = 0.0)
 {
     $look = pg_product_placeholder_look();
     $inner = $look['side'] - 2 * $look['edge'];
-    $layers = array(array('type' => 'rect', 'color' => $look['tile'], 'x' => $look['edge'], 'y' => $look['edge'], 'w' => $inner, 'h' => $inner));
+    $layers = array(array('type' => 'rect', 'color' => $look['tile'], 'fill' => 'solid', 'stroke' => 0, 'x' => $look['edge'], 'y' => $look['edge'], 'w' => $inner, 'h' => $inner));
 
     if (!empty($lines)) {
         $height = round(count($lines) * $look['size'] * $look['lineHeight'], 2);
         $layers[] = array('type' => 'text', 'text' => implode("\n", $lines), 'font' => 'g:Roboto', 'weight' => $look['weight'], 'size' => $look['size'],
-            'lineHeight' => $look['lineHeight'], 'align' => 'center', 'color' => $look['color'], 'x' => $look['pad'], 'y' => round(($look['side'] - $height) / 2, 2),
-            'w' => $look['side'] - 2 * $look['pad'], 'h' => $height);
+            'lineHeight' => $look['lineHeight'], 'align' => 'center', 'color' => $look['color'], 'x' => round(($look['side'] - $width) / 2, 2), 'y' => round(($look['side'] - $height) / 2, 2),
+            'w' => round($width, 2), 'h' => $height);
     }
 
     return array('artboard' => array('width' => $look['side'], 'height' => $look['side'], 'background' => $look['frame']), 'layers' => $layers);
@@ -115,9 +118,10 @@ function pg_product_placeholder_draw($title, $code)
         // The ellipsis is drawn where a long name is cut.
         return ($font !== '') && pg_image_draw_text_plain($text) && pg_image_draw_font_fits($font, $look['weight'], false, $text . '…');
     });
-    $lines = ($text === '') ? array() : pg_share_card_wrap($text, pg_share_card_measure($look['size'], $look['weight']), $look['side'] - 2 * $look['pad'], $look['lines']);
+    $measure = pg_share_card_measure($look['size'], $look['weight']);
+    $lines = ($text === '') ? array() : pg_share_card_wrap($text, $measure, $look['side'] - 2 * $look['pad'], $look['lines']);
 
-    return pg_image_draw_document(pg_product_placeholder_document($lines));
+    return pg_image_draw_document(pg_product_placeholder_document($lines, $lines ? max(array_map($measure, $lines)) : 0.0));
 }
 
 /**

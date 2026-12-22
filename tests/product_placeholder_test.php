@@ -49,13 +49,15 @@ function test_product_placeholder_document()
 
 	$can = array('shapes' => true, 'text' => true, 'icons' => false, 'svg' => false, 'pictures' => array(), 'paused' => 0, 'engine' => 'x');
 	$look = pg_product_placeholder_look();
-	$doc = pg_product_placeholder_document(array('Ivory silk scarf', 'with a hem'));
+	$doc = pg_product_placeholder_document(array('Ivory silk scarf', 'with a hem'), 640.0);
 	$plan = pg_image_draw_plan($doc, $can);
 
 	pg_assert_same('', $plan['error'], 'drawn by the server');
 	pg_assert_same(array($look['side'], $look['side']), array($plan['width'], $plan['height']), 'a square');
 	pg_assert_same("Ivory silk scarf\nwith a hem", $doc['layers'][1]['text']);
-	pg_assert_same((float) $look['side'], round(2 * $doc['layers'][1]['y'] + $doc['layers'][1]['h'], 1), 'the words in the middle');
+	pg_assert_same((float) $look['side'], round(2 * $doc['layers'][1]['y'] + $doc['layers'][1]['h'], 1), 'the words in the middle, down');
+	pg_assert_same((float) $look['side'], (float) (2 * $doc['layers'][1]['x'] + $doc['layers'][1]['w']), 'and across');
+	pg_assert_same(array('solid', 0), array($doc['layers'][0]['fill'], $doc['layers'][0]['stroke']), 'a filled tile, no outline');
 
 	$bare = pg_product_placeholder_document(array());
 
