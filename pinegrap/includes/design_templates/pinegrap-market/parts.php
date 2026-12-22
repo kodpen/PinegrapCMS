@@ -314,7 +314,7 @@ foreach ($sellers as $key => $s) {
 
 // The shop is on: the parts of a page that lead into the shop are written
 // only then.
-$shop_on = defined('ECOMMERCE') && ECOMMERCE;
+$shop_on = pg_design_template_shop_on();
 // The guest parcel lookup (track_shipment.php in the software folder): an
 // order number and its e-mail address, no sign-in.
 $track_url = (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . (defined('OUTPUT_SOFTWARE_DIRECTORY') ? OUTPUT_SOFTWARE_DIRECTORY : 'pinegrap') . '/track_shipment.php';
@@ -1102,10 +1102,10 @@ $file = function ($id, $name, $folder, $accept = '.pdf,.jpg,.jpeg,.png,.heic') u
 
 // A picture that leaves with its row when the record has none (the
 // pg-hide-if-empty row of the form widgets).
-$optional_image = function ($token, $alt_token, $class, $frame, $sample, $alt) use ($el, $image) {
+$optional_image = function ($token, $alt_token, $class, $frame, $sample, $alt, $extra = array()) use ($el, $image) {
     return $el('div', 'pg-hide-if-empty', lang('Picture'), array(
         $el('span', 'pg-field-value d-block ' . $frame, lang('Picture Frame'), array(
-            $image($sample, $alt, $class, array('_bindings' => array('src' => $token, 'alt' => $alt_token))),
+            $image($sample, $alt, $class, array_merge(array('_bindings' => array('src' => $token, 'alt' => $alt_token)), $extra)),
         )),
     ));
 };

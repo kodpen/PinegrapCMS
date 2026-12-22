@@ -68,6 +68,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_transport.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/contacts.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/design_templates_custom.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/design_template_shop.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/design_template_likeness.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_library.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_migration.php');

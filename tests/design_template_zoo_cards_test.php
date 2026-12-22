@@ -116,7 +116,7 @@ function test_zoo_shared_parts_never_link_the_shop()
 		pg_assert_false(strpos($json, '{{page:' . $key . '}}') !== false, "no part links to $key");
 	}
 	$src = file_get_contents(__DIR__ . '/../pinegrap/includes/design_templates/pinegrap-zoo/cards.php');
-	pg_assert_contains("\$shop_on = defined('ECOMMERCE') && ECOMMERCE;", $src, 'the footer reads whether the shop is on');
+	pg_assert_contains("\$shop_on = pg_design_template_shop_on();", $src, 'the footer reads whether the shop is on');
 	pg_assert_true((bool)preg_match("/\\\$shop_on \\? array\\(\\s*\\\$link\\(lang\\('Give to Conservation'\\), '\\{\\{page:donate\\}\\}'/", $src), 'the gift page is linked only with the shop on');
 	$d = _test_zooc_load();
 	pg_assert_contains('"cart_link"', json_encode($d['shared']['account_bar']), 'the account bar carries the cart');
