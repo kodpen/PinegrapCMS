@@ -1517,7 +1517,7 @@ function ws_refs_resolve($viewer, $tokens)
     if (!empty($ids['page'])) {
         foreach ((array) db_items("SELECT page_id, page_name, page_folder FROM page WHERE page_id IN (" . $in('page') . ")") as $row) {
             if ($folder_open($row['page_folder'])) {
-                $put('page', $row['page_id'], $row['page_name'], OUTPUT_PATH . encode_url_path($row['page_name']), '', '', true, 'bi-window');
+                $put('page', $row['page_id'], pg_row_own_name($row['page_name'], $row['page_id']), OUTPUT_PATH . encode_url_path($row['page_name']), '', '', true, 'bi-window');
             } else {
                 $put('page', $row['page_id'], lang('Page'), '', '', '', false, 'bi-window');
             }

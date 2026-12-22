@@ -1040,11 +1040,11 @@ function pg_product_list_row($product, $view, $context)
                 break;
 
             case 'set_start_page':
-                $cells[$code] = pg_list_cell(((string) $product['grant_private_access'] === '1') ? h($product['start_page']) : '');
+                $cells[$code] = pg_list_cell(((string) $product['grant_private_access'] === '1') ? h(pg_row_own_name((string) $product['start_page'], $product['send_to_page'])) : '');
                 break;
 
             case 'grant_private_access':
-                $cells[$code] = pg_list_cell(((string) $product['grant_private_access'] === '1') ? h($product['private_folder']) : '', 'align-middle ');
+                $cells[$code] = pg_list_cell(((string) $product['grant_private_access'] === '1') ? h(pg_row_own_name((string) $product['private_folder'], $product['private_folder_id'])) : '', 'align-middle ');
                 break;
 
             case 'membership_renewal':
@@ -1060,7 +1060,7 @@ function pg_product_list_row($product, $view, $context)
                 break;
 
             case 'email_page':
-                $cells[$code] = pg_list_cell(h($product['email_page']));
+                $cells[$code] = pg_list_cell(h(pg_row_own_name((string) $product['email_page'], $product['email_page_id'])));
                 break;
 
             case 'email_page_bcc':

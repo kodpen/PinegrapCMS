@@ -617,7 +617,7 @@ function _pg_cp_hold_locked($user, $page_id, $style_id, $merged, $page, $waiting
     $stored = json_decode(pg_page_tree_json($page_id), true);
     $ops = pg_content_proposals_ops($stored, $merged, pg_content_proposals_stored_fields($style_id, $page_id), $page);
     $action = pg_content_proposals_plan($waiting !== null, !empty($ops));
-    $name = (string) db_value((string) pg_db_bind("SELECT page_name FROM page WHERE page_id = ? LIMIT 1", array($page_id), 'escape'));
+    $name = pg_row_own_name((string) db_value((string) pg_db_bind("SELECT page_name FROM page WHERE page_id = ? LIMIT 1", array($page_id), 'escape')), $page_id);
     $now = time();
     $id = $waiting ? (int) $waiting['id'] : 0;
     $ops_json = (string) json_encode($ops, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
@@ -1709,7 +1709,7 @@ function pg_content_proposals_bell_editor($row, $kind)
 
     db_q("INSERT INTO notifications (action, type, title, target_user_id, reference_id, user, readed, timestamp)
         VALUES (?, 'info', ?, ?, ?, '', '0', UNIX_TIMESTAMP())",
-        array('content_' . $kind, mb_substr($page, 0, 250), (int) $row['requested_by'], (int) $row['id']));
+        array('content_' . $kind, mb_substr(pg_row_own_name($page, $row['page_id']), 0, 250), (int) $row['requested_by'], (int) $row['id']));
 }
 
 /**
@@ -2015,6 +2015,7 @@ function pg_content_proposals_settled($approval, $outcome, $actor_id)
     $closer = is_array($closer) ? $closer : null;
     $plan = pg_content_proposals_settle_plan($outcome, $closer ? (int) $closer['role'] : null, (string) $row['status']);
     $name = (string) db_value((string) pg_db_bind("SELECT page_name FROM page WHERE page_id = ? LIMIT 1", array((int) $row['page_id']), 'escape'));
+    $name = pg_row_own_name($name, $row['page_id']);
     $said = '';
 
     if ($plan === 'apply') {
@@ -2232,7 +2233,7 @@ function pg_content_proposals_studio_state($user, $style_id)
     $names = array();
 
     foreach ($rows as $row) {
-        $names[(int) $row['page_id']] = (string) $row['page_name'];
+        $names[(int) $row['page_id']] = pg_row_own_name((string) $row['page_name'], $row['page_id']);
     }
 
     $state = array();

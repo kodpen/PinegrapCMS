@@ -1,11 +1,20 @@
 ---
 name: binned-row-name-kept
-description: Edit Page, Edit Theme and the Pages and Themes lists show a page or theme in the Recycle Bin under its own name, never pgbin_<id>_, and refuse another name until it is restored
+description: Edit Page, Edit Theme, the page toolbar, lists, pickers and reports show a page, theme or folder in the Recycle Bin under its own name, never pgbin_<id>_; no rename until it is restored
 ---
 
 ## Under which name is a binned page or theme shown and edited?
 - Its own. `pg_row_shown_name($name, $id, $folder, $bin)` (`includes/fn/auth.php`) for a row sent to the bin itself: Edit Page and Edit Theme (Name field, breadcrumb, log lines, the theme's Export file name), Edit Layout, Generate Layout, the form designer (`view_fields.php`), the Pages list's archived view and the Themes list. The database keeps the parked name.
-- `pg_row_own_name($name, $id)` for a folder (the lists' Folder cell, "<name> (in the Recycle Bin)" in the Folder field) and for a page another one links to (Next Page and Skip Page in Edit Page's Summary). The link's address stays the stored one.
+- `pg_row_own_name($name, $id)` for a folder (the lists' Folder cell, "<name> (in the Recycle Bin)" in the Folder field) and for a page another one links to (Next Page and Skip Page in Edit Page's Summary and in the page toolbar's Page Information). The link's address stays the stored one.
+- The toolbar on a site page: `toolbar.php` (heading) and `pg_page_info_block()` (panel) with `pg_row_shown_name()`, escaped.
+- A new screen that prints `page_name` or `folder_name` of a stored id does the same, as text only: what is stored, posted or linked keeps the parked name. The Site Log keeps it too.
+
+## Which other places show the own name?
+- Dashboard: the Forms card and the goals. Visitor statistics: the content and speed tables (`pg_visitor_label_content_rows()`) and Clicks.
+- Lists: submitted forms (Page), menu items (Link), users (Start Page, folders), products (Start Page, private folder, E-mail Page), courses, waiting content changes.
+- Choices: Fediverse forms and folders, lead score pages, a course's folder and pages, audience conditions (folder, form), the Workspace's form rule.
+- Bell rows and texts of content changes and prototype comments, a Workspace flow's e-mail step, a page linked in a message, the signature receipt.
+- `pg_page_record_name()` adds "[IN RECYCLE BIN]" and is for a record's stored page (e-mail campaign profiles).
 
 ## Can it be renamed there?
 - No. The Name field is read only with, under it, "This page is in the Recycle Bin. To rename it, restore it in the File Manager first." (Edit Theme: "This theme is …").

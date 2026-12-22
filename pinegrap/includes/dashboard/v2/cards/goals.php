@@ -409,7 +409,7 @@ function pg_dashboard_v2_goal_only_names($goals)
 
     if ($ids['page']) {
         foreach ((array) db_items("SELECT page_id AS id, page_name AS name FROM page WHERE page_id IN (" . implode(',', array_unique($ids['page'])) . ")") as $row) {
-            $names['form:' . $row['id']] = $names['page:' . $row['id']] = (string) $row['name'];
+            $names['form:' . $row['id']] = $names['page:' . $row['id']] = pg_row_own_name($row['name'], $row['id']);
         }
     }
 

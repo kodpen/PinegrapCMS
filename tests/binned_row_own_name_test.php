@@ -99,3 +99,45 @@ function test_toolbar_names_a_linked_binned_page_by_its_own_name()
 		'the address stays the stored one');
 	pg_assert_same('pgbin_13_about', pg_page_fact_page('Skip Page', 'pgbin_13_about', '/', 12)['text'], 'the prefix of another row is part of the name');
 }
+
+function test_toolbar_names_the_binned_page_itself_by_its_own_name()
+{
+	$heading = (string) file_get_contents(PG_FUNCTIONS_DIR . '/toolbar.php');
+	$panel = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/output.php');
+
+	pg_assert_contains("h(pg_row_shown_name(\$row['page_name'], \$row['page_id'], \$row['page_folder'], pg_recycle_bin_folder_id()))", $heading, 'the heading, escaped');
+	pg_assert_contains("pg_pi_nametext\">' . h(pg_row_shown_name(\$row['page_name'], \$page_id, \$row['page_folder'], pg_recycle_bin_folder_id()))", $panel, 'the panel, escaped');
+}
+
+function test_reports_name_a_binned_page_by_its_own_name()
+{
+	if (!defined('PG_VISITORS_SCREEN')) {
+		define('PG_VISITORS_SCREEN', true);
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/visitors/clicks.php');
+
+	$rows = pg_visitor_label_content_rows(array(array('page_id' => 12, 'page_name' => 'pgbin_12_about', 'item_type' => '', 'item_id' => 0)));
+	pg_assert_same('about', $rows[0]['label'], 'visitor statistics');
+	pg_assert_same('/pgbin_12_about', substr($rows[0]['url'], -15), 'the address stays the stored one');
+
+	$clicks = pg_visitors_clicks_page_rows(array(array('page_id' => 12, 'page_name' => 'pgbin_12_about', 'views' => 3, 'half_tenth' => null)), pg_visitor_period(array('p' => '30d'), strtotime('2026-11-16 12:00:00')), '');
+	pg_assert_same('about', $clicks[0][0]['sort'], 'the clicks report');
+	pg_assert_false(strpos($clicks[0][0]['html'], 'pgbin_'), 'no parked name is drawn');
+}
+
+function test_lists_and_pickers_name_a_binned_row_by_its_own_name()
+{
+	$files = array(
+		'content_changes.php', 'edit_course.php', 'edit_email_campaign.php', 'edit_form_list_view.php', 'view_courses.php', 'view_menu_items.php',
+		'includes/dashboard/v2/cards/forms.php', 'includes/dashboard/v2/cards/goals.php',
+		'includes/fn/audiences.php', 'includes/fn/content_proposals.php', 'includes/fn/courses.php', 'includes/fn/courses_admin.php',
+		'includes/fn/product_list.php', 'includes/fn/prototype_comments.php', 'includes/fn/signature.php', 'includes/fn/submitted_form_list.php', 'includes/fn/user_list.php',
+		'includes/settings/api.php', 'includes/settings/fediverse.php', 'includes/settings/privacy.php',
+		'includes/workspace/assistant_talk_screen.php', 'includes/workspace/refs.php', 'includes/workspace/scheduled.php', 'includes/workspace/watch.php',
+	);
+
+	foreach ($files as $file) {
+		pg_assert_contains('pg_row_own_name(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $file);
+	}
+}

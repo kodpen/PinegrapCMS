@@ -956,7 +956,7 @@ if (!$_POST) {
                                         <dl class="mb-0">
                                             <div class="d-flex justify-content-between gap-3 py-2 border-bottom">
                                                 <dt class="fw-normal">' . lang('Page') . '</dt>
-                                                <dd class="mb-0 fw-bold text-end text-break">' . h($page['name']) . '</dd>
+                                                <dd class="mb-0 fw-bold text-end text-break">' . h(pg_row_own_name($page['name'], $page['id'])) . '</dd>
                                             </div>
                                             <div class="d-flex justify-content-between gap-3 py-2">
                                                 <dt class="fw-normal">' . lang('Displays submitted forms from') . '</dt>

@@ -2004,7 +2004,10 @@ function pg_audience_picker_rows($kind, $where, array $params, $limit)
     $rows = array();
 
     while ($result && ($row = mysqli_fetch_assoc($result))) {
-        $rows[] = array('id' => (int) $row['id'], 'text' => (string) $row['name']);
+        // A folder or a form's page may wait in the Recycle Bin under its
+        // parked name.
+        $text = in_array($kind, array('folder', 'form'), true) ? pg_row_own_name((string) $row['name'], $row['id']) : (string) $row['name'];
+        $rows[] = array('id' => (int) $row['id'], 'text' => $text);
     }
 
     return $rows;
