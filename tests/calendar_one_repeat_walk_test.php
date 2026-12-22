@@ -17,7 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
-require_once(PG_FUNCTIONS_DIR . '/includes/forms/calendar_event_form.php');
+require_once(__DIR__ . '/helpers/source_reader.php');
 
 /**
  * The walk get_calendar() and check_calendar_event_location_availability()
@@ -177,4 +177,49 @@ function test_calendar_one_repeat_walk_gives_the_copied_walks_dates()
 	} finally {
 		date_default_timezone_set($zone);
 	}
+}
+
+function test_calendar_one_repeat_walk_reads_a_stored_events_row()
+{
+	$event = array(
+		'recurrence_number' => '3',
+		'recurrence_type' => 'day',
+		'recurrence_day_sun' => '0',
+		'recurrence_day_mon' => '1',
+		'recurrence_day_tue' => '0',
+		'recurrence_day_wed' => '1',
+		'recurrence_day_thu' => '0',
+		'recurrence_day_fri' => '0',
+		'recurrence_day_sat' => '0',
+		'recurrence_month_type' => 'day_of_the_month',
+	);
+
+	pg_assert_same(array('2026-10-26', '2026-10-28', '2026-11-02', '2026-11-04'), pg_calendar_event_dates($event, '2026-10-26'));
+	pg_assert_same(array('2026-10-26', '2026-10-28'), pg_calendar_event_dates($event, '2026-10-26', '2026-10-31'), 'up to a day');
+	pg_assert_same(array('2026-10-26'), pg_calendar_event_dates(array('recurrence_type' => '') + $event, '2026-10-26'), 'a repeat type that names no rule');
+}
+
+// The single date the event page and the cart ask for comes from the same rule.
+function test_calendar_one_repeat_walk_agrees_with_the_single_date()
+{
+	$days = calendar_one_repeat_walk_test_days(array('tue', 'sat'));
+
+	foreach (array(array('day', ''), array('week', ''), array('month', 'day_of_the_month'), array('month', 'day_of_the_week'), array('year', '')) as $rule) {
+		foreach (array('2024-02-29', '2026-01-31', '2026-10-06') as $start) {
+			foreach (pg_calendar_event_recurrence_dates($start, '25', $rule[0], $days, $rule[1]) as $number => $date) {
+				pg_assert_same($date, pg_calendar_occurrence_date($start, $rule[0], $rule[1], $days, $number), $rule[0] . ' ' . $rule[1] . ' ' . $start . ' #' . $number);
+			}
+		}
+	}
+}
+
+// The calendar and the room check call the walk and carry none of their own.
+function test_calendar_one_repeat_walk_has_no_copy_beside_it()
+{
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/calendar.php');
+
+	pg_assert_same(1, substr_count($source, '// Move on day by day to the next chosen weekday'), 'the walk itself');
+	pg_assert_false(strpos($source, "\${'recurrence_day_'") !== false, 'the copies read the weekdays by a variable name');
+	pg_assert_contains('foreach (pg_calendar_event_dates($calendar_event, $event_start_date, $stop_date_for_comparison) as $i => $event_start_date)', $source, 'get_calendar()');
+	pg_assert_contains("foreach (pg_calendar_event_dates(\$row, substr((string) \$row['normal_start_time'], 0, 10), date('Y-m-d', \$event_end)) as \$i => \$event_start_date)", $source, 'the room check');
 }
