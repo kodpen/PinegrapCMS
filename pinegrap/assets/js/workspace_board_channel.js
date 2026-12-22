@@ -952,8 +952,8 @@
 
         // The dashed drop place, shown while a card is over this column. A
         // board that keeps a card's place opens it at the pointer instead
-        // (placeAt()).
-        if ((!self.source || self.source.slots) && (column.drop !== null) && !placing(self)) {
+        // (placeAt()), a ranked one where the board's order puts the card.
+        if ((!self.source || self.source.slots) && (column.drop !== null) && !placing(self) && !ranked(self)) {
             var slot = k.el('div', 'ws-cb-slot');
 
             slot.setAttribute('aria-hidden', 'true');
@@ -989,6 +989,8 @@
 
                 if (placing(self)) {
                     placeAt(self, list, column, index, pointerBefore(self, list, event.clientY));
+                } else if (ranked(self)) {
+                    placeAt(self, list, column, index, rankBefore(list, column, self.drag.item));
                 }
             }
         });
@@ -1120,7 +1122,7 @@
             menu = function () {
                 return self.source.menu(item, function (drop) {
                     moveToDrop(self, item, columnIndex, drop);
-                });
+                }, placeMoveItems(self, item, columnIndex));
             };
         } else if (item.kind === 'task') {
             menu = function () {
@@ -1734,9 +1736,28 @@
     // the same for every reader: while a card is dragged, the place it will
     // take opens at the pointer, the card's size; the drop writes the
     // column and the place in one save (ws_task_place), and a refusal puts
-    // the card back with the board read again.
+    // the card back with the board read again. My Tasks' Board does the same
+    // under "Mine", writing the reader's own place through source.place().
     function placing(self) {
-        return !self.source && !!(self.data && self.data.can_place);
+        return !!(self.data && self.data.can_place) && (!self.source || !!self.source.place);
+    }
+
+    // A board whose cards keep its own order (My Tasks' other views): a
+    // drag changes the column alone, and the place that opens is where that
+    // order puts the card, by the rank each card carries.
+    function ranked(self) {
+        return !!(self.source && self.data && self.data.ranked);
+    }
+
+    // The card of the column a ranked card stands above, null at the end.
+    function rankBefore(list, column, item) {
+        var next = column.items.filter(function (entry) { return entry.rank > item.rank; })[0];
+
+        return next ? cardOf(list, next) : null;
+    }
+
+    function cardOf(list, item) {
+        return list.querySelector('[data-ws-cb-card="' + item.kind + ':' + item.id + '"]');
     }
 
     // A column's cards without the one in hand.
@@ -1836,7 +1857,7 @@
         var list = self.columnNodes[lifted.target] && self.columnNodes[lifted.target].querySelector('.ws-cb-list');
         var rest = others(column, lifted.item);
         var at = rest[lifted.place];
-        var before = at ? list.querySelector('[data-ws-cb-card="' + at.kind + ':' + at.id + '"]') : null;
+        var before = at ? cardOf(list, at) : null;
 
         lifted.height = card.offsetHeight;
 
@@ -1847,6 +1868,22 @@
         }
 
         placeAt(self, list, column, lifted.target, before);
+    }
+
+    // The keyboard's place on a ranked board: where the order puts the card
+    // in the column chosen, none in its own.
+    function keyRank(self, lifted, card, columnIndex) {
+        var column = self.data.columns[lifted.target];
+        var list = self.columnNodes[lifted.target].querySelector('.ws-cb-list');
+
+        lifted.height = card.offsetHeight;
+
+        if ((lifted.target === columnIndex) || (column.drop === null)) {
+            placeOff(self);
+            return;
+        }
+
+        placeAt(self, list, column, lifted.target, rankBefore(list, column, lifted.item));
     }
 
     // The mouse's drop: the cards on either side of the open place name
@@ -1900,7 +1937,9 @@
             return;
         }
 
-        k.api('ws_task_place', { task_id: item.id, stage: to.drop, after: after, before: before }).then(function () {
+        var written = self.source ? self.source.place(item, to.drop, after, before) : k.api('ws_task_place', { task_id: item.id, stage: to.drop, after: after, before: before });
+
+        written.then(function () {
             if (fromIndex !== toIndex) {
                 k.toast(t('task_saved'), 'success');
             }
@@ -1969,6 +2008,8 @@
                     if (lifted.place !== undefined) {
                         lifted.place = Math.min(lifted.place, others(columns[next], item).length);
                         keyPlace(self, lifted, card);
+                    } else if (ranked(self)) {
+                        keyRank(self, lifted, card, columnIndex);
                     }
                 }
             } else if (((event.key === 'ArrowUp') || (event.key === 'ArrowDown')) && (lifted.place !== undefined)) {
@@ -3538,8 +3579,12 @@
     // source: texts, load({all}) -> Promise of the board's data,
     // move(item, drop) -> Promise of the sentence to show, open(item);
     // optional: picker (false: no column picker on a phone, the columns
-    // scroll), slots (true: the dashed drop place), menu(item, moveTo) ->
-    // a task card's menu items, moveTo(drop) putting it in that column.
+    // scroll), slots (true: the dashed drop place), menu(item, moveTo,
+    // places) -> a task card's menu items, moveTo(drop) putting it in that
+    // column, places the items that move it up and down on a phone;
+    // place(item, drop, after, before) -> Promise, writes a drop between two
+    // cards where the data says can_place. With ranked in the data, each
+    // card's rank says where a drop in another column puts it.
     // A column with dot: true shows the status's dot for its key.
     function mountSource(pane, source) {
         board = state(pane, { id: 0 }, {});
