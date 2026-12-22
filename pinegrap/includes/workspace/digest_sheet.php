@@ -607,6 +607,28 @@ function ws_digest_sheet_mail($asker, $now, $agent = 'ai')
 }
 
 /**
+ * The query of the orders whose payment is waited for over a day, 30 days
+ * back: the orders list's Awaiting payment (pg_order_list_quick_sql()), so
+ * the sheet names what that filter lists. Pure.
+ *
+ * @param int  $now
+ * @param bool $paid_known  orders.paid_at is there
+ * @param bool $short_known orders.gift_card_short is there
+ * @return string '' before both columns
+ */
+function ws_digest_sheet_payments_sql($now, $paid_known, $short_known)
+{
+    if (!$paid_known && !$short_known) {
+        return '';
+    }
+
+    return "SELECT id, order_date FROM orders
+        WHERE " . pg_order_list_quick_sql('awaiting_payment', date('Y-m-d', (int) $now), $paid_known, false, $short_known) . "
+            AND order_date <= '" . ((int) $now - 86400) . "' AND order_date >= '" . ((int) $now - (30 * 86400)) . "'
+        ORDER BY order_date ASC, id ASC LIMIT 100";
+}
+
+/**
  * Orders: paid and not shipped for over two working days, a refund asked
  * and not answered, a payment waited for over a day; the Operations Desk's
  * reads where it has them, so the sheet and the dashboard never disagree.
@@ -649,18 +671,10 @@ function ws_digest_sheet_orders($asker, $now)
     $rows = array_merge($rows, ws_digest_sheet_order_rows('refund', $refunds, $now));
     $payments = array();
 
-    // pg_order_awaiting_payment() in SQL: the order is complete, its money
-    // has not arrived.
-    if (pg_schema_has('orders', 'paid_at')) {
-        $found = (array) db_items("SELECT id, order_date FROM orders
-            WHERE status IN ('complete', 'exported') AND paid_at = 0
-                AND ((payment_method = 'Offline Payment') OR " . pg_order_payment_may_pend_sql('orders') . ")
-                AND order_date <= '" . ((int) $now - 86400) . "' AND order_date >= '" . ((int) $now - (30 * 86400)) . "'
-            ORDER BY order_date ASC, id ASC LIMIT 100");
+    $sql = ws_digest_sheet_payments_sql($now, pg_schema_has('orders', 'paid_at'), pg_order_gift_card_short_ready());
 
-        foreach ($found as $order) {
-            $payments[] = array('id' => (int) $order['id'], 'since' => (int) $order['order_date']);
-        }
+    foreach (($sql !== '') ? (array) db_items($sql) : array() as $order) {
+        $payments[] = array('id' => (int) $order['id'], 'since' => (int) $order['order_date']);
     }
 
     return array_merge($rows, ws_digest_sheet_order_rows('payment', $payments, $now));

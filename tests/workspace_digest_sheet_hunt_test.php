@@ -76,3 +76,34 @@ function test_workspace_digest_sheet_flow_runs_read_by_their_end()
 	pg_assert_true($tally['more'], 'stopped before the last page');
 	pg_assert_contains(': 2 or more runs failed since yesterday', ws_digest_sheet_flow_rows(array(array('id' => 2, 'name' => 'Noisy', 'runs' => 2, 'box' => '', 'more' => true)))[0]['facts'], 'the count says it is not whole');
 }
+
+// The payment rows are the orders list's Awaiting payment: a part the gift
+// cards left unpaid waits, an order of nothing does not.
+function test_workspace_digest_sheet_payments_as_the_orders_list()
+{
+	$now = 100 * 86400;
+	$sql = ws_digest_sheet_payments_sql($now, true, true);
+
+	pg_assert_contains(pg_order_list_quick_sql('awaiting_payment', date('Y-m-d', $now), true, false, true), $sql, 'the list\'s own condition');
+
+	$db = new PDO('sqlite::memory:');
+	$db->exec('CREATE TABLE orders (id INTEGER PRIMARY KEY, status TEXT, payment_method TEXT, transaction_id TEXT, paid_at INT, total INT, gift_card_short INT, order_date INT)');
+	$orders = array(
+		array(1, 'complete', 'Offline Payment', '', 0, 3000, 0, $now - 5 * 86400),
+		array(2, 'complete', 'Offline Payment', '', 0, 0, 0, $now - 5 * 86400),
+		array(3, 'complete', 'Credit/Debit Card', 'x', $now - 5 * 86400, 3000, 500, $now - 4 * 86400),
+		array(4, 'cancelled', 'Offline Payment', '', 0, 3000, 0, $now - 5 * 86400),
+		array(5, 'complete', 'Offline Payment', '', 0, 3000, 0, $now - 3600),
+		array(6, 'complete', 'Offline Payment', '', 0, 3000, 0, $now - 40 * 86400),
+		array(7, 'exported', 'PayPal Checkout', '', 0, 3000, 0, $now - 3 * 86400),
+	);
+
+	foreach ($orders as $order) {
+		$db->prepare('INSERT INTO orders VALUES (?, ?, ?, ?, ?, ?, ?, ?)')->execute($order);
+	}
+
+	$result = $db->query($sql);
+	pg_assert_true($result !== false, 'the query runs');
+	pg_assert_same(array(1, 3, 7), $result ? array_map('intval', $result->fetchAll(PDO::FETCH_COLUMN)) : array(), 'over a day, within a month, money owed');
+	pg_assert_same('', ws_digest_sheet_payments_sql($now, false, false), 'nothing known to be unpaid before the columns');
+}
