@@ -131,6 +131,10 @@ function test_hotel_shop_widgets_point_at_each_other()
 	$listing = json_encode($w['voucher_catalog']['tree']);
 	pg_assert_contains('"catalog_add_to_cart"', $listing, 'Add to cart');
 	pg_assert_contains(json_encode(call_user_func($d['money'], $d['vouchers']['gift250']['price'])), $listing, 'the sample card\'s price');
+	$price_at = strpos($listing, '"__price_formatted"');
+	$label_at = strpos($listing, '"__reference_label"');
+	pg_assert_true($price_at !== false && $label_at !== false && $price_at < $label_at && $label_at < strpos($listing, '"__reference_price"'), 'the reference price under the price');
+	pg_assert_contains('pg-hide-if-empty small fw-normal text-body-secondary', $listing, 'and hidden without one');
 	pg_assert_same('{{tab:vouchers}}', $w['product_detail']['config']['catalog_listing_page_id'], 'the breadcrumb starts at the vouchers page');
 	pg_assert_same('{{tab:checkout}}', $w['cart']['config']['next_page_id_without_shipping']);
 	pg_assert_same('{{tab:order}}', $w['checkout']['config']['next_page_id']);

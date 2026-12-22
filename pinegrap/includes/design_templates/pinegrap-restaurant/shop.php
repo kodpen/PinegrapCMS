@@ -185,7 +185,7 @@ $shop_button = function ($text, $variant, $class = '', $extra = array()) {
 $voucher_card = function ($sample_key) use ($el, $link, $span, $col, $bind, $icon_tile, $shop_button, $vouchers, $money) {
     $v = $vouchers[$sample_key];
     return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm prt-lift', lang('Product Card'), array(
+        $el('article', 'card h-100 shadow-sm prt-lift', lang('Product Card'), array(
             $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array(
                 $icon_tile($v['icon'], 'align-self-start mb-3'),
                 $el('h3', 'prt-display h5 mb-2 position-static', lang('Product Name'), array(

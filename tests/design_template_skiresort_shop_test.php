@@ -53,8 +53,8 @@ function test_skiresort_shop_catalog_follows_the_data()
 	pg_assert_same($d['before'], $d['after'], 'shop.php leaves the data as it is');
 	$catalog = $d['shop']['catalog'];
 	pg_assert_same('pinegrap_skiresort_catalog', $catalog['folder']);
-	pg_assert_same(3, count($catalog['details']), 'the Details tab');
-	pg_assert_same(array('lift_passes', 'season_passes', 'rental'), array_keys($catalog['groups']), 'three groups');
+	pg_assert_same(4, count($catalog['details']), 'the Details tab');
+	pg_assert_same(array('lift_passes', 'season_passes', 'rental', 'gift_cards'), array_keys($catalog['groups']), 'four groups');
 	$want = array(
 		'lift_passes'   => array('SKI-PASS-', $d['lift_passes'], $d['lift_pass_prices']),
 		'season_passes' => array('SKI-SEASON-', $d['season_passes'], $d['season_pass_prices']),
@@ -83,6 +83,22 @@ function test_skiresort_shop_catalog_follows_the_data()
 	}
 }
 
+// The gift cards: made as gift card products whose e-mail carries the code,
+// sold on the buy passes page.
+function test_skiresort_shop_gift_cards()
+{
+	$d = _test_skshop_load();
+	$products = $d['shop']['catalog']['groups']['gift_cards']['products'];
+	pg_assert_same(array('SKI-GIFT-DAY', 'SKI-GIFT-WEEK'), array_column($products, 'sku'));
+	foreach ($products as $p) {
+		pg_assert_same('1', _pg_tpl_gift_card_columns($p)['gift_card'], $p['sku'] . ': a gift card');
+		pg_assert_contains('^^code^^', $p['gift_card']['body'], $p['sku'] . ': the e-mail gives the code');
+		pg_assert_same(false, $p['shippable'], $p['sku'] . ': nothing is shipped');
+	}
+	pg_assert_same('{{product_group:gift_cards}}', $d['shop']['widgets']['gift_card_catalog']['config']['product_group_id']);
+	pg_assert_contains('"id":"skr-shop-gifts"', json_encode($d['pages']['buy_passes']['tree']), 'the footer\'s link has its section');
+}
+
 function test_skiresort_shop_parts_need_the_shop()
 {
 	$d = _test_skshop_load();
@@ -107,7 +123,8 @@ function test_skiresort_shop_widgets_point_at_each_other()
 {
 	$d = _test_skshop_load();
 	$w = $d['shop']['widgets'];
-	pg_assert_same(array('lift_pass_catalog', 'season_pass_catalog', 'rental_catalog', 'cart_link', 'product_detail', 'product_reviews', 'cart', 'checkout', 'order_view', 'email_order'), array_keys($w));
+	pg_assert_same(array('lift_pass_catalog', 'season_pass_catalog', 'gift_card_catalog', 'rental_catalog',
+		'home_lift', 'home_season', 'home_rental', 'passes_lift', 'passes_season', 'passes_rental', 'season_benefits', 'rental_list', 'cart_link', 'product_detail', 'product_reviews', 'cart', 'checkout', 'order_view', 'email_order'), array_keys($w));
 	$placed = array();
 	foreach ($d['pages'] as $p) {
 		preg_match_all('/"templateWidget":"([a-z_]+)"/', json_encode($p['tree']), $m);
@@ -115,11 +132,10 @@ function test_skiresort_shop_widgets_point_at_each_other()
 	}
 	$slugs = array();
 	foreach ($w as $wk => $def) {
-		if ($def['page'] !== '') pg_assert_same($def['page'], $placed[$wk] ?? '', "widget $wk sits on its page");
-		$slugs[$def['slug']][] = $wk;
+		if ($def['page'] !== '' && !in_array($def['page'], array('home', 'passes', 'rental'), true)) pg_assert_same($def['page'], $placed[$wk] ?? '', "widget $wk sits on its page");
+		$slugs[$def['page'] . '|' . $def['slug']][] = $wk;
 	}
-	pg_assert_same(array('order_view', 'email_order'), $slugs[lang('order')], 'only the order views share a slug');
-	pg_assert_same(count($w) - 1, count($slugs), 'every other slug is its own');
+	pg_assert_same(count($w), count($slugs), 'a slug of its own on every page');
 	$listings = array(
 		'lift_pass_catalog'   => array('lift_passes', $d['lift_pass_prices']['day']),
 		'season_pass_catalog' => array('season_passes', $d['season_pass_prices']['family']),
@@ -134,6 +150,22 @@ function test_skiresort_shop_widgets_point_at_each_other()
 		$tree = json_encode($w[$wk]['tree']);
 		foreach (array('"catalog_add_to_cart"', '"__detail_url"', '"__price_formatted"', '"__short_description"') as $t) pg_assert_contains($t, $tree, "$wk card: $t");
 		pg_assert_contains(json_encode(call_user_func($d['money'], $price)), $tree, "$wk: the sample card's price");
+	}
+	// The price lines of the pass cards: each group on the home and on the
+	// passes page, the product's name and price from the product.
+	foreach (array('lift' => 'lift_passes', 'season' => 'season_passes', 'rental' => 'rental') as $kind => $group) {
+		foreach (array('home', 'passes') as $page) {
+			$line = $w[$page . '_' . $kind];
+			pg_assert_same(array($page, '{{product_group:' . $group . '}}'), array($line['page'], $line['config']['product_group_id']), "$page: the $kind prices");
+			$tree = json_encode($line['tree']);
+			foreach (array('"__short_description"', '"__detail_url"', '"__price_formatted"', '"tag":"dl"') as $t) pg_assert_contains($t, $tree, "$page $kind line: $t");
+		}
+	}
+	// A reference price line beside every price, each card's own words.
+	foreach ($w as $wk => $def) {
+		if ($def['config']['regionType'] !== 'catalog_listing') continue;
+		$tree = json_encode($def['tree']);
+		pg_assert_same(array(1, 1, 1), array(substr_count($tree, '"__price_formatted"'), substr_count($tree, '"__reference_price"'), substr_count($tree, '"__reference_label"')), "$wk: the price and its reference");
 	}
 	pg_assert_same('{{tab:buy_passes}}', $w['product_detail']['config']['catalog_listing_page_id'], 'the breadcrumb starts at the buy passes page');
 	pg_assert_same('{{tab:checkout}}', $w['cart']['config']['next_page_id_without_shipping']);

@@ -33,7 +33,7 @@ function _test_skc_load()
 	include $dir . '/parts.php';
 	include $dir . '/cards.php';
 	$cards = array('difficulty' => array(), 'area' => array(), 'slope' => array(), 'slope_facts' => array(), 'lift' => array(),
-		'event' => array(), 'lift_pass' => array(), 'season_pass' => array(), 'rental' => array(), 'lesson' => array(),
+		'event' => array(), 'lesson' => array(),
 		'stay' => array(), 'person' => array(), 'testimonial' => array());
 	foreach (array_keys($difficulties) as $key) $cards['difficulty'][$key] = $difficulty_card($key);
 	foreach (array_keys($areas) as $key) $cards['area'][$key] = $area_card($key);
@@ -43,9 +43,6 @@ function _test_skc_load()
 	}
 	foreach (array_keys($lifts) as $key) $cards['lift'][$key] = $lift_card($key);
 	foreach (array_keys($events) as $key) $cards['event'][$key] = $event_card($key);
-	foreach (array_keys($lift_passes) as $key) $cards['lift_pass'][$key] = $lift_pass_card($key);
-	foreach (array_keys($season_passes) as $key) $cards['season_pass'][$key] = $season_pass_card($key);
-	foreach (array_keys($rental) as $key) $cards['rental'][$key] = $rental_card($key);
 	foreach (array_keys($lessons) as $key) $cards['lesson'][$key] = $lesson_card($key);
 	foreach (array_keys($lodging) as $key) $cards['stay'][$key] = $stay_card($key);
 	foreach (array_keys($people) as $n) $cards['person'][] = $person_card($n);
@@ -112,13 +109,19 @@ function test_skiresort_card_links_name_template_pages()
 }
 
 // Passes and rental are the shop's only with the shop on: no shared part
-// or card links a shop page, so every part stands on a site without it
+// or card links a shop page but the footer's guarded gift cards, so every part stands on a site without it
 // (the account bar's cart leaves by itself). The menu marks the current
 // page itself.
 function test_skiresort_shared_parts_never_link_the_shop()
 {
 	$json = json_encode(_test_skc_trees());
-	foreach (_test_sk_shop_keys() as $key) pg_assert_false(strpos($json, '{{page:' . $key . '}}') !== false, "no part links to $key");
+	foreach (_test_sk_shop_keys() as $key) {
+		// The footer's Gift Cards link, only while the shop is on.
+		$links = $key === 'buy_passes' && defined('ECOMMERCE') && ECOMMERCE ? 1 : 0;
+		pg_assert_same($links, substr_count($json, '{{page:' . $key . '}}'), "part links to $key");
+	}
+	pg_assert_contains("\$shop_on ? array(\$link(lang('Gift Cards'), '{{page:buy_passes}}#skr-shop-gifts', \$plain)) : array()",
+		file_get_contents(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-skiresort/cards.php'), 'the footer links the gift cards only with the shop');
 	$d = _test_skc_load();
 	pg_assert_contains('"cart_link"', json_encode($d['shared']['account_bar']), 'the account bar carries the cart');
 	pg_assert_contains('"templateShared":"notice"', json_encode($d['shared']['account_bar']), 'the account bar places the notice');

@@ -9,7 +9,7 @@ description: Zoo template 1.1.0 (TR46) and 1.1.1: Zoo Calendar and event page, t
 - `shop.php`: each membership product carries `membership_days` 365 (`_pg_tpl_product_access()`: a paid order renews the buyer's membership of the site). A fourth group `gifts` (Conservation Gifts): two `donation` products `ZOO-DONATE-FIELD`, `ZOO-DONATE-CARE` (`$zoo_gifts`), listed by `gift_catalog` on the new page `donate` (Give to Conservation, `requires` ecommerce, fades in).
 - Product page: `comments` with `rating`, label Review, signed in, published at once, `notify_email` `{{site_email}}`; widget `product_reviews` (the zoo's `$comment_thread`, newest, threaded, max_depth 1) in a fading section `#zoo-reviews` under `product_detail`. No `email_page` on a product page.
 - `pages_public.php`: widget `google_reviews` placed on the home between Events and News; its tree is a whole section under `has_reviews`, so a site without Google Reviews set up draws nothing there.
-- `features`: `forms`, `commerce`, `calendars`, `tickets` ([[design-template-features]]). Version 1.0.2 → 1.1.0, a fifth highlight.
+- `features`: `forms`, `commerce`, `calendars`, `tickets`, and `maps` since 1.2.0 ([[design-template-features]]). Version 1.0.2 → 1.1.0, a fifth highlight.
 
 ## What did 1.1.1 fix (#14234)?
 - Shop cards bind their line to the product's `__description` (a `div`, rich text), so each ticket, membership, adoption and gift shows its own words; before, every card repeated the sample's line.

@@ -7,7 +7,7 @@
  * pages of the plan in the public folder and without the shop, links that
  * name template pages and no shop page, the widgets only the home places,
  * the Ski Resort palette blocks drawn with their classes and rules on the
- * home and the conditions page, prices from the one price table, filter and
+ * home and the conditions page, the prices left to the shop's listings, filter and
  * form links in the lists' own words, the template's ids and classes, no
  * fixed dates and every literal in Turkish.
  *
@@ -113,7 +113,11 @@ function test_skiresort_public_home_widgets()
 			if (isset($n['props']['templateWidget'])) $widgets[$key][] = $n['props']['templateWidget'];
 		}
 	}
-	pg_assert_same(array('home' => array('home_slopes', 'home_events', 'google_reviews', 'home_posts')), $widgets, 'only the home places widgets');
+	pg_assert_same(array(
+		'home'   => array('home_slopes', 'home_lift', 'home_season', 'home_rental', 'home_events', 'google_reviews', 'home_posts'),
+		'passes' => array('passes_lift', 'passes_season', 'passes_rental', 'season_benefits'),
+		'rental' => array('rental_list'),
+	), $widgets, 'the home\'s lists and the shop\'s price lists');
 }
 
 // The home and the conditions page place the palette blocks: the board on
@@ -127,9 +131,6 @@ function test_skiresort_public_places_the_palette_blocks()
 	pg_assert_same(array(array('name' => 'data-bs-theme', 'value' => 'dark')), $boards[0]['props']['_attrs'], 'the board is a dark band');
 	pg_assert_same(3, count(_test_skp_with_class($pages['conditions']['tree'], 'pg-ski-board')), 'the conditions page: board, lift status, snow report');
 	foreach (array('home', 'passes') as $key) {
-		$lines = 0;
-		foreach (_test_skp_nodes($pages[$key]['tree']) as $n) if (($n['props']['_label'] ?? '') === lang('Price Line')) $lines++;
-		pg_assert_same(12, $lines, "$key: the pass cards' price lines");
 		pg_assert_same(1, count(_test_skp_with_class($pages[$key]['tree'], 'border-primary')), "$key: one pass card set apart");
 	}
 	$rules = _pg_designer_block_css_parse((string)file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_blocks_skiresort.js'));
@@ -151,7 +152,7 @@ function test_skiresort_public_places_the_palette_blocks()
 
 // The board counts the open lifts from the sample lifts and says every
 // condition the staff write; the lift status lists every lift with its
-// status in words; the pass cards say the prices of the one table.
+// status in words; no public page writes a pass or rental price itself.
 function test_skiresort_public_blocks_say_the_data()
 {
 	$d = _test_skp_load();
@@ -165,9 +166,11 @@ function test_skiresort_public_blocks_say_the_data()
 	pg_assert_contains(json_encode(sprintf(lang('%1$s / %2$s'), $open, count($d['lifts'])), JSON_UNESCAPED_UNICODE), $conditions, 'open lifts counted');
 	foreach ($d['conditions'] as $c) pg_assert_contains(json_encode($c['value'], JSON_UNESCAPED_UNICODE), $conditions, 'a condition');
 	foreach (array('bi-check-circle-fill', 'bi-x-circle-fill', 'bi-pause-circle-fill') as $icon) pg_assert_contains($icon, $conditions, "status icon $icon");
-	$passes = json_encode($pages['passes']['tree'], JSON_UNESCAPED_UNICODE);
-	foreach (array('lift_pass_prices', 'season_pass_prices', 'rental_prices') as $table) {
-		foreach ($d[$table] as $prices) pg_assert_contains(json_encode($d['money']($prices), JSON_UNESCAPED_UNICODE), $passes, "a price of $table");
+	foreach (array('home', 'passes', 'rental') as $key) {
+		$json = json_encode($pages[$key]['tree'], JSON_UNESCAPED_UNICODE);
+		foreach (array('lift_pass_prices', 'season_pass_prices', 'rental_prices') as $table) {
+			foreach ($d[$table] as $prices) pg_assert_false(strpos($json, json_encode($d['money']($prices), JSON_UNESCAPED_UNICODE)) !== false, "$key: no price of $table by hand");
+		}
 	}
 }
 

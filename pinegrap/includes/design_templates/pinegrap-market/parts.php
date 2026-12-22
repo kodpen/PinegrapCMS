@@ -15,8 +15,8 @@
  * The site owner sells everything: one cart, one checkout and one order for
  * products of every shop. A maker is a profile (a record of the Sellers
  * collection) and a product group of the catalog, never an account of its
- * own. Every figure is written here once: the cards, the maker samples and
- * the shop's products all read it.
+ * own. Every figure is written here once: the maker samples, the shop's
+ * products and the samples of its lists all read it.
  *
  * Every structural node carries its role in '_label' (the designer's own
  * label, shown beside the element's tag in the layer tree).
@@ -291,6 +291,34 @@ $money = function (array $prices) use ($base_currency) {
     return pg_money_text($amount, defined('BASE_CURRENCY_SYMBOL') ? (string)BASE_CURRENCY_SYMBOL : '$');
 };
 
+// The gift guide's ideas, by who the gift is for: each takes the first
+// pieces of its shops, four at most. The page (pages_public.php) writes the
+// words, the catalog (shop.php) keeps a group with the pieces of each.
+$gift_ideas = array(
+    'kitchen' => array('title' => lang('For the kitchen'), 'text' => lang('For whoever cooks for everyone.'), 'sellers' => array('clay', 'timber', 'grove'),
+        'topics' => lang('kitchen, cooking, tableware, food gifts')),
+    'wear'    => array('title' => lang('Something to wear'), 'text' => lang('Light enough to wear every day.'), 'sellers' => array('silver', 'loom'),
+        'topics' => lang('jewellery, scarf, bag, accessories')),
+    'walls'   => array('title' => lang('For the walls'), 'text' => lang('Prints in small numbered runs.'), 'sellers' => array('ink'),
+        'topics' => lang('art, prints, posters, cards')),
+);
+
+// The maker of the home page's spotlight: the first featured one.
+$spotlight_key = 'clay';
+foreach ($sellers as $key => $s) {
+    if (!empty($s['featured'])) {
+        $spotlight_key = $key;
+        break;
+    }
+}
+
+// The shop is on: the parts of a page that lead into the shop are written
+// only then.
+$shop_on = defined('ECOMMERCE') && ECOMMERCE;
+// The guest parcel lookup (track_shipment.php in the software folder): an
+// order number and its e-mail address, no sign-in.
+$track_url = (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . (defined('OUTPUT_SOFTWARE_DIRECTORY') ? OUTPUT_SOFTWARE_DIRECTORY : 'pinegrap') . '/track_shipment.php';
+
 // What every order comes with, on the home page and the how-it-works page:
 // sample terms the site owner changes to its own.
 $market_promises = array(
@@ -400,10 +428,10 @@ $header = function () use ($el, $link, $icon, $span, $attr, $search_box) {
 
 // The footer, on a dark band: the market in a sentence, the categories,
 // help, makers and the company. Every link names a page that stands
-// without the shop, but Favourites, written only while the shop is on: a
-// visitor who is not signed in has no other way to their saved pieces.
-$footer = function () use ($el, $para, $link, $icon, $span, $heading, $attr, $categories) {
-    $shop_on = defined('ECOMMERCE') && ECOMMERCE;
+// without the shop, but Favourites and Track Your Shipment, written only
+// while the shop is on: a visitor who is not signed in has no other way to
+// their saved pieces and to their parcel.
+$footer = function () use ($el, $para, $link, $icon, $span, $heading, $attr, $categories, $shop_on, $track_url) {
     $plain = 'link-body-emphasis text-decoration-none';
     $list = function ($links) use ($el) {
         $items = array();
@@ -446,7 +474,10 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $attr, $ca
                     $link(lang('FAQ'), '{{page:faq}}', $plain),
                     $link(lang('Help with an Order'), '{{page:help}}', $plain),
                     $link(lang('My Account'), '{{page:my_account}}', $plain),
-                ), $shop_on ? array($link(lang('Favourites'), '{{page:favourites}}', $plain)) : array())),
+                ), $shop_on ? array(
+                    $link(lang('Favourites'), '{{page:favourites}}', $plain),
+                    $link(lang('Track Your Shipment'), $track_url, $plain),
+                ) : array())),
                 $column(lang('Makers'), array(
                     $link(lang('All Makers'), '{{page:sellers}}', $plain),
                     $link(lang('Sell with us'), '{{page:sell}}', $plain),
@@ -515,23 +546,43 @@ $category_tile = function ($key) use ($el, $heading, $para, $link, $image, $icon
     ), '4', '', '6', '6');
 };
 
-// A product as a card: its picture, the maker who made it, its name and
-// price. The card is the sample shown before the shop's own lists; it opens
-// the maker list of its category, which stands without the shop.
-$product_card = function ($seller_key, $n) use ($el, $heading, $para, $link, $image, $span, $col, $sellers, $market_products, $photo, $money, $makers_in) {
-    $s = $sellers[$seller_key];
+// A price of the shop's lists and, under it, the reference price the shop's
+// rule names (the lowest price of the last days while an offer lowers the
+// price, or the regular price): both its words are empty for a product
+// without one, and the line is then left out.
+$shop_price = function ($amount, $class, $frame = '') use ($el, $span, $bind) {
+    return $el('div', $frame, lang('Price'), array(
+        $span($amount, $class, lang('Price'), $bind('__price_formatted')),
+        $el('div', 'pg-hide-if-empty small fw-normal text-body-secondary', lang('Reference Price'), array(
+            $span(lang('Lowest price of the last 30 days'), 'me-1', lang('Label'), $bind('__reference_label')),
+            $span($amount, '', lang('Price'), $bind('__reference_price')),
+        )),
+    ));
+};
+
+// The card of the shop's lists on the home, categories and gift guide
+// pages (shop.php): the product's picture, its name, which opens its page,
+// its description, which names the maker, and its price. The sample is the
+// product given.
+$product_card = function ($seller_key, $n) use ($el, $para, $link, $image, $col, $attr, $market_products, $photo, $money, $shop_price) {
     $p = $market_products[$seller_key][$n];
     return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm rounded-4 overflow-hidden position-relative pmk-lift', $p['title'], array(
+        $el('article', 'card h-100 border-0 shadow-sm rounded-4 overflow-hidden position-relative pmk-lift', lang('Product Card'), array(
             $el('div', 'ratio ratio-1x1 bg-body-tertiary', lang('Picture Frame'), array(
-                $image($photo($seller_key . '-' . ($n + 1), 800, 800), $p['title'], 'object-fit-cover'),
+                $image($photo($seller_key . '-' . ($n + 1), 800, 800), $p['title'], 'object-fit-cover', array(
+                    '_attrs'    => array($attr('loading', 'lazy')),
+                    '_bindings' => array('src' => '__image_url', 'alt' => '__short_description'),
+                )),
             )),
             $el('div', 'card-body d-flex flex-column p-3', lang('Card Body'), array(
-                $span($s['name'], 'small text-body-secondary mb-1', lang('Maker')),
-                $el('h3', 'h6 fw-semibold mb-2 position-static', lang('Title'), array(
-                    $link($p['title'], $makers_in($s['category']), 'stretched-link link-body-emphasis text-decoration-none'),
+                $el('h3', 'h6 fw-semibold mb-1 position-static', lang('Title'), array(
+                    $link($p['title'], '#', 'stretched-link link-body-emphasis text-decoration-none', array(),
+                        array('_bindings' => array('text' => '__short_description', 'href' => '__detail_url'))),
                 )),
-                $para($money($p['price']), 'fw-bold mt-auto mb-0 pmk-price'),
+                $el('div', 'small text-body-secondary mb-2 pmk-card-text', lang('Description'), array(), array(
+                    'text' => $p['text'], '_bindings' => array('text' => '__description'),
+                )),
+                $shop_price($money($p['price']), 'fw-bold pmk-price', 'mt-auto'),
             )),
         )),
     ), '4', '3', '', '6');
@@ -603,16 +654,23 @@ $market_facts = function ($facts, $class = 'mb-4') use ($el, $span) {
     }
     return $el('dl', trim('pg-market-facts ' . $class), lang('Facts'), $items);
 };
-// A product of a maker's shop as a small card: picture, name, price.
-$market_shop_piece = function ($seller_key, $n) use ($el, $heading, $para, $image, $market_products, $photo, $money) {
+// A product of a maker's shop as a small card: picture, name, price. The
+// card of the Maker Spotlight's list.
+$market_shop_piece = function ($seller_key, $n) use ($el, $link, $image, $attr, $market_products, $photo, $money, $shop_price) {
     $p = $market_products[$seller_key][$n];
-    return $el('article', 'card h-100 border-0 shadow-sm overflow-hidden', $p['title'], array(
+    return $el('article', 'card h-100 border-0 shadow-sm overflow-hidden position-relative', lang('Product Card'), array(
         $el('div', 'ratio ratio-1x1 bg-body-tertiary', lang('Picture Frame'), array(
-            $image($photo($seller_key . '-' . ($n + 1), 600, 600), $p['title'], 'object-fit-cover', array('_attrs' => array(array('name' => 'loading', 'value' => 'lazy')))),
+            $image($photo($seller_key . '-' . ($n + 1), 600, 600), $p['title'], 'object-fit-cover', array(
+                '_attrs'    => array($attr('loading', 'lazy')),
+                '_bindings' => array('src' => '__image_url', 'alt' => '__short_description'),
+            )),
         )),
         $el('div', 'card-body p-2 p-md-3', lang('Card Body'), array(
-            $heading('h3', $p['title'], 'small fw-semibold mb-1'),
-            $para($money($p['price']), 'pg-market-price fw-bold mb-0'),
+            $el('h3', 'small fw-semibold mb-1 position-static', lang('Title'), array(
+                $link($p['title'], '#', 'stretched-link link-body-emphasis text-decoration-none', array(),
+                    array('_bindings' => array('text' => '__short_description', 'href' => '__detail_url'))),
+            )),
+            $shop_price($money($p['price']), 'pg-market-price fw-bold'),
         )),
     ));
 };

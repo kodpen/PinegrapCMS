@@ -460,7 +460,7 @@ $academy_group_cards = array();
 foreach ($teams as $key => $t) {
     if (!$t['youth']) continue;
     $academy_group_cards[] = $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm psp-lift', lang('Team Card'), array(
+        $el('article', 'card h-100 shadow-sm psp-lift', lang('Team Card'), array(
             $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array(
                 $icon_tile($t['icon'], 'align-self-start mb-3'),
                 $heading('h3', $t['title'], 'psp-display h4 mb-2'),

@@ -418,6 +418,7 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $attr, $to
                     $link(lang('People'), '{{page:people}}', $plain),
                     $link(lang('Community Guidelines'), '{{page:guidelines}}', $plain),
                     $link(lang('Community News'), '{{page:blog}}', $plain),
+                    $link(lang('Notifications'), '{{page:newsletter}}#sc-notify', $plain),
                 )),
                 $column(lang('Help'), array(
                     $link(lang('Help'), '{{page:help}}', $plain),

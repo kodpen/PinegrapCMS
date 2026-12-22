@@ -56,7 +56,7 @@ function test_wedding_assembly_template_offered()
 	pg_assert_true(!empty($tpl['catalog']), 'the deposits and gift cards\' catalog');
 	pg_assert_same(4, count($tpl['highlights']));
 	pg_assert_true(version_compare($tpl['version'], '2.1.0', '>='), 'raised for the product reviews');
-	pg_assert_same(array('commerce', 'forms'), pg_design_template_features($tpl), 'Publish switches on the shop and the forms');
+	pg_assert_same(array('commerce', 'forms', 'maps'), pg_design_template_features($tpl), 'Publish switches on the shop, the forms and the map');
 	pg_assert_same(array(), pg_design_template_features_unknown($tpl), 'every name known');
 	pg_assert_same(array('root', 'public', 'registration', 'private'), array_keys($tpl['folders']));
 	pg_assert_same('luxe', $tpl['look']);

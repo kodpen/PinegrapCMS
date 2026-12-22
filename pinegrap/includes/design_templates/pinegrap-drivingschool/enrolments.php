@@ -99,7 +99,7 @@ $ds_ask_page = function ($title, $lead, $widget_key, $aside) use ($page, $page_h
             $container(array(
                 $row(array(
                     $col(array(
-                        $el('div', 'card border-0 shadow-sm rounded-3', lang('Form Card'), array(
+                        $el('div', 'card shadow-sm rounded-3', lang('Form Card'), array(
                             $el('div', 'card-body p-4 p-lg-5', lang('Card Body'), array($widget($widget_key))),
                         )),
                     ), '', '8'),
@@ -188,7 +188,7 @@ $ds_record_row = function ($name, $title_sample, $title_field, $status, $items, 
     return $el('a', 'list-group-item list-group-item-action p-3', $name, array(
         $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-1', lang('Top Line'), array(
             $title,
-            $span($status, 'badge rounded-pill bg-primary-subtle text-primary-emphasis', lang('Status'), $bind('status')),
+            $span($status, 'badge bg-primary-subtle text-primary-emphasis', lang('Status'), $bind('status')),
         )),
         $el('div', 'd-flex flex-wrap column-gap-3 row-gap-1 small text-body-secondary', lang('Details'), $children),
     ), array('href' => '#', '_bindings' => array('href' => 'form_item_view')));
@@ -332,14 +332,14 @@ $ds_record_tree = function ($r) use ($el, $heading, $para, $icon, $span, $contai
                             ), array('href' => '{{page:' . $r['back_key'] . '}}')),
                             $edit_button(lang('Change Status')),
                         )),
-                        $el('div', 'card border-0 shadow-sm rounded-3 mb-4', $r['card'], array(
+                        $el('div', 'card shadow-sm rounded-3 mb-4', $r['card'], array(
                             $el('div', 'card-body p-4', lang('Card Body'), array(
                                 $el('div', 'd-flex flex-wrap align-items-start justify-content-between gap-2 mb-3', lang('Title'), array(
                                     $el('div', '', lang('Words'), array(
                                         $para($r['eyebrow'], 'pdr-eyebrow small text-uppercase fw-semibold text-primary mb-1'),
                                         $heading('h1', $r['title'], 'pdr-display h3 mb-0', $bind($r['title_field'])),
                                     )),
-                                    $span($r['status'], 'badge rounded-pill bg-primary-subtle text-primary-emphasis fs-6', lang('Status'), $bind('status')),
+                                    $span($r['status'], 'badge bg-primary-subtle text-primary-emphasis fs-6', lang('Status'), $bind('status')),
                                 )),
                                 $el('dl', 'row small mb-0', lang('Details'), $r['details']),
                             )),

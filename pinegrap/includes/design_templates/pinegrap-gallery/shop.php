@@ -3,19 +3,20 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Design template "Art Gallery", its shop: the catalog (the Shop group with
- * a group per range: signed editions, small works and exhibition
- * catalogues), the shop page, the product page with its reviews, the cart,
+ * a group per range: signed editions, small works, exhibition catalogues
+ * and gift cards), the shop page, the product page with its reviews, the cart,
  * checkout, order and Favourites pages, the order receipt e-mail and the
  * cart link of the account bar. Included
  * after parts.php, cards.php and mail.php in the same scope; returns
  * array('pages' => ..., 'widgets' => ..., 'catalog' => ...).
  *
  * Everything here needs the shop: the shared parts and the public pages
- * never link these pages (but the footer's Favourites, written only while
- * the shop is on), so a site without the shop keeps the artists,
+ * never link these pages (but the footer's Gift Cards, Favourites and Track
+ * Your Shipment, written only while the shop is on), so a site without the shop keeps the artists,
  * the works and the enquiries. The works on the walls are never sold
  * online: the shop and product pages send a larger work to the works and
- * its enquiry. Editions, small works and catalogues are shipped.
+ * its enquiry. Editions, small works and catalogues are shipped; a
+ * gift card comes by e-mail.
  *
  * An edition or a small work is by an artist of parts.php ($artists), a
  * catalogue is for one of its exhibitions ($exhibitions); the prices are
@@ -44,6 +45,23 @@ $shop_ranges = array(
         'text' => lang('Original pieces from the artists\' studios, small enough for a shelf or a desk.')),
     'catalogues'  => array('icon' => 'bi-book', 'title' => lang('Exhibition Catalogues'),
         'text' => lang('The books of our exhibitions, with the works, the curator\'s essay and a conversation with the artists.')),
+    'gift_cards'  => array('icon' => 'bi-gift', 'title' => lang('Gift Cards'),
+        'text' => lang('An amount to spend on an edition, a small work or a catalogue, its code sent by e-mail.')),
+);
+
+// A gift card ('gift_card') sends the recipient an e-mail with its code when
+// the order completes (_pg_tpl_gift_card_columns()); ^^amount^^ is the bare
+// figure, so the e-mail writes the currency sign itself, as a character, not
+// the entity the setting may hold (&#8378;): the e-mail is plain text.
+$card_amount = html_entity_decode(defined('BASE_CURRENCY_SYMBOL') ? (string)BASE_CURRENCY_SYMBOL : '$', ENT_QUOTES, 'UTF-8') . '^^amount^^';
+$card_email = array(
+    'subject' => sprintf(lang('Your %s gift card for the gallery'), $card_amount),
+    'body'    => implode("\n\n", array(
+        sprintf(lang('Someone would like you to choose something from our gallery: a %s gift card for the shop.'), $card_amount),
+        lang('From') . ': ^^from_name^^' . "\n" . lang('Message') . ': ^^message^^',
+        lang('Your code') . ': ^^code^^',
+        lang('Enter the code at the checkout of our shop; it pays for editions, small works and catalogues.'),
+    )),
 );
 
 // The sample products of each range. 'artist' is a key of $artists, a
@@ -83,6 +101,14 @@ $shop_items = array(
             'text'  => lang('The photographs of the coming exhibition with the artist\'s notes on each night; sent as soon as it is printed.'),
             'price' => array('USD' => 32, 'EUR' => 30, 'GBP' => 26, 'TRY' => 1000)),
     ),
+    'gift_cards' => array(
+        array('gift_card' => true, 'featured' => true, 'title' => lang('Gallery Gift Card'),
+            'text'  => lang('A gift card for a catalogue or a small piece from the shop. Its code comes by e-mail.'),
+            'price' => array('USD' => 100, 'EUR' => 100, 'GBP' => 100, 'TRY' => 3500)),
+        array('gift_card' => true, 'featured' => false, 'title' => lang('Collector\'s Gift Card'),
+            'text'  => lang('A larger gift card for a signed edition or a small work. Its code comes by e-mail.'),
+            'price' => array('USD' => 400, 'EUR' => 400, 'GBP' => 400, 'TRY' => 14000)),
+    ),
 );
 $shop_sku = function ($range, $n) {
     return 'GL-' . strtoupper(str_replace('_', '', $range)) . '-' . (int)$n;
@@ -90,12 +116,14 @@ $shop_sku = function ($range, $n) {
 
 // A product is made in the first group that lists it and placed in the
 // next one by its SKU, so a featured product is one product in two groups:
-// one price, one stock, one page. Every product ships.
+// one price, one stock, one page. Every product but a gift card ships.
 $featured_products = array();
 $range_products = array();
 foreach ($shop_items as $range_key => $list) {
     foreach (array_values($list) as $n => $p) {
-        $by = isset($p['artist']) ? $artists[$p['artist']]['name'] : $exhibitions[$p['exhibition']]['title'];
+        $by = lang('gift voucher, present, code');
+        if (isset($p['artist'])) $by = $artists[$p['artist']]['name'];
+        elseif (isset($p['exhibition'])) $by = $exhibitions[$p['exhibition']]['title'];
         $product = array(
             'sku'         => $shop_sku($range_key, $n + 1),
             'title'       => $p['title'],
@@ -104,6 +132,7 @@ foreach ($shop_items as $range_key => $list) {
             'featured'    => !empty($p['featured']),
             'keywords'    => $shop_ranges[$range_key]['title'] . ', ' . $by,
         );
+        if (!empty($p['gift_card'])) $product += array('shippable' => false, 'gift_card' => $card_email);
         if ($product['featured']) $featured_products[] = $product;
         $range_products[$range_key][] = $product;
     }
@@ -134,6 +163,7 @@ $catalog = array(
     'details' => array(
         lang('Every edition and small work comes with a certificate signed by the artist.'),
         lang('Packed by our team in the gallery and sent insured, or ready to collect at the front desk.'),
+        lang('A gift card comes by e-mail with its code as soon as the order completes.'),
         lang('A sample product of the template: change its name and price in the catalog, or remove it.'),
     ),
     'groups'  => $catalog_groups,
