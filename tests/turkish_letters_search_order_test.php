@@ -138,3 +138,18 @@ function test_turkish_letters_assistant_row_search()
 	pg_assert_same(1, count(ws_record_ai_status_like($columns, 'HAZIR')), 'a status label in capitals');
 	pg_assert_contains("ws_text_like_sql('cells', trim(\$try))", turkish_letters_test_source('includes/workspace/record_ai.php'));
 }
+
+function test_turkish_letters_visitor_report_groups()
+{
+	foreach (array(array('Şişli', 'SISLI'), array('İstanbul', 'istanbul'), array('Çanta ', 'canta'), array('Café', 'CAFE'), array('Straße', 'strasse')) as $pair) {
+		pg_assert_same(pg_visitor_report_group_key($pair[0]), pg_visitor_report_group_key($pair[1]), $pair[0]);
+	}
+
+	pg_assert_true(pg_visitor_report_group_key('Kır') !== pg_visitor_report_group_key('Kir'), 'ı is a letter of its own in the collation');
+
+	$names = array('Zarf', 'Çanta', 'jant', 'Bardak', 'ıslak', 'Şapka', 'izmir', 'Dolap');
+	usort($names, 'pg_visitor_report_group_compare');
+	pg_assert_same(array('Bardak', 'Çanta', 'Dolap', 'izmir', 'ıslak', 'jant', 'Şapka', 'Zarf'), $names);
+
+	pg_assert_same(false, strpos(turkish_letters_test_source('view_visitor_report.php'), 'mb_strtolower(trim('));
+}
