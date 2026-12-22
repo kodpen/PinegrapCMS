@@ -164,25 +164,46 @@ function pg_site_legal_rows($needs, $site)
 }
 
 /**
+ * The query for the first checkout page of a settings table that is on the
+ * site, or for the Terms Page of the first one that has a live Terms Page.
+ * Pure.
+ *
+ * @param string $table express_order_pages or order_preview_pages
+ * @param bool   $terms the Terms Page's id instead of the checkout page's
+ * @param int[]  $bin   pg_recycle_bin_folder_ids()
+ * @return string
+ */
+function pg_site_legal_checkout_sql($table, $terms, $bin)
+{
+    return 'SELECT ' . ($terms ? 't.terms_page_id' : 't.page_id') . ' FROM ' . $table . ' t JOIN page c ON c.page_id = t.page_id'
+        . ($terms ? ' JOIN page p ON p.page_id = t.terms_page_id' : '')
+        . " WHERE c.page_name <> ''" . pg_designer_not_binned_sql_for($bin, 'c.page_folder')
+        . ($terms ? ' AND t.terms_page_id > 0' . pg_designer_not_binned_sql_for($bin, 'p.page_folder') : '')
+        . ' ORDER BY t.page_id LIMIT 1';
+}
+
+/**
  * What the site holds for the check: its pages by id (name order, at most
  * PG_SITE_LEGAL_PICK), the KVKK notice page, the first checkout page's
  * Terms Page (express order, then order preview) and the legal documents
- * switch.
+ * switch. A page in the Recycle Bin is not on the site: it is no answer,
+ * and neither is a checkout page's row whose page is gone or there.
  *
  * @return array pages, kvkk, terms, documents
  */
 function pg_site_legal_site()
 {
     $pages = array();
+    $bin = pg_recycle_bin_folder_ids();
 
-    foreach ((array) db_items("SELECT page_id, page_name FROM page WHERE page_name <> '' ORDER BY page_name LIMIT " . PG_SITE_LEGAL_PICK) as $row) {
+    foreach ((array) db_items("SELECT page_id, page_name FROM page WHERE page_name <> ''" . pg_designer_not_binned_sql_for($bin, 'page_folder') . " ORDER BY page_name LIMIT " . PG_SITE_LEGAL_PICK) as $row) {
         $pages[(int) $row['page_id']] = (string) $row['page_name'];
     }
 
     $terms = 0;
 
     foreach (array('express_order_pages', 'order_preview_pages') as $table) {
-        $terms = $terms ?: (int) db_value("SELECT terms_page_id FROM $table WHERE terms_page_id > 0 ORDER BY page_id LIMIT 1");
+        $terms = $terms ?: (int) db_value(pg_site_legal_checkout_sql($table, true, $bin));
     }
 
     return array(
@@ -608,7 +629,7 @@ function pg_site_legal_later_left($keys, $rows)
 /**
  * What the set-up writes for the rows: the KVKK notice page on `config`,
  * the Terms Page on the checkout page's row, and the items the editor
- * shows. A row whose page is gone, or a Terms Page with no checkout page,
+ * shows. A row whose page is gone or in the Recycle Bin, or a Terms Page with no checkout page,
  * writes nothing. Pure but for lang().
  *
  * @param array    $set   pg_site_legal_set_clean()
@@ -678,7 +699,7 @@ function pg_site_legal_settings_setup($set, $later)
         'kvkk_on' => function_exists('pg_legal_kvkk_enabled') && pg_legal_kvkk_enabled());
 
     foreach ($set as $r) {
-        $site['pages'][$r['page']] = (string) get_page_name($r['page']);
+        $site['pages'][$r['page']] = pg_recycle_page_binned($r['page']) ? '' : (string) get_page_name($r['page']);
 
         if ($r['key'] === 'terms' && $site['pages'][$r['page']] !== '') {
             $site['checkout'] = pg_site_legal_checkout_page($r['on']);
@@ -706,7 +727,7 @@ function pg_site_legal_settings_setup($set, $later)
 /**
  * The checkout page a Terms Page is written to: the kit's own (an express
  * order page whose row is added if its first draw has not come yet), else
- * the site's first checkout page (express order, then order preview).
+ * the first checkout page on the site (express order, then order preview).
  *
  * @param int $on the kit's checkout page, 0 for none
  * @return array|null table, id
@@ -715,7 +736,7 @@ function pg_site_legal_checkout_page($on)
 {
     $on = (int) $on;
 
-    if ($on > 0 && (string) get_page_name($on) !== '') {
+    if ($on > 0 && (string) get_page_name($on) !== '' && !pg_recycle_page_binned($on)) {
         if ((int) db_value("SELECT COUNT(*) FROM order_preview_pages WHERE page_id = '" . $on . "'")) {
             return array('table' => 'order_preview_pages', 'id' => $on);
         }
@@ -727,7 +748,7 @@ function pg_site_legal_checkout_page($on)
     }
 
     foreach (array('express_order_pages', 'order_preview_pages') as $table) {
-        $id = (int) db_value("SELECT page_id FROM $table ORDER BY page_id LIMIT 1");
+        $id = (int) db_value(pg_site_legal_checkout_sql($table, false, pg_recycle_bin_folder_ids()));
 
         if ($id > 0) {
             return array('table' => $table, 'id' => $id);
