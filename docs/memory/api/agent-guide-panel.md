@@ -16,7 +16,7 @@ module: agent_guide_panel, panel_screens
 - The labels are the list's English `lang()` keys, so the guide stays English whatever the panel's language.
 
 ## Whose gates?
-- `pg_agent_guide_panel_viewer()`: the owner of the API or MCP connection (`api_current_app()['owner']['id']`), else the panel's signed-in `USER_ID`; their `user` row (enabled only) is mapped by `pg_agent_guide_panel_user()` to the rights validate_user() gives. Read once per request (`pg_agent_guide_panel_gate()`, which the tests also use to set a viewer). No viewer: no screens, the rules stay.
+- `pg_agent_guide_panel_viewer()`: the owner of the API or MCP connection (`api_current_app()['owner']['id']`), else the panel's signed-in `USER_ID`; their raw `user` row (enabled only, `pg_agent_guide_panel_account()`, which the assistant's talk reads too) is mapped by `pg_agent_guide_panel_user()` to the rights validate_user() gives. Read once per request (`pg_agent_guide_panel_gate()`, which the tests also use to set a viewer). No viewer: no screens, the rules stay.
 - The topic names no tool prefixes, so it is listed to every caller; the text, and so the digest, differs per viewer.
 
 ## Why does it name Find and Replace?

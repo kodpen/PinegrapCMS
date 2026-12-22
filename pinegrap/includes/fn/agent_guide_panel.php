@@ -83,17 +83,33 @@ function pg_agent_guide_panel_viewer() {
 
 	}
 
-	$result = db_q("SELECT * FROM user WHERE user_id = ?" . pg_user_enabled_sql() . " LIMIT 1", array((string)$id));
+	return pg_agent_guide_panel_account($id);
 
-	$row = $result ? mysqli_fetch_assoc($result) : null;
+}
+
+// The rights of an enabled account by its id, in validate_user()'s shape, or
+// null. The Workspace's talk (includes/workspace/assistant_talk_screens.php)
+// reads the person who asks through it too.
+function pg_agent_guide_panel_account($id) {
+
+	$row = db_item("SELECT * FROM user WHERE user_id = '" . (int)$id . "'" . pg_user_enabled_sql() . " LIMIT 1");
 
 	return is_array($row) ? pg_agent_guide_panel_user($row) : null;
 
 }
 
-// A user row as the rights validate_user() gives the search box's gates:
-// the yes/no columns and the integer ones as booleans.
+// A raw row of the user table (SELECT *, the columns' own names) as the
+// rights validate_user() gives the search box's gates: the yes/no columns and
+// the integer ones as booleans. Never pg_load_user_row()'s row, which renames
+// the columns and leaves some out. Null for a row with no id or no role: read
+// as a number, a missing role would be the administrator's.
 function pg_agent_guide_panel_user($row) {
+
+	if (empty($row['user_id']) || !is_numeric($row['user_role'] ?? null)) {
+
+		return null;
+
+	}
 
 	$yes = function ($column) use ($row) {
 
