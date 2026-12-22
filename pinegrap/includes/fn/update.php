@@ -1542,12 +1542,11 @@ function pg_looks_like_zip($bytes)
  *      changed by hand is rewritten.
  *   5. Every file of the changed set can be replaced. A file that exists and
  *      cannot be written to - left behind by another system user, or made
- *      read-only - is removed first when its folder takes new files, since
- *      deleting needs only the directory; but only once no entry is left
- *      that cannot be replaced, and through pg_extract_archive_clear(), which
- *      puts every file back when one of them refuses. What cannot go is
- *      reported BEFORE anything is placed or deleted, so the site is left
- *      whole rather than half-updated.
+ *      read-only - is taken over when its folder takes new files
+ *      (pg_extract_archive_take_over()), since replacing it needs only the
+ *      directory; it is never missing on the way. What cannot be replaced is
+ *      reported BEFORE anything is placed, so the site is left whole rather
+ *      than half-updated.
  *   6. The files are brought next to their targets, all or none
  *      (pg_extract_archive_beside()), then placed in pg_update_write_order()
  *      (added files first, entry points last; $options['reverse'] for a
@@ -1752,18 +1751,15 @@ function pg_extract_archive($archive_path, $destination, array $options = array(
 
     // Anything that cannot be replaced is found before a file is placed. A
     // target that refuses - another owner, mode 0444 - would stop the run
-    // partway. Deleting needs only write access to the folder, so a file in
-    // a folder that takes new files is removed instead; a file that can be
-    // neither is named and nothing is placed, because a package applied
-    // around one file is the incident this function exists to prevent. The
-    // removal waits until every entry has been looked at: a file deleted
-    // before a later one is refused would be missing from a site that is
-    // told nothing was changed.
+    // partway. Replacing needs only write access to the folder, so a file in
+    // a folder that takes new files is taken over instead; a file that can
+    // be neither is named and nothing is placed, because a package applied
+    // around one file is the incident this function exists to prevent.
     $blocked = array();
 
     // Entries that exist, refuse writing and sit in a folder that takes new
-    // files: removed before placing, once nothing is blocked.
-    $remove_first = array();
+    // files: taken over before placing, once nothing is blocked.
+    $take_over = array();
 
     // whether a file can be created in a directory: the directory, or the
     // nearest ancestor that exists, must be writable. Asked once per directory,
@@ -1810,7 +1806,7 @@ function pg_extract_archive($archive_path, $destination, array $options = array(
 
             if (!is_writable($target)) {
                 if ($can_create_in(dirname($target))) {
-                    $remove_first[] = $entry;
+                    $take_over[] = $entry;
                 } else {
                     $blocked[] = $entry;
                 }
@@ -1822,8 +1818,8 @@ function pg_extract_archive($archive_path, $destination, array $options = array(
         }
     }
 
-    if (!$blocked && $remove_first) {
-        $blocked = pg_extract_archive_clear($destination, $remove_first);
+    if (!$blocked && $take_over) {
+        $blocked = pg_extract_archive_take_over($destination, $take_over);
     }
 
     if ($blocked) {
@@ -2008,41 +2004,46 @@ function pg_extract_archive_place($destination, array $order)
 }
 
 /**
- * Removes the files pg_extract_archive() may delete but not write, all or
- * none: each is first renamed aside in its own folder, and when one refuses,
- * the ones already moved are renamed back, so a refusal leaves the tree as
- * it was. Only once all are aside are they deleted.
+ * Makes the files pg_extract_archive() may replace but not write the web
+ * server's own: each is copied next to itself with its mode and the copy is
+ * renamed over it, so a request always finds the file, with the content it
+ * had. This proves before anything is placed that the folder lets the file
+ * be replaced (a sticky folder or an immutable file does not). A file that
+ * cannot be read is renamed aside and back instead, which proves the same.
+ * It ends at the first file that refuses; those taken over before it hold
+ * what they held.
  *
  * @param string $destination ends with a slash
  * @param array  $entries     entry names under it
- * @return array the entries that could not be removed; empty when all were
+ * @return array the entry that refused; empty when none did
  */
-function pg_extract_archive_clear($destination, array $entries)
+function pg_extract_archive_take_over($destination, array $entries)
 {
-    $moved = array();
-    $suffix = '.pg-replace-' . bin2hex(random_bytes(4));
-
     foreach ($entries as $entry) {
         $target = $destination . $entry;
+        $beside = $target . PG_UPDATE_BESIDE_SUFFIX;
+        $mode = @fileperms($target);
+        $taken = false;
 
-        if (!@rename($target, $target . $suffix)) {
-            foreach ($moved as $back) {
-                @rename($back . $suffix, $back);
+        if (is_file($target) && is_readable($target)) {
+            if (@copy($target, $beside) && (@filesize($beside) === @filesize($target))) {
+                @chmod($beside, ($mode & 0777) | 0600);
+                $taken = @rename($beside, $target);
             }
 
-            clearstatcache();
-
-            return array($entry);
+            if (!$taken) {
+                @unlink($beside);
+            }
+        } elseif (@rename($target, $beside)) {
+            $taken = @rename($beside, $target);
         }
 
-        $moved[] = $target;
-    }
+        clearstatcache();
 
-    foreach ($moved as $target) {
-        @unlink($target . $suffix);
+        if (!$taken) {
+            return array($entry);
+        }
     }
-
-    clearstatcache();
 
     return array();
 }
