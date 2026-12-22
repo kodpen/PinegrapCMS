@@ -3148,7 +3148,6 @@
     "erp account ({var:1}) was sent to {var:2}": "se envió la cuenta del ERP ({var:1}) a {var:2}",
     "erp account ({var:1}) was taken in from {var:2}": "se incorporó la cuenta del ERP ({var:1}) desde {var:2}",
     "erp account sync handled in bulk ({var:1}: {var:2} done, {var:3} failed)": "sincronización de cuentas del ERP tratada en bloque ({var:1}: {var:2} hechas, {var:3} fallidas)",
-    "erp accounts were imported from CSV ({var:1} created, {var:2} updated, {var:3} skipped, {var:4} failed)": "se importaron cuentas del ERP desde un CSV ({var:1} creadas, {var:2} actualizadas, {var:3} omitidas, {var:4} fallidas)",
     "erp accounts were opened for {var:1} contact(s) with orders": "se abrieron cuentas del ERP para {var:1} contacto(s) con pedidos",
     "erp allocation was removed from invoice ({var:1})": "se quitó la asignación del ERP de la factura ({var:1})",
     "erp allocation was removed from payment (#{var:1})": "se quitó la asignación del ERP del pago (n.º {var:1})",
