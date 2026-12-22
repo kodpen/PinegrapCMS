@@ -101,6 +101,8 @@ function workspace_ai_step_size_load()
 		workspace_ai_step_size_call('ws_ai_channel_tools') => 'array()',
 		// The look at the screen is offered while the asker's switch is on.
 		workspace_ai_step_size_call('ws_ai_screen_tools') => 'array()',
+		// Feedback is drafted in the asker's own talk, never in a channel.
+		workspace_ai_step_size_call('ws_ai_feedback_tools') => 'array()',
 	)));
 	eval(workspace_ai_step_size_source('ws_ai_system_prompt', 'workspace_ai_step_size_system', $open + array(
 		'/ws_person_name\(\$asker\[\'id\'\]\)/' => "'Ayşe Yılmaz'",

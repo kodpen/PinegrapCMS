@@ -6875,6 +6875,35 @@ body.toolbar {
   flex-wrap: nowrap;
   align-items: baseline;
 }
+/* A drafted message to Kodpen: its field, the count under it, the switch at
+   the row's end. */
+.pg-assistant-feedback-text {
+  font-size: var(--pg-text-2);
+  resize: vertical;
+}
+.pg-assistant-feedback-count {
+  text-align: right;
+}
+.pg-assistant-feedback-mail {
+  align-self: flex-start;
+  width: fit-content;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--bs-link-color);
+  font-size: var(--pg-text-2);
+}
+.pg-assistant-feedback-mail:hover {
+  text-decoration: underline;
+}
+.pg-assistant-feedback-site {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 4px;
+  font-size: var(--pg-text-2);
+}
 .pg-assistant-links {
   display: flex;
   flex-wrap: wrap;

@@ -2694,6 +2694,7 @@
     "Sent within one working day; delivered in 1–3 working days.": "Bir iş günü içinde kargoya verilir; 1–3 iş gününde teslim edilir.",
     "Sent within two working days, or ready for you at the reception on your next visit.": "İki iş günü içinde gönderilir ya da bir sonraki ziyaretinizde resepsiyonda hazır olur.",
     "Sent {var:1}": "Gönderildi: {var:1}",
+    "Sent · {var:1}": "Gönderildi · {var:1}",
     "Sent, awaiting GİB": "Gönderildi, GİB bekleniyor",
     "Sent:": "Gönderim:",
     "Sent; GİB has not answered yet. Ask again in a little while.": "Gönderildi; GİB henüz yanıt vermedi. Biraz sonra yeniden sorun.",
