@@ -1,0 +1,26 @@
+---
+name: shop-off-classic-pages
+description: Shop switched off: classic order pages draw nothing and their endpoints refuse (pg_shop_off()); what still works for a placed order or a started payment
+module: shop_switch
+---
+
+## What do the classic shop pages do while the shop is off?
+- Shop off: `ECOMMERCE` is not true (Site Settings › Features). `pg_shop_off()` (`includes/fn/shop_switch.php`) reads it.
+- Order Form, Express Order, Shopping Cart, Catalog, Catalog Detail, Shipping Address and Arrival, Shipping Method, Billing Information and Order Preview draw nothing: each `get_*.php` returns '' first, before it reads settings, writes the session or prints a price. The rest of the page (header, texts) stays.
+
+## What do the endpoints do?
+- `pg_shop_off_refuse()` right after `init.php`, before the token check and `initialize_order()`: "E-commerce is not enabled on this site." with "Go back". In `order_form.php`, `express_order.php`, `shopping_cart.php`, `cart_action.php`, `catalog_detail.php`, `shipping_address_and_arrival.php`, `shipping_method.php`, `billing_information.php`, `order_preview.php`.
+- `add_to_cart()` (`add_to_cart.php`, the api.php action) answers the same sentence as a JSON error.
+- A new endpoint that opens or fills a cart calls it too.
+
+## What about a visitor coming back from a payment service?
+- `express_order.php` and `order_preview.php` call `pg_shop_off_refuse_return()` for a return mode: the payment was started while the shop was on and may already be taken. An order still `incomplete` in the session is finished; an order the service's message completed leads to its receipt (`payment-return-after-message.md`); with neither the request is refused, as it would open a new, empty order.
+- `init.php` lets go of a completed order only while the shop is on, so the helper does it here.
+
+## What is not checked?
+- The order receipt, the view order page and `payment_callback.php` (an order already placed), and a designed form with a fee (`form_payments.php` writes its own order). `order_invoice_print.php` and `cancel_order.php` refused with the shop off before this and still do.
+
+## Why?
+- #17796, PR #PRNUM: with the shop off the Order Form page took a product into an order and Express Order offered "Purchase Now". `tests/shop_off_classic_pages_test.php`.
+
+Related: docs/memory/designer/catalog-binding-disabled-no-output.md, docs/memory/commerce/payment-return-after-message.md
