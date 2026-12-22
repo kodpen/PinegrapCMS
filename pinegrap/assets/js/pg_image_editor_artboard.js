@@ -531,13 +531,18 @@
 
     // ---- the Image tool ----
 
+    // A picture the browser cannot open (an iPhone's HEIC) is said, as
+    // Import says it; a frame or a slot taking the picture answers no
+    // promise.
     Editor.prototype.pickPictures = function () {
         var self = this, input = el('input', { type: 'file', accept: 'image/*', multiple: true, hidden: true });
 
         input.addEventListener('change', function () {
             Array.prototype.forEach.call(input.files || [], function (f) {
                 if (/^image\//.test(f.type)) {
-                    self.addPicture(f);
+                    Promise.resolve(self.addPicture(f)).then(null, function () {
+                        self.showMessage(t('importBroken').replace('{name}', f.name || t('layer_image')), true);
+                    });
                 }
             });
             input.parentNode.removeChild(input);
@@ -669,12 +674,21 @@
                 || !(/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || '') || t.isContentEditable));
         };
 
-        win.addEventListener('dragstart', function () {
-            inside = true;
-        });
-        win.addEventListener('dragend', function () {
+        var ended = function () {
             inside = false;
+        };
+
+        // The dragged node may leave the page before its drag ends (a tile
+        // dropped on the stage redraws the panel): its dragend then reaches
+        // that node only, never the window, so the node is listened to too.
+        win.addEventListener('dragstart', function (e) {
+            inside = true;
+
+            if (e.target && e.target.addEventListener) {
+                e.target.addEventListener('dragend', ended, { once: true });
+            }
         });
+        win.addEventListener('dragend', ended);
         var over = function (e) {
             var open = self.dropOpen();
 
@@ -704,6 +718,12 @@
             }
         });
         win.addEventListener('drop', function (e) {
+            // A drop ends the drag, the one started inside too.
+            if (inside) {
+                inside = false;
+                return;
+            }
+
             if (!takes(e)) {
                 return;
             }

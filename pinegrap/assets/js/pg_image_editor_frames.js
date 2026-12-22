@@ -50,9 +50,11 @@
         return !!l && (l.type === 'frame') && !l.locked;
     }
 
-    // Files can be listed: the editor's API, not a caller's own save.
+    // A picture can be chosen for a frame: from Files (the editor's API, not
+    // a caller's own save), or from this computer through the Image tool
+    // (a caller's own save too, where a touch screen has no drop).
     function filesReachable(editor) {
-        return !!X.config().api && (editor.saveMode !== 'callback');
+        return (!!X.config().api && (editor.saveMode !== 'callback')) || (M.pictureTool(editor.tools || {}) === 'image');
     }
 
     // ---- the layer type ----
@@ -373,12 +375,27 @@
         });
     };
 
+    // The frame under a side panel tile dropped on the stage (tileDrop, live
+    // during the tile's press), null for none.
+    Editor.prototype.frameUnderTile = function () {
+        var at = this.tileDrop && this.tileDrop.at, hit = at ? M.hitLayer(this.doc, at[0], at[1], 0, function (l) { return l.type === 'frame'; }) : null;
+
+        return isFrame(hit) ? hit : null;
+    };
+
     // Picture from Files, and a picture from this computer or dropped, fill
-    // the frame they are for; with none they go on as before.
+    // the frame they are for; with none they go on as before. A Files tile
+    // dropped on a frame fills that frame, as a file dropped there does, and
+    // its drop point is taken so no later add lands on it.
     var addFilePicture = Editor.prototype.addFilePicture;
 
     Editor.prototype.addFilePicture = function (f) {
-        var l = this.frameTaken();
+        var under = this.frameUnderTile(), l = this.frameTaken();
+
+        if (under) {
+            this.takeTileDrop();
+            l = under;
+        }
 
         if (l) {
             this.frameFillFrom(l.id, f.url, { fileId: f.id });
@@ -433,6 +450,15 @@
         this.render();
     };
 
+    // A drag of the photo ends: the core's drag with it.
+    function photoDragEnd(editor) {
+        editor.frameDrag = null;
+
+        if (editor.drag && (editor.drag.kind === 'frame-photo')) {
+            editor.drag = null;
+        }
+    }
+
     // Whether a moving ended.
     Editor.prototype.frameEditEnd = function () {
         if (!this.frameEdit) {
@@ -440,7 +466,7 @@
         }
 
         this.frameEdit = null;
-        this.frameDrag = null;
+        photoDragEnd(this);
         this.history.key = null;
         this.render();
 
@@ -481,7 +507,10 @@
             p = this.toDoc(e.clientX, e.clientY);
 
             if (M.insideBox(l, p[0], p[1], 0)) {
+                // The core hands a move and the release to the tool only
+                // while this.drag is set.
                 this.frameDrag = { id: l.id, at: p, start: M.clone(l) };
+                this.drag = { kind: 'frame-photo' };
                 e.preventDefault();
 
                 try {
@@ -523,7 +552,7 @@
             return up.call(this, e);
         }
 
-        this.frameDrag = null;
+        photoDragEnd(this);
         this.history.key = null;
     };
 
@@ -666,7 +695,7 @@
 
         if (this.frameEdit && (!l || !l.src || ((this.tool !== 'select') && (this.tool !== 'sticker')) || (this.sel.length !== 1) || (this.sel[0] !== l.id))) {
             this.frameEdit = null;
-            this.frameDrag = null;
+            photoDragEnd(this);
         }
     });
 
