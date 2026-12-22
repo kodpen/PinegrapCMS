@@ -104,3 +104,26 @@ function test_product_access_ended_profile_leaves_what_other_orders_give()
 	pg_assert_contains('pg_order_folder_access_left(', $ended);
 	pg_assert_contains("(order_items.recurring_profile_enabled = '0')", $bought, 'an earlier profile that ended gives nothing any more');
 }
+
+// Import Products wrote the days of a membership renewal and of a private
+// access as the cell had them: "abc" or "-30" was stored as 0, which for the
+// access means it never ends, and "1.200" as 1.
+function test_product_access_import_reads_the_days_as_the_product_screen()
+{
+	require_once(PG_FUNCTIONS_DIR . '/product_builder.php');
+
+	$positions = array('membership_renewal' => 1, 'private_days' => 2);
+
+	pg_assert_same(array('days' => array('membership_renewal' => 365, 'private_days' => 0), 'refused' => false),
+		pg_pb_import_row_days(array('SKU', '365', '0'), $positions, '.'), 'plain counts, 0 for no end');
+	pg_assert_same(array('days' => array('membership_renewal' => 1200), 'refused' => false),
+		pg_pb_import_row_days(array('SKU', ' 1.200 ', ''), $positions, '.'), 'grouped figure; an empty cell is left out');
+	pg_assert_same(array('days' => array(), 'refused' => false), pg_pb_import_row_days(array('SKU'), $positions, '.'), 'a short row');
+
+	foreach (array('abc', '-30', '30 days', '1,5', '4294967296') as $cell) {
+		pg_assert_same(array('days' => array(), 'refused' => true), pg_pb_import_row_days(array('SKU', '30', $cell), $positions, '.'), $cell . ' leaves the row out');
+	}
+
+	$import = (string) file_get_contents(PG_FUNCTIONS_DIR . '/import_products.php');
+	pg_assert_same(2, substr_count($import, "\$column_value = (string) \$row_days['days'][\$column_name];"), 'the update and the new product write the figure read');
+}

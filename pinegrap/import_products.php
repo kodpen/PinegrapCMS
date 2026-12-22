@@ -378,6 +378,19 @@ if (!$_POST) {
         }
     }
 
+    // The day counts of a membership renewal and a private access, by
+    // position: a row whose cell in one of them is not a whole number is left
+    // out whole and named in the result (pg_pb_import_row_days()).
+    $days_positions = array();
+
+    foreach (array('membership_renewal', 'private_days') as $days_column) {
+        $days_position = array_search($days_column, $column_names, true);
+
+        if ($days_position !== false) {
+            $days_positions[$days_column] = $days_position;
+        }
+    }
+
     $inventory_quantity_position = array_search('inventory_quantity', $column_names, true);
 
     // The name and short description columns, by position: a row whose cell
@@ -422,6 +435,7 @@ if (!$_POST) {
     $rows_not_numbers = array();
     $rows_decimal_too_large = array();
     $rows_quantity_not_whole = array();
+    $rows_days_not_whole = array();
     $rows_not_customs = array();
     // Rows whose HS code is not whole (a spreadsheet may have dropped a
     // zero), and rows whose stored HS code was kept because the cell was the
@@ -513,6 +527,13 @@ if (!$_POST) {
 
             if ($decimals_problem === 'not_number') {
                 $rows_not_numbers[] = $row_label;
+                continue;
+            }
+
+            $row_days = pg_pb_import_row_days($row, $days_positions, pg_pb_thousands_separator());
+
+            if ($row_days['refused']) {
+                $rows_days_not_whole[] = $row_label;
                 continue;
             }
 
@@ -698,6 +719,16 @@ if (!$_POST) {
                                 }
 
                                 $column_value = $row_prices[$column_name];
+                            }
+
+                            // The days of a membership renewal or a private access,
+                            // as read above (a cell of spaces alone is none).
+                            if (isset($days_positions[$column_name])) {
+                                if (!isset($row_days['days'][$column_name])) {
+                                    continue;
+                                }
+
+                                $column_value = (string) $row_days['days'][$column_name];
                             }
 
                             // The stock quantity as read above.
@@ -1043,6 +1074,16 @@ if (!$_POST) {
                                 $column_value = $row_prices[$column_name];
                             }
 
+                            // The days of a membership renewal or a private access,
+                            // as read above (a cell of spaces alone is none).
+                            if (isset($days_positions[$column_name])) {
+                                if (!isset($row_days['days'][$column_name])) {
+                                    continue;
+                                }
+
+                                $column_value = (string) $row_days['days'][$column_name];
+                            }
+
                             // The stock quantity as read above.
                             if ($column_name == 'inventory_quantity') {
                                 // Written by location after the row.
@@ -1337,6 +1378,13 @@ if (!$_POST) {
     if ($rows_decimal_too_large) {
         $rows_listed = implode(', ', array_slice($rows_decimal_too_large, 0, 50)) . ((count($rows_decimal_too_large) > 50) ? ', ...' : '');
         $liveform_view_products->add_error(lang(array('string' => 'These rows were not imported because a weight, length, width or height in them is too large: {var:1}.', 'vars' => array($rows_listed))));
+    }
+
+    // Rows left out because a membership renewal's or a private access's days
+    // are not a whole number.
+    if ($rows_days_not_whole) {
+        $rows_listed = implode(', ', array_slice($rows_days_not_whole, 0, 50)) . ((count($rows_days_not_whole) > 50) ? ', ...' : '');
+        $liveform_view_products->add_error(lang(array('string' => 'These rows were not imported because the days of a membership renewal or a private access in them are not a whole number of zero or more: {var:1}.', 'vars' => array($rows_listed))));
     }
 
     // Rows left out because their stock quantity has a fraction or a minus
