@@ -211,7 +211,7 @@ $performance_pages[] = array(
             $container(array(
                 $row(array(
                     $col(array(
-                        $el('div', 'p-4 border', lang('Form Card'), array($widget('performance_form'))),
+                        $el('div', 'p-4 border rounded-3', lang('Form Card'), array($widget('performance_form'))),
                     ), '', '8'),
                 ), '', 'center'),
             )),
@@ -362,7 +362,7 @@ $performance_widgets['performance_detail'] = array(
                     $col(array(
                         $el('aside', 'card border-0 bg-body-tertiary', lang('Box Office Card'), array(
                             $el('div', 'card-body p-4', lang('Card Body'), array(
-                                $span($performance_state($performance_sample_key), 'badge rounded-pill ' . $ticket_states[$performance_sample['state']]['badge'] . ' mb-3',
+                                $span($performance_state($performance_sample_key), 'badge ' . $ticket_states[$performance_sample['state']]['badge'] . ' mb-3',
                                     lang('Ticket State'), $bind('ticket_state')),
                                 $heading('h2', lang('Book your seats'), 'pth-display h5 mb-3'),
                                 $hours_list('mb-3'),

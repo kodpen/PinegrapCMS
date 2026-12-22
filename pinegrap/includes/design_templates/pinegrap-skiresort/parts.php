@@ -254,9 +254,18 @@ $conditions = array(
 
 // ── Passes, rental and their prices ─────────────────────────────────────
 
+// The gift cards, sent by e-mail with a code the shop's checkout takes.
+// 'price' is the amount on the card.
+$gift_cards = array(
+    'day'  => array('title' => lang('Ski Day Gift Card'), 'text' => lang('A gift card for a day on the mountain: a pass, a rental set or both. Its code comes by e-mail.'),
+        'price' => array('USD' => 100, 'EUR' => 100, 'GBP' => 100, 'TRY' => 3500)),
+    'week' => array('title' => lang('Ski Week Gift Card'), 'text' => lang('A larger gift card for a whole week of passes and rental. Its code comes by e-mail.'),
+        'price' => array('USD' => 300, 'EUR' => 300, 'GBP' => 300, 'TRY' => 10000)),
+);
+
 // The lift passes. With the shop each is a product of the Lift Passes
-// group; without it the passes page lists them with their prices. One
-// table of prices feeds both, so the page and the cart show one figure.
+// group, and the home and the passes page list the group. One table of
+// prices makes the products and their sample cards.
 $lift_passes = array(
     'half_day'  => array('title' => lang('Half-Day Pass'), 'who' => lang('Every lift from 12:30'),
         'includes' => lang('Every lift of the resort for the afternoon')),
@@ -275,7 +284,7 @@ $lift_pass_prices = array(
 );
 
 // The season passes: the whole winter. With the shop each is a product of
-// the Season Passes group; the passes page lists them.
+// the Season Passes group, listed on the home and the passes page.
 $season_passes = array(
     'adult'  => array('title' => lang('Adult Season Pass'), 'who' => lang('Ages 18 to 64'),
         'benefits' => array(lang('Every lift, every day of the season'), lang('Night skiing included'), lang('10% off lessons and rental'), lang('A free day pass for a friend'))),
@@ -294,7 +303,7 @@ $season_pass_prices = array(
 );
 
 // The rental equipment, per day. With the shop each is a product of the
-// Rental group; the rental page lists them.
+// Rental group, listed on the home, the passes and the rental page.
 $rental = array(
     'ski_set'       => array('icon' => 'bi-person-walking', 'title' => lang('Ski Set'),
         'includes' => lang('Skis, boots and poles, fitted by our technicians')),
@@ -319,13 +328,6 @@ $base_currency = defined('BASE_CURRENCY_CODE') ? strtoupper((string)BASE_CURRENC
 $money = function (array $prices) use ($base_currency) {
     $amount = isset($prices[$base_currency]) ? $prices[$base_currency] : $prices['USD'];
     return pg_money_text($amount, defined('BASE_CURRENCY_SYMBOL') ? (string)BASE_CURRENCY_SYMBOL : '$');
-};
-// A season pass's "… a season" and a rental's "… a day" words.
-$season_price_text = function ($key) use ($season_pass_prices, $money) {
-    return sprintf(lang('%s a season'), $money($season_pass_prices[$key]));
-};
-$rental_price_text = function ($key) use ($rental_prices, $money) {
-    return sprintf(lang('%s a day'), $money($rental_prices[$key]));
 };
 
 // ── The ski school, lodging and events ──────────────────────────────────
@@ -368,6 +370,14 @@ $lesson_prices = array(
     'adult_start' => array('USD' => 150, 'EUR' => 138, 'GBP' => 120, 'TRY' => 5200),
     'adult_grow'  => array('USD' => 230, 'EUR' => 212, 'GBP' => 182, 'TRY' => 7900),
     'off_piste'   => array('USD' => 280, 'EUR' => 258, 'GBP' => 224, 'TRY' => 9700),
+);
+
+// The private lessons booked online at a free time (book_online): the sample
+// services of the booking widget, priced like the lessons above.
+$private_lessons = array(
+    array('name' => lang('Private lesson, one hour'), 'minutes' => 60, 'price' => array('USD' => 75, 'EUR' => 70, 'GBP' => 60, 'TRY' => 2600)),
+    array('name' => lang('Private lesson, two hours'), 'minutes' => 120, 'price' => array('USD' => 140, 'EUR' => 130, 'GBP' => 112, 'TRY' => 4900)),
+    array('name' => lang('Private lesson for a child, one hour'), 'minutes' => 60, 'price' => array('USD' => 65, 'EUR' => 60, 'GBP' => 52, 'TRY' => 2300)),
 );
 
 // The places to stay. A card opens the stay enquiry with its stay chosen
@@ -461,6 +471,17 @@ $people = array(
         'bio' => lang('Decides each morning which slopes and lifts open, with the ski patrol.')),
     array('name' => lang('Anna Berg'), 'role' => lang('Guest Services'),
         'bio' => lang('Answers every lodging and group enquiry and plans the resort\'s events.')),
+);
+
+// The places of the resort's map (the contact page): the first records of the
+// Resort Places collection.
+$places = array(
+    array('name' => lang('Valley Station'), 'address' => $resort['address'], 'hours' => lang('Ticket office and rental shop, 08:00 to 17:00'),
+        'phone' => $resort['phone'], 'latitude' => '40.1078', 'longitude' => '29.1322',
+        'getting_here' => lang('Follow the signs to the gondola from the village square; the ticket office is on the ground floor.')),
+    array('name' => lang('Village car park and bus stop'), 'address' => lang('Village Square, Pine Village'), 'hours' => lang('Open day and night'),
+        'phone' => $resort['phone'], 'latitude' => '40.1112', 'longitude' => '29.1268',
+        'getting_here' => lang('Park here for free; the ski bus leaves for the gondola every twenty minutes.')),
 );
 
 // The resort in four figures (the home and the about page).

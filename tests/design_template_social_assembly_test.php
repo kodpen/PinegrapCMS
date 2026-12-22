@@ -69,7 +69,7 @@ function test_social_assembly_template_offered()
 	pg_assert_same(78, $tpl['order']);
 	pg_assert_true(!isset($tpl['requires']), 'the template opens without the shop');
 	pg_assert_true(!isset($tpl['catalog']), 'no shop of its own');
-	pg_assert_same(4, count($tpl['highlights']));
+	pg_assert_same(5, count($tpl['highlights']));
 	pg_assert_same(array('root', 'public', 'registration', 'private', 'posts', 'avatars'), array_keys($tpl['folders']));
 	foreach (array('posts', 'avatars') as $key) {
 		pg_assert_same('root', $tpl['folders'][$key]['parent'], $key . ': under the template\'s folder');

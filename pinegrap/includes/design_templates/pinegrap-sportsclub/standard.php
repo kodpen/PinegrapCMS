@@ -90,9 +90,9 @@ $st_pages[] = array(
                             $el('ul', 'list-unstyled small mb-4', lang('Training Nights'), $st_training),
                             $heading('h3', lang('Join a team'), 'h6 fw-bold mb-2'),
                             $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                                $link(lang('Ask for a trial'), '{{page:trial}}', 'btn btn-sm btn-outline-primary rounded-pill'),
-                                $link(lang('Academy Registration'), '{{page:academy_register}}', 'btn btn-sm btn-outline-primary rounded-pill'),
-                                $link(lang('Getting Here'), '{{page:ground}}', 'btn btn-sm btn-outline-primary rounded-pill'),
+                                $link(lang('Ask for a trial'), '{{page:trial}}', 'btn btn-sm btn-outline-primary'),
+                                $link(lang('Academy Registration'), '{{page:academy_register}}', 'btn btn-sm btn-outline-primary'),
+                                $link(lang('Getting Here'), '{{page:ground}}', 'btn btn-sm btn-outline-primary'),
                             )),
                         )),
                         $el('div', 'p-4 rounded-4 border mt-4', lang('Inbox Note'), array(
@@ -101,7 +101,7 @@ $st_pages[] = array(
                                 $span(lang('Follow the answer in your inbox'), '', lang('Text')),
                             )),
                             $para(lang('Your message becomes a conversation: the page that opens after you send it, and your inbox, show our answers, and you can write back there. If you have no account yet, one is opened for you.'), 'small text-body-secondary mb-3'),
-                            $link(lang('Open my inbox'), '{{page:inbox}}', 'btn btn-sm btn-outline-primary rounded-pill'),
+                            $link(lang('Open my inbox'), '{{page:inbox}}', 'btn btn-sm btn-outline-primary'),
                         )),
                     ), '', '5'),
                 ), '4', '', 'g-lg-5'),
@@ -206,13 +206,13 @@ $st_pages[] = array(
                                 $span(lang('A question for us?'), '', lang('Text')),
                             )),
                             $para(lang('Write to us from the contact page; your message and our answers stay here, in one conversation.'), 'small text-body-secondary mb-3'),
-                            $link(lang('New message'), '{{page:contact}}', 'btn btn-sm btn-primary rounded-pill'),
+                            $link(lang('New message'), '{{page:contact}}', 'btn btn-sm btn-primary'),
                         )),
                         $el('div', 'p-4 rounded-4 border', lang('Requests Note'), array(
                             $para(lang('Academy registrations and trial requests are followed on their own pages, from your account.'), 'small text-body-secondary mb-3'),
                             $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                                $link(lang('My Registrations'), '{{page:my_registrations}}', 'btn btn-sm btn-outline-primary rounded-pill'),
-                                $link(lang('Ask for a trial'), '{{page:trial}}', 'btn btn-sm btn-outline-primary rounded-pill'),
+                                $link(lang('My Registrations'), '{{page:my_registrations}}', 'btn btn-sm btn-outline-primary'),
+                                $link(lang('Ask for a trial'), '{{page:trial}}', 'btn btn-sm btn-outline-primary'),
                             )),
                         )),
                     ), '', '4'),
@@ -276,8 +276,8 @@ $st_pages[] = array(
                             $heading('h2', lang('Still need help?'), 'psp-display h5 mb-2'),
                             $para(lang('Want to play? Ask for a trial with a team; for anything else, write to us from the contact page.'), 'small text-body-secondary mb-3'),
                             $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                                $link(lang('Ask for a trial'), '{{page:trial}}', 'btn btn-sm btn-primary rounded-pill'),
-                                $link(lang('Write to Us'), '{{page:contact}}', 'btn btn-sm btn-outline-primary rounded-pill'),
+                                $link(lang('Ask for a trial'), '{{page:trial}}', 'btn btn-sm btn-primary'),
+                                $link(lang('Write to Us'), '{{page:contact}}', 'btn btn-sm btn-outline-primary'),
                             )),
                         )),
                     ), '', '4'),
@@ -506,7 +506,7 @@ $st_widgets = array(
                             $icon('bi-journal-x', 'display-5 text-body-tertiary'),
                             $heading('h2', lang('Post not found'), 'psp-display h3 mt-3'),
                             $para(lang('This post could not be found. It may have been removed.'), 'text-body-secondary mb-4', $bind('not_found')),
-                            $link(lang('Back to Club News'), '{{page:blog}}', 'btn btn-primary rounded-pill px-4'),
+                            $link(lang('Back to Club News'), '{{page:blog}}', 'btn btn-primary px-4'),
                         ), $show_when('record_not_found')),
                         $el('article', '', lang('Post'), array(
                             $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-3', lang('Toolbar'), array(
@@ -635,7 +635,7 @@ $st_widgets = array(
                             $icon('bi-chat-left-dots', 'display-5 text-body-tertiary'),
                             $heading('h2', lang('Conversation not found'), 'psp-display h3 mt-3'),
                             $para(lang('This conversation could not be found, or it is not yours to read.'), 'text-body-secondary mb-4', $bind('not_found')),
-                            $link(lang('Back to the inbox'), '{{page:inbox}}', 'btn btn-primary rounded-pill px-4'),
+                            $link(lang('Back to the inbox'), '{{page:inbox}}', 'btn btn-primary px-4'),
                         ), $show_when('record_not_found')),
                         $el('div', '', lang('Conversation'), array(
                             $el('div', 'alert alert-success d-flex gap-2', lang('Sent Notice'), array(
@@ -650,7 +650,7 @@ $st_widgets = array(
                                 )),
                                 // The single-use set password link, for the person who sent the form
                                 // while it is live; the sentence below covers a used or expired link.
-                                $link(lang('Set your password'), '#', 'btn btn-sm btn-primary rounded-pill', array(),
+                                $link(lang('Set your password'), '#', 'btn btn-sm btn-primary', array(),
                                     array('_bindings' => array('href' => '__new_account_set_password_url', 'eo_visible_if' => 'has_set_password_link'))),
                                 $para(lang('You can set a password with "Forgot password" on the sign-in page.'), 'small mt-2 mb-0'),
                             ), $show_when('has_new_account')),

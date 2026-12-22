@@ -1,6 +1,6 @@
 ---
 name: design-template-loop-text
-description: The loop text test (TG8): inside a listing's loop a paragraph, heading, link or span of six words or more needs a text binding; the known list (11 entries, 5 templates) may only shrink
+description: The loop text test (TG8): inside a listing's loop a paragraph, heading, link or span of six words or more needs a text binding; the known list may only shrink
 ---
 
 ## What does it check?
@@ -16,7 +16,7 @@ description: The loop text test (TG8): inside a listing's loop a paragraph, head
 
 ## What is on the list?
 - `_test_dtlt_known()`, keyed "template|widget|first six words", `_test_dtlt_known_start()` 8 (16 when the test came in; Bike Shop's bike, part, accessory and voucher catalogs left with #17118, its `home_bikes` with the row bound to `__description` in #17161). Each is a catalog card whose paragraph is one product's description:
-- Theatre (4): ticket, gift card, gift and Friends catalogs. Museum (2): membership and gift catalogs. Skiresort (2): season pass and rental catalogs. Veterinary (2): plan and care catalogs. (Planetarium's left with its bound description.)
+- Theatre (4): ticket, gift card, gift and Friends catalogs. Museum (2): membership and gift catalogs. Veterinary (2): plan and care catalogs. (Planetarium's left with its bound description.)
 
 ## How does a template leave the list?
 - Bind the text (`'_bindings' => array('text' => '<token>')`, e.g. the product's short description), or cut it to a label of five words or fewer. The test then fails with "is no longer printed: take it off": the same PR removes the entry and lowers `_test_dtlt_known_start()` to the new count. Nothing is ever added; a new template is on no list.

@@ -100,6 +100,7 @@ $widgets = array_merge($public_part['widgets'], $wedding_part['widgets'], $enqui
 $search_sections = array(
     'contact' => array(
         lang('Contact Details') => array('contact-details', lang('address, phone, e-mail, office hours, wedding planner')),
+        lang('Getting Here')    => array('getting-here', lang('map, directions, parking, shuttle, guests, find the venue')),
         lang('Inbox Note')      => array('inbox-note', lang('answer, reply, conversation, inbox')),
     ),
 );
@@ -221,7 +222,7 @@ $wedding_css = implode("\n", array(
 
 return array(
     'name'        => lang('Wedding Planner and Venue'),
-    'version'     => '2.1.1',
+    'version'     => '2.2.0',
     // Sample bookings Publish makes while Settings › Bookings has no
     // service (includes/fn/design_template_booking.php): prices in
     // minor units, the weekly hours of the staff member.
@@ -242,7 +243,7 @@ return array(
     // What Publish switches on when it is off: the shop (the deposits, the
     // gift cards and their reviews with stars) and the designed forms (the
     // enquiries and Real Weddings).
-    'features'    => array('commerce', 'forms'),
+    'features'    => array('commerce', 'forms', 'maps'),
     'framework'   => 'bootstrap5',
     'order'       => 87,
     'icon'        => 'bi-balloon-heart',
@@ -308,7 +309,7 @@ return array(
     // The template's own look: the Wedding blocks' pg-wedding- rules and its
     // pwd- rules in one User Styles entry, and its two fonts.
     'assets'      => array(
-        'css'   => pg_design_template_user_styles(array('wedding-hero', 'wedding-story', 'wedding-checklist'), $wedding_css),
+        'css'   => pg_design_template_user_styles(array('locations-map', 'wedding-hero', 'wedding-story', 'wedding-checklist'), $wedding_css),
         'fonts' => json_encode($wedding_fonts),
     ),
 );

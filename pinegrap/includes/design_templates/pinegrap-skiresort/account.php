@@ -161,6 +161,7 @@ $account_pages[] = array(
                     $staff_shortcut('bi-snow2', lang('Conditions'), lang('See the conditions page as guests see it; its words are edited in the designer.'), '{{page:conditions}}'),
                     $staff_shortcut('bi-chat-dots', lang('All Conversations'), lang('Every message from the contact page. Answer below each one.'), '{{page:inbox}}'),
                     $staff_shortcut('bi-journal-plus', lang('New Article'), lang('Write a post; it appears under News as soon as you send it.'), '{{page:blog_new}}'),
+                    $staff_shortcut('bi-geo-alt', lang('Add a Place'), lang('Add a place to the map on the contact page: a station, a car park, a mountain hut.'), '{{page:place_entry}}'),
                     $staff_shortcut('bi-person-plus', lang('Add to the Staff Directory'), lang('Add a colleague to the directory signed-in guests see.'), '{{page:staff_entry}}'),
                     $staff_shortcut('bi-person-lines-fill', lang('Staff Directory'), lang('The team as signed-in guests see it.'), '{{page:staff_directory}}'),
                 ), '4'),
@@ -269,6 +270,16 @@ $account_pages[] = $staff_form_page('staff_entry', lang('add-to-staff-directory'
         'schema_type'          => 'ItemPage',
         'confirmation_message' => lang('The person is in the staff directory.'),
         'confirmation_page_id' => '{{tab:staff_directory}}',
+    ));
+$account_pages[] = $staff_form_page('place_entry', lang('add-a-place'), lang('Add a Place'),
+    lang('Each place is a card on the contact page, and a marker once the map is on.'), 'place_form',
+    array(
+        'form_name'            => lang('Resort Places'),
+        'collection'           => 1,
+        'schema_type'          => 'ItemPage',
+        'confirmation_message' => lang('The place is on the contact page.'),
+        'confirmation_page_id' => '{{tab:contact}}',
+        'sample_records'       => $places,
     ));
 
 // ── Account e-mails ─────────────────────────────────────────────────────
@@ -639,6 +650,28 @@ $account_widgets = array(
             ), '3'),
             $field('skr-staff-bio', lang('A few words'), $textarea('skr-staff-bio', 'bio', 3, false)),
             $submit(lang('Add')),
+            $loop(array()),
+        )),
+    ),
+
+    // A place of the contact page's map; the coordinates put its marker on it.
+    'place_form' => array(
+        'page'   => 'place_entry',
+        'slug'   => 'form',
+        'config' => array('regionType' => 'custom_form', 'form_source' => 'page'),
+        'tree'   => $widget_root(array(
+            $row(array(
+                $col(array($field('skr-place-name', lang('Name'), $input('skr-place-name', 'text', 'name', 'off'))), '6'),
+                $col(array($field('skr-place-phone', lang('Phone'), $input('skr-place-phone', 'tel', 'phone', 'off', false))), '6'),
+                $col(array($field('skr-place-address', lang('Address'), $input('skr-place-address', 'text', 'address', 'off'))), '12'),
+                $col(array($field('skr-place-hours', lang('Opening hours'), $input('skr-place-hours', 'text', 'hours', 'off', false))), '12'),
+                $col(array($field('skr-place-lat', lang('Latitude'), $input('skr-place-lat', 'number', 'latitude', 'off', false, array('kind' => 'number'),
+                    array($attr('step', 'any'), $attr('min', '-90'), $attr('max', '90'))))), '6'),
+                $col(array($field('skr-place-lng', lang('Longitude'), $input('skr-place-lng', 'number', 'longitude', 'off', false, array('kind' => 'number'),
+                    array($attr('step', 'any'), $attr('min', '-180'), $attr('max', '180'))))), '6'),
+            ), '3'),
+            $field('skr-place-way', lang('How to get here'), $textarea('skr-place-way', 'getting_here', 2, false)),
+            $submit(lang('Add'), 'btn btn-primary px-4'),
             $loop(array()),
         )),
     ),

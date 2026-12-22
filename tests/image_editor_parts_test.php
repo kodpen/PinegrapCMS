@@ -95,3 +95,22 @@ function test_image_editor_api_reaches_a_tool_action()
 	pg_assert_same('error', $missing['status'], 'an action no tool has is refused');
 	pg_assert_same('error', $path['status'], 'a name with other characters is refused');
 }
+
+// A row of words keeps each word whole: a cell is never narrower than its
+// word, and words too long for one line take a second one.
+function test_image_editor_word_row_keeps_its_words()
+{
+	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/pg_image_editor.src.css');
+	$rule = function ($selector) use ($css) {
+		return preg_match('/^' . preg_quote($selector, '/') . ' \{\n(.*?)^\}/ms', $css, $m) ? $m[1] : '';
+	};
+
+	$row = $rule('.pgie-iconrow.pgie-words');
+	$cell = $rule('.pgie-iconrow.pgie-words button');
+
+	pg_assert_contains('display: flex;', $row, 'a flex row');
+	pg_assert_contains('flex-wrap: wrap;', $row, 'a second line where one is too short');
+	pg_assert_contains('flex: 1 1 0;', $cell, 'equal widths while the words fit');
+	pg_assert_contains('min-width: max-content;', $cell, 'never narrower than the word');
+	pg_assert_false(strpos($cell, 'text-overflow') !== false, 'no word is cut');
+}

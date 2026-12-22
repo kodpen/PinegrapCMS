@@ -3,14 +3,16 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Design template "Ski Resort", its lesson requests: the request page of
- * the ski school, the request's own page with its messages, My Lessons and
+ * the ski school, the private lessons booked online at a free time, the
+ * request's own page with its messages, My Lessons and
  * the staff's list, the privacy page the consent boxes link, the reply
  * e-mail of every request's messages and the two e-mails of a lesson
  * request. Included after parts.php, cards.php and mail.php in the same
  * scope; returns array('pages' => ..., 'widgets' => ...).
  *
- * A lesson is a request, never a booking: a record of the Lesson Requests
- * form. The ski school answers each request and sets its office-use-only
+ * A lesson asked for here is a request, not a booking: a record of the
+ * Lesson Requests form. Only a private lesson is booked at once, with the
+ * booking widget on book_online. The ski school answers each request and sets its office-use-only
  * Status; its answers are the page's comments, mailed to the guest and to
  * the resort. A guest without an account gets one (auto-registration), so
  * the request's page and My Lessons show it at once. The lesson, the level
@@ -393,6 +395,12 @@ $lesson_pages[] = array(
         lang('Choose the lesson, the level and the age group, and the first day that suits you. The ski school writes back with an instructor; nothing is paid now.'),
         'lesson_form',
         array_merge(array(
+            // The way to take a free time at once (book_online).
+            $el('div', 'p-4 rounded-4 border mb-4', lang('Private Lessons Online'), array(
+                $heading('h2', lang('Pick a free time now'), 'psk-display h5 mb-2'),
+                $para(lang('A private lesson needs no request: choose a free time, and it is yours as soon as you confirm.'), 'small text-body-secondary mb-3'),
+                $link(lang('Private Lessons Online'), '{{page:book_online}}', 'btn btn-sm btn-outline-primary px-3'),
+            )),
             $el('div', 'p-4 rounded-4 border mb-4', lang('Coming as a Group'), array(
                 $heading('h2', lang('A group or a school trip?'), 'psk-display h5 mb-2'),
                 $para(lang('Lessons, passes and a place to stay in one offer: send us one enquiry.'), 'small text-body-secondary mb-3'),
@@ -404,6 +412,42 @@ $lesson_pages[] = array(
             lang('The lesson is paid at the ski school desk on the first morning.'),
             lang('Plans change? Write to us on the request\'s page.'),
         ), lang('See the lessons'), '{{page:ski_school}}'))),
+);
+
+// A private lesson booked online: a free time taken at once, beside the
+// request for a group lesson or a time that is not offered.
+$lesson_pages[] = array(
+    'key'              => 'book_online',
+    'name'             => lang('private-lessons-online'),
+    'folder'           => 'public',
+    'title'            => lang('Private Lessons Online'),
+    'meta_description' => lang('Book a private ski or snowboard lesson online: pick a free time, and it is yours as soon as you confirm.'),
+    'tree'             => $page(array(
+        $page_header(lang('Private Lessons Online'), lang('Pick a private lesson and a free time; it is yours as soon as you confirm, and the confirmation comes by e-mail.')),
+        $el('section', 'py-5', lang('Content'), array(
+            $container(array(
+                $row(array(
+                    $col(array(
+                        $el('div', 'card rounded-4', lang('Booking Card'), array(
+                            $el('div', 'card-body p-4 p-lg-5', lang('Card Body'), array($widget('booking_slots'))),
+                        )),
+                    ), '', '8'),
+                    $col(array(
+                        $el('div', 'p-4 rounded-4 bg-body-tertiary mb-4', lang('Request'), array(
+                            $heading('h2', lang('Rather ask first?'), 'psk-display h5 mb-2'),
+                            $para(lang('A group lesson, a week for the children or a time that is not offered: send a request and the ski school writes back.'), 'small text-body-secondary mb-3'),
+                            $link(lang('Request a Lesson'), '{{page:lesson_request}}', 'btn btn-sm btn-outline-primary px-3'),
+                        )),
+                        $el('div', 'p-4 rounded-4 border', lang('Opening Hours'), array(
+                            $heading('h2', lang('Opening hours'), 'psk-display h5 mb-3'),
+                            $hours_list(),
+                        )),
+                    ), '', '4'),
+                ), '4', '', 'g-lg-5'),
+            )),
+        ), array_merge($searchable('skr-book-online', lang('private lesson, free time, instructor, book online')),
+            array('_fx' => array('effect' => 'fade', 'trigger' => 'view')))),
+    ), false),
 );
 
 // One lesson request: the request, its status and the messages.
@@ -527,6 +571,15 @@ $lesson_row = function ($staff = false) use ($el, $icon, $span, $bind, $request_
 $lesson_missing = lang('This lesson request could not be found, or it is not yours to see.');
 
 $lesson_widgets = array(
+
+    // A private lesson at a free time: the booking widget's own starter
+    // layout.
+    'booking_slots' => array(
+        'page'   => 'book_online',
+        'slug'   => lang('booking'),
+        'config' => array('regionType' => 'booking'),
+        'tree'   => 'starter',
+    ),
 
     // The lesson request: the fields are the page's form. The lesson, level
     // and age group start with what a lesson card sends (?lesson=, ?level=,

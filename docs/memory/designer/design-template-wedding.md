@@ -4,7 +4,9 @@ description: Wedding template (pinegrap-wedding): packages, spaces, Real Wedding
 ---
 
 ## What does it ship?
-- Home (packages, spaces, `home_weddings`, testimonials with `google_reviews`, `home_posts`), `about`, `services`, `packages`, `venue`, `gallery`, `timeline`, `faq`; `weddings`, the `wedding` record page, `wedding_new` (staff); `enquiry` (`?package=`, `?service=`, `?space=`), `enquiry_view`, `my_enquiries`, `staff_enquiries`, `privacy`, `email_reply`, `book_visit`; shop pages (`shop`, product, cart, checkout, order, `email_order`); the standard pages with the blog called Wedding Journal ([[design-templates-standard-pages]]); sign-in and My Account pages, `staff`, `blog_new`, `staff_directory`, `staff_entry`; the e-mail pages.
+- Home (packages, spaces, `home_weddings`, testimonials with `google_reviews`, `home_posts`), `about`, `services`, `packages`, `venue`, `gallery`, `timeline`, `faq`.
+- `weddings`, the `wedding` record page, `wedding_new` (staff); `enquiry` (`?package=`, `?service=`, `?space=`), `enquiry_view`, `my_enquiries`, `staff_enquiries`, `privacy`, `email_reply`, `book_visit`.
+- Shop pages (`shop`, product, cart, checkout, order, `email_order`); the standard pages with the blog called Wedding Journal ([[design-templates-standard-pages]]); sign-in and My Account pages, `staff`, `blog_new`, `staff_directory`, `staff_entry`, `place_entry` ([[design-template-photo-wedding-map]]); e-mail pages.
 - Shared: account_bar, notice, header, footer, staff_bar, date_band, email_header/footer. Order 87, icon `bi-balloon-heart`, look `luxe`, palette `sage` (the e-mails' inline greens). Contact group `newsletter` (Wedding Newsletter). `catalog`: the Deposits and Gift Cards group, a date-hold deposit per `$packages` entry and a product per `$gift_cards` entry. Built in #7503 to #7759; version 2.0.0 puts home and timeline on the Wedding blocks ([[design-template-wedding-pages]]).
 
 ## Why a main file plus a folder?
@@ -22,4 +24,4 @@ description: Wedding template (pinegrap-wedding): packages, spaces, Real Wedding
 - Turkish: "düğün" for a wedding, "nikâh" only for the ceremony, "organizasyon" for planning, "mekân" for the venue, "tanışma görüşmesi" for a consultation, "mekân gezisi" for a venue visit, "tarih tutma kaporası" for the deposit, "gerçek düğünler" for Real Weddings.
 
 ## Which tests cover it?
-- `design_template_wedding_test.php` and its `…_public_`, `…_weddings_`, `…_enquiries_`, `…_shop_`, `…_standard_`, `…_account_test.php` load the parts; `…_assembly_test.php` the main file (as Hotel's: pages in order, shop-only pages, widgets placed once, placeholders, `pwd-` rules, three threads, samples kept). It is in the shared lists of the collection-form (`blog_new`, `staff_entry`, `wedding_new`), account-email, submitter-name, consent-privacy (`wd-enq-consent`), faded-text and booking-templates (`enquiry`, `book_visit`) tests.
+- `design_template_wedding_test.php` and its `…_public_`, `…_weddings_`, `…_enquiries_`, `…_shop_`, `…_standard_`, `…_account_test.php` load the parts; `…_assembly_test.php` the main file (as Hotel's). It is in the shared lists of the collection-form (`blog_new`, `staff_entry`, `wedding_new`), account-email, submitter-name, consent-privacy (`wd-enq-consent`), faded-text and booking-templates (`enquiry`, `book_visit`) tests.

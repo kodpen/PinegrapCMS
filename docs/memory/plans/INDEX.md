@@ -29,7 +29,6 @@
 - automation-platforms-steps-3.md: Plan automation-platforms, AX1 to AX4, the apps that wait for the release of 2026.11.0: the n8n node, the Zapier, Make and Pabbly Connect apps, what each needs of the owner, how each is built
 - automation-platforms-steps.md: Plan automation-platforms, steps AU1 to AU7: the contract and its test, newest-first lists, the subscription limit of 50, event fields and samples in three parts, the OAuth scheme
 - automation-platforms.md: Plan (owner 2026-11-17): a site reached from Zapier, Make, n8n and Pabbly Connect, by a published app or by a pasted address; features A1 to A13, steps AU1 to AU10, the apps AX1 to AX4 after 2026.11.0
-- board-card-order.md: Plan (owner 2026-12-21): a Board card keeps the place it is dropped at, shared on a channel's Board and each person's own under Mine on My Tasks; two columns; steps BO1-BO2
 - claude-plugin-bundle-steps.md: Plan claude-plugin-bundle, steps CB1 to CB4: the census, the checks, the bundle, the "Connect to Claude" button, the first submission (refused); the rest moved to the plan claude-site-skills
 - claude-plugin-bundle.md: Plan (owner 2026-11-14): a Pinegrap plugin bundle for Claude's directory, in its own repository: first submitted as skills only with the site's server as a connector, a fuller version later
 - claude-site-skills-connect-page.md: Plan claude-site-skills, steps KS8b and KS8c: the address box on pinegrap.com/claude that takes a person to Claude with their own site's address, the answer of the site it reads
@@ -112,6 +111,7 @@
 - template-second-round-templates-1.md: Review behind plan template-second-round, templates hello to architecture: buttons with a fixed corner, share of home colours that follow the palette, feature candidates of each
 - template-second-round-templates-2.md: Review behind plan template-second-round, templates campsite to planetarium: buttons with a fixed corner, share of home colours that follow the palette, feature candidates of each
 - template-second-round.md: Plan (2026-12-08): the shipped design templates follow the chosen look (fonts, button corners, palette colours), then get the 2026.11.0 features they still lack; two arms, the rules of each
+- template-shop-parts.md: Plan (2026-12-22): shop parts the templates lacked: a featured flag on a listing card, bundles in the catalog key, the reference line in product page starters; steps SP1-SP5
 - user-docs-2026-11-modules.md: Plan user-docs-2026-11: which 2026.11.0 feature goes on which module page of pinegrap.com (designer, SEO, commerce, ERP, Workspace, API, security), with the memory to write it from
 - user-docs-2026-11-new-pages.md: Plan user-docs-2026-11: the new pinegrap.com documentation pages (/templates, /visual-page-editor-cont, /artifact-canvas), what each holds, and where the other planned pages went instead
 - user-docs-2026-11-pages.md: Plan user-docs-2026-11: which 2026.11.0 feature goes on which existing pinegrap.com page, with the memory to write it from

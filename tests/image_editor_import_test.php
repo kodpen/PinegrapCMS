@@ -151,3 +151,24 @@ function test_image_editor_import_files()
 	pg_assert_contains("'svg'", pg_image_editor_sticker_where('', null, array(), false, true), 'the query asks for SVG files');
 	pg_assert_false(strpos(pg_image_editor_sticker_where('', null, array(), false), "'svg'") !== false, 'the sticker query does not');
 }
+
+// On a phone Import stands in the document head's "…" menu, which scrolls
+// and cuts what hangs out of it: there the import menu takes a line of its
+// own in the flow, and a long row wraps instead of running past the edge.
+function test_image_editor_import_menu_in_head_menu()
+{
+	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/pg_image_editor.src.css');
+	$rule = function ($selector) use ($css) {
+		return preg_match('/^' . preg_quote($selector, '/') . ' \{\n(.*?)^\}/ms', $css, $m) ? $m[1] : '';
+	};
+
+	$menu = $rule('.pg-doc-head-menu-slot .pgie-menu.pgie-importmenu');
+	$row = $rule('.pg-doc-head-menu-slot .pgie-menu.pgie-importmenu button');
+
+	pg_assert_contains('display: contents;', $rule('.pg-doc-head-menu-slot .pgie-importwrap'), 'the menu is laid out by the slot, not by its button');
+	pg_assert_contains('position: static;', $menu, 'in the flow, so the "…" menu grows and scrolls with it');
+	pg_assert_contains('flex: 1 0 100%;', $menu, 'a line of its own');
+	pg_assert_contains('min-width: 0;', $menu, 'never wider than the "…" menu');
+	pg_assert_contains('height: auto;', $row, 'a row grows with its words');
+	pg_assert_contains('white-space: normal;', $row, 'a long row wraps');
+}

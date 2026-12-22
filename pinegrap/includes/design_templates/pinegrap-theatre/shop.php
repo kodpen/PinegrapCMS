@@ -322,7 +322,7 @@ $shop_button = function ($text, $variant, $class = '', $extra = array()) {
 // page), the sample's words, its price and Add to cart.
 $shop_card = function ($icon_name, $title, $who, $price, $lg) use ($el, $link, $span, $para, $col, $bind, $icon_tile, $shop_button) {
     return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm pth-lift', lang('Product Card'), array(
+        $el('article', 'card h-100 shadow-sm pth-lift', lang('Product Card'), array(
             $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array(
                 $icon_tile($icon_name, 'align-self-start mb-3'),
                 $el('h3', 'pth-display h5 mb-1 position-static', lang('Product Name'), array(

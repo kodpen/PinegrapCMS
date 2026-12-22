@@ -265,6 +265,56 @@ $ways_here = array(
 $way_tiles = array();
 foreach ($ways_here as $w) $way_tiles[] = $feature_tile($w['icon'], $w['title'], $w['text']);
 
+// The map of the gallery's places: the "Map of places" block of the palette
+// (Locations: Map of Places) drawn with its own structure, classes and data
+// attributes. assets/js/pg_map.js fills it on the site from the page's form
+// list (the Gallery Places collection, the gallery_places widget): a card per
+// place with its address, hours, phone and directions, and a map once Site
+// Settings › Features › Maps is on; until then the still picture leaves and
+// the cards take the row. The sample card is the canvas's only; the page
+// drops it.
+$map_picture = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 260" fill="none" aria-hidden="true">'
+    . '<rect width="400" height="260" rx="16" fill="currentColor" fill-opacity=".05"/>'
+    . '<path d="M0 190C80 170 120 215 200 200S330 150 400 170V260H0Z" fill="currentColor" fill-opacity=".1"/>'
+    . '<rect x="250" y="30" width="90" height="60" rx="10" fill="currentColor" fill-opacity=".08"/>'
+    . '<path d="M0 70H400M0 140H400M90 0V260M210 0V260M320 0V260M30 0L180 260" stroke="currentColor" stroke-opacity=".18" stroke-width="6"/>'
+    . '<g fill="currentColor"><path d="M210 112c-11 0-20 9-20 20 0 15 20 36 20 36s20-21 20-36c0-11-9-20-20-20Z"/></g>'
+    . '<g fill="var(--bs-body-bg, #fff)"><circle cx="210" cy="132" r="7"/></g></svg>';
+$map_block = function () use ($el, $heading, $para, $link, $span, $row, $col, $attr, $map_picture, $places) {
+    $p = $places[0];
+    $sample = $el('li', 'pg-map-card', lang('Place'), array(
+        $heading('h3', $p['name'], 'h6 mb-1'),
+        $para($p['address'], 'mb-1'),
+        $para($p['hours'], 'mb-1 text-body-secondary small'),
+        $link($p['phone'], '#', 'd-inline-block mb-2', array(), array('_label' => lang('Phone'))),
+        $el('div', 'd-flex flex-wrap gap-2', lang('Links'), array(
+            $link(lang('Directions'), '#', 'btn btn-sm btn-outline-primary', array(), array('_label' => lang('Directions'))),
+        )),
+    ), array('_attrs' => array($attr('data-pg-map-sample', ''))));
+    return $el('div', '', lang('Map of Places'), array(
+        $el('div', 'mb-4', lang('Search'), array(
+            $el('label', 'form-label', lang('Search Label'), array($span(lang('Search by town, postcode or name'), '', lang('Text'))),
+                array('_attrs' => array($attr('for', 'gl-map-q')))),
+            $el('input', 'form-control', lang('Search Box'), array(), array('id' => 'gl-map-q', '_attrs' => array(
+                $attr('type', 'search'), $attr('data-pg-map-search', ''), $attr('autocomplete', 'off'),
+            ))),
+        )),
+        $row(array(
+            $col(array(
+                $el('div', 'pg-map-picture text-primary', lang('Map Picture'), array(
+                    array('type' => 'content', 'props' => array('contentType' => 'svg', 'html' => $map_picture, 'cssClass' => ''), 'children' => array()),
+                ), array('_attrs' => array($attr('data-pg-map-picture', '')))),
+            ), '', '7'),
+            $col(array(
+                $el('p', 'small text-body-secondary mb-2', lang('Status'), array(), array('_attrs' => array(
+                    $attr('data-pg-map-status', ''), $attr('role', 'status'), $attr('aria-live', 'polite'),
+                ))),
+                $el('ul', 'pg-map-list', lang('Places'), array($sample), array('_attrs' => array($attr('data-pg-map-list', '')))),
+            ), '', '5'),
+        ), '4'),
+    ), array('_attrs' => array($attr('data-pg-map', '')), '_fx' => array('effect' => 'fade', 'trigger' => 'view')));
+};
+
 $public_pages[] = array(
     'key'              => 'visit',
     'name'             => lang('visit'),
@@ -300,6 +350,13 @@ $public_pages[] = array(
                 ), '4', '', 'g-lg-5 align-items-center'),
             )),
         ), $searchable('gl-address', lang('address, map, directions, opening hours, free entry, where'))),
+        $el('section', 'pb-5', lang('Map of Places'), array(
+            $container(array(
+                $section_header(lang('On the map'), lang('The gallery and around it')),
+                $map_block(),
+                $widget('gallery_places'),
+            )),
+        ), $searchable('gl-places-map', lang('map, directions, address, tram stop, courtyard, entrance'))),
         $el('section', 'py-5 bg-body-tertiary', lang('How to Get Here'), array(
             $container(array(
                 $section_header(lang('On the way'), lang('How to get here')),
@@ -394,6 +451,37 @@ $public_pages[] = array(
 // articles (home_posts) with the standard pages. This part places only the
 // gallery's Google reviews.
 $public_widgets = array(
+
+    // The places under the map, with the way to each: the form list the map
+    // block reads its places from (places.php takes the page's first form
+    // list), public, every place on one page.
+    'gallery_places' => array(
+        'page'   => 'visit',
+        'slug'   => lang('form-list'),
+        'config' => array(
+            'regionType'          => 'form_list_view',
+            'custom_form_page_id' => '{{tab:place_entry}}',
+            'items_per_page'      => 50,
+            'order_by_field'      => 'name',
+            'order_by_direction'  => 'ASC',
+            'empty_message'       => lang('No places on the map yet.'),
+        ),
+        'tree'   => $widget_root(array(
+            $row(array($loop(array(
+                $col(array(
+                    $el('div', 'd-flex align-items-start gap-3 h-100 p-4 rounded bg-body-tertiary', lang('Place Card'), array(
+                        $icon('bi-signpost-split', 'fs-4 text-primary'),
+                        $el('div', 'min-w-0', lang('Details'), array(
+                            $heading('h3', $places[0]['name'], 'h6 mb-1', $bind('name')),
+                            $el('p', 'pg-hide-if-empty small text-body-secondary mb-0', lang('Getting Here'), array(
+                                $span($places[0]['getting_here'], 'pg-field-value', lang('Value'), $bind('getting_here')),
+                            )),
+                        )),
+                    )),
+                ), '6'),
+            ))), '4', '', 'mt-4'),
+        )),
+    ),
 
     // The gallery's Google rating and its newest reviews, under the
     // collectors' words on the home page. The widget draws nothing until a

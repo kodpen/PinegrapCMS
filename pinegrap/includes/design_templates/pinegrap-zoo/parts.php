@@ -159,6 +159,21 @@ $opening_hours = array(
     array('days' => lang('Café and shop'), 'hours' => '09:30 - 17:45'),
 );
 
+// The places on the map of the way here (the map page): the first records of
+// the Zoo Places collection. A place needs its latitude and longitude for a
+// marker; without them it is only a card in the list.
+$zoo_places = array(
+    array('name' => lang('Main gate'), 'address' => $zoo['address'], 'hours' => $zoo['hours'], 'phone' => $zoo['phone'],
+        'latitude' => '41.0480', 'longitude' => '29.0190',
+        'getting_here' => lang('Tickets, the membership desk and visitor services are just inside the gate.')),
+    array('name' => lang('Riverside bus stop'), 'address' => lang('Riverside Road, opposite the park'), 'hours' => '', 'phone' => '',
+        'latitude' => '41.0466', 'longitude' => '29.0174',
+        'getting_here' => lang('The river line stops here every fifteen minutes; the gate is across the road.')),
+    array('name' => lang('Car and coach park'), 'address' => lang('Riverside Road, north side of the park'), 'hours' => '', 'phone' => '',
+        'latitude' => '41.0497', 'longitude' => '29.0203',
+        'getting_here' => lang('Charging points and bike racks are by the exit; a level path of two minutes leads to the gate.')),
+);
+
 // The habitats of the park. The animal list filters on them (?habitat=) in
 // their own words; 'pin' is the colour of their numbers on the map, one
 // of the palette's own or a pzo-tone- mixed from them.
@@ -278,9 +293,8 @@ $schedule = array(
 
 // ── Tickets, memberships and adoptions with their prices ────────────────
 
-// The tickets for a day. With the shop each is a product of the Tickets
-// group; without it the tickets page lists them with their prices. One
-// table of prices feeds both, so the page and the cart show one figure.
+// The tickets for a day: each is a product of the shop's Tickets group,
+// and the tickets page lists that group.
 $tickets = array(
     'adult'  => array('title' => lang('Adult Ticket'), 'who' => lang('Ages 16 to 64')),
     'child'  => array('title' => lang('Child Ticket'), 'who' => lang('Ages 3 to 15; under 3 free')),
@@ -294,8 +308,8 @@ $ticket_prices = array(
     'family' => array('USD' => 85, 'EUR' => 78, 'GBP' => 66, 'TRY' => 2900),
 );
 
-// The memberships: a year of visits. With the shop each is a product of
-// the Memberships group; the memberships page lists them.
+// The memberships: a year of visits, each a product of the shop's
+// Memberships group, which the memberships page lists.
 $memberships = array(
     'single' => array('title' => lang('Single Membership'), 'who' => lang('One adult'),
         'benefits' => array(lang('Free entry every day for a year'), lang('Early entry on summer weekends'), lang('10% off in the café and shop'), lang('The members\' newsletter'))),
@@ -332,10 +346,7 @@ $money = function (array $prices) use ($base_currency) {
     $amount = isset($prices[$base_currency]) ? $prices[$base_currency] : $prices['USD'];
     return pg_money_text($amount, defined('BASE_CURRENCY_SYMBOL') ? (string)BASE_CURRENCY_SYMBOL : '$');
 };
-// A membership's and an adoption's "… a year" words.
-$membership_price_text = function ($key) use ($membership_prices, $money) {
-    return sprintf(lang('%s a year'), $money($membership_prices[$key]));
-};
+// An adoption's "… a year" words.
 $adoption_price_text = function ($key) use ($adoption_prices, $money) {
     return sprintf(lang('%s a year'), $money($adoption_prices[$key]));
 };

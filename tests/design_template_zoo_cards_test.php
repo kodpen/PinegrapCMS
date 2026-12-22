@@ -32,16 +32,14 @@ function _test_zooc_load()
 	$dir = PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-zoo';
 	include $dir . '/parts.php';
 	include $dir . '/cards.php';
-	$cards = array('habitat' => array(), 'animal' => array(), 'animal_facts' => array(), 'event' => array(), 'ticket' => array(),
-		'membership' => array(), 'adoption' => array(), 'visit' => array(), 'person' => array());
+	$cards = array('habitat' => array(), 'animal' => array(), 'animal_facts' => array(), 'event' => array(),
+		'adoption' => array(), 'visit' => array(), 'person' => array());
 	foreach (array_keys($habitats) as $key) $cards['habitat'][$key] = $habitat_card($key);
 	foreach (array_keys($animals) as $key) {
 		$cards['animal'][$key] = $animal_card($key);
 		$cards['animal_facts'][$key] = $animal_facts($key);
 	}
 	foreach (array_keys($events) as $key) $cards['event'][$key] = $event_card($key);
-	foreach (array_keys($tickets) as $key) $cards['ticket'][$key] = $ticket_card($key);
-	foreach (array_keys($memberships) as $key) $cards['membership'][$key] = $membership_card($key, $key === 'family');
 	foreach (array_keys($adoption_levels) as $key) $cards['adoption'][$key] = $adoption_card($key);
 	foreach (array_keys($visits) as $key) $cards['visit'][$key] = $visit_card($key);
 	foreach (array_keys($people) as $n) $cards['person'][] = $person_card($n);
@@ -199,10 +197,6 @@ function test_zoo_cards_read_their_records()
 	// block family's round marker.
 	$json = json_encode($d['cards']['animal']['penguin']);
 	pg_assert_contains('pg-zoo-pin ' . $d['habitats']['polar']['pin'], $json, 'the penguin\'s pin is the Polar Coast colour');
-	// One membership is set apart.
-	$featured = 0;
-	foreach ($d['cards']['membership'] as $card) if (strpos(json_encode($card), 'border-primary border-2') !== false) $featured++;
-	pg_assert_same(1, $featured, 'one membership is set apart');
 }
 
 // Classes the template adds of its own start with pzo-; another template's

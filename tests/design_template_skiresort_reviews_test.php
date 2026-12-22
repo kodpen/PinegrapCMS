@@ -67,6 +67,6 @@ function test_skiresort_reviews_google()
 function test_skiresort_reviews_features_and_version()
 {
 	$tpl = _tpl_threads_tpl('pinegrap-skiresort');
-	pg_assert_same(array('forms', 'commerce'), pg_design_template_features($tpl), 'Publish switches on the forms and the shop');
+	pg_assert_same(array('forms', 'commerce', 'maps'), pg_design_template_features($tpl), 'Publish switches on the forms, the shop and the map');
 	pg_assert_true(version_compare($tpl['version'], '1.1.0', '>='), 'the version is raised');
 }

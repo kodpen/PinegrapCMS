@@ -5,8 +5,9 @@
  * Design template "Zoo and Aquarium": a zoo with an aquarium. A home page
  * that opens on the day (today's feeding times and keeper talks, the
  * animal spotlight, the habitat zones, the park map and the conservation
- * projects); today's schedule, the numbered park map, tickets,
- * memberships and adoptions said as words, about and the questions; the
+ * projects); today's schedule, the numbered park map with a street map of
+ * the way here, the day tickets and memberships on sale, adoptions, about
+ * and the questions; the
  * animals by habitat and class with a page each; school and group visit
  * requests the sender follows from their account, with the status and the
  * zoo's answers; events by date from today on; the zoo's calendar by the
@@ -36,9 +37,11 @@
  * Memberships, Adoptions and Conservation Gifts groups ('catalog',
  * _pg_tpl_catalog()). Only the shop pages need the shop; the shared parts
  * link only the gift page, and only while the shop is on when the template
- * opens; the tickets, memberships and adopt pages say the prices as words.
+ * opens; the tickets and memberships pages list their groups and keep their
+ * words without the shop.
  * Publish switches on what the template needs ('features'): the forms, the
- * shop, Calendars and Tickets.
+ * shop, Calendars, Tickets and Maps. It also makes a few sample events for
+ * the zoo's calendar ('events') while the site has none to come.
  *
  * An animal and an event are records of collection forms: the staff add
  * one on the new animal or new event page and the lists show it at once.
@@ -153,7 +156,8 @@ $zoo_fonts = array(
 );
 
 // The template's own CSS in User Styles, after the rules of the zoo-
-// blocks its pages use (pg-zoo-time, pg-zoo-pin). Every own class is named
+// blocks and the map of places its pages use (pg-zoo-time, pg-zoo-pin,
+// pg-map-…). Every own class is named
 // pzo- (the field and section ids are zoo-); no block rule's class is
 // named here. Selectors use descendants and pseudo-classes only, so they
 // hold on the editor's canvas too. Colours are tokens only, so they follow
@@ -249,12 +253,27 @@ $zoo_css = implode("\n", array(
 
 return array(
     'name'        => lang('Zoo and Aquarium'),
-    'version'     => '1.1.2',
+    'version'     => '1.2.0',
     'framework'   => 'bootstrap5',
     'order'       => 143,
     'icon'        => 'bi-tree',
     // Turned on by Publish when they are off (pg_design_template_features()).
-    'features'    => array('forms', 'commerce', 'calendars', 'tickets'),
+    'features'    => array('forms', 'commerce', 'calendars', 'tickets', 'maps'),
+    // Sample events Publish makes while the site has no calendar event to
+    // come (includes/fn/design_template_events.php), dated from that day.
+    'events'      => array(
+        'calendar' => lang('Zoo Calendar'),
+        'items'    => array(
+            array('name' => lang('Breakfast with the Giraffes'), 'day' => 5, 'start' => '08:30', 'minutes' => 90,
+                'description' => lang('Fill the high feeders with their keeper before the gates open, then have breakfast on the platform.')),
+            array('name' => lang('Behind the Scenes at the Aquarium'), 'day' => 10, 'start' => '14:00', 'minutes' => 60,
+                'description' => lang('See the coral nursery, the filters and the kitchen where the fish are fed, with a marine biologist.')),
+            array('name' => lang('Junior Keeper Morning'), 'day' => 17, 'start' => '10:00', 'minutes' => 120,
+                'description' => lang('Children from eight to twelve prepare food, clean a stable and brush the goats at the farm.')),
+            array('name' => lang('Sunset Walk for Members'), 'day' => 24, 'start' => '18:30', 'minutes' => 90,
+                'description' => lang('A quiet loop with a keeper after closing time, when the savanna cools down.')),
+        ),
+    ),
     'description' => lang('A zoo with an aquarium: a home page that opens on today\'s feeding times and keeper talks, the animal spotlight, a numbered park map, the animals by habitat with a page each, tickets, memberships, adoptions and gifts to conservation sold when the shop is on with product reviews, school and group visit requests the sender follows from their account, events by date, a calendar with places to book, the zoo\'s Google reviews, conservation News, a newsletter, an inbox, a staff area and a help page that searches the whole site.'),
 
     // The theme the template is made for; the operator can pick another
@@ -272,7 +291,7 @@ return array(
         lang('Today\'s feeding times and keeper talks with the next one marked, the animal spotlight with its red-list status, and a numbered park map by zone.'),
         lang('The animals by habitat and class with a page each, and events by date from today on; the staff add both from a form.'),
         lang('School and group visit requests with their own page, status and the zoo\'s answers; with the shop on, tickets, memberships and adoptions are sold.'),
-        lang('Conservation News, a newsletter, an inbox, a staff area and a help page that searches the whole site.'),
+        lang('A street map of the gate, the bus stop and the car park, conservation News, a newsletter, an inbox, a staff area and a help page that searches the whole site.'),
         lang('A calendar of keeper experiences and tours whose places come as tickets with a code, memberships that renew the buyer\'s membership, gifts to conservation of any amount, product reviews with stars and the zoo\'s Google reviews.'),
     ),
 
@@ -316,10 +335,10 @@ return array(
     ),
 
     // The template's own look: the rules of the zoo- blocks its pages
-    // build (the slot times, the habitat pins) and its pzo- rules in one
+    // build (the slot times, the habitat pins) and of the map of places, and its pzo- rules in one
     // User Styles entry, and its two fonts.
     'assets'      => array(
-        'css'   => pg_design_template_user_styles(array('zoo-today', 'zoo-map', 'zoo-conservation'), $zoo_css),
+        'css'   => pg_design_template_user_styles(array('zoo-today', 'zoo-map', 'zoo-conservation', 'locations-map'), $zoo_css),
         'fonts' => json_encode($zoo_fonts),
     ),
 );

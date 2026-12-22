@@ -1,6 +1,6 @@
 ---
 name: document-head-slot-in-menu
-description: On a phone a window's slot controls stand in the document head's ⋯ menu: which press closes the menu, which keeps it open, where the focus goes, whose the keys are (issue #17471)
+description: On a phone a window's slot controls stand in the document head's ⋯ menu: which press closes it, which keeps it open, the focus, the keys, how Import's menu shows there (issue #17471)
 module: doc_head
 ---
 
@@ -20,7 +20,9 @@ module: doc_head
 ## What was the symptom?
 - Issue #17471: on a phone the canvas's Versions drawer opened with "…" still open over the picture; Data, Languages and Present did the same. Escape in Import's menu closed "…" and left Import open in it for the next time.
 
-## What is left?
-- On a phone Import's own menu is cut off by the "…" menu's scroll box (390 px, light and dark): its rows cannot be read. The rule belongs in `pg_image_editor.src.css`.
+## How does a popover of the slot show inside the menu?
+- The "…" menu is a scroll box (`overflow-y: auto`): a popover placed absolutely in it is cut off. Until 2026-12-22 the rows of Import's menu could not be read at 390 px for that reason.
+- So in `.pg-doc-head-menu-slot` Import's menu is in the flow, a line of its own under the slot's buttons, and the "…" menu grows and scrolls with it; a row too long for it wraps. The rules are beside `.pgie-importmenu` in `pg_image_editor.src.css`; the wrapper `.pgie-importwrap` is `display: contents` there, so the slot lays the menu out.
+- Another window's popover in its slot needs the same in its own stylesheet.
 
-Tests: `tests/doc_head_test.php`. Related: docs/memory/ui/document-head-part.md, docs/memory/ui/image-editor-head.md
+Tests: `tests/doc_head_test.php`; the menu in the flow: `tests/image_editor_import_test.php`. Related: docs/memory/ui/document-head-part.md, docs/memory/ui/image-editor-head.md

@@ -141,10 +141,10 @@ $licence_board = function ($id, $title, $lead, $class = 'py-5 bg-body-tertiary')
     $cols = array();
     foreach ($licences as $key => $l) {
         $cols[] = $col(array(
-            $el('article', 'card h-100 border-0 shadow-sm pdr-lift', lang('Licence Card'), array(
+            $el('article', 'card h-100 shadow-sm pdr-lift', lang('Licence Card'), array(
                 $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array(
                     $el('div', 'd-flex align-items-center justify-content-between gap-3 mb-3', lang('Card Head'), array(
-                        $span($l['code'], 'pg-drv-plate pdr-display fs-4', lang('Licence Class')),
+                        $span($l['code'], 'pg-drv-plate pdr-sign pdr-display fs-4', lang('Licence Class')),
                         $icon($l['icon'], 'fs-2 text-primary'),
                     )),
                     $heading('h3', $l['title'], 'pdr-display h5 mb-2'),
@@ -191,7 +191,7 @@ $road = function ($id, $title, $lead, $class = 'py-5') use ($el, $heading, $para
         $cols[] = $col(array(
             $el('div', 'h-100 p-4 rounded-4 border bg-body', lang('Step Card'), array(
                 $el('div', 'd-flex align-items-center gap-3 mb-3', lang('Step Head'), array(
-                    $span((string)($n + 1), 'badge rounded-pill text-bg-primary fs-6 px-3 py-2', lang('Step Number')),
+                    $span((string)($n + 1), 'badge text-bg-primary fs-6 px-3 py-2', lang('Step Number')),
                     $icon($s['icon'], 'fs-4 text-primary'),
                 )),
                 $heading('h3', $s['title'], 'h6 fw-bold mb-2'),
@@ -271,7 +271,7 @@ $test_sheet = function ($id, $title, $lead, $class = 'py-5')
     $stages = array();
     foreach ($test_day as $n => $s) {
         $stages[] = $el('li', 'd-flex gap-3 pb-3', lang('Stage'), array(
-            $span($s['time'], 'badge rounded-pill text-bg-primary align-self-start text-nowrap', lang('Time')),
+            $span($s['time'], 'pdr-time badge text-bg-primary align-self-start text-nowrap', lang('Time')),
             $el('div', '', lang('Text'), array(
                 $heading('h3', $s['title'], 'h6 fw-bold mb-1'),
                 $para($s['text'], 'small text-body-secondary mb-0'),
@@ -313,11 +313,11 @@ $test_sheet = function ($id, $title, $lead, $class = 'py-5')
             $row(array(
                 $col(array($rise($el('ol', 'list-unstyled mb-0', lang('Test Stages'), $stages), 'view', 70)), '', '5'),
                 $col(array(
-                    $el('div', 'card border-0 shadow-sm pg-drv-sheet', lang('Test Sheet'), array(
+                    $el('div', 'card shadow-sm pg-drv-sheet', lang('Test Sheet'), array(
                         $el('div', 'card-body p-4', lang('Card Body'), array(
                             $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-3', lang('Card Head'), array(
                                 $heading('h3', lang('What the examiner marks'), 'pdr-display h5 mb-0'),
-                                $el('span', 'badge rounded-pill text-wrap bg-success-subtle text-success-emphasis', lang('Status Badge'), array(
+                                $el('span', 'badge text-wrap bg-success-subtle text-success-emphasis', lang('Status Badge'), array(
                                     $icon('bi-check-circle-fill', 'me-1'),
                                     $span(lang('Passed'), '', lang('Text')),
                                 )),
@@ -346,7 +346,7 @@ $plate_links = array();
 foreach ($licences as $key => $l) {
     $plate_links[] = $el('li', '', $l['title'], array(
         $el('a', 'd-inline-flex align-items-center gap-2 btn btn-secondary', lang('Licence Link'), array(
-            $span($l['code'], 'pg-drv-plate pdr-display', lang('Licence Class')),
+            $span($l['code'], 'pg-drv-plate pdr-sign pdr-display', lang('Licence Class')),
             $span($l['title'], '', lang('Text')),
         ), array('href' => '{{page:licence_' . $key . '}}')),
     ));

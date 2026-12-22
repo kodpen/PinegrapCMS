@@ -11,14 +11,16 @@
  * pages and the order receipt e-mail. Included after parts.php, cards.php and mail.php in the same
  * scope; returns array('pages' => ..., 'widgets' => ..., 'catalog' => ...).
  *
- * Every page and widget here needs the shop: the shared parts and the
- * public pages never link them (the tickets, memberships and adopt pages
- * say the prices as words), so a site without the shop has none of them
- * and no dead link.
+ * Every page and widget here needs the shop: the public pages link none of
+ * the pages, and the footer links the gifts only while the shop is on, so a
+ * site without the shop has no dead link. The tickets and memberships pages
+ * (pages_public.php) place a listing of their group each (day_tickets,
+ * year_memberships); without the shop they keep their words.
  *
  * The prices are parts.php's own ($ticket_prices, $membership_prices,
- * $adoption_prices): the cards write them with $money(), the products are
- * made from the same figures, so the page and the cart show one amount. A
+ * $adoption_prices): the products are made from them, a listing prints each
+ * product's own price, and only the adopt page writes its levels' prices
+ * with $money(). A
  * ticket is shown at the gate and a membership card is printed at the
  * membership desk, both from the receipt; a paid membership also renews the
  * buyer's membership of the site for a year; an adoption pack comes by
@@ -345,7 +347,10 @@ $shop_button = function ($text, $variant, $class = '', $extra = array()) {
 
 // A product's card of a listing, cut like the tickets page's stubs: an
 // icon, its name (the link to its page), the sample's words, then its
-// price and Add to cart under a dashed edge.
+// price and Add to cart under a dashed edge. Under the price stands the
+// reference price the shop's rule names (the lowest price of the last days
+// while an offer lowers the price, or the regular price); both its tokens are
+// empty for a product without one, and the line is left out.
 $shop_card = function ($icon_name, $title, $who, $price, $lg) use ($el, $link, $span, $para, $col, $bind, $icon_tile, $shop_button) {
     return $col(array(
         $el('article', 'card h-100 rounded-4 border-2 border-primary-subtle', lang('Product Card'), array(
@@ -360,7 +365,13 @@ $shop_card = function ($icon_name, $title, $who, $price, $lg) use ($el, $link, $
                 $el('div', 'small text-body-secondary', lang('Description'), array(),
                     array('text' => $who, '_bindings' => array('text' => '__description'))),
                 $el('div', 'd-flex align-items-center justify-content-between gap-3 mt-auto pt-3 border-top border-2 border-primary-subtle', lang('Buy Line'), array(
-                    $span($price, 'pzo-price fw-bold fs-5 text-primary-emphasis', lang('Price'), $bind('__price_formatted')),
+                    $el('div', 'min-w-0', lang('Price'), array(
+                        $span($price, 'pzo-price d-block fw-bold fs-5 text-primary-emphasis', lang('Price'), $bind('__price_formatted')),
+                        $el('div', 'pg-hide-if-empty small text-body-secondary', lang('Reference Price'), array(
+                            $span(lang('Lowest price of the last 30 days'), 'me-1', lang('Label'), $bind('__reference_label')),
+                            $span($price, '', lang('Price'), $bind('__reference_price')),
+                        )),
+                    )),
                     $shop_button(lang('Add to cart'), 'primary', 'position-relative z-2 text-nowrap',
                         array('size' => 'sm', '_bindings' => array('action' => 'catalog_add_to_cart'))),
                 )),
@@ -402,14 +413,23 @@ $shop_total_row = function ($name, $label, $token, $flag = '', $class = '', $sty
     ), $flag !== '' ? $show_when($flag) : array());
 };
 
+// The two groups listed twice: on the page that tells about them and on the
+// buy tickets page.
+$no_tickets      = lang('No tickets on sale online right now: buy them at the gate.');
+$no_memberships  = lang('No memberships on sale online right now: join at the membership desk.');
+$ticket_item     = $shop_card('bi-ticket-perforated', $tickets['family']['title'], $tickets['family']['who'], $money($ticket_prices['family']), '3');
+$membership_item = $shop_card('bi-person-badge', $memberships['family']['title'], $memberships['family']['who'], $money($membership_prices['family']), '4');
+
 $shop_widgets = array(
+
+    // The tickets and the memberships on the public pages about them.
+    'day_tickets'        => $shop_listing('tickets', lang('day-tickets'), 'tickets', $no_tickets, $ticket_item),
+    'year_memberships'   => $shop_listing('memberships', lang('year-memberships'), 'memberships', $no_memberships, $membership_item),
 
     // The tickets and memberships on sale on the buy tickets page, the
     // adoptions on their own.
-    'ticket_catalog'     => $shop_listing('buy_tickets', lang('ticket-catalog'), 'tickets', lang('No tickets on sale online right now: buy them at the gate.'),
-        $shop_card('bi-ticket-perforated', $tickets['family']['title'], $tickets['family']['who'], $money($ticket_prices['family']), '3')),
-    'membership_catalog' => $shop_listing('buy_tickets', lang('membership-catalog'), 'memberships', lang('No memberships on sale online right now: join at the membership desk.'),
-        $shop_card('bi-person-badge', $memberships['family']['title'], $memberships['family']['who'], $money($membership_prices['family']), '4')),
+    'ticket_catalog'     => $shop_listing('buy_tickets', lang('ticket-catalog'), 'tickets', $no_tickets, $ticket_item),
+    'membership_catalog' => $shop_listing('buy_tickets', lang('membership-catalog'), 'memberships', $no_memberships, $membership_item),
     'adoption_catalog'   => $shop_listing('adopt_shop', lang('adoption-catalog'), 'adoptions', lang('No adoptions on sale online right now: ask at the gate desk.'),
         $shop_card('bi-heart', sprintf(lang('Adoption: %1$s, %2$s'), $animals['giraffe']['title'], $adoption_levels['keeper']['title']),
             $animals['giraffe']['summary'], $money($adoption_prices['keeper']), '4')),
