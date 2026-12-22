@@ -767,11 +767,7 @@ function test_mcp_resources_descriptions_name_what_the_route_answers()
 
 	pg_assert_true(array_key_exists('cart_quotes', ws_api_channel_customer_schema()), 'the customer answers cart quotes');
 
-	foreach (ws_api_routes() as $route) {
-		if ($route['id'] === 'workspace.refs.get') {
-			pg_assert_same(array(), array_diff(array_keys($route['returns']), array_keys($words['record_refs'])), 'every list of the refs answer is checked here');
-		}
-	}
+	pg_assert_same(array(), array_diff(array_keys(ws_api_refs_schema()), array_keys($words['record_refs'])), 'every list of the refs answer is checked here');
 
 	foreach ($words as $key => $sections) {
 		foreach ($sections as $section => $said) {
