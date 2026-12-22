@@ -318,26 +318,32 @@
         var key = JSON.stringify([sel.ops, sel.invert, this.doc.geometry, M.picturePlace(this.doc), this.img ? this.img.src : '']);
 
         if (!this.areaCache || (this.areaCache.key !== key)) {
-            var px = null, wands = (sel.ops || []).map(function (o) {
-                if (o.kind !== 'wand') {
-                    return null;
-                }
-
-                px = px || this.areaPixels() || false;
-
-                if (!px) {
-                    return null;
-                }
-
-                var at = M.apply(M.inv(px.m), o.at[0], o.at[1]);
-
-                return M.mapRings(M.maskRings(M.wandMask(px.data, px.w, px.h, at[0], at[1], o.tolerance, o.contiguous !== false), px.w, px.h), px.m);
-            }, this);
-
-            this.areaCache = { key: key, rings: M.selectionRings(sel, wands, M.pictureBox(this.doc)) };
+            this.areaCache = { key: key, rings: this.areaRingsOf(sel) };
         }
 
         return this.areaCache.rings;
+    };
+
+    // The area of the selection sel in the turned space, its wands worked
+    // out from the picture.
+    Editor.prototype.areaRingsOf = function (sel) {
+        var px = null, wands = (sel.ops || []).map(function (o) {
+            if (o.kind !== 'wand') {
+                return null;
+            }
+
+            px = px || this.areaPixels() || false;
+
+            if (!px) {
+                return null;
+            }
+
+            var at = M.apply(M.inv(px.m), o.at[0], o.at[1]);
+
+            return M.mapRings(M.maskRings(M.wandMask(px.data, px.w, px.h, at[0], at[1], o.tolerance, o.contiguous !== false), px.w, px.h), px.m);
+        }, this);
+
+        return M.selectionRings(sel, wands, M.pictureBox(this.doc));
     };
 
     // Whether the selection holds any area.
@@ -417,8 +423,22 @@
         this.history.key = null;
     };
 
+    // The shape or brush a press draws. The Keep and Remove brushes need a
+    // subject op; once it went (Deselect, a new shape, undo) the picked
+    // brush would leave the stage without a press and the panel without a
+    // picked tile, so the Rectangle is picked again.
+    Editor.prototype.areaKind = function () {
+        var d = this.areaDefaults;
+
+        if (((d.kind === 'keep') || (d.kind === 'remove')) && !this.subjectOp()) {
+            d.kind = 'rect';
+        }
+
+        return d.kind;
+    };
+
     Editor.prototype.areaDown = function (e) {
-        var p = this.toDoc(e.clientX, e.clientY), kind = this.areaDefaults.kind, op = this.areaOp(e), k = this.view.k;
+        var p = this.toDoc(e.clientX, e.clientY), kind = this.areaKind(), op = this.areaOp(e), k = this.view.k;
 
         e.preventDefault();
 
@@ -441,7 +461,7 @@
         }
 
         if ((kind === 'keep') || (kind === 'remove')) {
-            if (!this.subjectOp() || this.subjectBusy) {
+            if (this.subjectBusy) {
                 return;
             }
 
@@ -958,11 +978,17 @@
         }
 
         var crop = !this.doc.canvas && !g.straighten, c = M.cropBox(this.doc), frame = M.pictureBox(this.doc), id = null;
+        var on = crop ? c : frame, x = Math.max(on.x, geo.x), y = Math.max(on.y, geo.y);
+        var w = Math.min(on.x + on.w, geo.x + geo.w) - x, h = Math.min(on.y + on.h, geo.y + geo.h) - y;
+
+        // A selection drawn beside the picture keeps none of it: the crop
+        // would shrink to a pixel and the rest of the picture be erased.
+        if ((w <= 0) || (h <= 0)) {
+            return;
+        }
 
         if (crop) {
-            var x = Math.max(c.x, geo.x), y = Math.max(c.y, geo.y);
-
-            frame = { x: x, y: y, w: Math.max(1, Math.min(c.x + c.w, geo.x + geo.w) - x), h: Math.max(1, Math.min(c.y + c.h, geo.y + geo.h) - y) };
+            frame = { x: x, y: y, w: Math.max(1, w), h: Math.max(1, h) };
         }
 
         var rest = M.areaRest(rings, frame);
@@ -1005,13 +1031,18 @@
             return null;
         }
 
+        // A soft edge or a feather spreads past the outline's box: the
+        // piece is that much larger a side, so the spread is not cut off
+        // flat at the box's sides (three sigma of a feather's blur).
+        var feather = sel ? (sel.feather || 0) : 0, matte = given ? (soft || 0) : M.selectionMatte(sel), pad = matte + 1.5 * feather;
+        var box = { x: geo.x - pad, y: geo.y - pad, w: geo.w + 2 * pad, h: geo.h + 2 * pad };
         var m = M.placedMatrix(this.doc), unit = Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2])) || 1;
-        var k = Math.min((img.naturalWidth / src.width) / unit, COPY_SIDE / Math.max(geo.w, geo.h));
+        var k = Math.min((img.naturalWidth / src.width) / unit, COPY_SIDE / Math.max(box.w, box.h));
         var canvas = document.createElement('canvas'), g = canvas.getContext('2d'), url = null;
-        var at = function () { g.setTransform(k, 0, 0, k, -geo.x * k, -geo.y * k); };
+        var at = function () { g.setTransform(k, 0, 0, k, -box.x * k, -box.y * k); };
 
-        canvas.width = Math.max(1, Math.ceil(geo.w * k));
-        canvas.height = Math.max(1, Math.ceil(geo.h * k));
+        canvas.width = Math.max(1, Math.ceil(box.w * k));
+        canvas.height = Math.max(1, Math.ceil(box.h * k));
 
         try {
             at();
@@ -1028,14 +1059,14 @@
                 g.putImageData(data, 0, 0);
             }
 
-            var shape = Object.assign({ feather: sel ? (sel.feather || 0) : 0 }, geo), matte = given ? (soft || 0) : M.selectionMatte(sel);
+            var shape = Object.assign({ feather: feather }, geo);
 
             g.globalCompositeOperation = 'destination-in';
 
             if (matte) {
                 // The soft edge follows the picture just drawn.
                 g.drawImage(matteCanvas(canvas.width, canvas.height, function (mg) {
-                    mg.setTransform(k, 0, 0, k, -geo.x * k, -geo.y * k);
+                    mg.setTransform(k, 0, 0, k, -box.x * k, -box.y * k);
                     X.areaShapes.paint(mg, shape, k);
                 }, g.getImageData(0, 0, canvas.width, canvas.height).data, matte * k), 0, 0);
             } else {
@@ -1068,7 +1099,7 @@
 
         this.areaCopyFailed = false;
 
-        return { type: 'image', src: url, fileName: t('areaCutName') + '.png', x: geo.x, y: geo.y, w: geo.w, h: geo.h, rot: 0, opacity: 1 };
+        return { type: 'image', src: url, fileName: t('areaCutName') + '.png', x: box.x, y: box.y, w: box.w, h: box.h, rot: 0, opacity: 1 };
     };
 
     // Copy to a layer: the cut-out on top, the picture as it was.
@@ -1184,8 +1215,12 @@
     Editor.prototype.areaRemoveBackground = function () {
         var self = this, px;
 
+        // An inverted selection holds the background: the subject is the
+        // same selection with the invert off.
         if (this.subjectOp()) {
-            this.areaEraseRest(this.areaRings(), M.selectionMatte(this.doc.selection));
+            var sel = this.doc.selection;
+
+            this.areaEraseRest(sel.invert ? this.areaRingsOf({ ops: sel.ops, invert: false }) : this.areaRings(), M.selectionMatte(sel));
             return;
         }
 
@@ -1322,6 +1357,8 @@
     Editor.prototype.areaPanel = function (body) {
         var self = this, d = this.areaDefaults, sel = this.doc.selection, has = this.areaSelected();
         var kinds = [], chosen = '', top = [];
+
+        this.areaKind();
 
         body.classList.add('pgie-parts');
 
