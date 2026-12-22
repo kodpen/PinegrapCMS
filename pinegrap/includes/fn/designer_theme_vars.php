@@ -698,8 +698,10 @@ function pg_theme_vars_json_encode($value, $as_editor = true)
 // light block of every User Styles entry (meta 'user-styles') split, as the
 // editor splits it when the design is opened. Null when nothing changes:
 // the text is no JSON list, has no User Styles entry, or holds no old block.
-// Objects are decoded as objects, so an empty {} stays {}.
-function pg_theme_vars_upgrade_assets_json($json)
+// Objects are decoded as objects, so an empty {} stays {}. $rewrite names
+// another function from a stylesheet to its new text to run instead of the
+// split (includes/fn/designer_block_rule_fixes.php).
+function pg_theme_vars_upgrade_assets_json($json, $rewrite = 'pg_theme_vars_upgrade_light_selector')
 {
     if (!is_string($json) || trim($json) === '') {
         return null;
@@ -723,7 +725,7 @@ function pg_theme_vars_upgrade_assets_json($json)
         }
 
         $content = isset($entry->content) ? $entry->content : '';
-        $upgraded = pg_theme_vars_upgrade_light_selector($content);
+        $upgraded = $rewrite($content);
 
         if ($upgraded !== $content) {
             $entry->content = $upgraded;
@@ -737,7 +739,7 @@ function pg_theme_vars_upgrade_assets_json($json)
 // A design template made from a design (design_template.template_json) with
 // its asset list (assets.css) split as pg_theme_vars_upgrade_assets_json()
 // splits a design's. Null when nothing changes or the document is not read.
-function pg_theme_vars_upgrade_template_json($json)
+function pg_theme_vars_upgrade_template_json($json, $rewrite = 'pg_theme_vars_upgrade_light_selector')
 {
     if (!is_string($json) || trim($json) === '') {
         return null;
@@ -750,7 +752,7 @@ function pg_theme_vars_upgrade_template_json($json)
         return null;
     }
 
-    $css = pg_theme_vars_upgrade_assets_json($template->assets->css);
+    $css = pg_theme_vars_upgrade_assets_json($template->assets->css, $rewrite);
 
     if ($css === null) {
         return null;

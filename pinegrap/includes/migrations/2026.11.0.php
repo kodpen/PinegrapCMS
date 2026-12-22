@@ -326,6 +326,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_mp_category_attributes_read(); // 11.0.337
 	upgrade_2026_11_0_ws_task_deleted_at();     // 11.0.338
 	upgrade_2026_11_0_ws_board_card_order();    // 11.0.339
+	upgrade_2026_11_0_block_rule_fixes();       // 11.0.340
 
 }
 
@@ -11595,5 +11596,17 @@ function upgrade_2026_11_0_ws_board_card_order() {
 	}
 
 	install_note('Workspace: a card dropped between two others on a channel\'s Board keeps that place. Existing boards keep their order until a card is dropped.');
+
+}
+
+// 11.0.340 - Saved designs get the corrected rules of the ready-made blocks
+// (Museum, Restaurant, Wedding, Photo): a User Styles rule that is still byte
+// for byte the old text becomes the block's rule of today, a rule changed by
+// hand stays. Data only; a later correction adds its old text to the list in
+// the module and a step like this one with a label of its own.
+function upgrade_2026_11_0_block_rule_fixes() {
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_block_rule_fixes.php');
+	pg_designer_block_rule_fixes_run();
 
 }
