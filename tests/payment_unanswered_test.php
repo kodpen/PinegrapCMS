@@ -191,3 +191,75 @@ function test_payment_silent_stripe_unanswered_charge_does_not_ask_to_pay_again(
 	pg_assert_false($answer['unclear']);
 	pg_assert_same(1, count($GLOBALS['payment_silent_test_keys']));
 }
+
+/* ---------------------------------------------------------------------------
+   PayPal: the shopper pays again after a capture whose answer was lost
+   --------------------------------------------------------------------------- */
+
+function payment_silent_test_paypal_again($answers, $amount = 12345, $order = array())
+{
+	return pg_payment_answer('authorize', pg_payment_paypal_authorize_with(
+		payment_paypal_test_order($order + array('status' => 'incomplete', 'transaction_id' => '5O190127TN364715T', 'total' => '12345')),
+		$amount,
+		array('return_url' => 'https://shop.example/pinegrap/express_order.php?mode=paypal_return&page_id=1023'),
+		payment_paypal_test_settings(),
+		payment_paypal_test_http($answers + array('POST /v2/checkout/orders' => array(200, payment_paypal_test_fixture('order_created'))))));
+}
+
+function test_payment_silent_paypal_captured_order_is_not_paid_again()
+{
+	$answer = payment_silent_test_paypal_again(array('GET /v2/checkout/orders/5O190127TN364715T' => array(200, payment_paypal_test_fixture('order_captured'))));
+
+	pg_assert_true($answer['success'], $answer['error']);
+	pg_assert_same('paid', $answer['status'], 'no second PayPal order to approve');
+	pg_assert_same('3C679366HH908993F', $answer['transaction_id'], 'the capture that was made');
+	pg_assert_same(array('POST /v1/oauth2/token', 'GET /v2/checkout/orders/5O190127TN364715T'), payment_paypal_test_paths());
+	pg_assert_contains('3C679366HH908993F', $answer['log'][0]);
+}
+
+function test_payment_silent_paypal_capture_for_another_total_is_given_back()
+{
+	$answer = payment_silent_test_paypal_again(array(
+		'GET /v2/checkout/orders/5O190127TN364715T'             => array(200, payment_paypal_test_fixture('order_captured')),
+		'POST /v2/payments/captures/3C679366HH908993F/refund' => array(201, payment_paypal_test_fixture('refund_completed')),
+	), 15000);
+
+	pg_assert_false($answer['success']);
+	pg_assert_contains('The payment was cancelled.', $answer['error']);
+	pg_assert_same(3, count(payment_paypal_test_calls()), 'nothing new is started in the same step');
+}
+
+function test_payment_silent_paypal_goes_on_when_nothing_was_taken()
+{
+	$refunded = payment_paypal_test_fixture('order_captured');
+	$refunded['purchase_units'][0]['payments']['captures'][0]['status'] = 'REFUNDED';
+
+	$cases = array(
+		'approved, never captured' => array(200, payment_paypal_test_fixture('order_approved')),
+		'given back already'       => array(200, $refunded),
+		'another order'            => array(200, payment_paypal_test_fixture('order_captured', array('purchase_units' => array(array('custom_id' => '439'))))),
+		'expired at PayPal'        => array(404, array('name' => 'RESOURCE_NOT_FOUND')),
+	);
+
+	foreach ($cases as $label => $old) {
+		$answer = payment_silent_test_paypal_again(array('GET /v2/checkout/orders/5O190127TN364715T' => $old));
+		pg_assert_same('redirect', $answer['status'], $label);
+	}
+
+	foreach (array(array('status' => 'complete'), array('transaction_id' => ''), array('transaction_id' => 'pi_1Old')) as $order) {
+		payment_silent_test_paypal_again(array(), 12345, $order);
+		pg_assert_same(array('POST /v1/oauth2/token', 'POST /v2/checkout/orders'), payment_paypal_test_paths());
+	}
+}
+
+function test_payment_silent_paypal_unknown_capture_starts_no_second_payment()
+{
+	foreach (array('no answer' => array(), 'server error' => array('GET /v2/checkout/orders/5O190127TN364715T' => array(503, null))) as $label => $answers) {
+		$answer = payment_silent_test_paypal_again($answers);
+
+		pg_assert_false($answer['success'], $label);
+		pg_assert_same(lang('The payment service could not be reached.'), $answer['error'], $label);
+		pg_assert_same(payment_paypal_test_state(), $answer['state'], $label . ': the return can still finish it');
+		pg_assert_same(2, count(payment_paypal_test_calls()), $label);
+	}
+}
