@@ -1051,6 +1051,12 @@ function ws_talk_canvas_ops_check($value, $asked, $file = null)
             return $refuse('order takes to front, back, forward or backward.');
         }
 
+        $why = ws_talk_canvas_empty_fault($clean);
+
+        if ($why !== '') {
+            return $refuse($why);
+        }
+
         // The layer of the outline the op names: by its id, else its name.
         $id = '';
         $called = $clean['layer'] ?? '';
@@ -1084,6 +1090,10 @@ function ws_talk_canvas_ops_check($value, $asked, $file = null)
             return $refuse('the layer "' . $called . '" is a ' . $kind . ' layer, not a text.');
         }
 
+        if (($kind === 'text') && ($name === 'box') && (isset($clean['w']) || isset($clean['h']))) {
+            return $refuse('the box of the text "' . $called . '" follows its letters: box takes x, y and rot for it; its size is set with style.');
+        }
+
         if (($kind !== '') && ($name === 'style')) {
             $shown = ws_talk_canvas_style_fields($kind);
 
@@ -1112,6 +1122,49 @@ function ws_talk_canvas_ops_check($value, $asked, $file = null)
     }
 
     return array('ok' => true, 'operations' => $out, 'error' => '');
+}
+
+/**
+ * What a layer's operation lacks to change anything, '' for nothing: the
+ * canvas would show it as done all the same, and a lock that does not say
+ * true or false would unlock. Pure.
+ *
+ * @param array $op the operation, its fields' types already checked
+ * @return string
+ */
+function ws_talk_canvas_empty_fault($op)
+{
+    $name = $op['op'];
+
+    if (($name === 'lock') && !isset($op['locked'])) {
+        return 'lock takes locked, true or false.';
+    }
+
+    if (($name === 'text') && !preg_match('/\\S/u', $op['text'] ?? '')) {
+        return 'text takes text, the layer\'s new words; to take the layer away use remove.';
+    }
+
+    if (($name === 'name') && !preg_match('/\\S/u', $op['name'] ?? '')) {
+        return 'name takes name, the layer\'s new name.';
+    }
+
+    if (($name === 'style') && (count($op) < 3)) {
+        return 'style takes at least one field to change beside the layer.';
+    }
+
+    if ($name === 'box') {
+        if (!array_intersect_key($op, array('x' => 1, 'y' => 1, 'w' => 1, 'h' => 1, 'rot' => 1))) {
+            return 'box takes at least one of x, y, w, h and rot.';
+        }
+
+        foreach (array('w', 'h') as $side) {
+            if (isset($op[$side]) && ($op[$side] <= 0)) {
+                return '"' . $side . '" must be more than 0.';
+            }
+        }
+    }
+
+    return '';
 }
 
 /**
@@ -1180,8 +1233,14 @@ function ws_talk_canvas_add_fault($op)
         return 'radius is a rectangle\'s corners.';
     }
 
-    if (isset($op['w']) && ($op['w'] <= 0)) {
-        return '"w" must be more than 0.';
+    foreach (array('w', 'h') as $side) {
+        if (isset($op[$side]) && ($op[$side] <= 0)) {
+            return '"' . $side . '" must be more than 0.';
+        }
+    }
+
+    if (($type === 'text') && !preg_match('/\\S/u', $op['text'] ?? '')) {
+        return 'type text takes text, its words.';
     }
 
     if (($type === 'svg') && !isset($op['svg'])) {

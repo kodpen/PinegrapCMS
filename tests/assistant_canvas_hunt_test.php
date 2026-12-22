@@ -130,3 +130,38 @@ function test_assistant_canvas_hunt_photo_looks()
 	pg_assert_same(false, isset($step['source']) || isset($step['id']));
 	pg_assert_contains('ws_talk_canvas_photo_step(', pg_test_function_source('ws_talk_canvas_photo_steps'));
 }
+
+// A step the canvas would report as done while it changes nothing, or does
+// the opposite, is refused with what it takes.
+function test_assistant_canvas_hunt_empty_steps()
+{
+	$asked = assistant_canvas_hunt_asked(array(array('l1', 'text', 'Title'), array('l2', 'rect', 'Card')));
+	$refused = array(
+		'lock without locked unlocks' => array('op' => 'lock', 'layer' => 'l2'),
+		'box without a side'          => array('op' => 'box', 'layer' => 'l2'),
+		'box of no width'             => array('op' => 'box', 'layer' => 'l2', 'x' => 5, 'w' => 0),
+		'box of a negative height'    => array('op' => 'box', 'layer' => 'l2', 'h' => -20),
+		'a width on a text'           => array('op' => 'box', 'layer' => 'Title', 'w' => 400),
+		'style without a field'       => array('op' => 'style', 'layer' => 'l2'),
+		'text without text'           => array('op' => 'text', 'layer' => 'l1', 'color' => '#ffffff'),
+		'text of spaces'              => array('op' => 'text', 'layer' => 'l1', 'text' => " \u{00A0}"),
+		'name without name'           => array('op' => 'name', 'layer' => 'l1'),
+		'add text without text'       => array('op' => 'add', 'type' => 'text', 'x' => 10),
+		'add of no height'            => array('op' => 'add', 'type' => 'shape', 'w' => 20, 'h' => 0),
+	);
+
+	foreach ($refused as $why => $op) {
+		$got = ws_talk_canvas_ops_check(array($op), $asked);
+		pg_assert_false($got['ok'], $why);
+		pg_assert_contains('Nothing was changed.', $got['error'], $why);
+	}
+
+	$kept = ws_talk_canvas_ops_check(array(
+		array('op' => 'lock', 'layer' => 'l2', 'locked' => false),
+		array('op' => 'box', 'layer' => 'l1', 'x' => 0, 'rot' => -8),
+		array('op' => 'box', 'layer' => 'l2', 'w' => 300),
+		array('op' => 'style', 'layer' => 'l2', 'opacity' => 0),
+		array('op' => 'text', 'layer' => 'l1', 'text' => '0'),
+	), $asked);
+	pg_assert_same('', $kept['error']);
+}
