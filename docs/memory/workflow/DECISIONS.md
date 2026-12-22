@@ -537,7 +537,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-275.md: What does the daily digest say? (owner, 2026-12-21, agent channel message 4927)
 - decisions-made-product-276.md: May Pinegrap AI read a person's own plans? (owner, 2026-12-21, agent channel poll, message 4934)
 - decisions-made-product-277.md: Which panel languages come after German? (owner, 2026-12-22, in the architect's session)
-- decisions-made-product-277.md: How did the architect settle the rest? (architect, 2026-12-22)
+- decisions-made-product-278.md: Does an order stay paid when the receipt that paid its invoice is cancelled? (owner, 2026-12-22, agent channel poll, message 5153)
 - decisions-made-product-28.md: Does a changed expense update its active repeat? (#6687)
 - decisions-made-product-28.md: Does a duplicated campaign profile start enabled? (#6706)
 - decisions-made-product-28.md: A selection bar in the image editor on a phone (owner, 2026-11-04)
@@ -971,7 +971,6 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-schema-78.md: How did the architect settle the rest? (architect, 2026-12-21)
 - decisions-made-schema-79.md: Does the primary key of perf_stats start with the hour? (owner, 2026-12-22, agent channel poll, message 5094)
 - decisions-made-schema-79.md: Are the three indexes the slow screens lacked added? (owner, 2026-12-22, agent channel poll, message 5076)
-- decisions-made-schema-79.md: How did the architect settle the rest? (architect, 2026-12-22)
 - decisions-made-schema-8.md: The Assistant card's daily summary (architect, 2026-11-02, #5014, #5227)
 - decisions-made-schema-8.md: The 2026-11 feature plans (architect, 2026-11-02; shapes in the issues)
 - decisions-made-schema-9.md: Which columns were approved?

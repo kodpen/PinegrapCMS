@@ -276,6 +276,7 @@
 - decisions-made-product-275.md: Decisions made, product part 275 (2026-12-21): the daily digest says what needs somebody and why; a count the dashboard shows is never a line of it; a quiet day spends no credit
 - decisions-made-product-276.md: Decisions made, product part 276 (2026-12-21): Pinegrap AI reads a person's own plans only with that person's own permission and only in their own talk with the assistant
 - decisions-made-product-277.md: Decisions made, product part 277 (2026-12-22): French and Spanish are the next panel languages after German
+- decisions-made-product-278.md: Decisions made, product part 278 (2026-12-22): an order follows its ERP invoice back to awaiting payment when the receipt that paid it is cancelled; Payment Received can be taken back by hand
 - decisions-made-product-28.md: Decisions list, product part 28 (2026-11-04 afternoon on): expense repeats, duplicated campaign profiles, the new logo, the image editor's selection bar and Cut to a layer
 - decisions-made-product-29.md: Decisions list, product part 29 (2026-11-04 evening on): the external API does not delete a store credit card; a gift card line takes at most 100 units
 - decisions-made-product-3.md: Decisions list, product part 3 (2026-10-29 on): SVG and ZPL labels, the first international label driver, get_catalog.php's dead top-item block, the PHP 5 remnants, converted common regions' rows
