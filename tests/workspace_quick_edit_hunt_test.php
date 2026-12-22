@@ -114,3 +114,14 @@ function test_workspace_quick_edit_names_only_a_channel_that_keeps_decisions()
 		pg_assert_contains('decisionChannelId(', workspace_quick_edit_hunt_test_js($name), $name . ' asks it');
 	}
 }
+
+// A current account's old and new tax number, phone and credit limit went to
+// every member of the channel, with the ERP right or without it.
+function test_workspace_quick_edit_decision_of_an_account_is_its_tag()
+{
+	$body = ws_quick_edit_decision_body('erp_account', '<#erp_account:7>', array('Phone: “1” → “2”'));
+
+	pg_assert_contains('<#erp_account:7>', $body, 'the account is named by its tag');
+	pg_assert_false(strpos($body, 'Phone') !== false, 'its values are not');
+	pg_assert_contains('Price', ws_quick_edit_decision_body('product', '<#product:7>', array('Price: “1” → “2”')), 'a product\'s stay');
+}
