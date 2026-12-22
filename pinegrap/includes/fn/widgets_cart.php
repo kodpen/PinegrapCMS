@@ -2437,7 +2437,9 @@ function pg_express_order_total_lines($items)
  * @param int   $order_id
  * @param array $lines           pg_express_order_total_lines()
  * @param bool  $needs_shipping  shipping on and a shippable line in the cart
- * @return array  pg_express_order_charged_totals()'s keys and shipping_drawn, minor units
+ * @return array  pg_express_order_charged_totals()'s keys, shipping_drawn, and what the
+ *                applied cards could pay of another total (pg_gift_card_applied_discount()'s
+ *                arguments): gift_card_credit, gift_card_cards, gift_card_lines; minor units
  */
 function pg_express_order_live_totals($order_id, $lines, $needs_shipping)
 {
@@ -2450,20 +2452,56 @@ function pg_express_order_live_totals($order_id, $lines, $needs_shipping)
     $shipping_drawn = ((int) $order_id > 0 && $needs_shipping)
         ? (int) db_value("SELECT COALESCE(SUM(shipping_cost),0) FROM ship_tos WHERE order_id = '" . (int) $order_id . "'")
         : 0;
+    $order_discount = isset($_SESSION['ecommerce']['order_discount']) ? $_SESSION['ecommerce']['order_discount'] : 0;
+    $clearcommerce = (defined('ECOMMERCE_CREDIT_DEBIT_CARD') && ECOMMERCE_CREDIT_DEBIT_CARD == true)
+        && (defined('ECOMMERCE_PAYMENT_GATEWAY') && ECOMMERCE_PAYMENT_GATEWAY == 'ClearCommerce');
+    $step = pg_order_money_step((int) $order_id);
     $totals = pg_express_order_charged_totals(
         $lines,
-        isset($_SESSION['ecommerce']['order_discount']) ? $_SESSION['ecommerce']['order_discount'] : 0,
+        $order_discount,
         $shipping_drawn,
         $gift_card_balance,
         defined('ECOMMERCE_SURCHARGE_PERCENTAGE') ? (float) ECOMMERCE_SURCHARGE_PERCENTAGE : 0,
         date('Y-m-d'),
-        (defined('ECOMMERCE_CREDIT_DEBIT_CARD') && ECOMMERCE_CREDIT_DEBIT_CARD == true)
-            && (defined('ECOMMERCE_PAYMENT_GATEWAY') && ECOMMERCE_PAYMENT_GATEWAY == 'ClearCommerce'),
+        $clearcommerce,
         pg_order_charges_settle_rates(),
-        pg_order_money_step((int) $order_id)
+        $step
     );
     $totals['shipping_drawn'] = $shipping_drawn;
-    return $totals;
+    return $totals + pg_express_order_gift_card_room($lines, $order_discount, $gift_card_balance, date('Y-m-d'), $clearcommerce, $step);
+}
+
+/**
+ * What the applied cards could pay of the express order page's total once
+ * the shipping changes, for the page's script: their balances, none on an
+ * order of gift cards alone, and the part of the total that is gift card
+ * lines, which no card pays (pg_gift_card_applied_discount()). Pure.
+ *
+ * @param array  $lines             pg_express_order_total_lines()
+ * @param int    $order_discount
+ * @param array  $gift_card_balance pg_gift_card_applied_balances()
+ * @param string $today             Y-m-d
+ * @param bool   $clearcommerce     the gateway charges recurring lines itself
+ * @param int    $step              the cart currency's smallest unit in hundredths
+ * @return array gift_card_credit, gift_card_cards, gift_card_lines, minor units
+ */
+function pg_express_order_gift_card_room($lines, $order_discount, $gift_card_balance, $today, $clearcommerce, $step = 1)
+{
+    $room = array('gift_card_credit' => 0, 'gift_card_cards' => 0, 'gift_card_lines' => 0);
+    $credit = max(0, (int) ($gift_card_balance['credit'] ?? 0));
+    $cards = max(0, (int) ($gift_card_balance['cards'] ?? 0));
+    if ($credit + $cards === 0) return $room;
+
+    foreach ((array) $lines as $line) {
+        if (!empty($line['gift_card'])) continue;
+        $charged = pg_order_charged_today_totals($lines, $order_discount, $today, $clearcommerce, $step);
+        return array(
+            'gift_card_credit' => $credit,
+            'gift_card_cards'  => $cards,
+            'gift_card_lines'  => (int) pg_gift_card_lines_part($charged['charged'], $charged['discount']),
+        );
+    }
+    return $room;
 }
 
 /**
@@ -2508,7 +2546,8 @@ function pg_express_order_live_tax_fields($request, $ship_to_ids, $shipping)
 function pg_express_order_live_tax_answer($totals)
 {
     $answer = array('status' => 'success');
-    foreach (array('tax', 'total', 'total_with_surcharge', 'surcharge', 'shipping_drawn', 'shipping') as $key) {
+    foreach (array('subtotal', 'discount', 'tax', 'total', 'total_with_surcharge', 'surcharge', 'shipping_drawn', 'shipping',
+        'gift_card_discount', 'gift_card_credit', 'gift_card_cards', 'gift_card_lines') as $key) {
         $answer[$key] = (int) ($totals[$key] ?? 0);
     }
     return $answer;
@@ -3330,6 +3369,14 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
     $surcharge_cents = $_eo_totals['surcharge'];
     $total_with_surcharge_cents = $_eo_totals['total_with_surcharge'];
 
+    // The summary rows an address or a shipping method can bring to a page
+    // drawn without them (_eo_keep_live_rows()).
+    $_eo_live_rows = array(
+        'has_gift_card'     => ($_eo_totals['gift_card_credit'] + $_eo_totals['gift_card_cards']) > 0,
+        'has_surcharge'     => defined('ECOMMERCE_SURCHARGE_PERCENTAGE') && (float)ECOMMERCE_SURCHARGE_PERCENTAGE > 0,
+        'has_subtotal_line' => $needs_shipping || (defined('ECOMMERCE_TAX') && ECOMMERCE_TAX === true),
+    );
+
     // ── Currency formatter ────────────────────────────────────────────────────
     $_eo_fmt = function ($cents) {
         return pg_visitor_money(((int)$cents) / 100);
@@ -3469,7 +3516,11 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
     $totals_html = _eo_render_order_totals(
         $sub_cents, $discount_cents, $tax_cents, $ship_cents, $gc_disc_cents,
         $total_cents, $surcharge_cents, $total_with_surcharge_cents,
-        $_eo_fmt, $needs_shipping
+        $_eo_fmt, $needs_shipping, array(
+            'tax'       => defined('ECOMMERCE_TAX') && ECOMMERCE_TAX === true,
+            'gift_card' => $_eo_live_rows['has_gift_card'],
+            'surcharge' => $_eo_live_rows['has_surcharge'],
+        )
     );
 
     // ── Designer bindings dispatch ───────────────────────────────────────────
@@ -3556,7 +3607,7 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
                    'shipping_drawn' => $_eo_shipping_drawn,
                    'shipping'       => $ship_cents,
                    'total'          => $total_with_surcharge_cents,
-               ))
+               ) + $_eo_totals)
                . _pg_qty_stepper_inline_js()
                . _pg_eo_modal_relocate_inline_js()
                . _pg_eo_terms_accept_inline_js()
@@ -3780,6 +3831,7 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
         ));
         // A row's own flags stay for the row pass.
         $_eo_row_flag_names = array_keys(pg_cart_row_flags(array()));
+        _eo_keep_live_rows($tree_decoded_for_eo, $_eo_vis_ctx, $_eo_live_rows);
         _eo_apply_visibility_bindings($tree_decoded_for_eo, $_eo_vis_ctx, array_fill_keys($_eo_row_flag_names, true));
         _eo_apply_section_bindings($tree_decoded_for_eo, $sections_html);
 
@@ -4005,7 +4057,7 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
         // Read only where a layout prints them.
         if (strpos($designed_body, '^^__retrieve_order_url^^') !== false) $static_vars['^^__retrieve_order_url^^'] = h(_eo_saved_cart_url());
         if (strpos($designed_body, '^^__currency_selector^^') !== false) $static_vars['^^__currency_selector^^'] = _pg_cart_currency_selector($request_uri);
-        $designed_body = _eo_replace_tokens($designed_body, $static_vars);
+        $designed_body = _eo_replace_tokens(_eo_mark_summary_figures($designed_body), $static_vars);
 
         // Every substitution is done by here — the per-item loop and the
         // recipient loop were spliced in above, the static values just now.
