@@ -6145,10 +6145,11 @@ else {
 		$server_config_target = pg_server_config_target();
 
 		if (!file_exists($server_config_target['file'])) {
-		    @file_put_contents(
-		        $server_config_target['file'],
-		        pg_server_config_default($server_config_target['server']));
-		    add_install_step(lang('Wrote the web server rules'), $server_config_target['name']);
+		    if (pg_file_write_in_place($server_config_target['file'], pg_server_config_default($server_config_target['server']))) {
+		        add_install_step(lang('Wrote the web server rules'), $server_config_target['name']);
+		    } else {
+		        add_install_step(lang('The web server rules could not be written. Check the permissions of the web root and that the disk is not full.'), $server_config_target['name'], 'warning');
+		    }
 		} else {
 		    // A file that is already there is the operator's. Only the blocks it
 		    // is missing are added, and nothing that is present is rewritten.
@@ -6174,18 +6175,10 @@ else {
 		if ((PATH != '/') && ($server_config_target['server'] == 'apache')) {
 
 		    $htaccess_content = @file_get_contents($server_config_target['file']);
-		    if ($htaccess_content !== false) {
-		        $handle = @fopen($server_config_target['file'], 'w');
-		        if ($handle == true) {
-		            $htaccess_content = str_replace('#RewriteBase /~example/', 'RewriteBase ' . PATH, $htaccess_content);
-		            @fwrite($handle, $htaccess_content);
-		            @fclose($handle);
-		        }
+		    if (($htaccess_content !== false) && (strpos($htaccess_content, '#RewriteBase /~example/') !== false)) {
+		        pg_file_write_in_place($server_config_target['file'], str_replace('#RewriteBase /~example/', 'RewriteBase ' . PATH, $htaccess_content));
 		    }
 		}
-
-
-
 
 		// From here on the site is in place: the versions may take more than one request
 		// (each runs inside the pass budget), and the request that continues them comes back

@@ -36,3 +36,16 @@ function test_disk_full_installer_keeps_the_configuration()
 	pg_assert_contains('$liveform->mark_error(', $block, 'the operator is told');
 	pg_assert_contains('return_to_form();', $block, 'and the step is not reported as done');
 }
+
+// The server rules: a file that did not fit was reported as written, and the
+// sub-directory line was put in by emptying the operator's own file first.
+function test_disk_full_installer_keeps_the_server_rules()
+{
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/install/index.php');
+	$start = (int) strpos($source, '$server_config_target = pg_server_config_target();');
+	$block = substr($source, $start, strpos($source, '// From here on the site is in place', $start) - $start);
+
+	pg_assert_same(0, preg_match('/@?(file_put_contents|fopen|fwrite)\(/', $block), 'written by the helper only');
+	pg_assert_same(2, substr_count($block, 'pg_file_write_in_place($server_config_target[\'file\'], '), 'both writes');
+	pg_assert_contains("\$server_config_target['name'], 'warning');", $block, 'a file that was not written is said');
+}
