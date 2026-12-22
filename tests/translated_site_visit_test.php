@@ -83,3 +83,19 @@ function test_translated_site_redirect_to_script_keeps_language()
 	pg_assert_same($software . 'mfa.php', pg_tr_redirect_script_url($software . 'mfa.php', ''), 'the source language');
 	pg_assert_contains('pg_tr_redirect_script_url($rewritten, pg_tr_language())', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/translate/seo.php'));
 }
+
+// The links the software writes into a visitor's mail open a script, which
+// answers in the source language unless the link says otherwise.
+function test_translated_site_mailed_links_carry_language()
+{
+	foreach (array(
+		'event_tickets.php'        => "/tickets.php?o=",
+		'booking_messages.php'     => "/booking_manage.php?b=",
+		'email_address_proof.php'  => "/confirm_email_address.php?",
+		'form_subscription.php'    => "/confirm_subscription.php?",
+		'privacy_request_form.php' => "/privacy_request.php?r=",
+	) as $file => $address) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $file);
+		pg_assert_true(preg_match('~return pg_tr_script_url\([^;]*' . preg_quote($address, '~') . '~', $source) === 1, $file . ': ' . $address);
+	}
+}
