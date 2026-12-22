@@ -724,6 +724,8 @@ function api_subscription_present($row, $order_data = false) {
 		'card_last4'     => $order_data ? (string)$row['card_last4'] : null,
 		'actions'        => array_values(array_diff(pg_subscription_customer_actions($row), array('update_card'))),
 		'created_at'     => api_time($row['created_at']),
+		// What GET /subscriptions?updated_since= compares and pages by.
+		'updated_at'     => api_time($row['updated_at'] ?? 0),
 		'cancelled_at'   => api_time($row['cancelled_at']),
 		'ended_at'       => api_time($row['ended_at'])
 	);
@@ -749,6 +751,7 @@ function api_subscription_schema() {
 		'card_last4'     => 'string?',
 		'actions'        => 'string[]',
 		'created_at'     => 'datetime?',
+		'updated_at'     => 'datetime?',
 		'cancelled_at'   => 'datetime?',
 		'ended_at'       => 'datetime?'
 	);

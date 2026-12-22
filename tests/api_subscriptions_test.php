@@ -121,6 +121,17 @@ function test_api_subscriptions_present_names_no_charge_that_will_not_come()
 	pg_assert_same(null, $next(array('next_charge_at' => '0')), 'held for a renewal\'s outcome');
 }
 
+// updated_since compares subscriptions.updated_at: each row shows it, so a
+// sync knows where to start its next read.
+function test_api_subscriptions_present_shows_the_last_change()
+{
+	$out = api_subscription_present(api_subscriptions_test_row(array('updated_at' => '1806476400')), true);
+
+	pg_assert_same('2027-03-31T07:00:00Z', $out['updated_at'] ?? null);
+	pg_assert_same('datetime?', api_subscription_schema()['updated_at'] ?? null);
+	pg_assert_contains('s.updated_at', api_customer_subscriptions_select_sql());
+}
+
 // The buyer's name and e-mail come from the first order and the card digits
 // are payment data: customers:read alone never hands them out, the key must
 // hold orders:read as well (the panel's subscriptions screen is an e-commerce
