@@ -19,7 +19,7 @@ description: Census (2026-12-19) of the 56 shipped templates against the widget 
 - The three calendar candidates (clinic `Doctors' Week`, zoo `Today's Schedule`, events `Programme`) are no faults: blocks of the template's own family drawing what no record holds and no widget carries. An event stand-in is a hand redraw of the calendar's own events or a collection's records; the `event_list` and `calendar_grid` signs stay for new templates.
 
 ## Which templates draw product cards by hand? (the census's 18)
-- bakery, bookshop, boutique, charity, courses, coworking, events, florist, gym, launch, magazine, market, planetarium, podcast, skiresort, store, veterinary, zoo; the pages are on the test's list ([[design-template-widget-map-test]]).
+- bakery, bookshop, boutique, charity, courses, coworking, events, florist, gym, launch, magazine, market, planetarium, podcast, skiresort, store, veterinary; the pages are on the test's list ([[design-template-widget-map-test]]).
 
 ## Which event or calendar stand-ins are there?
 - Only the three allowed blocks: clinic `Doctors' Week` table (home, doctors), a duty rota; events `Programme` (home, programme), the conference's sessions by time; zoo `Today's Schedule` (home, today), feeding and talk times. No template draws events of its `events` key by hand.

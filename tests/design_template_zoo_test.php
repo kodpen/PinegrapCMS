@@ -62,7 +62,6 @@ function _test_zoo_load()
 		'money'             => $money,
 		'query'             => $query,
 		'price_texts'       => array(
-			'membership' => $membership_price_text('family'),
 			'adoption'   => $adoption_price_text('keeper'),
 			'visit'      => $visit_price_text('school'),
 		),
@@ -119,7 +118,7 @@ function _test_zoo_page_keys()
 		'contact', 'inbox', 'conversation', 'newsletter', 'blog', 'blog_post', 'search', 'error',
 		'email_new_message', 'email_message_received', 'email_welcome', 'email_account_welcome', 'email_password_reset',
 		'my_account', 'staff', 'blog_new', 'login', 'register', 'set_password', 'logout', 'profile',
-		'change_password', 'email_preferences', 'address_book', 'staff_directory', 'staff_entry', 'forgot_password',
+		'change_password', 'email_preferences', 'address_book', 'staff_directory', 'staff_entry', 'place_entry', 'forgot_password',
 	), _test_zoo_shop_keys());
 }
 
@@ -252,9 +251,9 @@ function test_zoo_price_is_written_as_the_shop_writes_it()
 	$prices = $d['ticket_prices']['adult'];
 	$amount = isset($prices[$base]) ? $prices[$base] : $prices['USD'];
 	pg_assert_same(pg_money_text($amount, $symbol), call_user_func($d['money'], $prices));
-	$year = $d['membership_prices']['family'];
+	$year = $d['adoption_prices']['keeper'];
 	$amount = isset($year[$base]) ? $year[$base] : $year['USD'];
-	pg_assert_same(sprintf(lang('%s a year'), pg_money_text($amount, $symbol)), $d['price_texts']['membership'], 'the membership price a year');
+	pg_assert_same(sprintf(lang('%s a year'), pg_money_text($amount, $symbol)), $d['price_texts']['adoption'], 'the adoption price a year');
 }
 
 // The page shell places the shared parts by key, the band only on pages

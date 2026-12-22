@@ -134,7 +134,7 @@ function test_design_template_collection_forms()
 		'pinegrap-bakery'     => array('blog_new', 'class_new', 'staff_entry'),
 		'pinegrap-podcast'    => array('blog_new', 'episode_new', 'podcast_new', 'staff_entry'),
 		'pinegrap-planetarium' => array('blog_new', 'night_new', 'show_new', 'staff_entry'),
-		'pinegrap-zoo'        => array('animal_new', 'blog_new', 'event_new', 'staff_entry'),
+		'pinegrap-zoo'        => array('animal_new', 'blog_new', 'event_new', 'place_entry', 'staff_entry'),
 		'pinegrap-bikeshop'   => array('blog_new', 'ride_new', 'staff_entry'),
 	);
 	$templates = _test_tpl_coll_templates();
