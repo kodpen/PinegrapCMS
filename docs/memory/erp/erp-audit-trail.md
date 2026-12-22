@@ -1,6 +1,6 @@
 ---
 name: erp-audit-trail
-description: ERP audit trail (erp_audit_log, 4.90): its two writers (events and ERP log lines), the calling-file rule, why it is never deleted, what a line carries, who may read it.
+description: ERP audit trail (erp_audit_log, 4.90): its two writers, the calling-file rule, why it is never deleted, what a line carries, what an erasure changes, who may read it.
 ---
 
 ## What writes `erp_audit_log`? (`includes/erp/audit.php`, 2026.4.4 step 4.90)
@@ -16,6 +16,9 @@ description: ERP audit trail (erp_audit_log, 4.90): its two writers (events and 
 - A web request with nobody signed in (an accountant's link download, a guest signing a quote) is written `source = 'panel'`, user 0, empty name: only `pg_cron_is_background_run()` makes a `job` line. `erp_audit_actor_kind()` reads a row as job / api / link / panel; the screen and the CSV show "Without a login (link or outside service)" and the user filter has `@link`. Before, link lines showed as "Scheduled job" (#5734). Older link lines stay `job` (no reliable way to tell them apart).
 - Description, record name and user cells carry `text-break`, so one long word does not widen the table (#5739).
 - `object_type` is the event name's second part. `edoc` (Incoming e-invoices, links `erp_inbox_document.php`) and `quote_template` (Quote templates, no screen: an empty URL prefix, no link) have their rows too; before, the CSV's Record column read the bare key. A new type needs its label and amount in `erp_audit_event()`, a row in `erp_audit_object_types()` (filter label and link) and its sentence in `erp_audit_event_text()`.
+
+## What does an erasure change?
+- Only the name in the lines of the person's current account; no row goes. Rules, limits and what is left: `erp-audit-erased-person.md` (#17734).
 
 ## How is the date filter read?
 - `erp_audit_day_bounds()` turns Start and End dates into the site's local midnights in PHP (`mktime`). MySQL's `UNIX_TIMESTAMP('Y-m-d')` was used before; the connection's `time_zone` is today's offset (`init.php`), so across a daylight saving change the range was an hour off.

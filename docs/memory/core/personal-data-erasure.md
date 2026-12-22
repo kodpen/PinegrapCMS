@@ -7,7 +7,7 @@ description: privacy_erase.php (PR #1706): erasing one person after a dry run; w
 - `privacy_erase.php` (manager+, Contacts menu, contact screen): one person erased (KVKK/GDPR) found like the export (`pg_privacy_export_find()`). A dry run first; nothing is written until "cannot be undone" is ticked. Engine `pg_privacy_erase()` (`includes/fn/privacy.php`), tests `tests/privacy_erase_test.php`.
 
 ## Where is the field list?
-- `pg_privacy_erase_tables()`, one entry per table (`table` names it when the key differs) in run order: `find` (column => scope list, OR), `action` (`delete` | `anonymise`), `fields`. Tested. `{name}` becomes `lang('Deleted customer')`, `{token}` the person token of the address the column holds; an empty comment name shows as "Anonymous".
+- `pg_privacy_erase_tables()`, one entry per table (`table` names it when the key differs) in run order: `find` (column => scope list, OR), `action` (`delete` | `anonymise`), `fields`. `{name}` becomes `lang('Deleted customer')`, `{token}` the person token of the column's address; an empty comment name shows as "Anonymous".
 - Orders, contact and account run last: the rest is found through them, so a stopped run finds it again.
 
 ## Whose records are taken (`pg_privacy_erase_scope()`)?
@@ -27,10 +27,10 @@ description: privacy_erase.php (PR #1706): erasing one person after a dry run; w
 - An open privacy request holds it (status `request`): `privacy-request-holds-erasure.md`.
 
 ## What does the audit trail keep?
-- One line: `pg_audit('erase', 'person', 0, [], after, '')`, `after` = token, ids, counts under `deleted` / `anonymised`; no address or name, no line per row (tested).
+- One line: `pg_audit('erase', 'person', 0, [], after, '')`, `after` = token, ids, counts under `deleted` / `anonymised`; no address or name, no line per row.
 - Earlier lines about the person (user, order, return by id; export by address; contact: `core/audit-trail-contacts.md`): `pg_privacy_erase_audit_row()` replaces the field list's columns in before/after and clears a user's or export's label. Actor, time and action stay.
 
 ## What is not reached?
 - Paraşüt's copies, Workspace customer channels, the site log, `visitors`; an erased staff member's workflow tables.
 
-Related: [[personal-data-export]], [[consent-log-and-audit-trail]], [[audit-trail-writers]]
+Related: [[personal-data-export]], [[consent-log-and-audit-trail]], [[audit-trail-writers]], [[erp-audit-erased-person]]

@@ -854,7 +854,8 @@ function pg_consent_sms_contact_number($contact_id)
  *
  * A column not listed is kept: amounts, dates, statuses, products, payment
  * and carrier references, the country (tax reports read it). An entry keyed
- * otherwise than its table names it in 'table'.
+ * otherwise than its table names it in 'table'; one that replaces only a
+ * part of the inventory's categories names that part in 'categories'.
  *
  * @return array  key => find, action, fields, and table when it is not the key
  */
@@ -928,7 +929,9 @@ function pg_privacy_erase_tables()
         // The ERP audit trail's lines of the person's current account: the
         // name goes, the row stays (_pg_privacy_erase_apply_erp_audit_log()).
         // Before the accounts, whose old title finds the log lines.
-        'erp_audit_log' => array('find' => array('id' => 'erp_audit_ids'), 'action' => 'anonymise', 'fields' => array(
+        // The address a line was written from stays, so the summary names
+        // less than the inventory holds.
+        'erp_audit_log' => array('find' => array('id' => 'erp_audit_ids'), 'action' => 'anonymise', 'categories' => array('identity'), 'fields' => array(
             'label' => '{name}',
         )),
         'erp_accounts' => array('find' => array('id' => 'account_ids'), 'action' => 'anonymise', 'fields' => array(
@@ -1235,7 +1238,7 @@ function pg_privacy_erase_revision_form_ids(array $form_ids, array $cell_form_id
  * What a kept section of the erasure replaces, in words: the labels of the
  * personal data inventory's categories for the section's table, as the
  * Privacy centre's Personal data table names them ("Identity, Contact,
- * Messages and notes"). A deleted section, or a table the inventory lacks,
+ * Messages and notes"), or the entry's own 'categories'. A deleted section, or a table the inventory lacks,
  * gets ''. Never column names. Pure.
  *
  * @param string   $key        a key of pg_privacy_erase_tables()
@@ -1253,13 +1256,12 @@ function pg_privacy_erase_section_words($key, array $spec, array $inventory, arr
 
     $table = isset($spec['table']) ? (string) $spec['table'] : (string) $key;
 
-    if (empty($inventory[$table]['categories'])) {
-        return '';
-    }
-
+    // An entry that replaces only a part of what its table holds names that
+    // part itself.
+    $replaced = isset($spec['categories']) ? (array) $spec['categories'] : (array) ($inventory[$table]['categories'] ?? array());
     $words = array();
 
-    foreach ((array) $inventory[$table]['categories'] as $category) {
+    foreach ($replaced as $category) {
         if (isset($categories[$category])) {
             $words[] = (string) call_user_func($translate, $categories[$category]);
         }

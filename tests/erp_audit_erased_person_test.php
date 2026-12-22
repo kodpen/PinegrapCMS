@@ -168,6 +168,10 @@ function test_erp_audit_erase_runs_with_the_account()
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_retention.php');
 	pg_assert_true(in_array('erp_audit_log', pg_privacy_rules_never_entries(), true), 'no retention rule reaches it');
 
+	// The summary promises the name, not the address a line was written from.
+	$words = pg_privacy_erase_section_words('erp_audit_log', pg_privacy_erase_tables()['erp_audit_log'], pg_privacy_inventory(), array('identity' => 'Identity', 'ip_cookie' => 'IP'), 'strval');
+	pg_assert_same('Identity', $words, 'what the summary says is replaced');
+
 	$row = array('event' => 'erp.account.erased', 'detail' => null);
 	pg_assert_same(lang('Personal data erased'), erp_audit_event_text($row), 'the erasure has its sentence');
 }
