@@ -152,6 +152,8 @@ $pharmacy_fonts = array(
 // too. Colours are tokens only, so they follow any palette in both themes.
 // The sector is a quiet one: nothing moves but a card under the pointer.
 $pharmacy_css = implode("\n", array(
+    // The header's menu wraps where the visitor's text is large.
+    pg_design_template_large_text_nav_css('xl'),
     '[data-pg-look="modern-soft"],[data-pg-look="modern-soft"] [data-bs-theme],[data-pg-look=""],[data-pg-look=""] [data-bs-theme]{--pg-font-heading:"Lexend",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;'
         . '--pg-font-body:"Source Sans 3",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;'
         . '--pg-heading-weight:600;--pg-display-weight:600;--pg-heading-tracking:-.01em;--pg-heading-line-height:1.2}',

@@ -3197,6 +3197,8 @@ foreach ($pages as $i => $p) {
 // draw everything else. They keep a palette's primary and second coloured
 // text readable where the page's own colours do not reach it.
 $store_css = implode("\n", array(
+    // The header's menu wraps where the visitor's text is large.
+    pg_design_template_large_text_nav_css('lg'),
     // The numbered steps of the affiliate page: a round badge of one size.
     '.ps-step-number{width:2rem;height:2rem}',
     // Light theme, grey sections: Coral's primary is made readable on the
@@ -3244,7 +3246,7 @@ $store_css = implode("\n", array(
 
 return array(
     'name'        => lang('Online Store'),
-    'version'     => '1.5.0',
+    'version'     => '1.5.1',
     // Switched on at the first Publish where they are off: the shop, and
     // the forms the newsletter, the contact page and the blog's staff form
     // are.

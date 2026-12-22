@@ -222,7 +222,7 @@ $navbar = function () use ($el, $link, $icon, $span, $shop, $lang_switcher) {
                 array('name' => 'aria-label', 'value' => lang('Toggle navigation')),
             ))),
             $el('div', 'collapse navbar-collapse', lang('Nav Links'), array(
-                $el('ul', 'navbar-nav ms-auto mb-2 mb-lg-0', lang('Nav Menu'), $items),
+                $el('ul', 'navbar-nav flex-lg-wrap ms-auto mb-2 mb-lg-0', lang('Nav Menu'), $items),
                 $lang_switcher('d-inline-block ms-lg-2 mb-2 mb-lg-0'),
             ), array('id' => 'hp-nav')),
         )),
@@ -2937,7 +2937,7 @@ foreach ($pages as $i => $p) {
 
 return array(
     'name'        => lang('Say hello to Pinegrap'),
-    'version'     => '2.8.0',
+    'version'     => '2.8.1',
     'framework'   => 'bootstrap5',
     'order'       => 10,
     'icon'        => 'bi-hand-thumbs-up',
