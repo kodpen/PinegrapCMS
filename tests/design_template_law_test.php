@@ -394,3 +394,13 @@ function test_law_careers_use_job_words()
 	pg_assert_same('Talep alındı', $map['Request received']);
 	pg_assert_same('Başvuru alındı', $map['Application received']);
 }
+
+// A figure goes through the language files: its thousands separator is the
+// site's.
+function test_law_figures_are_translated()
+{
+	$parts = file_get_contents(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-law/parts.php');
+	pg_assert_false(strpos($parts, "'value' => '1,200") !== false, 'the thousands separator is not fixed in the template');
+	$d = _test_law_load();
+	pg_assert_same(lang('1,200') . '+', $d['figures'][1]['value']);
+}

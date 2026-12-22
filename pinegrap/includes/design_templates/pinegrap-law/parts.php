@@ -194,7 +194,7 @@ $lawyers = array(
 // The firm in four figures (the home and about pages).
 $figures = array(
     array('value' => '20+', 'label' => lang('Years of practice')),
-    array('value' => '1,200+', 'label' => lang('Matters closed')),
+    array('value' => lang('1,200') . '+', 'label' => lang('Matters closed')),
     array('value' => '5', 'label' => lang('Lawyers')),
     array('value' => '5', 'label' => lang('Working languages')),
 );
