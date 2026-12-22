@@ -235,6 +235,27 @@ function test_api_returns_carrier_name_is_kept_as_its_key()
 	pg_assert_same('', api_return_carrier(''));
 }
 
+// A carrier the site does not know has the code of its earlier approvals in
+// any letter case, as the screen's suggestion does.
+function test_api_returns_typed_carrier_finds_its_code_in_any_case()
+{
+	$context = array(
+		'suggested' => array('carrier' => '', 'carrier_code' => ''),
+		'codes'     => array('City Couriers' => 'C-7', 'Other' => 'O-1'),
+	);
+
+	$checked = api_return_action_check(api_returns_test_row('requested'), array('action' => 'approve', 'carrier' => 'CITY couriers'), $context);
+
+	pg_assert_same('CITY couriers', $checked['options']['carrier'], 'the carrier as sent');
+	pg_assert_same('C-7', $checked['options']['carrier_code']);
+
+	$checked = api_return_action_check(api_returns_test_row('requested'), array('action' => 'approve', 'carrier' => 'Nobody'), $context);
+	pg_assert_same('', $checked['options']['carrier_code'], 'a carrier without a code has none');
+
+	$checked = api_return_action_check(api_returns_test_row('requested'), array('action' => 'approve', 'carrier' => ''), $context);
+	pg_assert_same('', $checked['options']['carrier_code'], 'no carrier, no code');
+}
+
 function test_api_returns_ship_keeps_the_approvals_carrier_when_none_is_sent()
 {
 	$checked = api_return_action_check(api_returns_test_row('approved'), array('action' => 'ship', 'tracking_number' => 'YK55', 'carrier' => ''), array());

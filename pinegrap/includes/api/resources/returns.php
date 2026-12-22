@@ -312,6 +312,26 @@ function api_return_carrier($value) {
 
 }
 
+// A carrier's latest return code (pg_return_approval_codes()), '' for none. A
+// name typed for a carrier the site does not know is the same carrier in any
+// letter case, as the screen's suggestion reads it
+// (pg_return_approval_defaults()).
+function api_return_carrier_code($carrier, $codes) {
+
+	foreach ((array)$codes as $name => $code) {
+
+		if (($carrier !== '') && (strcasecmp((string)$name, (string)$carrier) === 0)) {
+
+			return (string)$code;
+
+		}
+
+	}
+
+	return '';
+
+}
+
 // Whether an action may be made on a return as it stands, and with what:
 // every check of the screen and of the write function, before anything is
 // written, so a rehearsal answers what the call would. Pure: the caller reads
@@ -412,7 +432,7 @@ function api_return_action_check($row, $params, $context = array()) {
 
 				$options['carrier_code'] = array_key_exists('carrier_code', $params)
 					? (string)$params['carrier_code']
-					: (isset($codes[$carrier]) ? (string)$codes[$carrier] : '');
+					: api_return_carrier_code($carrier, $codes);
 
 			} else {
 
