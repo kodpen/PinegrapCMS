@@ -7,6 +7,7 @@ module: translate
 ## Which texts of an event are read?
 - Owner type `calendar_event`, group `events` ("Calendar Events") on the Translations screen; code: `includes/translate/calendar_events.php`.
 - Name, short and full description, the place; the notes only where a page draws them (the classic event page's notes setting, or `__event_notes` in the widget); the Reserve button's label and the "no places left" message only while the event takes reservations.
+- The plain fields are read as text, not HTML: "Kids <12" keeps its "<" and matches the page. `pg_tr_owner_name()` (`screen.php`) writes the owners' names in "Used in:" and the translator's context the same way, a product's by `pg_product_title_text()` (#18241).
 - The place is stored as the one line the pages print: `pg_calendar_event_place()` (rooms, then the typed place) builds it for `get_calendar_event()` and for the translation.
 
 ## Which events enter?

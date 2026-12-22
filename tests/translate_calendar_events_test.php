@@ -209,3 +209,35 @@ function test_translate_calendar_events_visitor_opens_no_job()
 		pg_assert_true(strpos((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file), 'pg_tr_owner_auto_saved(') === false, $file);
 	}
 }
+
+// An event's plain fields are read as the pages print them: a "<" is part
+// of the name, and the text is the one the pass over the page looks up.
+function test_translate_calendar_event_plain_fields()
+{
+	pg_tr_load();
+
+	$segments = pg_tr_calendar_event_segments(array('name' => 'Kids <12 & parents', 'short_description' => '<Şişli> walk', 'location' => 'Gate <A'), array(), false);
+
+	pg_assert_same(array('Kids <12 & parents', '<Şişli> walk', 'Gate <A'), array_column($segments, 'text'));
+	pg_assert_same(array('text', 'text', 'text'), array_column($segments, 'format'));
+	pg_assert_same(pg_tr_hash(pg_tr_normalize('Kids <12 & parents', 'text'), 'text'), $segments[0]['hash']);
+	pg_assert_same(array(), pg_tr_calendar_event_segments(array('name' => '2026'), array(), false), 'a number has nothing to translate');
+}
+
+// The names in "Used in:" and in the translator's context: a product's keeps
+// a "<" that is no markup, an event's stands as it is written.
+function test_translate_owner_names_keep_a_less_than()
+{
+	pg_tr_load();
+
+	pg_assert_same('Cable <5 m, red', pg_tr_owner_name('product', 'Cable <5 m, red'));
+	pg_assert_same('Cable red', pg_tr_owner_name('product', '<p>Cable <b>red</b></p>'));
+	pg_assert_same('Cables <5 m', pg_tr_owner_name('product_group', 'Cables <5 m'));
+	pg_assert_same('Kids <12', pg_tr_owner_name('calendar_event', 'Kids <12'));
+	pg_assert_same('Contact', pg_tr_owner_name('form', '<h2>Contact</h2>'));
+
+	foreach (array('context.php' => 'label', 'screen.php' => 'name') as $file => $column) {
+		pg_assert_contains("(string) \$row['" . $column . "'])", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/translate/' . $file));
+		pg_assert_contains('pg_tr_owner_name($', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/translate/' . $file), $file);
+	}
+}

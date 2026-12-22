@@ -233,7 +233,7 @@ function pg_tr_context($string_ids, $language)
         }
 
         foreach ((array) db_items(sprintf($spec[0], implode(',', array_map('intval', array_keys($owners[$type]))))) as $row) {
-            $names[$type][(int) $row['id']] = $spec[1] . ': ' . strip_tags((string) $row['label']);
+            $names[$type][(int) $row['id']] = $spec[1] . ': ' . pg_tr_owner_name($type, (string) $row['label']);
         }
     }
 

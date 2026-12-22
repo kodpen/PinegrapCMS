@@ -814,6 +814,24 @@ function pg_tr_screen_suspicious_reason($source, $text)
 }
 
 /**
+ * An owner's stored name as plain text, unescaped. A product's or a group's
+ * may carry an editor's markup, and any other "<" in it is part of the name
+ * (pg_product_title_text()); an event's is plain text. Pure.
+ *
+ * @param string $type owner type
+ * @param string $name
+ * @return string
+ */
+function pg_tr_owner_name($type, $name)
+{
+    if ($type === 'calendar_event') {
+        return $name;
+    }
+
+    return in_array($type, array('product', 'product_group'), true) ? pg_product_title_text($name) : strip_tags($name);
+}
+
+/**
  * The places a text is used, as a row's "Used in:" lists them: one line a
  * place, a page's title and description folded into the page, pages first,
  * then shared components, menus, the catalog, the services, calendar events,
@@ -969,7 +987,7 @@ function pg_tr_screen_details($string_id, $language, $limit = 12)
         }
 
         foreach ((array) db_items(sprintf($sql, implode(',', array_map('intval', array_keys($ids[$kind]))))) as $row) {
-            $names[$kind . ':' . (int) $row['id']] = strip_tags((string) $row['name']);
+            $names[$kind . ':' . (int) $row['id']] = pg_tr_owner_name($kind, (string) $row['name']);
         }
     }
 

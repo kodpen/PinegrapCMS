@@ -216,7 +216,8 @@ function pg_tr_calendar_events_open($page_ids, $event_id = 0)
  * The segments of one event, in the order its page draws them. The place is
  * the one line the pages print (pg_calendar_event_place()); the notes are
  * read where a page draws them, the reservation's words where the event
- * takes reservations. Pure.
+ * takes reservations. The plain fields are read as text: a "<" is part of
+ * them, as on the page. Pure.
  *
  * @param array $row   calendar_events row
  * @param array $rooms the names of its locations, in order
@@ -235,7 +236,25 @@ function pg_tr_calendar_event_segments(array $row, array $rooms, $notes)
     $segments = array();
 
     foreach ($fields as $field) {
-        $segments = array_merge($segments, pg_tr_field_segments($field, trim((string) ($row[$field] ?? '')), $position));
+        $value = trim((string) ($row[$field] ?? ''));
+
+        if (in_array($field, array('full_description', 'notes', 'no_remaining_spots_message'), true)) {
+            $segments = array_merge($segments, pg_tr_field_segments($field, $value, $position));
+            continue;
+        }
+
+        $text = pg_tr_normalize($value, 'text');
+
+        if (($text !== '') && pg_tr_translatable($text)) {
+            $segments[] = array(
+                'hash'     => pg_tr_hash($text, 'text'),
+                'text'     => $text,
+                'format'   => 'text',
+                'node_id'  => 'field',
+                'field'    => $field,
+                'position' => $position++,
+            );
+        }
     }
 
     return $segments;
