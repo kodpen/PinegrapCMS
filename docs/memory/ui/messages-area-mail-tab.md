@@ -11,7 +11,7 @@ module: messages_area
 
 ## Who sees it?
 - Gate `mail` of `pg_messages_gate_allows()`: `ws_mail_list_visible()` only, not the campaigns' right (architect, #9077, `workspace/mail-area-proposals.md`). Somebody who reads a mailbox without campaign rights gets the Communication row with this tab alone.
-- `pg_messages_mail_visible($user)`: mail on (`ws_mail_on()`, whatever the Workspace's switch, MA10c `workspace/mail-workspace-off.md`), the person on the team, a box writing where they read; asked once a request.
+- `pg_messages_mail_visible($user)`: mail on (`ws_mail_on()`, whatever the Workspace's switch, MA10c `workspace/mail-workspace-off.md`), the person on the team, a box writing where they read, or conversations of a removed one there; asked once a request.
 - The screen itself: `ws_screen_gate($user, false, true)`, `ws_mail_reads_ready()`, then `ws_mail_list_visible()` ("Access denied" otherwise).
 
 ## Where do the old addresses lead?
@@ -19,7 +19,7 @@ module: messages_area
 - The Workspace's side list lost its E-mails tile and `ws_side_screen()` no longer knows `workspace_mail.php`; `output.php` lights row 9 for `messages_mail.php`.
 
 ## Where is the unread number?
-- On row 9's badge (`pg_messages_mail_unread()` = `ws_mail_unread_count()`), counted when the person may open the tab and repeated on the row's Incoming e-mail entry; the screen's script no longer finds a tile to update, so the badge changes on the next page.
+- On row 9's badge (`pg_messages_mail_unread()` = `ws_mail_unread_count()`), counted when the person may open the tab and repeated on the row's Incoming e-mail entry; the screen's script changes both, and a pinned row 27, as mails are read (`badge()` in `workspace_mail.js`); after Check e-mail they follow on the next opening of a mail or page.
 - A person who pinned the tab (Pin to main menu on its toolbar) gets row 27 too, with the same count; the tab then lights row 27 (`main-menu-mail-row.md`, IM1 #10408).
 - The new dashboard's Incoming e-mail card shows it in its head, above the newest conversations (`dashboard-v2-mail-card.md`, IM2 #10429).
 
