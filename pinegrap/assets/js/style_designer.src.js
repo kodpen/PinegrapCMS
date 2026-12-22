@@ -86959,17 +86959,22 @@ const StyleDesigner = (function () {
 
         // Compute absolute site base URL. OUTPUT_PATH is Pinegrap's URL path prefix
         // ("/" or "/subfolder/") — prepend scheme+host for a blob:-safe absolute base.
-        var _siteUrl = (location.protocol + '//' + location.host) +
-                       (window.OUTPUT_PATH || '/');
-        if (_siteUrl.charAt(_siteUrl.length - 1) !== '/') _siteUrl += '/';
+        var _siteHost = location.protocol + '//' + location.host;
+        var _siteDir = window.OUTPUT_PATH || '/';
+        if (_siteDir.charAt(_siteDir.length - 1) !== '/') _siteDir += '/';
+        var _siteUrl = _siteHost + _siteDir;
 
         // Rewrite root-relative URLs to absolute — <base href> alone is unreliable in
         // blob: documents across browsers. Handles src="/...", href="/..." attributes
         // and inline CSS url('/...'). Skips protocol-relative ("//...") and already-
         // absolute ("http[s]://...") URLs via the (?!\/) negative lookahead.
-        html = html.replace(/(\ssrc=["'])\/(?!\/)/g,  '$1' + _siteUrl);
-        html = html.replace(/(\shref=["'])\/(?!\/)/g, '$1' + _siteUrl);
-        html = html.replace(/(url\(["']?)\/(?!\/)/g,  '$1' + _siteUrl);
+        // The markup holds both forms of an address: one that names the site's
+        // folder already ("/shop/about", or "/shop" alone) gets the host only,
+        // any other ("/about", "/shop-a") the folder as well.
+        html = html.replace(/(\ssrc=["']|\shref=["']|url\(["']?)(\/(?!\/)[^"'()<>\s]*)/g, function (m, lead, addr) {
+            var inDir = (addr.replace(/[?#].*$/, '') + '/').indexOf(_siteDir) === 0;
+            return lead + (inDir ? _siteHost + addr : _siteUrl + addr.slice(1));
+        });
 
         // Also keep <base href> as belt-and-suspenders for any missed URL patterns.
         var _baseTag = '<base href="' + esc(_siteUrl) + '">';
@@ -96478,6 +96483,34 @@ const StyleDesigner = (function () {
         });
     }
 
+    // A save button while its save runs. `disabled` would drop the keyboard
+    // focus to the top of the page, so the button only looks and reads as
+    // off, and _sdSaveRunning() turns a second press down.
+    function _sdSaveButtonBusy(btn, on) {
+        if (!btn) return;
+        btn.classList.toggle('sd-saving', on);
+        btn.classList.toggle('disabled', on);
+        if (on) {
+            btn.setAttribute('aria-disabled', 'true');
+            btn.setAttribute('aria-busy', 'true');
+        } else {
+            btn.removeAttribute('aria-disabled');
+            btn.removeAttribute('aria-busy');
+            delete btn._sdBusyTold;
+        }
+    }
+
+    // True while the save this button started runs. It is said once a save,
+    // so a held Enter or Ctrl+S does not pile up messages.
+    function _sdSaveRunning(btn) {
+        if (!btn || !btn.classList.contains('sd-saving')) return false;
+        if (!btn._sdBusyTold) {
+            btn._sdBusyTold = true;
+            sdToast(_sdT('The design is still being saved — wait a second.'), 'info', 2400);
+        }
+        return true;
+    }
+
     // AJAX save: serialise + POST the style_designer_form via fetch, surface
     // a Bootstrap toast (success/error), and keep the user on the page.
     // Replaces the legacy "Save → form submit → redirect to view_styles.php" flow.
@@ -96487,6 +96520,10 @@ const StyleDesigner = (function () {
     // instead of a Location header.
     function saveAjax(opts) {
         opts = opts || {};
+        if (_sdSaveRunning(opts.button)) {
+            if (typeof opts.onError === 'function') opts.onError();
+            return;
+        }
         // A change typed in the code view in the last moments is applied
         // before the tree is read, else the save is one edit behind.
         _sdCodeFlush();
@@ -96517,7 +96554,11 @@ const StyleDesigner = (function () {
             _pages.forEach(function (p) { var t = _pgTreeOf(p); if (t) collectSharedIds(t, _allSids); });
             var _missing = Object.keys(_allSids).map(Number).filter(function (id) { return id > 0 && !_sharedCache[id]; });
             if (_missing.length) {
+                // The load disables the save buttons (_updateSaveButtonState()),
+                // which drops the focus of the one pressed: it is given back.
+                var _hadFocus = !!opts.button && document.activeElement === opts.button;
                 prefetchShared(_missing, function () {
+                    if (_hadFocus && (!document.activeElement || document.activeElement === document.body)) opts.button.focus();
                     var again = {};
                     for (var k in opts) if (Object.prototype.hasOwnProperty.call(opts, k)) again[k] = opts[k];
                     again._sharedChecked = true;
@@ -96651,13 +96692,10 @@ const StyleDesigner = (function () {
         var _asPageKeys = _pages.filter(function (p) { return !_pgSaveHold[p.key]; }).map(function (p) { return p.key; });
         if (prepareFormData() === false) { _abandon(); return; }
 
-        // Disable the button for the duration of the request to prevent
+        // The button is off for the duration of the request to prevent
         // double-submits on slow connections. Restore on completion.
         var btn = opts.button || document.getElementById('sd-ajax-save');
-        if (btn) {
-            btn.disabled = true;
-            btn.classList.add('sd-saving');
-        }
+        _sdSaveButtonBusy(btn, true);
 
         var fd = new FormData(form);
         // submit_save isn't auto-included for type="button" buttons — replay
@@ -96684,7 +96722,7 @@ const StyleDesigner = (function () {
             });
         })
         .then(function (res) {
-            if (btn) { btn.disabled = false; btn.classList.remove('sd-saving'); }
+            _sdSaveButtonBusy(btn, false);
             if (res.data && res.data.status === 'success') {
                 var _asStore = _sdAutosaveStore();
                 if (_asStore) _sdAutosaveForget(_asStore, _asSid, _asPageKeys, _asSaveStart);
@@ -96760,7 +96798,7 @@ const StyleDesigner = (function () {
             _abandon();
         })
         .catch(function () {
-            if (btn) { btn.disabled = false; btn.classList.remove('sd-saving'); }
+            _sdSaveButtonBusy(btn, false);
             sdToast(_asDraft ? _sdT('Network error — the changes could not be saved.') : _sdT('Network error — the changes could not be published.'), 'error', 5000);
             _abandon();
         });
@@ -102593,6 +102631,60 @@ const StyleDesigner = (function () {
         });
     }
 
+    // The controls of the Publish sheet by what they are, for finding one
+    // again after the sheet rebuilt its rows: the page's row it is in and a
+    // selector inside that row (or inside the sheet).
+    function _pgPublishFocusMark(n) {
+        var row = n.closest('[data-key]');
+        var sel = '';
+        ['data-sdp-act', 'data-sdp-fold', 'data-sdp-reason', 'data-sdp-result-key'].some(function (a) {
+            if (!n.hasAttribute(a)) return false;
+            sel = '[' + a + '="' + CSS.escape(n.getAttribute(a)) + '"]';
+            return true;
+        });
+        if (!sel && n.id) sel = '#' + CSS.escape(n.id);
+        if (!sel) sel = n.tagName.toLowerCase() + (n.classList.length ? '.' + CSS.escape(n.classList[0]) : '');
+        return { el: n, key: row ? row.getAttribute('data-key') : null, sel: sel };
+    }
+
+    // The control to focus for a mark: itself, the one drawn in its place,
+    // else another of its row, else the sheet's first row or its Close.
+    function _pgPublishFocusFind(sheet, mark) {
+        var can = function (n) { return !!n && n.isConnected && !n.disabled && n.getClientRects().length > 0; };
+        var first = function (root, sel) { return root ? Array.prototype.filter.call(root.querySelectorAll(sel), can)[0] : null; };
+        var any = 'button, input, select, textarea, a[href]';
+        if (can(mark.el)) return mark.el;
+        var row = mark.key !== null ? sheet.querySelector('[data-key="' + CSS.escape(mark.key) + '"]') : null;
+        return first(mark.key !== null ? row : sheet, mark.sel) || first(row, any)
+            || first(sheet.querySelector('[data-sdp-list]'), any) || first(sheet, '[data-bs-dismiss]');
+    }
+
+    // The sheet empties and rebuilds its rows whenever a page's check
+    // answers or a row is ticked, and the focused control goes with them.
+    // The focus is given back once the redraw is over, and only when the
+    // sheet did not place it itself.
+    function _pgPublishFocusKeep(sheet) {
+        sheet._sdFocusMark = null;
+        if (sheet._sdFocusKept) return;
+        sheet._sdFocusKept = true;
+        sheet.addEventListener('focusin', function (e) {
+            if (e.target !== sheet) sheet._sdFocusMark = _pgPublishFocusMark(e.target);
+        });
+        new MutationObserver(function () {
+            var now = document.activeElement;
+            if (!sheet.open || !sheet._sdFocusMark || (now && now !== document.body && now !== sheet && !now.disabled)) return;
+            var old = sheet._sdFocusMark.el;
+            // The sheet's own Publish button while its save runs, or gone for
+            // the result: it comes back, or the result takes the focus.
+            if (old.getAttribute('data-sdp-act') === 'publish' && (old.getAttribute('aria-busy') === 'true' || !old.getClientRects().length)) return;
+            var to = _pgPublishFocusFind(sheet, sheet._sdFocusMark);
+            if (!to) return;
+            to.focus();
+            // The caret of a reason being typed stays where it was.
+            if (to !== old && to.type === 'text' && old.type === 'text') to.setSelectionRange(old.selectionStart, old.selectionEnd);
+        }).observe(sheet, { childList: true, subtree: true });
+    }
+
     // Publish: the sheet where the design can have drafts; a plain save
     // where it cannot (a shared component, a site without drafts, a user
     // who cannot change states, or the sheet's script missing).
@@ -102605,6 +102697,7 @@ const StyleDesigner = (function () {
             return;
         }
         if (!_collab.mayEdit) { _sdReadOnlyNudge(); return; }
+        if (_sdSaveRunning(opts.button)) return;
         // The Publish check's card over the canvas goes when the sheet opens.
         if (_sdPartLoaded('publishcheck') && _sdPartApis.publishcheck && typeof _sdPartApis.publishcheck.away === 'function') {
             _sdPartApis.publishcheck.away();
@@ -102686,6 +102779,7 @@ const StyleDesigner = (function () {
                 return (api && typeof api.findings === 'function') ? api.findings(key, retry, opts) : null;
             };
         }
+        _pgPublishFocusKeep(sheet);
         window.PgDesignerPublish.open(bridge);
     }
 
