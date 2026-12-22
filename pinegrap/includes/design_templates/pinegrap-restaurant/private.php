@@ -57,7 +57,7 @@ $private_occasions = array(
 );
 $private_occasion_card = function ($o) use ($el, $heading, $para, $link, $col, $icon_tile, $query) {
     return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm', lang('Occasion Card'), array(
+        $el('article', 'card h-100 shadow-sm', lang('Occasion Card'), array(
             $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array(
                 $icon_tile($o['icon'], 'align-self-start mb-3'),
                 $heading('h3', $o['kind'], 'prt-display h5 mb-2'),

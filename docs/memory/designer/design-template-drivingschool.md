@@ -6,7 +6,7 @@ description: Driving School template (pinegrap-drivingschool): licence classes, 
 ## What does it ship?
 - Home (`home_courses`, `home_stories` with `google_reviews` under Pass Stories, `home_posts`), `licences` and `licence_<key>` per class, `theory`, `practical_test`, `instructors`, `about`, `faq`; `courses` (`?licence=`, `?format=`), `course`, `course_new`; `enrol` (`?course=`), `enrolment_view`, `my_enrolments`, `staff_enrolments`, `privacy`, `email_reply`; `lesson_request` (`?licence=`, `?instructor=`), `lesson_request_view`, `my_lesson_requests`, `staff_lesson_requests`, `book_online`; `stories` (`?licence=`), `story`, `story_new`; the standard pages with the News and Learner Help, account and staff pages. The full list is `_test_ds_page_keys()`.
 - No shop and no catalog: only `address_book` needs the shop; the school takes the payment at its office.
-- Shared: account_bar, notice, header, footer, staff_bar, enrol_band, email_header/footer. Order 111, icon `bi-car-front`, look `bold`, palette `amber` (e-mail `#b45309`). Contact group `newsletter`. Built in #7847 to #8049 and the assembly.
+- Shared: account_bar, notice, header, footer, staff_bar, enrol_band, email_header/footer. Order 111, icon `bi-car-front`, palette and look: [[design-template-drivingschool-theme]]. Contact group `newsletter`. Built in #7847 to #8049 and the assembly.
 
 ## Why a main file plus a folder?
 - As Hotel ([[design-template-hotel]]): `pinegrap-drivingschool.php` includes `parts.php`, `mail.php`, then `pages_public`, `courses`, `enrolments`, `lessons`, `stories`, `standard`, `account` in one scope, returns kept as `$…_part` (`$licences`, `$courses`, `$instructors`, `$stories` are parts.php's data).

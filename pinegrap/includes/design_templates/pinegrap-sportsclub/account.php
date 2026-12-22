@@ -118,13 +118,13 @@ $ac_pages[] = array(
             $container(array(
                 $row(array(
                     $col(array(
-                        $span(lang('Staff only'), 'badge rounded-pill text-bg-primary mb-3', lang('Badge')),
+                        $span(lang('Staff only'), 'badge text-bg-primary mb-3', lang('Badge')),
                         $heading('h1', lang('Welcome to the staff area'), 'psp-display display-6 mb-3'),
                         $para(lang('The academy registrations, the trial requests, the sponsorship enquiries, the matches, the players and Club News are kept here. Open a request and press Change Status when you answer it; what you write under it reaches the family or the player by e-mail.'), 'lead text-body-secondary mb-4'),
                         $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                            $link(lang('Academy Registrations'), '{{page:staff_registrations}}', 'btn btn-primary rounded-pill px-4'),
-                            $link(lang('Trial Requests'), '{{page:staff_trials}}', 'btn btn-outline-primary rounded-pill px-4'),
-                            $link(lang('Open the control panel'), $ac_panel_url, 'btn btn-outline-secondary rounded-pill px-4'),
+                            $link(lang('Academy Registrations'), '{{page:staff_registrations}}', 'btn btn-primary px-4'),
+                            $link(lang('Trial Requests'), '{{page:staff_trials}}', 'btn btn-outline-primary px-4'),
+                            $link(lang('Open the control panel'), $ac_panel_url, 'btn btn-outline-secondary px-4'),
                         )),
                     ), '', '8'),
                 )),
@@ -354,7 +354,7 @@ $ac_widgets = array(
         'tree'   => $widget_root(array(
             $el('div', 'd-flex align-items-center gap-1 gap-sm-2', lang('Signed Out'), array(
                 $link(lang('Log In'), '#', 'btn btn-sm btn-link link-body-emphasis text-decoration-none text-nowrap', array(), array('_bindings' => array('href' => '__login_url'))),
-                $link(lang('Sign Up'), '#', 'btn btn-sm btn-outline-primary rounded-pill text-nowrap', array(), array('_bindings' => array('href' => '__register_url'))),
+                $link(lang('Sign Up'), '#', 'btn btn-sm btn-outline-primary text-nowrap', array(), array('_bindings' => array('href' => '__register_url'))),
             ), $show_when('is_signed_out')),
             $el('div', 'dropdown', lang('Signed In'), array(
                 $el('button', 'btn btn-link d-flex align-items-center gap-2 p-0 border-0 link-body-emphasis text-decoration-none text-nowrap dropdown-toggle', lang('Account Button'), array(
@@ -405,20 +405,20 @@ $ac_widgets = array(
                             $para(lang('Welcome back'), 'small text-body-secondary mb-1'),
                             $heading('h1', lang('Jane Cooper'), 'h4 fw-semibold mb-1', $bind('__display_name')),
                             $para(lang('jane.cooper@example.com'), 'small text-body-secondary mb-3', $bind('email_address')),
-                            $link(lang('Log out'), '#', 'btn btn-sm btn-outline-secondary rounded-pill', array(), array('_bindings' => array('href' => '__logout_url'))),
+                            $link(lang('Log out'), '#', 'btn btn-sm btn-outline-secondary', array(), array('_bindings' => array('href' => '__logout_url'))),
                         )),
                         $el('nav', 'list-group', lang('Account Menu'), $ac_account_links, array('_attrs' => array($attr('aria-label', lang('My Account'))))),
                     ), '', '4'),
                     $col(array(
                         $ac_card(lang('Registrations Card'), 'bi-clipboard-check', lang('Your registrations and trials'),
                             lang('Follow each academy registration and trial request, and read the coaches\' answers.'), array(
-                                $link(lang('My Registrations'), '{{page:my_registrations}}', 'btn btn-primary rounded-pill px-4'),
-                                $link(lang('Academy Registration'), '{{page:academy_register}}', 'btn btn-outline-primary rounded-pill px-4'),
+                                $link(lang('My Registrations'), '{{page:my_registrations}}', 'btn btn-primary px-4'),
+                                $link(lang('Academy Registration'), '{{page:academy_register}}', 'btn btn-outline-primary px-4'),
                             ), 'p-4 rounded-4 border mb-4'),
                         $ac_card(lang('Match Days Card'), 'bi-calendar-event', lang('Match days'),
                             lang('The coming matches of every team, the latest results and the club\'s events.'), array(
-                                $link(lang('Fixtures'), '{{page:fixtures}}', 'btn btn-primary rounded-pill px-4'),
-                                $link(lang('Club Events'), '{{page:events}}', 'btn btn-outline-primary rounded-pill px-4'),
+                                $link(lang('Fixtures'), '{{page:fixtures}}', 'btn btn-primary px-4'),
+                                $link(lang('Club Events'), '{{page:events}}', 'btn btn-outline-primary px-4'),
                             ), 'p-4 rounded-4 border mb-4'),
                         $heading('h2', lang('My Orders'), 'h5 fw-semibold mb-3', $show_when('has_orders')),
                         $el('div', '', lang('Order History'), array(), array('_bindings' => array('section' => 'order_history'))),

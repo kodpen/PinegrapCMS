@@ -159,13 +159,16 @@ $restaurant_fonts = array(
 // descendants and pseudo-classes only, so they hold on the editor's canvas
 // too. Colours are tokens only, so they follow any palette in both themes.
 $restaurant_css = implode("\n", array(
-    ':root,[data-bs-theme]{--pg-font-heading:"Cormorant Garamond",Garamond,Georgia,"Times New Roman",serif;'
+    '[data-pg-look="elegant"],[data-pg-look="elegant"] [data-bs-theme],[data-pg-look=""],[data-pg-look=""] [data-bs-theme]{--pg-font-heading:"Cormorant Garamond",Garamond,Georgia,"Times New Roman",serif;'
         . '--pg-font-body:"Jost",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;'
         . '--pg-heading-weight:600;--pg-display-weight:500;--pg-heading-tracking:0;--pg-heading-line-height:1.15}',
     'h1,h2,h3,h4,h5,h6,.h1,.h2,.h3,.h4,.h5,.h6,.display-1,.display-2,.display-3,.display-4,.display-5,.display-6{font-family:var(--pg-font-heading)}',
     'body{font-family:var(--pg-font-body)}',
     // Titles and dish names: the serif, a little lighter.
-    '.prt-display{font-family:var(--pg-font-heading);font-weight:500}',
+    '.prt-display{font-family:var(--pg-font-heading);font-weight:var(--pg-heading-weight);letter-spacing:var(--pg-heading-tracking)}',
+    // Their own weight and spacing go with the template's own face; another
+    // look's face keeps that look's.
+    ':is([data-pg-look="elegant"],[data-pg-look=""]) .prt-display{font-weight:500}',
     // The small line over a title: spaced capitals.
     '.prt-eyebrow{letter-spacing:.18em;font-size:.75rem}',
     // The restaurant's name in the header and the footer, in the serif.
@@ -173,6 +176,12 @@ $restaurant_css = implode("\n", array(
     // A price on the menu or the wine list: figures of one width, so the
     // prices of a column line up.
     '.prt-price{font-variant-numeric:tabular-nums;white-space:nowrap}',
+    // The plate of the evening hero is round: the picture's own height gives
+    // way to the rule's square.
+    '.pg-restaurant-plate img{height:auto}',
+    // The wine list's price columns: the same width in every colour's table,
+    // so the glasses and the bottles line up down the page.
+    '@media (min-width:576px){.prt-wines :is(th,td):not(:first-child){width:9rem}}',
     // What a guest says: the serif in italics.
     '.prt-quote{font-family:var(--pg-font-heading);font-style:italic;font-size:1.25rem;line-height:1.55}',
     // Dish, tasting menu, room and voucher cards rise a little under the
@@ -210,11 +219,22 @@ $restaurant_css = implode("\n", array(
     '.bg-primary-subtle :is(.btn-outline-primary,.btn-link){--bs-btn-color:var(--bs-primary-text-emphasis)}',
     '.bg-primary-subtle .link-secondary{color:var(--bs-secondary-text-emphasis)!important}',
     '.bg-primary-subtle .btn-outline-secondary{--bs-btn-color:var(--bs-secondary-text-emphasis)}',
+    // A solid button on a dark ground: several palettes' colours are as dark
+    // as the ground itself, so the button keeps an edge mixed from its own
+    // text colour.
+    '[data-bs-theme=dark] :is(.btn-primary,.btn-secondary){--bs-btn-border-color:color-mix(in srgb,var(--bs-btn-color) 35%,var(--bs-btn-bg))}',
+    // Cards, lists and accordions have the page's own colour, and some looks
+    // give them a shadow for an edge, which a dark page swallows: there a
+    // hairline follows their corners, over whatever border the look draws.
+    '[data-bs-theme=dark] :is(.card:not(.border-0),.list-group:not(.list-group-flush),.accordion:not(.accordion-flush)):not(:focus-visible){outline:1px solid var(--bs-border-color-translucent);outline-offset:-1px}',
+    // A list's lines lie over an outline drawn inside it: there it is outside.
+    '[data-bs-theme=dark] .list-group:not(.list-group-flush):not(:focus-visible){outline-offset:0}',
+    '.accordion{border-radius:var(--bs-accordion-border-radius)}',
 ));
 
 return array(
     'name'        => lang('Restaurant'),
-    'version'     => '2.0.1',
+    'version'     => '2.0.2',
     // Switched on at the first Publish where they are off: the forms the
     // reservation, private dining and contact pages are, the shop the gift
     // cards are sold in, and the map of the getting-here page.

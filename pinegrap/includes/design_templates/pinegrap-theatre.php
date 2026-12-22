@@ -163,13 +163,18 @@ $theatre_fonts = array(
 // descendants and pseudo-classes only, so they hold on the editor's canvas
 // too. Colours are tokens only, so they follow any palette in both themes.
 $theatre_css = implode("\n", array(
-    ':root,[data-bs-theme]{--pg-font-heading:"Playfair Display",Georgia,"Times New Roman",serif;'
+    '[data-pg-look="luxe"],[data-pg-look="luxe"] [data-bs-theme],[data-pg-look=""],[data-pg-look=""] [data-bs-theme]{--pg-font-heading:"Playfair Display",Georgia,"Times New Roman",serif;'
         . '--pg-font-body:"Karla",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;'
         . '--pg-heading-weight:700;--pg-display-weight:800;--pg-heading-tracking:-.01em;--pg-heading-line-height:1.15}',
     'h1,h2,h3,h4,h5,h6,.h1,.h2,.h3,.h4,.h5,.h6,.display-1,.display-2,.display-3,.display-4,.display-5,.display-6{font-family:var(--pg-font-heading)}',
     'body{font-family:var(--pg-font-body)}',
     // Titles: the playbill serif, heavy and a little tighter.
-    '.pth-display{font-family:var(--pg-font-heading);font-weight:700;letter-spacing:-.01em}',
+    '.pth-display{font-family:var(--pg-font-heading);font-weight:var(--pg-heading-weight);letter-spacing:var(--pg-heading-tracking)}',
+    // Their own weight and spacing go with the template's own face; another
+    // look's face keeps that look's.
+    ':is([data-pg-look="luxe"],[data-pg-look=""]) .pth-display{font-weight:700;letter-spacing:-.01em}',
+    // The largest titles with no look chosen: a look sets their weight.
+    '[data-pg-look=""] :is(.display-1,.display-2,.display-3,.display-4,.display-5,.display-6){font-weight:var(--pg-display-weight)}',
     // The small line over a title: spaced capitals, as on a ticket stub.
     '.pth-eyebrow{letter-spacing:.18em;font-size:.75rem}',
     // The theatre's name in the header and the footer, in the serif face.
@@ -218,11 +223,26 @@ $theatre_css = implode("\n", array(
     '.bg-primary-subtle :is(.btn-outline-primary,.btn-link){--bs-btn-color:var(--bs-primary-text-emphasis)}',
     '.bg-primary-subtle .link-secondary{color:var(--bs-secondary-text-emphasis)!important}',
     '.bg-primary-subtle .btn-outline-secondary{--bs-btn-color:var(--bs-secondary-text-emphasis)}',
+    // The seat plan's stalls take the theme's primary as it is, which several
+    // palettes keep too dark for a dark page: there they take the primary
+    // made readable on it.
+    '[data-bs-theme=dark] .pg-theatre-band-1{--pg-seat:var(--pg-primary-fg,var(--bs-primary-text-emphasis))}',
+    // A solid button on a dark ground: several palettes' colours are as dark
+    // as the ground itself, so the button keeps an edge mixed from its own
+    // text colour.
+    '[data-bs-theme=dark] :is(.btn-primary,.btn-secondary){--bs-btn-border-color:color-mix(in srgb,var(--bs-btn-color) 35%,var(--bs-btn-bg))}',
+    // Cards, lists and accordions have the page's own colour, and some looks
+    // give them a shadow for an edge, which a dark page swallows: there a
+    // hairline follows their corners, over whatever border the look draws.
+    '[data-bs-theme=dark] :is(.card:not(.border-0),.list-group:not(.list-group-flush),.accordion:not(.accordion-flush)):not(:focus-visible){outline:1px solid var(--bs-border-color-translucent);outline-offset:-1px}',
+    // A list's lines lie over an outline drawn inside it: there it is outside.
+    '[data-bs-theme=dark] .list-group:not(.list-group-flush):not(:focus-visible){outline-offset:0}',
+    '.accordion{border-radius:var(--bs-accordion-border-radius)}',
 ));
 
 return array(
     'name'        => lang('Theatre'),
-    'version'     => '2.0.0',
+    'version'     => '2.0.1',
     'framework'   => 'bootstrap5',
     'order'       => 107,
     'icon'        => 'bi-ticket-perforated',

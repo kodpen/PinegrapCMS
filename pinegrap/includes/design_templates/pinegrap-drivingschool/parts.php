@@ -126,7 +126,7 @@ $photo = function ($seed, $width, $height) {
 $portrait = function ($name, $size = 480) {
     $initials = '';
     foreach (array_slice(preg_split('/\s+/u', trim($name)), 0, 2) as $w) $initials .= mb_strtoupper(mb_substr($w, 0, 1, 'UTF-8'), 'UTF-8');
-    return 'https://placehold.co/' . (int)$size . 'x' . (int)$size . '/451a03/fef3c7?text=' . rawurlencode($initials !== '' ? $initials : 'D');
+    return 'https://placehold.co/' . (int)$size . 'x' . (int)$size . '/f1f5f9/334155?text=' . rawurlencode($initials !== '' ? $initials : 'D');
 };
 
 // ── The school: its licences, courses and people ────────────────────────
@@ -427,7 +427,7 @@ $stars = function () use ($el, $icon, $span) {
 // A numbered step of a short how-to.
 $step = function ($n, $title, $text) use ($el, $heading, $para, $span) {
     return $el('li', 'd-flex gap-3 mb-4', lang('Step'), array(
-        $span((string)$n, 'badge rounded-pill text-bg-primary fs-6 align-self-start', lang('Step Number')),
+        $span((string)$n, 'badge text-bg-primary fs-6 align-self-start', lang('Step Number')),
         $el('div', '', lang('Text'), array(
             $heading('h3', $title, 'h6 fw-bold mb-1'),
             $para($text, 'text-body-secondary mb-0'),
@@ -571,7 +571,7 @@ $form_step = function ($n, $title) use ($el, $span, $heading) {
 // The record's Edit button, shown to whoever may edit the submissions of
 // its form; it opens the record in the control panel and comes back.
 $edit_button = function ($text = '') use ($link) {
-    return $link($text !== '' ? $text : lang('Edit'), '#', 'btn btn-sm btn-outline-secondary rounded-pill', array(),
+    return $link($text !== '' ? $text : lang('Edit'), '#', 'btn btn-sm btn-outline-secondary', array(),
         array('_bindings' => array('href' => '__edit_url', 'eo_visible_if' => 'can_edit')));
 };
 
@@ -616,10 +616,10 @@ $comment_thread = function ($w) use ($el, $heading, $para, $link, $span, $attr, 
     $badges = array(
         $span(lang('Jane Cooper'), 'fw-semibold', lang('Name'), $bind('__comment_name')),
         $span('jane', 'small text-body-secondary', lang('User Name'), array('_bindings' => array('text' => '__comment_staff_name', 'eo_visible_if' => 'is_staff'))),
-        $span(lang('Badge'), 'badge rounded-pill text-bg-secondary', lang('Badge'), array('_bindings' => array('text' => '__comment_badge', 'eo_visible_if' => 'comment_has_badge'))),
+        $span(lang('Badge'), 'badge text-bg-secondary', lang('Badge'), array('_bindings' => array('text' => '__comment_badge', 'eo_visible_if' => 'comment_has_badge'))),
     );
     if ($w['reply']) {
-        $badges[] = $span(lang('Featured'), 'badge rounded-pill text-bg-primary', lang('Featured'), $show_when('comment_is_featured'));
+        $badges[] = $span(lang('Featured'), 'badge text-bg-primary', lang('Featured'), $show_when('comment_is_featured'));
     }
     $card = $el('div', 'card border-0 bg-body-tertiary rounded-4 flex-grow-1', lang('Comment Card'), array(
         $el('div', 'card-body p-4', lang('Card Body'), array(
@@ -694,11 +694,11 @@ $comment_thread = function ($w) use ($el, $heading, $para, $link, $span, $attr, 
     }
     $fields[] = $el('div', 'mb-3', lang('CAPTCHA'), array(), array('_bindings' => array('section' => 'comment_captcha')));
     $fields[] = $el('div', '', lang('Send Button'), array(
-        $el('button', 'btn btn-primary rounded-pill px-4', lang('Send Button'), array(), array('text' => $w['submit'], '_attrs' => array($attr('type', 'submit')), '_bindings' => array('action' => 'comment_submit'))),
+        $el('button', 'btn btn-primary px-4', lang('Send Button'), array(), array('text' => $w['submit'], '_attrs' => array($attr('type', 'submit')), '_bindings' => array('action' => 'comment_submit'))),
     ));
 
     $small_button = function ($text, $action) use ($el, $attr) {
-        return $el('button', 'btn btn-sm btn-outline-secondary rounded-pill', lang('Send Button'), array(), array('text' => $text, '_attrs' => array($attr('type', 'submit')), '_bindings' => array('action' => $action)));
+        return $el('button', 'btn btn-sm btn-outline-secondary', lang('Send Button'), array(), array('text' => $text, '_attrs' => array($attr('type', 'submit')), '_bindings' => array('action' => $action)));
     };
 
     $children = array(
@@ -753,7 +753,7 @@ $staff_bar = function () use ($el, $link, $span) {
     };
     return $el('div', 'border-bottom small', lang('Staff Bar'), array(
         $el('div', 'container d-flex flex-wrap align-items-center gap-4 py-2', lang('Staff Bar Container'), array(
-            $span(lang('Staff'), 'badge rounded-pill text-bg-primary', lang('Staff Badge')),
+            $span(lang('Staff'), 'badge text-bg-primary', lang('Staff Badge')),
             $el('nav', 'nav nav-underline gap-4', lang('Staff Links'), array(
                 $item('staff', lang('Staff Area')),
                 $item('course_new', lang('New Course')),
@@ -819,7 +819,7 @@ $optional_image = function ($token, $alt_token, $class, $frame, $sample, $alt) u
 // A blog post card of the lists (the blog page and the home page).
 $post_card = function () use ($el, $para, $span, $link, $col, $optional_image, $bind, $photo) {
     return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm overflow-hidden', lang('Post Card'), array(
+        $el('article', 'card h-100 shadow-sm overflow-hidden', lang('Post Card'), array(
             $optional_image('cover_image', 'title', 'card-img-top object-fit-cover', 'ratio ratio-16x9 bg-body-tertiary',
                 $photo('post', 800, 450), lang('Cover Image')),
             $el('div', 'card-body d-flex flex-column', lang('Card Body'), array(
@@ -843,7 +843,7 @@ $post_card = function () use ($el, $para, $span, $link, $col, $optional_image, $
 // anybody may open.
 $ai_summary = function () use ($el, $link, $icon, $span, $attr, $bind, $show_when) {
     $assistant = function ($text, $token) use ($link, $attr) {
-        return $link($text, '#', 'btn btn-sm btn-outline-primary rounded-pill', array($attr('rel', 'noopener nofollow')),
+        return $link($text, '#', 'btn btn-sm btn-outline-primary', array($attr('rel', 'noopener nofollow')),
             array('target' => '_blank', '_bindings' => array('href' => $token)));
     };
     return $el('aside', 'p-3 rounded-4 bg-body-tertiary mb-4', lang('AI Summary'), array(
@@ -854,7 +854,7 @@ $ai_summary = function () use ($el, $link, $icon, $span, $attr, $bind, $show_whe
             $assistant('Claude', '__ai_claude_url'),
             $assistant('Perplexity', '__ai_perplexity_url'),
             $assistant('Google AI', '__ai_google_url'),
-            $el('button', 'btn btn-sm btn-primary rounded-pill', lang('Summarize Here Button'), array(), array(
+            $el('button', 'btn btn-sm btn-primary', lang('Summarize Here Button'), array(), array(
                 'text' => lang('Summarize here'), '_bindings' => array('action' => 'ai_summarize'))),
         )),
         $el('div', 'small mt-3', lang('Summary Box'), array(), array_merge(
@@ -868,7 +868,7 @@ $ai_summary = function () use ($el, $link, $icon, $span, $attr, $bind, $show_whe
 // for it. A shared component.
 $notice = function () use ($el, $icon, $span, $link) {
     return $el('p', 'd-flex flex-wrap align-items-center gap-2 mb-0', lang('Notice'), array(
-        $icon('bi-car-front', 'text-primary'),
+        $icon('bi-car-front', 'text-primary d-none d-sm-inline'),
         $span(lang('Your first lesson is an assessment drive with a written lesson plan'), '', lang('Text')),
         $link(lang('Book a Lesson'), '{{page:lesson_request}}', 'link-primary fw-semibold'),
     ));
@@ -1085,7 +1085,7 @@ $included_list = function ($sample_key = 'car_standard') use ($el, $heading, $bi
 $course_card = function ($sample_key = 'car_standard') use ($el, $para, $span, $link, $image, $col, $bind, $icon, $courses, $licences, $formats, $photo, $attr, $price_text) {
     $c = $courses[$sample_key];
     return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm rounded-3 overflow-hidden pdr-lift', lang('Course Card'), array(
+        $el('article', 'card h-100 shadow-sm rounded-3 overflow-hidden pdr-lift', lang('Course Card'), array(
             $el('span', 'pg-field-value d-block ratio ratio-16x9 bg-body-tertiary', lang('Picture Frame'), array(
                 $image($photo('course-' . $sample_key, 800, 450), $c['name'], 'w-100 h-100 object-fit-cover',
                     array('_bindings' => array('src' => 'photo_1', 'alt' => 'name'), '_attrs' => array($attr('loading', 'lazy')))),
@@ -1118,7 +1118,7 @@ $instructor_card = function ($n) use ($el, $heading, $para, $image, $col, $attr,
     $plates = array();
     foreach ($t['licences'] as $key) $plates[] = $plate($licences[$key]['code'], 'small', array('_attrs' => array($attr('title', $licences[$key]['title']))));
     return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm rounded-3 text-center p-4', lang('Instructor'), array(
+        $el('article', 'card h-100 shadow-sm rounded-3 text-center p-4', lang('Instructor'), array(
             $image($portrait($t['name'], 240), $t['name'], 'rounded-circle mx-auto mb-3', array('width' => '120', 'height' => '120', '_attrs' => array($attr('loading', 'lazy')))),
             $heading('h3', $t['name'], 'pdr-display h5 mb-1'),
             $para($t['role'], 'small fw-semibold text-primary mb-2'),
@@ -1136,13 +1136,13 @@ $instructor_card = function ($n) use ($el, $heading, $para, $image, $col, $attr,
 $story_card = function ($sample_key = 'zeynep') use ($el, $para, $span, $link, $col, $bind, $icon, $optional_image, $photo, $stories, $licences, $try_choices, $instructors) {
     $s = $stories[$sample_key];
     return $col(array(
-        $el('figure', 'card h-100 border-0 shadow-sm rounded-3 overflow-hidden mb-0 pdr-lift', lang('Story Card'), array(
+        $el('figure', 'card h-100 shadow-sm rounded-3 overflow-hidden mb-0 pdr-lift', lang('Story Card'), array(
             $optional_image('photo_1', 'name', 'w-100 h-100 object-fit-cover', 'ratio ratio-4x3 bg-body-tertiary',
                 $photo('story-' . $sample_key, 800, 600), lang('Photo')),
             $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array(
                 $el('div', 'd-flex flex-wrap gap-2 mb-3', lang('Badges'), array(
-                    $span($licences[$s['licence']]['title'], 'badge rounded-pill bg-primary-subtle text-primary-emphasis', lang('Licence Class'), $bind('licence')),
-                    $span($try_choices[$s['try']], 'pdr-badge badge rounded-pill text-bg-secondary', lang('Passed At'), $bind('try')),
+                    $span($licences[$s['licence']]['title'], 'badge bg-primary-subtle text-primary-emphasis', lang('Licence Class'), $bind('licence')),
+                    $span($try_choices[$s['try']], 'pdr-badge badge text-bg-secondary', lang('Passed At'), $bind('try')),
                 )),
                 $el('blockquote', 'mb-3', lang('Quote'), array($para($s['quote'], 'pdr-quote mb-0', $bind('words')))),
                 $el('figcaption', 'mt-auto', lang('Learner'), array(
