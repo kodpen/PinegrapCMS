@@ -109,3 +109,24 @@ function test_assistant_canvas_hunt_long_scripts()
 		pg_assert_true(ws_talk_canvas_of(array('ai_state' => ws_talk_canvas_state($got['outline']))) !== null, 'read back: ' . $letter);
 	}
 }
+
+// A free photo added with a look keeps it on its way to the
+// canvas: the check accepts them, as it does on a picture of Files.
+function test_assistant_canvas_hunt_photo_looks()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_photos.php');
+	ws_canvas_ai_photo_load();
+	$record = ws_canvas_photo_unsplash_record(array('id' => 'Ab_9-x', 'width' => 3000, 'height' => 2000, 'alt_description' => 'a pine forest',
+		'urls' => array('regular' => 'https://images.unsplash.com/photo-1?w=1080', 'small' => 'https://images.unsplash.com/photo-1?w=400'),
+		'links' => array('html' => 'https://unsplash.com/photos/Ab_9-x', 'download_location' => 'https://api.unsplash.com/photos/Ab_9-x/download?ixid=1'),
+		'user' => array('name' => 'Grace', 'links' => array('html' => 'https://unsplash.com/@grace'))));
+	$op = array('op' => 'add', 'type' => 'photo', 'source' => 'unsplash', 'id' => 'Ab_9-x', 'w' => 400, 'blend' => 'multiply', 'duotone' => array('#101010', '#fafafa'));
+	$checked = ws_talk_canvas_ops_check(array($op), assistant_canvas_hunt_asked(array()));
+	pg_assert_same('', $checked['error']);
+
+	$step = ws_talk_canvas_photo_step($checked['operations'][0], 'unsplash', $record);
+	pg_assert_same(array('image', 400), array($step['type'], $step['w']));
+	pg_assert_same(array('multiply', array('#101010', '#fafafa')), array($step['blend'] ?? null, $step['duotone'] ?? null));
+	pg_assert_same(false, isset($step['source']) || isset($step['id']));
+	pg_assert_contains('ws_talk_canvas_photo_step(', pg_test_function_source('ws_talk_canvas_photo_steps'));
+}

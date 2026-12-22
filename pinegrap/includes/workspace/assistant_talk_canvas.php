@@ -1453,6 +1453,28 @@ function ws_talk_canvas_tool_run($row, &$state, $args)
 }
 
 /**
+ * The picture step a free photo becomes (ws_canvas_ai_photo_step()), with
+ * the looks its operation was checked with. Pure.
+ *
+ * @param array  $op     the add operation of type photo, as checked
+ * @param string $source
+ * @param array  $record ws_canvas_photo_find()'s
+ * @return array
+ */
+function ws_talk_canvas_photo_step($op, $source, $record)
+{
+    $step = ws_canvas_ai_photo_step($op, $source, $record);
+
+    foreach (ws_canvas_look_keys() as $key) {
+        if (array_key_exists($key, $op)) {
+            $step[$key] = $op[$key];
+        }
+    }
+
+    return $step;
+}
+
+/**
  * The checked operations with each free photo read again from its source
  * and made the picture step the canvas places (ws_canvas_ai_photo_step()),
  * or the refusal: the answer's room for photos, a photo its source does not
@@ -1484,7 +1506,7 @@ function ws_talk_canvas_photo_steps($row, $state, $ops)
     }
 
     foreach ($found['found'] as $n => $photo) {
-        $ops[$n] = ws_canvas_ai_photo_step($ops[$n], $photo['source'], $photo['record']);
+        $ops[$n] = ws_talk_canvas_photo_step($ops[$n], $photo['source'], $photo['record']);
     }
 
     return array('error' => '', 'operations' => $ops, 'found' => $found['found']);
