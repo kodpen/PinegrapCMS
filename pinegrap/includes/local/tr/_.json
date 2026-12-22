@@ -1012,6 +1012,7 @@
     "{var:1} attributes set the prices": "Fiyatları {var:1} özellik belirliyor",
     "{var:1} awaiting approval": "{var:1} onay bekliyor",
     "{var:1} backup{suffix:1}": "{var:1} yedek",
+    "{var:1} bank transfer order(s) are past their time. Cancelling starts by itself at {var:2}. Enter the transfers that came in.": "{var:1} havale siparişinin süresi geçti. İptal {var:2} itibarıyla kendiliğinden başlar. Gelen havaleleri girin.",
     "{var:1} banned by hand": "{var:1} elle yasaklı",
     "{var:1} barcode(s) assigned.": "{var:1} barkod atandı.",
     "{var:1} baskets": "{var:1} sepet",
