@@ -22,6 +22,7 @@
 
     X.icons.smooth = 'M4 16c4-10 12-10 16 0';
     X.icons.sharp = 'M4 18l8-12 8 12';
+    X.icons.pathClosed = 'M12 4.5l8 5.8-3 9.2H7l-3-9.2z';
     X.icons.scissors = 'M6.5 9.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM6.5 19.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM8.6 8.4L20 17M8.6 15.6L20 7';
 
     // Kinds a path can be made from (convert to path).
@@ -524,22 +525,22 @@
             var knots = X.iconRow(t('editPoints'), [
                 { icon: 'smooth', label: t('knotSmooth'), onClick: function () { self.shapeKnots(path, true); } },
                 { icon: 'sharp', label: t('knotSharp'), onClick: function () { self.shapeKnots(path, false); } },
-                { label: t('pathClosed'), on: !!path.closed, onClick: function () {
-                    if (path.closed || (path.knots.length > 2)) {
-                        self.change(function (doc) {
-                            var o = find(doc, path.id), list = M.pathKnots(o);
+                // Two points make a line, which has nothing to close.
+                { icon: 'pathClosed', label: t('pathClosed'), on: !!path.closed, off: !path.closed && (path.knots.length < 3), onClick: function () {
+                    self.change(function (doc) {
+                        var o = find(doc, path.id), list = M.pathKnots(o);
 
-                            o.closed = !o.closed;
+                        o.closed = !o.closed;
 
-                            var fit = M.refitPath(o, list);
+                        var fit = M.refitPath(o, list);
 
-                            Object.keys(fit).forEach(function (key) { o[key] = fit[key]; });
-                        });
-                    }
+                        Object.keys(fit).forEach(function (key) { o[key] = fit[key]; });
+                    });
                 } }
             ]);
 
-            // The buttons show their words beside the icons.
+            // The buttons show their words beside the icons; each needs an
+            // icon, as iconRow() prints the word of one without it.
             knots.classList.add('pgie-words');
             Array.prototype.forEach.call(knots.children, function (b) {
                 b.appendChild(el('span', { text: b.title }));

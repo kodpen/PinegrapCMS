@@ -6,7 +6,8 @@ module: image_editor
 
 ## Which part does a control become?
 - Options that are shapes or pictures (kinds, line ends, frames): tiles. Icons and on-off buttons: an icon row.
-- Two to four short words (Thin, Medium, Thick): an icon row of words, equal widths; five or more: the editor's select (`wordRow()`, `choice()`).
+- Two to four short words (Thin, Medium, Thick): an icon row of words; five or more: the editor's select (`wordRow()`, `choice()`).
+- A `.pgie-words` row (`wordRow()`, a path's points): equal cells while the words fit; a longer word takes room from the others, then the row takes a second line, so no word is cut (#17536).
 - Every range input: a slider row; every number input: a number field with its letter and unit; a tool's own tabs: the tab line with `.pgie-subtabs`; a heading: a part head, the chosen value on its right where one fits.
 - Apply and Cancel of a tool: the foot bar. An action that cannot be undone: one row button with its warning as its `<small>` (Outline's Convert). A section that opens on demand (Picture from Files, Icons, Emoji): a row button with `aria-expanded` and the chevron.
 - A list (layers, scenes, tracks) keeps its rows; only the controls inside a row change. The phone's sheet keeps its place and height; a tile row may scroll sideways.

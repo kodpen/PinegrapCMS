@@ -19,7 +19,7 @@ module: image_editor
 ## How are points edited?
 - Edit points (the panel button, or a double click on a path) shows its points as square handles (`k<i>`) instead of the box's handles (the type's `box` is false while `nodeEdit` is set); the chosen point also shows its handles (`i<i>`, `o<i>`) and their lines.
 - Dragging a point carries its handles (`moveKnot()`); dragging a handle of a smooth point turns the other in line, keeping its length (`moveHandle()`); Alt breaks it into a corner. A double click on the path adds a point without changing the curve (`nearestOnPath()`, `splitAt()`); Delete removes the chosen point (a path keeps two; under three it opens). Enter, Escape, a press away from the path or an undo that takes it ends the editing.
-- Smooth and Sharp act on the chosen point, or on every point when none is chosen (`smoothKnot()`: handles along the neighbours, a sixth of their distance; `cornerKnot()`). Closed toggles `closed` (three points or more).
+- Smooth and Sharp act on the chosen point, or on every point when none is chosen (`smoothKnot()`: handles along the neighbours, a sixth of their distance; `cornerKnot()`). Closed toggles `closed`; it is off on an open path of two points.
 
 ## What does convert to path do?
 - With drawn shapes selected, the Vector panel offers Convert to path (`shapeKnots()`): an ellipse becomes four smooth points (kappa 0.5523), a rounded box eight, a square box, triangle, polygon, star and bubble their corners (a bubble's rounding is not kept), a line or arrow its two ends open (the head is dropped), a pen stroke its smoothed points made smooth. Style, angle and mirror stay; the shape's own fields go.
