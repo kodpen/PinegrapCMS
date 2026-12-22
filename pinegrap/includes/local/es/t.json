@@ -8988,7 +8988,7 @@
     "The starting stock goes to the default location.": "Las existencias iniciales van a la ubicación predeterminada.",
     "The state of the Pinegrap subscription": "El estado de la suscripción de Pinegrap",
     "The state of your request and every message from us wait in My Requests.": "El estado de su solicitud y todos nuestros mensajes le esperan en Mis solicitudes.",
-    "The statement cannot be deleted: these lines are recorded or matched to the books: {var:1}": "El extracto no se puede eliminar: estas líneas están registradas o conciliadas con los libros: {var:1}",
+    "The statement cannot be deleted: these lines are recorded or matched to the books: {var:1}": "El extracto no se puede eliminar: estas líneas están registradas o emparejadas con los libros: {var:1}",
     "The statement could not be found.": "No se pudo encontrar el extracto.",
     "The statement has no new lines.": "El extracto no tiene líneas nuevas.",
     "The status checks are not available on this installation.": "Las comprobaciones de estado no están disponibles en esta instalación.",

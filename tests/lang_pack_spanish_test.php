@@ -97,6 +97,24 @@ function test_lang_pack_spanish_queue_desk_has_one_word()
 	pg_assert_same(array(), array_values(array_unique($found)));
 }
 
+// The steps under an assistant's answer say what it did, all in one tense.
+function test_lang_pack_spanish_assistant_steps_are_in_the_past()
+{
+	$wording = lang_pack_spanish_test_wording();
+	$steps = array('Read a report', 'Asked for a page change', 'Read a card', 'Read your plans', 'Searched', 'Looked up a record', 'Prepared a proposal', 'Drew a picture', 'Started a video',
+		'Wrote a document', 'Drew a video', 'Prepared changes for the canvas', 'Looked for free photos', 'Drew on a canvas', 'Changed the page', 'Used a tool');
+
+	foreach ($steps as $step) {
+		pg_assert_same(1, preg_match('/^(Se )?\\p{Lu}?\\p{Ll}*ó\\b/u', $wording[$step] ?? ''), $step);
+	}
+}
+
+function test_lang_pack_spanish_debit_and_credit_are_a_pair()
+{
+	$wording = lang_pack_spanish_test_wording();
+	pg_assert_same(array('Debe', 'Haber'), array($wording['Debit'] ?? null, $wording['Credit'] ?? null));
+}
+
 function test_lang_pack_spanish_one_spelling()
 {
 	pg_assert_same(array(), lang_pack_spanish_test_found('/./', '/período/iu'), 'periodo');
