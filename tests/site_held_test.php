@@ -100,6 +100,18 @@ function test_site_held_told_by_the_widgets()
 }
 
 /**
+ * A page saved before pages kept their own layout has it on its design:
+ * the saved pages are read with that fallback.
+ */
+function test_site_held_reads_the_layout_kept_on_the_design()
+{
+	$src = pg_test_function_source('pg_site_held_saved');
+
+	pg_assert_contains('pg_page_tree_sql_expr()', $src, 'the page\'s layout, else its design\'s');
+	pg_assert_contains('LEFT JOIN style ON page.page_style = style.style_id', $src, 'the design the fallback reads');
+}
+
+/**
  * The kit without them: links and settings lead to the pages there; the
  * page a plan page stands for stays the plan page's; an unsaved tab's part
  * stays for Publish.

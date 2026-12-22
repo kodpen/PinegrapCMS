@@ -223,7 +223,9 @@ function pg_site_held_saved($style_id, $page_ids = array())
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_site.php');
 
-    $pages = db_items("SELECT page_id, page_name, page_title, page_tree_json FROM page
+    // A page saved before pages kept their own layout has it on its design.
+    $pages = db_items("SELECT page_id, page_name, page_title, " . pg_page_tree_sql_expr() . " AS page_tree_json FROM page
+        LEFT JOIN style ON page.page_style = style.style_id
         WHERE " . $where . pg_designer_not_binned_sql('page_folder') . " ORDER BY page_id");
     $rows = array();
     $ask = array_keys(_pg_tpl_used_shared_ids(array_column($pages, 'page_tree_json'), array()));
