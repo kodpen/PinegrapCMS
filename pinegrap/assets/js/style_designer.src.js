@@ -57792,6 +57792,8 @@ const StyleDesigner = (function () {
             ['is_signed_out',       _sdT('The visitor is signed out')],
             ['is_impersonated',     _sdT('Signed in as this member by an operator (two-step verification is read only)')],
             ['has_google',          _sdT('The account is connected to Google')],
+            ['google_removable',    _sdT('Google can be disconnected (another way to sign in remains)')],
+            ['google_only',         _sdT('Google is the only way this account signs in')],
             ['has_microsoft',       _sdT('The account is connected to Microsoft')],
             ['microsoft_removable', _sdT('Microsoft can be disconnected (another way to sign in remains)')],
             ['microsoft_only',      _sdT('Microsoft is the only way this account signs in')],
@@ -81955,13 +81957,13 @@ const StyleDesigner = (function () {
                         createNode('semantic', { tag: 'div', cssClass: 'mb-4', customName: _sdT('Google'),
                             _bindings: { eo_visible_if: 'has_google' } }, [
                             createNode('content', { contentType: 'heading', tag: 'h6', text: _sdT('Sign in with Google'), cssClass: 'mb-2' }),
-                            asForm(_sdT('Google Form'), 'has_password', 'd-flex flex-wrap align-items-center gap-3', [
+                            asForm(_sdT('Google Form'), 'google_removable', 'd-flex flex-wrap align-items-center gap-3', [
                                 createNode('content', { contentType: 'paragraph', text: _sdT('This account is connected to Google.'), cssClass: 'mb-0' }),
                                 asButton(_sdT('Disconnect Google'), 'unlink_google', 'btn btn-sm btn-outline-secondary', _sdT('Disconnect Button'))
                             ]),
                             createNode('content', { contentType: 'paragraph', cssClass: 'small text-muted mb-0',
                                 text: _sdT('This account signs in with Google. To disconnect Google, set a password first with Forgot Password, otherwise you would lose access.'),
-                                _bindings: { eo_visible_if: 'password_not_set' } })
+                                _bindings: { eo_visible_if: 'google_only' } })
                         ]),
                         createNode('semantic', { tag: 'div', cssClass: 'mb-4', customName: _sdT('Sign in with Microsoft'),
                             _bindings: { eo_visible_if: 'has_microsoft' } }, [
