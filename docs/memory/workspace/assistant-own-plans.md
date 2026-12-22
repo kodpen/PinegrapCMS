@@ -1,0 +1,32 @@
+---
+name: assistant-own-plans
+description: "Read my plans": Pinegrap AI reads a person's own plans only in their own talk while their switch is on; the switch, the request's mark, read_my_plans, what keeps a plan's words out of channels
+module: assistant_panel
+---
+
+## What is it?
+- Owner (2026-12-21, `workflow/decisions-made-product-276.md`): with the person's own permission, only in their own talk. Built as step PP20 of `plans/pinegrap-ai-claude-parity.md`.
+- "Read my plans" is a checked item with its help line in the "…" menu of the panel's Assistant column and of the talk with Pinegrap AI in the Workspace (`assets/js/pg_assistant_plans.js`). Claude's talk has none.
+- While on, the Context row of every place that draws the talk shows the pill "Reading my plans" with "Stop" (`.pg-assistant-reading-plans`); the Workspace's talk has no Context row, so the script makes one for the pill.
+- `workspace.js` draws the Workspace's menu and disables its button until the talk has a line; the script adds its item from outside, opens the button and leaves New conversation disabled.
+
+## Where is the switch kept?
+- `$_SESSION['pg_assistant_panel_plans']`, off for everybody, written only by `api.php assistant_talk_plans` (`ws_ai_own_plans_keep_switch()`). Every open tab follows the kept answer (BroadcastChannel "pg_assistant_plans"). No schema.
+- `assistant_talk_open` answers `plans` (on and the words), null for Claude and before the plans' schema step.
+- The process that runs a request cannot read a session: a line or file sent while it is on marks its requests, `own_plans` in the request's work file (`ws_ai_own_plans_keep()`). Turning it off takes the mark from the person's open requests, so a running one reads no more.
+
+## When is read_my_plans offered?
+- `ws_ai_own_plans_allowed()` (`includes/workspace/ai_own_plans.php`, pure): the mark, the asker's own open talk with Pinegrap AI, the asker on the team. Never a note, task, Studio, flow job or MCP server request. Asked again when the tool runs, so a call written as text is refused too.
+- Arguments: `from`, `to` (the API's span) or `id`. At most 60 plans, a note cut to 300 characters in a list and whole by id. Only the asker's own (`ws_personal_plan_can_edit()`), through `ws_personal_plan_for_reader()`; nothing is written.
+- Every request's system text says where plans are read and how (`ws_ai_own_plans_rule()`), so asked elsewhere the assistant says so.
+
+## How do a plan's words stay in the talk?
+- A request that got a plan is marked `own_plans_read` in its work file. It may not propose a change a channel's members get (`ws_ai_own_plans_channel_kinds()`: channel, channel_file, channel_note, memory, message_file, note_word).
+- "Remember" lets a channel request read the asker's talk (`assistant-talk-channel-consent.md`): there the assistant's lines from the first answer after a plan was read are left out, until New conversation, and no card of the talk is read. The person's own lines stay.
+- A new kind of change that reaches a channel goes into `ws_ai_own_plans_channel_kinds()`.
+- Anything else (a task's text, say) is only told to the model, and goes through the card the person approves.
+
+## Tests?
+- `tests/assistant_own_plans_test.php`.
+
+Related: workspace-personal-plans-api.md, assistant-screen-view-switch.md, assistant-talk-rules.md, pinegrap-ai-parity-register.md

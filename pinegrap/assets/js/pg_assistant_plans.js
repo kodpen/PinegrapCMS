@@ -105,7 +105,11 @@
             var content = el("span", "menu-item-content pg-assistant-plans-text");
             content.appendChild(el("span", "", words.label));
             content.appendChild(el("span", "menu-item-description", words.help));
-            item.appendChild(icon("bi-calendar-check"));
+            // The Workspace's menu names each row with an icon, the column's
+            // with words alone.
+            if (menu.tagName === "UL") {
+                item.appendChild(icon("bi-calendar-check align-self-start me-1"));
+            }
             item.appendChild(content);
             item.appendChild(icon("bi-check-lg menu-item-check"));
             item.addEventListener("click", function () {
@@ -127,6 +131,11 @@
             if (toggle && toggle.disabled) {
                 Array.prototype.forEach.call(menu.querySelectorAll(".menu-item"), function (other) {
                     other.disabled = (other !== item);
+                    if (other !== item) {
+                        // Its link colour would hide that it is disabled.
+                        other.classList.add("disabled");
+                        other.classList.remove("pg-link-body-emphasis");
+                    }
                 });
                 toggle.disabled = false;
             }

@@ -61,6 +61,12 @@
   gap: 8px;
   padding: 2px 0 4px;
 }
+/* "Read my plans" in a head menu: its help line wraps under the name. */
+.pg-assistant-plans-text {
+  width: 15rem;
+  min-width: 0;
+  white-space: normal;
+}
 .pg-assistant-context-open {
   padding: 4px 0 8px;
   box-shadow: inset 0 -1px 0 var(--pg-border-color);
