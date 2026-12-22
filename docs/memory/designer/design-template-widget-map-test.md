@@ -1,6 +1,6 @@
 ---
 name: design-template-widget-map-test
-description: The widget map test (TG3): feature widgets placed, hand-built stand-ins refused, the known list (60 entries, 73 at the start), the three allowed schedule blocks
+description: The widget map test (TG3): feature widgets placed, hand-built stand-ins refused, the known list that only shrinks, the three allowed schedule blocks
 module: design_template_widget_map
 ---
 
@@ -18,15 +18,14 @@ module: design_template_widget_map
 - Inside a widget's tree nothing is a sign; a shared part (`templateShared`) is read as the page.
 
 ## What is on the list?
-- `_test_dtwm_known()`: entries "template|page|sign" with their reason, 73 when it came in; `_test_dtwm_known_start()` is the count now and only goes down. Gone so far, among others: Online Courses ([[design-template-courses-shop]]), Launch ([[design-template-launch-shop]]), Ski Resort, Photo and two of Events ([[design-template-events-map-news]]).
+- `_test_dtwm_known()`: entries "template|page|sign" with their reason, 73 when it came in; `_test_dtwm_known_start()` is the count now and only goes down. Gone so far, among others: Online Courses ([[design-template-courses-shop]]), Launch ([[design-template-launch-shop]]), Ski Resort, Photo, Market ([[design-template-market-listings]]) and two of Events ([[design-template-events-map-news]]).
 - It began as the census's 18 templates, and theatre (price bands, Friends), museum (ticket and membership prices) and photo (its shoot deposits, listed by the shop since 2.2.0), whose prices the census's name match missed.
-- Pages beyond the census's: bakery cakes, florist subscriptions, launch home, camera, specs and compare, skiresort rental (prices).
+- Pages beyond the census's: bakery cakes, florist subscriptions.
 
 ## Which blocks are allowed by name?
 - `_test_dtwm_allowed()`, by template, page, sign and block label: clinic `Doctors' Week` (home, doctors), zoo `Today's Schedule` (home, today), events `Programme` (home, programme), decision 4471. They redraw no calendar event or record and no widget carries them; a new block on those pages is not allowed.
 
 ## How does a template leave the list?
-- Market left it (six entries): lists on its home, categories and gift guide, a basket sample without prices ([[design-template-market-listings]]).
 - Its TF step turns the cards and prices into the `catalog_listing`'s tree (`designer/design-template-guards.md`). The test then fails with "is no longer drawn: take it off": the same PR removes the entries and lowers `_test_dtwm_known_start()`. Nothing is ever added.
 - A new template is on no list. Bike Shop, the first, failed once on a bike's price written on its home and passed with a catalog listing there ([[design-template-bikeshop-tests]]).
 
