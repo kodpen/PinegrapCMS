@@ -47,10 +47,13 @@ function pg_explorer_list_filter($request)
 // it has left before the daily purge removes it, and the folder a restore
 // puts it in. That is the folder it came from, or the root, named with the
 // reason, when that folder is gone or is in the bin itself (a binned folder is
-// named as it was before the bin parked its name). Only folders, pages and
-// files go back into a folder; other rows name none. $map is
-// pg_explorer_folder_map(); $bin_id is 0 when there is no bin.
-function pg_explorer_bin_entry($row, $retention_days, $map, $now, $bin_id = 0, $root_id = 0)
+// named as it was before the bin parked its name). An item out of a folder
+// this person does not see ($hidden_ids, pg_explorer_direct_folders_hidden())
+// is refused by Restore: the entry says that instead of a folder, and never
+// names the one it came from. Only folders, pages and files go back into a
+// folder; other rows name none. $map is pg_explorer_folder_map(); $bin_id is
+// 0 when there is no bin.
+function pg_explorer_bin_entry($row, $retention_days, $map, $now, $bin_id = 0, $root_id = 0, $hidden_ids = array())
 {
     $age_days = (int) floor(($now - (int) $row['deleted_at']) / 86400);
     $origin_id = (int) $row['original_parent_id'];
@@ -58,10 +61,12 @@ function pg_explorer_bin_entry($row, $retention_days, $map, $now, $bin_id = 0, $
 
     if (in_array(isset($row['item_type']) ? $row['item_type'] : 'folder', array('folder', 'page', 'file'), true)) {
 
-        $target = pg_explorer_restore_target($origin_id, $map, $bin_id, $root_id);
+        $target = pg_explorer_restore_target($origin_id, $map, $bin_id, $root_id, $hidden_ids);
         $target_name = isset($map[$target['id']]) ? (string) $map[$target['id']]['folder_name'] : '';
 
-        if ($target['reason'] === 'gone') {
+        if ($target['reason'] === 'hidden') {
+            $origin_name = lang('Stays in the Recycle Bin: it came from a folder you cannot open.');
+        } elseif ($target['reason'] === 'gone') {
             $origin_name = lang(array('string' => '{var:1} (its folder is gone)', 'vars' => array($target_name)));
         } elseif ($target['reason'] === 'binned') {
             $binned_name = pg_explorer_own_name($map[$origin_id]['folder_name'], $origin_id);
@@ -447,8 +452,10 @@ function pg_explorer_handle_list($type, $request, $user, $folders_that_user_has_
             LEFT JOIN user ON recycle_bin.deleted_by = user.user_id");
 
         if ($rows) {
+            $hidden_ids = pg_explorer_direct_folders_hidden();
+
             foreach ($rows as $row) {
-                $bin_entry = pg_explorer_bin_entry($row, $recycle['retention_days'], $map_for_names, time(), $recycle['folder_id'], pg_explorer_root_folder_id());
+                $bin_entry = pg_explorer_bin_entry($row, $recycle['retention_days'], $map_for_names, time(), $recycle['folder_id'], pg_explorer_root_folder_id(), $hidden_ids);
                 // When and by whom, for the details panel; the name is empty
                 // when the account is gone.
                 $bin_entry['deleted_exact'] = pg_explorer_exact_time($row['deleted_at']);

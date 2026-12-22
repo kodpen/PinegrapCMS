@@ -311,9 +311,10 @@
     // The picked photo as a selected picture layer in the middle of the
     // view, one undo step; the tool stays. A promise settled once it is
     // placed or refused. A dropped tile's photo lands on its drop point,
-    // taken at the press.
+    // taken at the press; dropped on a photo frame it fills that frame,
+    // credit and all, unless the frame is gone once the photo has loaded.
     Editor.prototype.placeOpenverse = function (info) {
-        var self = this, drop = this.takeTileDrop();
+        var self = this, under = this.frameUnderTile ? this.frameUnderTile() : null, drop = this.takeTileDrop();
         var fail = function () {
             if (!self.finished) {
                 self.showMessage(t('openversePlaceError'), true);
@@ -331,6 +332,10 @@
                 fail();
 
                 return;
+            }
+
+            if (under && self.layer(under.id)) {
+                return self.frameFillFrom(under.id, l.src, { fileName: l.fileName, credit: l.credit, alt: l.alt });
             }
 
             self.addLayers([l], 0, drop);

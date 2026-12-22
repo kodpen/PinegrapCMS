@@ -11,8 +11,8 @@
  * a visit booking with a day and a time window, and a free estimate
  * request with photos, each followed from the account with its status and
  * the company's answers, and a visit taken online at a free time beside
- * the booking; care plans and gift cards in the shop when the
- * shop is on; a contact page whose messages become conversations, the
+ * the booking; care plans, bought for a year or renewed each year,
+ * and gift cards in the shop when the shop is on; a contact page whose messages become conversations, the
  * Tips blog with its post page, a newsletter, the sign-in and account
  * pages, a staff area (the new service and team member forms, the visit
  * bookings, the estimate requests, the blog and staff directory forms), a
@@ -211,13 +211,14 @@ $homeservices_css = implode("\n", array(
 
 return array(
     'name'        => lang('Home Services'),
-    'version'     => '2.1.1',
+    'version'     => '2.2.0',
     'framework'   => 'bootstrap5',
     'order'       => 123,
     'icon'        => 'bi-tools',
     // Switched on at the first Publish where they are off: the visit
-    // booking, the estimate request and the contact page are forms.
-    'features'    => array('forms'),
+    // booking, the estimate request and the contact page are forms, and the
+    // care plans and the gift card are sold in the shop.
+    'features'    => array('forms', 'commerce'),
     // Sample visits Publish makes while Settings › Bookings has no service
     // (includes/fn/design_template_booking.php): nothing is paid when a
     // visit is booked, so each is free here and the price is agreed on
@@ -255,7 +256,7 @@ return array(
         lang('The services by category with a page per service, its price and customer reviews, and sample services the staff replace from a form.'),
         lang('Visit bookings with a day and a time window, and free estimate requests with photos, each with its own page, status and the company\'s answers.'),
         lang('A price guide, the service areas with their visit days, the team and the customers\' words.'),
-        lang('Care plans and gift cards with the shop on, home care tips, a newsletter, an inbox, a staff area and a customer help.'),
+        lang('Care plans bought for a year or renewed each year, and gift cards, with home care tips, a newsletter, an inbox, a staff area and a customer help.'),
     ),
 
     // Made (or found again) when the template is opened; see _pg_tpl_folders().

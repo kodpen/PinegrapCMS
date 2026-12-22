@@ -753,7 +753,7 @@ function test_page_cache_ws_change_dirties()
 		'page_new', 'record_new', 'product_new', 'review_date', 'record_review_date', 'redirect', 'return', 'gift_card',
 		'table_row', 'flow_state', 'plan_item', 'memory', 'mail_reply', 'folder',
 		'booking', 'campaign', 'contact_group', 'channel_file', 'message_file', 'commission', 'cart_quote',
-		'note_keep', 'note_copy', 'channel_note', 'note_word', 'note_group');
+		'note_keep', 'note_copy', 'channel_note', 'note_word', 'note_group', 'own_status', 'own_quiet_hours');
 
 	// The store's settings mark the pages old in their own writer
 	// (ws_ai_setting_pages_old()).

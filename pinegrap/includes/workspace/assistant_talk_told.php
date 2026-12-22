@@ -937,15 +937,22 @@ function ws_talk_read_tool_run($row, $asker, $args)
 
     // Asked in a channel: the asker's own talk, once they chose "Remember"
     // there (assistant_talk_channel.php).
+    $away = false;
+
     if (($refused === 'not_talk') && function_exists('ws_talk_channel_read')) {
         list($channel, $refused) = ws_talk_channel_read($row);
+        $away = true;
     }
 
     if (($refused !== '') || !ws_talk_asker_reads($asker, $channel)) {
         return array('error' => ($refused === 'closed') ? 'The request is no longer open.' : 'Only the talk of the person who asked, from a request asked in it, is read.');
     }
 
-    return ws_talk_read_lines($asker, $channel, (array) $args);
+    $read = ws_talk_read_lines($asker, $channel, (array) $args);
+
+    // The channel's members read the answer: the talk's answers that may
+    // hold the person's own plans are not given there (ai_own_plans.php).
+    return $away ? ws_ai_own_plans_left_out($read, ws_ai_own_plans_since($channel)) : $read;
 }
 
 /**

@@ -284,3 +284,24 @@ function test_image_editor_subject_soft_edge()
 	pg_assert_same(array_merge(array_fill(0, 20, 1), array_fill(0, 20, 0)), $r['sharp'], 'a mask on a sharp edge stays sharp');
 	pg_assert_true($r['full'], 'a mask with no edge is left alone');
 }
+
+// The soft edge does not depend on where the filter's 256 px tiles fall: a
+// disc with a tile's side near its edge is softened as the same disc inside one tile.
+function test_image_editor_subject_soft_edge_across_tiles()
+{
+	$r = image_editor_subject_node(
+		'function softened(w, h, cx, cy) { var g = new Uint8ClampedArray(w * h * 4).fill(90), m = new Uint8ClampedArray(w * h * 4), x, y;' . "\n"
+		. ' for (y = 0; y < h; y++) { for (x = 0; x < w; x++) { m[(y * w + x) * 4 + 3] = (Math.hypot(x + 0.5 - cx, y + 0.5 - cy) < 60) ? 255 : 0; } }' . "\n"
+		. ' return M.matteMask(m, g, w, h, 8); }' . "\n"
+		. 'var one = softened(200, 200, 100, 100), over = softened(400, 400, 200, 200), most = 0;' . "\n"
+		. 'for (var y = 0; y < 200; y++) { for (var x = 0; x < 200; x++) { most = Math.max(most, Math.abs(one[(y * 200 + x) * 4 + 3] - over[((y + 100) * 400 + x + 100) * 4 + 3])); } }' . "\n"
+		. 'console.log(JSON.stringify({ most: most }));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_true($r['most'] <= 1, 'no seam where two tiles meet (of 255: ' . $r['most'] . ')');
+}

@@ -22,7 +22,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 // The control panel's address for the staff area's button, and whether the
-// shop is on (the address book is a shop page).
+// shop is on (the address book and the favourites are shop pages).
 $panel_url = (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . (defined('OUTPUT_SOFTWARE_DIRECTORY') ? OUTPUT_SOFTWARE_DIRECTORY : '') . '/welcome.php';
 $shop      = defined('ECOMMERCE') && ECOMMERCE;
 
@@ -134,6 +134,7 @@ $account_pages[] = array(
                     $staff_shortcut('bi-card-checklist', lang('Health Plan Requests'), lang('Every health plan sign-up, newest first. Book the first check and keep its status up to date.'), '{{page:staff_plan_joins}}'),
                     $staff_shortcut('bi-person-badge', lang('New Vet'), lang('Add a vet with a photo, the pets they see most and a few words; they appear on the vets page at once.'), '{{page:vet_new}}'),
                     $staff_shortcut('bi-journal-text', lang('New Article'), lang('Write for Pet Care Articles; the article appears there as soon as you send it.'), '{{page:blog_new}}'),
+                    $staff_shortcut('bi-geo-alt', lang('Add a Place'), lang('Add a place to the map: the practice, a car park, the bus stop.'), '{{page:place_entry}}'),
                     $staff_shortcut('bi-chat-dots', lang('All Conversations'), lang('Every message from the contact page. Answer below each one.'), '{{page:inbox}}'),
                     $staff_shortcut('bi-person-lines-fill', lang('Add to the Staff Directory'), lang('Add a colleague to the directory owners see.'), '{{page:staff_entry}}'),
                 ), '4'),
@@ -249,6 +250,16 @@ $account_pages[] = $staff_form_page('staff_entry', lang('add-to-staff-directory'
         'confirmation_message' => lang('The person is in the staff directory.'),
         'confirmation_page_id' => '{{tab:staff_directory}}',
     ));
+$account_pages[] = $staff_form_page('place_entry', lang('add-a-place'), lang('Add a Place'),
+    lang('Each place is a card on the Getting Here page, and a marker once the map is on.'), 'place_form',
+    array(
+        'form_name'            => lang('Practice Places'),
+        'collection'           => 1,
+        'schema_type'          => 'ItemPage',
+        'confirmation_message' => lang('The place is on the Getting Here page.'),
+        'confirmation_page_id' => '{{tab:location}}',
+        'sample_records'       => $practice['places'],
+    ));
 
 // ── Account e-mails ─────────────────────────────────────────────────────
 
@@ -308,6 +319,7 @@ $account_links = array(
 $account_links[] = $account_link('bi-inbox', lang('Inbox'), '{{page:inbox}}');
 $account_links[] = $account_link('bi-person-vcard', lang('My Profile'), '#', '__profile_url');
 if ($shop) $account_links[] = $account_link('bi-journal-bookmark', lang('Address Book'), '#', '__address_book_url');
+if ($shop) $account_links[] = $account_link('bi-heart', lang('Favourites'), '#', '__my_account_wishlist_url');
 $account_links[] = $account_link('bi-shield-lock', lang('Change Password'), '#', '__change_password_url');
 $account_links[] = $account_link('bi-envelope-paper', lang('Email Preferences'), '#', '__email_preferences_url');
 $account_links[] = $account_link('bi-person-lines-fill', lang('Staff Directory'), '{{page:staff_directory}}');
@@ -417,6 +429,12 @@ $account_widgets = array(
                                 $link(lang('Join a Health Plan'), '{{page:plan_join}}', 'btn btn-primary px-4'),
                                 $link(lang('Health Plans'), '{{page:health_plans}}', 'btn btn-outline-primary px-4'),
                             ), 'p-4 rounded-4 border mb-4'),
+                        // The health plans paid by the month, each with its way
+                        // to stop it.
+                        $heading('h2', lang('My Subscriptions'), 'h5 fw-semibold mb-3', $show_when('has_subscriptions')),
+                        $el('div', 'mb-4', lang('Subscriptions'), array(
+                            $el('div', '', lang('Subscription List'), array(), array('_bindings' => array('section' => 'subscriptions'))),
+                        ), $show_when('has_subscriptions')),
                         $heading('h2', lang('My Orders'), 'h5 fw-semibold mb-3', $show_when('has_orders')),
                         $el('div', '', lang('Order History'), array(), array('_bindings' => array('section' => 'order_history'))),
                     ), '', '8'),
@@ -579,6 +597,29 @@ $account_widgets = array(
                 $col(array($field('vt-staff-phone', lang('Phone'), $input('vt-staff-phone', 'tel', 'phone', 'off', false))), '6'),
             ), '3'),
             $field('vt-staff-bio', lang('A few words'), $textarea('vt-staff-bio', 'bio', 3, false)),
+            $submit(lang('Add'), 'btn btn-primary px-4'),
+            $loop(array()),
+        )),
+    ),
+
+    // A place of the location page's map; the coordinates put its marker
+    // on it.
+    'place_form' => array(
+        'page'   => 'place_entry',
+        'slug'   => 'form',
+        'config' => array('regionType' => 'custom_form', 'form_source' => 'page'),
+        'tree'   => $widget_root(array(
+            $row(array(
+                $col(array($field('vt-place-name', lang('Name'), $input('vt-place-name', 'text', 'name', 'off'))), '6'),
+                $col(array($field('vt-place-phone', lang('Phone'), $input('vt-place-phone', 'tel', 'phone', 'off', false))), '6'),
+                $col(array($field('vt-place-address', lang('Address'), $input('vt-place-address', 'text', 'address', 'off'))), '12'),
+                $col(array($field('vt-place-hours', lang('Hours'), $input('vt-place-hours', 'text', 'hours', 'off', false))), '12'),
+                $col(array($field('vt-place-lat', lang('Latitude'), $input('vt-place-lat', 'number', 'latitude', 'off', false, array('kind' => 'number'),
+                    array($attr('step', 'any'), $attr('min', '-90'), $attr('max', '90'))))), '6'),
+                $col(array($field('vt-place-lng', lang('Longitude'), $input('vt-place-lng', 'number', 'longitude', 'off', false, array('kind' => 'number'),
+                    array($attr('step', 'any'), $attr('min', '-180'), $attr('max', '180'))))), '6'),
+            ), '3'),
+            $field('vt-place-way', lang('How to get here'), $textarea('vt-place-way', 'getting_here', 2, false)),
             $submit(lang('Add'), 'btn btn-primary px-4'),
             $loop(array()),
         )),

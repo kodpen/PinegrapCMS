@@ -32,7 +32,7 @@ function pg_explorer_subtree_bottom_up($map, $folder_id)
                 $collect($row['folder_id']);
             }
         }
-        $bottom_up[] = array('id' => (int) $id, 'name' => $map[$id]['folder_name']);
+        $bottom_up[] = array('id' => (int) $id, 'name' => pg_explorer_own_name($map[$id]['folder_name'], $id));
     };
     $collect($folder_id);
 
@@ -160,12 +160,14 @@ function pg_explorer_handle_delete_check($type, $request, $user)
         FROM form_fields
         WHERE (upload_folder_id IN (" . $sql_ids . ")) AND (type IN ('file upload', 'signature'))");
 
+    // The confirmation shows this name and asks for it to be typed, so a
+    // binned folder answers its own name, not the parked one.
     respond(array(
         'status' => 'success',
         'request' => $type,
         'folder' => array(
             'id' => $folder_id,
-            'name' => $folder['folder_name'],
+            'name' => pg_explorer_own_name($folder['folder_name'], $folder_id),
             'parent_id' => (int) $folder['folder_parent']),
         'folders_bottom_up' => $bottom_up,
         'page_ids' => $page_ids,
@@ -247,7 +249,7 @@ function pg_explorer_handle_recycle_delete($type, $request, $user)
                     || (($file['design'] == 1) && ($user['role'] > 1))
                     || pg_recycle_is_inside($file['folder'])
                 ) {
-                    $errors[] = lang(array('string' => 'Access denied for {var:1}.', 'vars' => $file['name']));
+                    $errors[] = lang(array('string' => 'Access denied for {var:1}.', 'vars' => pg_explorer_own_name($file['name'], $item_id)));
                     break;
                 }
 
@@ -272,7 +274,7 @@ function pg_explorer_handle_recycle_delete($type, $request, $user)
                 }
 
                 if ((check_edit_access($page['page_folder']) == false) || pg_recycle_is_inside($page['page_folder'])) {
-                    $errors[] = lang(array('string' => 'Access denied for {var:1}.', 'vars' => $page['page_name']));
+                    $errors[] = lang(array('string' => 'Access denied for {var:1}.', 'vars' => pg_explorer_own_name($page['page_name'], $item_id)));
                     break;
                 }
 
@@ -318,7 +320,7 @@ function pg_explorer_handle_recycle_delete($type, $request, $user)
                     || (check_edit_access($item_id) == false)
                     || pg_recycle_is_inside($item_id)
                 ) {
-                    $errors[] = lang(array('string' => 'Access denied for {var:1}.', 'vars' => $folder['folder_name']));
+                    $errors[] = lang(array('string' => 'Access denied for {var:1}.', 'vars' => pg_explorer_own_name($folder['folder_name'], $item_id)));
                     break;
                 }
 
@@ -837,7 +839,7 @@ function pg_explorer_name_holder($name, $except_id)
 
 // The holder's entry from the whole folder table: its path below the root
 // folder (names joined with " / "), archived when it or a folder above it
-// is. Pure.
+// is. A binned folder on the path stands there under its own name. Pure.
 function pg_explorer_holder_entry($all, $holder_id, $root_id, $visible)
 {
     $holder_id = (int) $holder_id;
@@ -862,7 +864,7 @@ function pg_explorer_holder_entry($all, $holder_id, $root_id, $visible)
             break;
         }
 
-        array_unshift($names, (string) $all[$current]['folder_name']);
+        array_unshift($names, pg_explorer_own_name($all[$current]['folder_name'], $current));
         $current = (int) $all[$current]['folder_parent'];
     }
 
@@ -959,7 +961,7 @@ function pg_explorer_handle_make_home($type, $request, $user)
     }
 
     if (!pg_page_home_claimable($page['page_folder'], pg_page_home_off_site_folder_ids())) {
-        respond(array('status' => 'error', 'message' => lang(array('string' => '{var:1} cannot be the home page while it is in the Drafts folder or the Recycle Bin.', 'vars' => array($page['page_name'])))));
+        respond(array('status' => 'error', 'message' => lang(array('string' => '{var:1} cannot be the home page while it is in the Drafts folder or the Recycle Bin.', 'vars' => array(pg_explorer_own_name($page['page_name'], $page_id))))));
     }
 
     $audit_before = pg_audit_fetch('page', $page_id);
