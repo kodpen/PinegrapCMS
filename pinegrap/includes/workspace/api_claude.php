@@ -148,6 +148,24 @@ function ws_claude_api_routes()
         ),
 
         array(
+            'id'          => 'workspace.claude.requests.feedback',
+            'method'      => 'POST',
+            'path'        => '/workspace/claude/requests/{id}/feedback',
+            'scope'       => 'workspace:write',
+            'handler'     => 'ws_api_claude_feedback',
+            'mcp'         => false,
+            'dry_run'     => true,
+            'returns'     => 'WorkspaceClaudeFeedback',
+            'summary'     => 'Draft feedback to Kodpen under the answer in a person\'s talk',
+            'description' => 'For a request asked in the person\'s talk with Claude, as Pinegrap AI\'s draft_feedback: a message to Kodpen, the maker of the software, stands as a card under the answer, where the person changes it, sends it or dismisses it. This call sends nothing, and never write that it was reported. Use it when the person asks to report a fault or a wish, or says yes to your offer after a call failed twice for a reason of the software. The text says what was tried, what happened, the screen and the error as the panel worded it; never a person\'s name, an e-mail, a phone number, an order, a message\'s words, a page address, a key or a password. Its first line "Claude:" is put there. 422 on text when it is empty, longer than 2,000 characters with that line, holds an e-mail address, an IP address, a host name, a path or an address with its values, or repeats a card the person dismissed since the talk\'s last New conversation (unless asked_again); 409 when the answer already carries a feedback card, the site sends no feedback, or the request is closed or not of a talk.',
+            'params'      => array(
+                array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+                array('name' => 'text', 'in' => 'body', 'type' => 'string', 'max_length' => 2000, 'required' => true, 'description' => 'The message, in the language of the request.'),
+                array('name' => 'asked_again', 'in' => 'body', 'type' => 'bool', 'description' => 'True only when the person\'s newest line itself asks to report a fault whose card they dismissed before.'),
+            ),
+        ),
+
+        array(
             'id'          => 'workspace.claude.requests.work',
             'method'      => 'POST',
             'path'        => '/workspace/claude/requests/{id}/work',
@@ -449,6 +467,7 @@ function ws_api_claude_session_routes()
         'workspace.claude.requests.canvas_picture',
         'workspace.claude.requests.canvas_photos',
         'workspace.claude.requests.document',
+        'workspace.claude.requests.feedback',
         'workspace.claude.requests.work',
         'workspace.claude.change_types',
         'workspace.claude.record',

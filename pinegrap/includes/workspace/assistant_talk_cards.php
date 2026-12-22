@@ -275,6 +275,10 @@ function ws_talk_work_label($tool)
         return lang('Wrote a document');
     }
 
+    if ($tool === 'draft_feedback') {
+        return lang('Drafted feedback to Kodpen');
+    }
+
     if ($tool === 'piece_drawn_video') {
         return lang('Drew a video');
     }
@@ -785,6 +789,8 @@ function ws_talk_extras($viewer, $rows, $changes, $lines)
         $lines[$index]['videos'] = (array) ($results[$id]['videos'] ?? array());
         $lines[$index]['documents'] = (array) ($results[$id]['documents'] ?? array());
         $lines[$index]['designs'] = (array) ($drawn[$id] ?? array());
+        // The message to Kodpen it drafted (ai_feedback.php).
+        $lines[$index]['feedback'] = function_exists('ws_ai_feedback_card_of') ? ws_ai_feedback_card_of($requests[$id] ?? 0, $files[$id]) : null;
         // The operations it carries to the open canvas (assistant_talk_canvas.php).
         $lines[$index]['canvas'] = function_exists('ws_talk_canvas_line_ops') ? ws_talk_canvas_line_ops($files[$id]) : array();
         // The line its request answers: a canvas runs the operations only

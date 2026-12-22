@@ -331,6 +331,7 @@ function ws_openapi_objects()
         'WorkspaceChangeType'     => 'ws_api_claude_change_type_schema',
         'WorkspaceClaudePicture'  => 'ws_api_claude_picture_schema',
         'WorkspaceClaudeDocument' => 'ws_api_claude_document_schema',
+        'WorkspaceClaudeFeedback' => 'ws_api_claude_feedback_schema',
         'WorkspaceClaudeWork'     => 'ws_api_claude_work_schema',
         'WorkspaceClaudeCanvas'   => 'ws_api_claude_canvas_schema',
         'WorkspaceClaudeCanvasSteps' => 'ws_api_claude_canvas_steps_schema',

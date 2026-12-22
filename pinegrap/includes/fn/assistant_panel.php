@@ -1126,6 +1126,18 @@ function pg_assistant_talk_decide($user, $request)
             : array('status' => 'error', 'message' => $done['error']);
     }
 
+    // A message to Kodpen drafted in the talk (ai_feedback.php): sent by the
+    // card itself before, or dismissed.
+    $feedback = ws_ai_feedback_of($request['change_id'] ?? '');
+
+    if ($feedback > 0) {
+        $done = ws_ai_feedback_decide($viewer, $talk, $feedback, $decision);
+
+        return $done['ok']
+            ? array('status' => 'success', 'data' => array('card' => $done['card']))
+            : array('status' => 'error', 'message' => $done['error']);
+    }
+
     // A design proposal's card (designer_ai_reach.php) names its proposal.
     $proposal = (function_exists('ws_design_ai') && ws_design_ai()) ? pg_design_ai_talk_proposal_of($request['change_id'] ?? '') : 0;
     $done = ($proposal > 0)
