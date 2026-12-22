@@ -161,3 +161,55 @@ JS
 	pg_assert_same(null, $result['saved'], 'the plan itself is saved');
 	pg_assert_same(array('offline'), $result['fails'], 'the failed read is said');
 }
+
+// A second press while the first is still saving: one task drawer, one
+// template, one save. Each press sent the whole save again, so a new step was
+// written twice and the team got the template twice.
+function test_workspace_roadmap_buttons_pressed_twice_save_once()
+{
+	$result = workspace_roadmap_drawer_run(<<<'JS'
+	var saves = [];
+	var hooks = { saveAll: function () { return new Promise(function (yes, no) { saves.push({ yes: yes, no: no }); }); } };
+	var part = open({ id: 7, mine: true }, hooks);
+	calls[0].answer({ roadmap: { plan_id: 7, can_edit: true, steps: [step(4, 'Draft', { day: '2026-12-02' })] } });
+	await settle();
+
+	var make = find(part.node, 'ws-roadmap-tools')[0].children[0];
+	make.fire('click');
+	make.fire('click');
+	out.taskSaves = saves.length;
+	saves[0].no(new Error('no title'));
+	await settle();
+	out.kept = find(part.node, 'ws-roadmap-title')[0].value;
+	make.fire('click');
+	out.again = saves.length;
+	saves[1].yes({ plan_id: 7, steps: [step(4, 'Draft', { day: '2026-12-02' })] });
+	await settle();
+	out.drawers = drawers.map(function (d) { return d.fill.title; });
+
+	saves = [];
+	calls = [];
+	var keep = find(part.node, 'ws-roadmap-foot')[0].children[1];
+	keep.fire('click');
+	calls[0].answer({ templates: [] });
+	await settle();
+	keep.fire('click');
+	await settle();
+	out.templateSaves = saves.length;
+	saves[0].no(new Error('offline'));
+	await settle();
+	out.keepBack = !keep.disabled;
+JS
+	);
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(1, $result['taskSaves'], 'Make a task pressed twice saves once');
+	pg_assert_same('Draft', $result['kept'], 'a failed save keeps the words');
+	pg_assert_same(2, $result['again'], 'and the button works again');
+	pg_assert_same(array('Draft'), $result['drawers'], 'one task drawer');
+	pg_assert_same(1, $result['templateSaves'], 'Save as team template pressed twice saves one template');
+	pg_assert_true($result['keepBack'], 'the button comes back after a failed save');
+}

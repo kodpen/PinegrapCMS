@@ -138,11 +138,14 @@
             h.api('ws_roadmap_templates', {}).then(function (result) {
                 var mine = (result.templates || []).filter(function (one) { return one.mine; });
 
-                keep.disabled = false;
-
+                // Shut until the template is saved: a second press meanwhile
+                // would make a second one.
                 if (!mine.length) {
-                    keepAs(0).catch(function () {});
+                    keepAs(0).catch(function () {
+                        keep.disabled = false;
+                    });
                 } else {
+                    keep.disabled = false;
                     choose(mine);
                 }
             }).catch(function (error) {
@@ -287,11 +290,22 @@
 
         // ── the steps, one row each ──
 
+        // One press at a time: a second while the plan is saved would write a
+        // new step twice and open a second task.
+        var making = false;
+
         function makeTask(index) {
+            if (making) {
+                return;
+            }
+
+            making = true;
             // A step with no title is not kept, so the saved list is shorter.
             var kept = steps.slice(0, index).filter(function (step) { return step.title.trim() !== ''; }).length;
 
             hooks.saveAll().then(function (roadmap) {
+                making = false;
+
                 var step = roadmap && roadmap.steps[kept];
 
                 if (!step) {
@@ -308,7 +322,10 @@
                         hooks.reopen(roadmap.plan_id);
                     }).catch(h.fail);
                 });
-            }).catch(h.fail);
+            }).catch(function (error) {
+                making = false;
+                h.fail(error);
+            });
         }
 
         function stepRow(step, index) {

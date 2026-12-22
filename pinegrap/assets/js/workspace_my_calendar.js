@@ -1074,8 +1074,23 @@
             var save = part.save(s('save'));
 
             // Saves the plan, then its steps; resolves with the roadmap.
-            // mode: one or following for a time of a repeating plan.
+            // mode: one or following for a time of a repeating plan. One save
+            // at a time: Save, Make a task and Save as team template pressed
+            // while one runs share it.
+            var saving = null;
+
             function submit(mode) {
+                if (!saving) {
+                    var over = function () { saving = null; };
+
+                    saving = send(mode);
+                    saving.then(over, over);
+                }
+
+                return saving;
+            }
+
+            function send(mode) {
                 return h.api('ws_personal_plan_save', {
                     mode: mode || '',
                     time_day: plan ? (plan.time_day || plan.start) : '',
