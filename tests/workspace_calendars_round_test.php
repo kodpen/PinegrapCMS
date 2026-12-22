@@ -70,6 +70,7 @@ function test_workspace_calendars_round_my_calendar_bar()
 	pg_assert_contains("h.button('pg-icon-button pg-icon-button-fill ws-bar-new sm:d-none d-none', '', 'bi-plus-lg', s('new_plan'))", $js, 'New plan is the round filled icon button on a phone');
 	pg_assert_contains("newPlanRound.classList.toggle('d-none', !result.plans);", $js, 'only once the plan tables are there');
 	pg_assert_true(strpos($js, 'ws-mycal-fab') === false, 'no floating button');
+	pg_assert_contains("title.textContent = weekDay ? weekDay.title : data.label;", $js, 'a phone names the whole month and the year');
 }
 
 function test_workspace_calendars_round_css()
@@ -80,6 +81,12 @@ function test_workspace_calendars_round_css()
 	pg_assert_contains("  min-width: var(--pg-icon-button-round);\n  height: var(--pg-icon-button-round);", $css, 'the calendar\'s "Filter" is the round size');
 	pg_assert_contains("  .ws-bar-cal .ws-bar-filter-button {\n    min-width: var(--pg-icon-button-touch);\n    height: var(--pg-icon-button-touch);\n  }", $css, 'and the touch size on a phone');
 	pg_assert_true(strpos($css, 'ws-mycal-fab') === false, 'no floating New plan rule');
+
+	// A bar with no room for both gives the name a line of its own under
+	// the buttons, whole in every panel language: nothing cuts or hides it.
+	$narrow = "@container ws-bar (max-width: 800px) {\n  .ws-bar-frame.pg-round .ws-bar:has(> .ws-cal-title) {\n    flex-wrap: wrap;\n  }\n  .ws-bar-frame.pg-round .ws-bar .ws-cal-title {\n    order: 1;\n    flex: 1 0 100%;\n    margin-inline: 0;\n    overflow: visible;\n    white-space: normal;\n  }";
+	pg_assert_contains($narrow, $css, 'the name has its own line in a narrow bar');
+	pg_assert_same(0, preg_match('/\.ws-cal-title \{[^}]*display: none/', $css), 'the name never leaves the bar');
 
 	// The step writes no corner as a number.
 	$start = strpos($css, '/* The calendars\' and the Planning Board\'s bars in the rounder look');

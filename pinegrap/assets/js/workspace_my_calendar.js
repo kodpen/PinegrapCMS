@@ -695,9 +695,8 @@
             var phone = onPhone();
             var weekDay = (data.view === 'week' && phone) ? data.days[shownDay()] : null;
 
-            // On a phone the short name ("Nov 2026") in place of a cut one;
-            // the week's one day by its own name.
-            title.textContent = weekDay ? weekDay.label : ((phone && data.label_short) ? data.label_short : data.label);
+            // The week's one day on a phone by its own name.
+            title.textContent = weekDay ? weekDay.title : data.label;
             title.title = data.label;
             views.set(data.view);
 

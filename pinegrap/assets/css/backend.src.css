@@ -29718,8 +29718,8 @@ button.ws-cal-more {
   }
 }
 /* The calendars' and the Planning Board's bars in the rounder look (boards
-   T6 and T7): each stays one row at 375 px, the month's name or the range
-   cut with three dots before a control is. */
+   T6 and T7): the buttons stay one row at 375 px. In a wide bar the month's
+   name is in that row, cut with three dots before a control is. */
 .ws-bar-frame.pg-round .ws-bar .ws-cal-title {
   flex: 0 1 auto;
   min-width: 0;
@@ -29767,24 +29767,32 @@ button.ws-cal-more {
   .ws-bar-board > .ws-bar-board-more {
     margin-inline-start: auto;
   }
-  /* My calendar's views keep their width: the month's name gives way. */
+  /* My calendar's views keep their width. */
   .ws-mycal-screen .ws-bar > .ws-bar-views {
     flex: none;
   }
-  .ws-mycal-screen .ws-bar .ws-cal-title {
+}
+/* The month's name or the range has a line of its own under the buttons
+   while the bar is too narrow for both: beside them no language has room
+   for a long month and the year. The buttons go on in a second row before
+   they widen the page, and a long range in a second line. */
+@container ws-bar (max-width: 800px) {
+  .ws-bar-frame.pg-round .ws-bar:has(> .ws-cal-title) {
+    flex-wrap: wrap;
+  }
+  .ws-bar-frame.pg-round .ws-bar .ws-cal-title {
+    order: 1;
+    flex: 1 0 100%;
     margin-inline: 0;
+    overflow: visible;
+    white-space: normal;
   }
 }
-/* Under a 400 px bar (a 375 px phone) the four controls leave the name no
-   room for a word and its dots: it leaves the row rather than show a
-   sliver. */
+/* A 375 px phone and narrower. */
 @container ws-bar (max-width: 400px) {
-  .ws-mycal-screen .ws-bar .ws-cal-title {
-    display: none;
-  }
   /* A longer word for Today or the pressed view ("Aujourd’hui") takes its
      room from the gaps, not from the page's width. */
-  .ws-mycal-screen .ws-bar {
+  .ws-mycal-screen .pg-toolbar.ws-bar {
     column-gap: 2px;
   }
   .ws-mycal-screen .ws-bar .pg-seg-item {
