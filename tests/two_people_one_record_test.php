@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/contact_form.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/forms/user_form.php');
 
 function test_two_people_contact_unsubscribed_meanwhile_stays_unsubscribed()
 {
@@ -77,4 +78,44 @@ function test_two_people_contact_was_fields_keep_the_first_opening()
 	$screen = file_get_contents(PG_FUNCTIONS_DIR . '/edit_contact.php');
 	pg_assert_contains('pg_contact_form_was_fields($stored_opt_in, $contact_groups, $stored_group_states, $sent)', $screen, 'the form posts them');
 	pg_assert_contains('pg_contact_form_keep_unmoved(', $screen, 'the save reads them');
+}
+
+function test_two_people_user_rights_digest_follows_what_the_account_may_do()
+{
+	$account = array('user_username' => 'ayse', 'user_role' => '3', 'manage_erp' => '1', 'user_delete_pages' => 'yes',
+		'user_disabled_at' => '0', 'use_assistants' => '1', 'user_created' => '5', 'user_reward_points' => '10');
+	$folders = array(array('aclfolder_folder' => 7, 'aclfolder_rights' => 2, 'expiration_date' => '0000-00-00'));
+	$items = array('users_menus_xref' => array('3', '1'));
+	$digest = pg_user_form_rights_digest($account, $folders, $items);
+
+	pg_assert_same($digest, pg_user_form_rights_digest(
+		array('user_username' => 'ayse2', 'user_reward_points' => '90', 'user_created' => '6') + $account,
+		array_merge($folders, array(array('aclfolder_folder' => 8, 'aclfolder_rights' => 0, 'expiration_date' => '0000-00-00'))),
+		array('users_menus_xref' => array('1', '3'))), 'a name, points, a folder row without a right and the order of items are no right');
+
+	foreach (array('user_role' => '2', 'manage_erp' => '0', 'user_delete_pages' => '', 'user_disabled_at' => '99', 'use_assistants' => '0') as $column => $value) {
+		pg_assert_true($digest !== pg_user_form_rights_digest(array($column => $value) + $account, $folders, $items), $column . ' is a right');
+	}
+
+	pg_assert_true($digest !== pg_user_form_rights_digest($account, array(), $items), 'a folder taken away');
+	pg_assert_true($digest !== pg_user_form_rights_digest($account, array(array('expiration_date' => '2027-01-01') + $folders[0]), $items), 'an end date');
+	pg_assert_true($digest !== pg_user_form_rights_digest($account, $folders, array('users_menus_xref' => array('3'))), 'a menu taken away');
+}
+
+function test_two_people_user_refused_save_draws_the_stored_rights()
+{
+	$html = '<input type="text" name="email" value="old" /><input type="checkbox" name="manage_erp" value="1" /><select name="role"><option value="3" selected="selected"></select>';
+	$sent = array('email' => 'new', 'manage_erp' => '1', 'role' => '0');
+	$out = pg_user_form_refill($html, $sent, pg_user_form_account_fields());
+
+	pg_assert_contains('value="new"', $out, 'the typed address stays');
+	pg_assert_false(strpos($out, 'checked') !== false, 'the right taken away is not ticked again');
+	pg_assert_contains('value="3" selected', $out, 'a list not named keeps the stored choice');
+	pg_assert_contains('checked', pg_user_form_refill($html, $sent), 'any other refusal refills everything');
+
+	$screen = file_get_contents(PG_FUNCTIONS_DIR . '/edit_user.php');
+	$check = strpos($screen, '$rights_was !== pg_user_form_stored_rights_digest($audit_user_id)');
+	pg_assert_true(($check !== false) && ($check < strpos($screen, 'foreach (pg_user_form_field_problems($_POST)')), 'compared before any other refusal');
+	pg_assert_true($check < strpos($screen, 'pg_user_update($audit_user_id'), 'and before the write');
+	pg_assert_contains('name="rights_was"', $screen, 'the form posts the digest');
 }
