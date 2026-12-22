@@ -189,14 +189,50 @@ function pg_design_ai_attach_allowed_items($items, $user)
 }
 
 /**
+ * Where the attachments of an asked request come from: 'request' when it
+ * takes up another one without chips of its own and so carries that one's,
+ * else 'box'. Pure.
+ *
+ * @param int   $continues the request taken up, 0 for none
+ * @param mixed $input     [{kind, id}] sent with the request
+ * @return string box | request
+ */
+function pg_design_ai_attach_place($continues, $input)
+{
+    return (((int) $continues > 0) && !pg_design_ai_attach_wanted($input)) ? 'request' : 'box';
+}
+
+/**
+ * What the person reads when an attachment cannot be used: each place has
+ * its own way on, as only the box has a chip to take out.
+ *
+ * @param string $place box (Send) | request ("Go on" and "Start again" of a
+ *                      stopped request) | pick (a file or folder just chosen)
+ * @return string
+ */
+function pg_design_ai_attach_gone_text($place)
+{
+    if ($place === 'request') {
+        return lang('A file or folder this request carried cannot be used any more. Write the request again in the box and attach what it needs there.');
+    }
+
+    if ($place === 'pick') {
+        return lang('This file or folder cannot be attached. Choose another one.');
+    }
+
+    return lang('An attached file or folder cannot be used any more. Take it out of the box and choose it again.');
+}
+
+/**
  * The attachments of a request, each asked again as the picker would answer
  * the person now.
  *
  * @param array   $user
  * @param mixed   $input [{kind, id}]
+ * @param string  $place where they come from (pg_design_ai_attach_gone_text())
  * @return array ok, error, attachments
  */
-function pg_design_ai_attach_resolve($user, $input)
+function pg_design_ai_attach_resolve($user, $input, $place = 'box')
 {
     $wanted = pg_design_ai_attach_wanted($input);
     $out = array('ok' => true, 'error' => '', 'attachments' => array());
@@ -205,7 +241,7 @@ function pg_design_ai_attach_resolve($user, $input)
         return $out;
     }
 
-    $gone = array('ok' => false, 'error' => lang('An attached file or folder cannot be used any more. Take it out of the box and choose it again.'), 'attachments' => array());
+    $gone = array('ok' => false, 'error' => pg_design_ai_attach_gone_text($place), 'attachments' => array());
     $file_ids = array();
 
     foreach ($wanted as $entry) {
