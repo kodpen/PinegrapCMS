@@ -2240,8 +2240,9 @@ function pg_acct_order_history_html($rows, $linked, $totals)
  * booking lists, the subscriptions on account.subscriptions (each row's
  * action forms drawn by the section's own builder, with the form token),
  * the store credit on account.store_credit and its orders (the points
- * conversion form stays the section's own, store_credit_convert), in the
- * markup and words the sections print. Empty for any other section.
+ * conversion form stays the section's own, store_credit_convert), the
+ * tickets on account.tickets and the support requests on account.requests,
+ * in the markup and words the sections print. Empty for any other section.
  *
  * @param string $section
  * @return array tree nodes
@@ -2309,7 +2310,7 @@ function pg_acct_part($section)
     $tones = function ($cls, $token, $tone_token, $list) use ($bound, $when) {
         $out = array();
         foreach ($list as $tone) {
-            $out[] = $bound('span', 'badge text-bg-' . $tone . ' ' . $cls, lang('Status'), $token, $when($tone_token, 'eq', $tone));
+            $out[] = $bound('span', trim('badge text-bg-' . $tone . ' ' . $cls), lang('Status'), $token, $when($tone_token, 'eq', $tone));
         }
         return $out;
     };
@@ -2379,6 +2380,39 @@ function pg_acct_part($section)
                 $list('account.store_credit', array($card)),
             )),
         )));
+    }
+    // One link per order with tickets or per request: its name and a small
+    // line under it, the state badge at the end.
+    $row = function ($name, $url, $title, $line, $badges) {
+        return pg_sw_part_el('a', 'list-group-item list-group-item-action d-flex justify-content-between align-items-center gap-2', $name,
+            array('href' => '#', '_bindings' => array('href' => $url)), array_merge(array(
+                pg_sw_part_el('span', '', lang('Heading'), array(), array(
+                    $title,
+                    pg_sw_part_el('span', 'd-block small text-body-secondary', lang('Details'), array(), $line),
+                )),
+            ), $badges));
+    };
+    if ($section === 'tickets') {
+        return array(pg_sw_part_el('div', 'list-group pg-sw-tickets', lang('Tickets of the member'),
+            array('_bindings' => array('eo_visible_if' => 'has_tickets')), array($list('account.tickets', array(
+                $row(lang('Order'), '__tickets_url', $bound('span', 'fw-semibold', lang('Events and products'), '__tickets_events'), array(
+                    pg_sw_part_sentence('span', '', lang('Order number'), '#{var:1}', '__tickets_order_no'),
+                    pg_sw_part_sentence('span', '', lang('Order date'), '· {var:1}', '__tickets_order_date'),
+                    pg_sw_part_sentence('span', '', lang('Number of tickets'), '· {var:1}', '__tickets_count_label'),
+                ), $tones('', '__tickets_state_label', '__tickets_tone', array('success', 'secondary'))),
+            )))));
+    }
+    if ($section === 'requests') {
+        return array(pg_sw_part_el('div', 'list-group pg-sw-requests', lang('Requests of the member'),
+            array('_bindings' => array('eo_visible_if' => 'has_requests')), array($list('account.requests', array(
+                $row(lang('Request'), '__request_url', $bound('span', 'fw-semibold', lang('Subject'), '__request_subject'), array(
+                    $bound('span', '', lang('Request number'), '__request_number'),
+                    pg_sw_part_sentence('span', '', lang('Date of the last answer'), '· ' . lang('Last answer {var:1}'), '__request_last_answer',
+                        $when('__request_last_answer', 'not_empty')),
+                    pg_sw_part_el('span', '', lang('Not answered yet'), array_merge(array('text' => '· ' . lang('Not answered yet')),
+                        $when('__request_last_answer', 'empty'))),
+                ), $tones('', '__request_state_label', '__request_tone', array('success', 'warning', 'secondary'))),
+            )))));
     }
     return array();
 }
