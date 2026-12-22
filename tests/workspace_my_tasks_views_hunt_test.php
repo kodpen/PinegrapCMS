@@ -169,6 +169,9 @@ function test_workspace_my_tasks_views_hunt_add_line_two_titles()
 	pg_assert_same(array('Two', false, array('One')), array($answer['field'], $answer['locked'], $answer['sent']), 'the second title waits in the field');
 	pg_assert_same(array('mt_add_lost|One|No.'), $answer['note'], 'the refusal names the first');
 
+	$answer = $run($two . "type('Tw'); await refused(0, 'No.'); type('Two');");
+	pg_assert_same(array('Two', array('mt_add_lost|One|No.')), array($answer['field'], $answer['note']), 'typing on does not take the lost title off the screen');
+
 	$answer = $run($two . "await answer(0, { needs_confirm: true });");
 	pg_assert_same(array('One', array('One')), array($answer['field'], $answer['drawer']), 'asked in the drawer, the title stays until it is saved');
 }

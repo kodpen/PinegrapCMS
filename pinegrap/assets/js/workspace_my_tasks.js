@@ -487,6 +487,7 @@
         // the focus.
         var note = h.el('div', 'ws-mt-add-note');
         var busy = false;
+        var lostTitle = false;
 
         hint.id = h.nextId('ws-mt-add-hint-');
         note.id = h.nextId('ws-mt-add-note-');
@@ -505,12 +506,19 @@
         node.appendChild(hint);
         node.appendChild(note);
 
-        function refuse(message) {
+        // lost: the line names a title that is not in the field any more, so
+        // it stays while the next one is typed.
+        function refuse(message, lost) {
             h.clear(note);
+            lostTitle = !!lost;
 
             if (message) {
                 note.appendChild(h.el('div', 'pg-field-help pg-field-error', message));
-                input.setAttribute('aria-invalid', 'true');
+
+                if (!lost) {
+                    input.setAttribute('aria-invalid', 'true');
+                }
+
                 node.classList.add('is-refused');
             } else {
                 input.removeAttribute('aria-invalid');
@@ -568,7 +576,12 @@
                 var message = (error && error.message) ? error.message : h.t('error_generic');
 
                 free();
-                refuse(giveBack(title) ? message : h.t('mt_add_lost', title, message));
+
+                if (giveBack(title)) {
+                    refuse(message);
+                } else {
+                    refuse(h.t('mt_add_lost', title, message), true);
+                }
             });
         }
 
@@ -585,7 +598,7 @@
         }
 
         input.addEventListener('input', function () {
-            if (node.classList.contains('is-refused')) {
+            if (!lostTitle && node.classList.contains('is-refused')) {
                 refuse('');
             }
         });
