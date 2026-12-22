@@ -18,9 +18,14 @@
 
 function get_express_order($properties) {
 
-    // Nothing of the shop is drawn while it is switched off.
+    // The order this visitor has just placed, above the page's own content so
+    // that a layout saved before the line existed has it too.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/completed_order_line.php');
+    $completed_order_line = pg_completed_order_line();
+
+    // Nothing else of the shop is drawn while it is switched off.
     if (pg_shop_off()) {
-        return '';
+        return $completed_order_line;
     }
 
     // A cart in a market prints its amounts as they are, in its currency.
@@ -28,7 +33,7 @@ function get_express_order($properties) {
     $output = get_express_order_content($properties);
     pg_order_display_end($display);
 
-    return $output;
+    return $completed_order_line . $output;
 }
 
 function get_express_order_content($properties) {
