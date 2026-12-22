@@ -160,6 +160,33 @@ function ws_personal_plan_step_done_at($old, $done, $now, $live_task_ids)
 }
 
 /**
+ * The steps a save leaves out of the list, told apart. Pure. One the drawer
+ * had read was removed there; one it never read was added in another tab
+ * since, and stays.
+ *
+ * @param int[]      $existing the plan's step ids
+ * @param int[]      $sent     the ids in the list sent
+ * @param int[]|null $known    the ids the drawer had read; null when not
+ *                             said: the list sent is all there is
+ * @return array removed (ids to delete), others (ids to keep after the list)
+ */
+function ws_personal_plan_steps_left_out($existing, $sent, $known)
+{
+    $left = array_values(array_diff(array_map('intval', (array) $existing), array_map('intval', (array) $sent)));
+
+    if ($known === null) {
+        return array('removed' => $left, 'others' => array());
+    }
+
+    $known = array_map('intval', (array) $known);
+
+    return array(
+        'removed' => array_values(array_intersect($left, $known)),
+        'others'  => array_values(array_diff($left, $known)),
+    );
+}
+
+/**
  * The step rows of plans the gate already let through, by plan.
  *
  * @param int[] $plan_ids
@@ -240,14 +267,16 @@ function ws_personal_plan_roadmap($viewer, $plan_id)
 
 /**
  * Saves the steps of the viewer's own plan: the list sent is the roadmap.
- * A step tied to a task keeps the tie and follows the task.
+ * A step tied to a task keeps the tie and follows the task; one added in
+ * another tab since the drawer was read stays, after the list.
  *
- * @param array $viewer
- * @param int   $plan_id
- * @param mixed $steps   ws_personal_plan_steps_clean()'s input
+ * @param array      $viewer
+ * @param int        $plan_id
+ * @param mixed      $steps   ws_personal_plan_steps_clean()'s input
+ * @param int[]|null $known   the step ids the drawer had read
  * @return array ok + roadmap, or error
  */
-function ws_personal_plan_steps_save($viewer, $plan_id, $steps)
+function ws_personal_plan_steps_save($viewer, $plan_id, $steps, $known = null)
 {
     $user_id = (int) $viewer['id'];
     $plan = ws_personal_plan($user_id, (int) $plan_id);
@@ -275,11 +304,17 @@ function ws_personal_plan_steps_save($viewer, $plan_id, $steps)
         $existing[(int) $row['id']] = $row;
     }
 
-    // The tied tasks that still exist: a step whose task was deleted is
-    // ticked in the drawer again and its mark is saved.
+    $left = ws_personal_plan_steps_left_out(array_keys($existing), array_column($clean['steps'], 'id'), $known);
+
+    if (count($clean['steps']) + count($left['others']) > WS_PERSONAL_PLAN_STEP_MAX) {
+        return array('error' => lang(array('string' => 'A roadmap keeps at most {var:1} steps.', 'vars' => WS_PERSONAL_PLAN_STEP_MAX)));
+    }
+
+    // The tied tasks that still exist: a step whose task was deleted, or is
+    // in the bin, is ticked in the drawer again and its mark is saved. The
+    // tie stays, so a restored task is followed again.
     $tied = array_values(array_unique(array_filter(array_map('intval', array_column($existing, 'task_id')))));
-    $live = empty($tied) ? array() : array_map('intval', array_column((array) db_items("SELECT id FROM ws_tasks WHERE id IN (" . implode(',', $tied) . ")"), 'id'));
-    $kept = array();
+    $live = empty($tied) ? array() : array_map('intval', array_column((array) db_items("SELECT id FROM ws_tasks WHERE id IN (" . implode(',', $tied) . ") AND " . ws_task_live_sql()), 'id'));
 
     foreach ($clean['steps'] as $position => $step) {
         $old = $existing[$step['id']] ?? null;
@@ -294,17 +329,17 @@ function ws_personal_plan_steps_save($viewer, $plan_id, $steps)
 
         if ($old) {
             db("UPDATE ws_personal_plan_steps SET " . $values . " WHERE id = '" . (int) $old['id'] . "' AND plan_id = '" . $plan_id . "'");
-            $kept[] = (int) $old['id'];
         } else {
             db("INSERT INTO ws_personal_plan_steps SET plan_id = '" . $plan_id . "', task_id = 0, " . $values);
-            $kept[] = (int) mysqli_insert_id(db::$con);
         }
     }
 
-    $gone = array_diff(array_keys($existing), $kept);
+    foreach ($left['others'] as $index => $id) {
+        db("UPDATE ws_personal_plan_steps SET position = '" . (count($clean['steps']) + $index) . "' WHERE id = '" . $id . "' AND plan_id = '" . $plan_id . "'");
+    }
 
-    if (!empty($gone)) {
-        db("DELETE FROM ws_personal_plan_steps WHERE plan_id = '" . $plan_id . "' AND id IN (" . implode(',', array_map('intval', $gone)) . ")");
+    if (!empty($left['removed'])) {
+        db("DELETE FROM ws_personal_plan_steps WHERE plan_id = '" . $plan_id . "' AND id IN (" . implode(',', $left['removed']) . ")");
     }
 
     db("UPDATE ws_personal_plans SET updated_at = '" . $now . "' WHERE id = '" . $plan_id . "' AND user_id = '" . $user_id . "'");
@@ -434,5 +469,6 @@ function ws_personal_plan_steps_js_strings()
         'step_task_linked' => lang('The step now follows the task.'),
         'step_progress'    => ws_js_template('{var:1} of {var:2} steps done', 2),
         'step_no_day'      => lang('No day'),
+        'roadmap_no_repeat' => lang('A roadmap does not repeat. Remove its steps first.'),
     );
 }

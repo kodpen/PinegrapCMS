@@ -18,7 +18,7 @@ description: Team roadmap templates (PC12, #9562): Save as team template, the tw
 - Deleted by the maker, or by a manager (roles 0 to 2; Designer 1 is above Manager 2) once the maker's account is gone (`ws_roadmap_template_can_delete()`, `ws_people()` gives `gone`). Owner (2026-11-14): the template stays for the team after the maker's account is deleted and nobody changes it; it never blocks an account's deletion (`pg_user_delete()` does not touch it). Its row shows "Former member".
 
 ## How is one made?
-- "Save as team template" under the roadmap of the person's own saved plan (`workspace_my_calendar_roadmap.js`): it saves the drawer first, then `ws_roadmap_template_save`. A maker who already has templates picks "As a new template" or "In place of: <title>" (one of their own) and "Save the template". The toast names the template.
+- "Save as team template" under the roadmap of the person's own saved plan (`workspace_my_calendar_roadmap.js`): it saves the drawer first, then `ws_roadmap_template_save`. A maker who already has templates picks "As a new template" or "In place of: <title>" (all of their own: `mine`) and "Save the template". The toast names the template.
 - Architect (look, channel 3574): one template control at a time: while the chooser is open, "Save as team template" is hidden and the chooser has "Save the template" and "Cancel" (which brings the first button back).
 
 ## How is one used?

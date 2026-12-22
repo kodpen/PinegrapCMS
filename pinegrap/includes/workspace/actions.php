@@ -6653,7 +6653,7 @@ function ws_handle_action($action, $request)
             return $roadmap ? ws_action_ok(array('roadmap' => $roadmap)) : ws_action_error(lang('This plan cannot be found.'));
 
         case 'ws_personal_plan_steps_save':
-            $result = ws_personal_plan_steps_save($viewer, (int) ($request['plan_id'] ?? 0), $request['steps'] ?? array());
+            $result = ws_personal_plan_steps_save($viewer, (int) ($request['plan_id'] ?? 0), $request['steps'] ?? array(), isset($request['known']) ? (array) $request['known'] : null);
 
             return isset($result['error']) ? ws_action_error($result['error']) : ws_action_ok(array('roadmap' => $result['roadmap']));
 
@@ -6683,7 +6683,7 @@ function ws_handle_action($action, $request)
 
         // The team's roadmap templates (roadmap_templates.php).
         case 'ws_roadmap_templates':
-            return ws_action_ok(array('templates' => ws_roadmap_templates_list($viewer)));
+            return ws_action_ok(array('templates' => ws_roadmap_templates_list($viewer, !empty($request['mine']))));
 
         case 'ws_roadmap_template_save':
             $result = ws_roadmap_template_save($viewer, (int) ($request['plan_id'] ?? 0), (int) ($request['template_id'] ?? 0));

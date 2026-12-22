@@ -843,7 +843,8 @@
             }
 
             // Repeat: every day, week, month or year; until a day or N times.
-            // A roadmap does not repeat, so its section hides while one is set.
+            // A roadmap does not repeat, so its section hides while one is set;
+            // with steps it stays, as they are to be removed first.
             var repeat = part.select([['', s('repeat_none')]].concat(Object.keys(S.repeat_options || {}).map(function (key) {
                 return [key, S.repeat_options[key]];
             })), plan ? (plan.repeat || '') : '');
@@ -889,7 +890,7 @@
                 unitNote.textContent = repeat.value ? s('repeat_unit_' + repeat.value) : '';
 
                 if (roadmap) {
-                    roadmap.node.classList.toggle('d-none', !!repeat.value);
+                    roadmap.node.classList.toggle('d-none', !!repeat.value && !roadmap.filled());
                 }
             }
 
@@ -997,7 +998,8 @@
                 reopen: function (planId) {
                     done();
                     openPlan(planId);
-                }
+                },
+                changed: function () { repeatView(); }
             }) : null;
 
             if (roadmap) {
@@ -1074,9 +1076,34 @@
             var save = part.save(s('save'));
 
             // Saves the plan, then its steps; resolves with the roadmap.
-            // mode: one or following for a time of a repeating plan.
+            // mode: one or following for a time of a repeating plan. One save
+            // at a time: Save, Make a task and Save as team template pressed
+            // while one runs share it.
+            var saving = null;
+
             function submit(mode) {
+                if (!saving) {
+                    var over = function () { saving = null; };
+
+                    saving = send(mode);
+                    saving.then(over, over);
+                }
+
+                return saving;
+            }
+
+            function send(mode) {
+                // A roadmap given a repeat: its steps are never dropped
+                // unsaid. Those removed here are deleted once the plan is
+                // saved, so a rule that is refused deletes nothing.
+                if (repeat.value && roadmap && roadmap.filled()) {
+                    return Promise.reject(new Error(s('roadmap_no_repeat')));
+                }
+
+                var removed = (repeat.value && plan && roadmap) ? roadmap.removed() : [];
+
                 return h.api('ws_personal_plan_save', {
+                    steps_removed: removed,
                     mode: mode || '',
                     time_day: plan ? (plan.time_day || plan.start) : '',
                     repeat: repeat.value,
@@ -1110,7 +1137,7 @@
                         return result;
                     });
                 }).then(function (result) {
-                    return (roadmap && !repeat.value) ? roadmap.save(result.plan.id) : null;
+                    return (roadmap && (!repeat.value || removed.length)) ? roadmap.save(result.plan.id) : null;
                 });
             }
 
