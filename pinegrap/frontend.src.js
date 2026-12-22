@@ -3093,6 +3093,69 @@ var software = {
 
     },
 
+    // A pop-up menu opens its sub-items on hover. A finger has none: the tap
+    // that was to show them followed the item's own link. The first tap on an
+    // item whose sub-items are closed only opens them, the next one follows
+    // the link, and a touch outside the item closes them. open(link) and
+    // close(link) do the opening and closing.
+    open_sub_items_by_touch: function(root, open, close) {
+        if (root.pg_sub_items_by_touch) {
+            return;
+        }
+
+        root.pg_sub_items_by_touch = true;
+
+        var opening = null;
+        var opened = [];
+
+        document.addEventListener('touchstart', function(event) {
+            opened = opened.filter(function(link) {
+                if (link.parentNode.contains(event.target)) {
+                    return true;
+                }
+
+                close(link);
+
+                return false;
+            });
+        }, {passive: true});
+
+        root.addEventListener('touchstart', function(event) {
+            var link = event.target.closest('a');
+
+            opening = null;
+
+            if (!link || link.classList.contains('software_pinegrap_inline_edit_button')) {
+                return;
+            }
+
+            Array.prototype.forEach.call(link.parentNode.children, function(child) {
+                if ((child.nodeName === 'UL') && !child.getClientRects().length) {
+                    opening = link;
+                }
+            });
+        }, {passive: true});
+
+        // The finger scrolls the page instead.
+        root.addEventListener('touchmove', function() {
+            opening = null;
+        }, {passive: true});
+
+        root.addEventListener('click', function(event) {
+            var link = opening;
+
+            opening = null;
+
+            if (!link || !link.contains(event.target)) {
+                return;
+            }
+
+            event.preventDefault();
+            opened.push(link);
+            open(link);
+        });
+    },
+
     init_menu: function(properties) {
         var name = properties.name;
         var effect = properties.effect;
@@ -3208,6 +3271,12 @@ var software = {
                 
                 // Add event listener for when a visitor hovers off this li.
                 function () {
+                    // A browser reports the pointer gone a moment after a
+                    // tap; sub-items a tap opened stay until a touch outside.
+                    if (this.pg_opened_by_touch) {
+                        return;
+                    }
+
                     // Remove on class from this li.
                     software_$(this).removeClass('on');
 
@@ -3377,6 +3446,16 @@ var software = {
             // or not the popup effect has already been added, which helps performance.
             root_ul.removeClass('software_menu_accordion');
             root_ul.addClass('software_menu_popup');
+
+            if (root_ul.length) {
+                software.open_sub_items_by_touch(root_ul[0], function(link) {
+                    link.parentNode.pg_opened_by_touch = true;
+                    software_$(link).triggerHandler('focus');
+                }, function(link) {
+                    link.parentNode.pg_opened_by_touch = false;
+                    software_$(link).parent().triggerHandler('mouseleave');
+                });
+            }
 
         } else if (effect == 'accordion') {
             // Hide all sub-menus by default and reset their positions.
