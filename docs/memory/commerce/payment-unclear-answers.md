@@ -21,7 +21,7 @@ description: The 'unclear' flag of a payment driver's answer, how the iyzico ref
 - Why booked: whichever way the check goes, the books are then right; left unbooked the order kept money "left" for a second refund.
 
 ## Who honours unclear?
-- Only `pg_return_refund()`. The order screen's refund (view_order.php) only shows the warning and offers the refund again. Stripe's refund is `unclear` on no answer, a 5xx or no refund status, and sends an Idempotency-Key (`payment-driver-stripe.md`).
+- Only `pg_return_refund()`. The order screen's refund (view_order.php) only shows the warning and offers the refund again. Stripe's refund is `unclear` unless made, `failed`, `canceled` or refused by Stripe's own error, and sends an Idempotency-Key (`payment-driver-stripe.md`).
 
 ## What was the symptom? (#970)
 - A timeout or a 502 reopened the return to `received`; the next click sent a second AmountBaseRefund (three clicks, three requests, one log line).

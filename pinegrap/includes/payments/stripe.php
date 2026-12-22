@@ -1778,14 +1778,21 @@ function pg_payment_stripe_refund_with($order, $amount, $settings, $http)
     $refund_status = ($call['ok'] && isset($call['body']['status']) && is_string($call['body']['status'])) ? $call['body']['status'] : '';
     $reference = ($call['ok'] && isset($call['body']['id']) && is_string($call['body']['id'])) ? $call['body']['id'] : '';
 
-    // A server error, the same refund still running, or a 2xx that names no
-    // refund status: the refund may have been made, so the caller books it
-    // unconfirmed instead of offering it again.
-    if (pg_payment_stripe_charge_unclear($call) || ($call['ok'] && ($refund_status === ''))) {
-        return pg_payment_unclear(lang('The payment service gave an answer that cannot be read. Check the payment on the service\'s own screen before trying again.'), array('message' => ($call['message'] !== '') ? $call['message'] : 'refund answer without a status (HTTP ' . $call['status'] . ')'));
+    // A server error, the same refund still running, an answer that is not
+    // Stripe's own (a proxy's page), or a 2xx that is neither a refund with
+    // its id nor a failed one (requires_action: made, and waiting for the
+    // customer's bank details): the refund may have been made, so the caller
+    // books it unconfirmed instead of offering it again.
+    $made = in_array($refund_status, array('succeeded', 'pending'), true) && ($reference !== '');
+    $refused = $call['ok']
+        ? in_array($refund_status, array('failed', 'canceled'), true)
+        : (isset($call['body']['error']) && is_array($call['body']['error']) && !pg_payment_stripe_charge_unclear($call));
+
+    if (!$made && !$refused) {
+        return pg_payment_unclear(lang('The payment service gave an answer that cannot be read. Check the payment on the service\'s own screen before trying again.'), array('message' => ($call['message'] !== '') ? $call['message'] : 'refund ' . (($refund_status !== '') ? $refund_status : 'answer without a status') . ' (HTTP ' . $call['status'] . ')'));
     }
 
-    if (!in_array($refund_status, array('succeeded', 'pending'), true) || ($reference === '')) {
+    if (!$made) {
         $message = ($call['message'] !== '') ? $call['message'] : 'refund ' . ($refund_status !== '' ? $refund_status : 'not made');
 
         return pg_payment_failure(($call['message'] !== '') ? $call['message'] : lang('The payment was not accepted.'), array('message' => $message));

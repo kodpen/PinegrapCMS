@@ -201,6 +201,13 @@ function test_payment_silent_stripe_refund_without_a_clear_answer_is_unclear()
 		'server error'  => array(array(502, null), true),
 		'no status'     => array(array(200, array('id' => 're_1')), true),
 		'still running' => array(array(409, array('error' => array('code' => 'idempotency_key_in_use', 'message' => 'in progress'))), true),
+		// Made, and waiting for the customer's bank details.
+		'waits for the customer' => array(array(200, array('id' => 're_1', 'status' => 'requires_action')), true),
+		'succeeded, no id' => array(array(200, array('status' => 'succeeded')), true),
+		'pending, no id' => array(array(200, array('status' => 'pending')), true),
+		'a page of a proxy' => array(array(403, null), true),
+		'JSON not Stripe\'s' => array(array(404, array('message' => 'no route')), true),
+		'canceled'      => array(array(200, array('id' => 're_1', 'status' => 'canceled')), false),
 		'refused'       => array(array(400, array('error' => array('code' => 'charge_already_refunded', 'message' => 'Charge has already been refunded.'))), false),
 		'failed'        => array(array(200, array('id' => 're_1', 'status' => 'failed')), false),
 	);
