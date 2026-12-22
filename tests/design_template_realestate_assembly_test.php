@@ -460,3 +460,12 @@ function test_realestate_assembly_faq_lead_is_not_the_lawyers()
 	pg_assert_true(strpos($json, 'What clients ask before they come to us') === false, 'the lawyer\'s sentence');
 	pg_assert_contains('What buyers, sellers and tenants ask', $json, 'its own sentence');
 }
+
+// "Received" reads "Alınan" in Turkish, the word over a column of what came
+// in; as the state of a viewing or a valuation it said nothing.
+function test_realestate_assembly_first_status_is_a_sentence()
+{
+	$json = json_encode(_test_re_asm_tpl()['widgets']);
+	pg_assert_true(strpos($json, '"Received"') === false, 'the bare word');
+	pg_assert_contains('"Request received"', $json, 'the state of a new request');
+}
