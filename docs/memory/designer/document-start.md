@@ -7,11 +7,11 @@ module: document_start
 ## Where does it open?
 - The New design window's row "From a document" ("A text or a Word file"), after Canva, before ZIP file (`pg_designer_start_kinds()`); its pane's `data-part="document"` loads `designer_document.js` on first choice.
 - In the designer: the command palette's "Page from a document", only on an empty page with full access (`_sdDocumentReady()`), opens the same form in the designer's own window (part `document`).
-- The empty canvas's third card "From a document" shows while `_sdDocumentReady()` and calls `_sdDocumentOpen()`.
+- The empty canvas's third card "From a document" (`_sdDocumentOpen()`) shows on the same terms.
 
 ## How are the form and the rows put together?
 - `PGDocumentRows.mount({box, foot, texts, reader, …})` draws both, in the home pane and the editor alike; the texts come from `pg_document_start_texts()` (the pane's `data-texts`, or `designer_document.php?texts=1` for the editor).
-- The form: the box "The text", the drop place with "Choose a file" and "From the file manager" (picker kind `document`: docx, md, txt, role 2), one source at a time (the late answer of a file taken away is dropped), "Read" grey until there is text or a file. A paste is read in the browser, a file by `designer_document.php`; a file id only when the picker offers it (`pg_document_start_file_condition()`).
+- The form: the box "The text", the drop place with "Choose a file" and "From the file manager" (picker kind `document`, role 2), one source at a time (the late answer of a file taken away is dropped), "Read" grey until there is text or a file. A paste is read in the browser, a file by `designer_document.php`; a file id only when the picker offers it (`pg_document_start_file_condition()`).
 - The rows: kind list, heading over the words' beginning, the count (items only), an arrow opening the words as fields (a list kind's words around its items too), a cross ("Bring back" once left out), a handle (drag or arrow keys, read out). Counts of one use the texts under `one` (`counted()`). An unsure row shows the amber "?" and the reason until a kind is chosen; "Build the page" never waits for it.
 - The kind list offers only `PGDocumentReader.fits(paragraphs, section)`: the row's kind, the other readings of its words, then text. An unsure row lists the reader's options under "It could be", the rest under "Something else".
 - "Back" keeps the text or file and the rows; "Read" after a change warns first and reads on the second press.
