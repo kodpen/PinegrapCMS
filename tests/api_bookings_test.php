@@ -172,3 +172,15 @@ function test_api_bookings_confirm_needs_a_customer()
 	$start = strpos($source, 'function api_bookings_move_check(');
 	pg_assert_contains('api_booking_confirm_blocked($row, $status)', substr($source, $start, strpos($source, 'function api_bookings_move_write(') - $start), 'asked before the dry run and the write');
 }
+
+// What a refused status write answers: another booking on the start and a
+// booking changed meanwhile are conflicts, a failed query is the server's.
+function test_api_bookings_write_failure()
+{
+	pg_assert_same(array(409, 'slot_taken'), api_booking_write_failure(1062));
+	pg_assert_same(array(409, 'booking_state'), api_booking_write_failure(0), 'no row matched');
+	pg_assert_same(array(500, 'server_error'), api_booking_write_failure(1406), 'a query that failed is not "changed meanwhile"');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/bookings.php');
+	pg_assert_contains('pg_booking_agenda_write_error($errno)', $source, 'the agenda\'s words');
+}
