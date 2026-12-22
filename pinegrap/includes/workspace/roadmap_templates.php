@@ -222,6 +222,22 @@ function ws_roadmap_template_can_delete($user_id, $role, $template, $member, $ma
 }
 
 /**
+ * Why a team member's roadmap cannot take a template's place, or ''. Pure.
+ *
+ * @param int        $user_id
+ * @param array|null $template ws_roadmap_templates row, null when deleted
+ * @return string
+ */
+function ws_roadmap_template_replace_problem($user_id, $template)
+{
+    if (!is_array($template)) {
+        return lang('This template cannot be found.');
+    }
+
+    return ws_roadmap_template_can_change($user_id, $template, true) ? '' : lang('Only the template\'s maker can change it.');
+}
+
+/**
  * One template row, or null.
  *
  * @param int $template_id
@@ -336,8 +352,10 @@ function ws_roadmap_template_save($viewer, $plan_id, $template_id = 0)
         length_minutes = '" . (int) $t['length_minutes'] . "', updated_at = '" . $now . "'";
 
     if ($template_id > 0) {
-        if (!ws_roadmap_template_can_change($user_id, ws_roadmap_template_row($template_id), true)) {
-            return array('error' => lang('Only the template\'s maker can change it.'));
+        $problem = ws_roadmap_template_replace_problem($user_id, ws_roadmap_template_row($template_id));
+
+        if ($problem !== '') {
+            return array('error' => $problem);
         }
 
         db("UPDATE ws_roadmap_templates SET " . $values . " WHERE id = '" . $template_id . "' AND user_id = '" . $user_id . "'");

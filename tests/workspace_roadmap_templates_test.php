@@ -207,3 +207,12 @@ function test_workspace_roadmap_template_chooser_reads_the_makers_own()
 	pg_assert_contains("h.api('ws_roadmap_templates', { mine: 1 })", $script);
 	pg_assert_contains("ws_roadmap_templates_list(\$viewer, !empty(\$request['mine']))", $actions);
 }
+
+// "In place of" a template deleted in another tab meanwhile: said as gone,
+// not as somebody else's.
+function test_workspace_roadmap_template_replaced_after_its_delete_says_it_is_gone()
+{
+	pg_assert_same(lang('This template cannot be found.'), ws_roadmap_template_replace_problem(7, null));
+	pg_assert_same(lang('Only the template\'s maker can change it.'), ws_roadmap_template_replace_problem(8, array('id' => 3, 'user_id' => 7)));
+	pg_assert_same('', ws_roadmap_template_replace_problem(7, array('id' => 3, 'user_id' => 7)));
+}
