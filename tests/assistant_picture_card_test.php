@@ -128,8 +128,7 @@ function test_assistant_picture_folder()
 	$folder = assistant_picture_card_test_source('includes/workspace/assistant_talk_picture.php', 'ws_talk_picture_folder');
 
 	pg_assert_contains('product_upload_folder_id', $folder);
-	pg_assert_contains("\$name = 'Products';", $folder);
-	pg_assert_contains("'public'", $folder, 'a folder a visitor opens');
+	pg_assert_contains("pg_top_folder_named('Products', (int) \$user['id'])", $folder, 'a public one, made when there is none');
 	pg_assert_contains('pg_folder_edit_access(', $folder);
 	pg_assert_contains('pg_recycle_bin_folder_ids(', $folder, 'never into the Recycle Bin');
 }

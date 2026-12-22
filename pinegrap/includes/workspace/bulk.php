@@ -44,6 +44,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_placeholder.php');
+
 /**
  * The most records one bulk change takes.
  */
@@ -160,7 +162,9 @@ function ws_bulk_create_types()
  * @param mixed      $rows       a list of objects of field => value
  * @param array|null $definition the kind's ws_change_types() entry, read
  *                               when not given
- * @return array ok, error, rows (field => value, empty values left out)
+ * @return array ok, error, rows (field => value, empty values left out;
+ *               placeholder, true where the row asks for a placeholder
+ *               picture, is no field: ws_bulk_create_fields())
  */
 function ws_bulk_create_rows($type, $rows, $definition = null)
 {
@@ -202,9 +206,22 @@ function ws_bulk_create_rows($type, $rows, $definition = null)
         }
 
         $values = array();
+        $placeholder = false;
 
         foreach ($row as $name => $value) {
             $name = (string) $name;
+
+            // Not a field of the product: a picture the server draws for the
+            // row as it is written (pg_product_placeholder_make()).
+            if (($name === 'placeholder') && ((string) $type === 'product')) {
+                $placeholder = ws_change_value(array('bool', 0, 'placeholder', ''), $value);
+
+                if ($placeholder === null) {
+                    return $fail($where . ws_change_value_refusal(array('bool', 0, 'placeholder', ''), $value, $name));
+                }
+
+                continue;
+            }
 
             if (!isset($allowed[$name])) {
                 return $fail($where . lang(array('string' => '{var:1} cannot be changed. The fields are: {var:2}.', 'vars' => array($name, implode(', ', array_keys($allowed))))));
@@ -227,6 +244,14 @@ function ws_bulk_create_rows($type, $rows, $definition = null)
             }
         }
 
+        if ($placeholder && !empty($values['images'])) {
+            return $fail($where . lang('A row takes pictures or a placeholder picture, not both.'));
+        }
+
+        if ($placeholder) {
+            $values['placeholder'] = true;
+        }
+
         // The name is the product's own code: not twice in one card.
         $key = mb_strtolower((string) ($values['name'] ?? ''));
 
@@ -243,6 +268,20 @@ function ws_bulk_create_rows($type, $rows, $definition = null)
     }
 
     return array('ok' => true, 'error' => '', 'rows' => $out);
+}
+
+/**
+ * The fields of a bulk create's row alone, as the single create's check and
+ * writer take them. Pure.
+ *
+ * @param array $values a row of ws_bulk_create_rows()
+ * @return array field => value
+ */
+function ws_bulk_create_fields($values)
+{
+    unset($values['placeholder']);
+
+    return $values;
 }
 
 /**
@@ -635,7 +674,8 @@ function ws_bulk_create_input($asker, $type, $rows)
         return array('ok' => false, 'error' => $checked['error'], 'spec' => null, 'matched' => 0, 'sample' => array());
     }
 
-    foreach ($checked['rows'] as $index => $values) {
+    foreach ($checked['rows'] as $index => $row) {
+        $values = ws_bulk_create_fields($row);
         $list = array();
 
         foreach ($values as $name => $value) {
@@ -644,6 +684,10 @@ function ws_bulk_create_input($asker, $type, $rows)
 
         $refusal = ws_change_create_check($type, $list);
         $refusal = ($refusal !== '') ? $refusal : ws_change_check($asker, $type, 'create', null, $values);
+
+        if (($refusal === '') && !empty($row['placeholder'])) {
+            $refusal = pg_product_placeholder_refusal($asker);
+        }
 
         if ($refusal !== '') {
             return array('ok' => false, 'error' => 'rows[' . (int) $index . ']: ' . $refusal, 'spec' => null, 'matched' => 0, 'sample' => array());
@@ -733,7 +777,8 @@ function ws_bulk_new_value($spec, $field, $record)
  * over the merchant's code and the price, each under the panel's label, so
  * a row whose two names are the wrong way round is seen before it is
  * applied. A row with no Product Name is known by its code, as the shop
- * shows it. Pure but for lang().
+ * shows it. What pictures the row brings stands after the price; a row that
+ * brings none says nothing of them. Pure but for lang().
  *
  * @param array  $values the row, field => value
  * @param string $price  its price as shown, '' for none
@@ -743,15 +788,25 @@ function ws_bulk_create_sample_row($values, $price)
 {
     $title = trim((string) ($values['short_description'] ?? ''));
     $code = lang('Product ID / SKU') . ': ' . (string) ($values['name'] ?? '');
+    $count = count((array) ($values['images'] ?? array()));
+    $pictures = '';
+
+    if (!empty($values['placeholder'])) {
+        $pictures = lang('a placeholder picture');
+    } elseif ($count > 0) {
+        $pictures = ($count === 1) ? lang('1 picture') : lang(array('string' => '{var:1} pictures', 'vars' => $count));
+    }
+
+    $after = implode(' · ', array_filter(array($price, $pictures), 'strlen'));
 
     if ($title === '') {
-        return array('label' => $code, 'from' => '', 'to' => $price);
+        return array('label' => $code, 'from' => '', 'to' => $after);
     }
 
     return array(
         'label' => lang('Product Name') . ': ' . $title,
         'from'  => '',
-        'to'    => $code . (($price !== '') ? ' · ' . $price : ''),
+        'to'    => $code . (($after !== '') ? ' · ' . $after : ''),
     );
 }
 
@@ -1214,7 +1269,9 @@ function ws_bulk_create_row($viewer, $change_id, $spec, &$state, $index)
 {
     $type = (string) $spec['type'];
     $types = ws_change_types();
-    $values = (array) ($spec['rows'][$index] ?? array());
+    $row = (array) ($spec['rows'][$index] ?? array());
+    $values = ws_bulk_create_fields($row);
+    $placeholder = null;
     $where = lang(array('string' => 'row {var:1}', 'vars' => $index + 1)) . ': ';
 
     if (empty($values) || !ws_change_allowed($viewer, $type, 0)) {
@@ -1234,6 +1291,10 @@ function ws_bulk_create_row($viewer, $change_id, $spec, &$state, $index)
     $check = ws_change_create_check($type, $list);
     $check = ($check !== '') ? $check : ws_change_check($viewer, $type, 'create', null, $values);
 
+    if (($check === '') && !empty($row['placeholder'])) {
+        $check = pg_product_placeholder_refusal($viewer);
+    }
+
     if ($check !== '') {
         $state['failed']++;
         $state['errors'][] = $where . $check;
@@ -1243,9 +1304,28 @@ function ws_bulk_create_row($viewer, $change_id, $spec, &$state, $index)
 
     ws_bulk_save_state($change_id, $state);
 
+    // Drawn before the product is made: a row that asked for a placeholder
+    // is never made without one.
+    if (!empty($row['placeholder'])) {
+        $placeholder = pg_product_placeholder_make($viewer, (string) ($values['short_description'] ?? ''), (string) $values['name']);
+
+        if (!$placeholder['ok']) {
+            $state['failed']++;
+            $state['errors'][] = $where . $placeholder['error'];
+
+            return;
+        }
+
+        $values['images'] = array($placeholder['name']);
+    }
+
     $done = ws_change_write($viewer, $type, 'create', null, $values, true);
 
     if (empty($done['ok'])) {
+        if ($placeholder) {
+            pg_product_placeholder_drop($placeholder);
+        }
+
         $state['failed']++;
         $state['errors'][] = $where . (string) ($done['error'] ?? '');
 
@@ -1466,7 +1546,7 @@ function ws_bulk_guide($asker)
         . 'operation set (value), percent (value such as 50 or -10), add (value; money in minor units, so 200 TL is 20000), generate (instruction: Pinegrap AI writes the text of field for each record; field may name up to three text fields separated by commas, such as title,meta_description) or values (values: a JSON object of id => new value). '
         . 'only_empty names a text field the records must have empty ("fill in the missing ones"). round whole rounds money to whole units. '
         . (ws_bulk_delete_allowed() ? 'action delete deletes the records reached (they go to the Recycle Bin where there is one). ' : 'Deleting in bulk is switched off on this site: do not propose it, say an administrator can allow it under Site Settings › Assistants and agents › Bulk changes. ')
-        . (in_array('product', $kinds, true) ? 'To make many new products at once (a list in the request, or products written from a description), call propose_bulk_change once with type product, action create and rows: a JSON list of at most ' . WS_BULK_CREATE_MAX . ' objects of the fields a new product takes, each with a name (its Product ID / SKU, unique) and usually short_description (its Product Name, which customers see) and price in minor units; a row takes images as one new product does, and the same choice is offered when no picture is named; they are made off sale unless a row sets enabled. More than that goes through the product import, so say so. ' : '')
+        . (in_array('product', $kinds, true) ? 'To make many new products at once (a list in the request, or products written from a description), call propose_bulk_change once with type product, action create and rows: a JSON list of at most ' . WS_BULK_CREATE_MAX . ' objects of the fields a new product takes, each with a name (its Product ID / SKU, unique) and usually short_description (its Product Name, which customers see) and price in minor units; a row takes images as one new product does, or placeholder: true in place of images, a plain tile with the product\'s name drawn by the site as the row is made; when no picture is named, offer the choice in your answer (no pictures, files already on the site, or placeholders) and add none on your own; they are made off sale unless a row sets enabled. More than that goes through the product import, so say so. ' : '')
         . 'The person who asked sees how many records it reaches and applies it with one click.';
 }
 
