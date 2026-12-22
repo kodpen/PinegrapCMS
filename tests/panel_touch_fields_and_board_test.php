@@ -69,13 +69,23 @@ function test_panel_touch_fields_of_records_dialogs_and_settings_take_16px()
 
 	foreach (array(
 		':is(.pg-input, .pg-input > *, .form-control, .form-ghost, .pg-pfield-input)',
-		':is(.pg-settings-body, #pg_settings_sections) .pg-input',
+		':is(.pg-settings-body, #pg_settings_sections) ',
 	) as $scope) {
 		pg_assert_true(
 			strpos(panel_touch_fields_test_rule($touch, $scope . $native), 'font-size: var(--pg-text-field-touch)') !== false,
 			$scope . ' is 16px on touch'
 		);
+		pg_assert_true(
+			strpos(panel_touch_fields_test_rule($touch, $scope . str_replace(', textarea)', ')', $native)), 'line-height: 1.25') !== false,
+			$scope . ' keeps its box in its row'
+		);
 	}
+
+	// The 32px row fields of a settings pane, whose own rule weighs more.
+	pg_assert_true(
+		strpos(panel_touch_fields_test_rule($touch, ':is(.pg-settings-body, #pg_settings_sections) .pg-input' . str_replace(', textarea)', ')', $native)), 'font-size: var(--pg-text-field-touch)') !== false,
+		'a settings pane row field is 16px on touch'
+	);
 }
 
 function test_panel_touch_controls_of_a_hover_are_drawn_without_a_mouse()
@@ -84,6 +94,7 @@ function test_panel_touch_controls_of_a_hover_are_drawn_without_a_mouse()
 
 	foreach (array(
 		'.ws-board-add' => 'opacity: 1',
+		'.ws-board-cell > .ws-board-item:first-child' => 'width: calc(100% - 1.3rem)',
 		'.ws-group-more' => 'opacity: .85',
 		'.dz-remove' => 'opacity: 1',
 		'.ws-nb-item .pg-list-row-quick' => 'display: flex',
@@ -102,8 +113,9 @@ function test_panel_planning_board_bar_wraps_between_a_phone_and_a_wide_frame()
 function test_panel_board_card_last_line_wraps_when_its_parts_do_not_fit()
 {
 	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
-	$narrow = panel_touch_fields_test_blocks('@container ws-cb-card (max-width: 220px)');
+	$due = panel_touch_fields_test_rule($css, '.ws-pane-board .ws-cb-meta > .ws-cb-due');
 
-	pg_assert_true(strpos(panel_touch_fields_test_rule($css, '.ws-pane-board .ws-cb-meta:has(> .ws-task-delegate-tag, > :nth-child(5))'), 'flex-wrap: wrap') !== false, 'an assistant or five parts');
-	pg_assert_true(strpos(panel_touch_fields_test_rule($narrow, '.ws-pane-board .ws-cb-meta:has(> :nth-child(4))'), 'flex-wrap: wrap') !== false, 'four parts in a narrow card');
+	pg_assert_true(strpos(panel_touch_fields_test_rule($css, '.ws-pane-board .ws-cb-meta'), 'flex-wrap: wrap') !== false, 'the line may wrap');
+	pg_assert_true(strpos($due, 'flex: 1 1 2.6rem') !== false, 'the date is counted at its shortest, so a line that fits stays one');
+	pg_assert_true(strpos($due, 'max-width: max-content') !== false, 'the date never grows past its words');
 }

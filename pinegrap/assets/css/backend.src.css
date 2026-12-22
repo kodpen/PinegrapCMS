@@ -11417,11 +11417,17 @@ button.no-popover:focus-visible {
 /* The same for the fields of a record screen, a dialog, a drawer and the
    settings window. The first selector outranks .pg-input-sm and a field's
    own size under two classes, which stand later in the sheet; the second
-   outranks the 32px row fields of a settings pane, whose rule weighs an id. */
+   outranks the 32px row fields of a settings pane, whose rule weighs an id.
+   The line stays as high as at 14px, so a field keeps its box in its row. */
 @media (pointer: coarse) {
   :is(.pg-input, .pg-input > *, .form-control, .form-ghost, .pg-pfield-input):is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), select, textarea),
-  :is(.pg-settings-body, #pg_settings_sections) .pg-input:is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), select, textarea) {
+  :is(.pg-settings-body, #pg_settings_sections) :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), select, textarea),
+  :is(.pg-settings-body, #pg_settings_sections) .pg-input:is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), select) {
     font-size: var(--pg-text-field-touch);
+  }
+  :is(.pg-input, .pg-input > *, .form-control, .form-ghost, .pg-pfield-input):is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), select),
+  :is(.pg-settings-body, #pg_settings_sections) :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), select) {
+    line-height: 1.25;
   }
 }
 
@@ -26441,10 +26447,14 @@ button.ws-tf-pick[aria-expanded="true"] {
 .ws-board-add:hover {
   background: var(--pg-bg-2);
 }
-/* A finger cannot point at the day first. */
+/* A finger cannot point at the day first; the day's first item leaves the
+   corner to the "+" that now stays there. */
 @media (hover: none) {
   .ws-board-add {
     opacity: 1;
+  }
+  .ws-board-cell > .ws-board-item:first-child {
+    width: calc(100% - 1.3rem);
   }
 }
 /* The plan board's legend dots. Not .ws-swatch: that is the colour picker's
@@ -34650,12 +34660,14 @@ html[data-bs-theme="dark"] .ws-cb-chip.active {
 /* The last line keeps its faces: in a narrow card the steps' bar goes
    (its "3/8" stays) and the due date's text ends in an ellipsis, rather
    than the faces dropping to a line of their own; the notes' and the
-   clip's counts keep their numbers. */
+   clip's counts keep their numbers. The date is counted at its shortest
+   and grows to its words, so the line wraps only when its parts do not
+   fit even then (every count, an assistant's name and four faces). */
 .ws-pane-board .ws-cb-card {
     container: ws-cb-card / inline-size;
 }
 .ws-pane-board .ws-cb-meta {
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     gap: .3rem 10px;
     margin-top: 10px;
     font-size: var(--pg-text-meta);
@@ -34665,8 +34677,9 @@ html[data-bs-theme="dark"] .ws-cb-chip.active {
     white-space: nowrap;
 }
 .ws-pane-board .ws-cb-meta > .ws-cb-due {
-    flex: 0 1 auto;
+    flex: 1 1 2.6rem;
     min-width: 2.6rem;
+    max-width: max-content;
     overflow: hidden;
 }
 .ws-pane-board .ws-cb-due-text {
@@ -34680,17 +34693,6 @@ html[data-bs-theme="dark"] .ws-cb-chip.active {
     }
     .ws-pane-board .ws-cb-progress-bar {
         display: none;
-    }
-}
-/* With an assistant's name, or every count and the faces, the line is wider
-   than a column's card: what does not fit goes to a second line, the faces
-   at its end. A narrow card does so from four parts on. */
-.ws-pane-board .ws-cb-meta:has(> .ws-task-delegate-tag, > :nth-child(5)) {
-    flex-wrap: wrap;
-}
-@container ws-cb-card (max-width: 220px) {
-    .ws-pane-board .ws-cb-meta:has(> :nth-child(4)) {
-        flex-wrap: wrap;
     }
 }
 .ws-pane-board .ws-cb-meta > .ws-task-delegate-tag {
