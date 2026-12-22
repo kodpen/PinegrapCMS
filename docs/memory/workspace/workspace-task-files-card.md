@@ -19,7 +19,7 @@ module: ws_task_files
 - The "⋯" stands in the tile's top right corner, shown on hover and focus (always where nothing hovers), 36 by 36 px at 575.98 px and under.
 
 ## How is a file added?
-- "Add" at the heading's right (and the File tile of "Add to the task") sends the file as the channel's writing box does (`ws_attach`, words `<#task:N>`, so the channel shows it), takes the `file_id` that `ws_attach` now answers and saves the task with `<#file:N>` added at the description's end. A task whose channel the reader cannot read offers no "Add".
+- "Add" at the heading's right (and the File tile of "Add to the task") sends the file as the channel's writing box does (`ws_attach`, words `<#task:N>`, so the channel shows it), takes the `file_id` that `ws_attach` now answers and tags it with `add_files` (`workspace-task-files-adding.md`). A task whose channel the reader cannot read offers no "Add".
 
 ## What does deleting the file's message for everyone do to the task?
 - It takes only the message (`ws_message_delete()`): the task keeps the file, its `<#file:N>` tag and its cover; no task text is rewritten. Owner (2026-12-05): the task keeps the file (decisions part 58, PR 13459).

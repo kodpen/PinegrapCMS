@@ -297,7 +297,7 @@ function test_assistant_panel_attach_from_the_file_manager()
 	// The copy goes through ws_library_send(): the picker's file checked
 	// again for this person, the same refusals and ceiling.
 	$library = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
-	$case = substr($library, strpos($library, "case 'ws_library_attach':"), 1500);
+	$case = substr($library, strpos($library, "case 'ws_library_attach':"), 2000);
 	pg_assert_contains("ws_library_send(\$viewer, \$channel, (int) (\$request['file_id'] ?? 0)", $case);
 	pg_assert_contains("'asked_place' => ws_channel_is_assistant_talk(\$channel) ? ws_talk_place_for(\$viewer, \$request) : '',", $case, 'its line carries where it was sent from');
 
