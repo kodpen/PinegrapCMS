@@ -198,3 +198,44 @@ function test_application_decision_save_changes_only_what_the_screen_changed()
 	pg_assert_contains('pg_application_decision_changes($_POST[\'decision\'] ?? null, $_POST[\'shown\'] ?? null, $ap_listed)', $screen, 'the screen saves through it');
 	pg_assert_contains('name="shown[\' . $ap_eid . \']"', $screen, 'each row posts the decision it showed');
 }
+
+// A decision e-mail that could not be sent keeps its entry waiting: it is
+// neither counted as sent nor recorded as mailed, and an applicant whose
+// e-mail never left is not shown a result. The send stops at a mail server
+// that does not take mail, so a press does not wait on it once per entry.
+function test_application_decisions_mail_not_sent_still_waits()
+{
+	$run = function (array $answers) {
+		$log = array();
+		$outcome = pg_application_mail_send_rows(
+			array(array('id' => 1), array('id' => 2), array('id' => 3)),
+			function ($row) use (&$log) { $log[] = 'claim ' . $row['id']; return true; },
+			function ($row) use ($answers) { return $answers[$row['id']]; },
+			function ($row) use (&$log) { $log[] = 'release ' . $row['id']; },
+			function ($row) use (&$log) { $log[] = 'record ' . $row['id']; });
+
+		return array($outcome, $log);
+	};
+	$ok = array('sent' => true, 'error' => '', 'permanent' => false);
+	$down = array('sent' => false, 'error' => 'SMTP connect() failed.', 'permanent' => false);
+	$refused = array('sent' => false, 'error' => 'Invalid address', 'permanent' => true);
+
+	list($outcome, $log) = $run(array(1 => $ok, 2 => $ok, 3 => $ok));
+	pg_assert_same(array('sent' => 3, 'failed' => 0, 'error' => ''), $outcome);
+	pg_assert_same(array('claim 1', 'record 1', 'claim 2', 'record 2', 'claim 3', 'record 3'), $log);
+
+	list($outcome, $log) = $run(array(1 => $ok, 2 => $down, 3 => $ok));
+	pg_assert_same(array('sent' => 1, 'failed' => 1, 'error' => 'SMTP connect() failed.'), $outcome);
+	pg_assert_same(array('claim 1', 'record 1', 'claim 2', 'release 2'), $log, 'the server is asked no more, the third is untouched');
+
+	list($outcome, $log) = $run(array(1 => $refused, 2 => $ok, 3 => $ok));
+	pg_assert_same(array('sent' => 2, 'failed' => 1, 'error' => 'Invalid address'), $outcome, 'one bad address stops nobody else');
+	pg_assert_same(array('claim 1', 'release 1', 'claim 2', 'record 2', 'claim 3', 'record 3'), $log);
+
+	// A press at the same moment holds the entry: neither sent nor failed.
+	$taken = pg_application_mail_send_rows(array(array('id' => 1)), function () { return false; }, function () { throw new Exception('mailed'); }, function () {}, function () {});
+	pg_assert_same(array('sent' => 0, 'failed' => 0, 'error' => ''), $taken);
+
+	$screen = pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_application_program.php');
+	pg_assert_contains("if (\$ap_sent['failed'] > 0) {", $screen, 'the screen says what did not go');
+}

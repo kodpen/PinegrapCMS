@@ -55,10 +55,34 @@ function pg_smtp_tls_secure_of($port)
 }
 
 /**
+ * How long a send waits for the SMTP server: 15 seconds for the connection
+ * and, in a request somebody waits for, 60 for each answer (PHPMailer
+ * doubles it for the answer to the message itself). PHPMailer's own five
+ * minutes for each outlast the web server, so a mail server that was down
+ * showed an error page to a visitor whose form or sign-up was saved, who
+ * then sent it again. A background job keeps the five minutes for an
+ * answer: a message accepted after the wait would be sent once more.
+ *
+ * @param object $mail       PHPMailer; a shorter Timeout already set stays
+ * @param bool   $background pg_cron_is_background_run()
+ * @return void
+ */
+function pg_smtp_tls_waits($mail, $background)
+{
+    $mail->Timeout = min(15, (int) $mail->Timeout);
+
+    if (!$background) {
+        $smtp = $mail->getSMTPInstance();
+        $smtp->Timelimit = min(60, (int) $smtp->Timelimit);
+    }
+}
+
+/**
  * Readies a PHPMailer set to an SMTP server: its connection verifies
  * against $cafile, and port 465 speaks TLS before the greeting. Without
  * that PHPMailer speaks plain text into a TLS socket and times out; 587 and
- * 25 are upgraded with STARTTLS whenever the server offers it.
+ * 25 are upgraded with STARTTLS whenever the server offers it. It also
+ * bounds the waits (pg_smtp_tls_waits()).
  *
  * @param object $mail   PHPMailer
  * @param string $cafile
@@ -71,6 +95,8 @@ function pg_smtp_tls_prepare($mail, $cafile)
     if ((int) $mail->Port === 465) {
         $mail->SMTPSecure = 'ssl';
     }
+
+    pg_smtp_tls_waits($mail, function_exists('pg_cron_is_background_run') && pg_cron_is_background_run());
 }
 
 /**
