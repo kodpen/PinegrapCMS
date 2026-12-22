@@ -196,3 +196,154 @@ function test_lead_journey_view_filter_wraps_on_a_phone()
 	pg_assert_contains('aria-pressed="true" data-lead-filter-button=""', $html, 'All is chosen first');
 	pg_assert_contains('data-lead-filter-button="orders"', $html, 'Orders is offered');
 }
+
+// pg_lead_journey_read() of a contact with $visits tied visits, a minute
+// apart, the first from a campaign and the later ones direct, and two courses
+// finished after a lesson of each. Run in a fresh PHP with the database
+// answered from arrays; null when PHP cannot be started again.
+function lead_journey_view_read_run($visits)
+{
+	if (!function_exists('exec') || !defined('PHP_BINARY') || (PHP_BINARY === '')) {
+		return null;
+	}
+
+	$file = @tempnam(sys_get_temp_dir(), 'pgleadrd');
+
+	if ($file === false) {
+		return null;
+	}
+
+	$script = <<<'PHP'
+define('PG_FUNCTIONS_DIR', $pg_dir);
+define('PG_COURSE_KIND_DONE', 1);
+define('PG_COURSE_KIND_COMPLETE', 3);
+
+$GLOBALS['asked'] = 0;
+
+function pg_course_ready() { return true; }
+function db_values($sql) { return array('5'); }
+
+function visit_row($n)
+{
+	return array('id' => (string) $n, 'started_at' => (string) (1000000 + $n * 60), 'channel' => ($n === 1) ? 'paid' : 'direct',
+		'campaign' => ($n === 1) ? 'spring' : '', 'landing_page' => ($n === 1) ? '/offer' : '/', 'pages' => '[]');
+}
+
+function db_item($sql)
+{
+	if ((strpos($sql, 'FROM lead_visits') === false) || (strpos($sql, "contact_id = '8'") === false) || (strpos($sql, 'ORDER BY started_at, id LIMIT 1') === false)) {
+		throw new Exception('unexpected db_item: ' . $sql);
+	}
+
+	$GLOBALS['asked']++;
+
+	return visit_row(1);
+}
+
+function db_items($sql)
+{
+	if (strpos($sql, 'FROM lead_visits') !== false) {
+		$rows = array();
+
+		for ($n = $GLOBALS['visits']; ($n > 0) && (count($rows) < 200); $n--) {
+			$rows[] = visit_row($n);
+		}
+
+		return $rows;
+	}
+
+	if (strpos($sql, 'FROM course_progress') !== false) {
+		return array(
+			array('course_id' => '12', 'lesson_id' => '0', 'kind' => '3', 'created_at' => '2000400', 'name' => 'Glazing'),
+			array('course_id' => '12', 'lesson_id' => '41', 'kind' => '1', 'created_at' => '2000300', 'name' => 'Glazing'),
+			array('course_id' => '11', 'lesson_id' => '0', 'kind' => '3', 'created_at' => '2000200', 'name' => 'Pottery'),
+			array('course_id' => '11', 'lesson_id' => '40', 'kind' => '1', 'created_at' => '2000100', 'name' => 'Pottery'),
+		);
+	}
+
+	return array();
+}
+
+require $pg_dir . '/includes/fn/lead_journey_view.php';
+
+$journey = pg_lead_journey_read(8, array('orders' => false, 'forms' => false));
+$courses = array();
+$count = 0;
+
+foreach ($journey['rows'] as $row) {
+	if ($row['kind'] === 'course') {
+		$courses[] = array($row['course_id'] ?? null, $row['id'], $row['name'], $row['complete']);
+	} else {
+		$count++;
+	}
+}
+
+echo json_encode(array('first' => $journey['first'], 'visits' => $count, 'courses' => $courses, 'asked' => $GLOBALS['asked']));
+PHP;
+
+	file_put_contents($file, "<?php\n"
+		. '$pg_dir = ' . var_export(PG_FUNCTIONS_DIR, true) . ";\n"
+		. '$GLOBALS[\'visits\'] = ' . (int) $visits . ";\n"
+		. $script . "\n");
+
+	$lines = array();
+	$code = 1;
+	@exec(escapeshellarg(PHP_BINARY) . ' -d display_errors=stderr -d error_reporting=-1 ' . escapeshellarg($file) . ' 2>&1', $lines, $code);
+	@unlink($file);
+
+	$result = json_decode(implode("\n", $lines), true);
+
+	return (($code === 0) && is_array($result)) ? $result : array('error' => implode("\n", $lines));
+}
+
+// The visits are read newest first, 200 at most: the first one is asked for
+// by itself when it may be past them.
+function test_lead_journey_view_first_touch_past_the_read_limit()
+{
+	$first = array('channel' => 'paid', 'campaign' => 'spring', 'landing_page' => '/offer', 'at' => 1000060);
+
+	foreach (array(3 => 0, 200 => 1, 260 => 1) as $visits => $asked) {
+		$run = lead_journey_view_read_run($visits);
+
+		if ($run === null) {
+			pg_assert_true(true, 'PHP cannot be started again');
+			return;
+		}
+
+		pg_assert_false(isset($run['error']), $run['error'] ?? '');
+		pg_assert_same($first, $run['first'] ?? null, $visits . ' visits: the campaign visit is the first');
+		pg_assert_same(min(200, $visits), $run['visits'] ?? null, $visits . ' visits: the rows are still the newest 200');
+		pg_assert_same($asked, $run['asked'] ?? null, $visits . ' visits: a second query only when the read is full');
+	}
+}
+
+// Of two visits at the same second the lower id is the first, as the Lead
+// sources report picks it (pg_lead_touch_pick()).
+function test_lead_journey_view_first_touch_same_second()
+{
+	$first = pg_lead_journey_first_touch(array(
+		array('id' => 9, 'started_at' => 200, 'channel' => 'direct'),
+		array('id' => 4, 'started_at' => 200, 'channel' => 'paid'),
+	));
+
+	pg_assert_same('paid', $first['channel']);
+}
+
+// A completion row holds no lesson, so the course's own id tells two
+// finished courses apart.
+function test_lead_journey_view_course_rows_name_their_course()
+{
+	$run = lead_journey_view_read_run(1);
+
+	if ($run === null) {
+		pg_assert_true(true, 'PHP cannot be started again');
+		return;
+	}
+
+	pg_assert_same(array(
+		array(12, 0, 'Glazing', true),
+		array(12, 41, 'Glazing', false),
+		array(11, 0, 'Pottery', true),
+		array(11, 40, 'Pottery', false),
+	), $run['courses'] ?? $run);
+}
