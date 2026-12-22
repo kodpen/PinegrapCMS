@@ -133,9 +133,9 @@ $account_pages[] = array(
                 $widget('staff_enquiries_new'),
             )),
         )),
-        $el('section', 'pb-5', lang('Consultation Requests'), array(
+        $el('section', 'pb-5', lang('Requests for a Consultation'), array(
             $container(array(
-                $section_header(lang('Newest first'), lang('Consultation Requests'), lang('All Consultation Requests'), '{{page:staff_consultations}}'),
+                $section_header(lang('Newest first'), lang('Requests for a Consultation'), lang('All Consultation Requests'), '{{page:staff_consultations}}'),
                 $widget('staff_consultations_new'),
             )),
         )),
@@ -312,7 +312,7 @@ $account_link = function ($icon_name, $text, $href, $token = '', $flag = '') use
 // applications first.
 $account_links = array(
     $account_link('bi-folder2-open', lang('My Enquiries'), '{{page:my_enquiries}}'),
-    $account_link('bi-calendar2-check', lang('My Consultations'), '{{page:my_consultations}}'),
+    $account_link('bi-calendar2-check', lang('My Consultation Requests'), '{{page:my_consultations}}'),
     $account_link('bi-person-workspace', lang('My Applications'), '{{page:my_applications}}'),
     $account_link('bi-inbox', lang('Inbox'), '{{page:inbox}}'),
     $account_link('bi-person-vcard', lang('My Profile'), '#', '__profile_url'),
@@ -395,7 +395,7 @@ $account_widgets = array(
                     $login_divider(),
                     $login_item(lang('My Account'), '__my_account_url'),
                     $login_page_item(lang('My Enquiries'), '{{page:my_enquiries}}'),
-                    $login_page_item(lang('My Consultations'), '{{page:my_consultations}}'),
+                    $login_page_item(lang('My Consultation Requests'), '{{page:my_consultations}}'),
                     $login_page_item(lang('My Applications'), '{{page:my_applications}}'),
                     $login_page_item(lang('Inbox'), '{{page:inbox}}'),
                     $login_item(lang('Edit my profile'), '__profile_url'),
@@ -441,7 +441,7 @@ $account_widgets = array(
                             )),
                         $account_card('bi-calendar2-check', lang('Consultations Card'), lang('Your consultations'),
                             lang('See the time the studio proposed for each consultation and answer it.'), array(
-                                $link(lang('My Consultations'), '{{page:my_consultations}}', 'btn btn-outline-primary px-4'),
+                                $link(lang('My Consultation Requests'), '{{page:my_consultations}}', 'btn btn-outline-primary px-4'),
                                 $link(lang('Book a Consultation'), '{{page:consultation}}', 'btn btn-outline-primary px-4'),
                             )),
                         $account_card('bi-person-workspace', lang('Applications Card'), lang('Your job applications'),

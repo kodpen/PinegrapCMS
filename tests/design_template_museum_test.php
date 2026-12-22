@@ -374,3 +374,16 @@ function test_museum_turkish_words()
 		if (preg_match('/\bSchool Visits?\b/i', $key)) pg_assert_true(mb_stripos($tr, 'okul ziyaret', 0, 'UTF-8') !== false, "'$key' says okul ziyareti");
 	}
 }
+
+// A figure with a thousands separator is written the site's way.
+function test_museum_figures_are_translated()
+{
+	$map = pg_test_language_map('tr');
+	$text = file_get_contents(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-museum/parts.php');
+	pg_assert_contains("'value' => lang('40,000')", $text);
+	pg_assert_same('40.000', isset($map['40,000']) ? $map['40,000'] : '');
+	pg_assert_contains("'value' => lang('250,000')", $text);
+	pg_assert_same('250.000', isset($map['250,000']) ? $map['250,000'] : '');
+	pg_assert_contains("'value' => lang('6,000')", $text);
+	pg_assert_same('6.000', isset($map['6,000']) ? $map['6,000'] : '');
+}

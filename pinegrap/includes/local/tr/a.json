@@ -9397,6 +9397,7 @@
     "At this time the general job moves the page back to the private Drafts folder; the folder it returns to is kept. Empty: it stays on the site.": "Bu zamanda genel iş sayfayı özel Taslaklar klasörüne geri taşır; döneceği klasör saklanır. Boş: yayında kalır.",
     "At two in the afternoon the cook scrapes the griddle clean, the owner counts the register, and the last stool turns empty. Tomorrow the first customer will arrive at a quarter to five, and his eggs will already be cooking.": "Öğleden sonra saat ikide aşçı ızgarayı kazıyıp temizliyor, sahibi kasayı sayıyor ve son tabure de boşalıyor. Yarın ilk müşteri yine beşe çeyrek kala gelecek ve yumurtaları çoktan pişiyor olacak.",
     "At your shift, scan the QR poster of your place to check in and out.": "Vardiyanızda giriş ve çıkış için yerinizdeki QR afişini okutun.",
+    "At your site": "Projenin yapılacağı yerde",
     "At {var:1}": "{var:1} itibarıyla",
     "At {var:1}% scrolled": "%{var:1} kaydırınca",
     "At {var:1}. Tap to join.": "Saat {var:1}. Katılmak için dokunun.",

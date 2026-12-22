@@ -81,10 +81,11 @@ $release_pages[] = array(
 
 // The staff page that adds a release. The form is the Releases collection;
 // the sample releases are written in when the form is made, so the lists
-// do not open empty (pg_cf_seed_sample_records()). They are written oldest
-// first, so the newest stands first in a list ordered newest first.
+// do not open empty (pg_cf_seed_sample_records()). They stand newest
+// first: the seeder dates the first record a day ago and each next one
+// four days earlier.
 $sample_releases = array();
-foreach (array_reverse($releases, true) as $key => $r) {
+foreach ($releases as $key => $r) {
     $sample_releases[] = array(
         'title'    => $r['title'],
         'format'   => $formats[$r['format']]['title'],

@@ -166,15 +166,19 @@ function test_music_collections_forms_and_samples()
 	pg_assert_same('url', $show['ticket_url']['type'], 'the ticket link is an address');
 	pg_assert_same($d['country_titles'], $show['country']['options'], 'the countries');
 	pg_assert_same($d['ticket_state_titles'], $show['ticket_state']['options'], 'the ticket states');
-	// The sample releases stand oldest first, so the newest leads a list
-	// ordered newest first; each carries its own track list.
+	// The sample releases stand newest first, as the seeder dates them (the
+	// first record a day ago, each next one four days earlier); each carries
+	// its own track list.
 	$samples = $d['pages']['release_new']['form']['sample_records'];
-	$keys = array_reverse(array_keys($d['releases']));
+	$keys = array_keys($d['releases']);
 	foreach ($samples as $n => $r) {
 		pg_assert_same(call_user_func($d['tracks_text'], $keys[$n]), $r['tracks'], "release sample $n: its tracks");
 		pg_assert_same(call_user_func($d['length_text'], $keys[$n]), $r['length'], "release sample $n: its length");
 	}
-	pg_assert_same($d['releases']['nightbus']['title'], end($samples)['title'], 'the newest release is written last');
+	pg_assert_same($d['releases']['nightbus']['title'], $samples[0]['title'], 'the newest release is written first');
+	// The debut is the oldest record, and what came between the two albums
+	// stands before it: the notes and the order tell one story.
+	pg_assert_same(array('nightbus', 'rooftop', 'alive', 'harbour', 'firstlight'), array_keys($d['releases']), 'newest first');
 	// The sample shows: six from today on, three before today.
 	$today = (new DateTime('today'))->format('Y-m-d');
 	$to_come = 0;
@@ -213,6 +217,9 @@ function test_music_collections_bindings_name_fields()
 		pg_assert_contains('"show_if":"' . $t . '"', json_encode($d['widgets']['release_detail']['tree']), "the $t button leaves without an address");
 	}
 	pg_assert_contains('"show_if":"ticket_url"', json_encode($d['widgets']['show_detail']['tree']), 'the ticket button leaves without an address');
+	$note = strpos(json_encode($d['widgets']['show_detail']['tree']), 'the button opens its page');
+	$rest = substr(json_encode($d['widgets']['show_detail']['tree']), $note, 300);
+	pg_assert_contains('"show_if":"ticket_url"', $rest, 'the words about the button leave with it');
 }
 
 // The discography reads ?format=, the tour ?country= and today's date, the

@@ -431,10 +431,10 @@ $people = array(
 
 // The museum in four figures (the home and the about page).
 $figures = array(
-    array('value' => '40,000', 'label' => lang('Works in the collection')),
+    array('value' => lang('40,000'), 'label' => lang('Works in the collection')),
     array('value' => '12', 'label' => lang('Galleries to explore')),
-    array('value' => '250,000', 'label' => lang('Visitors a year')),
-    array('value' => '6,000', 'label' => lang('Pupils on school visits a year')),
+    array('value' => lang('250,000'), 'label' => lang('Visitors a year')),
+    array('value' => lang('6,000'), 'label' => lang('Pupils on school visits a year')),
 );
 
 // What visitors say (the home and the support page).
