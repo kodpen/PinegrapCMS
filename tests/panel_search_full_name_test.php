@@ -56,9 +56,11 @@ function test_panel_search_person_full_name_folds_turkish_i()
 
 function test_panel_search_name_sql_survives_an_empty_half()
 {
-	$name = pg_panel_search_name_sql('c.first_name', 'c.last_name');
-	pg_assert_contains("COALESCE(c.first_name, '')", $name);
-	pg_assert_contains("COALESCE(c.last_name, '')", $name);
+	pg_assert_same(
+		"REPLACE(CONCAT_WS(' ', c.first_name, c.last_name), '  ', ' ')",
+		pg_panel_search_name_sql('c.first_name', 'c.last_name'),
+		'CONCAT_WS leaves a NULL half out, CONCAT would lose the whole name'
+	);
 }
 
 function test_panel_search_one_spaced()

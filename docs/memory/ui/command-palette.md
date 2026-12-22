@@ -26,5 +26,8 @@ description: Panel search box (Ctrl+K): where the chips come from, how text is m
 - A later page that fails, or answers anything but success, goes to `loadMoreFailed(resp)`: `currentOffset` goes back by 20, a `role="alert"` line and a new Load More (focused) come back. A click while a page loads is ignored. Pinned by `tests/list_page_state_test.php`.
 - The line's text, and a failed first page: `command-palette-records.md`.
 
+## Is a first and last name typed together found?
+- Yes, the contact and their orders: `command-palette-full-name.md` (#17645).
+
 ## Which records may a result show, and how are they matched?
 - `command-palette-records.md`.

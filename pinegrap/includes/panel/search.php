@@ -543,12 +543,14 @@ function pg_panel_search_person_sql($first, $last, $others, $search, $turkish = 
     return $sql;
 }
 
-// A first and a last name column as one SQL text, one space between them
-// whatever spaces were saved around either; an empty half (NULL) leaves the
-// other one.
+// A first and a last name column as one SQL text. CONCAT_WS() leaves out a
+// half that is NULL, where CONCAT() would answer NULL for the whole name;
+// REPLACE() makes one space of the two a name saved with a space at its end
+// gives. Both are kept few: the expression is worked out for every row, up
+// to three times (pg_list_search_where()).
 function pg_panel_search_name_sql($first, $last)
 {
-    return "REPLACE(CONCAT(TRIM(COALESCE($first, '')), ' ', TRIM(COALESCE($last, ''))), '  ', ' ')";
+    return "REPLACE(CONCAT_WS(' ', $first, $last), '  ', ' ')";
 }
 
 // The query with every run of white space as one space; text that is not
