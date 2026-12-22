@@ -220,3 +220,22 @@ function test_event_tickets_export_row_has_no_code()
 	pg_assert_false(strpos($block, 'code') !== false, 'the export reads no code column');
 	pg_assert_false(strpos($block, 't.*') !== false, 'nor every column');
 }
+
+// Checked in on a series: the tickets entered on the date asked, as the
+// door counts them; without a date each ticket once, however it came in.
+function test_event_tickets_api_series_checked_in()
+{
+	$date = api_event_ticket_series_checked_in_sql("event_tickets.calendar_event_id = '7'", 2);
+	pg_assert_contains("c.recurrence_number = '2'", $date, 'the entries of that date');
+	pg_assert_false(strpos($date, "event_tickets.state = 'used'") !== false, 'a ticket used before the event was a series was not entered on this date');
+	pg_assert_contains("event_tickets.state <> 'void'", $date, 'not a void one');
+
+	pg_assert_contains("c.recurrence_number = '0'", api_event_ticket_series_checked_in_sql('1', 0), 'date 0 is a date, also when it was removed');
+
+	$all = api_event_ticket_series_checked_in_sql('1', null);
+	pg_assert_false(strpos($all, 'c.recurrence_number') !== false, 'any date');
+	pg_assert_contains("event_tickets.state = 'used' OR EXISTS", $all, 'used and entered is one ticket');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/event_tickets.php');
+	pg_assert_contains("\$counts['checked_in'] = (int)api_value(api_event_ticket_series_checked_in_sql(", $source, 'in the place of the used ones, not on top of them');
+}
