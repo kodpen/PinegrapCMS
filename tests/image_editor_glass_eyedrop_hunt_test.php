@@ -1,0 +1,110 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for the Artifact Canvas's glass and eyedropper used with its other
+ * tools, the editor's parts run under Node on a stand-in document: glass
+ * with a blend mode finding what lies under it on a canvas, glass keeping
+ * its backdrop in place as its layer moves, and the eyedropper reading the
+ * stage as it is now and leaving with its tool.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+// Runs $script with the parts loaded: M the model, Editor, Node the
+// stand-in element, fake(layers) a bare editor on a 100 x 100 blank canvas.
+// Answers the JSON given to out(), null without Node.
+function image_editor_glass_eyedrop_node($script)
+{
+	if (!function_exists('exec')) {
+		return null;
+	}
+
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+
+	if ($code !== 0) {
+		return null;
+	}
+
+	$file = @tempnam(sys_get_temp_dir(), 'pgieged');
+
+	if ($file === false) {
+		return null;
+	}
+
+	$js = PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor';
+	$head = 'function Node(tag) { this.localName = tag; this.nodeType = 1; this.childNodes = []; this.attrs = {}; this.style = {}; this.listeners = {}; this.classList = { add: function () {}, remove: function () {}, toggle: function () {} }; }' . "\n"
+		. 'Node.prototype = {' . "\n"
+		. ' setAttribute: function (k, v) { this.attrs[k] = String(v); }, getAttribute: function (k) { return (k in this.attrs) ? this.attrs[k] : null; }, removeAttribute: function (k) { delete this.attrs[k]; },' . "\n"
+		. ' appendChild: function (n) { this.childNodes.push(n); n.parentNode = this; return n; }, insertBefore: function (n, b) { var i = this.childNodes.indexOf(b); this.childNodes.splice(i < 0 ? this.childNodes.length : i, 0, n); n.parentNode = this; return n; },' . "\n"
+		. ' removeChild: function (n) { this.childNodes.splice(this.childNodes.indexOf(n), 1); n.parentNode = null; return n; },' . "\n"
+		. ' addEventListener: function (k, fn) { this.listeners[k] = fn; }, removeEventListener: function (k) { delete this.listeners[k]; }, getBoundingClientRect: function () { return { left: 0, top: 0, width: 100, height: 100 }; },' . "\n"
+		. ' all: function () { return this.childNodes.reduce(function (a, n) { return a.concat([n], n.all ? n.all() : []); }, []); },' . "\n"
+		. ' querySelectorAll: function (s) { var names = s.split(", "); return this.all().filter(function (n) { return names.indexOf(n.localName) >= 0; }); }, querySelector: function (s) { return this.querySelectorAll(s)[0] || null; },' . "\n"
+		. ' closest: function (s) { for (var n = this; n; n = n.parentNode) { if ((n.localName === s) || (s === "." + (n.attrs && n.attrs["class"]))) { return n; } } return null; },' . "\n"
+		. ' get firstChild() { return this.childNodes[0] || null; }, get lastChild() { return this.childNodes[this.childNodes.length - 1] || null; },' . "\n"
+		. ' get textContent() { return this.text || ""; }, set textContent(v) { this.text = String(v); this.childNodes = []; }' . "\n"
+		. '};' . "\n"
+		. 'function make(t) { return new Node(t); }' . "\n"
+		. 'global.window = global; global.navigator = { platform: "Linux" };' . "\n"
+		. 'global.document = { activeElement: null, addEventListener: function () {}, createElement: make, createElementNS: function (ns, t) { return make(t); }, createTextNode: make };' . "\n"
+		. 'var M = window.PgImageEditorModel = require(' . json_encode($js . '_model.js') . ');' . "\n";
+
+	foreach (array('', '_layers', '_draw', '_fill', '_texture', '_glass', '_motion', '_style') as $part) {
+		$head .= 'require(' . json_encode($js . $part . '.js') . ');' . "\n";
+	}
+
+	$head .= 'var X = window.PgImageEditor.parts, Editor = X.Editor;' . "\n"
+		. 'function fake(layers) { var e = Object.create(Editor.prototype); e.doc = M.newDocument({ width: 100, height: 100 }); e.doc.artboard = { width: 100, height: 100, background: "#ffffff" }; e.doc.layers = layers; e.sel = []; e.time = null; return e; }' . "\n"
+		. 'function box(id, extra) { return Object.assign({ id: id, type: "rect", x: 0, y: 0, w: 100, h: 100, rot: 0, opacity: 1, stroke: 0, fill: "solid", color: "#ff0000" }, extra || {}); }' . "\n"
+		. 'function out(v) { console.log(JSON.stringify(v)); }' . "\n";
+
+	file_put_contents($file, $head . $script);
+	$out = array();
+	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	@unlink($file);
+
+	$r = ($code === 0) ? json_decode(implode("\n", $out), true) : null;
+	pg_assert_true(is_array($r), 'runs: ' . implode("\n", array_slice($out, 0, 12)));
+
+	return is_array($r) ? $r : array();
+}
+
+// A blended layer or group is painted on a clear canvas of its own; glass
+// there blurs what lies beneath it on the board, not that empty canvas.
+function test_image_editor_glass_blend_sees_below()
+{
+	$r = image_editor_glass_eyedrop_node(
+		// A canvas is the list of what was painted on it.
+		'function Ctx(c) { this.canvas = c; c.ops = []; }' . "\n"
+		. '["save", "restore", "setTransform"].forEach(function (k) { Ctx.prototype[k] = function () {}; });' . "\n"
+		. 'Ctx.prototype.drawImage = function (c) { this.canvas.ops = this.canvas.ops.concat(c.ops); };' . "\n"
+		. 'Node.prototype.getContext = function () { return this.ctx || (this.ctx = new Ctx(this)); };' . "\n"
+		. 'Editor.layerTypes.rect.paint = function (g, l) { g.canvas.ops.push(l.id); };' . "\n"
+		. 'var glass = { fill: "glass", glass: { blur: 10 } };' . "\n"
+		. 'function run(layers) { var e = fake(layers), g = make("canvas").getContext("2d"), seen = {}; e.blendHere = e.glassHere = function () { return true; }; e.textureHere = function () { return false; }; e.layerShadow = null;' . "\n"
+		. ' e.glassPaint = function (to, gl, mode, l, cut, under) { seen[l.id] = (under || to.canvas).ops.slice(); }; e.paintLayers(g, { x: 0, y: 0, w: 100, h: 100 }, 100, 100, null, false); return [seen, g.canvas.ops]; }' . "\n"
+		. 'var fx = { grp: ["g1"], gfx: { g1: { blend: "multiply" } } };' . "\n"
+		. 'out({ plain: run([box("a"), box("b", glass)]), own: run([box("a"), box("b", Object.assign({ blend: "multiply" }, glass)), box("c")]),'
+		. ' group: run([box("a"), box("m", fx), box("b", Object.assign({}, glass, fx))]),'
+		. ' both: run([box("a"), box("m", fx), box("b", Object.assign({ blend: "screen" }, glass, fx))]) });'
+	);
+
+	if (!$r) {
+		return;
+	}
+
+	pg_assert_same(array(array('b' => array('a')), array('a', 'b')), $r['plain'], 'no blend: the canvas itself');
+	pg_assert_same(array(array('b' => array('a')), array('a', 'b', 'c')), $r['own'], 'a blend of its own');
+	pg_assert_same(array(array('b' => array('a', 'm')), array('a', 'm', 'b')), $r['group'], 'in a blended group: the board and the group so far');
+	pg_assert_same(array(array('b' => array('a', 'm')), array('a', 'm', 'b')), $r['both'], 'both');
+}

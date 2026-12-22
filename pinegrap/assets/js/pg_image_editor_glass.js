@@ -222,9 +222,11 @@
     // 'full' blurs what g holds so far and keeps it inside the shape that
     // cut(c) paints (with g's transform); 'cut' puts the shape alone,
     // opaque, for a premixed overlay's alpha. l is the layer at rest (its
-    // area), null when it moves. g's opacity applies as it is put.
-    Editor.prototype.glassPaint = function (g, gl, mode, l, cut) {
-        var m = g.getTransform(), k = Math.hypot(m.a, m.b) || 1, sd = M.glassBlurPx(gl, M.saveBox(this.doc)) * k;
+    // area), null when it moves. g's opacity applies as it is put. under is
+    // the canvas to blur where g is a blend's own canvas, which holds none
+    // of what lies beneath (blendPaint()); it is emptied here.
+    Editor.prototype.glassPaint = function (g, gl, mode, l, cut, under) {
+        var src = under || g.canvas, m = g.getTransform(), k = Math.hypot(m.a, m.b) || 1, sd = M.glassBlurPx(gl, M.saveBox(this.doc)) * k;
         var r = areaOf(g, l, 3 * sd + 2 + 2 * k), c, cg, b, bg, img;
 
         if (!r) {
@@ -242,10 +244,10 @@
 
             if (sd > 0 && ('filter' in bg)) {
                 bg.filter = 'blur(' + sd + 'px)';
-                bg.drawImage(g.canvas, r.x, r.y, r.w, r.h, 0, 0, r.w, r.h);
+                bg.drawImage(src, r.x, r.y, r.w, r.h, 0, 0, r.w, r.h);
                 bg.filter = 'none';
             } else {
-                bg.drawImage(g.canvas, r.x, r.y, r.w, r.h, 0, 0, r.w, r.h);
+                bg.drawImage(src, r.x, r.y, r.w, r.h, 0, 0, r.w, r.h);
 
                 if (sd > 0) {
                     img = bg.getImageData(0, 0, r.w, r.h);
@@ -265,6 +267,10 @@
         g.drawImage(c, r.x, r.y);
         g.restore();
         c.width = c.height = 0;
+
+        if (under) {
+            under.width = under.height = 0;
+        }
     };
 
     // ---- the panel ----
