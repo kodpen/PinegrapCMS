@@ -233,7 +233,7 @@
     // the same way at any angle.
     function drawnNode(l) {
         var g = document.createElementNS(SVGNS, 'g'), shape = M.shapePath(l), path = document.createElementNS(SVGNS, 'path');
-        var dash = M.dashFor(l), tf = 'translate(' + l.x + ' ' + l.y + ')', s = l.shadow, outer, filter, drop, body = g, mask;
+        var dash = M.dashFor(l), tf = 'translate(' + l.x + ' ' + l.y + ')', s = l.shadow, outer, filter, drop, body = g, mask, region, grow;
         var grad = M.gradFill(l), gradDef, glass = M.glassOf(l);
 
         if (l.rot) {
@@ -313,7 +313,15 @@
         filter = document.createElementNS(SVGNS, 'filter');
         drop = document.createElementNS(SVGNS, 'feDropShadow');
         filter.setAttribute('id', 'pgie-ds-' + (++shadows));
-        [['x', '-50%'], ['y', '-50%'], ['width', '200%'], ['height', '200%'], ['color-interpolation-filters', 'sRGB']].forEach(function (a) { filter.setAttribute(a[0], a[1]); });
+        // The filter's area in the layer's own space: its drawn bounds grown
+        // by the line, with the shadow's offset copy and blur. A share of
+        // the bounding box cut a thin shape's shadow, and a level line's
+        // box has no height, which drew neither the line nor its shadow.
+        region = M.drawnBounds(l);
+        grow = (Number(l.stroke) || 1) + 2;
+        region = M.shadowRegion({ x: region.x - grow, y: region.y - grow, w: region.w + 2 * grow, h: region.h + 2 * grow },
+            { blur: Math.max(0, Number(s.blur) || 0), dx: Number(s.dx) || 0, dy: Number(s.dy) || 0 });
+        [['filterUnits', 'userSpaceOnUse'], ['x', region.x], ['y', region.y], ['width', region.w], ['height', region.h], ['color-interpolation-filters', 'sRGB']].forEach(function (a) { filter.setAttribute(a[0], a[1]); });
         [['dx', s.dx || 0], ['dy', s.dy || 0], ['stdDeviation', (s.blur || 0) / 2], ['flood-color', s.color]].forEach(function (a) { drop.setAttribute(a[0], a[1]); });
         filter.appendChild(drop);
         outer.appendChild(filter);
@@ -907,21 +915,19 @@
                     } else if (field === 'fill') {
                         // A gradient fill starts from the layer's own
                         // gradient or the last one set; another fill drops it.
-                        l.fill = value;
+                        // Glass only on a rect or an ellipse, where it keeps
+                        // its own value or takes the last one set; another
+                        // kind picked with them takes the Tint fill, as a new
+                        // one drawn with the tool's glass fill does.
+                        l.fill = ((value === 'glass') && !applies(l.type, 'glass')) ? 'soft' : value;
 
-                        // Glass only on a rect or an ellipse; it keeps its own
-                        // value or takes the last one set.
-                        if ((value === 'glass') && !applies(l.type, 'glass')) {
-                            return;
-                        }
-
-                        if (value === 'gradient') {
+                        if (l.fill === 'gradient') {
                             l.grad = M.clone(M.gradNorm(l.grad) || s.grad);
                         } else {
                             delete l.grad;
                         }
 
-                        if (value === 'glass') {
+                        if (l.fill === 'glass') {
                             l.glass = M.clone(M.glassNorm(l.glass) || s.glass);
                         } else {
                             delete l.glass;
