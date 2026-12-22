@@ -482,6 +482,13 @@ function test_image_editor_design_chooser()
 	pg_assert_same(array('', '', 'scenes', 'none'), $r['cap'], 'at most 50 scenes in one canvas; nothing ticked opens nothing');
 }
 
+function test_image_editor_design_open_button_says_the_verb()
+{
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/image_editor.php');
+	pg_assert_true((bool) preg_match("/'designOpen'\s*=> lang\('Open it'\)/", $source), 'the button opens pages');
+	pg_assert_true((bool) preg_match("/'headOpen'\s*=> lang\('Open'\)/", $source), 'an arrow\'s open head keeps the state word');
+}
+
 // The kinds the report has no label for (a shape the canvas cannot draw,
 // an effect) are one "Other elements" row under Details: each was a row of
 // its own, the same label twice with different counts.
