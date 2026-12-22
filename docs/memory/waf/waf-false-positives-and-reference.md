@@ -15,7 +15,7 @@ description: view_waf_log.php likely false positive evidence and Allow/Remove ac
 - Column `waf_log.reference`; searchable in the log screen.
 
 ## Which period does the log screen show?
-- `?range=1|7|30` days, 7 by default. PHP turns the numeric keys of `$range_options` into integers, so the select compares `(string) $value` with `$range`; a strict compare marked no option and the select always read "Last 24 hours" over a 7-day list (#2061).
+- `?range=1|7|30` days, 7 by default; the select is `pg_filter_select()`, which compares as text. PHP holds the numeric keys of the periods as integers, so a strict compare with `$range` marked no option and the select always read "Last 24 hours" over a 7-day list (#2061).
 
 Related: docs/memory/waf/waf-ban-shield-mirror.md
 
