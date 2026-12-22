@@ -521,6 +521,12 @@
         return !!(drawer.task && (drawer.task.id === taskId));
     }
 
+    // Whether the description or a note is open to be written: the page is
+    // not drawn again under it by something that ends on its own.
+    function writing(drawer) {
+        return !!drawer.node.querySelector('.is-writing');
+    }
+
     function redraw(ctx, task, state) {
         state.scroll = ctx.body.scrollTop;
         next = state;
@@ -2223,7 +2229,8 @@
 
     // Sent as the channel's writing box sends a file, with the task's tag for
     // words; then tagged at the end of the description as it is stored by
-    // then (workspace_task_cover.js).
+    // then (workspace_task_cover.js), also when another task was opened
+    // meanwhile: the file is in the channel already.
     function uploadFile(ctx, file) {
         var h = ctx.h;
         var task = ctx.task;
@@ -2247,17 +2254,33 @@
         request.done.then(function (data) {
             card.remove();
 
-            if (!data.file_id || !stillShown(ctx.drawer, task.id)) {
+            if (!data.file_id) {
                 return null;
             }
 
             return window.PGWsTaskCover.tag(h, task.id, [data.file_id]).then(function (saved) {
-                if (saved) {
-                    refresh(ctx, { saved: true, focus: 'files' });
+                if (!saved) {
+                    return;
                 }
-            }).catch(function (error) {
+
+                if (stillShown(ctx.drawer, task.id) && !writing(ctx.drawer)) {
+                    refresh(ctx, { saved: true, focus: 'files' });
+                    return;
+                }
+
+                // The form saves the records it holds: the file joins them,
+                // or the words being written would drop it when saved.
                 if (stillShown(ctx.drawer, task.id)) {
+                    ctx.drawer.refs.push({ token: '<#file:' + data.file_id + '>', type: 'file', id: data.file_id, label: file.name });
+                }
+
+                h.toast(h.t('cv_file_added', task.number), 'success');
+                ctx.drawer.changed();
+            }).catch(function (error) {
+                if (stillShown(ctx.drawer, task.id) && !writing(ctx.drawer)) {
                     redraw(ctx, ctx.task, { why: { key: 'files', text: (error && error.message) ? error.message : h.t('error_generic') }, focus: 'files' });
+                } else {
+                    h.fail(error);
                 }
             });
         }).catch(function (error) {
