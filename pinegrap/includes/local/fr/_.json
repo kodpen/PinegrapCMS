@@ -1707,7 +1707,7 @@
     "{var:1} is not a date: {var:2}": "{var:1} n’est pas une date : {var:2}",
     "{var:1} is not a field of this condition type.": "{var:1} n’est pas un champ de ce type de condition.",
     "{var:1} is not a field of this result type.": "{var:1} n’est pas un champ de ce type de résultat.",
-    "{var:1} is not a field of upsell.": "{var:1} n’est pas un champ de upsell.",
+    "{var:1} is not a field of upsell.": "{var:1} n’est pas un champ d’upsell.",
     "{var:1} is not a file type the marketplace takes: send a picture, PDF, Word document or video.": "{var:1} n’est pas un type de fichier accepté par la marketplace : envoyez une image, un PDF, un document Word ou une vidéo.",
     "{var:1} is not a picture of the file manager you may use.": "{var:1} n’est pas une image du gestionnaire de fichiers que vous pouvez utiliser.",
     "{var:1} is not a published page of this bundle: send the id of one of the bundle's pages (pages[].id), not a page id.": "{var:1} n’est pas une page publiée de ce lot : envoyez l’id d’une des pages du lot (pages[].id), pas un id de page.",
