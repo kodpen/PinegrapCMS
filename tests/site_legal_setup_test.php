@@ -205,3 +205,22 @@ function test_site_legal_setup_checkout_terms_boxes_agree()
 	$cart = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_cart.php');
 	pg_assert_same(2, substr_count($cart, 'pg_checkout_terms_note($_eo_page_id, $form_html);'), 'the express order widget notes its draw on both paths');
 }
+
+// A page the owner set between the plan and the save is kept and named: the
+// run writes over no setting that points at a page of the site.
+function test_site_legal_setup_keeps_what_was_set_since()
+{
+	$set = array(array('key' => 'kvkk', 'page' => 41, 'on' => 0), array('key' => 'terms', 'page' => 9, 'on' => 0));
+	$site = array('pages' => array(41 => 'aydinlatma', 9 => 'satis-kosullari'), 'kvkk_column' => true, 'kvkk_on' => true,
+		'checkout' => array('table' => 'express_order_pages', 'id' => 40), 'now' => array('kvkk' => 'our-notice', 'terms' => 'our-terms'));
+	$plan = pg_site_legal_settings_plan($set, array('cookies'), $site);
+
+	pg_assert_same(array(), $plan['writes'], 'neither setting is written over');
+	pg_assert_same(array('kvkk', 'terms', 'later_cookies'), array_column($plan['items'], 'key'));
+	pg_assert_contains('/our-notice', $plan['items'][0]['line']);
+	pg_assert_same('warning', $plan['items'][1]['tone']);
+
+	$one = pg_site_legal_settings_plan($set, array('cookies'), array('now' => array('kvkk' => 'our-notice', 'terms' => '')) + $site);
+	pg_assert_same(1, count($one['writes']), 'the other one is written');
+	pg_assert_same(array('terms', 'kvkk', 'later_cookies'), array_column($one['items'], 'key'), 'an item a write first, in the writes\' order');
+}

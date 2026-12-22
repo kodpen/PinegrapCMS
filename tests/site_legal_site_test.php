@@ -171,3 +171,26 @@ function test_site_legal_site_reads_past_the_picker()
 	pg_assert_same(503, $out['count'], 'the picker\'s pages and those three');
 	pg_assert_same(array('data-notice', 'our-sale-rules', 'privacy-policy'), $out['last'], 'in name order');
 }
+
+// The save reads what the settings point at now: a live page chosen since the
+// plan stays, one in the bin or the same page gives way.
+function test_site_legal_setup_reads_the_settings_again()
+{
+	$data = array(
+		'page'    => array(3 => array('our-notice', 1), 5 => array('kvkk', 1), 6 => array('our-terms', 1), 7 => array('checkout', 1), 8 => array('sales-terms', 1), 9 => array('pgbin_9_old', 9)),
+		'express' => array(array(7, 6)),
+		'bin'     => array(9),
+		'kvkk'    => 3,
+	);
+	$body = '$items = pg_site_legal_settings_setup(array(array("key" => "kvkk", "page" => 5, "on" => 0), array("key" => "terms", "page" => 8, "on" => 0)), array());
+	return array("sql" => count($GLOBALS["sql"]), "tone" => array_column($items, "tone", "key"));';
+	$out = _site_legal_site_run($data, $body);
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('sql' => 0, 'tone' => array('kvkk' => 'warning', 'terms' => 'warning')), $out, 'both chosen since: both kept and said');
+	pg_assert_same(2, _site_legal_site_run(array('kvkk' => 9, 'express' => array(array(7, 9))) + $data, $body)['sql'], 'pages in the bin give way');
+	pg_assert_same(2, _site_legal_site_run(array('kvkk' => 5, 'express' => array(array(7, 8))) + $data, $body)['sql'], 'the same pages are written again');
+}

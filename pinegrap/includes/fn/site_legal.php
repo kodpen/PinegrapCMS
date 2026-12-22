@@ -685,13 +685,17 @@ function pg_site_legal_later_left($keys, $rows)
  * What the set-up writes for the rows: the KVKK notice page on `config`,
  * the Terms Page on the checkout page's row, and the items the editor
  * shows. A row whose page is gone or in the Recycle Bin, or a Terms Page with no checkout page,
- * writes nothing. Pure but for lang().
+ * writes nothing. A setting that points at another page of the site by now
+ * (set since the plan was made) keeps it, and its item says so. The items
+ * of the writes come first, in their order. Pure but for lang().
  *
  * @param array    $set   pg_site_legal_set_clean()
  * @param string[] $later the later rows' keys
  * @param array    $site  pages (id => name, the rows' pages), kvkk_column
  *                        (bool), kvkk_on (the notice switch), checkout
- *                        (table, id, or null)
+ *                        (table, id, or null), now (kvkk and terms: the
+ *                        name of the page the setting points at now, ''
+ *                        for none or the row's own)
  * @return array writes (SQL), items (key, label, line, tone)
  */
 function pg_site_legal_settings_plan($set, $later, $site)
@@ -699,11 +703,19 @@ function pg_site_legal_settings_plan($set, $later, $site)
     $names = pg_site_legal_names();
     $pages = (isset($site['pages']) && is_array($site['pages'])) ? $site['pages'] : array();
     $out = array('writes' => array(), 'items' => array());
+    $kept = array();
 
     foreach ($set as $r) {
+        $now = isset($site['now'][$r['key']]) ? (string) $site['now'][$r['key']] : '';
         $page = isset($pages[$r['page']]) ? (string) $pages[$r['page']] : '';
 
         if ($page === '') {
+            continue;
+        }
+
+        if ($now !== '') {
+            $kept[] = array('key' => $r['key'], 'label' => ($r['key'] === 'kvkk') ? lang('KVKK Notice Page') : lang('Terms Page'),
+                'line' => lang(array('string' => 'Another page was chosen in the meantime, so {var:1} is kept.', 'vars' => array('/' . $now))), 'tone' => 'warning');
             continue;
         }
 
@@ -729,6 +741,8 @@ function pg_site_legal_settings_plan($set, $later, $site)
         $out['items'][] = array('key' => 'terms', 'label' => lang('Terms Page'), 'line' => '/' . $page, 'tone' => '');
     }
 
+    $out['items'] = array_merge($out['items'], $kept);
+
     foreach ($later as $key) {
         if (isset($names[$key])) {
             $out['items'][] = array('key' => 'later_' . $key, 'label' => $names[$key], 'line' => lang('Left for later: the set-up card on the dashboard keeps it.'), 'tone' => 'warning');
@@ -749,16 +763,23 @@ function pg_site_legal_settings_plan($set, $later, $site)
  */
 function pg_site_legal_settings_setup($set, $later)
 {
-    $site = array('pages' => array(), 'checkout' => null,
+    $live = function ($id) {
+        return ($id > 0 && !pg_recycle_page_binned($id)) ? (string) get_page_name($id) : '';
+    };
+    $site = array('pages' => array(), 'checkout' => null, 'now' => array(),
         'kvkk_column' => pg_schema_has('config', 'ecommerce_kvkk_page_id'),
         'kvkk_on' => function_exists('pg_legal_kvkk_enabled') && pg_legal_kvkk_enabled());
 
     foreach ($set as $r) {
-        $site['pages'][$r['page']] = pg_recycle_page_binned($r['page']) ? '' : (string) get_page_name($r['page']);
+        $site['pages'][$r['page']] = $live($r['page']);
+        $now = ($r['key'] === 'kvkk' && defined('ECOMMERCE_KVKK_PAGE_ID')) ? (int) ECOMMERCE_KVKK_PAGE_ID : 0;
 
         if ($r['key'] === 'terms' && $site['pages'][$r['page']] !== '') {
             $site['checkout'] = pg_site_legal_checkout_page($r['on']);
+            $now = $site['checkout'] ? (int) db_value("SELECT terms_page_id FROM " . $site['checkout']['table'] . " WHERE page_id = '" . (int) $site['checkout']['id'] . "'") : 0;
         }
+
+        $site['now'][$r['key']] = ($now === (int) $r['page']) ? '' : $live($now);
     }
 
     $plan = pg_site_legal_settings_plan($set, $later, $site);
