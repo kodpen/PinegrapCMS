@@ -1,6 +1,6 @@
 ---
 name: erp-audit-trail
-description: ERP audit trail (erp_audit_log, 4.90): its two writers, the calling-file rule, why it is never deleted, what a line carries, what an erasure changes, who may read it.
+description: ERP audit trail (erp_audit_log, 4.90): its two writers (events and ERP log lines), the calling-file rule, why it is never deleted, what a line carries, who may read it.
 ---
 
 ## What writes `erp_audit_log`? (`includes/erp/audit.php`, 2026.4.4 step 4.90)
