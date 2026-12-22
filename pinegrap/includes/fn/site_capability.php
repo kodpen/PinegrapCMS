@@ -622,95 +622,6 @@ function pg_site_capability_template($cap, $tpl, $shop_on, $has = array())
 }
 
 /**
- * What a capability's first page shows below its title: its bands for a
- * plan page that stands for it and has a title and an intro of its own.
- * The page header gives only its lists and buttons. Pure.
- *
- * @param array $page the page of pg_site_capability_template()
- * @return array[] the bands; empty when the page places no widget (the
- *                 courses list is the plan page's own cards)
- */
-function pg_site_capability_list($page)
-{
-    $refs = array();
-    _pg_site_kit_widget_refs($page['tree'], $refs);
-    if (!$refs) {
-        return array();
-    }
-
-    $words = function ($node) use (&$words) {
-        $props = (isset($node['props']) && is_array($node['props'])) ? $node['props'] : array();
-        $type = isset($props['contentType']) ? $props['contentType'] : '';
-        if ($type === 'heading' || $type === 'paragraph' || (isset($props['tag']) && $props['tag'] === 'nav')) {
-            return null;
-        }
-        if (!empty($node['children'])) {
-            $node['children'] = array_values(array_filter(array_map($words, $node['children'])));
-            if (!$node['children']) {
-                return null;
-            }
-        }
-
-        return $node;
-    };
-
-    $bands = array();
-    foreach (_pg_feature_pages_main_children($page['tree']) as $band) {
-        if (isset($band['props']['tag']) && $band['props']['tag'] === 'header') {
-            $band = $words($band);
-            if ($band === null) {
-                continue;
-            }
-            $band['props']['tag'] = 'section';
-        }
-        $bands[] = $band;
-    }
-
-    return $bands;
-}
-
-/**
- * A capability as an approved "Describe it" plan names it, as the site
- * kit is (pg_site_kit_for_plan()): the rows' names and addresses, and the
- * plan page that stands for its first page. That page's list becomes one
- * shared component ('stood_<key>') for the run to place on the plan page.
- * Pure.
- *
- * @param array $tpl        pg_site_capability_template()
- * @param array $plan_caps  the plan's capabilities (pages, stands)
- * @param array $plan_pages the plan's pages (name, address, tab)
- * @return array the template, ready for pg_design_template_prepare_from()
- */
-function pg_site_capability_for_plan($tpl, $plan_caps, $plan_pages)
-{
-    $out = pg_site_kit_for_plan($tpl, $plan_caps, $plan_pages);
-
-    foreach ($tpl['pages'] as $p) {
-        $key = (string) $p['key'];
-        if (!isset($out['page_links'][$key])) {
-            continue;
-        }
-        $bands = pg_site_capability_list($p);
-        if (!$bands) {
-            continue;
-        }
-        foreach ($tpl['widgets'] as $wkey => $w) {
-            if (isset($w['page']) && (string) $w['page'] === $key) {
-                $w['page'] = '';
-                $out['widgets'][$wkey] = $w;
-            }
-        }
-        $out['shared']['stood_' . $key] = array(
-            'name'  => (string) (isset($p['title']) ? $p['title'] : $key),
-            'tree'  => array('type' => 'root', 'props' => array(), 'children' => $bands),
-            'stood' => $key,
-        );
-    }
-
-    return $out;
-}
-
-/**
  * The capabilities of an approved plan opened after its site kit, in one
  * answer (pg_site_kit_prepare()): each cut by the builder the Studio
  * Assistant uses, its links and settings leading to the kit's pages, its
@@ -745,7 +656,7 @@ function pg_site_capability_join($tp, $plan_caps, $plan_pages, $tabs, $names, $u
         if ($tpl === null) {
             continue;
         }
-        $tpl = pg_site_capability_for_plan($tpl, $plan_caps, $plan_pages);
+        $tpl = pg_site_kit_for_plan($tpl, $plan_caps, $plan_pages);
         $tpl['page_links'] += $names;
         $stands = $tpl['tab_links'];
         $tpl['tab_links'] += $tabs;
@@ -759,12 +670,7 @@ function pg_site_capability_join($tp, $plan_caps, $plan_pages, $tabs, $names, $u
         }
         $tp['email_pages'] = array_merge($tp['email_pages'], pg_site_capability_email_pages($cap));
         $tp['kit_parts'] = array_merge($tp['kit_parts'], $tpl['kit_parts']);
-        foreach ($made['shared'] as $row) {
-            $key = (strpos($row['key'], 'stood_') === 0) ? substr($row['key'], 6) : '';
-            if ($key !== '' && isset($stands[$key])) {
-                $tp['stood'][] = array('key' => $key, 'tab' => $stands[$key], 'widget' => array('id' => $row['id'], 'name' => $row['name']));
-            }
-        }
+        $tp['stood'] = array_merge($tp['stood'], pg_site_kit_stood_lists($made['shared'], $stands));
     }
 
     return $tp;

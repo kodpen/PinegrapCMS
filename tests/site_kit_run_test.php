@@ -143,3 +143,25 @@ function test_site_kit_run_wiring()
 	pg_assert_true(strpos($core, "if (!kit) _pages = _pages.filter(") !== false && strpos($core, 'if (firstKey && !kit) _pgTabsSwitch(firstKey)') !== false, 'the run\'s tabs and the active one stay');
 	pg_assert_true(strpos($core, "document.getElementById('sd-feature-starters')") !== false, 'the feature pages are not written twice');
 }
+
+// A plan page that stands for the shop or the blog shows the kit's list:
+// its catalog knows the product page and the cart (#17170).
+function test_site_kit_run_stood_lists()
+{
+	$kit = _site_kit_run_kit(array('shop', 'blog'));
+	$pages = array(array('name' => 'Products', 'address' => 'products', 'tab' => 'new1'), array('name' => 'News', 'address' => 'news', 'tab' => 'new2'));
+	$out = pg_site_kit_for_plan($kit, array('stands' => array('shop' => 0, 'blog' => 1)), $pages);
+
+	pg_assert_same(array('', '{{tab:product}}', '{{tab:cart}}'), array($out['widgets']['shop_catalog']['page'],
+		$out['widgets']['shop_catalog']['config']['detail_page_id'], $out['widgets']['shop_catalog']['config']['add_to_cart_next_page_id']));
+	foreach (array('shop', 'blog') as $key) {
+		$list = $out['shared']['stood_' . $key];
+		$refs = array();
+		_pg_site_kit_widget_refs($list['tree'], $refs);
+		pg_assert_true(count($refs) > 0, $key . ' has its list');
+		foreach ($refs as $ref) pg_assert_true(isset($out['widgets'][$ref]), $ref . ' is made');
+		pg_assert_true(strpos((string)json_encode($list['tree']), '"h1"') === false, 'the plan page has its own title');
+	}
+	pg_assert_same(array(array('key' => 'shop', 'tab' => 'new1', 'widget' => array('id' => 7, 'name' => 'Shop'))),
+		pg_site_kit_stood_lists(array(array('key' => 'stood_shop', 'id' => 7, 'name' => 'Shop'), array('key' => 'email_header', 'id' => 8, 'name' => 'x')), $out['tab_links']));
+}

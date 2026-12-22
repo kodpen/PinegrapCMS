@@ -311,13 +311,75 @@ function pg_site_kit($parts)
 }
 
 /**
- * The kit as an approved "Describe it" plan names it. Pure.
+ * What a page shows below its title: its bands for a plan page that
+ * stands for it and has a title and an intro of its own. The page header
+ * gives only its lists and buttons. Pure.
+ *
+ * @param array $page a page of the kit or of a capability
+ * @return array[] the bands; empty when the page places no widget (the
+ *                 courses list is the plan page's own cards)
+ */
+function pg_site_kit_list($page)
+{
+    $refs = array();
+    _pg_site_kit_widget_refs($page['tree'], $refs);
+    if (!$refs) return array();
+
+    $rest = function ($node) use (&$rest) {
+        $props = (isset($node['props']) && is_array($node['props'])) ? $node['props'] : array();
+        $type = isset($props['contentType']) ? $props['contentType'] : '';
+        if ($type === 'heading' || $type === 'paragraph' || (isset($props['tag']) && $props['tag'] === 'nav')) return null;
+        if (!empty($node['children'])) {
+            $node['children'] = array_values(array_filter(array_map($rest, $node['children'])));
+            if (!$node['children']) return null;
+        }
+        return $node;
+    };
+
+    $bands = array();
+    foreach (_pg_feature_pages_main_children($page['tree']) as $band) {
+        if (isset($band['props']['tag']) && $band['props']['tag'] === 'header') {
+            $band = $rest($band);
+            if ($band === null) continue;
+            $band['props']['tag'] = 'section';
+        }
+        $bands[] = $band;
+    }
+    return $bands;
+}
+
+/**
+ * The lists made for the plan pages that stand for a page, as the run
+ * places them. Pure.
+ *
+ * @param array $shared pg_design_template_prepare_from()'s shared components
+ * @param array $tabs   page key => the plan page's editor tab
+ * @return array[] key, tab, widget (id, name)
+ */
+function pg_site_kit_stood_lists($shared, $tabs)
+{
+    $out = array();
+    foreach ($shared as $row) {
+        $key = (strpos($row['key'], 'stood_') === 0) ? substr($row['key'], 6) : '';
+        if ($key !== '' && isset($tabs[$key])) {
+            $out[] = array('key' => $key, 'tab' => $tabs[$key], 'widget' => array('id' => $row['id'], 'name' => $row['name']));
+        }
+    }
+    return $out;
+}
+
+/**
+ * The kit, or a capability (pg_site_capability_template()), as an approved
+ * "Describe it" plan names it. Pure.
  *
  * Each kit page the plan lists takes the row's address as its page name
  * and the row's name as its title. A kit page a plan page stands for
  * (stands: kit key => index in the plan's pages) is not made: the plan's
  * page is it, so its widgets go too and the links to it take the plan
  * page's address ('page_links', read by pg_design_template_prepare_from()).
+ * What it lists (the shop's catalog, the blog's posts, a forum's topics)
+ * becomes one shared component, 'stood_<key>', for the run to place on the
+ * plan page (pg_site_kit_list()); a page with a form gives its form.
  * A page the plan does not list keeps the template's name.
  *
  * @param array $kit        pg_site_kit_template()
@@ -357,11 +419,21 @@ function pg_site_kit_for_plan($kit, $plan_kit, $plan_pages)
     $pages = array();
     $links = array();
     $forms = array();
+    $lists = array();
     foreach ((isset($kit['pages']) && is_array($kit['pages'])) ? $kit['pages'] : array() as $p) {
         $key = isset($p['key']) ? (string)$p['key'] : '';
         if (isset($stands[$key])) {
             $links[$key] = $stands[$key];
-            if (isset($p['form']) && is_array($p['form'])) $forms[$key] = $p['form'];
+            if (isset($p['form']) && is_array($p['form'])) {
+                $forms[$key] = $p['form'];
+            } elseif ($bands = pg_site_kit_list($p)) {
+                $lists[$key] = true;
+                $kit['shared']['stood_' . $key] = array(
+                    'name'  => (string)(isset($p['title']) ? $p['title'] : $key),
+                    'tree'  => array('type' => 'root', 'props' => array(), 'children' => $bands),
+                    'stood' => $key,
+                );
+            }
             continue;
         }
         if (isset($rows[$key])) {
@@ -373,7 +445,9 @@ function pg_site_kit_for_plan($kit, $plan_kit, $plan_pages)
     $widgets = array();
     foreach ((isset($kit['widgets']) && is_array($kit['widgets'])) ? $kit['widgets'] : array() as $wkey => $w) {
         $wpage = isset($w['page']) ? (string)$w['page'] : '';
-        if ($wpage !== '' && isset($stands[$wpage])) {
+        if ($wpage !== '' && isset($lists[$wpage])) {
+            $w['page'] = '';
+        } elseif ($wpage !== '' && isset($stands[$wpage])) {
             // A stood-for page's form goes on the plan page: its widget is
             // made on no page and marked with the page it stood on.
             $kind = function_exists('pg_sw_widget_kind') ? pg_sw_widget_kind(isset($w['config']) ? $w['config'] : array())
@@ -528,6 +602,7 @@ function pg_site_kit_prepare($plan_kit, $plan_pages, $user, $legal = array())
             'formSettings' => _pg_tpl_fill($kit['stood_forms'][$key], $vars),
         );
     }
+    $tp['stood'] = array_merge($tp['stood'], pg_site_kit_stood_lists($tp['shared'], $kit['tab_links']));
     if (isset($plan_kit['capabilities']) && is_array($plan_kit['capabilities'])) {
         $names = array();
         foreach ($tp['pages'] as $p) $names[(string)$p['key']] = (string)$p['page_name'];
