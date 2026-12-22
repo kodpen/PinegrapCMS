@@ -486,3 +486,19 @@ function test_customer_values_a_market_order_counts_at_its_rate()
 	$lead = pg_lead_customer_read(array('at' => 1000, 'detail' => 'order', 'ref_id' => 1), _cv_test_order(1, 1000, 'a@x.com', 5000, $euro), array());
 	pg_assert_same(200000, $lead['revenue'], 'the lead sources revenue');
 }
+
+// "Total spent" of the contact group rule, the assistant's customer search
+// and the Mailchimp customer is the Customers Report's: less the refunds.
+function test_customer_values_total_spent_is_less_the_refunds()
+{
+	pg_assert_same('o.total', pg_customer_value_order_amount_sql('o', false), 'a site without the column');
+	pg_assert_same('GREATEST(0, CAST(o.total AS SIGNED) - CAST(COALESCE(o.refunded_amount, 0) AS SIGNED))', pg_customer_value_order_amount_sql('o', true));
+
+	foreach (array('includes/fn/audiences.php' => "'orders'", 'mailchimp.php' => "'orders'", 'includes/workspace/search_ai.php' => "'o'") as $file => $table) {
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
+
+		pg_assert_contains('pg_order_base_sql(pg_customer_value_order_amount_sql(' . $table . ", pg_schema_has('orders', 'refunded_amount'))", $source, $file);
+	}
+
+	pg_assert_contains('ws_search_ai_customer_sql($query, $filter, $page, $offset, $spent)', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/search_ai.php'));
+}

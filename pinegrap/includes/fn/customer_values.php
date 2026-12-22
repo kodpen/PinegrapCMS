@@ -82,6 +82,26 @@ function pg_customer_value_order_amount($order)
 }
 
 /**
+ * pg_customer_value_order_amount() in SQL, for what a customer spent: the
+ * order's total less what was refunded, never below zero, in the order's own
+ * units (wrap it in pg_order_base_sql() for a sum). Pure.
+ *
+ * @param string $table         the orders table's name or alias
+ * @param bool   $has_refunded  orders.refunded_amount exists
+ * @return string  SQL
+ */
+function pg_customer_value_order_amount_sql($table, $has_refunded)
+{
+    $table = (string) preg_replace('/[^a-z0-9_]/i', '', (string) $table);
+
+    if (!$has_refunded) {
+        return $table . '.total';
+    }
+
+    return 'GREATEST(0, CAST(' . $table . '.total AS SIGNED) - CAST(COALESCE(' . $table . '.refunded_amount, 0) AS SIGNED))';
+}
+
+/**
  * What an order is worth in base minor units: a web order charged in
  * another currency (a market's) keeps its amounts in that currency and
  * counts at its own rate, as in the other sums over orders; 0 when the rate
