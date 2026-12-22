@@ -358,7 +358,7 @@ $why_us = array(
 
 // The agency in four figures (the home and the about page).
 $figures = array(
-    array('value' => '2,400+', 'label' => lang('People placed last year')),
+    array('value' => lang('2,400+'), 'label' => lang('People placed last year')),
     array('value' => '650', 'label' => lang('Employers who hire with us')),
     array('value' => '6', 'label' => lang('Specialist sectors')),
     array('value' => '5', 'label' => lang('City offices')),
@@ -392,7 +392,7 @@ foreach ($jobs as $j) $job_titles[] = $j['title'];
 $application_job_choices = array_merge($job_titles, array(lang('Open application')));
 $application_sector_choices = array_merge($sector_titles, array(lang('Another sector')));
 $application_city_choices = array_merge($city_titles, array(lang('Anywhere, or remote')));
-$notice_choices = array(lang('Available now'), lang('One week'), lang('Two weeks'), lang('One month'), lang('Two months or more'));
+$notice_choices = array(lang('Immediately'), lang('One week'), lang('Two weeks'), lang('One month'), lang('Two months or more'));
 // The states of a job application, set by the agency in the panel.
 $application_statuses = array(lang('Application received'), lang('Shortlisted'), lang('Interview'), lang('Offer made'), lang('Placed'), lang('Not this time'));
 $enquiry_sector_choices = array_merge($sector_titles, array(lang('Another sector')));
