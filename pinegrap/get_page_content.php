@@ -5114,7 +5114,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
 
                         if ($cm_bs) {
                             $output_comment_form .=
-                                '<form' . $enctype . ' action="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/add_comment.php" method="post" onsubmit="document.getElementById(\'submit_add_comment\').disabled = true; return true" class="add_comment_form card card-body mb-4">
+                                '<form' . $enctype . ' action="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/add_comment.php" method="post" onsubmit="this.querySelector(\'.add_comment_button\').disabled = true; return true" class="add_comment_form card card-body mb-4">
                                     ' . get_token_field() . '
                                     ' . $liveform->output_field(array('type'=>'hidden', 'name'=>'send_to', 'value'=>get_request_uri())) . '
                                     ' . $liveform->output_field(array('type'=>'hidden', 'name'=>'page_id', 'value'=>$system_region_properties['page_id'])) . '
@@ -5125,7 +5125,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                                         ' . $liveform->output_field(array('type'=>'textarea', 'name'=>'message', 'id'=>'comment_message', 'rows'=>'5', 'class'=>$cm_textarea)) . '
                                     </div>
                                     <div class="mb-3">
-                                        <label class="form-label" for="comment_name">' . $added_form_by_label . $output_name_optional_label . '</label>
+                                        ' . ((strpos($output_comment_name_field, '<strong>') === 0) ? '<span class="form-label">' : '<label class="form-label" for="comment_name">') . $added_form_by_label . $output_name_optional_label . ((strpos($output_comment_name_field, '<strong>') === 0) ? '</span>' : '</label>') . '
                                         <div>' . $output_comment_name_field . '</div>
                                     </div>
                                     ' . ($output_rating_field !== '' ? '<div class="mb-3">' . $output_rating_field . '</div>' : '') . '
@@ -5138,7 +5138,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                                 <script>software.init_add_comment({comment_label: \'' . escape_javascript($comment_label_lowercase) . '\'})</script>';
                         } else {
                             $output_comment_form .= 
-                                '<form' . $enctype . ' action="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/add_comment.php" method="post" onsubmit="document.getElementById(\'submit_add_comment\').disabled = true; return true" class="add_comment_form">
+                                '<form' . $enctype . ' action="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/add_comment.php" method="post" onsubmit="this.querySelector(\'.add_comment_button\').disabled = true; return true" class="add_comment_form">
                                     ' . get_token_field() . '
                                     ' . $liveform->output_field(array('type'=>'hidden', 'name'=>'send_to', 'value'=>get_request_uri())) . '
                                     ' . $liveform->output_field(array('type'=>'hidden', 'name'=>'page_id', 'value'=>$system_region_properties['page_id'])) . '
@@ -5476,6 +5476,9 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                         ' . $output_comment_form . '
                         ' . $output_watcher_container . '
                     </div>';
+                // A form drawn before this one (a questions widget, another
+                // region) has these ids already.
+                $_comments_html = pg_comments_page_own_ids($_comments_html, $pg_cw_pages);
 
                 if ($has_comments_block && $primary_system_region) {
                     $comments_block_html .= $_comments_html;
