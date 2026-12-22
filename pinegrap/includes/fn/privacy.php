@@ -854,7 +854,8 @@ function pg_consent_sms_contact_number($contact_id)
  *
  * A column not listed is kept: amounts, dates, statuses, products, payment
  * and carrier references, the country (tax reports read it). An entry keyed
- * otherwise than its table names it in 'table'.
+ * otherwise than its table names it in 'table'; one that replaces only a
+ * part of the inventory's categories names that part in 'categories'.
  *
  * @return array  key => find, action, fields, and table when it is not the key
  */
@@ -924,6 +925,14 @@ function pg_privacy_erase_tables()
             'card_ref'   => '',
             'card_last4' => '',
             'user_id'    => 0,
+        )),
+        // The ERP audit trail's lines of the person's current account: the
+        // name goes, the row stays (_pg_privacy_erase_apply_erp_audit_log()).
+        // Before the accounts, whose old title finds the log lines.
+        // The address a line was written from stays, so the summary names
+        // less than the inventory holds.
+        'erp_audit_log' => array('find' => array('id' => 'erp_audit_ids'), 'action' => 'anonymise', 'categories' => array('identity'), 'fields' => array(
+            'label' => '{name}',
         )),
         'erp_accounts' => array('find' => array('id' => 'account_ids'), 'action' => 'anonymise', 'fields' => array(
             'title'            => '{name}',
@@ -1229,7 +1238,7 @@ function pg_privacy_erase_revision_form_ids(array $form_ids, array $cell_form_id
  * What a kept section of the erasure replaces, in words: the labels of the
  * personal data inventory's categories for the section's table, as the
  * Privacy centre's Personal data table names them ("Identity, Contact,
- * Messages and notes"). A deleted section, or a table the inventory lacks,
+ * Messages and notes"), or the entry's own 'categories'. A deleted section, or a table the inventory lacks,
  * gets ''. Never column names. Pure.
  *
  * @param string   $key        a key of pg_privacy_erase_tables()
@@ -1247,13 +1256,12 @@ function pg_privacy_erase_section_words($key, array $spec, array $inventory, arr
 
     $table = isset($spec['table']) ? (string) $spec['table'] : (string) $key;
 
-    if (empty($inventory[$table]['categories'])) {
-        return '';
-    }
-
+    // An entry that replaces only a part of what its table holds names that
+    // part itself.
+    $replaced = isset($spec['categories']) ? (array) $spec['categories'] : (array) ($inventory[$table]['categories'] ?? array());
     $words = array();
 
-    foreach ((array) $inventory[$table]['categories'] as $category) {
+    foreach ($replaced as $category) {
         if (isset($categories[$category])) {
             $words[] = (string) call_user_func($translate, $categories[$category]);
         }
@@ -1302,6 +1310,7 @@ function pg_privacy_erase_labels()
         'order_item_gift_cards'        => lang('Gift card details on order lines'),
         'store_credit'                 => lang('Store credit'),
         'subscriptions'                => lang('Subscriptions'),
+        'erp_audit_log'                => lang('ERP audit trail'),
         'erp_accounts'                 => lang('Current accounts'),
         'erp_invoices'                 => lang('Invoices'),
         'erp_quotes'                   => lang('Quotes'),
@@ -1478,7 +1487,8 @@ function pg_privacy_customer_keys(array $emails, array $contact_ids)
  *                return_ids, audit_ids, cell_ids, revision_form_ids,
  *                wtable_row_ids, wtable_bin_ids, application_entry_ids,
  *                feedback_hashes, volunteer_ids, ad_conversion_ids,
- *                customer_keys, bounce_keys, document_mail_ids
+ *                customer_keys, bounce_keys, document_mail_ids,
+ *                erp_audit_ids
  */
 function pg_privacy_erase_scope(array $found)
 {
@@ -1509,6 +1519,7 @@ function pg_privacy_erase_scope(array $found)
         'ad_conversion_ids' => array(),
 'prototype_link_ids' => array(),
         'document_mail_ids' => array(),
+        'erp_audit_ids'    => array(),
         'customer_keys'    => pg_privacy_customer_keys($person['emails'], $person['contact_ids']),
         // The bounce record keys an IDN domain in punycode; an old row may
         // hold the Unicode spelling.
@@ -1600,6 +1611,8 @@ function pg_privacy_erase_scope(array $found)
             $scope['account_ids'] = _pg_privacy_export_ids(db_values("SELECT id FROM erp_accounts WHERE (is_person = 1) AND (id <> '" . $walkin . "') AND " . $where));
         }
     }
+
+    $scope['erp_audit_ids'] = array_keys(_pg_privacy_erase_erp_audit_changes($scope, lang('Deleted customer')));
 
     if (pg_schema_has('erp_document_mails', 'to_address')) {
         $scope['document_mail_ids'] = _pg_privacy_export_column(_pg_privacy_erase_document_mail_rows($scope), 'id');
@@ -2119,6 +2132,26 @@ function pg_privacy_erase_audit_fields()
         // An application's line holds its state and scores; its label may
         // name the applicant.
         'application_entry' => array(),
+    );
+}
+
+/**
+ * What is replaced in the ERP audit trail's payloads, by record type: the
+ * columns the erasure replaces on the record itself, and the name a quote
+ * was signed with. An account's contact number and note are not payload
+ * keys that name a person, and a quote's 'state' is its stage.
+ *
+ * @return array  object_type => payload key => value, as pg_privacy_erase_tables()
+ */
+function pg_privacy_erase_erp_audit_fields()
+{
+    $tables = pg_privacy_erase_tables();
+
+    return array(
+        'account' => array_diff_key($tables['erp_accounts']['fields'], array('contact_id' => 0, 'notes' => '')),
+        'invoice' => $tables['erp_invoices']['fields'],
+        'waybill' => $tables['erp_waybills']['fields'],
+        'quote'   => array('signer_name' => '{name}'),
     );
 }
 
@@ -3046,5 +3079,77 @@ function _pg_privacy_erase_apply_audit_log($where, array $fields, array $scope, 
         if ($set) {
             db("UPDATE audit_log SET " . implode(', ', $set) . " WHERE id = '" . (int) $row['id'] . "'");
         }
+    }
+}
+
+/**
+ * The ERP audit trail's functions, which only the ERP's own screens load. A
+ * require from here is no web request, which is what their gate stops.
+ *
+ * @return bool false where the site has no trail
+ */
+function _pg_privacy_erase_erp_audit_load()
+{
+    if (!pg_schema_has('erp_audit_log', 'request_id') || !pg_schema_has('erp_accounts', 'title')) {
+        return false;
+    }
+
+    if (!function_exists('erp_audit_erase_changes')) {
+        if (!defined('PG_ERP_ENTRY')) {
+            define('PG_ERP_ENTRY', true);
+        }
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/audit.php');
+    }
+
+    return true;
+}
+
+/**
+ * What the erasure changes in the ERP audit trail for the scope's accounts.
+ *
+ * @param array  $scope
+ * @param string $name
+ * @return array  line id => column => new value (erp_audit_erase_changes())
+ */
+function _pg_privacy_erase_erp_audit_changes(array $scope, $name)
+{
+    if (empty($scope['account_ids']) || !_pg_privacy_erase_erp_audit_load()) {
+        return array();
+    }
+
+    return erp_audit_erase_changes($scope['account_ids'], pg_privacy_erase_erp_audit_fields(), $name, 'pg_privacy_erase_token');
+}
+
+/**
+ * The ERP audit trail is rewritten line by line: each keeps who did what,
+ * when and for how much, without the person's name.
+ */
+function _pg_privacy_erase_apply_erp_audit_log($where, array $fields, array $scope, $name)
+{
+    erp_audit_erase_write(_pg_privacy_erase_erp_audit_changes($scope, $name));
+}
+
+/**
+ * The person's current accounts lose their personal columns as every other
+ * table does, and the ERP audit trail says so: one line an account, under
+ * the title it has from now on.
+ */
+function _pg_privacy_erase_apply_erp_accounts($where, array $fields, array $scope, $name)
+{
+    _pg_privacy_erase_write('erp_accounts', $where, $fields, $name);
+
+    if (!_pg_privacy_erase_erp_audit_load()) {
+        return;
+    }
+
+    foreach ($scope['account_ids'] as $account_id) {
+        erp_audit_write(array(
+            'event'       => 'erp.account.erased',
+            'object_type' => 'account',
+            'object_id'   => (int) $account_id,
+            'label'       => (string) $name,
+            'detail'      => array('id' => (int) $account_id),
+        ));
     }
 }

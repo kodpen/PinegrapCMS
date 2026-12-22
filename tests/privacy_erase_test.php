@@ -59,6 +59,7 @@ function privacy_erase_test_scope()
 		'ad_conversion_ids' => array(101),
 		'prototype_link_ids' => array(103),
 		'document_mail_ids' => array(104),
+		'erp_audit_ids'    => array(105),
 		'customer_keys'    => array('e0123456789abcdef0123', 'c7'),
 		'bounce_keys'      => array('ali@example.com'),
 	);
@@ -83,7 +84,7 @@ function test_privacy_erase_tables_are_pinned()
 	pg_assert_same(
 		array(
 			'ship_tos' => 'anonymise', 'order_documents' => 'anonymise',
-			'order_returns' => 'anonymise', 'shipment_labels' => 'anonymise', 'ad_conversion_events' => 'delete', 'gift_cards' => 'anonymise', 'order_item_gift_cards' => 'anonymise', 'store_credit' => 'anonymise', 'subscriptions' => 'anonymise', 'erp_accounts' => 'anonymise',
+			'order_returns' => 'anonymise', 'shipment_labels' => 'anonymise', 'ad_conversion_events' => 'delete', 'gift_cards' => 'anonymise', 'order_item_gift_cards' => 'anonymise', 'store_credit' => 'anonymise', 'subscriptions' => 'anonymise', 'erp_audit_log' => 'anonymise', 'erp_accounts' => 'anonymise',
 			'erp_invoices' => 'anonymise', 'erp_quotes' => 'anonymise', 'erp_waybills' => 'anonymise', 'erp_document_mails' => 'anonymise',
 			'comments' => 'anonymise', 'prototype_comments' => 'anonymise', 'prototype_verdicts' => 'anonymise', 'prototype_link_approvers' => 'anonymise', 'remote_comments' => 'delete', 'ap_followers' => 'delete', 'ap_reactions' => 'delete', 'consent_log' => 'anonymise', 'ws_approval_guests' => 'anonymise', 'ws_events' => 'anonymise', 'ws_personal_plans' => 'anonymise', 'cart_quotes' => 'anonymise', 'privacy_requests' => 'anonymise',
 			'audit_log' => 'anonymise', 'record_revisions' => 'delete', 'files' => 'delete', 'form_data_cells' => 'anonymise',
@@ -129,6 +130,7 @@ function test_privacy_erase_tables_are_pinned()
 			'order_item_gift_cards' => array('from_name' => '', 'message' => '', 'recipient_email_address' => ''),
 			'store_credit' => array('user_id' => 0),
 			'subscriptions' => array('card_ref' => '', 'card_last4' => '', 'user_id' => 0),
+			'erp_audit_log' => array('label' => '{name}'),
 			'erp_accounts' => array(
 				'title' => '{name}', 'tax_number' => '', 'tax_office' => '', 'email' => '{token}',
 				'invoice_email' => '', 'phone' => '', 'address' => '', 'district' => '', 'city' => '',
@@ -194,6 +196,7 @@ function test_privacy_erase_find_columns_are_pinned()
 			'order_item_gift_cards' => array('order_id' => 'order_ids', 'recipient_email_address' => 'emails'),
 			'store_credit' => array('user_id' => 'user_ids'),
 			'subscriptions' => array('user_id' => 'user_ids', 'order_id' => 'order_ids'),
+			'erp_audit_log' => array('id' => 'erp_audit_ids'),
 			'erp_accounts' => array('id' => 'account_ids'),
 			'erp_invoices' => array('account_id' => 'account_ids'),
 			'erp_quotes' => array('account_id' => 'account_ids'),
