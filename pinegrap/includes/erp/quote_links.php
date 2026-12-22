@@ -343,16 +343,14 @@ function erp_quote_link_issue($quote_id, $user_id, $replace = true)
 
 /**
  * What a signing form posts back of the quote it showed, as one hash: what
- * the signature binds (erp_signature_document_hash_quote()) and the notes,
- * which are printed above the form and carry the terms. The notes are not
- * part of the hash kept with the signature.
+ * the signature binds, the notes printed above the form included.
  *
  * @param array $quote  From erp_quote()
  * @return string  64 hex characters
  */
 function erp_quote_shown_hash(array $quote)
 {
-    return hash('sha256', erp_signature_document_hash_quote($quote) . "\n" . (string) ($quote['notes'] ?? ''));
+    return erp_signature_document_hash_quote($quote);
 }
 
 /**

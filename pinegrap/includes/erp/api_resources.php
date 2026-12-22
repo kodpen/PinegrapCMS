@@ -2707,7 +2707,7 @@ function erp_api_quote_signature_present($quote, $signature)
     return array(
         'signer_name' => (string) $signature['signer_name'],
         'signed_at' => api_time($signature['signed_at']),
-        'document_changed' => (erp_signature_document_matches($signature, erp_signature_document_hash_quote($quote)) === false),
+        'document_changed' => (erp_signature_document_matches($signature, $quote) === false),
         'seal_valid' => erp_signature_verify($signature),
     );
 }
