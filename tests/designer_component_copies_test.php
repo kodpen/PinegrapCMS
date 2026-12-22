@@ -58,6 +58,7 @@ function designer_component_copies_node($code)
 var MODEL = window.PGComponentOverrides; delete window.PGComponentOverrides;
 var loaded = false, loadFails = false, loads = 0, failed = 0, saved = 0, n = 0;
 var tree, _sharedCache, _sharedDirty, selectedNode = null, selectedNodes = [], _sdCoVar = null, spot = null;
+function _sdComponentOnly() { return false; }
 function _sdT(s) { return s; }
 function cloneTree(x) { return JSON.parse(JSON.stringify(x)); }
 function gid() { return 'g' + (++n); }
