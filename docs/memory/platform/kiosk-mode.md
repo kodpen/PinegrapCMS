@@ -27,3 +27,6 @@ module: kiosk
 ## How does a kiosk stay one overnight?
 - Kiosk mode lives in the session, which PHP removes after `session.gc_maxlifetime` (1440 s) without a request; the next visitors then got pages without the timer and were never reset.
 - `pg_kiosk_keep_alive_script()`, printed with the `software_kiosk*` variables, asks `kiosk.php?action=keep_alive` every five minutes (a third of a shorter session life). On `restart` (session gone: the computer slept) the page goes to `pg_kiosk_start_url()`, the same settings.
+
+## Why does the kiosk page stop beforeunload listeners?
+- A comment being written asks before the page is left. At the time-out nobody answered the browser's question, and the text stayed for the next visitor. `pg_kiosk_leave_script()` holds those listeners back while the warning is open or after Exit; a followed link still asks.

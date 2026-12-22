@@ -173,3 +173,27 @@ function pg_kiosk_keep_alive_script($keep_alive_url, $start_url, $session_lifeti
                 }).catch(function () {});
             }, ' . ($seconds * 1000) . ');';
 }
+
+/**
+ * The part of the page script that lets the reset leave the page. A form that
+ * asks before its text is lost (a comment being written) also stopped the
+ * kiosk's own way out: the browser's question had nobody to answer it, and the
+ * text stayed on the screen for the next customer. This listener is on the
+ * window before any other and holds them back while the time-out warning is
+ * open or after the Exit button; a link the customer follows still asks. Pure.
+ *
+ * @return string JavaScript
+ */
+function pg_kiosk_leave_script()
+{
+    return '
+            (function () {
+                var leaving = false;
+                document.addEventListener("click", function (event) {
+                    leaving = !!(event.target && event.target.id === "software_kiosk_logout_button");
+                }, true);
+                window.addEventListener("beforeunload", function (event) {
+                    if (leaving || document.getElementById("software_kiosk_dialog")) { event.stopImmediatePropagation(); }
+                });
+            })();';
+}

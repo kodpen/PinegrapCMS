@@ -103,3 +103,12 @@ function test_kiosk_start_url_names_only_the_settings_that_differ()
 	pg_assert_same(PATH . SOFTWARE_DIRECTORY . '/kiosk.php', pg_kiosk_start_url(array('enabled' => true, 'inactivity_time' => '30', 'dialog_message' => 'Go on?'), $defaults), 'defaults');
 	pg_assert_same(PATH . SOFTWARE_DIRECTORY . '/kiosk.php?url=%2Fblog&inactivity_time=90', pg_kiosk_start_url(array('url' => '/blog', 'activity' => true, 'inactivity_time' => '90', 'dialog_message' => 'Go on?'), $defaults), 'the others');
 }
+
+function test_kiosk_reset_is_not_held_up_by_an_unsaved_text_question()
+{
+	$script = pg_kiosk_leave_script();
+
+	pg_assert_contains('window.addEventListener("beforeunload"', $script, 'listens before the page leaves');
+	pg_assert_contains('if (leaving || document.getElementById("software_kiosk_dialog")) { event.stopImmediatePropagation(); }', $script, 'only for the reset');
+	pg_assert_contains(' pg_kiosk_leave_script()', (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_page_content.php'), 'printed on the kiosk page');
+}
