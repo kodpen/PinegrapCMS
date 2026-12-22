@@ -4943,6 +4943,14 @@
         return { following: false, height: height, scroll: false };
     }
 
+    // Whether nothing on the page has the focus any more: what had it was
+    // taken off the page, and the browser fell back to <body>.
+    function focusIsLost() {
+        var active = document.activeElement;
+
+        return !active || (active === document.body) || !active.isConnected;
+    }
+
     // One Tab stop over the messages of a pane, the newest until another is
     // focused: Up and Down move between messages, Home and End go to the
     // first and the last. A focused message shows its tools (:focus-within)
@@ -16810,9 +16818,21 @@
                 item.tabIndex = on ? 0 : -1;
                 item.setAttribute('data-ws-tab', tab[0]);
                 item.addEventListener('click', function () {
+                    var held = tabs.contains(document.activeElement);
+
                     self.tab = tab[0];
                     self.drawCenter();
                     self.syncAddress();
+
+                    // The redraw builds new tabs: the pressed one keeps the
+                    // focus, unless the redraw put it somewhere itself.
+                    if (held && focusIsLost()) {
+                        var pressed = self.tabsNode ? self.tabsNode.querySelector('[data-ws-tab="' + tab[0] + '"]') : null;
+
+                        if (pressed) {
+                            pressed.focus({ preventScroll: true });
+                        }
+                    }
 
                     if (tab[0] === 'messages') {
                         self.scrollToEnd();
@@ -19788,8 +19808,46 @@
                     message.invite = [];
                     message.quotes = [];
                     message.link_preview = '';
+
+                    var beside = self.besideMessage(message.id);
+
                     self.replaceMessage(message);
+                    self.focusAfterDelete([message.id].concat(beside));
                 }).catch(fail);
+            });
+        },
+
+        // The messages drawn after and before one, by id, nearest first.
+        besideMessage: function (messageId) {
+            var ids = this.pane ? Array.prototype.map.call(this.pane.querySelectorAll('.ws-msg[data-ws-message]:not(.ws-msg-folded)'), function (node) {
+                return parseInt(node.getAttribute('data-ws-message'), 10);
+            }) : [];
+            var at = ids.indexOf(messageId);
+
+            return (at < 0) ? [] : [ids[at + 1], ids[at - 1]].filter(Boolean);
+        },
+
+        // After a delete the button that asked for it is gone and the focus
+        // with it. Once the question has closed, the first of these messages
+        // still drawn takes it (the line left in the message's place, else
+        // its neighbour), else the writing box.
+        focusAfterDelete: function (ids) {
+            var self = this;
+
+            askClosed().then(function () {
+                window.setTimeout(function () {
+                    if (!focusIsLost() || !self.pane) {
+                        return;
+                    }
+
+                    var node = ids.map(function (id) {
+                        return self.pane.querySelector('.ws-msg[data-ws-message="' + id + '"]');
+                    }).filter(Boolean)[0] || self.input;
+
+                    if (node) {
+                        node.focus({ preventScroll: true });
+                    }
+                }, 0);
             });
         },
 
