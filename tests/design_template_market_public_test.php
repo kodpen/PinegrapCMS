@@ -127,3 +127,19 @@ function test_market_public_turkish_words()
 		}
 	}
 }
+
+// Labels whose words alone mean something else in the packs: "Browse" is a
+// file chooser's button, "Reviews" an approval, "Apply" a filter's button.
+function test_market_public_labels_say_what_they_open()
+{
+	$d = _test_market_public_load();
+	$json = json_encode($d['part'], JSON_UNESCAPED_UNICODE);
+	foreach (array('Browse', 'Reviews', 'Apply') as $word) {
+		pg_assert_false(strpos($json, '"text":"' . $word . '"'), $word . ' does not stand alone');
+	}
+	$tr = pg_test_language_map('tr');
+	foreach (array('Browse by category', 'Customer reviews', 'Apply to sell') as $text) {
+		pg_assert_contains('"' . $text . '"', $json, $text);
+		pg_assert_true(isset($tr[$text]), $text . ': has a Turkish');
+	}
+}
