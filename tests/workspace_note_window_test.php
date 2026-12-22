@@ -124,6 +124,7 @@ function test_workspace_note_window_shut_row_in_the_head_menu()
 	$item = workspace_note_head_test_function($head, 'function menuItem(row)');
 	pg_assert_contains("item.setAttribute('aria-disabled', 'true')", $item, 'the row is dim and says so');
 	pg_assert_contains('item.title = row.shut', $item, 'its hint is the reason');
+	pg_assert_contains('moreButton.focus(', $item, 'a press gives the focus back');
 }
 
 // ask() with a run: the question stays open while it is sent, tells a
@@ -204,6 +205,36 @@ function test_workspace_note_window_link_tool()
 {
 	pg_assert_contains("var blocks = ['checklist', 'table', 'calc', 'link', 'codeblock'];", workspace_note_head_test_source('assets/js/workspace.js'), 'My Notes');
 	pg_assert_contains("['table', 'link', 'codeblock']", workspace_note_head_test_source('assets/js/workspace_channel_notes.js'), 'a channel\'s note');
+}
+
+// The link tip's place: the caret's own box, else the letter or node beside
+// it (an empty line), else the first line of the writing box.
+function test_workspace_note_window_link_tip_place()
+{
+	$place = workspace_note_head_test_function(workspace_note_head_test_source('assets/js/workspace_editor.js'), 'function caretRect(surface, range)');
+
+	pg_assert_true($place !== '', 'caretRect() is found');
+
+	$answer = workspace_note_window_test_node("var asked = null, beside = { height: 20, top: 60 };\n"
+		. "var document = { createRange: function () { var r = []; return { setStart: function (n, at) { r[0] = at; }, setEnd: function (n, at) { r[1] = at; asked = r; }, getBoundingClientRect: function () { return beside; } }; } };\n"
+		. "var surface = { contains: function () { return true; }, getBoundingClientRect: function () { return { left: 10, width: 300, top: 40, bottom: 400 }; } };\n"
+		. "function range(node, at, height) { return { startContainer: node, startOffset: at, getBoundingClientRect: function () { return { height: height, top: 5 }; } }; }\n"
+		. $place . "\nvar text = { nodeType: 3, nodeValue: 'ab' }, box = { nodeType: 1, childNodes: [1, 2, 3] }, out = [];\n"
+		. "function put(r) { asked = null; out.push([caretRect(surface, r).top, asked]); }\n"
+		. "put(range(text, 1, 18)); put(range(text, 2, 0)); put(range(box, 1, 0)); put(range({ nodeType: 1, childNodes: [] }, 0, 0)); put(null); beside = { height: 0, top: 0 }; put(range(text, 0, 0));\n"
+		. "out.push(caretRect(surface, null)); console.log(JSON.stringify(out));");
+
+	if ($answer === null) {
+		return;
+	}
+
+	pg_assert_same(array(5, null), $answer[0], 'the caret\'s own box');
+	pg_assert_same(array(60, array(1, 2)), $answer[1], 'at the end of the words, the letter before');
+	pg_assert_same(array(60, array(1, 2)), $answer[2], 'between nodes, the one after');
+	pg_assert_same(array(40, null), $answer[3], 'an empty box, its first line');
+	pg_assert_same(array(40, null), $answer[4], 'no caret, the same');
+	pg_assert_same(array(40, array(0, 1)), $answer[5], 'nothing beside is drawn, the same');
+	pg_assert_same(array('left' => 10, 'width' => 300, 'top' => 40, 'bottom' => 68), $answer[6], 'one line high');
 }
 
 // A locked note dragged into a shared group is not promised to its people.

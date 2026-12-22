@@ -634,6 +634,12 @@
 
             item.addEventListener('click', function () {
                 api.closeMenu();
+
+                // A shut row opens nothing that would take the focus.
+                if (row.shut) {
+                    moreButton.focus({ preventScroll: true });
+                }
+
                 call(row.run);
             });
 

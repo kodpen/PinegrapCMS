@@ -3561,13 +3561,44 @@
         return text || String(url).replace(/^mailto:/, '');
     }
 
+    // Where the selection or the caret is drawn. A caret on an empty line
+    // has no box of its own: the letter or the node beside it gives the
+    // place, and the first line of an empty box its top.
+    function caretRect(surface, range) {
+        var rect = range ? range.getBoundingClientRect() : null;
+
+        if (rect && rect.height) {
+            return rect;
+        }
+
+        var at = range ? range.startContainer : null;
+        var length = at ? ((at.nodeType === 3) ? at.nodeValue.length : at.childNodes.length) : 0;
+
+        if (at && length && surface.contains(at)) {
+            var beside = document.createRange();
+            var from = Math.min(range.startOffset, length - 1);
+
+            beside.setStart(at, from);
+            beside.setEnd(at, from + 1);
+            rect = beside.getBoundingClientRect();
+
+            if (rect.height) {
+                return rect;
+            }
+        }
+
+        var box = surface.getBoundingClientRect();
+
+        return { left: box.left, width: box.width, top: box.top, bottom: Math.min(box.bottom, box.top + 28) };
+    }
+
     // The link tip: for a new link over the selection, or for the link that
     // was double-clicked. Its Text field holds the words the link shows.
     function openLink(surface, anchor) {
         var range = selectionRange();
         var saved = range ? range.cloneRange() : null;
         var backward = selectionBackward();
-        var rect = anchor ? anchor.getBoundingClientRect() : (range ? range.getBoundingClientRect() : surface.getBoundingClientRect());
+        var rect = anchor ? anchor.getBoundingClientRect() : caretRect(surface, range);
         var shown = anchor ? anchor.textContent : ((saved && surface.contains(saved.commonAncestorContainer)) ? saved.toString() : '');
 
         hideBar();
@@ -3690,6 +3721,12 @@
                 event.stopPropagation();
                 hideTip();
                 surface.focus();
+
+                // Back where it was: the fields took the selection, and the
+                // focus alone puts the caret at the start of the text.
+                if (saved && surface.contains(saved.startContainer) && surface.contains(saved.endContainer)) {
+                    select(saved.startContainer, saved.startOffset, saved.endContainer, saved.endOffset, backward);
+                }
             }
         });
 
