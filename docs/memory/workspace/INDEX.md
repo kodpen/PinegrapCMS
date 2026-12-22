@@ -547,6 +547,7 @@
 - pinegrap-ai-agenda-writes.md: PP4c writes: a comment deleted, a form submission made or deleted, kinds calendar and booking (ai_agenda_kinds.php); rights, ids, the leave
 - pinegrap-ai-campaign-writes.md: Change kinds campaign (a new one too), contact_group and event_location (ai_campaign_kinds.php): rights, ids, the leave, the recipients counted, who sees the groups
 - pinegrap-ai-content-writes.md: Change kinds menu_item, short_link and folder of ai_content_kinds.php (PP4b): who may propose and apply them, how Pinegrap AI finds their ids, what a leave applies
+- pinegrap-ai-design-writes.md: PP4f design writes: change kinds page_restore, bundle_publish and page_times a person presses every time (person_only), and ad, ad_region, auto_dialog, common_region; rights, holds, card, ids [decision: here]
 - pinegrap-ai-overview.md: Start file of Pinegrap AI's writes: what a change kind is, the rules that bind every one, which file holds which kinds, how a new kind is added, the register beside Claude
 - pinegrap-ai-parity-register.md: ws_ai_parity() holds every Site API route in a family against Pinegrap AI's tools, a step or a reason; the test fails on an unplaced route; drawn under the Pinegrap AI card
 - pinegrap-ai-parity-writes.md: The parity register's writes lists (PP5c): each write route of files, tasks, notes and plans against Pinegrap AI's tool or the step that owes it (PP5e); the test; commands as plumbing
@@ -852,6 +853,7 @@
 - workspace-command-approval-update-checkin.md: /approval (/onay), /update (/güncelleme) and /checkin (CC4, #10228): what each reads, the function it writes through, gate, where it runs, live line, the form opened filled
 - workspace-command-flow.md: The channel's flows in the composer's "/" list and /flow (/akış) (CC5 of channel-commands, #10301): which flows, read when, what a pick does, a typed name, the customer of a channel about one [decision: decisions-made-product-33.md]
 - workspace-command-help.md: The "/" list in groups and by channel, the command gate (where: channel), /help in groups and /help <command>, the palette's group, and /task, /decision, /note as a reply without a text
+- workspace-command-leap-day.md: How the Workspace commands read a day without a year: the first year from this one on that has it (29.2 is the next 29 February), and how a range or /away keeps its two days together (#17951)
 - workspace-command-live-line.md: The live line under a /task and a /status (ws_command_suggest: "Will create: …", warnings), a typed @username assigning, and what the parser reads: next week, datives, 14:00, "1.5 saat" as an estimate [decision: decisions-made-workspace.md]
 - workspace-command-notify-invite-leave.md: /notify (/bildirim), /invite (/davet) and /leave (/ayrıl) in a Workspace channel (CC6a, #10250): what each reads, the function it writes through, its gate, live line and answer
 - workspace-command-other-chats.md: What other team chats do with / commands (read 2026-11-16 for plan channel-commands): their built-ins, application commands, no-code commands, record lookups, and what goes wrong there

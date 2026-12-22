@@ -412,6 +412,7 @@
 - ops-alerts-hunt.md: The first bug hunt of the operations alerts module (includes/fn/ops_alerts.php): what was fixed, what read clean, what was left open
 - ops-alerts-status-chip.md: The System Status Alerts chip on both dashboards: a record of what was sent, Sent / Still open / Resolved per row by the code's holds fact, the link by role, when the chip warns [decision: decisions-made-product-152.md]
 - ops-alerts.md: Operations alerts (includes/fn/ops_alerts.php): codes, the once-a-day rule, channels, where each source is checked, the notification row as the record, settings columns, cron limits [decision: decisions-made-product-231.md, decisions-made-product-84.md]
+- outage-catch-up-hunt.md: Bug hunt over the first runs after the scheduled task stood still for three to five days: what is made up for, sent once, dropped or skipped (#18009)
 - page-cache-background-writers.md: How the content import, the translation job and the bulk move to the visual designer mark the page cache dirty outside a signed-in request
 - page-cache-decisions.md: Why Pinegrap has its own anonymous page cache and the lasting decisions behind it (PRs #1382, #1402): no CDN dependence, off by default, what is never cached, how to measure
 - page-cache-gate.md: Anonymous page cache gate (PR #1382): PAGE_CACHE_TTL, which page answers a CDN or proxy may keep, the pg_nc marker, bypass reasons, the header callback slot
@@ -510,6 +511,7 @@
 - site-icon.md: The site icon (favicon sizes, apple-touch-icon, site.webmanifest): setting in config_text, sizes drawn by the image engine, router addresses, head links.
 - site-in-subfolder-hunt.md: Bug hunt of a site installed in a subfolder of its domain (2026-12-22, #17943): the rule for a path an owner types, five fixes, what read clean, what is left
 - site-jquery-version.md: The jQuery and jQuery UI that site pages load (get_page_content.php): jQuery 3.7.1 and jQuery UI 1.13.3 from code.jquery.com with SRI, the local copy when CDN is off, how to update them (#13082)
+- site-moved-address-hunt.md: What follows a site to a new Hostname (or a backup restored on another address), what the save and the restore say still holds the old one, and what is left as it is.
 - sms-and-iys-rules.md: The lasting rules of SMS and İYS (approved 2026-10-19, built PR #600 to #3846): why İYS, providers, message kinds, consent and İYS rules, marketing SMS, where each part is described, what is left [decision: decisions-made-product-91.md]
 - sms-campaign-limit-and-labels.md: SMS campaign text limit and no maxlength, status labels, xref rows on group delete, save after the job claim, cancel confirm, read-only times, cut list name
 - sms-campaign-pace.md: How fast the SMS queue sends a large campaign (time-budgeted pass, 60 marketing a pass, #15138), the edit screen's "how many will make it" sentence, the Result without expired messages [decision: here]
@@ -537,6 +539,7 @@
 - speculation-prefetch-hunt.md: What the two bug hunts of the Speculation Rules prefetch (2026-12-18) fixed, read clean and left over
 - speculation-prefetch-left-out.md: What the Speculation Rules block leaves out: link paths, page types, and designer pages whose system widget signs in or out, runs cart or checkout or shows an account
 - speculation-prefetch.md: Speculation Rules prefetch of menu links (2026.11.0, 11.0.127, #3184): what the block lists, what is left out, who gets none, the Features switch, counting and the page cache [decision: decisions-made-product-249.md, decisions-made-product-4.md]
+- spreadsheet-round-trip.md: Lists with an export and an import taken through a spreadsheet and back (2026-12-22, #17991): what a spreadsheet does to a file, the shared helpers, what was fixed, clean and left
 - starter-removal-hunt.md: Bug hunt of the starter site removal (PR #16773): KVKK page setting, drafts and translations of removed pages, schema guard tests, what read clean and was left [decision: decisions-made-product-171.md]
 - starter-removal-uploads.md: The starter site removal deletes the uploads of the submissions, signatures and comments it removes, only those nothing else names, and their bell rows (issue #16784, PR #16832)
 - starter-site-defaults.md: Starter dump defaults (empty AddThis code, no Twitter feeds), a new site's title and arrival names, the scheduled jobs a new install switches on (search index, structure, accessibility) [decision: decisions-made-product-8.md, decisions-made-product-99.md]
@@ -585,6 +588,7 @@
 - video-frame-lists.md: A video's frame, play mark and length in the File Manager, the picker (Workspace paperclip too) and the Artifact Canvas's video list (#14733); where the length comes from, the fallback icon
 - video-frame-upload-warning.md: The codec warning after a File Manager upload of an MP4 or WebM (#14746): facts read once within 5 s, the codecs browsers play, the warning in the answer and on the file's line, never a refusal [decision: here]
 - video-frame.md: What the host's ffmpeg adds to a video (#14731-#14746): its frame and length in Files, the pickers, the canvas and Workspace messages, a poster that follows the language, the codec warning at upload [decision: decisions-made-product-196.md]
+- visitor-blocks-cookies-hunt.md: Bug hunt with cookies or browser storage refused: which sentence a refusal gives, why navigator.cookieEnabled is no test, what read clean, what was left in held files
 - visitor-push-app-mode.md: Visitor notifications' App mode (VP7, N17): its own switch, the manifest's standalone display, the worker's offline page for a lost page load [decision: here]
 - visitor-push-block.md: Visitor notifications on the site (VP3, #10288): the Features switch, the "Notify me" block, its script pg_site_push.js, the worker site_push_sw.php, where the secret is kept for other forms
 - visitor-push-hunt.md: Bug hunt of visitor notifications (2026-12-12): the "Notify me" block, Send a notification, the sender, the site worker, App mode, consent and erasure; two fixes, what read clean, what is left
@@ -597,6 +601,7 @@
 - visitor-push-wake.md: Visitor notifications' read when the worker wakes (#13752): a row on its way read as unread, the claim that gives two wakes two messages, counts of a dropped or stopped subscription
 - visitor-push-watch.md: Visitor notifications to one device (11.0.229, VP6): the site_push_watch table a browser waits for one record in, its moments sent once, who deletes its rows, the helpers VP5 and VP6 share [decision: here]
 - visitor-push.md: Visitor notifications start file: the "Notify me" block, the Features switch, Send a notification; its decisions, which file holds each part, the known gap [decision: here]
+- visitor-slow-connection-hunt.md: Bug hunt of visitor pages on a slow line: forms sent once (pg_send_once.js), booking holds and lost confirmations, site chat sends, related products; what read clean, what is left
 - whatsapp-cloud-api-facts.md: Meta's WhatsApp Cloud API (2026-11-12; app screens 2026-12-03): Graph version, ids, permanent token, sending a template, the 24-hour window, template limits, prices, media
 - whatsapp-cloud-api-webhooks.md: Meta's WhatsApp webhooks and error codes on 2026-11-12: verify call, X-Hub-Signature-256, retries, fields, delivery and template states, BSUIDs, which codes may be retried
 - whatsapp-connection.md: WhatsApp account (WA1, #9067): its six steps on WhatsApp's page of Connections (CX11d), connect_apps storage, the save check with Meta, the test message, whatsapp_webhook.php verify and signature

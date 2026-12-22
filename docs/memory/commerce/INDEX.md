@@ -698,6 +698,7 @@
 - shipworks-hunt.md: Bug hunt of shipworks.php (2026-12-18): values printed as XML text, orders sent oldest change first; what read clean and what was left
 - shipworks-order-feed.md: ShipWorks feed (getcount, getorders): which orders it sends (complete, exported, never cancelled), the exported mark's Audit trail line, no order status sent (#9138, #9142)
 - shop-off-classic-pages.md: Shop switched off: classic order pages draw nothing and their endpoints refuse (pg_shop_off()); what still works for a placed order or a started payment
+- shop-off-form-choices.md: Shop off: a form offers a new record no choice that needs the shop, a record that has one keeps it marked "(shop off)"; short links, auto dialogs, campaign profiles, experiments
 - shop-screens-keyboard-hunt.md: Bug hunt of the shop's panel screens by keyboard alone (2026-12-22, #17890): orders, returns, products, offers, gift cards, contacts; what was fixed, what is clean, what was left
 - short-link-binned-destination.md: A short link whose page or file is in the Recycle Bin (list, CSV, redirect), and a name held by a short link in the bin (the form's message)
 - short-link-recycle-bin.md: How short links treat a product, product group, page or file in the Recycle Bin (lists, save checks on every entry point), where a deleted short link goes, and posted lists on the short link screens.
