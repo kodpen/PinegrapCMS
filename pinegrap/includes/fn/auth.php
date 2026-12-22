@@ -776,7 +776,11 @@ function pg_member_registration_notice()
         'from_email_address' => EMAIL_ADDRESS,
         'subject'            => $subject,
         'format'             => 'html',
-        'body'               => $body));
+        'body'               => $body,
+        // Queued: the new member does not wait on the mail server, and a
+        // notice it refuses is tried again.
+        'source'             => 'account',
+        'queue'              => true));
 }
 
 // Activate a membership from the 'membership_entrance' liveform: the checks
@@ -1067,7 +1071,11 @@ function pg_member_activate($form, $opts = array())
             'from_email_address' => EMAIL_ADDRESS,
             'subject'            => $subject,
             'format'             => 'html',
-            'body'               => $body));
+            'body'               => $body,
+            // Queued: the new member does not wait on the mail server, and a
+            // notice it refuses is tried again.
+            'source'             => 'account',
+            'queue'              => true));
     }
 
     $form->remove();
