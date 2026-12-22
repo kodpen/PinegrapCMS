@@ -51,6 +51,7 @@
 - erp-cheques-hunt.md: Bug hunt of ERP cheques and notes (2026-12-17, PR #15988): the bounce's exchange rate, the deposit's date, the API rehearsals, what read clean
 - erp-cheques.md: ERP cheques and promissory notes (4.101): the steps, money only through erp_post_receipt and erp_post_transfer, a step never rewrites an earlier movement, which tills hold them. [decision: decisions-made-product-15.md]
 - erp-counter-sale-completion.md: Counter sale completion in pg_local_order_complete() (shared with the API): claim and numbering order, the invoice with the ERP on, receipts and split payment, the cash right, failures as warnings.
+- erp-credit-alerts-deductions-hunt.md: Bug hunt of the ERP credit limit, bell notices and an order's profit deductions (2026-12-22, #17658): what was fixed, what read clean, what was left
 - erp-credit-limit-and-on-account.md: ERP credit limit (4.98) and "Put it on my account" at checkout (10.60): where the limit is weighed, warn or block, the storefront rule, how the order is stored, queries that must tell it apart.
 - erp-customer-documents-hunt.md: The bug hunt of how an ERP document reaches the customer (2026-12-22): invoice and quote links, signatures, kept files, the e-mail; what was fixed, what read clean, what was left
 - erp-dashboard-counters-hunt.md: Bug hunt of the ERP dashboard's cards and counters and the low stock notice (2026-12-15): the binned products in the Low stock count fixed, what read clean, what was left
@@ -145,7 +146,7 @@
 - erp-order-profit-label-price.md: A carrier label's price as the order's shipping cost row (NP3): which drivers give it, how it is read and converted, its source_ref, cancel, Accounting off
 - erp-order-profit-payment-fee.md: The fee a payment service kept (#10655): pg_payment_answer()'s fee keys from iyzico, Stripe and PayPal, the conversion, the gateway cost row written by submit_order.php
 - erp-order-profit-profitability.md: Accounting › Profitability (#10698): product by channel by period from erp_order_profit, the split of an order over its lines, the workbook, the cost rates and target margin card
-- erp-order-profit-rates-revenue.md: How the profit pass works out an order's typed rates (payment, shipping by recipients' part, marketplace) and its revenue less a refund without tax (#10792)
+- erp-order-profit-rates-revenue.md: How the profit pass works out typed rates (payment, shipping, marketplace), revenue less a refund without tax, and an order charged in another currency
 - erp-order-profit-record.md: Each order's cost rows and net profit (#10626): the three tables of 11.0.250, the calculation in includes/erp/order_profit.php, the resumable pass, what it never writes [decision: decisions-made-schema-31.md]
 - erp-order-profit-screens.md: Where an order's profit is seen (#10664): the Profit card of view_order.php, the order list's Profit column and "Sold at a loss" filter, the gate, includes/erp/order_profit_view.php [decision: here]
 - erp-order-refund-lines-noted.md: The order screen's refund by lines notes the lines it gave back on order_refunds.notes (lines:, or lines@<invoice>: when invoiced), so no line is refunded twice (#7129, #17070) [decision: decisions-made-product-32.md]
@@ -214,6 +215,7 @@
 - erp-quote-link-accept-lock.md: Guest link Sign and accept under the quote's row lock (#11860): one transaction, a refused move rolls back; the shown hash with the notes, a second press, a used link, a quote e-mail that did not go
 - erp-quote-panel-sign-lock.md: Edit Sales Quote's Sign is kept and accepted under the quote's row lock, as the guest link's Sign and accept; a refused move rolls the signature back
 - erp-quote-screen-layout.md: edit_erp_quote.php toolbar, two-column layout and where the messages of the signature, guest link and e-mail cards are drawn.
+- erp-quote-signature-notes.md: What a sales quote's signature binds: the notes are part of its document_hash (#17585); the two readings that keep older signatures unchanged, and the accepted limit [decision: here]
 - erp-quote-template-fill.md: What "Fill the lines" of a quote template does with a product deleted since it was kept, with prices kept in another currency (#13176), and that it does not apply the account's own prices. [decision: decisions-made-product-255.md]
 - erp-quote-templates-api.md: The external API routes of sales quote templates (#3921): list, read, save with the optional currency (#13176), delete, and the ErpQuoteTemplate object.
 - erp-quote-templates-hunt.md: The bug hunt of ERP sales quote templates (2026-12-19, PR #16795): lines out of bounds refused, failed writes reported, the API list text; what read clean and what was left
