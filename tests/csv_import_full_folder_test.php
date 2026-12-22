@@ -112,7 +112,9 @@ function test_csv_full_folder_readers_give_the_reason()
 // it a null that a loop waiting for false never ends on.
 function test_csv_full_folder_refused_handle_stops_the_import()
 {
-	$was = pg_error_throws(true);
+	// The call with a value answers the new one, so the old is read first.
+	$was = pg_error_throws();
+	pg_error_throws(true);
 	$message = '';
 
 	try {
@@ -122,5 +124,6 @@ function test_csv_full_folder_refused_handle_stops_the_import()
 	}
 
 	pg_error_throws($was);
+	pg_assert_same($was, pg_error_throws(), 'the setting is put back');
 	pg_assert_true(strpos($message, 'The server could not write a temporary file.') === 0, $message);
 }
