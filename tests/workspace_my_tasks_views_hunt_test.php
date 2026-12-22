@@ -182,3 +182,15 @@ function test_workspace_my_tasks_views_hunt_opening_a_card_keeps_the_chip_dot()
 	pg_assert_contains('\'[data-ws-cb-card="task:\' + id + \'"] .pg-unread-dot\'', $read, 'the unread dot alone goes');
 	pg_assert_true(strpos($read, '.ws-cb-dot') === false);
 }
+
+// Mark done refused (the task was deleted, or handed to somebody else, since
+// the list was read) left the row standing, to be refused again.
+function test_workspace_my_tasks_views_hunt_refused_mark_done_reads_the_list_again()
+{
+	$done = workspace_my_tasks_views_hunt_test_function('doneMark');
+	$refused = (string) substr($done, (int) strpos($done, '.catch('));
+
+	pg_assert_contains('h.fail(error);', $refused);
+	pg_assert_contains("if (error && (error.field !== undefined)) {\n", $refused, 'the server\'s refusal, not a lost connection');
+	pg_assert_contains('again();', $refused);
+}

@@ -81,16 +81,27 @@
 
                 event.stopPropagation();
                 node.disabled = true;
-                h.api('ws_task_status', { task_id: task.id, status: 'done' }).then(function () {
+
+                function again() {
                     if (focused) {
                         refocus = { at: rowPlace(node), until: Date.now() + 10000 };
                     }
 
-                    h.toast(h.t('task_saved'), 'success');
                     onChange();
+                }
+
+                h.api('ws_task_status', { task_id: task.id, status: 'done' }).then(function () {
+                    h.toast(h.t('task_saved'), 'success');
+                    again();
                 }).catch(function (error) {
                     node.disabled = false;
                     h.fail(error);
+
+                    // The server's refusal (its errors carry a field): the
+                    // task is not what the row says any more.
+                    if (error && (error.field !== undefined)) {
+                        again();
+                    }
                 });
             });
 
