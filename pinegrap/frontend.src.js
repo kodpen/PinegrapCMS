@@ -1943,6 +1943,42 @@ var software = {
             }
         }
 
+        // A control that goes with its press takes the focus with it, and
+        // the next Tab starts at the top of the page. The comment that
+        // stands in for it takes the focus, without a scroll.
+        var focus_comment = function(node) {
+            if (!node) {
+                return;
+            }
+
+            if (!node.hasAttribute('tabindex')) {
+                node.setAttribute('tabindex', '-1');
+            }
+
+            node.focus({preventScroll: true});
+        };
+
+        // The comment drawn after `row` (its replies go with it), or before
+        // it; without one, the box they stood in.
+        var comment_beside = function(row) {
+            var rows = document.querySelectorAll('[id^="c-"]');
+            var before = null;
+
+            for (var i = 0; i < rows.length; i++) {
+                if (!/^c-\d+$/.test(rows[i].id) || row.contains(rows[i]) || !rows[i].getClientRects().length) {
+                    continue;
+                }
+
+                if (row.compareDocumentPosition(rows[i]) & 4) {
+                    return rows[i];
+                }
+
+                before = rows[i];
+            }
+
+            return before || row.parentNode;
+        };
+
         // "View N more replies": the comment's closed replies are in the
         // page; the link draws the thread with them open where there is no
         // script.
@@ -1956,15 +1992,23 @@ var software = {
             }
 
             event.preventDefault();
+
+            var held = control.is(':focus');
+
             rows.prop('hidden', false).removeClass('d-none').removeAttr('data-pg-comment-closed');
             control.prop('hidden', true).addClass('d-none');
+
+            if (held) {
+                focus_comment(rows[0]);
+            }
         });
 
         // "Show more comments": the next page's comments go under the list,
         // found by the rows that name it (data-pg-comment-list); the link
         // then leads to the page after, or goes on the last. A comment
-        // already drawn (the thread grew meanwhile) is not drawn twice. When
-        // the page cannot be read, the link is followed.
+        // already drawn (the thread grew meanwhile) is not drawn twice. The
+        // focus goes from the link to the first of the new comments, which
+        // stand above it. When the page cannot be read, the link is followed.
         software_$(document).on('click', '[data-pg-comments-more]', function(event) {
             var control = software_$(this);
             var list = control.attr('data-pg-comments-more') || '';
@@ -1993,6 +2037,8 @@ var software = {
                 var page = new DOMParser().parseFromString(text, 'text/html');
                 var next = page.querySelector('[data-pg-comments-more="' + list + '"]');
                 var last = software_$(selector).last();
+                var held = control.is(':focus');
+                var added = null;
 
                 software_$(page.querySelectorAll(selector)).each(function() {
                     if (this.id && document.getElementById(this.id)) {
@@ -2003,6 +2049,7 @@ var software = {
 
                     last.after(row);
                     last = software_$(row);
+                    added = added || row;
                 });
 
                 if (next) {
@@ -2010,6 +2057,10 @@ var software = {
                 } else {
                     control.closest('.pg-comments-more').remove();
                     control.remove();
+                }
+
+                if (held) {
+                    focus_comment(added || (next ? null : last[0]));
                 }
             })['catch'](function() {
                 window.location.href = url;
@@ -2248,6 +2299,9 @@ var software = {
                 return;
             }
 
+            // Read before the button is disabled: that takes its focus.
+            var held = form[0].contains(document.activeElement);
+
             form.attr('aria-busy', 'true').find(submits).prop('disabled', true);
 
             window.fetch(form.attr('action') || '', {
@@ -2268,7 +2322,10 @@ var software = {
 
                 if (data.deleted === true) {
                     if (row) {
+                        var beside = held ? comment_beside(row) : null;
+
                         row.parentNode.removeChild(row);
+                        focus_comment(beside);
                     }
 
                     return;
