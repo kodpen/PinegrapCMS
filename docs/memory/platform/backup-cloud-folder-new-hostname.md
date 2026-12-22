@@ -5,7 +5,7 @@ module: backup_cloud, backup, maintenance_settings_fold
 ---
 
 ## What happens to the cloud folder when the Hostname changes?
-- With the "Folder" box empty, the folder is named after the Hostname on every run (`pg_backup_cloud_folder_segments()`), so the next backup goes to a new folder. The retention reads only the folder in use: the old backups are no longer pruned (issue #17989).
+- With the "Folder" box empty, the folder is named after the Hostname on every run (`pg_backup_cloud_folder_segments()`), so the next backup goes to a new folder. The retention reads only the folder in use: the old backups are no longer pruned (issue #17989, PR #18012).
 - The site does not follow the old folder by itself and never deletes from it. The Backups card says it and the person chooses.
 - Architect (2026-12-22): "the screen says it; the folder does not change by itself and nothing is deleted by itself", because a copy of a site carries the same account: its old folder belongs to the other site, and following it would prune that site's backups.
 
