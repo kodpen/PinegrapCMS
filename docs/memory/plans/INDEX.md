@@ -82,8 +82,10 @@
 - pinegrap-ai-claude-parity-steps-5.md: Steps PP15-PP19 of plans/pinegrap-ai-claude-parity.md: an assistant reads back what it made in a talk, a record dropped into the writing box, Claude's missing halves of the talk tools, Think deeply
 - pinegrap-ai-claude-parity-steps-6.md: Steps PP20, PP4f and PP4g of the plan pinegrap-ai-claude-parity: Pinegrap AI reads a person's own plans only in that person's own talk and only while they have switched it on
 - pinegrap-ai-claude-parity-steps-7.md: Steps PP5e-PP5g of the plan pinegrap-ai-claude-parity: the Workspace writes the register still names after PP5c, cut by family into files, a task's rest, and notes with plans
+- pinegrap-ai-claude-parity-steps-8.md: Step PP21 of the plan pinegrap-ai-claude-parity: the assistant says how much of the day's AI tokens is left (the licence's counter), read from the figure the site keeps
+- pinegrap-ai-claude-parity-steps-9.md: Step PP22 of the plan pinegrap-ai-claude-parity: the assistant drafts a Send feedback message as a card under its answer, and the person sends it to Kodpen
 - pinegrap-ai-claude-parity-steps.md: Steps PP1-PP3 of plans/pinegrap-ai-claude-parity.md: the register held by a test, the inputs (images, files, PDFs), the read families Pinegrap AI lacks
-- pinegrap-ai-claude-parity.md: Plan (owner 2026-12-20): Pinegrap AI does all Claude and an app agent do, within the app's scopes and the asker's rights, asking for a permission as Claude does; PP1-PP20
+- pinegrap-ai-claude-parity.md: Plan (owner 2026-12-20): Pinegrap AI does all Claude and an app agent do, within the app's scopes and the asker's rights, asking for a permission as Claude does; PP1-PP22
 - pinegrap-ai-dev-trial.md: Plan (owner 2026-12-20): what a day of Pinegrap AI on a test site showed beyond its eight issues: each step's size against the daily tokens, shop questions search_records cannot answer; PT1-PT2
 - pinegrap-ai-icon.md: Plan (owner 2026-12-10): Pinegrap AI gets its own picture, the mascot's helmet crop, in the Workspace and on the dashboard's Assistant card instead of the sparkle; steps PA1-PA2
 - pinegrap-ai-product-pictures.md: Plan (owner 2026-12-22): Pinegrap AI makes products with pictures: guide lines and name fields, pictures in bulk rows, a placeholder, a no-picture warning, pictures for many products; AP1-AP5
