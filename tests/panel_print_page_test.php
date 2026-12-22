@@ -3,7 +3,8 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Panel screens on paper: the print block of backend.src.css (no fixed bar,
- * no clipped box, a list that stays a table, whole rows and heading rows).
+ * no clipped box, a list that stays a table, whole rows and heading rows)
+ * and the script that turns a dark panel light while it is printed.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -95,4 +96,36 @@ function test_panel_print_page_order_payment_follows_totals()
 	pg_assert_contains("lang('Payment Method')", $part);
 	pg_assert_true(strpos($part, 'mt-5') === false, 'no gap above');
 	pg_assert_true(strpos($part, '<br/>') === false, 'no empty line below');
+}
+
+function test_panel_print_page_dark_panel_prints_light()
+{
+	if (!function_exists('exec')) {
+		return;
+	}
+
+	@exec('node --version 2>&1', $version, $status);
+
+	if ($status !== 0) {
+		return;
+	}
+
+	$source = panel_print_page_source('assets/js/pg_print_light.js');
+
+	$script = 'var on = {}, attrs = {}, box = { clientHeight: 200, style: { height: "200px" } };'
+		. 'var frame = { parentElement: box, contentDocument: { body: { scrollHeight: 900 } } };'
+		. 'var window = { addEventListener: function (n, f) { on[n] = f; } };'
+		. 'var document = { documentElement: { getAttribute: function (n) { return attrs[n] || null; }, setAttribute: function (n, v) { attrs[n] = v; } }, querySelectorAll: function () { return [frame]; } };'
+		. "\n" . $source . "\n"
+		. 'var out = [];'
+		. 'function step(n) { on[n](); out.push(attrs["data-bs-theme"] + " " + box.style.height); }'
+		. 'attrs["data-bs-theme"] = "dark"; step("beforeprint"); step("beforeprint"); step("afterprint");'
+		. 'attrs["data-bs-theme"] = "light"; step("beforeprint"); step("afterprint");'
+		. 'console.log(out.join("|"));';
+	$file = tempnam(sys_get_temp_dir(), 'pgprint');
+	file_put_contents($file, $script);
+	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $status);
+	unlink($file);
+
+	pg_assert_same('light 940px|light 940px|dark 200px|light 940px|light 200px', implode("\n", $out));
 }

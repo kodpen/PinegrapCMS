@@ -1,11 +1,11 @@
 ---
 name: panel-printed-pages
-description: Ctrl+P / save as PDF of any panel screen or guest paper — the print block of backend.src.css, lists as tables, the dark panel, traps of Chromium's page breaks, how to look at a printed page
+description: Ctrl+P or PDF of a panel screen or guest paper — print block of backend.src.css, lists as tables, light scheme while printing, page-break traps, how to look at a printed page
 ---
 
 ## What does a panel screen print?
 - Its content alone: the print block at the end of `assets/css/backend.src.css` ("A panel screen on paper") hides the rail, the button bar, buttons, toolbars, the assistant and toasts, releases scroll boxes and keeps rows, charts and cards whole. A chosen filter chip (`.btn-check` with its box ticked) stays, so the paper says what was filtered.
-- A dark panel still prints its pale text on white: charts and tokens read `data-bs-theme`, so a style alone does not turn it light. It needs a script on `beforeprint` / `afterprint` that every panel screen loads.
+- `assets/js/pg_print_light.js` (in `backend.min.js`) sets `data-bs-theme="light"` on `beforeprint` and puts the theme back on `afterprint`; it never writes the stored theme. A style alone was not enough: charts and tokens read the attribute. A CKEditor frame is made as tall as its text meanwhile, it printed only its visible part.
 - A new screen needs nothing of its own. A new fixed bar or button outside `.btn` is added to the block's first rule.
 
 ## Why does the block undo the phone cards of a list?
@@ -26,10 +26,10 @@ description: Ctrl+P / save as PDF of any panel screen or guest paper — the pri
 - `#software_toolbar`, the button box and the SEO panel are hidden in print from `pg_seo_page_toolbar()`'s style (`seo.php`), which every page with the bar carries. A visitor never has it.
 
 ## Guest papers?
-- Tickets, the booking page and My Bookings load `backend.min.css`: the same block serves them. `erp_quote.php` and `cart_quote.php` have their own block in `assets/css/cart_quote.css`: the empty signature box stays (signed by pen), buttons go. The quote's title carries its number: the browser names the PDF after it.
+- Tickets, the booking page and My Bookings load `backend.min.css` and `backend.min.js`: the same block and script serve them. `erp_quote.php` and `cart_quote.php` have their own block in `assets/css/cart_quote.css`: the empty signature box stays (signed by pen), buttons go. The quote's title carries its number: the browser names the PDF after it.
 
 ## How is a printed page checked?
 - Playwright `page.pdf({ preferCSSPageSize: true, printBackground: false, margin: 0.4in })` from a dark window, once A4 and once Letter, then look at the pages as pictures. `printBackground: false` is the print dialog's default. The sandbox serves the built bundles: build, print, `git checkout` them.
-- `tests/panel_print_page_test.php` pins the rules (#PRNUM).
+- `tests/panel_print_page_test.php` pins the rules and runs the script under Node (#18158).
 
 Related: docs/memory/ui/print-views-light-paper.md, docs/memory/designer/site-printed-pages.md

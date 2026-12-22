@@ -22,6 +22,6 @@ description: Printing a visitor's page (Ctrl+P) — the print block of themes/ba
 - A hero as tall as the window moves its picture to the second sheet and leaves a hole on the first. A footer that does not fit goes to a last sheet of its own.
 
 ## How is it checked?
-- `tests/site_print_page_test.php` (the rules, and the script under Node); the look with `page.pdf()` as in `ui/panel-printed-pages.md` (#PRNUM).
+- `tests/site_print_page_test.php` (the rules, and the script under Node); the look with `page.pdf()` as in `ui/panel-printed-pages.md` (#18158).
 
 Related: docs/memory/ui/panel-printed-pages.md
