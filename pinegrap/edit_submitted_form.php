@@ -234,13 +234,13 @@ if (!$_POST) {
 
     // if this is for a quiz custom form, prepare to output quiz score row
     if ($quiz == 1) {
-        $output_quiz_score_row = pg_submitted_form_status_row(lang('Quiz Score'), h($quiz_score), false);
+        $output_quiz_score_row = pg_submitted_form_status_row(lang('Quiz Score'), h($quiz_score));
     }
 
     if ($complete) {
-        $status = '<span class="badge theme-success fw-light">' . lang('Complete') . '</span>';
+        $status = '<span class="pg-pill pg-tone-teal">' . lang('Complete') . '</span>';
     } else {
-        $status = '<span class="badge theme-secondary fw-light">' . lang('Incomplete') . '</span>';
+        $status = '<span class="pg-pill pg-tone-amber">' . lang('Incomplete') . '</span>';
     }
 
     $output_address_name = '';
@@ -253,7 +253,7 @@ if (!$_POST) {
     $output_affiliate_code = '';
 
     if (AFFILIATE_PROGRAM == true) {
-        $output_affiliate_code = pg_submitted_form_status_row(lang('Affiliate Code'), h($affiliate_code ? $affiliate_code : '-'), false);
+        $output_affiliate_code = pg_submitted_form_status_row(lang('Affiliate Code'), h($affiliate_code ? $affiliate_code : '-'));
     }
     
     // if http referer is greater than 25 characters, then shorten text version
@@ -390,10 +390,11 @@ if (!$_POST) {
     $output_workspace_button = '';
 
     // The fee of a designed form (includes/fn/form_payments.php): a Paid or
-    // Unpaid badge for staff, the order's link for those who may open
+    // Unpaid pill for staff, the order's link for those who may open
     // orders, and, for an offline payment the order still waits on, the
     // order screen's own Payment Received path from here.
     $output_payment = '';
+    $output_payment_button = '';
     $output_payment_form = '';
     $form_payment = $submitted_forms_manager ? pg_form_payment_record($id) : null;
 
@@ -402,27 +403,24 @@ if (!$_POST) {
         $may_open_orders = (($user['role'] < 3) || $user['manage_ecommerce']);
 
         $payment_value = (($form_payment['state'] === 'paid')
-            ? '<span class="badge theme-success">' . lang('Paid') . '</span>'
-            : '<span class="badge theme-warning fg-black">' . lang('Unpaid') . '</span>');
+            ? '<span class="pg-pill pg-tone-teal">' . lang('Paid') . '</span>'
+            : '<span class="pg-pill pg-tone-amber">' . lang('Unpaid') . '</span>');
 
         if ($payment_order && $may_open_orders) {
-            $payment_value .= ' <a href="view_order.php?id=' . $payment_order['id'] . '">'
+            $payment_value .= ' <a class="pg-link-secondary" href="view_order.php?id=' . $payment_order['id'] . '">'
                 . ((($payment_order['order_number'] !== '') && ($payment_order['order_number'] !== '0'))
                     ? h(lang(array('string' => 'Order #{var:1}', 'vars' => array($payment_order['order_number']))))
                     : lang('Incomplete order'))
                 . '</a>';
         }
 
-        $output_payment = pg_submitted_form_status_row(lang('Payment'), $payment_value, false);
+        $output_payment = pg_submitted_form_status_row(lang('Payment'), $payment_value);
 
-        // The button sits in the status column, inside the screen's form, so
+        // The button sits under the Summary's lines, inside the screen's form, so
         // it posts this separate form through its form attribute: a form
         // inside a form is dropped by the browser.
         if ($payment_order && $may_open_orders && ($form_payment['state'] === 'unpaid') && pg_order_awaiting_payment($payment_order)) {
-            $output_payment .= '
-                                            <div class="py-2 border-bottom">
-                                                <button type="submit" form="pg_record_offline_payment" name="record_offline_payment" value="1" class="btn btn-outline theme-primary btn-sm" data-confirm-content="' . h(lang('Record that the payment for this order has arrived?')) . '"><i class="bi bi-cash-coin me-1"></i>' . lang('Record an offline payment') . '</button>
-                                            </div>';
+            $output_payment_button = '<button type="submit" form="pg_record_offline_payment" name="record_offline_payment" value="1" class="pg-button pg-button-quiet pg-button-sm" data-confirm-content="' . h(lang('Record that the payment for this order has arrived?')) . '"><i class="bi bi-cash-coin" aria-hidden="true"></i>' . lang('Record an offline payment') . '</button>';
             $output_payment_form = '
                     <form id="pg_record_offline_payment" action="edit_submitted_form.php?id=' . $id . '" method="post">
                         ' . get_token_field() . '
@@ -468,7 +466,7 @@ if (!$_POST) {
         'reference_code' => $reference_code,
         'address_name'   => $old_address_name,
     )));
-    $output_summary_buttons = trim($output_page_button . ' ' . $output_workspace_button);
+    $output_summary_buttons = trim($output_payment_button . ' ' . $output_page_button . ' ' . $output_workspace_button);
 
     // A record of a content form (a blog post, a collection record) or of a
     // form whose records the site map lists is audited for SEO as a page of
@@ -539,18 +537,18 @@ if (!$_POST) {
                         ' . pg_submitted_form_layout(
                             pg_submitted_form_data_card($form_markup['fields'], ($history_revision ? pg_record_revision_loaded_notice($history_revision, $history_notes) : '')),
                             pg_submitted_form_status_card(lang('Summary'), '
-                                        <dl class="mb-0">'
-                                . pg_submitted_form_status_row(lang('Status'), $status, false)
-                                . pg_submitted_form_status_row(lang('Reference Code'), $reference_code, false)
-                                . pg_submitted_form_status_row(lang('Custom Form'), h($form_name), false)
+                                        <dl class="pg-kv">'
+                                . pg_submitted_form_status_row(lang('Status'), $status)
+                                . pg_submitted_form_status_row(lang('Reference Code'), $reference_code)
+                                . pg_submitted_form_status_row(lang('Custom Form'), h($form_name))
                                 . pg_coll_rows_parent_row(pg_coll_rows_parent_of($custom_form_page_id, $reference_code))
                                 . $output_quiz_score_row
                                 . $output_payment
-                                . pg_submitted_form_status_row(lang('Submitted Date'), get_relative_time(array('timestamp' => $submitted_timestamp)) . $submitted_username, false)
+                                . pg_submitted_form_status_row(lang('Submitted Date'), get_relative_time(array('timestamp' => $submitted_timestamp)) . $submitted_username)
                                 . pg_submitted_form_status_row(lang('Last Modified Date'), get_relative_time(array('timestamp' => $last_modified_timestamp)) . $last_modified_username) . '
                                         </dl>'
                                 . (($output_summary_buttons !== '') ? '
-                                        <div class="mt-3 d-flex flex-wrap gap-2">' . $output_summary_buttons . '</div>' : ''))
+                                        <div class="mt-4 d-flex flex-wrap gap-2">' . $output_summary_buttons . '</div>' : ''))
                             . $output_seo_card
                             . $output_reply['card']
                             . $output_application['card']
@@ -558,12 +556,12 @@ if (!$_POST) {
                                         <label for="form_editor_username" class="form-label">' . lang('Username') . '</label>
                                         ' . $output_form_editor_field)
                             . pg_submitted_form_status_card(lang('Details'), '
-                                        <dl class="mb-0">'
-                                . pg_submitted_form_status_row(lang('Address Name'), ($output_address_name ? $output_address_name : '-'), false)
-                                . pg_submitted_form_status_row(lang('Tracking Code'), h($tracking_code ? $tracking_code : '-'), false)
+                                        <dl class="pg-kv">'
+                                . pg_submitted_form_status_row(lang('Address Name'), ($output_address_name ? $output_address_name : '-'))
+                                . pg_submitted_form_status_row(lang('Tracking Code'), h($tracking_code ? $tracking_code : '-'))
                                 . $output_affiliate_code
-                                . pg_submitted_form_status_row(lang('Referring URL'), ($http_referer_text ? '<a class="pg-link-secondary" href="' . h(escape_url($http_referer)) . '" target="_blank">' . h($http_referer_text) . '</a>' : '-'), false)
-                                . pg_submitted_form_status_row(MEMBER_ID_LABEL, h($member_id ? $member_id : '-'), false)
+                                . pg_submitted_form_status_row(lang('Referring URL'), ($http_referer_text ? '<a class="pg-link-secondary" href="' . h(escape_url($http_referer)) . '" target="_blank">' . h($http_referer_text) . '</a>' : '-'))
+                                . pg_submitted_form_status_row(MEMBER_ID_LABEL, h($member_id ? $member_id : '-'))
                                 . pg_submitted_form_status_row(lang('IP Address'), h($output_ip_address)) . '
                                         </dl>'),
                             pg_save_bar_return_button() . '

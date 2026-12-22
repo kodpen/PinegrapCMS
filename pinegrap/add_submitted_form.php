@@ -242,15 +242,15 @@ if (!$_POST) {
                         ' . pg_submitted_form_layout(
                             pg_submitted_form_data_card($form_markup['fields']),
                             pg_submitted_form_status_card(lang('Summary'), '
-                                        <dl class="mb-0">'
+                                        <dl class="pg-kv">'
                                 . pg_submitted_form_status_row(lang('Custom Form'), h($form_name)) . '
                                         </dl>')
                             . pg_submitted_form_status_card(lang('Notifications'), '
-                                        <div class="form-field">
-                                            <div class="switch">' . $liveform->output_field(array('type'=>'checkbox', 'name'=>'send_notifications', 'id'=>'send_notifications', 'value'=>'1', 'class'=>'no-bs', 'aria-describedby'=>'send_notifications_help')) . '</div>
-                                            <label for="send_notifications">' . lang('Send notification e-mails') . '</label>
+                                        <div class="d-flex align-items-center gap-3">
+                                            ' . $liveform->output_field(array('type'=>'checkbox', 'name'=>'send_notifications', 'id'=>'send_notifications', 'value'=>'1', 'class'=>'pg-switch no-bs', 'aria-describedby'=>'send_notifications_help')) . '
+                                            <label class="pg-text-2" for="send_notifications">' . lang('Send notification e-mails') . '</label>
                                         </div>
-                                        <div id="send_notifications_help" class="form-text">' . lang('Off by default. When on, the same e-mails that a visitor submission would send are sent.') . '</div>'),
+                                        <div id="send_notifications_help" class="pg-field-help">' . lang('Off by default. When on, the same e-mails that a visitor submission would send are sent.') . '</div>'),
                             '
                                         <button type="submit" name="save_for_later_button" value="Save for Later" class="btn my-1  btn-solid theme-secondary "><span class="material-icons me-3">save_as</span><span class="pg-btn-label" >' . lang(array('string'=>'Save for Later') ) . '</span></button>
                                         <button type="submit" name="complete_button" value="Complete" class="btn my-1  btn-solid theme-success"><span class="material-icons me-3">save</span><span class="pg-btn-label">' . lang(array('string'=>'Save and Complete') ) . '</span></button>'

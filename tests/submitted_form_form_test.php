@@ -219,11 +219,9 @@ function test_add_submitted_form_reads_the_pressed_button()
 // form column, a sticky status column, a sticky save bar.
 function test_submitted_form_layout()
 {
-	$row = pg_submitted_form_status_row('Reference Code', '<b>X</b>', false);
-	pg_assert_contains('<dt class="fw-normal">Reference Code</dt>', $row, 'the label is the term');
+	$row = pg_submitted_form_status_row('Reference Code', '<b>X</b>');
+	pg_assert_contains('<dt>Reference Code</dt>', $row, 'the label is the term');
 	pg_assert_contains('<b>X</b></dd>', $row, 'the value is printed as given');
-	pg_assert_contains('border-bottom', $row, 'a row before the last is ruled');
-	pg_assert_same(false, strpos(pg_submitted_form_status_row('A', 'B'), 'border-bottom'), 'the last row is not');
 
 	$html = pg_submitted_form_layout('<p>DATA</p>', '<p>STATUS</p>', '<button>SAVE</button>');
 	pg_assert_contains('col-12 lg:col-8 2xl:col-9 order-1', $html, 'form column');
