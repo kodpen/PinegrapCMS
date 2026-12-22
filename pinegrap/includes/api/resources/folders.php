@@ -165,15 +165,17 @@ function api_folder_acl() {
 
 }
 
-// Who may read a private folder, as check_private_access() decides it: for
-// each user the nearest row on the way up decides - edit rights or an
-// unexpired view row let them in, an expired view row keeps them out. The
-// answer is user id => last day of access ('9999-12-31' for no end), users
-// without access left out. $tree, $overrides as in api_folder_access_walk();
-// $acl is api_folder_acl()'s shape; $today is 'Y-m-d'. Pure.
+// Who may read a private folder, as pg_folder_private_access() decides it for
+// the user role: any valid row on the folder or on a folder above it lets a
+// user in - edit rights, or a view row that has not ended. An ended view row
+// counts as no row, so it never closes what a folder above opens. The answer
+// is user id => last day of access, the latest of the user's valid rows
+// ('9999-12-31' for no end), users without access left out. $tree, $overrides
+// as in api_folder_access_walk(); $acl is api_folder_acl()'s shape; $today is
+// 'Y-m-d'. Pure.
 function api_folder_readers_walk($tree, $acl, $folder_id, $today, $overrides = array()) {
 
-	$decided = array();
+	$readers = array();
 
 	$current = (int)$folder_id;
 
@@ -187,29 +189,23 @@ function api_folder_readers_walk($tree, $acl, $folder_id, $today, $overrides = a
 
 			foreach ($acl[$current] as $user_id => $row) {
 
-				if (isset($decided[$user_id])) {
+				if ($row['rights'] === 2) {
+
+					$until = '9999-12-31';
+
+				} elseif ($row['rights'] === 1) {
+
+					$until = (($row['expires'] === '') || ($row['expires'] === '0000-00-00')) ? '9999-12-31' : $row['expires'];
+
+				} else {
 
 					continue;
 
 				}
 
-				if ($row['rights'] === 2) {
+				if (($until >= $today) && (!isset($readers[$user_id]) || ($until > $readers[$user_id]))) {
 
-					$decided[$user_id] = '9999-12-31';
-
-				} elseif ($row['rights'] === 1) {
-
-					$expires = $row['expires'];
-
-					if (($expires === '') || ($expires === '0000-00-00')) {
-
-						$decided[$user_id] = '9999-12-31';
-
-					} else {
-
-						$decided[$user_id] = ($expires < $today) ? false : $expires;
-
-					}
+					$readers[$user_id] = $until;
 
 				}
 
@@ -226,18 +222,6 @@ function api_folder_readers_walk($tree, $acl, $folder_id, $today, $overrides = a
 		}
 
 		$current = (int)$node['parent'];
-
-	}
-
-	$readers = array();
-
-	foreach ($decided as $user_id => $until) {
-
-		if ($until !== false) {
-
-			$readers[$user_id] = $until;
-
-		}
 
 	}
 
