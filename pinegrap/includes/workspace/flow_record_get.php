@@ -561,6 +561,8 @@ function ws_flow_form_answer_fields_pick($rows)
 
         $name = trim((string) $row['name']);
         $label = trim((string) preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags((string) $row['label']), ENT_QUOTES, 'UTF-8')));
+        // "First name:" of a drawn form is First name in a list.
+        $label = rtrim($label, ': ');
         $label = ($label !== '') ? $label : (($name !== '') ? $name : '#' . (int) $row['id']);
         $shown = $label;
 
@@ -721,7 +723,7 @@ function ws_flow_form_answer_words()
         'form'    => lang('Form'),
         'none'    => lang('No form picked'),
         'help'    => lang('With a form picked, each of its answers is a value of its own for the boxes after this one. Only that form\'s submissions are then read.'),
-        'link'    => lang(array('string' => 'The column “{var:1}” keeps the link to the submission the answers come from.', 'vars' => '%s')),
+        'link'    => lang(array('string' => 'The column “{var:1}” keeps the link to the submission the answers come from. Each answer goes in as written there: 12.50 is an amount, not minor units.', 'vars' => '%s')),
         'no_link' => lang('A row made from a form\'s answers keeps the link to the submission: the table needs an empty record link column that takes submitted forms.'),
     );
 }

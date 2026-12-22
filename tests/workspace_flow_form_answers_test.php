@@ -29,7 +29,7 @@ function workspace_flow_form_answers_test_rows()
 	};
 
 	return array(
-		$row(11, 'name', 'Your <b>name</b>', 'text box'),
+		$row(11, 'name', 'Your <b>name</b>:', 'text box'),
 		$row(12, 'note', '', 'text area'),
 		$row(13, 'cv', 'CV', 'file upload'),
 		$row(14, 'sign', 'Signature', 'signature'),

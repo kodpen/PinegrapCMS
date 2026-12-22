@@ -953,7 +953,7 @@
     function startForm() {
         var state = ui.state;
         var config = state.chosen.config || (state.chosen.config = {});
-        var wrap = el('label', 'd-block mb-3');
+        var wrap = el('label', 'd-block mb-5');
         var pick = K.select([['0', t('fl_event_any_form')]].concat(state.forms.map(function (item) { return [String(item[0]), item[1]]; })), String(config.page_id || 0));
 
         pick.addEventListener('change', function () {

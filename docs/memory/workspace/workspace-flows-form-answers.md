@@ -8,6 +8,7 @@ description: Read a record with a form picked gives each answer as a value of it
 - By the field's id: a renamed field keeps its value, two fields of one name are two values, an added field is offered at once. A removed field's value is empty in a live flow, and the draft names it as a problem.
 - A date is `Y-m-d`, a date and time `Y-m-d H:i`, a time `H:i`; several choices are one text, "A, B"; a formatted text area is plain text.
 - A submission of another form is read as not there (`found` 0). A form the flow's owner may not edit is not offered, and refused at publish and at each run.
+- In the quick setup a form's start has a "Form" list; the form picked there narrows the start and is the read box's form.
 - Answers past what a run keeps of one box (`WS_FLOW_RESULT_BYTES`): `answers`, the one text of all, is left out first; still too long, the box fails instead of losing one silently.
 
 ## How does an answer go into a column?
@@ -19,6 +20,8 @@ description: Read a record with a form picked gives each answer as a value of it
 - FD6 finds the rows by `ws_refs` (`source_type` `wtable_row`, `ref_type` `form`, `ref_id` the submission) and checks the link cell itself. No schema change.
 - The cell does not say who wrote it: a row a person linked to the submission by hand looks the same.
 - Not tied: "Change a row of a table" (the row may be the team's), and an answer that went through a flow's variable or Pinegrap AI's answer.
+
+- Tried on a sandbox (#18115): both ways of setting it up, the trial, real submissions. The canvas's words come with `ws_flow_record_get_kinds()` (`forms`, `words`), not `ws_flow_js_strings()`.
 
 Tests: `tests/workspace_flow_form_answers_test.php`.
 
