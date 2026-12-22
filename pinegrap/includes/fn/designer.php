@@ -7683,7 +7683,10 @@ function get_style_designer_regions_as_json()
         $data['menu_sequence_regions'][]   = $row['name'];
     }
 
-    $result = mysqli_query(db::$con, "SELECT page_name, page_folder, page_style FROM page WHERE page_type = 'search results' ORDER BY page_name ASC") or output_error(lang('Query failed.'));
+    // The pages of these lists; one in the Recycle Bin is not offered.
+    $not_binned = pg_designer_not_binned_sql('page_folder');
+
+    $result = mysqli_query(db::$con, "SELECT page_name, page_folder, page_style FROM page WHERE (page_type = 'search results')" . $not_binned . " ORDER BY page_name ASC") or output_error(lang('Query failed.'));
     $tag_cloud_pages = array();
     while ($row = mysqli_fetch_assoc($result)) {
         $data['tag_cloud_regions'][] = $row['page_name'];
@@ -7713,11 +7716,12 @@ function get_style_designer_regions_as_json()
         $data['tag_cloud_page_info'] = (object)pg_tcw_page_info($tag_cloud_pages, $styles, 'get_access_control_type');
     }
 
-    $result = mysqli_query(db::$con, "SELECT page_name as name FROM page WHERE
+    $result = mysqli_query(db::$con, "SELECT page_name as name FROM page WHERE (
             (page_type = 'folder view') OR (page_type = 'photo gallery') OR (page_type = 'custom form') OR
             (page_type = 'form list view') OR (page_type = 'form view directory') OR (page_type = 'calendar view') OR
             (page_type = 'catalog') OR (page_type = 'express order') OR (page_type = 'order form') OR
             (page_type = 'shopping cart') OR (page_type = 'search results')
+        )" . $not_binned . "
         ORDER BY page_name ASC") or output_error(lang('Query failed.'));
     while ($row = mysqli_fetch_assoc($result)) { $data['system_region_pages'][] = $row['name']; }
 
