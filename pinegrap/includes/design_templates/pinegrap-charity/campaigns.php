@@ -168,7 +168,7 @@ $campaign_pages[] = array(
     'title'            => lang('Campaign'),
     'meta_description' => lang('A campaign of ours: where it works, what it builds, how far it has come and how to give to it.'),
     'sitemap'          => false,
-    'comments'         => array('label' => lang('Update'), 'allow_new' => true, 'auto_publish' => false, 'show_date' => true, 'login' => true,
+    'comments'         => array('label' => lang('Campaign update'), 'allow_new' => true, 'auto_publish' => false, 'show_date' => true, 'login' => true,
                                 'email_page' => '{{tab:email_reply}}', 'email_subject' => lang('There is news from a campaign you follow'),
                                 'notify_email' => '{{site_email}}'),
     'tree'             => $page(array(

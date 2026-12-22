@@ -229,7 +229,7 @@ $member_pages[] = array_merge($shop_page('product', lang('product-detail'), lang
     'search'           => true,
     'sitemap'          => true,
     'noindex'          => false,
-    'meta_description' => lang('Membership details, price and what members say.'),
+    'meta_description' => lang('Product details, price and what members say.'),
     'comments'         => array('label' => lang('Review'), 'allow_new' => true, 'rating' => true, 'auto_publish' => true, 'show_date' => true,
                                 'login' => true, 'notify_email' => '{{site_email}}'),
     'tree'             => $page(array(
@@ -465,8 +465,8 @@ $member_widgets = array(
         )),
     ),
 
-    // A membership's reviews (the comments widget reads the product in the
-    // address): newest first, with stars; the gym's answer sits under the
+    // A product's reviews, a membership's or a gift card's, so their words
+    // name neither (the comments widget reads the product in the address): newest first, with stars; the gym's answer sits under the
     // review it answers, in review words like the page's comments label.
     'product_reviews' => array(
         'page'     => 'product',
@@ -482,8 +482,8 @@ $member_widgets = array(
         ),
         'tree'     => $comment_thread(array(
             'title'     => lang('Member reviews'),
-            'empty'     => lang('No reviews yet. A member of this plan? Tell others how you train with it.'),
-            'heading'   => lang('Review this membership'),
+            'empty'     => lang('No reviews yet. Bought this? Tell others what you think.'),
+            'heading'   => lang('Write a review'),
             'label'     => lang('Your review'),
             'sign_in'   => lang('Sign in to write a review.'),
             'submit'    => lang('Submit review'),

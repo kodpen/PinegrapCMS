@@ -198,7 +198,7 @@ function test_charity_assembly_comment_threads()
 		'campaign_updates' => 'comments', 'conversation_replies' => 'comments', 'email_comment' => 'comments',
 		'pledge_messages' => 'comments', 'post_comments' => 'comments', 'volunteer_messages' => 'comments',
 	));
-	$labels = array('blog_post' => lang('Comment'), 'campaign' => lang('Update'), 'pledge_view' => lang('Message'),
+	$labels = array('blog_post' => lang('Comment'), 'campaign' => lang('Campaign update'), 'pledge_view' => lang('Message'),
 		'volunteer_view' => lang('Message'), 'conversation' => lang('reply'));
 	foreach ($labels as $key => $label) {
 		$c = _tpl_threads_page($tpl, $key)['comments'];
