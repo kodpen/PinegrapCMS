@@ -3579,6 +3579,7 @@
     "“{var:1}” is used in {var:2} places. They lose its value.": "“{var:1}” se usa en {var:2} lugares. Pierden su valor.",
     "“{var:1}” opens no dialog": "“{var:1}” no abre ningún diálogo",
     "“{var:1}” was made by a newer Pinegrap. Update this site, then import it.": "“{var:1}” se hizo con un Pinegrap más reciente. Actualice este sitio y después impórtelo.",
+    "“{var:1}” was not added: {var:2}": "“{var:1}” no se añadió: {var:2}",
     "“{var:1}” {var:2}%": "“{var:1}” {var:2}%",
     "“{var}” has not been saved yet. Save it and it joins the phone's page list.": "“{var}” todavía no se ha guardado. Guárdela y se unirá a la lista de páginas del teléfono.",
     "“{var}” is closed. Places show the component's icon again.": "“{var}” está cerrada. Los lugares vuelven a mostrar el icono del componente.",
