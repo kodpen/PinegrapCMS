@@ -1916,14 +1916,30 @@ function pg_cron_waits_in_maintenance($name, $maintenance)
 }
 
 /**
- * pg_cron_waits_in_maintenance() for now.
+ * Whether a pass waits because the shop is switched off: the back-in-stock
+ * notices and the expiring store credit mails call a customer to a product
+ * or a checkout that is not there. Passed over as in maintenance, so the
+ * first run with the shop on again sends what is still true. Pure.
+ *
+ * @param string $name    catalogue job name or pass name
+ * @param bool   $shop_on ECOMMERCE
+ * @return bool
+ */
+function pg_cron_waits_for_shop($name, $shop_on)
+{
+    return !$shop_on && in_array((string) $name, array('stock_notify', 'store_credit_notice'), true);
+}
+
+/**
+ * pg_cron_waits_in_maintenance() and pg_cron_waits_for_shop() for now.
  *
  * @param string $name
  * @return bool
  */
 function pg_cron_waits($name)
 {
-    return pg_cron_waits_in_maintenance($name, function_exists('pg_maintenance_active') && pg_maintenance_active());
+    return pg_cron_waits_in_maintenance($name, function_exists('pg_maintenance_active') && pg_maintenance_active())
+        || pg_cron_waits_for_shop($name, !defined('ECOMMERCE') || (ECOMMERCE == true));
 }
 
 /**
