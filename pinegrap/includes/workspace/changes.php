@@ -155,9 +155,11 @@ function ws_change_types()
             'names'    => array('short_description', 'name'),
             // Limits are the columns' own.
             'fields'   => array(
-                'name'                    => array('text', 100, lang('Name'), 'name'),
+                // Named as the product screen names them: the merchant's code, and
+                // the name customers see.
+                'name'                    => array('text', 100, lang('Product ID / SKU'), 'name'),
                 'title'                   => array('text', 255, lang('Title'), 'title'),
-                'short_description'       => array('long', 100, lang('Short description'), 'short_description'),
+                'short_description'       => array('long', 100, lang('Product Name'), 'short_description'),
                 'full_description'        => array('long', 60000, lang('Full description'), 'full_description'),
                 'details'                 => array('long', 60000, lang('Details'), 'details'),
                 'meta_description'        => array('text', 255, lang('Meta description'), 'meta_description'),
