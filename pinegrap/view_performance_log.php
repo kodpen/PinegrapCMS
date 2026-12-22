@@ -243,13 +243,17 @@ if ($groups_result) {
 }
 
 // A slow server can end the read before its last row. The cards and tables
-// then say so: a zero or a part of the sums would read as the period's.
+// then show a dash under a notice: a zero or a part of the sums would read as
+// the period's.
 $unread = ($report === null);
-$unread_text = lang('The database did not finish reading these records. Try again, or choose a shorter period.');
 
 if ($unread) {
     $report = pg_perf_report(array(), $slow_sort, $slow_dir, $mem_sort, $mem_dir, 25);
 }
+
+$unread_notice = ($unread || !$recent_slow_result)
+    ? '<div class="alert theme-warning" role="alert">' . lang('The database did not finish reading these records. Try again, or choose a shorter period.') . '</div>'
+    : '';
 
 $summary = $report['summary'];
 $total = (int) $summary['total'];
@@ -373,7 +377,7 @@ if ($report['slowest']) {
             </tr>';
     }
 } else {
-    $slowest_rows = '<tr><td colspan="' . ($has_query_stats ? 10 : 8) . '" class="text-center fg-secondary py-7">' . ($unread ? $unread_text : lang('No data yet for the selected period.')) . '</td></tr>';
+    $slowest_rows = '<tr><td colspan="' . ($has_query_stats ? 10 : 8) . '" class="text-center fg-secondary py-7">' . ($unread ? '&mdash;' : lang('No data yet for the selected period.')) . '</td></tr>';
 }
 
 // ---- Build memory-hungry pages table --------------------------------------
@@ -392,7 +396,7 @@ if ($report['memory']) {
             </tr>';
     }
 } else {
-    $memory_rows = '<tr><td colspan="6" class="text-center fg-secondary py-7">' . ($unread ? $unread_text : lang('No data yet for the selected period.')) . '</td></tr>';
+    $memory_rows = '<tr><td colspan="6" class="text-center fg-secondary py-7">' . ($unread ? '&mdash;' : lang('No data yet for the selected period.')) . '</td></tr>';
 }
 
 // ---- Build recent slow requests table -------------------------------------
@@ -427,7 +431,7 @@ if ($recent_slow_result && mysqli_num_rows($recent_slow_result) > 0) {
             </tr>';
     }
 } else {
-    $recent_rows = '<tr><td colspan="' . ($has_query_log ? 9 : 8) . '" class="text-center fg-secondary py-7">' . (!$recent_slow_result ? $unread_text : lang('No slow requests were recorded in this period.')) . '</td></tr>';
+    $recent_rows = '<tr><td colspan="' . ($has_query_log ? 9 : 8) . '" class="text-center fg-secondary py-7">' . (!$recent_slow_result ? '&mdash;' : lang('No slow requests were recorded in this period.')) . '</td></tr>';
 }
 
 // ---- Sortable column headers ----------------------------------------------
@@ -514,7 +518,7 @@ echo '
     <div class="row">
         <div class="col-12">
             ' . $liveform->output_errors() . '
-            ' . $liveform->output_notices() . '
+            ' . $liveform->output_notices() . $unread_notice . '
 
             <!-- Clear-all confirm modal: TRUNCATE the perf_log table.
                  Posts back to this page with submit_clear=1 + the standard

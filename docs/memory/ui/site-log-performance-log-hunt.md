@@ -15,7 +15,7 @@ module: site_log_merged, site_log_list, seo
 - View All with Show Error Logs on started at the oldest row of the log table; older entries of the files were left out, and after Delete All Site Logs it showed fewer than Last 30 Days. `pg_site_log_error_oldest()` reads the first entry of each file.
 
 ## What was fixed on the Performance Log?
-- A grouped read the server refused or cut off (a statement time limit, a killed query) showed zeros and "No data yet for the selected period.", or a part of the sums as the whole: a loop over an unbuffered result ends the same way for an error as for the last row. `pg_perf_report_read()` asks the error number after it; the cards show a dash, the tables say the records were not read.
+- A grouped read the server refused or cut off (a statement time limit, a killed query) showed zeros and "No data yet for the selected period.", or a part of the sums as the whole: a loop over an unbuffered result ends the same way for an error as for the last row. `pg_perf_report_read()` asks the error number after it; cards and tables show a dash under a notice that the records were not read (in a table's cell a phone cut the sentence).
 
 ## What read clean?
 - Time order both ways, user, IP address and two-level sorts, plain and merged: no row lost or twice, equal seconds and rows without a user or an address included; the count equals the rows read.

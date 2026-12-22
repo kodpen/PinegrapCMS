@@ -192,6 +192,7 @@ function test_performance_log_unfinished_read_is_no_report()
 
 	$source = performance_log_screen_test_source();
 	pg_assert_contains('$report = pg_perf_report_read($groups_result,', $source, 'the screen reads through it');
-	pg_assert_same(3, substr_count($source, '? $unread_text : lang('), 'each of the three tables says that it was not read');
-	pg_assert_same(4, substr_count($source, '$unread ? \'&mdash;\' :'), 'no card shows a zero for a read that failed');
+	pg_assert_contains("\$liveform->output_notices() . \$unread_notice", $source, 'the notice stands above the cards');
+	pg_assert_same(6, substr_count($source, '$unread ? \'&mdash;\' :'), 'no card shows a zero and no page table an empty period for a read that failed');
+	pg_assert_contains('!$recent_slow_result ? \'&mdash;\' :', $source, 'nor does the table of single requests');
 }
