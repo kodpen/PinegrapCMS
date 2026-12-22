@@ -38,7 +38,7 @@ function test_express_order_surcharge_follows_payment_method()
 		pg_assert_true($listener !== false && $listener < $return_at, 'a method change redraws the total before the no-recipient return');
 		pg_assert_true(strpos($js, "value === 'Credit/Debit Card'") !== false, 'the card is the method that pays the surcharge');
 		pg_assert_true(strpos($js, ".pg-eo-surcharge-row") !== false, 'the surcharge row is hidden for another method');
-		pg_assert_true(strpos($js, 'formatCost((card ? TOTAL_CARD : TOTAL_BASE) / 100 * moneyRate())') !== false, 'the total without the surcharge for another method');
+		pg_assert_true(strpos($js, 'drawTotal(card ? TOTAL_CARD : TOTAL_BASE)') !== false, 'the total without the surcharge for another method');
 	}
 }
 
