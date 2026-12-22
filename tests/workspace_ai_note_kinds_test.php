@@ -135,3 +135,14 @@ function test_ws_ai_nk_lock_and_checks()
 	$read = pg_test_function_source('ws_record_ai_note_read');
 	pg_assert_true(strpos($read, 'ws_ai_nk_seen(') > strpos($read, "if (\$out['locked'])"), 'marked after the locked note returned');
 }
+
+// A Word file is a note's text or a text of its own: with both, the note
+// would be posted while the card shows the other text.
+function test_ws_ai_nk_word_source()
+{
+	pg_assert_same('', ws_ai_nk_word_refusal(array('channel_id' => 3, 'note_id' => 5)), 'a note');
+	pg_assert_same('', ws_ai_nk_word_refusal(array('channel_id' => 3, 'title' => 'Offer', 'body' => 'Text')), 'a text');
+	pg_assert_true(ws_ai_nk_word_refusal(array('channel_id' => 3, 'note_id' => 5, 'body' => 'Text')) !== '', 'both');
+	pg_assert_true(ws_ai_nk_word_refusal(array('channel_id' => 3, 'note_id' => 5, 'title' => 'Offer')) !== '', 'a title that would not be used');
+	pg_assert_contains('ws_ai_nk_word_refusal(', pg_test_function_source('ws_ai_nk_check'), 'the check asks it');
+}

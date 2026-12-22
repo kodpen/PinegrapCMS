@@ -128,7 +128,7 @@ function ws_ai_nk_kinds()
             'title'      => array('text', 200, lang('Title'), ''),
             'body'       => array('long', $note_max, lang('Text'), ''),
         ),
-        'guide'    => 'Posts a Word file in a channel as the person\'s message: a note\'s newest text (note_id, as read_record type note gave it), or a title and a text with no note kept (title and body). A locked note is never sent',
+        'guide'    => 'Posts a Word file in a channel as the person\'s message: a note\'s newest text (note_id, as read_record type note gave it), or a title and a text with no note kept (title and body), never both. A locked note is never sent',
     );
 
     if (function_exists('ws_note_groups_ready') && ws_note_groups_ready()) {
@@ -267,6 +267,21 @@ function ws_ai_nk_channel($viewer, $channel_id)
 }
 
 /**
+ * Whether a Word file names one source: a note, or a title and a text. With
+ * both the note would be posted while the card shows the other text. Pure
+ * but for lang().
+ *
+ * @param array $values note_id, title, body
+ * @return string why not, or ''
+ */
+function ws_ai_nk_word_refusal($values)
+{
+    $own = trim((string) ($values['title'] ?? '') . (string) ($values['body'] ?? '')) !== '';
+
+    return (((int) ($values['note_id'] ?? 0) > 0) && $own) ? lang('Send a note as Word or a text of its own, not both in one change.') : '';
+}
+
+/**
  * Why the person may not apply a change of these kinds: the checks the
  * notes screen and the Site API's route make, with their rights, and the
  * notes lock kept shut. Asked again by each writer before it writes.
@@ -362,6 +377,12 @@ function ws_ai_nk_check($viewer, $type, $action, $record, $values)
             return $checked['ok'] ? '' : (string) $checked['error'];
 
         case 'note_word':
+            $refusal = ws_ai_nk_word_refusal($values);
+
+            if ($refusal !== '') {
+                return $refusal;
+            }
+
             $channel = ws_ai_nk_channel($viewer, (int) ($values['channel_id'] ?? 0));
 
             if (!$channel) {
