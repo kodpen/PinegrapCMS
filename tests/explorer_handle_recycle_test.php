@@ -18,14 +18,15 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
 
 // Each handler is loaded by the explorer's functions and called from its
 // case in pg_explorer_handle().
 function test_explorer_recycle_handlers_live_in_their_own_file()
 {
-	$explorer = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
-	$handler = (string) @file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_recycle.php');
+	$explorer = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
+	$handler = (string) @pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/handle_recycle.php');
 
 	$calls = array(
 		'explorer_delete_check' => 'pg_explorer_handle_delete_check($type, $request, $user)',
@@ -129,9 +130,9 @@ function test_explorer_restore_message()
 // renamers say what they wrote.
 function test_explorer_restore_reports_changes()
 {
-	$handler = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_recycle.php');
-	$names = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/recycle_names.php');
-	$styles = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/recycle_pages_styles.php');
+	$handler = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/handle_recycle.php');
+	$names = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/recycle_names.php');
+	$styles = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/recycle_pages_styles.php');
 
 	pg_assert_contains("'message' => pg_explorer_restore_message(\$restored, \$errors, \$notes)", $handler, 'answer carries the notes');
 	pg_assert_contains('$released = pg_recycle_release_name($item_kind, $item_id, $user);', $handler, 'release name result used');
@@ -153,7 +154,7 @@ function test_explorer_restore_style_note()
 		array('The page about came back without its style Blue, which stays in the recycle bin until a designer restores it.'),
 		pg_explorer_restore_style_note('about', 'Blue'), 'style left in the bin');
 
-	$handler = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_recycle.php');
+	$handler = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/handle_recycle.php');
 	$delete = substr($handler, strpos($handler, 'function pg_explorer_handle_recycle_delete('), strpos($handler, 'function pg_explorer_restore_target(') - strpos($handler, 'function pg_explorer_handle_recycle_delete('));
 	$restore = substr($handler, strpos($handler, 'function pg_explorer_handle_recycle_restore('));
 	$loop = substr($restore, strpos($restore, 'foreach ($restore_items as $item) {'));
@@ -182,7 +183,7 @@ function test_explorer_folder_bin_refusal()
 	pg_assert_same('', pg_explorer_folder_bin_refusal($user_deleting, 1, 0), 'a user with it');
 	pg_assert_contains('Design files', pg_explorer_folder_bin_refusal($user_deleting, 1, 1), 'a user carries no design file in either');
 
-	$handler = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_recycle.php');
+	$handler = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/handle_recycle.php');
 	$from = strpos($handler, 'function pg_explorer_handle_recycle_delete(');
 	$to = strpos($handler, "\nfunction ", $from + 10);
 	pg_assert_contains('$folder_refusal = pg_explorer_folder_bin_refusal(', substr($handler, $from, $to - $from), 'the bin delete asks it for a folder');

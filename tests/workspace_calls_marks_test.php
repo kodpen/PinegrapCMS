@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
 function test_workspace_calls_marks_kinds_go_to_nobody()
@@ -67,7 +68,7 @@ function test_workspace_calls_marks_whose_marks_hold()
 
 function test_workspace_calls_marks_the_server_reads_them()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/calls.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/calls.php');
 
 	pg_assert_true(preg_match('/\nfunction ws_call_states\(\$call_id, \$members\)\n\{\n(.*?)\n\}\n/s', $source, $match) === 1, 'ws_call_states() is there');
 	pg_assert_same(1, substr_count($match[1], 'db_items('), 'the hands and the marks come in one query: a read in a call costs no more queries');
@@ -105,7 +106,7 @@ function workspace_calls_marks_test_node($script)
 	}
 
 	$file = tempnam(sys_get_temp_dir(), 'pgmarks');
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_calls.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_calls.js');
 
 	file_put_contents($file, "var window = { addEventListener: function () {} };\nvar navigator = {};\n" . $source . "\nvar C = window.PGWsCalls;\n" . $script);
 	$out = (string) shell_exec(escapeshellarg($node) . ' ' . escapeshellarg($file) . ' 2>&1');
@@ -143,7 +144,7 @@ function test_workspace_calls_marks_browser_parts()
 
 function test_workspace_calls_marks_browser_wiring()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_calls.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_calls.js');
 
 	pg_assert_true(strpos($js, "send(0, on ? 'mute' : 'unmute', '');") !== false, 'mute and unmute go as marks to nobody');
 	pg_assert_true(strpos($js, "send(0, off ? 'camoff' : 'camon', '');") !== false, 'the camera goes as a mark too');
@@ -156,7 +157,7 @@ function test_workspace_calls_marks_browser_wiring()
 	pg_assert_true(strpos($js, 'track.stop();') !== false && strpos($js, 'function voiceCamera(mine, on)') !== false, 'a voice call\'s camera is let go when turned off');
 
 	foreach (array('backend.min.css', 'workspace_guest.css') as $sheet) {
-		$css = isset(pg_css_bundles()['assets/css/' . $sheet]) ? pg_css_bundle_text('assets/css/' . $sheet) : (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/' . $sheet);
+		$css = isset(pg_css_bundles()['assets/css/' . $sheet]) ? pg_test_css_bundle_text('assets/css/' . $sheet) : (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/' . $sheet);
 
 		pg_assert_true(strpos($css, '.ws-call-tile-mark.is-quiet {') !== false, $sheet . ' draws the muted and camera marks');
 		pg_assert_true(strpos($css, '.ws-call[data-kind="voice"] .ws-call-tile.is-camera-on .ws-call-video {') !== false, $sheet . ' shows a voice call\'s camera picture');
@@ -187,7 +188,7 @@ function test_workspace_calls_marks_a_track_plays_in_its_own_element()
 
 function test_workspace_calls_marks_the_sound_waits_for_no_picture()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_calls.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_calls.js');
 
 	pg_assert_true(strpos($js, "var sound = id ? el('audio', 'ws-call-sound') : null;") !== false, 'each other member\'s tile has an element for the sound alone');
 	pg_assert_true(strpos($js, 'video.muted = true;' . "\n" . '        node.appendChild(video);') !== false, 'the picture\'s element is silent, so the browser never holds it back and no sound plays twice');

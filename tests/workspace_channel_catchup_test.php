@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The module files hold functions and constants only; loading them runs nothing.
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
@@ -100,13 +102,13 @@ function test_workspace_channel_task_counts_leave_an_empty_due_date_out()
 // its summary does, and on a phone nothing in it is taller than its row.
 function test_workspace_channel_catchup_is_a_quiet_pill_that_never_scrolls()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 
 	pg_assert_contains("var box = el('div', 'ws-catchup pg-round');", $js, 'the line is the rounder scope');
 	pg_assert_contains("var close = button('pg-icon-button ws-catchup-close', '', 'bi-x-lg', t('close'));", $js, 'Close is the look\'s icon button');
 	pg_assert_false(strpos($js, 'btn-close ws-catchup-close') !== false, 'not Bootstrap\'s close mark');
 
-	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
+	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 
 	preg_match('/\n\.ws-catchup \{([^}]*)\}/', $css, $box);
 	pg_assert_contains('background: var(--pg-quiet);', $box[1] ?? '', 'a quiet fill');
@@ -130,7 +132,7 @@ function test_workspace_channel_catchup_is_a_quiet_pill_that_never_scrolls()
 // not found.
 function workspace_channel_catchup_test_js($cases)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 
 	if (!preg_match('/^    function catchupShown\(line, seen, today\) \{.*?^    \}$/ms', $source, $shown)
 		|| !preg_match('/^    function catchupSeenAfterGo\(line, shown, seen\) \{.*?^    \}$/ms', $source, $after)) {
@@ -211,14 +213,14 @@ function test_workspace_channel_catchup_goes_away_once_used_and_comes_back_with_
 // the conversation keeps the strip for the rest.
 function test_workspace_channel_catchup_stands_in_the_tabs_row_when_it_fits()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 
 	pg_assert_contains("window.matchMedia('(min-width: 768px)')", $js, 'only from 768 px');
 	pg_assert_contains('tabs.parentNode.insertBefore(box, tabs.nextSibling);', $js, 'beside the tabs');
 	pg_assert_contains('strip.insertBefore(box, strip.firstChild);', $js, 'back over the conversation when it does not fit');
 	pg_assert_false(strpos($js, "'ws-brief-closed'") !== false, 'no longer closed for the day');
 
-	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
+	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 
 	preg_match('/\n\.ws-channel-card > \.ws-catchup \{([^}]*)\}/', $css, $row);
 	pg_assert_contains('grid-column: 2;', $row[1] ?? '', 'the free column right of the tabs');

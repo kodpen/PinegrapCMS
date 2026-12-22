@@ -16,9 +16,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function test_calendar_event_location_refused_name_is_kept()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_calendar_event_location.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_calendar_event_location.php');
 
 	$guard = strpos($source, "if (!\$liveform->field_in_session('name')) {");
 	$assign = strpos($source, "\$liveform->assign_field_value('name', \$row['name']);");

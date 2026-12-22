@@ -16,9 +16,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function test_theme_designer_css_writes_checked()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/theme_designer.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/theme_designer.php');
 
 	pg_assert_same(false, strpos($source, "unlink(FILE_DIRECTORY_PATH . '/' . \$file_name);"), 'Save does not delete the stored file before writing');
 	pg_assert_same(false, strpos($source, "fopen(FILE_DIRECTORY_PATH"), 'no css file is written through an unchecked fopen()');

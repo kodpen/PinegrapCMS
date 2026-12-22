@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_INIT_LOADED')) {
 	define('PG_INIT_LOADED', true);
 }
@@ -64,7 +66,7 @@ function test_marketplace_listings_read_attributes_are_the_definitions()
 // The body of one function in listings.php, from its declaration to the next.
 function marketplace_listings_test_function_body($name)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/outbound/listings.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/outbound/listings.php');
 
 	$start = strpos($source, 'function ' . $name . '(');
 
@@ -132,7 +134,7 @@ function test_marketplace_listings_split_live_no_lines()
 // binned line from the result, and the line would wait in the queue for ever.
 function test_marketplace_listings_send_reads_lines_with_the_bin_in_the_join()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/outbound/sync.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/outbound/sync.php');
 
 	$start = strpos($source, 'function mp_sync_send_listings(');
 

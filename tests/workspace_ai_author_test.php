@@ -18,11 +18,12 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
 
 function workspace_ai_author_test_source($file)
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file);
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file);
 }
 
 function workspace_ai_author_test_body($source, $function)

@@ -18,9 +18,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function product_questions_test_source($relative)
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $relative);
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $relative);
 }
 
 function test_product_question_post_kind()

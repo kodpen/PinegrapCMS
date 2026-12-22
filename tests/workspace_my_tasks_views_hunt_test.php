@@ -16,13 +16,14 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/tasks.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/home.php');
 
 // The body of a top-level function of workspace_my_tasks.js, or ''.
 function workspace_my_tasks_views_hunt_test_function($name)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_my_tasks.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_my_tasks.js');
 
 	return preg_match('/\n    function ' . preg_quote($name, '/') . '\([^)]*\) \{\n(.*?)\n    \}\n/s', $source, $match) ? $match[1] : '';
 }
@@ -30,7 +31,7 @@ function workspace_my_tasks_views_hunt_test_function($name)
 // The ws_tasks case of the panel's Workspace actions, or ''.
 function workspace_my_tasks_views_hunt_test_ws_tasks()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
 
 	return preg_match("/case 'ws_tasks':(.*?)case 'ws_board':/s", $source, $match) ? $match[1] : '';
 }
@@ -59,7 +60,7 @@ function test_workspace_my_tasks_views_hunt_list_reads_as_many_as_a_board()
 // another time zone saw "Today 1" and no count.
 function test_workspace_my_tasks_views_hunt_due_count_reads_the_readers_day()
 {
-	$actions = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
+	$actions = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
 
 	pg_assert_same(2, substr_count($actions, "ws_tasks_due_counts((int) \$viewer['id'], ws_task_reader_today())['due']"), 'ws_sync and ws_tasks');
 	pg_assert_same(2, substr_count($actions, 'ws_tasks_due_counts('), 'and no other');
@@ -95,7 +96,7 @@ function workspace_my_tasks_views_hunt_test_add_line($calls)
 	}
 
 	$script = "var window = {}, document = {};\n"
-		. (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_my_tasks.js') . "\n"
+		. (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_my_tasks.js') . "\n"
 		. <<<'JS'
 function el(tag, className, text) {
 	var names = {};
@@ -219,7 +220,7 @@ function test_workspace_my_tasks_views_hunt_notification_group_keeps_the_focus()
 // and the unread dot fell under the title once the task had a label.
 function test_workspace_my_tasks_views_hunt_notification_group_on_a_phone()
 {
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$css = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
 
 	pg_assert_contains("pane.classList.add('pg-round');", workspace_my_tasks_views_hunt_test_function('noticed'), 'the round look of the list, its touch size with it');
 	pg_assert_contains("  .ws-mt-done.is-still {\n    width: var(--pg-icon-button-touch);\n    height: var(--pg-icon-button-touch);\n  }\n", $css, 'a closed task\'s state as wide as the circle');

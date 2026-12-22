@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function pg_test_vat_view_money($kurus)
 {
 	return number_format($kurus / 100, 2, '.', '') . ' TL';
@@ -108,7 +110,7 @@ function test_erp_vat_report_view_chart_by_kind()
 // phone the Document type label stays with its select.
 function test_erp_vat_report_notes_and_documents()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/erp_vat_report.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/erp_vat_report.php');
 
 	pg_assert_contains('<div class="alert theme-warning pg-report-note">', $source, 'the notice is the look\'s note');
 	pg_assert_false(strpos($source, 'max-height:40rem') !== false, 'no window of 15 rows inside the card');
@@ -117,7 +119,7 @@ function test_erp_vat_report_notes_and_documents()
 	pg_assert_contains("'tax' => erp_tax_label('tax'),", $source, 'the line\'s title names the tax');
 	pg_assert_contains('<span class="pg-report-field ms-auto"><label class="pg-report-label" for="erp_vat_kind">', $source, 'the label with its select');
 
-	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
+	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 	pg_assert_contains(".pg-report-note {\n  display: flex;", $css);
 	pg_assert_contains("font-size: var(--pg-text-base);", substr($css, (int) strpos($css, '.pg-report-note {'), 200), 'body text size');
 }
@@ -126,7 +128,7 @@ function test_erp_vat_report_notes_and_documents()
 // statement, the tables and the export stay.
 function test_erp_vat_report_screen_draws_the_view()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/erp_vat_report.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/erp_vat_report.php');
 
 	pg_assert_contains("'figures' => pg_report_view_vat_figures(\$totals, \$has_withholding, \$report_view_names, \$report_view_money),", $source);
 	pg_assert_contains("'chart' => pg_report_view_vat_chart(\$report, \$report_view_names, \$report_view_money),", $source);
@@ -141,7 +143,7 @@ function test_erp_vat_report_screen_draws_the_view()
 	pg_assert_contains("if ((\$_GET['export'] ?? '') === 'xlsx') {", $source, 'the export stays');
 	pg_assert_contains('id="erp_vat_months"', $source, 'the By month table stays');
 
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_report_view.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_report_view.js');
 	pg_assert_contains('var compare = (chart.compare && chart.compare.length) ? chart.compare : null;', $js, 'a dashed second line');
 	pg_assert_contains('legend(chart.compare_label || "", true)', $js, 'named in the legend');
 	pg_assert_contains('el("dd", "pg-report-fig-note"', $js, 'a figure keeps its note');

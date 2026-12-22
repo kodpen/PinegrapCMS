@@ -16,6 +16,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/withholding.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/products.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/invoice_manual.php');
@@ -124,8 +125,8 @@ function test_erp_to_base_keeps_normal_amounts()
 // its rate through erp_exchange_rate_refusal().
 function test_erp_foreign_documents_check_the_base_bound_before_converting()
 {
-	$manual = file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/invoice_manual.php');
-	$quotes = file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/quotes.php');
+	$manual = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/invoice_manual.php');
+	$quotes = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/quotes.php');
 
 	pg_assert_same(true, strpos($manual, "erp_exchange_rate_refusal(\$exchange_rate)) !== '') {\n        return \$fail(\$refusal, 'exchange_rate');") !== false);
 

@@ -18,9 +18,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function launch_summary_schema_test_source($relative)
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $relative);
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $relative);
 }
 
 // The step's body, from its function line to the closing brace.

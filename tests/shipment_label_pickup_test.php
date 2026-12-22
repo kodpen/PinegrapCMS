@@ -18,10 +18,12 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The source of one top-level function, up to the next one.
 function shipment_label_pickup_test_body($relative, $name)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $relative);
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $relative);
 	$start = strpos($source, "\nfunction " . $name . '(');
 
 	if ($start === false) {
@@ -205,7 +207,7 @@ function test_shipment_label_pickup_badge()
 	pg_assert_same('', pg_shipment_label_pickup_badge(array('pickup_ref' => '', 'pickup_at' => 0)));
 	pg_assert_same('', pg_shipment_label_pickup_badge(array()));
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_order.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_order.php');
 	pg_assert_contains('pg_shipment_label_pickup_badge($shipment_label)', $source);
 	pg_assert_false(strpos($source, 'h($shipment_label_pickup_badge)') !== false, 'the badge is HTML, not escaped twice');
 	pg_assert_false(strpos($source, "date('Y-m-d H:i', (int) \$shipment_label['pickup_at'])") !== false, 'no raw ISO date on the card');

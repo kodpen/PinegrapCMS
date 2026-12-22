@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(__DIR__ . '/workspace_editor_link_keys_test.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/refs.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/render.php');
@@ -102,8 +103,8 @@ function test_workspace_editor_media_parse_blocks()
 function test_workspace_editor_media_wiring()
 {
 	$editor = workspace_editor_lists_test_source();
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
-	$config = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/screen.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$config = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/screen.php');
 
 	pg_assert_true(strpos($editor, 'self.mediaOf = (self.options.headings && self.options.media)') !== false, 'only a note box with media reads lines as files');
 	pg_assert_true(strpos($editor, 'mediaLine: mediaLine') !== false, 'the reader is shared with the screen');
@@ -120,8 +121,8 @@ function test_workspace_editor_media_wiring()
 function test_workspace_editor_media_canvas_edit_wiring()
 {
 	$editor = workspace_editor_lists_test_source();
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
-	$save = (string) file_get_contents(PG_FUNCTIONS_DIR . '/workspace_file_save.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$save = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/workspace_file_save.php');
 
 	pg_assert_true(strpos($editor, "go.setAttribute('data-ws-media-action', '1');") !== false, 'a media card draws its action');
 	pg_assert_true(strpos($editor, 'replaceFile: function (oldUrl, name, url)') !== false, 'the box can put a file in another\'s place');

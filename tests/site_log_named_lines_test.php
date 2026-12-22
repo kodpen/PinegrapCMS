@@ -16,6 +16,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 /**
  * The source of a product file.
  *
@@ -24,7 +26,7 @@ if (!defined('PG_TEST_RUNNER')) {
  */
 function site_log_named_lines_source($path)
 {
-	return (string) file_get_contents(dirname(__DIR__) . '/pinegrap/' . $path);
+	return (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/' . $path);
 }
 
 /**
@@ -102,7 +104,7 @@ function test_site_log_named_lines_catalog_publish()
 	// A group goes through the Edit Product Group switch, which writes the
 	// group's line itself.
 	pg_assert_true(strpos($source, 'update_product_group_status(') !== false, 'handle_catalog.php: a group goes through update_product_group_status()');
-	$status = (string) file_get_contents(PG_FUNCTIONS_DIR . '/update_product_group_status.php');
+	$status = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/update_product_group_status.php');
 
 	foreach (array('product group ({var:1}) and all items in it were enabled', 'product group ({var:1}) and all appropriate items in it were disabled') as $key) {
 		pg_assert_true(strpos($status, "'" . $key . "'") !== false, 'update_product_group_status.php: writes "' . $key . '"');

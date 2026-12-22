@@ -20,6 +20,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // Runs `$code` in Node after the named four-space functions of the core,
 // the model as MODEL (not loaded for the core until the script says so)
 // and the stubs; the script prints its own JSON. Null without Node or when
@@ -116,7 +118,7 @@ var tick = function () { return new Promise(function (ok) { setTimeout(ok, 5); }
 JS;
 
 	$script = "var window = {};\n"
-		. file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_component_overrides.js') . "\n"
+		. pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_component_overrides.js') . "\n"
 		. $stubs . "\n" . $fns . "\n" . $code . "\n";
 	$file = (string) tempnam(sys_get_temp_dir(), 'pgcc');
 	file_put_contents($file, $script);

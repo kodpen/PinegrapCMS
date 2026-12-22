@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_ERP_ENTRY')) {
 	define('PG_ERP_ENTRY', true);
 }
@@ -54,7 +56,7 @@ function test_erp_shared_prices_picker_keeps_current_choice()
 
 function test_erp_shared_prices_picker_screen_saves_through_the_check()
 {
-	$screen = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/erp_account_prices.php');
+	$screen = (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/erp_account_prices.php');
 
 	pg_assert_contains("\$action === 'price_account'", $screen, 'its own action');
 	pg_assert_contains('erp_account_price_pointer_save(', $screen, 'saved through the one-hop check');
@@ -87,7 +89,7 @@ function test_erp_shared_prices_picker_followers_bounded()
 
 	pg_assert_same(array('count' => 0, 'rows' => array(), 'more' => 0), erp_account_price_users_lines(array(), 10), 'nobody');
 
-	$lists = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/includes/erp/price_lists.php');
+	$lists = (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/includes/erp/price_lists.php');
 	$start = strpos($lists, 'function erp_account_price_users_shown(');
 	$body = substr($lists, $start, strpos($lists, "\n}\n", $start) - $start);
 	pg_assert_same(1, substr_count($body, 'db_items('), 'one query');

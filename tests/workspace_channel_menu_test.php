@@ -16,6 +16,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The channel menu holds only the channel's own settings and actions, plus a
 // customer channel's sales quote (it is about the channel's own customer), a
 // mailbox channel's New e-mail (the mail becomes a card in that channel) and,
@@ -42,7 +44,7 @@ function workspace_channel_menu_test_allowed()
 // The body of channelMenu() in workspace.js, or '' when it is not found.
 function workspace_channel_menu_test_body()
 {
-	$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/assets/js/workspace.js');
+	$source = (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/assets/js/workspace.js');
 
 	if (!preg_match('/\n        channelMenu: function \(\) \{\n(.*?)\n        \},\n/s', $source, $match)) {
 		return '';

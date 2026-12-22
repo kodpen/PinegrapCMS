@@ -20,6 +20,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // Runs the step twice on a perf_stats with the given keys (index name =>
 // columns), or on no table when null. Answers the statements of each run, the
 // skips the runner counted in each and the keys left; null when PHP cannot be
@@ -138,7 +140,7 @@ function perf_stats_key_test_released_keys()
 
 function test_perf_stats_key_step_is_called_once_under_a_label_of_its_own()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
 
 	pg_assert_same(1, substr_count($source, "\tupgrade_2026_11_0_perf_stats_key();"), 'called once');
 	pg_assert_same(1, preg_match('/upgrade_2026_11_0_perf_stats_key\(\);\s+\/\/ 11\.0\.341\n/', $source), 'the label is beside the call');
@@ -216,7 +218,7 @@ function test_perf_stats_key_step_skips_a_missing_table()
 
 function test_perf_stats_key_table_is_on_the_heavy_table_list()
 {
-	$runner = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/runner.php');
+	$runner = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/runner.php');
 
 	pg_assert_same(1, preg_match("/'2026\\.11\\.0' => array\\([^)]*'perf_stats'/", $runner), 'the preflight warns about perf_stats for 2026.11.0');
 }

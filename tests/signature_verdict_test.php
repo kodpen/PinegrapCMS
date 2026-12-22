@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // A drawing that no longer hashes to what was signed is named as changed,
 // even when the seal and the document both still match.
 function test_signature_verdicts_name_a_replaced_drawing()
@@ -50,7 +52,7 @@ function test_signature_verdicts_leave_out_an_unrecorded_drawing()
 // read wherever a submitted signature is shown.
 function test_signature_display_reads_the_drawing_check()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/signature.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/signature.php');
 	$start = strpos($source, 'function pg_signature_display(');
 	$end = strpos($source, "\nfunction ", $start + 10);
 	$body = substr($source, $start, $end - $start);

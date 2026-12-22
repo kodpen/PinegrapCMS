@@ -16,6 +16,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_VISITORS_SCREEN')) {
 	define('PG_VISITORS_SCREEN', true);
 }
@@ -49,14 +51,14 @@ function test_visitors_speed_old_link_keeps_period_and_filters()
 
 function test_visitors_speed_screen_redirects_and_anchors()
 {
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/visitor_vitals.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/visitor_vitals.php');
 	pg_assert_contains('validate_visitors_access($user);', $screen);
 	pg_assert_contains("array('device' => 'speed_device', 'order' => 'speed_order'))) . '#speed', true, 301);", $screen);
 
-	$search = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/panel_screens.php');
+	$search = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/panel_screens.php');
 	pg_assert_contains("'visitors.php#speed'", $search);
 
-	$section = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/visitors/speed.php');
+	$section = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/visitors/speed.php');
 	pg_assert_contains("if (!pg_vitals_ready()) {\n        return '';", $section, 'nothing before the table exists');
 	pg_assert_contains("'action' => 'visitors.php#speed'", $section, 'a filter comes back to the section');
 }

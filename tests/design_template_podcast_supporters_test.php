@@ -23,6 +23,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The page keys of the finished template, the shop's pages and the node
 // walk.
 require_once(__DIR__ . '/design_template_podcast_test.php');
@@ -231,7 +233,7 @@ function test_podcast_supporters_receipt()
 		pg_assert_contains('"' . $token . '"', $json, "the receipt reads $token");
 	}
 	pg_assert_true(in_array('supporters_home', _test_ppdu_links($tree), true), 'the receipt leads into the supporters\' area');
-	$src = file_get_contents(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-podcast/supporters.php');
+	$src = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-podcast/supporters.php');
 	preg_match_all('/#[0-9a-f]{6}\b/i', $src, $colors);
 	foreach (array_unique($colors[0]) as $hex) {
 		pg_assert_true(in_array(strtolower($hex), array('#c2410c', '#fed7aa', '#fff7ed', '#ffffff', '#1f2937', '#4b5563'), true), "e-mail colour $hex is the template's");
@@ -266,7 +268,7 @@ function test_podcast_supporters_links_ids_and_classes()
 
 function test_podcast_supporters_no_fixed_dates()
 {
-	$src = file_get_contents(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-podcast/supporters.php');
+	$src = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-podcast/supporters.php');
 	$src = preg_replace('/@copyright[^\n]*/', '', $src);
 	pg_assert_false((bool)preg_match('/\b(19|20)[0-9]{2}\b/', $src), 'no year in the sample');
 	pg_assert_false((bool)preg_match('/\b(January|February|March|April|June|July|August|September|October|November|December)\b/', $src), 'no month in the sample');
@@ -280,7 +282,7 @@ function test_podcast_supporters_turkish_words()
 	$d = _test_ppdu_load();
 	$names = array();
 	foreach ($d['pages'] as $p) $names[$p['name']] = true;
-	$src = file_get_contents(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-podcast/supporters.php');
+	$src = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-podcast/supporters.php');
 	preg_match_all("/lang\\('((?:[^'\\\\]|\\\\.)*)'\\)/", $src, $m);
 	foreach (array_unique($m[1]) as $raw) {
 		$key = stripslashes($raw);

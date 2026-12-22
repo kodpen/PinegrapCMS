@@ -20,6 +20,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_API_PANEL')) {
 	define('PG_API_PANEL', true);
 }
@@ -29,7 +31,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php');
 
 function workspace_ai_search_tools_source($file, $function)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 
 	return preg_match('/\nfunction ' . preg_quote($function, '/') . '\(.*?\n\}\n/s', $source, $match) ? $match[0] : '';
 }
@@ -438,7 +440,7 @@ function test_workspace_ai_search_tools_records_reach()
 // Reading only.
 function test_workspace_ai_search_tools_read_only()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/search_ai.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/search_ai.php');
 
 	foreach (array('INSERT ', 'UPDATE ', 'DELETE ', 'REPLACE INTO', 'ws_message_mark_read', 'ws_inbox_delete') as $write) {
 		pg_assert_false(strpos($source, $write) !== false, $write);

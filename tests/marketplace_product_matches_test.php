@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_INIT_LOADED')) {
 	define('PG_INIT_LOADED', true);
 }
@@ -74,7 +76,7 @@ function product_matches_test_db_stub()
 
 function product_matches_test_body($function)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/outbound/product_matches.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/outbound/product_matches.php');
 	$start = strpos($source, "\nfunction " . $function . '(');
 	$end = strpos($source, "\nfunction ", $start + 10);
 
@@ -153,7 +155,7 @@ function test_marketplace_product_matches_shop_order_is_by_name()
 // paused.
 function test_marketplace_product_matches_account_send_all_is_this_account_only()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/marketplace_settings.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/marketplace_settings.php');
 	$start = strpos($source, "if (\$action === 'push_all' && \$account) {");
 	$end = ($start === false) ? false : strpos($source, "\n\tif (\$action === ", $start + 10);
 	$body = ($start === false) ? '' : (string) substr($source, $start, ($end === false) ? strlen($source) : $end - $start);

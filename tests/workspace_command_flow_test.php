@@ -21,6 +21,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/refs.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_commands.php');
@@ -287,7 +288,7 @@ function test_workspace_command_flow_row_name_comes_first()
 
 	pg_assert_contains("(item.flow ? ' ws-picker-flow-row' : '')", $draw, 'a flow\'s row is marked');
 
-	$css = pg_css_bundle_text('assets/css/backend.min.css');
+	$css = pg_test_css_bundle_text('assets/css/backend.min.css');
 	$start = strpos($css, '.ws-picker-flow-row .ws-picker-label {');
 
 	pg_assert_true($start !== false, 'the hint of a flow\'s row has its own rule');

@@ -18,12 +18,14 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The row's flag and the note ask pg_order_display_converts(), as the
 // classic express order page does, not the visitor's currency alone.
 function test_express_order_market_note_asks_whether_it_converts()
 {
-	$cart = file_get_contents(dirname(__DIR__) . '/pinegrap/includes/fn/widgets_cart.php');
-	$eo = file_get_contents(dirname(__DIR__) . '/pinegrap/includes/fn/widgets_express_order.php');
+	$cart = pg_test_read_source(dirname(__DIR__) . '/pinegrap/includes/fn/widgets_cart.php');
+	$eo = pg_test_read_source(dirname(__DIR__) . '/pinegrap/includes/fn/widgets_express_order.php');
 
 	pg_assert_true(strpos($cart, "'has_foreign_currency' => pg_order_display_converts(),") !== false, 'the Amount charged row');
 	pg_assert_same(0, substr_count($cart, "'has_foreign_currency' => (defined('VISITOR_CURRENCY_CODE')"), 'not from the visitor currency alone');

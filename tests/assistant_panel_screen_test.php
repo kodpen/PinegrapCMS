@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/refs.php');
 
@@ -38,7 +39,7 @@ function test_assistant_panel_screen_shown_when_an_assistant_is_on()
 
 function test_assistant_panel_screen_header_draws_it()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/output.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/output.php');
 
 	// Not in the toolbar over a site page nor in the Page Design Studio,
 	// whose bar stands in the menu's drawer.
@@ -127,7 +128,7 @@ function test_assistant_panel_screen_every_record_kind_is_named_or_left_out()
 	foreach ($kinds as $kind => $screen) {
 		pg_assert_true(isset(ws_ref_types(assistant_panel_screen_test_viewer())[$kind]), $kind . ' is a kind of ws_ref_types()');
 
-		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $screen);
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $screen);
 		$call = strpos($source, "pg_assistant_panel_subject('" . $kind . "', ");
 		$shell = ($call === false) ? false : strpos($source, 'pg_page_shell(', $call);
 
@@ -136,7 +137,7 @@ function test_assistant_panel_screen_every_record_kind_is_named_or_left_out()
 		pg_assert_true(($shell !== false) || ($screen === 'edit_product.php' && strpos($source, 'pg_pb_render_product_screen(', $call) !== false), $screen . ' names it before the header is printed');
 	}
 
-	pg_assert_same(false, strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/add_product.php'), 'pg_assistant_panel_subject('), 'a new product names nothing');
+	pg_assert_same(false, strpos((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/add_product.php'), 'pg_assistant_panel_subject('), 'a new product names nothing');
 }
 
 function test_assistant_panel_screen_subject_pair()
@@ -294,7 +295,7 @@ function test_assistant_panel_screen_view_every_screen_maps_to_a_tool()
 		}
 		$named[$source] = true;
 
-		$file = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $screen);
+		$file = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $screen);
 		$call = assistant_panel_screen_test_view_call($file);
 		$at = strpos($file, 'pg_assistant_panel_view(');
 

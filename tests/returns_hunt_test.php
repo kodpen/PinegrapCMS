@@ -16,6 +16,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The approval mail says "tell us on your order page" only to a customer who
 // has one: the switch is on and the order belongs to an account. A guest
 // order (user_id 0) has no order page to sign in to (order_return.php
@@ -32,7 +34,7 @@ function test_returns_hunt_mail_can_mark_sent()
 // The decision mail passes the order's owner to the rule.
 function test_returns_hunt_decision_mail_reads_owner()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/returns.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/returns.php');
 	$start = strpos($source, 'function pg_return_send_decision_mail(');
 	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
 

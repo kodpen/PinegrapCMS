@@ -18,12 +18,13 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
 // The body of one function of a file under pinegrap/, or ''.
 function workspace_guest_shared_hunt_test_function($file, $name)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 
 	if (!preg_match('/\nfunction ' . preg_quote($name, '/') . '\([^)]*\)\n\{\n(.*?)\n\}\n/s', $source, $match)) {
 		return '';
@@ -93,7 +94,7 @@ function test_the_guest_page_offers_no_reply_on_a_task_card()
 {
 	// A task card is never quoted (ws_guest_quote_reached()), so an answer
 	// to it would lose its box.
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_guest.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_guest.js');
 
 	pg_assert_true(strpos($source, 'if (!message.task) {') !== false);
 }
@@ -105,7 +106,7 @@ function test_ws_guest_state_sends_only_the_faces_the_page_draws()
 	$body = workspace_guest_shared_hunt_test_function('includes/workspace/guests.php', 'ws_guest_state');
 
 	pg_assert_true(strpos($body, 'ORDER BY joined_at LIMIT 4') !== false);
-	pg_assert_true(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_guest.js'), '(data.staff || []).slice(0, 4)') !== false);
+	pg_assert_true(strpos((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_guest.js'), '(data.staff || []).slice(0, 4)') !== false);
 }
 
 function test_a_forwarded_guest_line_is_drawn_with_a_guests_marks()

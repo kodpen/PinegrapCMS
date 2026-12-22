@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function test_design_template_asset_names_free_list_unchanged()
 {
 	$json = '[{"type":"css","name":"custom.css","content":"a{}"},{"type":"framework","name":"bootstrap"}]';
@@ -73,7 +75,7 @@ function test_design_template_asset_names_bad_input_returned()
 
 function test_design_template_asset_names_install_renames_before_writing()
 {
-	$src = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/designer.php');
+	$src = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/designer.php');
 	$start = strpos($src, 'function pg_design_template_install(');
 	pg_assert_true($start !== false);
 	$body = substr($src, $start, 20000);
@@ -118,7 +120,7 @@ function test_design_template_asset_names_sync_marks_managed_json()
 	pg_assert_true(!pg_designer_asset_is_managed_json(array('type' => 'json', 'name' => 'a.json')), 'an inline JSON asset');
 	pg_assert_true(!pg_designer_asset_is_managed_json(array('_file' => true, 'type' => 'js', 'name' => 'a.js')), 'a managed JS file');
 	pg_assert_true(!pg_designer_asset_is_managed_json('x'));
-	$src = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/designer.php');
+	$src = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/designer.php');
 	$sync = strpos($src, 'function pg_designer_sync_asset_files(');
 	$sync_body = substr($src, $sync, strpos($src, "\n}\n", $sync) - $sync);
 	pg_assert_contains('pg_designer_asset_is_managed_json($asset)', $sync_body);
@@ -130,7 +132,7 @@ function test_design_template_asset_names_sync_marks_managed_json()
 // names are made free when the template opens.
 function test_design_template_asset_names_new_design_window_frees_names()
 {
-	$src = file_get_contents(PG_FUNCTIONS_DIR . '/add_system_style.php');
+	$src = pg_test_read_source(PG_FUNCTIONS_DIR . '/add_system_style.php');
 	pg_assert_contains("pg_designer_asset_free_names(\$tpl_asset(\$key), 'pg_designer_asset_name_taken')", $src);
 	pg_assert_contains("'style_custom_css'                  => \$tpl_asset_list('css')", $src);
 	pg_assert_contains("'style_custom_js'                   => \$tpl_asset_list('js')", $src);

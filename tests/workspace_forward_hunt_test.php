@@ -80,7 +80,7 @@ function test_workspace_forward_names_the_agent_that_answered()
 
 	pg_assert_contains('ws_mcp_agent_answer_view(', pg_test_function_source('ws_forward_words'), 'the agent\'s own view');
 
-	$api = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
+	$api = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
 	pg_assert_contains('ws_forward_words($answers', $api, 'and so does the API');
 }
 
@@ -101,7 +101,7 @@ function test_workspace_forward_names_a_place_without_a_name()
 // in a private channel alone.
 function test_workspace_forward_cautions_where_few_read()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 
 	if (!pg_assert_same(1, preg_match('/^    function forwardCaution\(.*?^    }$/ms', $source, $match), 'the caution is there')) {
 		return;
@@ -135,7 +135,7 @@ function test_workspace_forward_deleted_takes_its_copies()
 {
 	pg_assert_contains('DELETE FROM ws_message_forwards WHERE message_id =', pg_test_function_source('ws_forward_message_deleted'), 'its copies');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/messages.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/messages.php');
 	$start = strpos($source, 'function ws_message_delete($viewer');
 
 	pg_assert_contains('ws_forward_message_deleted((int) $message[\'id\'])', substr($source, (int) $start, 3000), 'a delete asks for it');
@@ -145,7 +145,7 @@ function test_workspace_forward_deleted_takes_its_copies()
 // its copies are the team's, so the line is left out as an agent's empty one.
 function test_workspace_forward_leaves_no_empty_line_for_a_guest()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/guests.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/guests.php');
 
 	pg_assert_contains('ws_forward_carried($kept)', $source, 'the page\'s forwards are read');
 	pg_assert_contains('if (($agent || isset($forwards[$id])) && (trim(strip_tags($html)) === \'\')', $source, 'and one with nothing to read is left out');

@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // encrypt_string_with_iv() and decode_ssl_keys() take an explicit key; a
 // wrong key or a missing one opens to '' (pg_ssl_keys_open() to null).
 function test_reseal_ssl_keys_explicit_key_round_trip()
@@ -233,7 +235,7 @@ function test_reseal_registry_module_entries()
 	$migrations = '';
 
 	foreach (glob(PG_FUNCTIONS_DIR . '/includes/migrations/*.php') as $file) {
-		$migrations .= file_get_contents($file);
+		$migrations .= pg_test_read_source($file);
 	}
 
 	foreach (pg_reseal_registry() as $entry) {
@@ -414,7 +416,7 @@ function test_reseal_mfa_and_google_entries()
 // that seals a value with the constant (the old key in that request).
 function test_reseal_runs_after_the_sealing_writes()
 {
-	$save = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/security.save.php');
+	$save = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/settings/security.save.php');
 	$reset = strpos($save, 'pg_reseal_run(');
 
 	pg_assert_true($reset !== false);
@@ -615,7 +617,7 @@ function test_reseal_row_write_outcomes()
 // is not the fatal db_items() one.
 function test_reseal_run_keeps_running_to_the_end()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/reseal.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/reseal.php');
 	$run = substr($source, (int) strpos($source, 'function pg_reseal_run('));
 
 	pg_assert_true(function_exists('pg_reseal_keep_running'));
@@ -629,7 +631,7 @@ function test_reseal_run_keeps_running_to_the_end()
 // named nothing to enter again. It now counts as a failure of its area.
 function test_reseal_run_counts_a_failed_read()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/reseal.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/reseal.php');
 	$run = substr($source, (int) strpos($source, 'function pg_reseal_run('));
 	$run = substr($run, 0, (int) strpos($run, "\n}\n"));
 	$log = strpos($run, "could not read");
@@ -824,7 +826,7 @@ function test_reseal_erp_signature_records_counts()
 // The counts go under their own area, named in the save's notice and warning.
 function test_reseal_run_counts_erp_signatures()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/reseal.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/reseal.php');
 	$run = substr($source, (int) strpos($source, 'function pg_reseal_run('));
 	$run = substr($run, 0, (int) strpos($run, "\n}\n"));
 

@@ -17,14 +17,15 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
 
 // The handler is loaded by the explorer's functions and called from
 // pg_explorer_handle() with the folders the person may see.
 function test_explorer_file_usage_handler_lives_in_its_own_file()
 {
-	$explorer = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
-	$handler = (string) @file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_file_usage.php');
+	$explorer = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
+	$handler = (string) @pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/handle_file_usage.php');
 
 	pg_assert_contains('function pg_explorer_handle_file_usage(', $handler, 'handler');
 	pg_assert_true(function_exists('pg_explorer_handle_file_usage'), 'handler loaded');
@@ -82,7 +83,7 @@ function test_explorer_file_usage_screen_open()
 // selects carry what it needs.
 function test_explorer_file_usage_links_are_gated()
 {
-	$handler = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_file_usage.php');
+	$handler = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/handle_file_usage.php');
 
 	pg_assert_contains('pregion.pregion_id, pregion.pregion_name, page.page_id, page.page_name, page.page_folder', $handler, 'page region select');
 	pg_assert_contains("'page_id, page_name, page_folder'", $handler, 'page select');

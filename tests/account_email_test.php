@@ -20,6 +20,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // Only letter case may differ; an accent-folded look-alike does not match.
 function test_account_email_reset_address_matches()
 {
@@ -144,7 +146,7 @@ function test_account_email_mail_failure_body_shown()
 // email() asks the helper, not the format alone.
 function test_account_email_mail_failure_uses_helper()
 {
-	$mail = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/mail.php');
+	$mail = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/mail.php');
 	pg_assert_true(strpos($mail, 'if (pg_mail_failure_body_shown($properties)) {') !== false, 'failure log condition');
 	pg_assert_false(strpos($mail, "if (\$format !== 'html') {\n            \$log .= lang('Body')") !== false, 'old condition gone');
 }
@@ -154,7 +156,7 @@ function test_account_email_mail_failure_uses_helper()
 // as unknown.
 function test_account_email_forgot_password_source()
 {
-	$fp = (string) file_get_contents(PG_FUNCTIONS_DIR . '/forgot_password.php');
+	$fp = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/forgot_password.php');
 	pg_assert_same(0, preg_match("/'to'\\s*=>\\s*\\\$email\\b/", $fp), 'never the typed address');
 	pg_assert_same(1, preg_match_all("/'to'\\s*=>\\s*\\\$user\\['email'\\]/", $fp), 'built-in e-mail to the stored address');
 	pg_assert_same(1, preg_match_all("/'secret'\\s*=>\\s*true/", $fp), 'built-in e-mail is secret');
@@ -172,7 +174,7 @@ function test_account_email_forgot_password_source()
 	$notice  = ($unknown === false) ? false : strpos($fp, '$form->add_notice(', $unknown);
 	pg_assert_true($unsent !== false && $unknown !== false && $notice !== false && $unknown < $unsent && $unsent < $notice, 'unknown answer draws the page');
 
-	$acct = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_account.php');
+	$acct = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets_account.php');
 	$start = strpos($acct, 'function pg_account_email_send_reset(');
 	$end = ($start === false) ? false : strpos($acct, "\n}", $start);
 	pg_assert_true($start !== false && $end !== false, 'designed sender found');

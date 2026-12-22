@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/chat.php');
 
 // The file follows the bundle helper, so a site whose update left the
@@ -29,7 +30,7 @@ function test_chat_script_file_follows_the_bundle_files()
 	pg_assert_same($files[0], pg_chat_script_file(), 'the bundle helper\'s file');
 	pg_assert_true(is_file(PG_FUNCTIONS_DIR . '/' . pg_chat_script_file()), 'a file that is there');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/chat.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/chat.php');
 	$start = strpos($source, 'function pg_chat_script_url()');
 	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
 	pg_assert_contains('pg_chat_script_file()', $body, 'the address is built from it');

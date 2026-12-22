@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_API_PANEL')) {
 	define('PG_API_PANEL', true);
 }
@@ -150,7 +152,7 @@ function test_api_cors_token_route_refused()
 // be typed again whole.
 function test_api_cors_refused_list_stays_in_the_box()
 {
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/api_settings.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/api_settings.php');
 
 	pg_assert_contains("\$_SESSION['software']['api_cors_typed'] = ", $screen, 'the refused text is kept for the next request');
 	pg_assert_contains("unset(\$_SESSION['software']['api_cors_typed'])", $screen, 'read once');
@@ -169,7 +171,7 @@ function test_api_cors_file_answer_headers_readable()
 		pg_assert_true(strpos($open['Access-Control-Expose-Headers'], $name) !== false, $name);
 	}
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/response.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/response.php');
 	$file = substr($source, strpos($source, 'function api_send_file('));
 	$file = substr($file, 0, strpos($file, "\nfunction ", 10));
 
@@ -200,7 +202,7 @@ function test_api_cors_own_origin_passes_token_routes()
 	pg_assert_true(api_cors_token_route_refused($token, 'null', array(), $own), 'null origin');
 	pg_assert_true(api_cors_token_route_refused($token, 'https://shop.example.com', array(), ''), 'no own origin known');
 
-	$bootstrap = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/bootstrap.php');
+	$bootstrap = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/bootstrap.php');
 
 	pg_assert_contains('api_cors_token_route_refused($route, $cors_origin, $cors_list, api_cors_own_origin(', $bootstrap, 'the API passes its own origin');
 	pg_assert_contains("api_cors_own_origin(defined('URL_SCHEME') && (URL_SCHEME === 'https://'), defined('HOSTNAME_SETTING') ? HOSTNAME_SETTING : '')", $bootstrap, 'from the configured address, not the Host header');

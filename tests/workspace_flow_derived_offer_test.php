@@ -21,6 +21,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // One function of the canvas script, as written (four spaces deep).
 function workspace_flow_derived_offer_test_function($js, $name)
 {
@@ -69,7 +71,7 @@ function workspace_flow_derived_offer_test_node($script)
 // never the post, the task or the value box that reads it.
 function test_workspace_flow_derived_offer_node()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
 	preg_match('~\n    var VALUE_TOKEN = [^\n]+\n~', $js, $token);
 	pg_assert_true(!empty($token), 'the token pattern');
 
@@ -110,7 +112,7 @@ function test_workspace_flow_derived_offer_node()
 // The list and a dropped thread both ask it.
 function test_workspace_flow_derived_offer_wiring()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
 
 	pg_assert_contains("var offer = (node.kind === 'value') ? derivedOffer(node) : null;", $js, 'Add value');
 	pg_assert_contains("((node.kind === 'value') && !derivedOffer(node)(from))", $js, 'a thread dropped on it');
@@ -120,7 +122,7 @@ function test_workspace_flow_derived_offer_wiring()
 // flow list's filter chips keep their one line.
 function test_workspace_flow_value_chip_wraps()
 {
-	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
+	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 	preg_match('~\n\.wsf-values \.wsf-chip \{([^}]*)\}~', $css, $rule);
 
 	pg_assert_true(!empty($rule), 'a rule of its own');

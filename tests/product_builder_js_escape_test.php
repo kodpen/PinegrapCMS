@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // Runs esc() from the script in Node over the values; null when Node cannot run.
 function product_builder_js_escape_run($values)
 {
@@ -33,7 +35,7 @@ function product_builder_js_escape_run($values)
 		return null;
 	}
 
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/product_builder.js');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/product_builder.js');
 	$found = preg_match('/function esc\(value\) \{.*?\n    \}\n/s', $source, $match);
 
 	pg_assert_same(1, $found, 'product_builder.js defines esc(value)');
@@ -80,7 +82,7 @@ function test_product_builder_js_esc_escapes_quotes_and_markup()
 // undefined and null are written as nothing.
 function test_product_builder_js_esc_empty_values()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/product_builder.js');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/product_builder.js');
 
 	pg_assert_true(strpos($source, "value === undefined || value === null ? ''") !== false, 'esc() writes undefined and null as an empty string');
 }

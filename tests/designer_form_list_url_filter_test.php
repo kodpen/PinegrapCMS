@@ -22,6 +22,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // A filter on the reference code (a standard field: no form field lookup)
 // whose value comes from ?$param=.
 function _url_filter_row($param, $operator = 'is equal to', $value = '')
@@ -44,7 +46,7 @@ function _url_filter_db_stub()
 
 function _url_filter_js()
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 }
 
 // -- parameter names ---------------------------------------------------------
@@ -143,7 +145,7 @@ function test_url_filter_request_none_in_email_or_seo()
 // read from the source.
 function test_url_filter_request_none_in_search_index()
 {
-	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
+	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
 	pg_assert_true((bool) preg_match('/function pg_sw_filter_request\(\)\s*\{(.*?)\n\}/s', $src, $m), 'pg_sw_filter_request() is found');
 	pg_assert_true(strpos($m[1], "if (defined('UPDATE_SEARCH_INDEX') && UPDATE_SEARCH_INDEX === true) return array();") !== false, 'the indexer gets no address');
 }

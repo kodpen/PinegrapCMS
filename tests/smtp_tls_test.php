@@ -16,6 +16,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/smtp_tls.php');
 
 function smtp_tls_test_cert($names, $valid_to, $cn = '')
@@ -135,7 +136,7 @@ function test_smtp_tls_store_passed_on_every_route()
 
 	// Each SMTP branch of email() names its route, and every named route is
 	// readied with the chosen store.
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/mail.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/mail.php');
 
 	foreach (array('mailbox', 'system', 'campaign') as $route) {
 		pg_assert_contains("\$smtp_route = '" . $route . "';", $source, $route);
@@ -179,7 +180,7 @@ function test_smtp_tls_moved_port_reused_in_the_same_request()
 	pg_assert_same(587, pg_smtp_tls_moved_port('mail.other.test', 587), 'another host');
 
 	// email() applies it to every SMTP route before the connection is readied.
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/mail.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/mail.php');
 	pg_assert_contains("if (\$smtp_route !== '') {\n            \$mail->Port = pg_smtp_tls_moved_port(\$mail->Host, \$mail->Port);\n            pg_smtp_tls_prepare(\$mail, \$smtp_cafile);", $source);
 }
 
@@ -194,7 +195,7 @@ function test_smtp_tls_failed_sentence_unreached_sibling()
 	pg_assert_contains('Port 465 did not verify either.', pg_smtp_tls_failed_sentence('mail.shop.test', 587, $expired, 465, true));
 
 	// pg_smtp_tls_repair() passes whether the sibling's probe reached it.
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/smtp_tls.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/smtp_tls.php');
 	pg_assert_contains("(\$sibling !== null) ? \$sibling['port'] : null, (\$tried !== null) && \$tried['reached'],", $source);
 }
 
@@ -246,7 +247,7 @@ function test_smtp_tls_failed_sentence_sibling_answered_without_tls()
 
 	// The handshake tells a connection apart from a TLS handshake reached,
 	// and pg_smtp_tls_repair() passes both.
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/smtp_tls.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/smtp_tls.php');
 	pg_assert_contains("'connected' => true", $source);
 	pg_assert_contains("(\$tried !== null) && \$tried['reached'], (\$tried !== null) && \$tried['connected'])", $source);
 }

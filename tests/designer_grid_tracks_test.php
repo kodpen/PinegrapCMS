@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // Whether Node runs here.
 function designer_grid_tracks_node()
 {
@@ -74,7 +76,7 @@ function designer_grid_tracks_run($script)
 
 function designer_grid_tracks_source()
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 }
 
 // Runs $script after the Options tabs and Layout by context blocks.
@@ -388,7 +390,7 @@ function test_designer_grid_tracks_wiring()
 		isset($bundles['assets/js/style_designer_grid.min.js']) ? $bundles['assets/js/style_designer_grid.min.js'] : null, 'its bundle');
 	pg_assert_same('always', pg_designer_part_files()['grid']['when'], 'the editor is handed the part');
 
-	$part = (string) @file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_grid.js');
+	$part = (string) @pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer_grid.js');
 	pg_assert_true(strpos($part, "StyleDesigner.definePart('grid', function (K) {") !== false, 'the part registers itself');
 
 	foreach (array('Columns', 'Rows', 'Equal', 'Fixed sizes', 'As many as fit', 'Smallest width', 'Screen size') as $key) {
@@ -519,7 +521,7 @@ function test_designer_grid_place_wiring()
 	pg_assert_true(strpos($src, '<div data-sd-griditem hidden></div>') !== false, 'the rows\' place in Layout');
 	pg_assert_true(strpos($src, "_sdPartCall('grid', 'drawItem', [_sdSzHost(") !== false, 'the part draws the place rows');
 
-	$part = (string) @file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_grid.js');
+	$part = (string) @pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer_grid.js');
 	foreach (array('Span columns', 'Span rows', 'Start at', 'Column', 'Row') as $key) {
 		pg_assert_true(strpos($part, "_sdT('" . $key . "')") !== false, 'the part says ' . $key);
 	}

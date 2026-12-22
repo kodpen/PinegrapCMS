@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_API_ENTRY')) {
 	define('PG_API_ENTRY', true);
 }
@@ -33,7 +35,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/agent_guide_hints.php');
 
 function workspace_ai_reads_source($file, $function)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 
 	return preg_match('/\nfunction ' . preg_quote($function, '/') . '\(.*?\n\}\n/s', $source, $match) ? $match[0] : '';
 }
@@ -371,7 +373,7 @@ function test_workspace_ai_reads_long_list_goes_on()
 // Nothing is written: no SQL and no write function in the file.
 function test_workspace_ai_reads_writes_nothing()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/ai_reads.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/ai_reads.php');
 
 	pg_assert_false((bool) preg_match('/\bdb\(|INSERT |UPDATE |DELETE |ws_change_write/i', $source), 'no write');
 }

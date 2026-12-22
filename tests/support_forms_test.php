@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function support_forms_test_fields()
 {
 	return array(
@@ -172,23 +174,23 @@ function test_support_forms_tie()
 
 function test_support_forms_wiring()
 {
-	pg_assert_contains('includes/fn/support_forms.php', file_get_contents(PG_FUNCTIONS_DIR . '/functions.php'));
+	pg_assert_contains('includes/fn/support_forms.php', pg_test_read_source(PG_FUNCTIONS_DIR . '/functions.php'));
 
-	$mails = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/form_mails.php');
+	$mails = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/form_mails.php');
 	pg_assert_contains("pg_support_form_request(\$page_id, \$form_id);", $mails, 'opened when the e-mails go, not while a fee is owed');
 
-	$page_form = file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/page_form.php');
+	$page_form = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/page_form.php');
 	pg_assert_contains('pg_support_form_section_html($page_id)', $page_form);
 	pg_assert_contains('pg_support_form_save($page_id, $_POST, USER_ID);', $page_form);
 
-	pg_assert_contains('pg_support_form_errors($_POST[\'type\'], (int) $_POST[\'id\'], $_POST)', file_get_contents(PG_FUNCTIONS_DIR . '/edit_page.php'));
-	pg_assert_contains('pg_support_form_redraw($posted);', file_get_contents(PG_FUNCTIONS_DIR . '/edit_page.php'), 'a refused save draws the choice as typed');
-	pg_assert_contains('pg_support_form_redraw_choice(', file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/support_forms.php'));
-	pg_assert_contains('pg_support_form_errors($page_type, $page_id, $_POST)', file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/page_type_pane.php'));
+	pg_assert_contains('pg_support_form_errors($_POST[\'type\'], (int) $_POST[\'id\'], $_POST)', pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_page.php'));
+	pg_assert_contains('pg_support_form_redraw($posted);', pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_page.php'), 'a refused save draws the choice as typed');
+	pg_assert_contains('pg_support_form_redraw_choice(', pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/support_forms.php'));
+	pg_assert_contains('pg_support_form_errors($page_type, $page_id, $_POST)', pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/page_type_pane.php'));
 
 	// The intake takes the request's customer from the form, not from the
 	// mail's address alone.
-	$ingest = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/mail.php');
+	$ingest = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/mail.php');
 	pg_assert_contains("\$options['tie']", $ingest);
 }
 

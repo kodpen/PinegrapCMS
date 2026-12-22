@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/templates.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flows.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_runs.php');
@@ -273,7 +274,7 @@ function test_campaign_profile_switch_record_person_check()
 	pg_assert_same('ayse@example.org', ws_step_check_stand_in('email', array('recipient' => 'record_person', 'to' => 'ayse@example.org'))['to'], 'the run\'s address is kept');
 	pg_assert_same('', ws_step_check_stand_in('email', array('recipient' => 'typed', 'to' => ''))['to'], 'a typed box still needs its address');
 	pg_assert_same(array('recipient' => 'record_person'), ws_step_check_stand_in('sms', array('recipient' => 'record_person')), 'other boxes untouched');
-	pg_assert_contains('ws_step_check_stand_in($kind, $config)', file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/steps.php'), 'ws_step_check() asks it');
+	pg_assert_contains('ws_step_check_stand_in($kind, $config)', pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/steps.php'), 'ws_step_check() asks it');
 }
 
 // The checked event rule the anchor keeps carries the profile and the
@@ -284,7 +285,7 @@ function test_campaign_profile_switch_checked_rule()
 	pg_assert_same(array('profile_id' => 7, 'switched_at' => 1234), ws_scheduled_event_switch(array('type' => 'event', 'event' => 'order.shipped', 'profile_id' => 7, 'switched_at' => 1234)));
 	pg_assert_same(array(), ws_scheduled_event_switch(array('type' => 'event', 'event' => 'order.shipped')), 'a drawn flow');
 	pg_assert_same(array(), ws_scheduled_event_switch(array('profile_id' => 7)), 'without its second');
-	pg_assert_contains("'rule' => \$out + ws_scheduled_event_switch(\$rule)", file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/scheduled.php'), 'the event branch of ws_scheduled_rule_input() keeps them');
+	pg_assert_contains("'rule' => \$out + ws_scheduled_event_switch(\$rule)", pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/scheduled.php'), 'the event branch of ws_scheduled_rule_input() keeps them');
 }
 
 // A reason is kept as the lang() spec it is drawn from, so a report the job
@@ -338,10 +339,10 @@ function test_campaign_profile_switch_screen_door()
 	foreach (array('view_email_campaign_profiles.php' => 'pg_profile_flow_screen_go();', 'add_email_campaign_profile.php' => 'pg_profile_flow_screen_go();',
 		'import_email_campaign_profiles.php' => 'pg_profile_flow_screen_go();', 'edit_email_campaign_profile.php' => 'pg_profile_flow_screen_go($id);',
 		'duplicate_email_campaign_profile.php' => 'pg_profile_flow_screen_go($id);') as $file => $call) {
-		pg_assert_contains($call, file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $file . ' sends its visitor on');
+		pg_assert_contains($call, pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file), $file . ' sends its visitor on');
 	}
 
-	pg_assert_contains('pg_profile_flow_switch_notice(', file_get_contents(PG_FUNCTIONS_DIR . '/messages_automatic.php'), 'the report on the flows side');
+	pg_assert_contains('pg_profile_flow_switch_notice(', pg_test_read_source(PG_FUNCTIONS_DIR . '/messages_automatic.php'), 'the report on the flows side');
 }
 
 // On Automatic sends the done report is a notice for 30 days, then a quiet
@@ -366,7 +367,7 @@ function test_campaign_profile_switch_quiet_after_thirty_days()
 	pg_assert_contains('<details id="profile-flows" class="mt-3 small fg-secondary"><summary>Profiles turned into flows on 14.11.2026 · Flows made: 1; profiles left: 1</summary>', $quiet);
 	pg_assert_contains('<a href="workspace_flows.php?flow=70">Shipped</a>', $quiet, 'the flows made, linked');
 	pg_assert_contains('<a href="edit_email_campaign_profile.php?id=4">“Left cart”</a>', $quiet, 'the profiles left, linked');
-	pg_assert_contains('!empty($profile_flows_quiet) ? $profile_flows_html', file_get_contents(PG_FUNCTIONS_DIR . '/messages_automatic.php'), 'drawn under the list');
+	pg_assert_contains('!empty($profile_flows_quiet) ? $profile_flows_html', pg_test_read_source(PG_FUNCTIONS_DIR . '/messages_automatic.php'), 'drawn under the list');
 }
 
 // Two general-job ticks side by side (the job is not locked against itself)
@@ -376,7 +377,7 @@ function test_campaign_profile_switch_quiet_after_thirty_days()
 // again once it holds it.
 function test_campaign_profile_switch_tick_locked()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/campaign_profile_switch.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/campaign_profile_switch.php');
 	$tick = substr($source, strpos($source, 'function pg_profile_flow_switch_tick('));
 	$tick = substr($tick, 0, strpos($tick, "\n}\n"));
 	$claim = strpos($tick, 'pg_cron_claim(PG_PROFILE_FLOW_SWITCH_LOCK');
@@ -410,7 +411,7 @@ function test_campaign_profile_switch_tick_moves_on()
 	pg_assert_true(!pg_profile_flow_switch_goes_on(100.0, 105.0, 1, 1), 'no second one past it');
 	pg_assert_true(pg_profile_flow_switch_goes_on(100.0, 100.5, 1, 3), 'within it');
 
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/campaign_profile_switch.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/campaign_profile_switch.php');
 	$tick = substr($source, strpos($source, 'function pg_profile_flow_switch_tick('));
 	$tick = substr($tick, 0, strpos($tick, "\n}\n"));
 
@@ -434,7 +435,7 @@ function test_campaign_profile_switch_head_left_on()
 	pg_assert_same(array(), pg_profile_flow_heads_left_on(array(), $profiles), 'nothing switched');
 	pg_assert_same(array(), pg_profile_flow_heads_left_on(array(9 => 42), $profiles), 'a head gone');
 
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/campaign_profile_switch.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/campaign_profile_switch.php');
 	$tick = substr($source, strpos($source, 'function pg_profile_flow_switch_tick('));
 	$tick = substr($tick, 0, strpos($tick, "\n}\n"));
 
@@ -449,7 +450,7 @@ function test_campaign_profile_switch_head_left_on()
 function test_campaign_profile_switch_announces_nothing()
 {
 	$chain = (new ReflectionFunction('pg_profile_flow_switch_chain'));
-	$lines = file($chain->getFileName());
+	$lines = pg_test_read_source_lines($chain->getFileName());
 	$chain = implode('', array_slice($lines, $chain->getStartLine() - 1, $chain->getEndLine() - $chain->getStartLine() + 1));
 	$write = (new ReflectionFunction('pg_profile_flow_switch_chain_write'));
 	$write = implode('', array_slice($lines, $write->getStartLine() - 1, $write->getEndLine() - $write->getStartLine() + 1));
@@ -493,7 +494,7 @@ function test_campaign_profile_switch_unpublished_draft()
 	pg_assert_same(array(40), pg_profile_flow_switch_orphans($rows), 'only the draft before its profile\'s first live flow; 42 is a pasted copy');
 	pg_assert_same(array(), pg_profile_flow_switch_orphans(array_slice($rows, 1, 2)));
 
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/campaign_profile_switch.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/campaign_profile_switch.php');
 	$tick = substr($source, strpos($source, 'function pg_profile_flow_switch_tick('));
 	$tick = substr($tick, 0, strpos($tick, "\n}\n"));
 
@@ -533,7 +534,7 @@ function test_campaign_profile_switch_recorded()
 	pg_assert_same(array(1 => 40, 2 => 41), pg_profile_flow_switch_recorded(array(1 => 40), array(1 => 40, 2 => 41, 3 => 42), $profiles), 'head 3 is still on');
 	pg_assert_same(array(5 => 9), pg_profile_flow_switch_recorded(array(5 => 9), array(), $profiles));
 
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/campaign_profile_switch.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/campaign_profile_switch.php');
 	$tick = substr($source, strpos($source, 'function pg_profile_flow_switch_tick('));
 	$tick = substr($tick, 0, strpos($tick, "\n}\n"));
 

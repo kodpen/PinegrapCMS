@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/changes.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/quick_edit.php');
 
@@ -128,7 +129,7 @@ function test_workspace_quick_edit_sentence_names_the_person()
 // Both writers that leave a sentence on the record carry the three wordings.
 function test_workspace_quick_edit_writers_carry_a_person_sentence()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/changes.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/changes.php');
 
 	pg_assert_contains("null, 'Cancelled in the Workspace by {var:1}.');", $source, 'the order writer');
 	pg_assert_contains("(string) \$record['code'], 'Offer ({var:1}) was deleted in the Workspace by {var:2}.'));", $source, 'the offer writer');
@@ -160,7 +161,7 @@ function test_workspace_quick_edit_zero_date_reads_and_saves_as_empty()
 	pg_assert_same('0000-00-00', ws_change_date_column(''), 'the empty date is written as the zero date');
 	pg_assert_same('2026-10-22', ws_change_date_column('2026-10-22'), 'a date is written as it is');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/changes.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/changes.php');
 	$writers = array('ws_change_write_contact' => 'ws_change_date_column(', 'ws_change_write_offer' => 'ws_change_offer_date_column(');
 
 	foreach ($writers as $writer => $call) {

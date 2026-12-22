@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/translate/search.php');
 
 // The words' texts only.
@@ -123,7 +124,7 @@ function test_translate_search_excerpt_needle()
 // The page query keeps its fences and limits.
 function test_translate_search_pages_query_fences()
 {
-	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/translate/search.php');
+	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/translate/search.php');
 	foreach (array("page.page_search = '1'", "folder.folder_archived = '0'", 'pg_designer_not_binned_sql', 'LIMIT 2000', "u.owner_type IN ('page', 'page_seo')", '$limit = 100') as $needle) {
 		pg_assert_contains($needle, $src, $needle);
 	}
@@ -178,9 +179,9 @@ function test_translate_search_catalog_source_language_unchanged()
 // The catalog query reads the product and product group uses.
 function test_translate_search_catalog_query()
 {
-	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/translate/search.php');
+	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/translate/search.php');
 	pg_assert_contains("u.owner_type IN ('product', 'product_group')", $src, 'owner types');
-	$content = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/content.php');
+	$content = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/content.php');
 	$at = strpos($content, 'get_catalog_search_results_translated($search_query');
 	pg_assert_true($at !== false && $at < strpos($content, "get_catalog_search_results_for_field('keywords'"), 'translated items come first');
 }
@@ -224,9 +225,9 @@ function test_translate_search_record_item_matches()
 function test_translate_search_records_source_language_and_fences()
 {
 	pg_assert_same(array(), pg_tr_search_records('menu', '', ''), 'source language');
-	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
+	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
 	pg_assert_contains('pg_tr_search_records($query, $sql_folders, $sql_live)', $src, 'fences passed');
-	$search = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/translate/search.php');
+	$search = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/translate/search.php');
 	pg_assert_contains("u.owner_type = 'form_records'", $search, 'record uses');
 	pg_assert_contains('WHERE $fence (', $search, 'folder fence');
 }
@@ -255,9 +256,9 @@ function test_translate_search_list_record_ids()
 function test_translate_search_list_source_language_and_wiring()
 {
 	pg_assert_same(array(), pg_tr_search_list_records(4, array(1), 'menu'), 'source language');
-	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
+	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
 	pg_assert_contains("!empty(\$cfg['translate_records'])\n            ? pg_tr_search_list_records(\$custom_form_page_id, \$search_field_ids, \$search_query)", $src, 'translated lists only');
 	pg_assert_contains('" OR forms.id IN ("', $src, 'joined to the source match');
-	$search = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/translate/search.php');
+	$search = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/translate/search.php');
 	pg_assert_contains("AND u.owner_id = '\$form_page_id'", $search, 'the list\'s form only');
 }

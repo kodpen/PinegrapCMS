@@ -19,9 +19,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function office_view_keyboard_source()
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_office_view.js');
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_office_view.js');
 }
 
 // The body of one function, from its declaration to the next function
@@ -68,6 +70,6 @@ function test_office_view_document_has_a_name_and_a_tab_stop_that_selects()
 	pg_assert_contains("doc.addEventListener('focusin'", $render, 'a paragraph reached with Tab is picked');
 	pg_assert_contains('node !== shown.node', $render, 'a paragraph already picked is not picked again');
 
-	$strings = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/office.php');
+	$strings = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/office.php');
 	pg_assert_contains("'doc'               => lang('Document preview'),", $strings, 'the document name is translated');
 }

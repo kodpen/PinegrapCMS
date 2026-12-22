@@ -24,6 +24,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The outbound files sit behind init.php's gate and only declare functions
 // behind it, so the gate is answered here.
 if (!defined('PG_INIT_LOADED')) {
@@ -360,7 +362,7 @@ function test_marketplace_webhook_pull_accepts_on_the_account_as_it_is_now()
 	pg_assert_same(null, mp_sync_approve_account(webhook_test_account(array('auto_approve' => 0))), 'switched off during the pull');
 	pg_assert_same(null, mp_sync_approve_account(webhook_test_account(array('auto_approve' => 1, 'status' => 'paused'))), 'paused during the pull');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/outbound/sync.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/outbound/sync.php');
 	$start = strpos($source, 'function mp_sync_orders_account(');
 	$end = strpos($source, "\nfunction ", $start + 10);
 	$body = substr($source, $start, $end - $start);
@@ -379,7 +381,7 @@ function test_marketplace_webhook_pull_accepts_on_the_account_as_it_is_now()
 // of the firewall's API scripts, so the bot policy does not turn it away.
 function test_marketplace_webhook_endpoint_is_an_api_script_for_the_firewall()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/waf.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/waf.php');
 
 	$start = strpos($source, 'function waf_is_api_request()');
 
@@ -393,7 +395,7 @@ function test_marketplace_webhook_endpoint_is_an_api_script_for_the_firewall()
 // servers, which also deliver the account's current webhook.
 function test_marketplace_webhook_wrong_key_counts_with_the_firewall()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/outbound/webhook_receiver.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/outbound/webhook_receiver.php');
 
 	$start = strpos($source, 'function mp_webhook_receive() {');
 	$end = strpos($source, '$length = isset($_SERVER[\'CONTENT_LENGTH\'])', (int) $start);
@@ -411,7 +413,7 @@ function test_marketplace_webhook_wrong_key_counts_with_the_firewall()
 	pg_assert_true(($offence !== false) && ($answer !== false) && ($offence < $answer), 'before the answer ends the request');
 	pg_assert_same(1, substr_count($source, 'mp_webhook_offence();'), 'nowhere else');
 
-	$auth = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/auth.php');
+	$auth = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/auth.php');
 	$line = "waf_register_offence(waf_client_ip(), 5, (waf_mode() === 'block'));";
 
 	pg_assert_contains($line, $auth, 'the weight of a wrong API secret');
@@ -437,7 +439,7 @@ function test_marketplace_webhook_is_rate_limited_before_the_account_is_read()
 {
 	pg_assert_same(300, mp_webhook_per_minute());
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/outbound/webhook_receiver.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/outbound/webhook_receiver.php');
 
 	$start = strpos($source, 'function mp_webhook_receive() {');
 	$throttle = strpos($source, 'if (($method === \'POST\') && mp_webhook_throttled()) {', (int) $start);
@@ -459,7 +461,7 @@ function test_marketplace_webhook_is_rate_limited_before_the_account_is_read()
 // nothing here knows.
 function test_marketplace_webhook_account_save_keeps_the_webhook_credentials()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/marketplace_settings.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/marketplace_settings.php');
 
 	$start = strpos($source, "if (\$action === 'update' && \$account) {");
 	$end = strpos($source, "if (\$action === 'test' && \$account) {");
@@ -479,7 +481,7 @@ function test_marketplace_webhook_account_save_keeps_the_webhook_credentials()
 // that draws the page touches it.
 function test_marketplace_webhook_screen_never_draws_the_key()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/marketplace_settings.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/marketplace_settings.php');
 
 	$writes_end = strpos($source, '// When something last happened, in words.');
 
@@ -503,7 +505,7 @@ function test_marketplace_webhook_screen_never_draws_the_key()
 // key no later registration accepts.
 function test_marketplace_webhook_key_is_new_for_every_registration()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/marketplace_settings.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/marketplace_settings.php');
 
 	$start = strpos($source, "if (\$action === 'webhook_register' && \$account) {");
 	$middle = strpos($source, "if (\$action === 'webhook_remove' && \$account) {");
@@ -581,7 +583,7 @@ function test_marketplace_webhook_retired_key_is_refused_without_an_offence()
 // new webhook's id.
 function test_marketplace_webhook_register_and_remove_run_one_at_a_time()
 {
-	$receiver = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/outbound/webhook_receiver.php');
+	$receiver = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/outbound/webhook_receiver.php');
 	$name_start = strpos($receiver, 'function mp_webhook_lock_name($account_id) {');
 
 	pg_assert_true($name_start !== false);
@@ -592,7 +594,7 @@ function test_marketplace_webhook_register_and_remove_run_one_at_a_time()
 	pg_assert_contains("'pg_mp_webhook_' . md5(\$database) . '_' . (int)\$account_id", $name);
 	pg_assert_true(strlen('pg_mp_webhook_' . md5('x') . '_' . '99999999999') <= 64, 'within the 64 characters of a lock name');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/marketplace_settings.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/marketplace_settings.php');
 
 	$start = strpos($source, "if (\$action === 'webhook_register' && \$account) {");
 	$middle = strpos($source, "if (\$action === 'webhook_remove' && \$account) {");
@@ -624,7 +626,7 @@ function test_marketplace_webhook_register_and_remove_run_one_at_a_time()
 // call waits on the marketplace, longer than the panel's three-second guard.
 function test_marketplace_webhook_register_button_disables_itself()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/marketplace_settings.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/marketplace_settings.php');
 
 	$start = strpos($source, "\$webhook_action = 'webhook_register';");
 	$end = strpos($source, '$webhook_block = \'', (int) $start);
@@ -645,7 +647,7 @@ function test_marketplace_webhook_register_button_disables_itself()
 // to an address answering 404 for ever.
 function test_marketplace_webhook_account_delete_removes_the_webhook_first()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/marketplace_settings.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/marketplace_settings.php');
 
 	$start = strpos($source, "if (\$action === 'delete' && \$account) {");
 	$end = strpos($source, "if (\$action === 'clear_stale_matches' && \$account) {");
@@ -673,7 +675,7 @@ function test_marketplace_webhook_account_delete_removes_the_webhook_first()
 // stands and points at the box.
 function test_marketplace_webhook_account_delete_can_leave_the_webhook_behind_when_asked()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/marketplace_settings.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/marketplace_settings.php');
 
 	$start = strpos($source, "if (\$action === 'delete' && \$account) {");
 	$end = strpos($source, "if (\$action === 'categories' && \$account) {");
@@ -733,7 +735,7 @@ function test_marketplace_webhook_owner_change_is_the_seller_or_the_environment(
 // The screen asks before it writes anything, and goes back without writing.
 function test_marketplace_webhook_save_refuses_to_change_the_webhooks_owner()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/marketplace_settings.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/marketplace_settings.php');
 
 	$start = strpos($source, "if (\$action === 'update' && \$account) {");
 	$end = strpos($source, "if (\$action === 'test' && \$account) {");

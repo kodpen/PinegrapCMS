@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // With no setting the box is the one liveform::output_errors() prints, so a
 // published page keeps its output.
 function test_designer_messages_settings_default_output_unchanged()
@@ -89,7 +91,7 @@ function test_designer_messages_settings_tree_node()
 // placeholder the server reads.
 function test_designer_messages_settings_editor_twin()
 {
-	$js = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$at = strpos($js, "        messages: {\n");
 	pg_assert_true($at !== false, 'messages entry found');
 	$entry = substr($js, $at, strpos($js, "        breadcrumb: {\n", $at) - $at);
@@ -163,6 +165,6 @@ function test_designer_messages_settings_solid_link_colour()
 // Both places that print the node build their boxes with the same function.
 function test_designer_messages_settings_one_builder()
 {
-	pg_assert_contains('pg_messages_form_alerts(', file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/designer.php'));
-	pg_assert_contains('pg_messages_form_alerts(', file_get_contents(PG_FUNCTIONS_DIR . '/get_page_content.php'));
+	pg_assert_contains('pg_messages_form_alerts(', pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/designer.php'));
+	pg_assert_contains('pg_messages_form_alerts(', pg_test_read_source(PG_FUNCTIONS_DIR . '/get_page_content.php'));
 }

@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
 
 function test_designer_theme_drawer_markup()
@@ -40,7 +41,7 @@ function test_designer_theme_drawer_markup()
 
 function test_designer_theme_drawer_button_before_preview()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
 	$theme = strpos($source, 'id="sd-theme-btn"');
 	$preview = strpos($source, 'id="sd-preview-menu-btn"');
 	pg_assert_true($theme !== false && $preview !== false && $theme < $preview, 'the Theme button stands before Preview');
@@ -50,12 +51,12 @@ function test_designer_theme_drawer_button_before_preview()
 
 function test_designer_theme_drawer_stylesheet_and_glue()
 {
-	$list = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/asset_lists/css/style_designer.txt');
+	$list = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/asset_lists/css/style_designer.txt');
 	pg_assert_contains('assets/css/style_designer_theme_drawer.css', $list);
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/style_designer_theme_drawer.css');
+	$css = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/style_designer_theme_drawer.css');
 	pg_assert_contains('width: 380px;', $css);
 
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$mount = substr($js, (int) strpos($js, 'function _sdThemeDrawerMount('), 1200);
 	pg_assert_contains("width: 'drawer'", $mount);
 	pg_assert_contains('open: true', $mount);
@@ -80,7 +81,7 @@ function pg_theme_drawer_js_fn($js, $name, $len)
 
 function test_designer_theme_settings_row_opens_the_drawer()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$render = pg_theme_drawer_js_fn($js, '_sdThemeRender', 9000);
 	// The Theme row: the dots, "Theme", the pair's name and "Change".
 	pg_assert_contains('<span class="sd-th-dots" aria-hidden="true">\' + _sdThemeDots() + \'</span>', $render);
@@ -102,7 +103,7 @@ function test_designer_theme_settings_row_opens_the_drawer()
 	pg_assert_contains("if (act === 'drawer') {\n            _sdThemeDrawerFromSettings();", $js);
 
 	// The Themes tab's head row opens the drawer too.
-	$part = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_theme.js');
+	$part = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer_theme.js');
 	pg_assert_contains('var _sdThemeDrawerFromSettings = K._sdThemeDrawerFromSettings;', $part);
 	pg_assert_contains("lookBtn.addEventListener('click', _sdThemeDrawerFromSettings);", $part);
 	pg_assert_contains('_sdThemeDrawerFromSettings: _sdThemeDrawerFromSettings,', $js);
@@ -110,7 +111,7 @@ function test_designer_theme_settings_row_opens_the_drawer()
 
 function test_designer_theme_drawer_opens_the_builders()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	// A dashed tile opens its builder.
 	pg_assert_contains("el.addEventListener('pg-theme-picker-new', function (e) {", $js);
 	pg_assert_contains("_sdThemeAction(d.kind === 'look' ? 'look-new' : 'pal-new');", $js);
@@ -135,7 +136,7 @@ function test_designer_theme_drawer_opens_the_builders()
 // builder's button the focus was on is gone, and it fell to the page.
 function test_designer_theme_drawer_builder_close_keeps_focus()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$builder = pg_theme_drawer_js_fn($js, '_sdThemeBuilderRender', 2600);
 	pg_assert_contains("var had = !act || act === document.body || box.contains(act);", $builder);
 	pg_assert_contains("box.setAttribute('data-sd-kind', kind);", $builder);
@@ -146,7 +147,7 @@ function test_designer_theme_drawer_builder_close_keeps_focus()
 // the pair "Undo" goes back to: the one worn when the drawer was opened.
 function test_designer_theme_drawer_open_again_keeps_undo()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$open = pg_theme_drawer_js_fn($js, '_sdThemeDrawerOpen', 600);
 	pg_assert_contains("if (el.hidden) {\n            _sdThemeDrawer.start = { look: _sdThemeValue('look'), palette: _sdThemeValue('palette') };", $open);
 }
@@ -156,7 +157,7 @@ function test_designer_theme_drawer_open_again_keeps_undo()
 // button is not offered and the drawer does not open for them.
 function test_designer_theme_drawer_not_for_content_level()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$sync = pg_theme_drawer_js_fn($js, '_sdThemeDrawerSync', 500);
 	pg_assert_contains('var on = !!_sdThemes() && _sdUsesBootstrap() && !_sdIsContentLevel();', $sync);
 	$open = pg_theme_drawer_js_fn($js, '_sdThemeDrawerOpen', 300);
@@ -177,7 +178,7 @@ function test_designer_theme_drawer_worn_name_not_cut()
 // and opened again. The message now carries "Try again", which loads again.
 function test_designer_theme_drawer_load_failure_offers_try_again()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$open = pg_theme_drawer_js_fn($js, '_sdThemeDrawerOpen', 2400);
 	pg_assert_contains('id="sd-theme-drawer-retry"', $open);
 	pg_assert_contains("esc(_sdT('Try again'))", $open);

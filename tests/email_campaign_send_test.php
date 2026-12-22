@@ -20,6 +20,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_send.php');
 
 function email_campaign_send_test_campaign($purpose)
@@ -51,8 +52,8 @@ function test_email_campaign_properties_carry_purpose()
 
 function test_email_campaign_both_paths_use_the_shared_properties()
 {
-	$send_now = (string) file_get_contents(PG_FUNCTIONS_DIR . '/send_email_campaign.php');
-	$job = (string) file_get_contents(PG_FUNCTIONS_DIR . '/email_campaign_job.php');
+	$send_now = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/send_email_campaign.php');
+	$job = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/email_campaign_job.php');
 
 	pg_assert_contains('pg_email_campaign_mail_properties(', $send_now, 'Send now builds the mail through the shared helper');
 	pg_assert_contains('pg_email_campaign_mail_properties(', $job, 'the job builds the mail through the shared helper');
@@ -112,8 +113,8 @@ function test_email_campaign_summary_never_rounds_up_to_100()
 
 function test_email_campaign_save_reads_start_time_only_when_posted()
 {
-	$add = (string) file_get_contents(PG_FUNCTIONS_DIR . '/add_email_campaign.php');
-	$edit = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_email_campaign.php');
+	$add = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/add_email_campaign.php');
+	$edit = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_email_campaign.php');
 
 	pg_assert_false(strpos($add, "prepare_form_data_for_input(\$_POST['start_time'],") !== false, 'create reads no missing start_time');
 	pg_assert_true((bool) preg_match('/if \(isset\(\$_POST\[\'start_time\'\]\)[^{]*\{\s*\$start_time_check = /', $edit), 'edit reads start_time only when it is posted');

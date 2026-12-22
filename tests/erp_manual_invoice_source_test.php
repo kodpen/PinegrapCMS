@@ -16,6 +16,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/withholding.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/products.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/invoice_manual.php');
@@ -23,7 +24,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/erp/invoice_manual.php');
 // The body of one function in a source file, up to the next top-level function.
 function erp_manual_invoice_source_body($file, $function)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 	$start = strpos($source, 'function ' . $function . '(');
 
 	if ($start === false) {

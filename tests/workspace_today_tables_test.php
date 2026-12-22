@@ -18,12 +18,13 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
 // The body of one method of the channel screen in workspace.js, or ''.
 function workspace_today_tables_test_method($name)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 
 	if (!preg_match('/\n        ' . preg_quote($name, '/') . ': function \([^)]*\) \{\n(.*?)\n        \},\n/s', $source, $match)) {
 		return '';
@@ -52,10 +53,10 @@ function test_workspace_today_table_tile_shape()
 
 function test_workspace_today_tables_card_wired()
 {
-	$home = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/home.php');
+	$home = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/home.php');
 	pg_assert_contains("ws_wtable_for(\$viewer, \$id, 'view')", $home, 'only a table the person still reaches is named');
 
-	$actions = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
+	$actions = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
 	pg_assert_contains("ws_home(\$viewer, \$request['tables'] ?? array())", $actions, 'the call hands the kept ids over');
 
 	$draw = workspace_today_tables_test_method('drawHome');
@@ -67,14 +68,14 @@ function test_workspace_today_tables_card_wired()
 	pg_assert_contains("el('ul', 'pg-dash-tiles ws-today-table-tiles')", $tables, 'the tables are dashboard tiles');
 	pg_assert_contains("el('a', 'pg-dash-tile ws-today-table-tile')", $tables, 'each tile opens its table');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 	pg_assert_contains("api('ws_home', { tables: homeTablesKept() })", $source, 'Today sends the kept ids');
 	pg_assert_contains("'ws-wt-recent:'", $source, 'Today reads the list the table page keeps');
 
-	$head = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_wtable_head.js');
+	$head = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_wtable_head.js');
 	pg_assert_contains("'ws-wt-recent:'", $head, 'the table page keeps the list under the same key');
 	pg_assert_contains('.slice(0, 6)', $head, 'six kept');
 
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/ws_today.src.css');
+	$css = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/ws_today.src.css');
 	pg_assert_contains('── My tables ', $css, 'the card has its section');
 }

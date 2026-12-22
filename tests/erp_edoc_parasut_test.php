@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/edoc/registry.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/edoc/parasut.php');
 
@@ -292,7 +293,7 @@ function test_erp_edoc_parasut_invoice_payload_legacy_shipment()
 function test_erp_edoc_parasut_send_invoice_reads_the_order_shipment()
 {
 	$function = new ReflectionFunction('erp_edoc_parasut_send_invoice');
-	$source = implode('', array_slice(file($function->getFileName()), $function->getStartLine() - 1, $function->getEndLine() - $function->getStartLine() + 1));
+	$source = implode('', array_slice(pg_test_read_source_lines($function->getFileName()), $function->getStartLine() - 1, $function->getEndLine() - $function->getStartLine() + 1));
 
 	pg_assert_true((bool) preg_match('/SELECT [^"]*parasut_shipment_id[^"]* FROM orders WHERE id/', $source), 'the order read takes parasut_shipment_id');
 	pg_assert_contains("\$invoice['order_shipment_id']", $source);
@@ -550,7 +551,7 @@ function test_erp_edoc_parasut_detail_count()
 	$attributes = erp_edoc_parasut_edoc_attributes(pg_test_parasut_invoice(), $lines, 'einvoice', 'urn:mail:defaultpk@example.com', array('5002', '5003', '5004', '5005'));
 	pg_assert_same(array(array('detail_id' => 5002, 'vat_withholding_code' => '601')), $attributes['vat_withholding_params'] ?? null);
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/edoc/parasut.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/edoc/parasut.php');
 	$from = (int) strpos($source, 'function erp_edoc_parasut_submit_invoice(');
 	$section = substr($source, $from, strpos($source, "\n}\n", $from) - $from);
 	pg_assert_contains('count($detail_ids) !== erp_edoc_parasut_detail_count($lines)', $section, 'the hand-over counts the rounding lines');
@@ -1262,7 +1263,7 @@ function test_erp_edoc_parasut_final_consumer_card_matches()
 // The search by number takes a final-consumer card only after that check.
 function test_erp_edoc_parasut_contact_for_checks_final_consumer_card()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/edoc/parasut.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/edoc/parasut.php');
 	$from = strpos($source, 'function erp_edoc_parasut_contact_for(');
 	$section = substr($source, $from, strpos($source, "\n}\n", $from) - $from);
 
@@ -1474,7 +1475,7 @@ function test_erp_edoc_parasut_written_documents()
 // names no record; a row without the mark is answered at once.
 function test_erp_edoc_parasut_cancel_invoice_reads_the_mark()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/edoc/parasut.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/edoc/parasut.php');
 	$from = strpos($source, 'function erp_edoc_parasut_cancel_invoice(');
 	$section = substr($source, $from, strpos($source, "\n}\n", $from) - $from);
 	$read = strpos($section, "\$unsure = erp_edoc_parasut_unsure_read(\$invoice['parasut_invoice_id'] ?? '');");
@@ -1493,7 +1494,7 @@ function test_erp_edoc_parasut_cancel_invoice_reads_the_mark()
 // nothing about the record and is refused with Paraşüt's words.
 function test_erp_edoc_parasut_cancel_invoice_reads_only_the_record_404()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/edoc/parasut.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/edoc/parasut.php');
 	$from = strpos($source, 'function erp_edoc_parasut_cancel_invoice(');
 	$section = substr($source, $from, strpos($source, "\n}\n", $from) - $from);
 

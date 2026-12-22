@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/calendar_event_form.php');
 
 function calendar_event_form_test_days($chosen)
@@ -89,7 +90,7 @@ function test_calendar_event_form_yearly_repeat_moves_a_leap_day_to_the_month_en
 function test_calendar_event_form_both_screens_validate_through_the_shared_form()
 {
 	foreach (array('add_calendar_event.php' => "pg_calendar_event_form_validate(\$liveform)", 'edit_calendar_event.php' => "pg_calendar_event_form_validate(\$liveform, \$liveform->get_field_value('id'))") as $file => $call) {
-		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 
 		pg_assert_true(strpos($source, "require_once(PG_FUNCTIONS_DIR . '/includes/forms/calendar_event_form.php');") !== false, $file . ' does not load the shared form');
 		pg_assert_true(strpos($source, $call) !== false, $file . ' does not validate through the shared form');
@@ -99,7 +100,7 @@ function test_calendar_event_form_both_screens_validate_through_the_shared_form(
 
 function test_calendar_event_form_select_all_switches_name_their_list()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/calendar_event_form.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/calendar_event_form.php');
 
 	foreach (array('0' => 'Available Event Location(s)', '1' => 'Post to any of my Calendars') as $n => $heading) {
 		$id = 'multiselect-checkbox-checker-' . $n;
@@ -133,16 +134,16 @@ function test_calendar_event_form_start_calendars_tick_nothing_without_a_clear_c
 
 function test_calendar_event_form_create_link_carries_the_viewed_calendar()
 {
-	$calendars = file_get_contents(PG_FUNCTIONS_DIR . '/calendars.php');
+	$calendars = pg_test_read_source(PG_FUNCTIONS_DIR . '/calendars.php');
 	pg_assert_true(strpos($calendars, "add_calendar_event.php?calendar_id=' . urlencode(") !== false, 'calendars.php does not pass the viewed calendar to the create screen');
 
-	$add = file_get_contents(PG_FUNCTIONS_DIR . '/add_calendar_event.php');
+	$add = pg_test_read_source(PG_FUNCTIONS_DIR . '/add_calendar_event.php');
 	pg_assert_true(strpos($add, 'pg_calendar_event_form_start_calendars(') !== false, 'add_calendar_event.php does not tick the start calendar');
 }
 
 function test_calendar_event_form_uses_the_edit_screen_layout()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/calendar_event_form.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/calendar_event_form.php');
 
 	pg_assert_contains('<div class="col-12 lg:col-8 2xl:col-9 order-1">', $source, 'the field cards sit in the form column');
 	pg_assert_contains('<div class="col-12 lg:col-4 2xl:col-3 order-2">', $source, 'the calendars card sits in the status column');
@@ -150,7 +151,7 @@ function test_calendar_event_form_uses_the_edit_screen_layout()
 	pg_assert_true(strpos($source, '<div class="card my-7">') === false, 'no card is stacked full width');
 
 	foreach (array('add_calendar_event.php', 'edit_calendar_event.php') as $file) {
-		$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 		pg_assert_contains('<div class="col-12 order-3 position-sticky" style="bottom:0; z-index:3;">', $screen, $file . ' puts its save bar in its own sticky column');
 	}
 }
@@ -175,7 +176,7 @@ function test_calendar_event_form_check_window_reads_the_day_month_order()
 
 function test_calendar_event_form_non_repeating_location_check_uses_the_converted_window()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/calendar_event_form.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/calendar_event_form.php');
 
 	pg_assert_contains("\$check_window['start'], \$check_window['end'], \$calendar_event_id);", $source, 'the non-repeating check is given Y-m-d times');
 	pg_assert_true(strpos($source, '$calendar_event_location, $start_time, $end_time, $calendar_event_id') === false, 'the raw form value no longer reaches the check');
@@ -199,7 +200,7 @@ function test_calendar_event_form_whole_numbers_refuse_signs_decimals_and_overfl
 
 function test_calendar_event_form_number_fields_take_no_minus_or_decimals()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/calendar_event_form.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/calendar_event_form.php');
 
 	pg_assert_true(strpos($source, "'data-inputmask-alias'=>'decimal'") === false, 'no decimal mask on a count');
 	pg_assert_same(4, substr_count($source, "'data-inputmask-allowminus'=>'false'"), 'repeat, unpublish and both spots fields take no minus');
@@ -207,8 +208,8 @@ function test_calendar_event_form_number_fields_take_no_minus_or_decimals()
 
 function test_calendar_event_form_time_suffix_has_its_own_id()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/calendar_event_form.php');
-	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/calendar_event_form.php');
+	$script = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
 
 	// pg_fields.js names a label without an id <field>_label: the suffix
 	// span with that id made the all day switch hide the whole label.
@@ -220,14 +221,14 @@ function test_calendar_event_form_time_suffix_has_its_own_id()
 
 function test_calendar_event_form_reservations_switch_reruns_the_repeat_toggle()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/calendar_event_form.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/calendar_event_form.php');
 
 	pg_assert_contains("'id' => 'reservations', 'name' => 'reservations', 'value' => '1', 'class' => 'collapse-switcher no-bs', 'onclick' => 'toggle_calendar_event_recurrence()'", $source, 'Repeat then Reservations shows the separate reservations row');
 }
 
 function test_calendar_event_edit_screen_clears_the_saved_form_before_send_to()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_calendar_event.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_calendar_event.php');
 	$clear = strpos($source, "\$send_to = \$liveform->get_field_value('send_to');\n        \$liveform->remove_form();");
 
 	pg_assert_true($clear !== false, 'the form leaves the session on save');
@@ -245,20 +246,20 @@ function test_calendar_text_too_long_counts_characters_not_bytes()
 
 function test_calendar_forms_refuse_texts_longer_than_their_columns()
 {
-	$event = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/calendar_event_form.php');
+	$event = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/calendar_event_form.php');
 
 	pg_assert_contains("'name' => array(lang('Name'), 100)", $event);
 	pg_assert_contains("'short_description' => array(lang('Short Description'), 255)", $event);
 	pg_assert_contains("'reserve_button_label' => array(lang('Reserve Button Label'), 50)", $event);
 
 	foreach (array('includes/forms/calendar_form.php', 'add_calendar_event_location.php', 'edit_calendar_event_location.php') as $file) {
-		pg_assert_contains("pg_calendar_form_check_lengths(\$liveform, array('name' => array(lang('Name'), 100)));", (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $file);
+		pg_assert_contains("pg_calendar_form_check_lengths(\$liveform, array('name' => array(lang('Name'), 100)));", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file), $file);
 	}
 }
 
 function test_calendar_event_form_accepts_only_the_repeat_types_it_expands()
 {
-	$event = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/calendar_event_form.php');
+	$event = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/calendar_event_form.php');
 
 	// An unknown type was stored as '' and drew the event on its start day
 	// once per repeat.
@@ -268,7 +269,7 @@ function test_calendar_event_form_accepts_only_the_repeat_types_it_expands()
 
 function test_calendar_event_all_day_off_restores_a_full_date_and_time()
 {
-	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+	$script = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
 
 	// Switching all day off left the date-only text in the store, and the
 	// save was refused while the box showed a date and time.
@@ -388,7 +389,7 @@ function test_calendar_event_form_repeat_number_takes_1_to_999()
 
 function test_calendar_event_form_refuses_more_than_999_repeats_with_a_message()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/calendar_event_form.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/calendar_event_form.php');
 
 	pg_assert_contains("'A calendar event repeats at most {var:1} times. Please lower the repeat number.'", $source);
 	pg_assert_contains("'id'=>'total_recurrence_number', 'name'=>'total_recurrence_number', 'aria-label'=>lang('Up To'), 'size'=>'5', 'maxlength'=>\$repeat_number_maxlength", $source);

@@ -20,6 +20,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/waf.php');
 
 // The first refusal of a minute is an offence; the ones after it in the same
@@ -55,7 +56,7 @@ function waf_offence_test_function_source($source, $name)
 // a spoofed crawler do not.
 function test_waf_offence_rate_refusals_are_folded()
 {
-	$waf = (string) file_get_contents(PG_FUNCTIONS_DIR . '/waf.php');
+	$waf = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/waf.php');
 
 	foreach (array('waf_handle_rate_sensitive', 'waf_handle_rate_api') as $handler) {
 		pg_assert_contains('waf_register_offence($ip, 5, $blocking, true);', waf_offence_test_function_source($waf, $handler), $handler);
@@ -66,12 +67,12 @@ function test_waf_offence_rate_refusals_are_folded()
 
 	// The password reset ceiling refuses a whole company's reset wave from
 	// one address; its refusals are folded like the firewall's own.
-	$auth = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/auth.php');
+	$auth = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/auth.php');
 	pg_assert_contains('waf_register_offence(waf_client_ip(), 5, $blocking, true);', waf_offence_test_function_source($auth, 'pg_password_reset_deny'));
 
 	// A wrong key or password is one act per request, as before.
 	foreach (array('includes/api/auth.php', 'includes/api/outbound/webhook_receiver.php', 'includes/workspace/guests.php', 'includes/fn/prototype.php', 'includes/fn/prototype_links.php') as $file) {
-		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 		pg_assert_same(0, preg_match('/waf_register_offence\([^;]*,\s*true\);/', $source), $file);
 		pg_assert_true(strpos($source, 'waf_register_offence(') !== false, $file . ' still registers');
 	}
@@ -81,7 +82,7 @@ function test_waf_offence_rate_refusals_are_folded()
 // staff question only after it, and a spared address is logged as would-ban.
 function test_waf_offence_order_of_checks()
 {
-	$waf = (string) file_get_contents(PG_FUNCTIONS_DIR . '/waf.php');
+	$waf = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/waf.php');
 	$body = waf_offence_test_function_source($waf, 'waf_register_offence');
 
 	$fold      = strpos($body, "waf_offence_is_repeat(\$burst, waf_rate_record(\$subject, 'of', 60))");
@@ -102,7 +103,7 @@ function test_waf_offence_order_of_checks()
 // other's write and both pass as repeats.
 function test_waf_offence_bucket_count_is_the_written_one()
 {
-	$waf = (string) file_get_contents(PG_FUNCTIONS_DIR . '/waf.php');
+	$waf = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/waf.php');
 	$body = waf_offence_test_function_source($waf, 'waf_rate_record');
 
 	pg_assert_contains('hits = LAST_INSERT_ID(IF(window_start <', $body);
@@ -117,7 +118,7 @@ function test_waf_offence_bucket_count_is_the_written_one()
 // ban would name; the address of a token follows its activity.
 function test_waf_offence_staff_lookup_reads_the_block_and_roles_first()
 {
-	$waf = (string) file_get_contents(PG_FUNCTIONS_DIR . '/waf.php');
+	$waf = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/waf.php');
 	$body = waf_offence_test_function_source($waf, 'waf_address_has_staff_sign_in');
 
 	pg_assert_contains("t.ip_address LIKE '%:%'", $body, 'every IPv6 address of the day');
@@ -126,10 +127,10 @@ function test_waf_offence_staff_lookup_reads_the_block_and_roles_first()
 	pg_assert_contains('LIMIT 500', $body);
 	pg_assert_contains('waf_user_id_is_staff($user_id)', $body, 'one copy of the staff rule');
 
-	$auth = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/auth.php');
+	$auth = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/auth.php');
 	pg_assert_same(2, substr_count($auth, '" . $auth_bind_stamp . "'), 'both activity stamps carry the address');
 	pg_assert_contains("ip_address = '\" . escape(pg_auth_request_address()) . \"'", $auth);
-	$shared = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/authentication.php');
+	$shared = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/authentication.php');
 	pg_assert_contains("last_used_at = '\" . time() . \"', ip_address = '\" . escape(pg_auth_request_address()) . \"'", $shared, 'the remember-me redeem too');
 	pg_assert_same('', pg_auth_request_address(), 'no address outside a request');
 }
@@ -138,7 +139,7 @@ function test_waf_offence_staff_lookup_reads_the_block_and_roles_first()
 // refusal does not place the ban again; both keys of a /64 ban are cleared.
 function test_waf_offence_release_and_allow_clear_the_bucket()
 {
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_waf_log.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_waf_log.php');
 
 	$release = strpos($screen, "if (isset(\$_POST['submit_release'])) {");
 	$allow   = strpos($screen, "if (isset(\$_POST['submit_allow'])) {");
@@ -150,11 +151,11 @@ function test_waf_offence_release_and_allow_clear_the_bucket()
 	pg_assert_true($release < $first && $first < $allow, 'the release branch releases the address');
 
 	// The release (also Settings › Firewall's Release) clears the address.
-	$rescue = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/waf_rescue.php');
+	$rescue = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/waf_rescue.php');
 	pg_assert_contains('waf_offence_clear($ip);', waf_offence_test_function_source($rescue, 'pg_waf_release_auto_ban'), 'the release clears the released address');
 	pg_assert_true($allow < $matched && $matched < $allowed, 'the allow branch clears every ban it lifts and the address itself');
 
-	$waf = (string) file_get_contents(PG_FUNCTIONS_DIR . '/waf.php');
+	$waf = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/waf.php');
 	$body = waf_offence_test_function_source($waf, 'waf_offence_clear');
 	pg_assert_contains("waf_rate_clear(\$key, 'o');", $body);
 	pg_assert_contains("waf_rate_clear(\$key, 'of');", $body);
@@ -166,23 +167,23 @@ function test_waf_offence_release_and_allow_clear_the_bucket()
 // among what the firewall held back.
 function test_waf_offence_would_ban_has_a_badge()
 {
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_waf_log.php');
-	pg_assert_contains("'would-ban'   => array('bg-warning fg-black', lang('Would ban')),", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/waf_log_list.php'));
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_waf_log.php');
+	pg_assert_contains("'would-ban'   => array('bg-warning fg-black', lang('Would ban')),", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/waf_log_list.php'));
 	// The screen counts a would-ban apart from the requests it would block.
 	pg_assert_contains("pg_waf_log_list_request_actions('would_block')", $screen);
 	pg_assert_contains("pg_waf_log_list_request_actions('bans')", $screen);
 
-	$widget = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/dashboard/widgets/widget_21.php');
+	$widget = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/dashboard/widgets/widget_21.php');
 	pg_assert_contains("'would-ban'   => array('warning',           lang('Would ban')),", $widget);
 	pg_assert_contains("action IN ('would-block','would-rate','would-ban')", $widget);
-	pg_assert_contains("action IN ('would-block','would-rate','would-ban')", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/dashboard/widgets/widget_22.php'));
+	pg_assert_contains("action IN ('would-block','would-rate','would-ban')", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/dashboard/widgets/widget_22.php'));
 }
 
 // The fourth simultaneous request is refused and logged, but is no offence:
 // an office behind one address opens that many forms at once.
 function test_waf_offence_concurrent_refusal_is_no_offence()
 {
-	$waf = (string) file_get_contents(PG_FUNCTIONS_DIR . '/waf.php');
+	$waf = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/waf.php');
 	$body = waf_offence_test_function_source($waf, 'waf_handle_inflight');
 
 	pg_assert_same(false, strpos($body, 'waf_register_offence('), 'no offence for a concurrent refusal');
@@ -211,7 +212,7 @@ function test_waf_offence_rate_ban_stays_off_the_ladder()
 	pg_assert_contains('POW(4, LEAST(GREATEST(hit_count, 1) - 1, 8))', $signature);
 	pg_assert_contains('GREATEST(expires_at, 4600)', $signature, 'a running ban keeps at least the base');
 
-	$waf = (string) file_get_contents(PG_FUNCTIONS_DIR . '/waf.php');
+	$waf = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/waf.php');
 	pg_assert_contains('waf_last_category($category);', waf_offence_test_function_source($waf, 'waf_log_event'));
 	$body = waf_offence_test_function_source($waf, 'waf_register_offence');
 	$read = strpos($body, '$climb = waf_auto_ban_climbs(waf_last_category());');

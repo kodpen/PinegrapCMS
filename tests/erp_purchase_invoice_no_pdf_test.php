@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_ERP_ENTRY')) {
 	define('PG_ERP_ENTRY', true);
 }
@@ -27,7 +29,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/erp/archive.php');
 // The body of a PHP function in a source file, for pins on its calls.
 function erp_purchase_no_pdf_function_source_for_test($file, $function)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 	$start = strpos($source, 'function ' . $function . '(');
 
 	pg_assert_true($start !== false, $function . ' is in ' . $file);
@@ -74,13 +76,13 @@ function test_erp_accountant_pack_takes_only_the_providers_copy_of_a_purchase()
 // The invoice screen and its drawer draw no PDF / Download for a purchase.
 function test_erp_invoice_screen_draws_no_pdf_for_a_purchase()
 {
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_erp_invoice.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_erp_invoice.php');
 
 	pg_assert_contains("\$has_own_pdf = erp_archive_keeps_rendering((string) \$invoice['direction']);", $screen, 'the screen asks the archive');
 	pg_assert_true((bool) preg_match('/\'primary\' => \$has_own_pdf\s*\?\s*\'<a [^>]*get_erp_invoice_pdf\.php\?id=\' \. \$invoice_id \. \'"/', $screen), 'PDF is drawn only then');
 	pg_assert_true((bool) preg_match('/if \(\$has_own_pdf\) \{\s*\$toolbar_more\[\] = \'<a [^>]*get_erp_invoice_pdf\.php\?id=\' \. \$invoice_id \. \'&amp;download=1/', $screen), 'Download is drawn only then');
 
-	$drawer = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/drawer.php');
+	$drawer = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/drawer.php');
 
 	pg_assert_contains("(!\$is_draft && erp_archive_keeps_rendering((string) \$invoice['direction'])) ? '<a class=\"btn btn-sm btn-outline theme-secondary\" href=\"get_erp_invoice_pdf.php", $drawer, 'the drawer the same');
 }
@@ -89,7 +91,7 @@ function test_erp_invoice_screen_draws_no_pdf_for_a_purchase()
 // kept copy, the ?html=1 rendering or the download.
 function test_erp_invoice_pdf_answers_a_purchase_with_a_notice()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_erp_invoice_pdf.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_erp_invoice_pdf.php');
 
 	pg_assert_contains('SELECT id, full_number, status, direction FROM erp_invoices', $source, 'it reads the direction');
 

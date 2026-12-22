@@ -23,6 +23,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The card prints the address of the flow's script.
 foreach (array('OUTPUT_PATH' => '/', 'OUTPUT_SOFTWARE_DIRECTORY' => 'pinegrap') as $dashboard_v2_status_test_name => $dashboard_v2_status_test_value) {
 	if (!defined($dashboard_v2_status_test_name)) {
@@ -35,7 +37,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/page_status.php');
 
 function dashboard_v2_status_fixture($name)
 {
-	return (string) file_get_contents(__DIR__ . '/fixtures/health_gauge/' . $name);
+	return (string) pg_test_read_source(__DIR__ . '/fixtures/health_gauge/' . $name);
 }
 
 function dashboard_v2_status_checks()
@@ -46,7 +48,7 @@ function dashboard_v2_status_checks()
 function test_dashboard_v2_status_gauge_matches_widget_2()
 {
 	foreach (array(0, 44, 100) as $score) {
-		pg_assert_same(dashboard_v2_status_fixture('gauge_' . $score . '.html'), pg_health_gauge($score), 'score ' . $score);
+		pg_assert_same(dashboard_v2_status_fixture('gauge_' . $score . '.html'), pg_test_lf(pg_health_gauge($score)), 'score ' . $score);
 	}
 }
 
@@ -71,13 +73,13 @@ function test_dashboard_v2_status_groove_leaves_the_bar_end_free()
 function test_dashboard_v2_status_chips_match_widget_2()
 {
 	foreach (array(0, 2) as $role) {
-		pg_assert_same(dashboard_v2_status_fixture('chips_role_' . $role . '.html'), pg_system_status_chips(dashboard_v2_status_checks(), $role), 'role ' . $role);
+		pg_assert_same(dashboard_v2_status_fixture('chips_role_' . $role . '.html'), pg_test_lf(pg_system_status_chips(dashboard_v2_status_checks(), $role)), 'role ' . $role);
 	}
 }
 
 function test_dashboard_v2_status_widget_2_calls_the_shared_functions()
 {
-	$widget = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/dashboard/widgets/widget_2.php');
+	$widget = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/dashboard/widgets/widget_2.php');
 
 	pg_assert_contains("pg_health_gauge(\$health_score, 'classic', pg_system_status_security_problem(\$health_checks))", $widget);
 	pg_assert_contains("pg_system_status_chips(\$reading_checks, \$user['role'], 'system_status_detail_', array(), \$mailboxes_open)", $widget);
@@ -294,7 +296,7 @@ function test_dashboard_v2_status_look_attributes()
 // note never counts as a rule.
 function dashboard_v2_status_css()
 {
-	return (string) preg_replace('#/\*.*?\*/#s', '', (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/pg_dash.src.css'));
+	return (string) preg_replace('#/\*.*?\*/#s', '', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/pg_dash.src.css'));
 }
 
 // Lights off drops the gauge's bloom and glow and leaves its twinkle
@@ -390,7 +392,7 @@ function test_dashboard_v2_status_changelog_dialog_returns_sections()
 
 	pg_assert_true(is_array($dialog['sections']), 'sections');
 	pg_assert_same(pg_changelog_sections(), $dialog['sections']);
-	pg_assert_contains("\$changelog_sections = \$changelog_dialog['sections'];", (string) file_get_contents(PG_FUNCTIONS_DIR . '/welcome.php'));
+	pg_assert_contains("\$changelog_sections = \$changelog_dialog['sections'];", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/welcome.php'));
 }
 
 function dashboard_v2_status_tools($role)

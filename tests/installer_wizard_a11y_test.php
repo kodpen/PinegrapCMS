@@ -18,15 +18,16 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once PG_FUNCTIONS_DIR . '/includes/install/frame.php';
 require_once PG_FUNCTIONS_DIR . '/includes/install/summary.php';
 
 function installer_wizard_a11y_source()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/install/index.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/install/index.php');
 
 	foreach (glob(PG_FUNCTIONS_DIR . '/includes/install/*.php') as $file) {
-		$source .= (string) file_get_contents($file);
+		$source .= (string) pg_test_read_source($file);
 	}
 
 	return $source;
@@ -73,7 +74,7 @@ function test_installer_wizard_problems_are_announced()
 {
 	$php = installer_wizard_a11y_source();
 
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_install.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_install.js');
 
 	pg_assert_contains("alert.setAttribute('role', 'alert');", $js, 'a problem without a field is an alert');
 	pg_assert_contains("element.setAttribute('aria-invalid', 'true');", $js, 'a field with a fault is marked invalid');

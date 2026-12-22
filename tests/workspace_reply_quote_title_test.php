@@ -17,9 +17,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function workspace_reply_quote_title_source()
 {
-	return (string) file_get_contents(dirname(__DIR__) . '/pinegrap/assets/js/workspace.js');
+	return (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/assets/js/workspace.js');
 }
 
 // Runs a script with Node and answers what it printed as JSON; null without

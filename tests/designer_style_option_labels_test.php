@@ -20,6 +20,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(__DIR__ . '/helpers/language_map.php');
 
 // Cuts the function that starts with $start out of the designer's source,
@@ -57,7 +58,7 @@ function _test_sol_run($cases, $keys = array())
 		$i18n[$key] = isset($language[$key]) ? $language[$key] : $key;
 	}
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$script = 'var sdDesign = {i18n: ' . json_encode((object) $i18n) . "};\n"
 		. _test_sol_cut($source, '    function _sdT(key, vars) {') . "\n"
 		. _test_sol_cut($source, '    function capFirst(s) {') . "\n"
@@ -261,7 +262,7 @@ function test_designer_style_option_labels_english()
 function test_designer_style_option_labels_colour_row_keys()
 {
 	$language = pg_test_language_map();
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	pg_assert_contains("row(_sdT('Text Color'),", $source);
 	pg_assert_contains("row(_sdT('Background Color'),", $source);
 	pg_assert_same(0, preg_match_all("/row\\(_sdT\\('(Text Col|Bg Col|Bg Color)'\\)/", $source));
@@ -319,7 +320,7 @@ function test_designer_style_option_labels_typography()
 // go through _sdT(); the stored values stay the CSS keywords.
 function test_designer_style_option_labels_theme_rows()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_theme.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer_theme.js');
 	pg_assert_contains("{ name: '--bs-success',   label: _sdT('Success'),", $source);
 	pg_assert_same(2, substr_count($source, "opts: ['none','underline','overline','line-through'], optLabels: _sdThemeDecorationLabels(),"));
 	pg_assert_contains("esc(v.optLabels && v.optLabels[o] ? v.optLabels[o] : o)", $source);

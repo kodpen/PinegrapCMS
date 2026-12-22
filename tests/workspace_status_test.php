@@ -16,6 +16,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // Function definitions only: nothing in the file runs a query when loaded.
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/status.php');
 
@@ -61,7 +63,7 @@ function test_workspace_status_checkin_in_earlier_version_cannot_be_answered()
 // The answer box of the card follows the server's can_answer.
 function test_workspace_status_checkin_card_reads_the_floor()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/status.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/status.php');
 
 	pg_assert_true(strpos($source, "ws_checkin_can_answer(\$can_post[\$channel_id], (int) \$checkin['message_id'], ws_channel_floor(\$channel_id))") !== false, 'ws_status_cards_map() asks the channel floor');
 }
@@ -71,7 +73,7 @@ function test_workspace_status_checkin_card_reads_the_floor()
 // left a licence refusal and the hold unrecorded for every other caller.
 function test_workspace_status_ai_draft_goes_through_pg_ai_chat()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/status.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/status.php');
 	$start = strpos($source, 'function ws_status_ai_draft(');
 	pg_assert_true($start !== false, 'the draft function is there');
 

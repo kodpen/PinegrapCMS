@@ -288,7 +288,7 @@ function workspace_notice_places_test_notify_kinds()
 			continue;
 		}
 
-		$code = (string) file_get_contents($file->getPathname());
+		$code = (string) pg_test_read_source($file->getPathname());
 
 		if (strpos($code, 'ws_notify(') === false) {
 			continue;
@@ -447,7 +447,7 @@ function test_workspace_notice_readers_are_where_the_record_or_screen_opens()
 	pg_assert_contains("if (!empty(\$request['screen'])) {\n                ws_notice_tool_read(\$viewer, 'notes');", $case('ws_notes', 'ws_note_groups'), 'the notes screen\'s first load only');
 	pg_assert_contains("ws_notice_tool_read(\$viewer, 'calendar');", $case('ws_calendar', 'ws_my_calendar'));
 	pg_assert_contains("ws_notice_tool_read(\$viewer, 'my_calendar');", $case('ws_my_calendar', 'ws_personal_plan_get'));
-	pg_assert_contains("ws_notice_tool_read(\$viewer, 'wtables');", (string) file_get_contents(PG_FUNCTIONS_DIR . '/workspace_wtables.php'), 'the Data screen');
+	pg_assert_contains("ws_notice_tool_read(\$viewer, 'wtables');", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/workspace_wtables.php'), 'the Data screen');
 	pg_assert_false(strpos($case('ws_bootstrap', 'ws_side'), 'ws_notice_tool_read(') !== false, 'the start-up reads nothing');
 	pg_assert_false(strpos($case('ws_side', 'ws_channels'), 'ws_notice_tool_read(') !== false, 'nor the list');
 
@@ -457,7 +457,7 @@ function test_workspace_notice_readers_are_where_the_record_or_screen_opens()
 	pg_assert_contains('ws_inbox_mark_read($user_id, $ids);', pg_test_function_source('ws_notice_flow_read'));
 
 	// The notes screen's poll asks without the flag.
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 
 	pg_assert_contains("api('ws_notes', { search: search, screen: opened ? 1 : 0 })", $js);
 	pg_assert_same(1, substr_count($js, 'loadList(true)'), 'opened once');

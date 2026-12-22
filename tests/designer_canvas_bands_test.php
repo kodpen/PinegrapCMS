@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // Runs `$code` in Node with window.PGCanvasBands loaded as C; its `out`
 // comes back decoded. Null when Node cannot run.
 function canvas_bands_test_node($code)
@@ -36,7 +38,7 @@ function canvas_bands_test_node($code)
 	}
 
 	$script = "var window = {};\n"
-		. file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_canvas_bands.js') . "\n"
+		. pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_canvas_bands.js') . "\n"
 		. "var C = window.PGCanvasBands, out = null;\n"
 		. $code . "\n"
 		. 'console.log(JSON.stringify(out));';
@@ -292,7 +294,7 @@ function test_canvas_bands_are_a_part()
 
 	pg_assert_same('always', pg_designer_part_files()['bands']['when'], 'the screen hands the part over');
 
-	$core = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$core = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	pg_assert_contains("_sdPartCall('bands', 'draw', [_sdBandsHost(node)])", $core, 'the core draws through the part');
 	pg_assert_contains("_sdPartLoad('spacing').then(", $core, 'after the Spacing box\'s part, which brings PGSpacingBox');
 	pg_assert_contains("_sdPartApis.bands.hide()", $core, 'and hides it once loaded');
@@ -304,12 +306,12 @@ function test_canvas_bands_are_a_part()
 // which brings PGDesignerTour, not 'bands' (#11921).
 function test_canvas_bands_read_the_spacing_box_late()
 {
-	$part = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_bands.js');
+	$part = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer_bands.js');
 	pg_assert_false(strpos($part, 'var B = window.PGSpacingBox') !== false, 'not taken once in the factory');
 	pg_assert_false((bool) preg_match('/\\bB\\.(read|sides|write)\\(/', $part), 'no use of a captured B');
 	pg_assert_contains('window.PGSpacingBox', $part, 'read where it is used');
 
-	$core = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$core = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	pg_assert_false(strpos($core, "tour: function () { return _sdPartLoad('bands'); }") !== false, 'the mirrors do not load the bands for the tour');
 	pg_assert_contains("tour: function () { return _sdPartCall('tour', 'model', []); }", $core, 'they ask the tour part');
 }
@@ -415,7 +417,7 @@ function test_canvas_bands_hold_step()
 // writes the column control's width for the size the canvas shows.
 function test_canvas_bands_column_handle_and_gaps_in_the_part()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_bands.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer_bands.js');
 	pg_assert_contains('sd-cgb-col', $js, 'a column handle');
 	pg_assert_contains('sd-cgb-gc', $js, 'the twelve columns drawn over the row');
 	pg_assert_contains('C.colSpan(', $js, 'the span under the pointer');
@@ -426,7 +428,7 @@ function test_canvas_bands_column_handle_and_gaps_in_the_part()
 	pg_assert_contains("_sdT('the gap above')", $js, 'the label names the gap');
 	pg_assert_false((bool) preg_match('/\bdoc\.(createElement|body\.appendChild)/', $js), 'nothing is put into the canvas\' page');
 
-	$core = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$core = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$from = strpos($core, '    function _sdBandsCol(node)');
 	pg_assert_true($from !== false, 'the core gives a column\'s host');
 	$fn = substr($core, (int) $from, 1600);
@@ -445,7 +447,7 @@ function test_canvas_bands_column_handle_and_gaps_in_the_part()
 // handle refused the next drag (S.live stayed set).
 function test_canvas_bands_drag_ends_without_its_release()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_bands.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer_bands.js');
 
 	pg_assert_true(strpos($js, 'function _bdLetGo(ev) {') !== false, 'a move with the main button no longer held is told');
 	pg_assert_true(strpos($js, "return typeof ev.buttons === 'number' && !(ev.buttons & 1);") !== false, 'from the buttons held');
@@ -460,8 +462,8 @@ function test_canvas_bands_drag_ends_without_its_release()
 // and drop the observer with their other listeners.
 function test_canvas_bands_and_lines_follow_the_area_size()
 {
-	$bands = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_bands.js');
-	$guides = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_guides.js');
+	$bands = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer_bands.js');
+	$guides = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer_guides.js');
 
 	pg_assert_true(strpos($bands, 'S.ro = new ResizeObserver(_bdAreaScroll);') !== false && strpos($bands, 'S.ro.observe(area);') !== false, 'the bands observe the area');
 	pg_assert_same(2, substr_count($bands, 'if (S.ro) { S.ro.disconnect(); S.ro = null; }'), 'and let it go with the area or on hide');
@@ -566,7 +568,7 @@ function test_canvas_bands_in_a_design_without_bootstrap()
 		pg_assert_contains("if (node.type !== 'col' || !_sdUsesBootstrap()) return null;", substr($core, $start, $end - $start), 'the column handle is Bootstrap\'s');
 	}
 
-	$part = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_bands.js');
+	$part = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer_bands.js');
 	pg_assert_contains('function _bdCss() { return window.PGSpacingCss; }', $part, 'the CSS writer read where it is used');
 	pg_assert_contains('_bdCss().change(', $part, 'a change written as the Spacing box writes CSS');
 	pg_assert_contains('_bdCss().stepValue(', $part, 'a step as a CSS length');

@@ -16,6 +16,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_API_PANEL')) {
 	define('PG_API_PANEL', true);
 }
@@ -69,7 +71,7 @@ function test_ws_api_meeting_link_route()
 // booking staff gets the screen's 404.
 function test_ws_api_meeting_link_refusals()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/api_meeting_link.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/api_meeting_link.php');
 	$start = strpos($source, 'function ws_api_meeting_link_get(');
 	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
 
@@ -113,7 +115,7 @@ function test_ws_api_meeting_link_writes_are_the_persons_own()
 
 	pg_assert_same('/workspace/meeting-link/short/delete', $found['workspace.meeting_link.short.delete_post']['path'], 'the delete twin');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/api_meeting_link.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/api_meeting_link.php');
 
 	foreach (array('ws_api_meeting_link_meeting_url_set', 'ws_api_meeting_link_short_set', 'ws_api_meeting_link_short_delete') as $handler) {
 		$start = strpos($source, 'function ' . $handler . '(');
@@ -130,7 +132,7 @@ function test_ws_api_meeting_link_writes_are_the_persons_own()
 	pg_assert_true(strpos($gate, 'ws_api_own_words_only(') !== false, 'a key and a connection are refused');
 
 	// The screen saves through the same functions.
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/workspace_meeting_link.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/workspace_meeting_link.php');
 
 	pg_assert_true(strpos($screen, 'pg_booking_link_short_save(') !== false, 'the screen saves the short address through the shared function');
 	pg_assert_true(strpos($screen, 'pg_booking_link_short_remove(') !== false, 'and removes it through the shared function');

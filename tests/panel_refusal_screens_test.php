@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function pg_test_refusal_function_body($source, $name)
 {
 	$start = strpos($source, 'function ' . $name . '(');
@@ -33,7 +35,7 @@ function pg_test_refusal_function_body($source, $name)
 // The popup refusal prints a whole panel document: frame, alert, Close, footer.
 function test_panel_refusal_email_campaign_popup_framed()
 {
-	$body = pg_test_refusal_function_body(file_get_contents(PG_FUNCTIONS_DIR . '/send_email_campaign.php'), 'output_error_in_popup');
+	$body = pg_test_refusal_function_body(pg_test_read_source(PG_FUNCTIONS_DIR . '/send_email_campaign.php'), 'output_error_in_popup');
 
 	pg_assert_true($body !== '', 'output_error_in_popup() exists');
 	pg_assert_true(strpos($body, "output_header_secure(array('title'=>lang('Send E-mail Campaign'),'icon'=>'campaign'))") !== false, 'popup refusal opens the window frame');
@@ -49,8 +51,8 @@ function test_panel_refusal_email_campaign_cancelled_translated()
 {
 	// The refusal is built by pg_email_campaign_send_refusal() and printed
 	// by the send window's popup error.
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_send.php');
-	$window = file_get_contents(PG_FUNCTIONS_DIR . '/send_email_campaign.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_send.php');
+	$window = pg_test_read_source(PG_FUNCTIONS_DIR . '/send_email_campaign.php');
 
 	pg_assert_true(strpos($source, "return lang('The e-mail campaign may not be sent because it is cancelled.  Please update the status in order to send the e-mail campaign.');") !== false, 'cancelled sentence passed through lang()');
 	pg_assert_true(strpos($window, 'output_error_in_popup(h($send_refusal))') !== false, 'the window prints the refusal');
@@ -59,7 +61,7 @@ function test_panel_refusal_email_campaign_cancelled_translated()
 // The packing slip's missing recipient is translated and answers 404.
 function test_panel_refusal_packing_slip_recipient_translated_404()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/print_packing_slip.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/print_packing_slip.php');
 
 	pg_assert_true(strpos($source, "output_error(lang('The recipient could not be found.') . ' <a href=\"javascript:history.go(-1)\">' . lang('Go back') . '</a>.', 404);") !== false, 'translated refusal with 404');
 	pg_assert_true(strpos($source, "'The recipient could not be found. <a") === false, 'no untranslated sentence left');

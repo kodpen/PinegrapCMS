@@ -18,13 +18,14 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/panel/actions.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/layouts.php');
 
 function _legacy_region_source($name)
 {
 	$function = new ReflectionFunction($name);
-	$lines = file($function->getFileName());
+	$lines = pg_test_read_source_lines($function->getFileName());
 
 	return implode('', array_slice($lines, $function->getStartLine() - 1, $function->getEndLine() - $function->getStartLine() + 1));
 }
@@ -51,7 +52,7 @@ function _legacy_region_node($names, $script)
 		return null;
 	}
 
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$code_js = '';
 	$found = true;
 
@@ -136,7 +137,7 @@ function test_legacy_region_marking_flag()
 // pass; the page's own system region has no marker of its own any more.
 function test_legacy_region_render_marks_every_region()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_page_content.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_page_content.php');
 
 	$mark = strpos($source, "if (function_exists('pg_layout_region_marking') && pg_layout_region_marking()) {\n        \$content = pg_layout_region_mark_tags(\$content);");
 	$first_pass = strpos($source, "preg_match_all('/<cregion>.*?<\\/cregion>/i', \$content, \$regions);");
@@ -196,7 +197,7 @@ function test_legacy_region_preview_endpoint()
 // scripts, frames and plugins, event attributes, javascript: addresses.
 function test_legacy_region_preview_canvas()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 
 	pg_assert_contains('if (_sdRegionTrueKey(node)) _sdRegionTrueAppend(doc, rg, node);', $js);
 	pg_assert_false(strpos($js, 'function _sdLegacyRegionAppend(') !== false, 'one way of drawing a region');

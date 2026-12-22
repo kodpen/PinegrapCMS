@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_API_PANEL')) {
 	define('PG_API_PANEL', true);
 }
@@ -102,19 +104,19 @@ function test_auto_dialog_content_over_the_api()
 	pg_assert_same(array('component', 7), array($out['content'], $out['component_id']), 'the answer carries them');
 	pg_assert_same(null, api_design_auto_dialog_present(array('component_id' => 0) + $row)['component_id'], 'null for none');
 
-	$prepare = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/design_dialogs_regions.php');
+	$prepare = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/resources/design_dialogs_regions.php');
 	$prepare = substr($prepare, strpos($prepare, "\nfunction api_design_auto_dialog_prepare("));
 	pg_assert_true(strpos($prepare, 'pg_auto_dialog_form_content_problems($content)') < strpos($prepare, "foreach (array('name' => 100, 'url' => 255)"), 'what it shows is checked before the URL is asked for');
 	pg_assert_contains("(\$field === 'name') || (\$content['content'] === 'url')", $prepare, 'a designed pop-up needs no URL');
 
-	$schema = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/schema.php');
+	$schema = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/schema.php');
 	pg_assert_same(2, substr_count($schema, "array('name' => 'content',   'in' => 'body', 'type' => 'enum', 'values' => array('url', 'component')"), 'create and update take content');
 	pg_assert_same(2, substr_count($schema, "array('name' => 'component_id', 'in' => 'body', 'type' => 'int', 'min' => 0, 'nullable' => true"), 'and the component');
 }
 
 function test_auto_dialog_content_migration_step()
 {
-	$migration = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
+	$migration = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
 
 	pg_assert_contains("upgrade_2026_11_0_auto_dialog_content();     // 11.0.242", $migration, 'called in the open version');
 	pg_assert_contains("install_add_column('auto_dialogs', 'content', \"VARCHAR(10) NOT NULL DEFAULT 'url' AFTER place\");", $migration, 'content, an address by default');
@@ -124,7 +126,7 @@ function test_auto_dialog_content_migration_step()
 
 function test_auto_dialog_page_prints_the_templates_before_the_script()
 {
-	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_page_content.php');
+	$page = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_page_content.php');
 
 	pg_assert_same(2, substr_count($page, '$auto_dialog_templates = pg_auto_dialog_templates('), 'the preview and the enabled dialogs both draw their templates');
 	pg_assert_same(2, substr_count($page, 'return pg_common_region_component_html($component_id, $mode, $email);'), 'drawn as a converted region draws its component');
@@ -133,7 +135,7 @@ function test_auto_dialog_page_prints_the_templates_before_the_script()
 
 function test_auto_dialog_script_shows_designed_content()
 {
-	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/frontend.src.js');
+	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/frontend.src.js');
 
 	foreach (array(
 		"if (auto_dialog.content === 'component') {" => 'a designed pop-up',
@@ -149,7 +151,7 @@ function test_auto_dialog_script_shows_designed_content()
 		pg_assert_contains($needle, $src, 'frontend.src.js: ' . $why);
 	}
 
-	$min = (string) file_get_contents(PG_FUNCTIONS_DIR . '/frontend.min.js');
+	$min = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/frontend.min.js');
 
 	foreach (array(
 		'if("component"===a.content){var c=document.getElementById("pg-popup-"+a.id);if(!c||!c.content)return;t={content:document.importNode(c.content,!0)}}',
@@ -183,7 +185,7 @@ function test_auto_dialog_url_is_asked_only_with_the_address_kind()
 	pg_assert_false(pg_auto_dialog_form_url_required('component'), 'a designed pop-up');
 	pg_assert_false(pg_auto_dialog_form_url_required(' Component '), 'read case-blind');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/auto_dialog_form.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/auto_dialog_form.php');
 	pg_assert_contains('pg_auto_dialog_form_url_required($asked ? $liveform->get_field_value(\'content\') : null)', $source, 'the save asks for the URL by kind');
 	pg_assert_contains('pg_auto_dialog_form_content_problems(pg_auto_dialog_form_content_sent($liveform))', $source, 'and checks the component sent');
 }
@@ -220,8 +222,8 @@ function test_auto_dialog_form_designer_links()
 
 function test_auto_dialog_screens_draw_what_it_shows()
 {
-	$template = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/templates/edit_auto_dialog.php');
-	$edit = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_auto_dialog.php');
+	$template = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/templates/edit_auto_dialog.php');
+	$edit = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_auto_dialog.php');
 
 	pg_assert_contains("lang('What does it show?')", $template, 'the question');
 	pg_assert_contains('$content_asked = pg_auto_dialog_form_content_asked();', $template, 'asked only with a visual design');

@@ -17,9 +17,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function explorer_page_seo_stale_test_body($name)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_items.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/handle_items.php');
 	$start = strpos($source, 'function ' . $name . '(');
 
 	if ($start === false) {

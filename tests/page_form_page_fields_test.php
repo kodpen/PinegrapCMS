@@ -18,9 +18,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function page_form_page_fields_test_source($file)
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 }
 
 function test_page_form_page_fields_options_html()
@@ -70,7 +72,7 @@ function test_page_form_page_fields_binned_pages_of_the_kind_types()
 
 function test_page_form_page_fields_width()
 {
-	$css = str_replace("\r\n", "\n", pg_css_bundle_text('assets/css/backend.min.css'));
+	$css = str_replace("\r\n", "\n", pg_test_css_bundle_text('assets/css/backend.min.css'));
 
 	pg_assert_contains("container-type: inline-size;\n  contain-intrinsic-inline-size: 20rem;", $css, 'a size container keeps a width inside a box sized to its content');
 	pg_assert_contains('@container (max-width: 18rem)', $css, 'a narrow field\'s match list grows');

@@ -37,7 +37,7 @@ function test_lbst_make_loads_recycle_bin_before_earlier_trial_check()
 // The endpoint loads neither file itself, so the module must.
 function test_lbst_make_endpoint_relies_on_module()
 {
-	$endpoint = file_get_contents(PG_FUNCTIONS_DIR . '/legacy_to_designer.php');
+	$endpoint = pg_test_read_source(PG_FUNCTIONS_DIR . '/legacy_to_designer.php');
 	pg_assert_true(strpos($endpoint, 'pg_lbs_trial_make(') !== false, 'the endpoint makes the trial');
 	pg_assert_true(strpos($endpoint, 'recycle_pages_styles.php') === false, 'the endpoint does not load the bin itself');
 }

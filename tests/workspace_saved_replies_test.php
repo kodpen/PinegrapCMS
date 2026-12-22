@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_MCP_ENTRY')) {
 	define('PG_MCP_ENTRY', true);
 }
@@ -32,7 +34,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
 function ws_saved_replies_test_source($name)
 {
 	$function = new ReflectionFunction($name);
-	$lines = file($function->getFileName());
+	$lines = pg_test_read_source_lines($function->getFileName());
 
 	return preg_replace('~^\s*//.*$~m', '', implode('', array_slice($lines, $function->getStartLine() - 1, $function->getEndLine() - $function->getStartLine() + 1)));
 }
@@ -319,11 +321,11 @@ function test_ws_saved_replies_order_on_a_shared_shortcut()
 // A new table is listed for a reinstall, and the rows go with their user.
 function test_ws_saved_replies_table_wiring()
 {
-	pg_assert_contains("'ws_saved_replies',", file_get_contents(PG_FUNCTIONS_DIR . '/install/index.php'));
+	pg_assert_contains("'ws_saved_replies',", pg_test_read_source(PG_FUNCTIONS_DIR . '/install/index.php'));
 
-	pg_assert_contains('DELETE FROM ws_saved_replies WHERE user_id', file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/user_write.php'), 'pg_user_delete()');
+	pg_assert_contains('DELETE FROM ws_saved_replies WHERE user_id', pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/user_write.php'), 'pg_user_delete()');
 
-	$migration = file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
+	$migration = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
 	pg_assert_contains('upgrade_2026_11_0_workspace_saved_replies(); // 11.0.114', $migration);
 	pg_assert_contains('UNIQUE KEY uq_shortcut (user_id, scope, shortcut)', $migration);
 
@@ -338,10 +340,10 @@ function test_ws_saved_replies_table_wiring()
 
 	// The right is drawn and saved with the other Workspace rights, behind
 	// its own probe; the login query never names it.
-	$permissions = file_get_contents(PG_FUNCTIONS_DIR . '/includes/user_permissions.php');
+	$permissions = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/user_permissions.php');
 	pg_assert_contains("pg_user_permission_switch('manage_workspace_replies'", $permissions);
 	pg_assert_contains("\$fields[] = 'manage_workspace_replies';", $permissions);
-	pg_assert_false(strpos(file_get_contents(PG_FUNCTIONS_DIR . '/includes/authentication.php'), 'manage_workspace_replies'), 'not in the sign-in path');
+	pg_assert_false(strpos(pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/authentication.php'), 'manage_workspace_replies'), 'not in the sign-in path');
 }
 
 // {customer} and {order} filled from the channel's customer; one with no
@@ -393,7 +395,7 @@ function test_ws_saved_reply_conversation_place()
 	$unknown = ws_saved_reply_conversation_place($box, array('channel_id' => 7, 'contact_id' => 0, 'user_id' => 0));
 	pg_assert_same(array('', 0), ws_channel_customer_of($unknown), 'a sender matched to no record is nobody, never the channel\'s customer');
 
-	$action = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
+	$action = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
 	$case = substr($action, (int) strpos($action, "case 'ws_saved_replies':"), 900);
 	pg_assert_contains('ws_saved_reply_conversation_channel($viewer, (int) $request[\'conversation_id\'])', $case, 'the action reads the conversation first');
 

@@ -20,9 +20,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function workspace_message_meter_test_source()
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 }
 
 // One top-level function or "var NAME = ...;" line of workspace.js; '' when
@@ -183,7 +185,7 @@ function test_workspace_message_meter_commands()
 // The wiring the browser runs.
 function test_workspace_message_meter_wiring()
 {
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/screen.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/screen.php');
 	pg_assert_true(strpos($screen, "'message_max'  => WS_MESSAGE_MAX") !== false, 'the limit is sent in the screen config');
 	pg_assert_true(strpos($screen, "'meter_near'") !== false && strpos($screen, "'meter_over'") !== false && strpos($screen, "'msg_too_long'") !== false, 'the meter labels are sent');
 

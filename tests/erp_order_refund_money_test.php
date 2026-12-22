@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_bridge.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/returns.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_refund.php');
@@ -62,7 +63,7 @@ function test_erp_order_refund_money_server_figures_follow_the_panel_language()
 	pg_assert_contains(': ' . h(erp_money_out(123456)) . '</div>', $html);
 	pg_assert_contains('<span id="payment_refund_total">' . h(erp_money_out(0)) . '</span>', $html);
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/order_refund.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/order_refund.php');
 	pg_assert_true(strpos($source, "number_format(\$refund_uncovered / 100, 2, '.', ',')") === false, 'refunded-earlier figure through erp_money_out()');
 	pg_assert_true(strpos($source, "BASE_CURRENCY_SYMBOL . '0.00'") === false, 'starting total through erp_money_out()');
 }
@@ -119,10 +120,10 @@ function test_erp_order_refund_money_in_the_order_currency()
 	pg_assert_true(strpos($html, 'var symbol = ') === false, 'no home symbol given to the script');
 	pg_assert_contains('separators.decimal + parts[1] + marks.suffix;', $html);
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/order_refund.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/order_refund.php');
 	pg_assert_true(strpos($source, 'h(erp_money_out(') === false, 'every figure in the order currency');
 
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_order.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_order.php');
 	pg_assert_contains('$refunded_amount_cents, $refund_remaining_cents, $charged_code);', $screen);
 }
 

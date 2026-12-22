@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_VISITORS_SCREEN')) {
 	define('PG_VISITORS_SCREEN', true);
 }
@@ -194,7 +196,7 @@ function test_visitor_record_merge_rows_adds_up_one_record()
 // viewed, the ones the short landing list shows, not whichever came first.
 function test_visitor_record_views_read_keeps_the_most_viewed()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/visitor_records.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/visitor_records.php');
 	$start = strpos($source, 'function pg_visitor_record_views_read');
 	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
 

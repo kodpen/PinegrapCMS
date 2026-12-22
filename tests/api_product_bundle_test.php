@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_API_PANEL')) {
 	define('PG_API_PANEL', true);
 }
@@ -129,7 +131,7 @@ function test_api_product_bundle_declarations()
 // product's setting and the choice was lost.
 function test_api_products_bundle_write_switch_off_restores_the_backorder()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/products.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/resources/products.php');
 	$start = strpos($source, 'function api_products_bundle_write(');
 	$body = substr($source, $start, strpos($source, "\nfunction ", $start + 1) - $start);
 
@@ -143,7 +145,7 @@ function test_api_products_bundle_write_switch_off_restores_the_backorder()
 // stock locations follow the flag.
 function test_api_products_update_refreshes_a_bundle_sent_a_tracking_flag()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/products.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/resources/products.php');
 	$start = strpos($source, 'function api_products_update(');
 	$body = substr($source, $start, strpos($source, "\nfunction ", $start + 1) - $start);
 	$flag = strpos($body, "if (array_key_exists('inventory', \$params)) {");

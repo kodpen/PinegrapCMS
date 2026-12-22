@@ -19,9 +19,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function starter_gift_card_dump($dump)
 {
-	return (string) file_get_contents(pg_test_starter_path($dump) . '/sql.sql');
+	return (string) pg_test_read_source(pg_test_starter_path($dump) . '/sql.sql');
 }
 
 // The dump line that starts with $prefix, or ''.
@@ -87,7 +89,7 @@ function test_starter_gift_card_amount_is_a_bare_figure()
 {
 	// The texts carry the currency sign themselves because the mail fills
 	// ^^amount^^ with the number only.
-	$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/includes/fn/order_completion.php');
+	$source = (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/includes/fn/order_completion.php');
 	$start = strpos($source, "'name' => 'amount',");
 
 	pg_assert_true($start !== false, 'the gift card mail fills ^^amount^^');

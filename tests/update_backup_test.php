@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The name carries the installed version and the second it was taken, and
 // is a name the gate accepts.
 function test_update_backup_name_round_trip()
@@ -89,13 +91,13 @@ function test_update_clear_opcache_shape()
 // download and the files being written.
 function test_update_backup_step_is_before_replace()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/software.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/panel/software.php');
 
 	pg_assert_true(strpos($source, "array('check', 'download', 'backup', 'replace')") !== false);
 	pg_assert_true(strpos($source, "case 'backup':") < strpos($source, "case 'replace':"));
 
 	foreach (array('software_update.php', 'software_repair.php') as $screen) {
-		$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $screen);
+		$script = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $screen);
 		$backup = strpos($script, 'step: "backup"');
 		$replace = strpos($script, 'step: "replace"');
 		pg_assert_true(($backup !== false) && ($replace !== false) && ($backup < $replace), $screen);
@@ -162,7 +164,7 @@ function test_update_backup_reuse_only_before_the_replace_finished()
 	pg_assert_same(array('replaced' => $now), array_intersect_key(pg_update_backup_record_mark(array($name => $record('2026.11.0', $now - 600, $package, 0)), $package, $now)[$name], array('replaced' => 0)));
 	pg_assert_same(0, pg_update_backup_record_mark(array($name => $record('2026.11.0', $now - 600, $package, 0)), str_repeat('c', 64), $now)[$name]['replaced'], 'another package is not marked');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/software.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/panel/software.php');
 	$replace = substr($source, strpos($source, "case 'replace':"));
 	$mark = strpos($replace, 'pg_update_backup_mark_replaced(');
 	pg_assert_true($mark !== false, 'the replace step marks the archive');
@@ -173,7 +175,7 @@ function test_update_backup_reuse_only_before_the_replace_finished()
 // file in the backup folder twice.
 function test_update_backup_rollback_reads_its_copy()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/update.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/update.php');
 	$start = strpos($source, 'function pg_update_rollback(');
 	$body = substr($source, $start);
 
@@ -219,7 +221,7 @@ function test_update_backup_build_in_manifest_and_rollback()
 // anew, or the tile would call the old version up to date for days.
 function test_update_rollback_asks_for_the_update_again()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/update.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/update.php');
 	$body = substr($source, strpos($source, 'function pg_update_rollback('));
 
 	$failed = strpos($body, "if (!\$extract['ok'])");
@@ -239,7 +241,7 @@ function test_update_backup_saves_the_files_the_new_version_retired()
 	pg_assert_same(array(), pg_update_backup_retired($entries, array()));
 	pg_assert_same(array(), pg_update_backup_retired($entries, array('init.php' => 'x')));
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/update.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/update.php');
 	$start = strpos($source, 'function pg_update_backup_begin(');
 	pg_assert_true(strpos(substr($source, $start, 6000), 'pg_update_backup_retired(') !== false);
 }
@@ -285,7 +287,7 @@ function test_update_rollback_sets_the_database_back()
 	pg_assert_false(pg_update_rollback_version_reset('', '2026.4.9'), 'no database version');
 	pg_assert_false(pg_update_rollback_version_reset(true, '2026.4.9'), 'not a string');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/update.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/update.php');
 	$start = strpos($source, 'function pg_update_rollback($name)');
 	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
 

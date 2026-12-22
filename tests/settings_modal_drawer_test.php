@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_SETTINGS_ENTRY')) {
 	define('PG_SETTINGS_ENTRY', true);
 }
@@ -28,7 +30,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/settings/fragment.php');
 
 function settings_modal_drawer_test_source($file)
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 }
 
 // The body of one function of the settings dialog in backend.src.js, from
@@ -106,7 +108,7 @@ function test_settings_modal_drawer_cards_hand_over_no_second_dialog()
 			continue;
 		}
 
-		$src = (string) file_get_contents($path);
+		$src = (string) pg_test_read_source($path);
 
 		pg_assert_same(false, stripos($src, 'data-bs-toggle="dialog"'), $name . ': no card opens a dialog');
 		pg_assert_same(0, preg_match('/<dialog[\s>]/i', $src), $name . ': no card prints a dialog');
@@ -240,7 +242,7 @@ function test_settings_modal_drawer_keeps_the_pane_and_gives_focus_back()
 
 function test_settings_modal_drawer_takes_the_dialogs_width_on_a_phone()
 {
-	$css = pg_css_bundle_text('assets/css/backend.min.css');
+	$css = pg_test_css_bundle_text('assets/css/backend.min.css');
 	$at = strpos($css, '@media (max-width: 575.98px) {', (int) strpos($css, '.pg-sm-drawer {'));
 
 	pg_assert_true($at !== false, 'a phone rule after the drawer\'s');

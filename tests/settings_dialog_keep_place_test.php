@@ -18,9 +18,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function settings_dialog_keep_place_test_source()
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
 }
 
 // Runs pgSettingsKeepDrawer() on each [drawer, button] pair; null when the
@@ -102,7 +104,7 @@ function test_settings_dialog_keep_place_save_path()
 	pg_assert_contains("variant: 'success', delay: (said.length > 80) ? 600000 : 5000, host: host });", $source, 'the panel\'s own toast, drawn in the dialog\'s place');
 	pg_assert_contains('var container = opts.host || opts.container || ensureToastContainer();', $source, 'pgToast() draws in a host it is given');
 
-	$modal = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/modal.php');
+	$modal = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/settings/modal.php');
 
 	pg_assert_contains('data-pgsaved=', $modal, 'the dialog carries the plain confirmation');
 	pg_assert_contains('id="pg_settings_modal_saved"', $modal, 'the dialog has the toast\'s place');

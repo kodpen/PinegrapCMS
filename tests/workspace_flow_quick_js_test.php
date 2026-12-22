@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // A catalogue in the shape ws_flow_quick_catalogue() gives.
 function workspace_flow_quick_js_test_catalogue()
 {
@@ -63,7 +65,7 @@ function workspace_flow_quick_js_test_run($body)
 	}
 
 	$script = "var window = {};\n"
-		. file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow_quick.js') . "\n"
+		. pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow_quick.js') . "\n"
 		. "var Q = window.PGWsFlowQuick.pure;\n"
 		. 'var C = ' . json_encode(workspace_flow_quick_js_test_catalogue()) . ";\n"
 		. 'process.stdout.write(JSON.stringify((function () {' . $body . '})()));';
@@ -369,7 +371,7 @@ function test_workspace_flow_quick_js_sent()
 // comparisons' labels, the home channel and the flow it made opened.
 function test_workspace_flow_quick_js_ways_in()
 {
-	$canvas = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
+	$canvas = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
 
 	pg_assert_contains("return !!(FL.build && FL.quick && window.PGWsFlowQuick && !singleFlow());", $canvas);
 	pg_assert_contains("window.PGWsFlowQuick.open(K, FL.quick, {", $canvas);
@@ -463,7 +465,7 @@ function test_workspace_flow_quick_js_empty_loop_marked()
 	pg_assert_same(array('steps' => array('each' => array('for_each needs a step')), 'start' => array(), 'draft' => false, 'held' => true), $out['held'], 'the empty loop is marked');
 	pg_assert_same(null, $out['none'], 'a loop with a step is not');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow_quick.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow_quick.js');
 
 	pg_assert_contains('heldMarks(state.chosen.steps,', $source, 'the Summary marks an empty loop');
 	pg_assert_contains("t(found.held ? 'fl_quick_held' : 'fl_quick_draft')", $source, 'and its lead says the flow cannot be saved yet');
@@ -474,7 +476,7 @@ function test_workspace_flow_quick_js_empty_loop_marked()
 // flow is not sent to be published.
 function test_workspace_flow_quick_js_summary_check()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow_quick.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow_quick.js');
 
 	pg_assert_contains("K.api('ws_flow_quick_check',", $source);
 	pg_assert_contains("(checkKey(state.quick, state.chosen) !== key)", $source);
@@ -489,7 +491,7 @@ function test_workspace_flow_quick_js_wiring()
 {
 	pg_assert_same(array('assets/js/pg_var_chips.js', 'assets/js/workspace_flow.js', 'assets/js/workspace_flow_assist_perm.js', 'assets/js/workspace_flow_assist_limits.js', 'assets/js/workspace_flow_assist_outside.js', 'assets/js/workspace_flow_assist_second.js', 'assets/js/workspace_flow_assist_ready.js', 'assets/js/workspace_flow_assist_trial.js', 'assets/js/workspace_flow_quick.js'), pg_js_bundles()['assets/js/workspace_flow.min.js'] ?? null);
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow_quick.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow_quick.js');
 	$strings = ws_flow_js_strings();
 
 	preg_match_all("~t\\('(fl_quick_[a-z_]+)'[,)]~", $source, $matches);

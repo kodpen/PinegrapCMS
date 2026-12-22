@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The constants prepare_form_data_for_output() and get_relative_time() read
 // on a request; other test files define the same ones the same way.
 function _widget_fill_constants()
@@ -33,7 +35,7 @@ function _widget_fill_constants()
 
 function _widget_fill_source($relative)
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $relative);
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $relative);
 }
 
 // One function of style_designer.js, from its line to its closing brace at
@@ -52,7 +54,7 @@ function _widget_fill_js_function($source, $name)
 function _widget_fill_php_function($name)
 {
 	$fn = new ReflectionFunction($name);
-	$lines = file($fn->getFileName());
+	$lines = pg_test_read_source_lines($fn->getFileName());
 	return implode('', array_slice($lines, $fn->getStartLine() - 1, $fn->getEndLine() - $fn->getStartLine() + 1));
 }
 

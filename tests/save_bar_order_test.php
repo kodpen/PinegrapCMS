@@ -16,6 +16,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/save_bar.php');
 
 /**
@@ -63,7 +64,7 @@ function test_save_bar_order_return_button_markup()
 
 function test_save_bar_order_script_hands_return_to_the_save()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
 
 	pg_assert_contains("\$(document).on('click', 'button[data-pg-return-save]', function (event) {", $js, 'the hidden button has its handler');
 	pg_assert_contains("\$bar.find('[data-pg-save-shortcut]')", $js, 'a marked save comes first');
@@ -101,7 +102,7 @@ function test_save_bar_order_inline_bars()
 			continue;
 		}
 
-		$source = (string) file_get_contents($file);
+		$source = (string) pg_test_read_source($file);
 		$offset = 0;
 
 		while (($start = strpos($source, '<nav class="buttons navigation', $offset)) !== false) {
@@ -136,7 +137,7 @@ function test_save_bar_order_screens_that_pass_their_buttons()
 	);
 
 	foreach ($screens as $screen => $expected) {
-		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $screen);
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $screen);
 		$at = strpos($source, 'pg_save_bar_return_button()');
 
 		pg_assert_true($at !== false, $screen . ' starts its bar with the hidden submit');

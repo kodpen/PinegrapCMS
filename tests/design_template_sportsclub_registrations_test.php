@@ -21,6 +21,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The page keys of the finished template (_test_sp_page_keys()) and the
 // tree helpers of the collections test.
 require_once __DIR__ . '/design_template_sportsclub_test.php';
@@ -266,7 +268,7 @@ function test_sportsclub_registrations_turkish_words()
 {
 	$map = pg_test_language_map('tr');
 	foreach (array('mail.php', 'registrations.php') as $file) {
-		$src = file_get_contents(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-sportsclub/' . $file);
+		$src = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-sportsclub/' . $file);
 		preg_match_all("/lang\\('((?:[^'\\\\]|\\\\.)*)'\\)/", $src, $m);
 		foreach (array_unique($m[1]) as $raw) {
 			$key = stripslashes($raw);

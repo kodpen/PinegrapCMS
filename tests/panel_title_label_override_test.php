@@ -21,6 +21,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // Fields not fixed yet, as file => ids. The list only shrinks.
 function panel_title_label_override_known()
 {
@@ -128,10 +130,10 @@ function test_panel_title_label_override_finder()
 // The icon-labelled filter selects name themselves.
 function test_panel_title_label_override_named_selects()
 {
-	$products = file_get_contents(PG_FUNCTIONS_DIR . '/view_products.php');
+	$products = pg_test_read_source(PG_FUNCTIONS_DIR . '/view_products.php');
 	pg_assert_true((bool) preg_match('/<select id="filter_select" aria-label="\' \. h\(lang\(\'Products shown\'\)\) \. \'"/', $products), 'view_products: #filter_select has its aria-label');
 
-	$builder = file_get_contents(PG_FUNCTIONS_DIR . '/product_builder.php');
+	$builder = pg_test_read_source(PG_FUNCTIONS_DIR . '/product_builder.php');
 	pg_assert_true((bool) preg_match('/<select id="status" aria-label="\' \. h\(lang\(\'Enabled\'\)\) \. \'"/', $builder), 'product_builder: #status has its aria-label');
 }
 
@@ -145,7 +147,7 @@ function test_panel_title_label_override_title_matches_name()
 	);
 
 	foreach ($cases as $path => $selects) {
-		$source = file_get_contents(PG_FUNCTIONS_DIR . '/' . $path);
+		$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $path);
 
 		foreach ($selects as $id => $name) {
 			pg_assert_true((bool) preg_match('/<select id="' . $id . '"[^>]*\stitle="\' \. lang\(\'' . preg_quote($name, '/') . '\'\) \. \'"/', $source), $path . ': #' . $id . ' title is ' . $name);
@@ -164,7 +166,7 @@ function test_panel_title_label_override_unlabelled_hints_are_tooltips()
 	);
 
 	foreach ($cases as $path => $case) {
-		$source = file_get_contents(PG_FUNCTIONS_DIR . '/' . $path);
+		$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $path);
 
 		foreach ($case[1] as $id => $name) {
 			pg_assert_true((bool) preg_match('/<' . $case[0] . '\s[^>]*id="' . $id . '"[^>]*>/', $source, $match), $path . ': #' . $id . ' found');
@@ -180,7 +182,7 @@ function test_panel_title_label_override_unlabelled_hints_are_tooltips()
 // under the select that aria-describedby points at, never a hover title.
 function test_panel_title_label_override_designer_selects_named()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 
 	pg_assert_true((bool) preg_match('/<select class="[^"]*\\bsd-cf-sn\\b[^"]*" data-s="confirm_page_id"[^>]*>/', $source, $match), 'confirm page select found');
 	pg_assert_contains("aria-label=\"' + esc(_sdT('Page sent as the e-mail')) + '\"", $match[0], 'confirm page select aria-label');

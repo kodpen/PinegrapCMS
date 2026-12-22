@@ -21,6 +21,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // Weighs an invoice of $adding on account 7 (limit 10000) in credit limit
 // mode $mode while another invoice of 8000 has just been issued to it: a
 // plain read sees the balance before it (0), a locking read sees it (8000).
@@ -144,7 +146,7 @@ function test_erp_credit_issue_lock_warn_mode()
 // (erp_next_number(), then the balance), so the two never wait on each other.
 function test_erp_credit_issue_lock_order_in_issue()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/invoice_manual.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/invoice_manual.php');
 	$start = strpos($source, 'function erp_invoice_issue(');
 	$end = strpos($source, "\nfunction ", $start + 10);
 	$body = substr($source, $start, $end - $start);

@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_API_PANEL')) {
 	define('PG_API_PANEL', true);
 }
@@ -38,7 +40,7 @@ function ws_channel_notes_test_reach()
 
 function ws_channel_notes_test_source($function)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/notes.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/notes.php');
 	$start = strpos($source, 'function ' . $function . '(');
 
 	pg_assert_true($start !== false, $function . ' exists');
@@ -223,7 +225,7 @@ function test_ws_channel_notes_who_deletes()
 	pg_assert_contains('ws_note_channel_may_delete(', $check, 'the delete check asks the pure rule for a channel\'s note');
 	pg_assert_contains('ws_can_manage_channel($viewer, $channel)', $check, 'with the channel\'s managers');
 
-	$actions = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
+	$actions = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
 
 	pg_assert_contains("case 'ws_note_delete':\n            // ws_note_delete() checks who may", $actions, 'the panel\'s delete leaves the decision to the check');
 }
@@ -367,7 +369,7 @@ function test_ws_note_claude_reach_of_a_channel_note_asks_its_channel()
 // channel's note would count its writer as its owner.
 function test_ws_ref_notes_open_reads_the_owner_channel()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/refs.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/refs.php');
 	$start = strpos($source, 'function ws_ref_notes_open(');
 	$body = substr($source, $start, strpos($source, "\nfunction ", $start + 1) - $start);
 
@@ -433,9 +435,9 @@ function test_workspace_channel_notes_word_send_name()
 // The action, the screen and direct messages know Send as Word.
 function test_workspace_channel_notes_word_action()
 {
-	$actions = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
-	$panel = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/actions.php');
-	$direct = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/direct.php');
+	$actions = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
+	$panel = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/panel/actions.php');
+	$direct = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/direct.php');
 	$source = ws_channel_notes_test_source('ws_note_channel_word_check') . ws_channel_notes_test_source('ws_note_channel_word');
 
 	pg_assert_contains("case 'ws_note_channel_word':\n            \$channel = ws_action_channel(\$viewer, \$request, 'post');", $actions, 'the action needs the right to post');
@@ -450,9 +452,9 @@ function test_workspace_channel_notes_word_action()
 // posted with the upload checks, the note never written.
 function test_workspace_channel_notes_card_word_action()
 {
-	$actions = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
-	$panel = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/actions.php');
-	$direct = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/direct.php');
+	$actions = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
+	$panel = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/panel/actions.php');
+	$direct = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/direct.php');
 	$source = ws_channel_notes_test_source('ws_note_card_word_check') . ws_channel_notes_test_source('ws_note_card_word');
 
 	pg_assert_contains("case 'ws_note_card_word':\n            \$channel = ws_action_channel(\$viewer, \$request, 'post');", $actions, 'the action needs the right to post');
@@ -472,7 +474,7 @@ function test_workspace_channel_notes_card_word_action()
 function ws_channel_notes_test_api_source($function)
 {
 	$reflection = new ReflectionFunction($function);
-	$lines = file($reflection->getFileName());
+	$lines = pg_test_read_source_lines($reflection->getFileName());
 
 	return implode('', array_slice($lines, $reflection->getStartLine() - 1, $reflection->getEndLine() - $reflection->getStartLine() + 1));
 }

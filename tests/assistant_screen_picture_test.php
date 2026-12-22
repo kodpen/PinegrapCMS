@@ -20,6 +20,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_screen_view.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_images.php');
@@ -164,7 +165,7 @@ function test_assistant_screen_picture_secret_rule()
 
 	// The browser draws no frame on a secret screen and covers the fields
 	// the text never reads.
-	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_watch.js');
+	$script = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_watch.js');
 	pg_assert_contains("document.querySelector(\"[data-pg-secret='screen']\")) {\n            return \"\";", $script);
 	pg_assert_contains('pictureCovers(boxes, view, size)', $script);
 	pg_assert_contains('cursor: "always"', $script, 'the pointer drawn in the frame');
@@ -241,7 +242,7 @@ function test_assistant_screen_picture_menu()
 	pg_assert_contains("lang('Also as a picture')", pg_test_function_source('pg_assistant_panel_watch_menu'));
 	pg_assert_contains('pg_assistant_panel_watch_menu()', pg_test_function_source('pg_assistant_panel_column'));
 
-	$talk = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js');
+	$talk = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js');
 	pg_assert_contains('syncing.look_picture = opts.lookPicture() || "";', $talk);
 	pg_assert_contains("ws_talk_screen_picture_look_keep(\$ask['request'], \$request['look_picture'] ?? null, \$text)", pg_test_function_source('ws_ai_screen_sync'));
 }

@@ -17,10 +17,12 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The body of one method of the channel screen in workspace.js, or ''.
 function workspace_today_digest_test_method($name)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 
 	if (!preg_match('/\n        ' . preg_quote($name, '/') . ': function \([^)]*\) \{\n(.*?)\n        \},\n/s', $source, $match)) {
 		return '';
@@ -53,7 +55,7 @@ function test_workspace_today_decisions_card()
 	pg_assert_contains('CFG.urls.timeline', $decisions, 'the card links the Decision Timeline');
 	pg_assert_false(strpos($decisions, 'ws-home-') !== false, 'no old row class left');
 
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/ws_today.src.css');
+	$css = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/ws_today.src.css');
 	pg_assert_contains('.ws-today-decision[data-kind="claude"] {', $css, 'Claude\'s dot is in the accent');
 	pg_assert_contains('.ws-today-digest-row:focus-visible {', $css, 'a digest row shows its focus');
 }

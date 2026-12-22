@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/launch_summary.php');
 
 function test_launch_summary_kind_clean()
@@ -124,7 +125,7 @@ function test_launch_summary_uploads_from_a_multiple_field()
 
 function test_launch_summary_answer_kind_schema_step()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
 
 	pg_assert_same(1, preg_match('/\tupgrade_2026_11_0_launch_summary_answer_kind\(\);\s+\/\/ 11\.0\.278\n/', $source), 'called once under its label');
 	pg_assert_same(1, substr_count($source, "\tupgrade_2026_11_0_launch_summary_answer_kind();"));
@@ -140,7 +141,7 @@ function test_launch_summary_text_answer_refuses_a_file_line_in_source()
 {
 	// pg_launch_summary_answer_save() needs a database; its kind check is
 	// read from its body.
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/launch_summary.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/launch_summary.php');
 	preg_match('/function pg_launch_summary_answer_save\(\$id, \$answer\)\s*\{(.*?)\n\}\n/s', $source, $m);
 
 	pg_assert_same(1, preg_match("/!== PG_LAUNCH_SUMMARY_KIND_TEXT\) \{\s+return 'kind';/", isset($m[1]) ? $m[1] : ''), 'a file line takes no text');

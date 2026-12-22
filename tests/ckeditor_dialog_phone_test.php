@@ -19,10 +19,12 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The phone block of the CKEditor dialog rules in $file, '' when missing.
 function ckeditor_dialog_phone_test_block($file)
 {
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	$css = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 	$start = strpos($css, ".cke_dialog_container .cke_dialog {\n        width: calc(100vw - 16px);");
 
 	if ($start === false) {

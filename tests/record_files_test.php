@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/record_files.php');
 
 // escape() asks the connection class; without a database it falls back to
@@ -445,7 +446,7 @@ function test_record_files_filter_count_sql_lists_complete_records()
 	pg_assert_same(false, strpos($view, 'complete'), 'a record view shows incomplete records');
 
 	// The same rule as the list's own query.
-	$widgets = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
+	$widgets = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
 	pg_assert_contains('AND forms.complete = 1', $widgets);
 }
 
@@ -454,7 +455,7 @@ function test_record_files_filter_count_sql_lists_complete_records()
 // first, then one scan of every page tree for the widgets left.
 function test_record_files_access_asks_pages_before_filters()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/record_files.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/record_files.php');
 	$start  = strpos($source, 'function pg_record_file_designed_access(');
 	$body   = substr($source, $start, strpos($source, "\nfunction ", $start + 10) - $start);
 	$pages  = strpos($body, 'pg_record_file_widget_pages(');
@@ -570,11 +571,11 @@ function test_record_files_standard_names_cover_widgets()
 // with, are the ones pg_sw_form_list_filter_sql() uses.
 function test_record_files_filter_sql_matches_widgets_source()
 {
-	$widgets = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
+	$widgets = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
 	$start   = strpos($widgets, 'function pg_sw_form_list_filter_sql(');
 	$end     = strpos($widgets, "\nfunction ", $start + 10);
 	$builder = substr($widgets, $start, $end - $start);
-	$copy    = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/record_files.php');
+	$copy    = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/record_files.php');
 	$start   = strpos($copy, 'function pg_record_file_filter_sql(');
 	$end     = strpos($copy, "\nfunction ", $start + 10);
 	$copy    = substr($copy, $start, $end - $start);
@@ -612,7 +613,7 @@ function _record_files_list($source, $marker)
 // initialize_timezone() behind function_exists(), and PHP.
 function test_record_files_calls_only_its_contract()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/record_files.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/record_files.php');
 	$tokens = token_get_all($source);
 	$own = array();
 	$calls = array();
@@ -662,7 +663,7 @@ function test_record_files_calls_only_its_contract()
 // still never loads functions.php.
 function test_record_files_get_file_call_site()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_file.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_file.php');
 
 	$classic = strpos($source, "AND (form_item_view_pages.collection = 'a')");
 	$gate    = strpos($source, "define('PG_GET_FILE', true);", (int) $classic);
@@ -774,8 +775,8 @@ function test_record_files_classic_view_shows()
 // on both sides; the anonymous rule reads the rows get_file.php reads.
 function test_record_files_classic_rule_matches_get_file()
 {
-	$get_file = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_file.php');
-	$copy     = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/record_files.php');
+	$get_file = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_file.php');
+	$copy     = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/record_files.php');
 
 	pg_assert_contains("form_fields.rss_field AS attachment_field_rss_field", $get_file);
 	pg_assert_contains("\$attachment_field_media = ((string) \$submitted_form['attachment_field_rss_field'] === 'media');", $get_file);
@@ -799,7 +800,7 @@ function test_record_files_classic_rule_matches_get_file()
 // folder's own setting.
 function test_record_files_designed_access_carries_media()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/record_files.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/record_files.php');
 	$start  = strpos($source, 'function pg_record_file_designed_access(');
 	$body   = substr($source, $start, strpos($source, "\nfunction ", $start + 10) - $start);
 	pg_assert_contains('function pg_record_file_designed_access($custom_form_page_id, $form_id, $field_name, $anonymous = false)', $body);
@@ -827,7 +828,7 @@ function test_record_files_anonymous_access_fails_closed()
 	pg_assert_false(pg_record_file_classic_anonymous_access(12, 'cover', true));
 	pg_assert_false(pg_record_file_designed_access(12, 7, 'cover', true));
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/record_files.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/record_files.php');
 	$start  = strpos($source, 'function pg_record_file_anonymous_access(');
 	$end    = strpos($source, "\nfunction ", $start + 10);
 	$body   = substr($source, $start, (($end === false) ? strlen($source) : $end) - $start);
@@ -854,9 +855,9 @@ function test_record_files_classic_item_needs_its_page()
 	pg_assert_same(null, pg_record_file_classic_item(null));
 	pg_assert_same(null, pg_record_file_classic_item(array()));
 
-	$get_file = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_file.php');
+	$get_file = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_file.php');
 	pg_assert_contains("&& (\$form_item_view['folder_id'] !== null)", $get_file, 'the rule of get_file.php');
-	$copy = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/record_files.php');
+	$copy = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/record_files.php');
 	pg_assert_contains("\$view['item'] = \$item ? pg_record_file_classic_item(\$item[0]) : null;", $copy);
 }
 
@@ -872,8 +873,8 @@ function test_record_files_poster_binding_prints()
 	));
 	pg_assert_true(pg_record_file_tree_binds($tree, pg_record_file_field_identifiers('cover')), 'a bound poster');
 
-	$designer = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/designer.php');
-	$copy     = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/record_files.php');
+	$designer = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/designer.php');
+	$copy     = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/record_files.php');
 	pg_assert_same(1, preg_match('/static \$renderable_props = array\(([^;]*)\);/', $designer, $original));
 	pg_assert_same(1, preg_match('/\$renderable = array\(([^;]*)\);/', $copy, $ours));
 	preg_match_all("/'([a-z]+)'/", $original[1], $want);

@@ -15,10 +15,12 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The source of one top-level function, up to the next one.
 function returns_hunt_2_test_body($relative, $name)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $relative);
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $relative);
 	$start = strpos($source, "\nfunction " . $name . '(');
 
 	if ($start === false) {

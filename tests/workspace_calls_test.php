@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
 
@@ -29,7 +30,7 @@ function workspace_calls_test_channel($kind = 'private', $archived = 0)
 // The body of one function of calls.php, or ''.
 function workspace_calls_test_function($name)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/calls.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/calls.php');
 
 	if (!preg_match('/\nfunction ' . preg_quote($name, '/') . '\([^)]*\)\n\{\n(.*?)\n\}\n/s', $source, $match)) {
 		return '';
@@ -98,7 +99,7 @@ function test_workspace_calls_a_signal_is_read_by_its_member_only()
 	pg_assert_true($read !== '' && $part !== '', 'both functions are found');
 	pg_assert_true(strpos($read, "WHERE to_member_id = '\" . \$member_id . \"'") !== false, 'the read asks only for the signals addressed to the member');
 	pg_assert_true(strpos($part, "'signals'   => \$mine ? ws_call_signals_for((int) \$mine['id']") !== false, 'the live read hands signals only to a party in the call, its own');
-	pg_assert_true(preg_match_all('/SELECT[^"]*\bbody\b[^"]*FROM ws_call_signals/', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/calls.php')) === 1, 'no other query reads a signal\'s body');
+	pg_assert_true(preg_match_all('/SELECT[^"]*\bbody\b[^"]*FROM ws_call_signals/', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/calls.php')) === 1, 'no other query reads a signal\'s body');
 }
 
 function test_workspace_calls_limits_a_minute()
@@ -212,8 +213,8 @@ function test_workspace_calls_the_api_only_reads()
 
 function test_workspace_calls_tables_by_their_step()
 {
-	$step = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
-	$install = (string) file_get_contents(PG_FUNCTIONS_DIR . '/install/index.php');
+	$step = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
+	$install = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/install/index.php');
 
 	pg_assert_true(strpos($step, "upgrade_2026_11_0_ws_calls();                // 11.0.243") !== false, 'the step is called with its label');
 

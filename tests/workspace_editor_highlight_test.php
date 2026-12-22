@@ -20,13 +20,14 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/refs.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/render.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/calc.php');
 
 function workspace_editor_highlight_test_source()
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_editor.js');
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_editor.js');
 }
 
 // One function of workspace_editor.js, from its line to the closing brace at
@@ -215,7 +216,7 @@ function test_workspace_editor_highlight_cell_formula_twin()
 function test_workspace_editor_highlight_tool()
 {
 	$source = workspace_editor_highlight_test_source();
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/screen.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/screen.php');
 
 	pg_assert_contains("highlight: { tag: 'mark', match: /^MARK$/ }", workspace_editor_highlight_test_var('MARKS'), 'a mark of the box');
 	pg_assert_contains("'highlight'", workspace_editor_highlight_test_var('TYPED_MARKS'), 'it waits at a caret like bold');

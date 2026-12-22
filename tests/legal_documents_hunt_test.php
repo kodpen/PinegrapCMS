@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // A checkout with one payment method draws it as a hidden field; the page the
 // documents fall back to (a modified click, no script) names it too.
 function test_legal_documents_hunt_snapshot_reads_the_only_payment_method()
@@ -65,7 +67,7 @@ function test_legal_documents_hunt_amounts_print_in_the_orders_currency()
 
 function legal_documents_hunt_test_function_source($name)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/legal_documents.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/legal_documents.php');
 	$start = strpos($source, 'function ' . $name . '(');
 
 	if ($start === false) {

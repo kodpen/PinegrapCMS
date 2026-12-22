@@ -18,9 +18,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function designer_phone_window_source()
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_phone.js');
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer_phone.js');
 }
 
 // One function of the part, from its declaration to its closing brace.
@@ -128,7 +130,7 @@ function test_designer_phone_window_says_why_no_link_was_made()
 	), $res);
 
 	// Only the link the server could not store is marked to be tried again.
-	$server = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/prototype_phone.php');
+	$server = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/prototype_phone.php');
 	pg_assert_same(1, substr_count($server, "'retry' => true"), 'one answer offers a retry');
 
 	// With no link the foot shows no buttons that look pressable.
@@ -161,7 +163,7 @@ function test_designer_phone_window_draws_the_live_page_with_no_end_or_countdown
 	// The host names the page on screen once it is saved, a page on the site
 	// too: the live code opens it, and the server takes a draft link's start
 	// only from a draft.
-	$core = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$core = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$host = substr($core, strpos($core, 'function _sdPhoneHost()'), 600);
 	pg_assert_contains('id: saved ? p.page_id : 0', $host, 'a saved page is named, draft or not');
 
@@ -181,12 +183,12 @@ function test_designer_phone_window_is_a_part_opened_from_the_preview_menu()
 	$parts = pg_designer_parts();
 	pg_assert_same('assets/js/style_designer_phone.min.js', isset($parts['phone']) ? $parts['phone'] : '', 'the window is the part phone');
 
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
 	pg_assert_same('phone', pg_designer_part_files()['phone']['when'], 'handed to those who make share links');
 	pg_assert_contains("'phone'        => \$sd_phone,", $screen, 'the phone condition on the screen');
 	pg_assert_false(strpos($screen, 'sd-vb-phone'), 'no button of its own in the page bar');
 
-	$core = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$core = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	pg_assert_true(strpos($core, "_sdPartCall('phone', 'open', [_sdPhoneHost()])") !== false, 'the core opens it through the part loader');
 	pg_assert_same(1, substr_count($core, 'id="sd-vb-phone"'), 'one row, in the Preview menu');
 
@@ -220,7 +222,7 @@ function test_designer_phone_window_offers_a_new_version_on_a_live_tab_with_chan
 	pg_assert_contains('pgUI.dialog.hide(state.el)).then(', $js, 'the window closes before the version is started');
 	pg_assert_contains("(/^(start|open)$/.test(_phInfoKind(state.host)) ? _phInfoLine() : '')", $js, 'a design with no draft offers it under the live page\'s code too');
 
-	$core = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$core = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$host = substr($core, strpos($core, 'function _sdPhoneHost()'), 1600);
 	pg_assert_contains('!q.page_draft && _pgPageDirty(q)) ? _pgVersionDoorOf(q)', $host, 'the door is given only for a page on the site with its own changes');
 	pg_assert_contains("_sdPartCall('versions', 'start', [p.key])", $host, 'the press starts the version of the page on screen');

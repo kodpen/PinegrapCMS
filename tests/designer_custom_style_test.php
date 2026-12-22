@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // Runs $script with the model as C; returns what it prints as JSON, null
 // without Node.
 function designer_custom_style_run($script)
@@ -237,7 +239,7 @@ function test_designer_custom_style_warnings()
 // stand-ins for the widget and shared component lookups.
 function test_designer_custom_style_off()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$from = strpos($source, 'function _sdCustomStyleOff(');
 	pg_assert_true($from !== false, '_sdCustomStyleOff is in the designer');
 

@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_API_PANEL')) {
 	define('PG_API_PANEL', true);
 }
@@ -201,7 +203,7 @@ function test_api_campaigns_scope_is_not_given_to_existing_keys()
 function test_api_campaigns_create_shares_the_screen_path()
 {
 	$source = function ($name) {
-		$text = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/campaigns.php');
+		$text = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/resources/campaigns.php');
 		$start = strpos($text, 'function ' . $name . '(');
 		return substr($text, $start, strpos($text, "\n}\n", $start) - $start);
 	};
@@ -218,7 +220,7 @@ function test_api_campaigns_create_shares_the_screen_path()
 	pg_assert_contains("campaign_not_paused", $schedule, 'only a paused campaign');
 	pg_assert_true(strpos($schedule, 'api_dry_run_stop(') < strpos($schedule, 'api_exec('), 'rehearsal stops above the write');
 
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/add_email_campaign.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/add_email_campaign.php');
 
 	pg_assert_contains('pg_email_campaign_pick_recipients(', $screen, 'the screen picks through the shared function');
 	pg_assert_contains('pg_email_campaign_insert(', $screen, 'the screen writes through the shared function');

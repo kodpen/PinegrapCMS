@@ -16,6 +16,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/quiet_hours.php');
 
 // A local moment in a zone, as a timestamp.
@@ -166,7 +167,7 @@ function test_quiet_hours_save_is_the_panel_action_and_the_device_route_only()
 	$callers = array();
 
 	foreach (glob(PG_FUNCTIONS_DIR . '/includes/{api,mcp,workspace}/*.php', GLOB_BRACE) as $file) {
-		if (!in_array(basename($file), array('actions.php', 'notify.php'), true) && (strpos(file_get_contents($file), 'ws_quiet_hours_save(') !== false)) {
+		if (!in_array(basename($file), array('actions.php', 'notify.php'), true) && (strpos(pg_test_read_source($file), 'ws_quiet_hours_save(') !== false)) {
 			$callers[] = basename($file);
 		}
 	}
@@ -174,7 +175,7 @@ function test_quiet_hours_save_is_the_panel_action_and_the_device_route_only()
 	pg_assert_same(array('ai_plan_kinds.php', 'api_quiet_hours.php'), $callers, 'only the quiet hours route writes quiet hours over the API, and the card of the own talk');
 
 	$card = new ReflectionFunction('ws_change_write_own_quiet_hours');
-	$written = implode('', array_slice(file($card->getFileName()), $card->getStartLine() - 1, $card->getEndLine() - $card->getStartLine() + 1));
+	$written = implode('', array_slice(pg_test_read_source_lines($card->getFileName()), $card->getStartLine() - 1, $card->getEndLine() - $card->getStartLine() + 1));
 	$talk = strpos($written, 'ws_ai_pk_applied_in_talk(');
 	pg_assert_true(($talk !== false) && ($talk < strpos($written, 'ws_quiet_hours_save(')), 'the card is of the person\'s own talk before anything is written');
 
@@ -196,7 +197,7 @@ function test_quiet_hours_save_is_the_panel_action_and_the_device_route_only()
 	pg_assert_true($route['dry_run'], 'takes X-Dry-Run');
 
 	$reflection = new ReflectionFunction('ws_api_quiet_hours_set');
-	$lines = file($reflection->getFileName());
+	$lines = pg_test_read_source_lines($reflection->getFileName());
 	$source = implode('', array_slice($lines, $reflection->getStartLine() - 1, $reflection->getEndLine() - $reflection->getStartLine() + 1));
 
 	$gate = strpos($source, 'ws_api_own_words_only(');
@@ -235,7 +236,7 @@ function quiet_hours_test_load_api()
 // nothing.
 function test_quiet_hours_part_focuses_the_drawn_box()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 	$start = strpos($js, 'function quietHoursPart()');
 
 	pg_assert_true($start !== false, 'quietHoursPart() is in workspace.js');
@@ -271,8 +272,8 @@ function test_quiet_hours_zone_is_any_name_php_knows()
 	pg_assert_same('Europe/Istanbul', pg_timezone_person('Mars/Olympus', 'Europe/Istanbul'), 'unknown: the site\'s');
 	pg_assert_same('UTC', pg_timezone_person("Europe/Ber\0lin", ''), 'a NUL byte and no site zone: UTC');
 
-	$notify = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/notify.php');
-	$frame = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');
+	$notify = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/notify.php');
+	$frame = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');
 
 	pg_assert_contains('pg_timezone_person($zone, (string) date_default_timezone_get())', $notify, 'quiet hours read the person\'s zone through it');
 	pg_assert_contains('pg_timezone_person($name, (string) date_default_timezone_get())', $frame, 'a status\'s ends read the same zone');
@@ -296,7 +297,7 @@ function test_quiet_hours_push_held_at_send_time()
 	pg_assert_false(pg_quiet_hours_push_held('notification', 600), 'a panel row');
 	pg_assert_false(pg_quiet_hours_push_held('chat', 600), 'panel chat');
 
-	$push = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/push.php');
+	$push = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/push.php');
 
 	pg_assert_contains('ws_quiet_hours_delay($user_id, $now)', $push, 'the queue asks the range once per person');
 	pg_assert_contains('pg_quiet_hours_push_held($row[\'source\'], $quiet)', $push, 'and holds the Workspace rows');

@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The class names of every node of a tree, in document order.
 function _test_eo_tree_classes($node, array &$out)
 {
@@ -36,7 +38,7 @@ function _test_eo_tree_classes($node, array &$out)
 // No table-header-group utility anywhere in the file: Bootstrap has none.
 function test_express_order_cart_table_uses_no_missing_utility()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_express_order.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets_express_order.php');
 
 	pg_assert_same(0, preg_match('/d-(?:sm-|md-|lg-|xl-|xxl-)?table-header-group/', $source), 'no table-header-group class');
 }
@@ -91,7 +93,7 @@ function test_express_order_fallback_header_row_and_labels()
 // draws the same header row, labels and stepper.
 function test_express_order_designer_twin_header_row_and_labels()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 
 	pg_assert_same(0, preg_match('/d-(?:sm-|md-|lg-|xl-|xxl-)?table-header-group/', $source), 'no table-header-group class');
 	pg_assert_contains("sem('thead', '', [\n                                        sem('tr', 'd-none d-lg-table-row', [", $source, 'header row hidden below lg');

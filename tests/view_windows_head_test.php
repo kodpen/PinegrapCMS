@@ -18,9 +18,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function view_windows_head_test_source($file)
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 }
 
 // A function's text, from its declaration to the next function at the same
@@ -139,7 +141,7 @@ function test_preview_grow_names_its_way_back()
 // body's background beneath it.
 function test_preview_fills_a_full_screen_window()
 {
-	$css = pg_css_bundle_text('assets/css/backend.min.css');
+	$css = pg_test_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_contains('.ws-preview-modal.dialog-fullscreen > .dialog-body', $css);
 	pg_assert_contains('.ws-preview-modal.lg-down\:dialog-fullscreen > .dialog-body', $css);

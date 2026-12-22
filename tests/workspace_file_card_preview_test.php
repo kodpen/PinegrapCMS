@@ -18,11 +18,12 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
 function workspace_file_card_preview_test_js()
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 }
 
 // Runs fileShowWay() of workspace.js under node over each file; false when
@@ -139,10 +140,10 @@ function test_workspace_file_card_preview_reads_the_sheet_shown()
 	pg_assert_true($read['ok'], 'a .tsv is read');
 	pg_assert_same(array(array('Name', 'City'), array('Ada', 'London'), array('Alan', 'Wilmslow')), $read['table'], 'by its tabs');
 
-	$import = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_import.php');
+	$import = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_import.php');
 	pg_assert_contains('pg_products_import_to_csv($path, $file_name, $error, max(0, (int) $sheet))', $import, 'a workbook is read at the sheet asked');
 
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/workspace_wtables.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/workspace_wtables.php');
 	pg_assert_contains("ws_wtable_import_message_read(\$viewer, \$message_id, (int) \$field('sheet')", $screen, 'the import\'s own route reads a channel\'s file');
 	pg_assert_contains("\$append ? 0 : \$read['channel_id']", $screen, 'a new table is kept for that channel');
 	pg_assert_contains("ws_wtable_import_create(\$viewer, \$field('name'), \$plan, \$kept['rows'], \$workspace_on ? \$kept['channel'] : 0)", $screen, 'and made there');
@@ -162,7 +163,7 @@ function test_workspace_file_card_preview_card_and_row_draw()
 	pg_assert_contains("var node = el(file ? 'a' : 'button', 'pg-button pg-button-quiet pg-button-sm ws-file-act');", $js, 'both quiet and small');
 	pg_assert_contains("node.appendChild(el('span', 'pg-btn-label', label));", $js, 'the word in its own span');
 
-	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
+	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 	pg_assert_true((bool) preg_match('/@media \(max-width: 575\.98px\) \{\s*\.ws-file-act \.pg-btn-label \{[^}]*clip-path: inset\(50%\);/', $css),
 		'under 576 px the word is kept for a screen reader only');
 }
@@ -175,7 +176,7 @@ function test_workspace_file_card_preview_save_as_data_button()
 	pg_assert_contains("lookButton('pg-button pg-button-quiet pg-button-sm', t('file_table_save'), 'bi-table')", $js, 'as a quiet button');
 	pg_assert_contains("['wt_action', 'import_read'], ['wt_table', into.value], ['message', String(file.message_id)], ['sheet', String(previewSheetShown(box))]", $js, 'posting the import\'s own route');
 
-	$actions = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
+	$actions = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
 	pg_assert_contains("ws_wtable_import_file_offered(\$message['file_name'], ws_can_post_channel(\$viewer, \$channel), ws_wtable_home_writable(\$viewer, (int) \$channel['id']) !== null)", $actions, 'the server offers it');
 
 	$strings = ws_file_edit_js_strings();

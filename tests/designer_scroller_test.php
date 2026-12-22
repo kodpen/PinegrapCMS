@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function _test_scroller_src()
 {
 	return '/pinegrap/assets/js/pg_scroller.js?v=1';
@@ -62,9 +64,9 @@ function test_designer_scroller_inject()
 // expression, so the preview and the page agree on which pages get the file.
 function test_designer_scroller_preview_pattern()
 {
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$found = preg_match("~\\{ test: (/[^\\n]*?/[a-z]*), file: 'assets/js/pg_scroller\\.js' \\}~", $js, $m);
 	pg_assert_true((bool) $found, 'the preview has a row for pg_scroller.js');
 	pg_assert_same(pg_scroller_pattern(), $found ? $m[1] : '', 'the preview tests the same expression as the server');
-	pg_assert_contains("pg_scroller_inject(\$content)", (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_page_content.php'), 'the published page asks for the script');
+	pg_assert_contains("pg_scroller_inject(\$content)", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_page_content.php'), 'the published page asks for the script');
 }

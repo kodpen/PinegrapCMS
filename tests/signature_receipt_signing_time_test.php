@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The line names the exact number that was hashed.
 function test_signature_stamp_time_line_names_the_hashed_number()
 {
@@ -34,7 +36,7 @@ function test_signature_stamp_time_line_names_the_hashed_number()
 // The receipt's stamped digest row carries the line.
 function test_signature_receipt_prints_the_signing_time_line()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/signature.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/signature.php');
 	$start = strpos($source, 'function pg_signature_receipt_html(');
 	$end = strpos($source, "\nfunction ", $start + 10);
 

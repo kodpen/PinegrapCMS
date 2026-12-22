@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_MCP_ENTRY')) {
 	define('PG_MCP_ENTRY', true);
 }
@@ -39,14 +41,14 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
 function workspace_visit_contact_test_source($function)
 {
 	$reflection = new ReflectionFunction($function);
-	$lines = file($reflection->getFileName());
+	$lines = pg_test_read_source_lines($reflection->getFileName());
 
 	return preg_replace('~^\s*(//|\*|/\*\*).*$~m', '', implode('', array_slice($lines, $reflection->getStartLine() - 1, $reflection->getEndLine() - $reflection->getStartLine() + 1)));
 }
 
 function test_workspace_visit_contact_step_adds_the_column_and_index()
 {
-	$file = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
+	$file = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
 
 	pg_assert_true(preg_match('~^\s*upgrade_2026_11_0_workspace_visit_contact\(\);\s*// 11\.0\.118$~m', $file) === 1, 'the step is called, labelled 11.0.118');
 	pg_assert_true(preg_match('~function upgrade_2026_11_0_workspace_visit_contact\(\) \{(.*?)\n\}~s', $file, $match) === 1, 'the step exists');

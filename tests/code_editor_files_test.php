@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function test_design_file_text_editable_reads_the_disk()
 {
 	$folder = sys_get_temp_dir() . '/pg_code_editor_files_' . bin2hex(random_bytes(4));
@@ -46,7 +48,7 @@ function test_design_file_text_editable_reads_the_disk()
 function test_code_editor_screens_guard_the_file_and_the_request()
 {
 	foreach (array('edit_javascript.php', 'editor_edit_file.php') as $screen) {
-		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $screen);
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $screen);
 
 		$refuse = strpos($source, 'pg_upload_refuse_discarded_body();');
 		$post = strpos($source, 'if (!$_POST)');

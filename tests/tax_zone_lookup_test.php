@@ -20,6 +20,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // A known state: the zones that name it, the oldest first, even when a zone
 // covers the whole country.
 function test_zone_address_zones_a_state_a_zone_names()
@@ -63,7 +65,7 @@ function test_zone_address_zones_text_ids()
 // counted as one of the country's states.
 function test_zone_address_zone_ids_reads_the_state_in_its_country()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/forms.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/forms.php');
 	$start = strpos($source, 'function pg_zone_address_zone_ids(');
 	$body = substr($source, $start, strpos($source, "\nfunction ", $start + 10) - $start);
 
@@ -79,14 +81,14 @@ function test_zone_address_zone_ids_reads_the_state_in_its_country()
 // Both lookups go through it: tax takes the first zone, shipping all.
 function test_both_lookups_use_the_zones_of_the_address()
 {
-	$forms = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/forms.php');
+	$forms = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/forms.php');
 	$start = strpos($forms, 'function get_tax_rate_for_address(');
 	$tax = substr($forms, $start, strpos($forms, "\nfunction ", $start + 10) - $start);
 
 	pg_assert_contains("pg_zone_address_zone_ids('tax'", $tax, 'the tax lookup');
 	pg_assert_contains('$zone_ids[0]', $tax, 'tax takes the first');
 
-	$ecommerce = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php');
+	$ecommerce = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php');
 	$start = strpos($ecommerce, 'function get_valid_zones_for_destination(');
 	$shipping = substr($ecommerce, $start, strpos($ecommerce, "\nfunction ", $start + 10) - $start);
 

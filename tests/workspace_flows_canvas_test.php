@@ -26,6 +26,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(__DIR__ . '/helpers/language_map.php');
 
 // Function definitions only: the panel table, the templates' assign rules
@@ -76,7 +77,7 @@ function test_workspace_flows_canvas_actions_are_listed_with_the_workspace_gate(
 // Each action is answered by a case of ws_handle_action().
 function test_workspace_flows_canvas_actions_have_a_case()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
 
 	foreach (ws_flows_canvas_test_actions() as $action) {
 		pg_assert_contains("case '" . $action . "':", $source, $action);
@@ -86,7 +87,7 @@ function test_workspace_flows_canvas_actions_have_a_case()
 // The body of ws_flow_js_strings(), as written.
 function ws_flows_canvas_test_strings_source()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/flows.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/flows.php');
 	$start = strpos($source, 'function ws_flow_js_strings()');
 	$end = strpos($source, "\n}\n", (int) $start);
 
@@ -116,10 +117,10 @@ function test_workspace_flows_canvas_texts_are_translated()
 function test_workspace_flows_canvas_script_keys_are_handed_over()
 {
 	$strings = ws_flow_js_strings();
-	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
-	$channels = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$script = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
+	$channels = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 	// The run's flag, shared by the canvas and the channel screen.
-	$channels .= (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow_flag.js');
+	$channels .= (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow_flag.js');
 
 	preg_match_all("/'(fl_[a-z_]+)'/", $script . $channels, $matches);
 
@@ -194,12 +195,12 @@ function test_workspace_flows_canvas_detail_carries_the_start_kind()
 // they replaced is gone).
 function test_workspace_flows_canvas_list_filters_by_start_kind()
 {
-	$actions = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
+	$actions = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
 	$list = substr($actions, strpos($actions, "case 'ws_flow_list':"), 4000);
 
 	pg_assert_contains("\$start['kind']", $list, 'the list hands each flow its start');
 
-	$script = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
+	$script = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
 	$entry = substr($script, strpos($script, 'function keepEntry(flow)'), 1000);
 
 	pg_assert_contains('start: flow.start', $entry, 'a saved flow keeps its start kind');
@@ -217,7 +218,7 @@ function test_workspace_flows_canvas_list_filters_by_start_kind()
 // flow without a sentence says its kind.
 function test_workspace_flows_canvas_list_chips_count_and_filter()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
 	preg_match('/^    var CHIPS = \[.*?\];$/ms', $source, $chips);
 	preg_match('/^    var START_BOXES = .*?;$/m', $source, $boxes);
 	pg_assert_true(!empty($chips) && !empty($boxes), 'the chips and start boxes are declared');
@@ -340,7 +341,7 @@ JS
 // word. Nothing floats over the canvas.
 function test_workspace_flows_canvas_palette_groups()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
 	preg_match('/^    var PALETTE_GROUPS = \[.*?\];$/ms', $source, $groups);
 	preg_match('/^    var PALETTE_STAGES = \[.*?\];$/ms', $source, $stages);
 	preg_match('/^    var PALETTE = \[.*?\];$/ms', $source, $palette);
@@ -451,7 +452,7 @@ JS
 // threads sit on the strip, not the bar.
 function test_workspace_flows_canvas_add_rail_and_strip()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
 	preg_match('/^    var PALETTE_GROUPS = \[.*?\];$/ms', $source, $groups);
 	preg_match('/^    var PALETTE_RECORDS = \[.*?\];$/m', $source, $records);
 	preg_match('/^    var PALETTE_FOLDED = \{.*?\};$/m', $source, $folded);
@@ -464,7 +465,7 @@ function test_workspace_flows_canvas_add_rail_and_strip()
 	pg_assert_true(strpos(ws_flows_canvas_test_function('drawStrip'), 'row.appendChild(ui.undo)') !== false, 'Undo is on the strip');
 	pg_assert_true(strpos($source, 'ui.main.appendChild(ui.palette)') !== false, 'the rail floats over the canvas, not in a column');
 
-	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
+	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 	pg_assert_false(strpos($css, 'wsf-palette-folded') !== false, 'no folded column left in the stylesheet');
 	pg_assert_true((bool) preg_match('/\n\.wsf-app \{\n  position: relative;\n  display: grid;\n  grid-template-columns: minmax\(0, 1fr\);/', $css), 'the canvas runs from edge to edge');
 
@@ -618,7 +619,7 @@ JS
 // the map stands above the strip (#13685).
 function test_workspace_flows_canvas_strip_width_limit_css()
 {
-	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
+	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_true((bool) preg_match('/\n\.wsf-strip \{[^}]*\n  right: 8px;[^}]*\n  left: 8px;[^}]*\n  width: fit-content;\n  max-width: calc\(100% - 16px\);[^}]*\n  margin-inline: auto;/', $css), 'the strip is centred and 8 px inside the canvas');
 	pg_assert_false((bool) preg_match('/\n\.wsf-strip \{[^}]*transform:/', $css), 'no translate: a strip too wide can no longer hang out on both sides');
@@ -635,7 +636,7 @@ function test_workspace_flows_canvas_strip_width_limit_css()
 // the card is moved left into the free part, never past the left margin.
 function test_workspace_flows_canvas_side_card_and_windows()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
 	$settings = ws_flows_canvas_test_function('drawSettings');
 	pg_assert_false(strpos($settings, 'sideFlow(') !== false, 'nothing chosen draws no panel');
 	pg_assert_contains("toggle('wsf-side-open'", $settings);
@@ -646,7 +647,7 @@ function test_workspace_flows_canvas_side_card_and_windows()
 	pg_assert_false(strpos($source, 'ui.problemButton.disabled') !== false, '"No problems" opens its list too');
 	pg_assert_contains("'fl_key_windows'", ws_flows_canvas_test_strings_source());
 
-	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
+	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 	pg_assert_true((bool) preg_match('/\n\.wsf-app:not\(\.wsf-side-open\) \.wsf-side \{\n  display: none;\n\}/', $css), 'the card is closed with nothing chosen');
 
 	$result = ws_flows_canvas_test_node(array('clearOfCard'), <<<'JS'
@@ -870,7 +871,7 @@ function test_workspace_flows_canvas_list_start_sentence_per_kind()
 // channel's name, read for the whole list at once.
 function test_workspace_flows_canvas_list_carries_sentence_and_channel()
 {
-	$actions = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
+	$actions = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
 	$list = substr($actions, strpos($actions, "case 'ws_flow_list':"), 4000);
 
 	pg_assert_contains('ws_flows_starts($viewer, $rows)', $list, 'starts read once for the list');
@@ -923,7 +924,7 @@ function test_workspace_flows_canvas_record_drawer_gets_no_flows_config()
 // The body of one function of a file, as written.
 function ws_flows_canvas_test_function_source($file, $name)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 	$start = strpos($source, 'function ' . $name . '(');
 	$end = ($start !== false) ? strpos($source, "\n}\n", $start) : false;
 
@@ -933,7 +934,7 @@ function ws_flows_canvas_test_function_source($file, $name)
 // The source of one case of ws_handle_action(), up to the next case.
 function ws_flows_canvas_test_case_source($action)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
 	$start = strpos($source, "case '" . $action . "':");
 	$end = ($start !== false) ? strpos($source, "\n        case '", $start + 10) : false;
 
@@ -995,7 +996,7 @@ function test_workspace_flows_canvas_run_start_fields_carry_only_the_token()
 // same name would overwrite.
 function test_workspace_flows_canvas_run_start_sends_start_token()
 {
-	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
+	$script = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
 	$start = strpos($script, "K.api('ws_flow_run_start', {");
 	$call = ($start !== false) ? substr($script, $start, (int) strpos($script, '}', $start) - $start) : '';
 
@@ -1058,7 +1059,7 @@ function test_workspace_flows_canvas_run_answer_is_the_api_shape()
 // a box the run has not reached yet has its own word.
 function test_workspace_flows_canvas_run_states_are_the_runners()
 {
-	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
+	$script = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
 	$read = function ($name) use ($script) {
 		$start = strpos($script, 'var ' . $name . ' = {');
 		$end = ($start !== false) ? strpos($script, '};', $start) : false;
@@ -1076,20 +1077,20 @@ function test_workspace_flows_canvas_run_states_are_the_runners()
 // literal name, or as a keyboard row built from its name.
 function test_workspace_flows_canvas_every_text_is_read()
 {
-	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
-	$channels = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$script = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
+	$channels = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 	// The run's flag, shared by the canvas and the channel screen.
-	$channels .= (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow_flag.js');
+	$channels .= (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow_flag.js');
 	// The quick setup's dialog.
-	$channels .= (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow_quick.js');
+	$channels .= (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow_quick.js');
 	// The assistant box's Permissions tab.
-	$channels .= (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow_assist_perm.js');
+	$channels .= (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow_assist_perm.js');
 	// Its Limits and approval tab.
-	$channels .= (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow_assist_limits.js');
+	$channels .= (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow_assist_limits.js');
 	// Its Job tab's outside sources.
-	$channels .= (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow_assist_outside.js');
-	$channels .= (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow_assist_second.js');
-	$channels .= (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow_assist_ready.js');
+	$channels .= (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow_assist_outside.js');
+	$channels .= (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow_assist_second.js');
+	$channels .= (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow_assist_ready.js');
 
 	preg_match_all("/'(fl_[a-z_]+)'\\s*=>/", ws_flows_canvas_test_strings_source(), $handed);
 
@@ -1155,7 +1156,7 @@ function test_workspace_flows_canvas_share_fields()
 // level texts, and shows the dialog's controls to whoever manages the shares.
 function test_workspace_flows_canvas_share_dialog_is_drawn_by_the_script()
 {
-	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
+	$script = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
 
 	// The list is read with ws_flow_shares; every change goes through
 	// shareRequest(), which sends it and draws the list from the answer.
@@ -1278,7 +1279,7 @@ function ws_flows_canvas_test_node(array $names, $script)
 
 	// The canvas core's helpers (assets/js/pg_graph_canvas.js) are looked
 	// up after the flow canvas's own functions.
-	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js') . "\n" . (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_graph_canvas.js'));
+	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js') . "\n" . (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_graph_canvas.js'));
 	$body = ws_flows_canvas_test_stage() . "\n";
 
 	// The kit's Turkish-aware fold, taken from workspace.js as the page has it.
@@ -1912,7 +1913,7 @@ JS
 	), $result, 'one thread per value and field, from the box that gives it');
 
 	// Drawn red and dashed (goneThread()).
-	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
+	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 	pg_assert_true((bool) preg_match('/\n\.wsf-thread-gone \{[^}]*stroke: var\(--pg-danger\);[^}]*stroke-dasharray:/', $css), 'a gone thread is red and dashed');
 	pg_assert_true(strpos($source, "'wsf-thread wsf-thread-gone'") !== false, 'the gone thread is drawn with its class');
 }
@@ -2487,7 +2488,7 @@ JS
 	pg_assert_same(array('fl_rows_meta_id Counters 12', 'fl_row_none'), $result['meta'], 'a box saved before the choice names an id');
 	pg_assert_same(array('row'), $result['texts'], 'its row reads a value');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
 	$fields = ws_flows_canvas_test_script_function($source, 'rowGetFields');
 
 	pg_assert_contains("stepLists().tables.map", $fields, 'every table the person reads is offered');
@@ -2538,7 +2539,7 @@ JS
 		'Counters',
 	), $result['meta']);
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
 	$field = ws_flows_canvas_test_script_function($source, 'rowByField');
 
 	pg_assert_contains("t('fl_rows_get_missing_help', found ? found.label : 'found')", $field, 'a missing row names found as the value list names it');
@@ -2618,7 +2619,7 @@ JS
 	pg_assert_same(array('12.50', '{{trigger.cell_3}}', 'Un'), $result['shown']);
 	pg_assert_same(array('1250', '2.5', '12,50', '2,5'), $result['turkish'], 'typed and shown the site\'s way');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
 
 	pg_assert_contains('rowsGetFields(box, node);', $source, 'the settings draw it');
 	pg_assert_contains('whereFields(box, node);', ws_flows_canvas_test_script_function($source, 'rowsGetFields'));
@@ -2657,7 +2658,7 @@ JS
 	pg_assert_same('fl_values_none', $result['alone'], 'nothing before it: connect it first');
 	pg_assert_same('fl_values_none', $result['start']);
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
 
 	pg_assert_contains("list.appendChild(el('div', 'small fg-secondary px-1', valuesNone(node)));", ws_flows_canvas_test_script_function($source, 'valueField'));
 }
@@ -2807,7 +2808,7 @@ JS
 // and the card too.
 function test_workspace_flows_canvas_group_colours()
 {
-	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
+	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 
 	foreach (ws_flows_canvas_test_groups() as $group => $entry) {
 		pg_assert_true((bool) preg_match('/\n\.wsf-group-' . $group . ' \{ --wsf-kind: (#[0-9a-f]{6}); \}/', $css, $light), $group . ' has a light colour');
@@ -2835,7 +2836,7 @@ function test_workspace_flows_canvas_group_colours()
 	pg_assert_contains('.pgc-arrowhead { fill: var(--pgc-line, #7d8696); }', $css, 'a filled head');
 	pg_assert_contains('.pgc-edge.wsf-edge-taken .pgc-edge-line', $css, 'the run view keeps its taken arrows');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
 	pg_assert_true((bool) preg_match('/var ACTION_KINDS = \{(.*?)\};/s', $source, $actions), 'ACTION_KINDS is in the script');
 	preg_match_all("/'wsf-group-([a-z]+)'/", $actions[1], $used);
 	pg_assert_same(4, count($used[1]), 'every scheduled-action box has a group');
@@ -2953,7 +2954,7 @@ JS
 // an 8 px icon, the row 14 px high.
 function test_workspace_flows_canvas_dots_are_small_with_a_large_target()
 {
-	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
+	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 	$rule = function ($selector) use ($css) {
 		pg_assert_true((bool) preg_match('/\n' . preg_quote($selector, '/') . ' \{([^}]*)\}/', $css, $found), $selector . ' is styled');
 
@@ -2984,8 +2985,8 @@ function test_workspace_flows_canvas_dots_are_small_with_a_large_target()
 // and the panel never scrolls sideways.
 function test_workspace_flows_canvas_next_row_fits_the_panel()
 {
-	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
+	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
 
 	pg_assert_true((bool) preg_match('/\n\.wsf-side \{[^}]*overflow-x: hidden;/', $css), 'the side panel does not scroll sideways');
 	pg_assert_true((bool) preg_match('/\n\.wsf-link \{[^}]*flex-wrap: wrap;[^}]*min-width: 0;/', $css), 'a Next row wraps');
@@ -3217,7 +3218,7 @@ JS
 	pg_assert_same(array('class' => 'ws-flow-icon me-1', 'viewBox' => '0 0 16 16', 'width' => '16', 'height' => '16', 'aria-hidden' => 'true', 'focusable' => 'false'), $result['made']['attrs']);
 	pg_assert_same($result['paths']['approval'], $result['made']['paths'], 'its paths drawn');
 
-	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
+	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 	pg_assert_true((bool) preg_match('/\n\.ws-flow-icon \{[^}]*width: 16px;[^}]*stroke: currentColor;[^}]*stroke-width: 1\.5;/', $css), 'drawn 16 px with a 1.5 px stroke in the colour around it');
 }
 
@@ -3277,14 +3278,14 @@ JS
 	pg_assert_same(array('site_2'), $result['edited'], 'edit opens the dialog for that template');
 	pg_assert_same(array('site_2'), $result['binned'], 'delete asks for that template');
 
-	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
+	$script = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
 	$more = ws_flows_canvas_test_script_function($script, 'moreMenu');
 
 	pg_assert_contains('FL.template_save', $more, 'Save as template only where the config allows it');
 	pg_assert_contains("'ws_flow_template_save'", $script, 'the save goes through the panel action');
 	pg_assert_contains("'ws_flow_template_update'", $script, 'the change goes through the panel action');
 	pg_assert_contains("'ws_flow_template_bin'", $script, 'the delete goes through the panel action');
-	pg_assert_contains("'template_save'", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/flows.php'), 'the config says whether templates may be saved');
+	pg_assert_contains("'template_save'", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/flows.php'), 'the config says whether templates may be saved');
 }
 
 // Repeat N times: a For each box in count mode reads and offers its count,
@@ -3483,7 +3484,7 @@ function test_workspace_flows_canvas_typing_settles_once()
 	pg_assert_contains('drawData();', $settle, 'the threads are drawn at the pause');
 	pg_assert_contains('drawReads(dataThreads());', $settle, 'the reads are drawn at the pause');
 	pg_assert_contains('historyRecord(state.history, JSON.stringify(state.graph), true, Date.now());', $settle, 'one undo step per pause');
-	pg_assert_true((bool) preg_match('/var SETTLE_DELAY = (\d+);/', (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js'), $delay) && $delay[1] >= 150 && $delay[1] <= 300, 'the pause is 150-300 ms');
+	pg_assert_true((bool) preg_match('/var SETTLE_DELAY = (\d+);/', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js'), $delay) && $delay[1] >= 150 && $delay[1] <= 300, 'the pause is 150-300 ms');
 
 	foreach (array('undo', 'show', 'showRun') as $name) {
 		pg_assert_contains('settle();', ws_flows_canvas_test_function($name), $name . '() settles what waits first');
@@ -3584,7 +3585,7 @@ JS
 // which the server reads as fifteen hundred, and 1.250,5 as 1.250.5.
 function test_workspace_flows_canvas_typed_numbers_read_the_site_way()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
 
 	pg_assert_same(0, preg_match_all("/replace\\(\\s*(',' *, *'\\.'|\\/,\\/)/", $source), 'no comma made a dot');
 
@@ -3640,7 +3641,7 @@ function test_workspace_flows_canvas_start_box_tell_choice()
 // that has none yet: a flow opened from a channel posts there.
 function test_workspace_flows_canvas_template_text_and_home()
 {
-	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
+	$script = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
 	$strings = ws_flow_js_strings();
 
 	pg_assert_contains("text: 'fl_tpl_set_text'", $script, 'the words have their label');
@@ -3655,7 +3656,7 @@ function test_workspace_flows_canvas_template_text_and_home()
 // change once a box adds or changes rows, every table read for a row start.
 function test_workspace_flows_canvas_template_table_picker()
 {
-	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
+	$script = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
 	$strings = ws_flow_js_strings();
 
 	pg_assert_true(strpos($script, "table: 'fl_tpl_set_table'") !== false, 'the table setting has its label');
@@ -3834,7 +3835,7 @@ JS
 	pg_assert_same('{{node.c.l}}', $result['bare']);
 	pg_assert_same('{{node.c.l}} fl_values_empty_tap', $result['tap']);
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
 	pg_assert_contains("bare && names[tokenBare(", ws_flows_canvas_test_script_function($source, 'valueInput'), 'a click asks for a fallback only where the field takes one');
 }
 
@@ -4177,7 +4178,7 @@ function test_workspace_flows_canvas_editor_config_action()
 		pg_assert_same('exempt', pg_panel_gate('ws_flow_editor_config'), 'the Workspace gate');
 	}
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
 	$case = strpos($source, "case 'ws_flow_editor_config':");
 
 	pg_assert_true($case !== false, 'a case answers it');
@@ -4185,7 +4186,7 @@ function test_workspace_flows_canvas_editor_config_action()
 
 	pg_assert_true(function_exists('ws_flow_editor_config'), 'ws_flow_editor_config() exists');
 
-	$flows = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/flows.php');
+	$flows = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/flows.php');
 	$start = strpos($flows, 'function ws_flow_editor_config(');
 	$body = ($start !== false) ? substr($flows, $start, strpos($flows, "\n}\n", $start) - $start) : '';
 
@@ -4227,7 +4228,7 @@ function test_workspace_flows_canvas_layer_wiring()
 	pg_assert_contains('state.mounted.onShow({ id: flow.id, name: flow.name })', ws_flows_canvas_test_script_function($flow, 'shownFlow'), 'the editor tells the flow it shows');
 	pg_assert_contains('shownFlow(flow);', ws_flows_canvas_test_script_function($flow, 'show'), 'as each flow is shown');
 
-	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
+	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 	pg_assert_true((bool) preg_match('/\.ws-flow-layer \{[^}]*position: fixed;[^}]*inset: 0;/', $css), 'full screen on every width');
 	pg_assert_contains("'fl_layer_screen'", ws_flows_canvas_test_strings_source(), 'its text handed over');
 }
@@ -4298,7 +4299,7 @@ function test_workspace_flows_canvas_layer_new_flow()
 // not only hidden, at every width the grid has a side column.
 function test_workspace_flows_canvas_nothing_open_takes_the_whole_width()
 {
-	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
+	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_true((bool) preg_match('/\n\.wsf-app\.wsf-no-palette\.wsf-nothing \{\n  grid-template-columns: minmax\(0, 1fr\);\n\}/', $css), 'one column with no flow open');
 	pg_assert_true((bool) preg_match('/\n\.wsf-app\.wsf-nothing \.wsf-side \{\n  display: none;\n\}/', $css), 'the side panel leaves the grid');
@@ -4351,7 +4352,7 @@ JS
 // while an outcome that leads on has no arrow.
 function test_workspace_flows_canvas_add_at_an_arrow()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
 	$consts = '';
 
 	foreach (array('OFTEN_NEXT', 'SIDE_OUTCOMES', 'LAYOUT_STEP_X', 'LAYOUT_STEP_Y', 'INSERT_GAP', 'LAYOUT_DOWN_STEP', 'INSERT_GAP_DOWN', 'BOX_W', 'BOX_H') as $name) {
@@ -4439,7 +4440,7 @@ JS
 // copies stand dx to the right, a row lower while one would cover a box.
 function test_workspace_flows_canvas_several_boxes_copied()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
 	$consts = '';
 
 	foreach (array('BOX_W', 'BOX_H', 'VALUE_TOKEN') as $name) {
@@ -4502,7 +4503,7 @@ JS
 // on screen inside the 172 by 104 card.
 function test_workspace_flows_canvas_tidy_and_map()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
 	$consts = '';
 
 	foreach (array('BOX_W', 'BOX_H', 'FRAME_PAD', 'MAP') as $name) {
@@ -4599,7 +4600,7 @@ JS
 // draws idle in the warning's tone with its own word.
 function test_workspace_flows_canvas_trial_marks_idle()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
 	pg_assert_contains("idle: ['waiting', 'bi-exclamation-triangle-fill', 'fl_trial_idle'],", $source, 'idle wears the warning tone');
 	pg_assert_contains("'fl_trial_idle'", ws_flows_canvas_test_strings_source(), 'its word is handed over');
 
@@ -4660,7 +4661,7 @@ JS
 // walks on from the box after it.
 function test_workspace_flows_canvas_trial_panel()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
 	preg_match('/^    var TRIAL_MARKS = .*?;$/ms', $source, $marks);
 	pg_assert_true(!empty($marks), 'TRIAL_MARKS is declared');
 
@@ -4779,7 +4780,7 @@ JS
 // then whom it writes to; the recipient alone while there is no subject.
 function test_workspace_flows_canvas_email_line_leads_with_the_subject()
 {
-	preg_match('/^    var VALUE_TOKEN = .*;$/m', (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js'), $token);
+	preg_match('/^    var VALUE_TOKEN = .*;$/m', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js'), $token);
 
 	$result = ws_flows_canvas_test_node(
 		array('metaOf', 'mailRecipientMeta', 'mailSubjectLine', 'mailGroupMeta'),
@@ -4831,7 +4832,7 @@ JS
 
 	pg_assert_same(array('task' => true, 'open' => true, 'approval' => true, 'mail' => false, 'none' => false), $result, 'tasks only with a task, task_open or approval box');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
 	$start = substr($source, (int) strpos($source, '    function startRun() {'), 2000);
 
 	pg_assert_contains("var tasks = opensTasks(flow.graph);", $start, 'the live graph decides');
@@ -4948,7 +4949,7 @@ JS
 // one job with the text written.
 function test_workspace_flows_canvas_ready_instruction_offers_a_list()
 {
-	$ready = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow_assist_ready.js');
+	$ready = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow_assist_ready.js');
 
 	$result = ws_flows_canvas_test_node(array(), <<<'JS'
 var asked = [];
@@ -5026,8 +5027,8 @@ JS
 // data-refocus key each field lists, and those keys are drawn.
 function test_workspace_flows_canvas_problem_goes_to_its_field()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
-	$limits = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow_assist_limits.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
+	$limits = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow_assist_limits.js');
 
 	preg_match('/^    var ASSIST_PROBLEM_FIELDS = \{.*?\n    \};$/ms', $source, $fields);
 	pg_assert_true(!empty($fields), 'ASSIST_PROBLEM_FIELDS is declared');
@@ -5082,7 +5083,7 @@ JS
 // it in words, its pill "↺ n", and a run shows a returned box's pass.
 function test_workspace_flows_canvas_return_arrows()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
 	$consts = '';
 
 	foreach (array('SIDE_OUTCOMES', 'LAYOUT_STEP_X', 'LAYOUT_STEP_Y', 'INSERT_GAP', 'LAYOUT_DOWN_STEP', 'INSERT_GAP_DOWN', 'BOX_W', 'BOX_H') as $name) {

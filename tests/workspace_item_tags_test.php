@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_API_PANEL')) {
 	define('PG_API_PANEL', true);
 }
@@ -68,7 +70,7 @@ function test_ws_message_by_app()
 function test_ws_item_tags_are_wired()
 {
 	$read = function ($path) {
-		return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $path);
+		return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $path);
 	};
 
 	$actions = $read('includes/workspace/actions.php');
@@ -89,7 +91,7 @@ function test_ws_item_tags_are_wired()
 function test_ws_item_tags_other_messages_wired()
 {
 	$read = function ($path) {
-		return (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/' . $path);
+		return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/' . $path);
 	};
 
 	pg_assert_contains("ws_message_ask_noted(\$viewer, \$target, \$sent['message_id'], (string) \$comment, \$by_app);", $read('forward.php'), 'a forward\'s comment');
@@ -136,7 +138,7 @@ function test_ws_task_tag_text()
 function test_ws_item_tags_outside_body_wired()
 {
 	$read = function ($path) {
-		return (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/' . $path);
+		return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/' . $path);
 	};
 
 	$interact = $read('interact.php');
@@ -200,7 +202,7 @@ function test_ws_item_request_state()
 function test_ws_item_tags_shared_note_and_cells_wired()
 {
 	$read = function ($path) {
-		return (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/' . $path);
+		return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/' . $path);
 	};
 
 	pg_assert_contains('ws_note_ask_tags($viewer, ', $read('notes.php'), 'a shared note\'s save and share');
@@ -233,7 +235,7 @@ function test_ws_wtable_row_tags_added()
 // request is the one ws_item_ask() makes on it.
 function test_ws_item_line_asks_once()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/messages.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/messages.php');
 	$start = strpos($source, 'function ws_message_system(');
 	$system = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
 

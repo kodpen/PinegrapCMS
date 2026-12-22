@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/whatsapp.php');
 
 // The sends that call a customer or visitor to the site wait.
@@ -86,7 +87,7 @@ function test_cron_maintenance_waiting_job_not_marked()
 // job checks leave it out.
 function test_cron_maintenance_dispatchers_ask()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/cron.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/cron.php');
 
 	foreach (array('pg_cron_dispatch_next', 'pg_cron_dispatch_next_legacy') as $function) {
 		$start = strpos($source, 'function ' . $function . '()');
@@ -117,7 +118,7 @@ function test_cron_maintenance_scripts_ask_first()
 	);
 
 	foreach ($scripts as $name => $work) {
-		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $name . '.php');
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $name . '.php');
 		$wait = strpos($source, "pg_cron_wait_for_maintenance('" . $name . "');");
 
 		pg_assert_true($wait !== false, $name . ' asks');
@@ -129,7 +130,7 @@ function test_cron_maintenance_scripts_ask_first()
 	}
 
 	// The dashboard's attempt at the overdue reminders waits too.
-	$notify = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/notify.php');
+	$notify = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/notify.php');
 	$check = strpos($notify, 'function erp_overdue_check(');
 	$wait = strpos($notify, "pg_cron_waits('erp_overdue_job')", $check);
 	pg_assert_true(($wait !== false) && ($wait < strpos($notify, 'erp_overdue_send($result', $check)), 'erp_overdue_check() waits before sending');
@@ -145,12 +146,12 @@ function test_cron_maintenance_sms_and_site_push()
 	pg_assert_same($lanes, pg_sms_queue_pass_lanes(0, 0.0, 15, true), 'both lanes outside maintenance');
 	pg_assert_same($lanes, pg_sms_queue_pass_lanes(0, 0.0, 15), 'default unchanged');
 
-	$job = (string) file_get_contents(PG_FUNCTIONS_DIR . '/job.php');
+	$job = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/job.php');
 
 	pg_assert_same(1, preg_match("/\\\$sms_marketing = !pg_cron_waits\('sms_marketing'\);\s*if \(\\\$sms_marketing\) \{\s*require_once\([^;]+sms_campaigns\.php'\);\s*pg_sms_campaigns_run_due\(\);\s*\}\s*pg_sms_queue_run\(15, \\\$sms_marketing\);/", $job), 'job.php: a due SMS campaign stays ready, the queue leaves marketing');
 
 	foreach (array('job.php', 'push_job.php') as $file) {
-		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 		pg_assert_same(1, preg_match("/if \(pg_site_push_ready\(\) && pg_site_push_switch_on\(\) && !pg_cron_waits\('site_push'\)\) \{\s*(\\\$woken \+= )?pg_site_push_queue_run\(/", $source), $file . ': visitor notifications wait');
 	}
 }
@@ -176,7 +177,7 @@ function test_cron_maintenance_whatsapp_marketing_waits()
 
 	// The run picks through that condition, asked of pg_cron_waits(), with
 	// the template joined for its category and offer.
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/whatsapp.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/whatsapp.php');
 	$start = strpos($source, 'function pg_whatsapp_queue_run(');
 	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
 
@@ -195,7 +196,7 @@ function test_cron_maintenance_store_credit_notice_waits()
 {
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/store_credit_mails.php');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/store_credit_mails.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/store_credit_mails.php');
 	$start = strpos($source, 'function pg_credit_mails_run(');
 	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
 
@@ -219,7 +220,7 @@ function test_cron_maintenance_store_credit_notice_waits()
 // The source of one function, for the order checks below.
 function cron_maintenance_wait_test_body($file, $function)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 	$start = strpos($source, 'function ' . $function . '(');
 
 	return ($start === false) ? '' : substr($source, $start, strpos($source, "\n}\n", $start) - $start);

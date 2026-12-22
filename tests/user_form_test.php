@@ -16,6 +16,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/user_form.php');
 
 function test_user_form_folder_rights_edit_and_none()
@@ -44,7 +45,7 @@ function test_user_form_folder_rights_view_and_expiry()
 function test_user_form_screens_use_shared_parts()
 {
 	foreach (array('add_user.php', 'edit_user.php') as $file) {
-		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 
 		pg_assert_contains('includes/forms/user_form.php', $source, $file . ' loads the shared parts');
 		pg_assert_contains('pg_user_form_rights_cards(', $source, $file . ' prints the shared rights cards');
@@ -93,7 +94,7 @@ function test_user_form_module_columns_follow_drawn_rows()
 
 function test_user_form_edit_save_guards_module_columns()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/user_write.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/user_write.php');
 
 	pg_assert_contains('pg_user_form_module_columns(', $source, 'pg_user_update() picks the module columns by the drawn rows');
 	pg_assert_same(2, substr_count($source, 'pg_user_form_save_access('), 'the create and the update save access the shared way');
@@ -102,7 +103,7 @@ function test_user_form_edit_save_guards_module_columns()
 		pg_assert_false((bool) preg_match('/' . preg_quote($column, '/') . '\s*=\s*\'"\s*\.\s*(e|escape)\(/', $source), 'pg_user_update() no longer writes ' . $column . ' from every post');
 	}
 
-	$form = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/user_form.php');
+	$form = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/user_form.php');
 	pg_assert_true((bool) preg_match('/CALENDARS\s*==\s*true\)\s*\{\s*if \(\$replace\)\s*\{\s*db_q\("DELETE FROM users_calendars_xref/', $form), 'the calendar grants are rewritten only while Calendars is on');
 }
 
@@ -134,7 +135,7 @@ function test_user_form_text_fits()
 
 function test_import_users_checks_points_and_lengths()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/import_users.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/import_users.php');
 
 	pg_assert_contains('pg_user_form_reward_points($_POST[\'reward_points\'] ?? null)', $source, 'the points are checked');
 	pg_assert_contains('pg_user_form_text_fits($_POST[\'badge_label\'] ?? \'\')', $source, 'the badge label length is checked');
@@ -143,7 +144,7 @@ function test_import_users_checks_points_and_lengths()
 
 function test_import_users_wide_layout()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/import_users.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/import_users.php');
 
 	pg_assert_contains('pg_user_form_layout(', $source, 'the import screen uses the shared wide layout');
 	pg_assert_contains('pg_user_form_rights_cards($permission_ui[\'rows\'], $permission_ui[\'assistants\'])', $source, 'the rights cards are the shared ones');
@@ -226,7 +227,7 @@ function test_user_form_refill()
 function test_user_screens_send_errors_back_to_the_form()
 {
 	foreach (array('add_user', 'edit_user') as $screen) {
-		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $screen . '.php');
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $screen . '.php');
 
 		pg_assert_contains('pg_user_form_field_problems($_POST)', $source, $screen . ' checks points and lengths');
 		pg_assert_contains('$liveform->output_errors()', $source, $screen . ' prints its errors');
@@ -234,7 +235,7 @@ function test_user_screens_send_errors_back_to_the_form()
 		pg_assert_false(strpos($source, 'output_error(pg_user_write_problem_message(') !== false, $screen . ' does not leave the panel for a refused save');
 	}
 
-	$add = (string) file_get_contents(PG_FUNCTIONS_DIR . '/add_user.php');
+	$add = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/add_user.php');
 	pg_assert_contains('pg_user_form_contact_problem(', $add, 'the contact is checked before the account is created');
 	pg_assert_contains('$liveform_view_users->add_warning(', $add, 'an unsent new account mail is a warning');
 }
@@ -263,7 +264,7 @@ function test_user_form_layout_columns_in_order()
 function test_user_form_screens_use_the_layout()
 {
 	foreach (array('add_user.php', 'edit_user.php') as $file) {
-		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 
 		pg_assert_contains('pg_user_form_layout(', $source, $file . ': wide layout');
 		pg_assert_true(strpos($source, 'xl:col-8') === false, $file . ': no older two-column row');
@@ -287,7 +288,7 @@ function test_user_form_delete_button_locked_posts_nothing()
 	pg_assert_contains('data-confirm-content="', $open, 'Delete asks first');
 	pg_assert_false(strpos($open, ' disabled') !== false, 'an open Delete is not disabled');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_user.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_user.php');
 	pg_assert_contains('pg_user_form_delete_button($allow_delete, $delete_note)', $source, 'Edit User draws the shared button');
 }
 
@@ -318,7 +319,7 @@ function test_user_form_password_state()
 
 function test_edit_user_draws_the_password_state()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_user.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_user.php');
 
 	pg_assert_contains('pg_user_password_state(', $source, 'Edit User reads the password state');
 	pg_assert_contains('pg_set_password_link_issued_at(', $source, 'only a link the panel issued counts');
@@ -334,7 +335,7 @@ function test_user_form_role_hint()
 	pg_assert_same(lang('Only an administrator or a designer can change the role.'), pg_user_form_role_hint(true, 2), 'a manager');
 	pg_assert_same(lang('The last administrator keeps this role.'), pg_user_form_role_hint(true, 0), 'the last administrator');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_user.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_user.php');
 	pg_assert_contains('pg_user_form_role_hint($role_cards_disabled, $user[\'role\'])', $source, 'Edit User draws the hint');
 }
 
@@ -406,7 +407,7 @@ function test_user_import_choices_refill_after_refusal()
 
 function test_import_users_keeps_the_choices_on_every_refusal()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/import_users.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/import_users.php');
 
 	$refusals = preg_match_all('/add_fields_to_session\(\);\s*\n\s*header\(\'Location: [^\n]*\/import_users\.php/', $source);
 	$redirects = substr_count($source, "'/import_users.php?send_to='");

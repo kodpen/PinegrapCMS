@@ -17,12 +17,13 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/translate/jobs.php');
 
 // The body of function $name in $file, up to the next top-level function.
 function translations_faults_test_body($file, $name)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 	$start = strpos($source, 'function ' . $name . '(');
 	pg_assert_true($start !== false, $name . ' exists in ' . $file);
 	$end = strpos($source, "\nfunction ", $start + 1);
@@ -32,7 +33,7 @@ function translations_faults_test_body($file, $name)
 
 function translations_faults_test_js()
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/translations.js');
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/translations.js');
 }
 
 // A job's lock is named by the job and the database, so two sites on one
@@ -113,7 +114,7 @@ function test_translations_csv_import_leaves_unchanged_rows()
 	pg_assert_contains("\$summary['unchanged']++;", $body, 'and counted');
 	pg_assert_contains("'unchanged' => 0", $body, 'the summary has the count');
 
-	$action = (string) file_get_contents(PG_FUNCTIONS_DIR . '/translations_action.php');
+	$action = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/translations_action.php');
 	pg_assert_contains("{var:2} unchanged", $action, 'the import notice names the unchanged rows');
 	pg_assert_contains("\$summary['unchanged']", $action, 'with their count');
 }

@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/cloud_file_picker.php');
 
 // A download host is a plain DNS name: characters a URL parser and curl may
@@ -67,12 +68,12 @@ function test_cloud_picker_request_field_is_a_string()
 	pg_assert_same('', pg_cloud_picker_field(array('folder' => array('1')), 'folder'), 'a list');
 	pg_assert_same('', pg_cloud_picker_field(array(), 'folder'), 'missing');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/cloud_file_picker.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/cloud_file_picker.php');
 	$store = substr($source, strpos($source, 'function pg_cloud_picker_store('));
 
 	pg_assert_same(0, preg_match('/\(string\) \(\$request\[/', $store), 'no request field cast in the store');
 
-	$panel = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/content.php');
+	$panel = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/panel/content.php');
 	$handler = substr($panel, strpos($panel, 'function pg_panel_cloud_pick('));
 	$handler = substr($handler, 0, strpos($handler, "\n}\n"));
 
@@ -94,7 +95,7 @@ function test_cloud_picker_temp_file_removed_at_shutdown()
 	pg_cloud_picker_remove_temp($path);
 	pg_cloud_picker_remove_temp('');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/cloud_file_picker.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/cloud_file_picker.php');
 	$temp = substr($source, strpos($source, 'function pg_cloud_picker_temp_file('));
 
 	pg_assert_contains("register_shutdown_function('pg_cloud_picker_remove_temp'", substr($temp, 0, 800), 'removed when the request ends');
@@ -108,7 +109,7 @@ function test_cloud_picker_temp_file_removed_at_shutdown()
 // take minutes, in which the folder can be deleted or binned.
 function test_cloud_picker_folder_checked_again_after_the_download()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/cloud_file_picker.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/cloud_file_picker.php');
 	$store = substr($source, strpos($source, 'function pg_cloud_picker_store('));
 	$after = substr($store, strpos($store, 'pg_cloud_picker_fetch('));
 

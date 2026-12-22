@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // Runs get_cross_sell_items() on $request in a fresh PHP with every warning
 // turned into a failure and the database answering no rows. Returns the
 // response, array('error' => output) on a warning or crash, or null when PHP
@@ -156,7 +158,7 @@ function test_api_public_cross_sell_scalar_sources_are_ignored()
 // Returns the source of a handler in includes/panel/commerce.php.
 function api_public_missing_fields_handler($name)
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/commerce.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/panel/commerce.php');
 	$start = strpos($source, 'function ' . $name . '(');
 	pg_assert_true($start !== false, $name . ' not found');
 	$next = strpos($source, "\nfunction ", $start + 10);

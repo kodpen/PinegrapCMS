@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/person_status.php');
 
 // A local moment in a zone, as a timestamp.
@@ -171,8 +172,8 @@ function test_person_status_save_check_is_the_persons_own()
 
 function test_person_status_routes_are_the_persons_own()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/api_person_status.php');
-	$api = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/api_person_status.php');
+	$api = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
 
 	pg_assert_true(strpos($api, 'ws_person_status_api_routes()') !== false, 'merged into the routes');
 
@@ -197,7 +198,7 @@ function test_person_status_writers_are_the_panel_action_and_the_route()
 	$writers = array();
 
 	foreach (array('includes/workspace/actions.php', 'includes/workspace/api_person_status.php', 'includes/workspace/people.php') as $file) {
-		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 
 		if (preg_match_all('/(?<!function )ws_person_status_save\(\$viewer/', $source) > 0) {
 			$writers[] = $file;
@@ -206,14 +207,14 @@ function test_person_status_writers_are_the_panel_action_and_the_route()
 
 	pg_assert_same(array('includes/workspace/actions.php', 'includes/workspace/api_person_status.php'), $writers);
 
-	$panel = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/actions.php');
+	$panel = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/panel/actions.php');
 
 	pg_assert_true(strpos($panel, "'ws_person_status_save'") !== false, 'the panel action is allowed');
 }
 
 function test_person_status_people_query_waits_for_the_column()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/people.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/people.php');
 
 	pg_assert_true(strpos($source, '(ws_person_status_ready() ? ",' . "\n" . '            p.status AS status" : "")') !== false, 'p.status is selected only once the column exists');
 	pg_assert_true(strpos($source, "'status'   => ws_person_status_brief(\$row)") !== false, 'the brief carries status');

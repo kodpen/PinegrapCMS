@@ -18,11 +18,12 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/cash.php');
 
 function erp_till_future_date_test_body($file, $function)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 	$start = strpos($source, 'function ' . $function . '(');
 
 	if ($start === false) {
@@ -55,11 +56,11 @@ function test_erp_till_future_date_is_asked_on_every_door()
 
 function test_erp_till_future_date_cheque_postings_keep_their_dates()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/cheques.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/cheques.php');
 
 	pg_assert_same(3, substr_count($source, "'allow_future_date' => true"), 'the three cheque postings skip the check');
 
 	foreach (glob(PG_FUNCTIONS_DIR . '/includes/erp/api*.php') as $file) {
-		pg_assert_true(strpos((string) file_get_contents($file), 'allow_future_date') === false, basename($file) . ' never skips it');
+		pg_assert_true(strpos((string) pg_test_read_source($file), 'allow_future_date') === false, basename($file) . ' never skips it');
 	}
 }

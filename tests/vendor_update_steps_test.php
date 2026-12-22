@@ -20,6 +20,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The vendor's vectors, kept byte for byte, predate the second signature:
 // their baseline is given one that verifies.
 function vendor_update_steps_test_vectors()
@@ -690,7 +692,7 @@ function test_vendor_update_git_ref_pin_and_installed_build()
 	);
 	pg_assert_same('', pg_vendor_update_pin_manifest(array('version' => '2026.11.0', 'git_ref' => 'old'), array('git_ref' => ''))['git_ref'], 'none in the manifest');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/update.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/update.php');
 
 	foreach (array('function pg_vendor_update_site(', 'function pg_vendor_release_check(') as $name) {
 		$start = strpos($source, $name);

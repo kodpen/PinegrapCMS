@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The two messages of a request, decoded: the rules and the data.
 function ai_write_test_messages($args)
 {
@@ -502,7 +504,7 @@ function test_ai_write_assets_need_a_button()
 // The script reads the settings and the words the PHP side writes.
 function test_ai_write_script_reads_what_php_writes()
 {
-	$script = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_ai_write.js');
+	$script = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_ai_write.js');
 
 	pg_assert_contains("'.pg-ai-write-btn'", $script, 'button class');
 	pg_assert_contains("'data-pg-ai-write'", $script, 'settings attribute');
@@ -818,8 +820,8 @@ function test_ai_write_image_alt_messages()
 // designer offers the button from the server's template.
 function test_ai_write_image_alt_script()
 {
-	$script = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_ai_write.js');
-	$designer = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$script = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_ai_write.js');
+	$designer = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 
 	pg_assert_contains("inputs.push({ type: 'image' })", $script, 'image input');
 	pg_assert_contains("{ type: 'image', value: picture }", $script, 'image prompt');

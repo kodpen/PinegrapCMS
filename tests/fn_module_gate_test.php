@@ -16,12 +16,14 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function test_fn_modules_carry_the_gate()
 {
 	$missing = array();
 
 	foreach (glob(PG_FUNCTIONS_DIR . '/includes/fn/*.php') as $file) {
-		$code = (string) file_get_contents($file);
+		$code = (string) pg_test_read_source($file);
 
 		// The gate stops the file before it declares or defines anything.
 		$gate = strpos($code, "defined('PG_FUNCTIONS_DIR')");
@@ -41,7 +43,7 @@ function test_fn_modules_carry_the_gate()
 // file (PG_FUNCTIONS_DIR undefined).
 function test_view_folder_and_files_helper_carries_the_gate()
 {
-	$code = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
+	$code = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
 	$gate = strpos($code, "if (!defined('PG_FUNCTIONS_DIR')) {\n    exit;\n}");
 	$first = preg_match('~^\s*(?:function|define|const|class|require)~m', $code, $m, PREG_OFFSET_CAPTURE) ? $m[0][1] : strlen($code);
 

@@ -16,6 +16,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/ad_form.php');
 
 function ad_form_test_liveform($fields)
@@ -60,7 +61,7 @@ function test_ad_form_values_keep_the_insert_and_update_order()
 function test_ad_form_screens_use_shared_form()
 {
 	foreach (array('add_ad.php', 'edit_ad.php') as $file) {
-		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 
 		pg_assert_contains('includes/forms/ad_form.php', $source, $file . ' loads the form');
 		pg_assert_contains('pg_ad_form_cards($liveform)', $source, $file . ' prints the shared cards');
@@ -72,10 +73,10 @@ function test_ad_form_screens_use_shared_form()
 		pg_assert_false(strpos($source, 'Dynamic Ad Region Display Options') !== false, $file . ' keeps no copy of the cards');
 	}
 
-	pg_assert_contains('pg_ad_form_validate($liveform, $user, null)', (string) file_get_contents(PG_FUNCTIONS_DIR . '/add_ad.php'), 'create checks the name against every ad');
-	pg_assert_contains('pg_ad_form_validate($liveform, $user, (string) $id)', (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_ad.php'), 'edit leaves the ad it checked at the top out of the name check');
-	pg_assert_contains('pg_ad_save($id, ', (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_ad.php'), 'edit saves the ad it checked at the top');
-	pg_assert_contains('pg_ad_delete($id)', (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_ad.php'), 'edit deletes the ad it checked at the top');
+	pg_assert_contains('pg_ad_form_validate($liveform, $user, null)', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/add_ad.php'), 'create checks the name against every ad');
+	pg_assert_contains('pg_ad_form_validate($liveform, $user, (string) $id)', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_ad.php'), 'edit leaves the ad it checked at the top out of the name check');
+	pg_assert_contains('pg_ad_save($id, ', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_ad.php'), 'edit saves the ad it checked at the top');
+	pg_assert_contains('pg_ad_delete($id)', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_ad.php'), 'edit deletes the ad it checked at the top');
 }
 
 function test_ad_form_region_hint_is_empty_when_a_region_exists()
@@ -106,7 +107,7 @@ function test_ad_form_region_hint_tells_managers_a_designer_creates_regions()
 
 function test_ad_form_cards_print_the_region_hint_under_the_select()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/ad_form.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/ad_form.php');
 
 	pg_assert_contains('pg_ad_form_region_hint($region_options, $user[\'role\'])', $source, 'the cards print the hint for the signed-in role');
 }
@@ -129,7 +130,7 @@ function test_ad_form_sort_order_refuses_anything_else()
 
 function test_ad_form_validate_checks_the_sort_order()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/ad_form.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/ad_form.php');
 
 	pg_assert_contains("pg_ad_form_sort_order_error(\$liveform->get_field_value('sort_order'))", $source);
 	pg_assert_contains("\$liveform->mark_error('sort_order', ", $source);
@@ -137,19 +138,19 @@ function test_ad_form_validate_checks_the_sort_order()
 
 function test_ad_form_validate_refuses_long_names_and_missing_regions()
 {
-	$form = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/ad_form.php');
+	$form = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/ad_form.php');
 
 	pg_assert_contains("pg_name_too_long(\$liveform->get_field_value('name'), 100)", $form, 'a name over 100 characters is refused, not cut');
 	pg_assert_contains("pg_ad_region_exists(\$liveform->get_field_value('ad_region_id'))", $form, 'the chosen ad region must exist for every role');
-	pg_assert_contains('SELECT id FROM ad_regions WHERE id = ?', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/ads.php'), 'pg_ad_region_exists() reads the region');
+	pg_assert_contains('SELECT id FROM ad_regions WHERE id = ?', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/ads.php'), 'pg_ad_region_exists() reads the region');
 	pg_assert_contains("'inputmode'=>'numeric'", $form, 'Sort Order opens a number keyboard');
 	pg_assert_contains("lang('Caption') . ' (' . lang('Add Caption on Top of Content') . ')", $form, 'no spaces inside the caption brackets');
 }
 
 function test_view_ads_filter_and_alignment()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_ads.php');
-	$cells = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/region_list.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_ads.php');
+	$cells = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/region_list.php');
 
 	pg_assert_false(strpos($source, 'Content that viewed') !== false, 'the region filter is named Ad Region');
 	pg_assert_contains("\$types[\$row['ad_region_display_type']] ?? ''", $cells, 'an ad without a region shows no display type');
@@ -193,18 +194,18 @@ function test_ad_form_wide_layout()
 	pg_assert_contains('col-12 order-3 position-sticky" style="bottom:0; z-index:3;"', $layout, 'the save bar sticks on its own column');
 	pg_assert_contains('<button>Go</button>', $layout, 'the buttons sit in the bar');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/ad_form.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/ad_form.php');
 	pg_assert_contains('col-12 lg:col-4 2xl:col-3 order-2', $source, 'the region and Summary sit in the status column');
 	pg_assert_contains('class="position-sticky" style="top:3.3rem;"', $source, 'the status box sticks below the top bar');
 }
 
 function test_ad_screens_use_wide_layout()
 {
-	pg_assert_contains('pg_ad_form_cards($liveform) . pg_ad_form_status($liveform)', (string) file_get_contents(PG_FUNCTIONS_DIR . '/add_ad.php'), 'create prints the form and status columns');
-	$edit = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_ad.php');
+	pg_assert_contains('pg_ad_form_cards($liveform) . pg_ad_form_status($liveform)', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/add_ad.php'), 'create prints the form and status columns');
+	$edit = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_ad.php');
 	pg_assert_contains("pg_ad_form_status(\$liveform, pg_ad_form_status_row(lang('Last Modified')", $edit, 'edit shows the last change');
 	foreach (array('add_ad.php', 'edit_ad.php') as $file) {
-		pg_assert_contains('pg_ad_form_layout(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $file . ' draws the shared save bar');
+		pg_assert_contains('pg_ad_form_layout(', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file), $file . ' draws the shared save bar');
 	}
 }
 
@@ -220,7 +221,7 @@ function test_ad_form_session_is_for_only_the_ad_it_was_posted_for()
 
 function test_edit_ad_leaves_no_form_behind_after_a_save_or_delete_from_the_site()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_ad.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_ad.php');
 
 	pg_assert_contains("pg_ad_form_session_is_for(\$liveform->get_field_value('id'), \$id)", $source, 'the screen draws a form from the session only for the ad it was posted for');
 	pg_assert_same(2, substr_count($source, "pg_safe_redirect_path(\$liveform->get_field_value('send_to')));\n            \$liveform->remove_form();"), 'a save and a delete sent back to the site page clear the form, as on the list path');
@@ -229,7 +230,7 @@ function test_edit_ad_leaves_no_form_behind_after_a_save_or_delete_from_the_site
 function test_edit_ad_screens_print_scalar_request_values()
 {
 	foreach (array('edit_ad.php', 'edit_ad_region.php') as $file) {
-		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 
 		pg_assert_false(strpos($source, "h(\$_GET['id'])") !== false, $file . ' prints the id it checked at the top');
 		pg_assert_false(strpos($source, "h((\$_GET['send_to'] ?? ''))") !== false, $file . ' does not hand a send_to list to h()');

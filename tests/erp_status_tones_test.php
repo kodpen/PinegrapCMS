@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_API_PANEL')) {
 	define('PG_API_PANEL', true);
 }
@@ -52,7 +54,7 @@ function test_erp_status_tones_purchase_orders()
 // The linked invoice list on the purchase order page keeps its own array.
 function test_erp_status_tones_purchase_order_invoices()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_erp_purchase_order.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_erp_purchase_order.php');
 
 	pg_assert_true((bool) preg_match('/\$invoice_statuses = array\((.*?)\n    \);/s', $source, $m), 'invoice status array');
 	pg_assert_true((bool) preg_match_all("/=> array\\(lang\\('[^']+'\\), '([a-z]+)'\\)/", $m[1], $tones), 'invoice status tones');
@@ -65,7 +67,7 @@ function test_erp_status_tones_purchase_order_invoices()
 // bg-black is #000 on the dark theme's card, so the 90+ day share vanished.
 function test_erp_status_tones_receivables_bucket()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/erp_dashboard.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/erp_dashboard.php');
 
 	pg_assert_contains("'d90p' => 'bg-inverse',", $source);
 	pg_assert_true(strpos($source, 'bg-black') === false, 'erp_dashboard.php: bg-black');

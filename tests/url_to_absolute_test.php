@@ -16,6 +16,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/url_to_absolute.php');
 
 // The pattern compiles under PCRE2 (PHP 7.3+): an absolute URL is split
@@ -242,7 +243,7 @@ function test_url_to_absolute_keeps_empty_path_segments()
 // <base href> cannot be resolved, so its references are still rewritten.
 function test_url_to_absolute_import_zip_falls_back_to_entry_url()
 {
-	$src = file_get_contents(PG_FUNCTIONS_DIR . '/import_zip.php');
+	$src = pg_test_read_source(PG_FUNCTIONS_DIR . '/import_zip.php');
 
 	pg_assert_contains("\$base_url = url_to_absolute(\$url, trim(\$match[1]));", $src);
 	pg_assert_contains("if (!is_string(\$base_url)) {\n                    \$base_url = \$url;", $src);

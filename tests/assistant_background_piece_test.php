@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_pieces.php');
@@ -201,21 +202,21 @@ function test_assistant_piece_places()
 	pg_assert_same(array('file'), $made['required']);
 	pg_assert_same(array('mp4', 'webm'), $made['properties']['format']['enum']);
 
-	$ai = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php');
+	$ai = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php');
 	pg_assert_true(strpos($ai, "return ws_talk_video_make(\$asker, \$row, (array) \$args);") !== false, 'make_video is routed');
 	pg_assert_true(strpos($ai, 'ws_talk_pieces_job(120);') !== false, 'the hourly job carries the pieces');
-	pg_assert_true(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_picture.php'), 'ws_talk_piece_picture(') !== false,
+	pg_assert_true(strpos((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_picture.php'), 'ws_talk_piece_picture(') !== false,
 		'a pending picture is left to a tab');
 	pg_assert_true(function_exists('pg_image_editor_action_talk_piece'), 'the video\'s upload action');
 
-	$list = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/asset_lists/js/pg_assistant.txt');
+	$list = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/asset_lists/js/pg_assistant.txt');
 	pg_assert_true(strpos($list, "assets/js/pg_assistant_pieces.js\nassets/js/pg_assistant_talk.js") !== false, 'bundled before the talk');
 
-	$talk = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js');
+	$talk = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js');
 	pg_assert_true(strpos($talk, 'syncing.drawing = drawing;') !== false, 'the tab\'s word rides the talk\'s own poll');
 	pg_assert_true(strpos($talk, 'pieces.take(got.pieces);') !== false);
 
-	$pieces = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_pieces.js');
+	$pieces = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_pieces.js');
 	pg_assert_false((bool) preg_match('/setTimeout|setInterval/', $pieces), 'no timer of its own');
-	pg_assert_true(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_artboard.js'), 'X.makePiece = function') !== false);
+	pg_assert_true(strpos((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_artboard.js'), 'X.makePiece = function') !== false);
 }

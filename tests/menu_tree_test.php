@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // Rows keep the order they came in under each parent; the counts are handed
 // through as they are, so an item counted with children another menu holds
 // stays a parent.
@@ -46,7 +48,7 @@ function test_menu_tree_from_rows()
 // The source of one function, up to the next top-level function.
 function menu_tree_test_function_source($file, $name)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 	$from = strpos($source, 'function ' . $name . '(');
 
 	if ($from === false) {
@@ -150,7 +152,7 @@ function test_menu_tree_flatten_stops_on_a_loop()
 // The screen reads the menu once instead of a query per level and per item.
 function test_menu_items_screen_reads_the_menu_once()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_menu_items.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_menu_items.php');
 
 	pg_assert_true(strpos($source, 'pg_menu_tree_flatten(') !== false, 'the screen flattens one read');
 	pg_assert_false(strpos($source, 'SELECT COUNT(*) FROM menu_items WHERE parent_id') !== false, 'no child count per item');
@@ -161,7 +163,7 @@ function test_menu_items_screen_reads_the_menu_once()
 // instead of the whole page (#8994).
 function test_menu_items_screen_fits_a_phone()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_menu_items.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_menu_items.php');
 
 	pg_assert_contains('<div class="card-body p-0 position-relative table-responsive">', $source, 'the table scrolls inside its card');
 	pg_assert_contains('<th scope="col" class="d-none md:d-table-cell">\' . lang(\'Created\') . \'</th>', $source, 'Created header hidden below md');
@@ -206,7 +208,7 @@ function test_menu_classic_uses_item_shown()
 
 	pg_assert_contains("!pg_menu_page_offline(\$menu_item['link_page_folder_id'])", $sequence, 'an offline page is no step of the sequence');
 
-	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_page_content.php');
+	$page = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_page_content.php');
 
 	pg_assert_contains('WHERE (link_page_id = ?) AND (menu_id = ?) ORDER BY id LIMIT 1', $page, 'the current item is the first by id');
 }
@@ -216,7 +218,7 @@ function test_menu_classic_uses_item_shown()
 // for a user who may edit it, as its own edit frame already was.
 function test_menu_classic_item_pencils_follow_menu_rights()
 {
-	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_page_content.php');
+	$page = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_page_content.php');
 
 	pg_assert_contains("\$menu_editable = (\$mode == 'edit') && ((\$user['role'] < 3) || in_array(\$menu_id, get_items_user_can_edit('menus', \$user['id'])));", $page, 'the rights are read once');
 	pg_assert_contains('get_menu_content($menu_id, 0, $current_menu_item_id, $menu_editable, $menu_item_edit_context)', $page, 'the items get pencils only with the rights');
@@ -237,7 +239,7 @@ function test_menu_item_link_note()
 
 function test_menu_items_screen_shows_link_note()
 {
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_menu_items.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_menu_items.php');
 
 	pg_assert_contains("pg_menu_item_link_note(\$menu_item, 'pg_menu_page_offline')", $screen, 'the Link cell asks the note');
 	pg_assert_contains('LEFT JOIN page ON page.page_id = menu_items.link_page_id', $screen, 'the page is read with the items');

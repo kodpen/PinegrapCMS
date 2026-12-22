@@ -22,6 +22,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The listeners of a select whose change is held after a navigation key: a
 // keydown that records the key and commits on Enter, a change that commits
 // only without one, a blur that commits.
@@ -43,7 +45,7 @@ function select_commit_test_deferred($source, $select, $flag, $commit, $what)
 // dialog "Automation for <language>" saves the engine with its button.
 function test_select_commit_translation_engine_saved_by_the_dialog()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/translations.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/translations.js');
 
 	pg_assert_true(strpos($source, "action: 'engine'") === false, 'no save on an engine pick');
 	pg_assert_true(preg_match("/autoEngine\.addEventListener\('change', syncAutomation\);/", $source) === 1, 'a pick only updates the dialog');
@@ -52,7 +54,7 @@ function test_select_commit_translation_engine_saved_by_the_dialog()
 
 function test_select_commit_ai_tone_waits_for_a_keyboard_pick()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_ai_write.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_ai_write.js');
 
 	select_commit_test_deferred($source, 'tone', 'toneKeyed', 'askTone', 'tone select');
 	pg_assert_true(preg_match('/if \(tone\.disabled \|\| \(tone\.value === panel\._pgAi\.askedTone\)\) \{\s*return;/', $source) === 1,
@@ -65,7 +67,7 @@ function test_select_commit_ai_tone_waits_for_a_keyboard_pick()
 // request ends; disabling it had dropped focus to the page.
 function test_select_commit_ai_write_gives_focus_back()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_ai_write.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_ai_write.js');
 	$from = strpos($source, 'function setBusy(panel, busy) {');
 	$body = ($from === false) ? '' : substr($source, $from, 900);
 
@@ -75,7 +77,7 @@ function test_select_commit_ai_write_gives_focus_back()
 
 function test_select_commit_cloudflare_forms_skip_the_save_shortcut()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/cloudflare.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/cloudflare.php');
 
 	foreach (array('clear_cache', 'image_vary_rule', 'image_vary_check') as $action) {
 		pg_assert_true(preg_match('/<form method="post" class="disable_shortcut[^"]*">[^\n]*\n\s*<input type="hidden" name="action" value="' . $action . '">/', $source) === 1,
@@ -97,7 +99,7 @@ function test_select_commit_cloudflare_forms_skip_the_save_shortcut()
 // line that closes it at the given indent.
 function select_commit_test_backend_body($start, $close)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
 	$from = strpos($source, $start);
 
 	if ($from === false) {

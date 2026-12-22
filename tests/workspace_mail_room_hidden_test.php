@@ -364,9 +364,9 @@ function test_workspace_mail_room_hidden_from_search_the_api_and_the_channels_sc
 	pg_assert_contains('!ws_channel_is_mailbox($channels[$id])', pg_test_function_source('ws_palette_message_rows'), 'the palette\'s searches');
 	pg_assert_contains('ws_channel_is_mailbox($channel) ||', pg_test_function_source('ws_api_channel_or_404'), 'no channel to an application');
 
-	$actions = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
+	$actions = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
 	$open = substr($actions, (int) strpos($actions, "case 'ws_channel_open':"), 900);
 
 	pg_assert_contains('if (ws_channel_is_mailbox($channel)) {', $open, 'a room never opens as a channel');
-	pg_assert_contains('go($ws_mail_room_url);', (string) file_get_contents(PG_FUNCTIONS_DIR . '/workspace.php'), 'its address leads to the E-mails screen');
+	pg_assert_contains('go($ws_mail_room_url);', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/workspace.php'), 'its address leads to the E-mails screen');
 }

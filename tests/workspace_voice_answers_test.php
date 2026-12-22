@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/voice.php');
 
 // The words a voice reads: no tags (the mention of the asker, a record), no
@@ -62,7 +63,7 @@ function test_ws_voice_answer_to_recording()
 function test_ws_voice_answers_are_wired()
 {
 	$read = function ($path) {
-		return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $path);
+		return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $path);
 	};
 
 	pg_assert_contains("ws_voice_answer_spoken(\$channel, (int) \$sent['message_id'], (int) \$row['message_id'], \$text, (int) \$row['requested_by'])", $read('includes/workspace/ai.php'), 'Pinegrap AI');
@@ -93,7 +94,7 @@ function test_ws_voice_answers_read_aloud()
 		return;
 	}
 
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 	$from = strpos($screen, 'speakAnswer: function (message, node) {');
 	$to = strpos($screen, "\n        voiceAnswers: function", $from);
 	$recording_from = strpos($screen, 'answersRecording: function (message) {');

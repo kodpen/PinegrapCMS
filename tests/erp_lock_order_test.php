@@ -20,6 +20,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // Runs $code against ledger.php and cash.php. fake_query() stands for the
 // database: it keeps each statement in $GLOBALS['sql'] and fails a locking
 // read with the error number in $GLOBALS['fail']. Returns what $code left in
@@ -90,7 +92,7 @@ PHP;
 // The body of a function in a file of includes/erp/.
 function erp_lock_order_test_body($file, $function)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/' . $file);
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/' . $file);
 	$start = strpos($source, 'function ' . $function . '(');
 	$end = strpos($source, "\n}\n", $start);
 

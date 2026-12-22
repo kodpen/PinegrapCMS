@@ -18,9 +18,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function panel_timers_backend()
 {
-	return (string) file_get_contents(dirname(__DIR__) . '/pinegrap/assets/js/backend.src.js');
+	return (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/assets/js/backend.src.js');
 }
 
 // The source from $start to the next occurrence of $end (or $length bytes).

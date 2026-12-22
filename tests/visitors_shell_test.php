@@ -16,6 +16,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_VISITORS_SCREEN')) {
 	define('PG_VISITORS_SCREEN', true);
 }
@@ -216,7 +218,7 @@ function test_visitors_percent_follows_the_language()
 	$files[] = PG_FUNCTIONS_DIR . '/includes/fn/site_search_stats.php';
 
 	foreach ($files as $path) {
-		$source = (string) file_get_contents($path);
+		$source = (string) pg_test_read_source($path);
 
 		pg_assert_true(strpos($source, ". ' %'") === false, basename($path) . ': a percent sign glued in code');
 		pg_assert_true(strpos($source, ". '%'") === false, basename($path) . ': a percent sign glued in code');

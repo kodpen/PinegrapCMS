@@ -19,10 +19,12 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The body of a function of workspace_my_tasks.js, or ''.
 function workspace_task_add_line_test_function($name)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_my_tasks.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_my_tasks.js');
 
 	if (!preg_match('/\n    function ' . preg_quote($name, '/') . '\([^)]*\) \{\n(.*?)\n    \}\n/s', $source, $match)) {
 		return '';
@@ -34,7 +36,7 @@ function workspace_task_add_line_test_function($name)
 // The body of startTasks() in workspace.js, or ''.
 function workspace_task_add_line_test_start_tasks()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 
 	if (!preg_match('/\n    function startTasks\(root\) \{\n(.*?)\n    \}\n/s', $source, $match)) {
 		return '';
@@ -53,7 +55,7 @@ function test_workspace_task_add_line_saves_through_the_new_task_action()
 	pg_assert_contains("assignees: [h.boot().me.id]", $body, 'the task is given to the reader');
 	pg_assert_contains('opts.onAdded(result.task_id)', $body, 'the list is loaded again with the new task');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_my_tasks.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_my_tasks.js');
 
 	pg_assert_contains('window.PGWsMyTasks = { list: list, noticed: noticed, read: read, addLine: addLine };', $source);
 }
@@ -93,7 +95,7 @@ function test_workspace_task_add_line_stands_above_the_list_in_mine_alone()
 
 function test_workspace_task_add_line_texts_are_given_to_the_screen()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/screen.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/screen.php');
 
 	foreach (array('mt_add', 'mt_add_hint', 'mt_add_label') as $key) {
 		pg_assert_true((bool) preg_match("/'" . $key . "'\\s+=> lang\\('/", $source), $key . ' is in ws_js_strings()');

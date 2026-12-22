@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // Every column but the id is kept, the given ones written on top, a NULL
 // kept as NULL.
 function test_cf_copy_row_keeps_every_column()
@@ -70,7 +72,7 @@ function test_cf_copy_field_key_pairs_by_form_and_name()
 // the first sync.
 function test_cf_duplicate_page_uses_the_copier()
 {
-	$dup = (string) file_get_contents(PG_FUNCTIONS_DIR . '/duplicate_page_f.php');
+	$dup = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/duplicate_page_f.php');
 	pg_assert_true(strpos($dup, 'pg_cf_copy_page_fields($page_id, $new_page[\'id\'], $user[\'id\'])') !== false, 'the field rows go through the copier');
 	pg_assert_true(strpos($dup, 'INSERT INTO form_fields') === false, 'no column list of its own that drops columns');
 
@@ -79,7 +81,7 @@ function test_cf_duplicate_page_uses_the_copier()
 	$refs = strpos($dup, 'pg_cf_copy_form_field_settings(');
 	pg_assert_true($settings !== false && $sync !== false && $refs !== false && $settings < $sync && $sync < $refs, 'settings, then the sync, then the field references');
 
-	$cf = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/custom_form.php');
+	$cf = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/custom_form.php');
 	$start = strpos($cf, 'function pg_cf_copy_page_fields(');
 	$body = substr($cf, $start, strpos($cf, "\n}\n", $start) - $start);
 	pg_assert_true(strpos($body, 'if (isset($have[$key]))') !== false, 'a name the copy already has is not copied again');

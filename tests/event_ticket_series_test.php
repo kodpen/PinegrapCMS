@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_check_in.php');
 
 function event_ticket_series_test_event($overrides = array())
@@ -221,7 +222,7 @@ function test_event_ticket_series_first_open_date()
 	pg_assert_same(365, pg_check_in_series_first_open($numbers, $end_of, PHP_INT_MAX), 'all ended');
 	pg_assert_same(0, pg_check_in_series_first_open(array(), $end_of, 0), 'no dates');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/event_check_in.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/event_check_in.php');
 	pg_assert_contains('pg_check_in_series_first_open($series[\'dates\']', $source, 'the pick list uses it');
 	pg_assert_contains('PG_CHECK_IN_SERIES_PICKS', $source, 'and lists a bounded number of dates');
 }
@@ -246,7 +247,7 @@ function test_event_ticket_series_page()
 	pg_assert_contains("UID:12-2\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n", $merged, 'the last date last');
 	pg_assert_same('', pg_event_tickets_ics_merge(array()), 'no dates, no file');
 
-	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/event_tickets_page.php');
+	$page = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/event_tickets_page.php');
 	pg_assert_contains('pg_event_ticket_row_is_series($row)', $page, 'the page reads a series ticket as the series');
 }
 
@@ -266,11 +267,11 @@ function test_event_ticket_series_api_and_export()
 	pg_assert_same(array(array('event_date' => '2026-12-08 19:00:00', 'checked_in_at' => 1763600000)), $row['check_ins'], 'the export lists each date entered');
 
 	// The export and the route read the entries and hand them on.
-	$export = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/privacy_export.php');
+	$export = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/privacy_export.php');
 	pg_assert_contains("pg_event_ticket_checkins(array_column(\$sections['event_tickets']['rows'], 'id'))", $export, 'the export reads the entries');
 	pg_assert_contains("pg_event_tickets_export_row(\$row, \$event, \$check_ins[(int) \$row['id']] ?? array())", $export, 'and lists them per ticket');
 
-	$route = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/event_tickets.php');
+	$route = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/resources/event_tickets.php');
 	pg_assert_contains("pg_event_ticket_checkins(array_column(\$rows, 'id'))", $route, 'the route reads the entries');
 	pg_assert_contains("\$rows[\$i]['check_ins'] = \$entries[(int)\$row['id']] ?? array();", $route, 'and gives them to each ticket');
 }
@@ -291,14 +292,14 @@ function test_event_ticket_series_entries_go_with_the_order()
 	pg_assert_contains('DELETE event_ticket_checkins FROM event_ticket_checkins', $queries[0], 'the entries first, while the tickets name the order');
 	pg_assert_contains('DELETE FROM event_tickets WHERE order_id = ?', $queries[1], 'then the tickets');
 
-	$delete_order = (string) file_get_contents(PG_FUNCTIONS_DIR . '/delete_order.php');
+	$delete_order = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/delete_order.php');
 	pg_assert_contains("pg_event_tickets_delete_for_order(\$order['id']);", $delete_order, 'delete_order.php runs it');
 }
 
 // The table's step and its place in get_tables().
 function test_event_ticket_series_table_step()
 {
-	$migration = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
+	$migration = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
 
 	pg_assert_true((bool) preg_match('~\tupgrade_2026_11_0_event_ticket_checkins\(\); +// 11\.0\.267\n~', $migration), 'under 11.0.267');
 	pg_assert_contains("install_create_table('event_ticket_checkins'", $migration, 'the idempotent helper');
@@ -313,6 +314,6 @@ function test_event_ticket_series_table_step()
 	pg_assert_contains('UNIQUE KEY idx_ticket_date (ticket_id, recurrence_number)', $migration, 'one entry a date');
 	pg_assert_contains('KEY idx_event_date (calendar_event_id, recurrence_number)', $migration, 'the door\'s counts');
 
-	$install = (string) file_get_contents(PG_FUNCTIONS_DIR . '/install/index.php');
+	$install = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/install/index.php');
 	pg_assert_contains("\t\t'event_ticket_checkins',\n", $install, 'listed in get_tables()');
 }

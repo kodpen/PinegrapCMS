@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/theme_designer_module.php');
 
 function test_theme_designer_module_parse_plain_areas()
@@ -84,7 +85,7 @@ function test_theme_designer_module_properties_fill_missing()
 // Every property the module form reads is in the set.
 function test_theme_designer_module_properties_cover_the_form()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/get_theme_designer_module.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/get_theme_designer_module.php');
 	preg_match_all("/\\\$properties\\['([a-z_]+)'\\]/", $source, $matches);
 	$filled = pg_theme_designer_module_properties(array());
 
@@ -97,7 +98,7 @@ function test_theme_designer_module_properties_cover_the_form()
 // a module never saved showed (and on save stored) a sibling's values.
 function test_theme_designer_module_region_queries_filter_the_module()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/get_theme_designer_module.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/get_theme_designer_module.php');
 
 	pg_assert_contains("AND (region_type = 'ad') \n                    AND (region_name = ?)\n                    AND (module = ?)", $source, 'ad region by module');
 	pg_assert_contains("AND (region_type = 'menu') \n                    AND (region_name = ?)\n                    AND (module = ?)", $source, 'menu region by module');

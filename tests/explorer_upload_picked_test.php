@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // Runs $code after the functions named in $names, taken from the screen;
 // $code sets out. Null when Node cannot run.
 function explorer_upload_picked_node($names, $code)
@@ -33,7 +35,7 @@ function explorer_upload_picked_node($names, $code)
 		return null;
 	}
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folders.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_folders.php');
 	$script = "var out = null;\n";
 
 	foreach ($names as $name) {

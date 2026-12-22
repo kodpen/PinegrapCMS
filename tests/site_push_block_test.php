@@ -22,6 +22,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_push_block.php');
 require_once(__DIR__ . '/helpers/designer_family_run.php');
 
@@ -150,11 +151,11 @@ function test_site_push_block_app_mode()
 	pg_assert_same('standalone', pg_site_push_app_display(true));
 	pg_assert_same('browser', pg_site_push_app_display(false));
 
-	$module = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/site_push.php');
+	$module = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/site_push.php');
 	pg_assert_contains('return pg_site_push_app_on() && pg_site_push_enabled();', $module);
 	pg_assert_contains("return pg_config_text(PG_SITE_PUSH_APP_SWITCH) === '1';", $module);
 
-	$php = (string) file_get_contents(PG_FUNCTIONS_DIR . '/site_push_sw.php');
+	$php = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/site_push_sw.php');
 	pg_assert_contains('$site_push_sw_offline = pg_site_push_app_mode()', $php);
 	pg_assert_contains("lang('You are offline')", $php);
 }
@@ -162,18 +163,18 @@ function test_site_push_block_app_mode()
 // The worker file answers for the site's root and loads no session.
 function test_site_push_block_worker_file()
 {
-	$php = (string) file_get_contents(PG_FUNCTIONS_DIR . '/site_push_sw.php');
+	$php = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/site_push_sw.php');
 	pg_assert_contains("header('Service-Worker-Allowed: ' . PATH);", $php);
 	pg_assert_contains("define('PG_NO_SESSION', true);", $php);
 	pg_assert_contains("header('Content-Type: application/javascript; charset=utf-8');", $php);
 
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_site_push_sw.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_site_push_sw.js');
 	pg_assert_contains("if (conf.offline) {\n            sw.addEventListener('fetch'", $js, 'a fetch handler only in app mode (N2, N17)');
 }
 
 function test_site_push_block_page_content_loads_the_module()
 {
-	$php = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_page_content.php');
+	$php = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_page_content.php');
 	pg_assert_contains("require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_push_block.php');", $php);
 	pg_assert_contains('$content = pg_site_push_block_inject($content);', $php);
 }
@@ -573,24 +574,24 @@ function test_site_push_block_family()
 	}
 	pg_assert_false(strpos($js, 'onclick') !== false, 'no script in the block');
 
-	$core = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$core = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	pg_assert_contains("'[data-pg-push][hidden] { display:block !important; }'", $core, 'the canvas draws the block');
 }
 
 function test_site_push_block_features_card()
 {
-	$card = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/features.php');
+	$card = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/settings/features.php');
 	pg_assert_contains('id="pgset-site-push"', $card);
 	pg_assert_contains('<input type="hidden" name="site_push_card" value="1"/>', $card);
 	pg_assert_contains("\$features_modules['site_push'] = array('on' => pg_site_push_switch_on(), 'settings' => 'pg-fold-site-push');", $card, 'its switch is a row of the Modules board');
 
-	$save = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/features.save.php');
+	$save = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/settings/features.save.php');
 	pg_assert_contains("pg_site_push_switch_save((bool) post_value('site_push_on'));", $save);
 	pg_assert_contains("(pg_site_push_app_on() ? ' checked=\"checked\"' : '')", $card);
 	pg_assert_contains('name="site_push_app_on"', $card);
 	pg_assert_contains("pg_site_push_app_save((bool) post_value('site_push_app_on'));", $save);
 
-	$registry = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/registry.php');
+	$registry = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/settings/registry.php');
 	pg_assert_contains("'pgset-site-push' => lang('Visitor notifications'),", $registry);
 }
 
@@ -652,7 +653,7 @@ console.log(JSON.stringify({ given: given.posts, made: made.posts.length, key: !
 
 function test_site_push_block_door_renews_a_subscription()
 {
-	$door = (string) file_get_contents(PG_FUNCTIONS_DIR . '/site_push.php');
+	$door = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/site_push.php');
 	pg_assert_true(strpos($door, "\$action === 'renew'") !== false, 'the door takes renew');
 	pg_assert_true(strpos($door, 'pg_site_push_subscription_renew(') !== false, 'through the module');
 	pg_assert_true(function_exists('pg_site_push_subscription_renew'), 'the module has it');

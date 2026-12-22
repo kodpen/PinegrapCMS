@@ -23,6 +23,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/panel/actions.php');
 
@@ -485,7 +486,7 @@ console.log(JSON.stringify({
 function test_workspace_conversation_timeline_screen_hooks()
 {
 	$screen = workspace_conversation_timeline_test_source('assets/js/workspace.js');
-	$css = pg_css_bundle_text('assets/css/backend.min.css');
+	$css = pg_test_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_contains("window.PGWsConversationTimeline.mount(timelineHolder, channel, 'rail'", $screen, 'the rail beside the conversation holds the strip');
 	pg_assert_contains("window.PGWsConversationTimeline.mount(timelineHolder, channel, 'info'", $screen, 'Channel info holds it at its foot');
@@ -508,7 +509,7 @@ function test_workspace_conversation_timeline_screen_hooks()
 
 function test_workspace_conversation_timeline_rail()
 {
-	$css = pg_css_bundle_text('assets/css/backend.min.css');
+	$css = pg_test_css_bundle_text('assets/css/backend.min.css');
 	$source = workspace_conversation_timeline_test_source('assets/js/workspace_conversation_timeline.js');
 
 	// The rail stands upright at the conversation's right edge at every width, in the pane's scrollbar's place.
@@ -619,7 +620,7 @@ console.log(JSON.stringify({
 
 function test_workspace_conversation_timeline_switch_and_whole()
 {
-	$css = pg_css_bundle_text('assets/css/backend.min.css');
+	$css = pg_test_css_bundle_text('assets/css/backend.min.css');
 	$screen = workspace_conversation_timeline_test_source('assets/js/workspace.js');
 	$source = workspace_conversation_timeline_test_source('assets/js/workspace_conversation_timeline.js');
 	$strings = workspace_conversation_timeline_test_source('includes/workspace/conversation_timeline.php');
@@ -700,8 +701,8 @@ console.log(JSON.stringify([
 
 	pg_assert_same(array('danger', 'accent', 'sys', 'sys', 'sys'), $result, 'the strip takes the theme, not the order of first words');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_conversation_timeline.js');
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_conversation_timeline.js');
+	$css = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
 
 	pg_assert_contains('return timelineTone(data.people[s]);', $source, 'every turn, pill and card is coloured by it');
 	pg_assert_contains('.ws-ctl [data-tone="danger"], .ws-ctl-card[data-tone="danger"] { --ws-ctl-c: var(--pg-danger); }', $css, 'red is the message tint\'s red');

@@ -346,7 +346,7 @@ function test_workspace_flow_assist_box_tier_and_catalogue()
 // tabs and the line icon.
 function test_workspace_flow_assist_box_canvas()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
 
 	pg_assert_contains("assist: { name: 'fl_kind_assist', group: 'assist', into: true, out: ['changed', 'nothing', 'question', 'partial', 'rejected', 'failed'] },", $source);
 	pg_assert_contains("['assist', 'fl_kind_assist'],", $source, 'in the palette');
@@ -362,7 +362,7 @@ function test_workspace_flow_assist_box_canvas()
 		pg_assert_contains('function ' . $function . '(', $source, $function);
 	}
 
-	pg_assert_contains("assist: ['M2.5 2.5h7v11h-7z'", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js'), 'its line icon');
+	pg_assert_contains("assist: ['M2.5 2.5h7v11h-7z'", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js'), 'its line icon');
 
 	$strings = ws_flow_js_strings();
 

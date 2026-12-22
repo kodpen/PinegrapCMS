@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(dirname(__DIR__) . '/pinegrap/includes/fn/local_order.php');
 require_once(__DIR__ . '/add_order_cash_test.php');
 
@@ -32,7 +33,7 @@ function test_local_sale_payment_next_method_on_the_server()
 	pg_assert_same('cheque', local_sale_next_method('cheque'), 'cheque is remembered');
 	pg_assert_same('cash', local_sale_next_method('cash'), 'cash is remembered');
 
-	$sale = file_get_contents(dirname(__DIR__) . '/pinegrap/includes/local_sale.php');
+	$sale = pg_test_read_source(dirname(__DIR__) . '/pinegrap/includes/local_sale.php');
 	pg_assert_contains("'method' => local_sale_next_method(\$pay_method)", $sale, 'the session remembers the next sale\'s method');
 }
 
@@ -46,7 +47,7 @@ function test_local_sale_payment_next_method_on_the_screen()
 
 	pg_assert_same(array('cash', 'cash', 'card', 'transfer', 'cash'), $methods, 'the done card resets later and split to cash');
 
-	$script = file_get_contents(dirname(__DIR__) . '/pinegrap/assets/js/add_order.js');
+	$script = pg_test_read_source(dirname(__DIR__) . '/pinegrap/assets/js/add_order.js');
 	pg_assert_contains('nextSaleMethod(state.method)', $script, 'showDone() uses it');
 }
 
@@ -63,6 +64,6 @@ function test_local_sale_payment_unrecorded_when_the_invoice_failed()
 	pg_assert_same('', pg_local_order_payment_unrecorded_warning('cash', false, 15281), 'without the cash right the payment is never recorded here');
 	pg_assert_same('', pg_local_order_payment_unrecorded_warning('cash', true, 0), 'a sale of nothing takes no money');
 
-	$order = file_get_contents(dirname(__DIR__) . '/pinegrap/includes/fn/local_order.php');
+	$order = pg_test_read_source(dirname(__DIR__) . '/pinegrap/includes/fn/local_order.php');
 	pg_assert_contains('pg_local_order_payment_unrecorded_warning($pay_method, local_sale_can_cash($user), (int) $totals[\'gross\'])', $order, 'the failed invoice adds it');
 }

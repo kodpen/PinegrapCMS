@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/email_campaign_profile_form.php');
 
 function test_email_campaign_profile_action_item_field()
@@ -191,7 +192,7 @@ function test_email_campaign_profile_values_problem()
 
 function test_email_campaign_profile_import_checks_rows()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/import_email_campaign_profiles.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/import_email_campaign_profiles.php');
 
 	pg_assert_contains('pg_email_campaign_profile_values_problem(', $source, 'import checks each row like the form');
 	pg_assert_contains('pg_email_campaign_profile_access_problem(', $source, 'import checks access like the form');
@@ -226,7 +227,7 @@ function test_email_campaign_profile_text_problems()
 
 function test_email_campaign_profile_form_checks_text_lengths()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/email_campaign_profile_form.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/email_campaign_profile_form.php');
 	$start = strpos($source, 'function pg_email_campaign_profile_form_validate(');
 
 	pg_assert_true($start !== false, 'form validate found');
@@ -235,7 +236,7 @@ function test_email_campaign_profile_form_checks_text_lengths()
 
 function test_email_campaign_profile_body_preview_by_page_id()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/email_campaign_profile_form.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/email_campaign_profile_form.php');
 
 	pg_assert_false(strpos($source, 'firstChild.nodeValue') !== false, 'the preview address is not built from the option label');
 	pg_assert_contains('data-base="\' . h(OUTPUT_PATH) . \'"', $source, 'the preview frame carries the site address');
@@ -246,7 +247,7 @@ function test_email_campaign_profile_body_preview_by_page_id()
 function test_email_campaign_profile_screens_use_shared_form()
 {
 	foreach (array('add_email_campaign_profile.php', 'edit_email_campaign_profile.php') as $file) {
-		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 
 		pg_assert_contains('includes/forms/email_campaign_profile_form.php', $source, $file . ' loads the form');
 		pg_assert_contains('pg_email_campaign_profile_form_cards(', $source, $file . ' prints the shared cards');
@@ -288,11 +289,11 @@ function test_email_campaign_profile_closes_ring()
 
 function test_email_campaign_profile_picker_leaves_out_downstream()
 {
-	$form = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/email_campaign_profile_form.php');
+	$form = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/email_campaign_profile_form.php');
 	pg_assert_contains('get_email_campaign_profile_options($exclude_ids', $form, 'picker leaves the downstream profiles out');
 	pg_assert_contains('A campaign profile cannot follow itself or a profile that follows it.', $form, 'save refuses a ring');
 
-	$edit = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_email_campaign_profile.php');
+	$edit = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_email_campaign_profile.php');
 	pg_assert_contains("'email_campaign_profile_id' =>", $edit, 'edit keeps the stored pick');
 	pg_assert_contains('), $id) .', $edit, 'edit passes the profile id to the cards');
 }
@@ -347,7 +348,7 @@ function email_campaign_profile_test_dropped_writes($source)
 function test_email_campaign_profile_writes_are_checked()
 {
 	foreach (array('/add_email_campaign_profile.php', '/edit_email_campaign_profile.php') as $file) {
-		$source = file_get_contents(PG_FUNCTIONS_DIR . $file);
+		$source = pg_test_read_source(PG_FUNCTIONS_DIR . $file);
 		pg_assert_same(array(), email_campaign_profile_test_dropped_writes($source), $file . ' drops no write result');
 	}
 }
@@ -386,8 +387,8 @@ function test_email_campaign_profile_follow_converted()
 	pg_assert_same('', pg_email_campaign_profile_follow_problem(0, 5, $follows, $ids, $converted), 'a profile left');
 	pg_assert_same('', pg_email_campaign_profile_follow_problem(0, 1, $follows, $ids), 'no conversion');
 
-	$form = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/email_campaign_profile_form.php');
-	$import = (string) file_get_contents(PG_FUNCTIONS_DIR . '/import_email_campaign_profiles.php');
+	$form = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/email_campaign_profile_form.php');
+	$import = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/import_email_campaign_profiles.php');
 
 	pg_assert_contains('pg_email_campaign_profile_follow_problem($profile_id, $liveform->get_field_value(\'email_campaign_profile_id\')', $form, 'the form runs the shared check');
 	pg_assert_contains('$follows, $profile_ids, $converted)', $import, 'the import passes the converted profiles');
@@ -396,7 +397,7 @@ function test_email_campaign_profile_follow_converted()
 // The import writes no row the shared check refuses and keeps its map current.
 function test_email_campaign_profile_import_checks_rings()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/import_email_campaign_profiles.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/import_email_campaign_profiles.php');
 
 	pg_assert_contains('pg_email_campaign_profile_follow_map()', $source, 'reads the follow map');
 	pg_assert_contains('pg_email_campaign_profile_follow_problem(', $source, 'runs the shared check');
@@ -423,10 +424,10 @@ function test_email_campaign_profile_form_picker_lists_every_form()
 {
 	pg_assert_same('', pg_page_options_type_sql(''), 'no type');
 
-	$content = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/content.php');
+	$content = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/content.php');
 	pg_assert_contains("if (\$page_type === 'any form') {\n        return pg_form_page_sql('page');", $content, 'every form is the Forms screen set');
 
-	$form = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/email_campaign_profile_form.php');
+	$form = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/email_campaign_profile_form.php');
 	pg_assert_contains("pg_picker_field('page_form', 'custom_form_page_id', \$liveform->get_field_value('custom_form_page_id')", $form, 'the field asks for every form (kind page_form, pg_form_page_sql()), bin left out');
 }
 
@@ -434,16 +435,16 @@ function test_email_campaign_profile_form_picker_lists_every_form()
 // skips an HTML profile whose page is gone.
 function test_email_campaign_profile_page_states()
 {
-	$view = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_email_campaign_profiles.php');
+	$view = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_email_campaign_profiles.php');
 	pg_assert_same(2, substr_count($view, 'pg_page_record_name($email_campaign_profile[\'page_id\'])'), 'list and CSV use the page label');
 
-	$form = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/email_campaign_profile_form.php');
+	$form = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/email_campaign_profile_form.php');
 	pg_assert_contains('pg_page_record_label($action_item_id, $row,', $form, 'trigger form page label');
 	pg_assert_contains('$page_gone_notice', $form, 'notice above the Page picker');
 
-	$edit = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_email_campaign_profile.php');
+	$edit = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_email_campaign_profile.php');
 	pg_assert_contains("'page_gone' => \$page_gone", $edit, 'edit passes the gone page');
 
-	$mail = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/mail.php');
+	$mail = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/mail.php');
 	pg_assert_contains("} else if (\$email_campaign_profile['page_name'] === null) {", $mail, 'gone page is skipped');
 }

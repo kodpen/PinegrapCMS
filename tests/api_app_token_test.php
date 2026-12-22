@@ -20,6 +20,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 if (!defined('PG_API_ENTRY')) {
 	define('PG_API_ENTRY', true);
 }
@@ -142,7 +144,7 @@ function test_api_app_token_grace_of_the_previous_secret()
 // not a key and a secret is counted too.
 function test_api_app_token_authenticates_on_the_basic_path()
 {
-	$auth = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/auth.php');
+	$auth = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/auth.php');
 
 	pg_assert_contains("if ((\$bearer !== '') && !api_app_token_is(\$bearer)) {\n\n\t\treturn api_device_authenticate(\$bearer);", $auth, 'the device path skips a token');
 	pg_assert_contains("if ((\$bearer !== '') && (api_app_token_parse(\$bearer) === null)) {\n\n\t\tapi_offence();", $auth, 'a malformed token is an offence');
@@ -154,7 +156,7 @@ function test_api_app_token_authenticates_on_the_basic_path()
 // api_authenticate(), so both take the token.
 function test_api_app_token_on_the_api_and_the_mcp_address()
 {
-	pg_assert_contains('api_authenticate($input)', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/bootstrap.php'), 'the API');
-	pg_assert_contains('api_authenticate(array())', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/mcp/protocol.php'), 'the MCP address');
-	pg_assert_contains("require_once(dirname(__FILE__) . '/includes/api/bootstrap.php');", (string) file_get_contents(PG_FUNCTIONS_DIR . '/mcp.php'), 'the MCP entry loads the API');
+	pg_assert_contains('api_authenticate($input)', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/bootstrap.php'), 'the API');
+	pg_assert_contains('api_authenticate(array())', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/mcp/protocol.php'), 'the MCP address');
+	pg_assert_contains("require_once(dirname(__FILE__) . '/includes/api/bootstrap.php');", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/mcp.php'), 'the MCP entry loads the API');
 }

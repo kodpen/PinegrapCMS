@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // A commission worked out on the order's lines, in base minor units: as it
 // is for an order in the base currency, at the order's rate for another.
 function test_order_commission_base_amount()
@@ -32,7 +34,7 @@ function test_order_commission_base_amount()
 // commission and each recurring commission profile.
 function test_order_commission_base_written()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/order_completion.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/order_completion.php');
 	$start = strpos($source, 'function pg_order_complete_commission(');
 	pg_assert_true($start !== false, 'the writer is there');
 

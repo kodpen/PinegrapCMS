@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function test_logout_login_as_return_only_after_log_in_as()
 {
 	$session = $_SESSION ?? null;
@@ -44,7 +46,7 @@ function test_logout_login_as_return_only_after_log_in_as()
 
 function test_logout_reads_the_return_before_the_session_ends()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/logout.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/logout.php');
 
 	$read = strpos($source, '$login_as_return = pg_logout_login_as_return();');
 	$logout = strpos($source, "\nlogout();");
@@ -75,7 +77,7 @@ function test_sign_in_after_log_in_as_drops_the_mark()
 
 function test_log_in_as_sets_the_mark_after_the_sign_in()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/login_as_user.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/login_as_user.php');
 
 	$sign_in = strpos($source, "pg_session_sign_in(\$login_as_user_id, \$user['username']);");
 	$mark = strpos($source, "\$_SESSION['software']['logged_in_as_different_user'] = true;");

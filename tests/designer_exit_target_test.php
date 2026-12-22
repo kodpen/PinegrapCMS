@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // Runs window._sdExitDesigner() with $search as the address bar's query
 // string and $exit_url as the server's exit address; prints the address
 // _pgExit() was handed, or "back" when it went back in history. Null
@@ -36,7 +38,7 @@ function designer_exit_target_node($search, $exit_url)
 		return null;
 	}
 
-	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$from = '        if (!window._sdExitDesignerBound) {';
 	$to = '            document.addEventListener(\'keydown\', function (e) {' . "\n" . '                if (!(e.ctrlKey || e.metaKey) || e.shiftKey) return;';
 	$a = strpos($js, $from);

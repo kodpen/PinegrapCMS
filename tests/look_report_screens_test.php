@@ -16,16 +16,18 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function look_report_screens_test_source($path)
 {
 	$file = dirname(__DIR__) . '/pinegrap/' . $path;
 
-	return is_file($file) ? (string) file_get_contents($file) : '';
+	return is_file($file) ? (string) pg_test_read_source($file) : '';
 }
 
 function look_report_screens_test_block()
 {
-	$css = pg_css_bundle_text('assets/css/backend.min.css');
+	$css = pg_test_css_bundle_text('assets/css/backend.min.css');
 	$start = strpos($css, 'Look A: report screens.');
 
 	return ($start === false) ? '' : substr($css, $start);
@@ -103,7 +105,7 @@ function test_report_screens_block_numbers()
 // length in calc(), so a bare 0 drops the knob; the width carries a unit.
 function test_settings_card_switch_keeps_its_knob()
 {
-	$css = pg_css_bundle_text('assets/css/backend.min.css');
+	$css = pg_test_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_contains("  --bs-switch-border-width: 0px;\n", $css, 'the width with a unit');
 	pg_assert_false(strpos($css, '--bs-switch-border-width: 0;') !== false, 'never a bare 0');

@@ -16,12 +16,13 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once PG_FUNCTIONS_DIR . '/includes/fn/list_table.php';
 require_once PG_FUNCTIONS_DIR . '/includes/fn/field_list.php';
 
 function form_fields_list_hunt_source($file)
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 }
 
 // A field ticked twice in a crafted post was deleted once and then reported

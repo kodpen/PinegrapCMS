@@ -17,14 +17,15 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
 
 // The listing is loaded by the explorer's functions and called from its
 // case in pg_explorer_handle(); the flat views are its own handler.
 function test_explorer_list_handler_lives_in_its_own_file()
 {
-	$explorer = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
-	$handler = (string) @file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_list.php');
+	$explorer = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
+	$handler = (string) @pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/handle_list.php');
 
 	$call = 'pg_explorer_handle_list($type, $request, $user, $folders_that_user_has_access_to)';
 

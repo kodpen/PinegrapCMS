@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/bookings.php');
 
 // Paid, owed, or no deposit order at all.
@@ -59,7 +60,7 @@ function test_booking_deposit_pay_badge()
 	pg_assert_contains('Deposit awaiting refund', pg_booking_deposit_badge(array('order_id' => 3, 'paid_at' => 5, 'status' => 'requested')));
 	pg_assert_contains('visually-hidden', pg_booking_deposit_badge(array('order_id' => 3, 'paid_at' => 0)), 'read out, not only an icon');
 
-	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_booking.php');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_booking.php');
 	pg_assert_contains('pg_booking_deposit_tone($deposit)', $screen, 'the booking screen colours it the same way');
 }
 
@@ -83,7 +84,7 @@ function test_booking_deposit_pay_done_text()
 	pg_assert_same($lost, pg_booking_pay_done_text(array('status' => 'requested', 'order_id' => 31, 'paid_at' => 5), array('done' => 'See you soon!')), 'the site\'s own closing words are not used for a lost time');
 	pg_assert_same($request, pg_booking_pay_done_text(null, $texts), 'a booking no longer there');
 
-	$pay = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/booking_deposit_pay.php');
+	$pay = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/booking_deposit_pay.php');
 	pg_assert_contains("'message' => pg_booking_pay_done_text(\$row, pg_booking_texts())", $pay);
 }
 
@@ -135,21 +136,21 @@ function test_booking_deposit_pay_api_fields()
 // a hold with an order is cancelled rather than removed.
 function test_booking_deposit_pay_wiring()
 {
-	$widget = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_booking.php');
+	$widget = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets_booking.php');
 	$confirm = substr($widget, strpos($widget, 'function pg_booking_confirm_request'));
 	pg_assert_true(strpos($confirm, 'pg_booking_pay_start(') < strpos($confirm, 'pg_booking_confirm($booking'), 'paid before it is booked');
 	pg_assert_contains("status = 'cancelled', slot_at = NULL", $widget, 'release keeps a row with an order');
 
-	$bookings = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/bookings.php');
+	$bookings = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/bookings.php');
 	pg_assert_contains('pg_booking_clear_expired_hold($staff_id, $start, $now);', $bookings);
-	pg_assert_contains('pg_booking_clear_expired_hold($staff_id, $start, $now);', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/booking_manage.php'));
+	pg_assert_contains('pg_booking_clear_expired_hold($staff_id, $start, $now);', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/booking_manage.php'));
 
-	$slots = (string) file_get_contents(PG_FUNCTIONS_DIR . '/booking_slots.php');
+	$slots = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/booking_slots.php');
 	pg_assert_contains('pg_booking_pay_return();', $slots);
 	pg_assert_true(strpos($slots, 'validate_token_field();') < strpos($slots, 'pg_booking_pay_retry('), 'the payment post carries the form token');
 	pg_assert_contains("'payment'", $slots);
 
-	$pay = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/booking_deposit_pay.php');
+	$pay = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/booking_deposit_pay.php');
 	pg_assert_contains("pg_booking_confirm(\$booking, 'requested', \$now)", $pay, 'paid on arrival is a request');
 	pg_assert_contains("'/booking_slots.php?mode='", $pay, 'a payment page comes back to booking_slots.php');
 	pg_assert_contains('get_token_field()', $pay);
@@ -158,7 +159,7 @@ function test_booking_deposit_pay_wiring()
 	pg_assert_true(($cookie !== false) && ($cookie < strpos($charge, "pg_payment_call(\$key, 'authorize'")), 'the session cookie is re-issued for a gateway that posts back cross-site before the visitor is sent there');
 	pg_assert_contains("if (\$return_mode !== '') {\n        pg_session_cookie_allow_cross_site();", $charge, 'only for a driver that comes back');
 
-	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_booking.js');
+	$script = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_booking.js');
 	pg_assert_contains("answer.status === 'pay'", $script);
 	pg_assert_contains('#pg-booking-payment', $script);
 	pg_assert_contains("'#' . PG_BOOKING_PAY_FRAGMENT", $pay);

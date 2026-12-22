@@ -24,6 +24,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The page keys of the finished template and the tree helpers.
 require_once __DIR__ . '/design_template_carrental_test.php';
 require_once __DIR__ . '/design_template_carrental_bookings_test.php';
@@ -203,14 +205,14 @@ function test_carrental_business_links_ids_and_classes()
 			$ids[$id] = true;
 		}
 	}
-	$src = file_get_contents(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-carrental/business.php');
+	$src = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-carrental/business.php');
 	pg_assert_false((bool)preg_match('/#[0-9a-f]{6}\b/i', $src), 'business.php: its e-mails take their colours from mail.php');
 }
 
 // No year, month or fixed day in the source.
 function test_carrental_business_no_fixed_dates()
 {
-	$src = file_get_contents(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-carrental/business.php');
+	$src = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-carrental/business.php');
 	$src = preg_replace('/@copyright[^\n]*/', '', $src);
 	pg_assert_false((bool)preg_match('/\b(19|20)[0-9]{2}\b/', $src), 'business.php: no year');
 	pg_assert_false((bool)preg_match('/\b[0-9]{4}-[0-9]{2}-[0-9]{2}\b/', $src), 'business.php: no fixed day');
@@ -223,7 +225,7 @@ function test_carrental_business_turkish_words()
 {
 	$map = pg_test_language_map('tr');
 	$words = array('/\b[Ee]nquir(y|ies)\b/' => '/tale[pb]/iu', '/^Business\b|\bbusiness rental/' => '/kurumsal/iu', '/\bquote\b/' => '/teklif/iu');
-	$src = file_get_contents(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-carrental/business.php');
+	$src = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-carrental/business.php');
 	preg_match_all("/lang\\('((?:[^'\\\\]|\\\\.)*)'\\)/", $src, $m);
 	foreach (array_unique($m[1]) as $raw) {
 		$key = stripslashes($raw);

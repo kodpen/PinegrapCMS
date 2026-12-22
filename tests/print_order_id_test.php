@@ -17,9 +17,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function test_print_order_queries_the_checked_id()
 {
-	$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/print_order.php');
+	$source = (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/print_order.php');
 
 	pg_assert_contains("WHERE orders.id = ?\";\n\$result = db_q(\$query, array((string) \$id))", $source, 'the order query uses the checked id');
 	pg_assert_same(false, strpos($source, "\$_GET['id']") !== false, 'no raw $_GET id left');

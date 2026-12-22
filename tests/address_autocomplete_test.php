@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 foreach (array('google_places', 'mapbox', 'photon') as $addr_test_driver) {
 	require_once(PG_FUNCTIONS_DIR . '/includes/geo/autocomplete/' . $addr_test_driver . '.php');
 }
@@ -440,13 +442,13 @@ function test_address_autocomplete_page_decide()
 // verified form get it without a hook of their own.
 function test_address_autocomplete_form_hook_rides_the_district_script()
 {
-	$shipping = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/shipping.php');
+	$shipping = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/shipping.php');
 	$start = strpos($shipping, "\nfunction pg_ship_to_district_script(");
 	pg_assert_true($start !== false);
 	pg_assert_contains("pg_addr_suggest_script()", substr($shipping, $start, 3000));
 
 	foreach (array('includes/fn/widgets_shipping_address.php', 'includes/fn/widgets_account.php', 'includes/fn/widgets_express_order.php', 'includes/fn/widgets_billing_information.php', 'includes/forms/verified_shipping_address_form.php') as $file) {
-		pg_assert_contains('pg_ship_to_district_script()', (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $file);
+		pg_assert_contains('pg_ship_to_district_script()', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file), $file);
 	}
 }
 
@@ -455,7 +457,7 @@ function test_address_autocomplete_form_hook_rides_the_district_script()
 // request for the street box it fills itself.
 function test_address_autocomplete_form_hook_script()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/address_autocomplete.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/address_autocomplete.php');
 	$start = strpos($source, "\nfunction pg_addr_suggest_script(");
 	pg_assert_true($start !== false);
 	$script = substr($source, $start, 9000);
@@ -488,7 +490,7 @@ function addr_test_fill_run($controls, $boxes, $prefix = '')
 		return null;
 	}
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/address_autocomplete.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/address_autocomplete.php');
 	$start = strpos($source, "<<<'JS'\n", strpos($source, "\nfunction pg_addr_suggest_script("));
 	$end = strpos($source, "\nJS\n", $start);
 	$body = substr($source, $start + 8, $end - $start - 8);
@@ -629,7 +631,7 @@ function test_address_autocomplete_boxes_tr_province_is_no_district()
 // keeps, so the pick's fill found no suggestion.
 function test_address_autocomplete_form_hook_cancels_the_waiting_request()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/address_autocomplete.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/address_autocomplete.php');
 	$script = substr($source, strpos($source, "\nfunction pg_addr_suggest_script("), 9000);
 
 	pg_assert_contains('function choose(k){var it=items[k];clearTimeout(timer);++seq;close();', $script);
