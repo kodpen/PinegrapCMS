@@ -69,3 +69,14 @@ function test_form_saved_once_screens_print_ask_and_keep()
 		pg_assert_true(strrpos(substr($source, 0, (int) $ask), 'validate_token_field()') !== false, $screen . ' checks the form token first');
 	}
 }
+
+function test_form_saved_once_store_credit_is_issued_once()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/store_credit_staff.php');
+	$ask = strpos($source, 'pg_form_saved_once_find(');
+	$issue = strpos($source, "pg_credit_issue((int) \$user_id, \$input['amount']");
+	$keep = strpos($source, 'pg_form_saved_once_keep(');
+
+	pg_assert_true(($ask !== false) && ($ask < $issue) && ($issue < $keep), 'asked before the card is made, kept after');
+	pg_assert_true(strpos($source, '. $keys . pg_form_saved_once_field()') !== false, 'the issue form carries the key');
+}
