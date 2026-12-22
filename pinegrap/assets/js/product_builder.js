@@ -3698,11 +3698,21 @@
 
     /* Attribute ordering — the order these cards sit in is the order the
        variant picker renders on the product page. */
+
+    /* A card taken out and put back loses the focus its button had: the
+       button takes it again, so the next press moves the card on. */
+    function keepMoveFocus($card, button) {
+        if ($card[0].contains(button)) {
+            button.focus();
+        }
+    }
+
     $(document).on('click', '.pg-pb-attr-up', function () {
         var $card = $(this).closest('.pg-pb-attribute');
         var $prev = $card.prev('.pg-pb-attribute');
         if ($prev.length) {
             $card.insertBefore($prev);
+            keepMoveFocus($card, this);
             renderMatrix();
         }
     });
@@ -3712,6 +3722,7 @@
         var $next = $card.next('.pg-pb-attribute');
         if ($next.length) {
             $card.insertAfter($next);
+            keepMoveFocus($card, this);
             renderMatrix();
         }
     });
@@ -3788,9 +3799,19 @@
         $wrap.find('.pg-pb-option-add-form').removeClass('d-none').find('.pg-pb-option-add-input').val('').trigger('focus');
     });
 
+    /* The small form's fields and buttons go out of sight, so the "+" that
+       opened it takes the focus. Not when the operator has moved on while an
+       option was being saved. */
     function closeOptionAdd($wrap) {
+        var active = document.activeElement;
+        var mine = !active || active === document.body || $wrap[0].contains(active);
+
         $wrap.find('.pg-pb-option-add-form').addClass('d-none');
         $wrap.find('.pg-pb-option-add-open').removeClass('d-none');
+
+        if (mine) {
+            $wrap.find('.pg-pb-option-add-open').trigger('focus');
+        }
     }
 
     $(document).on('click', '.pg-pb-option-add-cancel', function () {
