@@ -8,12 +8,12 @@
     
     <!-- organization -->
     <div class="form-group">
-        <label for="111"><?=$field['111']['label']?></label>
+        <label for="111"><?=h($field['111']['label'])?></label>
         <input type="text" name="111" id="111" class="form-control">
     </div>
     
     <!-- services -->
-    <div><?=$field['118']['label']?></div>
+    <div><?=h($field['118']['label'])?></div>
     
     <div class="checkbox">
         <label class="check-box">
@@ -73,7 +73,7 @@
     
     <!-- description -->
     <div class="form-group">
-        <label for="112"><?=$field['112']['label']?></label>
+        <label for="112"><?=h($field['112']['label'])?></label>
         <textarea name="112" id="112" class="form-control"></textarea>
     </div>
     
@@ -82,7 +82,7 @@
     
     <!-- salutation -->
     <div class="form-group">
-       	<label for="114"><?=$field['114']['label']?></label>
+       	<label for="114"><?=h($field['114']['label'])?></label>
         <div class="select-option">
 			<i class="ti-angle-down"></i>
         	<select name="114" id="114"></select>
@@ -91,25 +91,25 @@
     
     <!-- first_name -->
     <div class="form-group">
-        <label for="113"><?=$field['113']['label']?></label>
+        <label for="113"><?=h($field['113']['label'])?></label>
         <input type="text" name="113" id="113" class="form-control">
     </div>
     
     <!-- last_name -->
     <div class="form-group">
-        <label for="115"><?=$field['115']['label']?></label>
+        <label for="115"><?=h($field['115']['label'])?></label>
         <input type="text" name="115" id="115" class="form-control">
     </div>
     
     <!-- phone -->
     <div class="form-group">
-        <label for="109"><?=$field['109']['label']?></label>
+        <label for="109"><?=h($field['109']['label'])?></label>
         <input type="text" name="109" id="109" class="form-control">
     </div>
     
     <!-- email -->
     <div class="form-group">
-        <label for="110"><?=$field['110']['label']?></label>
+        <label for="110"><?=h($field['110']['label'])?></label>
         <input type="text" name="110" id="110" class="form-control">
     </div>
     

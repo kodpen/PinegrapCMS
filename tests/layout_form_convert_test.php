@@ -420,3 +420,41 @@ function test_layout_form_convert_single_box_takes_its_wrapper()
 		pg_assert_same(1, count(_test_lfc_tag($res['tree'], 'label')), 'no label around the fieldset');
 	}
 }
+
+// A label is plain text: whatever it holds, the converted form shows it as it
+// was typed, from a layout that prints it through h() and from an older one
+// that prints it raw.
+function test_layout_form_convert_label_is_text()
+{
+	$label = 'Ali\'s "Çay" <b>Şişli</b> & Co';
+	$fields = array(
+		_test_lfc_field(5, 'name', $label, 'text box'),
+		_test_lfc_field(6, 'size', $label, 'radio button', array('options' => array(_test_lfc_option('S'), _test_lfc_option('M')))),
+		_test_lfc_field(7, 'note', $label, 'text box'),
+		_test_lfc_field(8, 'colour', $label, 'check box', array('options' => array(_test_lfc_option('Red'), _test_lfc_option('Blue')))),
+		_test_lfc_field(9, 'city', $label, 'text box'),
+	);
+
+	foreach (array('$field[\'%d\'][\'label\']', 'h($field[\'%d\'][\'label\'])', 'h( $field["%d"]["label"] )') as $echo) {
+		$code = '<form <?=$attributes?>><div class="form-group"><label for="5"><?=' . sprintf($echo, 5) . '?></label><input type="text" name="5" id="5"></div>'
+			. '<div><?=' . sprintf($echo, 6) . '?></div><div class="radio"><label><input type="radio" name="6" value="S"> S</label></div>'
+			. '<div class="radio"><label><input type="radio" name="6" value="M"> M</label></div>'
+			. '<div><label for="9"><?=' . sprintf($echo, 9) . '?> <span>*</span></label><input type="text" name="9" id="9"></div></form>';
+		$res = pg_layout_form_convert($code, $fields, array('page_id' => 9));
+
+		pg_assert_same(array(), $res['dropped'], $echo . ': nothing dropped');
+		pg_assert_same(array(7, 8), $res['missing'], $echo);
+		pg_assert_same(array(), _test_lfc_tag($res['tree'], 'b'), $echo . ': no markup out of a label');
+
+		$labels = array();
+		foreach (_test_lfc_tag($res['tree'], 'label') as $l) $labels[_test_lfc_attr($l, 'for')] = $l;
+		pg_assert_same($label, $labels['name']['props']['text'] ?? '', $echo);
+		pg_assert_same($label, $labels['note']['props']['text'] ?? '', $echo . ': a field the layout left out');
+		// Beside an element the words are a text part, whose text is markup.
+		pg_assert_same('Ali\'s "Çay" &lt;b&gt;Şişli&lt;/b&gt; & Co ', $labels['city']['children'][0]['props']['text'] ?? '', $echo);
+
+		$legends = array();
+		foreach (_test_lfc_tag($res['tree'], 'legend') as $l) $legends[] = array($l['props']['text'], $l['props']['cssClass']);
+		pg_assert_same(array(array($label, 'form-label fs-6'), array($label, 'form-label fs-6')), $legends, $echo . ': the label line is the legend');
+	}
+}
