@@ -289,6 +289,106 @@ function pg_backup_folder_complete($path)
 
 
 /**
+ * Where a folder backup is written. A finished backup that is about to be
+ * replaced stays as it is, and the new one is written beside it under a
+ * dotted name no list shows: a disk that fills half-way would otherwise take
+ * both. A new or an unfinished folder is written in place.
+ *
+ * @param string $folder the backup folder
+ * @param bool $start true when a writer starts: an unfinished copy of an
+ *                    earlier run goes, and the choice is made again
+ * @return string the folder to write into; with $start it may not exist yet
+ */
+function pg_backup_folder_target($folder, $start = false)
+{
+    $new = dirname($folder) . '/.' . basename($folder) . '.new';
+
+    if (!$start) {
+        return is_dir($new) ? $new : $folder;
+    }
+
+    if (is_dir($new)) {
+        pg_backup_delete_tree($new);
+    }
+
+    return pg_backup_folder_complete($folder) ? $new : $folder;
+}
+
+
+/**
+ * Finish a folder backup: a copy written beside an earlier one takes its
+ * place (pg_backup_folder_target()), and the marker goes.
+ *
+ * @param string $folder the backup folder
+ * @return bool false when it could not; the earlier backup is there then
+ */
+function pg_backup_folder_finish($folder)
+{
+    $new = pg_backup_folder_target($folder);
+
+    if (!pg_backup_folder_writing($new, false)) {
+        return false;
+    }
+
+    if ($new === $folder) {
+        return true;
+    }
+
+    $old = dirname($folder) . '/.' . basename($folder) . '.old';
+
+    if (is_dir($old)) {
+        pg_backup_delete_tree($old);
+    }
+
+    if (is_dir($folder) && !@rename($folder, $old)) {
+        return false;
+    }
+
+    if (!@rename($new, $folder)) {
+        @rename($old, $folder);
+        return false;
+    }
+
+    if (is_dir($old)) {
+        pg_backup_delete_tree($old);
+    }
+
+    return true;
+}
+
+
+/**
+ * Clear what a backup cut short while it replaced an earlier one left beside
+ * it, a day later: nothing lists these folders, and they hold as much as a
+ * backup does. An earlier backup that was moved aside and never replaced is
+ * put back.
+ *
+ * @param string|null $directory null for pg_backup_directory()
+ */
+function pg_backup_folder_sweep($directory = null)
+{
+    $directory = ($directory === null) ? pg_backup_directory() : $directory;
+    $entries = is_dir($directory) ? @scandir($directory) : false;
+
+    foreach ((array) $entries as $entry) {
+
+        $path = $directory . '/' . $entry;
+
+        if (!preg_match('/^\.(.+)\.(new|old)$/', (string) $entry, $parts) || !is_dir($path) || ((int) @filemtime($path) >= (time() - 86400))) {
+            continue;
+        }
+
+        if (($parts[2] === 'old') && !file_exists($directory . '/' . $parts[1])) {
+            @rename($path, $directory . '/' . $parts[1]);
+            continue;
+        }
+
+        pg_backup_delete_tree($path);
+    }
+}
+
+
+/**
  * Whether a directory entry is an automatic backup, as a folder or an archive.
  *
  * The one gate in front of every delete this module makes, so it is strict:
@@ -709,14 +809,19 @@ function pg_backup_copy_folder($source, $target)
  *
  * @param array $failed names returned by pg_backup_copy_folder()
  * @param int $shown how many names to list
+ * @param bool $kept an earlier backup of this name is still there
  * @return string
  */
-function pg_backup_copy_failure_message(array $failed, $shown = 3)
+function pg_backup_copy_failure_message(array $failed, $shown = 3, $kept = false)
 {
     $names = implode(', ', array_slice($failed, 0, $shown));
 
     if (count($failed) > $shown) {
         $names .= ', ...';
+    }
+
+    if ($kept) {
+        return lang(array('string' => '{var:1} files could not be copied into the new backup ({var:2}). The earlier backup was kept. Free some disk space and try again.', 'vars' => array(count($failed), $names)));
     }
 
     return lang(array('string' => '{var:1} files could not be copied into the backup ({var:2}), so it was removed. Free some disk space and try again.', 'vars' => array(count($failed), $names)));
@@ -1393,6 +1498,8 @@ function pg_backup_run_auto()
         @mkdir($directory, 0777, true);
     }
 
+    pg_backup_folder_sweep($directory);
+
     $name = pg_backup_auto_name(time());
 
     $zip_path = '';
@@ -1539,23 +1646,25 @@ function pg_backup_run_zip($name)
  */
 function pg_backup_run_folder($name)
 {
-    $folder = pg_backup_directory() . '/' . $name;
+    $place = pg_backup_directory() . '/' . $name;
+
+    // The week's earlier backup stays until this one is whole.
+    $folder = pg_backup_folder_target($place, true);
 
     if (!file_exists($folder)) {
         @mkdir($folder, 0777, true);
     }
 
-    // The week's folder is rewritten in place: until the last file is
-    // copied it is listed as incomplete, not as the week's backup.
+    // Until the last file is copied the folder is listed as incomplete, not
+    // as the week's backup.
     pg_backup_folder_writing($folder, true);
 
     try {
         pg_backup_dump_database($folder . '/sql.sql');
     } catch (\Exception $e) {
         // An empty folder left by a failed dump is not a backup.
-        if (is_dir($folder) && (count(glob($folder . '/*')) === 0)) {
-            pg_backup_folder_writing($folder, false);
-            @rmdir($folder);
+        if (is_dir($folder) && (($folder !== $place) || (count(glob($folder . '/*')) === 0))) {
+            pg_backup_delete_tree($folder);
         }
         log_activity(pg_backup_last_error(lang(array('string' => 'Software Auto Backup error: {var:1}', 'vars' => array($e->getMessage())))), 'SYSTEM');
         return false;
@@ -1569,8 +1678,8 @@ function pg_backup_run_folder($name)
             @mkdir($target, 0777, true);
         }
 
-        // The week's folder is rewritten on every run: clear what the last
-        // run copied, so a file deleted from the site does not linger here.
+        // An unfinished run is written over: clear what it copied, so a file
+        // deleted from the site does not linger here.
         foreach (pg_glob_brace($target . '/{,.}*') as $old) {
             if (is_file($old)) {
                 @unlink($old);
@@ -1581,7 +1690,7 @@ function pg_backup_run_folder($name)
 
         if ($failed) {
             pg_backup_delete_tree($folder);
-            log_activity(pg_backup_last_error(lang(array('string' => 'Software Auto Backup error: {var:1}', 'vars' => array(pg_backup_copy_failure_message($failed))))), 'SYSTEM');
+            log_activity(pg_backup_last_error(lang(array('string' => 'Software Auto Backup error: {var:1}', 'vars' => array(pg_backup_copy_failure_message($failed, 3, $folder !== $place))))), 'SYSTEM');
             return false;
         }
     }
@@ -1592,7 +1701,7 @@ function pg_backup_run_folder($name)
         return false;
     }
 
-    return pg_backup_folder_writing($folder, false);
+    return pg_backup_folder_finish($place);
 }
 
 

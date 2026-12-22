@@ -69,3 +69,55 @@ function test_disk_full_restore_stops_without_its_record()
 	pg_assert_true(strpos($swap, 'if (!pg_restore_state_write($state)) {') < strpos($swap, "'RENAME TABLE '"), 'and before the tables are swapped');
 	pg_assert_true(strpos($swap, 'if (!pg_restore_state_write($state)) {') !== false, 'the swap asks at all');
 }
+
+// Replacing a finished folder backup: the new one is written beside it, so
+// the earlier one is whole whatever the disk does, and takes its place only
+// when it is finished. It was written over, and removed when a file did not
+// fit: neither backup was left.
+function test_disk_full_replacing_a_backup_keeps_the_earlier_one()
+{
+	$root = pg_test_full_disk_folder();
+	$folder = $root . '/weekly';
+	$make = function ($path, $text) {
+		mkdir($path . '/files', 0777, true);
+		mkdir($path . '/layouts');
+		file_put_contents($path . '/sql.sql', $text);
+		file_put_contents($path . '/files/a.txt', $text);
+	};
+
+	pg_assert_same($folder, pg_backup_folder_target($folder, true), 'a new backup is written in place');
+	$make($folder, 'first');
+	$new = pg_backup_folder_target($folder, true);
+	pg_assert_same($root . '/.weekly.new', $new, 'a finished one is kept');
+
+	$make($new, 'second');
+	pg_backup_folder_writing($new, true);
+	pg_assert_same($new, pg_backup_folder_target($folder), 'the later steps find it');
+	pg_assert_same(1, pg_backup_newest($root)['count'], 'and it does not count as a backup');
+	pg_assert_same('first', file_get_contents($folder . '/sql.sql'), 'the earlier one is whole');
+
+	pg_assert_true(pg_backup_folder_finish($folder), 'finished');
+	pg_assert_same('second', file_get_contents($folder . '/files/a.txt'), 'the new one took its place');
+	pg_assert_same(array('weekly'), array_values(array_diff(scandir($root), array('.', '..'))), 'nothing is left beside it');
+
+	// An unfinished folder protects nothing: it is written over.
+	pg_backup_folder_writing($folder, true);
+	pg_assert_same($folder, pg_backup_folder_target($folder, true), 'an unfinished one');
+
+	// What a killed run left goes after a day; a backup moved aside comes back.
+	$make($root . '/.gone.new', 'cut');
+	$make($root . '/.late.new', 'at work');
+	$make($root . '/.lost.old', 'moved aside');
+	touch($root . '/.gone.new', time() - 90000);
+	touch($root . '/.lost.old', time() - 90000);
+	pg_backup_folder_sweep($root);
+	pg_assert_same(array('.late.new', 'lost', 'weekly'), array_values(array_diff(scandir($root), array('.', '..'))), 'swept');
+
+	pg_backup_delete_tree($root);
+
+	foreach (array('pg_backup_run_folder', 'pg_panel_software_backup') as $writer) {
+		$source = ($writer === 'pg_backup_run_folder') ? pg_test_function_source($writer) : pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/panel/software.php');
+		pg_assert_true(strpos($source, 'pg_backup_folder_target(') < strpos($source, 'pg_backup_dump_database($'), $writer . ' asks before it writes');
+		pg_assert_contains('pg_backup_folder_finish(', $source, $writer);
+	}
+}
