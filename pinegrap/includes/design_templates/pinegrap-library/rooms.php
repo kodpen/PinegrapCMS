@@ -4,18 +4,22 @@
  *
  * Design template "Public Library", its room booking requests: the request
  * for a room or a space, the request's own page with its messages, My Room
- * Bookings and the staff's list, and the e-mails of the request. Included
+ * Bookings and the staff's list, and the e-mails of the request; and the
+ * page that books the group study room at a free time. Included
  * after parts.php, mail.php, catalogue.php and events.php in the same
  * scope (it uses the request pieces of events.php); returns
  * array('pages' => ..., 'widgets' => ...).
  *
  * A room booking is a request, never a booked slot: a record of the Room
- * Bookings form. The template keeps no calendar or capacity, so the staff
- * answer each request, set its office-use-only Status and write under it;
+ * Bookings form. The staff check the day, answer each request, set its
+ * office-use-only Status and write under it;
  * their answers are mailed to the reader. A reader without an account gets
  * one (auto-registration), so the request's page and My Room Bookings show
  * it at once. The room starts with what a room card sends (?room=, the
  * room's title as parts.php writes it), one of the Room list's answers.
+ * The group study room alone can also be booked at once: the booking widget
+ * of book_online shows its free times from Settings › Bookings, whose
+ * sample services Publish makes ('booking').
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -40,6 +44,17 @@ $sample_room_notes = lang('We would like to use the projector for a short slide 
 
 // ── Pages ───────────────────────────────────────────────────────────────
 
+// The way to take a free time in the group study room at once
+// (book_online), at the top of the room request's side column.
+$study_room_box = $el('div', 'p-4 rounded-3 border mb-4', lang('Book the Group Study Room'), array(
+    $el('p', 'd-flex align-items-center gap-2 fw-semibold mb-2', lang('Title'), array(
+        $icon('bi-calendar-check', 'text-primary'),
+        $span(lang('Pick a free time now'), '', lang('Text')),
+    )),
+    $para(lang('The group study room for up to six needs no request: choose a free hour and it is yours.'), 'small text-body-secondary mb-3'),
+    $link(lang('Book the Group Study Room'), '{{page:book_online}}', 'btn btn-sm btn-outline-primary px-3'),
+));
+
 // The room booking request. What is sent opens the request's own page.
 $room_pages[] = array(
     'key'              => 'room_booking',
@@ -62,12 +77,57 @@ $room_pages[] = array(
     'tree'             => $request_page(lang('Book a Room'),
         lang('Choose the room, tell us what it is for, how many are coming and when suits you. The library answers within two working days; nothing is paid now.'),
         'room_booking_form',
-        $request_aside(array(
+        array_merge(array($study_room_box), $request_aside(array(
             lang('Your request opens its own page, and an account for you if you have none.'),
             lang('We check the room is free and answer there within two working days, or suggest another time or room.'),
             lang('Once it is booked, give your name at the desk when you arrive; we open the room for you.'),
             lang('Plans change? Write to us on the request\'s page so the room goes to someone else.'),
-        ), lang('See the rooms'), '{{page:spaces}}')),
+        ), lang('See the rooms'), '{{page:spaces}}'))),
+);
+
+// Book online: the booking widget's starter (the service, the day and the
+// free time, the reader's details) beside the request for the other rooms.
+$room_pages[] = array(
+    'key'              => 'book_online',
+    'name'             => lang('book-the-study-room'),
+    'folder'           => 'public',
+    'title'            => lang('Book the Group Study Room'),
+    'meta_description' => lang('Book the group study room at the Central Library for an hour or two: pick a free time and it is yours as soon as you confirm.'),
+    'tree'             => $page(array(
+        $page_header(lang('Book the Group Study Room'), lang('A room for up to six at the Central Library, free for card holders. Choose one hour or two and a free time; it is yours as soon as you confirm, and the confirmation comes by e-mail.')),
+        $el('section', 'py-5', lang('Content'), array(
+            $container(array(
+                $row(array(
+                    $col(array(
+                        $el('div', 'card border-0 shadow-sm rounded-3', lang('Booking Card'), array(
+                            $el('div', 'card-body p-4 p-lg-5', lang('Card Body'), array($widget('booking_slots'))),
+                        )),
+                    ), '', '8'),
+                    $col(array(
+                        $el('div', 'p-4 rounded-3 bg-body-tertiary mb-4', lang('Request'), array(
+                            $el('p', 'd-flex align-items-center gap-2 fw-semibold mb-2', lang('Title'), array(
+                                $icon('bi-people', 'text-primary'),
+                                $span(lang('Need another room?'), '', lang('Text')),
+                            )),
+                            $para(lang('The meeting room, the activity room and the community hall are booked by request: tell us the day and we answer within two working days.'), 'small text-body-secondary mb-3'),
+                            $link(lang('Book a Room'), '{{page:room_booking}}', 'btn btn-sm btn-outline-primary px-3 me-2 mb-2'),
+                            $link(lang('See the rooms'), '{{page:spaces}}', 'btn btn-sm btn-outline-secondary px-3 mb-2'),
+                        )),
+                        $el('div', 'p-4 rounded-3 border', lang('Before You Come'), array(
+                            $heading('h2', lang('Before you come'), 'plb-display h5 mb-3'),
+                            $check_list(array(
+                                lang('Bring your library card and collect the key at the desk.'),
+                                lang('Leave on the hour: the next group may be waiting.'),
+                                lang('Need step-free access or a hearing loop? Say so in the booking\'s note.'),
+                            ), 'list-unstyled small text-body-secondary mb-3'),
+                            $hours_list('central', 'mb-0'),
+                        )),
+                    ), '', '4'),
+                ), '4', '', 'g-lg-5'),
+            )),
+        ), array_merge($searchable('lib-book-online', lang('study room, group work, free time, book online, table for six')),
+            array('_fx' => $fade_in))),
+    ), false),
 );
 
 // One room booking request: the request, its status and the messages.
@@ -235,6 +295,15 @@ $room_widgets = array(
             $mail_new_account(),
         )),
     ),
+);
+
+// The group study room's free times, from Settings › Bookings: the booking
+// widget's own starter layout.
+$room_widgets['booking_slots'] = array(
+    'page'   => 'book_online',
+    'slug'   => lang('booking'),
+    'config' => array('regionType' => 'booking'),
+    'tree'   => 'starter',
 );
 
 return array('pages' => $room_pages, 'widgets' => $room_widgets);

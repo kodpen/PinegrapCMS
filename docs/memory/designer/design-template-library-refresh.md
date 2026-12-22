@@ -10,7 +10,7 @@ description: Public Library 2.1.0 and 2.2.0: study room booked online, sample ev
 - `volunteer` ("Volunteer with Us"): four ways to help rising on view, the `volunteer_form` (fields `lib-vo-*`, `help_with`, `branch`, `free_days` boxes valued with `lang('Monday')` … `lang('Sunday')`, `skills`, consent linking `privacy`, CAPTCHA); notify the site e-mail, a thank-you message, no account. Linked from the footer and the about page's help band. My Account's "My Shifts": [[design-template-charity-volunteer-shifts]].
 
 ## Why is only the group study room booked online?
-- Since 2.2.0 (#PRNO): `book_online` ("Book the Group Study Room", `rooms.php`), widget `booking_slots`, linked from the room request's side column, the spaces page and the footer. `booking` key: one hour or two, free, in the Central Library's hours ([[design-template-booking]]).
+- Since 2.2.0 (#17508): `book_online` ("Book the Group Study Room", `rooms.php`), widget `booking_slots`, linked from the room request's side column, the spaces page and the footer. `booking` key: one hour or two, free, in the Central Library's hours ([[design-template-booking]]).
 - A Bookings staff member takes one booking at a time, so the publisher stands for one room. The meeting room, activity room and community hall need the staff's word and keep the request form.
 - Events carry no weekday, "evening" or season in their names, as Publish dates them by days after publishing.
 
@@ -21,7 +21,7 @@ description: Public Library 2.1.0 and 2.2.0: study room booked online, sample ev
 
 ## How is the membership product sold?
 - The library card stays a free request. The catalog holds only the Friends group (`{{product_group:friends}}`): `LIB-FRIEND` and `LIB-FRIEND-FAMILY`, `membership_days` 365, not shipped (`membership.php`).
-- `friends`, `product`, `cart`, `checkout`, `order`, `email_order` carry `requires => ecommerce`; the only way in from elsewhere is `friends_band` on the about page, a `catalog_listing` of the group's first product (its price), which also needs the shop. A site without the shop shows no Friends link. Card and band show the lowest price of the last 30 days (`__reference_label`, `__reference_price`), hidden while there is none.
+- `friends`, `product`, `cart`, `checkout`, `order`, `email_order` carry `requires => ecommerce`; the only way in from elsewhere is `friends_band` on the about page, a `catalog_listing` of the group's first product (its price; `max_results` 1, else page numbers show under it), which also needs the shop. A site without the shop shows no Friends link. Card and band show the lowest price of the last 30 days (`__reference_label`, `__reference_price`), hidden while there is none.
 
 ## What does Publish switch on?
 - `features`: `forms`, `calendars`, `maps`, `commerce` ([[design-template-features]]).

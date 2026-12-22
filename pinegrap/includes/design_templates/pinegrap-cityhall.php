@@ -54,7 +54,7 @@
  * (the Service Points collection) as cards with a search box, on a map once
  * the Maps feature is on. Publish switches on what the template needs
  * ('features') and makes the booking page's sample desks and hours
- * ('booking').
+ * ('booking') and the sample events of an empty calendar ('events').
  *
  * Placeholders, filled when the template is opened (pg_design_template_prepare()):
  *   {{page:<key>}}                  address of the template page with that key
@@ -205,7 +205,7 @@ $cityhall_css = implode("\n", array(
 
 return array(
     'name'        => lang('City Hall'),
-    'version'     => '2.1.2',
+    'version'     => '2.2.0',
     // Switched on at the first Publish where they are off: the forms the
     // requests, the notices, the events and the contact page are, the city
     // calendar and the contact page's map.
@@ -226,6 +226,22 @@ return array(
             4 => array(array('08:30', '17:30')),
             5 => array(array('08:30', '17:30')),
         )),
+    ),
+    // Sample events Publish makes while the site has no calendar event to
+    // come (includes/fn/design_template_events.php): days after the day of
+    // publishing, local start times.
+    'events'      => array(
+        'calendar' => lang('City Calendar'),
+        'items'    => array(
+            array('name' => lang('Council session'), 'day' => 6, 'start' => '18:00', 'minutes' => 150,
+                'description' => lang('Open to the public in the council chamber. The agenda is published as a notice a week before.')),
+            array('name' => lang('Concert in the City Hall foyer'), 'day' => 10, 'start' => '19:30', 'minutes' => 90,
+                'description' => lang('An hour of chamber music by the students of the city conservatory, free of charge.')),
+            array('name' => lang('Residents\' meeting'), 'day' => 15, 'start' => '19:00', 'minutes' => 90,
+                'description' => lang('Hear what is planned for your streets and parks, and ask the departments your questions.')),
+            array('name' => lang('Bulky waste collection day'), 'day' => 20, 'start' => '08:00', 'minutes' => 480,
+                'description' => lang('Put furniture and large appliances on the pavement by eight in the morning; no request needed.')),
+        ),
     ),
     'framework'   => 'bootstrap5',
     'order'       => 101,
