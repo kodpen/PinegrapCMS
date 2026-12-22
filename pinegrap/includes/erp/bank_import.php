@@ -1418,6 +1418,15 @@ function erp_bank_line_record($line_id, $what, $user_id)
         return array('success' => false, 'error' => lang('Could not start a database transaction.'));
     }
 
+    // The till and the invoice first (erp_lock_rows()): a statement being
+    // built holds the till while it writes lines.
+    if (!erp_lock_rows('erp_cash_accounts', array((int) $line['cash_account_id']))
+        || !erp_lock_rows('erp_invoices', array((int) ($what['invoice_id'] ?? 0)))) {
+        $error = erp_db_error();
+        erp_tx_rollback();
+        return array('success' => false, 'error' => $error);
+    }
+
     $claimed = db_value("SELECT id FROM erp_bank_statement_lines
         WHERE id = '" . (int) $line['id'] . "' AND status = 'new' LIMIT 1 FOR UPDATE");
 
