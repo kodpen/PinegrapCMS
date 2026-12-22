@@ -223,3 +223,18 @@ function test_order_page_list_sorts()
 
 	pg_assert_same(array('sort' => 'order_date', 'order' => 'desc'), pg_order_page_list_sort_default(), 'the newest first');
 }
+
+// The names the summary's most sold products are drawn with: the screen's own
+// expression, run over names that hold a "<".
+function test_order_page_list_summary_names_products_whole()
+{
+	$screen = file_get_contents(PG_FUNCTIONS_DIR . '/view_orders.php');
+
+	pg_assert_true(preg_match('/\$top_products\[\] = array\(\'label\' => (.+), \'value\' => /', $screen, $match) === 1, 'the line of the summary');
+
+	$label = eval('return function ($top_row) { return ' . $match[1] . '; };');
+
+	pg_assert_same('Cable <5 m, red', $label(array('name' => 'Cable <5 m, red')), 'a measure stays');
+	pg_assert_same('Mocha Chair', $label(array('name' => '<p>Mocha <b>Chair</b></p>')), 'the markup of a text editor goes');
+	pg_assert_same('', $label(array('name' => null)), 'no name');
+}

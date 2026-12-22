@@ -8,6 +8,7 @@ module: order_page_list
 - A hundred at a time through the list table driver (`docs/memory/ui/list-table-driver.md`): `pg_order_page_list_source()` in `includes/fn/order_page_list.php` is the list, `view_orders.php` prints the frame, the figures and the filters.
 - Before, every order of the range was printed at once: about 20,000 orders ended in a memory error at 128 MB (#17939). Now a page is about 0.5 MB whatever the range.
 - The figures of the header are counted over the whole range in SQL, not from the rows.
+- The summary's most sold products are named with `pg_product_title_text()`: `strip_tags()` cut "Cable <5 m" at the "<" (#17977).
 - The parcel numbers of a batch are read with one query (`pg_order_page_list_parcel_counts()`).
 
 ## Who may read a batch?

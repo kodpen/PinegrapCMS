@@ -410,7 +410,7 @@ if (($_GET['summary'] ?? '') === '1') {
         ORDER BY quantity DESC
         LIMIT 5") as $top_row) {
 
-        $top_products[] = array('label' => trim(strip_tags((string) $top_row['name'])), 'value' => (float) $top_row['quantity']);
+        $top_products[] = array('label' => pg_product_title_text($top_row['name']), 'value' => (float) $top_row['quantity']);
     }
 
     $payment_split = array();
