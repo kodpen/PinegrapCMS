@@ -181,6 +181,9 @@
 - lang-files.md: Turkish wording as sorted shards in includes/local/tr/: why, layout, pg_lang_map() the one reader, old tr.json on updated sites, tr_add.php (adding, removing), tr_resolve.php, check_lang.php, speed
 - lang-function-syntax.md: lang() call forms: plain, variables {var:N}, case modifiers |c |u |l, plural suffix, no text concatenated outside lang(), and the lang(['info' => true]) active-language query.
 - lang-loader.md: Where lang() lives (includes/fn/lang.php), how get_file.php loads it without functions.php, the software language a request outside init.php speaks
+- lang-pack-french-terms-panel.md: The French word for the panel's actions, states, site and content, people and access, data and settings, with the wrong neighbours named
+- lang-pack-french-terms-shop.md: The French word for data and settings, the Workspace, the shop, invoices and ERP; the agreed short forms for column heads, days and months
+- lang-pack-french-terms.md: How every French pack piece is written: "vous", the infinitive on buttons, sentence case, plural "(s)", gender, the ’ apostrophe, « », the no-break space; the word lists are in two files beside it
 - lang-pack-german-terms.md: The German word for each of the panel's 150 most used terms, so every German pack piece uses the same one; how the list was counted
 - lang-pack-german.md: The German panel pack: offered since 2026.11.0 as "Deutsch", its key count, the top-up of later keys, plurals without {suffix:N}, what the screens showed [decision: decisions-made-product-118.md]
 - lang-pack-spanish-terms.md: The Spanish word for each of the panel's most used terms, so every Spanish pack piece uses the same one: address, button form, what stays English
