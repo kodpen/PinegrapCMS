@@ -888,7 +888,8 @@ function pg_geo_country_label($name, $code = '')
  * Whether a stored country name is one a site ships or intl gives for its
  * code, not one an administrator typed: the shipped English name, a known
  * alias, its translation in the current language (pg_sales_map_iso_code()),
- * or intl's English or Turkish name. Compared without case, accents, spaces
+ * intl's English or Turkish name, or the name the installer writes in the
+ * site's own language (pg_geo_country_name_seeded()). Compared without case, accents, spaces
  * or punctuation, so the old "Turkey" and the new "Türkiye" seeds both count.
  *
  * @param string $name countries.name
@@ -926,7 +927,40 @@ function pg_geo_country_name_unedited($name, $code)
         }
     }
 
-    return false;
+    return pg_geo_country_name_seeded($name, $code);
+}
+
+/**
+ * Whether a country name is the one the installer wrote for its code in the
+ * site's own language (pg_install_seed_country_names() through lang()). On a
+ * page in another language neither intl nor the page's language knows that
+ * wording ("Fildişi Sahili", "Çek Cumhuriyeti"), so it was taken for a name
+ * the administrator typed and stayed Turkish in an English country list.
+ *
+ * @param string      $name     countries.name
+ * @param string      $code     two upper case letters
+ * @param string|null $language null for the site's own language
+ * @return bool
+ */
+function pg_geo_country_name_seeded($name, $code, $language = null)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/install_seed.php');
+
+    $names = pg_install_seed_country_names();
+
+    if (!isset($names[$code])) {
+        return false;
+    }
+
+    if ($language === null) {
+        $language = (defined('ENFORCEMENT_SOFTWARE_LANGUAGE') && ENFORCEMENT_SOFTWARE_LANGUAGE)
+            ? ENFORCEMENT_SOFTWARE_LANGUAGE
+            : ((defined('SOFTWARE_LANGUAGE') && SOFTWARE_LANGUAGE) ? SOFTWARE_LANGUAGE : 'en');
+    }
+
+    $seeded = lang(array('string' => $names[$code]['string'], 'language' => (string) $language));
+
+    return pg_sales_map_normalize((string) $seeded) === pg_sales_map_normalize((string) $name);
 }
 
 /**

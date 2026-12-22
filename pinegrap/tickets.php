@@ -62,5 +62,5 @@ if (isset($_GET['ics'])) {
 
 print output_header_secure(array('title' => $tk_title))
     . pg_event_tickets_page_style()
-    . pg_event_tickets_page_html($tk_order, pg_event_tickets_page_views($tk_order, $tk_link))
+    . pg_tr_script_screen(pg_event_tickets_page_html($tk_order, pg_event_tickets_page_views($tk_order, $tk_link)))
     . output_footer_secure();

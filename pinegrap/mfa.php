@@ -596,7 +596,7 @@ echo output_header_secure(array('title' => $title))
             <div class="card-body p-7">
                 <h1 class="h4 mb-5"><i class="bi bi-shield-lock me-3" aria-hidden="true"></i>' . h($title) . '</h1>
                 ' . $otp_style . '
-                ' . $body . '
+                ' . pg_tr_script_screen($body) . '
             </div>
         </div>
     </main>'

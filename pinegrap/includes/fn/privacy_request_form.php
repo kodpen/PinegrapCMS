@@ -257,7 +257,7 @@ function pg_privacy_request_proof_state($parsed, $expected, $now, $proven)
  */
 function pg_privacy_request_proof_url($id, $issued_at, $signature)
 {
-    return URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY . '/privacy_request.php?r=' . (int) $id . '&t=' . (int) $issued_at . '&s=' . rawurlencode((string) $signature);
+    return pg_tr_script_url(URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY . '/privacy_request.php?r=' . (int) $id . '&t=' . (int) $issued_at . '&s=' . rawurlencode((string) $signature));
 }
 
 /**

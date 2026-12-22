@@ -186,7 +186,8 @@ function pg_booking_manage_url($id, $end_at)
 
     $base = defined('URL_SCHEME') ? URL_SCHEME . HOSTNAME_SETTING . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY : '';
 
-    return $base . '/booking_manage.php?b=' . (int) $id . '&t=' . $token;
+    // In the language the booking was made in, while its request lasts.
+    return pg_tr_script_url($base . '/booking_manage.php?b=' . (int) $id . '&t=' . $token);
 }
 
 /**

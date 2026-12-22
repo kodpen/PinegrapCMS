@@ -152,7 +152,7 @@ StyleDesigner.definePart('findreplace', function (K) {
             (t.left ? ' · ' + _sdT('{var} left out', t.left) : ''));
         list.innerHTML = res.found.map(function (r, i) {
             return '<li class="sd-fr-row' + (r.skip ? ' is-left' : '') + '">' +
-                '<button type="button" class="sd-fr-row-name" data-row="' + i + '" title="' + esc(_sdT('Open')) + '">' +
+                '<button type="button" class="sd-fr-row-name" data-row="' + i + '" title="' + esc(_sdT('Open it')) + '">' +
                     '<span class="bi ' + (win.scope === 'files' ? 'bi-file-earmark-code' : 'bi-file-earmark') + '" aria-hidden="true"></span>' + esc(r.name) +
                 '</button>' +
                 (r.skip ? '<span class="sd-fr-row-why">' + esc(skipText(r)) + '</span>' : '') +

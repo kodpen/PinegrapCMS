@@ -238,12 +238,15 @@ function pg_event_ticket_view(array $row, $key, array $context)
     $matches = ($code !== '') && hash_equals((string) ($row['code_hash'] ?? ''), pg_event_ticket_code_hash($code));
     $event = (array) ($context['event'] ?? array());
     $guest = trim((string) ($context['guest'] ?? ''));
+    // The page passes no language pass of its own, so the product's name is
+    // looked up here, as the shop's pages show it.
+    $product = (string) pg_tr_data_text((string) ($row['product_title'] ?? ''));
 
     return array(
         'state'     => $state,
         'code'      => ($matches && ($state !== 'void')) ? $code : '',
         'show_code' => $matches && ($state !== 'void'),
-        'title'     => ((string) ($event['name'] ?? '') !== '') ? (string) $event['name'] : (string) ($row['product_title'] ?? ''),
+        'title'     => ((string) ($event['name'] ?? '') !== '') ? (string) $event['name'] : $product,
         'when'      => (string) ($event['when'] ?? ''),
         'place'     => (string) ($event['place'] ?? ''),
         'name'      => ($guest !== '') ? $guest : trim((string) ($context['buyer'] ?? '')),

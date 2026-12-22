@@ -9,7 +9,7 @@ description: Country names on screen through pg_geo_country_label() and pg_geo_s
 - The site's order screens (View Order, Order Preview, Shipping Method) name a stored ship-to or billing code with `pg_geo_country_label_site()`, so a deleted country is named from its code (#16256).
 
 ## What if the administrator edited the name? (#5650, owner)
-- `pg_geo_country_name_unedited($name, $code)`: shipped, alias or translated name of that code (`pg_sales_map_iso_code()`), or intl's `en`/`tr` name, normalised (`pg_sales_map_normalize()`), so "Turkey" and "Türkiye" both count. Any other name with a two-letter code is shown (and searched) as stored.
+- `pg_geo_country_name_unedited($name, $code)`: shipped, alias or translated name of that code (`pg_sales_map_iso_code()`), intl's `en`/`tr` name, or the name the installer wrote in the site's language (`pg_geo_country_name_seeded()`), normalised (`pg_sales_map_normalize()`), so "Turkey" and "Türkiye" both count. Any other name with a two-letter code is shown (and searched) as stored.
 - `pg_geo_label_disambiguate()` adds " (CODE)" to labels two rows share, in the countries list, `select_country()` and the zone form's country and state pickers (`pg_zone_form_labels()`, `ui/zone-no-country-and-fee-help.md`).
 - Tests: `tests/geo_country_label_test.php`.
 
