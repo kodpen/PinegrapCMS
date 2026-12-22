@@ -20,6 +20,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/language_map.php');
+
 // The public pages as the template file reads them: parts.php first, then
 // pages_public.php in the same scope. Read once per run.
 function _test_dlp_load()
@@ -153,4 +155,15 @@ function test_dealership_public_mileage_has_no_thousands_comma()
 	$pages = _test_dlp_load();
 	$json = json_encode($pages['home']['tree'], JSON_UNESCAPED_UNICODE);
 	pg_assert_same(0, preg_match('/"\d{1,3},\d{3}"/', $json), 'no grouped number on the home page');
+}
+
+// "Range" alone is a span between two values in the language packs; an
+// electric car's is how far it drives.
+function test_dealership_public_electric_range_is_a_distance()
+{
+	$pages = _test_dlp_load();
+	$json = json_encode($pages['home']['tree'], JSON_UNESCAPED_UNICODE);
+	pg_assert_contains('"Driving range"', $json, 'the figure of the electric car');
+	$tr = pg_test_language_map('tr');
+	pg_assert_same('Menzil', isset($tr['Driving range']) ? $tr['Driving range'] : '', 'its Turkish');
 }

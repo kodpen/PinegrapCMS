@@ -1126,7 +1126,7 @@ $fx = function ($node, $effect) {
 // number and its unit. Power and mileage come from the sample vehicle.
 $panel_figures = array(
     'velo-volt'  => array(
-        array(lang('Range'), '520', 'km'),
+        array(lang('Driving range'), '520', 'km'),
         array(lang('Charge 10–80%'), '28', lang('min')),
         array(lang('Power'), (string)$vehicles['velo-volt']['power'], lang('hp')),
     ),
