@@ -34,3 +34,19 @@ function test_erp_next_number_opens_the_series_before_it_locks_it()
 	pg_assert_contains('ON DUPLICATE KEY UPDATE id = id', $body, 'a row that is there stays as it is');
 	pg_assert_same(1, substr_count($body, 'FOR UPDATE");'), 'one locking read');
 }
+
+// A draft is filed under its own id, known only once the row is in. Inserted
+// under one placeholder number that every draft shared, drafts saved at the
+// same moment met on the documents' unique key and the database refused some
+// of them with a deadlock.
+function test_erp_drafts_saved_at_once_do_not_share_a_placeholder_number()
+{
+	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/invoice_manual.php'));
+	$from = strpos($source, 'function erp_invoice_draft_save(');
+	$body = substr($source, (int) $from, (int) strpos($source, "\n}\n", (int) $from) - (int) $from);
+
+	pg_assert_true(strpos($body, 'INSERT INTO erp_invoices SET') !== false, 'the draft is inserted');
+	pg_assert_true(preg_match('/\bnumber = 0,/', $body) === 0, 'not under a number every draft takes');
+	pg_assert_contains('number = 2147483648 + FLOOR(RAND() * 2147483647),', $body, 'a random one above any id in use');
+	pg_assert_contains("UPDATE erp_invoices SET number = '\" . \$invoice_id . \"'", $body, 'and its own id right after');
+}

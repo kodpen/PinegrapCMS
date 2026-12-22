@@ -24,5 +24,6 @@ description: ERP document numbers: erp_next_number() inside the transaction, the
 - The invoice series takes 1 to 8 Latin capitals or digits (`erp_series_input_valid()`, `ERP_SERIES_MAX_LENGTH`; the Accounting pane refuses more): the other series add up to two letters (PGFAI) and every `series` column is VARCHAR(10). Up to 10 was taken before, and then purchase invoices, returns, delivery notes and quotes failed.
 - The others take an optional constant a site may define in `config.php`, else the invoice series plus a letter: purchase invoice `ERP_PURCHASE_INVOICE_SERIES` / `A` (`erp_invoice_series('purchase')`), return `ERP_RETURN_SERIES` / the parent's series + `I` (PGFI, PGFAI), waybill `ERP_WAYBILL_SERIES` / `S`, quote `ERP_QUOTE_SERIES` / `T`, purchase order `ERP_PURCHASE_ORDER_SERIES` / `P`.
 - A draft takes no number: fake series `_D` (`ERP_DRAFT_SERIES`), `issue_year = 0`, `number = id`, `full_number = ''`; no real series may be `_D` (erp-manual-invoice-draft-issue).
+- A new draft is inserted under a random number from the column's upper half (2^31 on) and takes its id in the next statement. Under the shared placeholder 0, drafts saved at once met on `uniq_number` and some were refused with "Deadlock found".
 
 Related: docs/memory/erp/erp-manual-invoice-draft-issue.md, docs/memory/erp/erp-return-documents.md
