@@ -42,6 +42,10 @@ if (!$is_new) {
     if (!$state) {
         output_error(lang('The offer could not be found.') . ' <a href="view_offers.php">' . lang('Go back') . '</a>.');
     }
+
+    // Posted back with the offer, so a save writes Enabled only when the
+    // switch was moved here (_pg_offer_enabled_kept()).
+    $state['offer']['enabled_was'] = $state['offer']['enabled'];
 } else {
     $state = _pg_offer_new_state($duplicate_of);
 }

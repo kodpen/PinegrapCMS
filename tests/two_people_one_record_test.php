@@ -5,7 +5,7 @@
  * Two people on one record: a save of a panel form opened earlier keeps what
  * somebody else, or the customer, changed meanwhile where the old value does
  * harm (an unsubscribe, a right taken away, an offer switched off, an event
- * unpublished) and sends no e-mail a second time.
+ * unpublished).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/contact_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/user_form.php');
+require_once(PG_FUNCTIONS_DIR . '/edit_offer_f.php');
 
 function test_two_people_contact_unsubscribed_meanwhile_stays_unsubscribed()
 {
@@ -118,4 +119,17 @@ function test_two_people_user_refused_save_draws_the_stored_rights()
 	pg_assert_true(($check !== false) && ($check < strpos($screen, 'foreach (pg_user_form_field_problems($_POST)')), 'compared before any other refusal');
 	pg_assert_true($check < strpos($screen, 'pg_user_update($audit_user_id'), 'and before the write');
 	pg_assert_contains('name="rights_was"', $screen, 'the form posts the digest');
+}
+
+function test_two_people_offer_switched_off_meanwhile_stays_off()
+{
+	pg_assert_same(0, _pg_offer_enabled_kept(1, 1, 'disabled'), 'switched off meanwhile');
+	pg_assert_same(1, _pg_offer_enabled_kept(0, 0, 'enabled'), 'switched on meanwhile');
+	pg_assert_same(1, _pg_offer_enabled_kept(1, 0, 'disabled'), 'switched on here');
+	pg_assert_same(0, _pg_offer_enabled_kept(0, 1, 'enabled'), 'switched off here');
+	pg_assert_same(1, _pg_offer_enabled_kept(1, null, 'disabled'), 'an editor without the value writes the switch');
+	pg_assert_same(1, _pg_offer_enabled_kept(1, 1, ''), 'a new offer has no stored state');
+
+	pg_assert_contains("\$state['offer']['enabled_was'] = \$state['offer']['enabled'];", file_get_contents(PG_FUNCTIONS_DIR . '/edit_offer.php'), 'the editor carries it');
+	pg_assert_contains("\$request['offer']['enabled_was']", file_get_contents(PG_FUNCTIONS_DIR . '/edit_offer_f.php'), 'the save reads it');
 }
