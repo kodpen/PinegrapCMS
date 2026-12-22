@@ -41,6 +41,14 @@
         return;
     }
 
+    // The page's one token (assets/js/backend.src.js): a renewal made for
+    // any request of the page, the bell's too, reaches this copy.
+    if (window.pgPanelToken) {
+        window.pgPanelToken.hold(function (token) {
+            CFG.token = token;
+        });
+    }
+
     var S = CFG.strings || {};
     var BOOT = null;
 
@@ -1268,36 +1276,22 @@
         return emptyScreen({ tone: 'gray', icon: 'bi-funnel', title: t('bar_found_none'), text: text, action: { label: t('bar_clear'), icon: 'bi-x-lg', onClick: onClear } });
     }
 
-    // One renewal of the page's form token at a time, shared by every
-    // request refused for it (assets/js/workspace_token_retry.js).
-    var renewToken = null;
-
     // options.keepalive: the request is finished even when the page is left
     // meanwhile (a save as the page closes); browsers refuse such a body over
     // 64 KiB. A request refused for a stale token (the person signed in again
     // by the remember-me cookie since the page was drawn) is sent once more
-    // with the session's current token; a refusal of the session itself
+    // with the session's current token (assets/js/pg_token_retry.js); a refusal of the session itself
     // reaches the caller, which keeps what was typed.
     function api(action, data, options) {
-        var retry = window.PGWsTokenRetry;
+        var panelToken = window.pgPanelToken;
 
-        if (!retry) {
+        if (!panelToken) {
             return apiOnce(action, data, options);
         }
 
-        if (!renewToken) {
-            renewToken = retry.renewer(function () {
-                return apiOnce('session_token').then(function (answer) {
-                    return answer.token;
-                });
-            }, function (token) {
-                CFG.token = token;
-            });
-        }
-
-        return retry.send(function () {
+        return panelToken.send(function () {
             return apiOnce(action, data, options);
-        }, renewToken);
+        });
     }
 
     // One request with the token the page holds now.

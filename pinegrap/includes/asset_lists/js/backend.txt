@@ -1,7 +1,9 @@
 # assets/js/backend.min.js
 # The panel's own script, on every panel screen. Loaded without
-# defer: the inline scripts of the screens call it as they run.
+# defer: the inline scripts of the screens call it as they run. The renewal
+# of a stale form token comes first: backend.src.js sends through it.
 
+assets/js/pg_token_retry.js
 assets/js/backend.src.js
 assets/js/pg_call_ring.js
 assets/js/pg_launch_summary.js
