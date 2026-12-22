@@ -1255,6 +1255,7 @@
     "Your order requests, their status and our answers, newest first.": "Ihre Bestellanfragen, ihr Status und unsere Antworten, die neuesten zuerst.",
     "Your order waits at the counter with your name on it on the day you chose, between 10:00 and 18:00; bring this number. For a class place we write within a day to agree the class day.": "Ihre Bestellung wartet am gewählten Tag zwischen 10:00 und 18:00 mit Ihrem Namen an der Theke; bringen Sie diese Nummer mit. Für einen Kursplatz schreiben wir innerhalb eines Tages, um den Kurstag zu vereinbaren.",
     "Your order waits with your name on it between 10:00 and 18:00; we mail class places with the class day.": "Ihre Bestellung wartet zwischen 10:00 und 18:00 mit Ihrem Namen; Kursplätze bestätigen wir per E-Mail mit dem Kurstag.",
+    "Your order was received.": "Ihre Bestellung ist eingegangen.",
     "Your order {var:1} has been shipped": "Ihre Bestellung {var:1} wurde versandt",
     "Your order {var:1} has been shipped.": "Ihre Bestellung {var:1} wurde versandt.",
     "Your orders": "Ihre Bestellungen",

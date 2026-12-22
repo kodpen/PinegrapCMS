@@ -1267,6 +1267,7 @@
     "Your order waits at the counter with your name on it on the day you chose, between 10:00 and 18:00; bring this number. The ticket of a class place, with its code, is on your order's page; we write within a day to agree the class day.": "Siparişiniz seçtiğiniz gün 10:00 - 18:00 arasında tezgâhta adınız üzerinde bekler; bu numarayı yanınızda getirin. Atölye yerinin kodlu bileti siparişinizin sayfasındadır; atölye gününü kararlaştırmak için bir gün içinde yazarız.",
     "Your order waits with your name on it between 10:00 and 18:00; the receipt links the ticket of a class place.": "Siparişiniz 10:00 - 18:00 arasında adınız üzerinde bekler; atölye yerinin bileti siparişin makbuzundaki bağlantıdadır.",
     "Your order waits with your name on it between 10:00 and 18:00; we mail class places with the class day.": "Siparişiniz 10:00 ile 18:00 arasında üzerinde adınızla bekler; atölye yerlerini atölye günüyle birlikte e-postayla bildiririz.",
+    "Your order was received.": "Siparişiniz alındı.",
     "Your order {var:1} has been shipped": "{var:1} numaralı siparişiniz kargoya verildi",
     "Your order {var:1} has been shipped.": "{var:1} numaralı siparişiniz kargoya verildi.",
     "Your orders": "Siparişleriniz",
