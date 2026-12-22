@@ -140,6 +140,7 @@ foreach ($pages as $i => $p) {
 // ── The template's own look ─────────────────────────────────────────────
 // Two fonts: a display serif for the headings, the figures and the
 // clients' words, a clean sans for the rest.
+// They show under the Minimal look and with no look; any other look gives its own.
 $photo_fonts = array(
     array('family' => 'DM Serif Display', 'weights' => array('400'), 'enabled' => true),
     array('family' => 'Manrope', 'weights' => array('400', '500', '600', '700'), 'enabled' => true),
@@ -151,17 +152,29 @@ $photo_fonts = array(
 // descendants and pseudo-classes only, so they hold on the editor's canvas
 // too. Colours are tokens only, so they follow any palette in both themes.
 $photo_css = implode("\n", array(
-    ':root,[data-bs-theme]{--pg-font-heading:"DM Serif Display",Georgia,"Times New Roman",serif;'
+    '[data-pg-look="minimal"],[data-pg-look="minimal"] [data-bs-theme],[data-pg-look=""],[data-pg-look=""] [data-bs-theme]{'
+        . '--pg-font-heading:"DM Serif Display",Georgia,"Times New Roman",serif;'
         . '--pg-font-body:"Manrope",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;'
-        . '--pg-heading-weight:400;--pg-display-weight:400;--pg-heading-tracking:0;--pg-heading-line-height:1.15}',
+        . '--pg-heading-weight:400;--pg-display-weight:400;--pg-heading-tracking:0;--pg-heading-line-height:1.15;--pg-brand-weight:400}',
     'h1,h2,h3,h4,h5,h6,.h1,.h2,.h3,.h4,.h5,.h6,.display-1,.display-2,.display-3,.display-4,.display-5,.display-6{font-family:var(--pg-font-heading)}',
     'body{font-family:var(--pg-font-body)}',
     // Titles: the display serif in its one weight.
-    '.pph-display{font-family:var(--pg-font-heading);font-weight:400}',
+    '.pph-display{font-family:var(--pg-font-heading);font-weight:var(--pg-display-weight)}',
     // The small line over a title: spaced capitals.
     '.pph-eyebrow{letter-spacing:.18em;font-size:.75rem}',
     // The studio's name in the header and the footer, in the serif.
-    '.pph-brand{font-family:var(--pg-font-heading);font-weight:400;letter-spacing:.02em}',
+    '.pph-brand{font-family:var(--pg-font-heading);font-weight:var(--pg-brand-weight);letter-spacing:.02em}',
+    // The serif has one weight: a bolder class on a title keeps the drawn
+    // letters instead of a thickened copy.
+    '[data-pg-look="minimal"],[data-pg-look=""]{font-synthesis-weight:none}',
+    // The filmstrip stays a dark strip in the dark theme, where the ink it
+    // is drawn in turns white.
+    '[data-bs-theme=dark] .pph-film{--bs-emphasis-color:black;--bs-body-bg:var(--bs-body-color)}',
+    // A step's number in a round mark of one size.
+    '.pph-step{width:2rem;height:2rem}',
+    // A tall text box keeps a card's corner where a look rounds its fields to
+    // a pill (Pill): the full round would draw it as an oval.
+    'textarea.form-control{border-radius:min(var(--pg-radius-input,.375rem),var(--pg-radius-lg,.5rem))}',
     // A price or a frame number: figures of one width, so they line up.
     '.pph-price{font-variant-numeric:tabular-nums}',
     // What a client says: the serif, a little larger.
@@ -170,6 +183,20 @@ $photo_css = implode("\n", array(
     '.pph-lift{transition:transform .2s ease,box-shadow .2s ease}',
     '.pph-lift:hover,.pph-lift:focus-visible,.pph-lift:focus-within{transform:translateY(-3px);box-shadow:var(--bs-box-shadow)}',
     '@media (prefers-reduced-motion:reduce){.pph-lift{transition:none}.pph-lift:hover,.pph-lift:focus-visible,.pph-lift:focus-within{transform:none}}',
+    // Dark theme: an ink primary or second colour (Warm Mono, Ink and Sand,
+    // Pine) is as dark as the page. A filled button and a filled badge carry
+    // the palette's line colour as their edge, so their shape stays in sight.
+    '[data-bs-theme=dark] .btn-primary{--bs-btn-border-color:var(--pg-primary-line,var(--bs-primary));--bs-btn-hover-border-color:var(--pg-primary-line,var(--bs-primary))}',
+    '[data-bs-theme=dark] .btn-secondary{--bs-btn-border-color:var(--pg-secondary-line,var(--bs-secondary));--bs-btn-hover-border-color:var(--pg-secondary-line,var(--bs-secondary))}',
+    '[data-bs-theme=dark] .badge.text-bg-primary{box-shadow:inset 0 0 0 1px var(--pg-primary-line,var(--bs-primary))}',
+    '[data-bs-theme=dark] .badge.text-bg-secondary{box-shadow:inset 0 0 0 1px var(--pg-secondary-line,var(--bs-secondary))}',
+    // The card that stands out keeps its edge in the dark theme the same way.
+    '[data-bs-theme=dark] .card.border-primary{border-color:var(--pg-primary-line,var(--bs-primary))!important}',
+    // Dark theme: a look without card outlines (Pill, Layered) draws a card by
+    // its shadow alone, which a dark page swallows. On the page background a
+    // card takes a shade lighter; on a grey band it keeps the page's own.
+    '@supports (color:color-mix(in srgb,red 50%,blue)){[data-bs-theme=dark] .card{--bs-card-bg:color-mix(in srgb,var(--bs-body-bg) 95%,white)}}',
+    '[data-bs-theme=dark] .bg-body-tertiary .card{--bs-card-bg:var(--bs-body-bg)}',
     // A long site name ends with an ellipsis instead of widening the page:
     // the brand may shrink in the open bar, and on a phone it leaves room
     // for the menu button on the same line.
@@ -202,7 +229,7 @@ $photo_css = implode("\n", array(
 
 return array(
     'name'        => lang('Photography Studio'),
-    'version'     => '2.1.0',
+    'version'     => '2.1.1',
     // The switches of Site Settings › Features the template needs; Publish
     // switches on those that are off (pg_design_template_feature_names()).
     'features'    => array('forms', 'commerce'),

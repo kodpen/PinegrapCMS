@@ -76,9 +76,9 @@ $wedding_grid = function () use ($widget_root, $row, $loop, $wedding_card) {
 $wedding_filter_bar = function () use ($el, $link, $span, $query, $space_titles, $season_titles) {
     $chips = function ($label, $param, $values) use ($el, $link, $span, $query) {
         $children = array($span($label, 'small fw-semibold text-body-secondary me-1', lang('Label')));
-        $children[] = $link(lang('All'), '{{page:weddings}}', 'btn btn-sm btn-outline-secondary rounded-pill');
+        $children[] = $link(lang('All'), '{{page:weddings}}', 'btn btn-sm btn-outline-secondary');
         foreach ($values as $v) {
-            $children[] = $link($v, '{{page:weddings}}?' . $query(array($param => $v)), 'btn btn-sm btn-outline-secondary rounded-pill');
+            $children[] = $link($v, '{{page:weddings}}?' . $query(array($param => $v)), 'btn btn-sm btn-outline-secondary');
         }
         return $el('div', 'd-flex flex-wrap align-items-center gap-2 mb-2', $label, $children);
     };
@@ -193,7 +193,7 @@ $wedding_aside = function ($sample_key) use ($el, $heading, $para, $link, $span,
             )),
         ));
     };
-    return $el('aside', 'card border-0 shadow-sm rounded-4', lang('Wedding Facts'), array(
+    return $el('aside', 'card shadow-sm rounded-4', lang('Wedding Facts'), array(
         $el('div', 'card-body p-4', lang('Card Body'), array(
             $heading('h2', lang('The day'), 'pwd-display h5 mb-3'),
             $el('ul', 'list-unstyled mb-3', lang('Facts'), array(
@@ -202,9 +202,9 @@ $wedding_aside = function ($sample_key) use ($el, $heading, $para, $link, $span,
                 $fact('bi-people', lang('Guests'), (string)$w['guests'], 'guests'),
             )),
             // Opens the enquiry with this wedding's space chosen (?space=).
-            $link(lang('Ask about this space'), '#', 'btn btn-primary rounded-pill w-100 mb-2', array(),
+            $link(lang('Ask about this space'), '#', 'btn btn-primary w-100 mb-2', array(),
                 $wedding_page_link('enquiry', array('space' => 'space'))),
-            $link(lang('Book a Venue Visit'), '{{page:book_visit}}', 'btn btn-outline-primary rounded-pill w-100'),
+            $link(lang('Book a Venue Visit'), '{{page:book_visit}}', 'btn btn-outline-primary w-100'),
         )),
     ));
 };
@@ -301,7 +301,7 @@ $wedding_widgets['wedding_detail'] = array(
                 $icon('bi-balloon-heart', 'display-5 text-body-tertiary'),
                 $heading('h2', lang('Wedding story not found'), 'h3 fw-semibold mt-3'),
                 $para(lang('This wedding story could not be found. It may have been taken down at the couple\'s wish.'), 'text-body-secondary mb-4', $bind('not_found')),
-                $link(lang('See the Real Weddings'), '{{page:weddings}}', 'btn btn-primary rounded-pill px-4'),
+                $link(lang('See the Real Weddings'), '{{page:weddings}}', 'btn btn-primary px-4'),
             ), $show_when('record_not_found')),
             $el('article', '', lang('Real Wedding'), array(
                 $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-3', lang('Toolbar'), array(
@@ -312,8 +312,8 @@ $wedding_widgets['wedding_detail'] = array(
                     $edit_button(),
                 )),
                 $el('div', 'd-flex flex-wrap gap-2 mb-2', lang('Badges'), array(
-                    $span($spaces[$wedding_sample['space']]['title'], 'badge rounded-pill bg-primary-subtle text-primary-emphasis', lang('Venue Space'), $bind('space')),
-                    $span($seasons[$wedding_sample['season']]['title'], 'badge rounded-pill bg-body text-body-emphasis border', lang('Season'), $bind('season')),
+                    $span($spaces[$wedding_sample['space']]['title'], 'badge bg-primary-subtle text-primary-emphasis', lang('Venue Space'), $bind('space')),
+                    $span($seasons[$wedding_sample['season']]['title'], 'badge bg-body text-body-emphasis border', lang('Season'), $bind('season')),
                 )),
                 $heading('h1', $wedding_sample['couple'], 'pwd-display display-5 mb-2', $bind('couple')),
                 $para($wedding_sample['summary'], 'lead text-body-secondary mb-4', $bind('summary')),
@@ -350,7 +350,7 @@ $wedding_widgets['wedding_detail'] = array(
                 $el('section', '', lang('Packages'), array(
                     $section_header(lang('Your own day'), lang('Plan a wedding like this'), lang('See the Packages'), '{{page:packages}}'),
                     $para(lang('Every wedding here began with an enquiry. Tell us your date and your guests and we will answer within a day.'), 'text-body-secondary mb-3'),
-                    $link(lang('Enquire'), '{{page:enquiry}}', 'btn btn-primary rounded-pill px-4'),
+                    $link(lang('Enquire'), '{{page:enquiry}}', 'btn btn-primary px-4'),
                 )),
             ), $show_when('record_found')),
         ), 'py-5'),

@@ -66,8 +66,8 @@ $story_band = function ($id, $eyebrow, $title, $texts, $picture, $alt, $flip = f
 // its values and how to prepare for a shoot.
 $feature_tile = function ($icon_name, $title, $text, $lg = '3', $more = array()) use ($el, $heading, $para, $col, $icon_tile) {
     return $col(array(
-        $el('div', 'h-100 p-4 rounded-4 bg-body border shadow-sm', $title, array_merge(array(
-            $icon_tile($icon_name, 'mb-3'),
+        $el('div', 'card h-100 rounded-4 shadow-sm p-4', $title, array_merge(array(
+            $icon_tile($icon_name, 'align-self-start mb-3'),
             $heading('h3', $title, 'pph-display h5 mb-2'),
             $para($text, 'small text-body-secondary mb-0'),
         ), $more)),
@@ -133,12 +133,12 @@ $filmstrip_hero = function () use ($el, $heading, $para, $link, $image, $span, $
         $heading('h1', lang('Photos that feel like you'), 'pph-display display-3 mb-3'),
         $para($studio['tagline'] . '.', 'lead text-body-secondary mb-4'),
         $el('div', 'd-flex flex-wrap justify-content-center gap-2', lang('Buttons'), array(
-            $link(lang('See the Galleries'), '{{page:galleries}}', 'btn btn-primary btn-lg rounded-pill px-4'),
-            $link(lang('Book a Shoot'), '{{page:book}}', 'btn btn-outline-primary btn-lg rounded-pill px-4'),
+            $link(lang('See the Galleries'), '{{page:galleries}}', 'btn btn-primary btn-lg px-4'),
+            $link(lang('Book a Shoot'), '{{page:book}}', 'btn btn-outline-primary btn-lg px-4'),
         )),
         $para($studio['promise'] . '.', 'small text-body-secondary mt-4 mb-0'),
     ));
-    $strip = $el('div', 'pg-photo-strip rounded-3', lang('Filmstrip'), array(
+    $strip = $el('div', 'pg-photo-strip pph-film rounded-3', lang('Filmstrip'), array(
         $el('ol', 'list-unstyled d-flex gap-3 overflow-x-auto mb-0', lang('Frames'), $frames, array('_attrs' => array(
             $attr('role', 'region'), $attr('aria-label', lang('Our work in six frames')), $attr('tabindex', '0'),
         ))),
@@ -182,7 +182,7 @@ $contact_sheet = function ($id, $eyebrow, $title, $intro, $topics, $more = array
     $steps = array();
     foreach ($how as $n => $h) {
         $steps[] = $el('li', 'd-flex gap-3 mb-3', lang('Step'), array(
-            $span((string)($n + 1), 'd-inline-flex align-items-center justify-content-center flex-shrink-0 rounded-circle bg-primary-subtle text-primary-emphasis fw-semibold p-2 lh-1', lang('Step Number')),
+            $span((string)($n + 1), 'd-inline-flex align-items-center justify-content-center flex-shrink-0 rounded-circle bg-primary-subtle text-primary-emphasis fw-semibold pph-step lh-1', lang('Step Number')),
             $el('div', '', lang('Text'), array(
                 $heading('h3', $h[0], 'h6 mb-1'),
                 $para($h[1], 'small text-body-secondary mb-0'),
@@ -196,7 +196,7 @@ $contact_sheet = function ($id, $eyebrow, $title, $intro, $topics, $more = array
         $el('ol', 'list-unstyled mb-4', lang('Steps'), $steps),
         $para(str_replace('{var}', '04, 07, 11', lang('Your selection: {var}')), 'small fw-semibold font-monospace mb-3'),
         $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array_merge(array(
-            $link(lang('Open the Client Area'), '{{page:client_area}}', 'btn btn-outline-primary rounded-pill px-4'),
+            $link(lang('Open the Client Area'), '{{page:client_area}}', 'btn btn-outline-primary px-4'),
         ), $more)),
     ));
     return $el('section', 'py-5 bg-body-tertiary', lang('Proof Contact Sheet'), array(
@@ -239,8 +239,8 @@ $behind_shot = function ($id, $topics) use ($el, $heading, $para, $link, $image,
         $heading('h2', lang('One window, one minute of light'), 'pph-display h2 mb-3'),
         $para(lang('Late in the afternoon the sun reaches the north window at an angle for a few minutes. We waited for it, asked her to turn slowly, and took this on the third turn.'), 'text-body-secondary mb-4'),
         $heading('h3', lang('Camera settings'), 'h6 text-uppercase fw-semibold mb-2'),
-        $el('dl', 'pg-photo-exif row row-cols-2 row-cols-sm-3 g-3 pt-3 mb-4', lang('Settings'), $pairs),
-        $link(lang('See the gallery'), '{{page:galleries}}?' . $query(array('category' => lang('Portraits'))), 'btn btn-outline-primary rounded-pill px-4'),
+        $el('dl', 'pg-photo-exif row row-cols-2 row-cols-sm-3 g-3 mt-0 mb-4', lang('Settings'), $pairs),
+        $link(lang('See the gallery'), '{{page:galleries}}?' . $query(array('category' => lang('Portraits'))), 'btn btn-outline-primary px-4'),
     ));
     return $el('section', 'py-5', lang('Behind the Shot'), array(
         $container(array(
@@ -337,7 +337,7 @@ foreach ($packages as $key => $p) {
         $el('td', 'pph-price fw-semibold text-nowrap', lang('Price'), array(), array('text' => $money($package_prices[$key]))),
         $el('td', 'pph-price text-nowrap', lang('Shoot Deposit'), array(), array('text' => $money($package_deposits[$key]))),
         $el('td', 'text-end', lang('Action'), array(
-            $link(lang('Book this package'), '{{page:book}}?' . $query(array('package' => $p['title'])), 'btn btn-sm btn-outline-primary rounded-pill px-3 text-nowrap'),
+            $link(lang('Book this package'), '{{page:book}}?' . $query(array('package' => $p['title'])), 'btn btn-sm btn-outline-primary px-3 text-nowrap'),
         )),
     ));
 }
@@ -429,8 +429,8 @@ $public_pages[] = array(
                         $heading('h2', lang('How a shoot works'), 'pph-display h2 mb-4'),
                         $rise($el('ol', 'list-unstyled mb-4', lang('Steps'), $shoot_step_items), 100),
                         $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                            $link(lang('Book a Shoot'), '{{page:book}}', 'btn btn-primary rounded-pill px-4'),
-                            $link(lang('Book a Studio Mini Session'), '{{page:book_online}}', 'btn btn-outline-primary rounded-pill px-4'),
+                            $link(lang('Book a Shoot'), '{{page:book}}', 'btn btn-primary px-4'),
+                            $link(lang('Book a Studio Mini Session'), '{{page:book_online}}', 'btn btn-outline-primary px-4'),
                         )),
                     ), '', '6'),
                     $col(array($framed($photo('steps', 1200, 900), lang('A photographer adjusting a light in the studio'))), '', '6'),
@@ -474,7 +474,7 @@ $public_pages[] = array(
         $story_band('ph-our-story', lang('Our story'), lang('One camera and a north window'),
             array($studio['story'], lang('We photograph a few sessions a week, so every client has our full attention from the first message to the last download.')),
             $photo('about-studio', 1200, 900), lang('The studio with its large north window and a plain backdrop'), false,
-            array($link(lang('Would you like to meet first?'), '{{page:contact}}', 'btn btn-outline-primary rounded-pill px-4')),
+            array($link(lang('Would you like to meet first?'), '{{page:contact}}', 'btn btn-outline-primary px-4')),
             lang('history, founder, team, who we are, studio')),
         $el('section', 'py-4 border-top border-bottom bg-body-tertiary', lang('Figures'), array(
             $container(array($figure_row())),
