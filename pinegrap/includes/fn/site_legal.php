@@ -420,12 +420,13 @@ function pg_site_legal_page($key, $seller = null)
  * The plan's kept legal rows (pg_site_plan.legal, legalPlan() in
  * assets/js/designer_describe.js) that ask the run for something: a
  * missing row answered "Make it in this design" (for the documents row:
- * "Switch it on"), "It is at…" with its page, or "Later". A found row,
- * an unknown key or answer and a second row of a key are dropped. Pure
+ * "Switch it on"), "It is at…" with its page, or "Later"; and the found
+ * Terms Page (answer 'found'), which a checkout page the design makes needs
+ * too (pg_site_legal_set_rows()). Any other found row, an unknown key or answer and a second row of a key are dropped. Pure
  * but for the address fold of site_plan.php.
  *
  * @param mixed $legal the plan's rows
- * @return array key => answer (make, page, later), page (int), name, address
+ * @return array key => answer (make, page, later, found), page (int), name, address
  */
 function pg_site_legal_plan($legal)
 {
@@ -436,14 +437,16 @@ function pg_site_legal_plan($legal)
     foreach (is_array($legal) ? $legal : array() as $r) {
         $key = (is_array($r) && isset($r['key']) && is_string($r['key'])) ? $r['key'] : '';
 
-        if (!isset($items[$key]) || isset($out[$key]) || !isset($r['status']) || $r['status'] !== 'missing') {
+        $found = $key === 'terms' && isset($r['status']) && $r['status'] === 'found';
+
+        if (!isset($items[$key]) || isset($out[$key]) || !isset($r['status']) || ($r['status'] !== 'missing' && !$found)) {
             continue;
         }
 
-        $answer = (isset($r['answer']) && is_string($r['answer'])) ? $r['answer'] : '';
+        $answer = $found ? 'found' : ((isset($r['answer']) && is_string($r['answer'])) ? $r['answer'] : '');
         $row = array('answer' => $answer, 'page' => 0, 'name' => '', 'address' => '');
 
-        if ($answer === 'page') {
+        if ($answer === 'page' || $answer === 'found') {
             $row['page'] = (isset($r['page']) && is_numeric($r['page'])) ? max(0, (int) $r['page']) : 0;
 
             if (!$items[$key]['page'] || !$row['page']) {
@@ -551,7 +554,8 @@ function pg_site_legal_documents_setup($run)
  * page and the checkout's Terms Page, for a page made in this design (its
  * draft tab, `tab:<tab key>`, until the save gives it an id) or chosen on
  * the plan screen (its id). The Terms Page goes on the kit's checkout page
- * (`on`, its tab) when the kit makes one. Pure.
+ * (`on`, its tab) when the kit makes one; so does the Terms Page the site's
+ * checkout already has, which is each checkout page's own setting. Pure.
  *
  * @param array $rows pg_site_legal_plan()
  * @param array $tabs the kit's page key => its draft tab key
@@ -565,7 +569,7 @@ function pg_site_legal_set_rows($rows, $tabs)
         $row = (is_array($rows) && isset($rows[$key])) ? $rows[$key] : null;
         $page = '';
 
-        if ($row && ($row['answer'] === 'page') && ($row['page'] > 0)) {
+        if ($row && ($row['page'] > 0) && (($row['answer'] === 'page') || (($row['answer'] === 'found') && !empty($tabs['checkout'])))) {
             $page = (string) (int) $row['page'];
         } elseif ($row && ($row['answer'] === 'make') && !empty($tabs['legal_' . $key])) {
             $page = 'tab:' . $tabs['legal_' . $key];

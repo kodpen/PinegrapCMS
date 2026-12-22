@@ -224,3 +224,21 @@ function test_site_legal_setup_keeps_what_was_set_since()
 	pg_assert_same(1, count($one['writes']), 'the other one is written');
 	pg_assert_same(array('terms', 'kvkk', 'later_cookies'), array_column($one['items'], 'key'), 'an item a write first, in the writes\' order');
 }
+
+// The Terms Page is a setting of each checkout page: one the site's checkout
+// already has goes on the checkout page this design makes as well.
+function test_site_legal_setup_found_terms_go_on_the_new_checkout()
+{
+	$rows = pg_site_legal_plan(array(
+		array('key' => 'terms', 'status' => 'found', 'answer' => '', 'page' => 98),
+		array('key' => 'kvkk', 'status' => 'found', 'answer' => '', 'page' => 5),
+		array('key' => 'returns', 'status' => 'found', 'answer' => '', 'page' => 6),
+	));
+
+	pg_assert_same(array(array('key' => 'terms', 'page' => '98', 'on' => 'tab:new1_2')), pg_site_legal_set_rows($rows, array('checkout' => 'new1_2')));
+	pg_assert_same(array(), pg_site_legal_set_rows($rows, array()), 'no new checkout: the site\'s own is as it was');
+	pg_assert_same(array(), pg_site_legal_later_keys($rows));
+
+	$kit = pg_site_legal_kit(array('pages' => array(), 'kit_parts' => array('shop')), $rows, array());
+	pg_assert_same(array(array(), array('shop'), array()), array($kit['pages'], $kit['kit_parts'], $kit['legal_later']), 'nothing is made or left for a found row');
+}
