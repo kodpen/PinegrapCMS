@@ -102,7 +102,7 @@ function test_form_keeper_is_wired_into_every_panel_screen()
 	pg_assert_contains('renew: renew', form_keeper_source('assets/js/pg_token_retry.js'), 'the token renewal is offered to a form');
 	pg_assert_contains("'user' => \$user", $state, 'who is signed in');
 
-	foreach (array('title', 'ended', 'other', 'offline', 'sign_in', 'again', 'stay') as $text) {
+	foreach (array('title', 'ended', 'other', 'offline', 'sign_in', 'again', 'stay', 'unsaved', 'drop', 'discard', 'edit') as $text) {
 		pg_assert_contains("'" . $text . "' => lang(", $state, 'the sentence ' . $text);
 	}
 }
@@ -112,6 +112,7 @@ function test_form_keeper_workspace_drawers_ask_and_save_once()
 	$source = form_keeper_source('assets/js/workspace.js');
 
 	pg_assert_contains('window.pgFormKeeper.guardWindow(node, {', $source, 'a drawer with a form asks before it drops a typed text');
+	pg_assert_contains("querySelectorAll('dialog.ws-wt-drawer')", form_keeper_source('assets/js/workspace_wtable_grid.js'), 'the drawers of a Data table ask too');
 	pg_assert_contains('window.pgFormKeeper.windowDone(node);', $source, 'a drawer the screen closes after its save does not ask');
 
 	foreach (array('ws-task-drawer', 'ws-poll-form', 'ws-event-form', 'ws-mail-compose', 'ws-plan-drawer') as $id) {

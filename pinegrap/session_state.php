@@ -11,7 +11,7 @@
  * it before it is posted (assets/js/pg_form_keeper.js): "user" is the
  * session's own user id, 0 without one, so the same person signed in again
  * is told from somebody else, and "texts" holds what that script says when a
- * save cannot go out. It names nobody.
+ * save cannot go out or a window would drop a typed text. It names nobody.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -47,6 +47,10 @@ echo json_encode(array(
         'other' => lang('Another sign-in is open in this browser now, so nothing was saved. What you wrote stays on this page. Sign in with your own account in a new tab, come back here and save again.'),
         'offline' => lang('The site could not be reached, so nothing was saved. What you wrote stays on this page. Check your connection and save again.'),
         'sign_in' => lang('Sign in in a new tab'),
+        'unsaved' => lang('Unsaved Changes'),
+        'drop' => lang('Close without saving? What you changed in this window is lost.'),
+        'discard' => lang('Discard the changes'),
+        'edit' => lang('Keep Editing'),
         'again' => lang('Try again'),
         'stay' => lang('Back to the form'),
     ),

@@ -609,6 +609,16 @@
         return typed;
     }
 
+    function askDrop() {
+        var texts = page.texts || {};
+
+        if (!root.pgConfirm || !texts.drop) {
+            return Promise.resolve(root.confirm(texts.drop || root.pgLang('Confirm')));
+        }
+
+        return root.pgConfirm({ title: texts.unsaved, message: texts.drop, confirmText: texts.discard, cancelText: texts.edit, variant: 'danger', look: 'a' });
+    }
+
     root.pgFormKeeper = {
         // For a screen that sends its form itself: know() when the person
         // comes to it, maySend(retry) before the request; it resolves to
@@ -629,7 +639,8 @@
         },
         // node: a dialog or drawer whose own buttons save it. options:
         //   ui    pgUI.dialog or pgUI.drawer
-        //   ask   () => Promise of true when the text may be dropped
+        //   ask   () => Promise of true when the text may be dropped; the
+        //         panel's own question when left out
         //   when  (node) => false while the window holds nothing to lose (a
         //         record that saves itself)
         guardWindow: function (node, options) {
@@ -661,7 +672,7 @@
                 }
 
                 it.asking = true;
-                options.ask().then(function (yes) {
+                (options.ask || askDrop)().then(function (yes) {
                     it.asking = false;
 
                     if (yes) {
