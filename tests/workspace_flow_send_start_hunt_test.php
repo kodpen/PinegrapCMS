@@ -63,3 +63,27 @@ function test_workspace_flow_send_start_hunt_no_order_after_a_merge()
 	pg_assert_contains('ws_flow_no_order_started_where(', pg_test_function_source('ws_flow_no_order_scan'));
 	pg_assert_same("start_key LIKE 'noorder:%' AND SUBSTRING_INDEX(start_key, ':', -1) IN ('50','7')", ws_flow_no_order_started_where(array(50, 7)));
 }
+
+// Only @ and the flow's name typed as words is a mention: not in code, in an
+// address, nor the name of a person, department or application tagged.
+function test_workspace_flow_send_start_hunt_mention_typed_as_words()
+{
+	$flows = array(7 => 'Stok');
+	$named = function ($body) use ($flows) {
+		return ws_flow_mention_pick(ws_flow_mention_words($body), $flows);
+	};
+
+	pg_assert_same(7, $named('Merhaba @stok lütfen'));
+	pg_assert_same(7, $named('**@Stok** say'), 'in bold');
+	pg_assert_same(7, $named("> a line\n@Stok"), 'after a quoted line');
+	pg_assert_same(0, $named('Akış `@Stok` yazınca başlar'), 'in a code span');
+	pg_assert_same(0, $named("```\n@Stok\n```"), 'in a block of code');
+	pg_assert_same(0, $named('https://example.com/@Stok'), 'in a web address');
+	pg_assert_same(0, $named('[here](https://example.com/?a=@Stok)'), 'in a link\'s address');
+	pg_assert_same(0, $named('<@dept:3> bakar mı'), 'a department of the same name tagged');
+	pg_assert_same(7, $named('<@dept:3> @Stok'), 'the flow named beside a tag');
+	pg_assert_same(5, ws_flow_mention_pick(ws_flow_mention_words('@Order_check now'), array(5 => 'Order_check')), 'a name with a sign a style reads');
+
+	$after = pg_test_function_source('ws_flow_mention_after_send');
+	pg_assert_contains('ws_flow_mention_pick(ws_flow_mention_words((string) $body), ', $after);
+}
