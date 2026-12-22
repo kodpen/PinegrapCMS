@@ -1471,13 +1471,14 @@ function pg_privacy_rule_one($key, $id, $cutoff, $now, $apply)
             $input = array('user_id' => (int) $row['user_id']);
         }
 
-        $files = db_values("SELECT file_id FROM form_data WHERE (file_id > 0) AND (form_id = '" . $id . "')");
+        $revision_form_ids = pg_privacy_erase_revision_form_ids(array($id), array());
+        $files = pg_privacy_erase_form_file_ids(_pg_privacy_export_in('form_id', array($id)), $revision_form_ids);
 
         if (pg_schema_has('form_signatures', 'file_id')) {
             $files = array_merge($files, db_values("SELECT file_id FROM form_signatures WHERE (file_id > 0) AND (form_id = '" . $id . "')"));
         }
 
-        $lists = array('form_ids' => array($id), 'file_ids' => _pg_privacy_export_ids($files), 'revision_form_ids' => pg_privacy_erase_revision_form_ids(array($id), array()));
+        $lists = array('form_ids' => array($id), 'file_ids' => _pg_privacy_export_ids($files), 'revision_form_ids' => $revision_form_ids);
     } else {
         $row = db_item("SELECT user_id, contact_id, billing_email_address" . (pg_schema_has('orders', 'type') ? ", type" : "") . " FROM orders WHERE id = '" . $id . "'");
         $row = is_array($row) ? $row : array();

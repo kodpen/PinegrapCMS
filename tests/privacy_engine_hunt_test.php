@@ -40,3 +40,20 @@ function test_privacy_export_reads_only_the_persons_orders_and_forms()
 	pg_assert_contains("pg_privacy_export_forms_where(\$user_ids, \$contact_ids, \$form_ids, 'f.')", $collect, 'the submissions section');
 	pg_assert_contains("(id <> '\" . \$walkin . \"')", $collect, 'never the shared walk-in account, whose documents are everybody\'s');
 }
+
+// A form submission past its period loses only the files it owns: a library
+// picture chosen for the record, or a file another record names, stays, and
+// an upload only its History names goes with it, as in an erasure.
+function test_privacy_forms_rule_deletes_only_the_files_the_record_owns()
+{
+	$files = pg_test_function_source('pg_privacy_erase_form_file_ids');
+
+	pg_assert_contains('pg_record_files_owned(', $files, 'the uploads the records own');
+	pg_assert_contains('pg_record_revision_files_unnamed(', $files, 'and those only their History names');
+
+	$rule = pg_test_function_source('pg_privacy_rule_one');
+
+	pg_assert_contains('pg_privacy_erase_form_file_ids(', $rule, 'the rule asks what the erasure asks');
+	pg_assert_false(strpos($rule, 'SELECT file_id FROM form_data') !== false, 'never every file the answers name');
+	pg_assert_contains('pg_privacy_erase_form_file_ids(', pg_test_function_source('pg_privacy_erase_scope'), 'the erasure scope');
+}

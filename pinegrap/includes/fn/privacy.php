@@ -1607,27 +1607,7 @@ function pg_privacy_erase_scope(array $found)
     // Uploads: files sent with the person's forms and product forms, their
     // signature images, the attachments of their chats and the files of
     // their volunteer documents.
-    // A form's file counts only when the record owns it: an upload nothing
-    // outside the erased rows names (pg_record_files_owned()). A library
-    // picture chosen in the Preview stays. So do the uploads only the
-    // erased records' History names (a restore and the Preview's picture
-    // change keep the file they replace) when nothing else names them.
-    $files = array();
-    $where = pg_privacy_erase_where(array('form_id' => 'form_ids', 'order_id' => 'order_ids'), $scope);
-
-    if ($where !== '') {
-        $files = array_column(pg_record_files_owned(db_values("SELECT file_id FROM form_data WHERE (file_id > 0) AND " . $where), $where), 'id');
-    }
-
-    if ($scope['revision_form_ids'] && pg_schema_has('record_revisions', 'source')) {
-        $revisions_where = _pg_privacy_export_in('form_id', $scope['revision_form_ids']);
-
-        $revision_files = pg_record_revision_file_ids(db_values(
-            "SELECT values_json FROM record_revisions
-            WHERE " . $revisions_where . " AND (values_json LIKE '%{\"file_id\":%')"));
-
-        $files = array_merge($files, array_column(pg_record_revision_files_unnamed($revision_files, $where, $revisions_where), 'id'));
-    }
+    $files = pg_privacy_erase_form_file_ids(pg_privacy_erase_where(array('form_id' => 'form_ids', 'order_id' => 'order_ids'), $scope), $scope['revision_form_ids']);
 
     if ($scope['form_ids'] && pg_schema_has('form_signatures', 'file_id')) {
         $files = array_merge($files, db_values("SELECT file_id FROM form_signatures WHERE (file_id > 0) AND " . _pg_privacy_export_in('form_id', $scope['form_ids'])));
@@ -1696,6 +1676,40 @@ function pg_privacy_erase_scope(array $found)
     $scope['wtable_bin_ids'] = _pg_privacy_export_column(pg_privacy_wtable_rows($scope, 0, array(), 'bin')['rows'], 'id');
 
     return $scope;
+}
+
+/**
+ * The files that go with form answers. A file counts only when the record
+ * owns it: an upload nothing outside the rows that go names
+ * (pg_record_files_owned()); a library picture chosen in the Preview stays.
+ * So do the uploads only the records' History names (a restore and the
+ * Preview's picture change keep the file they replace) when nothing else
+ * names them. The erasure and the form submissions rule both ask here.
+ *
+ * @param string $where             the form_data rows that go, built from
+ *                                  integers only; '' for none
+ * @param int[]  $revision_form_ids records whose revisions go
+ * @return int[]
+ */
+function pg_privacy_erase_form_file_ids($where, array $revision_form_ids)
+{
+    $files = array();
+
+    if ($where !== '') {
+        $files = array_column(pg_record_files_owned(db_values("SELECT file_id FROM form_data WHERE (file_id > 0) AND " . $where), $where), 'id');
+    }
+
+    if ($revision_form_ids && pg_schema_has('record_revisions', 'source')) {
+        $revisions_where = _pg_privacy_export_in('form_id', $revision_form_ids);
+
+        $revision_files = pg_record_revision_file_ids(db_values(
+            "SELECT values_json FROM record_revisions
+            WHERE " . $revisions_where . " AND (values_json LIKE '%{\"file_id\":%')"));
+
+        $files = array_merge($files, array_column(pg_record_revision_files_unnamed($revision_files, $where, $revisions_where), 'id'));
+    }
+
+    return _pg_privacy_export_ids($files);
 }
 
 /**
