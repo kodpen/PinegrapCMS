@@ -1294,7 +1294,9 @@ function pg_subscription_mail_action($event, $status_before, $status_after)
  */
 function pg_subscription_mail_fields($row, $context)
 {
-    $next = (int) ($row['next_charge_at'] ?? 0);
+    // The stored date outlives the last charge: a row cancelled with a payment
+    // due is never charged on it.
+    $next = pg_subscription_operator_next_charge($row);
     $amount = (int) ($row['amount'] ?? 0);
     $currency = (string) ($row['currency'] ?? '');
 
@@ -1532,7 +1534,9 @@ function pg_subscription_webhook_event($event, $status_before, $status_after)
  */
 function pg_subscription_webhook_data($row, $contact_id, $event, $status_before, $order_id)
 {
-    $next = (int) ($row['next_charge_at'] ?? 0);
+    // The stored date outlives the last charge: a row cancelled with a payment
+    // due is never charged on it.
+    $next = pg_subscription_operator_next_charge($row);
 
     return array(
         'id'              => (int) ($row['id'] ?? 0),
