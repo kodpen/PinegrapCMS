@@ -625,7 +625,12 @@ function ws_change_write_record_new($viewer, $action, $record, $values)
             return $fail(lang('This record is published, so it is not deleted from here.'));
         }
 
-        return pg_submitted_form_delete((int) $record['id']) ? array('ok' => true, 'error' => '', 'id' => (int) $record['id']) : $fail(lang('The operation failed.'));
+        // The names of the files deleted with it: an empty list is no failure.
+        if (pg_submitted_form_delete((int) $record['id']) === false) {
+            return $fail(lang('The operation failed.'));
+        }
+
+        return array('ok' => true, 'error' => '', 'id' => (int) $record['id']);
     }
 
     $user = ws_assist_rn_user($viewer);
