@@ -92,6 +92,7 @@ function test_api_feedback_response_present()
 	pg_assert_same(array('q1' => 'No'), $out['answers']);
 	pg_assert_same('solved', $out['outcome']);
 	pg_assert_same(7, $out['staff_user_id']);
+	pg_assert_same(7, $out['owner_user_id']);
 	pg_assert_same(9, $out['contact_id']);
 	pg_assert_same(null, $out['reminded_at'], 'a zero time is null');
 	pg_assert_same(false, $out['stopped']);
@@ -110,6 +111,8 @@ function test_api_feedback_response_present_user_role()
 {
 	$out = api_feedback_response_present(_api_feedback_test_row(array('contact_ok' => 0)), false);
 	pg_assert_same(null, $out['staff_user_id'], 'no staff member below the manager role');
+	pg_assert_same(null, $out['owner_user_id'], 'nor the follow-up\'s owner, who is that staff member for a booking');
+	pg_assert_same(88, $out['task_id'], 'the task is named: the Workspace keeps its own rights');
 	pg_assert_same(null, $out['contact_id'], 'a contact outside the groups is not named');
 
 	$out = api_feedback_response_present(_api_feedback_test_row(array('contact_ok' => '1')), false);
