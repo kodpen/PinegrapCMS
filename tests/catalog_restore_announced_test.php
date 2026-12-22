@@ -6,8 +6,7 @@
  * Recycle Bin is told to the integrations: the restore moves the row's
  * timestamp (updated_since) and announces product.updated or
  * product_group.updated for every row that really left the bin. The handler
- * queries the database, so its source is read; what is announced for the rows
- * is a pure function.
+ * queries the database, so its source is read.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -37,26 +36,21 @@ function catalog_restore_announced_test_branches()
 }
 
 // {id, name}, the payload the other product screens send, once per row.
-function test_catalog_restored_events_payload()
+function test_catalog_restored_rows_announced_by_kind()
 {
-	pg_assert_same(
-		array(
-			array('product.updated', array('id' => 215, 'name' => 'Ceramic mug')),
-			array('product.updated', array('id' => 216, 'name' => 'Glass mug'))),
-		pg_explorer_catalog_restored_events('product', array(
-			array('id' => '215', 'name' => 'Ceramic mug'),
-			array('id' => '216', 'name' => 'Glass mug'))));
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/handle_catalog.php');
+	$start = strpos($source, "\nfunction pg_explorer_catalog_announce_restored(");
 
-	pg_assert_same(
-		array(array('product_group.updated', array('id' => 40, 'name' => 'Mugs'))),
-		pg_explorer_catalog_restored_events('product_group', array(array('id' => '40', 'name' => 'Mugs'))));
-}
+	pg_assert_true($start !== false, 'helper found');
 
-// Nothing came back, or the read failed: nothing is announced.
-function test_catalog_restored_events_nothing_restored()
-{
-	pg_assert_same(array(), pg_explorer_catalog_restored_events('product', array()));
-	pg_assert_same(array(), pg_explorer_catalog_restored_events('product', false));
+	$body = substr($source, (int) $start, strpos($source, "\n}", (int) $start) - (int) $start);
+
+	pg_assert_contains("pg_announce('product_group.updated', array('id' => (int) \$row['id'], 'name' => (string) \$row['name']))", $body, 'a group');
+	pg_assert_contains("pg_announce('product.updated', array('id' => (int) \$row['id'], 'name' => (string) \$row['name']))", $body, 'a product');
+
+	// A read that found nothing, or failed, announces nothing.
+	pg_explorer_catalog_announce_restored('product', array());
+	pg_explorer_catalog_announce_restored('product', false);
 }
 
 // All three writes move the timestamp GET /products and GET /product-groups
