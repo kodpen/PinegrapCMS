@@ -167,11 +167,9 @@ function pg_email_unsubscribe_addresses($email)
 }
 
 /**
- * Gives an account's coming bookings its new address. A booking keeps the
- * address it was made with and its mails, the reminder with the link that
- * moves or cancels it among them, went on to the old mailbox. One made with
- * another address than the account's keeps that; past bookings are left as
- * they were.
+ * Gives an account's coming bookings its new address, so that their mails
+ * go there. One made with another address than the account's keeps that;
+ * past bookings are left as they were.
  *
  * @param int      $user_id
  * @param string   $old the account's address before

@@ -138,8 +138,7 @@ function test_one_click_unsubscribe_follows_the_person_to_the_new_address()
 	pg_assert_contains('foreach (pg_email_unsubscribe_addresses($one_click_address) as $one_click_target) {', _email_moved_source('email_preferences.php'), 'the one-click handler');
 }
 
-// An account's coming bookings made with its old address: the reminder and
-// the link that cancels the booking no longer go to the old mailbox.
+// An account's coming bookings made with its old address take the new one.
 function test_account_address_change_takes_its_coming_bookings()
 {
 	$seen = _email_moved_run('pg_email_move_bookings', array(7, 'old@example.com', "n'ew@example.com", 1000));
