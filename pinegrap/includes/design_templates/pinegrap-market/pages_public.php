@@ -503,7 +503,7 @@ $about_values = array(
 );
 $about_figures = array(
     array((string)count($sellers), lang('makers')),
-    array((string)count($categories), lang('categories')),
+    array((string)count($categories), lang('product categories')),
     array((string)count($cities), lang('cities')),
     array('30', lang('days to return')),
 );

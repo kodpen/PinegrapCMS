@@ -150,3 +150,13 @@ function test_market_public_sell_address_is_about_selling()
 	$tr = pg_test_language_map('tr');
 	pg_assert_same('bizimle-satis-yapin', $tr['sell-with-us'], 'the address');
 }
+
+// The figures of About count their label: Turkish takes the singular after a
+// number, so the count has a text of its own.
+function test_market_public_about_counts_categories_in_the_singular()
+{
+	$d = _test_market_public_load();
+	pg_assert_contains('"product categories"', json_encode($d['part'], JSON_UNESCAPED_UNICODE), 'the label');
+	$tr = pg_test_language_map('tr');
+	pg_assert_same('ürün kategorisi', isset($tr['product categories']) ? $tr['product categories'] : '', 'its Turkish');
+}

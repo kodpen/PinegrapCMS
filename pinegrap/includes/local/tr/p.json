@@ -4232,6 +4232,7 @@
     "product attribute ({var:1}) was created": "ürün özelliği ({var:1}) oluşturuldu",
     "product attribute ({var:1}) was updated": "ürün özelliği ({var:1}) güncellendi",
     "product cant be found.": "ürün bulunamadı.",
+    "product categories": "ürün kategorisi",
     "product detail": "ürün detay",
     "product feed, feed, merchant center, google shopping, openai, chatgpt, shopping agent, jsonl, csv, tsv": "product feed, feed, merchant center, google shopping, openai, chatgpt, shopping agent, jsonl, csv, tsv, ürün akışı, akış, besleme, google alışveriş, alışveriş asistanı, yapay zeka",
     "product feed, feed, merchant center, google shopping, openai, chatgpt, shopping agent, jsonl, csv, tsv, xml, rss": "product feed, feed, merchant center, google shopping, openai, chatgpt, shopping agent, jsonl, csv, tsv, xml, rss, ürün akışı, akış, besleme, google alışveriş, alışveriş asistanı, yapay zeka, xml akışı",
