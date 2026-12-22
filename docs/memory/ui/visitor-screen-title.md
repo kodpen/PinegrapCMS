@@ -6,8 +6,8 @@ module: panel_favicon
 
 ## What does a visitor screen's tab title read?
 - `<screen> - <site name>`: Site Settings' organization name (`ORGANIZATION_NAME`), trimmed, else the host. No "Pinegrap", no version, private label or not. `pg_panel_secure_title()`, escaped as `pg_output_page_title()`.
-- Same screens as the site icon: `pg_panel_secure_visitor()` (the rule of `panel-favicon.md`, "Which screens wear the site's icon?"; never while installing). Staff screens of that frame keep `<screen> - Pinegrap <version> | <host>`; `output_header()`'s panel title is unchanged.
-- `<meta name="application-name">` carries the same site name there; staff screens keep "Pinegrap CMS".
+- Same screens as the site icon: `pg_panel_secure_visitor()` (the rule of `panel-favicon.md`, "Which screens wear the site's icon?"; never while installing). Staff screens of that frame keep `<screen> - Pinegrap <version> | <host>`, as `output_header()` does; under a private label both read `<screen> - <host>` (`private-label-panel-head.md`).
+- `<meta name="application-name">` carries the same site name there; staff screens keep "Pinegrap CMS", or the site name under a private label.
 - No visitor screen prints a `<title>` of its own.
 - Owner (2026-12-19): visitor screens show the site's name in the tab title, because the title named the software and its exact version to anyone.
 
