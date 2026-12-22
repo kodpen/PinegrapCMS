@@ -171,3 +171,23 @@ function test_coworking_calendar_gives_an_event_its_own_day()
 		pg_assert_same((int)(new DateTime('today'))->diff($day)->days, $days[$name], $name . ': the day of the Events page');
 	}
 }
+
+// From 1200 px the name, the links and the button share one row. In Turkish
+// the ferry's and the florist's links took the name's room, which ended in an
+// ellipsis, and the coworking space's links fell under it: the menu's own
+// class sets the links smaller and closer, and a site name too long for the
+// row moves the links under it instead of being cut.
+function test_ferry_coworking_florist_header_gives_the_name_room()
+{
+	foreach (array('pinegrap-ferry' => 'pfy', 'pinegrap-coworking' => 'pcw', 'pinegrap-florist' => 'pfl') as $name => $prefix) {
+		$tpl = _tpl_threads_tpl($name);
+		$header = json_encode($tpl['shared']['header']['tree']);
+		pg_assert_contains('flex-xl-wrap', $header, "$name: a long name moves the links under it");
+		pg_assert_contains('navbar-nav ' . $prefix . '-nav ', $header, "$name: the menu has its own class");
+		pg_assert_contains('px-xl-3 px-xxl-4', $header, "$name: the button gives up its room below 1400 px");
+		pg_assert_contains($prefix . '-brand fs-4 text-truncate', $header, "$name: on a phone a long name ends in an ellipsis");
+		$css = json_encode($tpl, JSON_UNESCAPED_SLASHES);
+		pg_assert_contains('@media (min-width:1200px) and (max-width:1399.98px){.' . $prefix . '-nav{--bs-nav-link-font-size:.875rem;', $css, "$name: smaller links from 1200 to 1399 px");
+		pg_assert_contains('.navbar-brand{min-width:0;max-width:calc(100% - 5rem)}', $css, "$name: the name leaves room for the menu button");
+	}
+}
