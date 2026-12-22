@@ -18,6 +18,6 @@ description: Panel chat page colours readable in both themes (own lines as a cha
 
 ## Why are the page's text and box sizes in rem?
 - So the chat grows with the browser's default text size. Every `font-size` in the `#pg-chat-root` block was px (9.5–13 px), while Bootstrap's rem text inside it doubled at a 32 px default and outgrew the 13 px name above it.
-- Now text is rem at the 16 px base, the chip's line height is unitless, the list column is `minmax(16rem, 20rem)`, and the composer (min/max height), emoji grid, file tag and avatars are rem too. The site chat `#pg-chat-site` stays px.
+- Now text is rem at the 16 px base, the chip's line height is unitless, the list column is `minmax(16rem, 20rem)`, and the composer (min/max height), emoji grid, file tag and avatars are rem too. The site chat `#pg-chat-site`: `site-chat-text-size.md`.
 - `chat_backend.src.js` sets the header title, @username and AI badge in rem, and the composer grows up to the textarea's computed `max-height` (96 if it cannot be read) instead of a literal 96.
 - Pinned by `tests/chat_window_text_size_test.php`.
