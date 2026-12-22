@@ -187,3 +187,31 @@ JS
 
 	pg_assert_same(array('mouse' => null, 'first' => 'none', 'second' => null, 'closed' => 'none', 'back' => 'none', 'mouseAfter' => null, 'drawer' => null), $out, 'the keyboard stays away until the box is tapped again');
 }
+
+// A page shown in a pop-up's frame drew a cookie button of its own over the
+// pop-up, beside the one of the page around it.
+function test_visitor_phone_cookie_button_stays_out_of_a_pop_up()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_consent.js');
+
+	foreach (array('null' => false, '{ classList: { contains: function (c) { return c === "pg-dialog-frame"; } } }' => true, '{ classList: { contains: function () { return false; } } }' => false) as $frame => $hidden) {
+		$out = visitor_phone_test_node(str_replace(array('SOURCE', 'FRAME'), array($source, $frame), <<<'JS'
+function el() { return { hidden: true, getAttribute: function () { return ''; }, setAttribute: function () {}, hasAttribute: function () { return false; }, querySelector: function () { return null; }, querySelectorAll: function () { return []; }, addEventListener: function () {}, contains: function () { return false; } }; }
+var fab = el(), root = el(), card = el(), other = el();
+root.querySelector = function (s) { return s === '.pg-cc-fab' ? fab : s === '.pg-cc-card' ? card : other; };
+var window = { frameElement: FRAME, addEventListener: function () {} };
+var document = { cookie: 'pg_consent=1.a0.m0', getElementById: function () { return root; }, querySelector: function () { return null; }, querySelectorAll: function () { return []; }, createElement: el, addEventListener: function () {}, dispatchEvent: function () {}, contains: function () { return false; } };
+var location = { hostname: 'www.example.com', protocol: 'https:', hash: '' }, navigator = {};
+function CustomEvent() {}
+SOURCE
+out = fab.hidden;
+JS
+		));
+
+		if ($out === null) {
+			return;
+		}
+
+		pg_assert_same($hidden, $out, 'framed by ' . $frame);
+	}
+}

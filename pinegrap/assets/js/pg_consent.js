@@ -400,10 +400,20 @@
         });
     }
 
+    // A page shown in the frame of one of the site's own pop-ups
+    // (software.open_dialog()). A frame of another site reads as null.
+    function inPopup() {
+        try {
+            return !!(window.frameElement && window.frameElement.classList.contains('pg-dialog-frame'));
+        } catch (e) {
+            return false;
+        }
+    }
+
     // The corner button is needed only while the page offers no other way
-    // back to the settings.
+    // back to the settings; in a pop-up the page around it has its own.
     function rest() {
-        fab.hidden = !!document.querySelector(OPENER);
+        fab.hidden = inPopup() || !!document.querySelector(OPENER);
     }
 
     // Closing refuses what is unanswered; once everything is answered it
