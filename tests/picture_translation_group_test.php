@@ -73,13 +73,13 @@ function test_picture_group_callers_wrap_the_condition()
 }
 
 // The group's extraction reads the pictures with a row, and the whole site
-// takes it as its third group.
+// takes it as one of its groups.
 function test_picture_group_extraction()
 {
 	$extract = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/translate/extract.php');
 
 	pg_assert_contains("case 'pictures':\n            return pg_tr_extract_pictures();", $extract);
-	pg_assert_contains("\$groups = array('catalog', 'forms', 'pictures');", $extract, 'the whole site extracts the pictures');
+	pg_assert_contains("\$groups = array('catalog', 'services', 'shipping', 'lists', 'forms', 'pictures');", $extract, 'the whole site extracts the pictures');
 	pg_assert_contains('INNER JOIN (SELECT DISTINCT file_id FROM file_translation) ft ON ft.file_id = f.id', $extract, 'only pictures a page showed are read');
 	pg_assert_contains("pg_picture_tr_forget(\$file_id, \$reason === 'binned');", $extract, 'a picture no longer live loses its texts and rows');
 	pg_assert_same(array('owners' => 0, 'segments' => 0), pg_tr_extract_pictures(), 'nothing before the table exists');

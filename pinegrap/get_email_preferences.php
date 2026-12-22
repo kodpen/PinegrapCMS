@@ -173,6 +173,11 @@ function get_email_preferences($properties = array()) {
             continue;
         }
 
+        // The layouts print the name and the description in one line, which
+        // the pass over the finished page does not find as a text.
+        $contact_groups[$key]['name'] = pg_tr_data_text((string) $contact_group['name']);
+        $contact_groups[$key]['description'] = pg_tr_data_text((string) $contact_group['description']);
+
         // If the form has not been submitted yet, then determine if this contact group
         // should be checked or not.
         if (!$form->field_in_session('token')) {

@@ -519,6 +519,12 @@ function ws_change_write_contact_group($viewer, $action, $record, $values)
         return array('ok' => false, 'error' => lang('The contact group could not be saved.'), 'id' => $id);
     }
 
+    // Translate on save: a mailing list's name and description go to the
+    // engine.
+    if (function_exists('pg_tr_owner_auto_saved')) {
+        pg_tr_owner_auto_saved('contact_group', $id, $user_id);
+    }
+
     ws_change_log(($action === 'create')
         ? lang(array('string' => 'Contact group ({var:1}) was created in the Workspace.', 'vars' => array($data['name'])))
         : lang(array('string' => 'Contact group ({var:1}) was modified in the Workspace.', 'vars' => array($data['name']))));

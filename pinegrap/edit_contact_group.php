@@ -283,6 +283,12 @@ if (!$_POST) {
             WHERE id = ?";
         $result = db_q($query, array_merge(pg_contact_group_form_values($liveform), array((string) $user['id'], (string) $id))) or output_error('Query failed.');
 
+        // Translate on save: a mailing list's name and description go to the
+        // engine.
+        if (function_exists('pg_tr_owner_auto_saved')) {
+            pg_tr_owner_auto_saved('contact_group', (int) $id, (int) $user['id']);
+        }
+
         // A group that becomes filled by rules, or whose rules change, is due
         // at the next general job tick (computed_at 0); its hand rows stay.
         if ($posted_rules) {
