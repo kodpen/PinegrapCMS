@@ -54,15 +54,16 @@ function pg_import_cell_date($text)
 /**
  * A time of day as written in a file, as HH:MM: 17:05, 17:05:30, 5:05 PM,
  * and a 12-hour time with the zone the panel's exports write after it
- * (pg_csv_export_time()). Null for anything else; two times ("5:00 PM -
- * 6:00 PM") are not one. Pure.
+ * (pg_csv_export_time()). A workbook's cell holding a time alone comes from
+ * the sheet reader on its day 0, 1899-12-30, which is left out. Null for
+ * anything else; two times ("5:00 PM - 6:00 PM") are not one. Pure.
  *
  * @param mixed $text
  * @return string|null
  */
 function pg_import_cell_time($text)
 {
-    $text = trim((string) $text);
+    $text = preg_replace('/^1899-12-30 (?=[0-9])/', '', trim((string) $text));
 
     if ((pg_time_24_hour_parts($text) === null)
         && !preg_match('/^[0-9]{1,2}:[0-9]{1,2}(?::[0-9]{1,2})? (?i:AM|PM)(?: (?:[A-Z]{2,5}|[-+][0-9]{2}(?::?[0-9]{2})?))?$/', $text)) {

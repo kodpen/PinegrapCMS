@@ -274,6 +274,17 @@ function test_import_cell_dates_month_first_site()
 	import_cell_test_check_form($result, 'month first');
 }
 
+// A workbook's cell formatted as a time reaches the importers on day 0.
+function test_import_cell_time_of_a_workbook()
+{
+	$cell = pg_sheet_cell_text(array('t' => 'd', 'v' => (17 * 60 + 5) / 1440));
+
+	pg_assert_same('1899-12-30 17:05:00', $cell, 'as the sheet reader writes it');
+	pg_assert_same('17:05', pg_import_cell_time($cell));
+	pg_assert_same('17:05', pg_submitted_form_import_value($cell, 'time'), 'a form\'s time field');
+	pg_assert_same(null, pg_import_cell_time('2026-10-29 17:05:00'), 'a real day is no time');
+}
+
 function import_cell_test_numbers()
 {
 	$numbers = array('', ' ', '.', '-', '5.', '5,', '+.5', '-,5', '12a', '1.234, 2', '1, 2', '1 500', "1'500", "1\xC2\xA0500,25", '192.168.1.10', '1.2.3', '1.234.567', '1,234,567.8', '1.234.567,8', '0.250', '0,250', '1234.567', '1e5', str_repeat('9', 31));
