@@ -295,6 +295,26 @@ function test_api_returns_refund_checks()
 	pg_assert_false(array_key_exists('status_was', $checked['options']), 'the refund re-reads under its lock itself');
 }
 
+// An order partly paid with a gift card: the payment service gives back the
+// payment money alone, and the refusal says so and how much that is, as the
+// screen's does.
+function test_api_returns_driver_refund_names_what_the_service_can_give_back()
+{
+	$plan = array('driver' => 'iyzico', 'remaining' => 5000, 'gift_card_owed' => 3000);
+	$row = api_returns_test_row('received');
+
+	$checked = api_return_action_check($row, array('action' => 'refund', 'amount' => 8000, 'method' => 'driver'), array('plan' => $plan));
+	pg_assert_same(422, $checked['http']);
+	pg_assert_same('amount', $checked['field']);
+	pg_assert_contains(pg_return_money_text(5000), $checked['message']);
+
+	$over = api_return_action_check($row, array('action' => 'refund', 'amount' => 8001, 'method' => 'driver'), array('plan' => $plan));
+	pg_assert_same(lang('The refund amount exceeds the remaining refundable amount.'), $over['message'], 'more than everything left');
+
+	$checked = api_return_action_check($row, array('action' => 'refund', 'amount' => 8000, 'method' => 'manual'), array('plan' => $plan));
+	pg_assert_true($checked['ok'], 'a recorded refund gives both parts back');
+}
+
 // The handler writes only through the screen's functions, after the check
 // and the rehearsal stop, and names the application owner in the log.
 function test_api_returns_update_writes_through_the_screens_functions()

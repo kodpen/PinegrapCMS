@@ -508,6 +508,16 @@ function api_return_action_check($row, $params, $context = array()) {
 			// owed; the payment service gives back payment money alone.
 			if (pg_return_refund_split($method, $amount, (int)$plan['remaining'], isset($plan['gift_card_owed']) ? (int)$plan['gift_card_owed'] : 0) === null) {
 
+				$gift_card_owed = isset($plan['gift_card_owed']) ? (int)$plan['gift_card_owed'] : 0;
+
+				// What gift cards or store credit paid cannot go back through
+				// the payment service: say how much can, as the screen does.
+				if (($method === 'driver') && ($amount <= (int)$plan['remaining'] + $gift_card_owed)) {
+
+					return $refuse(422, 'validation_failed', lang(array('string' => 'The payment service can give back at most {var:1}; the rest was paid with gift cards or store credit. Give it as store credit or record it.', 'vars' => array(pg_return_money_text((int)$plan['remaining'], isset($plan['order']) ? $plan['order'] : null)))), 'amount');
+
+				}
+
 				return $refuse(422, 'validation_failed', lang('The refund amount exceeds the remaining refundable amount.'), 'amount');
 
 			}
