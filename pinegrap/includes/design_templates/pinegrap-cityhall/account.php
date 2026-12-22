@@ -115,7 +115,7 @@ $account_pages[] = array(
             $container(array(
                 $row(array(
                     $col(array(
-                        $span(lang('Staff only'), 'badge rounded-pill text-bg-primary mb-3', lang('Badge')),
+                        $span(lang('Staff only'), 'badge text-bg-primary mb-3', lang('Badge')),
                         $heading('h1', lang('Welcome to the staff area'), 'display-6 fw-semibold mb-3'),
                         $para(lang('The citizen requests, the meeting requests and the conversations are kept here. Open a request, send it to its department and press Change Status; what you write under it reaches the resident by e-mail.'), 'lead text-body-secondary mb-4'),
                         $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(

@@ -32,9 +32,9 @@ $service_card = function ($key, $lg = '4', $points = true) use ($el, $heading, $
     );
     if ($points) $children[] = $check_list($s['points'], 'list-unstyled small mb-4');
     $children[] = $link(lang('Start a brief'), '{{page:brief}}?' . $query(array('type' => $categories[$s['category']]['title'])),
-        'btn btn-outline-primary rounded-pill align-self-start mt-auto');
+        'btn btn-outline-primary align-self-start mt-auto');
     return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm rounded-4', $s['title'], array(
+        $el('article', 'card h-100 shadow-sm rounded-4', $s['title'], array(
             $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), $children),
         ), $searchable('service-' . $key)),
     ), '6', $lg);
@@ -98,7 +98,7 @@ $quotes_section = function ($class) use ($el, $container, $row, $fx, $rise, $fad
 // Badges in a row: the skills and the tools of the about page.
 $badges = function ($items, $name, $class) use ($el, $span) {
     $children = array();
-    foreach ($items as $text) $children[] = $span($text, 'badge rounded-pill fw-normal fs-6 px-3 py-2 ' . $class, lang('Badge'));
+    foreach ($items as $text) $children[] = $span($text, 'badge fw-normal fs-6 px-3 py-2 ' . $class, lang('Badge'));
     return $el('div', 'd-flex flex-wrap gap-2', $name, $children);
 };
 
@@ -128,8 +128,8 @@ $studio_hero = function () use ($el, $heading, $para, $link, $span, $image, $ico
         $heading('h1', lang('Websites that look as good as your work'), 'pdp-display display-3 fw-bold mb-4'),
         $para($designer['bio'], 'lead text-body-secondary mb-4'),
         $el('div', 'd-flex flex-wrap gap-2 mb-4', lang('Buttons'), array(
-            $link(lang('See my work'), '{{page:work}}', 'btn btn-primary btn-lg rounded-pill px-4'),
-            $link(lang('Start a Project'), '{{page:brief}}', 'btn btn-outline-secondary btn-lg rounded-pill px-4'),
+            $link(lang('See my work'), '{{page:work}}', 'btn btn-primary btn-lg px-4'),
+            $link(lang('Start a Project'), '{{page:brief}}', 'btn btn-outline-secondary btn-lg px-4'),
         )),
         $el('ul', 'list-unstyled d-flex flex-wrap column-gap-4 row-gap-2 small mb-0', lang('What I Make'), $made),
     )), array('effect' => 'slide-up', 'trigger' => 'load', 'duration' => 800));
@@ -175,7 +175,7 @@ $case_study = function ($key) use ($el, $heading, $para, $link, $span, $containe
         ));
     };
     $result = function ($value, $name) use ($el) {
-        return $el('div', '', $name, array(
+        return $el('div', 'justify-content-end', $name, array(
             $el('dt', '', lang('Term'), array(), array('text' => $name)),
             $el('dd', '', lang('Value'), array(), array('text' => $value)),
         ));
@@ -209,7 +209,7 @@ $case_study = function ($key) use ($el, $heading, $para, $link, $span, $containe
                         $result(lang('0.9 s'), lang('Page load time')),
                     )),
                     $el('div', 'd-flex flex-wrap align-items-center gap-3', lang('Links'), array(
-                        $link(lang('Start a project like this'), '{{page:brief}}?' . $query(array('type' => $categories[$p['category']]['title'])), 'btn btn-primary rounded-pill px-4'),
+                        $link(lang('Start a project like this'), '{{page:brief}}?' . $query(array('type' => $categories[$p['category']]['title'])), 'btn btn-primary px-4'),
                         $link(lang('All Work'), '{{page:work}}', 'link-body-emphasis fw-semibold'),
                     )),
                 ), '', '5'),
@@ -393,8 +393,8 @@ $public_pages[] = array(
                         $heading('h2', lang('Follow your project from your account'), 'h3 fw-bold mb-3'),
                         $para(lang('The brief opens an account for you. Its page shows where the project stands, and we write to each other there: every message also comes by e-mail.'), 'text-body-secondary mb-4'),
                         $el('div', 'd-flex flex-wrap justify-content-center gap-2', lang('Buttons'), array(
-                            $link(lang('Start a Project'), '{{page:brief}}', 'btn btn-primary rounded-pill px-4'),
-                            $link(lang('My Briefs'), '{{page:my_briefs}}', 'btn btn-outline-secondary rounded-pill px-4'),
+                            $link(lang('Start a Project'), '{{page:brief}}', 'btn btn-primary px-4'),
+                            $link(lang('My Briefs'), '{{page:my_briefs}}', 'btn btn-outline-secondary px-4'),
                         )),
                     ), '', '8', '', '12', 'text-center'),
                 ), '4', 'center'),
@@ -440,8 +440,8 @@ $public_pages[] = array(
                         $para(lang('I spent seven years in agencies and a travel company before opening my own studio in 2021. Working alone means you talk to the person who designs and builds your site, from the first call to the launch.'), 'text-body-secondary'),
                         $para(lang('I take on few projects at a time, so each one gets the attention it needs, and many clients stay with me for years on a care plan.'), 'text-body-secondary mb-4'),
                         $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                            $link(lang('Start a Project'), '{{page:brief}}', 'btn btn-primary rounded-pill px-4'),
-                            $link(lang('See my work'), '{{page:work}}', 'btn btn-outline-secondary rounded-pill px-4'),
+                            $link(lang('Start a Project'), '{{page:brief}}', 'btn btn-primary px-4'),
+                            $link(lang('See my work'), '{{page:work}}', 'btn btn-outline-secondary px-4'),
                         )),
                     ), '', '7'),
                 ), '4', '', 'g-lg-5 align-items-center'),

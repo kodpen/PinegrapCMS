@@ -1,15 +1,19 @@
 ---
 name: design-template-charity-theme
-description: Charity template 1.1.1 (charity-1): what was fixed so its pages follow the palette and the look, what keeps a fixed colour and why, what was opened on a sandbox, the tests
+description: Charity template 1.1.1 and 1.2.1 (fonts under its own look only, no pill buttons or badges): what follows the palette and the look, fixed colours, what was opened, the tests
 ---
 
 ## What was fixed?
-- 47 buttons lost `rounded-pill` (header Volunteer and Donate, donate band, hero, strips, cause filter chips, campaign and event buttons, the `$submit` default and form Send buttons, account, staff and inbox buttons, comment Send, Edit, the AI summary): the look gives the corner, so Modern Soft and Pill now differ. Badges keep their pill.
+- 47 buttons lost `rounded-pill` (header Volunteer and Donate, donate band, hero, strips, cause filter chips, campaign and event buttons, the `$submit` default and form Send buttons, account, staff and inbox buttons, comment Send, Edit, the AI summary): the look gives the corner, so Modern Soft and Pill now differ.
 - Sample portraits (`$member_portrait`, account.php) went from the Emerald palette's green `d1fae5/047857` to the neutral `f1f5f9/334155`: under Rosewood they stood out.
 - The page header's breadcrumb Homepage link was `link-secondary`, now `link-body-emphasis`, as in the other polished templates.
 
+## What did the second round change (1.2.1)?
+- Its fonts and heading tokens (`--pg-font-heading` Nunito, `--pg-font-body` Public Sans, weights, tracking) are declared only under `[data-pg-look="modern-soft"]` and `[data-pg-look=""]` with their `[data-bs-theme]` descendants: any other look gives its own type ([[design-template-look-wins]]).
+- No badge keeps `rounded-pill` (10 places: cause and event kinds, statuses, the step numbers, the comment badges, Staff and Staff only): the look's `--pg-radius-*` gives the corner. It left the look-wins test's pending list.
+
 ## What keeps a fixed colour, and why?
-- The comment threads' rating stars keep `text-warning`, as in the other templates. The e-mails keep their inline green: a mail client reads no theme.
+- The comment threads' rating stars keep `text-warning`, as in the other templates, and the comment status `text-danger-emphasis`: both say a status. The e-mails keep their inline green: a mail client reads no theme.
 
 ## What was opened?
 - Sandbox, `design_preview.php?template=pinegrap-charity&page=<key>&look=<look>&palette=<palette>&still=1`, dark by `data-bs-theme` on `<html>`, reduced motion: home, about, our_work, impact, transparency, faq, campaigns, events, volunteer, volunteer_shifts, contact, blog, newsletter, privacy, search.

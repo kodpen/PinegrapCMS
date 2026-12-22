@@ -1,0 +1,189 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for the image editor's Select area tool on a bare editor
+ * (assets/js/pg_image_editor_area.js with the core, run under Node without a
+ * page): the press of the stage after the subject's brushes lost their
+ * subject, Remove background on an inverted subject selection, and Keep only
+ * with a selection that lies off the picture.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+// Runs $script with the model as M, Select area's pointers as P and a bare
+// editor from fake(): a 200 x 100 photo with the Select area tool and no
+// selection. drag(e, a, b) presses at a, moves to b and lets go. Answers
+// the script's JSON, null without Node.
+function image_editor_area_tools_node($script)
+{
+	if (!function_exists('exec')) {
+		return null;
+	}
+
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+
+	if ($code !== 0) {
+		return null;
+	}
+
+	$file = @tempnam(sys_get_temp_dir(), 'pgieareat');
+
+	if ($file === false) {
+		return null;
+	}
+
+	$js = PG_FUNCTIONS_DIR . '/assets/js/';
+	$head = 'global.window = global; global.document = { activeElement: null, addEventListener: function () {} };' . "\n"
+		. 'var M = require(' . json_encode($js . 'pg_image_editor_model.js') . '); window.PgImageEditorModel = window.PgImageEditorModel || M;' . "\n"
+		. 'require(' . json_encode($js . 'pg_image_editor.js') . '); require(' . json_encode($js . 'pg_image_editor_layers.js') . ');' . "\n"
+		. 'require(' . json_encode($js . 'pg_image_editor_area.js') . ');' . "\n"
+		. 'var Editor = window.PgImageEditor.parts.Editor, P = Editor.pointers.area, none = function () {};' . "\n"
+		. 'function fake() {' . "\n"
+		. ' var e = Object.create(Editor.prototype), doc = M.newDocument({ fileId: 1 });' . "\n"
+		. ' doc.source.width = 200; doc.source.height = 100; e.doc = doc;' . "\n"
+		. ' e.tool = "area"; e.sel = []; e.view = { k: 1, x: 0, y: 0 }; e.history = {}; e.ready = true; e.tools = { list: [] };' . "\n"
+		. ' e.areaDefaults = { kind: "rect", mode: "new", tolerance: 20, contiguous: true, brush: 24 };' . "\n"
+		. ' e.stage = { setPointerCapture: none }; e.toDoc = function (x, y) { return [x, y]; };' . "\n"
+		. ' e.render = e.renderView = e.renderMeta = e.fit = none; e.change = function (fn) { fn(this.doc); };' . "\n"
+		. ' return e;' . "\n"
+		. '}' . "\n"
+		. 'function ev(x, y) { return { clientX: x, clientY: y, button: 0, pointerId: 1, pointerType: "mouse", shiftKey: false, altKey: false, preventDefault: none }; }' . "\n"
+		. 'function drag(e, a, b) { P.down.call(e, ev(a[0], a[1])); P.move.call(e, ev(b[0], b[1])); P.up.call(e, ev(b[0], b[1])); }' . "\n";
+
+	file_put_contents($file, $head . $script);
+
+	$out = array();
+	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	@unlink($file);
+
+	return ($code === 0) ? json_decode(implode("\n", $out), true) : array('error' => implode("\n", $out));
+}
+
+// The Keep or Remove brush left picked after its subject went (Deselect, a
+// new shape, undo) gives the stage back to the shapes: a drag draws a
+// rectangle instead of doing nothing, and the panel shows that tile again.
+function test_image_editor_area_brush_without_subject_draws_shape()
+{
+	$r = image_editor_area_tools_node(
+		'var out = {}, e = fake();' . "\n"
+		. 'e.areaDefaults.kind = "keep";' . "\n"
+		. 'drag(e, [20, 20], [60, 50]);' . "\n"
+		. 'out.ops = e.doc.selection ? e.doc.selection.ops.length : 0; out.kind = e.doc.selection ? e.doc.selection.ops[0].kind : null; out.tool = e.areaDefaults.kind;' . "\n"
+		. 'e = fake(); e.areaDefaults.kind = "remove"; e.doc.selection = { ops: [{ op: "add", kind: "subject", rings: [M.areaRect([20, 20], [70, 70])], box: [1, 1, 9, 9], edge: 4 }], invert: false, feather: 0 };' . "\n"
+		. 'e.subjectStroke = function () { out.stroke = true; };' . "\n"
+		. 'drag(e, [30, 30], [40, 40]); out.kept = e.areaDefaults.kind;' . "\n"
+		. 'console.log(JSON.stringify(out));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_same(1, $r['ops'], 'a drag with a brush and no subject draws a shape');
+	pg_assert_same('rect', $r['kind'], 'the shape is a rectangle');
+	pg_assert_same('rect', $r['tool'], 'the Rectangle tile is picked again');
+	pg_assert_true(!empty($r['stroke']), 'with a subject the brush still paints a stroke');
+	pg_assert_same('remove', $r['kept'], 'with a subject the brush stays picked');
+}
+
+// Remove background on a subject selection that was inverted (the
+// background selected) still keeps the subject as the piece, not the
+// background.
+function test_image_editor_area_remove_background_inverted_keeps_subject()
+{
+	$r = image_editor_area_tools_node(
+		'var out = {}, e = fake();' . "\n"
+		. 'e.doc.selection = { ops: [{ op: "add", kind: "subject", rings: [M.areaRect([20, 20], [70, 70])], box: [1, 1, 9, 9], edge: 4 }], invert: true, feather: 0 };' . "\n"
+		. 'e.areaCutout = function (rings, soft) { out.area = M.ringsArea(rings); out.soft = soft; return { type: "image", src: "data:", x: 0, y: 0, w: 1, h: 1, rot: 0, opacity: 1 }; };' . "\n"
+		. 'e.areaRemoveBackground();' . "\n"
+		. 'out.selection = !!e.doc.selection; out.layers = e.doc.layers.map(function (l) { return l.type; });' . "\n"
+		. 'e = fake(); e.doc.selection = { ops: [{ op: "add", kind: "subject", rings: [M.areaRect([20, 20], [70, 70])], box: [1, 1, 9, 9], edge: 4 }], invert: false, feather: 0 };' . "\n"
+		. 'e.areaCutout = function (rings) { out.plain = M.ringsArea(rings); return { type: "image", src: "data:", x: 0, y: 0, w: 1, h: 1, rot: 0, opacity: 1 }; };' . "\n"
+		. 'e.areaRemoveBackground();' . "\n"
+		. 'console.log(JSON.stringify(out));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_true(abs($r['area'] - 2500) < 1, 'the inverted selection\'s subject is the piece, not the background (' . $r['area'] . ')');
+	pg_assert_same(4, $r['soft'], 'the piece keeps the subject\'s soft edge');
+	pg_assert_false($r['selection'], 'the selection goes');
+	pg_assert_same(array('erase', 'image'), $r['layers'], 'the picture erased whole under the piece');
+	pg_assert_true(abs($r['plain'] - 2500) < 1, 'a plain subject selection is the piece as before');
+}
+
+// Keep only with a selection drawn beside the picture keeps the picture
+// as it is: no crop to a pixel, no erase.
+function test_image_editor_area_keep_only_off_picture()
+{
+	$r = image_editor_area_tools_node(
+		'var out = {}, e = fake();' . "\n"
+		. 'var before = JSON.stringify(e.doc.geometry.crop || null);' . "\n"
+		. 'e.doc.selection = { ops: [{ op: "add", kind: "rect", ring: M.areaRect([230, 20], [280, 70]) }], invert: false, feather: 0 };' . "\n"
+		. 'e.areaKeep();' . "\n"
+		. 'out.same = JSON.stringify(e.doc.geometry.crop || null) === before; out.layers = e.doc.layers.length; out.selection = !!e.doc.selection;' . "\n"
+		. 'e = fake(); e.doc.selection = { ops: [{ op: "add", kind: "rect", ring: M.areaRect([150, 20], [280, 70]) }], invert: false, feather: 0 };' . "\n"
+		. 'e.areaKeep(); out.crop = e.doc.geometry.crop;' . "\n"
+		. 'console.log(JSON.stringify(out));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_true($r['same'], 'the crop stays as it was');
+	pg_assert_same(0, $r['layers'], 'nothing is erased');
+	pg_assert_true($r['selection'], 'the selection stays for another try');
+	pg_assert_same(array('x' => 150, 'y' => 20, 'w' => 50, 'h' => 50), $r['crop'], 'a selection half on the picture crops to the part on it');
+}
+
+// A cut-out of a selection with a soft edge or a feather is drawn on a
+// canvas wider than the outline's box by how far the edge spreads, so the
+// spread is not cut off flat at the box's sides (seen on Remove background
+// of a disc: flat at top, left, right and bottom).
+function test_image_editor_area_cutout_keeps_soft_edge()
+{
+	$r = image_editor_area_tools_node(
+		'var sizes = [];' . "\n"
+		. 'function ctx(c) { return new Proxy({}, { get: function (o, k) {' . "\n"
+		. ' if (k === "getImageData") { return function (x, y, w, h) { return { data: new Uint8ClampedArray(w * h * 4) }; }; }' . "\n"
+		. ' return (k in o) ? o[k] : function () {}; }, set: function (o, k, v) { o[k] = v; return true; } }); }' . "\n"
+		. 'document.createElement = function () { var c = { getContext: function () { return ctx(c); }, toDataURL: function () { sizes.push([c.width, c.height]); return "data:image/png;base64,"; } }; return c; };' . "\n"
+		. 'window.PgImageEditor.parts.areaShapes = { paint: function () {} };' . "\n"
+		. 'var out = {}, e = fake(); e.img = { naturalWidth: 200, naturalHeight: 100, src: "a.png" };' . "\n"
+		. 'var ring = M.areaRect([40, 20], [100, 80]);' . "\n"
+		. 'out.hard = e.areaCutout([ring], 0); out.hardSize = sizes[0];' . "\n"
+		. 'out.soft = e.areaCutout([ring], 4); out.softSize = sizes[1];' . "\n"
+		. 'e.doc.selection = { ops: [{ op: "add", kind: "rect", ring: ring }], invert: false, feather: 6 };' . "\n"
+		. 'out.feather = e.areaCutout(); out.featherSize = sizes[2];' . "\n"
+		. 'var box = function (p) { return [p.x, p.y, p.w, p.h]; }; out.hard = box(out.hard); out.soft = box(out.soft); out.feather = box(out.feather);' . "\n"
+		. 'console.log(JSON.stringify(out));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_same(array(40, 20, 60, 60), $r['hard'], 'a hard edge keeps the outline\'s box');
+	pg_assert_same(array(60, 60), $r['hardSize'], 'its canvas is the box');
+	pg_assert_same(array(36, 16, 68, 68), $r['soft'], 'a soft edge of 4 widens the piece by 4 a side');
+	pg_assert_same(array(68, 68), $r['softSize'], 'its canvas takes the spread in');
+	pg_assert_same(array(31, 11, 78, 78), $r['feather'], 'a feather of 6 widens it by 9 (three sigma of half the feather) a side');
+	pg_assert_same(array(78, 78), $r['featherSize'], 'its canvas takes the feather in');
+}

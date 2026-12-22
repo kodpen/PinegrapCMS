@@ -372,7 +372,7 @@ $event_widgets = array(
                         ), array('href' => '{{page:events}}')),
                         $edit_button(),
                     )),
-                    $span($event_sample['kind'], 'badge rounded-pill bg-primary-subtle text-primary-emphasis mb-2', lang('Kind'), $bind('kind')),
+                    $span($event_sample['kind'], 'badge bg-primary-subtle text-primary-emphasis mb-2', lang('Kind'), $bind('kind')),
                     $heading('h1', $event_sample['title'], 'pmn-display display-6 mb-2', $bind('title')),
                     $para($event_sample['summary'], 'lead text-body-secondary mb-4', $bind('summary')),
                     $row(array(
@@ -390,10 +390,10 @@ $event_widgets = array(
                                     $event_facts('list-unstyled d-flex flex-column gap-2 mb-4'),
                                     // Opens the entry request with this event
                                     // named (?event=).
-                                    $link(lang('Take part'), '#', 'btn btn-primary rounded-pill w-100 mb-2', array(),
+                                    $link(lang('Take part'), '#', 'btn btn-primary w-100 mb-2', array(),
                                         $mn_page_link('event_entry', array('event' => 'title'))),
                                     // Opens the list on this event's kind (?kind=).
-                                    $link(lang('More events of this kind'), '#', 'btn btn-outline-secondary rounded-pill w-100', array(),
+                                    $link(lang('More events of this kind'), '#', 'btn btn-outline-secondary w-100', array(),
                                         $mn_page_link('events', array('kind' => 'kind'))),
                                 )),
                             )),

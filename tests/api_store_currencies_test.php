@@ -256,12 +256,12 @@ function test_api_store_currencies_handlers_check_stop_then_write()
 
 	$delete = api_store_currencies_test_body($file, 'api_store_currencies_delete');
 
-	pg_assert_true(strpos($delete, 'pg_currency_form_delete_error(') < strpos($delete, 'api_dry_run_stop('), 'the base is refused before the stop');
+	pg_assert_true(strpos($delete, 'api_store_currency_delete_refusal(') < strpos($delete, 'api_dry_run_stop('), 'the base is refused before the stop');
 	pg_assert_true(strpos($delete, 'api_dry_run_stop(') < strpos($delete, 'pg_store_currency_delete('), 'stop, then delete');
 
 	$rates = api_store_currencies_test_body($file, 'api_store_currencies_rates');
 
-	pg_assert_true(strpos($rates, 'api_dry_run_stop(') < strpos($rates, 'pg_store_currency_rates_refresh('), 'stop, then refresh');
+	pg_assert_true(strpos($rates, 'api_dry_run_stop(') < strpos($rates, 'pg_store_currency_rates_run('), 'stop, then refresh');
 
 	pg_assert_false((bool) preg_match('/(INSERT INTO|UPDATE|DELETE FROM) currencies\b/', api_store_currencies_test_source($file)), 'no SQL write of its own');
 }

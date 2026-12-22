@@ -140,7 +140,7 @@ $home_hero = $el('section', 'pgy-hero py-5 overflow-hidden bg-body text-body', l
     $container(array(
         $row(array(
             $fx($col(array(
-                $el('div', 'badge rounded-pill bg-primary-subtle text-primary-emphasis d-inline-flex align-items-center gap-1 mb-3', lang('Opening Hours'), array(
+                $el('div', 'badge bg-primary-subtle text-primary-emphasis d-inline-flex align-items-center gap-1 mb-3', lang('Opening Hours'), array(
                     $icon('bi-clock'),
                     $span($opening_hours[0]['days'], '', lang('Days')),
                     $el('time', '', lang('Opening Time'), array(), array('text' => $weekday['open'], '_attrs' => array($attr('datetime', $weekday['open'])))),
