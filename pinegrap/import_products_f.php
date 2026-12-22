@@ -471,12 +471,12 @@ function pg_products_import_xlsx_column($reference)
 }
 
 // A .xlsx cell's day count as the date the importer's columns are written in.
-// A workbook counting from 1904 keeps its days as they are.
 function pg_products_import_xlsx_date($serial, $date1904 = false)
 {
-    // Day 0 is 30 December 1899. Excel's days before 1 March 1900 are moved to
-    // that count, as the sheet reader moves them.
-    $serial = $date1904 ? $serial : pg_sheet_excel_serial($serial);
+    // Day 0 is 30 December 1899. A day of a workbook counting from 1904 is
+    // moved to that count, as are Excel's days before 1 March 1900; a time
+    // alone, under one day, stays (pg_sheet_xlsx_cell(), the sheet reader).
+    $serial = ($date1904 && ((float) $serial >= 1)) ? ((float) $serial + 1462) : pg_sheet_excel_serial($serial);
     $stamp = ((float) $serial - 25569) * 86400;
 
     return gmdate(((((float) $serial) == floor((float) $serial)) ? 'Y-m-d' : 'Y-m-d H:i:s'), (int) round($stamp));
