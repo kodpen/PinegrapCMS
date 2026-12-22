@@ -6,6 +6,7 @@ description: Bug hunt (2026-12-22) of messages chosen together (forward.php) and
 ## What was fixed?
 - Record drawer: a typed `12,50` saved as 1250.00, a box that cannot be read taken as empty (`workspace-quick-edit-drawer.md`); no save beside a direct message or a talk with an assistant; a current account's values in the channel's decision (`workspace-quick-edit.md`).
 - Forwards: a forward sent on arrived empty; an MCP agent's answer named the asker's; no name for a direct message, and no caution in the Forward window outside a private channel (`forwardCaution()`: a private channel's discussion too); a deleted forward kept its copies (`workspace-api-forward.md`).
+- Forward as e-mail takes a forward apart and names the agent through the same functions (`mail-forward.md`).
 - Guest page: a forward without words left an empty line in a shared channel; `ws_guest_messages()` leaves it out. The copies are never shown to a guest; the words above them are.
 - Tests: `tests/workspace_forward_hunt_test.php`, `tests/workspace_quick_edit_hunt_test.php`.
 
@@ -16,7 +17,6 @@ description: Bug hunt (2026-12-22) of messages chosen together (forward.php) and
 
 ## What was left?
 - An applied proposal's decision still lists a current account's values: `ws_change_decision_private()` in changes.php names only a contact.
-- Forward as e-mail (mail_forward.php) reads the chosen messages itself: a forward goes empty and an MCP agent's answer in the asker's name; a `bug` issue.
 - A direct message's own menu offers no Choose messages; its forwards come over the Site API.
 
 Related: docs/memory/workspace/workspace-api-forward.md, docs/memory/workspace/workspace-quick-edit.md
