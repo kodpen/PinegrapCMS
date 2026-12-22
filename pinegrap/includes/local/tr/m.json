@@ -2457,6 +2457,7 @@
     "manufacturing, jobs": "üretim, istihdam",
     "map": "harita",
     "map goes with table_id, an existing table.": "map, table_id ile, yani var olan bir tabloyla gönderilir.",
+    "map, directions, address, badge desk, reception": "harita, yol tarifi, adres, yaka kartı masası, danışma",
     "map, directions, branch, location, nearest": "harita, yol tarifi, şube, konum, en yakın",
     "map, directions, branches, address, bus, tram, parking": "harita, yol tarifi, şubeler, adres, otobüs, tramvay, otopark",
     "map, directions, how to find us, parking, airport, marina, ferry": "harita, yol tarifi, bize nasıl ulaşılır, otopark, havalimanı, marina, vapur",

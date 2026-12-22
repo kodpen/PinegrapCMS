@@ -86,7 +86,7 @@ function test_design_template_collection_forms()
 		'pinegrap-cafe'       => array('blog_new', 'event_new', 'menu_new', 'place_entry', 'staff_entry'),
 		'pinegrap-clinic'     => array('blog_new', 'place_entry', 'staff_entry'),
 		'pinegrap-courses'    => array('blog_new', 'staff_entry'),
-		'pinegrap-events'     => array('blog_new', 'event_new', 'staff_entry'),
+		'pinegrap-events'     => array('blog_new', 'event_new', 'place_entry', 'staff_entry'),
 		'pinegrap-forum'      => array('blog_new', 'staff_entry'),
 		'pinegrap-law'        => array('blog_new', 'place_entry', 'staff_entry'),
 		'pinegrap-magazine'   => array('blog_new', 'staff_entry'),

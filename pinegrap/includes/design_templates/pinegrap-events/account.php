@@ -137,6 +137,7 @@ $account_pages[] = array(
                     $staff_shortcut('bi-calendar-plus', lang('New Event'), lang('Add a meetup, workshop or webinar; it is listed on the events page until its day.'), '{{page:event_new}}'),
                     $staff_shortcut('bi-chat-dots', lang('All Conversations'), lang('Every message from the contact page. Answer below each one.'), '{{page:inbox}}'),
                     $staff_shortcut('bi-journal-plus', lang('New Post'), lang('Write a news post; it appears on the news page as soon as you send it.'), '{{page:blog_new}}'),
+                    $staff_shortcut('bi-geo-alt', lang('Add a Venue Place'), lang('Add a place to the venue page\'s map: an entrance, a car park, the party.'), '{{page:place_entry}}'),
                     $staff_shortcut('bi-person-plus', lang('Add to the Staff Directory'), lang('Add a colleague to the directory attendees see.'), '{{page:staff_entry}}'),
                 ), '4'),
                 $el('div', 'alert alert-secondary d-flex gap-2 mt-4 mb-0', lang('Access Note'), array(
@@ -197,7 +198,7 @@ $sample_posts = array(
     ),
 );
 
-// The staff's forms: the news and the staff directory.
+// The staff's forms: the news, the staff directory and the venue's places.
 $staff_form_page = function ($key, $name, $title, $lead, $widget_key, $form) use ($staff_page, $page_header, $el, $container, $row, $col, $widget) {
     return array(
         'key'     => $key,
@@ -244,6 +245,16 @@ $account_pages[] = $staff_form_page('staff_entry', lang('add-to-staff-directory'
         'schema_type'          => 'ItemPage',
         'confirmation_message' => lang('The person is in the staff directory.'),
         'confirmation_page_id' => '{{tab:staff_directory}}',
+    ));
+$account_pages[] = $staff_form_page('place_entry', lang('add-a-venue-place'), lang('Add a Venue Place'),
+    lang('Each place is a card on the venue page, and a marker once the map is on.'), 'place_form',
+    array(
+        'form_name'            => lang('Venue Places'),
+        'collection'           => 1,
+        'schema_type'          => 'ItemPage',
+        'confirmation_message' => lang('The place is on the venue page.'),
+        'confirmation_page_id' => '{{tab:venue}}',
+        'sample_records'       => $venue['places'],
     ));
 
 // ── Account e-mails ─────────────────────────────────────────────────────
@@ -562,6 +573,28 @@ $account_widgets = array(
                 $col(array($field('ev-staff-phone', lang('Phone'), $input('ev-staff-phone', 'tel', 'phone', 'off', false))), '6'),
             ), '3'),
             $field('ev-staff-bio', lang('A few words'), $textarea('ev-staff-bio', 'bio', 3, false)),
+            $submit(lang('Add')),
+            $loop(array()),
+        )),
+    ),
+
+    // A place of the venue page's map; the coordinates put its marker on it.
+    'place_form' => array(
+        'page'   => 'place_entry',
+        'slug'   => 'form',
+        'config' => array('regionType' => 'custom_form', 'form_source' => 'page'),
+        'tree'   => $widget_root(array(
+            $row(array(
+                $col(array($field('ev-place-name', lang('Name'), $input('ev-place-name', 'text', 'name', 'off'))), '6'),
+                $col(array($field('ev-place-phone', lang('Phone'), $input('ev-place-phone', 'tel', 'phone', 'off', false))), '6'),
+                $col(array($field('ev-place-address', lang('Address'), $input('ev-place-address', 'text', 'address', 'off'))), '12'),
+                $col(array($field('ev-place-hours', lang('Hours'), $input('ev-place-hours', 'text', 'hours', 'off', false))), '12'),
+                $col(array($field('ev-place-lat', lang('Latitude'), $input('ev-place-lat', 'number', 'latitude', 'off', false, array('kind' => 'number'),
+                    array($attr('step', 'any'), $attr('min', '-90'), $attr('max', '90'))))), '6'),
+                $col(array($field('ev-place-lng', lang('Longitude'), $input('ev-place-lng', 'number', 'longitude', 'off', false, array('kind' => 'number'),
+                    array($attr('step', 'any'), $attr('min', '-180'), $attr('max', '180'))))), '6'),
+            ), '3'),
+            $field('ev-place-way', lang('How to get there'), $textarea('ev-place-way', 'getting_here', 2, false)),
             $submit(lang('Add')),
             $loop(array()),
         )),

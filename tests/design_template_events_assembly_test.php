@@ -46,9 +46,9 @@ function test_events_template_offered()
 	pg_assert_same('bootstrap5', $tpl['framework']);
 	pg_assert_same('bi-calendar2-event', $tpl['icon']);
 	pg_assert_true(!isset($tpl['requires']), 'the template opens without the shop');
-	pg_assert_same(5, count($tpl['highlights']));
-	pg_assert_true(version_compare($tpl['version'], '2.1.0', '>='), 'version 2.1.0: the calendar and tickets');
-	pg_assert_same(array('forms', 'commerce', 'calendars', 'tickets'), $tpl['features'], 'Publish switches on the forms, the shop, Calendars and Tickets');
+	pg_assert_same(6, count($tpl['highlights']));
+	pg_assert_true(version_compare($tpl['version'], '2.2.0', '>='), 'version 2.2.0: the venue map, programme news and the sample events');
+	pg_assert_same(array('forms', 'commerce', 'calendars', 'tickets', 'maps', 'site_push'), $tpl['features'], 'Publish switches on the forms, the shop, Calendars, Tickets, the map and visitor notifications');
 	pg_assert_same(array('root', 'public', 'registration', 'private'), array_keys($tpl['folders']));
 	pg_assert_true(!empty($tpl['contact_groups']['newsletter']['subscription']), 'the newsletter contact group');
 }
@@ -225,4 +225,40 @@ function test_events_pages_on_conference_blocks()
 	pg_assert_same(count($names), count($lineup_names), 'every speaker in the line-up');
 	pg_assert_same(array(), array_values(array_diff($names, $lineup_names)), 'no speaker left out');
 	pg_assert_same(array($speakers['elif']['name'], $speakers['zeynep']['name']), array_slice($lineup_names, 0, 2), 'the two keynotes come first');
+}
+
+// 2.2.0: the venue page draws the Venue Places collection on the map, the
+// newsletter page offers programme news as a notification, and Publish makes
+// a calendar with sample events.
+function test_events_venue_map_news_and_sample_events()
+{
+	$tpl = _test_events_tpl();
+	$pages = array();
+	foreach ($tpl['pages'] as $p) $pages[$p['key']] = $p;
+
+	$venue = json_encode($pages['venue']['tree']);
+	foreach (array('data-pg-map', 'data-pg-map-search', 'data-pg-map-status', 'data-pg-map-list', 'data-pg-map-sample') as $mark) {
+		pg_assert_contains('"' . $mark . '"', $venue, "the venue map carries $mark");
+	}
+	pg_assert_contains('"templateWidget":"venue_places"', $venue, 'the places list under the map');
+	$list = $tpl['widgets']['venue_places']['config'];
+	pg_assert_same(array('form_list_view', '{{tab:place_entry}}'), array($list['regionType'], $list['custom_form_page_id']), 'the list reads the collection');
+	pg_assert_same('private', $pages['place_entry']['folder'], 'only the staff add a place');
+	pg_assert_same(2, count($pages['place_entry']['form']['sample_records']), 'two sample places');
+	foreach ($pages['place_entry']['form']['sample_records'] as $r) {
+		pg_assert_true(is_numeric($r['latitude']) && is_numeric($r['longitude']), $r['name'] . ': on the map');
+	}
+	$form = json_encode($tpl['widgets']['place_form']['tree']);
+	foreach (array_keys($pages['place_entry']['form']['sample_records'][0]) as $field) {
+		pg_assert_contains('"name":"name","value":"' . $field . '"', $form, "the form has the field $field");
+	}
+	pg_assert_contains('.pg-map-', $tpl['assets']['css'], 'the map block\'s rules ship');
+
+	$news = json_encode($pages['newsletter']['tree']);
+	foreach (array('data-pg-push', 'data-pg-push-ask', 'data-pg-push-on', 'data-pg-push-done', 'data-pg-push-stop', 'data-pg-push-blocked', 'data-pg-push-failed') as $mark) {
+		pg_assert_contains('"' . $mark . '"', $news, "the notification block carries $mark");
+	}
+	pg_assert_contains('{{page:newsletter}}#notify', json_encode($tpl['shared']['footer']['tree']), 'the footer leads to it');
+
+	pg_assert_same(4, count($tpl['events']['items']), 'four sample events');
 }

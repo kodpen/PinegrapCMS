@@ -6,6 +6,7 @@ description: Store 1.5.0, Boutique 1.5.0, Bookshop 1.6.0, Hello 2.8.0: own produ
 ## What do the shop templates' own cards print?
 - Each template's `$price($class)` is a `div` named "Price" holding the price (`__price_formatted`, which already carries the struck-through old price under an offer) and a "Reference Price" line: `__reference_label` then `__reference_price` (`commerce/product-reference-price-storefront.md`).
 - The line is `pg-hide-if-empty small fw-normal text-body-secondary`, not `d-flex`, so it stays centred in the Boutique's centred cards; both tokens are empty without a reference, and the box is left out ([[widget-hide-if-empty]]).
+- The Salon's gift cards (1.5.0), the Online Courses' cards, lines and buy boxes (1.4.0) and the Events' pass cards (2.2.0) print the same line. These three link no parcel lookup: nothing they sell is shipped.
 - Only the templates' own card trees (home listings, the Boutique's gift guide, the Bookshop's shelves). The shop and product pages keep the editor's layout (`'tree' => 'starter'`). Hello has no own cards.
 
 ## Where is the guest parcel lookup linked?

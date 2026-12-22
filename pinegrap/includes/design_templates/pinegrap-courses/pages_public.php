@@ -25,30 +25,10 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 $public_pages = array();
 
-// A course as a card of the lists: its picture, subject and level, title,
-// summary, instructor, length and price, linked to its overview page.
-$course_card = function ($key) use ($courses, $instructors, $course_lessons, $el, $col, $image, $heading, $para, $span, $icon, $photo, $attr, $subject_badge, $level_badge) {
-    $c = $courses[$key];
-    return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm rounded-4 overflow-hidden pco-lift', $c['title'], array(
-            $el('div', 'ratio ratio-16x9 bg-body-tertiary', lang('Picture Frame'), array(
-                $image($photo('course-' . $key, 800, 450), $c['title'], 'object-fit-cover', array('_attrs' => array($attr('loading', 'lazy')))),
-            )),
-            $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array(
-                $el('div', 'd-flex flex-wrap gap-2 mb-2', lang('Badges'), array($subject_badge($c['subject']), $level_badge($c['level']))),
-                $el('h3', 'h5 fw-bold position-static', lang('Course Title'), array(
-                    $el('a', 'stretched-link link-body-emphasis text-decoration-none', lang('Link'), array(), array('text' => $c['title'], 'href' => '{{page:course_' . $key . '}}')),
-                )),
-                $para($c['summary'], 'small text-body-secondary'),
-                $para($instructors[$c['instructor']]['name'], 'small fw-semibold mb-3'),
-                $el('div', 'd-flex flex-wrap align-items-center gap-3 small text-body-secondary mt-auto', lang('Course Details'), array(
-                    $el('span', 'd-inline-flex align-items-center gap-1', lang('Lessons'), array($icon('bi-collection-play'), $span(sprintf(lang('%d lessons'), count($course_lessons($key))), '', lang('Text')))),
-                    $el('span', 'd-inline-flex align-items-center gap-1', lang('Length'), array($icon('bi-clock'), $span($c['length'], '', lang('Text')))),
-                    $span($c['price'], 'ms-auto fs-5 fw-bold text-body', lang('Price')),
-                )),
-            )),
-        )),
-    ), '6', '4');
+// A course as a card of the lists: its product's card (shop.php), which
+// opens the course's page.
+$course_card = function ($key) use ($col, $widget) {
+    return $col(array($widget('course_card_' . $key)), '6', '4');
 };
 
 // The school's figures, in a row of four.
@@ -285,9 +265,9 @@ $public_pages[] = array(
             $container(array(
                 $fx($section_header(lang('Our students'), lang('What students say')), $fade_in),
                 $rise($row(array(
-                    $testimonial(lang('“I had tried to learn HTML three times. This time I published my site in the second week.”'), lang('Deniz K.'), lang('Build Your First Website')),
-                    $testimonial(lang('“The pivot table lesson alone saved me an hour every Monday.”'), lang('Aylin M.'), lang('Data Analysis with Spreadsheets')),
-                    $testimonial(lang('“Maya\'s feedback on my wireframes was worth the whole course.”'), lang('Tom R.'), lang('UX Design Fundamentals')),
+                    $testimonial(lang('“I had tried to learn HTML three times. This time I published my site in the second week.”'), lang('Deniz K.'), sprintf(lang('%s student'), $subjects['development']['title'])),
+                    $testimonial(lang('“The pivot table lesson alone saved me an hour every Monday.”'), lang('Aylin M.'), sprintf(lang('%s student'), $subjects['data']['title'])),
+                    $testimonial(lang('“Maya\'s feedback on my wireframes was worth the whole course.”'), lang('Tom R.'), sprintf(lang('%s student'), $subjects['design']['title'])),
                 ), '4')),
                 $widget('google_reviews'),
             )),
@@ -306,21 +286,26 @@ $public_pages[] = array(
 );
 
 // ── Courses ─────────────────────────────────────────────────────────────
-// A section for each subject (#subject-<key>) with its courses.
+// A section for each subject (#subject-<key>) with its courses. The link to
+// a course's page stands beside the subject too, so the pages are reached on
+// a site without the shop, where no card is drawn.
 $subject_sections = array();
 foreach ($subjects as $skey => $s) {
     $cards = array();
+    $ways = array();
     foreach ($courses as $ckey => $c) {
-        if ($c['subject'] === $skey) $cards[] = $course_card($ckey);
+        if ($c['subject'] !== $skey) continue;
+        $cards[] = $course_card($ckey);
+        $ways[] = $link(lang('Syllabus and free lesson'), '{{page:course_' . $ckey . '}}', 'btn btn-sm btn-outline-primary', array($attr('aria-label', sprintf(lang('Syllabus and free lesson: %s'), $s['title']))));
     }
     $subject_sections[] = $el('section', 'py-4', $s['title'], array(
-        $el('div', 'd-flex align-items-center gap-3 mb-3', lang('Subject'), array(
+        $el('div', 'd-flex flex-wrap flex-md-nowrap align-items-center gap-3 mb-3', lang('Subject'), array_merge(array(
             $icon_tile($s['icon']),
-            $el('div', '', lang('Text'), array(
+            $el('div', 'flex-grow-1 w-50', lang('Text'), array(
                 $heading('h2', $s['title'], 'h4 fw-bold mb-1'),
                 $para($s['text'], 'text-body-secondary mb-0'),
             )),
-        )),
+        ), $ways)),
         $rise($row($cards, '4')),
     ), $searchable('subject-' . $skey, $s['topics']));
 }
@@ -391,7 +376,7 @@ foreach ($courses as $key => $c) {
 
     $enrol = $el('aside', 'card border-0 shadow rounded-4 pg-courses-enrol', lang('Enrol Box'), array(
         $el('div', 'card-body p-4', lang('Card Body'), array(
-            $span($c['price'], 'd-block display-6 fw-bold mb-1', lang('Price')),
+            $widget('buy_' . $key),
             $para(lang('One payment, no end date. Watch on any device.'), 'small text-body-secondary mb-3'),
             $heading('h3', lang('This course includes'), 'h6 fw-bold mb-2'),
             $el('ul', 'list-unstyled d-grid gap-2 small mb-4', lang('Includes'), array(
@@ -401,7 +386,6 @@ foreach ($courses as $key => $c) {
                 $fact('bi-chat-dots', lang('Questions under every lesson')),
                 $fact('bi-phone', lang('Watch on any device')),
             )),
-            $widget('buy_' . $key),
             $el('div', 'd-grid gap-2', lang('Buttons'), array(
                 $link(lang('Watch the free lesson'), '{{page:lesson_' . $lessons[0]['key'] . '}}', 'btn btn-outline-secondary'),
                 $link(lang('Request enrolment'), '{{page:enrolment}}?course=' . rawurlencode($c['title']), 'btn btn-outline-primary'),
@@ -467,7 +451,7 @@ $instructor_profiles = array();
 foreach ($instructors as $key => $i) {
     $taught = array();
     foreach ($courses as $ckey => $c) {
-        if ($c['instructor'] === $key) $taught[] = $el('li', 'mb-1', lang('List Item'), array($link($c['title'], '{{page:course_' . $ckey . '}}', 'fw-semibold')));
+        if ($c['instructor'] === $key) $taught[] = $widget('course_line_' . $ckey);
     }
     $instructor_profiles[] = $col(array(
         $el('article', 'card h-100 border-0 shadow-sm rounded-4 overflow-hidden', $i['name'], array(
@@ -477,8 +461,7 @@ foreach ($instructors as $key => $i) {
                 $heading('h2', $i['name'], 'h5 fw-bold mb-1'),
                 $para($i['role'], 'small text-primary mb-2'),
                 $para($i['bio'], 'small text-body-secondary mb-3'),
-                $para(lang('Teaches'), 'small text-uppercase fw-semibold text-body-secondary mb-1'),
-                $el('ul', 'list-unstyled small mb-0', lang('Courses'), $taught),
+                $el('div', 'small', lang('Courses'), $taught),
             )),
         ), $searchable('instructor-' . $key, $i['role'] . ', ' . $subjects[$i['subject']]['title'])),
     ), '6', '4');
@@ -511,13 +494,11 @@ $public_pages[] = array(
 );
 
 // ── Pricing ─────────────────────────────────────────────────────────────
-// Each course on its own, the membership, and training for teams.
+// Each course on its own, the membership, and training for teams; the names
+// and prices on sale are the shop's (shop.php), then its gift cards.
 $price_rows = array();
 foreach ($courses as $key => $c) {
-    $price_rows[] = $el('li', 'list-group-item d-flex justify-content-between align-items-center gap-3 px-0 bg-transparent', $c['title'], array(
-        $link($c['title'], '{{page:course_' . $key . '}}', 'link-body-emphasis'),
-        $span($c['price'], 'fw-bold text-nowrap', lang('Price')),
-    ));
+    $price_rows[] = $widget('course_line_' . $key);
 }
 $plan_card = function ($title, $price, $text, $children, $featured) use ($el, $heading, $para, $span) {
     return $el('div', 'card h-100 rounded-4 ' . ($featured ? 'border-primary border-2 shadow' : 'border-0 shadow-sm'), $title, array(
@@ -540,11 +521,11 @@ $public_pages[] = array(
         $el('section', 'py-5', lang('Plans'), array(
             $container(array(
                 $rise($row(array(
-                    $col(array($plan_card(lang('One course'), lang('From $79'), lang('Pay once for a course and keep it, with every lesson, its project and the instructor\'s feedback.'), array(
-                        $el('ul', 'list-group list-group-flush mb-3', lang('Courses'), $price_rows),
+                    $col(array($plan_card(lang('One course'), lang('Pay per course'), lang('Pay once for a course and keep it, with every lesson, its project and the instructor\'s feedback.'), array(
+                        $el('div', 'mb-3', lang('Courses'), $price_rows),
                         $link(lang('Browse courses'), '{{page:courses}}', 'btn btn-outline-primary mt-auto'),
                     ), false)), '', '4'),
-                    $col(array($plan_card($membership['title'], $membership['price'], $membership['text'], array(
+                    $col(array($plan_card(lang('Membership'), lang('By the year or the month'), lang('The members\' library and the monthly live sessions, for as long as you are a member.'), array(
                         $check_list($membership['items'], 'list-unstyled mb-4'),
                         $widget('buy_membership'),
                         $link(lang('What is in the library?'), '{{page:library}}', 'btn btn-link mt-auto'),
@@ -556,6 +537,7 @@ $public_pages[] = array(
                 ), '4')),
             )),
         ), $searchable('plans', lang('price, cost, membership, subscription, team, invoice'))),
+        $widget('gift_cards'),
         $el('section', 'py-5 bg-body-tertiary', lang('FAQ'), array(
             $container(array(
                 $row(array(
@@ -566,7 +548,7 @@ $public_pages[] = array(
                     $col(array(
                         $el('div', 'accordion', lang('Questions'), array(
                             $faq(1, lang('How long can I watch a course I bought?'), lang('As long as the course is online. A bought course has no end date.'), lang('access, how long, expire, lifetime'), 'co-pay'),
-                            $faq(2, lang('Does the membership renew by itself?'), lang('No. The membership runs for a year from the day you buy it; buy it again to renew.'), lang('renew, cancel, subscription, automatic'), 'co-pay'),
+                            $faq(2, lang('Does the membership renew by itself?'), lang('The yearly one does not: it runs for a year from the day you buy it. The monthly one renews every month until you stop it in My Account.'), lang('renew, cancel, subscription, automatic'), 'co-pay'),
                             $faq(3, lang('Can I get my money back?'), lang('Yes, within 14 days of buying, if you have watched less than a third of the course. Write to us from your order.'), lang('refund, money back, return'), 'co-pay'),
                         ), array('id' => 'co-pay')),
                     ), '', '8'),

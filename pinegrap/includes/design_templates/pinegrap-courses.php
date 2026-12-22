@@ -30,8 +30,10 @@
  * and lessons sit in the course's own private folder; the course is a
  * product of the Courses group of the catalog ('catalog', from shop.php)
  * that gives the buyer that folder once the order is paid. The membership
- * is a product that renews the buyer's membership, which opens the
- * members' library in the membership folder. Without the shop, Enrol opens
+ * is a product that renews the buyer's membership, by the year or every
+ * month by itself, which opens the members' library in the membership
+ * folder. Courses are reviewed with stars and asked about on their
+ * product's page, kept in Favourites, and given as gift cards. Without the shop, Enrol opens
  * an enrolment request and the staff give the folder in the control panel.
  * The catalog and the newsletter's contact group ('contact_groups') are
  * made once and found again by their names the next time
@@ -157,6 +159,9 @@ $courses_css = implode("\n", array(
     // The home page's first section: a wash of the palette's two colours.
     '.pco-hero{background-color:var(--bs-tertiary-bg)}',
     '@supports (background-color:color-mix(in srgb,red 8%,blue)){.pco-hero{background-image:linear-gradient(160deg,color-mix(in srgb,var(--bs-primary) 14%,var(--bs-body-bg)) 0%,var(--bs-body-bg) 60%,color-mix(in srgb,var(--bs-secondary) 8%,var(--bs-body-bg)) 100%);background-color:var(--bs-body-bg)}}',
+    // A product's text on a card: its first three lines.
+    '.pco-card-text{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;overflow:hidden}',
+    '.pco-card-text>:last-child{margin-bottom:0}',
     // Cards that lead somewhere rise a little under the pointer.
     '.pco-lift{transition:transform .2s ease,box-shadow .2s ease}',
     '.pco-lift:hover,.pco-lift:focus-visible,.pco-lift:focus-within{transform:translateY(-3px);box-shadow:var(--bs-box-shadow)}',
@@ -198,7 +203,7 @@ $courses_folders['members'] = array('name' => 'members', 'parent' => 'root', 'ac
 
 return array(
     'name'        => lang('Online Courses'),
-    'version'     => '1.3.1',
+    'version'     => '1.4.0',
     // Switched on at the first Publish where they are off: the forms the
     // enrolment and assignments are, the shop the courses are sold in, and
     // the courses whose blocks the classrooms, lessons and My Courses show.
@@ -225,6 +230,7 @@ return array(
         lang('With the shop on, a paid course opens its classroom by itself, and an all-access membership opens the members\' library; without it, an enrolment request the staff answer.'),
         lang('The student\'s progress in each course: a bar and every lesson\'s state in the classroom, "Mark as done" under each lesson and their courses on My Courses, once the course is set up on the Courses screen.'),
         lang('Assignments students send from a lesson and follow from their account, with the instructor\'s feedback and a status; questions under every lesson.'),
+        lang('Reviews with stars and questions on each course\'s product page, a Favourites list, gift cards sent by e-mail, and a membership that can renew every month by itself.'),
         lang('A staff area with the enrolment requests and the assignments, a blog, an inbox and a help center that searches the whole site.'),
     ),
 
