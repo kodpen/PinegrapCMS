@@ -6,7 +6,7 @@ description: News template publishing: who may submit, the three-row live rule, 
 ## Who may submit, and how is an author let in?
 - A member with view rights on `contributors` (Users, Private Content Access). Editors: role ≤ 2, or edit rights on `private` (inherited by `contributors`) plus "Reach the data submitted through forms" for Change Status.
 - Tips and contact messages sit in `public` (visitors must send them), so a role-3 editor needs `public` ticked under Content and Forms (edit rights, `check_edit_access()`) to open a tip in the panel or answer in the inbox; the staff note says so.
-- `my_account.staff_page_id = {{tab:my_articles}}` shows the author desk card; `login_region.staff_page_id = {{tab:staff}}` the "Newsroom desk" link.
+- `my_account.staff_page_id = {{tab:my_articles}}` shows the author desk card, the only link there: the footer and the account menu are also seen by readers (403); `login_region.staff_page_id = {{tab:staff}}` the "Newsroom desk" link.
 
 ## What makes a piece public?
 - Every public list, the ticker, most read and the article view carry: status = Live on the site; publish_date >= `2000-01-01 00:00:00`; publish_date <= current date and time.
