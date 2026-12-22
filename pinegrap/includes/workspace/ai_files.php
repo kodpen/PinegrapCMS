@@ -372,8 +372,24 @@ function ws_ai_files_unread_note($files, $state)
 }
 
 /**
- * The files of a request's asking message that read_file is to read, a
- * voice message left out (its words are in the brief).
+ * The files of a message that read_file is to read: a voice message left
+ * out (its words are in the brief), and a picture the model is shown or told
+ * why not (ai_images.php), as the brief leaves it out. Pure.
+ *
+ * @param array   $message the asking ws_messages row
+ * @param array[] $group   ws_file_group_rows()
+ * @return array[] ws_file_group_files() rows
+ */
+function ws_ai_files_to_read($message, $group)
+{
+    return array_values(array_filter(ws_file_group_readable(ws_file_group_files($message, $group)), function ($file) {
+        return !function_exists('ws_ai_image_name_ok') || !ws_ai_image_name_ok($file['name']);
+    }));
+}
+
+/**
+ * The files of a request's asking message that read_file is to read
+ * (ws_ai_files_to_read()).
  *
  * @param array $row ws_ai_requests row
  * @return array[]
@@ -386,7 +402,7 @@ function ws_ai_request_files($row)
         return array();
     }
 
-    return ws_file_group_readable(ws_file_group_files($message, ws_file_group_rows($message)));
+    return ws_ai_files_to_read($message, ws_file_group_rows($message));
 }
 
 /**

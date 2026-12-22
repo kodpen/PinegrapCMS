@@ -157,3 +157,21 @@ function test_workspace_ai_files_wired()
 	$parity = ws_ai_parity();
 	pg_assert_true(in_array('read_file', $parity['files']['tools'], true), 'the register holds it');
 }
+
+// The brief leaves a picture out of the files to read, as the model is shown
+// it (ai_images.php), and read_file refuses one: an answer about a photo was
+// still sent back for it, with the order to say that it cannot be read.
+function test_workspace_ai_files_a_picture_is_not_to_be_read()
+{
+	$message = array('id' => 50, 'file_id' => 95, 'file_name' => 'shelf.jpg', 'file_group' => 0, 'deleted_at' => 0);
+	pg_assert_same(array(), ws_ai_files_to_read($message, array()), 'a picture alone');
+	pg_assert_same('', ws_ai_files_unread_note(ws_ai_files_to_read($message, array()), array()), 'its answer passes');
+
+	$group = array(
+		array('id' => 50, 'file_id' => 95, 'file_name' => 'shelf.jpg', 'file_group' => 50, 'deleted_at' => 0),
+		array('id' => 51, 'file_id' => 96, 'file_name' => 'offer.pdf', 'file_group' => 50, 'deleted_at' => 0),
+	);
+	$files = ws_ai_files_to_read($group[0], $group);
+	pg_assert_same(array(51), array_column($files, 'message_id'), 'of files sent together, the others');
+	pg_assert_same(array(50), array_column(ws_ai_files_to_read(array('file_name' => 'list.csv') + $message, array()), 'message_id'), 'a file is read');
+}
