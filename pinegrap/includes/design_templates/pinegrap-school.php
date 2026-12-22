@@ -12,7 +12,8 @@
  * per date; home learning, a short course a family follows at home with
  * its progress; an admission application the parent
  * follows from their account, with the status and the school office's
- * answers, and a school visit request; a contact page whose messages
+ * answers, a school visit request and a school tour booked online at a free
+ * time; a contact page with a map of the school's places, whose messages
  * become conversations, News (the blog) with its post page, a newsletter,
  * the sign-in and account pages, a staff area (the new event form, the
  * admission applications, the visit requests, the blog and staff
@@ -29,8 +30,10 @@
  * parts.php keeps the sample data in $programmes, $events, $staff and
  * $classes, so no part's return is kept under those names.
  *
- * Publish switches on the designed forms, the calendars and the courses
- * ('features'). The calendar's dates are events of the site's calendars
+ * Publish switches on the designed forms, the calendars, the courses and
+ * the map ('features'), fills an empty calendar with sample events
+ * ('events') and an empty booking book with the school tour ('booking').
+ * The calendar's dates are events of the site's calendars
  * (Calendars in the control panel); the home learning pages carry the
  * palette's course blocks, which show once the course is set up on the
  * Courses screen with the learning folder, and stay hidden until then.
@@ -110,6 +113,7 @@ $search_sections = array(
     'contact' => array(
         lang('Contact Details') => array('contact-details', lang('address, phone, e-mail, school office, opening hours')),
         lang('Inbox Note')      => array('inbox-note', lang('answer, reply, conversation, inbox')),
+        lang('Getting Here')    => array('getting-here', lang('map, directions, parking, bus, drop-off, find the school')),
     ),
 );
 $searchable_tree = function ($node, $marks, &$used) use (&$searchable_tree) {
@@ -210,11 +214,43 @@ $school_css = implode("\n", array(
 
 return array(
     'name'        => lang('Private School'),
-    'version'     => '2.1.1',
+    'version'     => '2.2.0',
     // Switched on at the first Publish where they are off: the designed
     // forms (events, applications, visits), the calendars (the school
-    // calendar's term dates and days) and the courses (home learning).
-    'features'    => array('forms', 'calendars', 'courses'),
+    // calendar's term dates and days), the courses (home learning) and the
+    // map of the contact page.
+    'features'    => array('forms', 'calendars', 'courses', 'maps'),
+    // Sample bookings Publish makes while Settings › Bookings has no
+    // service (includes/fn/design_template_booking.php): free, within the
+    // school office's hours.
+    'booking'     => array(
+        'services' => array(
+            array('name' => lang('School tour'), 'minutes' => 45, 'price' => 0),
+            array('name' => lang('Meeting with the admissions office'), 'minutes' => 30, 'price' => 0),
+        ),
+        'staff'    => array('hours' => array(
+            1 => array(array('09:00', '16:00')),
+            2 => array(array('09:00', '16:00')),
+            3 => array(array('09:00', '16:00')),
+            4 => array(array('09:00', '16:00')),
+            5 => array(array('09:00', '16:00')),
+        )),
+    ),
+    // Sample events Publish makes while the site's calendars are empty: the
+    // days ahead of the day of publishing.
+    'events'      => array(
+        'calendar' => lang('School Calendar'),
+        'items'    => array(
+            array('name' => lang('Open Morning'), 'day' => 7, 'start' => '09:30', 'minutes' => 120,
+                'description' => lang('Families looking for a place walk through the classrooms and the garden and meet the teachers.')),
+            array('name' => lang('Parents\' Evening'), 'day' => 14, 'start' => '17:00', 'minutes' => 120,
+                'description' => lang('Ten minutes with your child\'s teachers. Book your time with the school office.')),
+            array('name' => lang('Staff Training Day'), 'day' => 21, 'start' => '08:00', 'minutes' => 540,
+                'description' => lang('The school is closed to the children while the teachers learn; the office answers the phone.')),
+            array('name' => lang('Children\'s Concert'), 'day' => 28, 'start' => '18:00', 'minutes' => 90,
+                'description' => lang('Every class sings or plays in the school hall. Families and friends are welcome.')),
+        ),
+    ),
     'framework'   => 'bootstrap5',
     'order'       => 93,
     'icon'        => 'bi-backpack',
@@ -238,6 +274,7 @@ return array(
         lang('A day at school, the approach, the campus, the teachers, the fees as words and the questions.'),
         lang('School events as a collection with a page per event and a filter by programme, and the school calendar with the term dates, holidays and closed days.'),
         lang('Admission applications and school visit requests followed from the parent\'s account, with the status and the school office\'s answers; home learning with each lesson marked done, News, a newsletter, an inbox, a staff area and an accessibility statement.'),
+        lang('A school tour booked online at a free time, and a map of the school and its drop-off on the contact page.'),
     ),
 
     // Made (or found again) when the template is opened; see _pg_tpl_folders().
@@ -282,7 +319,7 @@ return array(
     // The template's own look: the School blocks' pg-school- rules and its
     // psh- rules in one User Styles entry, and its two fonts.
     'assets'      => array(
-        'css'   => pg_design_template_user_styles(array('school-hero', 'school-ages', 'school-year'), $school_css),
+        'css'   => pg_design_template_user_styles(array('locations-map', 'school-hero', 'school-ages', 'school-year'), $school_css),
         'fonts' => json_encode($school_fonts),
     ),
 );

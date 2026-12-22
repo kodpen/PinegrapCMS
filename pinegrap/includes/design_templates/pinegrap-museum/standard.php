@@ -80,9 +80,13 @@ $standard_pages[] = array(
                                 $icon('bi-envelope', 'text-primary'),
                                 $link($museum['email'], 'mailto:' . $museum['email'], 'link-body-emphasis text-decoration-none'),
                             )),
-                            $el('p', 'd-flex align-items-center gap-2 mb-0', lang('Opening hours'), array(
+                            $el('p', 'd-flex align-items-center gap-2 mb-2', lang('Opening hours'), array(
                                 $icon('bi-clock', 'text-primary'),
                                 $span($museum['hours'], '', lang('Text')),
+                            )),
+                            $el('p', 'd-flex align-items-center gap-2 mb-0', lang('Directions'), array(
+                                $icon('bi-signpost', 'text-primary'),
+                                $link(lang('How to get here'), '{{page:visit}}#mz-getting-here', 'link-body-emphasis'),
                             )),
                         )),
                         $el('div', 'p-4 rounded-3 border mt-4', lang('Inbox Note'), array(

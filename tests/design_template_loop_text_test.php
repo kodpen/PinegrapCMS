@@ -36,8 +36,6 @@ function _test_dtlt_known()
 {
 	$card = 'one product\'s description printed on every product card';
 	return array(
-		'pinegrap-museum|gift_catalog|Any amount, typed in the cart'                     => $card,
-		'pinegrap-museum|membership_catalog|Two adults at the same address'              => $card,
 		'pinegrap-planetarium|membership_catalog|Two adults and their children under'    => $card,
 		'pinegrap-skiresort|rental_catalog|Skis, boots and poles, fitted by'             => $card,
 		'pinegrap-skiresort|season_pass_catalog|Two adults and their children under'     => $card,
@@ -53,7 +51,7 @@ function _test_dtlt_known()
 // How many entries the list holds; lowered each time one leaves.
 function _test_dtlt_known_start()
 {
-	return 11;
+	return 9;
 }
 
 // The words of a node's own text: tags stripped, entities decoded, a piece

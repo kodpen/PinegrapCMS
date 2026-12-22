@@ -4,8 +4,8 @@ description: Museum 2.1.0 (TR36): museum calendar, dated admission tickets, memb
 ---
 
 ## What did TR36 add? (2.1.0, #13521)
-- `features`: forms, calendars, commerce, tickets ([[design-template-features]]). Publish makes no calendar event.
-- `calendar` (public, events.php): `calendar_view` widget (monthly, week from Monday, every calendar of the site) opening `calendar_event` (`calendar_event_view`, out of the sitemap). Dates are events the museum adds under Calendars; the Events collection stays as it was.
+- `features`: forms, calendars, commerce, tickets ([[design-template-features]]). Sample events since 2.2.0: [[design-template-music-school-museum-features]].
+- `calendar` (public, events.php): `calendar_view` widget (monthly, week from Monday, every calendar of the site) opening `calendar_event` (`calendar_event_view`, out of the sitemap). Dates are events under Calendars; the Events collection stays as it was.
 - Tickets: every `MUSEUM-TICKET-*` product carries `gives_tickets`, so with Tickets on each unit sold gives a ticket with its code. The Tickets page's step 2 says so.
 - Membership: every `MUSEUM-MEMBER-*` tier carries `membership_days` 365 (`membership_renewal` on the product): a paid order renews the buyer's membership for a year.
 - Gift: the Gifts group, `MUSEUM-GIFT` with `donation` true (the visitor types the amount in the cart; `$gift_prices` in parts.php is the suggested amount). Its page `donate` (shop, `requires` ecommerce) places `gift_catalog`.
