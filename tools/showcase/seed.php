@@ -71,6 +71,10 @@ if (!is_file($sc_options['pinegrap'] . '/init.php')) {
     exit(1);
 }
 
+// The run changes directory below and starts itself again after the settings
+// section: a relative folder would then be looked for in the wrong place.
+$sc_options['pinegrap'] = realpath($sc_options['pinegrap']);
+
 // Started like job.php, without HTTP_HOST: init.php then takes the run for a
 // scheduled one and reads the hostname and path from the site's settings.
 chdir($sc_options['pinegrap']);
@@ -109,6 +113,28 @@ foreach ($sc_only as $name) {
     }
 }
 
+// A section can also end the process itself: a fatal error, or an exit() in
+// the product code it calls, which may carry the exit code 0 and print
+// nothing. The name of the section at work is kept here until it is through.
+$sc_running = '';
+
+register_shutdown_function(function () {
+    global $sc_running;
+
+    if ($sc_running === '') {
+        return;
+    }
+
+    $error = error_get_last();
+
+    if (is_array($error) && in_array($error['type'], array(E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR, E_USER_ERROR, E_RECOVERABLE_ERROR), true)) {
+        fwrite(STDERR, $error['message'] . ' in ' . $error['file'] . ':' . $error['line'] . "\n");
+    }
+
+    fwrite(STDERR, '[' . $sc_running . "] stopped before its end: the sections after it did not run\n");
+    exit(1);
+});
+
 sc_say('Site: ' . $sc_host . ' · database ' . DB_DATABASE);
 
 foreach ($sc_sections as $name => $text) {
@@ -123,22 +149,47 @@ foreach ($sc_sections as $name => $text) {
 
     sc_say('[' . $name . '] ' . $text);
 
+    $sc_running = $name;
     $result = call_user_func('sc_section_' . $name);
 
     if ($result === false) {
-        sc_say('[' . $name . '] stopped: see the line above');
+        $sc_running = '';
+        fwrite(STDERR, '[' . $name . "] stopped: see the line above\n");
         exit(1);
     }
 
     sc_state_set('done.' . $name, time());
 
+    // Without its mark the settings section would run, and start the run
+    // again, without end.
+    if (!sc_state_get('done.' . $name)) {
+        $sc_running = '';
+        fwrite(STDERR, '[' . $name . '] stopped: the state file in ' . $sc_options['pinegrap'] . "/data cannot be written\n");
+        exit(1);
+    }
+
     // The panel's language is read once per process: the sections after a
     // change of it run in a new one, so the module's own texts (starter
     // tables, system lines) come out in the new language.
     if ($name === 'settings') {
-        passthru(escapeshellarg(PHP_BINARY) . ' ' . implode(' ', array_map('escapeshellarg', $argv)), $sc_code);
+        $sc_command = array(PHP_BINARY, __FILE__, '--pinegrap=' . $sc_options['pinegrap']);
+
+        if ($sc_options['only'] !== '') {
+            $sc_command[] = '--only=' . $sc_options['only'];
+        }
+
+        $sc_code = 1;
+        passthru(implode(' ', array_map('escapeshellarg', $sc_command)), $sc_code);
+        $sc_running = '';
+
+        if ($sc_code !== 0) {
+            fwrite(STDERR, 'The run started again after [settings] ended with exit code ' . $sc_code . ".\n");
+        }
+
         exit($sc_code);
     }
+
+    $sc_running = '';
 }
 
 sc_say('Done.');
