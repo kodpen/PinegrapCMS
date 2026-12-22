@@ -3994,7 +3994,7 @@
     "A subscription renewal fails": "Falla la renovación de una suscripción",
     "A subscription renewal payment failed: {{record}}": "Falló el pago de renovación de una suscripción: {{record}}",
     "A subscription renewal was reported": "Se informó de la renovación de una suscripción",
-    "A subscription was cancelled; it runs until next_charge_at and is not charged again (its end that day is not announced)": "Se canceló una suscripción; sigue hasta next_charge_at y no se vuelve a cobrar (su fin ese día no se anuncia)",
+    "A subscription was cancelled and is not charged again; it runs until next_charge_at, which is null when a payment was due or being settled (its end is not announced)": "Se canceló una suscripción y no se vuelve a cobrar; sigue hasta next_charge_at, que es null si había un pago pendiente o en proceso (su fin no se anuncia)",
     "A subscription was charged for its next period; order_id names the renewal order": "Se cobró una suscripción por su siguiente periodo; order_id nombra el pedido de renovación",
     "A subscription was paused: nothing is charged until it is resumed": "Se puso en pausa una suscripción: no se cobra nada hasta que se reanude",
     "A subscription whose renewal payment is still being settled cannot be paused.": "Una suscripción cuyo pago de renovación aún se está liquidando no se puede poner en pausa.",

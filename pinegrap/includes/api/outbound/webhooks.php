@@ -101,7 +101,11 @@ function api_webhook_core_events() {
 		// product_id, status, previous_status, kind (the history event),
 		// order_id (the renewal order), amount, currency, next_charge_at,
 		// retry_count, product_name and order_number (the renewal order's)
-		// follow, never the card or its links. Announced once per written
+		// follow, never the card or its links. next_charge_at is null for a
+		// subscription cancelled with a payment due (it ends at the renewal
+		// job's next run) or while a renewal payment is being settled; a paused
+		// one keeps its date, and a resume after it moves to the next of the
+		// series (pg_subscription_transition_fields()). Announced once per written
 		// event, whoever made the move: the renewal job, a payment service's
 		// message, the customer in My Account, staff on the panel or the API.
 		// A bounce or a spam complaint recorded for an address
@@ -134,7 +138,7 @@ function api_webhook_core_events() {
 		'queue.no_show' => 'A called walk-in queue number was marked Not here and left the queue (one moved back to wait again is not announced)',
 		'subscription.renewed'   => 'A subscription was charged for its next period; order_id names the renewal order',
 		'subscription.failed'    => 'A subscription\'s renewal was refused or waits for the customer to confirm the payment; status ended when the last retry failed (the end itself is not announced again)',
-		'subscription.cancelled' => 'A subscription was cancelled; it runs until next_charge_at and is not charged again (its end that day is not announced)',
+		'subscription.cancelled' => 'A subscription was cancelled and is not charged again; it runs until next_charge_at, which is null when a payment was due or being settled (its end is not announced)',
 		'subscription.paused'    => 'A subscription was paused: nothing is charged until it is resumed',
 		'subscription.resumed'   => 'A paused subscription was resumed and is charged again from next_charge_at',
 		// A customer's store credit (includes/fn/store_credit_events.php): id is
