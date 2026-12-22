@@ -16,6 +16,8 @@
 
 include('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
+// pg_form_picker_empty_reason(): why there is no form to choose.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_import.php');
 
 $user = validate_user();
 validate_forms_access($user);
@@ -99,7 +101,10 @@ $programs_list = pg_list_table_printed(array(
 // refused add (?add=1).
 $programs_form_options = '<option value="">' . h(lang('Choose a form')) . '</option>';
 
-foreach (pg_application_program_forms($user) as $page_id => $form) {
+$programs_forms = pg_application_program_forms($user);
+$programs_form_empty = pg_form_picker_empty_reason($user['role'], count($programs_forms));
+
+foreach ($programs_forms as $page_id => $form) {
     $programs_form_options .= '<option value="' . (int) $page_id . '">' . h($form['name']) . '</option>';
 }
 
@@ -116,7 +121,7 @@ $programs_drawer = '
             </div>
             <div class="drawer-body flex-grow-1 overflow-auto">
                 <div class="form-field mb-5"><label class="form-label pg-field-label" for="aprog_add_name">' . h(lang('Name')) . '</label><input type="text" class="pg-input" id="aprog_add_name" name="name" maxlength="150" required></div>
-                <div class="form-field mb-5"><label class="form-label pg-field-label" for="aprog_add_form">' . h(lang('Form')) . '</label><select class="pg-input" id="aprog_add_form" name="page_id" required>' . $programs_form_options . '</select><div class="form-text">' . h(lang('Entries are the form\'s submissions.')) . '</div></div>
+                <div class="form-field mb-5"><label class="form-label pg-field-label" for="aprog_add_form">' . h(lang('Form')) . '</label><select class="pg-input" id="aprog_add_form" name="page_id" required>' . $programs_form_options . '</select><div class="form-text">' . h(($programs_form_empty !== '') ? $programs_form_empty : lang('Entries are the form\'s submissions.')) . '</div></div>
             </div>
             <div class="drawer-footer d-flex align-items-center gap-3"><span class="flex-grow-1"></span>
                 <button type="button" class="pg-button pg-button-quiet" data-bs-dismiss="drawer">' . h(lang('Cancel')) . '</button>

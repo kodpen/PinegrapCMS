@@ -89,7 +89,7 @@ if ($user['role'] < 3) {
 $warning = '';
 
 if ($sms && ($filters['channel'] !== 'email') && !pg_sms_ready()) {
-    $warning = pg_messages_note(lang('SMS is not set up: a campaign is kept, but every number is refused until a provider is set up under Settings, Communication.'), ($user['role'] < 3) ? lang('Set up SMS') : '', pg_settings_link('contact', 'pgset-sms'));
+    $warning = pg_messages_note(lang('SMS is not set up: a campaign is kept, but every number is refused until a provider is set up under Settings, Communication.') . (($user['role'] < 3) ? '' : ' ' . lang('A manager can fix this.')), ($user['role'] < 3) ? lang('Set up SMS') : '', pg_settings_link('contact', 'pgset-sms'));
 }
 
 echo
