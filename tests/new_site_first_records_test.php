@@ -40,3 +40,14 @@ function test_new_site_first_records_new_booking_leads_to_the_booking_settings()
 	pg_assert_true(strpos($part, "pg_settings_may_open('bookings', \$user)") !== false, 'the reader may open them');
 	pg_assert_true(strpos($part, "pg_settings_link('bookings')") !== false, 'the address');
 }
+
+// An event is posted to a calendar: with none the view offers the calendar,
+// not the event form, which cannot be saved.
+function test_new_site_first_records_calendar_view_offers_the_calendar_first()
+{
+	$part = new_site_first_records_test_part('calendars.php', '$output_no_calendar = ', 'pg_page_shell(');
+
+	pg_assert_true(strpos($part, 'if (!$calendars)') !== false, 'only with no calendar');
+	pg_assert_true(strpos($part, "'add_calendar.php'") !== false, 'the calendar form');
+	pg_assert_true(strpos($part, "\$user['role'] < 3") !== false, 'only for those who may add one');
+}
