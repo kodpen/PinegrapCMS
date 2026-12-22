@@ -63,3 +63,22 @@ function test_designer_ai_site_add_hunt_nothing_added_is_said()
 	pg_assert_same(null, pg_design_ai_site_nothing($tpl, 'part'), 'a page without a widget is still a page of a part');
 	pg_assert_true(is_array(pg_design_ai_site_nothing($tpl, 'capability')), 'and nothing alone for a capability');
 }
+
+function test_designer_ai_site_add_hunt_a_kit_page_reaches_the_saved_pages()
+{
+	$saved = array(
+		array('key' => 'login', 'tab' => '41', 'name' => 'sign-in'),
+		array('key' => 'forgot_password', 'tab' => '42', 'name' => 'forgot'),
+	);
+	$tpl = _designer_ai_site_add_hunt_tpl(array('op' => 'add_page', 'type' => 'forgot_password'), array(), $saved);
+	pg_assert_same(array('forgot_password'), array_column($tpl['pages'], 'key'), 'the page asked for is added, a saved one of its kind or not');
+	pg_assert_true(strpos(json_encode(array($tpl['pages'], $tpl['widgets'])), '{{tab:login}}') === false, 'its settings name the site\'s sign-in page');
+	pg_assert_same('sign-in', $tpl['page_links']['login']);
+
+	$open = array(array('key' => 'login', 'tab' => 'tpla1_login', 'name' => 'login'));
+	$tpl = _designer_ai_site_add_hunt_tpl(array('op' => 'add_page', 'type' => 'forgot_password'), $open, $saved);
+	pg_assert_true(strpos(json_encode($tpl['widgets']), 'tab:tpla1_login') !== false, 'the open tab comes first');
+
+	$part = _designer_ai_site_add_hunt_tpl(array('op' => 'add_site_part', 'parts' => array('account')), array(), $saved);
+	pg_assert_same(array(), array_values(array_intersect(array('login', 'forgot_password'), array_column($part['pages'], 'key'))), 'a part is not added beside the site\'s own');
+}

@@ -793,22 +793,38 @@ function pg_design_ai_site_named_pages($config, $saved)
     return $out;
 }
 
+// Whether an addition is its own each time (a folder, a form, a plain page)
+// rather than pages of the kit or of a capability.
+function pg_design_ai_site_own($add)
+{
+    return ($add['kind'] === 'folder') || ($add['kind'] === 'form') || (($add['kind'] === 'page') && ($add['type'] === 'standard'));
+}
+
 /**
  * The pages an addition is not made beside and its settings and links
- * reach: those the design has open. A plain page and a form are their own
- * each time, so what is open says nothing about them. Pure.
+ * reach: those the design has open and those the site has saved, an open
+ * one first. A kit page asked for by its type is added beside a saved one
+ * of its kind. A plain page and a form are their own each time, so what is
+ * there says nothing about them. Pure.
  *
- * @param array $add  pg_design_ai_site_check()'s add
- * @param array $open the design's tabs, as the Studio sends them (key, tab, name)
+ * @param array $add   pg_design_ai_site_check()'s add
+ * @param array $open  the design's tabs, as the Studio sends them (key, tab, name)
+ * @param array $saved the same of the site (pg_design_ai_site_saved_pages())
  * @return array for pg_design_ai_site_link_held()
  */
-function pg_design_ai_site_held($add, $open)
+function pg_design_ai_site_held($add, $open, $saved)
 {
-    if (($add['kind'] === 'folder') || ($add['kind'] === 'form') || (($add['kind'] === 'page') && ($add['type'] === 'standard'))) {
+    if (pg_design_ai_site_own($add)) {
         return array();
     }
 
-    return $open;
+    if ($add['kind'] === 'page') {
+        $saved = array_filter($saved, function ($p) use ($add) {
+            return (string) $p['key'] !== $add['type'];
+        });
+    }
+
+    return array_merge(array_values($saved), $open);
 }
 
 /**
@@ -872,13 +888,8 @@ function pg_design_ai_site_prepare($add, $user)
     }
 
     $kind = $check['add']['kind'];
-    $held = pg_design_ai_site_held($check['add'], is_array($add['held'] ?? null) ? $add['held'] : array());
-
-    // A part or a capability is not added beside the site's own: its saved
-    // pages count as the open tabs do.
-    if (($kind === 'part') || ($kind === 'capability')) {
-        $held = array_merge(pg_design_ai_site_saved_pages(array('id' => pg_site_kit_source_id()) + $src), $held);
-    }
+    $held = pg_design_ai_site_held($check['add'], is_array($add['held'] ?? null) ? $add['held'] : array(),
+        pg_design_ai_site_own($check['add']) ? array() : pg_design_ai_site_saved_pages(array('id' => pg_site_kit_source_id()) + $src));
 
     if ($kind === 'capability') {
         $cap = $check['add']['capability'];
