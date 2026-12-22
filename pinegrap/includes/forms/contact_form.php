@@ -1594,6 +1594,91 @@ function pg_contact_bulk_set_opt_in($user, $contact_ids, $opt_in)
 }
 
 /**
+ * The switches of Edit Contact as they stood when the screen opened, as
+ * hidden fields: the opt-in status and, per group, whether the contact is in
+ * it and opted in to its e-mails. The save reads them
+ * (pg_contact_form_keep_unmoved()). After a refused save the fields it
+ * posted are carried on, so the opening values stay those of the first visit.
+ * Pure.
+ *
+ * @param mixed $opt_in         the stored contacts.opt_in
+ * @param array $contact_groups rows of id
+ * @param array $states         pg_contact_form_group_states()
+ * @param array $sent           pg_contact_form_sent_values(), array() on a first visit
+ * @return string
+ */
+function pg_contact_form_was_fields($opt_in, $contact_groups, $states, $sent = array())
+{
+    $values = array('opt_in_was' => ($opt_in == 1));
+
+    foreach ($contact_groups as $contact_group) {
+        $id = $contact_group['id'];
+
+        if ((($contact_group['kind'] ?? 'static') === 'dynamic') || !isset($states[$id])) {
+            continue;
+        }
+
+        $values['contact_group_' . $id . '_was'] = $states[$id]['in'];
+        $values['contact_group_opt_in_' . $id . '_was'] = $states[$id]['opt_in'];
+    }
+
+    $output = '';
+
+    foreach ($values as $name => $on) {
+        if (isset($sent[$name])) {
+            $on = (pg_contact_form_posted($sent, $name) === '1');
+        }
+
+        $output .= '<input type="hidden" name="' . h($name) . '" value="' . ($on ? '1' : '0') . '" />';
+    }
+
+    return $output;
+}
+
+/**
+ * The posted contact with every switch nobody moved on the screen put back
+ * to what is stored now. A person who unsubscribed, or was taken out of a
+ * group, while Edit Contact was open was subscribed and put back in by a
+ * save that only corrected a phone number. A switch without its "_was" field
+ * (a form opened before the field existed) stays as posted. Pure.
+ *
+ * @param array $post
+ * @param mixed $opt_in the stored contacts.opt_in
+ * @param array $states pg_contact_form_group_states() now
+ * @return array
+ */
+function pg_contact_form_keep_unmoved($post, $opt_in, $states)
+{
+    $stored = array('opt_in' => ($opt_in == 1));
+
+    foreach ($states as $id => $state) {
+        $stored['contact_group_' . $id] = $state['in'];
+        $stored['contact_group_opt_in_' . $id] = $state['opt_in'];
+    }
+
+    foreach ($stored as $name => $on) {
+        if (!isset($post[$name . '_was'])) {
+            continue;
+        }
+
+        $posted_on = (pg_contact_form_posted($post, $name) === '1');
+        $opened_on = (pg_contact_form_posted($post, $name . '_was') === '1');
+
+        if ($posted_on !== $opened_on) {
+            continue;
+        }
+
+        if ($on) {
+            $post[$name] = '1';
+        } else {
+            unset($post[$name]);
+        }
+    }
+
+    return $post;
+}
+
+/**
  * Every contact group, unordered, for the save.
  *
  * @return array  Rows of id, name, email_subscription

@@ -172,6 +172,8 @@ if (!$_POST) {
         $sent = array();
     }
 
+    $stored_opt_in = $row['opt_in'];
+
     if ($sent) {
         // The form shows a refused date as typed, not the stored one.
         $row = pg_contact_form_redraw_values($row, $sent);
@@ -233,6 +235,7 @@ if (!$_POST) {
     }
 
     $contact_groups = pg_contact_form_groups($user);
+    $stored_group_states = pg_contact_form_group_states($id, $contact_groups);
 
     // The Parasut contact id: shown read-only-ish once the first invoice set
     // it, else a note; posted back unchanged either way.
@@ -297,7 +300,7 @@ if (!$_POST) {
                                                 <label class="pg-text-2" for="opt_in">' . lang('Opt-In Status') . '</label>
                                             </div>
                                         </div>' . pg_mail_bounce_contact_badge(pg_mail_bounce_row($row['email_address'])))
-                            . pg_contact_form_detail_cards($row, $output_parasut, pg_contact_form_group_cells($contact_groups, pg_contact_form_sent_group_states($contact_groups, pg_contact_form_group_states($id, $contact_groups), $sent)))
+                            . pg_contact_form_detail_cards($row, $output_parasut, pg_contact_form_group_cells($contact_groups, pg_contact_form_sent_group_states($contact_groups, $stored_group_states, $sent)))
                             . pg_lead_journey_contact_card($id, $user)
                             . pg_customer_rhythm_contact_card($id, (string) $row['email_address'], $user)
                             . pg_feedback_contact_card($id, $row),
@@ -318,6 +321,7 @@ if (!$_POST) {
                                         <button type="submit" id="save_button" name="submit_save" value="Save" class="btn my-1 btn-solid theme-success"><span class="material-icons me-3" aria-hidden="true">save</span><span class="pg-btn-label">' . lang(array('string'=>'Save') ) . '</span></button>'
                     ), ($sent ? pg_contact_form_error_field('edit_contact') : '')) . '
                     <input type="hidden" name="id" value="' . $id . '">
+                    ' . pg_contact_form_was_fields($stored_opt_in, $contact_groups, $stored_group_states, $sent) . '
                 </form>
 
 </main>' .
@@ -379,6 +383,13 @@ if (!$_POST) {
             $send_to_query = pg_contact_form_send_to_query();
             pg_contact_form_refuse('edit_contact', $problem, 'edit_contact.php?id=' . $id . (($send_to_query !== '') ? '&' . $send_to_query : ''));
         }
+
+        // A switch nobody moved here keeps what is stored now: the person may
+        // have unsubscribed while the screen was open.
+        $_POST = pg_contact_form_keep_unmoved(
+            $_POST,
+            db_value("SELECT opt_in FROM contacts WHERE id = '" . $id . "'"),
+            pg_contact_form_group_states($id, pg_contact_form_all_groups()));
 
         if ($allow_again) {
             pg_mail_bounce_allow_contact($id);
