@@ -142,128 +142,23 @@ $_SESSION['ecommerce']['order_id'] = $new_order_id;
 // touches it.
 pg_market_cart_sync();
 
-$ship_tos = array();
+// The old order's lines go in the way any product is added to a cart, at
+// today's price and shipping, on the event date they were reserved for.
+foreach (pg_order_reorder_lines($old_order_id) as $line) {
+    $donation_amount = 0;
 
-// check if there is at least one unshippable order item
-$query =
-    "SELECT COUNT(*)
-    FROM order_items
-    LEFT JOIN products ON order_items.product_id = products.id
-    WHERE
-        (order_items.order_id = ?)
-        AND (order_items.ship_to_id = '0')
-        AND (products.id IS NOT NULL)
-        AND (order_items.added_by_offer = '0')";
-$result = db_q($query, array((string) $old_order_id)) or output_error(lang('Query failed.'));
-$row = mysqli_fetch_row($result);
+    // A donation keeps the amount given on the old order, carried from the
+    // currency that order was charged in into the new cart's; one whose old
+    // rate is not known is left out.
+    if ($line['selection_type'] == 'donation') {
+        $donation_amount = pg_market_cart_carried_amount_for(pg_market_cart($new_order_id), $line['old_price'], $old_order, defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '');
 
-// if there is at least one unshippable order item, add empty ship to to ship tos array
-if ($row[0] > 0) {
-    $ship_tos[] = array('id' => '0');
-}
-
-// get all ship tos
-$query =
-    "SELECT
-        id,
-        ship_to_name
-    FROM ship_tos
-    WHERE order_id = ?";
-$result = db_q($query, array((string) $old_order_id)) or output_error(lang('Query failed.'));
-
-while($row = mysqli_fetch_assoc($result)) {
-    $ship_tos[] = $row;
-}
-
-// loop through all ship tos
-foreach ($ship_tos as $ship_to) {
-    // Get all order items for ship to where the product still exists and is enabled
-    // and the order item was not originally added by an offer.
-    $query =
-        "SELECT
-            products.id as product_id,
-            products.name as product_name,
-            order_items.quantity,
-            order_items.price as old_price,
-            products.price as new_price,
-            products.selection_type
-        FROM order_items
-        LEFT JOIN products ON order_items.product_id = products.id
-        WHERE
-            (order_items.order_id = ?)
-            AND (order_items.ship_to_id = ?)
-            AND (products.id IS NOT NULL)
-            AND (products.enabled = '1')
-            AND (order_items.added_by_offer = '0')";
-    $result = db_q($query, array((string) $old_order_id, (string) $ship_to['id'])) or output_error(lang('Query failed.'));
-    
-    // add order items to array
-    $order_items = array();
-
-    while($row = mysqli_fetch_assoc($result)) {
-        $order_items[] = $row;
-    }
-    
-    // if there are order items for this ship to, then continue
-    if ($order_items) {
-        // if this ship to is a real ship to, then create ship to record for new order
-        if ($ship_to['id'] != 0) {
-            $query =
-                "INSERT INTO ship_tos (
-                    order_id,
-                    ship_to_name)
-                VALUES (
-                    ?,
-                    ?)";
-            $result = db_q($query, array((string) $new_order_id, (string) $ship_to['ship_to_name'])) or output_error(lang('Query failed.'));
-            $new_ship_to_id = mysqli_insert_id(db::$con);
-            
-        // else this ship to is not a real ship to, so set ship to id to 0
-        } else {
-            $new_ship_to_id = 0;
-        }
-        
-        // loop through order items in order to create order item records for new order
-        foreach ($order_items as $order_item) {
-            // A donation keeps the amount given on the old order, carried
-            // from the currency that order was charged in into the new
-            // cart's; one whose old rate is not known is left out.
-            if ($order_item['selection_type'] == 'donation') {
-                $price = pg_market_cart_carried_amount_for(pg_market_cart($new_order_id), $order_item['old_price'], $old_order, defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '');
-
-                if ($price === null) {
-                    continue;
-                }
-                
-            // else order item is not a donation, so use new product price
-            } else {
-                $price = $order_item['new_price'];
-            }
-            
-            $query =
-                "INSERT INTO order_items (
-                    order_id,
-                    ship_to_id,
-                    product_id,
-                    product_name,
-                    quantity,
-                    price)
-                VALUES (
-                    ?,
-                    ?,
-                    ?,
-                    ?,
-                    ?,
-                    ?)";
-            $result = db_q($query, array(
-                (string) $new_order_id,
-                (string) $new_ship_to_id,
-                (string) $order_item['product_id'],
-                (string) $order_item['product_name'],
-                (string) $order_item['quantity'],
-                (string) $price)) or output_error(lang('Query failed.'));
+        if ($donation_amount === null) {
+            continue;
         }
     }
+
+    add_order_item($line['product_id'], $line['quantity'], $donation_amount, $line['ship_to_name'], '', $line['calendar_event_id'], $line['recurrence_number']);
 }
 
 // if visitor tracking is on, update visitor record with order information, if visitor has not already created a previous order
