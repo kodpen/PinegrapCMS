@@ -7,7 +7,7 @@ module: sheet_read
 ## How is a date cell counted?
 - A `d` cell is a day count from 1899-12-30; a value under one day is a time alone, a fraction of a day, in any workbook.
 - A 1904 workbook (old Mac files) adds 1,462 days only to a value of a day or more (.xlsx `pg_sheet_xlsx_cell()`, .xls `Pg_Sheet_Xls_Reader::pg_cell()`). Before #13545 a time alone came out as 1904-01-01 10:30:00.
-- Excel takes 1900 for a leap year: its days 1–59 (1900-01-01 to 1900-02-28) are moved one day on by `pg_sheet_excel_serial()`; day 60 (the 29 February that never was) and later stay. Before #13545, 1900-01-01 read as 1899-12-31. An .ods writes dates as dates and needs none of this. Products > Import's own .xlsx walk and the .xlsx preview do not move them yet (issue #17866).
+- Excel takes 1900 for a leap year: its days 1–59 (1900-01-01 to 1900-02-28) are moved one day on by `pg_sheet_excel_serial()`; day 60 (the 29 February that never was) and later stay. Before #13545, 1900-01-01 read as 1899-12-31. An .ods writes dates as dates and needs none of this. Products > Import's own .xlsx walk and the .xlsx preview call it too: `xlsx-early-1900-dates.md`.
 
 ## How is an old date written to a workbook?
 - `pg_xlsx_date_serial()` gives Excel's own number: 1900-01-01 is 1, 1900-02-28 is 59, 1900-03-01 is 61. A day before 1900 has none: it gives null, and that cell alone holds the date as text; the column's other dates stay date cells (#17887). Before, 1890-05-06 came out as 1909-08-25.
