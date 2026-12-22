@@ -1329,11 +1329,13 @@ function erp_overdue_send($result, $now)
         }
 
         // The panel switch off and the push switch on: the row exists only to
-        // carry the banner, so the bell should not show it. Reading it for
-        // everybody who could see it is what hides it there.
+        // carry the banner, so the bell should not count it. It is read for
+        // everybody from the start, by a mark with no time: the push queue
+        // drops a row its person has read, but not one read only by such a
+        // mark (pg_notification_banner_only()).
         if (!ERP_OVERDUE_NOTIFY_PANEL && ($notification_id > 0) && pg_notification_reads_available()) {
             db("INSERT IGNORE INTO notification_reads (notification_id, user_id, timestamp)
-                SELECT '" . (int) $notification_id . "', user_id, '" . $now . "' FROM user");
+                SELECT '" . (int) $notification_id . "', user_id, 0 FROM user");
         }
     }
 

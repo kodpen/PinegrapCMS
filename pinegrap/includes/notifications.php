@@ -619,6 +619,51 @@ function pg_notification_unread_rows($user_id, $full_row = false)
 		ORDER BY notifications.timestamp DESC");
 }
 
+// A row written only to carry a device banner (the overdue digest with the
+// panel notification off, erp_overdue_send()) is read for everybody from the
+// start, so no bell counts it. Its read mark has no time (0), which tells it
+// from a row a person read: the push queue and the service worker still take
+// it. The worker is handed such a row while it waits in the person's push
+// queue, and for an hour after it was written, since the queue's row may be
+// gone by the time the woken worker asks. Pure.
+function pg_notification_banner_only_sql($user_id, $now)
+{
+	$user_id = (int) $user_id;
+
+	return "SELECT notifications.*
+		FROM notification_reads
+		INNER JOIN notifications ON notifications.id = notification_reads.notification_id
+		WHERE notification_reads.user_id = '" . $user_id . "' AND notification_reads.timestamp = 0
+			AND notifications.action = 'erp_overdue'
+			AND (notifications.timestamp > '" . ((int) $now - 3600) . "'
+				OR EXISTS (SELECT 1 FROM push_queue
+					WHERE push_queue.user_id = '" . $user_id . "' AND push_queue.source = 'notification'
+						AND push_queue.reference_id = notifications.id))
+		ORDER BY notifications.timestamp DESC";
+}
+
+function pg_notification_banner_only_rows($user_id)
+{
+	include_once(dirname(__FILE__) . '/push.php');
+
+	if (!pg_notification_reads_available() || !pg_push_queue_available()) {
+		return array();
+	}
+
+	return (array) db_items(pg_notification_banner_only_sql($user_id, time()));
+}
+
+// Whether one row is read for this person only by such a timeless mark.
+function pg_notification_banner_only($notification_id, $user_id)
+{
+	if (!pg_notification_reads_available()) {
+		return false;
+	}
+
+	return (int) db_value("SELECT COUNT(*) FROM notification_reads
+		WHERE notification_id = '" . (int) $notification_id . "' AND user_id = '" . (int) $user_id . "' AND timestamp = 0") > 0;
+}
+
 // The columns the visibility ladder reads, for the endpoints that act on a
 // notification without drawing it: removing one, removing them all, marking
 // one unread. target_user_id is among them once the schema has it. Without it

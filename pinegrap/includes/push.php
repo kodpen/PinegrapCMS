@@ -909,7 +909,8 @@ function pg_push_queue_still_relevant($row)
 
 		$notification = db_item("SELECT " . pg_notification_ladder_columns() . ", readed FROM notifications WHERE id = '" . $reference_id . "'");
 
-		if (!$notification || pg_notification_is_read($notification, $user_id)) {
+		// A row that only carries this banner is read from the start.
+		if (!$notification || (pg_notification_is_read($notification, $user_id) && !pg_notification_banner_only($reference_id, $user_id))) {
 			return false;
 		}
 
