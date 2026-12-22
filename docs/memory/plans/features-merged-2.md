@@ -25,6 +25,6 @@ priority: 6
 - Not built: an e-mail kept in step between a user and its contact; a guest tied to a contact (a column, the owner's).
 
 ## Close-out
-- With `plans/features-merged.md`. The census MC4 adds its steps to a third file.
+- With `plans/features-merged.md`. The calendars are in `plans/features-merged-3.md`.
 
 Related: docs/memory/plans/features-merged.md, docs/memory/workflow/decisions-made-product-21.md
