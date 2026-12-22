@@ -78,7 +78,7 @@ function pg_sw_template_layouts($tpl, $kind, $pages)
         if (!is_string($json) || strpos($json, 'templateWidget') !== false || strpos($json, 'templateShared') !== false) continue;
         // _pg_tpl_fill() turns these into 0 or a sample when it has no row
         // for them, which would read as resolved below.
-        if (preg_match('/\{\{(tab|folder|product_group|product_group_path|product_group_image|contact_group):/', $json)) continue;
+        if (preg_match('/\{\{(tab|folder|product_group|product_group_path|product_group_image|contact_group|ad_region|queue_place):/', $json)) continue;
         if (preg_match_all('/\{\{page:([a-z0-9_-]+)\}\}/', $json, $m)) {
             foreach ($m[1] as $pk) {
                 if (!isset($vars['pages'][$pk])) continue 2;

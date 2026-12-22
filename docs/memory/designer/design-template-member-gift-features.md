@@ -15,7 +15,7 @@ description: Gym 1.3.0, Charity 1.3.0, Magazine 1.5.0, Travel 2.1.0: plans and g
 - The map script puts its tools row right under the search box, so the box carries `mb-2`.
 
 ## Why does the magazine's ad zone stay empty on a new site?
-- It reads the ad region named `magazine_home`. No template key makes an ad region: the site's owner adds one with that name. The band is not drawn until it has an ad (`has_ads`).
+- It reads the ad region named `magazine_home`. The template makes none: the site's owner adds one with that name, or the template names one of its own ([[design-template-ads-and-queue]]; a new name takes no underscore). The band is not drawn until it has an ad (`has_ads`).
 
 ## Which traps were met?
 - A catalog listing draws a pager when its group holds more products than `items_per_page`, and no setting hides it. A "first three" list showed "1 2" under it, so the gym's home shows every plan.
