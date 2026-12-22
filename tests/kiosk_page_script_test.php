@@ -332,3 +332,26 @@ JS;
 		pg_assert_same(array('', 0), $out, $script);
 	});
 }
+
+function test_kiosk_exit_button_goes_above_the_cookie_notice()
+{
+	$code = <<<'JS'
+var page = tab({activity: true});
+var button = page.find('software_kiosk_logout_button');
+var card = page.context.document.createElement('div');
+card.id = 'pg-cc-card';
+card.getBoundingClientRect = function () { return {left: 12, right: 378, top: 640, bottom: 832, height: 192}; };
+button.getBoundingClientRect = function () { return {left: 307}; };
+page.context.innerHeight = 844;
+page.context.document.body.appendChild(card);
+advance(0.5);
+out = [button.style.bottom];
+card.hidden = true;
+advance(0.5);
+out.push(button.style.bottom);
+JS;
+
+	kiosk_page_script_test_run($code, function ($out, $script) {
+		pg_assert_same(array('204px', ''), $out, $script);
+	});
+}

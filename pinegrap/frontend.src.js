@@ -6347,6 +6347,8 @@ var software = {
                 kiosk.start();
             }
 
+            kiosk.place_logout_button();
+
             var idle = now - kiosk.last;
             var left = (software_kiosk_inactivity_time + software_kiosk_dialog_time) * 1000 - idle;
 
@@ -6581,6 +6583,7 @@ var software = {
             button.addEventListener('click', software.kiosk.logout);
             document.body.appendChild(button);
             software.kiosk.dress(button);
+            software.kiosk.place_logout_button();
         },
 
         toggle_logout_button: function(visible) {
@@ -6589,6 +6592,22 @@ var software = {
             if (button) {
                 button.style.display = visible ? '' : 'none';
             }
+        },
+
+        // The cookie notice's card stands in the same corner on a phone: the
+        // Exit button goes above it while it covers one of its buttons.
+        place_logout_button: function() {
+            var button = document.getElementById('software_kiosk_logout_button');
+            var card = document.getElementById('pg-cc-card');
+
+            if (!button) {
+                return;
+            }
+
+            var box = (card && !card.hidden) ? card.getBoundingClientRect() : null;
+            var covers = box && box.height && (box.right > button.getBoundingClientRect().left) && (box.bottom > window.innerHeight - 80);
+
+            button.style.bottom = covers ? Math.round(window.innerHeight - box.top) + 'px' : '';
         },
 
         // A button the page's style does not dress looks like a button without
@@ -6622,11 +6641,11 @@ var software = {
 
             style.id = 'software_kiosk_style';
             style.textContent =
-                '#software_kiosk_logout_button{position:fixed;right:0;bottom:0;z-index:2147483647;margin:1em}' +
+                'button#software_kiosk_logout_button{position:fixed;right:0;bottom:0;z-index:2147483647;margin:1em}' +
                 'dialog#software_kiosk_dialog{width:400px;padding:1.5em;overflow:auto}' +
                 '#software_kiosk_dialog_buttons{display:flex;flex-wrap:wrap;gap:.75em;margin:1em 0}' +
                 '#software_kiosk_dialog_status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}' +
-                'button.software_kiosk_plain_button{padding:.6em 1.2em;border:1px solid #1f2937;border-radius:4px;background:#fff;color:#1f2937;font:bold 14px/1.4 Arial,Helvetica,sans-serif;cursor:pointer}' +
+                'button.software_kiosk_plain_button{margin:0;padding:.6em 1.2em;border:1px solid #1f2937;border-radius:4px;background:#fff;color:#1f2937;font:bold 14px/1.4 Arial,Helvetica,sans-serif;cursor:pointer}' +
                 'button.software_kiosk_plain_button.software_button_primary{background:#1f2937;color:#fff}' +
                 '#software_kiosk_logout_button:focus-visible,#software_kiosk_dialog button:focus-visible{outline:3px solid #1a73e8;outline-offset:2px;box-shadow:0 0 0 2px #fff}';
 
