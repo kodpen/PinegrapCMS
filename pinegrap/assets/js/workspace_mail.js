@@ -1614,13 +1614,19 @@
             Array.prototype.forEach.call(document.querySelectorAll(selector), callback);
         }
 
-        // The number on an E-mails tile, where a page still draws one; the
-        // Communication row of the menu counts again on the next page.
+        // The unread number of the main menu, as the server draws it
+        // (pg_menu_count_badge()): on Communication's row, on the pinned
+        // Incoming e-mail row and on Communication's Incoming e-mail entry.
         function badge(count) {
-            each('[data-ws-nav="mail"]', function (tile) {
-                var node = tile.querySelector('.ws-count');
+            each('#menu_item_9, #menu_item_27, #menu_panel_9 .pg-menu-panel-body > a[href$="messages_mail.php"]', function (row) {
+                var node = row.querySelector('.pg-menu-badge');
+                var entry = !row.id;
 
-                if (!count) {
+                if (entry) {
+                    row.classList.toggle('pg-menu-has-badge', count > 0);
+                }
+
+                if (!(count > 0)) {
                     if (node) {
                         node.parentNode.removeChild(node);
                     }
@@ -1629,11 +1635,14 @@
                 }
 
                 if (!node) {
-                    node = h.el('span', 'ws-count');
-                    tile.appendChild(node);
+                    var text = row.querySelector('.list-group-text');
+
+                    node = h.el('span', 'pg-menu-badge badge rounded-pill theme-danger');
+                    row.insertBefore(node, (!entry && text) ? text.nextSibling : null);
                 }
 
                 node.textContent = (count > 99) ? '99+' : String(count);
+                node.title = w('menu_unread').replace('{1}', String(count));
             });
         }
 

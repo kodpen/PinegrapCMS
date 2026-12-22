@@ -484,3 +484,18 @@ function test_workspace_mail_pane_phone_conversation()
 	pg_assert_contains("message[data.phone === 'whatsapp' ? 'whatsapp_reply' : (data.phone === 'sms' ? 'sms_reply' : 'mail_reply')] = data.reply;", $script, 'the pane answers by its transport');
 	pg_assert_contains('phoneAnswer(place, after, data, message, view);', $script);
 }
+
+// Reading a mail or Mark all as read changes the number on the main menu at
+// once, drawn as the server draws it, not on the next page.
+function test_workspace_mail_menu_count_follows()
+{
+	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_mail.js');
+	$badge = substr($script, strpos($script, 'function badge(count)'), 1400);
+
+	pg_assert_contains("each('#menu_item_9, #menu_item_27, #menu_panel_9 .pg-menu-panel-body > a[href$=\"messages_mail.php\"]'", $badge, 'the row, the pinned row and the entry the count is about');
+	pg_assert_contains("'pg-menu-badge badge rounded-pill theme-danger'", $badge, 'the pill of the menu');
+	pg_assert_contains('class="pg-menu-badge badge rounded-pill theme-danger"', pg_menu_count_badge(3), 'as the server draws it');
+	pg_assert_contains("(count > 99) ? '99+'", $badge);
+	pg_assert_true(isset(ws_mail_screen_js_strings()['menu_unread']), 'its title');
+	pg_assert_false(strpos($script, '[data-ws-nav="mail"]') !== false, 'no tile that no page draws');
+}

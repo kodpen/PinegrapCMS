@@ -697,5 +697,7 @@ function ws_mail_screen_js_strings()
         'state_saved'  => lang('The conversation\'s status was saved.'),
         'holder_saved' => lang('The conversation\'s holder was saved.'),
         'priority_saved' => lang('The conversation\'s priority was saved.'),
+        // The main menu's unread number, as output_menu() titles it.
+        'menu_unread' => ws_js_template('{var:1} unread e-mail conversation(s)', 1),
     );
 }
