@@ -2696,6 +2696,28 @@ function pg_session_user_id($session)
 }
 
 /**
+ * The username a session keeps beside its account: the loaded account's when
+ * it is the session's own, so a rename made elsewhere (an administrator, the
+ * person's other browser) reaches this one with its next request. Screens
+ * that find the account by the copy would otherwise find none, or the one
+ * that took the old name since. Pure.
+ *
+ * @param array $session $_SESSION
+ * @param array $user    pg_load_user_row()
+ * @return string|null   null when the session holds no username
+ */
+function pg_session_username($session, $user)
+{
+    $kept = isset($session['sessionusername']) ? (string) $session['sessionusername'] : null;
+
+    if (($kept === null) || (pg_session_user_id($session) !== (int) ($user['id'] ?? 0))) {
+        return $kept;
+    }
+
+    return (string) $user['username'];
+}
+
+/**
  * Where the sign-out that ends a "log in as" session (login_as_user.php)
  * sends the operator, when it hands them back their own account.
  *
@@ -5176,6 +5198,11 @@ function initialize_user()
 
     // if the user is logged in, then store user info in global constants to be used later
     if (isset($user) && is_array($user)) {
+        // Kept from the sign-in until now: a rename made meanwhile reaches it.
+        if (isset($_SESSION['sessionusername'])) {
+            $_SESSION['sessionusername'] = pg_session_username($_SESSION, $user);
+        }
+
         define('USER_LOGGED_IN', true);
         define('USER_ID', $user['id']);
         define('USER_USERNAME', $user['username']);

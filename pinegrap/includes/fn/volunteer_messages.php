@@ -453,7 +453,7 @@ function pg_volunteer_document_notices_run($today)
 
         foreach ($ids as $user_id) {
             if (!array_key_exists($user_id, $coordinators)) {
-                $coordinators[$user_id] = (string) db_value("SELECT user_email FROM user WHERE user_id = '" . (int) $user_id . "'");
+                $coordinators[$user_id] = (string) db_value("SELECT user_email FROM user WHERE user_id = '" . (int) $user_id . "'" . pg_user_enabled_sql());
             }
 
             if (validate_email_address($coordinators[$user_id])) {

@@ -256,3 +256,23 @@ function test_privacy_request_reminder_is_claimed()
 
 	pg_assert_true(($claim !== false) && ($check !== false) && ($tell !== false) && ($check < $tell), 'claimed before the bell line and the mail');
 }
+
+// A handler who was disabled or is no longer a manager cannot open the
+// request: they are not offered, and the reminder goes to the site's address.
+function test_privacy_request_handler_can_still_open_it()
+{
+	$where = pg_privacy_request_handler_where('u');
+
+	pg_assert_contains('u.user_role <= 2', $where, 'a manager and up');
+
+	if (pg_user_has_disabled_at()) {
+		pg_assert_contains('u.user_disabled_at = 0', $where, 'an enabled account');
+	}
+
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/privacy_requests.php');
+	$remind = substr($source, strpos($source, 'function pg_privacy_requests_remind('), 1200);
+	$offer = substr($source, strpos($source, 'function pg_privacy_request_handlers('), 500);
+
+	pg_assert_contains("(u.user_id = r.assigned_user_id) AND \" . pg_privacy_request_handler_where('u')", $remind, 'the reminder asks it');
+	pg_assert_contains("pg_privacy_request_handler_where('user')", $offer, 'the choices ask it');
+}
