@@ -125,8 +125,8 @@ function pg_dashboard_v2_cards()
         'firstweek'  => $card(lang('First week'), 'bi-calendar-week', 'general', 'M', null, 'firstweek'),
         'starthere'  => $card(lang('Start here'), 'bi-signpost-split', 'general', 'M', null, 'starthere'),
         'ai'         => $card(lang('Assistant'), 'bi-stars', 'general', 'M', null, 'workspace'),
-        'goals'      => $card(lang('My goals'), 'bi-bullseye', 'general', 'S', null, 'all'),
-        'pipeline'   => $card(lang('Work line'), 'bi-funnel', 'general', 'L', 2, 'all'),
+        'goals'      => $card(lang('My goals'), 'bi-bullseye', 'general', 'S', null, 'goals'),
+        'pipeline'   => $card(lang('Work line'), 'bi-funnel', 'general', 'L', 2, 'pipeline'),
         'queue'      => $card(lang('Next up'), 'bi-list-ol', 'general', 'M', null, 'all'),
         'activity'   => $card(lang('Activity'), 'bi-activity', 'general', 'S', null, 'all'),
         'flows'      => $card(lang('Automation flows'), 'bi-diagram-3', 'general', 'S', null, 'flows'),
@@ -329,7 +329,7 @@ function pg_dashboard_v2_parts_config($id)
  */
 function pg_dashboard_v2_gates()
 {
-    return array('all', 'staff', 'designer', 'files', 'visitors', 'gsearch', 'ga', 'workspace', 'team', 'notes', 'calendars', 'shop', 'shop_summary', 'shop_reports', 'perf', 'flows', 'mail', 'launch', 'firstweek', 'starthere', 'sitesearch', 'notfound', 'seo', 'submitted_forms', 'customers', 'markets', 'bookings', 'chats');
+    return array('all', 'staff', 'designer', 'files', 'visitors', 'gsearch', 'ga', 'workspace', 'team', 'notes', 'calendars', 'shop', 'shop_summary', 'shop_reports', 'perf', 'flows', 'mail', 'launch', 'firstweek', 'starthere', 'sitesearch', 'notfound', 'seo', 'submitted_forms', 'customers', 'markets', 'bookings', 'chats', 'goals', 'pipeline');
 }
 
 /**
@@ -664,6 +664,15 @@ function pg_dashboard_v2_gate($gate, $user)
         case 'chats':
             require_once(PG_FUNCTIONS_DIR . '/chat.php');
             return pg_dashboard_v2_chats_gate(pg_chat_site_enabled());
+        case 'goals':
+            // A goal is set on a figure the person may count; with none open
+            // to them the card would ask for a goal they cannot add.
+            require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/personal.php');
+            return pg_dashboard_v2_goal_metrics_allowed($user) !== array();
+        case 'pipeline':
+            // Without a step open to them on any line there is nothing to draw.
+            require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards/pipeline.php');
+            return pg_dashboard_v2_pipeline_line('', pg_dashboard_v2_pipeline_steps_open($user)) !== '';
     }
 
     return false;
