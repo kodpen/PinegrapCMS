@@ -1705,11 +1705,11 @@ function pg_content_proposals_bell_editor($row, $kind)
         return;
     }
 
-    $page = (string) db_value((string) pg_db_bind("SELECT page_name FROM page WHERE page_id = ? LIMIT 1", array((int) $row['page_id']), 'escape'));
+    $page = pg_row_own_name((string) db_value((string) pg_db_bind("SELECT page_name FROM page WHERE page_id = ? LIMIT 1", array((int) $row['page_id']), 'escape')), $row['page_id']);
 
     db_q("INSERT INTO notifications (action, type, title, target_user_id, reference_id, user, readed, timestamp)
         VALUES (?, 'info', ?, ?, ?, '', '0', UNIX_TIMESTAMP())",
-        array('content_' . $kind, mb_substr(pg_row_own_name($page, $row['page_id']), 0, 250), (int) $row['requested_by'], (int) $row['id']));
+        array('content_' . $kind, mb_substr($page, 0, 250), (int) $row['requested_by'], (int) $row['id']));
 }
 
 /**
