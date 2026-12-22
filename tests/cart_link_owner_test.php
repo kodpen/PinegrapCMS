@@ -70,7 +70,7 @@ function test_cart_link_reset_columns_cover_the_prefilled_billing_fields()
 	foreach (array('billing_salutation', 'billing_first_name', 'billing_last_name', 'billing_company',
 		'billing_address_1', 'billing_address_2', 'billing_city', 'billing_state', 'billing_zip_code',
 		'billing_country', 'billing_phone_number', 'billing_fax_number', 'billing_email_address',
-		'referral_source_code') as $column) {
+		'referral_source_code', 'custom_field_1', 'custom_field_2', 'po_number') as $column) {
 		pg_assert_same('', $columns[$column] ?? null, $column . ' is cleared');
 	}
 
@@ -97,9 +97,11 @@ function test_cart_link_reset_columns_clear_the_tax_exemption_and_vat_id()
 		&& !array_key_exists('vat_request_id', $without_vat), 'no VAT column is written before the migration step adds them');
 }
 
-// Runs pg_cart_link_reset_billing() in a PHP process of its own, with db_q()
-// replaced by a recorder, and answers the calls made (SQL, parameters).
-function cart_link_reset_billing_calls($order_id)
+// Opens an order through its link, the take-over and the reset as both entry
+// points run them, in a PHP process of its own with db_q() replaced by a
+// recorder, and answers the calls made (SQL, parameters). $order is the row
+// (null: not an incomplete order), $user_id the signed-in opener (0: guest).
+function cart_link_reset_billing_calls($order_id, $order = null, $user_id = 0)
 {
 	if (!function_exists('exec') || !defined('PHP_BINARY') || (PHP_BINARY === '')) {
 		return null;
@@ -114,12 +116,18 @@ function cart_link_reset_billing_calls($order_id)
 	$script = '<?php' . "\n"
 		. 'define("PG_FUNCTIONS_DIR", ' . var_export(PG_FUNCTIONS_DIR, true) . ');' . "\n"
 		. '$order_id = ' . var_export($order_id, true) . ';' . "\n"
+		. '$GLOBALS["order"] = ' . var_export($order, true) . ';' . "\n"
+		. 'define("USER_LOGGED_IN", ' . var_export($user_id > 0, true) . ');' . "\n"
+		. 'define("USER_ID", ' . var_export($user_id, true) . ');' . "\n"
+		. 'define("USER_CONTACT_ID", ' . var_export($user_id * 10, true) . ');' . "\n"
 		. <<<'PHP'
 $GLOBALS['calls'] = array();
 function db_q($sql, array $params = array()) { $GLOBALS['calls'][] = array(preg_replace('/\s+/', ' ', trim($sql)), $params); return true; }
+function db_item($sql) { return $GLOBALS['order']; }
 function pg_vat_order_ready() { return true; }
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_link_owner.php');
-pg_cart_link_reset_billing($order_id);
+$own = pg_cart_link_take_over($order_id);
+pg_cart_link_reset_billing($order_id, $own);
 echo json_encode($GLOBALS['calls']);
 PHP;
 
@@ -163,6 +171,75 @@ function test_cart_link_reset_billing_removes_the_custom_billing_answers()
 	}
 
 	pg_assert_same(array(), cart_link_reset_billing_calls(0), 'no order, nothing written');
+}
+
+// The applied_gift_cards deletes among the recorded calls.
+function cart_link_gift_card_deletes($calls)
+{
+	$deletes = array();
+
+	foreach ($calls as $call) {
+		if (stripos($call[0], 'DELETE FROM applied_gift_cards') === 0) {
+			$deletes[] = $call;
+		}
+	}
+
+	return $deletes;
+}
+
+// The gift cards on the order are the builder's money: they stayed, and the
+// opener's checkout showed them and spent them (#17592).
+function test_cart_link_reset_billing_takes_the_gift_cards_off_for_another_person()
+{
+	$openers = array(
+		'a guest opening an account\'s cart'        => array(array('user_id' => '3', 'contact_id' => '30'), 0),
+		'another account opening an account\'s cart' => array(array('user_id' => '3', 'contact_id' => '30'), 7),
+		'a guest opening a guest\'s cart'            => array(array('user_id' => '0', 'contact_id' => '0'), 0),
+		'an account opening a guest\'s cart'         => array(array('user_id' => '0', 'contact_id' => '0'), 7),
+	);
+
+	foreach ($openers as $who => $case) {
+		$calls = cart_link_reset_billing_calls(42, $case[0], $case[1]);
+
+		if ($calls === null) {
+			return;
+		}
+
+		$deletes = cart_link_gift_card_deletes($calls);
+		pg_assert_same(1, count($deletes), $who . ': the applied gift cards are taken off');
+
+		if ($deletes) {
+			pg_assert_true(strpos($deletes[0][0], "status = 'incomplete'") !== false, 'a completed order keeps the cards that paid it');
+			pg_assert_same(array(42, 42), $deletes[0][1], 'bound to the order');
+		}
+	}
+}
+
+// The account the cart already belongs to, on another device, keeps the gift
+// card it applied; its billing details are asked again as for everybody.
+function test_cart_link_reset_billing_keeps_the_gift_cards_of_the_same_account()
+{
+	$calls = cart_link_reset_billing_calls(42, array('user_id' => '3', 'contact_id' => '30'), 3);
+
+	if ($calls === null) {
+		return;
+	}
+
+	pg_assert_same(array(), cart_link_gift_card_deletes($calls), 'the own gift card stays');
+	pg_assert_true(isset($calls[0]) && strpos($calls[0][0], 'UPDATE orders SET billing_salutation') === 0, 'the billing details are cleared');
+
+	// A changed contact on the account moves the row, not the person.
+	$calls = cart_link_reset_billing_calls(42, array('user_id' => '3', 'contact_id' => '99'), 3);
+	pg_assert_same(array(), cart_link_gift_card_deletes((array) $calls), 'the own gift card stays with another contact on the row');
+}
+
+// Both entry points hand the take-over's answer to the reset.
+function test_cart_link_gift_cards_wired_into_both_entry_points()
+{
+	foreach (array('/retrieve_order.php', '/includes/fn/widgets_express_order.php') as $file) {
+		$code = file_get_contents(PG_FUNCTIONS_DIR . $file);
+		pg_assert_true((bool) preg_match('/\$own_cart = pg_cart_link_take_over\(([^()]+)\);.*pg_cart_link_reset_billing\(\1, \$own_cart\);/s', $code), $file . ' tells the reset whose cart it is');
+	}
 }
 
 function test_cart_link_reset_billing_wired_into_both_entry_points()

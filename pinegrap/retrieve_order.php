@@ -73,11 +73,12 @@ function retrieve_order($request) {
     $_SESSION['ecommerce']['order_id'] = $order['id'];
 
     // The order belongs to whoever completes it: the signed-in opener, or no account for a guest.
-    pg_cart_link_take_over($order['id']);
+    $own_cart = pg_cart_link_take_over($order['id']);
 
     // Clear billing information for order, in case the billing information contains information
-    // for a different person (e.g. the person that setup the order).
-    pg_cart_link_reset_billing($order['id']);
+    // for a different person (e.g. the person that setup the order), and take off the gift cards
+    // that person applied.
+    pg_cart_link_reset_billing($order['id'], $own_cart);
 
     // A link of a message sent to the left cart was followed.
     pg_cart_recovery_restored($order['id']);
