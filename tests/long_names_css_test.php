@@ -46,3 +46,9 @@ function test_long_names_dashboard_comment_writer_wraps()
 {
 	pg_assert_contains('overflow-wrap: anywhere', _long_names_css_test_rule('pg_dash.src.css', '.pg-dash-bubble-who'));
 }
+
+function test_long_names_channel_menu_keeps_to_a_phone()
+{
+	pg_assert_contains('max-width: calc(100vw - 1rem)', (string) preg_replace('/^.*@media \(max-width: 575\.98px\) \{\s*(\.ws-head-menu [^@]*).*$/s', '$1', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css')));
+	pg_assert_contains('white-space: normal', _long_names_css_test_rule('backend.src.css', '.ws-head-menu .menu-item'));
+}

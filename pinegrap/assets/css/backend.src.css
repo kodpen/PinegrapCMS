@@ -17562,6 +17562,16 @@ html[data-bs-theme="dark"] .ws-group-icon {
 @supports (height: 100dvh) {
   .ws-head-menu { max-height: calc(100dvh - 9rem); }
 }
+/* The longest entry ("Play a sound when something comes for me") was wider
+   than a phone and the check marks stood past its edge: the menu keeps to
+   the screen's width and an entry goes on under itself. */
+@media (max-width: 575.98px) {
+  .ws-head-menu {
+    width: max-content;
+    max-width: calc(100vw - 1rem);
+  }
+  .ws-head-menu .menu-item { white-space: normal; }
+}
 /* The share notice above the tabs: the sentence starts from no width, so it
    stays beside its icon instead of wrapping onto a row of its own (a phone
    showed the icon alone on the first line). */
