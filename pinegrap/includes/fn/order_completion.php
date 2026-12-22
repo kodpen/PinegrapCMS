@@ -1593,6 +1593,29 @@ function pg_order_receipt_email_labels_removed($html)
 }
 
 /**
+ * Whether the page an e-mail is drawn from still has its row. A deleted page
+ * draws an empty body, so its e-mail would go out blank; the activity log
+ * then names the e-mail that needs another page. A page in the Recycle Bin
+ * keeps its content and is drawn.
+ *
+ * @param mixed  $page_id
+ * @param string $email   what the e-mail is, as the log names it
+ * @return bool
+ */
+function pg_order_mail_page_exists($page_id, $email)
+{
+    $page_id = (int) $page_id;
+
+    if (($page_id > 0) && ((int) db_value("SELECT COUNT(*) FROM page WHERE page_id = '" . $page_id . "'") > 0)) {
+        return true;
+    }
+
+    log_activity(pg_log_lang(array('string' => 'The page of an e-mail ({var:1}) has been deleted, so the e-mail could not be drawn from it. Choose another page.', 'vars' => array($email))), 'UNKNOWN');
+
+    return false;
+}
+
+/**
  * E-mails the receipt of a completed order: one copy to the customer with
  * the BCC addresses, or, for an order that opened an account, the customer's
  * copy on its own (it carries the set password link) and one copy to each
@@ -1624,6 +1647,11 @@ function pg_order_complete_receipt($order_id, $order_number, array $receipt, $cu
     $header = (string) ($receipt['header'] ?? '');
     $footer = (string) ($receipt['footer'] ?? '');
     $subject = (string) ($receipt['subject'] ?? '');
+
+    // A receipt whose page was deleted goes out as the plain-text receipt.
+    if (($format != 'plain_text') && !pg_order_mail_page_exists($receipt['page_id'] ?? 0, $subject . $order_number)) {
+        $format = 'plain_text';
+    }
 
     // The plain-text receipt's header and footer read in the order's
     // language, like the subject and the HTML receipt.
