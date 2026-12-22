@@ -696,10 +696,15 @@ if ((isset($_POST['submit_save_for_later']) || isset($_POST['submit_restore_save
                         WHERE id = '$_save_iid'");
                     $lf->add_notice(lang('Item saved for later.'));
                 } else {
-                    db("UPDATE order_items
-                        SET saved_for_later = 0, saved_at = NULL
-                        WHERE id = '$_save_iid'");
-                    $lf->add_notice(lang('Item restored to cart.'));
+                    // Out of stock: the cart's stock check would delete the
+                    // line on the next page, so it stays saved.
+                    $_save_unavailable = pg_cart_restore_unavailable($_save_iid);
+                    if ($_save_unavailable !== '') {
+                        $lf->mark_error('save_item_id', lang(array('string' => 'Sorry, {var:1} is not currently available.', 'vars' => h($_save_unavailable))));
+                    } else {
+                        pg_cart_restore_line($_save_iid);
+                        $lf->add_notice(lang('Item restored to cart.'));
+                    }
                 }
                 // A saved line is left out of the recipient's shipping, so a
                 // recipient that already has an address and a shipping method

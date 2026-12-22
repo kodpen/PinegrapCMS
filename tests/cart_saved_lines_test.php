@@ -32,3 +32,28 @@ function test_cart_saved_lines_keep_their_schedule()
 	pg_assert_true($from !== false, 'the schedule query is found');
 	pg_assert_contains("pg_order_item_active_sql('oi')", substr($source, $from, strpos($source, ');', $from) + 60 - $from), 'only the lines in the cart');
 }
+
+// A plain line joins the cart's line of the same product; one with answers of
+// its own does not.
+function test_cart_saved_lines_restore_joins()
+{
+	$line = array('added_by_offer' => '0', 'form' => '0', 'gift_card' => '0', 'recurring' => '0');
+
+	pg_assert_same(true, pg_cart_restore_joins($line), 'a plain product');
+
+	foreach (array_keys($line) as $own) {
+		pg_assert_same(false, pg_cart_restore_joins(array($own => '1') + $line), $own);
+	}
+}
+
+// A sold out line was brought back, reported as restored, and deleted by the
+// stock check of the page it led to; brought back beside a line of the same
+// product it passed the product's maximum quantity.
+function test_cart_saved_lines_restore_goes_through_its_helpers()
+{
+	$source = cart_saved_lines_test_source('cart_action.php');
+
+	pg_assert_contains('pg_cart_restore_unavailable($_save_iid)', $source, 'the stock is asked first');
+	pg_assert_contains('pg_cart_restore_line($_save_iid)', $source, 'the line joins the cart');
+	pg_assert_same(0, preg_match('/SET saved_for_later = 0/', $source), 'no bare switch left');
+}

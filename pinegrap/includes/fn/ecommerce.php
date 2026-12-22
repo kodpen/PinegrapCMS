@@ -2629,6 +2629,106 @@ function pg_order_item_active_sql($table = 'order_items')
     return " AND (" . $table . ".saved_for_later = 0)";
 }
 
+// Whether a line coming back from "saved for later" joins the line the cart
+// already holds of the same product, as a second add does. A line with
+// answers of its own (a product form, gift card recipients, a payment
+// schedule) and an offer's gift stay lines of their own. Pure.
+function pg_cart_restore_joins($line)
+{
+    foreach (array('added_by_offer', 'form', 'gift_card', 'recurring') as $own) {
+        if ((int) ($line[$own] ?? 0) !== 0) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+// The name of a saved line's product when the stock left beside the lines in
+// the cart cannot cover it, '' when the line can come back.
+function pg_cart_restore_unavailable($order_item_id)
+{
+    $line = db_item("SELECT order_items.order_id, order_items.product_id, order_items.product_name, order_items.quantity,
+            products.id AS found, products.short_description, products.enabled,
+            products.inventory, products.inventory_quantity, products.backorder, products.minimum_quantity
+        FROM order_items
+        LEFT JOIN products ON products.id = order_items.product_id
+        WHERE (order_items.id = '" . (int) $order_item_id . "') AND (order_items.saved_for_later = 1)");
+
+    if (!$line) {
+        return '';
+    }
+
+    $name = trim((string) $line['short_description']);
+    if ($name === '') {
+        $name = trim((string) $line['product_name']);
+    }
+    if ($name === '') {
+        $name = lang('an item');
+    }
+
+    if (!$line['found'] || ((int) $line['enabled'] !== 1)) {
+        return $name;
+    }
+
+    if (((int) $line['inventory'] !== 1) || ((int) $line['backorder'] === 1)) {
+        return '';
+    }
+
+    $at_location = pg_stock_quantity_at($line['product_id'], pg_stock_order_location((int) $line['order_id']), $line['inventory_quantity']);
+    $stock = (int) (($at_location !== null) ? $at_location : $line['inventory_quantity']);
+    $in_cart = (int) db_value("SELECT COALESCE(SUM(quantity), 0) FROM order_items
+        WHERE (order_id = '" . (int) $line['order_id'] . "') AND (product_id = '" . (int) $line['product_id'] . "')" . pg_order_item_active_sql());
+    $left = pg_cart_line_stock_allowance($line['quantity'], $stock - $in_cart, $stock - $in_cart, ($in_cart > 0) ? 1 : $line['minimum_quantity']);
+
+    return $left['remove'] ? $name : '';
+}
+
+// Brings a saved line back into the cart. When the cart holds the same
+// product for the same recipient (and event date), its quantity, or a
+// donation's amount, is added to that line: as a line beside it the product's
+// maximum quantity, checked line by line, was passed.
+function pg_cart_restore_line($order_item_id)
+{
+    $order_item_id = (int) $order_item_id;
+    $line = db_item("SELECT order_items.*, products.form, products.gift_card, products.recurring, products.selection_type
+        FROM order_items
+        LEFT JOIN products ON products.id = order_items.product_id
+        WHERE (order_items.id = '" . $order_item_id . "') AND (order_items.saved_for_later = 1)");
+
+    if (!$line) {
+        return;
+    }
+
+    $into = 0;
+
+    if (pg_cart_restore_joins($line)) {
+        $into = (int) db_value("SELECT id FROM order_items
+            WHERE
+                (order_id = '" . (int) $line['order_id'] . "')
+                AND (id != '" . $order_item_id . "')
+                AND (product_id = '" . (int) $line['product_id'] . "')
+                AND (ship_to_id = '" . (int) $line['ship_to_id'] . "')
+                AND (calendar_event_id = '" . (int) $line['calendar_event_id'] . "')
+                AND (recurrence_number = '" . (int) $line['recurrence_number'] . "')
+                AND (added_by_offer = '0')" . pg_order_item_active_sql() . "
+            ORDER BY id LIMIT 1");
+    }
+
+    if ($into > 0) {
+        if ($line['selection_type'] == 'donation') {
+            db_q("UPDATE order_items SET price = price + ? WHERE id = ?", array((int) $line['price'], $into));
+        } else {
+            db_q("UPDATE order_items SET quantity = quantity + ? WHERE id = ?", array((int) $line['quantity'], $into));
+        }
+
+        remove_order_item($order_item_id);
+        return;
+    }
+
+    db_q("UPDATE order_items SET saved_for_later = 0, saved_at = NULL WHERE id = ?", array($order_item_id));
+}
+
 // Takes the saved-for-later lines off an order that has just been placed,
 // with their gift card and product form rows. They were not charged, and the
 // shopper cannot reach them once the order has left the session, so the
