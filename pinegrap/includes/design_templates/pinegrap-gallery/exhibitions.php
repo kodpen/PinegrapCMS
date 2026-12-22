@@ -345,6 +345,12 @@ $exhibition_widgets = array(
 $exhibition_sample_key = 'night_lines';
 $exhibition_sample = $exhibitions[$exhibition_sample_key];
 $exhibition_not_found = lang('This exhibition could not be found. The page may have moved.');
+// A node's properties with the condition that the exhibition is not past.
+$not_past = function ($props) use ($exhibition_statuses) {
+    $props['_bindings']['show_if'] = 'status';
+    $props['_bindParams']['show_if'] = array('op' => 'neq', 'value' => $exhibition_statuses['past']);
+    return $props;
+};
 $exhibition_widgets['exhibition_detail'] = array(
     'page'   => 'exhibition',
     'slug'   => lang('form-detail'),
@@ -391,14 +397,16 @@ $exhibition_widgets['exhibition_detail'] = array(
                     $col(array(
                         $el('aside', 'border border-2 p-4 rounded text-center', lang('Opening Night Invitation'), array(
                             $icon('bi-stars', 'd-block fs-2 text-primary mb-2'),
-                            $para(lang('You are invited'), 'pgl-eyebrow small text-uppercase fw-semibold text-body-secondary mb-2'),
+                            $para(lang('You are invited'), 'pgl-eyebrow small text-uppercase fw-semibold text-body-secondary mb-2',
+                                $not_past(array())),
                             $heading('h2', lang('Opening Night'), 'pgl-display h4 mb-2'),
                             $para($exhibition_sample['opening'], 'mb-3', $bind('opening')),
                             $para($gallery['address'], 'small text-body-secondary mb-4'),
                             // The viewing request starts with this
-                            // exhibition chosen (?exhibition=, its title).
+                            // exhibition chosen (?exhibition=, its title);
+                            // the form does not offer a past one.
                             $link(lang('Book a Private Viewing'), '#', 'btn btn-primary w-100 mb-2', array(),
-                                $gl_page_link('viewing', array('exhibition' => 'title'))),
+                                $not_past($gl_page_link('viewing', array('exhibition' => 'title')))),
                             $link(lang('Plan Your Visit'), '{{page:visit}}', 'btn btn-link link-body-emphasis'),
                         )),
                     ), '', '4', '', '12', 'offset-lg-1'),
