@@ -249,7 +249,7 @@ $zoo_css = implode("\n", array(
 
 return array(
     'name'        => lang('Zoo and Aquarium'),
-    'version'     => '1.1.2',
+    'version'     => '1.2.0',
     'framework'   => 'bootstrap5',
     'order'       => 143,
     'icon'        => 'bi-tree',
