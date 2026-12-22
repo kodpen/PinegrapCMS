@@ -2268,6 +2268,7 @@ function pg_image_editor_strings_sticker()
 {
     return array(
         'layer_sticker'   => lang('Sticker'),
+        'stickerPercent'  => lang('20%'),
         'stickerNew'      => lang('NEW'),
         'stickerSale'     => lang('SALE'),
         'stickerSold'     => lang('SOLD OUT'),

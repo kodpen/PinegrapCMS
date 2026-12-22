@@ -48,11 +48,6 @@
         return this.cropRatio || 0;
     };
 
-    // A word's first letter, the number field's letter (W and H, G and Y).
-    function initial(word) {
-        return String(word || '').charAt(0).toLocaleUpperCase();
-    }
-
     // The longest output side a save accepts (pg_image_edit_validate()).
     var OUTPUT_MAX = 8000;
 
@@ -277,6 +272,7 @@
             // One drag or one typed angle is one undo step.
             change: function () { self.history.key = null; } });
 
+        var letters = M.sizeLetters(t('width'), t('height'));
         var size = function (axis, letter, label, value) {
             return X.numField({ value: value, label: label, letter: letter, unit: 'px', min: 1, max: OUTPUT_MAX, step: 1,
                 change: function (v) { self.setOutput(axis, v); } });
@@ -296,9 +292,9 @@
         ]));
         body.appendChild(X.part(t('cropShape'), [X.ratioTiles(t('cropShape'), shapes, true)]));
         body.appendChild(X.part(t('outputSize'), [el('div', { class: 'pgie-size' }, [
-            size('w', initial(t('width')), t('width'), out.w),
+            size('w', letters[0], t('width'), out.w),
             el('span', { text: '\u00d7', 'aria-hidden': 'true' }),
-            size('h', initial(t('height')), t('height'), out.h)
+            size('h', letters[1], t('height'), out.h)
         ])]));
         body.appendChild(X.footBar({
             reset: function () { self.resetGeometry(); },
