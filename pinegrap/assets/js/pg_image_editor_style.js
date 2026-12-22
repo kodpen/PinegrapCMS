@@ -215,7 +215,7 @@
         var self = this;
         var lens = el('canvas', { class: 'pgie-droplens', width: String(RING_PIXELS * RING_ZOOM), height: String(RING_PIXELS * RING_ZOOM) });
         var ring = el('div', { class: 'pgie-dropring', 'aria-hidden': 'true', hidden: 'hidden' }, [lens]);
-        var d = { pick: pick, ring: ring, lens: lens, canvas: null, box: null, k: 0, color: '' };
+        var d = { pick: pick, ring: ring, lens: lens, canvas: null, box: null, k: 0, color: '', tool: this.tool };
 
         this.eyedrop = d;
         this.stage.appendChild(ring);
@@ -294,12 +294,18 @@
         });
     };
 
-    // After a redraw of the stage: layers drawn anew (layerGroups is a new
-    // list then) or another moment of the animation are drawn again for it.
+    // After a redraw of the stage: another tool leaves the eyedropper, and
+    // layers drawn anew (layerGroups is a new list then) or another moment
+    // of the animation are drawn again for it.
     Editor.prototype.eyedropFollow = function () {
         var d = this.eyedrop;
 
         if (!d) {
+            return;
+        }
+
+        if (this.tool !== d.tool) {
+            this.eyedropStop();
             return;
         }
 

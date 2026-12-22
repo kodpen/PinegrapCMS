@@ -151,7 +151,7 @@ function test_image_editor_eyedropper_follows_a_change()
 		. 'var look = function () { Editor.views[Editor.views.length - 1].call(e); }, press = function () { if (e.eyedrop) { e.eyedrop.down({ button: 0, clientX: 5, clientY: 5, preventDefault: function () {}, stopPropagation: function () {} }); } return got.length; };' . "\n"
 		. '(async function () { var r = {}; e.eyedropOwn(function (c) { got.push(c); }); done[0]([0, 0, 255]); await tick(); look(); r.once = done.length;' . "\n"
 		. ' e.layerGroups = {}; look(); r.again = done.length; r.early = press(); e.layerGroups = {}; look(); r.queued = done.length; if (done[1]) { done[1]([1, 1, 1]); } await tick(); r.stale = press(); r.last = done.length; if (done[2]) { done[2]([171, 205, 239]); } await tick(); press(); r.got = got;' . "\n"
-		. ' out(r); }());'
+		. ' e.eyedropOwn(function () {}); e.tool = "text"; look(); r.on = !!e.eyedrop; r.ring = e.stage.childNodes.length; out(r); }());'
 	);
 
 	if (!$r) {
@@ -162,4 +162,5 @@ function test_image_editor_eyedropper_follows_a_change()
 	pg_assert_same(array(2, 0), array($r['again'], $r['early']), 'a change draws it again, no colour from the old one');
 	pg_assert_same(array(2, 0, 3), array($r['queued'], $r['stale'], $r['last']), 'a change meanwhile draws once more after it');
 	pg_assert_same(array('#abcdef'), $r['got'], 'the colour now on the stage');
+	pg_assert_same(array(false, 0), array($r['on'], $r['ring']), 'another tool leaves the eyedropper, its ring gone');
 }
