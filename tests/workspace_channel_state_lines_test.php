@@ -75,6 +75,19 @@ function test_ws_channel_update_line_topic_mentions_nobody()
 	pg_assert_same('<@user:5> set the topic: Hi ＠everyone', ws_channel_update_line($before, array('topic' => "Hi\n<@user:3> @everyone") + $before, 5, array()));
 }
 
+// A long topic is written whole, as the channel keeps it: cut, a web address
+// in it opened another page and a record's tag read as raw text.
+function test_ws_channel_update_line_topic_whole()
+{
+	$before = ws_channel_state_lines_test_facts();
+	$link = str_repeat('Plan ', 12) . 'https://example.com/' . str_repeat('a', 90);
+	$tag = str_repeat('a', 112) . ' <#contact:12345>';
+
+	pg_assert_same('<@user:5> set the topic: ' . $link, ws_channel_update_line($before, array('topic' => $link) + $before, 5, array()));
+	pg_assert_same('<@user:5> set the topic: ' . $tag, ws_channel_update_line($before, array('topic' => $tag) + $before, 5, array()));
+	pg_assert_same(120, mb_strlen(ws_channel_tie_name(str_repeat('b', 200))), 'a name is still cut');
+}
+
 // The customer is named by its tag, so each reader sees what they may.
 function test_ws_channel_update_line_customer()
 {
