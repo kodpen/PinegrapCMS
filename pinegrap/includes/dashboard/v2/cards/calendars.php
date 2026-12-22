@@ -150,7 +150,7 @@ function pg_dashboard_v2_card_calendars($user, $period, $compare)
         unset($coming[$key]['sort']);
     }
 
-    $range = date('j', $first) . ' ' . lang(date('F', $first)) . ' – ' . date('j', $last) . ' ' . lang(date('F', $last));
+    $range = pg_date_day_month($first) . ' – ' . pg_date_day_month($last);
 
     return array('status' => 'success', 'data' => array(
         'range'    => $range,

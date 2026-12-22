@@ -250,13 +250,15 @@
 
         // An item with a time: at its start, as tall as it lasts, its share
         // of the day's width beside the items it overlaps.
+        // An event begun on an earlier day names only where it ends.
         function block(day, place) {
+            var event = (place.type === 'event') ? day.events[place.index] : null;
             var item = (place.type === 'task')
                 ? kit.taskChip(day.tasks[place.index])
-                : kit.eventChip(day.events[place.index]);
+                : kit.eventChip(event);
             var when = (place.type === 'task')
                 ? day.tasks[place.index].time
-                : clock(place.start) + ' – ' + (day.events[place.index].until || clock(place.end));
+                : (event.continues ? '' : clock(place.start) + ' ') + '– ' + (event.until || clock(place.end));
 
             item.classList.add('ws-mycal-block');
             item.style.top = at(place.start);
