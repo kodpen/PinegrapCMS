@@ -7,6 +7,56 @@ window.pgLang = function (key) {
     return (v !== undefined && v !== null) ? String(v) : key;
 };
 
+// The page's form token. Every request sent through it that is refused for a
+// stale token shares one renewal (api.php's session_token) and is sent once
+// more (assets/js/pg_token_retry.js). The renewed token goes into the
+// software_token global, which the panel's requests read as they leave;
+// workspace.js holds a copy of its own.
+window.pgPanelToken = window.PGTokenRetry.keeper(function () {
+    return window.fetch(pg_api_url(), {
+        method: 'POST',
+        credentials: 'same-origin',
+        cache: 'no-store',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'session_token' })
+    }).then(function (response) {
+        return response.json();
+    });
+});
+
+window.pgPanelToken.hold(function (token) {
+    window.software_token = token;
+});
+
+// One api.php action over jQuery, through pgPanelToken: body is the request
+// without its token. The promise answers as $.ajax's does: done with the
+// server's answer, a refusal included, fail with the jqXHR.
+function pg_token_ajax(body) {
+    var told = $.Deferred();
+
+    window.pgPanelToken.ask(function () {
+        return new Promise(function (resolve, reject) {
+            $.ajax({
+                contentType: 'application/json',
+                url: pg_api_url(),
+                type: 'POST',
+                dataType: 'json',
+                data: JSON.stringify($.extend({}, body, { token: software_token }))
+            }).done(function (response) {
+                resolve(response);
+            }).fail(function (xhr) {
+                reject(xhr);
+            });
+        });
+    }).then(function (response) {
+        told.resolve(response);
+    }, function (xhr) {
+        told.reject(xhr);
+    });
+
+    return told.promise();
+}
+
 // Panel script errors and unhandled promise rejections go to
 // js_error_report.php, which counts them per signature for Site Log
 // (includes/fn/js_errors.php). At most ten a browser session (the server
@@ -4750,15 +4800,7 @@ function pg_push_key_bytes($key) {
 
 function pg_push_send($action, $data) {
 
-    var payload = $.extend({ action: $action, token: software_token }, $data);
-
-    return $.ajax({
-        contentType: 'application/json',
-        url: 'api.php',
-        type: 'POST',
-        data: JSON.stringify(payload),
-        dataType: 'json'
-    });
+    return pg_token_ajax($.extend({ action: $action }, $data));
 }
 
 function pg_push_message($text) {
@@ -5000,31 +5042,23 @@ function pg_bell_notice_count(response) {
 }
 
 function remove_all_notifications() {
-    $.ajax({
-        contentType: 'application/json',
-        url: 'api.php',
-        data: JSON.stringify({
-            action: 'remove_notifications',
-            token: software_token // token is important.
-        }),
-        type: 'POST',
-        success: function (response) {
-            // if we get response and its response.status is "success" than we know all notifications are deleted.
-            $status = response.status;
-            if ($status == "success") {
-                pg_bell_notice_count(response);
+    pg_token_ajax({
+        action: 'remove_notifications'
+    }).done(function (response) {
+        // if we get response and its response.status is "success" than we know all notifications are deleted.
+        $status = response.status;
+        if ($status == "success") {
+            pg_bell_notice_count(response);
 
-                // if success we check notifications if we really done it. and it trigger all other checks.
-                get_notifications();
-            } else {
-                // Refused (an ended session, a stale token): nothing was
-                // deleted, and the reader is told so.
-                pg_bell_refused(response);
-            }
-        },
-        error: function (xhr) {
-            pg_bell_refused(null, xhr);
+            // if success we check notifications if we really done it. and it trigger all other checks.
+            get_notifications();
+        } else {
+            // Refused (an ended session, a stale token): nothing was
+            // deleted, and the reader is told so.
+            pg_bell_refused(response);
         }
+    }).fail(function (xhr) {
+        pg_bell_refused(null, xhr);
     });
 };
 
@@ -5092,91 +5126,83 @@ function get_notifications(keep_place) {
     };
 
     // we check notifications from api.php with ajax.
-    $.ajax({
-        contentType: 'application/json',
-        url: 'api.php',
-        data: JSON.stringify({
-            action: 'get_notifications',
-            token: software_token // token is important.
-        }),
-        type: 'POST',
-        success: function (response) {
+    pg_token_ajax({
+        action: 'get_notifications'
+    }).done(function (response) {
 
-            if (load !== pgBellLoad) {
-                return;
+        if (load !== pgBellLoad) {
+            return;
+        }
+
+        // if we get response and its response.status is "success" than we get all notifications json encoded from api.php.
+        $status = response.status;
+        if ($status == "success") {
+            let i = 0;
+
+            // there is at least 1 notifications, so we will output it.
+            var data_length = response.data.length;
+
+            // The poll redraws this list only when the count rises
+            // above what it shows.
+            var shown_unread = response.data.filter(function (row) {
+                return row.readed != 1;
+            }).length;
+            $unreadsCallback = shown_unread;
+
+            var output_notifications = '';
+            if (keep_place) {
+                notifications_body.children().remove();
             }
+            skeleton.remove();
+            pgBellState = 'ready';
+            if (data_length > 0) {
 
-            // if we get response and its response.status is "success" than we get all notifications json encoded from api.php.
-            $status = response.status;
-            if ($status == "success") {
-                let i = 0;
+                // Each row laid out for the drawer (pg_bell_row()),
+                // under its day heading. A fold's runs follow their head
+                // and carry its day (pg_notification_fold()), so they
+                // never open one. "Mark all as read" waits in every
+                // heading and in the head's menu; pg_bell_filter_apply()
+                // shows it at the first shown heading.
+                output_notifications = '<ul class="list-group list-group-flush pg-bell-list">';
 
-                // there is at least 1 notifications, so we will output it.
-                var data_length = response.data.length;
+                var notification_day = '';
+                var notification_days = pg_bell_words().day;
+                var draw = { fill: true };
+                while (i < data_length) {
+                    if ((parseInt(response.data[i].fold_head, 10) || 0) === 0) {
+                        var row_day = notification_days[response.data[i].day] ? String(response.data[i].day) : 'earlier';
 
-                // The poll redraws this list only when the count rises
-                // above what it shows.
-                var shown_unread = response.data.filter(function (row) {
-                    return row.readed != 1;
-                }).length;
-                $unreadsCallback = shown_unread;
-
-                var output_notifications = '';
-                if (keep_place) {
-                    notifications_body.children().remove();
-                }
-                skeleton.remove();
-                pgBellState = 'ready';
-                if (data_length > 0) {
-
-                    // Each row laid out for the drawer (pg_bell_row()),
-                    // under its day heading. A fold's runs follow their head
-                    // and carry its day (pg_notification_fold()), so they
-                    // never open one. "Mark all as read" waits in every
-                    // heading and in the head's menu; pg_bell_filter_apply()
-                    // shows it at the first shown heading.
-                    output_notifications = '<ul class="list-group list-group-flush pg-bell-list">';
-
-                    var notification_day = '';
-                    var notification_days = pg_bell_words().day;
-                    var draw = { fill: true };
-                    while (i < data_length) {
-                        if ((parseInt(response.data[i].fold_head, 10) || 0) === 0) {
-                            var row_day = notification_days[response.data[i].day] ? String(response.data[i].day) : 'earlier';
-
-                            if (row_day !== notification_day) {
-                                notification_day = row_day;
-                                output_notifications += '<li class="pg-bell-day" data-pg-bell-day="' + row_day + '"><span class="pg-bell-day-name">' + h(notification_days[row_day]) + '</span>'
-                                    + '<button type="button" class="pg-bell-mark-all pg-bell-day-all no-popover" hidden><span class="bi bi-check2-all" aria-hidden="true"></span>' + h(lang('Mark all as read')) + '</button></li>';
-                            }
+                        if (row_day !== notification_day) {
+                            notification_day = row_day;
+                            output_notifications += '<li class="pg-bell-day" data-pg-bell-day="' + row_day + '"><span class="pg-bell-day-name">' + h(notification_days[row_day]) + '</span>'
+                                + '<button type="button" class="pg-bell-mark-all pg-bell-day-all no-popover" hidden><span class="bi bi-check2-all" aria-hidden="true"></span>' + h(lang('Mark all as read')) + '</button></li>';
                         }
-
-                        output_notifications += pg_bell_row(response.data[i], draw);
-                        i++;
                     }
-                    output_notifications += '</ul>';
 
-                    notifications_body.append(output_notifications);
-                    pg_bell_filter_apply();
-                    if (keep_place) {
-                        restore_place();
-                    } else {
-                        scroll_area.scrollTop(0);
-                    }
+                    output_notifications += pg_bell_row(response.data[i], draw);
+                    i++;
+                }
+                output_notifications += '</ul>';
+
+                notifications_body.append(output_notifications);
+                pg_bell_filter_apply();
+                if (keep_place) {
+                    restore_place();
                 } else {
-                    // No row at all: pg_bell_filter_apply() shows the empty state.
-                    pg_bell_filter_apply();
                     scroll_area.scrollTop(0);
                 }
-
             } else {
-                load_failed(response);
+                // No row at all: pg_bell_filter_apply() shows the empty state.
+                pg_bell_filter_apply();
+                scroll_area.scrollTop(0);
             }
-        },
-        error: function (xhr) {
-            if (load === pgBellLoad) {
-                load_failed(null, xhr);
-            }
+
+        } else {
+            load_failed(response);
+        }
+    }).fail(function (xhr) {
+        if (load === pgBellLoad) {
+            load_failed(null, xhr);
         }
     });
 };
@@ -6010,7 +6036,7 @@ $(document).on('click', '#notifications .pg-bell-do', function () {
     var $row = $(button).closest('li[notification-id]');
     var notification_id = parseInt($row.attr('notification-id'), 10) || 0;
     var kind = String($(button).attr('data-pg-bell-do'));
-    var request = { token: software_token };
+    var request = {};
 
     if (kind === 'approve') {
         request.action = 'ws_approval_decide';
@@ -6034,13 +6060,7 @@ $(document).on('click', '#notifications .pg-bell-do', function () {
     };
 
     button.disabled = true;
-    $.ajax({
-        contentType: 'application/json',
-        url: 'api.php',
-        data: JSON.stringify(request),
-        type: 'POST',
-        dataType: 'json'
-    }).done(function (response) {
+    pg_token_ajax(request).done(function (response) {
         if (!response || response.status !== 'success') {
             button.disabled = false;
             pg_bell_refused(response);
@@ -6305,44 +6325,35 @@ function edit_notification(notification_id, do_action, done) {
     pg_bell_filter_apply();
 
     // we check notifications from api.php with ajax.
-    $.ajax({
-        contentType: 'application/json',
-        url: 'api.php',
-        data: JSON.stringify({
-            action: 'edit_notifications',
-            do_action: do_action,
-            id: notification_id,
-            runs: runs,
-            token: software_token // token is important.
-        }),
-        type: 'POST',
-        success: function (response) {
-            // if we get response and its response.status is "success" than we get all notifications json encoded from api.php.
-            $status = response.status;
-            if ($status == "success") {
-                pg_bell_notice_count(response);
+    pg_token_ajax({
+        action: 'edit_notifications',
+        do_action: do_action,
+        id: notification_id,
+        runs: runs
+    }).done(function (response) {
+        // if we get response and its response.status is "success" than we get all notifications json encoded from api.php.
+        $status = response.status;
+        if ($status == "success") {
+            pg_bell_notice_count(response);
 
-                if (do_action === 'remove') {
-                    $target.stop(true, true).remove();
-                    pg_bell_filter_apply();
-                }
-
-                //we check notifications because maybe change notification number
-
-                check_unread_notifications('editcallback_check');
-            } else {
-                put_back();
-                pg_bell_refused(response);
+            if (do_action === 'remove') {
+                $target.stop(true, true).remove();
+                pg_bell_filter_apply();
             }
-        },
-        error: function (xhr) {
+
+            //we check notifications because maybe change notification number
+
+            check_unread_notifications('editcallback_check');
+        } else {
             put_back();
-            pg_bell_refused(null, xhr);
-        },
-        complete: function () {
-            if (typeof done === 'function') {
-                done();
-            }
+            pg_bell_refused(response);
+        }
+    }).fail(function (xhr) {
+        put_back();
+        pg_bell_refused(null, xhr);
+    }).always(function () {
+        if (typeof done === 'function') {
+            done();
         }
     });
 };
@@ -9206,18 +9217,11 @@ async function software_backup_runSteps(backup_name) {
         const s = steps[i];
         let response;
         try {
-            response = await $.ajax({
-                contentType: "application/json",
-                url: "api.php",
-                type: "POST",
-                dataType: "json",
-                data: JSON.stringify({
-                    action: "software_backup",
-                    token: software_token,
-                    step: s.step,
-                    backup_name: backup_name,
-                    overwrite: overwrite
-                })
+            response = await pg_token_ajax({
+                action: "software_backup",
+                step: s.step,
+                backup_name: backup_name,
+                overwrite: overwrite
             });
         } catch (err) {
             // A PHP warning printed before the JSON, a timeout or a server
@@ -9620,20 +9624,10 @@ $(function () {
             });
         }
 
-        $.ajax({
-            contentType: 'application/json',
-            url: 'api.php',
-            type: 'POST',
-            data: JSON.stringify({
-                action: action,
-                token: software_token
-            }),
-            success: function (response) {
-                settle(response.summary || idle, response.message || failed);
-            },
-            error: function () {
-                settle(idle, failed);
-            }
+        pg_token_ajax({ action: action }).done(function (response) {
+            settle(response.summary || idle, response.message || failed);
+        }).fail(function () {
+            settle(idle, failed);
         });
     }
 
@@ -11496,22 +11490,12 @@ function pg_poll_while_visible(poll, ms) {
     if (!pg_background_calls_allowed()) { return; }
 
     function sendHeartbeat() {
-        var apiUrl = pg_api_url();
-
         // software_token is defined globally by the backend header script.
         var token = (typeof software_token !== 'undefined') ? software_token : '';
 
         if (!token) return;
 
-        $.ajax({
-            contentType: "application/json",
-            url: apiUrl,
-            data: JSON.stringify({
-                action: "user_online_check",
-                token: token
-            }),
-            type: "POST"
-        });
+        pg_token_ajax({ action: "user_online_check" });
     }
 
     // First heartbeat on load, then every 50 seconds while the tab is in sight.
