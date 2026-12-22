@@ -560,6 +560,21 @@ function ws_ai_store_return_options($to, $values, $suggested, $codes)
 }
 
 /**
+ * What the writer answers for a refund pg_return_refund() made, refused or
+ * left unclear. Pure.
+ *
+ * @param array $done pg_return_refund()'s answer
+ * @param int   $id
+ * @return array ok, error, id
+ */
+function ws_ai_store_refund_answer($done, $id)
+{
+    return empty($done['ok'])
+        ? array('ok' => false, 'error' => (string) ($done['error'] ?? ''), 'id' => (int) $id)
+        : array('ok' => true, 'error' => '', 'id' => (int) $id);
+}
+
+/**
  * A return moved by the person who applies the change, as its screen moves
  * it: pg_return_staff_move() (the audit line, the log and the customer's
  * mail) or pg_return_refund() (the payment service or a recorded refund,
@@ -592,12 +607,10 @@ function ws_change_write_return($viewer, $action, $record, $values)
         $done = pg_return_refund($id, $options, (int) $viewer['id']);
 
         // An answer the payment service left unclear keeps the return
-        // refunded, as on its screen; staff check the service's own screen.
-        if (empty($done['ok']) && ((string) ($done['code'] ?? '') !== 'unclear')) {
-            return array('ok' => false, 'error' => (string) $done['error'], 'id' => $id);
-        }
-
-        return array('ok' => true, 'error' => '', 'id' => $id);
+        // refunded, but nobody knows whether the money went back: its words
+        // (look on the service's own screen, do not send it again) are shown
+        // as on the return's screen, never "applied".
+        return ws_ai_store_refund_answer($done, $id);
     }
 
     $options['status_was'] = (string) ($record['status'] ?? '');

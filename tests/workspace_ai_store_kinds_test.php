@@ -285,3 +285,16 @@ function test_ws_ai_store_return_options()
 	pg_assert_same(array('carrier' => 'dhl'), ws_ai_store_return_options('shipped', array('carrier' => 'dhl'), array(), array()));
 	pg_assert_contains('ws_ai_store_return_options(', pg_test_function_source('ws_change_write_return'), 'the writer moves it with these');
 }
+
+// A refund the payment service gave no clear answer to is not "applied": the
+// person reads what the return's screen says, to look on the service's own
+// screen before anything else.
+function test_ws_ai_store_unclear_refund_is_told()
+{
+	$unclear = array('ok' => false, 'code' => 'unclear', 'unclear' => true, 'error' => 'No clear answer came from Stripe');
+
+	pg_assert_same(array('ok' => false, 'error' => 'No clear answer came from Stripe', 'id' => 5), ws_ai_store_refund_answer($unclear, 5));
+	pg_assert_same(array('ok' => true, 'error' => '', 'id' => 5), ws_ai_store_refund_answer(array('ok' => true, 'error' => '', 'code' => ''), 5));
+	pg_assert_contains('return ws_ai_store_refund_answer($done, $id);', pg_test_function_source('ws_change_write_return'));
+	pg_assert_false(strpos(pg_test_function_source('ws_change_write_return'), "'unclear'") !== false, 'no exception made for it');
+}
