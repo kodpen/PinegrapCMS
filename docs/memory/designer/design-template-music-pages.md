@@ -18,6 +18,9 @@ description: Music Artist template 2.0.0: home, discography and press kit on the
 ## In which order do the sample releases stand?
 - Newest first, in `$releases` and in the form's `sample_records`: Night Bus Hymns, Rooftop Static, Alive at the Harbour Hall, Harbour Sessions, First Light (2.2.1). The seeder dates the first record a day ago and each next one four days earlier ([[design-templates-standard-pages]]). Before, the template handed them over reversed, and the discography and the home page led with the debut.
 
+## When does a press file's Download button show?
+- Only with a file: `show_if` on `file` (2.2.1). A `pg-hide-if-empty` box that holds only a link never leaves, because any link counts as content, also one with an empty address.
+
 ## How is it tested?
 - `test_music_assembly_pages_on_music_blocks`: version, every `pg-music-*` class's rule ships, interactions kept by `pg_fx_normalize()`, something moves and one `h1` on each of the three, load entrance, dark band, hidden disc, ISO durations, the five facts, three downloads, the press files anchor, `pg-music-day` in the tour list.
 
