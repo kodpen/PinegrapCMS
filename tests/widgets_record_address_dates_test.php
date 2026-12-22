@@ -160,3 +160,30 @@ function test_widgets_long_date_drawn()
 	pg_assert_same(array('27 Aralık 2026 Pazar', '4 Mayıs 2026 Pazartesi'), widgets_long_date_test_drawn('tr', 'day_month'), 'Turkish');
 	pg_assert_same(array('Sunday, December 27, 2026', 'Monday, May 4, 2026'), widgets_long_date_test_drawn('en', 'month_day'), 'English');
 }
+
+// "Back to Calendar" leads to the page the visitor saw the calendar on. A
+// refused reservation's error screen draws the calendar too, at the address
+// of the endpoint it was posted to.
+function test_widgets_calendar_back_address_is_a_page_opened_with_get()
+{
+	pg_assert_true(pg_sw_page_address_kept('GET', '/calendar?view=week&date=2026-12-01'), 'a page');
+	pg_assert_true(pg_sw_page_address_kept('HEAD', '/fr/calendar'), 'HEAD');
+	pg_assert_true(pg_sw_page_address_kept('get', '/'), 'the home page');
+	pg_assert_true(pg_sw_page_address_kept('GET', '/index.php?page=calendar'), 'a site without address rewriting');
+	pg_assert_true(pg_sw_page_address_kept('GET', '/calendar?send_to=/pinegrap/logout.php'), 'a script in the query is no endpoint');
+	pg_assert_same(false, pg_sw_page_address_kept('POST', '/calendar'), 'a page posted to');
+	pg_assert_same(false, pg_sw_page_address_kept('POST', '/pinegrap/reserve_calendar_event.php'), 'the endpoint');
+	pg_assert_same(false, pg_sw_page_address_kept('GET', '/pinegrap/reserve_calendar_event.php?id=1'), 'the endpoint with GET');
+	pg_assert_same(false, pg_sw_page_address_kept('GET', '/pinegrap/logout.PHP'), 'any case');
+	pg_assert_same(false, pg_sw_page_address_kept('GET', '/pinegrap/api.php/calendar'), 'a path after the script');
+	pg_assert_same(false, pg_sw_page_address_kept('', '/calendar'), 'no request');
+	pg_assert_same(false, pg_sw_page_address_kept('GET', ''), 'no address');
+}
+
+function test_widgets_calendar_back_address_has_one_writer()
+{
+	pg_assert_contains('pg_sw_keep_calendar_address();', widgets_record_address_test_source('_render_system_widget_calendar_view'), 'the widget');
+	$classic = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_calendar_view_screen_content.php');
+	pg_assert_contains('pg_sw_keep_calendar_address();', $classic, 'the classic page');
+	pg_assert_false(strpos($classic, "['last_calendar_view_url'] =") !== false, 'the classic page writes nothing itself');
+}

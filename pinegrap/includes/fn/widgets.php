@@ -7265,6 +7265,31 @@ function _pg_sw_current_path()
     return (string)strtok((string)get_request_uri(), '?');
 }
 
+// Whether a request's address is one to send the visitor back to: a page
+// opened with GET (or HEAD). A posted form's answer is not, nor is a script
+// of the software (/pinegrap/reserve_calendar_event.php), whose error screen
+// draws the site's design too; index.php serves pages (/index.php?page=…).
+// Pure.
+function pg_sw_page_address_kept($method, $address)
+{
+    if (!in_array(strtoupper((string)$method), array('GET', 'HEAD'), true)) return false;
+    $path = (string)strtok((string)$address, '?');
+    if ($path === '') return false;
+    if (!preg_match('#([^/]*\.php)(?:/|$)#i', $path, $script)) return true;
+    return strtolower($script[1]) === 'index.php';
+}
+
+// Keeps the address of the calendar the visitor looks at, where the event
+// page's "Back to Calendar" leads (the calendar widget and the classic
+// calendar view page).
+function pg_sw_keep_calendar_address()
+{
+    $address = (string)get_request_uri();
+    if (pg_sw_page_address_kept(isset($_SERVER['REQUEST_METHOD']) ? $_SERVER['REQUEST_METHOD'] : '', $address)) {
+        $_SESSION['software']['last_calendar_view_url'] = $address;
+    }
+}
+
 // The visitor's query parameters. On a pretty address (/widget-takvim) the
 // router puts the page's name into $_GET['page'] itself; carrying it into our
 // own links and forms would only repeat the path. On /index.php?page=… and
@@ -10896,7 +10921,7 @@ function _render_system_widget_calendar_view($tree_json, $widget_id, $cfg = arra
     _pg_inject_messages_node($tree, 'calendar_view');
 
     // The event page's "back" link returns here.
-    $_SESSION['software']['last_calendar_view_url'] = get_request_uri();
+    pg_sw_keep_calendar_address();
 
     $calendars = _pg_sw_calendars($cfg);
     $calendar_names = array();
