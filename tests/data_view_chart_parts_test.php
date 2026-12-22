@@ -68,7 +68,7 @@ function data_view_chart_parts_tree($legend = 'top')
 	};
 	$list = $el('ul', 'list-inline small mb-2', array('_bindings' => array('eo_visible_if' => 'has_data_series')), array(
 		array('type' => 'loop_area', 'props' => array('source' => 'data.series'), 'children' => array(
-			$el('li', 'list-inline-item', array(), array(
+			$el('li', 'list-inline-item me-3', array(), array(
 				$el('span', 'me-1', array('text' => '', '_bindings' => array('text' => '__series_mark_html'))),
 				$el('span', '', array('text' => 'Series', '_bindings' => array('text' => '__series_name'))),
 			)),

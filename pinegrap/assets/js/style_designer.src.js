@@ -20267,7 +20267,7 @@ const StyleDesigner = (function () {
             if (!n) return;
             if (n.props && n.props._bindings && n.props._bindings.section === section) {
                 var el = inner.querySelector('[data-sd-id="' + n._id + '"]');
-                if (el) out.push(el);
+                if (el) out.push(_sdWrapEl(el) || el);
             }
             (n.children || []).forEach(walk);
         })(layout);
@@ -20492,9 +20492,9 @@ const StyleDesigner = (function () {
         // Shown as something else, an opened chart's parts print nothing:
         // the canvas puts them away, and they are back with the chart.
         if (_sdDataViewHasChart(cached.tree)) {
-            _sdDataViewSectionEls(inner, cached.tree, 'data_chart').concat(place ? Array.prototype.slice.call((inner.querySelector('[data-sd-id="' + place._id + '"]') || inner).children) : []).forEach(function (x) {
-                if (!x.hasAttribute('data-sd-band')) x.style.setProperty('display', 'none', 'important');
-            });
+            _sdDataViewSectionEls(inner, cached.tree, 'data_chart').concat(_sdDataViewSectionEls(inner, cached.tree, 'data_view').reduce(function (all, x) {
+                return all.concat(Array.prototype.slice.call(x.children));
+            }, [])).forEach(function (x) { x.style.setProperty('display', 'none', 'important'); });
         }
         var el = place ? inner.querySelector('[data-sd-id="' + place._id + '"]') : null;
         if (!el) el = inner;
@@ -20722,9 +20722,9 @@ const StyleDesigner = (function () {
     // A chart's legend: the list data.series, one row a series.
     /* @pg-site-output */
     function _sdDataViewLegendList(bs) {
-        return createNode('semantic', { tag: 'ul', cssClass: bs ? 'list-inline small mb-2' : '', customName: _sdT('Legend'), _bindings: { eo_visible_if: 'has_data_series' } }, [
+        return createNode('semantic', { tag: 'ul', cssClass: bs ? 'list-inline small mb-2' : '', customName: _sdT('Chart legend'), _bindings: { eo_visible_if: 'has_data_series' } }, [
             createNode('loop_area', { source: 'data.series' }, [
-                createNode('semantic', { tag: 'li', cssClass: bs ? 'list-inline-item' : '', customName: _sdT('Series') }, [
+                createNode('semantic', { tag: 'li', cssClass: bs ? 'list-inline-item me-3' : '', customName: _sdT('Series') }, [
                     createNode('semantic', { tag: 'span', cssClass: bs ? 'me-1' : '', text: '', customName: _sdT('Series mark'), _bindings: { text: '__series_mark_html' } }),
                     createNode('semantic', { tag: 'span', cssClass: '', text: _sdT('Series'), customName: _sdT('Series name'), _bindings: { text: '__series_name' } })
                 ])
@@ -20744,7 +20744,7 @@ const StyleDesigner = (function () {
         var drawing = createNode('semantic', { tag: 'div', cssClass: 'pg-data-view-chart', customName: _sdT('Drawing of the chart'), _bindings: { section: 'data_chart' } });
         var list = off ? [] : [_sdDataViewLegendList(bs)];
         var middle = (cfg && cfg.legendAt === 'bottom') ? [drawing].concat(list) : list.concat([drawing]);
-        return createNode('semantic', { tag: 'figure', cssClass: bs ? 'pg-data-view mb-0' : 'pg-data-view', customName: _sdT('Chart') }, [
+        return createNode('semantic', { tag: 'figure', cssClass: bs ? 'pg-data-view mb-0' : 'pg-data-view', customName: _sdT('Data chart') }, [
             createNode('semantic', { tag: 'figcaption', cssClass: (bs ? 'h5 mb-2 ' : '') + 'pg-hide-if-empty', text: _sdT('Title'), customName: _sdT('Heading'), _bindings: { text: '__data_heading' } })
         ].concat(middle, [
             createNode('semantic', { tag: 'p', cssClass: bs ? 'text-body-secondary small mb-0' : '', text: _sdT('No rows to show.'), customName: _sdT('No rows'), _bindings: { eo_visible_if: 'no_data_rows' } })
