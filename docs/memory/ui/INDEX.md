@@ -347,6 +347,7 @@
 - duplicate-calendar-event-hunt.md: Bug hunt of Duplicate Calendar Event (duplicate_calendar_event.php, PR #14026): two faults fixed, what read clean
 - duplicate-folder-hunt.md: Bug hunt of the Duplicate Folder screen (duplicate_folder.php, duplicate_folder_f.php, 2026-12-06, PR #14002): the bin refused, folder and page names after Find & Replace fixed, what read clean
 - duplicate-page-hunt.md: Bug hunt of Duplicate Page (duplicate_page_f.php, 2026-12-18): binned page refused, item comment switches and record comment counters copied; what read clean
+- duplicate-page-layout-write.md: A page whose layout file cannot be copied (full disk, folder not writable) is not duplicated: the copy is taken back and a sentence says so; the layout editor's Save keeps the stored layout
 - duplicate-products-options.md: Duplicate Products (duplicate_products.php) copy options as a titled card of labelled form-field boxes above the list (step B11, #7552)
 - dynamic-region-shared-form.md: The dynamic region create and edit screens share includes/forms/dynamic_region_form.php: what it holds, the label fix, what stays in the screens
 - edit-contact-return-key.md: Return in an Edit Contact field saves through a hidden nameless first submit; before, with the address suppressed, it pressed Allow again, lifted the block and dropped the edits
@@ -760,6 +761,7 @@
 - log-screens-merge-census-proposal.md: Census MC2, the proposal: which parts the log screens (Site Log, Performance Log, Firewall Log, Sends, Flow runs) should share, whose way wins, what stays apart, sizes, what needs the owner's word
 - log-screens-merge-census-twice.md: Census MC2, the comparison: what the Site Log, Performance Log, Firewall Log, Sends and Flow runs build twice, what differs for a recorded reason, what differs with no reason found
 - log-screens-merge-census.md: Census MC2, the sides: Site Log, Performance Log, Firewall Log, Sends (the mail queue), Automatic sends, Flow runs: who opens each, filter, period, sort, export, row buttons, failed states
+- log-screens-shared-filters.md: Performance Log, Firewall Log and Sends share periods, filter check and address (log_filters.php), pg_filter_select() and the report figure cards
 - login-region-shared-form.md: The login region create and edit screens share includes/forms/login_region_form.php: the columns, the Summary, the save bar, the default, what stays in the screens
 - login-regions-hunt.md: Bug hunt of the login regions screens, the login region on a page, signin.php and Login as User: what was looked at and read clean
 - long-names-hunt.md: Bug hunt of long names and texts (2026-12-22) in the panel, the Workspace and on the site: the seven faults fixed, how it was measured, what read clean, what was not tried [decision: decisions-made-schema-80.md]
