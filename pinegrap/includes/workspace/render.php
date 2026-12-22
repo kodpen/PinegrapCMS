@@ -1378,7 +1378,8 @@ function ws_plain_excerpt($viewer, $body, $length = 120, $neutral = false)
 }
 
 /**
- * A moment as the lists say it: the time today, "yesterday", the date after.
+ * A moment as the lists say it: the time today, "yesterday", the date after,
+ * in the site's date order and clock.
  *
  * @param int $timestamp
  * @return string
@@ -1395,18 +1396,18 @@ function ws_time_label($timestamp)
     $day = date('Y-m-d', $timestamp);
 
     if ($day === $today) {
-        return date('H:i', $timestamp);
+        return pg_short_time_text($timestamp, 'time');
     }
 
     if ($day === date('Y-m-d', strtotime('-1 day'))) {
-        return lang('Yesterday') . ' ' . date('H:i', $timestamp);
+        return lang('Yesterday') . ' ' . pg_short_time_text($timestamp, 'time');
     }
 
     if (date('Y', $timestamp) === date('Y')) {
-        return date('d.m H:i', $timestamp);
+        return pg_short_time_text($timestamp, 'day_and_time');
     }
 
-    return date('d.m.Y', $timestamp);
+    return pg_short_time_text($timestamp, 'date');
 }
 
 /**

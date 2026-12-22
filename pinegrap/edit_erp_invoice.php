@@ -1200,7 +1200,7 @@ if (((string) $invoice['direction'] === 'sales')
 
     foreach (erp_edoc_log_for('invoice', $invoice_id, 8) as $log_row) {
         $output_edoc_log .= '<tr>
-                                <td class="text-nowrap fg-secondary small" data-sort="' . (int) $log_row['created_at'] . '">' . h(date('d.m.Y H:i:s', (int) $log_row['created_at'])) . '</td>
+                                <td class="text-nowrap fg-secondary small" data-sort="' . (int) $log_row['created_at'] . '">' . h(pg_short_time_text($log_row['created_at'], 'date_and_seconds')) . '</td>
                                 <td class="small"><code>' . h($log_row['method'] . ' ' . $log_row['path']) . '</code></td>
                                 <td class="text-end small">' . (((int) $log_row['http_code'] >= 200 && (int) $log_row['http_code'] < 300) ? '<span class="fg-success">' : '<span class="fg-danger">') . (int) $log_row['http_code'] . '</span></td>
                                 <td class="small text-break">' . h(mb_substr((string) $log_row['response_excerpt'], 0, 200)) . '</td>
@@ -1237,7 +1237,7 @@ if (((string) $invoice['direction'] === 'sales')
                         </div>
                         <div class="col-12 sm:col-6 lg:col-3 my-3">
                             <div class="form-label fg-secondary">' . lang('Sent At') . '</div>
-                            <div>' . (((int) $invoice['edoc_sent_at'] > 0) ? h(date('d.m.Y H:i', (int) $invoice['edoc_sent_at'])) : $empty) . '</div>
+                            <div>' . (((int) $invoice['edoc_sent_at'] > 0) ? h(pg_short_time_text($invoice['edoc_sent_at'])) : $empty) . '</div>
                         </div>
                         ' . ((trim((string) $invoice['edoc_error']) !== '')
                             ? '<div class="col-12 my-3">
