@@ -972,6 +972,7 @@
     "Lets {var:1} use the pages to train AI models. Turned off, robots.txt asks them to stay away and says ai-train=no. The firewall turns GPTBot, ClaudeBot and CCBot away either way, unless they are listed under Allowed Bots.": "Erlaubt {var:1}, die Seiten zum Trainieren von KI-Modellen zu nutzen. Ausgeschaltet bittet robots.txt sie, fernzubleiben, und sagt ai-train=no. Die Firewall weist GPTBot, ClaudeBot und CCBot in jedem Fall ab, sofern sie nicht unter Erlaubte Bots aufgeführt sind.",
     "Lets {var:1} use the pages to train AI models: robots.txt says ai-train=yes, and the firewall stops turning those crawlers away, while its limits and bans still apply to them. Turned off, robots.txt asks them to stay away and says ai-train=no, and the firewall turns them away as bad bots.": "Erlaubt {var:1}, die Seiten zum Trainieren von KI-Modellen zu nutzen: robots.txt sagt ai-train=yes, und die Firewall weist diese Crawler nicht mehr ab, während ihre Grenzen und Sperren weiter für sie gelten. Ausgeschaltet bittet robots.txt sie, fernzubleiben, und sagt ai-train=no, und die Firewall weist sie als schädliche Bots ab.",
     "Letter": "Brief",
+    "Letter of the service": "Buchstabe der Leistung",
     "Letter spacing": "Zeichenabstand",
     "Lettering": "Handlettering",
     "Lettering, sketching and journaling evenings, with the materials on the table.": "Abende für Lettering, Skizzieren und Journaling, mit dem Material auf dem Tisch.",

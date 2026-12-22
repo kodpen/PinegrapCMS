@@ -222,7 +222,7 @@ $qp_remove = '<button type="button" class="pg-icon-button pg-icon-button-sm" dat
 $qp_service_row = function (array $service) use ($qp_remove) {
     return '<div class="pg-card-inner-row flex-wrap" data-pg-queue-row>'
         . '<input type="hidden" name="service_key[]" value="' . h($service['key'] ?? '') . '">'
-        . '<input type="text" class="pg-input text-center flex-shrink-0" style="width:3.5rem" name="service_letter[]" maxlength="1" value="' . h($service['letter'] ?? '') . '" aria-label="' . h(lang('Letter')) . '" data-pg-queue-letter>'
+        . '<input type="text" class="pg-input text-center flex-shrink-0" style="width:3.5rem" name="service_letter[]" maxlength="1" value="' . h($service['letter'] ?? '') . '" aria-label="' . h(lang('Letter of the service')) . '" data-pg-queue-letter>'
         . '<input type="text" class="pg-input flex-grow-1" style="width:auto;min-width:10rem;flex-basis:10rem" name="service_name[]" maxlength="60" value="' . h($service['name'] ?? '') . '" aria-label="' . h(lang('Service')) . '" placeholder="' . h(lang('Service')) . '">'
         . '<span class="pg-input w-auto flex-shrink-0"><input type="number" min="1" max="240" step="1" name="service_minutes[]" value="' . h((string) ($service['minutes'] ?? 10)) . '" aria-label="' . h(lang('Minutes a person takes')) . '"><span class="pg-input-end">' . h(lang('min')) . '</span></span>'
         . $qp_remove . '</div>';

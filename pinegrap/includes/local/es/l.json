@@ -986,6 +986,7 @@
     "Lets {var:1} use the pages to train AI models: robots.txt says ai-train=yes, and the firewall stops turning those crawlers away, while its limits and bans still apply to them. Turned off, robots.txt asks them to stay away and says ai-train=no, and the firewall turns them away as bad bots.": "Permite que {var:1} use las páginas para entrenar modelos de IA: robots.txt dice ai-train=yes y el cortafuegos deja de rechazar esos rastreadores, aunque sus límites y bloqueos se les siguen aplicando. Desactivado, robots.txt les pide que no entren y dice ai-train=no, y el cortafuegos los rechaza como bots maliciosos.",
     "Letter": "Carta",
     "Letter List": "Lista de cartas",
+    "Letter of the service": "Letra del servicio",
     "Letter spacing": "Espaciado entre letras",
     "Lettering": "Rotulación",
     "Lettering, sketching and journaling evenings, with the materials on the table.": "Veladas de rotulación, dibujo y diario, con los materiales en la mesa.",

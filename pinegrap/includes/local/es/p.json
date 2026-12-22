@@ -2216,7 +2216,7 @@
     "Please find our purchase order attached and confirm it by replying to this e-mail.": "Adjuntamos nuestra orden de compra; confírmela respondiendo a este correo electrónico.",
     "Please find our quote attached. It is valid until {var:1}.": "Adjuntamos nuestra cotización. Es válida hasta el {var:1}.",
     "Please generate the variant matrix first.": "Genere primero la matriz de variantes.",
-    "Please go to the desk.": "Diríjase al mostrador.",
+    "Please go to the desk.": "Diríjase al puesto.",
     "Please go to {var:1}.": "Diríjase a {var:1}.",
     "Please include at least one contact group.": "Incluya al menos un grupo de contactos.",
     "Please keep only rows of this record in {var:1}": "Deje solo filas de este registro en {var:1}",
