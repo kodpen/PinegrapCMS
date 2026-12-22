@@ -432,6 +432,7 @@
 - place-provider-terms.md: Place map providers: why coordinates come only from Photon (Google, Mapbox terms), what OpenStreetMap tiles require, what was left out; read 2026-11-16
 - post-quantum-key-exchange-check.md: System Status tile "Post-Quantum Key Exchange": whether the site's own HTTPS takes the hybrid X25519MLKEM768 group, measured once a day beside the certificate
 - pptx-design-reader-hunt.md: Bug hunt of the design file reader pg_pptx_design_read() (a .pptx opened as canvas layers, the Slides tab): hidden shapes drawn, a file-wide element total, the layout cache's room; what read clean
+- pptx-picture-turn.md: A phone photo (a JPEG with an EXIF orientation) in a .pptx opened in the Artifact Canvas or previewed as slides loses its tag, not its pixels: the file's drawing turns it
 - pptx-slides-narrow-changed.md: The .pptx Slides tab in a narrow view, a file saved over while open (stamp, changed), pictures it cannot show told, and the wrap's speed on very long text (bug hunt 2026-12-04)
 - pptx-write-hunt.md: Bug hunt of the .pptx writer (Artifact Canvas presentation save, 2026-12-19): three values PowerPoint's schema refuses fixed, what read clean, what was left
 - problem-report-first-reading.md: The first problem reports read as a whole (beta sites, 2026-12-13 to 2026-12-20): how their signatures were sorted, what was not worked and why, where each fix is written, what a report still lacks
