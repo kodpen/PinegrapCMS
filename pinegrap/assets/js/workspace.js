@@ -33792,6 +33792,23 @@
         function draw(data) {
             var board = clear(wrap);
             var grid = el('div', 'ws-board');
+            // A table for a screen reader: a cell is read with its person
+            // and its day. The rows draw no box of their own (display:
+            // contents), so the grid lays the cells out as it did.
+            var tableRow = function () {
+                var line = el('div', 'ws-board-row');
+                line.setAttribute('role', 'row');
+                grid.appendChild(line);
+
+                return line;
+            };
+            var asCell = function (node, role) {
+                node.setAttribute('role', role);
+
+                return node;
+            };
+            grid.setAttribute('role', 'table');
+            grid.setAttribute('aria-label', t('planning_board'));
             // The person column gives way to 11rem before the days do, so seven
             // days fit a 1280 px window; .ws-board's min-width is this minimum.
             grid.style.gridTemplateColumns = 'minmax(min(11rem, var(--ws-board-person, 14rem)), var(--ws-board-person, 14rem)) repeat(' + data.days.length + ', minmax(var(--ws-board-day, 7rem), 1fr))';
@@ -33799,10 +33816,18 @@
 
             range.textContent = data.days[0].label + ' – ' + data.days[data.days.length - 1].label;
 
-            grid.appendChild(el('div', 'ws-board-head', t('person')));
+            var headRow = tableRow();
+
+            headRow.appendChild(asCell(el('div', 'ws-board-head', t('person')), 'columnheader'));
 
             data.days.forEach(function (day) {
-                grid.appendChild(el('div', 'ws-board-head' + (day.today ? ' ws-today' : '') + (day.weekend ? ' ws-weekend' : ''), day.label));
+                var head = asCell(el('div', 'ws-board-head' + (day.today ? ' ws-today' : '') + (day.weekend ? ' ws-weekend' : ''), day.label), 'columnheader');
+
+                if (day.today) {
+                    head.setAttribute('aria-current', 'date');
+                }
+
+                headRow.appendChild(head);
             });
 
             // Nobody on the board: a department that has nobody says so and
@@ -33816,11 +33841,12 @@
                         load();
                     })
                     : emptyScreen({ tone: 'violet', icon: 'bi-people', title: t('board_none_title'), text: t('board_empty') }));
-                grid.appendChild(empty);
+                tableRow().appendChild(asCell(empty, 'cell'));
             }
 
             data.rows.forEach(function (row) {
-                var who = el('div', 'ws-board-person');
+                var line = tableRow();
+                var who = asCell(el('div', 'ws-board-person'), 'rowheader');
                 who.appendChild(avatar(row.person));
                 var text = el('div', 'ws-grow');
                 text.appendChild(el('b', '', row.person.name));
@@ -33833,12 +33859,12 @@
 
                 who.appendChild(text);
                 onContext(who, function () { return personMenu(row.person); });
-                grid.appendChild(who);
+                line.appendChild(who);
 
                 row.cells.forEach(function (cell, index) {
                     var day = data.days[index];
                     var away = cell.leave || cell.holiday;
-                    var box = el('div', 'ws-board-cell' + (day.weekend ? ' ws-weekend' : '') + (away ? ' ws-cell-away' : ''));
+                    var box = asCell(el('div', 'ws-board-cell' + (day.weekend ? ' ws-weekend' : '') + (away ? ' ws-cell-away' : '')), 'cell');
 
                     cell.events.forEach(function (event) {
                         var item = button('ws-board-item ' + ((event.kind === 'leave' || event.kind === 'holiday') ? 'ws-item-leave' : 'ws-item-event'), (event.time ? event.time + ' ' : '') + event.title);
@@ -33979,6 +34005,8 @@
                     }
 
                     var plus = menuButton(button('ws-board-add', '', 'bi-plus', t('add_here')));
+                    // The same button stands in every cell: its name says whose day.
+                    plus.setAttribute('aria-label', t('add_here') + ': ' + row.person.name + ', ' + day.label);
                     plus.addEventListener('click', function (event) {
                         event.stopPropagation();
                         addHere(row.person, day.date, plus);
@@ -34044,7 +34072,7 @@
                         });
                     });
 
-                    grid.appendChild(box);
+                    line.appendChild(box);
                 });
             });
 
@@ -34052,7 +34080,7 @@
             var today = grid.querySelector('.ws-board-head.ws-today');
 
             if (today && (board.scrollWidth > board.clientWidth)) {
-                var nameColumn = grid.firstChild ? grid.firstChild.offsetWidth : 0;
+                var nameColumn = headRow.firstChild.offsetWidth;
                 board.scrollLeft = Math.max(0, today.getBoundingClientRect().left - board.getBoundingClientRect().left + board.scrollLeft - nameColumn);
             }
         }

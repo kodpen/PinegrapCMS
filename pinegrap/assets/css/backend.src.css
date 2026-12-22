@@ -26285,6 +26285,10 @@ button.ws-tf-pick[aria-expanded="true"] {
   border-bottom: 1px solid var(--pg-border-color);
   min-width: 0;
 }
+/* A row of the grid for a screen reader only: its cells are the grid's. */
+.ws-board-row {
+  display: contents;
+}
 .ws-board-head {
   position: sticky;
   top: 0;
@@ -26296,7 +26300,7 @@ button.ws-tf-pick[aria-expanded="true"] {
   text-align: center;
 }
 /* The corner above the names stays put both ways. */
-.ws-board > .ws-board-head:first-child {
+.ws-board-head:first-child {
   left: 0;
   z-index: 3;
 }
