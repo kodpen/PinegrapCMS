@@ -59,6 +59,9 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/settings_fields.php');
 // and note below).
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_ws_writes.php');
 
+// The fields that are moves rather than stored values.
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_moves.php');
+
 /**
  * The most changes one answer may carry.
  */
@@ -3446,7 +3449,7 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
                 // A form's answers: only fields it has, laid over the ones it
                 // keeps, so that what is stored reads the whole set as it
                 // will be.
-                if ($field[0] === 'answers') {
+                if (($field[0] === 'answers') && ($field[3] !== '')) {
                     $unknown = array_diff(array_keys($to), array_keys($from));
 
                     if (!empty($unknown)) {
@@ -3505,12 +3508,8 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
             }
 
             if ($action === 'update') {
-                // A reason on its own changes nothing.
-                $real = array_filter($list, function ($item) use ($types, $type) {
-                    return $types[$type]['fields'][$item['name']][3] !== '';
-                });
-
-                if (empty($real)) {
+                // A reason on its own changes nothing; a move does.
+                if (!ws_change_does_something($type, $types[$type]['fields'], $list)) {
                     return $refuse(lang('Nothing in it differs from what the record holds now.'));
                 }
             }
