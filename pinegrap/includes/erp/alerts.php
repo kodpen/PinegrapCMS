@@ -37,6 +37,8 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_notice_texts.php');
+
 /**
  * The store's choices, or the defaults (all off) before 4.91. The quote
  * notice is off until its columns are there (8.58).
@@ -180,12 +182,13 @@ function erp_alert_event($event, $payload)
     $actor = erp_alert_current_actor()['username'];
 
     // The row carries what the bell says the way an order row does: title is
-    // the account, form_id the receipt and order_total the amount as it was
-    // received (includes/notifications.php builds the sentence).
+    // the account (a key for a sale with none, erp_notice_key()), form_id the
+    // receipt and order_total the amount as it was received
+    // (includes/notifications.php builds the sentence).
     return erp_alert_create(array(
         'action' => 'erp_money',
         'type' => 'success',
-        'title' => mb_substr(($title !== '') ? $title : lang('Walk-in sale'), 0, 200),
+        'title' => ($title !== '') ? mb_substr($title, 0, 200) : erp_notice_key('walk_in'),
         'form_id' => (int) ($payload['id'] ?? 0),
         'order_total' => erp_money_out_currency((int) ($payload['amount'] ?? 0), (string) ($payload['currency'] ?? '')),
         'user' => ($actor !== '') ? $actor : 'system',
@@ -528,13 +531,14 @@ function erp_quote_expiry_followups($quotes)
  *
  * @param int    $order_id
  * @param string $order_number
- * @param string $reason
+ * @param string $reason  Its key (erp_notice_key()), which each reader reads in
+ *                        their own language, or a text that has none
  * @return int  The notification's id, 0 when none was written
  */
 function erp_alert_auto_invoice_refused($order_id, $order_number, $reason)
 {
     $order_id = (int) $order_id;
-    $title = mb_substr(trim((string) $reason), 0, 250);
+    $title = erp_notice_fit($reason, 250);
 
     if (($order_id <= 0) || ($title === '')) {
         return 0;
@@ -553,9 +557,11 @@ function erp_alert_auto_invoice_refused($order_id, $order_number, $reason)
     }
 
     // title is the reason, order_id the order and order_total its number
-    // (includes/notifications.php builds the sentence).
+    // (includes/notifications.php builds the sentence). The key is compared,
+    // so tries in two languages leave one row; the sentence too, for a row
+    // stored before the keys.
     $seen = db_value("SELECT id FROM notifications
-        WHERE action = 'erp_auto_invoice' AND order_id = '" . $order_id . "' AND title = '" . escape($title) . "'
+        WHERE action = 'erp_auto_invoice' AND order_id = '" . $order_id . "' AND title IN ('" . escape($title) . "', '" . escape(mb_substr(erp_notice_text($title), 0, 250)) . "')
         LIMIT 1");
 
     $id = 0;
@@ -686,6 +692,26 @@ function erp_alert_profit_loss_plan($groups, $notified)
 }
 
 /**
+ * A sales channel as the loss notice keeps it: a marketplace account's name,
+ * which is the same in every language, else a key (erp_notice_key()) for the
+ * web store or an account that is no longer there. Pure.
+ *
+ * @param string $channel   web | marketplace:<id>
+ * @param array  $accounts  erp_profitability_accounts()
+ * @return string
+ */
+function erp_alert_channel($channel, $accounts)
+{
+    if (preg_match('/^marketplace:(\d+)$/', (string) $channel, $match) !== 1) {
+        return erp_notice_key('web_store');
+    }
+
+    $name = trim((string) (((array) $accounts)[(int) $match[1]] ?? ''));
+
+    return ($name !== '') ? mb_substr($name, 0, 100) : erp_notice_key('marketplace_account', array((int) $match[1]));
+}
+
+/**
  * The loss notice: the products sold at a loss on a channel over the last 30
  * days that were not announced yet, in one bell row. Runs once a day, from
  * the order profit job after its pass has caught up; with the Accounting
@@ -729,7 +755,7 @@ function erp_alert_profit_loss($today = null)
 
     // title is the number of products and channels, product_id the first
     // (the biggest loss), named when it is the only one, and order_total its
-    // channel's name (includes/notifications.php builds the sentence).
+    // channel (includes/notifications.php builds the sentence).
     $first = $plan['announce'][0];
     $result['count'] = count($plan['announce']);
     $result['notification_id'] = erp_alert_create(array(
@@ -737,7 +763,7 @@ function erp_alert_profit_loss($today = null)
         'type' => 'warning',
         'title' => (string) count($plan['announce']),
         'product_id' => (int) $first['product_id'],
-        'order_total' => mb_substr(erp_profitability_channel_label($first['channel'], erp_profitability_accounts()), 0, 100),
+        'order_total' => erp_alert_channel($first['channel'], erp_profitability_accounts()),
         'user' => 'system',
     ), false);
 

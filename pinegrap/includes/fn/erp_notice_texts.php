@@ -1,0 +1,278 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * The words an ERP bell row keeps as a key, so each reader reads them in
+ * their own language: "Walk-in sale" in place of an account's name, the
+ * channel of a product sold at a loss, and why an order did not get its
+ * automatic invoice. A row written during a checkout would otherwise keep
+ * the shopper's language for the people who run the store.
+ *
+ * A key is a short JSON text, {"key":"web_store"} or
+ * {"key":"books_locked","vars":["2026-11-30","2026-11-12"]}. Everything else
+ * a row holds - an account's name, a database error, a text stored before
+ * the keys - is printed as it is (erp_notice_text()).
+ *
+ * The bell reads this file without the ERP loaded, so it lives here and
+ * needs nothing of the module. Loaded where it is needed (require_once), not
+ * by functions.php.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+/**
+ * A key as a bell row stores it. Pure.
+ *
+ * @param string $key   One of erp_notice_sentence()'s
+ * @param array  $vars  Its values: a text or number each, or a list of field names
+ * @return string
+ */
+function erp_notice_key($key, $vars = array())
+{
+    $data = array('key' => (string) $key);
+
+    if (!empty($vars)) {
+        $data['vars'] = array_values((array) $vars);
+    }
+
+    $text = json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR);
+
+    return is_string($text) ? $text : '';
+}
+
+/**
+ * The key and values of a stored text, null when it is no key. Pure.
+ *
+ * @param mixed $stored
+ * @return array|null ['key' => string, 'vars' => list of strings and lists of strings]
+ */
+function erp_notice_key_parts($stored)
+{
+    $stored = is_scalar($stored) ? (string) $stored : '';
+
+    if (strncmp($stored, '{"key":"', 8) !== 0) {
+        return null;
+    }
+
+    $data = json_decode($stored, true);
+
+    if (!is_array($data) || !is_string($data['key'] ?? null)) {
+        return null;
+    }
+
+    $vars = array();
+
+    foreach ((array) ($data['vars'] ?? array()) as $value) {
+        $vars[] = is_array($value)
+            ? array_values(array_map('strval', array_filter($value, 'is_scalar')))
+            : (string) $value;
+    }
+
+    return array('key' => $data['key'], 'vars' => $vars);
+}
+
+/**
+ * What a stored text says in the language of the request: a key's sentence,
+ * any other text as it is. Plain text; the caller escapes it.
+ *
+ * @param mixed $stored
+ * @return string
+ */
+function erp_notice_text($stored)
+{
+    $parts = erp_notice_key_parts($stored);
+    $text = ($parts !== null) ? erp_notice_sentence($parts['key'], $parts['vars']) : null;
+
+    return ($text !== null) ? $text : (is_scalar($stored) ? (string) $stored : '');
+}
+
+/**
+ * A stored text that fits its column: a key too long for it gives way to its
+ * sentence, cut, as half a key says nothing.
+ *
+ * @param mixed $stored
+ * @param int   $length  Characters
+ * @return string
+ */
+function erp_notice_fit($stored, $length)
+{
+    $stored = is_scalar($stored) ? trim((string) $stored) : '';
+
+    return mb_substr((mb_strlen($stored) > (int) $length) ? erp_notice_text($stored) : $stored, 0, (int) $length);
+}
+
+/**
+ * The key among $keys whose sentence, in the language of the request, is
+ * $text: for a refusal that reaches the caller as a sentence only.
+ *
+ * @param string   $text
+ * @param string[] $keys  erp_notice_key() each
+ * @return string  '' when it is none of them
+ */
+function erp_notice_key_of($text, $keys)
+{
+    foreach ((array) $keys as $key) {
+        if (((string) $text !== '') && (erp_notice_text($key) === (string) $text)) {
+            return $key;
+        }
+    }
+
+    return '';
+}
+
+/**
+ * The sentence of a key in the language of the request, null for a key this
+ * version does not know.
+ *
+ * @param string $key
+ * @param array  $vars
+ * @return string|null
+ */
+function erp_notice_sentence($key, $vars = array())
+{
+    $first = $vars[0] ?? '';
+    $second = $vars[1] ?? '';
+
+    switch ((string) $key) {
+        case 'walk_in':
+            return lang('Walk-in sale');
+
+        case 'web_store':
+            return lang('Web store');
+
+        case 'marketplace_account':
+            return lang(array('string' => 'Marketplace account #{var:1}', 'vars' => array((int) $first)));
+
+        // Why an order is not invoiced: the order screen's own sentences.
+        case 'order_missing':
+            return lang('Order not found.');
+
+        case 'order_cancelled':
+            return lang('A cancelled order is not invoiced.');
+
+        case 'order_unfinished':
+            return lang('The order has not been completed yet (the checkout did not finish); it can be invoiced once it is.');
+
+        case 'order_incomplete':
+            return lang('An order is invoiced once it is complete.');
+
+        case 'order_invoiced':
+            return lang('This order has already been invoiced.');
+
+        case 'order_busy':
+            return lang('This order is being invoiced right now. Look at it again in a moment.');
+
+        case 'order_empty':
+            return lang('This order has no items.');
+
+        case 'nothing_charged':
+            return lang('None of the lines of this order was charged when it was placed, so there is nothing to invoice yet.');
+
+        case 'no_walk_in_account':
+            return lang('No walk-in sales account is named in Site Settings › Accounting › Sales, so this sale cannot be invoiced unless a customer is picked.');
+
+        case 'contact_missing':
+            return lang('The contact this order belongs to no longer exists, so there is no account to bill.');
+
+        case 'no_contact':
+            return lang('This order is not linked to a contact, so there is no account to bill.');
+
+        // Values: the provider's name, the missing fields.
+        case 'account_fields':
+            return lang(array('string' => '{var:1} will not take the invoice until these are on the account card: {var:2}.', 'vars' => array($first, erp_edoc_fix_summary($second))));
+
+        case 'new_account_fields':
+            return lang(array('string' => '{var:1} will not take the invoice until these are on the account card: {var:2}. The customer has no account yet; the invoice would open it from the contact card and the order\'s billing address.', 'vars' => array($first, erp_edoc_fix_summary($second))));
+
+        // Names neither number: the log is never deleted and the bell is
+        // pushed to phones (erp_auto_invoice_tax_number_reason()).
+        case 'tax_number_differs':
+            return lang('The tax number on the contact card is not the one on the account the invoice would be written to. Check them, then issue the invoice from the order\'s Invoice and delivery documents card.');
+
+        // Values: the two totals as written.
+        case 'total_mismatch':
+            return lang(array('string' => 'The invoice total ({var:1}) does not match the order total ({var:2}). The invoice was not created.', 'vars' => array($first, $second)));
+
+        case 'no_rate':
+            return lang(array('string' => 'The order was charged in {var:1} and its rate to the home currency is not known, so it cannot be invoiced.', 'vars' => array($first)));
+
+        case 'total_too_large':
+            return lang('The total is too large in the home currency.');
+
+        // Values: the lock's date and the document's, Y-m-d.
+        case 'books_locked':
+            return lang(array(
+                'string' => 'The books are locked up to {var:1}, so nothing dated {var:2} can be issued, cancelled or paid. Date it after the lock, or ask whoever keeps the books to move the lock.',
+                'vars' => array(prepare_form_data_for_output((string) $first, 'date', false), prepare_form_data_for_output((string) $second, 'date', false)),
+            ));
+
+        case 'no_series':
+            return lang('No invoice series is set.');
+
+        case 'series_unopened':
+            return lang(array('string' => 'The {var:1} number series could not be opened.', 'vars' => array($first)));
+
+        case 'entry_busy':
+            return lang('Another entry for the same account or till is still being saved; try again in a moment.');
+
+        case 'no_transaction':
+            return lang('Could not start a database transaction.');
+
+        case 'step_gone':
+            return lang('This step is not available for the order any more; the screen has been refreshed.');
+
+        case 'not_offered':
+            return lang('The order screen does not offer its invoice.');
+    }
+
+    return null;
+}
+
+/**
+ * The short name of each field the repair form can ask for, and which part
+ * of the document it belongs to. The provider's refusal says why a field is
+ * wanted; this is what the box is called, so a label stays a label.
+ *
+ * @return array  field => ['group' => 'buyer'|'carrier', 'label' => string]
+ */
+function erp_edoc_fix_fields()
+{
+    return array(
+        'title' => array('group' => 'buyer', 'label' => lang('Name or title')),
+        'tax_number' => array('group' => 'buyer', 'label' => lang('VKN / TCKN')),
+        'tax_office' => array('group' => 'buyer', 'label' => lang('Tax office')),
+        'address' => array('group' => 'buyer', 'label' => lang('Address')),
+        'postcode' => array('group' => 'buyer', 'label' => lang('Zip Code')),
+        'city' => array('group' => 'buyer', 'label' => lang('City')),
+        'district' => array('group' => 'buyer', 'label' => lang('District')),
+        'carrier_title' => array('group' => 'carrier', 'label' => lang('Carrier')),
+        'carrier_vkn' => array('group' => 'carrier', 'label' => lang('Carrier VKN / TCKN')),
+    );
+}
+
+/**
+ * The short names of a list of missing fields, for a one-line summary.
+ *
+ * @param array $fields  field => reason, as the *_missing() functions return,
+ *                       or a list of field names
+ * @return string
+ */
+function erp_edoc_fix_summary($fields)
+{
+    $names = erp_edoc_fix_fields();
+    $out = array();
+
+    foreach ((array) $fields as $field => $reason) {
+        $field = is_int($field) ? (string) $reason : $field;
+        $out[] = isset($names[$field]) ? $names[$field]['label'] : (string) $reason;
+    }
+
+    return implode(', ', array_unique($out));
+}

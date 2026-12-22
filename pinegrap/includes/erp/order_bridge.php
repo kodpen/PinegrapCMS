@@ -46,6 +46,8 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_notice_texts.php');
+
 /**
  * The order statuses that are a finished sale and can be invoiced.
  *
@@ -896,10 +898,20 @@ function erp_order_amount_out($amount, $order)
  */
 function erp_order_invoice_total_mismatch($grand_total, $expected, $order)
 {
-    return lang(array(
-        'string' => 'The invoice total ({var:1}) does not match the order total ({var:2}). The invoice was not created.',
-        'vars' => array(erp_order_amount_out((int) $grand_total, $order), erp_order_amount_out((int) $expected, $order)),
-    ));
+    return erp_notice_text(erp_order_invoice_total_mismatch_key($grand_total, $expected, $order));
+}
+
+/**
+ * erp_order_invoice_total_mismatch() as the bell keeps it (erp_notice_key()).
+ *
+ * @param int   $grand_total
+ * @param int   $expected
+ * @param array $order
+ * @return string
+ */
+function erp_order_invoice_total_mismatch_key($grand_total, $expected, $order)
+{
+    return erp_notice_key('total_mismatch', array(erp_order_amount_out((int) $grand_total, $order), erp_order_amount_out((int) $expected, $order)));
 }
 
 /**
@@ -959,7 +971,8 @@ function erp_order_invoice_lock($order_id, $take = true)
  *
  * @param int   $order_id
  * @param array $options  created_by, series, issue_date
- * @return array ['success' => bool, 'invoice_id' => int, 'full_number' => string, 'error' => string]
+ * @return array ['success' => bool, 'invoice_id' => int, 'full_number' => string, 'error' => string,
+ *                'error_key' => string (on a refusal: erp_invoice_from_order_locked())]
  */
 function erp_invoice_from_order($order_id, $options = array())
 {
@@ -968,8 +981,9 @@ function erp_invoice_from_order($order_id, $options = array())
     $locked = erp_order_invoice_lock($order_id);
 
     if ($locked === 0) {
-        return array('success' => false, 'invoice_id' => 0, 'full_number' => '',
-            'error' => lang('This order is being invoiced right now. Look at it again in a moment.'));
+        $key = erp_notice_key('order_busy');
+
+        return array('success' => false, 'invoice_id' => 0, 'full_number' => '', 'error' => erp_notice_text($key), 'error_key' => $key);
     }
 
     // Given back whatever happens inside: a lock left behind would hold every
@@ -996,24 +1010,27 @@ function erp_invoice_from_order($order_id, $options = array())
  * @param int   $order_id
  * @param array $options  created_by, series, issue_date
  * @return array ['success' => bool, 'invoice_id' => int, 'full_number' => string, 'error' => string,
- *                'written_back' => array (on success: erp_order_invoice_take_waybill())]
+ *                'written_back' => array (on success: erp_order_invoice_take_waybill()),
+ *                'error_key' => string (on a refusal: 'error' as the bell keeps it,
+ *                erp_notice_key(), or the same text where it has no key)]
  */
 function erp_invoice_from_order_locked($order_id, $options = array())
 {
     $order_id = (int) $order_id;
 
-    $fail = function ($message) {
-        return array('success' => false, 'invoice_id' => 0, 'full_number' => '', 'error' => $message);
+    // $reason: a key (erp_notice_key()), or a text that has none.
+    $fail = function ($reason) {
+        return array('success' => false, 'invoice_id' => 0, 'full_number' => '', 'error' => erp_notice_text($reason), 'error_key' => (string) $reason);
     };
 
     $existing = erp_invoice_for_order($order_id);
     if ($existing > 0) {
-        return $fail(lang('This order has already been invoiced.'));
+        return $fail(erp_notice_key('order_invoiced'));
     }
 
     $order = db_item("SELECT * FROM orders WHERE id = '" . $order_id . "' LIMIT 1");
     if (!is_array($order)) {
-        return $fail(lang('Order not found.'));
+        return $fail(erp_notice_key('order_missing'));
     }
 
     // The invoice states the whole sale (gift_card_discount added back
@@ -1025,8 +1042,8 @@ function erp_invoice_from_order_locked($order_id, $options = array())
     // cancelled, or a form opened before it, still reaches this writer.
     if (!in_array((string) $order['status'], erp_order_billable_statuses(), true)) {
         return $fail(((string) $order['status'] === 'cancelled')
-            ? lang('A cancelled order is not invoiced.')
-            : lang('An order is invoiced once it is complete.'));
+            ? erp_notice_key('order_cancelled')
+            : erp_notice_key('order_incomplete'));
     }
 
     $items = (array) db_items("SELECT order_items.*, products.short_description,
@@ -1037,7 +1054,7 @@ function erp_invoice_from_order_locked($order_id, $options = array())
         ORDER BY order_items.id ASC");
 
     if (empty($items)) {
-        return $fail(lang('This order has no items.'));
+        return $fail(erp_notice_key('order_empty'));
     }
 
     // The invoice states what the order charged: a recurring line that had
@@ -1045,7 +1062,7 @@ function erp_invoice_from_order_locked($order_id, $options = array())
     $items = erp_order_charged_items($order, $items);
 
     if (empty($items)) {
-        return $fail(lang('None of the lines of this order was charged when it was placed, so there is nothing to invoice yet.'));
+        return $fail(erp_notice_key('nothing_charged'));
     }
 
     $account_id = (int) ($order['erp_account_id'] ?? 0);
@@ -1057,8 +1074,8 @@ function erp_invoice_from_order_locked($order_id, $options = array())
         // between "link this order to somebody" and "that person's record is
         // gone" - the second cannot be put right from the order screen.
         return $fail(((int) $order['contact_id'] > 0)
-            ? lang('The contact this order belongs to no longer exists, so there is no account to bill.')
-            : lang('This order is not linked to a contact, so there is no account to bill.'));
+            ? erp_notice_key('contact_missing')
+            : erp_notice_key('no_contact'));
     }
 
     $built = erp_order_lines($order, $items, null, true);
@@ -1075,18 +1092,15 @@ function erp_invoice_from_order_locked($order_id, $options = array())
     $money = erp_order_invoice_currency($order, erp_base_currency());
 
     if ($built['totals']['grand_total'] !== $expected) {
-        return $fail(erp_order_invoice_total_mismatch($built['totals']['grand_total'], $expected, $order));
+        return $fail(erp_order_invoice_total_mismatch_key($built['totals']['grand_total'], $expected, $order));
     }
 
     if ($money['error'] === 'no_rate') {
-        return $fail(lang(array(
-            'string' => 'The order was charged in {var:1} and its rate to the home currency is not known, so it cannot be invoiced.',
-            'vars' => array($money['currency']),
-        )));
+        return $fail(erp_notice_key('no_rate', array($money['currency'])));
     }
 
     if (!erp_base_amount_fits($built['totals']['grand_total'], $money['rate'])) {
-        return $fail(lang('The total is too large in the home currency.'));
+        return $fail(erp_notice_key('total_too_large'));
     }
 
     $series = trim((string) ($options['series'] ?? (defined('ERP_DEFAULT_SERIES') ? ERP_DEFAULT_SERIES : 'PGF')));
@@ -1103,19 +1117,21 @@ function erp_invoice_from_order_locked($order_id, $options = array())
     $issue_year = (int) substr($issue_date, 0, 4);
     $rate_date = ($money['rate_date'] !== '') ? $money['rate_date'] : $issue_date;
 
-    if (($refusal = erp_lock_refusal($issue_date)) !== '') {
-        return $fail($refusal);
+    if (erp_lock_refusal($issue_date) !== '') {
+        return $fail(erp_notice_key('books_locked', array(erp_lock_date(), $issue_date)));
     }
 
     if (!erp_tx_begin()) {
-        return $fail(lang('Could not start a database transaction.'));
+        return $fail(erp_notice_key('no_transaction'));
     }
 
     $numbered = erp_next_number($series, 'sales_invoice', $issue_year);
 
     if (!$numbered['success']) {
         erp_tx_rollback();
-        return $fail($numbered['error']);
+        $key = erp_notice_key_of($numbered['error'], array(erp_notice_key('no_series'), erp_notice_key('series_unopened', array('sales_invoice'))));
+
+        return $fail(($key !== '') ? $key : $numbered['error']);
     }
 
     $totals = $built['totals'];
@@ -1224,8 +1240,9 @@ function erp_invoice_from_order_locked($order_id, $options = array())
 
     if ($posted === false) {
         $error = erp_db_error();
+        $key = erp_notice_key_of($error, array(erp_notice_key('entry_busy')));
         erp_tx_rollback();
-        return $fail($error);
+        return $fail(($key !== '') ? $key : $error);
     }
 
     // The gift card part of the total was paid when the order was placed, so
@@ -1660,7 +1677,7 @@ function erp_order_tax_number_difference_text($difference, $automatic = false)
  */
 function erp_auto_invoice_tax_number_reason()
 {
-    return lang('The tax number on the contact card is not the one on the account the invoice would be written to. Check them, then issue the invoice from the order\'s Invoice and delivery documents card.');
+    return erp_notice_text(erp_notice_key('tax_number_differs'));
 }
 
 /**
@@ -1684,7 +1701,8 @@ function erp_auto_invoice_tax_number_reason()
  * @param int    $order_id
  * @param string $trigger  'order_paid' | 'order_shipped'
  * @return array ['done' => bool, 'skipped' => reason code or '',
- *                'invoice_id' => int, 'number' => string, 'error' => string]
+ *                'invoice_id' => int, 'number' => string, 'error' => string,
+ *                'error_key' => string ('error' as the bell keeps it)]
  */
 function erp_auto_invoice_for_order($order_id, $trigger)
 {
@@ -1692,7 +1710,7 @@ function erp_auto_invoice_for_order($order_id, $trigger)
 
     $order_id = (int) $order_id;
     $trigger = (string) $trigger;
-    $answer = array('done' => false, 'skipped' => '', 'invoice_id' => 0, 'number' => '', 'error' => '');
+    $answer = array('done' => false, 'skipped' => '', 'invoice_id' => 0, 'number' => '', 'error' => '', 'error_key' => '');
 
     $order = db_item("SELECT * FROM orders WHERE id = '" . $order_id . "' LIMIT 1");
 
@@ -1718,6 +1736,7 @@ function erp_auto_invoice_for_order($order_id, $trigger)
     // neither number; the order screen shows both.
     if ($answer['skipped'] === 'tax_number_differs') {
         $answer['error'] = erp_auto_invoice_tax_number_reason();
+        $answer['error_key'] = erp_notice_key('tax_number_differs');
 
         return erp_auto_invoice_refuse($answer, $order);
     }
@@ -1733,9 +1752,11 @@ function erp_auto_invoice_for_order($order_id, $trigger)
 
     if (($step['action'] ?? '') !== 'invoice') {
         $answer['error'] = trim((string) ($step['reason'] ?? ''));
+        $answer['error_key'] = (string) ($step['reason_key'] ?? '');
 
         if ($answer['error'] === '') {
-            $answer['error'] = lang('The order screen does not offer its invoice.');
+            $answer['error_key'] = erp_notice_key('not_offered');
+            $answer['error'] = erp_notice_text($answer['error_key']);
         }
 
         return erp_auto_invoice_refuse($answer, $order);
@@ -1745,6 +1766,7 @@ function erp_auto_invoice_for_order($order_id, $trigger)
 
     if (empty($result['success'])) {
         $answer['error'] = (string) ($result['error'] ?? '');
+        $answer['error_key'] = (string) ($result['error_key'] ?? '');
 
         return erp_auto_invoice_refuse($answer, $order);
     }
@@ -1773,7 +1795,7 @@ function erp_auto_invoice_for_order($order_id, $trigger)
  * gone or the invoice already written. That is the order invoiced, not
  * refused, and it is answered as skipped 'invoiced' without a word.
  *
- * @param array $answer erp_auto_invoice_for_order()'s answer, error set
+ * @param array $answer erp_auto_invoice_for_order()'s answer, error and error_key set
  * @param array $order  the orders row
  * @return array the answer
  */
@@ -1782,11 +1804,13 @@ function erp_auto_invoice_refuse($answer, $order)
     if (erp_invoice_for_order((int) ($order['id'] ?? 0)) > 0) {
         $answer['skipped'] = 'invoiced';
         $answer['error'] = '';
+        $answer['error_key'] = '';
 
         return $answer;
     }
 
-    erp_auto_invoice_refused($order, $answer['error']);
+    $key = (string) ($answer['error_key'] ?? '');
+    erp_auto_invoice_refused($order, ($key !== '') ? $key : $answer['error']);
 
     return $answer;
 }
@@ -1794,10 +1818,13 @@ function erp_auto_invoice_refuse($answer, $order)
 /**
  * Say that an order that was due its invoice did not get one: in the site
  * log, and once per order and reason on the panel bell of whoever may use
- * the ERP (erp_alert_auto_invoice_refused()).
+ * the ERP (erp_alert_auto_invoice_refused()). The log takes the reason in the
+ * software language, also when a shopper's checkout tried; the bell keeps
+ * its key and words it for each reader.
  *
  * @param array  $order   orders row
- * @param string $reason  What the order screen says, or why issuing failed
+ * @param string $reason  What the order screen says, or why issuing failed:
+ *                        its key (erp_notice_key()), or a text that has none
  * @return void
  */
 function erp_auto_invoice_refused($order, $reason)
@@ -1806,7 +1833,9 @@ function erp_auto_invoice_refused($order, $reason)
 
     log_activity(pg_log_lang(array(
         'string' => 'Order (#{var:1}) could not be invoiced automatically: {var:2}',
-        'vars' => array((string) ($order['order_number'] ?? ''), $reason),
+        'vars' => array((string) ($order['order_number'] ?? ''), pg_staff_lang(function () use ($reason) {
+            return erp_notice_text($reason);
+        })),
     )));
 
     if (function_exists('erp_alert_auto_invoice_refused')) {

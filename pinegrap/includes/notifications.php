@@ -1083,10 +1083,13 @@ function pg_notification_display($notification, $reader_role = null)
 
 	} elseif ($action == 'erp_money') {
 
-		// title is the account, form_id the receipt, order_total the amount
-		// as it was received (includes/erp/alerts.php).
+		// title is the account, or the key of a sale without one, form_id the
+		// receipt, order_total the amount as it was received
+		// (includes/erp/alerts.php).
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_notice_texts.php');
+
 		$display['title']       = lang('Money received');
-		$display['description'] = lang(array('string' => '{var:1} from {var:2}', 'vars' => array(h($notification['order_total']), h($notification['title']))));
+		$display['description'] = lang(array('string' => '{var:1} from {var:2}', 'vars' => array(h($notification['order_total']), h(erp_notice_text($notification['title'])))));
 		$display['url']         = 'erp_receipt.php?id=' . (int) ($notification['form_id'] ?? 0);
 		$display['icon']        = 'assets/images/notification-order.png';
 		$display['badge']       = 'assets/images/notification-order-badge.png';
@@ -1149,12 +1152,15 @@ function pg_notification_display($notification, $reader_role = null)
 
 	} elseif ($action == 'erp_auto_invoice') {
 
-		// title is the reason the order screen gives, order_id the order and
-		// order_total its number (includes/erp/alerts.php). The link opens
-		// the order's documents card, where the invoice is issued by hand.
+		// title is the reason the order screen gives, as a key where it has
+		// one, order_id the order and order_total its number
+		// (includes/erp/alerts.php). The link opens the order's documents
+		// card, where the invoice is issued by hand.
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_notice_texts.php');
+
 		$display['title']       = lang('An order was not invoiced automatically');
 		$display['short']       = lang(array('string' => 'Order #{var:1} not invoiced', 'vars' => array(h($notification['order_total'] ?? ''))));
-		$display['description'] = lang(array('string' => 'Order #{var:1}: {var:2}', 'vars' => array(h($notification['order_total'] ?? ''), h($notification['title'] ?? ''))));
+		$display['description'] = lang(array('string' => 'Order #{var:1}: {var:2}', 'vars' => array(h($notification['order_total'] ?? ''), h(erp_notice_text($notification['title'] ?? '')))));
 		$display['url']         = 'view_order.php?id=' . (int) ($notification['order_id'] ?? 0) . '#erp_order_documents';
 		$display['icon']        = 'assets/images/notification-order.png';
 		$display['badge']       = 'assets/images/notification-order-badge.png';
@@ -1164,9 +1170,11 @@ function pg_notification_display($notification, $reader_role = null)
 
 		// title is the number of products and channels newly sold at a loss
 		// over the last 30 days, product_id the biggest loss (named when it is
-		// the only one) and order_total its channel's name
-		// (includes/erp/alerts.php). The link opens Profitability on the 30
+		// the only one) and order_total its channel, a marketplace account's
+		// name or a key (includes/erp/alerts.php). The link opens Profitability on the 30
 		// days the notice looked at.
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_notice_texts.php');
+
 		$count = (int) $notification['title'];
 		$name  = '';
 
@@ -1180,7 +1188,7 @@ function pg_notification_display($notification, $reader_role = null)
 
 		$display['title']       = lang('Sold at a loss');
 		$display['description'] = ($name !== '')
-			? lang(array('string' => '{var:1} sold at a loss on {var:2} over the last 30 days.', 'vars' => array(h($name), h($notification['order_total'] ?? ''))))
+			? lang(array('string' => '{var:1} sold at a loss on {var:2} over the last 30 days.', 'vars' => array(h($name), h(erp_notice_text($notification['order_total'] ?? '')))))
 			: lang(array('string' => '{var:1} product(s) sold at a loss on a channel over the last 30 days.', 'vars' => array($count)));
 		$display['url']         = 'erp_profitability.php?' . http_build_query(array('range' => 'dates', 'from' => date('Y-m-d', strtotime('-29 days', $day)), 'to' => date('Y-m-d', $day)));
 		$display['icon']        = 'assets/images/notification-order.png';

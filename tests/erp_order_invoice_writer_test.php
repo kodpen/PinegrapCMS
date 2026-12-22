@@ -56,8 +56,8 @@ function test_erp_order_invoice_writer_refusal_reads_as_the_card()
 {
 	$body = erp_order_invoice_writer_test_body();
 
-	pg_assert_contains("lang('A cancelled order is not invoiced.')", $body, 'a cancelled order');
-	pg_assert_contains("lang('An order is invoiced once it is complete.')", $body, 'an order that is not complete');
+	pg_assert_contains("erp_notice_key('order_cancelled')", $body, 'a cancelled order');
+	pg_assert_contains("erp_notice_key('order_incomplete')", $body, 'an order that is not complete');
 }
 
 // An order whose VAT id VIES confirmed is invoiced with the reverse-charge

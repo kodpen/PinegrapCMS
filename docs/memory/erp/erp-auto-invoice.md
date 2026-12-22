@@ -25,7 +25,7 @@ description: An order's invoice issued on its own once it is paid or shipped (co
 - The e-document is not sent; it stays the order screen's next step (`erp-auto-invoice-edocument.md`).
 
 ## What happens when it cannot?
-- A log line and a bell row `action = 'erp_auto_invoice'` (title = reason, `order_total` = order number), once per order and reason (`erp_alert_auto_invoice_refused()`, under the order's lock), for `manage_erp` with `manage_ecommerce`, linking to `view_order.php?id=N#erp_order_documents`. The reason is in the language of the request that tried.
+- A log line and a bell row `action = 'erp_auto_invoice'` (title = reason, `order_total` = order number), once per order and reason (`erp_alert_auto_invoice_refused()`, under the order's lock), for `manage_erp` with `manage_ecommerce`, linking to `view_order.php?id=N#erp_order_documents`. The reason is a key (erp-notice-texts.md).
 - Said only while the order has no invoice (`erp_auto_invoice_refuse()`): of two tries at once, the one that finds the order invoiced is skipped `invoiced`, with no bell (#862).
 
 ## How is a second invoice for one order prevented?

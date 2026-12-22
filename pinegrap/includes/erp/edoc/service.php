@@ -23,6 +23,9 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+// erp_edoc_fix_fields(), erp_edoc_fix_summary(): the bell words them too.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_notice_texts.php');
+
 /**
  * The words the screens print for erp_invoices.edoc_status.
  *
@@ -507,46 +510,6 @@ function erp_edoc_invoice_redate($invoice_id, $user_id = 0)
         'string' => 'The invoice is now dated {var:1} (due {var:2}). It can be sent.',
         'vars' => array(prepare_form_data_for_output($today, 'date', false), prepare_form_data_for_output($new_due, 'date', false)),
     )));
-}
-
-/**
- * The short name of each field the repair form can ask for, and which part
- * of the document it belongs to. The provider's refusal says why a field is
- * wanted; this is what the box is called, so a label stays a label.
- *
- * @return array  field => ['group' => 'buyer'|'carrier', 'label' => string]
- */
-function erp_edoc_fix_fields()
-{
-    return array(
-        'title' => array('group' => 'buyer', 'label' => lang('Name or title')),
-        'tax_number' => array('group' => 'buyer', 'label' => lang('VKN / TCKN')),
-        'tax_office' => array('group' => 'buyer', 'label' => lang('Tax office')),
-        'address' => array('group' => 'buyer', 'label' => lang('Address')),
-        'postcode' => array('group' => 'buyer', 'label' => lang('Zip Code')),
-        'city' => array('group' => 'buyer', 'label' => lang('City')),
-        'district' => array('group' => 'buyer', 'label' => lang('District')),
-        'carrier_title' => array('group' => 'carrier', 'label' => lang('Carrier')),
-        'carrier_vkn' => array('group' => 'carrier', 'label' => lang('Carrier VKN / TCKN')),
-    );
-}
-
-/**
- * The short names of a list of missing fields, for a one-line summary.
- *
- * @param array $fields  field => reason, as the *_missing() functions return
- * @return string
- */
-function erp_edoc_fix_summary($fields)
-{
-    $names = erp_edoc_fix_fields();
-    $out = array();
-
-    foreach (array_keys((array) $fields) as $field) {
-        $out[] = isset($names[$field]) ? $names[$field]['label'] : (string) $fields[$field];
-    }
-
-    return implode(', ', array_unique($out));
 }
 
 /**
